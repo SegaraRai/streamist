@@ -31,6 +31,22 @@ changes, not because an alternative became popular.
   schedule for the worst inputs (a 100-megapixel image uses about 1.5 GiB; a 2 GiB WAV needs
   about 2.6 GB of disk). Audio is limited to four hours per job so it fits the 900-second
   timeout; longer sources belong to local transcoding.
+- **Instances pull a prebuilt transcoder image.** Upstream publishes the image to Docker Hub,
+  the only public registry Cloudflare Containers pulls from directly, tagged with the content
+  hash of the transcoder sources. A deployment whose sources hash to a published tag needs no
+  Docker or Rust build; a fork that changes the transcoder builds its own. Cloudflare does not
+  cache Docker Hub pulls, so watch for Docker Hub rate limits.
+
+## Self-hosting
+
+- **Forks opt in to every workflow.** Upstream's distribution jobs (client builds, image
+  publishing, versioning, releases) would fail or publish in a fork, so they run only where
+  `STREAMIST_DISTRIBUTION=true`, and deployment only where `STREAMIST_DEPLOY=true`. A repository
+  variable is used instead of comparing `github.repository`, so a fork can opt in without editing
+  files that would conflict when it syncs.
+- **Registration only through single-use links.** The setup link replaces typing the bootstrap
+  token into a browser: that token also authorizes the deployment's internal endpoints and must
+  stay with whoever deploys.
 
 ## Caching
 

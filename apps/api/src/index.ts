@@ -9,6 +9,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 
+import { replaceSetupInvitation } from "./auth/accounts.ts";
 import { auth, authenticatedUser, bearerGrant, requireSession } from "./auth/auth.ts";
 import { oauth, oauthAuthorizationServerMetadata } from "./auth/oauth.ts";
 import { applicationOrigins, applyApiSecurityHeaders, isTrustedWrite } from "./auth/security.ts";
@@ -29,10 +30,12 @@ import {
 } from "./ops/observability.ts";
 import { mediaTransformReadiness, requireMediaTransform } from "./ops/readiness.ts";
 import { cleanupStaleUploads, uploads } from "./uploads/uploads.ts";
-import { jsonError } from "./utils.ts";
+import { jsonError, randomToken, sha256 } from "./utils.ts";
 
 export { TransformWorkflow } from "./jobs/workflow.ts";
 export { LibraryDurableObject } from "./library/durable-object.ts";
+
+const SETUP_LINK_MILLIS = 24 * 60 * 60 * 1_000;
 
 export class Transcoder extends Container<Env> {
   override defaultPort = 8080;
@@ -248,6 +251,30 @@ app.get("/internal/transcoder/healthz", async (context) => {
     return jsonError("Transcoder is unavailable", 503);
   }
 });
+
+// Issues the single-use link that creates the instance owner. The deploy script calls it, so
+// the bootstrap token itself never reaches a browser. Refused once the owner exists.
+app.post("/internal/setup-link", async (context) => {
+  const token = context.env.BOOTSTRAP_TOKEN?.trim();
+  if (!token || context.req.header("authorization") !== `Bearer ${token}`) {
+    return jsonError("Unauthorized", 401);
+  }
+  const code = randomToken();
+  const expiresAt = Date.now() + SETUP_LINK_MILLIS;
+  const [clear, insert] = replaceSetupInvitation;
+  const [, inserted] = await context.env.ACCOUNTS.batch([
+    context.env.ACCOUNTS.prepare(clear),
+    context.env.ACCOUNTS.prepare(insert).bind(await sha256(code), expiresAt),
+  ]);
+  if (!inserted?.meta.changes) {
+    return jsonError("The instance already has an owner", 409);
+  }
+  return context.json({
+    url: `${context.env.APP_ORIGIN}/register#code=${encodeURIComponent(code)}`,
+    expiresAt,
+  });
+});
+
 app.post("/internal/deployment/readiness", async (context) => {
   const token = context.env.BOOTSTRAP_TOKEN?.trim();
   if (!token || context.req.header("authorization") !== `Bearer ${token}`) {
@@ -302,6 +329,7 @@ app.post("/internal/deployment/readiness", async (context) => {
   );
   return context.json({ ok: true, data: await mediaTransformReadiness(context.env) });
 });
+
 app.post("/internal/deployment/releases", async (context) => {
   const token = context.env.BOOTSTRAP_TOKEN?.trim();
   if (!token || context.req.header("authorization") !== `Bearer ${token}`) {
@@ -334,6 +362,7 @@ app.post("/internal/deployment/releases", async (context) => {
   );
   return context.json({ ok: true, data: { deploymentId, releases: Object.fromEntries(releases) } });
 });
+
 app.get("/internal/deployment/releases", async (context) => {
   const token = context.env.BOOTSTRAP_TOKEN?.trim();
   if (!token || context.req.header("authorization") !== `Bearer ${token}`) {
@@ -361,7 +390,9 @@ app.get("/internal/deployment/releases", async (context) => {
     ),
   });
 });
+
 app.route("/api/auth", auth);
+
 app.route("/oauth", oauth);
 
 app.use("/api/library/*", async (context, next) => {
@@ -373,6 +404,7 @@ app.use("/api/library/*", async (context, next) => {
   await next();
   return context.res;
 });
+
 app.use("/api/uploads/*", async (context, next) => {
   const user = await requireSession(context.req.raw, context.env);
   if (user instanceof Response) {
@@ -382,6 +414,7 @@ app.use("/api/uploads/*", async (context, next) => {
   await next();
   return context.res;
 });
+
 app.use("/api/manage/*", async (context, next) => {
   const user = await requireSession(context.req.raw, context.env);
   if (user instanceof Response) {
@@ -391,6 +424,7 @@ app.use("/api/manage/*", async (context, next) => {
   await next();
   return context.res;
 });
+
 app.use("/api/system/*", async (context, next) => {
   const user = await requireSession(context.req.raw, context.env);
   if (user instanceof Response) {
@@ -604,7 +638,9 @@ app.get("/api/library/jobs/:jobId", async (context) => {
 });
 
 app.route("/api/uploads/local-jobs", localTransforms);
+
 app.route("/api/uploads", uploads);
+
 app.route("/api/manage", management);
 
 app.post("/internal/migrations/library", async (context) => {
@@ -709,6 +745,7 @@ app.get("/media/*", async (context) => {
 });
 
 app.notFound(() => jsonError("Not found", 404));
+
 app.onError((error, context) => {
   console.error(
     structuredLog("error", "request.failed", {

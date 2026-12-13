@@ -22,7 +22,8 @@ env:
 
 jobs:
   version-pr:
-    if: github.ref == 'refs/heads/main'
+    # Only the upstream repository versions releases; forks receive the version commits by syncing.
+    if: vars.STREAMIST_DISTRIBUTION == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write

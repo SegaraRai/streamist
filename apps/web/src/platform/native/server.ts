@@ -19,8 +19,9 @@ export function platformResponse(_event: RequestEvent): Response | null {
   return null;
 }
 
-// Browser OAuth consent and the Android App Link return page belong to the Web origin only.
-const WEB_ONLY_ROUTE_PREFIX = "/(public)/oauth/";
+// Registration, browser OAuth consent and the Android App Link return page belong to the Web
+// origin only: they live in the (web) route group.
+const WEB_ONLY_ROUTE_PREFIX = "/(public)/(web)/";
 
 export function isRouteAvailable(routeId: string | null): boolean {
   return !routeId?.startsWith(WEB_ONLY_ROUTE_PREFIX);

@@ -32,13 +32,15 @@ export function apiWorker() {
   const names = resourceNames(site.prefix);
   const deployed = site.hostname !== undefined;
   const origin = deployed ? `https://${site.hostname}` : "http://localhost:5173";
+  const transcoderImage = process.env.STREAMIST_TRANSCODER_IMAGE?.trim();
 
   const transcoder = defineContainer({
     name: names.transcoder,
-    image: {
-      dockerfile: "../../crates/transcoder/Dockerfile",
-      buildContext: "../..",
-    },
+    // The deploy script points this at the image this repository publishes for the same
+    // transcoder sources, so deployments need no Docker; otherwise it is built here.
+    image: transcoderImage
+      ? { reference: transcoderImage }
+      : { dockerfile: "../../crates/transcoder/Dockerfile", buildContext: "../.." },
     // Custom instances need at least 3 GiB per vCPU and at most 2 GB of disk per GiB of memory:
     // this is the smallest valid 1-vCPU shape for the 6 GB scratch disk.
     instanceType: {

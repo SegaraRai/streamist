@@ -13,7 +13,7 @@ describe("API proxy", () => {
     expect(isProtectedRoute("/(app)")).toBe(true);
     expect(isProtectedRoute("/(app)/albums/[id]")).toBe(true);
     expect(isProtectedRoute("/(public)/login")).toBe(false);
-    expect(isProtectedRoute("/(public)/oauth/consent")).toBe(false);
+    expect(isProtectedRoute("/(public)/(web)/oauth/consent")).toBe(false);
     expect(isProtectedRoute(null)).toBe(false);
   });
 

@@ -111,10 +111,7 @@ const sourceDefinitions: Record<string, Matcher> = {
     ),
   ),
   nativeRelease: any(exact(".github/workflows/build.yml", ".github/workflows/release.yml")),
-  infrastructure: any(
-    beneath("deploy"),
-    exact(".github/workflows/deploy.yml", "tools/ci/src/wait-container-rollout.ts"),
-  ),
+  infrastructure: any(beneath("deploy"), exact(".github/workflows/deploy.yml")),
   tooling: any(
     beneath("packages/cli", "tools", ".changeset"),
     beneath(".github/actions/component-fingerprints"),

@@ -44,8 +44,12 @@ Media URLs are canonical on every platform. Browsers authorize them with the ses
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.
 
-The first account is created with `BOOTSTRAP_TOKEN` and becomes the instance owner. The owner
-can issue single-use invitations for additional accounts; there is no public sign-up.
+Accounts are created only through single-use registration links (`/register#code=…`); there is
+no public sign-up. While the instance has no account, the deployment issues a setup link with
+the `BOOTSTRAP_TOKEN` secret, and the account it creates owns the instance. The owner issues
+invitation links for further accounts, optionally fixing their usernames. The code travels in
+the URL fragment, so it never reaches server logs or a Referer header, and the bootstrap token
+itself never reaches a browser.
 
 ## Profiles
 

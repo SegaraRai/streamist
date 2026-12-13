@@ -33,7 +33,12 @@ jobs:
   version:
     # Pull request runs are limited to the version branch of this repository. A fork can also
     # name a branch `version/main`.
-    if: github.event_name == 'push' || (github.head_ref == 'version/main' && github.event.pull_request.head.repo.full_name == github.repository)
+    # Only the upstream repository releases (STREAMIST_DISTRIBUTION=true); the other jobs need this
+    # one, so a fork that syncs a release commit runs nothing.
+    if: >-
+      vars.STREAMIST_DISTRIBUTION == 'true' && (github.event_name == 'push' ||
+      (github.head_ref == 'version/main' &&
+      github.event.pull_request.head.repo.full_name == github.repository))
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}

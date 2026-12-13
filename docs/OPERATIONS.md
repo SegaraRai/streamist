@@ -2,12 +2,29 @@
 
 ## Branches and deployment
 
-`main` is the only long-lived branch. Every push to `main` runs the Deploy workflow: Test, then
-`deploy/setup.ts`, the API Worker with the transcoder Container, a wait for the Container
-rollout, the web Worker, and a smoke test of the hostname. Only after the authenticated
-`/internal/transcoder/healthz` passes is media processing marked ready for the new API release;
-API and web health alone do not prove that transcoding can start. Instance settings, secrets,
-and token permissions are in [deploy/README.md](../deploy/README.md).
+`main` is the only long-lived branch. Deployment is `node deploy/deploy.ts` everywhere: the
+Deploy workflow runs it for every push to `main`, and self-hosters may run it from a computer.
+It runs `deploy/setup.ts`, deploys the API Worker with the transcoder Container, waits for the
+Container rollout, deploys the web Worker, and smoke-tests the hostname. Only after the
+authenticated `/internal/transcoder/healthz` passes is media processing marked ready for the new
+API release; API and web health alone do not prove that transcoding can start. Instance
+settings, secrets, and token permissions are in [deploy/README.md](../deploy/README.md).
+
+Workflows act only where repository variables opt in, so forks never run upstream's
+distribution jobs:
+
+| Variable                      | Enables                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------- |
+| `STREAMIST_DEPLOY=true`       | Deploying the instance from the `production` environment                    |
+| `STREAMIST_DISTRIBUTION=true` | Native app tests, the transcoder image, client builds, versioning, releases |
+
+Upstream sets both. Publishing the transcoder image needs the repository variable
+`DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` with push access to
+`segarai/streamist-transcoder`. The image is tagged with the transcoder's content hash and
+pushed once per hash.
+
+Workflow logs of a public fork are public, so CI never prints the owner setup link; the agent or
+person who deployed issues it with `vp run @streamist/deploy#setup-link`.
 
 `cf`, the Worker compatibility date, and Container base-image digests change only in commits of
 their own.

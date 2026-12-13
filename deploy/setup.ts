@@ -4,13 +4,13 @@
 //
 // STREAMIST_HOSTNAME=streamist.example.com node deploy/setup.ts [--dry-run]
 
-import { spawnSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { join } from "node:path";
 
+import { cf, items, loadLocalEnv, ROOT } from "./cf.ts";
 import { instance, resourceNames } from "./instance.ts";
 
-const ROOT = resolve(import.meta.dirname, "..");
+loadLocalEnv();
+
 const dryRun = process.argv.includes("--dry-run");
 const site = instance();
 if (!site.hostname) {
@@ -18,38 +18,6 @@ if (!site.hostname) {
 }
 const names = resourceNames(site.prefix);
 const location = site.location;
-
-const cfBin = join(dirname(createRequire(import.meta.url).resolve("cf/package.json")), "bin", "cf");
-
-/** Run `cf` and parse its JSON output. Output is not echoed, so names stay out of CI logs. */
-function cf(args: string[]): unknown {
-  const result = spawnSync(process.execPath, [cfBin, ...args], {
-    cwd: ROOT,
-    encoding: "utf8",
-    env: { ...process.env, CF_SEND_TELEMETRY: "false" },
-  });
-  if (result.status !== 0) {
-    throw new Error(`cf ${args.slice(0, 3).join(" ")} failed:\n${result.stderr}`);
-  }
-  const text = result.stdout.trim();
-  return text ? JSON.parse(text) : undefined;
-}
-
-/** Cloudflare list responses arrive as a bare array or wrapped in `result` / a named field. */
-function items(value: unknown, field?: string): Record<string, unknown>[] {
-  if (Array.isArray(value)) {
-    return value as Record<string, unknown>[];
-  }
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    for (const key of [field, "result", "items"].filter(Boolean) as string[]) {
-      if (key in record) {
-        return items(record[key], field);
-      }
-    }
-  }
-  return [];
-}
 
 function step(message: string, action: () => void) {
   console.info(`${dryRun ? "[dry-run] " : ""}${message}`);

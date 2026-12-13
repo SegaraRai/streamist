@@ -1,5 +1,13 @@
 # Repository guidance
 
+**Self-hosting?** If this checkout's `origin` is not `SegaraRai/streamist`, it is probably a
+fork that someone uses to run their own instance. Then you are most likely here to deploy or
+update it, not to develop Streamist: follow [deploy/README.md](deploy/README.md). A fork stays
+current by syncing with upstream; each sync deploys the new revision and applies its migrations,
+so do not change source files to update or configure an instance.
+
+The rest of this file is for developing Streamist itself.
+
 Read [docs/CONCEPT.md](docs/CONCEPT.md) for what Streamist is and is not. Read
 [docs/OPERATIONS.md](docs/OPERATIONS.md) before changing Cloudflare resources, GitHub Actions,
 secrets, branches, releases, or production data.

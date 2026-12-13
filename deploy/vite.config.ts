@@ -11,6 +11,14 @@ export default defineConfig({
         command: "node setup.ts",
         cache: false,
       },
+      deploy: {
+        command: "node deploy.ts",
+        cache: false,
+      },
+      "setup-link": {
+        command: "node deploy.ts setup-link",
+        cache: false,
+      },
     },
   },
 });

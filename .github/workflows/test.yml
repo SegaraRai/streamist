@@ -2,7 +2,8 @@ name: Test
 
 # Verifies every component. Pull requests run it directly; the Deploy and Release workflows call
 # it before they ship anything. A component whose content hash already passed is skipped: the
-# cache entry keyed by its hash is the proof (see docs/OPERATIONS.md).
+# cache entry keyed by its hash is the proof (see docs/OPERATIONS.md). The native apps are
+# verified only where STREAMIST_DISTRIBUTION=true, since only the upstream repository ships them.
 on:
   pull_request:
   workflow_call:
@@ -144,6 +145,8 @@ jobs:
 
   native-frontend:
     needs: fingerprints
+    # The native apps are built and released only by the upstream repository.
+    if: vars.STREAMIST_DISTRIBUTION == 'true'
     runs-on: ubuntu-latest
     env:
       MARKER: node_modules/.cache/streamist/verified/native-frontend
@@ -176,6 +179,8 @@ jobs:
 
   native-windows:
     needs: fingerprints
+    # The native apps are built and released only by the upstream repository.
+    if: vars.STREAMIST_DISTRIBUTION == 'true'
     runs-on: windows-latest
     env:
       MARKER: node_modules/.cache/streamist/verified/native-windows
@@ -222,6 +227,8 @@ jobs:
 
   native-android:
     needs: fingerprints
+    # The native apps are built and released only by the upstream repository.
+    if: vars.STREAMIST_DISTRIBUTION == 'true'
     runs-on: ubuntu-latest
     env:
       MARKER: node_modules/.cache/streamist/verified/native-android

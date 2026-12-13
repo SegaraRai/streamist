@@ -64,23 +64,23 @@
   let passkeys = $state<AccountPasskey[] | null>(null);
   let inviteOwner = $state("");
   let inviteName = $state("");
-  let inviteCode = $state("");
+  let inviteLink = $state("");
   let inviting = $state(false);
 
   async function invite() {
-    if (inviting || !inviteName.trim()) {
+    if (inviting) {
       return;
     }
     inviting = true;
-    inviteCode = "";
+    inviteLink = "";
     const name = inviteName.trim();
     try {
       const result = (await requestJson(client, "/auth/invitations", {
         method: "POST",
-        body: JSON.stringify({ username: name }),
+        body: JSON.stringify({ username: name || null }),
       })) as { token: string };
       if (inviteName.trim() === name) {
-        inviteCode = result.token;
+        inviteLink = `${location.origin}/register#code=${encodeURIComponent(result.token)}`;
       }
     } catch {
       message = msg`The operation failed`;
@@ -156,7 +156,7 @@
       loadedAccountUserId = app.user.id;
       const account = app.user.id;
       inviteName = "";
-      inviteCode = "";
+      inviteLink = "";
       inviteOwner = "";
       if (app.source !== "fixture") {
         void requestJson(client, "/auth/invitations")
@@ -289,32 +289,29 @@
           void invite();
         }}
       >
-        <label {...style("form-field")}
-          >{$t`Invite a user`}
+        <label {...style("form-field")}>
+          {$t`Invite a user`}
           <input
             {...style("form-control")}
             autocomplete="off"
-            required
             maxlength="64"
-            placeholder={$t`Username`}
+            placeholder={$t`Username (optional)`}
             bind:value={inviteName}
             oninput={() => {
-              inviteCode = "";
+              inviteLink = "";
             }}
           />
         </label>
-        {#if inviteCode}
-          <output {...style("font-mono break-all select-all")}>{inviteCode}</output>
+        {#if inviteLink}
+          <output {...style("font-mono break-all select-all")}>{inviteLink}</output>
           <p {...style("settings-row-description")}>
-            {$t`This code works once and expires in 24 hours.`}
+            {inviteName.trim()
+              ? $t`Send this link to the person you invite. It registers the username above, works once, and expires in 7 days.`
+              : $t`Send this link to the person you invite. They choose a username. It works once and expires in 7 days.`}
           </p>
         {:else}
-          <button
-            {...style("button-secondary")}
-            type="submit"
-            disabled={inviting || !inviteName.trim()}
-          >
-            {$t`Create invitation code`}
+          <button {...style("button-secondary")} type="submit" disabled={inviting}>
+            {$t`Create invitation link`}
           </button>
         {/if}
       </form>

@@ -13,15 +13,27 @@ import { ulid } from "ulid";
 
 import type { Env, SessionUser } from "../env.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
-import { registerAccount } from "./accounts.ts";
+import { findInvitation, registerAccount } from "./accounts.ts";
 import { applicationOrigins } from "./security.ts";
 
-type Variables = { user: SessionUser };
-type AuthContext = Context<{ Bindings: Env; Variables: Variables }>;
-export const auth = new Hono<{ Bindings: Env; Variables: Variables }>();
+type Variables = {
+  user: SessionUser;
+};
+
+type AuthContext = Context<{
+  Bindings: Env;
+  Variables: Variables;
+}>;
+
+export const auth = new Hono<{
+  Bindings: Env;
+  Variables: Variables;
+}>();
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const CHALLENGE_MILLIS = 5 * 60 * 1_000;
+const INVITATION_MILLIS = 7 * 24 * 60 * 60 * 1_000;
+const MAX_USERNAME_LENGTH = 64;
 const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
 type PasskeyAuthenticationMode = "default" | "hybrid";
@@ -229,54 +241,83 @@ auth.post("/invitations", async (context) => {
   if (!(await instanceOwner(context))) {
     return jsonError("Owner session required", 403);
   }
-  const { username } = await context.req.json<{ username?: unknown }>();
-  if (typeof username !== "string" || !username.trim() || username.trim().length > 64) {
+  const { username: requested } = await context.req.json<{ username?: unknown }>();
+  if (requested !== undefined && requested !== null && typeof requested !== "string") {
+    return jsonError("Invalid username", 400);
+  }
+  // Without a username the invitee chooses one when registering.
+  const username = requested?.trim() || null;
+  if (username !== null && username.length > MAX_USERNAME_LENGTH) {
     return jsonError("Invalid username", 400);
   }
   const token = randomToken();
-  const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  const expiresAt = Date.now() + INVITATION_MILLIS;
   const result = await context.env.ACCOUNTS.prepare(
-    "INSERT INTO account_invitations(token_hash,username,expires_at) SELECT ?,?,? WHERE NOT EXISTS (SELECT 1 FROM users WHERE username=?) ON CONFLICT(username) DO UPDATE SET token_hash=excluded.token_hash, expires_at=excluded.expires_at",
+    `INSERT INTO account_invitations (token_hash, username, owner, expires_at)
+     SELECT ?1, ?2, 0, ?3
+      WHERE ?2 IS NULL OR NOT EXISTS (SELECT 1 FROM users WHERE username = ?2 COLLATE NOCASE)
+     ON CONFLICT(username) DO UPDATE SET
+       token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
   )
-    .bind(await sha256(token), username.trim(), expiresAt, username.trim())
+    .bind(await sha256(token), username, expiresAt)
     .run();
   if (!result.meta.changes) {
     return jsonError("Username unavailable", 409);
   }
-  return context.json({ token, expiresAt });
+  return context.json({ token, username, expiresAt });
+});
+
+/** Tells the registration page what a link allows, without consuming it. */
+auth.post("/register/invitation", async (context) => {
+  const { code } = await context.req.json<{ code?: unknown }>();
+  if (typeof code !== "string" || !code.trim()) {
+    return jsonError("Invalid registration code", 400);
+  }
+  const invitation = await context.env.ACCOUNTS.prepare(findInvitation)
+    .bind(await sha256(code.trim()), Date.now())
+    .first<{ username: string | null; owner: number }>();
+  if (!invitation) {
+    return jsonError("Registration link is invalid or expired", 404);
+  }
+  return context.json({ username: invitation.username, owner: invitation.owner === 1 });
 });
 
 auth.post("/register/options", async (context) => {
   const body = await context.req.json<{
     username?: string;
     displayName?: string;
-    bootstrapToken?: string;
+    code?: string;
   }>();
   const username = body.username?.trim();
-  const displayName = body.displayName?.trim();
-  if (!username || !displayName) {
-    return context.json({ error: "username and displayName are required" }, 400);
-  }
-
-  const existingCount = await context.env.ACCOUNTS.prepare(
-    "SELECT COUNT(*) AS count FROM users",
-  ).first<{
-    count: number;
-  }>();
-  const token = body.bootstrapToken?.trim();
-  if (!token || username.length > 64 || displayName.length > 512) {
+  const displayName = body.displayName?.trim() || username;
+  const code = body.code?.trim();
+  if (
+    !username ||
+    !displayName ||
+    !code ||
+    username.length > MAX_USERNAME_LENGTH ||
+    displayName.length > 512
+  ) {
     return jsonError("Invalid registration", 400);
   }
-  const invitationHash = existingCount?.count ? await sha256(token) : null;
-  const allowed = invitationHash
-    ? await context.env.ACCOUNTS.prepare(
-        "SELECT 1 FROM account_invitations WHERE token_hash=? AND username=? AND expires_at>?",
-      )
-        .bind(invitationHash, username, Date.now())
-        .first()
-    : token === context.env.BOOTSTRAP_TOKEN?.trim();
-  if (!allowed) {
+
+  const invitationHash = await sha256(code);
+  const invitation = await context.env.ACCOUNTS.prepare(findInvitation)
+    .bind(invitationHash, Date.now())
+    .first<{ username: string | null; owner: number }>();
+  if (
+    !invitation ||
+    (invitation.username !== null && invitation.username.toLowerCase() !== username.toLowerCase())
+  ) {
     return jsonError("Invalid registration code", 403);
+  }
+  const taken = await context.env.ACCOUNTS.prepare(
+    "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE",
+  )
+    .bind(username)
+    .first();
+  if (taken) {
+    return jsonError("Username unavailable", 409);
   }
 
   const options = await generateRegistrationOptions({

@@ -21,9 +21,19 @@ no plan, and no storage quota beyond what your Cloudflare account allows.
 
 ## Host your own instance
 
-Fork this repository and follow [Deploying an instance](deploy/README.md). GitHub Actions
-deploys every push to `main` of your fork to your Cloudflare account. Then open your hostname
-and create the owner account with the bootstrap token.
+Ask your coding agent:
+
+```text
+Set up Streamist for me, following https://github.com/SegaraRai/streamist/blob/main/deploy/README.md
+```
+
+The agent follows [Deploying an instance](deploy/README.md). It first asks which hostname to use;
+then you approve the Cloudflare sign-in, open the setup link it gives you, and register your
+passkey. You need a Cloudflare account on the Workers Paid plan with R2 enabled, and a domain on
+that account.
+
+The recommended setup is a fork of this repository that deploys itself with GitHub Actions; to
+update Streamist, sync the fork. To invite someone, create an invitation link in Settings.
 
 ## Clients
 

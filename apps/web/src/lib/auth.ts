@@ -25,12 +25,27 @@ export async function loginWithPasskey(client: ClientContext, username: string):
   });
 }
 
+/** What a registration link allows: a fixed username, and whether it creates the owner. */
+export interface RegistrationLink {
+  username: string | null;
+  owner: boolean;
+}
+
+export async function lookupRegistrationLink(
+  client: ClientContext,
+  code: string,
+): Promise<RegistrationLink> {
+  return (await requestJson(client, "/auth/register/invitation", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  })) as RegistrationLink;
+}
+
 export async function registerPasskey(
   client: ClientContext,
   input: {
     username: string;
-    displayName: string;
-    bootstrapToken: string;
+    code: string;
   },
 ): Promise<void> {
   const challenge = (await requestJson(client, "/auth/register/options", {

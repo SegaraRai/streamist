@@ -1,6 +1,12 @@
 // The settings that make one Streamist deployment distinct from another. Each comes from the
 // environment, so a fork deploys its own instance without editing source files.
 
+/**
+ * Docker Hub repository where this repository publishes the transcoder image, tagged with the
+ * transcoder's content hash. Cloudflare Containers pulls public Docker Hub images directly.
+ */
+export const TRANSCODER_IMAGE_REPOSITORY = "segarai/streamist-transcoder";
+
 /** Shared by both Workers; update it only in a change of its own. */
 export const COMPATIBILITY_DATE = "2026-07-30";
 

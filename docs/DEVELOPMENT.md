@@ -21,6 +21,12 @@ vp run @streamist/api#dev
 vp run @streamist/web#dev
 ```
 
+To create the first local account, issue a setup link and open it:
+
+```powershell
+curl.exe -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" http://localhost:5173/internal/setup-link
+```
+
 For UI work without an API, set `$env:VITE_USE_FIXTURES = "true"` before starting the web app.
 
 ## Repository

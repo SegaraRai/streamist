@@ -1,63 +1,151 @@
 # Deploying an instance
 
-One deployment is one Streamist instance in one Cloudflare account. The Workers are described by
-`apps/api/cloudflare.config.ts` and `apps/web/cloudflare.config.ts` and deployed with the
-[Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`). `setup.ts` creates what those
-files cannot describe: the D1 database and its migrations, R2 buckets with their CORS and
-lifecycle rules, and the transform queues. It creates missing resources, replaces bucket rules
-with the declared ones and never deletes anything. Deleting an instance is a manual operation.
+One deployment is one Streamist instance in one Cloudflare account, served on one hostname.
+Everything is deployed by `node deploy/deploy.ts`, from GitHub Actions or from a computer.
+
+## For coding agents
+
+A person asked you to set up Streamist for them. They should only have to choose a hostname,
+approve two sign-ins in their browser, and register a passkey. Work through these steps in
+order and stop to ask whenever a step says so.
+
+1. **Ask for the hostname and how to deploy**, together in one question, before anything else.
+   The hostname is where the instance will be served, such as `streamist.example.com`; its
+   domain must be a zone in their Cloudflare account. For the way to deploy, offer both and
+   recommend the first:
+
+   - **Fork and deploy with GitHub Actions (recommended).** Their fork deploys on every push to
+     `main`, so updating Streamist later is only syncing the fork.
+   - **Deploy from this computer.** Faster to start, but every update means pulling and running
+     the deploy again here.
+
+2. **Check the tools.** The fork needs only Node.js, the Cloudflare CLI (`cf`), and the GitHub
+   CLI (`gh`): GitHub Actions builds and deploys, so do not clone the repository or install its
+   development tools. A deployment from a computer needs `git`, Node.js (the version in
+   `package.json`), Vite+ (`vp`), and `cf`. Neither needs Docker. If a tool is missing, ask
+   before installing it and ask which way they prefer, such as `npm install -g cf`,
+   `pnpm add -g cf`, or `vp install -g cf`, or a package manager such as winget or Homebrew for
+   `gh`.
+
+3. **Sign in to Cloudflare.** Run `cf auth login --no-browser` and give them the link to approve.
+   Tell them to opt in to **Account API Token Provisioning** on that page, so you can create the
+   tokens in step 5. Then read `cf auth whoami`, `cf auth scopes` (it should list
+   `account_api_tokens`), and `cf accounts list`; if they have several accounts, ask which one to
+   use.
+
+4. **Check the account.** The zone must be listed by `cf zones list`. Containers need the Workers
+   Paid plan, and R2 must be enabled. Never buy or subscribe to anything: if something is
+   missing, tell them what to enable and where in the Cloudflare dashboard, and wait.
+
+5. **Create the secrets.** Generate `STREAMIST_BOOTSTRAP_TOKEN` as 32 random bytes in hex. Create
+   account API tokens with `cf accounts tokens create`, looking up permission group IDs with
+   `cf accounts tokens permission-groups list`. Cloudflare recommends account tokens over user
+   tokens for integrations like these, because they outlive any one member of the account.
+
+   - The media key: `Workers R2 Storage Bucket Item Write` on the `<prefix>-media` bucket only
+     (resource `com.cloudflare.edge.r2.bucket.<account id>_default_<prefix>-media`). Its `id` is
+     `STREAMIST_R2_ACCESS_KEY_ID` and the SHA-256 hex of its `value` is
+     `STREAMIST_R2_SECRET_ACCESS_KEY`. The Worker keeps this key to sign media URLs.
+   - For the fork, `CLOUDFLARE_API_TOKEN` for the workflow, which cannot use your `cf` sign-in,
+     with the permissions in [Cloudflare API token](#cloudflare-api-token).
+
+   Keep the two apart: the workflow token can deploy Workers and must never reach the Worker. If
+   the sign-in lacks `account_api_tokens`, or they are not a Super Administrator of the account,
+   ask them to create the tokens in the dashboard (Manage account > Account API tokens) and paste
+   them to you. Never print a secret in your replies.
+
+6. **Deploy**, following [With GitHub Actions](#with-github-actions) or
+   [From a computer](#from-a-computer).
+
+7. **Hand over the setup link.** A deployment from a computer prints it; reissue it there with
+   `vp run @streamist/deploy#setup-link`. After the workflow deploys, issue it yourself (the
+   workflow never prints it, since a public fork's logs are public):
+   `curl -X POST -H "Authorization: Bearer <bootstrap token>" https://<hostname>/internal/setup-link`
+   (`curl.exe` on Windows). The response's `url` is the link.
+   The link works once for 24 hours. They open it, choose a username, and register a passkey;
+   that account owns the instance.
+
+8. **Offer the CLI.** Ask before installing `@streamist/cli` and how (see step 2), then run
+   `streamist login https://<hostname>` and give them the sign-in link. Ask before looking
+   through their folders; then suggest the folders that look like a music library, show
+   `streamist upload <folder> --dry-run`, and upload only what they confirm. You can also offer
+   to connect an MCP client to `https://<hostname>/mcp`.
 
 ## Settings
 
-Every value comes from the environment, so a fork deploys without editing source files.
+Every value comes from the environment (or `deploy/.env`), so a fork deploys without editing
+source files.
 
-| Variable                        | Required | Meaning                                                                                                           |
-| ------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `STREAMIST_HOSTNAME`            | yes      | Public hostname for the web app and the API, such as `streamist.example.com`. Its zone must be in the account.    |
-| `STREAMIST_PREFIX`              | no       | Prefix of every resource name (default `streamist`). Use different prefixes for several instances in one account. |
-| `STREAMIST_LOCATION`            | no       | D1 and R2 location hint (default `apac`).                                                                         |
-| `STREAMIST_ANDROID_PACKAGE`     | no       | Android package allowed to use app links (default `app.streamist.player`).                                        |
-| `STREAMIST_ANDROID_CERT_SHA256` | no       | Android signing certificate fingerprints, comma-separated.                                                        |
+| Variable                           | Required | Meaning                                                                                        |
+| ---------------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `STREAMIST_HOSTNAME`               | yes      | Public hostname for the web app and the API. Its zone must be in the account.                  |
+| `CLOUDFLARE_ACCOUNT_ID`            | yes      | The Cloudflare account to deploy to.                                                           |
+| `STREAMIST_BOOTSTRAP_TOKEN`        | yes      | Secret for the deployment's own calls to the instance, such as issuing the setup link.         |
+| `STREAMIST_R2_ACCESS_KEY_ID`       | yes      | R2 S3 access key ID used to sign media URLs.                                                   |
+| `STREAMIST_R2_SECRET_ACCESS_KEY`   | yes      | R2 S3 secret access key.                                                                       |
+| `STREAMIST_PREFIX`                 | no       | Prefix of every resource name (default `streamist`). Use different ones for several instances. |
+| `STREAMIST_LOCATION`               | no       | D1 and R2 location hint (default `apac`).                                                      |
+| `STREAMIST_MIGRATION_IMPORT_TOKEN` | no       | Enables the library import endpoint used to migrate from older Streamist versions.             |
+| `STREAMIST_TRANSCODER_IMAGE`       | no       | `build` to build the transcoder from its Dockerfile (needs Docker) instead of pulling it.      |
 
 Resources are named `<prefix>-accounts`, `<prefix>-media`, `<prefix>-backups`,
-`<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder`, `<prefix>-api` and
-`<prefix>-web`. The KV namespace is created by `cf deploy` on the first deploy.
+`<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder`, `<prefix>-api`, and
+`<prefix>-web`. Deployments create what is missing and never delete anything; deleting an
+instance is a manual operation.
 
-Worker secrets: `BOOTSTRAP_TOKEN` (creates the first account and authorizes internal endpoints),
-`MIGRATION_IMPORT_TOKEN`, and the R2 S3 credentials `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and
-`R2_SECRET_ACCESS_KEY` used to sign media URLs.
+The transcoder image is pulled from Docker Hub (`segarai/streamist-transcoder`), tagged with the
+content hash of its sources. If a fork changes the transcoder, no image matches and the
+deployment builds it from the Dockerfile, which needs Docker.
 
-## GitHub Actions
+## With GitHub Actions
 
-`.github/workflows/deploy.yml` runs the Test workflow and then deploys, on every push to `main` and
-on demand. Create a GitHub
-environment named `production` with:
+1. Fork `SegaraRai/streamist` (`gh repo fork SegaraRai/streamist --clone=false`) and ask them to
+   enable Actions in the fork's Actions tab, which GitHub disables for new forks. Pass
+   `--repo <owner>/streamist` to the `gh` commands below.
+2. Create the `production` environment
+   (`gh api --method PUT repos/<owner>/streamist/environments/production`) with variables `CLOUDFLARE_ACCOUNT_ID`,
+   `STREAMIST_HOSTNAME`, and any optional settings, and secrets `CLOUDFLARE_API_TOKEN`,
+   `STREAMIST_BOOTSTRAP_TOKEN`, `STREAMIST_R2_ACCESS_KEY_ID`, and
+   `STREAMIST_R2_SECRET_ACCESS_KEY` (`gh variable set --env production`,
+   `gh secret set --env production`).
+3. Set the repository variable `STREAMIST_DEPLOY` to `true` (`gh variable set STREAMIST_DEPLOY`).
+   Without it the workflows do nothing; the CLI, native app, and release jobs also stay off unless
+   `STREAMIST_DISTRIBUTION` is `true`, which only the upstream repository needs.
+4. Run the Deploy workflow (`gh workflow run deploy.yml`) and wait for it (`gh run watch`).
 
-- variables `CLOUDFLARE_ACCOUNT_ID`, `STREAMIST_HOSTNAME` and any optional settings above;
-- secrets `CLOUDFLARE_API_TOKEN`, `STREAMIST_BOOTSTRAP_TOKEN`, `STREAMIST_MIGRATION_IMPORT_TOKEN`,
-  `STREAMIST_R2_ACCESS_KEY_ID` and `STREAMIST_R2_SECRET_ACCESS_KEY`.
+### Cloudflare API token
 
-The API token needs Workers Scripts, Workers KV, D1, Workers R2 Storage, Queues, Workflows,
-Containers and Durable Objects edit permissions on the account, and Workers Routes and DNS edit
-permissions on the hostname's zone.
+`CLOUDFLARE_API_TOKEN` needs these permission groups (the names the API and
+`cf accounts tokens permission-groups list` use; the dashboard shows Write as Edit):
 
-The workflow runs `setup.ts`, deploys the API Worker with the transcoder Container, waits for the
-Container rollout, deploys the web Worker, smoke-tests the hostname, and only then marks media
-processing ready for the new API release.
+| Resource            | Permission groups                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| The account         | Workers Scripts Write, Workers KV Storage Write, D1 Write, Workers R2 Storage Write, Queues Write, Workers Containers Write |
+| The hostname's zone | Zone Read, Workers Routes Write, DNS Write                                                                                  |
+
+Durable Objects and Workflows have no permission groups of their own: Workers Scripts Write
+covers them. Workers R2 Storage Write creates the buckets and sets their CORS and lifecycle
+rules; the Worker's own media key is the separate bucket-scoped token from step 5.
 
 ## From a computer
 
-Requires Node.js, Docker (for the transcoder image) and `cf` signed in to the account
-(`vp exec cf auth login`, run in `deploy`).
+Clone the repository, run `vp install`, and write the settings to `deploy/.env`, which Git
+ignores. Keep that file: later deployments need the same secrets. Then run:
 
-```powershell
-$env:STREAMIST_HOSTNAME = "streamist.example.com"
-vp run @streamist/core#build
-vp run @streamist/deploy#setup
-cd apps/api; vp exec cf deploy --secrets-file $env:TEMP\streamist-api-secrets.json; cd ../..
-cd apps/web; vp exec cf deploy; cd ../..
+```sh
+vp run @streamist/deploy#deploy
 ```
 
-Keep the secrets file outside the repository and delete it afterwards. Then mark media processing ready as the workflow
-does, by posting `{"releaseId":"local","state":"ready"}` to `/internal/deployment/readiness`
-with the bootstrap token.
+The deployment ends by printing the owner setup link while the instance has no owner.
+
+## Updating
+
+Streamist updates by deploying a newer revision of this repository. In a fork, sync it with
+upstream (`gh repo sync <owner>/streamist`, or Sync fork on GitHub); the push to `main` deploys.
+From a computer, pull and deploy again. Each deployment applies database migrations, and
+library data is migrated by the instance itself, so no manual migration step exists.
+
+## Invitations
+
+The owner invites others in Settings, which creates a single-use link valid for seven days. The
+owner may fix the invitee's username or leave it to them.

@@ -1,0 +1,47 @@
+<script lang="ts">
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import type { Snippet } from "svelte";
+
+  import Wordmark from "#lib/ui/Wordmark.svelte";
+
+  let { children }: { children: Snippet } = $props();
+</script>
+
+<main {...style("grid min-h-svh grid-cols-[1.15fr_0.85fr] max-shell:grid-cols-1")}>
+  <section
+    {...style(
+      "relative flex overflow-hidden p-login-hero flex-col justify-between text-white bg-login-canvas max-shell:hidden",
+    )}
+  >
+    <div
+      aria-hidden="true"
+      {...style("absolute inset-x-0 top-[24%] flex h-48 items-center -rotate-12 login-bar-track")}
+    >
+      {#each Array.from({ length: 64 }) as _, i}
+        <span
+          {...style("h-(--height) flex-1 bg-login-bar", {
+            "--height": `${12 + 86 * Math.abs(Math.sin(i * 0.36) * Math.cos(i * 0.15))}%`,
+          })}
+        ></span>
+      {/each}
+    </div>
+    <div {...style("z-1 flex items-center gap-2.5 text-xl font-bold")}>
+      <Wordmark />
+    </div>
+    <div {...style("z-1 max-w-2xl")}>
+      <span {...style("section-eyebrow")}>
+        {$t`Your music. Still yours.`}
+      </span>
+      <h1 {...style("text-[clamp(3rem,6vw,6.5rem)]/[0.95] font-semibold tracking-[-0.055em]")}>
+        {$t`A quiet home for everything you listen to.`}
+      </h1>
+      <p {...style("mt-6 max-w-xl text-lg text-white/70 leading-relaxed")}>
+        {$t`Private, lossless, and available wherever you happen to be.`}
+      </p>
+    </div>
+  </section>
+  <section {...style("grid p-8 place-items-center bg-canvas")}>
+    {@render children()}
+  </section>
+</main>
