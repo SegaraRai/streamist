@@ -18,10 +18,9 @@ distribution jobs:
 | `STREAMIST_DEPLOY=true`       | Deploying the instance from the `production` environment                    |
 | `STREAMIST_DISTRIBUTION=true` | Native app tests, the transcoder image, client builds, versioning, releases |
 
-Upstream sets both. Publishing the transcoder image needs the repository variable
-`DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` with push access to
-`segarai/streamist-transcoder`. The image is tagged with the transcoder's content hash and
-pushed once per hash.
+Upstream sets both. The transcoder image is tagged with the transcoder's content hash and
+pushed once per hash to `segarai/streamist-transcoder`, which must stay public so that
+Cloudflare can pull it.
 
 Workflow logs of a public fork are public, so CI never prints the owner setup link; the agent or
 person who deployed issues it with `vp run @streamist/deploy#setup-link`.
@@ -83,6 +82,10 @@ The `release` environment holds the Android signing key (`STREAMIST_ANDROID_KEYS
 it up in a password manager as well. Rotating it requires publishing both fingerprints in
 `STREAMIST_ANDROID_CERT_SHA256` during the transition; never replace the key of an installed
 package without an uninstall boundary.
+
+The Deploy workflow publishes the transcoder image from the `docker-release` environment, with
+variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` (a Docker Hub access token with
+Read & Write on the repository). Limit its deployment branches to `main`.
 
 The Release workflow publishes from the `npm-release` environment with provenance. Until the
 `@streamist` packages exist on npm it needs an `NPM_TOKEN` there; afterwards configure trusted

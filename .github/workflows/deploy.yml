@@ -28,6 +28,7 @@ jobs:
     needs: test
     if: vars.STREAMIST_DISTRIBUTION == 'true'
     runs-on: ubuntu-latest
+    environment: docker-release
     steps:
       - uses: actions/checkout@v7.0.1
       - id: hashes
