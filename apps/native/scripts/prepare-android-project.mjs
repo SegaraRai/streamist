@@ -1,0 +1,248 @@
+import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const appRoot = dirname(dirname(fileURLToPath(import.meta.url)));
+const androidRoot = join(appRoot, "src-tauri", "gen", "android");
+
+const appIcon = await readFile(join(appRoot, "src-tauri", "icons", "icon.png"));
+if (appIcon.length < 25 || appIcon[24] !== 8) {
+  throw new Error("Android requires the bundled PNG icon to use 8-bit channels");
+}
+
+const androidIconRoot = join(appRoot, "src-tauri", "icons", "android");
+const androidResourcesRoot = join(androidRoot, "app", "src", "main", "res");
+const androidIconDirectories = await readdir(androidIconRoot, { withFileTypes: true });
+for (const directory of androidIconDirectories) {
+  if (!directory.isDirectory()) {
+    throw new Error(`Unexpected file in the Android icon resource root: ${directory.name}`);
+  }
+  await cp(join(androidIconRoot, directory.name), join(androidResourcesRoot, directory.name), {
+    recursive: true,
+    force: true,
+  });
+}
+
+// Remove files written by the former build-type-based environment workaround. Tauri's merged
+// profile config now owns the identifier, display name, and deep-link manifest.
+await Promise.all(
+  [
+    join(androidRoot, "app", "src", "debug", "AndroidManifest.xml"),
+    join(androidRoot, "app", "src", "debug", "res", "values", "strings.xml"),
+    join(androidRoot, "app", "streamist.debug.gradle.kts"),
+  ].map((path) => rm(path, { force: true })),
+);
+
+function escapeGradleProperty(value) {
+  return value.replaceAll("\\", "\\\\").replaceAll("\n", "\\n");
+}
+
+const rootBuildFile = join(androidRoot, "build.gradle.kts");
+const rootBuild = await readFile(rootBuildFile, "utf8");
+const compatibleRootBuild = rootBuild.replace(
+  /org\.jetbrains\.kotlin:kotlin-gradle-plugin:[^"]+/,
+  "org.jetbrains.kotlin:kotlin-gradle-plugin:2.1.20",
+);
+
+if (compatibleRootBuild === rootBuild && !rootBuild.includes("kotlin-gradle-plugin:2.1.20")) {
+  throw new Error("Could not locate the generated Kotlin Gradle plugin version");
+}
+
+await writeFile(rootBuildFile, compatibleRootBuild);
+
+const buildSrcRoot = join(androidRoot, "buildSrc", "src", "main");
+const buildSrcFiles = await readdir(buildSrcRoot, { recursive: true });
+const buildTaskRelative = buildSrcFiles.find((path) => path.endsWith("BuildTask.kt"));
+
+if (!buildTaskRelative) {
+  throw new Error("Could not locate the generated Tauri BuildTask.kt");
+}
+
+const buildTaskFile = join(buildSrcRoot, buildTaskRelative);
+const buildTask = await readFile(buildTaskFile, "utf8");
+const compatibleBuildTask = buildTask
+  .replace(/val executable = """[^\r\n]+""";/, 'val executable = """vp""";')
+  .replace(
+    /val args = listOf\([^\r\n]+\);/,
+    'val args = listOf("exec", "tauri", "android", "android-studio-script");',
+  );
+
+if (!compatibleBuildTask.includes('val executable = """vp""";')) {
+  throw new Error("Could not configure the generated Tauri executable");
+}
+
+await writeFile(buildTaskFile, compatibleBuildTask);
+
+const appJavaRoot = join(androidRoot, "app", "src", "main", "java");
+const appJavaFiles = await readdir(appJavaRoot, { recursive: true });
+const mainActivityRelative = appJavaFiles.find((path) => path.endsWith("MainActivity.kt"));
+
+if (!mainActivityRelative) {
+  throw new Error("Could not locate the generated Android MainActivity.kt");
+}
+
+const keyringPackageRoot = join(appJavaRoot, "io", "crates", "keyring");
+await mkdir(keyringPackageRoot, { recursive: true });
+await writeFile(
+  join(keyringPackageRoot, "Keyring.kt"),
+  `package io.crates.keyring
+
+import android.content.Context
+
+class Keyring {
+  companion object {
+    init {
+      System.loadLibrary("streamist_native_lib")
+    }
+
+    external fun initializeNdkContext(context: Context)
+  }
+}
+`,
+);
+
+const mainActivityFile = join(appJavaRoot, mainActivityRelative);
+let mainActivity = await readFile(mainActivityFile, "utf8");
+mainActivity = mainActivity.replace("\n    Keyring.initializeTlsVerifier(applicationContext)", "");
+if (!mainActivity.includes("import io.crates.keyring.Keyring")) {
+  mainActivity = mainActivity.replace(
+    "import androidx.activity.enableEdgeToEdge",
+    "import androidx.activity.enableEdgeToEdge\nimport io.crates.keyring.Keyring",
+  );
+}
+if (!mainActivity.includes("Keyring.initializeNdkContext(applicationContext)")) {
+  mainActivity = mainActivity.replace(
+    "    enableEdgeToEdge()",
+    "    Keyring.initializeNdkContext(applicationContext)\n    enableEdgeToEdge()",
+  );
+}
+if (!mainActivity.includes("import androidx.core.view.ViewCompat")) {
+  mainActivity = mainActivity.replace(
+    "import androidx.activity.enableEdgeToEdge",
+    `import androidx.activity.enableEdgeToEdge
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat`,
+  );
+}
+if (!mainActivity.includes("WindowInsetsCompat.Type.displayCutout()")) {
+  mainActivity = mainActivity.replace(
+    "    super.onCreate(savedInstanceState)",
+    `    super.onCreate(savedInstanceState)
+    window.decorView.setBackgroundColor(android.graphics.Color.rgb(8, 11, 16))
+    val content = findViewById<android.view.View>(android.R.id.content)
+    ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
+      val safeArea = windowInsets.getInsets(
+        WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+      )
+      view.setPadding(safeArea.left, safeArea.top, safeArea.right, safeArea.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
+    ViewCompat.requestApplyInsets(content)`,
+  );
+}
+if (
+  !mainActivity.includes("import io.crates.keyring.Keyring") ||
+  !mainActivity.includes("Keyring.initializeNdkContext(applicationContext)") ||
+  !mainActivity.includes("WindowInsetsCompat.Type.displayCutout()") ||
+  !mainActivity.includes("WindowInsetsCompat.CONSUMED") ||
+  !mainActivity.includes("android.graphics.Color.rgb(8, 11, 16)")
+) {
+  throw new Error("Could not initialize Android keyring and safe-area handling");
+}
+await writeFile(mainActivityFile, mainActivity);
+
+const nativeProfile = process.env.STREAMIST_NATIVE_PROFILE;
+if (!nativeProfile) {
+  throw new Error("Use scripts/native-profile.mjs to select an Android profile before preparing");
+}
+
+// Only the production package is signed for release, with the key from the release environment.
+const signing = {
+  storeFile: process.env.STREAMIST_ANDROID_KEYSTORE_PATH,
+  storePassword: process.env.STREAMIST_ANDROID_KEYSTORE_PASSWORD,
+  keyAlias: process.env.STREAMIST_ANDROID_KEY_ALIAS,
+  keyPassword: process.env.STREAMIST_ANDROID_KEY_PASSWORD,
+};
+const signingValues = Object.values(signing).filter(Boolean);
+
+if (nativeProfile !== "production" && signingValues.length > 0) {
+  throw new Error(`The ${nativeProfile} profile cannot use the release Android signing key`);
+}
+
+if (signingValues.length > 0 && signingValues.length !== 4) {
+  throw new Error("Android signing configuration is incomplete");
+}
+if (process.env.STREAMIST_REQUIRE_ANDROID_SIGNING === "true" && signingValues.length !== 4) {
+  throw new Error("Android release signing is required but not configured");
+}
+
+const appBuildFile = join(androidRoot, "app", "build.gradle.kts");
+let appBuild = await readFile(appBuildFile, "utf8");
+appBuild = appBuild.replace('\napply(from = "streamist.tls.gradle.kts")\n', "\n");
+appBuild = appBuild.replace('\napply(from = "streamist.debug.gradle.kts")\n', "\n");
+if (signingValues.length === 4) {
+  signing.storeFile = resolve(appRoot, signing.storeFile);
+  const generatedSigningProperties = Object.entries(signing)
+    .map(([name, value]) => `${name}=${escapeGradleProperty(value)}`)
+    .join("\n");
+  await writeFile(
+    join(androidRoot, "app", "streamist-signing.properties"),
+    `${generatedSigningProperties}\n`,
+  );
+
+  if (!appBuild.includes("val streamistSigningProperties")) {
+    appBuild = appBuild.replace(
+      "\nandroid {",
+      `
+val streamistSigningProperties = Properties().apply {
+    file("streamist-signing.properties").inputStream().use { load(it) }
+}
+
+android {`,
+    );
+    appBuild = appBuild.replace(
+      "    buildTypes {",
+      `    signingConfigs {
+        create("streamistRelease") {
+            storeFile = file(streamistSigningProperties.getProperty("storeFile"))
+            storePassword = streamistSigningProperties.getProperty("storePassword")
+            keyAlias = streamistSigningProperties.getProperty("keyAlias")
+            keyPassword = streamistSigningProperties.getProperty("keyPassword")
+        }
+    }
+    buildTypes {`,
+    );
+    appBuild = appBuild.replace(
+      '        getByName("release") {',
+      `        getByName("release") {
+            signingConfig = signingConfigs.getByName("streamistRelease")`,
+    );
+  }
+  if (!appBuild.includes('signingConfig = signingConfigs.getByName("streamistRelease")')) {
+    throw new Error("Could not configure Android release signing");
+  }
+}
+await writeFile(appBuildFile, appBuild);
+
+const gradlePropertiesFile = join(androidRoot, "gradle.properties");
+let gradleProperties = "";
+
+try {
+  gradleProperties = await readFile(gradlePropertiesFile, "utf8");
+} catch (error) {
+  if (error.code !== "ENOENT") {
+    throw error;
+  }
+}
+
+if (!/^kotlin\.incremental=false$/m.test(gradleProperties)) {
+  const separator = gradleProperties.length > 0 && !gradleProperties.endsWith("\n") ? "\n" : "";
+  gradleProperties += `${separator}kotlin.incremental=false\n`;
+  await writeFile(gradlePropertiesFile, gradleProperties);
+}
+
+console.info(
+  `Prepared the generated Android project for Vite+, Kotlin 2.1, and ${
+    signingValues.length === 4 ? "signed releases" : "debug builds"
+  }.`,
+);

@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Streamist Debug",
+  "mainBinaryName": "streamist-debug",
+  "version": "0.1.0",
+  "identifier": "app.streamist.player.debug",
+  "build": {
+    "beforeDevCommand": "vp run --filter @streamist/web build:native",
+    "beforeBuildCommand": "vp run --filter @streamist/web build:native"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Streamist Debug",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 760,
+        "minHeight": 560,
+        "visible": false,
+        "label": "main",
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all"
+  },
+  "plugins": {
+    "streamist": {
+      "channel": "debug",
+      "oauthClientId": {
+        "windows": "streamist-windows",
+        "android": "streamist-android-debug"
+      },
+      "androidRedirectUri": "app.streamist.player.debug:/oauth/callback"
+    },
+    "deep-link": {
+      "mobile": [
+        {
+          "scheme": ["app.streamist.player.debug"]
+        }
+      ]
+    }
+  }
+}

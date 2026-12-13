@@ -1,0 +1,97 @@
+packages:
+  - apps/*
+  - deploy
+  - packages/*
+  - packages/cli-native/*
+  - tools/*
+
+catalogMode: prefer
+
+catalog:
+  "@cloudflare/containers": ^0.3.7
+  "@cloudflare/vite-plugin": ^2.0.3
+  "@cloudflare/workers-types": ^5.20261210.1
+  "@commander-js/extra-typings": ^15.1.0
+  "@fontsource-variable/inter": ^5.3.2
+  "@fontsource-variable/noto-sans": ^5.3.1
+  "@iconify-json/lucide": ^1.2.166
+  "@lingui/cli": ^6.13.0
+  "@lingui/core": ^6.13.0
+  "@modelcontextprotocol/sdk": ^1.32.2
+  "@napi-rs/keyring": ^2.1.2
+  "@simplewebauthn/browser": ^14.2.0
+  "@simplewebauthn/server": ^14.2.0
+  "@stillwind/cli": ^0.15.1
+  "@stillwind/integration": ^0.15.1
+  "@stillwind/plugin-iconify": ^0.15.1
+  "@sveltejs/adapter-cloudflare": ^10.0.0
+  "@sveltejs/adapter-static": ^4.0.1
+  "@sveltejs/kit": ^3.5.2
+  "@sveltejs/vite-plugin-svelte": ^7.3.3
+  "@tauri-apps/api": ^2.13.0
+  "@tauri-apps/cli": ^2.13.0
+  "@types/node": ^26.6.12
+  aws4fetch: ^1.0.20
+  cf: ^1.1.0
+  commander: ^15.1.0
+  dexie: ^4.4.7
+  drizzle-kit: ^0.31.11
+  drizzle-orm: ^0.45.4
+  fast-check: ^4.11.0
+  fetchlet: ^0.1.1
+  fraci: ^0.19.0
+  hash-wasm: ^4.13.0
+  hono: ^5.0.2
+  lingui-for-svelte: ^0.7.3
+  picocolors: ^1.1.1
+  stillwind: ^0.15.1
+  svelte: ^5.60.2
+  svelte-check: ^4.8.0
+  svelte2tsx: ^0.7.65
+  tsx: ^4.23.15
+  typescript: ^6.0.3
+  ulid: ^3.0.2
+  unplugin-lingui-macro: ^0.5.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: ^1.10.0
+  vitest: ^5.1.2
+  wrangler: ^4.173.1
+  zod: ^4.6.7
+
+overrides:
+  vite@*: "catalog:"
+  vitest@*: "catalog:"
+
+# One version covers the server, the native apps and the CLI; see docs/OPERATIONS.md.
+# tools/release/src/version.ts keeps the fixed group in step with the workspace.
+versioning:
+  maxBump: minor
+  changelog:
+    storage: repository
+  fixed:
+    - - "@streamist/api"
+      - "@streamist/cli"
+      - "@streamist/cli-darwin-arm64"
+      - "@streamist/cli-linux-arm64"
+      - "@streamist/cli-linux-x64"
+      - "@streamist/cli-win32-x64"
+      - "@streamist/native"
+      - "@streamist/web"
+
+allowBuilds:
+  core-js-pure: false
+  esbuild: true
+  msgpackr-extract: false
+  sharp: true
+  workerd: true
+
+minimumReleaseAgeExclude:
+  - "@iconify-json/lucide"
+  - "@cloudflare/workers-types@5.20260730.1 || 5.20261210.1"
+  - "@sveltejs/kit@2.70.2"
+  - miniflare@5.20260730.0-alpha
+  - wrangler@4.118.0
+  - "@fontsource-variable/inter@5.3.2"
+  - "@sveltejs/load-config@0.2.4"
+  - hono@5.0.2
+  - svelte-check@4.8.0

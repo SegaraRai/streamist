@@ -1,0 +1,47 @@
+[package]
+name = "streamist-media"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+fast_image_resize = "6.2.0"
+image = { version = "0.25.10", default-features = false, features = [
+  "bmp",
+  "gif",
+  "ico",
+  "jpeg",
+  "png",
+  "pnm",
+  "qoi",
+  "tga",
+  "tiff",
+  "webp",
+] }
+bytemuck = "1.25.2"
+lcms2 = "6.1.1"
+jxl-oxide = { version = "0.12.6", default-features = false, features = ["image", "lcms2"] }
+streamist-tta = { path = "../tta" }
+streamist-tak = { path = "../tak" }
+streamist-media-sys = { path = "../media-sys" }
+ape-decoder = "0.3.2"
+symphonia-metadata = "0.6.1"
+symphonia = { version = "0.6.1", default-features = false, features = [
+  "opt-simd",
+  "all-meta",
+  "aac",
+  "alac",
+  "flac",
+  "mp3",
+  "pcm",
+  "vorbis",
+  "aiff",
+  "caf",
+  "isomp4",
+  "mkv",
+  "ogg",
+  "wav",
+] }
+
+serde = { version = "1.0.229", features = ["derive"] }

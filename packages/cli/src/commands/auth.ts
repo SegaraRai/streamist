@@ -1,0 +1,138 @@
+import type { Command } from "@commander-js/extra-typings";
+import pc from "picocolors";
+import { z } from "zod";
+
+import {
+  accountName,
+  credential,
+  readAccounts,
+  saveAccounts,
+  selected,
+  serverOrigin,
+  type Account,
+} from "../accounts.ts";
+import { contextOf } from "../context.ts";
+import { browserSession } from "../oauth.ts";
+
+async function revoke(entry: Account) {
+  const store = await credential(entry);
+  const refresh = await store.getPassword();
+  if (!refresh) {
+    return;
+  }
+  try {
+    const res = await fetch(new URL("/oauth/revoke", serverOrigin(entry.origin)), {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+      body: new URLSearchParams({
+        client_id: "streamist-cli",
+        token: refresh,
+        token_type_hint: "refresh_token",
+      }),
+    });
+    if (!res.ok) {
+      throw new Error();
+    }
+  } catch {
+    console.error("Could not revoke the session on the server.");
+  }
+  await store.deleteCredential();
+}
+
+export function registerAuth(program: Command) {
+  program
+    .command("login")
+    .description("Sign in to a server in the browser and save it as a named account")
+    .argument("<url>", "Server URL")
+    .action(async (input, _options, command) => {
+      const ctx = contextOf(command);
+      const data = await readAccounts();
+      const server = serverOrigin(input);
+      const key = ctx.account ?? "default";
+      const previous = data.accounts.find((a) => a.name === key);
+      if (previous && previous.origin !== server.origin) {
+        throw new Error("Remove this account or choose a different name for this server.");
+      }
+      const pair = await browserSession(server, fetch).authorize();
+      const response = await fetch(new URL("/api/session", server), {
+        redirect: "error",
+        headers: { authorization: "Bearer " + pair.access_token },
+      });
+      if (!response.ok) {
+        throw new Error("Could not read account identity");
+      }
+      const { id: userId, displayName } = z
+        .object({
+          ok: z.literal(true),
+          data: z.object({ user: z.object({ id: z.uuid(), displayName: z.string() }) }),
+        })
+        .parse(await response.json()).data.user;
+      if (previous && previous.userId !== userId) {
+        throw new Error("This name belongs to a different user. Choose another --account name.");
+      }
+      const entry = { name: key, origin: server.origin, userId, displayName };
+      await (await credential(entry)).setPassword(pair.refresh_token);
+      data.accounts = [...data.accounts.filter((a) => a.name !== key), entry];
+      await saveAccounts(data);
+      ctx.out.data(entry, () => ctx.out.success(`${key}: ${displayName} on ${server.origin}`));
+    });
+
+  program
+    .command("logout")
+    .description("Revoke the stored session; the account stays registered")
+    .action(async (_options, command) => {
+      const ctx = contextOf(command);
+      await revoke(selected(await readAccounts(), ctx.account));
+      ctx.out.success("Signed out");
+    });
+
+  const account = program.command("account").description("Manage saved accounts");
+  account
+    .command("list")
+    .alias("ls")
+    .description("List saved accounts; * marks the selected one")
+    .action(async (_options, command) => {
+      const ctx = contextOf(command);
+      const data = await readAccounts();
+      const current = data.selected ?? "default";
+      ctx.out.data(
+        data.accounts.map((entry) => ({ ...entry, selected: entry.name === current })),
+        () =>
+          ctx.out.table(
+            data.accounts,
+            [
+              { header: "", value: (e) => (e.name === current ? pc.green("*") : " ") },
+              { header: "NAME", value: (e) => e.name },
+              { header: "USER", value: (e) => e.displayName },
+              { header: "SERVER", value: (e) => e.origin },
+            ],
+            "No accounts. Run streamist login URL.",
+          ),
+      );
+    });
+  account
+    .command("use")
+    .description("Select the account used by default")
+    .argument("<name>")
+    .action(async (name) => {
+      const data = await readAccounts();
+      data.selected = selected(data, accountName.parse(name)).name;
+      await saveAccounts(data);
+    });
+  account
+    .command("remove")
+    .alias("rm")
+    .description("Sign out and forget an account")
+    .argument("<name>")
+    .action(async (name) => {
+      const data = await readAccounts();
+      const entry = selected(data, accountName.parse(name));
+      await revoke(entry);
+      data.accounts = data.accounts.filter((a) => a !== entry);
+      if (data.selected === entry.name) {
+        delete data.selected;
+      }
+      await saveAccounts(data);
+    });
+}

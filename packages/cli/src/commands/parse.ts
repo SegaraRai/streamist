@@ -1,0 +1,62 @@
+import { InvalidArgumentError } from "@commander-js/extra-typings";
+
+export function positiveInt(value: string): number {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < 1) {
+    throw new InvalidArgumentError("Expected a positive integer.");
+  }
+  return number;
+}
+
+export function nonNegativeInt(value: string): number {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < 0) {
+    throw new InvalidArgumentError("Expected a non-negative integer.");
+  }
+  return number;
+}
+
+/**
+ * Collects repeated `--set` options: `key=text` sets a string, `key:=json` a typed value
+ * (numbers, null, arrays, objects).
+ */
+export function collectSet(value: string, previous: Record<string, unknown> = {}) {
+  const typed = /^([A-Za-z][A-Za-z0-9]*):=(.*)$/su.exec(value);
+  const text = /^([A-Za-z][A-Za-z0-9]*)=(.*)$/su.exec(value);
+  if (typed) {
+    try {
+      return { ...previous, [typed[1]!]: JSON.parse(typed[2]!) as unknown };
+    } catch {
+      throw new InvalidArgumentError(`Invalid JSON for ${typed[1]!}.`);
+    }
+  }
+  if (text) {
+    return { ...previous, [text[1]!]: text[2]! };
+  }
+  throw new InvalidArgumentError("Expected key=text or key:=json.");
+}
+
+export function parseJsonObject(value: string): Record<string, unknown> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new InvalidArgumentError("Expected a JSON object.");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new InvalidArgumentError("Expected a JSON object.");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/** Merges `--patch JSON` with `--set` pairs; `--set` wins. */
+export function buildPatch(options: {
+  patch?: Record<string, unknown>;
+  set?: Record<string, unknown>;
+}) {
+  const patch = { ...options.patch, ...options.set };
+  if (Object.keys(patch).length === 0) {
+    throw new InvalidArgumentError("Give --set key=value or --patch JSON.");
+  }
+  return patch;
+}

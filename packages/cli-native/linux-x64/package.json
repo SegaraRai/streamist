@@ -1,0 +1,24 @@
+{
+  "name": "@streamist/cli-linux-x64",
+  "version": "0.1.0",
+  "description": "Streamist transcoder for linux-x64",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SegaraRai/streamist.git",
+    "directory": "packages/cli-native/linux-x64"
+  },
+  "files": [
+    "streamist-transcoder",
+    "README.md"
+  ],
+  "os": [
+    "linux"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

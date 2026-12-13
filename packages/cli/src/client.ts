@@ -1,0 +1,110 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import {
+  ArtistMergePreviewSchema,
+  CreateMediaLinksResponseSchema,
+  GetJobResponseSchema,
+  LibraryCommandEnvelopeSchema,
+  LibraryCommandReceiptSchema,
+  LibrarySnapshotResponseSchema,
+  ListJobsResponseSchema,
+  RevisionSchema,
+  UserIdSchema,
+  type LibraryCommand,
+  type MediaLink,
+  type PublicLibraryEntity,
+} from "@streamist/core";
+import { z } from "zod";
+
+import type { Api } from "./upload.ts";
+
+function data<T>(result: { ok: true; data: T } | { ok: false; error: { message?: string } }): T {
+  if (!result.ok) {
+    throw new Error(result.error.message ?? "Streamist rejected the request");
+  }
+  return result.data;
+}
+
+const SessionSchema = z.object({
+  ok: z.literal(true),
+  data: z.object({ user: z.object({ id: UserIdSchema }), revision: RevisionSchema }),
+});
+
+export type Snapshot = { revision: number; entities: PublicLibraryEntity[] };
+
+/** Typed wrapper over the HTTP API, mirroring what the MCP tools can do. */
+export class StreamistClient {
+  #snapshot: Promise<Snapshot> | undefined;
+
+  constructor(readonly api: Api) {}
+
+  /** The whole library, read once per command. */
+  snapshot(): Promise<Snapshot> {
+    this.#snapshot ??= this.api
+      .json("/api/library/snapshot")
+      .then((value) => data(LibrarySnapshotResponseSchema.parse(value)));
+    return this.#snapshot;
+  }
+
+  async entity<K extends PublicLibraryEntity["entityType"]>(kind: K, id: string) {
+    const { entities } = await this.snapshot();
+    const found = entities.find((e) => e.entityType === kind && e.id === id);
+    if (!found) {
+      throw new Error(`No ${kind} ${id}`);
+    }
+    return found as Extract<PublicLibraryEntity, { entityType: K }>;
+  }
+
+  async jobs(params: { cursor?: string; limit?: number }) {
+    const query = new URLSearchParams({ limit: String(params.limit ?? 30) });
+    if (params.cursor) {
+      query.set("cursor", params.cursor);
+    }
+    return data(ListJobsResponseSchema.parse(await this.api.json("/api/library/jobs?" + query)));
+  }
+
+  async job(jobId: string) {
+    return data(GetJobResponseSchema.parse(await this.api.json("/api/library/jobs/" + jobId)));
+  }
+
+  async mergePreview(sourceArtistId: string, targetArtistId: string) {
+    const params = new URLSearchParams({ sourceArtistId, targetArtistId });
+    return ArtistMergePreviewSchema.parse(
+      await this.api.json("/api/manage/library/artist-merge-preview?" + params),
+    );
+  }
+
+  async mediaLinks(paths: readonly string[]): Promise<MediaLink[]> {
+    const links: MediaLink[] = [];
+    for (let start = 0; start < paths.length; start += 100) {
+      const result = CreateMediaLinksResponseSchema.parse(
+        await this.api.json("/api/media/links", {
+          body: { paths: paths.slice(start, start + 100) },
+        }),
+      );
+      links.push(...data(result).links);
+    }
+    return links;
+  }
+
+  /**
+   * Applies one library command. Without baseRevision the current revision is used, so the
+   * command only fails on a conflict with edits made while it was in flight.
+   */
+  async apply(command: LibraryCommand, baseRevision?: number) {
+    const session = SessionSchema.parse(await this.api.json("/api/session")).data;
+    if (baseRevision !== undefined && session.revision !== baseRevision) {
+      return { outcome: "conflict" as const, revision: session.revision };
+    }
+    const envelope = LibraryCommandEnvelopeSchema.parse({
+      commandId: randomUUIDv7(),
+      userId: session.user.id,
+      baseRevision: baseRevision ?? session.revision,
+      createdAt: new Date().toISOString(),
+      command,
+    });
+    return z
+      .object({ ok: z.literal(true), data: LibraryCommandReceiptSchema })
+      .parse(await this.api.json("/api/manage/library/commands", { body: envelope })).data;
+  }
+}

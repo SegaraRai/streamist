@@ -1,0 +1,560 @@
+//! Executor tests against a local HTTP server, with inputs generated in memory.
+
+use std::{collections::HashMap, io::Cursor, sync::Arc};
+
+use axum::{
+    Router,
+    body::Bytes,
+    extract::{Path as UrlPath, State},
+    http::{HeaderMap, StatusCode},
+    routing::{get, put},
+};
+use url::Url;
+
+use super::*;
+use crate::contract::{CueTrack, ImageOutput, InputObject};
+
+/// An uploaded body and its content type, by object id.
+type Uploads = HashMap<String, (String, Vec<u8>)>;
+
+#[derive(Clone, Default)]
+struct Storage {
+    input: Arc<std::sync::Mutex<Vec<u8>>>,
+    uploads: Arc<std::sync::Mutex<Uploads>>,
+}
+
+impl Storage {
+    fn upload(&self, id: &str) -> (String, Vec<u8>) {
+        self.uploads.lock().unwrap()[id].clone()
+    }
+
+    fn count(&self) -> usize {
+        self.uploads.lock().unwrap().len()
+    }
+}
+
+async fn serve_input(State(storage): State<Storage>) -> Bytes {
+    Bytes::from(storage.input.lock().unwrap().clone())
+}
+
+async fn accept_output(
+    State(storage): State<Storage>,
+    UrlPath(id): UrlPath<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> StatusCode {
+    assert!(!body.is_empty());
+    let content_type = headers
+        .get("content-type")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    storage
+        .uploads
+        .lock()
+        .unwrap()
+        .insert(id, (content_type, body.to_vec()));
+    StatusCode::OK
+}
+
+struct Server {
+    address: std::net::SocketAddr,
+    storage: Storage,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Server {
+    async fn start(input: Vec<u8>) -> Self {
+        let storage = Storage::default();
+        *storage.input.lock().unwrap() = input;
+        let app = Router::new()
+            .route("/input", get(serve_input))
+            .route("/output/{id}", put(accept_output))
+            .with_state(storage.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        Self {
+            address,
+            storage,
+            task,
+        }
+    }
+
+    fn output(&self, id: &str) -> OutputObject {
+        OutputObject {
+            url: Url::parse(&format!("http://{}/output/{id}", self.address)).unwrap(),
+            content_type: None,
+        }
+    }
+
+    fn request(&self, job_id: &str, operation: Operation) -> JobRequest {
+        JobRequest {
+            job_id: job_id.into(),
+            input: InputObject {
+                url: Url::parse(&format!("http://{}/input", self.address)).unwrap(),
+                expected_size_bytes: None,
+                expected_sha256: None,
+            },
+            operation,
+            callback_url: None,
+        }
+    }
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+fn config() -> Config {
+    Config {
+        release_id: "test".to_owned(),
+        bind_addr: "127.0.0.1:8080".parse().unwrap(),
+        concurrency: 1,
+        max_input_bytes: 64 * 1024 * 1024,
+        max_output_bytes: 64 * 1024 * 1024,
+        max_duration: std::time::Duration::from_secs(60),
+        max_idempotency_entries: 10,
+        allow_http_localhost: true,
+        audio_workers: None,
+        max_audio_duration: None,
+    }
+}
+
+/// A 16-bit stereo WAV of a 440 Hz tone.
+fn sine_wav(seconds: f64, sample_rate: u32) -> Vec<u8> {
+    let frames = (seconds * f64::from(sample_rate)) as u32;
+    let data_bytes = frames * 4;
+    let mut wav = Vec::with_capacity(44 + data_bytes as usize);
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data_bytes).to_le_bytes());
+    wav.extend_from_slice(b"WAVEfmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
+    wav.extend_from_slice(&(sample_rate * 4).to_le_bytes());
+    wav.extend_from_slice(&4u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&data_bytes.to_le_bytes());
+    for frame in 0..frames {
+        let phase = f64::from(frame) * 440.0 * std::f64::consts::TAU / f64::from(sample_rate);
+        let sample = ((phase.sin() * 0.5) * f64::from(i16::MAX)) as i16;
+        wav.extend_from_slice(&sample.to_le_bytes());
+        wav.extend_from_slice(&sample.to_le_bytes());
+    }
+    wav
+}
+
+fn audio_output(name: &str, bitrate_kbps: u16, output: OutputObject) -> BatchOutput {
+    BatchOutput::Audio {
+        name: name.into(),
+        codec: AudioCodec::Opus,
+        bitrate_kbps,
+        start_frame: None,
+        end_frame: None,
+        time_base: 75,
+        prepend_silence_frames: 0,
+        append_silence_frames: 0,
+        output,
+    }
+}
+
+fn contains(bytes: &[u8], needle: &[u8]) -> bool {
+    bytes.windows(needle.len()).any(|window| window == needle)
+}
+
+#[test]
+fn detects_special_audio_containers_with_and_without_leading_tags() {
+    use streamist_media::audio::Container;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("input");
+    for (magic, expected) in [
+        (b"wvpk", Container::WavPack),
+        (b"MAC ", Container::Ape),
+        (b"tBaK", Container::Tak),
+        (b"TTA1", Container::Tta),
+    ] {
+        for prefix in [b"".as_slice(), b"ID3\x03\0\0\0\0\0\x02xy"] {
+            std::fs::write(&path, [prefix, magic].concat()).unwrap();
+            assert_eq!(Container::detect(&path).unwrap(), expected);
+        }
+    }
+}
+
+#[tokio::test]
+async fn metadata_and_encoding_share_the_probed_wav() {
+    // ID3v2.3 with one TIT2 frame, followed by a quarter-second WAV.
+    let mut wav = b"ID3\x03\0\0\0\0\0\x10TIT2\0\0\0\x06\0\0\0Album".to_vec();
+    wav.extend(sine_wav(0.25, 48_000));
+    let server = Server::start(wav).await;
+    let executor = Executor::new(Config {
+        max_audio_duration: Some(std::time::Duration::from_secs(1)),
+        ..config()
+    })
+    .unwrap();
+    let request = server.request(
+        "tagged-wav",
+        Operation::Batch {
+            outputs: vec![audio_output("track", 128, server.output("track"))],
+        },
+    );
+    let result = executor.execute(request).await.unwrap();
+    assert_eq!(
+        result.source_metadata.unwrap().title.as_deref(),
+        Some("Album")
+    );
+    assert_eq!(result.outputs[0].duration_ms, Some(250));
+}
+
+#[tokio::test]
+async fn twelve_output_batch_downloads_input_once_and_replays_results() {
+    let server = Server::start(sine_wav(0.1, 44_100)).await;
+    let executor = Executor::new(config()).unwrap();
+    let outputs = (0..12)
+        .map(|index| {
+            audio_output(
+                &format!("output-{index}"),
+                96,
+                server.output(&index.to_string()),
+            )
+        })
+        .collect();
+    let request = server.request("batch-12-output", Operation::Batch { outputs });
+    let result = executor.execute(request.clone()).await.unwrap();
+    let replayed_after_response_loss = executor.execute(request).await.unwrap();
+
+    assert_eq!(result.outputs.len(), 12);
+    assert_eq!(replayed_after_response_loss.outputs.len(), 12);
+    assert_eq!(server.storage.count(), 12);
+    assert_eq!(executor.io_counts.downloads.load(Ordering::Relaxed), 1);
+    assert!(result.source_metadata.is_some());
+}
+
+#[tokio::test]
+async fn frame_ranges_add_directive_silence_to_every_bitrate() {
+    let server = Server::start(sine_wav(2.0, 44_100)).await;
+    let executor = Executor::new(config()).unwrap();
+    let ranged = |name: &str, bitrate_kbps, start, end, prepend, append| BatchOutput::Audio {
+        name: name.into(),
+        codec: AudioCodec::Opus,
+        bitrate_kbps,
+        start_frame: Some(start),
+        end_frame: end,
+        time_base: 75,
+        prepend_silence_frames: prepend,
+        append_silence_frames: append,
+        output: server.output(name),
+    };
+    let outputs = vec![
+        ranged("second-96", 96, 75, Some(150), 15, 30),
+        ranged("second-192", 192, 75, Some(150), 15, 30),
+        ranged("padded", 96, 0, Some(75), 75, 75),
+        ranged("tail", 96, 120, None, 0, 0),
+    ];
+    let result = executor
+        .execute(server.request("frame-ranges", Operation::Batch { outputs }))
+        .await
+        .unwrap();
+    let durations: Vec<u64> = result
+        .outputs
+        .iter()
+        .map(|output| output.duration_ms.unwrap())
+        .collect();
+    // 1 s of audio, 0.2 s before and 0.4 s after it.
+    assert!((1_590..=1_620).contains(&durations[0]), "{durations:?}");
+    assert_eq!(durations[0], durations[1]);
+    assert!((2_990..=3_010).contains(&durations[2]), "{durations:?}");
+    assert!((390..=410).contains(&durations[3]), "{durations:?}");
+}
+
+#[tokio::test]
+async fn opus_output_is_deterministic_unbranded_webm() {
+    let server = Server::start(sine_wav(1.0, 48_000)).await;
+    let executor = Executor::new(config()).unwrap();
+    for (job_id, id) in [("first", "a"), ("second", "b")] {
+        let result = executor
+            .execute(server.request(
+                job_id,
+                Operation::Audio {
+                    codec: AudioCodec::Opus,
+                    bitrate_kbps: 96,
+                    output: server.output(id),
+                },
+            ))
+            .await
+            .unwrap();
+        assert_eq!(result.outputs[0].content_type, "audio/webm; codecs=opus");
+        assert!((990..=1_010).contains(&result.outputs[0].duration_ms.unwrap()));
+    }
+    let (content_type, first) = server.storage.upload("a");
+    let (_, second) = server.storage.upload("b");
+    assert_eq!(content_type, "audio/webm; codecs=opus");
+    assert_eq!(
+        first, second,
+        "identical inputs must not acquire random UIDs or timestamps"
+    );
+    assert!(first.starts_with(&[0x1a, 0x45, 0xdf, 0xa3]));
+    assert!(contains(&first, b"webm"));
+    assert!(contains(&first, b"OpusHead"));
+    for brand in [&b"FFmpeg"[..], b"Lavf", b"Lavc"] {
+        assert!(!contains(&first, brand));
+    }
+}
+
+#[tokio::test]
+async fn cue_split_cuts_millisecond_ranges() {
+    let server = Server::start(sine_wav(1.0, 44_100)).await;
+    let executor = Executor::new(config()).unwrap();
+    let track = |index, start_ms, end_ms| CueTrack {
+        index,
+        start_ms,
+        end_ms,
+        output: server.output(&format!("track-{index}")),
+    };
+    let result = executor
+        .execute(server.request(
+            "cue-split",
+            Operation::CueSplit {
+                codec: AudioCodec::Opus,
+                bitrate_kbps: 96,
+                tracks: vec![track(1, 0, Some(400)), track(2, 400, None)],
+            },
+        ))
+        .await
+        .unwrap();
+    let names: Vec<_> = result
+        .outputs
+        .iter()
+        .map(|output| output.name.as_str())
+        .collect();
+    assert_eq!(names, ["track-1", "track-2"]);
+    assert!((395..=405).contains(&result.outputs[0].duration_ms.unwrap()));
+    assert!((595..=605).contains(&result.outputs[1].duration_ms.unwrap()));
+}
+
+#[tokio::test]
+async fn audio_length_limit_rejects_long_sources() {
+    let server = Server::start(sine_wav(2.0, 44_100)).await;
+    let executor = Executor::new(Config {
+        max_audio_duration: Some(std::time::Duration::from_secs(1)),
+        ..config()
+    })
+    .unwrap();
+    let error = executor
+        .execute(server.request(
+            "too-long",
+            Operation::Audio {
+                codec: AudioCodec::Opus,
+                bitrate_kbps: 96,
+                output: server.output("audio"),
+            },
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::Media(_)), "{error}");
+    assert_eq!(server.storage.count(), 0);
+}
+
+fn png(width: u32, height: u32) -> Vec<u8> {
+    let image = ::image::RgbaImage::from_fn(width, height, |x, _| {
+        if x < width / 2 {
+            ::image::Rgba([220, 40, 40, 255])
+        } else {
+            ::image::Rgba([40, 40, 220, 255])
+        }
+    });
+    let mut bytes = Cursor::new(Vec::new());
+    image
+        .write_to(&mut bytes, ::image::ImageFormat::Png)
+        .unwrap();
+    bytes.into_inner()
+}
+
+#[tokio::test]
+async fn renders_non_preset_image_width() {
+    let server = Server::start(png(1000, 500)).await;
+    let executor = Executor::new(config()).unwrap();
+    let result = executor
+        .execute(server.request(
+            "custom-width",
+            Operation::Image {
+                outputs: vec![ImageOutput {
+                    name: "custom".into(),
+                    width: 960,
+                    output: server.output("custom"),
+                }],
+                quality: 80,
+            },
+        ))
+        .await
+        .unwrap();
+    assert_eq!(result.outputs[0].width, Some(960));
+    assert_eq!(result.outputs[0].height, Some(480));
+}
+
+#[tokio::test]
+async fn image_batch_renders_avif_variants_and_discards_missing_artwork() {
+    let server = Server::start(png(600, 300)).await;
+    let executor = Executor::new(config()).unwrap();
+    let image = |name: &str, width, source, optional| BatchOutput::Image {
+        name: name.into(),
+        width,
+        quality: 80,
+        source,
+        optional,
+        output: server.output(name),
+    };
+    let outputs = vec![
+        image("w80", 80, ImageSource::Input, false),
+        image("art-80", 80, ImageSource::EmbeddedArtwork, true),
+        image("w1280", 1280, ImageSource::Input, false),
+        image("w480", 480, ImageSource::Input, false),
+    ];
+    let result = executor
+        .execute(server.request("images", Operation::Batch { outputs }))
+        .await
+        .unwrap();
+    let sizes: Vec<_> = result
+        .outputs
+        .iter()
+        .map(|output| {
+            (
+                output.name.as_str(),
+                output.width.unwrap(),
+                output.height.unwrap(),
+            )
+        })
+        .collect();
+    // Never enlarged; the request order is kept.
+    assert_eq!(
+        sizes,
+        [("w80", 80, 40), ("w1280", 600, 300), ("w480", 480, 240)]
+    );
+    assert_eq!(result.discarded_outputs, ["art-80"]);
+    for output in &result.outputs {
+        assert_eq!(output.content_type, "image/avif");
+        let palette = output.palette.as_ref().unwrap();
+        // Resampling blends a few edge pixels; the two halves still dominate.
+        let mut populations: Vec<f64> = palette.swatches.iter().map(|s| s.population).collect();
+        populations.sort_by(|a, b| b.total_cmp(a));
+        assert!(populations[1] > 0.4, "{populations:?}");
+        let (_, bytes) = server.storage.upload(&output.name);
+        assert_eq!(&bytes[4..12], b"ftypavif");
+    }
+}
+
+#[tokio::test]
+async fn image_operation_rejects_non_images() {
+    let server = Server::start(b"not an image at all".to_vec()).await;
+    let executor = Executor::new(config()).unwrap();
+    let error = executor
+        .execute(server.request(
+            "not-image",
+            Operation::Image {
+                outputs: vec![ImageOutput {
+                    name: "w80".into(),
+                    width: 80,
+                    output: server.output("w80"),
+                }],
+                quality: 80,
+            },
+        ))
+        .await
+        .unwrap_err();
+    assert!(matches!(error, AppError::Media(_)), "{error}");
+}
+
+fn output(path: &str) -> OutputObject {
+    OutputObject {
+        url: Url::parse(&format!("https://r2.example.test/{path}?signature=secret")).unwrap(),
+        content_type: None,
+    }
+}
+
+fn request(operation: Operation) -> JobRequest {
+    JobRequest {
+        job_id: "job_01HX".into(),
+        input: InputObject {
+            url: Url::parse("https://r2.example.test/input?signature=secret").unwrap(),
+            expected_size_bytes: None,
+            expected_sha256: None,
+        },
+        operation,
+        callback_url: None,
+    }
+}
+
+#[test]
+fn fingerprint_ignores_rotating_signatures_but_not_object_keys() {
+    let first = request(Operation::Batch {
+        outputs: vec![BatchOutput::Audio {
+            name: "audio".into(),
+            codec: AudioCodec::Opus,
+            bitrate_kbps: 96,
+            start_frame: None,
+            end_frame: None,
+            time_base: 75,
+            prepend_silence_frames: 0,
+            append_silence_frames: 0,
+            output: output("first.weba"),
+        }],
+    });
+    let mut resigned = first.clone();
+    resigned.input.url.set_query(Some("signature=replaced"));
+    {
+        let Operation::Batch { outputs } = &mut resigned.operation else {
+            unreachable!()
+        };
+        let BatchOutput::Audio { output, .. } = &mut outputs[0] else {
+            unreachable!()
+        };
+        output.url.set_query(Some("signature=replaced"));
+    }
+    assert_eq!(
+        fingerprint(&first).unwrap(),
+        fingerprint(&resigned).unwrap()
+    );
+
+    let Operation::Batch { outputs } = &mut resigned.operation else {
+        unreachable!()
+    };
+    let BatchOutput::Audio { output, .. } = &mut outputs[0] else {
+        unreachable!()
+    };
+    output.url.set_path("/second.weba");
+    assert_ne!(
+        fingerprint(&first).unwrap(),
+        fingerprint(&resigned).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn rejects_work_instead_of_building_an_unbounded_queue() {
+    let config = Config {
+        release_id: "test".to_owned(),
+        bind_addr: "127.0.0.1:8080".parse().unwrap(),
+        concurrency: 1,
+        max_input_bytes: 1024,
+        max_output_bytes: 1024,
+        max_duration: std::time::Duration::from_secs(1),
+        max_idempotency_entries: 10,
+        allow_http_localhost: false,
+        audio_workers: None,
+        max_audio_duration: None,
+    };
+    let executor = Executor::new(config).unwrap();
+    let _occupied = executor.permits.clone().acquire_owned().await.unwrap();
+    let job = request(Operation::Audio {
+        codec: AudioCodec::Opus,
+        bitrate_kbps: 96,
+        output: output("audio.weba"),
+    });
+    assert!(matches!(executor.execute(job).await, Err(AppError::Busy)));
+    assert!(executor.jobs.lock().await.is_empty());
+}

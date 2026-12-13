@@ -1,0 +1,81 @@
+# Architecture
+
+## Components
+
+- **API Worker** (`apps/api`): authentication, upload signing, routing, public API validation,
+  and the MCP endpoint. The HTTP API and `/mcp` share one authorization and library layer.
+- **D1**: the small account directory, credentials, OAuth grants, and user-to-Durable-Object
+  routing.
+- **Library Durable Object**: one SQLite-backed object per account holding library metadata,
+  sessions, monotonic sync events, mutations, jobs, artifacts, tombstones, and playback state.
+- **R2**: source files, generated media, images, migration manifests, and backups.
+- **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.
+  Reconciliation and deletion are explicit, idempotent commands, never implicit cleanup.
+- **Transcoder** (`crates/transcoder`): a Rust HTTP server in Cloudflare Containers that runs
+  the audio, tag, and image pipeline of `crates/media` in-process. Jobs read and write signed R2
+  URLs and never carry media in queue messages. The CLI runs the same binary for local
+  transcoding.
+- **Web app** (`apps/web`): one SvelteKit application, built for Workers (Web and PWA) and for
+  the fetchlet runtime inside the Tauri host. Pages read data through remote functions. The
+  client keeps a Dexie metadata cache, an opt-in Cache API media store, and an offline mutation
+  queue.
+- **Native apps** (`apps/native`): Windows and Android shells with native playback, OS media
+  sessions, system-browser OAuth, secure refresh-token storage, and app-private offline media.
+  The native build selects `src/platform/native` through the `native` import condition; only
+  login, the API proxy, secure storage, media transport, and OS playback differ.
+- **CLI** (`packages/cli`): authentication, local files, imports, downloads, and local
+  transcoding. Only the CLI touches local paths.
+
+## Routing and authentication
+
+The Web and API Workers share one public origin. Cloudflare routes `/api/*`, `/media/*`,
+OAuth, health, `/mcp`, and internal paths directly to the API Worker; every other path reaches
+the web Worker, which serves static assets before SvelteKit. The service binding between them
+serves SSR and local development, not the public API.
+
+Browsers use an HttpOnly passkey session cookie. The native apps, the CLI, and MCP clients are
+fixed first-party public OAuth clients using Authorization Code with PKCE S256 in the system
+browser, returning through a loopback listener or, on Android, a verified App Link. There is no
+dynamic client registration. Codes and tokens are stored as hashes, refresh tokens rotate on
+every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS credential
+store owns them, and access tokens stay in native memory.
+
+Media URLs are canonical on every platform. Browsers authorize them with the session cookie;
+native code attaches a short-lived access token, so credentials never appear in markup or
+JavaScript-visible URLs.
+
+The first account is created with `BOOTSTRAP_TOKEN` and becomes the instance owner. The owner
+can issue single-use invitations for additional accounts; there is no public sign-up.
+
+## Profiles
+
+Profiles are sparse visibility policies inside the owning Library Durable Object, not accounts
+or media namespaces. A request carries its active profile as authorization context, and the
+Durable Object projects the snapshot and authorizes media against it. Track rules override
+album rules, which override tag rules, which override the profile default; among tag rules an
+exclusion wins. Playlists only show visible tracks. Media URLs never contain a profile, so all
+profiles share the same cache keys. Profiles are not a security boundary.
+
+## Invariants
+
+1. A library is modified only through its owning Durable Object.
+2. Every accepted mutation receives one strictly increasing library-local revision.
+3. Mutations and transform results are idempotent by stable operation key.
+4. Job state is derived from terminal item and artifact counts.
+5. Object deletion is recorded durably before it happens and retried until reconciled or
+   dead-lettered.
+6. Upload completion is verified against R2 metadata, never a client callback.
+7. Durable Object state, not Workflow history, is the system of record.
+8. Cross-entity edits and ingest publication commit in one Durable Object SQLite transaction.
+9. Every externally visible operation carries a correlation ID through asynchronous work and
+   durable records.
+10. Profile selection changes authorization context, never media URLs or cache keys.
+11. Stateful resources have explicit physical names and are never deleted by deployment.
+
+## Structural checks
+
+Every page lives in the `(app)` group, which requires authentication, or the `(public)` group.
+Pages use remote functions instead of `load` files, and the routes the native platform refuses
+are exactly the declared Web-only routes. `vp run check:routes` enforces this, and
+`tools/contracts` also enforces the import boundaries between `packages/core`, `apps/web`, and
+`apps/api`.

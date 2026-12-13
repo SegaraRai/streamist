@@ -1,0 +1,13 @@
+{
+  "name": "@streamist/native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@streamist/web": "workspace:*",
+    "@tauri-apps/cli": "catalog:",
+    "@types/node": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

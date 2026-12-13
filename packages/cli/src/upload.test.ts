@@ -1,0 +1,147 @@
+import { randomUUIDv7 } from "node:crypto";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vite-plus/test";
+
+import { planSources, transcodeLocally, type Api } from "./upload.ts";
+
+async function folder(files: Record<string, string>) {
+  const directory = await mkdtemp(join(tmpdir(), "streamist-upload-"));
+  for (const [name, content] of Object.entries(files)) {
+    await writeFile(join(directory, name), content);
+  }
+  return directory;
+}
+
+const cue = (file: string, title = "Album") =>
+  `TITLE "${title}"\nPERFORMER "Artist"\nFILE "${file}" WAVE\n  TRACK 01 AUDIO\n    TITLE "One"\n    INDEX 01 00:00:00\n`;
+
+describe("planning import sources", () => {
+  it("binds CUE references across extensions and keeps artwork with a single source", async () => {
+    const directory = await folder({
+      "disc.cue": cue("disc.wav"),
+      "disc.flac": "audio",
+      "cover.jpg": "image",
+      ".hidden.png": "image",
+      "notes.txt": "text",
+    });
+    const [source, ...rest] = await planSources(directory);
+    expect(rest).toEqual([]);
+    expect(source!.label).toBe("Album");
+    expect(source!.files.map(({ path, kind, cueFileIndex }) => [path, kind, cueFileIndex])).toEqual(
+      [
+        [join(directory, "disc.cue"), "cueSheet", undefined],
+        [join(directory, "disc.flac"), "audio", 0],
+        [join(directory, "cover.jpg"), "image", undefined],
+      ],
+    );
+  });
+
+  it("imports TAK and JPEG XL with matching CUE and log names", async () => {
+    const directory = await folder({
+      "disc.CUE": cue("disc.wav"),
+      "disc.TAK": "audio",
+      "disc.JXL": "image",
+      "disc.log": "log",
+    });
+    const [source] = await planSources(directory);
+    expect(source!.files.map((file) => file.kind)).toEqual(["cueSheet", "audio", "image"]);
+    expect(source!.files[1]?.path).toBe(join(directory, "disc.TAK"));
+  });
+
+  it("separates CUE sheets and leaves artwork out when it cannot be attributed", async () => {
+    const directory = await folder({
+      "a.cue": cue("a.wav", "A"),
+      "a.flac": "audio",
+      "b.cue": cue("b.wav", "B"),
+      "b.flac": "audio",
+      "cover.jpg": "image",
+    });
+    const sources = await planSources(directory);
+    expect(sources.map(({ label, files }) => [label, files.length])).toEqual([
+      ["A", 2],
+      ["B", 2],
+    ]);
+  });
+
+  it("imports loose audio as one source and rejects a missing CUE file", async () => {
+    const loose = await folder({ "1.flac": "a", "2.flac": "b" });
+    expect((await planSources(loose))[0]!.files.map(({ kind }) => kind)).toEqual([
+      "audio",
+      "audio",
+    ]);
+    const broken = await folder({ "disc.cue": cue("missing.wav") });
+    await expect(planSources(join(broken, "disc.cue"))).rejects.toThrow("missing audio");
+  });
+});
+
+describe("local transcoding", () => {
+  const jobId = randomUUIDv7();
+  const itemId = randomUUIDv7();
+  const sourceFileId = randomUUIDv7();
+  const owner = `local:${randomUUIDv7()}`;
+  function api(calls: Array<[string, unknown]>, status = "pending"): Api {
+    return {
+      async json(path, init) {
+        calls.push([path, init?.body]);
+        if (path.endsWith(`/local-jobs/${jobId}`)) {
+          return { ok: true, data: { items: [{ itemId, sourceFileId, status }] } };
+        }
+        if (path.endsWith("/claim")) {
+          return {
+            ok: true,
+            data: { owner, fence: 2, leaseExpiresAt: Date.now() + 1, request: { job_id: "x" } },
+          };
+        }
+        return { ok: true, data: {} };
+      },
+      put: () => Promise.reject(new Error("unexpected upload")),
+    };
+  }
+
+  it("claims pending items, runs the transcoder on the local file and reports the lease", async () => {
+    const calls: Array<[string, unknown]> = [];
+    const runs: unknown[] = [];
+    const count = await transcodeLocally(
+      api(calls),
+      jobId,
+      new Map([[sourceFileId, "D:/music/disc.flac"]]),
+      {
+        run: async (input, request) => {
+          runs.push([input, request]);
+          return { job_id: "x", status: "completed", outputs: [] };
+        },
+      },
+    );
+    expect(count).toBe(1);
+    expect(runs).toEqual([["D:/music/disc.flac", { job_id: "x" }]]);
+    expect(calls.at(-1)).toEqual([
+      `/api/uploads/local-jobs/${jobId}/items/${itemId}/result`,
+      { owner, fence: 2, result: { job_id: "x", status: "completed", outputs: [] } },
+    ]);
+  });
+
+  it("releases the item as failed when the transcoder fails", async () => {
+    const calls: Array<[string, unknown]> = [];
+    await expect(
+      transcodeLocally(api(calls), jobId, new Map([[sourceFileId, "disc.flac"]]), {
+        run: () => Promise.reject(new Error("ffmpeg exploded")),
+      }),
+    ).rejects.toThrow("ffmpeg exploded");
+    expect(calls.at(-1)).toEqual([
+      `/api/uploads/local-jobs/${jobId}/items/${itemId}/fail`,
+      { owner, fence: 2, message: "ffmpeg exploded" },
+    ]);
+  });
+
+  it("skips items that are no longer pending", async () => {
+    const calls: Array<[string, unknown]> = [];
+    const count = await transcodeLocally(api(calls, "succeeded"), jobId, new Map(), {
+      run: () => Promise.reject(new Error("unexpected run")),
+    });
+    expect(count).toBe(0);
+    expect(calls).toHaveLength(1);
+  });
+});

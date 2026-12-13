@@ -1,0 +1,586 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { imageFileAccept } from "@streamist/core";
+  import type { ArtistMergePreview } from "@streamist/core";
+  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
+  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import {
+    creditDrafts,
+    creditPayload,
+    creditsAreValid,
+    type CreditDraft,
+  } from "#lib/library/credits.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import TagEditor from "#lib/tags/TagEditor.svelte";
+  import type { Collection } from "#lib/types.ts";
+  import ActionMenu from "#lib/ui/ActionMenu.svelte";
+  import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
+  import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
+  import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import { uploadProgressMessage } from "#lib/upload/upload.ts";
+
+  import CreditEditor from "./CreditEditor.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  let { collection }: { collection: Collection } = $props();
+
+  let dialog = $state<HTMLDialogElement>();
+  let mergeDialog = $state<HTMLDialogElement>();
+  let deleteDialog = $state<HTMLDialogElement>();
+  let title = $state("");
+  let sortName = $state("");
+  let description = $state("");
+  let credits = $state<CreditDraft[]>([]);
+  let tagNames = $state<string[]>([]);
+  let mergeTarget = $state("");
+  let artworkInput: HTMLInputElement;
+  let artworkStatus = $state<UiMessage | null>(null);
+  const recentMergeTargets = $derived(
+    app.recentCollectionTargets(collection.kind as "album" | "artist", collection.id),
+  );
+  const allMergeTargets = $derived(
+    app.collectionTargets(collection.kind as "album" | "artist", collection.id),
+  );
+  const otherMergeTargets = $derived(
+    allMergeTargets.filter(
+      (target) => !recentMergeTargets.some((recent) => recent.id === target.id),
+    ),
+  );
+  const selectedMergeTarget = $derived(
+    mergeTarget
+      ? app.collectionById(collection.kind as "album" | "artist", mergeTarget)
+      : undefined,
+  );
+  const affectedTracks = $derived(app.tracksForCollection(collection));
+  let preview = $state.raw<ArtistMergePreview>();
+  let invalidCredits = $state(false);
+  let mergeError = $state<UiMessage | null>(null);
+  let submitting = $state(false);
+  let generation = 0;
+  const addedAliases = $derived(
+    preview?.retainedArtist.aliases.filter(
+      (alias) => !preview?.retainedArtist.previousAliases.includes(alias),
+    ) ?? [],
+  );
+  const canMerge = $derived(
+    !!selectedMergeTarget &&
+      !submitting &&
+      (collection.kind === "album" ||
+        (!!preview &&
+          preview.removedArtist.id === collection.id &&
+          preview.retainedArtist.id === mergeTarget)),
+  );
+  const mergeTracks = $derived(
+    collection.kind === "artist" ? (preview?.tracks ?? []) : affectedTracks,
+  );
+
+  async function saveFiles(quality: "original" | "encoded") {
+    artworkStatus = null;
+    try {
+      const { saved } = await app.saveMedia([collection.id], quality, {
+        includeArtwork: collection.kind !== "artist",
+      });
+      artworkStatus = saved === 0 ? msg`No files are available` : null;
+    } catch (cause) {
+      artworkStatus = errorMessage(cause, msg`Could not save the files`);
+    }
+  }
+
+  function edit() {
+    invalidCredits = false;
+    title = collection.title;
+    sortName = collection.sortTitle ?? collection.sortName ?? "";
+    description = collection.description ?? "";
+    credits = creditDrafts(collection.credits ?? []);
+    tagNames = (collection.tags ?? []).map((tag) => tag.name);
+    dialog?.showModal();
+  }
+  async function save() {
+    if (!creditsAreValid(credits)) {
+      invalidCredits = true;
+      return;
+    }
+    await app.editCollection(
+      collection.id,
+      collection.kind === "album"
+        ? {
+            title: title.trim(),
+            sortTitle: sortName.trim() || null,
+            description: description.trim() || undefined,
+            credits: creditPayload(credits),
+            tagIds: await app.resolveTagIds(tagNames),
+          }
+        : {
+            name: title.trim(),
+            sortName: sortName.trim() || null,
+            description: description.trim() || undefined,
+          },
+    );
+    await getAppData().refresh();
+    dialog?.close();
+  }
+  async function selectTarget(id: string) {
+    const current = ++generation;
+    mergeTarget = id;
+    preview = undefined;
+    mergeError = null;
+    if (!id || collection.kind !== "artist") {
+      return;
+    }
+    try {
+      const result = await getArtistMergePreview(client, collection.id, id);
+      if (current === generation) {
+        preview = result;
+      }
+    } catch {
+      if (current === generation) {
+        mergeError = msg`Could not load the merge preview. Check your connection and try again.`;
+      }
+    }
+  }
+  function openMerge(targetId: string) {
+    if (submitting) {
+      return;
+    }
+    void selectTarget(targetId);
+    mergeDialog?.showModal();
+  }
+  function openOtherMerge() {
+    openMerge("");
+  }
+  async function confirmMerge() {
+    if (!canMerge || !app.user) {
+      return;
+    }
+    submitting = true;
+    const destination = "/" + collection.kind + "s/" + mergeTarget;
+    try {
+      if (collection.kind === "artist") {
+        if (!preview) {
+          return;
+        }
+        if (!(await applyArtistMerge(client, app.user.id, preview))) {
+          preview = undefined;
+          mergeError = msg`Your library changed. Review the updated preview before merging.`;
+          return;
+        }
+        preview = undefined;
+        mergeDialog?.close();
+        await app.sync().catch((error: unknown) => {
+          app.error = errorMessage(error, msg`Could not refresh the library.`);
+        });
+      } else {
+        await app.mergeAlbums(collection.id, mergeTarget);
+      }
+    } catch (error) {
+      preview = undefined;
+      mergeError = errorMessage(error, msg`Could not merge.`);
+      return;
+    } finally {
+      submitting = false;
+    }
+    await goto(client.href(destination), { invalidateAll: true });
+  }
+  function openDelete() {
+    deleteDialog?.showModal();
+  }
+  async function confirmDelete() {
+    await app.deleteCollection(collection.kind as "album" | "artist", collection.id);
+    await goto(client.href(`/${collection.kind}s`), { invalidateAll: true });
+  }
+  async function artwork(file: File) {
+    artworkStatus = msg`Preparing artwork…`;
+    try {
+      await app.uploadCollectionArtwork(
+        { type: collection.kind as "album" | "artist", id: collection.id },
+        file,
+        (progress) => {
+          artworkStatus = uploadProgressMessage(progress);
+        },
+      );
+      await getAppData().refresh();
+      artworkStatus = msg`Artwork attached`;
+    } catch (error) {
+      artworkStatus = errorMessage(error, msg`Artwork upload failed`);
+    }
+  }
+</script>
+
+<ActionMenu id={`collection-actions-${collection.id}`} label={$t`Collection actions`} bordered>
+  {#snippet trigger()}
+    <span {...style("icon-lucide--ellipsis flex-none text-xl")}></span>
+  {/snippet}
+
+  <button {...style("action-menu-item")} type="button" onclick={edit}>
+    <span {...style("icon-lucide--pencil")}></span>
+    {$t`Edit metadata`}
+  </button>
+  <button
+    {...style("action-menu-item")}
+    type="button"
+    onclick={() => {
+      void goto(client.href(`/${collection.kind}s/${collection.id}/images`));
+    }}
+  >
+    <span {...style("icon-lucide--images")}></span>
+    {$t`Manage images`}
+  </button>
+  {#if app.canManageLibrary && (collection.kind === "album" || collection.kind === "playlist")}
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void goto(client.href("/profiles"));
+      }}
+    >
+      <span {...style("icon-lucide--users-round")}></span>
+      {$t`Profile visibility`}
+    </button>
+  {/if}
+  {#if !collection.artwork}
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      disabled={!app.mediaTransformAvailable}
+      onclick={() => {
+        artworkInput.click();
+      }}
+    >
+      <span {...style("icon-lucide--upload")}></span>
+      {$t`Upload artwork`}
+    </button>
+  {/if}
+  <input
+    bind:this={artworkInput}
+    {...style("sr-only")}
+    type="file"
+    disabled={!app.mediaTransformAvailable}
+    accept={imageFileAccept}
+    onchange={(event) => {
+      if (event.currentTarget.files?.[0]) {
+        void artwork(event.currentTarget.files[0]);
+      }
+    }}
+  />
+  <ActionSubmenu
+    id={`collection-save-${collection.id}`}
+    label={$t`Save files`}
+    icon={style("icon-lucide--download")}
+  >
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void saveFiles("original");
+      }}
+    >
+      <span {...style("icon-lucide--file")}></span>
+      {$t`Original`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void saveFiles("encoded");
+      }}
+    >
+      <span {...style("icon-lucide--file-down")}></span>
+      {$t`Encoded`}
+    </button>
+  </ActionSubmenu>
+  <ActionSubmenu
+    id={`collection-merge-${collection.id}`}
+    label={$t`Merge`}
+    icon={style("icon-lucide--merge")}
+  >
+    {#each recentMergeTargets as target}
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          openMerge(target.id);
+        }}
+      >
+        <span {...style("icon-lucide--merge")}></span>
+        <span {...style("truncate")}>{target.title}</span>
+      </button>
+    {/each}
+    {#if otherMergeTargets.length > 0}
+      <div {...style("action-menu-divider")} role="separator"></div>
+      <button {...style("action-menu-item")} type="button" onclick={openOtherMerge}>
+        <span {...style("icon-lucide--list-filter")}></span>
+        {collection.kind === "album" ? $t`Other albums` : $t`Other artists`}
+      </button>
+    {/if}
+  </ActionSubmenu>
+  <button {...style("text-danger action-menu-item")} type="button" onclick={openDelete}>
+    <span {...style("icon-lucide--trash-2")}></span>
+    {$t`Delete`}
+  </button>
+  {#if artworkStatus}
+    <small>
+      {typeof artworkStatus === "string" ? artworkStatus : $t(artworkStatus)}
+    </small>
+  {/if}
+</ActionMenu>
+
+<ModalDialog bind:element={dialog} labelledby={`collection-dialog-title-${collection.id}`}>
+  <form
+    {...style("modal-form")}
+    onsubmit={(event) => {
+      event.preventDefault();
+      void save();
+    }}
+  >
+    <h2 id={`collection-dialog-title-${collection.id}`}>
+      {collection.kind === "artist" ? $t`Edit artist` : $t`Edit album`}
+    </h2>
+    <label {...style("form-field")}>
+      {$t`Title`}
+      <input {...style("form-control")} bind:value={title} required maxlength="512" />
+    </label>
+    <label {...style("form-field")}>
+      {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
+      <input {...style("form-control")} bind:value={sortName} maxlength="512" />
+    </label>
+    <label {...style("form-field")}>
+      {$t`Description`}
+      <textarea {...style("form-control")} bind:value={description} maxlength="20000"></textarea>
+    </label>
+    {#if collection.kind === "album"}
+      <CreditEditor bind:credits id={`album-${collection.id}`} />
+      {#if invalidCredits && !creditsAreValid(credits)}
+        <p role="alert" {...style("text-danger")}>
+          {$t`Choose an artist and enter a role for every contributor`}
+        </p>
+      {/if}
+      <TagEditor bind:names={tagNames} id={`album-${collection.id}`} />
+    {/if}
+    <div {...style("modal-actions")}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        onclick={() => {
+          dialog?.close();
+        }}
+      >
+        {$t`Cancel`}
+      </button>
+      <button {...style("button-primary")} type="submit">
+        {$t`Save`}
+      </button>
+    </div>
+  </form>
+</ModalDialog>
+
+<ModalDialog bind:element={mergeDialog} labelledby={`collection-merge-title-${collection.id}`} wide>
+  <form
+    {...style("modal-form")}
+    onsubmit={(event) => {
+      event.preventDefault();
+      void confirmMerge();
+    }}
+  >
+    <h2 id={`collection-merge-title-${collection.id}`}>{$t`Merge into`}</h2>
+    {#if !selectedMergeTarget}
+      <label {...style("form-field")}>
+        {collection.kind === "album" ? $t`Album` : $t`Artist`}
+        <select
+          {...style("form-control")}
+          required
+          value={mergeTarget}
+          onchange={(event) => {
+            void selectTarget(event.currentTarget.value);
+          }}
+        >
+          <option value="">{$t`Choose…`}</option>
+          {#each otherMergeTargets as target}
+            <option value={target.id}>{target.title}</option>
+          {/each}
+        </select>
+      </label>
+    {:else}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`This operation moves the source collection's content into the target and removes the source.`}
+      </p>
+      <div {...style("grid gap-3 sm:grid-cols-2")}>
+        <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
+          <span {...style("section-eyebrow")}>{$t`Source`}</span>
+          <strong {...style("block truncate mt-1")}>
+            {preview?.removedArtist.name ?? collection.title}
+          </strong>
+        </article>
+        <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
+          <span {...style("section-eyebrow")}>{$t`Target`}</span>
+          <strong {...style("block truncate mt-1")}>
+            {preview?.retainedArtist.name ?? selectedMergeTarget.title}
+          </strong>
+        </article>
+      </div>
+      {#if mergeError}
+        <p role="alert" {...style("text-danger text-sm")}>
+          {typeof mergeError === "string" ? mergeError : $t(mergeError)}
+        </p>
+        <button
+          {...style("button-secondary")}
+          type="button"
+          onclick={() => {
+            void selectTarget(mergeTarget);
+          }}
+        >
+          {$t`Try again`}
+        </button>
+      {:else if collection.kind === "artist" && !preview}
+        <p role="status">{$t`Loading…`}</p>
+      {:else}
+        {#if preview}
+          {#if addedAliases.length}
+            <p>
+              <Trans>
+                New aliases: <strong>{addedAliases.join(" · ")}</strong>
+              </Trans>
+            </p>
+          {/if}
+          {#if preview.removedArtist.description || preview.removedArtist.sortName}
+            <section {...style("action-details-card")}>
+              <h3 {...style("text-danger text-sm font-semibold")}>
+                {$t`Not carried over`}
+              </h3>
+              {#if preview.removedArtist.sortName}
+                <p>
+                  <Trans>
+                    Sort name: <strong>{preview.removedArtist.sortName}</strong>
+                  </Trans>
+                </p>
+              {/if}
+              {#if preview.removedArtist.description}
+                <p {...style("overflow-auto max-h-32 whitespace-pre-wrap")}>
+                  {preview.removedArtist.description}
+                </p>
+              {/if}
+            </section>
+          {/if}
+          {#if preview.images.length}
+            <section {...style("action-details-card")}>
+              <h3 {...style("text-sm font-semibold")}>
+                {$t`Images (${app.formatCount(preview.images.length)})`}
+              </h3>
+              <ul {...style("overflow-auto max-h-32 text-muted text-sm")}>
+                {#each preview.images as image (image.id)}
+                  <li>
+                    {image.name}
+                    {#if image.previousRole && !image.role}
+                      · {image.previousRole === "artwork"
+                        ? $t`Target artwork takes precedence`
+                        : $t`Target background takes precedence`}
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {/if}
+        {/if}
+        <section {...style("action-details-card")}>
+          <h3 {...style("text-sm font-semibold")}>{$t`Affected albums`}</h3>
+          {#if collection.kind === "album"}
+            <p {...style("text-muted text-sm")}>
+              {collection.title} → {selectedMergeTarget.title}
+            </p>
+          {:else if preview?.albums.length}
+            <ul {...style("grid gap-1 text-muted text-sm")}>
+              {#each preview.albums as album (album.id)}
+                <li>{album.title}</li>
+              {/each}
+            </ul>
+          {:else}
+            <p {...style("text-muted text-sm")}>{$t`No albums are affected.`}</p>
+          {/if}
+        </section>
+        <section {...style("action-details-card")}>
+          <h3 {...style("text-sm font-semibold")}>
+            {$t`Affected tracks (${app.formatCount(mergeTracks.length)})`}
+          </h3>
+          {#if mergeTracks.length > 0}
+            <ul {...style("overflow-auto max-h-56 text-muted text-sm")}>
+              {#each mergeTracks as track}
+                <li {...style("py-1.5 border-line border-b last:border-b-0")}>
+                  {track.title}
+                </li>
+              {/each}
+            </ul>
+          {:else}
+            <p {...style("text-muted text-sm")}>{$t`No tracks are affected.`}</p>
+          {/if}
+        </section>
+      {/if}
+    {/if}
+    <div {...style("modal-actions")}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        disabled={submitting}
+        onclick={() => {
+          mergeDialog?.close();
+        }}
+      >
+        {$t`Cancel`}
+      </button>
+      <button {...style("button-danger")} type="submit" disabled={!canMerge || !!mergeError}>
+        {$t`Merge`}
+      </button>
+    </div>
+  </form>
+</ModalDialog>
+
+<DestructiveConfirmDialog
+  bind:element={deleteDialog}
+  labelledby={`collection-delete-title-${collection.id}`}
+  title={collection.kind === "album" ? $t`Delete album?` : $t`Delete artist?`}
+  onconfirm={confirmDelete}
+>
+  {#snippet children()}
+    {#if collection.kind === "album"}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`The album and the following tracks will be removed from your library.`}
+      </p>
+    {:else}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`The artist will be removed only when no albums or tracks reference it.`}
+      </p>
+    {/if}
+    <section {...style("action-details-card")}>
+      <span {...style("section-eyebrow")}>
+        {collection.kind === "album" ? $t`Album` : $t`Artist`}
+      </span>
+      <strong>
+        {collection.title}
+      </strong>
+    </section>
+    <section {...style("action-details-card")}>
+      <h3 {...style("text-sm font-semibold")}>
+        {collection.kind === "album"
+          ? $t`Tracks (${app.formatCount(affectedTracks.length)})`
+          : $t`Referenced tracks (${app.formatCount(affectedTracks.length)})`}
+      </h3>
+      {#if affectedTracks.length > 0}
+        <ul {...style("overflow-auto max-h-56 text-muted text-sm")}>
+          {#each affectedTracks as track}
+            <li {...style("py-1.5 border-line border-b last:border-b-0")}>
+              {track.title}
+            </li>
+          {/each}
+        </ul>
+      {:else}
+        <p {...style("text-muted text-sm")}>
+          {$t`No tracks are affected.`}
+        </p>
+      {/if}
+    </section>
+  {/snippet}
+</DestructiveConfirmDialog>

@@ -1,0 +1,50 @@
+import type { Container } from "@cloudflare/containers";
+import type { TransformCommand } from "@streamist/core";
+
+export interface SessionUser {
+  id: string;
+  username: string;
+  displayName: string;
+  locale: string;
+  createdAt: number;
+  updatedAt: number;
+  durableObjectName: string;
+}
+
+export type TransformQueueMessage = TransformCommand;
+
+export interface TransformWorkflowBinding {
+  create(options: {
+    id?: string;
+    params: TransformQueueMessage;
+    retention?: {
+      successRetention?: string;
+      errorRetention?: string;
+    };
+  }): Promise<{ id: string }>;
+}
+
+export interface Env {
+  ACCOUNTS: D1Database;
+  MEDIA: R2Bucket;
+  BACKUPS: R2Bucket;
+  LIBRARY_CACHE: KVNamespace;
+  LIBRARIES: DurableObjectNamespace;
+  TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
+  TRANSFORM_WORKFLOW: TransformWorkflowBinding;
+  Transcoder: DurableObjectNamespace<Container>;
+  STAGE: "local" | "staging" | "production";
+  RELEASE_ID: string;
+  TRANSCODER_RELEASE_ID?: string;
+  APP_ORIGIN: string;
+  DEVELOPMENT_ORIGIN?: string;
+  RP_ID: string;
+  ANDROID_CERT_SHA256?: string;
+  ANDROID_PACKAGE_NAME: string;
+  BOOTSTRAP_TOKEN?: string;
+  MIGRATION_IMPORT_TOKEN?: string;
+  R2_ACCOUNT_ID?: string;
+  R2_BUCKET_NAME?: string;
+  R2_ACCESS_KEY_ID?: string;
+  R2_SECRET_ACCESS_KEY?: string;
+}

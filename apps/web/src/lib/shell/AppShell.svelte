@@ -1,0 +1,607 @@
+<script lang="ts">
+  import { dev } from "$app/env";
+  import { goto } from "$app/navigation";
+  import { navigating, page } from "$app/state";
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { onMount } from "svelte";
+  import { fly } from "svelte/transition";
+
+  import Player from "#lib/playback/Player.svelte";
+  import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
+  import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
+  import { useApp } from "#lib/state.svelte.ts";
+  import { artworkGlowColor } from "#lib/theme/visual-palette.ts";
+  import Artwork from "#lib/ui/Artwork.svelte";
+  import Avatar from "#lib/ui/Avatar.svelte";
+  import Wordmark from "#lib/ui/Wordmark.svelte";
+  import { usesServiceWorker } from "#platform/client";
+
+  import {
+    drawerGesture,
+    drawerGesture as playbackDrawerGesture,
+    drawerSettleDuration,
+  } from "./drawer-gesture";
+  import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
+  import { pageHeader } from "./page-header.svelte";
+  import {
+    defaultPlaybackSidebarWidth,
+    defaultSidebarWidth,
+    maximumPlaybackSidebarWidth,
+    maximumSidebarWidth,
+    minimumPlaybackSidebarWidth,
+    minimumSidebarWidth,
+    hasPanelSizeCssVariable,
+    readPanelSize,
+    readPanelSizeCssVariable,
+    setPanelSizeCssVariable,
+    writePanelSize,
+  } from "./panel-size";
+  import ResizeHandle from "./ResizeHandle.svelte";
+  import { scrollLock } from "./scroll-lock";
+
+  const app = useApp();
+  const client = app.client;
+  const currentRoute = $derived(app.client.route(page.url.pathname));
+
+  let {
+    children,
+    session,
+    fixtureProfile: serverFixtureProfile,
+    librarySnapshot,
+  }: {
+    children: import("svelte").Snippet;
+    session: { user: NonNullable<typeof app.user>; revision: number } | null;
+    fixtureProfile: FixtureProfileId | null;
+    librarySnapshot: Parameters<typeof app.initialise>[2];
+  } = $props();
+  const nativeGestureEdgeSize = 24;
+  const pageHeaderTransition = (node: Element) =>
+    fly(node, {
+      y: -8,
+      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180,
+    });
+  let mobileNav = $state(false);
+  let mobileViewport = $state(false);
+  let playbackSidebarOverlay = $state(false);
+  let sidebar = $state<HTMLElement>();
+  let sidebarWidth = $state(
+    initialPanelSize("sidebarWidth", defaultSidebarWidth, minimumSidebarWidth, maximumSidebarWidth),
+  );
+  let sidebarProgress = $state(0);
+  let sidebarSettleDuration = $state(220);
+  let sidebarDragging = $state(false);
+  let sidebarResizing = $state(false);
+  let playbackSidebarWidth = $state(
+    initialPanelSize(
+      "playbackSidebarWidth",
+      defaultPlaybackSidebarWidth,
+      minimumPlaybackSidebarWidth,
+      maximumPlaybackSidebarWidth,
+    ),
+  );
+  let playbackSidebarProgress = $state(0);
+  let playbackSidebarSettleDuration = $state(220);
+  let playbackSidebarDragging = $state(false);
+  let playbackSidebarResizing = $state(false);
+  let playbackSidebarGestureSettling = false;
+  let observedPlaybackSidebarOpen = false;
+  let FixtureAccountMenu = $state<
+    typeof import("../profiles/FixtureAccountMenu.svelte").default | null
+  >(null);
+
+  function initialPanelSize(
+    key: "sidebarWidth" | "playbackSidebarWidth",
+    fallback: number,
+    min: number,
+    max: number,
+  ) {
+    if (hasPanelSizeCssVariable(key)) {
+      return readPanelSizeCssVariable(key, fallback, min, max);
+    }
+    if (typeof window === "undefined") {
+      return fallback;
+    }
+    try {
+      const value = readPanelSize(key, fallback, min, max);
+      setPanelSizeCssVariable(key, value);
+      return value;
+    } catch {
+      return fallback;
+    }
+  }
+
+  const playbackRoute = $derived(currentRoute === "/now-playing");
+  const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
+  const compactPageHeaderAccent = $derived(
+    pageHeader.info?.artwork
+      ? artworkGlowColor(pageHeader.info.artwork.accent, pageHeader.info.artwork.artwork?.palette)
+      : "var(--accent)",
+  );
+  const viewer = $derived(app.user ?? session?.user ?? null);
+  const accountName = $derived(viewer?.displayName ?? $t`Account`);
+  const links = $derived([
+    { href: "/", label: $t`Home`, icon: style("icon-lucide--house") },
+    { href: "/search", label: $t`Search`, icon: style("icon-lucide--search") },
+    { href: "/albums", label: $t`Albums`, icon: style("icon-lucide--album") },
+    { href: "/artists", label: $t`Artists`, icon: style("icon-lucide--user-round") },
+    { href: "/tracks", label: $t`Tracks`, icon: style("icon-lucide--disc-3") },
+    { href: "/playlists", label: $t`Playlists`, icon: style("icon-lucide--list-music") },
+  ]);
+
+  function updateSidebarWidth(value: number, commit: boolean) {
+    sidebarWidth = value;
+    setPanelSizeCssVariable("sidebarWidth", value);
+    sidebarResizing = !commit;
+    if (commit) {
+      sidebarWidth = writePanelSize(
+        "sidebarWidth",
+        value,
+        minimumSidebarWidth,
+        maximumSidebarWidth,
+      );
+    }
+  }
+
+  function setMobileNav(open: boolean) {
+    sidebarSettleDuration = 220;
+    mobileNav = open;
+  }
+
+  function updatePlaybackSidebarWidth(value: number, commit: boolean) {
+    playbackSidebarWidth = value;
+    setPanelSizeCssVariable("playbackSidebarWidth", value);
+    playbackSidebarResizing = !commit;
+    if (commit) {
+      playbackSidebarWidth = writePanelSize(
+        "playbackSidebarWidth",
+        value,
+        minimumPlaybackSidebarWidth,
+        maximumPlaybackSidebarWidth,
+      );
+    }
+  }
+
+  function showMobilePlaybackActivity() {
+    if (mobileViewport && app.playbackPanelView === "now-playing") {
+      app.playbackPanelView = "queue";
+    }
+  }
+
+  function scheduleShellPrecache(registration: ServiceWorkerRegistration): () => void {
+    let idleHandle: number | null = null;
+    let timeoutHandle: ReturnType<typeof globalThis.setTimeout> | null = null;
+    const send = () => registration.active?.postMessage({ type: "PRECACHE_SHELL" });
+    const schedule = () => {
+      if ("requestIdleCallback" in window) {
+        idleHandle = window.requestIdleCallback(send, { timeout: 5_000 });
+      } else {
+        timeoutHandle = globalThis.setTimeout(send, 1_500);
+      }
+    };
+    const afterLoad = () => schedule();
+    if (document.readyState === "complete") {
+      schedule();
+    } else {
+      window.addEventListener("load", afterLoad, { once: true });
+    }
+    navigator.serviceWorker.addEventListener("controllerchange", schedule, { once: true });
+    return () => {
+      window.removeEventListener("load", afterLoad);
+      navigator.serviceWorker.removeEventListener("controllerchange", schedule);
+      if (idleHandle !== null) {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle !== null) {
+        globalThis.clearTimeout(timeoutHandle);
+      }
+    };
+  }
+
+  onMount(() => {
+    if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
+      void import("../profiles/FixtureAccountMenu.svelte").then(({ default: component }) => {
+        FixtureAccountMenu = component;
+      });
+    }
+    void app
+      .initialise(session, serverFixtureProfile, librarySnapshot)
+      .then(() => {
+        if (!app.user && app.source !== "fixture") {
+          void goto("/login");
+        }
+      })
+      .catch(() => {
+        // The state exposes the error in the shell; do not turn it into an
+        // unhandled promise rejection.
+      });
+    let stopShellPrecache = () => {};
+    let disposed = false;
+    if (!dev && usesServiceWorker && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/service-worker.js").then((registration) => {
+        if (!disposed) {
+          stopShellPrecache = scheduleShellPrecache(registration);
+        }
+      });
+    }
+    const mobileQuery = matchMedia("(max-width: 900px)");
+    const playbackOverlayQuery = matchMedia("(max-width: 1439px)");
+    const updateMobileViewport = () => (mobileViewport = mobileQuery.matches);
+    const updatePlaybackSidebarOverlay = () =>
+      (playbackSidebarOverlay = playbackOverlayQuery.matches);
+    updateMobileViewport();
+    updatePlaybackSidebarOverlay();
+    mobileQuery.addEventListener("change", updateMobileViewport);
+    playbackOverlayQuery.addEventListener("change", updatePlaybackSidebarOverlay);
+    return () => {
+      disposed = true;
+      stopShellPrecache();
+      mobileQuery.removeEventListener("change", updateMobileViewport);
+      playbackOverlayQuery.removeEventListener("change", updatePlaybackSidebarOverlay);
+    };
+  });
+  $effect(() => {
+    if (currentRoute) {
+      setMobileNav(false);
+    }
+  });
+  $effect(() => {
+    if (!sidebarDragging) {
+      sidebarProgress = mobileNav ? 1 : 0;
+    }
+  });
+  $effect(() => {
+    if (mobileViewport) {
+      showMobilePlaybackActivity();
+    }
+  });
+  $effect(() => {
+    const open = app.queueOpen;
+    if (open !== observedPlaybackSidebarOpen) {
+      if (!playbackSidebarGestureSettling) {
+        playbackSidebarSettleDuration = 220;
+      }
+      observedPlaybackSidebarOpen = open;
+      playbackSidebarGestureSettling = false;
+    }
+    if (!playbackSidebarDragging) {
+      playbackSidebarProgress = open ? 1 : 0;
+    }
+  });
+</script>
+
+<svelte:head>
+  <title>Streamist</title>
+  <meta name="description" content="Your music library, everywhere." />
+</svelte:head>
+
+<div
+  use:scrollLock={!playbackRoute &&
+    ((mobileViewport && (mobileNav || sidebarDragging || sidebarProgress > 0)) ||
+      (playbackSidebarOverlay &&
+        (app.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0)))}
+  use:drawerGesture={{
+    enabled: mobileViewport && !playbackRoute && !app.queueOpen,
+    open: mobileNav,
+    edgeSize: Number.POSITIVE_INFINITY,
+    nativeEdgeSize: nativeGestureEdgeSize,
+    getSize: () => sidebar?.offsetWidth ?? 0,
+    onProgress: (progress, dragging) => {
+      sidebarProgress = progress;
+      sidebarDragging = dragging;
+    },
+    onSettle: (open, detail) => {
+      sidebarSettleDuration = drawerSettleDuration(
+        detail.progress,
+        open,
+        detail.velocity,
+        sidebar?.offsetWidth ?? 0,
+      );
+      mobileNav = open;
+      sidebarDragging = false;
+    },
+  }}
+  use:playbackDrawerGesture={{
+    enabled: mobileViewport && !playbackRoute && !mobileNav,
+    open: app.queueOpen,
+    side: "right",
+    edgeSize: Number.POSITIVE_INFINITY,
+    nativeEdgeSize: nativeGestureEdgeSize,
+    getSize: () => Math.min(384, innerWidth),
+    onStart: showMobilePlaybackActivity,
+    onProgress: (progress, dragging) => {
+      playbackSidebarProgress = progress;
+      playbackSidebarDragging = dragging;
+    },
+    onSettle: (open, detail) => {
+      playbackSidebarSettleDuration = drawerSettleDuration(
+        detail.progress,
+        open,
+        detail.velocity,
+        Math.min(384, innerWidth),
+      );
+      playbackSidebarGestureSettling = true;
+      if (open) {
+        showMobilePlaybackActivity();
+      }
+      app.queueOpen = open;
+      playbackSidebarDragging = false;
+    },
+  }}
+  {...style(
+    "min-h-svh [--queue-drawer-width:var(--playback-sidebar-desktop-width)] [--sidebar-width:var(--sidebar-desktop-width)] max-shell:[--queue-drawer-width:min(24rem,100vw)] max-shell:[--sidebar-width:min(18rem,calc(100vw-3rem))]",
+    {
+      "--sidebar-progress": sidebarProgress,
+      "--sidebar-settle-duration": `${sidebarSettleDuration}ms`,
+      "--playback-sidebar-progress": playbackSidebarProgress,
+      "--playback-sidebar-settle-duration": `${playbackSidebarSettleDuration}ms`,
+    },
+  )}
+  data-playback-sidebar-active={app.queueOpen ||
+    playbackSidebarDragging ||
+    playbackSidebarProgress > 0}
+  data-playback-sidebar-dragging={playbackSidebarDragging}
+  data-has-player={Boolean(app.current)}
+>
+  <button
+    {...style(
+      "fixed inset-0 z-60 hidden bg-black/55 backdrop-blur-xs app-sidebar-scrim max-shell:block",
+    )}
+    aria-label={$t`Close navigation`}
+    data-active={mobileNav || sidebarDragging || sidebarProgress > 0}
+    data-dragging={sidebarDragging}
+    hidden={playbackRoute}
+    onclick={() => {
+      setMobileNav(false);
+    }}
+  ></button>
+  <aside
+    bind:this={sidebar}
+    {...style(
+      "fixed inset-y-0 left-0 z-40 flex overflow-y-auto w-(--sidebar-width) px-3 pt-5 pb-26 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70",
+    )}
+    hidden={playbackRoute}
+    inert={mobileViewport && !mobileNav}
+    aria-hidden={mobileViewport && !mobileNav}
+    data-open={mobileNav}
+    data-dragging={sidebarDragging}
+  >
+    <div {...style("flex px-2.5 pb-9 items-center gap-2 text-lg tracking-tight")}>
+      <Wordmark />
+      <button
+        {...style("button-icon shell:hidden")}
+        aria-label={$t`Close navigation`}
+        onclick={() => {
+          setMobileNav(false);
+        }}
+      >
+        <span {...style("icon-lucide--x text-2xl")}></span>
+      </button>
+    </div>
+    <nav {...style("grid gap-1")} aria-label={$t`Main navigation`}>
+      {#each links as link}
+        <a
+          {...style("sidebar-nav-link")}
+          aria-current={currentRoute === link.href ||
+          (link.href !== "/" && currentRoute.startsWith(link.href))
+            ? "page"
+            : undefined}
+          href={client.href(link.href)}
+          onclick={() => {
+            setMobileNav(false);
+          }}
+        >
+          <span {...style(link.icon, "flex-none text-[19px]")}></span>
+          <span>{link.label}</span>
+        </a>
+      {/each}
+    </nav>
+    <div {...style("flex-1")}></div>
+    {#if app.canManageLibrary}
+      <nav {...style("grid gap-1")} aria-label={$t`Library tools`}>
+        <a
+          {...style("sidebar-nav-link")}
+          aria-current={currentRoute.startsWith("/upload") ? "page" : undefined}
+          href={client.href("/upload")}
+        >
+          <span {...style("icon-lucide--upload flex-none text-[19px]")}></span>
+          <span>{$t`Import`}</span>
+        </a>
+        <a
+          {...style("sidebar-nav-link")}
+          aria-current={currentRoute.startsWith("/settings") ? "page" : undefined}
+          href={client.href("/settings")}
+        >
+          <span {...style("icon-lucide--settings flex-none text-[19px]")}></span>
+          <span>{$t`Settings`}</span>
+        </a>
+      </nav>
+    {/if}
+    {#if FixtureAccountMenu && (serverFixtureProfile || app.source === "fixture")}
+      <FixtureAccountMenu
+        {serverFixtureProfile}
+        onNavigate={() => {
+          setMobileNav(false);
+        }}
+      />
+    {:else if app.activeProfile}
+      <ProfileSwitcher
+        onNavigate={() => {
+          setMobileNav(false);
+        }}
+      />
+    {:else}
+      <div {...style("flex mt-4 px-2 pt-4 items-center gap-2.5 border-line border-t")}>
+        <Avatar {...style("size-8")} id={viewer?.id ?? "account"} />
+        <strong>{accountName}</strong>
+      </div>
+    {/if}
+  </aside>
+  {#if !playbackRoute}
+    <ResizeHandle
+      {...style(
+        "fixed inset-y-0 left-[calc(var(--sidebar-width)-.25rem)] z-50 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors shell:block actionable:afvh:before:bg-accent",
+      )}
+      value={sidebarWidth}
+      min={minimumSidebarWidth}
+      max={maximumSidebarWidth}
+      label={$t`Resize navigation`}
+      onvalue={updateSidebarWidth}
+    />
+    {#if app.current && app.queueOpen}
+      <ResizeHandle
+        {...style(
+          "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors shell:block actionable:afvh:before:bg-accent",
+        )}
+        value={playbackSidebarWidth}
+        min={minimumPlaybackSidebarWidth}
+        max={maximumPlaybackSidebarWidth}
+        direction={-1}
+        label={$t`Resize playback panel`}
+        onvalue={updatePlaybackSidebarWidth}
+      />
+    {/if}
+  {/if}
+  <section
+    {...style(
+      "overflow-x-clip min-h-screen pb-28 bg-canvas transition-[margin] duration-200 data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
+    )}
+    data-nav-open={mobileNav}
+    data-queue-open={app.queueOpen && Boolean(app.current)}
+    data-sidebar-resizing={sidebarResizing}
+    data-playback-sidebar-resizing={playbackSidebarResizing}
+  >
+    <header
+      {...style(
+        "sticky top-0 z-25 flex h-18 px-page-gutter items-center gap-2.5 bg-topbar border-transparent border-b backdrop-blur-xl app-header max-shell:px-4 max-sm:h-15",
+        { "--page-header-accent": compactPageHeaderAccent },
+      )}
+      data-app-header
+      data-page-info={compactPageHeaderVisible}
+      hidden={playbackRoute}
+    >
+      <button
+        {...style("button-icon shell:hidden")}
+        aria-label={$t`Open navigation`}
+        onclick={() => {
+          app.queueOpen = false;
+          setMobileNav(true);
+        }}
+      >
+        <span {...style("icon-lucide--menu text-2xl")}></span>
+      </button>
+      {#if compactPageHeaderVisible && pageHeader.info}
+        <div {...style("flex min-w-0 items-center gap-3")} transition:pageHeaderTransition>
+          {#if pageHeader.info.artwork}
+            <Artwork
+              id={pageHeader.info.artwork.id}
+              title={pageHeader.info.artwork.title}
+              accent={pageHeader.info.artwork.accent}
+              artwork={pageHeader.info.artwork.artwork}
+              kind={pageHeader.info.artwork.kind}
+              size="row"
+            />
+          {/if}
+          <span {...style("grid min-w-0 gap-0.5")}>
+            {#if pageHeader.info.eyebrow}
+              <small
+                {...style(
+                  "truncate text-[0.62rem] text-accent-text font-bold tracking-[0.12em] uppercase max-sm:hidden",
+                )}
+              >
+                {pageHeader.info.eyebrow}
+              </small>
+            {/if}
+            <strong {...style("line-clamp-2 text-sm leading-tight sm:text-base")}>
+              {pageHeader.info.title}
+            </strong>
+          </span>
+        </div>
+      {:else}
+        <span {...style("truncate mx-auto min-w-0 shell:hidden")}>
+          <Wordmark />
+        </span>
+        <span {...style("hidden text-muted text-sm font-medium shell:block")}>
+          {links.find((item) => item.href === currentRoute)?.label ??
+            pageHeader.info?.eyebrow ??
+            ""}
+        </span>
+      {/if}
+      <div
+        {...style("data-[compact=true]:flex-1 shell:flex-1")}
+        data-compact={compactPageHeaderVisible}
+      ></div>
+      {#if !app.online}
+        <span {...style("inline-flex flex-none items-center gap-1.5 text-muted text-xs")}>
+          <span {...style("icon-lucide--cloud-off text-sm")}></span>
+          <span {...style("max-sm:sr-only")}>
+            {$t`Offline`}
+          </span>
+        </span>
+      {/if}
+      {#if app.current}
+        <button
+          {...style("button-icon aria-expanded:text-accent-text shell:hidden")}
+          aria-label={$t`Queue`}
+          aria-expanded={app.queueOpen}
+          onclick={() => {
+            setMobileNav(false);
+            const closing = app.queueOpen && app.playbackPanelView === "queue";
+            app.playbackPanelView = "queue";
+            app.queueOpen = !closing;
+          }}
+        >
+          <span {...style("icon-lucide--list-music text-xl")}></span>
+        </button>
+      {/if}
+      <a
+        {...style("ml-auto button-icon shell:hidden")}
+        href={client.href("/search")}
+        aria-label={$t`Search`}
+      >
+        <span {...style("icon-lucide--search text-xl")}></span>
+      </a>
+      {#if app.canManageLibrary}
+        <a
+          {...style(
+            "inline-flex items-center gap-2 text-ink text-sm font-semibold max-sm:hidden actionable:ah:text-accent-text",
+          )}
+          href={client.href("/upload")}
+        >
+          <span {...style("icon-lucide--plus text-lg")}></span>
+          {$t`Import music`}
+        </a>
+      {/if}
+    </header>
+    {#if app.error}
+      <div
+        {...style(
+          "flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-danger bg-danger/8 rounded-ui-sm border border-danger/25",
+        )}
+        role="alert"
+      >
+        <span {...style("min-w-0 flex-1")}>
+          {typeof app.error === "string" ? app.error : $t(app.error)}
+        </span>
+        <button
+          {...style(
+            "inline-grid size-8 flex-none place-items-center rounded-full actionable:ah:bg-danger/10",
+          )}
+          aria-label={$t`Close`}
+          onclick={() => {
+            app.dismissError();
+          }}
+        >
+          <span {...style("icon-lucide--x")}></span>
+        </button>
+      </div>
+    {/if}
+    <main aria-busy={navigating !== null}>
+      {@render children()}
+    </main>
+  </section>
+  {#if !playbackRoute}
+    <Player />
+    <MobilePrimaryNavigation />
+  {/if}
+</div>

@@ -1,0 +1,829 @@
+import { EntitySchema, tagNameKey, type Entity } from "./entities.ts";
+import type { LibraryCommand } from "./management.ts";
+import { reorder } from "./ordering.ts";
+import type { TagId, TrackId, UserId } from "./primitives.ts";
+
+type TypedEntity<T extends Entity["entityType"]> = Extract<Entity, { entityType: T }>;
+
+export interface PlannedEntityPut {
+  type: "put";
+  entity: Entity;
+}
+
+export interface PlannedEntityDelete {
+  type: "delete";
+  entityType: Entity["entityType"];
+  entityId: string;
+  objectKey: string | null;
+}
+
+export interface PlannedEntityReorder {
+  type: "reorder";
+  entityType: "playlist";
+  entityId: string;
+  field: "trackIds";
+  itemId: string;
+  beforeId?: string;
+  afterId?: string;
+}
+
+export type PlannedEntityWrite = PlannedEntityPut | PlannedEntityDelete | PlannedEntityReorder;
+
+export interface LibraryCommandPlan {
+  writes: PlannedEntityWrite[];
+}
+
+export interface LibraryCommandReadScope {
+  keys: Array<{ entityType: Entity["entityType"]; entityId: string }>;
+  scanTypes: Entity["entityType"][];
+}
+
+export class LibraryCommandPlanError extends Error {
+  override readonly name: string;
+  constructor(readonly code: string) {
+    super(code);
+    this.name = "LibraryCommandPlanError";
+  }
+}
+
+export function libraryCommandReadScope(command: LibraryCommand): LibraryCommandReadScope {
+  const keys: LibraryCommandReadScope["keys"] = [];
+  const scanTypes = new Set<Entity["entityType"]>();
+  switch (command.type) {
+    case "artist.create":
+      keys.push({ entityType: "artist", entityId: command.artistId });
+      break;
+    case "album.create":
+      keys.push(
+        { entityType: "album", entityId: command.albumId },
+        ...command.credits.map((c) => ({ entityType: "artist" as const, entityId: c.artistId })),
+      );
+      break;
+    case "playlist.create":
+      keys.push(
+        { entityType: "playlist", entityId: command.playlistId },
+        ...command.trackIds.map((entityId) => ({ entityType: "track" as const, entityId })),
+      );
+      break;
+    case "playlist.update":
+    case "playlist.tracks.remove":
+    case "playlist.tracks.reorder":
+      keys.push({ entityType: "playlist", entityId: command.playlistId });
+      break;
+    case "playlist.delete":
+      keys.push({ entityType: "playlist", entityId: command.playlistId });
+      scanTypes.add("image");
+      scanTypes.add("imageVariant");
+      break;
+    case "playlist.tracks.add":
+      keys.push(
+        { entityType: "playlist", entityId: command.playlistId },
+        ...command.trackIds.map((entityId) => ({ entityType: "track" as const, entityId })),
+      );
+      break;
+    case "track.update":
+      keys.push({ entityType: "track", entityId: command.trackId });
+      if (command.patch.albumId) {
+        keys.push({ entityType: "album", entityId: command.patch.albumId });
+      }
+      if (command.patch.primaryArtistId) {
+        keys.push({ entityType: "artist", entityId: command.patch.primaryArtistId });
+      }
+      keys.push(
+        ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
+          entityType: "artist" as const,
+          entityId,
+        })),
+        ...(command.patch.tagIds ?? []).map((entityId) => ({
+          entityType: "tag" as const,
+          entityId,
+        })),
+      );
+      break;
+    case "track.delete":
+      keys.push({ entityType: "track", entityId: command.trackId });
+      scanTypes.add("playlist");
+      scanTypes.add("audioVariant");
+      break;
+    case "album.update":
+      keys.push({ entityType: "album", entityId: command.albumId });
+      if (command.patch.primaryArtistId) {
+        keys.push({ entityType: "artist", entityId: command.patch.primaryArtistId });
+      }
+      keys.push(
+        ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
+          entityType: "artist" as const,
+          entityId,
+        })),
+        ...(command.patch.tagIds ?? []).map((entityId) => ({
+          entityType: "tag" as const,
+          entityId,
+        })),
+      );
+      break;
+    case "album.delete":
+      keys.push({ entityType: "album", entityId: command.albumId });
+      scanTypes.add("track");
+      scanTypes.add("image");
+      scanTypes.add("audioVariant");
+      scanTypes.add("imageVariant");
+      break;
+    case "album.merge":
+      keys.push(
+        { entityType: "album", entityId: command.sourceAlbumId },
+        { entityType: "album", entityId: command.targetAlbumId },
+      );
+      scanTypes.add("track");
+      scanTypes.add("image");
+      break;
+    case "artist.update":
+      keys.push({ entityType: "artist", entityId: command.artistId });
+      break;
+    case "artist.delete":
+    case "artist.merge":
+      keys.push({
+        entityType: "artist",
+        entityId: command.type === "artist.delete" ? command.artistId : command.sourceArtistId,
+      });
+      if (command.type === "artist.merge") {
+        keys.push({ entityType: "artist", entityId: command.targetArtistId });
+      }
+      scanTypes.add("album");
+      scanTypes.add("track");
+      scanTypes.add("image");
+      if (command.type === "artist.delete") {
+        scanTypes.add("imageVariant");
+      }
+      break;
+    case "image.update":
+      keys.push({ entityType: "image", entityId: command.imageId });
+      if (command.patch.role !== undefined) {
+        scanTypes.add("image");
+      }
+      break;
+    case "image.move":
+      keys.push(
+        { entityType: "image", entityId: command.imageId },
+        { entityType: command.owner.type, entityId: command.owner.id },
+      );
+      scanTypes.add("image");
+      break;
+    case "image.delete":
+      keys.push({ entityType: "image", entityId: command.imageId });
+      scanTypes.add("imageVariant");
+      break;
+    case "image.role.replace":
+      keys.push({ entityType: command.owner.type, entityId: command.owner.id });
+      if (command.imageId) {
+        keys.push({ entityType: "image", entityId: command.imageId });
+      }
+      scanTypes.add("image");
+      break;
+    case "artwork.clear":
+      keys.push({ entityType: command.owner.type, entityId: command.owner.id });
+      scanTypes.add("image");
+      break;
+    case "tag.create":
+    case "tag.update":
+      keys.push({ entityType: "tag", entityId: command.tagId });
+      scanTypes.add("tag");
+      break;
+    case "tag.delete":
+      keys.push({ entityType: "tag", entityId: command.tagId });
+      scanTypes.add("album");
+      scanTypes.add("track");
+      break;
+  }
+  return { keys, scanTypes: [...scanTypes] };
+}
+
+function key(type: Entity["entityType"], id: string): string {
+  return `${type}:${id}`;
+}
+
+function unique<T>(values: readonly T[]): T[] {
+  return [...new Set(values)];
+}
+
+function mergeDefined<T extends object>(value: T, patch: object): T {
+  return {
+    ...value,
+    ...Object.fromEntries(Object.entries(patch).filter(([, item]) => item !== undefined)),
+  };
+}
+
+function updateCredits(
+  entity: TypedEntity<"track"> | TypedEntity<"album">,
+  patch: Extract<LibraryCommand, { type: "track.update" | "album.update" }>["patch"],
+) {
+  const merged = mergeDefined(entity, patch);
+  if (patch.primaryArtistId && !patch.credits) {
+    const previous = entity.credits.find((c) => c.role === "primary");
+    merged.credits = [
+      { artistId: patch.primaryArtistId, role: "primary" },
+      ...entity.credits.filter(
+        (c) => c !== previous && !(c.role === "primary" && c.artistId === patch.primaryArtistId),
+      ),
+    ];
+  }
+  return merged;
+}
+
+function replaceCreditArtist<
+  T extends {
+    artistId: string;
+    role: string;
+    creditedAs?: string | undefined;
+    joinPhrase?: string | undefined;
+  },
+>(credits: readonly T[], sourceId: string, targetId: string): T[] {
+  const seen = new Set<string>();
+  return credits
+    .map((credit) =>
+      credit.artistId === sourceId ? { ...credit, artistId: targetId } : { ...credit },
+    )
+    .filter((credit) => {
+      const creditKey = JSON.stringify([
+        credit.artistId,
+        credit.role,
+        credit.creditedAs,
+        credit.joinPhrase,
+      ]);
+      if (seen.has(creditKey)) {
+        return false;
+      }
+      seen.add(creditKey);
+      return true;
+    });
+}
+
+export function planLibraryCommand(
+  sourceEntities: readonly Entity[],
+  command: LibraryCommand,
+  userId: UserId,
+  occurredAt: string,
+): LibraryCommandPlan {
+  const entities = new Map(
+    sourceEntities.map((entity) => [key(entity.entityType, entity.id), entity]),
+  );
+  for (const entity of entities.values()) {
+    if (
+      (entity.entityType === "user" && entity.id !== userId) ||
+      (entity.entityType !== "user" && entity.userId !== userId)
+    ) {
+      throw new LibraryCommandPlanError("owner_mismatch");
+    }
+  }
+  const writes = new Map<string, PlannedEntityWrite>();
+
+  const get = <T extends Entity["entityType"]>(type: T, id: string): TypedEntity<T> => {
+    const entity = entities.get(key(type, id));
+    if (!entity || entity.entityType !== type) {
+      throw new LibraryCommandPlanError(`${type}_not_found`);
+    }
+    if (entity.entityType !== "user" && entity.userId !== userId) {
+      throw new LibraryCommandPlanError("owner_mismatch");
+    }
+    return entity as TypedEntity<T>;
+  };
+
+  const has = (type: Entity["entityType"], id: string): boolean => entities.has(key(type, id));
+
+  const put = (entity: object): void => {
+    const parsed = EntitySchema.safeParse({ ...entity, updatedAt: occurredAt });
+    if (!parsed.success) {
+      throw new LibraryCommandPlanError("invalid_entity");
+    }
+    entities.set(key(parsed.data.entityType, parsed.data.id), parsed.data);
+    writes.set(key(parsed.data.entityType, parsed.data.id), { type: "put", entity: parsed.data });
+  };
+
+  const remove = (entity: Entity): void => {
+    entities.delete(key(entity.entityType, entity.id));
+    writes.set(key(entity.entityType, entity.id), {
+      type: "delete",
+      entityType: entity.entityType,
+      entityId: entity.id,
+      objectKey:
+        entity.entityType === "audioVariant" || entity.entityType === "imageVariant"
+          ? entity.objectKey
+          : null,
+    });
+  };
+
+  const requireTracks = (trackIds: readonly TrackId[]): void => {
+    if (unique(trackIds).length !== trackIds.length) {
+      throw new LibraryCommandPlanError("duplicate_track");
+    }
+    for (const trackId of trackIds) {
+      get("track", trackId);
+    }
+  };
+
+  const requireTags = (tagIds: readonly TagId[] | undefined): void => {
+    for (const tagId of tagIds ?? []) {
+      get("tag", tagId);
+    }
+  };
+
+  const assertTagNameAvailable = (tagId: string, name: string): void => {
+    const nameKey = tagNameKey(name);
+    if (
+      [...entities.values()].some(
+        (entity) =>
+          entity.entityType === "tag" && entity.id !== tagId && tagNameKey(entity.name) === nameKey,
+      )
+    ) {
+      throw new LibraryCommandPlanError("tag_name_conflict");
+    }
+  };
+
+  const removeOwnedImages = (owner: {
+    type: "album" | "artist" | "playlist";
+    id: string;
+  }): void => {
+    const imageIds = new Set(
+      [...entities.values()]
+        .filter(
+          (entity) =>
+            entity.entityType === "image" &&
+            entity.owner.type === owner.type &&
+            entity.owner.id === owner.id,
+        )
+        .map((entity) => entity.id),
+    );
+    for (const entity of Array.from(entities.values())) {
+      if (entity.entityType === "imageVariant" && imageIds.has(entity.imageId)) {
+        remove(entity);
+      }
+      if (entity.entityType === "image" && imageIds.has(entity.id)) {
+        remove(entity);
+      }
+    }
+  };
+
+  const assertImageRoleAvailable = (
+    imageId: string,
+    owner: { type: "album" | "artist" | "playlist"; id: string },
+    role: "artwork" | "heroBackground" | null,
+  ): void => {
+    if (role === null) {
+      return;
+    }
+    if (role === "heroBackground" && owner.type !== "artist") {
+      throw new LibraryCommandPlanError("invalid_image_role");
+    }
+    if (
+      [...entities.values()].some(
+        (entity) =>
+          entity.entityType === "image" &&
+          entity.id !== imageId &&
+          entity.owner.type === owner.type &&
+          entity.owner.id === owner.id &&
+          entity.role === role,
+      )
+    ) {
+      throw new LibraryCommandPlanError("image_role_conflict");
+    }
+  };
+
+  switch (command.type) {
+    case "artist.create": {
+      if (has("artist", command.artistId)) {
+        throw new LibraryCommandPlanError("already_exists");
+      }
+      put({
+        entityType: "artist",
+        id: command.artistId,
+        userId,
+        name: command.name,
+        aliases: command.aliases,
+        description: command.description ?? "",
+        revision: 0,
+        createdAt: occurredAt,
+      });
+      break;
+    }
+    case "album.create": {
+      if (has("album", command.albumId)) {
+        throw new LibraryCommandPlanError("already_exists");
+      }
+      for (const c of command.credits) {
+        get("artist", c.artistId);
+      }
+      put({
+        ...command,
+        entityType: "album",
+        id: command.albumId,
+        userId,
+        description: "",
+        primaryArtistId: command.credits.find((c) => c.role === "primary")?.artistId,
+        revision: 0,
+        createdAt: occurredAt,
+      });
+      break;
+    }
+    case "playlist.create": {
+      if (has("playlist", command.playlistId)) {
+        throw new LibraryCommandPlanError("already_exists");
+      }
+      requireTracks(command.trackIds);
+      put({
+        entityType: "playlist",
+        id: command.playlistId,
+        userId,
+        title: command.title,
+        description: command.description ?? "",
+        trackIds: command.trackIds,
+        revision: 0,
+        createdAt: occurredAt,
+        updatedAt: occurredAt,
+      });
+      break;
+    }
+    case "playlist.update": {
+      const playlist = get("playlist", command.playlistId);
+      put(mergeDefined(playlist, command.patch));
+      break;
+    }
+    case "playlist.delete": {
+      const playlist = get("playlist", command.playlistId);
+      removeOwnedImages({ type: "playlist", id: playlist.id });
+      remove(playlist);
+      break;
+    }
+    case "playlist.tracks.add": {
+      const playlist = get("playlist", command.playlistId);
+      requireTracks(command.trackIds);
+      put({ ...playlist, trackIds: unique([...playlist.trackIds, ...command.trackIds]) });
+      break;
+    }
+    case "playlist.tracks.remove": {
+      const playlist = get("playlist", command.playlistId);
+      const removed = new Set(command.trackIds);
+      put({ ...playlist, trackIds: playlist.trackIds.filter((id) => !removed.has(id)) });
+      break;
+    }
+    case "playlist.tracks.reorder": {
+      const playlist = get("playlist", command.playlistId);
+      if (!playlist.trackIds.includes(command.trackId)) {
+        throw new LibraryCommandPlanError("track_not_in_playlist");
+      }
+      if (command.beforeId && command.afterId) {
+        throw new LibraryCommandPlanError("ambiguous_anchor");
+      }
+      const anchor = command.beforeId ?? command.afterId;
+      if (anchor && anchor !== command.trackId && !playlist.trackIds.includes(anchor)) {
+        throw new LibraryCommandPlanError("anchor_not_found");
+      }
+      reorder(playlist.trackIds, {
+        itemId: command.trackId,
+        ...(command.beforeId ? { beforeId: command.beforeId } : {}),
+        ...(command.afterId ? { afterId: command.afterId } : {}),
+      });
+      writes.set(key("playlist", playlist.id), {
+        type: "reorder",
+        entityType: "playlist",
+        entityId: playlist.id,
+        field: "trackIds",
+        itemId: command.trackId,
+        ...(command.beforeId ? { beforeId: command.beforeId } : {}),
+        ...(command.afterId ? { afterId: command.afterId } : {}),
+      });
+      break;
+    }
+    case "track.update": {
+      const track = get("track", command.trackId);
+      if (command.patch.albumId) {
+        get("album", command.patch.albumId);
+      }
+      if (command.patch.primaryArtistId) {
+        get("artist", command.patch.primaryArtistId);
+      }
+      for (const credit of command.patch.credits ?? []) {
+        get("artist", credit.artistId);
+      }
+      requireTags(command.patch.tagIds);
+      put(updateCredits(track, command.patch));
+      break;
+    }
+    case "track.delete": {
+      const track = get("track", command.trackId);
+      for (const entity of entities.values()) {
+        if (entity.entityType === "playlist" && entity.trackIds.includes(track.id)) {
+          put({ ...entity, trackIds: entity.trackIds.filter((id) => id !== track.id) });
+        }
+        if (entity.entityType === "audioVariant" && entity.trackId === track.id) {
+          remove(entity);
+        }
+      }
+      remove(track);
+      break;
+    }
+    case "album.update": {
+      const album = get("album", command.albumId);
+      if (command.patch.primaryArtistId) {
+        get("artist", command.patch.primaryArtistId);
+      }
+      for (const credit of command.patch.credits ?? []) {
+        get("artist", credit.artistId);
+      }
+      requireTags(command.patch.tagIds);
+      put(updateCredits(album, command.patch));
+      break;
+    }
+    case "album.delete": {
+      const album = get("album", command.albumId);
+      if (
+        [...entities.values()].some(
+          (entity) => entity.entityType === "track" && entity.albumId === album.id,
+        )
+      ) {
+        throw new LibraryCommandPlanError("album_not_empty");
+      }
+      removeOwnedImages({ type: "album", id: album.id });
+      remove(album);
+      break;
+    }
+    case "album.merge": {
+      const source = get("album", command.sourceAlbumId);
+      const target = get("album", command.targetAlbumId);
+      const occupiedRoles = new Set(
+        [...entities.values()].flatMap((entity) =>
+          entity.entityType === "image" &&
+          entity.owner.type === "album" &&
+          entity.owner.id === target.id &&
+          entity.role !== null
+            ? [entity.role]
+            : [],
+        ),
+      );
+      for (const entity of Array.from(entities.values())) {
+        if (entity.entityType === "track" && entity.albumId === source.id) {
+          put({ ...entity, albumId: command.targetAlbumId });
+        } else if (
+          entity.entityType === "image" &&
+          entity.owner.type === "album" &&
+          entity.owner.id === source.id
+        ) {
+          const role = entity.role !== null && occupiedRoles.has(entity.role) ? null : entity.role;
+          if (role !== null) {
+            occupiedRoles.add(role);
+          }
+          put({ ...entity, owner: { type: "album", id: target.id }, role });
+        }
+      }
+      const mergedTagIds = unique([...target.tagIds, ...source.tagIds]);
+      if (mergedTagIds.length !== target.tagIds.length) {
+        put({ ...target, tagIds: mergedTagIds });
+      }
+      remove(source);
+      break;
+    }
+    case "artist.update": {
+      const artist = get("artist", command.artistId);
+      put(mergeDefined(artist, command.patch));
+      break;
+    }
+    case "artist.delete": {
+      const artist = get("artist", command.artistId);
+      const referenced = [...entities.values()].some(
+        (entity) =>
+          (entity.entityType === "album" || entity.entityType === "track") &&
+          (entity.primaryArtistId === artist.id ||
+            entity.credits.some((credit) => credit.artistId === artist.id)),
+      );
+      if (referenced) {
+        throw new LibraryCommandPlanError("artist_referenced");
+      }
+      removeOwnedImages({ type: "artist", id: artist.id });
+      remove(artist);
+      break;
+    }
+    case "artist.merge": {
+      const source = get("artist", command.sourceArtistId);
+      const target = get("artist", command.targetArtistId);
+      put({
+        ...target,
+        aliases: unique([...(target.aliases ?? []), source.name, ...(source.aliases ?? [])]).filter(
+          (name) => name !== target.name,
+        ),
+      });
+      const occupiedRoles = new Set(
+        [...entities.values()].flatMap((entity) =>
+          entity.entityType === "image" &&
+          entity.owner.type === "artist" &&
+          entity.owner.id === target.id &&
+          entity.role !== null
+            ? [entity.role]
+            : [],
+        ),
+      );
+      for (const entity of Array.from(entities.values())) {
+        if (entity.entityType === "album") {
+          const primaryArtistId =
+            entity.primaryArtistId === source.id ? command.targetArtistId : entity.primaryArtistId;
+          const hasSourceCredit = entity.credits.some((credit) => credit.artistId === source.id);
+          const credits = hasSourceCredit
+            ? replaceCreditArtist(entity.credits, source.id, command.targetArtistId)
+            : entity.credits;
+          if (primaryArtistId !== entity.primaryArtistId || credits !== entity.credits) {
+            put({ ...entity, primaryArtistId, credits });
+          }
+        } else if (entity.entityType === "track") {
+          const primaryArtistId =
+            entity.primaryArtistId === source.id ? command.targetArtistId : entity.primaryArtistId;
+          const hasSourceCredit = entity.credits.some((credit) => credit.artistId === source.id);
+          const credits = hasSourceCredit
+            ? replaceCreditArtist(entity.credits, source.id, command.targetArtistId)
+            : entity.credits;
+          if (primaryArtistId !== entity.primaryArtistId || credits !== entity.credits) {
+            put({ ...entity, primaryArtistId, credits });
+          }
+        } else if (
+          entity.entityType === "image" &&
+          entity.owner.type === "artist" &&
+          entity.owner.id === source.id
+        ) {
+          const role = entity.role !== null && occupiedRoles.has(entity.role) ? null : entity.role;
+          if (role !== null) {
+            occupiedRoles.add(role);
+          }
+          put({ ...entity, owner: { type: "artist", id: target.id }, role });
+        }
+      }
+      remove(source);
+      break;
+    }
+    case "image.update": {
+      const image = get("image", command.imageId);
+      const role = command.patch.role === undefined ? image.role : command.patch.role;
+      assertImageRoleAvailable(image.id, image.owner, role);
+      put(mergeDefined(image, command.patch));
+      break;
+    }
+    case "image.move": {
+      const image = get("image", command.imageId);
+      get(command.owner.type, command.owner.id);
+      const role = command.role === undefined ? image.role : command.role;
+      assertImageRoleAvailable(image.id, command.owner, role);
+      put({ ...image, owner: command.owner, role });
+      break;
+    }
+    case "image.delete": {
+      const image = get("image", command.imageId);
+      for (const entity of Array.from(entities.values())) {
+        if (entity.entityType === "imageVariant" && entity.imageId === image.id) {
+          remove(entity);
+        }
+      }
+      remove(image);
+      break;
+    }
+    case "image.role.replace": {
+      get(command.owner.type, command.owner.id);
+      const replacement = command.imageId ? get("image", command.imageId) : null;
+      if (
+        replacement &&
+        (replacement.owner.type !== command.owner.type || replacement.owner.id !== command.owner.id)
+      ) {
+        throw new LibraryCommandPlanError("image_owner_mismatch");
+      }
+      if (command.role === "heroBackground" && command.owner.type !== "artist") {
+        throw new LibraryCommandPlanError("invalid_image_role");
+      }
+      for (const entity of Array.from(entities.values())) {
+        if (
+          entity.entityType === "image" &&
+          entity.owner.type === command.owner.type &&
+          entity.owner.id === command.owner.id &&
+          entity.role === command.role &&
+          entity.id !== replacement?.id
+        ) {
+          put({ ...entity, role: null });
+        }
+      }
+      if (replacement && replacement.role !== command.role) {
+        put({ ...replacement, role: command.role });
+      }
+      break;
+    }
+    case "artwork.clear": {
+      get(command.owner.type, command.owner.id);
+      for (const entity of Array.from(entities.values())) {
+        if (
+          entity.entityType === "image" &&
+          entity.owner.type === command.owner.type &&
+          entity.owner.id === command.owner.id &&
+          entity.role === "artwork"
+        ) {
+          put({ ...entity, role: null });
+        }
+      }
+      break;
+    }
+    case "tag.create": {
+      if (has("tag", command.tagId)) {
+        throw new LibraryCommandPlanError("already_exists");
+      }
+      assertTagNameAvailable(command.tagId, command.name);
+      put({
+        entityType: "tag",
+        id: command.tagId,
+        userId,
+        name: command.name,
+        revision: 0,
+        createdAt: occurredAt,
+      });
+      break;
+    }
+    case "tag.update": {
+      const tag = get("tag", command.tagId);
+      assertTagNameAvailable(tag.id, command.patch.name);
+      put(mergeDefined(tag, command.patch));
+      break;
+    }
+    case "tag.delete": {
+      const tag = get("tag", command.tagId);
+      for (const entity of Array.from(entities.values())) {
+        if (
+          (entity.entityType === "album" || entity.entityType === "track") &&
+          entity.tagIds.includes(tag.id)
+        ) {
+          put({ ...entity, tagIds: entity.tagIds.filter((id) => id !== tag.id) });
+        }
+      }
+      remove(tag);
+      break;
+    }
+  }
+
+  return { writes: [...writes.values()] };
+}
+
+// Derive the preview from the same writes as execution, without persistence or receipts.
+export function previewArtistMerge(
+  entities: readonly Entity[],
+  command: Extract<LibraryCommand, { type: "artist.merge" }>,
+  userId: UserId,
+  occurredAt: string,
+) {
+  const { writes } = planLibraryCommand(entities, command, userId, occurredAt);
+  const before = new Map(entities.map((e) => [key(e.entityType, e.id), e]));
+  const source = before.get(key("artist", command.sourceArtistId));
+  const target = before.get(key("artist", command.targetArtistId));
+  if (source?.entityType !== "artist" || target?.entityType !== "artist") {
+    throw new LibraryCommandPlanError("artist_not_found");
+  }
+  const albums = [],
+    tracks = [],
+    images = [];
+  let aliases = target.aliases;
+  for (const write of writes) {
+    if (write.type !== "put") {
+      continue;
+    }
+    const next = write.entity;
+    const old = before.get(key(next.entityType, next.id));
+    if (next.entityType === "artist") {
+      aliases = next.aliases;
+    }
+    if (
+      (next.entityType === "album" || next.entityType === "track") &&
+      (old?.entityType === "album" || old?.entityType === "track")
+    ) {
+      const changes = {
+        id: next.id,
+        title: next.title,
+        before: { primaryArtistId: old.primaryArtistId, credits: old.credits },
+        after: { primaryArtistId: next.primaryArtistId, credits: next.credits },
+      };
+      if (next.entityType === "album") {
+        albums.push(changes);
+      } else {
+        tracks.push(changes);
+      }
+    }
+    if (next.entityType === "image" && old?.entityType === "image") {
+      images.push({ id: next.id, name: next.name, previousRole: old.role, role: next.role });
+    }
+  }
+  return {
+    removedArtist: {
+      id: source.id,
+      name: source.name,
+      aliases: source.aliases ?? [],
+      description: source.description,
+      sortName: source.sortName,
+    },
+    retainedArtist: {
+      id: target.id,
+      name: target.name,
+      previousAliases: target.aliases ?? [],
+      aliases,
+    },
+    albums: albums.toSorted((a, b) => a.id.localeCompare(b.id)),
+    tracks: tracks.toSorted((a, b) => a.id.localeCompare(b.id)),
+    images: images.toSorted((a, b) => a.id.localeCompare(b.id)),
+  };
+}

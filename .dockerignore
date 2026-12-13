@@ -1,0 +1,9 @@
+**
+!Cargo.toml
+!Cargo.lock
+!crates/
+!crates/**
+!apps/native/src-tauri/Cargo.toml
+**/target/
+**/.env*
+**/.signing/

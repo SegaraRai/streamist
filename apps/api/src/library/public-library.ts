@@ -1,0 +1,248 @@
+import { PublicLibraryEntitySchema, type Entity, type PublicLibraryEntity } from "@streamist/core";
+
+import { structuredLog } from "../ops/observability.ts";
+import { jsonError } from "../utils.ts";
+import type { LibraryDurableObject } from "./durable-object.ts";
+import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
+import { requestedProfile } from "./profiles.ts";
+import { snapshotEntities, storedEntities } from "./snapshot.ts";
+import { currentRevision } from "./store.ts";
+import type { PublicSnapshotCache } from "./types.ts";
+
+export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshotCache {
+  const revision = currentRevision(lib);
+  if (lib.publicSnapshotCache?.revision === revision) {
+    return lib.publicSnapshotCache;
+  }
+  const stored = snapshotEntities(lib);
+  lib.publicSnapshotCache = {
+    revision,
+    stored,
+    entities: publicLibraryEntities(lib, stored),
+  };
+  return lib.publicSnapshotCache;
+}
+
+export function publicLibraryEntities(
+  lib: LibraryDurableObject,
+  entities: Entity[] = storedEntities(lib),
+): PublicLibraryEntity[] {
+  const variants = new Map(
+    entities
+      .filter((entity) => entity.entityType === "audioVariant")
+      .map((variant) => [variant.id, variant]),
+  );
+  const sourceFiles = new Map(
+    entities
+      .filter((entity) => entity.entityType === "sourceFile")
+      .map((sourceFile) => [sourceFile.id, sourceFile]),
+  );
+  const images = new Map<string, Extract<Entity, { entityType: "image" }>>(
+    entities.filter((entity) => entity.entityType === "image").map((image) => [image.id, image]),
+  );
+  const variantsByImage = new Map<string, Array<Extract<Entity, { entityType: "imageVariant" }>>>();
+  for (const variant of entities.filter((entity) => entity.entityType === "imageVariant")) {
+    const candidates = variantsByImage.get(variant.imageId) ?? [];
+    candidates.push(variant);
+    variantsByImage.set(variant.imageId, candidates);
+  }
+  for (const candidates of variantsByImage.values()) {
+    candidates.sort((left, right) => left.width - right.width);
+  }
+  const imagesByOwnerRole = new Map<string, Extract<Entity, { entityType: "image" }>>();
+  for (const image of images.values()) {
+    if (image.role) {
+      imagesByOwnerRole.set(`${image.owner.type}:${image.owner.id}:${image.role}`, image);
+    }
+  }
+  const imageArtwork = (image: Extract<Entity, { entityType: "image" }>) => {
+    const candidates = variantsByImage.get(image.id) ?? [];
+    const preferred =
+      candidates.find((variant) => variant.purpose === "artwork") ?? candidates.at(-1);
+    if (!preferred) {
+      return null;
+    }
+    return {
+      src: `/media/image/${preferred.id}`,
+      sources: candidates.map((variant) => ({
+        src: `/media/image/${variant.id}`,
+        width: variant.width,
+      })),
+      width: preferred.width,
+      height: preferred.height,
+      palette: image.palette,
+    };
+  };
+  const artwork = (
+    owner: { type: "album" | "artist" | "playlist"; id: string },
+    role: "artwork" | "heroBackground" = "artwork",
+  ) => {
+    const image = imagesByOwnerRole.get(`${owner.type}:${owner.id}:${role}`);
+    if (!image) {
+      return null;
+    }
+    return imageArtwork(image);
+  };
+  return entities.flatMap((entity) => {
+    if (entity.entityType === "artist") {
+      const { userId: _userId, ...value } = entity;
+      return [
+        PublicLibraryEntitySchema.parse({
+          ...value,
+          artwork: artwork({ type: "artist", id: entity.id }),
+          heroBackground: artwork({ type: "artist", id: entity.id }, "heroBackground"),
+        }),
+      ];
+    }
+    if (entity.entityType === "album" || entity.entityType === "playlist") {
+      const { userId: _userId, ...value } = entity;
+      return [
+        PublicLibraryEntitySchema.parse({
+          ...value,
+          artwork: artwork({ type: entity.entityType, id: entity.id }),
+        }),
+      ];
+    }
+    if (entity.entityType === "track") {
+      const { userId: _userId, sourceFileId, audioVariantIds, ...value } = entity;
+      const source = sourceFiles.get(sourceFileId);
+      return [
+        PublicLibraryEntitySchema.parse({
+          ...value,
+          sourceFile: source
+            ? {
+                filename: source.filename,
+                kind: source.kind,
+                mediaType: source.mediaType,
+                byteSize: source.byteSize,
+                downloadPath: source.objectKey ? `/media/source/${source.id}` : null,
+                createdAt: source.createdAt,
+                updatedAt: source.updatedAt,
+              }
+            : null,
+          variants: audioVariantIds.flatMap((id) => {
+            const variant = variants.get(id);
+            if (!variant) {
+              return [];
+            }
+            return [
+              {
+                purpose: variant.purpose,
+                format: variant.format,
+                mediaType: variant.mediaType,
+                byteSize: variant.byteSize,
+                durationMs: variant.durationMs,
+                createdAt: variant.createdAt,
+                updatedAt: variant.updatedAt,
+                path: `/media/audio/${variant.id}`,
+              },
+            ];
+          }),
+        }),
+      ];
+    }
+    if (entity.entityType === "tag") {
+      const { userId: _userId, ...value } = entity;
+      return [PublicLibraryEntitySchema.parse(value)];
+    }
+    if (entity.entityType === "image") {
+      const preview = imageArtwork(entity);
+      if (!preview) {
+        return [];
+      }
+      const { userId: _userId, sourceFileId, ...value } = entity;
+      const source = sourceFiles.get(sourceFileId);
+      return [
+        PublicLibraryEntitySchema.parse({
+          ...value,
+          preview,
+          downloadPath: source?.objectKey ? `/media/source/${source.id}` : null,
+        }),
+      ];
+    }
+    return [];
+  });
+}
+
+export async function servePublicMedia(
+  lib: LibraryDurableObject,
+  request: Request,
+  url: URL,
+): Promise<Response> {
+  const [, , resource, id] = url.pathname.split("/");
+  if (
+    !id ||
+    (resource !== "source" &&
+      resource !== "audio" &&
+      resource !== "image" &&
+      resource !== "variant")
+  ) {
+    return jsonError("Not found", 404);
+  }
+  const userId = url.searchParams.get("userId");
+  if (!userId) {
+    return jsonError("Not found", 404);
+  }
+  const profile = requestedProfile(
+    lib,
+    request,
+    request.headers.get("x-streamist-owner-name") ?? undefined,
+  );
+  if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
+    return jsonError("Not found", 404);
+  }
+  if (resource === "variant") {
+    const legacyRow = [
+      ...lib.sql.exec<{ object_key: string; media_type: string }>(
+        `SELECT blob.object_key, blob.media_type
+           FROM audio_variants AS variant
+           JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
+           JOIN entities AS entity
+             ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
+          WHERE variant.variant_id = ? AND entity.deleted = 0
+          UNION ALL
+         SELECT blob.object_key, blob.media_type
+           FROM image_variants AS variant
+           JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
+           JOIN entities AS entity
+             ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
+          WHERE variant.variant_id = ? AND entity.deleted = 0
+          LIMIT 1`,
+        id,
+        id,
+      ),
+    ][0];
+    if (!legacyRow) {
+      return jsonError("Not found", 404);
+    }
+    return serveMediaObject(lib, request, legacyRow.object_key, legacyRow.media_type, true);
+  }
+  const table =
+    resource === "source"
+      ? { name: "source_files", id: "source_file_id", entityType: "sourceFile" }
+      : resource === "audio"
+        ? { name: "audio_variants", id: "variant_id", entityType: "audioVariant" }
+        : { name: "image_variants", id: "variant_id", entityType: "imageVariant" };
+  const row = [
+    ...lib.sql.exec<{ object_key: string; media_type: string }>(
+      `SELECT blob.object_key, blob.media_type
+         FROM ${table.name} AS media
+         JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
+         JOIN entities AS entity
+           ON entity.entity_type = '${table.entityType}' AND entity.entity_id = media.${table.id}
+        WHERE media.${table.id} = ? AND entity.deleted = 0`,
+      id,
+    ),
+  ][0];
+  if (!row) {
+    console.warn(
+      structuredLog("warn", "media.entity_missing", {
+        resource,
+        entityId: id,
+        revision: currentRevision(lib),
+      }),
+    );
+    return jsonError("Not found", 404);
+  }
+  return serveMediaObject(lib, request, row.object_key, row.media_type, resource !== "source");
+}

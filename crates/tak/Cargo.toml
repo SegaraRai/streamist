@@ -1,0 +1,9 @@
+[package]
+name = "streamist-tak"
+version.workspace = true
+edition.workspace = true
+license = "LGPL-2.1-or-later"
+description = "TAK (Tom's lossless Audio Kompressor) decoder ported from FFmpeg"
+publish.workspace = true
+
+[dependencies]

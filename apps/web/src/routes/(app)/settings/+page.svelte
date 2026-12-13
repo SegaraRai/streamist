@@ -1,0 +1,712 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import type { MessageDescriptor } from "@lingui/core";
+  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { untrack } from "svelte";
+
+  import { logout, requestJson } from "#lib/api.ts";
+  import { addPasskey } from "#lib/auth.ts";
+  import { applyLocale, storedLocale } from "#lib/i18n.ts";
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import {
+    clearDownloads,
+    offlineStorageUsage,
+    readOfflineTrackIds,
+  } from "#lib/offline/offline-media.ts";
+  import {
+    getSessions,
+    getPasskeys,
+    getUsage,
+    deletePasskey,
+    renamePasskey,
+    revokeSession,
+    updateProfile,
+    type AccountSession,
+    type AccountPasskey,
+    type AccountUsage,
+  } from "#lib/settings/settings.ts";
+  import SettingsSection from "#lib/settings/SettingsSection.svelte";
+  import PageIntro from "#lib/shell/PageIntro.svelte";
+  import { useApp } from "#lib/state.svelte.ts";
+  import TagManager from "#lib/tags/TagManager.svelte";
+  import {
+    applyAccentColor,
+    applyTheme,
+    defaultAccentColor,
+    defaultLightAccentColor,
+    parseAccentColor,
+    storedAccentColor,
+    storedTheme,
+    type Theme,
+  } from "#lib/theme/theme.ts";
+  import Avatar from "#lib/ui/Avatar.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { platform, switchAccount } from "#platform/client";
+
+  const app = useApp();
+  const client = app.client;
+
+  const nativeClient = platform === "native";
+
+  const data = $derived(await getAppData());
+  const viewer = $derived(app.user ?? data.session?.user ?? null);
+
+  let displayName = $state(untrack(() => data.session?.user.displayName ?? ""));
+  let locale = $state(
+    untrack(() => data.session?.user.locale ?? (storedLocale() === "ja" ? "ja-JP" : "en")),
+  );
+  let message = $state<MessageDescriptor | null>(null);
+  let sessions = $state<AccountSession[] | null>(null);
+  let usage = $state<AccountUsage | null>(null);
+  let deleteDialog = $state<HTMLDialogElement>();
+  let selectedPasskey = $state<AccountPasskey>();
+  let passkeys = $state<AccountPasskey[] | null>(null);
+  let inviteOwner = $state("");
+  let inviteName = $state("");
+  let inviteCode = $state("");
+  let inviting = $state(false);
+
+  async function invite() {
+    if (inviting || !inviteName.trim()) {
+      return;
+    }
+    inviting = true;
+    inviteCode = "";
+    const name = inviteName.trim();
+    try {
+      const result = (await requestJson(client, "/auth/invitations", {
+        method: "POST",
+        body: JSON.stringify({ username: name }),
+      })) as { token: string };
+      if (inviteName.trim() === name) {
+        inviteCode = result.token;
+      }
+    } catch {
+      message = msg`The operation failed`;
+    } finally {
+      inviting = false;
+    }
+  }
+
+  let offlineBytes = $state(0);
+  let playbackId = $state("");
+  let playbackRole = $state<"host" | "participant">("participant");
+  let theme = $state<Theme>("system");
+  let accentColor = $state(defaultAccentColor);
+  const accentInputValue = $derived(parseAccentColor(accentColor) ?? defaultAccentColor);
+  let loadedAccountUserId = $state<string | null>(null);
+  const accountId = $derived(
+    app.source === "fixture" ? `fixture:${app.fixtureProfile}` : (viewer?.id ?? "account"),
+  );
+  const playbackStatus = $derived(
+    app.playbackConnection === "connected"
+      ? $t`Connected`
+      : app.playbackConnection === "connecting"
+        ? $t`Connecting…`
+        : $t`Disconnected`,
+  );
+
+  function effectiveDefaultAccent(): string {
+    const light =
+      theme === "light" ||
+      (theme === "system" &&
+        typeof matchMedia !== "undefined" &&
+        matchMedia("(prefers-color-scheme: light)").matches);
+    return light ? defaultLightAccentColor : defaultAccentColor;
+  }
+
+  function resetAccent() {
+    applyAccentColor(null);
+    accentColor = effectiveDefaultAccent();
+  }
+
+  function changeAccentColor(event: Event) {
+    const value = parseAccentColor((event.currentTarget as HTMLInputElement).value);
+    if (!value) {
+      return;
+    }
+    accentColor = value;
+    applyAccentColor(value);
+  }
+
+  function syncAccentInput(node: HTMLInputElement, value: string) {
+    const update = (next: string) => {
+      const parsed = parseAccentColor(next) ?? defaultAccentColor;
+      if (node.value !== parsed) {
+        node.value = parsed;
+      }
+    };
+    update(value);
+    return { update };
+  }
+
+  const bytes = (value: number) =>
+    new Intl.NumberFormat(app.user?.locale, {
+      style: "unit",
+      unit: "megabyte",
+      maximumFractionDigits: 1,
+    }).format(value / 1_000_000);
+
+  $effect(() => {
+    if (app.activeProfile?.kind === "managed") {
+      void goto(client.href("/"));
+    }
+    if (app.user && loadedAccountUserId !== app.user.id) {
+      loadedAccountUserId = app.user.id;
+      const account = app.user.id;
+      inviteName = "";
+      inviteCode = "";
+      inviteOwner = "";
+      if (app.source !== "fixture") {
+        void requestJson(client, "/auth/invitations")
+          .then((capability) => {
+            if ((capability as { allowed: boolean }).allowed && app.user?.id === account) {
+              inviteOwner = account;
+            }
+          })
+          .catch(() => {});
+      }
+      displayName = app.user.displayName;
+      locale = app.user.locale;
+      void loadAccountData(false);
+    }
+    locale = app.user?.locale ?? locale;
+    if (app.user) {
+      void offlineStorageUsage(client, app.user.id).then((value) => (offlineBytes = value));
+    }
+    theme = storedTheme();
+    accentColor = storedAccentColor() ?? untrack(effectiveDefaultAccent);
+  });
+
+  async function run(action: () => Promise<void>, success: MessageDescriptor) {
+    message = null;
+    try {
+      await action();
+      message = success;
+    } catch {
+      message = msg`The operation failed`;
+    }
+  }
+  async function loadAccountData(announce = true) {
+    const load = async () => {
+      [sessions, usage, passkeys] = await Promise.all([
+        getSessions(client),
+        getUsage(client),
+        getPasskeys(client),
+      ]);
+    };
+    if (announce) {
+      await run(load, msg`Account information refreshed`);
+      return;
+    }
+    try {
+      await load();
+    } catch {
+      message = msg`The operation failed`;
+    }
+  }
+  async function signOut() {
+    if (app.user) {
+      await logout(client, app.user.id);
+    }
+    app.clearSession();
+    if (nativeClient) {
+      window.location.replace("/login");
+      return;
+    }
+    await goto("/login");
+  }
+
+  async function saveProfile() {
+    message = null;
+    try {
+      if (app.source !== "fixture") {
+        await updateProfile(client, { displayName, locale });
+      }
+      if (app.user) {
+        app.user = { ...app.user, displayName, locale };
+      }
+      applyLocale(locale);
+      message = msg`Profile updated`;
+    } catch {
+      message = msg`The operation failed`;
+    }
+  }
+</script>
+
+<svelte:head><title>{$t`Settings`} · Streamist</title></svelte:head>
+
+<div {...style("page-container page-container-narrow")}>
+  <PageIntro
+    title={$t`Settings`}
+    eyebrow={$t`Your account`}
+    description={$t`Manage access, playback sessions, offline storage, and library health.`}
+  />
+  {#if message}
+    <p {...style("text-danger")} aria-live="polite">{$t(message)}</p>
+  {/if}
+
+  <section {...style("settings-card")}>
+    <header {...style("flex p-5 items-center gap-4")}>
+      <Avatar {...style("size-15")} id={accountId} />
+      <div {...style("flex-1")}>
+        <h2>{viewer?.displayName ?? $t`Streamist user`}</h2>
+        <p {...style("settings-row-description")}>@{viewer?.username}</p>
+      </div>
+    </header>
+    <form
+      {...style("grid px-1 pb-5 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]")}
+      onsubmit={(event) => {
+        event.preventDefault();
+        void saveProfile();
+      }}
+    >
+      <label {...style("form-field")}>
+        {$t`Display name`}
+        <input
+          {...style("form-control")}
+          required
+          maxlength="512"
+          placeholder={app.source === "fixture" ? $t`Local preview` : undefined}
+          bind:value={displayName}
+        />
+      </label>
+      <label {...style("form-field")}>
+        {$t`Language`}
+        <select {...style("form-control")} bind:value={locale}>
+          <option value="ja-JP">日本語</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <button {...style("button-secondary")} type="submit">{$t`Save account information`}</button>
+    </form>
+    {#if inviteOwner && inviteOwner === app.user?.id}
+      <form
+        {...style("grid p-5 gap-3 border-line border-t")}
+        onsubmit={(event) => {
+          event.preventDefault();
+          void invite();
+        }}
+      >
+        <label {...style("form-field")}
+          >{$t`Invite a user`}
+          <input
+            {...style("form-control")}
+            autocomplete="off"
+            required
+            maxlength="64"
+            placeholder={$t`Username`}
+            bind:value={inviteName}
+            oninput={() => {
+              inviteCode = "";
+            }}
+          />
+        </label>
+        {#if inviteCode}
+          <output {...style("font-mono break-all select-all")}>{inviteCode}</output>
+          <p {...style("settings-row-description")}>
+            {$t`This code works once and expires in 24 hours.`}
+          </p>
+        {:else}
+          <button
+            {...style("button-secondary")}
+            type="submit"
+            disabled={inviting || !inviteName.trim()}
+          >
+            {$t`Create invitation code`}
+          </button>
+        {/if}
+      </form>
+    {/if}
+  </section>
+
+  <SettingsSection
+    id="playback-output"
+    title={$t`This device`}
+    description={$t`Preferences stored only in this browser on this device.`}
+  >
+    <div {...style("grid settings-card")}>
+      <label {...style("settings-preference")}>
+        <span {...style("settings-preference-copy")}>
+          <strong>{$t`Theme`}</strong>
+          <small {...style("settings-preference-description")}>
+            {$t`Choose how Streamist looks on this device.`}
+          </small>
+        </span>
+        <select
+          {...style("settings-preference-control")}
+          bind:value={theme}
+          onchange={() => {
+            applyTheme(theme);
+            if (!storedAccentColor()) {
+              accentColor = effectiveDefaultAccent();
+            }
+          }}
+        >
+          <option value="system">{$t`System`}</option>
+          <option value="light">{$t`Light`}</option>
+          <option value="dark">{$t`Dark`}</option>
+        </select>
+      </label>
+      <label {...style("settings-preference")}>
+        <span {...style("settings-preference-copy")}>
+          <strong>{$t`Accent color`}</strong>
+          <small {...style("settings-preference-description")}
+            >{$t`Personalize controls and highlights on this device.`}</small
+          >
+        </span>
+        <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
+          <input
+            use:syncAccentInput={accentInputValue}
+            {...style("size-10 p-1 bg-raised rounded-full border border-line cursor-pointer")}
+            type="color"
+            aria-label={$t`Accent color`}
+            oninput={changeAccentColor}
+          />
+          <button {...style("button-secondary")} type="button" onclick={resetAccent}>
+            {$t`Restore default`}
+          </button>
+        </span>
+      </label>
+      <label {...style("settings-preference")}>
+        <span {...style("settings-preference-copy")}>
+          <strong>{$t`Playback quality`}</strong>
+          <small {...style("settings-preference-description")}>
+            {$t`Choose the default stream for playback on this device.`}
+          </small>
+        </span>
+        <select
+          {...style("settings-preference-control")}
+          value={app.quality}
+          onchange={(event) => void app.setQuality(event.currentTarget.value)}
+        >
+          <option value="auto">{$t`Auto`}</option>
+          <option value="low">{$t`Data saver`}</option>
+          <option value="high">{$t`Best quality`}</option>
+        </select>
+      </label>
+    </div>
+  </SettingsSection>
+
+  <SettingsSection title={$t`Storage & usage`}>
+    <div {...style("p-5 settings-card")}>
+      <div {...style("grid grid-cols-3 gap-4 max-sm:grid-cols-2")}>
+        <div {...style("grid gap-1.5")}>
+          <span {...style("text-muted text-xs")}>
+            {$t`Original media`}
+          </span>
+          <strong {...style("text-xl")}>
+            {usage ? bytes(usage.sourceBytes) : $t`Not loaded`}
+          </strong>
+        </div>
+        <div {...style("grid gap-1.5")}>
+          <span {...style("text-muted text-xs")}>
+            {$t`Cached on device`}
+          </span>
+          <strong {...style("text-xl")}>
+            {bytes(offlineBytes)}
+          </strong>
+        </div>
+        <div {...style("grid gap-1.5 max-sm:hidden")}>
+          <span {...style("text-muted text-xs")}>
+            {$t`Offline tracks`}
+          </span>
+          <strong {...style("text-xl")}>
+            {app.formatCount(app.user ? readOfflineTrackIds(client, app.user.id).length : 0)}
+          </strong>
+        </div>
+      </div>
+      <button {...style("button-secondary")} type="button" onclick={() => void loadAccountData()}>
+        <span {...style("icon-lucide--refresh-cw")}></span>
+        {$t`Refresh usage`}
+      </button>
+    </div>
+  </SettingsSection>
+
+  <SettingsSection title={$t`Offline`}>
+    <div {...style("settings-list")}>
+      <div {...style("settings-row")}>
+        <span {...style("settings-icon")}>
+          <span {...style("icon-lucide--monitor-down")}></span>
+        </span>
+        <div {...style("settings-row-content")}>
+          <strong>
+            {$t`Offline library`}
+          </strong>
+          <p {...style("settings-row-description")}>
+            {$t`Metadata is cached automatically. Tracks are downloaded from their action menu.`}
+          </p>
+        </div>
+      </div>
+      <div {...style("settings-row")}>
+        <span {...style("settings-icon")}>
+          <span {...style("icon-lucide--database")}></span>
+        </span>
+        <div {...style("settings-row-content")}>
+          <strong>
+            {$t`Clear downloads`}
+          </strong>
+          <p {...style("settings-row-description")}>
+            {$t`Remove media cached by Streamist`}
+          </p>
+        </div>
+        <button
+          {...style("button-danger button-fit")}
+          type="button"
+          onclick={() =>
+            void run(
+              async () => {
+                if (app.user) {
+                  await clearDownloads(client, app.user.id);
+                }
+                offlineBytes = 0;
+              },
+              msg`Offline downloads cleared`,
+            )}
+        >
+          {$t`Clear`}
+        </button>
+      </div>
+    </div>
+  </SettingsSection>
+
+  {#if app.canManageLibrary}
+    <SettingsSection
+      title={$t`Tags`}
+      description={$t`Group albums and tracks by your own labels. Tracks inherit the tags of their album.`}
+    >
+      <TagManager />
+    </SettingsSection>
+  {/if}
+
+  <SettingsSection
+    title={$t`Listen together`}
+    description={$t`Use the same room code on multiple devices to keep playback in sync.`}
+  >
+    <div {...style("grid gap-4")}>
+      <label {...style("form-field")}>
+        {$t`Room code`}
+        <input
+          {...style("form-control")}
+          placeholder={$t`living-room`}
+          maxlength="128"
+          bind:value={playbackId}
+        />
+      </label>
+      <label {...style("form-field")}>
+        {$t`Role`}
+        <select {...style("form-control")} bind:value={playbackRole}>
+          <option value="host">{$t`Host / leader`}</option>
+          <option value="participant">{$t`Participant`}</option>
+        </select>
+      </label>
+      <div {...style("flex mt-6 flex-wrap gap-2.5")}>
+        <button
+          {...style("button-secondary")}
+          type="button"
+          disabled={!playbackId.trim()}
+          onclick={() => app.startPlaybackSession(playbackId, playbackRole)}
+        >
+          {$t`Connect`}
+        </button>
+        {#if app.playbackSessionId}
+          <button
+            {...style("button-danger button-fit")}
+            type="button"
+            onclick={() => app.stopPlaybackSession()}
+          >
+            {$t`Disconnect`}
+          </button>
+        {/if}
+      </div>
+      <small {...style("text-muted")}>
+        {playbackStatus}
+      </small>
+    </div>
+  </SettingsSection>
+
+  <SettingsSection
+    title={$t`Passkeys`}
+    description={$t`Credentials that can sign in to your Streamist account.`}
+  >
+    {#snippet actions()}
+      {#if nativeClient}
+        <p {...style("max-w-xs text-muted text-sm")}>
+          {$t`Add passkeys from the Streamist website in your system browser.`}
+        </p>
+      {:else}
+        <button
+          {...style("flex-none button-secondary max-sm:self-start")}
+          type="button"
+          onclick={() =>
+            void run(
+              async () => {
+                await addPasskey(client);
+                passkeys = await getPasskeys(client);
+              },
+              msg`Passkey added`,
+            )}
+        >
+          <span {...style("icon-lucide--plus flex-none")}></span>
+          {$t`Add passkey`}
+        </button>
+      {/if}
+    {/snippet}
+    <div {...style("settings-list")}>
+      {#if passkeys}
+        {#each passkeys as passkey}
+          {@const device =
+            passkey.deviceType === "multiDevice"
+              ? $t`Multi-device passkey`
+              : passkey.deviceType === "singleDevice"
+                ? $t`Single-device passkey`
+                : $t`Passkey`}
+          <div {...style("settings-row")}>
+            <span {...style("settings-icon")}>
+              <span {...style("icon-lucide--key-round")}></span>
+            </span>
+            <div {...style("settings-row-content")}>
+              <strong>
+                {passkey.name}
+              </strong>
+              <p {...style("settings-row-description")}>
+                <Trans>
+                  <strong>{device}</strong> · added {new Date(passkey.createdAt).toLocaleString(
+                    app.user?.locale,
+                  )}
+                </Trans>
+              </p>
+            </div>
+            <button
+              {...style("button-secondary")}
+              type="button"
+              onclick={() => {
+                const name = prompt($t`Passkey name`, passkey.name)?.trim();
+                if (name)
+                  void run(
+                    async () => {
+                      await renamePasskey(client, passkey.id, name);
+                      passkeys = await getPasskeys(client);
+                    },
+                    msg`Passkey renamed`,
+                  );
+              }}
+            >
+              {$t`Rename`}
+            </button>
+            <button
+              {...style("button-danger button-fit")}
+              type="button"
+              onclick={() => {
+                selectedPasskey = passkey;
+                deleteDialog?.showModal();
+              }}
+            >
+              {$t`Delete`}
+            </button>
+          </div>
+        {/each}
+      {/if}
+    </div>
+  </SettingsSection>
+
+  <SettingsSection
+    title={$t`Signed-in devices`}
+    description={$t`Browsers and devices that currently have access to your account.`}
+  >
+    {#snippet actions()}
+      <span
+        {...style(
+          "px-2.5 py-1.5 flex-none text-muted text-xs bg-raised rounded-ui-sm max-sm:self-start",
+        )}
+      >
+        {sessions ? $t`${app.formatCount(sessions.length)} active` : $t`Loading…`}
+      </span>
+    {/snippet}
+    <div {...style("settings-list")}>
+      {#if sessions}
+        {#each sessions as session}
+          <div {...style("settings-row")}>
+            <span {...style("settings-icon")}>
+              <span {...style("icon-lucide--smartphone")}></span>
+            </span>
+            <div {...style("settings-row-content")}>
+              <strong>
+                {session.current ? $t`This device` : session.userAgent}
+              </strong>
+              <p {...style("settings-row-description")}>
+                {$t`Last seen ${new Date(session.lastSeenAt).toLocaleString(app.user?.locale)}`}
+              </p>
+            </div>
+            {#if !session.current}
+              <button
+                {...style("button-danger button-fit")}
+                type="button"
+                onclick={() =>
+                  void run(
+                    async () => {
+                      await revokeSession(client, session.id);
+                      sessions = sessions?.filter(({ id }) => id !== session.id) ?? null;
+                    },
+                    msg`Session revoked`,
+                  )}
+              >
+                {$t`Revoke`}
+              </button>
+            {/if}
+          </div>
+        {/each}
+      {/if}
+    </div>
+  </SettingsSection>
+
+  {#if nativeClient}
+    <button
+      {...style("button-secondary button-fit")}
+      type="button"
+      onclick={() => void switchAccount()}
+    >
+      {$t`Switch or add account`}
+    </button>
+  {/if}
+  <button
+    {...style("button-danger button-fit")}
+    type="button"
+    onclick={() => {
+      void signOut();
+    }}
+  >
+    <span {...style("icon-lucide--log-out text-lg")}></span>
+    {$t`Sign out`}
+  </button>
+</div>
+
+<ConfirmDialog
+  bind:element={deleteDialog}
+  labelledby="delete-passkey-title"
+  title={$t`Delete passkey?`}
+  confirmLabel={$t`Delete`}
+  danger
+  onconfirm={async () => {
+    const passkey = selectedPasskey;
+    if (!passkey) {
+      return;
+    }
+    await run(
+      async () => {
+        await deletePasskey(client, passkey.id);
+        passkeys = await getPasskeys(client);
+      },
+      msg`Passkey deleted`,
+    );
+  }}
+>
+  {#snippet message()}
+    {#if selectedPasskey}
+      <Trans>
+        Delete “<strong>{selectedPasskey.name}</strong>”?
+      </Trans>
+    {/if}
+  {/snippet}
+</ConfirmDialog>

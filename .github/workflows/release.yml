@@ -1,0 +1,162 @@
+name: Release
+
+# Releases the version that the Version PR set. The workflow runs twice for each release:
+#
+# - On the version pull request, it tests and builds the version commit (unsigned), so a broken
+#   build or package fails before the merge.
+# - On the push of the merge to `main`, it builds with signing, stages the CLI on npm, and
+#   creates a draft GitHub Release with the native apps and the standalone CLI.
+#
+# A maintainer then approves the staged npm versions with 2FA and publishes the draft, which
+# creates the `v<version>` tag. The instance deploys from `main` (Deploy workflow), not from here.
+on:
+  # `pnpm version -r` updates the ledger, so this push always carries a version commit.
+  push:
+    branches: [main]
+    paths:
+      - ".changeset/ledger.yaml"
+  pull_request:
+    branches: [main]
+    paths:
+      - ".changeset/ledger.yaml"
+
+permissions:
+  contents: read
+
+# A pull request run must not wait for a release on `main`. A new push to the version branch
+# replaces the commit under test, but a release on `main` must finish its uploads.
+concurrency:
+  group: streamist-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  version:
+    # Pull request runs are limited to the version branch of this repository. A fork can also
+    # name a branch `version/main`.
+    if: github.event_name == 'push' || (github.head_ref == 'version/main' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        run: |
+          node tools/release/src/version.ts check
+          echo "version=$(node tools/release/src/version.ts print)" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: version
+    uses: ./.github/workflows/test.yml
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+    with:
+      version: v${{ needs.version.outputs.version }}
+      signed: ${{ github.event_name == 'push' }}
+    secrets: inherit
+
+  stage-npm:
+    needs: [version, test, build]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: npm-release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile, --ignore-scripts]
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: streamist-cli-npm-files
+      - name: Extract the built package files
+        run: tar -xzf cli-npm-files.tar.gz && rm cli-npm-files.tar.gz
+      - name: Configure the bootstrap token
+        # Trusted publishing needs no token. A package must exist before npm can trust this
+        # workflow, so the first publication of a new package uses NPM_TOKEN.
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' >> "$HOME/.npmrc"
+          fi
+      - name: Stage
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        # The job condition replaces pnpm's Git checks. Recursive staging covers the public
+        # packages (the CLI and its platform packages) and skips versions that already exist on
+        # npm. A maintainer publishes the staged versions by approving them with 2FA.
+        run: |
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          vp exec pnpm stage publish -r --no-git-checks --provenance --tag "$tag" --report-summary
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: publish-summary
+          path: pnpm-publish-summary.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  github-release:
+    needs: [version, build, stage-npm]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: streamist-native-*
+          path: ${{ runner.temp }}/release
+          merge-multiple: true
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: streamist-cli-standalone-*
+          path: ${{ runner.temp }}/release
+          merge-multiple: true
+      - name: List checksums
+        working-directory: ${{ runner.temp }}/release
+        run: sha256sum -- * > SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/release/*
+      # The draft becomes public when a maintainer publishes it after approving the staged npm
+      # packages, and GitHub creates the tag at that time. A rerun after a partial failure keeps
+      # the notes of an existing draft and replaces only its assets.
+      - name: Create or update the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ runner.temp }}/release
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          flags=()
+          list=(--exclude-drafts --limit 1000 --json tagName --jq '.[].tagName')
+          case "$VERSION" in
+            *-*) flags+=(--prerelease --latest=false) ;;
+            # The notes of a stable release cover every change since the previous stable release.
+            *) list+=(--exclude-pre-releases) ;;
+          esac
+          export RELEASE_TAGS
+          RELEASE_TAGS=$(gh release list "${list[@]}")
+          tag=$(node tools/release/src/draft.ts --repository "$GITHUB_REPOSITORY" --commit "$GITHUB_SHA" --body-file "$RUNNER_TEMP/release-body.md")
+          draft=$(gh release view "$tag" --json isDraft --jq '.isDraft' 2> /dev/null || true)
+          case "$draft" in
+            false) echo "The GitHub Release $tag is already published." ;;
+            true) gh release upload "$tag" "$RELEASE"/* --clobber ;;
+            *) gh release create "$tag" "$RELEASE"/* --draft --target "$GITHUB_SHA" --title "Streamist $tag" --notes-file "$RUNNER_TEMP/release-body.md" "${flags[@]}" ;;
+          esac

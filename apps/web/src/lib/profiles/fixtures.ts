@@ -1,0 +1,848 @@
+import {
+  PublicJobDetailSchema,
+  type PublicJobDetail,
+  type PublicLibraryEntity,
+} from "@streamist/core";
+
+import type { UploadIntent } from "#lib/offline/db.ts";
+import type { ArtworkSource, Collection, LibrarySnapshot, Track } from "#lib/types.ts";
+
+const previewTitles = [
+  "Signal Bloom",
+  "Afterimage",
+  "Half-light",
+  "Still Water",
+  "Elsewhere, Again",
+  "Low Orbit",
+  "Open Window",
+  "Parallel Lines",
+] as const;
+const previewArtists = ["Nacre", "Mira Vale", "June Archive", "Color Index"] as const;
+const previewAlbums = ["Soft Circuits", "Glass Hours", "Field Notes", "Shapes at Night"] as const;
+type FixtureSwatch = [
+  hex: string,
+  population: number,
+  x: number,
+  y: number,
+  lightness: number,
+  chroma: number,
+  hue: number,
+];
+
+const fixtureArtwork = (
+  filename: string,
+  dominant: string,
+  accent: string,
+  swatches: FixtureSwatch[],
+): ArtworkSource => ({
+  src: `/fixtures/albums/${filename}`,
+  width: 768,
+  height: 768,
+  palette: {
+    algorithm: "oklab-kmeans-v1",
+    dominant,
+    accent,
+    swatches: swatches.map(([hex, population, x, y, lightness, chroma, hue]) => ({
+      hex,
+      population,
+      x,
+      y,
+      lightness,
+      chroma,
+      hue,
+    })),
+  },
+});
+
+const fixtureArtworks = {
+  anime: fixtureArtwork("blue-hour-anime.webp", "#0c335b", "#ff786f", [
+    ["#0c335b", 0.34, 0.54, 0.31, 0.32, 0.1, 251],
+    ["#105895", 0.29, 0.44, 0.36, 0.48, 0.14, 250],
+    ["#ff786f", 0.16, 0.73, 0.48, 0.71, 0.17, 28],
+    ["#071c32", 0.21, 0.46, 0.71, 0.22, 0.06, 248],
+  ]),
+  editorial: fixtureArtwork("lemon-pop-editorial.webp", "#fcc506", "#0444a7", [
+    ["#fcc506", 0.45, 0.55, 0.21, 0.83, 0.2, 91],
+    ["#0444a7", 0.3, 0.43, 0.7, 0.39, 0.19, 258],
+    ["#ed4a28", 0.08, 0.82, 0.18, 0.65, 0.2, 35],
+    ["#d4a05c", 0.17, 0.58, 0.39, 0.72, 0.1, 67],
+  ]),
+  stillLife: fixtureArtwork("field-notes-still-life.webp", "#cbbba8", "#7d8b89", [
+    ["#cbbba8", 0.38, 0.53, 0.39, 0.79, 0.04, 76],
+    ["#897459", 0.24, 0.26, 0.61, 0.56, 0.07, 70],
+    ["#7d8b89", 0.16, 0.58, 0.54, 0.62, 0.03, 184],
+    ["#574336", 0.22, 0.42, 0.83, 0.37, 0.05, 56],
+  ]),
+  abstract: fixtureArtwork("glass-orbit-abstract.webp", "#030408", "#31a7d2", [
+    ["#030408", 0.62, 0.5, 0.23, 0.12, 0.02, 258],
+    ["#3446ac", 0.16, 0.36, 0.46, 0.42, 0.16, 275],
+    ["#31a7d2", 0.13, 0.62, 0.43, 0.68, 0.14, 219],
+    ["#9ce329", 0.09, 0.61, 0.72, 0.82, 0.2, 128],
+  ]),
+  photo: fixtureArtwork("rain-window-photo.webp", "#0b1415", "#c65c66", [
+    ["#0b1415", 0.55, 0.48, 0.49, 0.2, 0.03, 203],
+    ["#275351", 0.2, 0.3, 0.43, 0.42, 0.06, 188],
+    ["#c65c66", 0.1, 0.69, 0.23, 0.62, 0.14, 20],
+    ["#cab4ad", 0.15, 0.58, 0.39, 0.78, 0.04, 38],
+  ]),
+} as const;
+const previewArtworks = [
+  fixtureArtworks.anime,
+  fixtureArtworks.editorial,
+  fixtureArtworks.stillLife,
+  fixtureArtworks.abstract,
+] as const;
+
+const fixtureTags = {
+  bgm: { id: "g1", name: "BGM" },
+  vocal: { id: "g2", name: "Vocal" },
+  instrumental: { id: "g3", name: "Instrumental" },
+  asmr: { id: "g4", name: "ASMR" },
+};
+
+const baseFixtureLibrary: LibrarySnapshot = {
+  updatedAt: new Date().toISOString(),
+  tags: Object.values(fixtureTags).toSorted((left, right) => left.name.localeCompare(right.name)),
+  tracks: [
+    {
+      id: "t1",
+      title: "Signal Bloom",
+      artist: "Nacre",
+      primaryArtistId: "r1",
+      album: "Soft Circuits",
+      albumId: "a1",
+      lyrics:
+        "Light through the wires\nA signal starts to bloom\nWe follow every echo\nUntil the room turns blue",
+      credits: [{ artistId: "r1", artistName: "Nacre", role: "Primary artist" }],
+      tags: [fixtureTags.vocal],
+      albumTags: [fixtureTags.bgm],
+      duration: 254,
+      accent: fixtureArtworks.anime.palette.accent,
+      artwork: fixtureArtworks.anime,
+    },
+    {
+      id: "t2",
+      title: "Afterimage",
+      artist: "Mira Vale",
+      primaryArtistId: "r2",
+      album: "Glass Hours",
+      albumId: "a2",
+      duration: 218,
+      accent: fixtureArtworks.editorial.palette.accent,
+      artwork: fixtureArtworks.editorial,
+    },
+    {
+      id: "t3",
+      title: "Half-light",
+      artist: "Nacre",
+      primaryArtistId: "r1",
+      album: "Soft Circuits",
+      albumId: "a1",
+      tags: [fixtureTags.instrumental],
+      albumTags: [fixtureTags.bgm],
+      duration: 301,
+      accent: fixtureArtworks.anime.palette.accent,
+      artwork: fixtureArtworks.anime,
+    },
+    {
+      id: "t4",
+      title: "Still Water",
+      artist: "June Archive",
+      primaryArtistId: "r3",
+      album: "Field Notes",
+      albumId: "a3",
+      duration: 192,
+      accent: fixtureArtworks.stillLife.palette.accent,
+      artwork: fixtureArtworks.stillLife,
+    },
+    {
+      id: "t5",
+      title: "Elsewhere, Again",
+      artist: "Mira Vale",
+      primaryArtistId: "r2",
+      album: "Glass Hours",
+      albumId: "a2",
+      duration: 266,
+      accent: fixtureArtworks.editorial.palette.accent,
+      artwork: fixtureArtworks.editorial,
+    },
+    {
+      id: "t6",
+      title: "Low Orbit",
+      artist: "Color Index",
+      primaryArtistId: "r4",
+      album: "Shapes at Night",
+      albumId: "a4",
+      duration: 235,
+      accent: fixtureArtworks.abstract.palette.accent,
+      artwork: fixtureArtworks.abstract,
+    },
+    {
+      id: "t7",
+      title: "Open Window",
+      artist: "June Archive",
+      primaryArtistId: "r3",
+      album: "Field Notes",
+      albumId: "a3",
+      duration: 209,
+      accent: fixtureArtworks.stillLife.palette.accent,
+      artwork: fixtureArtworks.stillLife,
+    },
+    {
+      id: "t8",
+      title: "Parallel Lines",
+      artist: "Color Index",
+      primaryArtistId: "r4",
+      album: "Shapes at Night",
+      albumId: "a4",
+      duration: 283,
+      accent: fixtureArtworks.abstract.palette.accent,
+      artwork: fixtureArtworks.abstract,
+    },
+    ...Array.from({ length: 56 }, (_, offset) => {
+      const index = offset + 8;
+      const group = index % previewArtists.length;
+      return {
+        id: `t${index + 1}`,
+        title: `${previewTitles[index % previewTitles.length]} ${Math.floor(index / 8) + 1}`,
+        artist: previewArtists[group],
+        primaryArtistId: `r${group + 1}`,
+        album: previewAlbums[group],
+        albumId: `a${group + 1}`,
+        duration: 180 + ((index * 17) % 180),
+        accent: previewArtworks[group].palette.accent,
+        artwork: previewArtworks[group],
+      };
+    }),
+    {
+      id: "t65",
+      title: "Rain Index",
+      artist: "Night Census",
+      primaryArtistId: "r5",
+      album: "Window Weather",
+      albumId: "a5",
+      duration: 247,
+      accent: fixtureArtworks.photo.palette.accent,
+      artwork: fixtureArtworks.photo,
+    },
+    {
+      id: "t66",
+      title: "Unwritten Map",
+      artist: "Paper Harbor",
+      primaryArtistId: "r6",
+      album: "No Cover Yet",
+      albumId: "a6",
+      duration: 221,
+      accent: "#e78ba6",
+    },
+  ],
+  collections: [
+    {
+      id: "a1",
+      kind: "album",
+      title: "Soft Circuits",
+      subtitle: "Nacre · 2026",
+      primaryArtistId: "r1",
+      accent: fixtureArtworks.anime.palette.accent,
+      artwork: fixtureArtworks.anime,
+      trackIds: ["t1", "t3"],
+      tags: [fixtureTags.bgm],
+      description: "Quiet electronics built from field recordings and worn-out synths.",
+    },
+    {
+      id: "a2",
+      kind: "album",
+      title: "Glass Hours",
+      subtitle: "Mira Vale · 2025",
+      accent: fixtureArtworks.editorial.palette.accent,
+      artwork: fixtureArtworks.editorial,
+      trackIds: ["t2", "t5"],
+    },
+    {
+      id: "a3",
+      kind: "album",
+      title: "Field Notes",
+      subtitle: "June Archive · 2026",
+      accent: fixtureArtworks.stillLife.palette.accent,
+      artwork: fixtureArtworks.stillLife,
+      trackIds: ["t4", "t7"],
+    },
+    {
+      id: "a4",
+      kind: "album",
+      title: "Shapes at Night",
+      subtitle: "Color Index · 2024",
+      accent: fixtureArtworks.abstract.palette.accent,
+      artwork: fixtureArtworks.abstract,
+      trackIds: ["t6", "t8"],
+    },
+    {
+      id: "a5",
+      kind: "album",
+      title: "Window Weather",
+      subtitle: "Night Census · 2026",
+      primaryArtistId: "r5",
+      accent: fixtureArtworks.photo.palette.accent,
+      artwork: fixtureArtworks.photo,
+      trackIds: ["t65"],
+    },
+    {
+      id: "a6",
+      kind: "album",
+      title: "No Cover Yet",
+      subtitle: "Paper Harbor · 2026",
+      primaryArtistId: "r6",
+      accent: "#e78ba6",
+      trackIds: ["t66"],
+    },
+    {
+      id: "r1",
+      kind: "artist",
+      title: "Nacre",
+      subtitle: "2 tracks",
+      accent: "#84ccaf",
+      trackIds: ["t1", "t3"],
+    },
+    {
+      id: "r2",
+      kind: "artist",
+      title: "Mira Vale",
+      subtitle: "2 tracks",
+      accent: "#8093d8",
+      trackIds: ["t2", "t5"],
+    },
+    {
+      id: "r3",
+      kind: "artist",
+      title: "June Archive",
+      subtitle: "2 tracks",
+      accent: "#d68d72",
+      trackIds: ["t4", "t7"],
+    },
+    {
+      id: "r5",
+      kind: "artist",
+      title: "Night Census",
+      subtitle: "1 track",
+      accent: "#c65c66",
+      trackIds: ["t65"],
+    },
+    {
+      id: "r6",
+      kind: "artist",
+      title: "Paper Harbor",
+      subtitle: "1 track",
+      accent: "#e78ba6",
+      trackIds: ["t66"],
+    },
+    {
+      id: "p1",
+      kind: "playlist",
+      title: "Night drive",
+      subtitle: "4 tracks · 17 min",
+      accent: "#e9c46a",
+      trackIds: ["t2", "t6", "t1", "t8"],
+    },
+    {
+      id: "p2",
+      kind: "playlist",
+      title: "Kept close",
+      subtitle: "2 tracks · 7 min",
+      accent: "#e78ba6",
+      trackIds: ["t1", "t4"],
+    },
+  ],
+  jobs: [
+    {
+      id: "019fb700-0000-7000-8000-000000000001",
+      filename: "field-recording-12.flac",
+      state: "processing",
+      progress: 64,
+      createdAt: "Just now",
+      detail: "Generating stream variants",
+    },
+    {
+      id: "019fb700-0000-7000-8000-000000000002",
+      filename: "soft-circuits-side-a.flac",
+      state: "ready",
+      progress: 100,
+      createdAt: "18 min ago",
+      detail: "8 tracks imported",
+    },
+    {
+      id: "019fb700-0000-7000-8000-000000000003",
+      filename: "untitled-demo.wav",
+      state: "failed",
+      progress: 18,
+      createdAt: "Yesterday",
+      detail: "Unsupported channel layout",
+    },
+  ],
+};
+
+export type FixtureProfileId = "standard" | "empty" | "large";
+
+const dated = (offset: number) =>
+  new Date(Date.UTC(2026, 6, 31, 12, 0, 0) - offset * 60_000).toISOString();
+
+const fixtureTrack = ({
+  id,
+  title,
+  artist,
+  artistId,
+  album,
+  albumId,
+  index,
+  discNumber = 1,
+  artwork = previewArtworks[index % previewArtworks.length],
+}: {
+  id: string;
+  title: string;
+  artist: string;
+  artistId: string;
+  album: string;
+  albumId: string;
+  index: number;
+  discNumber?: number;
+  artwork?: ArtworkSource;
+}): Track => ({
+  id,
+  title,
+  artist,
+  primaryArtistId: artistId,
+  album,
+  albumId,
+  duration: 142 + ((index * 37) % 246),
+  discNumber,
+  trackNumber: index + 1,
+  createdAt: dated(index),
+  accent: artwork.palette.accent,
+  artwork,
+});
+
+const longTitleArtist = "Northbound Library & The Midnight Field Recording Ensemble";
+const longTitleAlbum =
+  "The Long Index of Half-Remembered Places, Distant Signals, and Rooms We Left Behind";
+const longTitlePlaylist =
+  "雨の日に窓辺で一日中聴くための、静かな曲と少しだけ騒がしい曲を集めた長いプレイリスト";
+const longTitleTracks = [
+  "星降る夜の交差点で、まだ名前のない季節を待ちながら聴いた長い長いイントロダクション",
+  "A Map of Every Window We Passed on the Last Train Home (Extended Blue Hour Version)",
+] as const;
+
+const longAlbumTracks = Array.from({ length: 84 }, (_, index) =>
+  fixtureTrack({
+    id: `standard-long-${String(index + 1).padStart(3, "0")}`,
+    title: longTitleTracks[index] ?? `Longform Study ${String(index + 1).padStart(2, "0")}`,
+    artist: longTitleArtist,
+    artistId: "r7",
+    album: longTitleAlbum,
+    albumId: "a-long",
+    index,
+    artwork: fixtureArtworks.abstract,
+  }),
+);
+
+const multiDiscTracks = Array.from({ length: 42 }, (_, index) => {
+  const discNumber = Math.floor(index / 14) + 1;
+  return fixtureTrack({
+    id: `standard-multi-${discNumber}-${String((index % 14) + 1).padStart(2, "0")}`,
+    title: `Archive ${discNumber}.${String((index % 14) + 1).padStart(2, "0")}`,
+    artist: "Blue Meridian Ensemble",
+    artistId: "r8",
+    album: "Meridian Archives",
+    albumId: "a-multi",
+    index: index % 14,
+    discNumber,
+    artwork: fixtureArtworks.stillLife,
+  });
+});
+
+const baseTracks = [...baseFixtureLibrary.tracks, ...longAlbumTracks, ...multiDiscTracks];
+const tracksForAlbum = (albumId: string) =>
+  baseTracks.filter((track) => track.albumId === albumId).map(({ id }) => id);
+const tracksForArtist = (artistId: string) =>
+  baseTracks.filter((track) => track.primaryArtistId === artistId).map(({ id }) => id);
+
+const standardCollections: Collection[] = [
+  ...baseFixtureLibrary.collections.map((collection) => {
+    if (collection.kind === "album") {
+      return { ...collection, trackIds: tracksForAlbum(collection.id) };
+    }
+    if (collection.kind === "artist") {
+      return { ...collection, trackIds: tracksForArtist(collection.id) };
+    }
+    return collection;
+  }),
+  {
+    id: "r4",
+    kind: "artist",
+    title: "Color Index",
+    subtitle: `${tracksForArtist("r4").length} tracks`,
+    accent: fixtureArtworks.abstract.palette.accent,
+    artwork: fixtureArtworks.abstract,
+    trackIds: tracksForArtist("r4"),
+  },
+  {
+    id: "r7",
+    kind: "artist",
+    title: longTitleArtist,
+    subtitle: "84 tracks",
+    accent: fixtureArtworks.abstract.palette.accent,
+    artwork: fixtureArtworks.abstract,
+    trackIds: longAlbumTracks.map(({ id }) => id),
+  },
+  {
+    id: "r8",
+    kind: "artist",
+    title: "Blue Meridian Ensemble",
+    subtitle: "42 tracks",
+    accent: fixtureArtworks.stillLife.palette.accent,
+    artwork: fixtureArtworks.stillLife,
+    trackIds: multiDiscTracks.map(({ id }) => id),
+  },
+  {
+    id: "a-long",
+    kind: "album",
+    title: longTitleAlbum,
+    subtitle: `${longTitleArtist} · 2026`,
+    primaryArtistId: "r7",
+    description: "An intentionally long album for scrolling and virtualization checks.",
+    accent: fixtureArtworks.abstract.palette.accent,
+    artwork: fixtureArtworks.abstract,
+    trackIds: longAlbumTracks.map(({ id }) => id),
+    createdAt: dated(1),
+  },
+  {
+    id: "a-multi",
+    kind: "album",
+    title: "Meridian Archives",
+    subtitle: "Blue Meridian Ensemble · 2026 · 3 discs",
+    primaryArtistId: "r8",
+    description: "Three discs with fourteen tracks each for multi-disc layout checks.",
+    accent: fixtureArtworks.stillLife.palette.accent,
+    artwork: fixtureArtworks.stillLife,
+    trackIds: multiDiscTracks.map(({ id }) => id),
+    createdAt: dated(2),
+  },
+  {
+    id: "p-long",
+    kind: "playlist",
+    title: longTitlePlaylist,
+    subtitle: "160 tracks · stress fixture",
+    description: "A long mixed playlist for scrolling, reordering, and action-menu checks.",
+    accent: fixtureArtworks.editorial.palette.accent,
+    artwork: fixtureArtworks.editorial,
+    trackIds: baseTracks.slice(0, 160).map(({ id }) => id),
+    createdAt: dated(0),
+  },
+];
+
+const standardFixtureLibrary: LibrarySnapshot = {
+  ...baseFixtureLibrary,
+  tracks: baseTracks,
+  collections: standardCollections,
+};
+
+const emptyFixtureLibrary: LibrarySnapshot = {
+  tracks: [],
+  collections: [],
+  tags: [],
+  jobs: [],
+  updatedAt: "2026-07-31T12:00:00.000Z",
+};
+
+const largeArtistCount = 180;
+const largeAlbumCount = 360;
+const largeTracksPerAlbum = 18;
+const largePlaylistCount = 140;
+const largeArtistTitle = (index: number) =>
+  index === 0 ? longTitleArtist : `Archive Artist ${String(index + 1).padStart(3, "0")}`;
+const largeAlbumTitle = (index: number) =>
+  index === 0 ? longTitleAlbum : `Archive Volume ${String(index + 1).padStart(3, "0")}`;
+
+const largeTracks = Array.from({ length: largeAlbumCount * largeTracksPerAlbum }, (_, index) => {
+  const albumIndex = Math.floor(index / largeTracksPerAlbum);
+  const artistIndex = albumIndex % largeArtistCount;
+  const artwork = previewArtworks[albumIndex % previewArtworks.length];
+  return fixtureTrack({
+    id: `large-track-${String(index + 1).padStart(5, "0")}`,
+    title: longTitleTracks[index] ?? `Catalog Track ${String(index + 1).padStart(5, "0")}`,
+    artist: largeArtistTitle(artistIndex),
+    artistId: `large-artist-${String(artistIndex + 1).padStart(3, "0")}`,
+    album: largeAlbumTitle(albumIndex),
+    albumId: `large-album-${String(albumIndex + 1).padStart(3, "0")}`,
+    index: index % largeTracksPerAlbum,
+    discNumber: albumIndex % 24 === 0 ? Math.floor((index % largeTracksPerAlbum) / 6) + 1 : 1,
+    artwork,
+  });
+});
+
+const largeAlbumCollections: Collection[] = Array.from({ length: largeAlbumCount }, (_, index) => {
+  const artistIndex = index % largeArtistCount;
+  const firstTrack = index * largeTracksPerAlbum;
+  const artwork = previewArtworks[index % previewArtworks.length];
+  return {
+    id: `large-album-${String(index + 1).padStart(3, "0")}`,
+    kind: "album",
+    title: largeAlbumTitle(index),
+    subtitle: `${largeArtistTitle(artistIndex)} · ${2026 - (index % 20)}`,
+    primaryArtistId: `large-artist-${String(artistIndex + 1).padStart(3, "0")}`,
+    accent: artwork.palette.accent,
+    artwork: index % 9 === 0 ? undefined : artwork,
+    trackIds: largeTracks.slice(firstTrack, firstTrack + largeTracksPerAlbum).map(({ id }) => id),
+    createdAt: dated(index),
+  };
+});
+
+const largeArtistCollections: Collection[] = Array.from(
+  { length: largeArtistCount },
+  (_, index) => {
+    const artwork = previewArtworks[index % previewArtworks.length];
+    const id = `large-artist-${String(index + 1).padStart(3, "0")}`;
+    const trackIds = largeTracks
+      .filter((track) => track.primaryArtistId === id)
+      .map((track) => track.id);
+    return {
+      id,
+      kind: "artist",
+      title: largeArtistTitle(index),
+      subtitle: `${trackIds.length} tracks`,
+      accent: artwork.palette.accent,
+      artwork: index % 8 === 0 ? undefined : artwork,
+      trackIds,
+      createdAt: dated(index),
+    };
+  },
+);
+
+const largePlaylistCollections: Collection[] = Array.from(
+  { length: largePlaylistCount },
+  (_, index) => {
+    const artwork = previewArtworks[index % previewArtworks.length];
+    const start = (index * 47) % largeTracks.length;
+    const trackIds = Array.from(
+      { length: 240 },
+      (_track, offset) => largeTracks[(start + offset * 13) % largeTracks.length]?.id,
+    ).filter((id): id is string => Boolean(id));
+    return {
+      id: `large-playlist-${String(index + 1).padStart(3, "0")}`,
+      kind: "playlist",
+      title:
+        index === 0 ? longTitlePlaylist : `Listening Set ${String(index + 1).padStart(3, "0")}`,
+      subtitle: "240 tracks · stress fixture",
+      accent: artwork.palette.accent,
+      artwork: index % 6 === 0 ? undefined : artwork,
+      trackIds,
+      createdAt: dated(index),
+    };
+  },
+);
+
+const largeFixtureLibrary: LibrarySnapshot = {
+  tracks: largeTracks,
+  collections: [...largeAlbumCollections, ...largeArtistCollections, ...largePlaylistCollections],
+  tags: [],
+  jobs: [],
+  updatedAt: "2026-07-31T12:00:00.000Z",
+};
+
+const fixtureLibraries: Record<FixtureProfileId, LibrarySnapshot> = {
+  standard: standardFixtureLibrary,
+  empty: emptyFixtureLibrary,
+  large: largeFixtureLibrary,
+};
+
+export const fixtureProfileIds = ["standard", "empty", "large"] as const;
+export const isFixtureProfileId = (value: string | null): value is FixtureProfileId =>
+  fixtureProfileIds.some((profile) => profile === value);
+export const fixtureLibraryFor = (profile: FixtureProfileId): LibrarySnapshot =>
+  structuredClone(fixtureLibraries[profile]);
+export const fixtureProfileCounts = Object.fromEntries(
+  fixtureProfileIds.map((profile) => {
+    const library = fixtureLibraries[profile];
+    return [
+      profile,
+      {
+        tracks: library.tracks.length,
+        albums: library.collections.filter(({ kind }) => kind === "album").length,
+        artists: library.collections.filter(({ kind }) => kind === "artist").length,
+        playlists: library.collections.filter(({ kind }) => kind === "playlist").length,
+      },
+    ];
+  }),
+) as Record<
+  FixtureProfileId,
+  { tracks: number; albums: number; artists: number; playlists: number }
+>;
+
+export const fixtureLibrary = fixtureLibraryFor("standard");
+
+export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
+  return library.collections.flatMap((collection) => {
+    if (!collection.artwork) {
+      return [];
+    }
+    const palette = collection.artwork.palette ?? {
+      algorithm: "oklab-kmeans-v1" as const,
+      dominant: collection.accent,
+      accent: collection.accent,
+      swatches: [
+        {
+          hex: collection.accent,
+          population: 1,
+          x: 0.5,
+          y: 0.5,
+          lightness: 0.5,
+          chroma: 0,
+          hue: 0,
+        },
+      ],
+    };
+    const width = collection.artwork.width ?? 1_024;
+    const height = collection.artwork.height ?? 1_024;
+    return [
+      {
+        entityType: "image",
+        id: `${collection.id}-fixture-artwork`,
+        name: `${collection.title} artwork`,
+        owner: { type: collection.kind, id: collection.id },
+        role: "artwork",
+        width,
+        height,
+        palette,
+        preview: {
+          src: collection.artwork.src,
+          sources: [{ src: collection.artwork.src, width }],
+          width,
+          height,
+          palette,
+        },
+        revision: 0,
+        createdAt: collection.createdAt ?? new Date(0).toISOString(),
+        updatedAt: collection.updatedAt ?? new Date(0).toISOString(),
+      },
+    ] as unknown as PublicLibraryEntity[];
+  });
+}
+
+const fixtureJob = (candidate: unknown): PublicJobDetail => PublicJobDetailSchema.parse(candidate);
+
+export const fixtureJobDetails: Record<string, PublicJobDetail> = {
+  "019fb700-0000-7000-8000-000000000001": fixtureJob({
+    id: "019fb700-0000-7000-8000-000000000001",
+    label: "field-recording-12.flac",
+    kind: "ingest",
+    status: "running",
+    progress: { processed: 0, total: 1, percent: 64 },
+    requestedAt: "2026-07-31T07:00:00.000Z",
+    startedAt: "2026-07-31T07:00:02.000Z",
+    finishedAt: null,
+    updatedAt: "2026-07-31T07:00:08.000Z",
+    files: [
+      {
+        filename: "field-recording-12.flac",
+        kind: "audio",
+        status: "running",
+        attempt: 1,
+        failure: null,
+        updatedAt: "2026-07-31T07:00:08.000Z",
+      },
+    ],
+  }),
+  "019fb700-0000-7000-8000-000000000002": fixtureJob({
+    id: "019fb700-0000-7000-8000-000000000002",
+    label: "soft-circuits-side-a.flac",
+    kind: "ingest",
+    status: "succeeded",
+    progress: { processed: 1, total: 1, percent: 100 },
+    requestedAt: "2026-07-31T06:42:00.000Z",
+    startedAt: "2026-07-31T06:42:02.000Z",
+    finishedAt: "2026-07-31T06:43:14.000Z",
+    updatedAt: "2026-07-31T06:43:14.000Z",
+    files: [
+      {
+        filename: "soft-circuits-side-a.flac",
+        kind: "audio",
+        status: "succeeded",
+        attempt: 1,
+        failure: null,
+        updatedAt: "2026-07-31T06:43:14.000Z",
+      },
+    ],
+  }),
+  "019fb700-0000-7000-8000-000000000003": fixtureJob({
+    id: "019fb700-0000-7000-8000-000000000003",
+    label: "untitled-demo.wav",
+    kind: "ingest",
+    status: "failed",
+    progress: { processed: 1, total: 1, percent: 100 },
+    requestedAt: "2026-07-30T06:00:00.000Z",
+    startedAt: "2026-07-30T06:00:02.000Z",
+    finishedAt: "2026-07-30T06:00:18.000Z",
+    updatedAt: "2026-07-30T06:00:18.000Z",
+    files: [
+      {
+        filename: "untitled-demo.wav",
+        kind: "audio",
+        status: "failed",
+        attempt: 2,
+        failure: { code: "decode_failed", retryable: true },
+        updatedAt: "2026-07-30T06:00:18.000Z",
+      },
+    ],
+  }),
+};
+
+const fixtureUpload = (
+  id: string,
+  filename: string,
+  status: UploadIntent["status"],
+  loaded: number,
+  createdAt: string,
+): UploadIntent => ({
+  id,
+  filename,
+  mediaType: "audio/flac",
+  file: status === "completed" ? null : new Blob(["fixture"], { type: "audio/flac" }),
+  status,
+  loaded,
+  total: 100,
+  error: null,
+  sourceId: null,
+  sourceFileId: null,
+  bundleCommitted: true,
+  kind: "audio",
+  cueBinding: null,
+  checkpoint: null,
+  createdAt,
+});
+
+export const fixtureUploadIntents: UploadIntent[] = [
+  fixtureUpload(
+    "019fb710-0000-7000-8000-000000000001",
+    "rainy-platform.flac",
+    "uploading",
+    47,
+    "2026-07-31T07:02:00.000Z",
+  ),
+  fixtureUpload(
+    "019fb710-0000-7000-8000-000000000002",
+    "soft-circuits.cue",
+    "paused",
+    31,
+    "2026-07-31T06:58:00.000Z",
+  ),
+  ...["field-notes.flac", "glass-hours.flac", "shapes-at-night.flac", "night-drive.flac"].map(
+    (filename, index) =>
+      fixtureUpload(
+        `019fb710-0000-7000-8000-00000000000${index + 3}`,
+        filename,
+        "completed",
+        100,
+        `2026-07-31T06:${50 - index}:00.000Z`,
+      ),
+  ),
+];
+
+export const fixtureStorageKey = "streamist:fixture-profile";

@@ -1,0 +1,602 @@
+<script lang="ts">
+  import { msg, t } from "lingui-for-svelte/macro";
+  import { style, type StyleProps } from "stillwind/svelte";
+
+  import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import {
+    creditDrafts,
+    creditPayload,
+    creditsAreValid,
+    type CreditDraft,
+  } from "#lib/library/credits.ts";
+  import {
+    downloadTrack,
+    readOfflineTrackIds,
+    removeTrackDownload,
+  } from "#lib/offline/offline-media.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import TagEditor from "#lib/tags/TagEditor.svelte";
+  import type { Track } from "#lib/types.ts";
+
+  import ActionMenu from "../ui/ActionMenu.svelte";
+  import ActionSubmenu from "../ui/ActionSubmenu.svelte";
+  import DestructiveConfirmDialog from "../ui/DestructiveConfirmDialog.svelte";
+  import ModalDialog from "../ui/ModalDialog.svelte";
+  import CreditEditor from "./CreditEditor.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  const seconds = $derived(
+    new Intl.NumberFormat(app.user?.locale ?? "en", {
+      style: "unit",
+      unit: "second",
+      unitDisplay: "short",
+    }),
+  );
+  const bytes = $derived(
+    new Intl.NumberFormat(app.user?.locale ?? "en", {
+      style: "unit",
+      unit: "byte",
+      unitDisplay: "long",
+    }),
+  );
+
+  let {
+    track,
+    context,
+    playlistId,
+    playlistIndex,
+    playlistLength,
+    triggerStyle,
+  }: {
+    track: Track;
+    context?: string;
+    playlistId?: string;
+    playlistIndex?: number;
+    playlistLength?: number;
+    triggerStyle?: StyleProps;
+  } = $props();
+
+  const instanceId = $derived(context ? `${context}-${track.id}` : track.id);
+  let detail = $state<HTMLDialogElement>();
+  let playlistDialog = $state<HTMLDialogElement>();
+  let deleteDialog = $state<HTMLDialogElement>();
+  let downloaded = $state(false);
+  let busy = $state(false);
+  let error = $state<UiMessage | null>(null);
+  let title = $state("");
+  let sortTitle = $state("");
+  let albumId = $state("");
+  let credits = $state<CreditDraft[]>([]);
+  let discNumber = $state("1");
+  let trackNumber = $state("0");
+  let releaseDate = $state("");
+  let releasePrecision = $state<"year" | "month" | "day">("day");
+  let genre = $state("");
+  let bpm = $state("");
+  let comment = $state("");
+  let lyrics = $state("");
+  let sensitive = $state(false);
+  let tagNames = $state<string[]>([]);
+  const recentPlaylists = $derived(app.recentPlaylists());
+  const allPlaylists = $derived(app.playlists());
+  const otherPlaylists = $derived(
+    allPlaylists.filter((playlist) => !recentPlaylists.some((recent) => recent.id === playlist.id)),
+  );
+  const album = $derived(track.albumId ? app.collectionById("album", track.albumId) : undefined);
+
+  function beginEdit() {
+    title = track.title;
+    sortTitle = track.sortTitle ?? "";
+    albumId = track.albumId ?? "";
+    credits = creditDrafts(track.credits ?? []);
+    discNumber = String(track.discNumber ?? 1);
+    trackNumber = String(track.trackNumber ?? 0);
+    releaseDate = track.releaseDate?.value ?? "";
+    releasePrecision = track.releaseDate?.precision ?? "day";
+    genre = track.genre ?? "";
+    bpm = track.bpm === null ? "" : String(track.bpm);
+    comment = track.comment ?? "";
+    lyrics = track.lyrics ?? "";
+    sensitive = track.sensitive ?? false;
+    tagNames = (track.tags ?? []).map((tag) => tag.name);
+    detail?.showModal();
+  }
+
+  async function save() {
+    error = null;
+    try {
+      if (!creditsAreValid(credits)) {
+        throw new LocalizedError(msg`Choose an artist and enter a role for every contributor`);
+      }
+      await app.updateTrack(track.id, {
+        title: title.trim(),
+        sortTitle: sortTitle.trim() || null,
+        albumId,
+        credits: creditPayload(credits),
+        discNumber: Number(discNumber),
+        trackNumber: Number(trackNumber),
+        releaseDate: releaseDate
+          ? { value: releaseDate, precision: releasePrecision, displayText: null }
+          : null,
+        genre: genre.trim() || null,
+        bpm: bpm ? Number(bpm) : null,
+        comment: comment || null,
+        lyrics: lyrics || null,
+        sensitive,
+        tagIds: await app.resolveTagIds(tagNames),
+      });
+      detail?.close();
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not save track`);
+    }
+  }
+
+  $effect(() => {
+    downloaded = app.user ? readOfflineTrackIds(client, app.user.id).includes(track.id) : false;
+  });
+
+  async function toggleDownload() {
+    busy = true;
+    error = null;
+    const locale = app.user?.locale;
+    try {
+      if (!app.user) {
+        throw new LocalizedError(msg`Sign in to manage offline media`);
+      }
+      if (downloaded) {
+        await removeTrackDownload(client, app.user.id, track);
+      } else {
+        await downloadTrack(client, app.user.id, track);
+      }
+      downloaded = !downloaded;
+    } catch (cause) {
+      error = errorMessage(cause, msg`Offline download failed`);
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function saveFile(quality: "original" | "encoded") {
+    error = null;
+    try {
+      const { saved } = await app.saveMedia([track.id], quality);
+      if (saved === 0) {
+        error = msg`This file is not available`;
+      }
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not save the file`);
+    }
+  }
+
+  async function addToPlaylist(targetPlaylistId: string) {
+    busy = true;
+    error = null;
+    try {
+      await app.addTrackToPlaylist(targetPlaylistId, track.id);
+      playlistDialog?.close();
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not save track`);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function openOtherPlaylists() {
+    playlistDialog?.showModal();
+  }
+
+  function openDelete() {
+    deleteDialog?.showModal();
+  }
+
+  async function confirmDelete() {
+    await app.deleteTrack(track.id);
+  }
+
+  async function moveInPlaylist(direction: -1 | 1) {
+    if (!playlistId) {
+      return;
+    }
+    busy = true;
+    error = null;
+    try {
+      await app.movePlaylistTrack(playlistId, track.id, direction);
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not reorder the playlist`);
+    } finally {
+      busy = false;
+    }
+  }
+</script>
+
+<ActionMenu
+  id={`track-actions-${instanceId}`}
+  label={$t`Actions for ${track.title}`}
+  {triggerStyle}
+>
+  {#snippet trigger()}
+    <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
+  {/snippet}
+  <button {...style("action-menu-item")} type="button" onclick={beginEdit}>
+    <span {...style("icon-lucide--info")}></span>
+    {$t`Details`}
+  </button>
+  {#if app.canManageLibrary}
+    <a {...style("action-menu-item")} href={client.href("/profiles")}>
+      <span {...style("icon-lucide--users-round")}></span>
+      {$t`Profile visibility`}
+    </a>
+  {/if}
+  <button
+    {...style("action-menu-item")}
+    type="button"
+    onclick={() => {
+      app.playNextAfterCurrent(track);
+    }}
+  >
+    <span {...style("icon-lucide--step-forward")}></span>
+    {$t`Play next`}
+  </button>
+  <button
+    {...style("action-menu-item")}
+    type="button"
+    disabled={busy || !track.audioUrl}
+    onclick={() => {
+      void toggleDownload();
+    }}
+  >
+    {#if downloaded}
+      <span {...style("icon-lucide--trash-2")}></span>
+
+      {$t`Remove download`}
+    {:else}
+      <span {...style("icon-lucide--download")}></span>
+      {$t`Download`}
+    {/if}
+  </button>
+  <ActionSubmenu
+    id={`track-save-${instanceId}`}
+    label={$t`Save file`}
+    icon={style("icon-lucide--download")}
+  >
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      disabled={!track.sourceFile?.downloadPath}
+      onclick={() => {
+        void saveFile("original");
+      }}
+    >
+      <span {...style("icon-lucide--file")}></span>
+      {$t`Original`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      disabled={!track.variants?.length}
+      onclick={() => {
+        void saveFile("encoded");
+      }}
+    >
+      <span {...style("icon-lucide--file-down")}></span>
+      {$t`Encoded`}
+    </button>
+  </ActionSubmenu>
+  <ActionSubmenu
+    id={`track-playlist-${instanceId}`}
+    label={$t`Add to playlist`}
+    icon={style("icon-lucide--list-plus")}
+  >
+    {#each recentPlaylists as playlist}
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        disabled={busy}
+        onclick={() => {
+          void addToPlaylist(playlist.id);
+        }}
+      >
+        <span {...style("icon-lucide--list-plus")}></span>
+        <span {...style("truncate")}>{playlist.title}</span>
+      </button>
+    {/each}
+    {#if otherPlaylists.length > 0}
+      <div {...style("action-menu-divider")} role="separator"></div>
+      <button {...style("action-menu-item")} type="button" onclick={openOtherPlaylists}>
+        <span {...style("icon-lucide--list-filter")}></span>
+        {$t`Other playlists`}
+      </button>
+    {/if}
+  </ActionSubmenu>
+  {#if playlistId}
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      disabled={busy || playlistIndex === undefined || playlistIndex === 0}
+      onclick={() => {
+        void moveInPlaylist(-1);
+      }}
+    >
+      <span {...style("icon-lucide--arrow-up")}></span>
+      {$t`Move track up`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      disabled={busy ||
+        playlistIndex === undefined ||
+        playlistLength === undefined ||
+        playlistIndex === playlistLength - 1}
+      onclick={() => {
+        void moveInPlaylist(1);
+      }}
+    >
+      <span {...style("icon-lucide--arrow-down")}></span>
+      {$t`Move track down`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void app.removeTrackFromPlaylist(playlistId, track.id);
+      }}
+    >
+      <span {...style("icon-lucide--trash-2")}></span>
+      {$t`Remove from this playlist`}
+    </button>
+  {/if}
+  <button {...style("action-menu-item")} type="button" onclick={beginEdit}>
+    <span {...style("icon-lucide--pencil")}></span>
+    {$t`Edit`}
+  </button>
+  <button {...style("text-danger action-menu-item")} type="button" onclick={openDelete}>
+    <span {...style("icon-lucide--trash-2")}></span>
+    {$t`Delete from library`}
+  </button>
+  {#if error}
+    <small {...style("text-danger")}>
+      {typeof error === "string" ? error : $t(error)}
+    </small>
+  {/if}
+</ActionMenu>
+
+<ModalDialog bind:element={detail} labelledby={`track-dialog-title-${instanceId}`} wide>
+  <form
+    {...style("modal-form")}
+    onsubmit={(event) => {
+      event.preventDefault();
+      void save();
+    }}
+  >
+    <header {...style("modal-header")}>
+      <div>
+        <span {...style("section-eyebrow")}>
+          {$t`Track`}
+        </span>
+        <h2 id={`track-dialog-title-${instanceId}`} {...style("select-text")}>
+          {track.title}
+        </h2>
+      </div>
+    </header>
+    <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
+      <label {...style("form-field")}>
+        {$t`Title`}
+        <input {...style("form-control")} maxlength="512" required bind:value={title} />
+      </label>
+      <label {...style("form-field")}
+        >{$t`Sort title`}<input
+          {...style("form-control")}
+          bind:value={sortTitle}
+          maxlength="512"
+        /></label
+      >
+      <label {...style("form-field")}>
+        {$t`Album`}
+        <select {...style("form-control")} bind:value={albumId}>
+          {#each app.albums() as album}
+            <option value={album.id}>{album.title}</option>
+          {/each}
+        </select>
+      </label>
+      <label {...style("form-field")}>
+        {$t`Disc number`}
+        <input {...style("form-control")} type="number" min="1" required bind:value={discNumber} />
+      </label>
+      <label {...style("form-field")}>
+        {$t`Track number`}
+        <input {...style("form-control")} type="number" min="0" required bind:value={trackNumber} />
+      </label>
+      <label {...style("form-field")}>
+        {$t`Release date`}
+        <input {...style("form-control")} type="date" bind:value={releaseDate} />
+      </label>
+      <label {...style("form-field")}>
+        {$t`Date precision`}
+        <select {...style("form-control")} bind:value={releasePrecision}>
+          <option value="year">{$t`Year`}</option>
+          <option value="month">{$t`Month`}</option>
+          <option value="day">{$t`Day`}</option>
+        </select>
+      </label>
+      <label {...style("form-field")}>
+        {$t`Genre`}
+        <input {...style("form-control")} maxlength="256" bind:value={genre} />
+      </label>
+      <label {...style("form-field")}>
+        {$t`BPM`}
+        <input {...style("form-control")} type="number" min="0.01" step="any" bind:value={bpm} />
+      </label>
+    </div>
+    <CreditEditor bind:credits id={`track-${instanceId}`} />
+    <TagEditor
+      bind:names={tagNames}
+      id={`track-${instanceId}`}
+      inherited={(track.albumTags ?? []).map((tag) => tag.name)}
+    />
+    <label {...style("form-field")}>
+      {$t`Comment`}
+      <textarea {...style("form-control")} maxlength="20000" rows="3" bind:value={comment}
+      ></textarea>
+    </label>
+    <label {...style("form-field")}>
+      {$t`Lyrics`}
+      <textarea {...style("form-control")} maxlength="200000" rows="5" bind:value={lyrics}
+      ></textarea>
+    </label>
+    <label {...style("flex w-fit items-center gap-2.5 text-ink")}>
+      <input type="checkbox" bind:checked={sensitive} />
+      {$t`Sensitive`}
+    </label>
+    <dl {...style("definition-list")}>
+      <div {...style("definition-row")}>
+        <dt {...style("definition-term")}>
+          {$t`Artist`}
+        </dt>
+        <dd {...style("select-text definition-value")}>
+          {track.artist}
+        </dd>
+      </div>
+      <div {...style("definition-row")}>
+        <dt {...style("definition-term")}>
+          {$t`Album`}
+        </dt>
+        <dd {...style("select-text definition-value")}>
+          {track.album}
+        </dd>
+      </div>
+      <div {...style("definition-row")}>
+        <dt {...style("definition-term")}>
+          {$t`Duration`}
+        </dt>
+        <dd {...style("tabular-nums select-text definition-value")}>
+          {seconds.format(track.duration)}
+        </dd>
+      </div>
+      <div {...style("definition-row")}>
+        <dt {...style("definition-term")}>
+          {$t`Source`}
+        </dt>
+        <dd {...style("select-text definition-value")}>
+          {#if track.sourceFile}
+            {track.sourceFile.filename} · {track.sourceFile.mediaType} ·
+            {bytes.format(track.sourceFile.byteSize)}
+            {#if track.sourceFile.downloadPath}
+              <br />
+              <button
+                {...style("button-secondary")}
+                type="button"
+                onclick={() => {
+                  void saveFile("original");
+                }}
+              >
+                {$t`Download original`}
+              </button>
+            {/if}
+          {:else}
+            {$t`Original file unavailable`}
+          {/if}
+        </dd>
+      </div>
+    </dl>
+    <h3 {...style("mt-3 text-sm")}>
+      {$t`Available versions (${app.formatCount(track.variants?.length ?? 0)})`}
+    </h3>
+    <div {...style("grid mt-4 grid-cols-2 gap-2 max-sm:grid-cols-1")}>
+      {#each track.variants ?? [] as variant}
+        <article {...style("grid min-w-0 p-3 gap-1 bg-raised rounded-ui-sm border border-line")}>
+          <strong>{variant.label}</strong>
+          <small {...style("text-muted")}>
+            {variant.mediaType} · {bytes.format(variant.byteSize)}
+          </small>
+        </article>
+      {/each}
+    </div>
+    {#if error}
+      <p {...style("text-danger")}>
+        {typeof error === "string" ? error : $t(error)}
+      </p>
+    {/if}
+    <div {...style("modal-actions")}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        onclick={() => {
+          detail?.close();
+        }}
+      >
+        {$t`Close`}
+      </button>
+      <button {...style("button-primary")} type="submit">
+        {$t`Save`}
+      </button>
+    </div>
+  </form>
+</ModalDialog>
+
+<ModalDialog bind:element={playlistDialog} labelledby={`track-playlist-title-${instanceId}`}>
+  <div {...style("modal-form")}>
+    <h2 id={`track-playlist-title-${instanceId}`}>
+      {$t`Add to playlist`}
+    </h2>
+    <p {...style("text-muted leading-relaxed")}>
+      {$t`Choose a playlist for this track.`}
+    </p>
+    <div {...style("grid gap-1")}>
+      {#each otherPlaylists as playlist}
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          disabled={busy}
+          onclick={() => {
+            void addToPlaylist(playlist.id);
+          }}
+        >
+          <span {...style("icon-lucide--list-plus")}></span>
+          <span {...style("truncate")}>{playlist.title}</span>
+        </button>
+      {/each}
+    </div>
+    <div {...style("modal-actions")}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        onclick={() => {
+          playlistDialog?.close();
+        }}
+      >
+        {$t`Cancel`}
+      </button>
+    </div>
+  </div>
+</ModalDialog>
+
+<DestructiveConfirmDialog
+  bind:element={deleteDialog}
+  labelledby={`track-delete-title-${instanceId}`}
+  title={$t`Delete track?`}
+  onconfirm={confirmDelete}
+>
+  {#snippet children()}
+    <p {...style("text-muted leading-relaxed")}>
+      {$t`This track will be removed from your library and from every playlist.`}
+    </p>
+    <section {...style("action-details-card")}>
+      <span {...style("section-eyebrow")}>
+        {$t`Album`}
+      </span>
+      <strong>
+        {album?.title ?? track.album}
+      </strong>
+    </section>
+    <section {...style("action-details-card")}>
+      <h3 {...style("text-sm font-semibold")}>
+        {$t`Track`}
+      </h3>
+      <p {...style("text-muted text-sm")}>
+        {track.title}
+      </p>
+    </section>
+  {/snippet}
+</DestructiveConfirmDialog>

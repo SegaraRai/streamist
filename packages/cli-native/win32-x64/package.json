@@ -1,0 +1,24 @@
+{
+  "name": "@streamist/cli-win32-x64",
+  "version": "0.1.0",
+  "description": "Streamist transcoder for win32-x64",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SegaraRai/streamist.git",
+    "directory": "packages/cli-native/win32-x64"
+  },
+  "files": [
+    "streamist-transcoder.exe",
+    "README.md"
+  ],
+  "os": [
+    "win32"
+  ],
+  "cpu": [
+    "x64"
+  ],
+  "publishConfig": {
+    "access": "public"
+  }
+}

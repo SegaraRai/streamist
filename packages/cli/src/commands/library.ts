@@ -1,0 +1,324 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { Option, type Command } from "@commander-js/extra-typings";
+import { collectionTrackIds, searchLibrary } from "@streamist/core";
+import pc from "picocolors";
+
+import { contextOf } from "../context.ts";
+import { formatBytes } from "../output.ts";
+import { buildPatch, nonNegativeInt, positiveInt } from "./parse.ts";
+import {
+  applyCommand,
+  artistNames,
+  formatDuration,
+  patchOption,
+  revisionOption,
+  setOption,
+} from "./shared.ts";
+
+export function registerLibrary(program: Command) {
+  program
+    .command("search")
+    .description("Search titles, artist names and aliases")
+    .argument("<query...>")
+    .addOption(
+      new Option("-k, --kind <kind>", "Only this kind").choices([
+        "artist",
+        "album",
+        "playlist",
+        "track",
+      ] as const),
+    )
+    .option("--offset <n>", "Skip results", nonNegativeInt, 0)
+    .option("-n, --limit <n>", "Maximum results", positiveInt, 30)
+    .action(async (words, options, command) => {
+      const ctx = contextOf(command);
+      const { entities, revision } = await (await ctx.client()).snapshot();
+      const results = searchLibrary(entities, words.join(" "), options.kind);
+      const page = results.slice(options.offset, options.offset + options.limit);
+      ctx.out.data({ revision, total: results.length, results: page }, () => {
+        ctx.out.table(page, [
+          { header: "KIND", value: (r) => r.kind },
+          { header: "ID", value: (r) => r.id },
+          { header: "TITLE", value: (r) => r.title },
+        ]);
+        if (results.length > page.length) {
+          ctx.out.info(pc.dim(`${String(page.length)} of ${String(results.length)}; use --offset`));
+        }
+      });
+    });
+
+  registerTracks(program);
+  registerAlbums(program);
+  registerArtists(program);
+}
+
+function registerTracks(program: Command) {
+  const track = program.command("track").description("Read and edit tracks");
+  track
+    .command("get")
+    .description("Show tracks with their files")
+    .argument("<trackId...>")
+    .action(async (ids, _options, command) => {
+      const ctx = contextOf(command);
+      const { entities, revision } = await (await ctx.client()).snapshot();
+      const tracks = new Map<string, Extract<(typeof entities)[number], { entityType: "track" }>>(
+        entities.flatMap((e) => (e.entityType === "track" ? [[e.id, e] as const] : [])),
+      );
+      const names = artistNames(entities);
+      const found = ids.map((id) => tracks.get(id) ?? { id, missing: true as const });
+      ctx.out.data({ revision, tracks: found }, () => {
+        for (const entry of found) {
+          if ("missing" in entry) {
+            ctx.out.warn(`No track ${entry.id}`);
+            continue;
+          }
+          ctx.out.fields([
+            ["title", pc.bold(entry.title)],
+            ["id", entry.id],
+            ["artist", names.get(entry.primaryArtistId) ?? entry.primaryArtistId],
+            ["album", entry.albumId],
+            ["position", `${String(entry.discNumber)}-${String(entry.trackNumber)}`],
+            ["duration", formatDuration(entry.durationMs)],
+            [
+              "original",
+              entry.sourceFile
+                ? `${entry.sourceFile.filename} (${formatBytes(entry.sourceFile.byteSize)})`
+                : "none",
+            ],
+            [
+              "encoded",
+              entry.variants
+                .map((v) => `${v.purpose}:${v.format} ${formatBytes(v.byteSize)}`)
+                .join(", ") || "none",
+            ],
+          ]);
+          process.stdout.write("\n");
+        }
+      });
+    });
+  track
+    .command("update")
+    .description("Patch one track, e.g. --set title=Intro --set trackNumber:=1")
+    .argument("<trackId>")
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (trackId, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        { type: "track.update", trackId, patch: buildPatch(options) },
+        options.baseRevision,
+      );
+    });
+}
+
+function registerAlbums(program: Command) {
+  const album = program.command("album").description("Read and edit albums");
+  album
+    .command("list")
+    .alias("ls")
+    .description("List albums")
+    .action(async (_options, command) => {
+      const ctx = contextOf(command);
+      const { entities, revision } = await (await ctx.client()).snapshot();
+      const names = artistNames(entities);
+      const albums = entities.filter((e) => e.entityType === "album");
+      ctx.out.data({ revision, albums }, () =>
+        ctx.out.table(
+          albums.toSorted((a, b) => a.title.localeCompare(b.title)),
+          [
+            { header: "ID", value: (a) => a.id },
+            { header: "ARTIST", value: (a) => names.get(a.primaryArtistId) },
+            { header: "TITLE", value: (a) => a.title },
+          ],
+        ),
+      );
+    });
+  album
+    .command("get")
+    .description("Show an album with its track IDs")
+    .argument("<albumId>")
+    .action(async (albumId, _options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      const collection = await client.entity("album", albumId);
+      const { entities, revision } = await client.snapshot();
+      const trackIds = collectionTrackIds(entities, "album", albumId);
+      ctx.out.data({ revision, collection, trackIds }, () => {
+        const names = artistNames(entities);
+        ctx.out.fields([
+          ["title", pc.bold(collection.title)],
+          ["id", collection.id],
+          ["artist", names.get(collection.primaryArtistId) ?? collection.primaryArtistId],
+          ["released", collection.releaseDate ?? undefined],
+        ]);
+        const tracks = entities
+          .filter((e) => e.entityType === "track" && e.albumId === albumId)
+          .flatMap((e) => (e.entityType === "track" ? [e] : []))
+          .toSorted((a, b) => a.discNumber - b.discNumber || a.trackNumber - b.trackNumber);
+        process.stdout.write("\n");
+        ctx.out.table(tracks, [
+          { header: "#", value: (t) => `${String(t.discNumber)}-${String(t.trackNumber)}` },
+          { header: "ID", value: (t) => t.id },
+          { header: "TIME", value: (t) => formatDuration(t.durationMs) },
+          { header: "TITLE", value: (t) => t.title },
+        ]);
+      });
+    });
+  album
+    .command("create")
+    .description(
+      'Create an album edition, e.g. --set title=Live --set credits:=\'[{"artistId":"…"}]\'',
+    )
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (options, command) => {
+      const albumId = randomUUIDv7();
+      await applyCommand(
+        contextOf(command),
+        { ...buildPatch(options), type: "album.create", albumId },
+        options.baseRevision,
+        albumId,
+      );
+    });
+  album
+    .command("update")
+    .description("Patch an album, including credits, release date and discs")
+    .argument("<albumId>")
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (albumId, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        { type: "album.update", albumId, patch: buildPatch(options) },
+        options.baseRevision,
+      );
+    });
+}
+
+function registerArtists(program: Command) {
+  const artist = program.command("artist").description("Read, edit and merge artists");
+  artist
+    .command("list")
+    .alias("ls")
+    .description("List artists")
+    .action(async (_options, command) => {
+      const ctx = contextOf(command);
+      const { entities, revision } = await (await ctx.client()).snapshot();
+      const artists = entities.filter((e) => e.entityType === "artist");
+      ctx.out.data({ revision, artists }, () =>
+        ctx.out.table(
+          artists.toSorted((a, b) => a.name.localeCompare(b.name)),
+          [
+            { header: "ID", value: (a) => a.id },
+            { header: "NAME", value: (a) => a.name },
+            { header: "ALIASES", value: (a) => (a.aliases ?? []).join(", ") },
+          ],
+        ),
+      );
+    });
+  artist
+    .command("get")
+    .description("Show an artist with the IDs of tracks crediting them")
+    .argument("<artistId>")
+    .action(async (artistId, _options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      const collection = await client.entity("artist", artistId);
+      const { entities, revision } = await client.snapshot();
+      const trackIds = collectionTrackIds(entities, "artist", artistId);
+      ctx.out.data({ revision, collection, trackIds }, () =>
+        ctx.out.fields([
+          ["name", pc.bold(collection.name)],
+          ["id", collection.id],
+          ["aliases", (collection.aliases ?? []).join(", ") || undefined],
+          ["tracks", String(trackIds.length)],
+        ]),
+      );
+    });
+  artist
+    .command("create")
+    .description("Create an artist, e.g. --set name=Foo --set aliases:='[\"Bar\"]'")
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (options, command) => {
+      const artistId = randomUUIDv7();
+      await applyCommand(
+        contextOf(command),
+        { ...buildPatch(options), type: "artist.create", artistId },
+        options.baseRevision,
+        artistId,
+      );
+    });
+  artist
+    .command("update")
+    .description("Patch an artist and their aliases")
+    .argument("<artistId>")
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (artistId, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        { type: "artist.update", artistId, patch: buildPatch(options) },
+        options.baseRevision,
+      );
+    });
+  artist
+    .command("merge")
+    .description("Delete <source> and move its credits, aliases and images to <target>")
+    .argument("<sourceArtistId>")
+    .argument("<targetArtistId>")
+    .option("-y, --yes", "Merge after the preview without asking")
+    .option("--dry-run", "Only show the preview")
+    .action(async (sourceArtistId, targetArtistId, options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      const preview = await client.mergePreview(sourceArtistId, targetArtistId);
+      const counts = {
+        albums: preview.albums.length,
+        tracks: preview.tracks.length,
+        images: preview.images.length,
+      };
+      if (options.dryRun || ctx.out.json) {
+        ctx.out.data({ ...preview, counts });
+      }
+      if (!ctx.out.json) {
+        ctx.out.info(
+          `Merge ${pc.bold(preview.removedArtist.name)} into ${pc.bold(preview.retainedArtist.name)}: ` +
+            `${String(counts.albums)} albums, ${String(counts.tracks)} tracks, ${String(counts.images)} images change. ` +
+            `Aliases become ${preview.retainedArtist.aliases.join(", ") || "(none)"}.`,
+        );
+      }
+      if (options.dryRun) {
+        return;
+      }
+      if (!options.yes && !(await confirm(`Delete ${preview.removedArtist.name}?`))) {
+        ctx.out.warn("Cancelled");
+        process.exitCode = 1;
+        return;
+      }
+      await applyCommand(
+        ctx,
+        { type: "artist.merge", sourceArtistId, targetArtistId },
+        preview.revision,
+      );
+    });
+}
+
+export async function confirm(question: string): Promise<boolean> {
+  if (!process.stdin.isTTY) {
+    throw new Error("Confirmation needed; pass --yes in scripts.");
+  }
+  const { createInterface } = await import("node:readline/promises");
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    return /^y(?:es)?$/iu.test((await rl.question(`${question} [y/N] `)).trim());
+  } finally {
+    rl.close();
+  }
+}

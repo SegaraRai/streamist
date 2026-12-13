@@ -1,0 +1,39 @@
+# Development
+
+Requires Node.js (`.node-version`), Rust (`rust-toolchain.toml`), Vite+ (`vp`), and Docker for the
+transcoder Container. Package scripts, ESLint, and Prettier are intentionally not used.
+
+```powershell
+vp install
+vp run check
+vp run test
+```
+
+Run the API and the web app in two terminals. `cf dev` keeps local D1, R2, KV, Queues,
+Workflows, and Durable Objects under `apps/api/.cloudflare/state`; put local secrets such as
+`BOOTSTRAP_TOKEN` in an ignored `.env` next to `apps/api/cloudflare.config.ts`.
+
+```powershell
+vp run @streamist/api#dev
+```
+
+```powershell
+vp run @streamist/web#dev
+```
+
+For UI work without an API, set `$env:VITE_USE_FIXTURES = "true"` before starting the web app.
+
+## Repository
+
+| Path                           | Contents                                                        |
+| ------------------------------ | --------------------------------------------------------------- |
+| `apps/api`                     | API Worker: HTTP API, `/mcp`, Library Durable Object, jobs      |
+| `apps/web`                     | SvelteKit app for the Web, the PWA, and the native frontend     |
+| `apps/native`                  | Tauri host for Windows and Android                              |
+| `packages/core`, `client`      | Shared domain schemas and the API client                        |
+| `packages/cli`, `cli-native`   | `@streamist/cli` and its per-platform transcoder packages       |
+| `crates/media`, `transcoder`   | Rust media pipeline and the Container/CLI transcoder            |
+| `crates/{media-sys,tak,tta}`   | Vendored codecs and decoders                                    |
+| `crates/tauri-plugin-...`      | Native playback bridge                                          |
+| `deploy`                       | Instance setup for Cloudflare                                   |
+| `tools/{ci,contracts,release}` | Repository tooling: fingerprints, structural checks, versioning |

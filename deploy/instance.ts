@@ -1,0 +1,62 @@
+// The settings that make one Streamist deployment distinct from another. Each comes from the
+// environment, so a fork deploys its own instance without editing source files.
+
+/** Shared by both Workers; update it only in a change of its own. */
+export const COMPATIBILITY_DATE = "2026-07-30";
+
+export interface Instance {
+  /** Public hostname that serves the web app and the API, such as `streamist.example.com`. */
+  hostname: string | undefined;
+  /** Prefix for every Cloudflare resource name, such as `streamist`. */
+  prefix: string;
+  /** Location hint for D1 and R2. */
+  location: string;
+  /** Android package allowed to use the instance's app links. */
+  androidPackage: string;
+  /** SHA-256 fingerprints of the Android signing certificates, comma-separated. */
+  androidCertSha256: string;
+}
+
+const PREFIX = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$/u;
+const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
+
+function value(name: string): string | undefined {
+  return process.env[name]?.trim() || undefined;
+}
+
+/**
+ * Read the instance from `STREAMIST_*` variables. Without a hostname the Workers build for local
+ * development and `workers.dev`; the setup script and deploy workflow require one.
+ */
+export function instance(): Instance {
+  const hostname = value("STREAMIST_HOSTNAME")?.toLowerCase();
+  const prefix = value("STREAMIST_PREFIX") ?? "streamist";
+  if (hostname !== undefined && !HOSTNAME.test(hostname)) {
+    throw new Error("STREAMIST_HOSTNAME must be a hostname such as streamist.example.com");
+  }
+  if (!PREFIX.test(prefix)) {
+    throw new Error("STREAMIST_PREFIX must be lowercase letters, digits and hyphens");
+  }
+  return {
+    hostname,
+    prefix,
+    location: value("STREAMIST_LOCATION") ?? "apac",
+    androidPackage: value("STREAMIST_ANDROID_PACKAGE") ?? "app.streamist.player",
+    androidCertSha256: value("STREAMIST_ANDROID_CERT_SHA256") ?? "",
+  };
+}
+
+/** Physical names of the stateful resources, shared by the Worker config and the setup script. */
+export function resourceNames(prefix: string) {
+  return {
+    accounts: `${prefix}-accounts`,
+    media: `${prefix}-media`,
+    backups: `${prefix}-backups`,
+    transformQueue: `${prefix}-transform`,
+    transformDeadLetterQueue: `${prefix}-transform-dlq`,
+    transformWorkflow: `${prefix}-transform`,
+    transcoder: `${prefix}-transcoder`,
+    api: `${prefix}-api`,
+    web: `${prefix}-web`,
+  };
+}

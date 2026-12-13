@@ -1,0 +1,25 @@
+{
+  "name": "@streamist/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@cloudflare/containers": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "@simplewebauthn/server": "catalog:",
+    "@streamist/core": "workspace:*",
+    "aws4fetch": "catalog:",
+    "hono": "catalog:",
+    "ulid": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "catalog:",
+    "@types/node": "catalog:",
+    "cf": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

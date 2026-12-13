@@ -1,0 +1,76 @@
+<script lang="ts">
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { useApp } from "#lib/state.svelte.ts";
+  import {
+    placeholderArtworkAccent,
+    placeholderArtworkDataUri,
+    type PlaceholderArtworkKind,
+  } from "#lib/theme/placeholder-artwork.ts";
+
+  const app = useApp();
+
+  let {
+    title,
+    id,
+    accent,
+    artwork,
+    size = "card",
+    kind = "album",
+  }: {
+    title: string;
+    id: string;
+    accent?: string;
+    artwork?: { src: string; srcset?: string; width?: number; height?: number };
+    size?: "feature" | "card" | "row" | "panel" | "hero" | "sidebar" | "stage";
+    kind?: Exclude<PlaceholderArtworkKind, "account">;
+  } = $props();
+
+  const placeholderAccent = $derived(placeholderArtworkAccent(id));
+  const resolvedAccent = $derived(artwork && accent ? accent : placeholderAccent);
+  const placeholder = $derived(placeholderArtworkDataUri(kind, id));
+  const responsiveSizes = {
+    feature: "(max-width: 900px) 100vw, 70vw",
+    row: "44px",
+    panel: "96px",
+    hero: "(max-width: 640px) min(12rem, 52vw), min(14rem, 40vw)",
+    sidebar: "(max-width: 900px) calc(100vw - 2.5rem), 34rem",
+    stage: "(max-width: 640px) min(78vw, 24rem, 42svh), min(26rem, 60vw, 42svh)",
+    card: "(max-width: 640px) calc(50vw - 1.5rem), (max-width: 800px) 28vw, (max-width: 980px) 22vw, (max-width: 1160px) 18vw, (max-width: 1360px) 15vw, 12rem",
+  } as const;
+
+  // Containment keeps the artwork from growing with its placeholder text.
+  const artworkBox = style.ref("artwork");
+</script>
+
+<div
+  {...style(
+    artworkBox,
+    artworkBox.asContainer("inline-size"),
+    "grid overflow-hidden aspect-square flex-none place-items-center text-black font-bold bg-(color:--art-accent) rounded-artwork artwork",
+    "data-[kind=album]:rounded-album data-[kind=artist]:rounded-artist data-[kind=playlist]:rounded-playlist",
+    "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(14rem,40vw)] data-[size=panel]:w-24 data-[size=row]:w-11 data-[size=row]:text-lg data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
+    "max-sm:data-[size=hero]:w-[min(12rem,52vw)] max-sm:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
+    { "--art-accent": resolvedAccent },
+  )}
+  data-kind={kind}
+  data-size={size}
+  aria-label={$t`${title} artwork`}
+>
+  {#if artwork}
+    <img
+      {...style("object-cover size-full")}
+      src={artwork.src}
+      srcset={artwork.srcset}
+      sizes={responsiveSizes[size]}
+      width={artwork.width}
+      height={artwork.height}
+      alt=""
+      loading={size === "feature" || size === "hero" ? "eager" : "lazy"}
+      decoding="async"
+    />
+  {:else}
+    <img {...style("object-cover size-full")} src={placeholder} alt="" />
+  {/if}
+</div>

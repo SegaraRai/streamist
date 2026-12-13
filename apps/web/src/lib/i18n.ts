@@ -1,0 +1,120 @@
+import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+
+import { messages as en } from "./i18n/locales/en";
+import { messages as ja } from "./i18n/locales/ja";
+
+export type Locale = "en" | "ja";
+
+export const catalogs = { en, ja } satisfies Record<Locale, Messages>;
+
+const localeI18n = {
+  en: setupI18n({ locale: "en", messages: { en } }),
+  ja: setupI18n({ locale: "ja", messages: { ja } }),
+} satisfies Record<Locale, I18n>;
+
+export const appI18n = setupI18n({ locale: "en", messages: catalogs });
+
+export function activateLocale(locale: Locale): void {
+  appI18n.activate(locale);
+}
+
+export function localeFrom(value: string | null | undefined): Locale {
+  return value?.toLowerCase().startsWith("ja") ? "ja" : "en";
+}
+
+export function translate(
+  locale: string | null | undefined,
+  descriptor: MessageDescriptor,
+): string {
+  return localeI18n[localeFrom(locale)]._(descriptor);
+}
+
+export function applyLocale(locale: string): void {
+  const normalized = localeFrom(locale);
+  activateLocale(normalized);
+  document.documentElement.lang = normalized;
+  localStorage.setItem("streamist:locale", normalized);
+}
+
+export function storedLocale(storage: Pick<Storage, "getItem"> = localStorage): Locale {
+  return localeFrom(storage.getItem("streamist:locale"));
+}
+
+export function currentLocale(): Locale {
+  return typeof window === "undefined" ? "ja" : storedLocale(window.localStorage);
+}
+
+export type UiMessage = MessageDescriptor | string;
+
+export class LocalizedError extends Error {
+  constructor(readonly descriptor: MessageDescriptor) {
+    super();
+  }
+
+  override get message(): string {
+    return translate(currentLocale(), this.descriptor);
+  }
+}
+
+export function errorMessage(error: unknown, fallback: MessageDescriptor): UiMessage {
+  if (error instanceof LocalizedError) {
+    return error.descriptor;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
+export function apiErrorMessage(error: unknown, status: number): MessageDescriptor {
+  const code = JSON.stringify(error ?? "").toLowerCase();
+  if (/service[_ -]?not[_ -]?ready/u.test(code)) {
+    return msg`Media processing is temporarily unavailable.`;
+  }
+  if (status === 401 || /unauthorized|session.*expired/u.test(code)) {
+    return msg`Your session has expired. Sign in again.`;
+  }
+  if (status === 403 || /forbidden/u.test(code)) {
+    return msg`You do not have permission to do that.`;
+  }
+  if (status === 404 || /not[_ -]?found/u.test(code)) {
+    return msg`The requested item was not found.`;
+  }
+  if (status === 409 || /conflict|revision/u.test(code)) {
+    return msg`The library changed elsewhere. Refresh and try again.`;
+  }
+  if (status === 400 || /validation|invalid/u.test(code)) {
+    return msg`Some submitted information is invalid.`;
+  }
+  if (status === 429) {
+    return msg`Too many requests. Try again shortly.`;
+  }
+  if (status >= 500) {
+    return msg`The server could not complete the request.`;
+  }
+  return msg`Request failed (${String(status)})`;
+}
+
+export function errorCodeMessage(code: string | null | undefined): MessageDescriptor {
+  const normalized = code?.toLowerCase() ?? "";
+  if (/service[_ -]?not[_ -]?ready/u.test(normalized)) {
+    return msg`Media processing is temporarily unavailable.`;
+  }
+  if (/unauthorized|session.*expired/u.test(normalized)) {
+    return msg`Your session has expired. Sign in again.`;
+  }
+  if (/forbidden/u.test(normalized)) {
+    return msg`You do not have permission to do that.`;
+  }
+  if (/not[_ -]?found/u.test(normalized)) {
+    return msg`The requested item was not found.`;
+  }
+  if (/conflict|revision/u.test(normalized)) {
+    return msg`The library changed elsewhere. Refresh and try again.`;
+  }
+  if (/validation|invalid/u.test(normalized)) {
+    return msg`Some submitted information is invalid.`;
+  }
+  if (/transform[_ -]?failed|container.*failed|media.*process/u.test(normalized)) {
+    return msg`Media processing failed.`;
+  }
+  return msg`The change was rejected.`;
+}

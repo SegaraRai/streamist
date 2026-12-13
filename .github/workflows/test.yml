@@ -1,0 +1,281 @@
+name: Test
+
+# Verifies every component. Pull requests run it directly; the Deploy and Release workflows call
+# it before they ship anything. A component whose content hash already passed is skipped: the
+# cache entry keyed by its hash is the proof (see docs/OPERATIONS.md).
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: streamist-test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fingerprints:
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.hashes.outputs.server_verification_hash }}
+      transcoder: ${{ steps.hashes.outputs.transcoder_verification_hash }}
+      native_frontend: ${{ steps.hashes.outputs.native_frontend_hash }}
+      native_windows: ${{ steps.hashes.outputs.native_windows_hash }}
+      native_android: ${{ steps.hashes.outputs.native_android_hash }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: hashes
+        uses: $/.github/actions/component-fingerprints
+
+  server:
+    needs: fingerprints
+    runs-on: ubuntu-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/server
+      HASH: ${{ needs.fingerprints.outputs.server }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-server-verification-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Verify web, API, infrastructure, and tooling
+        run: vp run verify:server
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-server-verification-${{ env.HASH }}
+
+  transcoder:
+    needs: fingerprints
+    runs-on: ubuntu-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/transcoder
+      HASH: ${{ needs.fingerprints.outputs.transcoder }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-transcoder-verification-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Install the Rust toolchain from rust-toolchain.toml
+        shell: bash
+        run: rustup toolchain install
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: . -> target
+          cache-on-failure: true
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Verify the transcoder and media crates
+        run: vp run verify:transcoder
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-transcoder-verification-${{ env.HASH }}
+
+  # Builds the Container image and runs real jobs through it. Deploy builds its own image with
+  # `cf deploy`; this job only proves that the media runtime works in the container.
+  transcoder-image:
+    needs: [fingerprints, transcoder]
+    runs-on: ubuntu-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/transcoder-image
+      HASH: ${{ needs.fingerprints.outputs.transcoder }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-transcoder-image-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: docker/setup-buildx-action@v4.4.1
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Build the transcoder image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          file: crates/transcoder/Dockerfile
+          load: true
+          tags: streamist-transcoder:ci
+          cache-from: type=gha,scope=streamist-transcoder
+          cache-to: type=gha,scope=streamist-transcoder,mode=max
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Smoke test the media runtime
+        run: node crates/transcoder/tests/smoke.mjs streamist-transcoder:ci
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-transcoder-image-${{ env.HASH }}
+
+  native-frontend:
+    needs: fingerprints
+    runs-on: ubuntu-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/native-frontend
+      HASH: ${{ needs.fingerprints.outputs.native_frontend }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-frontend-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Check the shared client and native UI
+        run: vp run verify:native-frontend
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-frontend-${{ env.HASH }}
+
+  native-windows:
+    needs: fingerprints
+    runs-on: windows-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/native-windows
+      HASH: ${{ needs.fingerprints.outputs.native_windows }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-windows-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Install the Rust toolchain from rust-toolchain.toml
+        shell: bash
+        run: rustup toolchain install
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: . -> target
+          cache-on-failure: true
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Check the Windows application
+        run: |
+          cargo fmt --manifest-path apps/native/src-tauri/Cargo.toml --all --check
+          vp run --filter @streamist/web build:native
+          cargo clippy --manifest-path apps/native/src-tauri/Cargo.toml --all-targets -- -D warnings
+          cd apps/native
+          vp node scripts/native-profile.mjs debug build --debug --no-bundle
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-windows-${{ env.HASH }}
+
+  native-android:
+    needs: fingerprints
+    runs-on: ubuntu-latest
+    env:
+      MARKER: node_modules/.cache/streamist/verified/native-android
+      HASH: ${{ needs.fingerprints.outputs.native_android }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: verified
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-android-${{ env.HASH }}
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            Cargo.lock
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v4.0.4
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Install the Android SDK and NDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Install the Rust toolchain from rust-toolchain.toml
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-linux-android
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: . -> target
+          cache-on-failure: true
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Build the Android application
+        working-directory: apps/native
+        run: |
+          vp node scripts/native-profile.mjs debug android init --ci --skip-targets-install
+          vp node scripts/native-profile.mjs debug android build --debug --target aarch64 --apk --ci
+      - if: steps.verified.outputs.cache-hit != 'true'
+        name: Record the verified hash
+        shell: bash
+        run: mkdir -p "$MARKER" && printf '%s\n' "$HASH" > "$MARKER/release-id"
+      - if: steps.verified.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: ${{ env.MARKER }}
+          key: streamist-native-android-${{ env.HASH }}

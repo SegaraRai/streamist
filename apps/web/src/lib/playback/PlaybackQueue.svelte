@@ -1,0 +1,160 @@
+<script lang="ts">
+  import { Plural, t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { useApp } from "#lib/state.svelte.ts";
+  import ActionMenu from "#lib/ui/ActionMenu.svelte";
+  import { virtualWindow } from "#lib/ui/virtual-list.ts";
+  import { virtualScrollViewport } from "#lib/ui/virtual-scroll.ts";
+
+  import PlaybackTrackRow from "./PlaybackTrackRow.svelte";
+
+  const app = useApp();
+
+  let {
+    mode,
+    scrollRoot,
+  }: {
+    mode: "player" | "sidebar";
+    scrollRoot?: HTMLElement;
+  } = $props();
+
+  const playback = app.playback;
+  const rowHeight = 64;
+
+  let viewportHeight = $state(256);
+  let scrollTop = $state(0);
+
+  function handleMeasurement(measurement: { scrollTop: number; viewportHeight: number }) {
+    scrollTop = measurement.scrollTop;
+    viewportHeight = measurement.viewportHeight;
+  }
+
+  const virtualOptions = $derived({ root: scrollRoot, onMeasure: handleMeasurement });
+  const allItems = $derived(
+    playback.queue
+      .map((track, queueIndex) => ({ track, queueIndex }))
+      .filter(({ track }) => track.id !== playback.current?.id),
+  );
+  const renderedItems = $derived(allItems);
+  const visibleWindow = $derived(
+    virtualWindow(renderedItems.length, scrollTop, viewportHeight, rowHeight, 3),
+  );
+  const visible = $derived(
+    renderedItems.slice(visibleWindow.start, visibleWindow.end).map((item, offset) => ({
+      ...item,
+      visualIndex: visibleWindow.start + offset,
+    })),
+  );
+
+  const queueRoot = style.ref("queue");
+</script>
+
+<section
+  {...style(queueRoot, {
+    "data-[mode=player]:": "flex min-h-0 flex-1 flex-col",
+  })}
+  aria-label={$t`Play queue`}
+  data-mode={mode}
+  data-scroll-root={scrollRoot ? true : undefined}
+>
+  <header
+    {...style("flex mb-3 items-end justify-between gap-3", {
+      [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
+    })}
+  >
+    <h2 {...style("font-semibold")}>
+      {$t`Up next`}
+    </h2>
+    <small {...style("text-muted")}>
+      <Plural value={allItems.length} one="# track" other="# tracks" />
+    </small>
+  </header>
+
+  <div
+    use:virtualScrollViewport={virtualOptions}
+    {...style("relative", {
+      [queueRoot("data-[mode=player]")]: "overflow-y-auto min-h-0 flex-1",
+      [queueRoot("data-scroll-root")]: "h-(--container-height)",
+      "--container-height": `${Math.max(rowHeight, renderedItems.length * rowHeight)}px`,
+    })}
+    role="list"
+    aria-label={$t`Upcoming tracks`}
+  >
+    <div
+      {...style("relative h-(--vv-total) min-h-px", {
+        "--vv-total": `${renderedItems.length * rowHeight}px`,
+      })}
+    >
+      {#each visible as item (item.track.id)}
+        <div
+          {...style("absolute inset-x-0 top-0 h-16 px-2 translate-y-(--vv-item-offset)", {
+            [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
+            "--vv-item-offset": `${item.visualIndex * rowHeight}px`,
+          })}
+          role="listitem"
+        >
+          <PlaybackTrackRow
+            track={item.track}
+            onplay={() => {
+              playback.play(item.track, playback.queue);
+            }}
+          >
+            {#snippet actions()}
+              <ActionMenu
+                id={`queue-track-actions-${item.track.id}-${item.visualIndex}`}
+                label={$t`Actions for ${item.track.title}`}
+              >
+                {#snippet trigger()}
+                  <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
+                {/snippet}
+                <button
+                  type="button"
+                  onclick={() => {
+                    playback.playNextAfterCurrent(item.track);
+                  }}
+                >
+                  <span {...style("icon-lucide--list-start")}></span>
+                  {$t`Play next`}
+                </button>
+                <button
+                  type="button"
+                  disabled={item.queueIndex === 0}
+                  onclick={() => {
+                    playback.moveInQueue(item.queueIndex, item.queueIndex - 1);
+                  }}
+                >
+                  <span {...style("icon-lucide--arrow-up")}></span>
+                  {$t`Move track up`}
+                </button>
+                <button
+                  type="button"
+                  disabled={item.queueIndex === playback.queue.length - 1}
+                  onclick={() => {
+                    playback.moveInQueue(item.queueIndex, item.queueIndex + 1);
+                  }}
+                >
+                  <span {...style("icon-lucide--arrow-down")}></span>
+                  {$t`Move track down`}
+                </button>
+                <button
+                  type="button"
+                  onclick={() => {
+                    playback.removeFromQueue(item.track.id);
+                  }}
+                >
+                  <span {...style("icon-lucide--trash-2")}></span>
+                  {$t`Remove`}
+                </button>
+              </ActionMenu>
+            {/snippet}
+          </PlaybackTrackRow>
+        </div>
+      {:else}
+        <p {...style("p-4 text-muted")}>
+          {playback.current ? $t`Nothing is queued after this track.` : $t`Nothing is queued.`}
+        </p>
+      {/each}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,379 @@
+import { spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { open, readFile, readdir, stat } from "node:fs/promises";
+import { basename, dirname, join, resolve } from "node:path";
+
+import {
+  CommitUploadSourceResponseSchema,
+  CompleteUploadResponseSchema,
+  CreateUploadApiResponseSchema,
+  LocalTransformClaimResponseSchema,
+  LocalTransformItemsResponseSchema,
+  SignUploadPartsResponseSchema,
+  decodeCueSheet,
+  formatForFilename,
+  parseCueSheet,
+  resolveCueReference,
+  uploadFormat,
+  validateCueSheet,
+  type CueAudioBinding,
+  type SourceFileKind,
+} from "@streamist/core";
+import { z } from "zod";
+
+export type Kind = Exclude<SourceFileKind, "supplemental">;
+
+export interface PlannedFile {
+  path: string;
+  kind: Kind;
+  cueFileIndex?: number;
+  cueFileName?: string;
+}
+
+/** One import source: a CUE sheet with its audio, or loose audio from one directory. */
+export interface PlannedSource {
+  label: string;
+  files: PlannedFile[];
+}
+
+/**
+ * Group a CUE sheet, an audio file or a directory into import sources the same way the web
+ * importer does: each CUE sheet claims the audio it references, and images in a directory with
+ * a single source become its artwork.
+ */
+export async function planSources(input: string): Promise<PlannedSource[]> {
+  const target = resolve(input);
+  const info = await stat(target);
+  const directory = info.isDirectory() ? target : dirname(target);
+  const siblings = (await readdir(directory, { withFileTypes: true }))
+    .filter((entry) => entry.isFile() && !entry.name.startsWith("."))
+    .map((entry) => ({ name: entry.name, path: join(directory, entry.name) }));
+  const cueFiles = info.isDirectory()
+    ? siblings.filter(({ name }) => formatForFilename(name)?.kind === "cueSheet")
+    : formatForFilename(target)?.kind === "cueSheet"
+      ? [{ name: basename(target), path: target }]
+      : [];
+  const claimed = new Set<string>(cueFiles.map(({ path }) => path));
+  const sources: PlannedSource[] = [];
+  for (const cueFile of cueFiles) {
+    const cue = parseCueSheet(decodeCueSheet(await readFile(cueFile.path)));
+    validateCueSheet(cue);
+    const files: PlannedFile[] = [{ path: cueFile.path, kind: "cueSheet" }];
+    for (const [cueFileIndex, section] of cue.files.entries()) {
+      const match = resolveCueReference(
+        section.filename,
+        siblings.filter(({ path }) => !claimed.has(path)),
+      );
+      if (match.status !== "matched") {
+        throw new Error(`${match.status} audio for ${section.filename} in ${cueFile.name}`);
+      }
+      claimed.add(match.file.path);
+      files.push({
+        path: match.file.path,
+        kind: "audio",
+        cueFileIndex,
+        cueFileName: section.filename,
+      });
+    }
+    sources.push({
+      label: cue.title ?? cueFile.name,
+      files,
+    });
+  }
+  if (!cueFiles.length) {
+    const audio = info.isDirectory()
+      ? siblings.filter(({ name }) => formatForFilename(name)?.kind === "audio")
+      : formatForFilename(target)?.kind === "audio"
+        ? [{ name: basename(target), path: target }]
+        : [];
+    if (!audio.length) {
+      throw new Error("No CUE sheet or audio file to import");
+    }
+    sources.push({
+      label: basename(info.isDirectory() ? target : audio[0]!.path),
+      files: audio.map(({ path }) => ({
+        path,
+        kind: "audio" as const,
+      })),
+    });
+  }
+  if (info.isDirectory() && sources.length === 1) {
+    sources[0]!.files.push(
+      ...siblings
+        .filter(({ name, path }) => formatForFilename(name)?.kind === "image" && !claimed.has(path))
+        .map(({ path }) => ({
+          path,
+          kind: "image" as const,
+        })),
+    );
+  }
+  return sources;
+}
+
+export async function sha256File(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk as Buffer);
+  }
+  return hash.digest("hex");
+}
+
+export interface Api {
+  json(path: string, init?: { method?: string; body?: unknown }): Promise<unknown>;
+  put(url: string, body: Uint8Array<ArrayBuffer>): Promise<{ etag: string }>;
+}
+
+function data<T>(result: { ok: boolean; data?: T }): T {
+  if (!result.ok || result.data === undefined) {
+    throw new Error("Streamist rejected the request");
+  }
+  return result.data;
+}
+
+async function uploadOne(
+  api: Api,
+  sourceId: string,
+  file: PlannedFile,
+  cueBinding?: CueAudioBinding,
+): Promise<CueAudioBinding["cueSheetSourceFileId"]> {
+  const { size } = await stat(file.path);
+  const sha256 = await sha256File(file.path);
+  const created = data(
+    CreateUploadApiResponseSchema.parse(
+      await api.json("/api/uploads", {
+        method: "POST",
+        body: {
+          sourceId,
+          filename: basename(file.path),
+          mediaType: uploadFormat({ name: file.path }).mediaType,
+          byteSize: size,
+          sha256,
+          kind: file.kind,
+          cueBinding,
+        },
+      }),
+    ),
+  );
+  const parts: Array<{ partNumber: number; etag: string }> = [];
+  const handle = await open(file.path);
+  try {
+    if (created.mode === "single") {
+      const body = new Uint8Array(size);
+      await handle.read(body, 0, size, 0);
+      await api.put(created.uploadUrl, body);
+    } else if (created.mode === "multipart") {
+      for (let offset = 0, partNumber = 1; offset < size; offset += created.partSize) {
+        const byteSize = Math.min(created.partSize, size - offset);
+        const signed = data(
+          SignUploadPartsResponseSchema.parse(
+            await api.json("/api/uploads/parts", {
+              method: "POST",
+              body: {
+                sourceFileId: created.sourceFileId,
+                uploadId: created.uploadId,
+                parts: [{ partNumber, byteSize }],
+              },
+            }),
+          ),
+        );
+        const body = new Uint8Array(byteSize);
+        await handle.read(body, 0, byteSize, offset);
+        const { etag } = await api.put(signed.parts[0]!.uploadUrl, body);
+        if (!etag) {
+          throw new Error("Missing ETag for an uploaded part");
+        }
+        parts.push({ partNumber, etag });
+        partNumber += 1;
+      }
+    } else {
+      throw new Error("Unexpected upload mode");
+    }
+  } finally {
+    await handle.close();
+  }
+  data(
+    CompleteUploadResponseSchema.parse(
+      await api.json(`/api/uploads/${created.sourceId}/${created.sourceFileId}/complete`, {
+        method: "POST",
+        body: {
+          sourceFileId: created.sourceFileId,
+          uploadId: created.mode === "multipart" ? created.uploadId : undefined,
+          parts,
+          sha256,
+        },
+      }),
+    ),
+  );
+  return created.sourceFileId;
+}
+
+export interface Transcoder {
+  /** Run `streamist-transcoder local` on a local file with a batch request; return its result. */
+  run(input: string, request: unknown): Promise<unknown>;
+}
+
+function collect(command: string, args: string[], stdin: string): Promise<string> {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(command, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const out: Buffer[] = [];
+    const err: Buffer[] = [];
+    child.stdout.on("data", (chunk: Buffer) => out.push(chunk));
+    child.stderr.on("data", (chunk: Buffer) => err.push(chunk));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) {
+        resolvePromise(Buffer.concat(out).toString("utf8"));
+      } else {
+        const detail = Buffer.concat(err).toString("utf8").trim().split("\n").at(-1);
+        reject(new Error(`Local transcoder exited with ${String(code)}: ${detail ?? ""}`));
+      }
+    });
+    child.stdin.end(stdin);
+  });
+}
+
+/** Run `streamist-transcoder local`; its codecs are compiled in, as in the Containers image. */
+export function binaryTranscoder(binary: string): Transcoder {
+  return {
+    async run(input, request) {
+      return JSON.parse(await collect(binary, ["local", input], JSON.stringify(request)));
+    },
+  };
+}
+
+export interface UploadOptions {
+  transcode: "cloud" | "local";
+  targetAlbumId?: string | undefined;
+  discNumber?: number | undefined;
+  transcoder?: Transcoder;
+  log?: (message: string) => void;
+}
+
+export interface UploadOutcome {
+  label: string;
+  sourceId: string;
+  jobId: string;
+  status: string;
+  transcoded: number;
+}
+
+export async function uploadSource(
+  api: Api,
+  source: PlannedSource,
+  sourceId: string,
+  options: UploadOptions,
+): Promise<UploadOutcome> {
+  const log = options.log ?? (() => undefined);
+  const paths = new Map<string, string>();
+  let cueSheetSourceFileId: CueAudioBinding["cueSheetSourceFileId"] | undefined;
+  for (const file of source.files) {
+    log(`Uploading ${basename(file.path)}`);
+    const sourceFileId = await uploadOne(
+      api,
+      sourceId,
+      file,
+      file.kind === "audio" && cueSheetSourceFileId && file.cueFileName !== undefined
+        ? {
+            cueSheetSourceFileId,
+            cueFileIndex: file.cueFileIndex!,
+            cueFileName: file.cueFileName,
+          }
+        : undefined,
+    );
+    if (file.kind === "cueSheet") {
+      cueSheetSourceFileId = sourceFileId;
+    }
+    paths.set(sourceFileId, file.path);
+  }
+  const { job } = data(
+    CommitUploadSourceResponseSchema.parse(
+      await api.json(`/api/uploads/${sourceId}/commit`, {
+        method: "POST",
+        body: {
+          sourceFileIds: [...paths.keys()],
+          transcode: options.transcode,
+          targetAlbumId: options.targetAlbumId,
+          discNumber: options.discNumber,
+        },
+      }),
+    ),
+  );
+  let transcoded = 0;
+  if (options.transcode === "local") {
+    if (!options.transcoder) {
+      throw new Error("Local transcoding needs a transcoder");
+    }
+    transcoded = await transcodeLocally(api, job.id, paths, options.transcoder, log);
+  }
+  const status = z
+    .object({
+      ok: z.literal(true),
+      data: z.object({
+        job: z.object({
+          status: z.string(),
+        }),
+      }),
+    })
+    .safeParse(await api.json(`/api/library/jobs/${job.id}`));
+  return {
+    label: source.label,
+    sourceId,
+    jobId: job.id,
+    status: status.success ? status.data.data.job.status : job.status,
+    transcoded,
+  };
+}
+
+/** Claim every pending item of a local job, transcode it here and report the result. */
+export async function transcodeLocally(
+  api: Api,
+  jobId: string,
+  paths: ReadonlyMap<string, string>,
+  transcoder: Transcoder,
+  log: (message: string) => void = () => undefined,
+): Promise<number> {
+  const { items } = data(
+    LocalTransformItemsResponseSchema.parse(await api.json(`/api/uploads/local-jobs/${jobId}`)),
+  );
+  let completed = 0;
+  for (const item of items.filter(({ status }) => status === "pending")) {
+    const input = paths.get(item.sourceFileId);
+    if (!input) {
+      throw new Error(`No local file for source file ${item.sourceFileId}`);
+    }
+    const base = `/api/uploads/local-jobs/${jobId}/items/${item.itemId}`;
+    const claim = data(
+      LocalTransformClaimResponseSchema.parse(
+        await api.json(`${base}/claim`, {
+          method: "POST",
+        }),
+      ),
+    );
+    const lease = { owner: claim.owner, fence: claim.fence };
+    log(`Transcoding ${basename(input)}`);
+    let result: unknown;
+    try {
+      result = await transcoder.run(input, claim.request);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await api.json(`${base}/fail`, {
+        method: "POST",
+        body: {
+          ...lease,
+          message: message.slice(0, 4000) || "Local transcoder failed",
+        },
+      });
+      throw error;
+    }
+    await api.json(`${base}/result`, {
+      method: "POST",
+      body: {
+        ...lease,
+        result,
+      },
+    });
+    completed += 1;
+  }
+  return completed;
+}

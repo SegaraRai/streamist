@@ -1,0 +1,25 @@
+<script lang="ts">
+  import { page } from "$app/state";
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import ImageManager from "#lib/library/ImageManager.svelte";
+  import { collectionImagesPageData } from "#lib/library/page-loads.ts";
+
+  const data = $derived(
+    collectionImagesPageData(await getAppData(), "album", page.params.id ?? ""),
+  );
+  const collection = $derived(data.collection);
+</script>
+
+{#if collection}
+  <ImageManager
+    owner={{ type: "album", id: collection.id }}
+    title={collection.title}
+    backHref={`/albums/${encodeURIComponent(collection.id)}`}
+    initialImages={data.images}
+  />
+{:else}
+  <p {...style("p-8 text-center text-muted")}>{$t`Album not found`}</p>
+{/if}

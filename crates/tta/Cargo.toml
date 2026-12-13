@@ -1,0 +1,9 @@
+[package]
+name = "streamist-tta"
+version.workspace = true
+edition.workspace = true
+license = "LGPL-2.1-or-later"
+description = "TTA (True Audio) decoder ported from FFmpeg"
+publish.workspace = true
+
+[dependencies]

@@ -1,0 +1,315 @@
+import { randomUUIDv7 } from "node:crypto";
+import { readFile, stat } from "node:fs/promises";
+import { basename, extname } from "node:path";
+
+import { Argument, type Command } from "@commander-js/extra-typings";
+import {
+  CommitUploadSourceResponseSchema,
+  CompleteUploadResponseSchema,
+  CreateUploadApiResponseSchema,
+  CreateUploadRequestSchema,
+  formatForFilename,
+  imageFileAccept,
+} from "@streamist/core";
+import pc from "picocolors";
+
+import { contextOf } from "../context.ts";
+import { sha256File } from "../upload.ts";
+import { buildPatch, positiveInt } from "./parse.ts";
+import { applyCommand, patchOption, revisionOption, setOption } from "./shared.ts";
+
+const OWNER_TYPES = ["album", "artist", "playlist"] as const;
+
+export function registerCollections(program: Command) {
+  registerPlaylists(program);
+  registerImages(program);
+  registerJobs(program);
+}
+
+function registerPlaylists(program: Command) {
+  const playlist = program.command("playlist").description("Read and edit playlists");
+  playlist
+    .command("list")
+    .alias("ls")
+    .description("List playlists")
+    .action(async (_options, command) => {
+      const ctx = contextOf(command);
+      const { entities, revision } = await (await ctx.client()).snapshot();
+      const playlists = entities.filter((e) => e.entityType === "playlist");
+      ctx.out.data({ revision, playlists }, () =>
+        ctx.out.table(playlists, [
+          { header: "ID", value: (p) => p.id },
+          { header: "TRACKS", value: (p) => p.trackIds.length },
+          { header: "TITLE", value: (p) => p.title },
+        ]),
+      );
+    });
+  playlist
+    .command("get")
+    .description("Show a playlist with its ordered tracks")
+    .argument("<playlistId>")
+    .action(async (playlistId, _options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      const found = await client.entity("playlist", playlistId);
+      const { entities, revision } = await client.snapshot();
+      ctx.out.data({ revision, playlist: found }, () => {
+        const titles = new Map(
+          entities.flatMap((e) => (e.entityType === "track" ? [[e.id, e.title] as const] : [])),
+        );
+        ctx.out.fields([
+          ["title", pc.bold(found.title)],
+          ["id", found.id],
+          ["description", found.description ?? undefined],
+        ]);
+        process.stdout.write("\n");
+        ctx.out.table(
+          found.trackIds.map((id, index) => ({ id, index })),
+          [
+            { header: "#", value: (t) => t.index + 1 },
+            { header: "ID", value: (t) => t.id },
+            { header: "TITLE", value: (t) => titles.get(t.id) ?? pc.dim("(missing)") },
+          ],
+          "Empty playlist.",
+        );
+      });
+    });
+  playlist
+    .command("create")
+    .description("Create a playlist, optionally with tracks")
+    .argument("<title>")
+    .argument("[trackId...]")
+    .option("-d, --description <text>")
+    .addOption(revisionOption())
+    .action(async (title, trackIds, options, command) => {
+      const playlistId = randomUUIDv7();
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "playlist.create",
+          playlistId,
+          title,
+          trackIds,
+          ...(options.description === undefined ? {} : { description: options.description }),
+        },
+        options.baseRevision,
+        playlistId,
+      );
+    });
+  playlist
+    .command("update")
+    .description("Edit the title or description")
+    .argument("<playlistId>")
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (playlistId, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        { type: "playlist.update", playlistId, patch: buildPatch(options) },
+        options.baseRevision,
+      );
+    });
+  playlist
+    .command("add")
+    .description("Append tracks")
+    .argument("<playlistId>")
+    .argument("<trackId...>")
+    .addOption(revisionOption())
+    .action(async (playlistId, trackIds, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        { type: "playlist.tracks.add", playlistId, trackIds },
+        options.baseRevision,
+      );
+    });
+  playlist
+    .command("remove")
+    .alias("rm")
+    .description("Remove tracks from the playlist without deleting music")
+    .argument("<playlistId>")
+    .argument("<trackId...>")
+    .addOption(revisionOption())
+    .action(async (playlistId, trackIds, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        { type: "playlist.tracks.remove", playlistId, trackIds },
+        options.baseRevision,
+      );
+    });
+  playlist
+    .command("move")
+    .description("Move one track before or after another")
+    .argument("<playlistId>")
+    .argument("<trackId>")
+    .option("--before <trackId>")
+    .option("--after <trackId>")
+    .addOption(revisionOption())
+    .action(async (playlistId, trackId, options, command) => {
+      if (!options.before === !options.after) {
+        throw new Error("Give exactly one of --before or --after.");
+      }
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "playlist.tracks.reorder",
+          playlistId,
+          trackId,
+          ...(options.before ? { beforeId: options.before } : { afterId: options.after }),
+        },
+        options.baseRevision,
+      );
+    });
+}
+
+function registerImages(program: Command) {
+  const image = program.command("image").description("List, upload and assign artwork");
+  const ownerType = () => new Argument("<ownerType>").choices(OWNER_TYPES);
+  image
+    .command("list")
+    .alias("ls")
+    .description("List images of an album, artist or playlist")
+    .addArgument(ownerType())
+    .argument("<ownerId>")
+    .action(async (type, id, _options, command) => {
+      const ctx = contextOf(command);
+      const { entities, revision } = await (await ctx.client()).snapshot();
+      const images = entities.flatMap((e) =>
+        e.entityType === "image" && e.owner.type === type && e.owner.id === id ? [e] : [],
+      );
+      ctx.out.data(
+        {
+          revision,
+          images: images.map((e) => ({
+            id: e.id,
+            name: e.name,
+            role: e.role,
+            width: e.width,
+            height: e.height,
+            hasOriginal: e.downloadPath !== null,
+          })),
+        },
+        () =>
+          ctx.out.table(images, [
+            { header: "ID", value: (e) => e.id },
+            { header: "ROLE", value: (e) => e.role ?? pc.dim("-") },
+            { header: "SIZE", value: (e) => `${String(e.width)}x${String(e.height)}` },
+            { header: "NAME", value: (e) => e.name },
+          ]),
+      );
+    });
+  image
+    .command("upload")
+    .description("Stage a new image without replacing current artwork; prints the job")
+    .addArgument(ownerType())
+    .argument("<ownerId>")
+    .argument("<file>", `Image file (${imageFileAccept})`)
+    .option("--name <name>", "Image name (default: the file name)")
+    .action(async (type, id, file, options, command) => {
+      const ctx = contextOf(command);
+      const format = formatForFilename(file);
+      if (format?.kind !== "image") {
+        throw new Error(`Expected an image file (${imageFileAccept}).`);
+      }
+      const client = await ctx.client();
+      await client.entity(type, id);
+      const [info, sha256] = await Promise.all([stat(file), sha256File(file)]);
+      const body = CreateUploadRequestSchema.parse({
+        filename: basename(file),
+        mediaType: format.mediaType,
+        byteSize: info.size,
+        sha256,
+        kind: "image",
+        imageOwner: { type, id },
+        imageName: options.name ?? basename(file, extname(file)),
+        imageRole: null,
+      });
+      const created = CreateUploadApiResponseSchema.parse(
+        await client.api.json("/api/uploads", { body }),
+      );
+      if (!created.ok || created.data.mode !== "single") {
+        throw new Error("Streamist did not return an upload URL");
+      }
+      const { sourceId, sourceFileId, uploadUrl } = created.data;
+      ctx.out.info(`Uploading ${basename(file)}`);
+      await client.api.put(uploadUrl, new Uint8Array(await readFile(file)));
+      const path = `/api/uploads/${sourceId}`;
+      const completed = CompleteUploadResponseSchema.parse(
+        await client.api.json(`${path}/${sourceFileId}/complete`, {
+          body: { sourceFileId, sha256, parts: [] },
+        }),
+      );
+      if (!completed.ok) {
+        throw new Error("Streamist rejected the upload");
+      }
+      let job;
+      if (completed.data.outcome === "queued") {
+        job = completed.data.job;
+      } else {
+        const committed = CommitUploadSourceResponseSchema.parse(
+          await client.api.json(`${path}/commit`, {
+            body: { sourceFileIds: [sourceFileId], transcode: "cloud" },
+          }),
+        );
+        if (!committed.ok) {
+          throw new Error("Streamist rejected the upload");
+        }
+        job = committed.data.job;
+      }
+      ctx.out.data({ job }, () => ctx.out.success(`Queued job ${job.id}`));
+    });
+  image
+    .command("role")
+    .description("Make an existing image the artwork or artist heroBackground; 'none' clears it")
+    .addArgument(ownerType())
+    .argument("<ownerId>")
+    .addArgument(new Argument("<role>").choices(["artwork", "heroBackground"] as const))
+    .argument("<imageId>", "Image ID, or none")
+    .addOption(revisionOption())
+    .action(async (type, id, role, imageId, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "image.role.replace",
+          owner: { type, id },
+          role,
+          imageId: imageId === "none" ? null : imageId,
+        },
+        options.baseRevision,
+      );
+    });
+}
+
+function registerJobs(program: Command) {
+  const job = program.command("job").description("Follow import and conversion jobs");
+  job
+    .command("list")
+    .alias("ls")
+    .description("Recent jobs, newest first")
+    .option("--cursor <cursor>", "Continue from nextCursor")
+    .option("-n, --limit <n>", "Maximum jobs", positiveInt, 30)
+    .action(async (options, command) => {
+      const ctx = contextOf(command);
+      const result = await (await ctx.client()).jobs(options);
+      ctx.out.data(result, () => {
+        ctx.out.table(result.jobs, [
+          { header: "ID", value: (j) => j.id },
+          { header: "STATUS", value: (j) => j.status },
+          { header: "REQUESTED", value: (j) => j.requestedAt },
+          { header: "LABEL", value: (j) => j.label },
+        ]);
+        if (result.page.nextCursor) {
+          ctx.out.info(pc.dim(`More: --cursor ${result.page.nextCursor}`));
+        }
+      });
+    });
+  job
+    .command("get")
+    .description("Processing status, files and imported track IDs")
+    .argument("<jobId>")
+    .action(async (jobId, _options, command) => {
+      const ctx = contextOf(command);
+      const result = await (await ctx.client()).job(jobId);
+      ctx.out.data(result);
+    });
+}

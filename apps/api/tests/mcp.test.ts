@@ -1,0 +1,322 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { expect, it } from "vite-plus/test";
+
+import { serveMcp, createServer } from "../src/mcp.ts";
+
+const options = {
+  origin: "https://streamist.example",
+  token: "x".repeat(43),
+};
+
+const id = randomUUIDv7();
+const user = randomUUIDv7();
+const date = new Date().toISOString();
+
+async function connect(edit = false) {
+  const calls: string[] = [];
+  const server = createServer({
+    ...options,
+    edit,
+    transport: async (input, init) => {
+      const url = new Request(input).url;
+      calls.push(url);
+      expect(init?.redirect).toBe("error");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + options.token);
+      function ok(data: unknown) {
+        return Response.json({ ok: true, data });
+      }
+      if (url.endsWith("/api/session")) {
+        return ok({ user: { id: user }, revision: 5 });
+      }
+      if (url.endsWith("/snapshot")) {
+        return ok({
+          revision: 5,
+          entities: [
+            {
+              entityType: "artist",
+              id,
+              name: "ＡＢＣ",
+              aliases: ["Other name"],
+              description: "",
+              artwork: null,
+              heroBackground: null,
+              revision: 3,
+              createdAt: date,
+              updatedAt: date,
+            },
+          ],
+        });
+      }
+
+      if (url.includes("/api/uploads")) {
+        const body = JSON.parse(typeof init.body === "string" ? init.body : "");
+        if (url.endsWith("/uploads")) {
+          expect(body).toMatchObject({
+            kind: "image",
+            imageOwner: { type: "artist", id },
+            imageRole: null,
+            imageName: "Portrait",
+          });
+          return ok({
+            mode: "single",
+            sourceId: id,
+            sourceFileId: user,
+            uploadUrl: "https://storage.example/image",
+            expiresAt: date,
+          });
+        }
+        if (url.endsWith("/" + id + "/" + user + "/complete")) {
+          expect(body).toEqual({ sourceFileId: user, sha256: "a".repeat(64), parts: [] });
+          return ok({ outcome: "stored" });
+        }
+        expect(url).toBe(options.origin + "/api/uploads/" + id + "/commit");
+        expect(body).toEqual({ sourceFileIds: [user], transcode: "cloud" });
+        return ok({
+          job: {
+            id,
+            label: "Portrait",
+            kind: "transform",
+            status: "queued",
+            progress: { processed: 0, total: 1, percent: 0 },
+            requestedAt: date,
+            startedAt: null,
+            finishedAt: null,
+            updatedAt: date,
+          },
+        });
+      }
+      if (url.includes("/artist-merge-preview?")) {
+        expect(init.method).toBe("GET");
+        const before = { primaryArtistId: id, credits: [{ artistId: id, role: "primary" }] };
+        const after = { primaryArtistId: user, credits: [{ artistId: user, role: "primary" }] };
+        return Response.json({
+          revision: 5,
+          removedArtist: { id, name: "Source", aliases: [], sortName: null, description: "" },
+          retainedArtist: { id: user, name: "Target", previousAliases: [], aliases: ["Source"] },
+          albums: [{ id, title: "Record", before, after }],
+          tracks: [{ id, title: "Song", before, after }],
+          images: [],
+        });
+      }
+      if (url.endsWith("/commands")) {
+        const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
+        expect(body).toMatchObject({
+          baseRevision: 5,
+          userId: user,
+          command:
+            body.command.type === "artist.merge"
+              ? { type: "artist.merge", sourceArtistId: id, targetArtistId: user }
+              : body.command.type === "playlist.tracks.add"
+                ? { type: "playlist.tracks.add", playlistId: id, trackIds: [user] }
+                : body.command.type === "image.role.replace"
+                  ? {
+                      type: "image.role.replace",
+                      owner: { type: "artist", id },
+                      imageId: null,
+                      role: "heroBackground",
+                    }
+                  : body.command.type === "album.create"
+                    ? {
+                        type: "album.create",
+                        albumId: expect.any(String),
+                        title: "Edition",
+                        credits: [{ artistId: id, role: "primary" }],
+                      }
+                    : { type: "track.update", trackId: id, patch: { title: "New" } },
+        });
+        return ok({
+          commandId: body.commandId,
+          outcome: "applied",
+          revision: 6,
+          eventIds: [],
+          errorCode: null,
+        });
+      }
+      return new Response("private error", { status: 401 });
+    },
+  });
+  const client = new Client({ name: "test", version: "1" });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await server.connect(b);
+  await client.connect(a);
+  return { client, calls };
+}
+
+it("defaults to read-only and normalizes search text", async () => {
+  const { client } = await connect();
+  try {
+    expect((await client.listTools()).tools.map((t) => t.name)).not.toContain("update_track");
+    const result = await client.callTool({ name: "search_library", arguments: { query: "abc" } });
+    expect(JSON.stringify(result)).toContain("ＡＢＣ");
+    expect(
+      JSON.stringify(
+        await client.callTool({ name: "search_library", arguments: { query: "other" } }),
+      ),
+    ).toContain("ＡＢＣ");
+    const failure = await client.callTool({ name: "list_jobs", arguments: {} });
+    expect(failure.isError).toBe(true);
+    expect(JSON.stringify(failure)).not.toContain("private error");
+  } finally {
+    await client.close();
+  }
+});
+
+it("rejects stale edits and applies a validated command to the authenticated account", async () => {
+  const { client, calls } = await connect(true);
+  try {
+    expect((await client.listTools()).tools.map((t) => t.name)).toContain("update_track");
+    const update = (baseRevision: number) =>
+      client.callTool({
+        name: "update_track",
+        arguments: { trackId: id, baseRevision, patch: { title: "New" } },
+      });
+    expect((await update(4)).isError).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(await update(5))).toContain("applied");
+    expect(calls).toHaveLength(3);
+    const created = await client.callTool({
+      name: "create_album",
+      arguments: {
+        baseRevision: 5,
+        title: "Edition",
+        credits: [{ artistId: id, role: "primary" }],
+      },
+    });
+    expect(JSON.stringify(created)).toContain("createdId");
+  } finally {
+    await client.close();
+  }
+});
+
+it("rejects plaintext remote origins and embedded credentials", () => {
+  for (const origin of [
+    "http://remote.example",
+    "https://user@remote.example",
+    "https://remote.example/path",
+  ]) {
+    expect(() => createServer({ ...options, origin })).toThrow();
+  }
+});
+
+it("serves a stateless Streamable HTTP initialization", async () => {
+  const response = await serveMcp(
+    new Request(options.origin + "/mcp", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-06-18",
+          capabilities: {},
+          clientInfo: { name: "test", version: "1" },
+        },
+      }),
+    }),
+    options,
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ result: { serverInfo: { name: "streamist" } } });
+});
+
+it("stages artwork, submits stored files for conversion and revision-checks role changes", async () => {
+  const { client, calls } = await connect(true);
+  const owner = { type: "artist", id };
+  const sha256 = "a".repeat(64);
+  try {
+    const prepare = (byteSize: number, ownerId = id) =>
+      client.callTool({
+        name: "prepare_image_upload",
+        arguments: {
+          owner: { ...owner, id: ownerId },
+          sha256,
+          byteSize,
+          name: "Portrait",
+          mediaType: "image/png",
+          filename: "portrait.png",
+        },
+      });
+    expect((await prepare(64 * 1024 * 1024)).isError).toBe(true);
+    expect(calls).toHaveLength(0);
+    expect(JSON.stringify(await prepare(1024, user))).toContain("missing");
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(await prepare(1024))).toContain("https://storage.example/image");
+    const finish = await client.callTool({
+      name: "finish_image_upload",
+      arguments: { sourceId: id, sourceFileId: user, sha256 },
+    });
+    expect(JSON.stringify(finish)).toContain("queued");
+    expect(calls).toHaveLength(5);
+    const clear = (baseRevision: number) =>
+      client.callTool({
+        name: "set_image_role",
+        arguments: { baseRevision, owner, imageId: null, role: "heroBackground" },
+      });
+    expect(JSON.stringify(await clear(4))).toContain("conflict");
+    expect(JSON.stringify(await clear(5))).toContain("applied");
+  } finally {
+    await client.close();
+  }
+});
+
+it("only exposes image reads in read-only mode", async () => {
+  const { client } = await connect();
+  try {
+    expect(
+      (await client.listTools()).tools.map((t) => t.name).filter((n) => n.includes("image")),
+    ).toEqual(["list_images"]);
+    expect(
+      JSON.stringify(
+        await client.callTool({
+          name: "list_images",
+          arguments: { owner: { type: "artist", id } },
+        }),
+      ),
+    ).toContain("images");
+  } finally {
+    await client.close();
+  }
+});
+
+it("binds merge confirmation to the preview direction and revision", async () => {
+  const { client, calls } = await connect(true);
+  try {
+    const pair = { sourceArtistId: id, targetArtistId: user };
+    const preview = await client.callTool({
+      name: "preview_artist_merge",
+      arguments: { ...pair, limit: 1 },
+    });
+    const content = preview.content as { text: string }[];
+    const impact = JSON.parse(content[0]!.text);
+    expect(impact).toMatchObject({
+      revision: 5,
+      counts: { tracks: 1, albums: 1, images: 0 },
+      nextOffset: 1,
+      changes: [{ album: { title: "Record" } }],
+    });
+    const args = { ...pair, baseRevision: 5, previewKey: impact.previewKey };
+    const merge = (changes: Record<string, unknown>) =>
+      client.callTool({ name: "merge_artists", arguments: { ...args, ...changes } });
+    expect((await merge({ sourceArtistId: user, targetArtistId: id })).isError).toBe(true);
+    expect((await merge({ baseRevision: 6 })).isError).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(await merge({}))).toContain("applied");
+    expect(
+      JSON.stringify(
+        await client.callTool({
+          name: "add_playlist_tracks",
+          arguments: { playlistId: id, trackIds: [user], baseRevision: 5 },
+        }),
+      ),
+    ).toContain("applied");
+  } finally {
+    await client.close();
+  }
+});

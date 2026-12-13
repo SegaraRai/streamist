@@ -1,0 +1,56 @@
+[package]
+name = "streamist-transcoder"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+default = ["server"]
+# Without it the binary only offers `local`, for the CLI to bundle.
+server = ["dep:axum", "dep:tower-http", "dep:tracing-subscriber"]
+
+[dependencies]
+axum = { optional = true, version = "0.8.9", features = ["json"] }
+futures-util = "0.3.33"
+streamist-media = { path = "../media" }
+reqwest = { version = "0.13.4", default-features = false, features = ["json", "rustls", "stream"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+sha2 = "0.11.0"
+tempfile = "3.27.0"
+thiserror = "2.0.19"
+tokio = { version = "1.53.1", features = [
+  "fs",
+  "macros",
+  "net",
+  "process",
+  "rt-multi-thread",
+  "signal",
+  "time",
+] }
+tokio-util = { version = "0.7.19", features = ["io"] }
+tower-http = { optional = true, version = "0.7.0", features = [
+  "catch-panic",
+  "limit",
+  "request-id",
+  "trace",
+] }
+tracing = "0.1.44"
+tracing-subscriber = { optional = true, version = "0.3.23", features = ["env-filter", "json"] }
+url = { version = "2.5.8", features = ["serde"] }
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = [
+  "bmp",
+  "gif",
+  "ico",
+  "jpeg",
+  "png",
+  "pnm",
+  "qoi",
+  "tga",
+  "tiff",
+  "webp",
+] }
+tower = { version = "0.5.3", features = ["util"] }

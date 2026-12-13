@@ -1,0 +1,70 @@
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+
+import {
+  createApiTransport,
+  scopedHref,
+  scopedStorageKey,
+  type ClientScope,
+} from "./api-transport.ts";
+
+const browserScope: ClientScope = {
+  account: null,
+  profile: undefined,
+  prefix: "",
+};
+
+const nativeScope = (account: string, profile: string | null): ClientScope => ({
+  account,
+  profile,
+  prefix: `/a/${account}/p/${profile ?? "owner"}`,
+});
+
+describe("scoped API transport", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch() {
+    const fetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
+      return new Response("{}", { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  it("sends the browser's selected profile as a header", async () => {
+    const fetch = stubFetch();
+    const profileId = "0198f4ec-7bb9-7000-8000-000000000021";
+    await createApiTransport(browserScope, () => profileId).request("/library/snapshot");
+
+    const [url, init] = fetch.mock.calls[0] ?? [];
+    expect(url).toBe("/api/library/snapshot");
+    expect(new Headers(init?.headers).get("x-streamist-profile")).toBe(profileId);
+  });
+
+  it("answers native requests for the scope in their path, not a selected profile", async () => {
+    const fetch = stubFetch();
+    const a = createApiTransport(nativeScope("a".repeat(64), null), () => "ignored");
+    const b = createApiTransport(nativeScope("b".repeat(64), "p-1"), () => "ignored");
+    await Promise.all([a.request("/session"), b.request("/session")]);
+
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `/a/${"a".repeat(64)}/p/owner/api/session`,
+      `/a/${"b".repeat(64)}/p/p-1/api/session`,
+    ]);
+    for (const [, init] of fetch.mock.calls) {
+      expect(new Headers(init?.headers).has("x-streamist-profile")).toBe(false);
+    }
+  });
+
+  it("keeps browser keys and paths unchanged and partitions native ones", () => {
+    expect(scopedStorageKey(browserScope, "streamist:profiles")).toBe("streamist:profiles");
+    expect(scopedHref(browserScope, "/albums")).toBe("/albums");
+    const scope = nativeScope("c".repeat(64), null);
+    expect(scopedStorageKey(scope, "streamist:profiles")).toBe(
+      `streamist:profiles:${"c".repeat(64)}`,
+    );
+    expect(scopedHref(scope, "/albums?x=1")).toBe(`/a/${"c".repeat(64)}/p/owner/albums?x=1`);
+    expect(scopedHref(scope, "https://example.org/")).toBe("https://example.org/");
+  });
+});

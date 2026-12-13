@@ -1,0 +1,376 @@
+import { z } from "zod";
+
+import {
+  FrameCueRangeSchema,
+  ImageOwnerSchema,
+  ImagePaletteSchema,
+  ImageRoleSchema,
+  SourceFileKindSchema,
+  SourceTagsSchema,
+} from "./entities.ts";
+import {
+  AlbumIdSchema,
+  ArtifactIdSchema,
+  ArtistIdSchema,
+  AudioVariantIdSchema,
+  ByteSizeSchema,
+  ImageIdSchema,
+  ImageVariantIdSchema,
+  JobIdSchema,
+  JobItemIdSchema,
+  Sha256Schema,
+  SourceFileIdSchema,
+  SourceIdSchema,
+  TrackIdSchema,
+  UserIdSchema,
+} from "./primitives.ts";
+
+export const UploadPartSchema = z.object({
+  partNumber: z.int().min(1).max(10_000),
+  byteSize: ByteSizeSchema.positive(),
+  sha256: Sha256Schema.optional(),
+});
+
+export const CueAudioBindingSchema = z.object({
+  cueSheetSourceFileId: SourceFileIdSchema,
+  cueFileIndex: z.int().nonnegative().max(999),
+  cueFileName: z.string().min(1).max(1024),
+});
+
+export type CueAudioBinding = z.infer<typeof CueAudioBindingSchema>;
+
+export const CreateUploadRequestSchema = z
+  .object({
+    sourceId: SourceIdSchema.optional(),
+    filename: z.string().trim().min(1).max(1024),
+    mediaType: z.string().trim().min(1).max(255),
+    byteSize: ByteSizeSchema.positive(),
+    sha256: Sha256Schema,
+    kind: SourceFileKindSchema,
+    cueBinding: CueAudioBindingSchema.optional(),
+    imageOwner: ImageOwnerSchema.optional(),
+    imageName: z.string().trim().min(1).max(512).optional(),
+    imageRole: ImageRoleSchema.nullable().optional(),
+  })
+  .refine((request) => request.kind === "image" || request.imageOwner === undefined, {
+    path: ["imageOwner"],
+    message: "imageOwner is only valid for image uploads",
+  })
+  .superRefine((request, context) => {
+    if (request.kind !== "image") {
+      for (const field of ["imageOwner", "imageName", "imageRole"] as const) {
+        if (request[field] !== undefined) {
+          context.addIssue({
+            code: "custom",
+            path: [field],
+            message: `${field} is only valid for image uploads`,
+          });
+        }
+      }
+    }
+    if (request.imageRole === "heroBackground" && request.imageOwner?.type !== "artist") {
+      context.addIssue({
+        code: "custom",
+        path: ["imageRole"],
+        message: "heroBackground is only valid for artist images",
+      });
+    }
+    if (request.cueBinding && request.kind !== "audio") {
+      context.addIssue({
+        code: "custom",
+        path: ["cueBinding"],
+        message: "cueBinding is only valid for audio uploads",
+      });
+    }
+    if (request.cueBinding && !request.sourceId) {
+      context.addIssue({
+        code: "custom",
+        path: ["sourceId"],
+        message: "cueBinding requires an explicit sourceId",
+      });
+    }
+    if (request.kind === "supplemental" && request.byteSize > 1024 * 1024) {
+      context.addIssue({
+        code: "custom",
+        path: ["byteSize"],
+        message: "supplemental files must not exceed 1 MiB",
+      });
+    }
+  });
+
+export const CreateUploadResponseSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("single"),
+    sourceId: SourceIdSchema,
+    sourceFileId: SourceFileIdSchema,
+    uploadUrl: z.url(),
+    expiresAt: z.iso.datetime({ offset: true }),
+  }),
+  z.object({
+    mode: z.literal("multipart"),
+    sourceId: SourceIdSchema,
+    sourceFileId: SourceFileIdSchema,
+    uploadId: z.string().min(1),
+    partSize: ByteSizeSchema.positive(),
+    expiresAt: z.iso.datetime({ offset: true }),
+  }),
+  z.object({
+    mode: z.literal("existing"),
+    sourceId: SourceIdSchema,
+    sourceFileId: SourceFileIdSchema,
+  }),
+]);
+
+export const SignUploadPartsRequestSchema = z.object({
+  sourceFileId: SourceFileIdSchema,
+  uploadId: z.string().min(1),
+  parts: z.array(UploadPartSchema).min(1).max(1000),
+});
+
+export const CompleteUploadRequestSchema = z.object({
+  sourceFileId: SourceFileIdSchema,
+  uploadId: z.string().min(1).optional(),
+  parts: z
+    .array(
+      z.object({
+        partNumber: z.int().min(1).max(10_000),
+        etag: z.string().min(1),
+      }),
+    )
+    .max(10_000)
+    .default([]),
+  sha256: Sha256Schema,
+});
+
+export const UploadCheckpointPartSchema = z.object({
+  partNumber: z.int().min(1).max(10_000),
+  etag: z.string().trim().min(1).max(1024),
+  byteSize: ByteSizeSchema.positive(),
+});
+
+export const CheckpointUploadPartsRequestSchema = z.object({
+  uploadId: z.string().min(1),
+  parts: z.array(UploadCheckpointPartSchema).min(1).max(1000),
+});
+
+export const PendingUploadSchema = z
+  .object({
+    sourceId: SourceIdSchema,
+    sourceFileId: SourceFileIdSchema,
+    mode: z.enum(["single", "multipart"]),
+    uploadId: z.string().min(1).nullable(),
+    filename: z.string().min(1),
+    kind: SourceFileKindSchema,
+    cueBinding: CueAudioBindingSchema.nullable().default(null),
+    mediaType: z.string().min(1),
+    byteSize: ByteSizeSchema.positive(),
+    createdAt: z.iso.datetime({ offset: true }),
+    lastActivityAt: z.iso.datetime({ offset: true }),
+    uploadUrl: z.url().nullable(),
+    expiresAt: z.iso.datetime({ offset: true }).nullable(),
+    checkpointedParts: z.array(UploadCheckpointPartSchema),
+  })
+  .superRefine((upload, context) => {
+    if (upload.mode === "single" && (!upload.uploadUrl || !upload.expiresAt)) {
+      context.addIssue({
+        code: "custom",
+        path: ["uploadUrl"],
+        message: "Single-part uploads require a signed URL and expiry",
+      });
+    }
+    if (upload.mode === "multipart" && (upload.uploadUrl || upload.expiresAt)) {
+      context.addIssue({
+        code: "custom",
+        path: ["uploadUrl"],
+        message: "Multipart uploads use signed part URLs",
+      });
+    }
+  });
+
+const LegacyMillisecondCueRangeSchema = z
+  .object({
+    trackNumber: z.int().positive().max(999),
+    startMs: z.int().nonnegative(),
+    endMs: z.int().positive().nullable(),
+  })
+  .transform((range) => ({
+    trackNumber: range.trackNumber,
+    startFrame: Math.round((range.startMs * 75) / 1_000),
+    endFrame: range.endMs === null ? null : Math.round((range.endMs * 75) / 1_000),
+    timeBase: 75 as const,
+    prependSilenceFrames: 0,
+    appendSilenceFrames: 0,
+  }));
+
+export const CueRangeSchema = z.union([FrameCueRangeSchema, LegacyMillisecondCueRangeSchema]);
+
+export const AudioTransformSpecSchema = z.object({
+  kind: z.literal("audio"),
+  format: z.literal("opus"),
+  bitrateKbps: z.int().positive().max(512),
+  qualityTier: z.enum(["mobile", "high"]),
+  normalizeReplayGain: z.boolean().default(true),
+  cueRange: CueRangeSchema.nullable().default(null),
+});
+
+export const ImageTransformSpecSchema = z.object({
+  kind: z.literal("image"),
+  format: z.enum(["avif", "webp", "jpeg", "png"]),
+  source: z.enum(["input", "embedded_artwork"]).default("input"),
+  fit: z.enum(["contain", "cover", "inside"]).default("inside"),
+  width: z.int().positive().max(16_384),
+  height: z.int().positive().max(16_384),
+  quality: z.int().min(1).max(100).optional(),
+});
+
+// Product defaults for new uploads. Existing jobs retain their own transform specs.
+export const DEFAULT_AUDIO_PRESETS = [
+  {
+    kind: "audio",
+    format: "opus",
+    bitrateKbps: 96,
+    qualityTier: "mobile",
+    normalizeReplayGain: true,
+  },
+  {
+    kind: "audio",
+    format: "opus",
+    bitrateKbps: 192,
+    qualityTier: "high",
+    normalizeReplayGain: true,
+  },
+] as const satisfies readonly Omit<z.infer<typeof AudioTransformSpecSchema>, "cueRange">[];
+
+export const DEFAULT_IMAGE_PRESET = {
+  kind: "image",
+  format: "avif",
+  fit: "inside",
+  quality: 80,
+  widths: [80, 160, 480, 1_280, 4_200],
+} as const;
+
+export const TransformSpecSchema = z.discriminatedUnion("kind", [
+  AudioTransformSpecSchema,
+  ImageTransformSpecSchema,
+]);
+
+export const TransformCommandSchema = z.object({
+  schemaVersion: z.literal(1),
+  idempotencyKey: z.string().min(16).max(256),
+  userId: UserIdSchema,
+  jobId: JobIdSchema,
+  itemId: JobItemIdSchema,
+  sourceFileId: SourceFileIdSchema,
+  sourceObjectKey: z.string().min(1).max(2048),
+  expectedSourceSha256: Sha256Schema,
+  // Local commands are claimed by a client-side transcoder and must never reach Containers.
+  executor: z.enum(["cloud", "local"]).default("cloud"),
+  artifacts: z
+    .array(
+      z.object({
+        artifactId: ArtifactIdSchema,
+        variantId: z.union([AudioVariantIdSchema, ImageVariantIdSchema]),
+        destinationObjectKey: z.string().min(1).max(2048),
+        optional: z.boolean().default(false),
+        spec: TransformSpecSchema,
+      }),
+    )
+    .min(1),
+  ingestPlan: z
+    .object({
+      useSourceMetadata: z.boolean().default(false),
+      targetAlbumId: AlbumIdSchema.optional(),
+      discNumber: z.int().positive().optional(),
+      artists: z.array(
+        z.object({
+          id: ArtistIdSchema,
+          name: z.string().trim().min(1).max(512),
+          sortName: z.string().trim().max(512).nullable().default(null),
+        }),
+      ),
+      album: z.object({
+        id: AlbumIdSchema,
+        title: z.string().trim().min(1).max(512),
+        primaryArtistId: ArtistIdSchema,
+        artistIds: z.array(ArtistIdSchema),
+        catalog: z.string().trim().max(128).nullable().default(null),
+        songwriter: z.string().trim().max(512).nullable().default(null),
+      }),
+      tracks: z.array(
+        z.object({
+          id: TrackIdSchema,
+          title: z.string().trim().min(1).max(512),
+          primaryArtistId: ArtistIdSchema,
+          artistIds: z.array(ArtistIdSchema),
+          trackNumber: z.int().nonnegative(),
+          discNumber: z.int().positive(),
+          durationMs: z.int().nonnegative(),
+          artifactIds: z.array(ArtifactIdSchema).min(1),
+          genre: z.string().trim().max(256).nullable().default(null),
+          releaseDate: z.iso.date().nullable().default(null),
+          comment: z.string().max(20_000).nullable().default(null),
+          isrc: z.string().trim().max(128).nullable().default(null),
+          songwriter: z.string().trim().max(512).nullable().default(null),
+          cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
+          pregapFrames: z.int().nonnegative().nullable().default(null),
+          postgapFrames: z.int().nonnegative().nullable().default(null),
+          gapPolicy: z.literal("appendToPrevious").default("appendToPrevious"),
+        }),
+      ),
+    })
+    .optional(),
+  imageIngestPlan: z
+    .object({
+      imageId: ImageIdSchema,
+      artifactIds: z.array(ArtifactIdSchema).min(1).optional(),
+      owner: ImageOwnerSchema.optional(),
+      name: z.string().trim().min(1).max(512),
+      role: ImageRoleSchema.nullable().default(null),
+    })
+    .optional(),
+});
+export const TransformQueueMessageSchema = TransformCommandSchema;
+export const TransformRequestSchema = TransformCommandSchema;
+
+export const TransformResultSchema = z.object({
+  schemaVersion: z.literal(1),
+  idempotencyKey: z.string().min(16).max(256),
+  jobId: JobIdSchema,
+  itemId: JobItemIdSchema,
+  sourceMetadata: SourceTagsSchema.optional(),
+  artifacts: z.array(
+    z.discriminatedUnion("outcome", [
+      z.object({
+        outcome: z.literal("ready"),
+        artifactId: ArtifactIdSchema,
+        objectKey: z.string().min(1).max(2048),
+        byteSize: ByteSizeSchema,
+        sha256: Sha256Schema,
+        durationMs: z.int().nonnegative().optional(),
+        width: z.int().positive().optional(),
+        height: z.int().positive().optional(),
+        palette: ImagePaletteSchema.optional(),
+      }),
+      z.object({
+        outcome: z.literal("failed"),
+        artifactId: ArtifactIdSchema,
+        code: z.string().min(1).max(128),
+        message: z.string().min(1).max(4000),
+        retryable: z.boolean(),
+      }),
+      z.object({
+        outcome: z.literal("discarded"),
+        artifactId: ArtifactIdSchema,
+        code: z.string().min(1).max(128),
+        message: z.string().min(1).max(4000),
+      }),
+    ]),
+  ),
+});
+
+export type CreateUploadRequest = z.infer<typeof CreateUploadRequestSchema>;
+export type CreateUploadResponse = z.infer<typeof CreateUploadResponseSchema>;
+export type TransformCommand = z.infer<typeof TransformCommandSchema>;
+export type TransformQueueMessage = TransformCommand;
+export type TransformRequest = TransformCommand;
+export type TransformResult = z.infer<typeof TransformResultSchema>;

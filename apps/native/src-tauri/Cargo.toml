@@ -1,0 +1,64 @@
+[package]
+name = "streamist-native"
+version.workspace = true
+description = "Streamist native application"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "streamist_native_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[features]
+# Serve each new build of apps/web/dist/native instead of the embedded copy, and reload the window.
+dev = ["fetchlet-http/dev-reload"]
+
+[build-dependencies]
+ico = "0.5.0"
+resvg = { version = "0.47.0", default-features = false }
+tauri-build = { version = "2.6.3", features = [] }
+
+[dependencies]
+axum = { version = "0.8", default-features = false }
+fetchlet = { version = "0.1.1", default-features = false, features = ["quickjs", "web-apis"] }
+fetchlet-http = { version = "0.1.1", features = ["axum"] }
+keyring-core = "1.0.0"
+oauth2 = { version = "5.0.0", default-features = false }
+reqwest = { version = "0.13.4", default-features = false, features = ["form", "json", "rustls"] }
+serde = { version = "1.0.229", features = ["derive"] }
+sha2 = "0.11.3"
+serde_json = "1.0.149"
+tauri = { version = "2.11.5", features = [] }
+tauri-plugin-deep-link = "2.4.9"
+tauri-plugin-opener = "2.5.4"
+tauri-plugin-streamist-playback = { path = "../../../crates/tauri-plugin-streamist-playback" }
+thiserror = "2.0.19"
+tokio = { version = "1.48.0", features = ["fs", "io-util", "net", "sync", "time"] }
+url = "2.5.8"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+tauri-plugin-single-instance = "2.4.3"
+windows-native-keyring-store = "1.1.0"
+windows = { version = "0.62.2", features = [
+  "Foundation",
+  "Media",
+  "Media_Core",
+  "Media_Playback",
+  "Storage_Streams",
+  "Win32_Foundation",
+  "Win32_System_Com",
+  "Win32_System_WinRT",
+  "Win32_UI_HiDpi",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+windows-future = "0.3.2"
+windows-core = "0.62.2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+# rquickjs-sys does not ship prebuilt Android bindings.
+rquickjs-sys = { version = "0.14.0", features = ["bindgen"] }
+android-native-keyring-store = "1.0.0"
+jni = { version = "0.22.4", default-features = false }
+webpki-root-certs = "1.0.9"

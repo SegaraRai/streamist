@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import { resolveNativeMediaUrl } from "./media-url";
+
+const PREFIX = `/a/${"a".repeat(64)}/p/owner`;
+
+describe("native media URL resolution", () => {
+  it("constructs one canonical custom-protocol image URL without encoded separators", () => {
+    const resolved = resolveNativeMediaUrl(
+      "https://music.example.com/media/image/cover_01-test",
+      "image",
+      PREFIX,
+    );
+
+    expect(resolved).toBe(`http://streamist-media.localhost${PREFIX}/media/image/cover_01-test`);
+    expect(resolved).not.toMatch(/%2f|%252f/i);
+  });
+
+  it.each([
+    ["audio purpose", "https://example.test/media/image/cover", "audio"],
+    ["non-HTTPS source", "http://example.test/media/image/cover", "image"],
+    ["relative source", "/media/image/cover", "image"],
+    ["query string", "https://example.test/media/image/cover?variant=1", "image"],
+    ["fragment", "https://example.test/media/image/cover#variant", "image"],
+    ["nested path", "https://example.test/media/image/cover/variant", "image"],
+    ["encoded separator", "https://example.test/%2Fmedia%2Fimage%2Fcover", "image"],
+    ["double-encoded separator", "https://example.test/%252Fmedia%252Fimage%252Fcover", "image"],
+  ] as const)("does not promote $0", (_case, source, purpose) => {
+    expect(resolveNativeMediaUrl(source, purpose, PREFIX)).toBe(source);
+  });
+});

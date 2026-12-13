@@ -1,0 +1,14 @@
+[workspace]
+resolver = "3"
+members = ["apps/native/src-tauri", "crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97.1"
+publish = false
+
+[profile.release]
+strip = true
+lto = "thin"
+codegen-units = 1

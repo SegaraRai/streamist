@@ -1,0 +1,455 @@
+import { browser, dev } from "$app/env";
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import {
+  ArtistMergePreviewSchema,
+  CreateMediaLinksResponseSchema,
+  decodeBase64UrlJson,
+  GetJobResponseSchema,
+  GetSessionResponseSchema,
+  LibraryCommandEnvelopeSchema,
+  LibraryCommandReceiptSchema,
+  LibraryCommandSchema,
+  LibrarySnapshotResponseSchema,
+  ListJobsResponseSchema,
+  PullChangesResponseSchema,
+  SystemReadinessResponseSchema,
+  type ArtistMergePreview,
+  type MediaLink,
+  type PublicLibraryEntity,
+  type User,
+} from "@streamist/core";
+
+import type { ClientContext } from "#lib/client-context.svelte.ts";
+import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts";
+import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
+import { clearDownloads } from "#lib/offline/offline-media.ts";
+
+export class ApiRequestError extends LocalizedError {
+  constructor(
+    readonly status: number,
+    message: MessageDescriptor,
+  ) {
+    super(message);
+  }
+}
+
+async function requestJson(
+  client: ClientContext,
+  path: string,
+  init?: RequestInit,
+): Promise<unknown> {
+  const headers = new Headers(init?.headers);
+  if (init?.body) {
+    headers.set("content-type", "application/json");
+  }
+  const response = await client.api.request(path, { ...init, headers });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const message = apiErrorMessage(
+      typeof body === "object" && body && "error" in body ? body.error : body,
+      response.status,
+    );
+    throw new ApiRequestError(response.status, message);
+  }
+  return response.status === 204 ? null : response.json();
+}
+
+function unwrap<T>(result: { ok: boolean; data?: T; error?: unknown }): T {
+  if (!result.ok || result.data === undefined) {
+    throw new LocalizedError(msg`The server returned an invalid response.`);
+  }
+  return result.data;
+}
+
+export async function getSession(
+  client: ClientContext,
+): Promise<{ user: User; revision: number } | null> {
+  try {
+    const parsed = GetSessionResponseSchema.parse(await requestJson(client, "/session"));
+    const session = unwrap(parsed);
+    localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
+    return session;
+  } catch (error) {
+    if (error instanceof ApiRequestError && error.status === 401) {
+      localStorage.removeItem(client.key("streamist:last-session"));
+      return null;
+    }
+    if (error instanceof TypeError) {
+      const saved = localStorage.getItem(client.key("streamist:last-session"));
+      if (saved) {
+        return unwrap(GetSessionResponseSchema.parse({ ok: true, data: JSON.parse(saved) }));
+      }
+    }
+    throw error;
+  }
+}
+
+export async function loadBootstrap(client: ClientContext): Promise<{
+  session: { user: User; revision: number };
+  librarySnapshot: { entities: PublicLibraryEntity[]; revision: number };
+} | null> {
+  const response = await client.api.request("/bootstrap");
+  if (response.status === 401) {
+    localStorage.removeItem(client.key("streamist:last-session"));
+    return null;
+  }
+  if (!response.ok) {
+    throw new ApiRequestError(response.status, apiErrorMessage(null, response.status));
+  }
+  const encodedSession = response.headers.get("x-streamist-session");
+  if (!encodedSession) {
+    throw new Error("Bootstrap response did not include the session");
+  }
+  const session = unwrap(
+    GetSessionResponseSchema.parse({ ok: true, data: decodeBase64UrlJson(encodedSession) }),
+  );
+  const librarySnapshot = unwrap(LibrarySnapshotResponseSchema.parse(await response.json()));
+  const profiledLibrarySnapshot = {
+    ...librarySnapshot,
+    profileId: response.headers.get("x-streamist-profile-id"),
+  };
+  localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
+  await cacheLibrarySnapshot(client, session.user.id, profiledLibrarySnapshot);
+  return { session, librarySnapshot: profiledLibrarySnapshot };
+}
+
+export async function getSystemReadiness(client: ClientContext) {
+  return unwrap(
+    SystemReadinessResponseSchema.parse(await requestJson(client, "/system/readiness")),
+  );
+}
+
+function entityKey(entity: PublicLibraryEntity): string {
+  return `${entity.entityType}:${entity.id}`;
+}
+
+export async function loadSnapshot(
+  client: ClientContext,
+  userId: string,
+): Promise<{
+  entities: PublicLibraryEntity[];
+  revision: number;
+  source: "network" | "cache";
+}> {
+  const db = databaseFor(client, userId);
+  try {
+    const parsed = LibrarySnapshotResponseSchema.parse(
+      await requestJson(client, "/library/snapshot"),
+    );
+    const snapshot = unwrap(parsed);
+    await cacheLibrarySnapshot(client, userId, snapshot);
+    return { ...snapshot, source: "network" };
+  } catch (error) {
+    // Only an actual connectivity failure may fall back to cached user data.
+    // Authentication, server and schema failures must remain visible.
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
+    const state = await db.state.get("sync");
+    const cached = await db.entities.toArray();
+    if (state && cached.length) {
+      return {
+        entities: cached.map(({ value }) => value),
+        revision: state.revision,
+        source: "cache",
+      };
+    }
+    throw error;
+  }
+}
+
+export async function cacheLibrarySnapshot(
+  client: ClientContext,
+  userId: string,
+  snapshot: { entities: PublicLibraryEntity[]; revision: number },
+): Promise<void> {
+  const db = databaseFor(client, userId);
+  await db.transaction("rw", db.entities, db.state, async () => {
+    await db.entities.clear();
+    await db.entities.bulkPut(
+      snapshot.entities.map((entity) => ({
+        key: entityKey(entity),
+        entityType: entity.entityType,
+        entityId: entity.id,
+        value: entity,
+        revision: entity.revision,
+      })),
+    );
+    await db.state.put({
+      key: "sync",
+      userId,
+      revision: snapshot.revision,
+      updatedAt: new Date().toISOString(),
+    });
+  });
+}
+
+export async function pullChanges(client: ClientContext, userId: string): Promise<"updated"> {
+  const db = databaseFor(client, userId);
+  const revision = (await db.state.get("sync"))?.revision ?? 0;
+  const data = unwrap(
+    PullChangesResponseSchema.parse(await requestJson(client, `/library/sync?after=${revision}`)),
+  );
+  if (!data.changed) {
+    return "updated";
+  }
+  await db.transaction("rw", db.entities, db.state, async () => {
+    if (data.mode === "snapshot") {
+      await db.entities.clear();
+    } else {
+      await db.entities.bulkDelete(data.deleted.map(({ entityType, id }) => `${entityType}:${id}`));
+    }
+    await db.entities.bulkPut(
+      data.entities.map((entity) => ({
+        key: entityKey(entity),
+        entityType: entity.entityType,
+        entityId: entity.id,
+        value: entity,
+        revision: entity.revision,
+      })),
+    );
+    await db.state.put({
+      key: "sync",
+      userId,
+      revision: data.revision,
+      updatedAt: new Date().toISOString(),
+    });
+  });
+  return "updated";
+}
+
+export function uuidV7(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const timestamp = Date.now();
+  for (let index = 5; index >= 0; index--) {
+    bytes[5 - index] = Math.floor(timestamp / 2 ** (index * 8)) & 0xff;
+  }
+  bytes[6] = (bytes[6] & 0x0f) | 0x70;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+export function deviceId(client: ClientContext, userId: string): string {
+  const key = `streamist-device:${client.key(userId)}`;
+  let value = localStorage.getItem(key);
+  if (!value) {
+    value = uuidV7();
+    localStorage.setItem(key, value);
+  }
+  return value;
+}
+
+export async function logout(client: ClientContext, userId: string): Promise<void> {
+  const scoped = client.key(userId);
+  // Native downloads are files of the account's session, which signing out removes.
+  const native = client.scope.account !== null;
+  if (native) {
+    await clearDownloads(client, userId);
+  }
+  await requestJson(client, "/auth/logout", { method: "POST" });
+  if (!native) {
+    await clearDownloads(client, userId);
+  }
+  await purgeUserDatabase(client, userId);
+  localStorage.removeItem(`streamist-device:${scoped}`);
+  localStorage.removeItem(`streamist:search-history:${scoped}`);
+  localStorage.removeItem(`streamist:recent-tracks:${scoped}`);
+  for (let index = localStorage.length - 1; index >= 0; index--) {
+    const key = localStorage.key(index);
+    if (
+      key &&
+      (key.startsWith(`streamist:search-history:${scoped}:`) ||
+        key.startsWith(`streamist:recent-tracks:${scoped}:`) ||
+        key.startsWith(`streamist:offline-tracks:${scoped}:`))
+    ) {
+      localStorage.removeItem(key);
+    }
+  }
+  localStorage.removeItem(client.key("streamist:profiles"));
+  localStorage.removeItem(client.key("streamist:active-profile"));
+  localStorage.removeItem(client.key("streamist:last-session"));
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.controller?.postMessage({ type: "PURGE_USER", userId });
+  }
+}
+
+export { requestJson };
+
+export const fixturesEnabled = dev && import.meta.env.VITE_USE_FIXTURES === "true";
+
+export async function getJobs(
+  client: ClientContext,
+  options: { cursor?: string; limit?: number } = {},
+) {
+  const search = new URLSearchParams();
+  if (options.cursor) {
+    search.set("cursor", options.cursor);
+  }
+  if (options.limit) {
+    search.set("limit", String(options.limit));
+  }
+  const query = search.size > 0 ? `?${search.toString()}` : "";
+  return unwrap(ListJobsResponseSchema.parse(await requestJson(client, `/library/jobs${query}`)));
+}
+
+export async function retryJob(client: ClientContext, jobId: string): Promise<void> {
+  if (
+    dev &&
+    import.meta.env.VITE_USE_FIXTURES === "true" &&
+    (await import("#fixtures")).fixtureJobDetails[jobId]
+  ) {
+    return;
+  }
+  await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, { method: "POST" });
+}
+
+export async function getJob(client: ClientContext, jobId: string) {
+  if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
+    const { fixtureJobDetails } = await import("#fixtures");
+    const detail = fixtureJobDetails[jobId];
+    if (detail) {
+      return detail;
+    }
+    throw new ApiRequestError(404, msg`The requested item was not found.`);
+  }
+  return unwrap(
+    GetJobResponseSchema.parse(
+      await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}`),
+    ),
+  );
+}
+
+export async function getArtistMergePreview(
+  client: ClientContext,
+  sourceArtistId: string,
+  targetArtistId: string,
+) {
+  const params = new URLSearchParams({ sourceArtistId, targetArtistId });
+  const preview = ArtistMergePreviewSchema.parse(
+    await requestJson(client, "/manage/library/artist-merge-preview?" + params, {
+      cache: "no-store",
+    }),
+  );
+  if (preview.removedArtist.id !== sourceArtistId || preview.retainedArtist.id !== targetArtistId) {
+    throw new LocalizedError(msg`The server returned an invalid response.`);
+  }
+  return preview;
+}
+
+// A confirmed merge must never enter the offline queue, which rebases edits on conflict.
+export async function applyArtistMerge(
+  client: ClientContext,
+  userId: string,
+  preview: ArtistMergePreview,
+) {
+  const envelope = LibraryCommandEnvelopeSchema.parse({
+    commandId: uuidV7(),
+    userId,
+    baseRevision: preview.revision,
+    createdAt: new Date().toISOString(),
+    command: {
+      type: "artist.merge",
+      sourceArtistId: preview.removedArtist.id,
+      targetArtistId: preview.retainedArtist.id,
+    },
+  });
+  const receipt = LibraryCommandReceiptSchema.parse(
+    unwrap(
+      (await requestJson(client, "/manage/library/commands", {
+        method: "POST",
+        body: JSON.stringify(envelope),
+      })) as { ok: boolean; data?: unknown },
+    ),
+  );
+  if (receipt.outcome === "conflict") {
+    return false;
+  }
+  if (receipt.outcome !== "applied" && receipt.outcome !== "duplicate") {
+    throw new LocalizedError(errorCodeMessage(receipt.errorCode));
+  }
+  return true;
+}
+
+export async function queueLibraryCommand(
+  client: ClientContext,
+  userId: string,
+  command: unknown,
+): Promise<void> {
+  const db = databaseFor(client, userId);
+  const revision = (await db.state.get("sync"))?.revision ?? 0;
+  const envelope = LibraryCommandEnvelopeSchema.parse({
+    commandId: uuidV7(),
+    userId,
+    baseRevision: revision,
+    createdAt: new Date().toISOString(),
+    command: LibraryCommandSchema.parse(command),
+  });
+  await db.commands.put(envelope);
+  if (navigator.onLine) {
+    await flushLibraryCommands(client, userId);
+  }
+}
+
+export async function flushLibraryCommands(client: ClientContext, userId: string): Promise<number> {
+  if (!browser || !navigator.onLine) {
+    return 0;
+  }
+  const db = databaseFor(client, userId);
+  let completed = 0;
+  for (const pending of await db.commands.orderBy("createdAt").toArray()) {
+    let candidate = pending;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const receipt = LibraryCommandReceiptSchema.parse(
+        unwrap(
+          (await requestJson(client, "/manage/library/commands", {
+            method: "POST",
+            body: JSON.stringify(candidate),
+          })) as { ok: boolean; data?: unknown; error?: unknown },
+        ),
+      );
+      if (receipt.outcome === "applied" || receipt.outcome === "duplicate") {
+        await db.commands.delete(candidate.commandId);
+        completed++;
+        break;
+      }
+      if (receipt.outcome === "conflict" && attempt === 0) {
+        await loadSnapshot(client, userId);
+        const revision = (await db.state.get("sync"))?.revision ?? receipt.revision;
+        candidate = Object.assign(candidate, { baseRevision: revision });
+        await db.commands.put(candidate);
+        continue;
+      }
+      if (receipt.outcome === "rejected") {
+        // A rejected command is terminal. Keeping it in the outbox poisons
+        // every later sync and makes the same error reappear on every screen.
+        await db.commands.delete(candidate.commandId);
+        throw new LocalizedError(errorCodeMessage(receipt.errorCode));
+      }
+      if (receipt.outcome === "conflict") {
+        throw new LocalizedError(errorCodeMessage(receipt.errorCode));
+      }
+    }
+  }
+  await pullChanges(client, userId);
+  return completed;
+}
+
+/** Temporary attachment URLs for `/media/...` paths, in request order. */
+export async function createMediaLinks(
+  client: ClientContext,
+  paths: readonly string[],
+): Promise<MediaLink[]> {
+  const links: MediaLink[] = [];
+  for (let start = 0; start < paths.length; start += 100) {
+    const result = CreateMediaLinksResponseSchema.parse(
+      await requestJson(client, "/media/links", {
+        method: "POST",
+        body: JSON.stringify({ paths: paths.slice(start, start + 100) }),
+      }),
+    );
+    links.push(...unwrap(result).links);
+  }
+  return links;
+}

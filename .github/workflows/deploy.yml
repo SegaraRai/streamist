@@ -1,0 +1,135 @@
+name: Deploy
+
+# Every push to main is tested, then deployed to the Streamist instance configured in the
+# `production` environment. Forks set their own environment and deploy their own instance the
+# same way. The CLI and the native apps are also built from main and kept as unsigned artifacts;
+# only a `v<version>` tag publishes them (Release workflow).
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  build:
+    needs: test
+    uses: ./.github/workflows/build.yml
+    with:
+      version: main-${{ github.sha }}
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: streamist-deploy
+      cancel-in-progress: false
+    env:
+      CI: "true"
+      CF_SEND_TELEMETRY: "false"
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      STREAMIST_HOSTNAME: ${{ vars.STREAMIST_HOSTNAME }}
+      STREAMIST_PREFIX: ${{ vars.STREAMIST_PREFIX }}
+      STREAMIST_LOCATION: ${{ vars.STREAMIST_LOCATION }}
+      STREAMIST_ANDROID_PACKAGE: ${{ vars.STREAMIST_ANDROID_PACKAGE }}
+      STREAMIST_ANDROID_CERT_SHA256: ${{ vars.STREAMIST_ANDROID_CERT_SHA256 }}
+      STREAMIST_BOOTSTRAP_TOKEN: ${{ secrets.STREAMIST_BOOTSTRAP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: hashes
+        uses: $/.github/actions/component-fingerprints
+      - uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - name: Build shared packages
+        run: vp run @streamist/core#build
+
+      - name: Create or reconcile stateful resources
+        run: vp run @streamist/deploy#setup
+
+      - name: Write Worker secrets
+        env:
+          MIGRATION_IMPORT_TOKEN: ${{ secrets.STREAMIST_MIGRATION_IMPORT_TOKEN }}
+          R2_ACCESS_KEY_ID: ${{ secrets.STREAMIST_R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.STREAMIST_R2_SECRET_ACCESS_KEY }}
+        run: |
+          umask 077
+          node -e '
+            const env = process.env;
+            process.stdout.write(JSON.stringify({
+              BOOTSTRAP_TOKEN: env.STREAMIST_BOOTSTRAP_TOKEN,
+              MIGRATION_IMPORT_TOKEN: env.MIGRATION_IMPORT_TOKEN,
+              R2_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID,
+              R2_ACCESS_KEY_ID: env.R2_ACCESS_KEY_ID,
+              R2_SECRET_ACCESS_KEY: env.R2_SECRET_ACCESS_KEY,
+            }));
+          ' > "$RUNNER_TEMP/api-secrets.json"
+
+      - name: Deploy the API Worker and transcoder
+        id: api
+        working-directory: apps/api
+        env:
+          STREAMIST_API_RELEASE_ID: ${{ steps.hashes.outputs.api_hash }}
+          STREAMIST_TRANSCODER_RELEASE_ID: ${{ steps.hashes.outputs.transcoder_hash }}
+        run: vp exec cf deploy --secrets-file "$RUNNER_TEMP/api-secrets.json"
+
+      - name: Wait for the transcoder rollout
+        run: |
+          export CONTAINER_APPLICATION_NAME="${STREAMIST_PREFIX:-streamist}-transcoder"
+          node tools/ci/src/wait-container-rollout.ts
+
+      - name: Deploy the web Worker
+        working-directory: apps/web
+        env:
+          STREAMIST_WEB_RELEASE_ID: ${{ steps.hashes.outputs.web_hash }}
+        run: |
+          vp exec cf deploy
+          node ../../tools/ci/src/verify-web-release.ts .cloudflare/output/v1/workers/default
+
+      - name: Smoke test
+        run: |
+          origin="https://$STREAMIST_HOSTNAME"
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 \
+            --output /dev/null "$origin/healthz"
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 \
+            --output /dev/null "$origin/"
+          curl --fail --silent --show-error --retry 8 --retry-all-errors --retry-delay 5 \
+            --output /dev/null "$origin/oauth/consent?request=smoke-test"
+          node tools/ci/src/verify-web-release.ts "$origin/"
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 10 \
+            --output /dev/null \
+            --header "Authorization: Bearer $STREAMIST_BOOTSTRAP_TOKEN" \
+            "$origin/internal/transcoder/healthz"
+
+      - name: Enable media processing for this API release
+        env:
+          STREAMIST_API_RELEASE_ID: ${{ steps.hashes.outputs.api_hash }}
+        run: |
+          curl --fail --silent --show-error --retry 3 --retry-all-errors --retry-delay 5 \
+            --request POST \
+            --header "Authorization: Bearer $STREAMIST_BOOTSTRAP_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "{\"releaseId\":\"$STREAMIST_API_RELEASE_ID\",\"state\":\"ready\"}" \
+            "https://$STREAMIST_HOSTNAME/internal/deployment/readiness"
+
+      - name: Mark media processing unavailable after a failed rollout
+        if: failure() && steps.api.outcome == 'success'
+        continue-on-error: true
+        env:
+          STREAMIST_API_RELEASE_ID: ${{ steps.hashes.outputs.api_hash }}
+        run: |
+          curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 5 \
+            --request POST \
+            --header "Authorization: Bearer $STREAMIST_BOOTSTRAP_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "{\"releaseId\":\"$STREAMIST_API_RELEASE_ID\",\"state\":\"degraded\",\"message\":\"Container rollout or smoke test failed\"}" \
+            "https://$STREAMIST_HOSTNAME/internal/deployment/readiness"

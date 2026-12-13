@@ -1,0 +1,122 @@
+export interface JobRefreshResult {
+  active: boolean;
+}
+
+export interface JobRefreshLoopOptions {
+  activeIntervalMs?: number;
+  idleIntervalMs?: number;
+  maxRetryIntervalMs?: number;
+  isPaused?: () => boolean;
+  setTimer?: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>;
+  clearTimer?: (timer: ReturnType<typeof setTimeout>) => void;
+}
+
+/**
+ * Keeps job state fresh without overlapping requests.
+ *
+ * Active jobs are refreshed frequently, while an idle or background page backs
+ * off. `wake` is intended for visibility, connectivity, and locally-triggered
+ * job changes so the UI does not wait for the next scheduled refresh.
+ */
+export class JobRefreshLoop {
+  private readonly activeIntervalMs: number;
+  private readonly idleIntervalMs: number;
+  private readonly maxRetryIntervalMs: number;
+  private readonly isPaused: () => boolean;
+  private readonly setTimer: NonNullable<JobRefreshLoopOptions["setTimer"]>;
+  private readonly clearTimer: NonNullable<JobRefreshLoopOptions["clearTimer"]>;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private running = false;
+  private refreshing = false;
+  private refreshRequested = false;
+  private failures = 0;
+
+  constructor(
+    private readonly refresh: () => Promise<JobRefreshResult>,
+    options: JobRefreshLoopOptions = {},
+  ) {
+    this.activeIntervalMs = options.activeIntervalMs ?? 2_000;
+    this.idleIntervalMs = options.idleIntervalMs ?? 30_000;
+    this.maxRetryIntervalMs = options.maxRetryIntervalMs ?? 60_000;
+    this.isPaused = options.isPaused ?? (() => false);
+    this.setTimer =
+      options.setTimer ?? ((callback, delay) => globalThis.setTimeout(callback, delay));
+    this.clearTimer = options.clearTimer ?? ((timer) => globalThis.clearTimeout(timer));
+  }
+
+  start(): void {
+    if (this.running) {
+      return;
+    }
+    this.running = true;
+    void this.tick();
+  }
+
+  stop(): void {
+    this.running = false;
+    this.refreshRequested = false;
+    this.cancelTimer();
+  }
+
+  wake(): void {
+    if (!this.running) {
+      return;
+    }
+    this.cancelTimer();
+    if (this.refreshing) {
+      this.refreshRequested = true;
+      return;
+    }
+    void this.tick();
+  }
+
+  private async tick(): Promise<void> {
+    if (!this.running || this.refreshing) {
+      return;
+    }
+    if (this.isPaused()) {
+      this.schedule(this.idleIntervalMs);
+      return;
+    }
+    this.refreshing = true;
+    let nextDelay = this.idleIntervalMs;
+    try {
+      const result = await this.refresh();
+      this.failures = 0;
+      nextDelay = result.active ? this.activeIntervalMs : this.idleIntervalMs;
+    } catch {
+      this.failures += 1;
+      nextDelay = Math.min(
+        this.maxRetryIntervalMs,
+        this.activeIntervalMs * 2 ** Math.min(this.failures, 8),
+      );
+    } finally {
+      this.refreshing = false;
+    }
+    if (!this.running) {
+      return;
+    }
+    if (this.refreshRequested) {
+      this.refreshRequested = false;
+      void this.tick();
+      return;
+    }
+    this.schedule(nextDelay);
+  }
+
+  private schedule(delay: number): void {
+    this.cancelTimer();
+    this.timer = this.setTimer(() => {
+      this.timer = null;
+      void this.tick();
+    }, delay);
+  }
+
+  private cancelTimer(): void {
+    if (this.timer === null) {
+      return;
+    }
+    this.clearTimer(this.timer);
+    this.timer = null;
+  }
+}

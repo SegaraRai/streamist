@@ -1,0 +1,187 @@
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  CueSheetParseError,
+  CueSheetValidationError,
+  cueFileForBinding,
+  cueFramesToMilliseconds,
+  decodeCueSheet,
+  parseCueSheet,
+  planCueFileTrackRanges,
+  validateCueSheet,
+} from "./index.ts";
+
+function required<T>(value: T | undefined): T {
+  if (value === undefined) {
+    throw new Error("expected test fixture value");
+  }
+  return value;
+}
+
+describe("CUE parsing", () => {
+  it("decodes UTF-16 and Shift_JIS source files", () => {
+    const utf16 = new Uint8Array([
+      0xff, 0xfe, 0x54, 0x00, 0x49, 0x00, 0x54, 0x00, 0x4c, 0x00, 0x45, 0x00,
+    ]);
+    expect(decodeCueSheet(utf16)).toBe("TITLE");
+    const shiftJis = new Uint8Array([
+      0x54, 0x49, 0x54, 0x4c, 0x45, 0x20, 0x22, 0x83, 0x65, 0x83, 0x58, 0x83, 0x67, 0x22,
+    ]);
+    expect(decodeCueSheet(shiftJis)).toBe('TITLE "テスト"');
+  });
+
+  it("parses a BOM, quoted Unicode metadata, REM and a quoted filename", () => {
+    const cue = parseCueSheet(`\uFEFFREM GENRE "ゲーム音楽"
+PERFORMER "菅野 よう子"
+TITLE "攻殻機動隊"
+FILE "Disc 1 音源.flac" WAVE
+  TRACK 01 AUDIO
+    TITLE "inner universe"
+    PERFORMER "Origa"
+    REM COMPOSER "菅野 よう子"
+    INDEX 01 00:00:00`);
+
+    expect(cue.title).toBe("攻殻機動隊");
+    expect(cue.rems).toContainEqual({ key: "GENRE", value: "ゲーム音楽" });
+    const file = required(cue.files[0]);
+    expect(file.filename).toBe("Disc 1 音源.flac");
+    expect(required(file.tracks[0])).toMatchObject({
+      number: 1,
+      title: "inner universe",
+      performer: "Origa",
+      rems: [{ key: "COMPOSER", value: "菅野 よう子" }],
+    });
+  });
+
+  it("preserves multiple TRACKs, INDEX 00/01, PREGAP and POSTGAP", () => {
+    const cue = parseCueSheet(`FILE "album.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:00:00
+  POSTGAP 00:00:15
+TRACK 02 AUDIO
+  PREGAP 00:02:00
+  INDEX 01 04:10:20
+TRACK 03 AUDIO
+  INDEX 00 08:20:00
+  INDEX 01 08:22:00`);
+
+    const tracks = required(cue.files[0]).tracks;
+    expect(tracks).toHaveLength(3);
+    expect(required(tracks[1]).pregapFrames).toBe(150);
+    expect(required(tracks[2]).indexes).toEqual([
+      { number: 0, frames: 37_500 },
+      { number: 1, frames: 37_650 },
+    ]);
+    expect(() => validateCueSheet(cue)).not.toThrow();
+  });
+
+  it("supports multiple FILE sections and resets offsets per file", () => {
+    const cue = parseCueSheet(`FILE "disc-1.flac" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:00:00
+FILE "disc-2.mp3" MP3
+TRACK 02 AUDIO
+  INDEX 01 00:00:00`);
+
+    expect(cue.files.map(({ filename, type }) => ({ filename, type }))).toEqual([
+      { filename: "disc-1.flac", type: "WAVE" },
+      { filename: "disc-2.mp3", type: "MP3" },
+    ]);
+    expect(() => validateCueSheet(cue)).not.toThrow();
+    expect(() => validateCueSheet(cue, { allowMultipleFiles: false })).toThrow(
+      CueSheetValidationError,
+    );
+  });
+
+  it("reports the source line for malformed commands", () => {
+    expect(() => parseCueSheet("FILE album.wav WAVE\nINDEX 01 00:00:00")).toThrow(
+      new CueSheetParseError("INDEX requires a preceding TRACK", 2),
+    );
+  });
+});
+
+describe("CUE validation", () => {
+  it("uses the supplier-provided FILE binding without inspecting the uploaded filename", () => {
+    const cue = parseCueSheet(`FILE "SIRI-0003.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:00:00`);
+    expect(cueFileForBinding(cue, { cueFileIndex: 0, cueFileName: "SIRI-0003.wav" })).toBe(
+      cue.files[0],
+    );
+  });
+
+  it("rejects stale or out-of-range supplier bindings", () => {
+    const cue = parseCueSheet(`FILE "album.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:00:00`);
+    expect(() => cueFileForBinding(cue, { cueFileIndex: 1, cueFileName: "album.wav" })).toThrow(
+      CueSheetValidationError,
+    );
+    expect(() => cueFileForBinding(cue, { cueFileIndex: 0, cueFileName: "other.wav" })).toThrow(
+      CueSheetValidationError,
+    );
+  });
+
+  it("requires INDEX 01 for every track", () => {
+    const cue = parseCueSheet(`FILE "album.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 00 00:00:00`);
+    expect(() => validateCueSheet(cue)).toThrow("TRACK 1 has no INDEX 01");
+  });
+
+  it("rejects timestamps outside the CD frame range", () => {
+    expect(() =>
+      parseCueSheet(`FILE "album.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:59:75`),
+    ).toThrow("invalid INDEX timestamp at line 3");
+  });
+
+  it("rejects a duplicate INDEX with its source line", () => {
+    expect(() =>
+      parseCueSheet(`FILE "album.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:00:00
+  INDEX 01 01:00:00`),
+    ).toThrow("duplicate INDEX 01 at line 4");
+  });
+
+  it("converts CD frames to rounded milliseconds", () => {
+    expect(cueFramesToMilliseconds(75)).toBe(1000);
+    expect(cueFramesToMilliseconds(1)).toBe(13);
+  });
+
+  it("keeps frame precision and assigns generated gaps to appendToPrevious", () => {
+    const cue = parseCueSheet(`FILE "disc-1.wav" WAVE
+TRACK 01 AUDIO
+  PREGAP 00:00:10
+  INDEX 01 00:00:01
+  POSTGAP 00:00:05
+TRACK 02 AUDIO
+  PREGAP 00:00:20
+  INDEX 00 00:59:70
+  INDEX 01 01:00:00
+FILE "disc-2.wav" WAVE
+TRACK 03 AUDIO
+  INDEX 01 00:00:02`);
+    validateCueSheet(cue);
+    expect(planCueFileTrackRanges(cue.files[0]!)).toMatchObject([
+      {
+        startFrame: 1,
+        endFrame: 4_500,
+        prependSilenceFrames: 10,
+        appendSilenceFrames: 25,
+      },
+      {
+        startFrame: 4_500,
+        endFrame: null,
+        prependSilenceFrames: 0,
+        appendSilenceFrames: 0,
+      },
+    ]);
+    expect(planCueFileTrackRanges(cue.files[1]!)[0]).toMatchObject({
+      startFrame: 2,
+      endFrame: null,
+    });
+  });
+});

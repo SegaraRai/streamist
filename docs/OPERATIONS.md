@@ -1,0 +1,82 @@
+# Operations
+
+## Branches and deployment
+
+`main` is the only long-lived branch. Every push to `main` runs the Deploy workflow: Test, then
+`deploy/setup.ts`, the API Worker with the transcoder Container, a wait for the Container
+rollout, the web Worker, and a smoke test of the hostname. Only after the authenticated
+`/internal/transcoder/healthz` passes is media processing marked ready for the new API release;
+API and web health alone do not prove that transcoding can start. Instance settings, secrets,
+and token permissions are in [deploy/README.md](../deploy/README.md).
+
+`cf`, the Worker compatibility date, and Container base-image digests change only in commits of
+their own.
+
+## Stateful resources
+
+D1, R2, KV, Durable Objects, and Queues have fixed names derived from `STREAMIST_PREFIX`.
+Neither `setup.ts` nor `cf deploy` deletes them; removing an instance is a manual, explicitly
+approved operation. Durable Object classes are live exports: never mark one `deleted` or
+`renamed` without an approved migration plan, because Cloudflare deletes the data.
+
+Containers must keep at least 3 GiB of memory per vCPU and at most 2 GB of disk per GiB of
+memory, or Cloudflare accepts the configuration but never schedules it.
+
+Do not add a separate API hostname: `/api/*` and the other API paths are routed to the API
+Worker on the public hostname already.
+
+## Data
+
+Import, deletion, and reconciliation commands default to validation or dry-run, and every
+destructive command requires an explicit environment, account, and confirmation flag.
+
+The API Worker backs up the account database and every Library Durable Object daily at 03:15
+UTC to immutable generations in `<prefix>-backups`. Retention cleanup is not configured yet;
+Durable Object point-in-time recovery covers the short term.
+
+## Versions and releases
+
+The server, the native apps, and the CLI share one version: `versioning.fixed` in
+`pnpm-workspace.yaml` lists every product package. Record each user-observable change with
+`vp exec pnpm change`. `node tools/release/src/version.ts sync` copies the version to
+`tauri.conf.json`, `Cargo.toml`, and `Cargo.lock`; `vp run check` verifies that they agree.
+Never edit a version by hand or push a `v*` tag.
+
+1. A push to `main` with change intents updates the version pull request (`version/main`).
+2. The version pull request runs the Release workflow, which tests and builds without signing.
+3. Merging it deploys the new version and runs Release again: it stages `@streamist/cli` and its
+   platform packages on npm and drafts a GitHub Release with the native apps, standalone CLI
+   archives, `SHA256SUMS.txt`, and build provenance.
+4. A maintainer approves the staged npm versions with `vp exec pnpm stage approve`.
+5. The draft's body holds a request for a coding agent: give it to an agent in a checkout, which
+   writes the notes from the changelog sections, checks npm and the assets, and publishes the
+   draft when told to. Publishing creates the `v<version>` tag.
+
+A prerelease version stages under the npm `next` tag and drafts a GitHub prerelease.
+
+Release IDs of the Web, API, transcoder, and native builds are content hashes from
+`tools/ci/src/fingerprints.ts`, never commit SHAs or timestamps; CI uses the same hashes to skip
+components that already passed.
+
+## Signing and registries
+
+The `release` environment holds the Android signing key (`STREAMIST_ANDROID_KEYSTORE_B64`,
+`STREAMIST_ANDROID_KEYSTORE_PASSWORD`, `STREAMIST_ANDROID_KEY_ALIAS`,
+`STREAMIST_ANDROID_KEY_PASSWORD`). Generate it under the ignored `apps/native/.signing` and back
+it up in a password manager as well. Rotating it requires publishing both fingerprints in
+`STREAMIST_ANDROID_CERT_SHA256` during the transition; never replace the key of an installed
+package without an uninstall boundary.
+
+The Release workflow publishes from the `npm-release` environment with provenance. Until the
+`@streamist` packages exist on npm it needs an `NPM_TOKEN` there; afterwards configure trusted
+publishing for each package and remove the token.
+
+## GitHub Actions
+
+`.github/workflows/actions.lock` pins every action to a commit, including those used by the
+repository's own actions (referenced as `$/.github/actions/...`). After changing an action
+reference, run `gh actions-lock` and commit the lockfile. Rust comes from `rust-toolchain.toml`
+through `rustup`, not from a setup action.
+
+Secrets live only in Cloudflare and in GitHub environment secrets, never in source, `.env`
+examples, command output, or logs.

@@ -1,0 +1,46 @@
+{
+  "name": "@streamist/cli",
+  "version": "0.1.0",
+  "description": "Import music into a self-hosted Streamist library, transcoding on this computer or in the cloud",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SegaraRai/streamist.git",
+    "directory": "packages/cli"
+  },
+  "bin": {
+    "streamist": "./dist/streamist.mjs"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@commander-js/extra-typings": "catalog:",
+    "@napi-rs/keyring": "catalog:",
+    "commander": "catalog:",
+    "picocolors": "catalog:"
+  },
+  "devDependencies": {
+    "@streamist/core": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:",
+    "vitest": "catalog:",
+    "zod": "catalog:"
+  },
+  "optionalDependencies": {
+    "@streamist/cli-darwin-arm64": "workspace:*",
+    "@streamist/cli-linux-arm64": "workspace:*",
+    "@streamist/cli-linux-x64": "workspace:*",
+    "@streamist/cli-win32-x64": "workspace:*"
+  },
+  "engines": {
+    "node": ">=26"
+  }
+}

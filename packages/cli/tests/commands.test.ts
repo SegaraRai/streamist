@@ -1,0 +1,60 @@
+import type { MediaDownloadItem, PublicLibraryEntity } from "@streamist/core";
+import { expect, it } from "vite-plus/test";
+
+import { safeName, targetPath } from "../src/commands/download.ts";
+import { buildPatch, collectSet } from "../src/commands/parse.ts";
+import { displayWidth } from "../src/output.ts";
+
+it("parses --set as text or typed JSON", () => {
+  let patch = collectSet("title=1999");
+  patch = collectSet("trackNumber:=3", patch);
+  patch = collectSet("comment:=null", patch);
+  expect(patch).toEqual({ title: "1999", trackNumber: 3, comment: null });
+  expect(() => collectSet("broken")).toThrow();
+  expect(() => collectSet("n:={")).toThrow();
+  expect(buildPatch({ patch: { title: "A", genre: "B" }, set: { title: "C" } })).toEqual({
+    title: "C",
+    genre: "B",
+  });
+  expect(() => buildPatch({})).toThrow();
+});
+
+it("makes file names safe on every platform", () => {
+  expect(safeName('AC/DC: "Live"?')).toBe("AC_DC_ _Live__");
+  expect(safeName("con.flac")).toBe("_con.flac");
+  expect(safeName("trailing. ")).toBe("trailing");
+});
+
+it("places files under artist and album folders", () => {
+  const entities = new Map<string, PublicLibraryEntity>([
+    ["artist", { entityType: "artist", id: "artist", name: "Artist" } as PublicLibraryEntity],
+    [
+      "album",
+      {
+        entityType: "album",
+        id: "album",
+        title: "Album",
+        primaryArtistId: "artist",
+      } as PublicLibraryEntity,
+    ],
+  ]);
+  const item: MediaDownloadItem = {
+    path: "/media/audio/x",
+    entityType: "track",
+    entityId: "t",
+    albumId: "album",
+    discNumber: 2,
+    trackNumber: 3,
+  };
+  expect(
+    targetPath(item, { filename: "Song.m4a" }, entities, { flat: false, quality: "encoded" }),
+  ).toMatch(/^Artist[\\/]Album[\\/]2-03 Song\.m4a$/u);
+  expect(
+    targetPath(item, { filename: "a.flac" }, entities, { flat: true, quality: "original" }),
+  ).toBe("a.flac");
+});
+
+it("counts wide characters as two columns", () => {
+  expect(displayWidth("abc")).toBe(3);
+  expect(displayWidth("日本")).toBe(4);
+});

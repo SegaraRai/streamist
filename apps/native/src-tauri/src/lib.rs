@@ -1,0 +1,97 @@
+mod auth;
+mod media;
+mod offline;
+mod playback;
+mod profile;
+mod web;
+
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+
+use auth::accounts::Accounts;
+use playback::PlaybackManager;
+use profile::NativeProfile;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "windows")]
+    let builder = {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
+    };
+    builder
+        .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
+        .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_streamist_playback::init())
+        .manage(PlaybackManager::new())
+        .setup(|app| {
+            let profile = NativeProfile::from_tauri(app.config())
+                .map_err(|error| format!("invalid native profile: {error}"))?;
+            let auth = Accounts::open(profile, app.path().app_data_dir()?)
+                .map_err(|error| format!("native authentication is unavailable: {error}"))?;
+            // The pages are rendered in this process before the window asks for the first one.
+            #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
+            let webview = tauri::async_runtime::block_on(web::start(auth.clone()))?;
+            app.manage(auth);
+            auth::install_deep_link_handler(app.handle());
+            let mut window = app
+                .config()
+                .app
+                .windows
+                .iter()
+                .find(|window| window.label == "main")
+                .cloned()
+                .ok_or("the main window is not configured")?;
+            window.url = WebviewUrl::CustomProtocol(web::SCHEME.start_url().parse()?);
+            let window = WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
+            playback::install_windows_taskbar_controls(app.handle())?;
+            playback::install_windows_media_controls(app.handle())?;
+            // The scheme's responses reach the window whole, so the host reloads it on a new build.
+            #[cfg(feature = "dev")]
+            {
+                let window = window.clone();
+                let mut reloads = webview.reloads();
+                tauri::async_runtime::spawn(async move {
+                    while reloads.next().await.is_some() {
+                        if let Err(error) = window.reload() {
+                            eprintln!("could not reload the window: {error}");
+                        }
+                    }
+                });
+            }
+            window.show()?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            auth::accounts::native_accounts,
+            auth::accounts::native_account_open,
+            auth::native_auth_status,
+            auth::native_auth_login,
+            auth::native_auth_complete_redirect,
+            auth::native_auth_logout,
+            offline::native_media_download,
+            offline::native_media_remove,
+            offline::native_media_clear,
+            playback::playback_state,
+            playback::playback_load,
+            playback::playback_play,
+            playback::playback_pause,
+            playback::playback_seek,
+            playback::playback_set_volume,
+            playback::playback_clear,
+        ])
+        .build(tauri::generate_context!())
+        .expect("failed to build Streamist")
+        .run(|_, event| {
+            if let RunEvent::Exit = event {
+                web::shutdown();
+            }
+        });
+}

@@ -1,0 +1,111 @@
+import { readdir, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+
+const target = process.argv[2];
+
+if (!target) {
+  throw new Error("Usage: node tools/ci/src/verify-web-release.ts <build directory or URL>");
+}
+
+const clientGlobalPattern = /__sveltekit_([a-z0-9]+)/g;
+
+function matches(source: string, pattern: RegExp): Set<string> {
+  return new Set([...source.matchAll(pattern)].map((match) => match[1] ?? ""));
+}
+
+function requireSingle(values: Set<string>, description: string): string {
+  if (values.size !== 1) {
+    throw new Error(`Expected one ${description}, found: ${[...values].join(", ") || "none"}`);
+  }
+  return [...values][0] ?? "";
+}
+
+async function javascriptFiles(directory: string): Promise<string[]> {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries.map((entry) => {
+      const path = resolve(directory, entry.name);
+      return entry.isDirectory()
+        ? javascriptFiles(path)
+        : Promise.resolve(entry.name.endsWith(".js") ? [path] : ([] as string[]));
+    }),
+  );
+  return nested.flat();
+}
+
+async function verifyLocal(directory: string): Promise<string> {
+  const serverFiles = await javascriptFiles(resolve(directory, "bundle/server"));
+  const serverHashes = new Set<string>();
+  for (const file of serverFiles) {
+    const source = await readFile(file, "utf8");
+    for (const hash of matches(source, clientGlobalPattern)) {
+      serverHashes.add(hash);
+    }
+  }
+
+  const manifest = await readFile(resolve(directory, "bundle/server.js"), "utf8");
+  const entries = await readdir(resolve(directory, "assets/_app/immutable/entry"));
+  if (!entries.length || entries.some((name) => name.endsWith(".js") && !manifest.includes(name))) {
+    throw new Error("Client entries do not match the Worker manifest");
+  }
+  const clientHashes = matches(
+    await readFile(resolve(directory, "assets/service-worker.js"), "utf8"),
+    clientGlobalPattern,
+  );
+  const serverHash = requireSingle(serverHashes, "server payload hash");
+  const clientHash = requireSingle(clientHashes, "client payload hash");
+  if (serverHash !== clientHash) {
+    throw new Error(`Split web build: server=${serverHash}, client=${clientHash}`);
+  }
+  return serverHash;
+}
+
+async function verifyRemote(url: string): Promise<string> {
+  const pageUrl = new URL(url);
+  pageUrl.searchParams.set("release-check", Date.now().toString());
+  const page = await fetch(pageUrl, {
+    cache: "no-store",
+    headers: { "cache-control": "no-cache" },
+  });
+  if (!page.ok) {
+    throw new Error(`Page request failed: ${String(page.status)} ${page.statusText}`);
+  }
+
+  const html = await page.text();
+  const serverHash = requireSingle(matches(html, clientGlobalPattern), "HTML payload hash");
+  const references = `${page.headers.get("link") ?? ""}\n${html}`;
+  const assetPaths = new Set(
+    [...references.matchAll(/(?:^|[<(\s"'])(\.?\/?_app\/immutable\/[^"' >,;]+\.js)/gm)].map(
+      (match) => match[1] ?? "",
+    ),
+  );
+  if (assetPaths.size === 0) {
+    throw new Error("HTML did not reference any JavaScript assets");
+  }
+
+  assetPaths.add("/service-worker.js");
+  const clientHashes = new Set<string>();
+  await Promise.all(
+    [...assetPaths].map(async (path) => {
+      const assetUrl = new URL(path, page.url);
+      const response = await fetch(assetUrl, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`Asset request failed: ${assetUrl.href} (${String(response.status)})`);
+      }
+      for (const hash of matches(await response.text(), clientGlobalPattern)) {
+        clientHashes.add(hash);
+      }
+    }),
+  );
+
+  const clientHash = requireSingle(clientHashes, "client payload hash");
+  if (serverHash !== clientHash) {
+    throw new Error(`Split web deployment: server=${serverHash}, client=${clientHash}`);
+  }
+  return serverHash;
+}
+
+const hash = target.startsWith("https://")
+  ? await verifyRemote(target)
+  : await verifyLocal(resolve(target));
+console.info(`Web release is consistent (${hash}).`);

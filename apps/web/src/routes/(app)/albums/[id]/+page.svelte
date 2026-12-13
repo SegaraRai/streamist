@@ -1,0 +1,93 @@
+<script lang="ts">
+  import { page } from "$app/state";
+  import { plural, t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import CollectionActions from "#lib/library/CollectionActions.svelte";
+  import CollectionHero from "#lib/library/CollectionHero.svelte";
+  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
+  import TrackList from "#lib/library/TrackList.svelte";
+  import { useApp } from "#lib/state.svelte.ts";
+  import TagChips from "#lib/tags/TagChips.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  const data = $derived(collectionDetailPageData(await getAppData(), page.params.id ?? ""));
+  const collection = $derived(data.detail?.collection);
+  const tracks = $derived(data.detail?.tracks ?? []);
+  const discs = $derived.by(() => {
+    const grouped = new Map<number, typeof tracks>();
+    for (const track of tracks) {
+      const discNumber = track.discNumber ?? 1;
+      grouped.set(discNumber, [...(grouped.get(discNumber) ?? []), track]);
+    }
+    return [...grouped.entries()].toSorted(([left], [right]) => left - right);
+  });
+</script>
+
+<svelte:head><title>{collection?.title ?? $t`Album`} · Streamist</title></svelte:head>
+
+{#if collection}
+  <div {...style("page-container")}>
+    <CollectionHero
+      {collection}
+      eyebrow={$t`Album`}
+      subtitle={collection.subtitle}
+      subtitleHref={collection.primaryArtistId
+        ? `/artists/${encodeURIComponent(collection.primaryArtistId)}`
+        : undefined}
+      description={collection.description ??
+        $plural(tracks.length, {
+          one: "# track in your library",
+          other: "# tracks in your library",
+        })}
+    >
+      {#snippet actions()}
+        <button
+          {...style("button-primary")}
+          type="button"
+          disabled={!tracks.length}
+          onclick={() => {
+            if (tracks[0]) {
+              app.play(tracks[0], tracks);
+            }
+          }}
+        >
+          <span {...style("icon-play-solid")}></span>
+          {$t`Play`}
+        </button>
+        <CollectionActions {collection} />
+      {/snippet}
+    </CollectionHero>
+    {#if collection.tags?.length}
+      <div {...style("mb-7")}>
+        <TagChips tags={collection.tags} />
+      </div>
+    {/if}
+    {#if discs.length > 1}
+      <div {...style("grid gap-9")}>
+        {#each discs as [discNumber, discTracks]}
+          <section aria-labelledby={`disc-${discNumber}`}>
+            <h2 {...style("mb-3 text-lg font-semibold tracking-tight")} id={`disc-${discNumber}`}>
+              {$t`Disc ${String(discNumber)}`}
+            </h2>
+            <TrackList tracks={discTracks} />
+          </section>
+        {/each}
+      </div>
+    {:else}
+      <TrackList {tracks} />
+    {/if}
+  </div>
+{:else}
+  <div {...style("page-container empty-state")}>
+    <h1 {...style("not-found-title")}>
+      {$t`Album not found`}
+    </h1>
+    <a href={client.href("/albums")}>
+      {$t`Return to albums`}
+    </a>
+  </div>
+{/if}

@@ -1,0 +1,79 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vite-plus/test";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const ignoredDirectories = new Set([
+  ".alchemy",
+  ".git",
+  ".svelte-kit",
+  ".wrangler",
+  "coverage",
+  "dist",
+  "node_modules",
+  "target",
+]);
+
+function filesBelow(directory: string, accept: (name: string) => boolean): string[] {
+  const result: string[] = [];
+  const visit = (current: string): void => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (!ignoredDirectories.has(entry.name)) {
+          visit(join(current, entry.name));
+        }
+      } else if (entry.isFile() && accept(entry.name)) {
+        result.push(join(current, entry.name));
+      }
+    }
+  };
+  visit(join(root, directory));
+  return result;
+}
+
+function sourceFiles(directory: string): string[] {
+  return filesBelow(directory, (name) => /\.(?:svelte|ts)$/u.test(name));
+}
+
+function violations(directory: string, forbidden: RegExp): string[] {
+  return sourceFiles(directory).flatMap((path) =>
+    forbidden.test(readFileSync(path, "utf8")) ? [relative(root, path).replaceAll("\\", "/")] : [],
+  );
+}
+
+describe("architecture boundaries", () => {
+  it("keeps the shared core independent from applications and runtimes", () => {
+    expect(
+      violations(
+        "packages/core",
+        /(?:from|import\s*\()\s*["'](?:\$app|apps\/|cloudflare:|dexie|hono|svelte)/u,
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps the web application independent from API and infrastructure internals", () => {
+    expect(
+      violations(
+        "apps/web/src",
+        /(?:from|import\s*\()\s*["'](?:\.{1,2}\/[^"']*apps\/api|cloudflare:workers|alchemy\/|@cloudflare\/containers)/u,
+      ),
+    ).toEqual([]);
+  });
+
+  it("keeps the API independent from web implementation details", () => {
+    expect(
+      violations("apps/api/src", /(?:from|import\s*\()\s*["'](?:.*apps\/web|\$app\/)/u),
+    ).toEqual([]);
+  });
+
+  it("does not allow package scripts to create a second task graph", () => {
+    const packages = filesBelow(".", (name) => name === "package.json");
+    const offenders = packages.flatMap((path) => {
+      const manifest = JSON.parse(readFileSync(path, "utf8")) as { scripts?: unknown };
+      return manifest.scripts === undefined ? [] : [relative(root, path).replaceAll("\\", "/")];
+    });
+    expect(offenders).toEqual([]);
+  });
+});

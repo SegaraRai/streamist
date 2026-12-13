@@ -1,0 +1,62 @@
+{
+  "name": "@streamist/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "imports": {
+    "#lib/*": "./src/lib/*",
+    "#fixtures": {
+      "streamist-fixtures": "./src/lib/profiles/fixtures.ts",
+      "default": "./src/lib/profiles/fixtures-disabled.ts"
+    },
+    "#platform/client": {
+      "native": "./src/platform/native/client.ts",
+      "default": "./src/platform/web/client.ts"
+    },
+    "#platform/scope": {
+      "native": "./src/platform/native/scope.ts",
+      "default": "./src/platform/web/scope.ts"
+    },
+    "#platform/server": {
+      "native": "./src/platform/native/server.ts",
+      "default": "./src/platform/web/server.ts"
+    },
+    "#platform/LoginPage.svelte": {
+      "native": "./src/platform/native/LoginPage.svelte",
+      "default": "./src/platform/web/LoginPage.svelte"
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
+    "@fontsource-variable/noto-sans": "catalog:",
+    "@lingui/core": "catalog:",
+    "@simplewebauthn/browser": "catalog:",
+    "@streamist/client": "workspace:*",
+    "@streamist/core": "workspace:*",
+    "@tauri-apps/api": "catalog:",
+    "dexie": "catalog:",
+    "hash-wasm": "catalog:",
+    "lingui-for-svelte": "catalog:"
+  },
+  "devDependencies": {
+    "@iconify-json/lucide": "catalog:",
+    "@lingui/cli": "catalog:",
+    "@stillwind/cli": "catalog:",
+    "@stillwind/integration": "catalog:",
+    "@stillwind/plugin-iconify": "catalog:",
+    "@sveltejs/adapter-cloudflare": "catalog:",
+    "@sveltejs/kit": "catalog:",
+    "@sveltejs/vite-plugin-svelte": "catalog:",
+    "@types/node": "catalog:",
+    "cf": "catalog:",
+    "fetchlet": "catalog:",
+    "stillwind": "catalog:",
+    "svelte": "catalog:",
+    "svelte-check": "catalog:",
+    "svelte2tsx": "catalog:",
+    "typescript": "catalog:",
+    "unplugin-lingui-macro": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

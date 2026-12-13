@@ -1,0 +1,281 @@
+<script lang="ts">
+  import type { MessageDescriptor } from "@lingui/core";
+  import { msg, t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { onMount } from "svelte";
+
+  import { playlistDropPosition, type PlaylistDropEdge } from "#lib/library/playlist-order.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import TagChips from "#lib/tags/TagChips.svelte";
+  import type { Track } from "#lib/types.ts";
+  import { virtualWindow } from "#lib/ui/virtual-list.ts";
+
+  import Artwork from "../ui/Artwork.svelte";
+  import TrackActions from "./TrackActions.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  let {
+    tracks,
+    compact = false,
+    playlistId,
+  }: {
+    tracks: Track[];
+    compact?: boolean;
+    playlistId?: string;
+  } = $props();
+
+  const time = (seconds: number) =>
+    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  const rowHeight = 68;
+  let list = $state<HTMLDivElement>();
+  let viewportHeight = $state(768);
+  let scrollTop = $state(0);
+  let draggedTrackId = $state<string | null>(null);
+  let dropTargetId = $state<string | null>(null);
+  let dropEdge = $state<PlaylistDropEdge | null>(null);
+  let reorderAnnouncement = $state<MessageDescriptor | null>(null);
+  const visibleWindow = $derived(
+    virtualWindow(tracks.length, scrollTop, viewportHeight, rowHeight),
+  );
+  const visible = $derived(
+    tracks.slice(visibleWindow.start, visibleWindow.end).map((track, offset) => ({
+      track,
+      index: visibleWindow.start + offset,
+    })),
+  );
+
+  onMount(() => {
+    const measure = () => {
+      if (!list) {
+        return;
+      }
+      const bounds = list.getBoundingClientRect();
+      scrollTop = Math.max(0, -bounds.top);
+      viewportHeight = globalThis.innerHeight;
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    globalThis.addEventListener("scroll", measure, { passive: true });
+    globalThis.addEventListener("resize", measure, { passive: true });
+    measure();
+    return () => {
+      observer.disconnect();
+      globalThis.removeEventListener("scroll", measure);
+      globalThis.removeEventListener("resize", measure);
+    };
+  });
+
+  function beginDrag(event: DragEvent, track: Track) {
+    if (!playlistId || !event.dataTransfer) {
+      return;
+    }
+    draggedTrackId = track.id;
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", track.id);
+  }
+
+  function updateDropTarget(event: DragEvent, targetId: string) {
+    if (!playlistId || !draggedTrackId || draggedTrackId === targetId) {
+      return;
+    }
+    event.preventDefault();
+    if (event.dataTransfer) {
+      event.dataTransfer.dropEffect = "move";
+    }
+    const bounds = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    dropTargetId = targetId;
+    dropEdge = event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
+  }
+
+  async function drop(event: DragEvent, target: Track) {
+    event.preventDefault();
+    if (!playlistId || !draggedTrackId || !dropEdge) {
+      finishDrag();
+      return;
+    }
+    const movedTrack = tracks.find((track) => track.id === draggedTrackId);
+    const position = playlistDropPosition(draggedTrackId, target.id, dropEdge);
+    finishDrag();
+    if (!position || !movedTrack) {
+      return;
+    }
+    try {
+      await app.reorderPlaylistTrack(playlistId, movedTrack.id, position);
+      reorderAnnouncement = msg`Moved ${movedTrack.title}`;
+    } catch {
+      reorderAnnouncement = msg`Could not reorder the playlist`;
+    }
+  }
+
+  function finishDrag() {
+    draggedTrackId = null;
+    dropTargetId = null;
+    dropEdge = null;
+  }
+
+  const trackRow = style.ref("track-row");
+</script>
+
+{#if playlistId}
+  <p id={`playlist-reorder-help-${playlistId}`} {...style("sr-only")}>
+    {$t`Drag tracks to reorder them. The action menu provides keyboard controls.`}
+  </p>
+  <div {...style("sr-only")} aria-live="polite">
+    {reorderAnnouncement ? $t(reorderAnnouncement) : ""}
+  </div>
+{/if}
+<div
+  bind:this={list}
+  {...style("relative overflow-visible")}
+  role="table"
+  aria-rowcount={tracks.length}
+>
+  <div
+    {...style("relative h-(--vv-total) min-h-px", {
+      "--vv-total": `${tracks.length * rowHeight}px`,
+    })}
+  >
+    {#each visible as item (item.track.id)}
+      {@const track = item.track}
+      {@const index = item.index}
+      <div
+        {...style(
+          trackRow,
+          "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
+          "hover:bg-hover has-[[data-action-popover]:popover-open]:z-40 data-[current=true]:text-accent-text data-[dragged=true]:opacity-40 data-[reorderable=true]:grid-cols-[1.6rem_2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+          "max-sm:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_1.8rem_2.8rem_minmax(0,1fr)_2.5rem]",
+          {
+            "or(before,after):":
+              "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
+            "data-[drop=before]:before:": "-top-px bg-accent",
+            "data-[drop=after]:after:": "-bottom-px bg-accent",
+            "--vv-item-offset": `${index * rowHeight}px`,
+          },
+        )}
+        role="row"
+        tabindex="-1"
+        aria-rowindex={index + 1}
+        data-current={app.current?.id === track.id}
+        data-dragged={draggedTrackId === track.id}
+        data-drop={dropTargetId === track.id ? dropEdge : undefined}
+        data-reorderable={Boolean(playlistId)}
+        ondragover={(event) => {
+          updateDropTarget(event, track.id);
+        }}
+        ondrop={(event) => {
+          void drop(event, track);
+        }}
+      >
+        {#if playlistId}
+          <button
+            {...style(
+              "grid h-8 w-6 flex-none place-items-center text-muted bg-transparent rounded-ui-sm touch-none",
+              "actionable:active:cursor-grabbing actionable:afvh:text-ink actionable:afvh:bg-hover",
+            )}
+            type="button"
+            draggable="true"
+            aria-label={$t`Drag ${track.title} to reorder`}
+            aria-describedby={`playlist-reorder-help-${playlistId}`}
+            ondragstart={(event) => {
+              beginDrag(event, track);
+            }}
+            ondragend={() => {
+              finishDrag();
+            }}
+          >
+            <span {...style("icon-lucide--grip-vertical")} aria-hidden="true"></span>
+          </button>
+        {/if}
+        <button
+          {...style("grid size-8 flex-none place-items-center text-muted bg-transparent")}
+          type="button"
+          aria-label={app.current?.id === track.id && app.playing
+            ? $t`Pause ${track.title}`
+            : $t`Play ${track.title}`}
+          onclick={() => {
+            void app.toggleTrack(track, tracks);
+          }}
+        >
+          <span
+            {...style("transition-opacity [grid-area:1/1]", {
+              [trackRow("or(focus-within,hover)")]: "opacity-0",
+            })}
+          >
+            {index + 1}
+          </span>
+          {#if app.current?.id === track.id && app.playing}
+            <span
+              {...style(
+                "inline-block opacity-0 transition-opacity [grid-area:1/1] icon-pause-solid",
+                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+              )}
+            ></span>
+          {:else}
+            <span
+              {...style(
+                "inline-block opacity-0 transition-opacity [grid-area:1/1] icon-play-solid",
+                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+              )}
+            ></span>
+          {/if}
+        </button>
+        <Artwork
+          id={track.albumId ?? track.id}
+          title={track.album}
+          accent={track.accent}
+          artwork={track.artwork}
+          size="row"
+        />
+        <div {...style("grid min-w-0 gap-0.5 text-left bg-transparent")}>
+          <button
+            {...style("line-clamp-2 p-0 text-left text-ink leading-tight font-bold bg-transparent")}
+            type="button"
+            onclick={() => {
+              void app.toggleTrack(track, tracks);
+            }}
+          >
+            {track.title}
+          </button>
+          <div {...style("flex min-w-0 items-center gap-2")}>
+            {#if track.primaryArtistId}
+              <a
+                {...style("truncate text-xs link-muted")}
+                href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
+              >
+                {track.artist}
+              </a>
+            {:else}
+              <span {...style("truncate text-muted text-xs")}>{track.artist}</span>
+            {/if}
+            <TagChips tags={track.tags ?? []} compact />
+          </div>
+        </div>
+        {#if track.albumId}
+          <a
+            {...style("line-clamp-2 text-xs leading-tight link-muted max-sm:hidden")}
+            href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+          >
+            {track.album}
+          </a>
+        {:else}
+          <span {...style("line-clamp-2 text-xs leading-tight link-muted max-sm:hidden")}>
+            {track.album}
+          </span>
+        {/if}
+        <span
+          {...style("flex-none text-muted text-xs whitespace-nowrap tabular-nums max-sm:hidden")}
+        >
+          {time(track.duration)}
+        </span>
+        <TrackActions
+          {track}
+          {playlistId}
+          playlistIndex={playlistId ? index : undefined}
+          playlistLength={playlistId ? tracks.length : undefined}
+        />
+      </div>
+    {/each}
+  </div>
+</div>

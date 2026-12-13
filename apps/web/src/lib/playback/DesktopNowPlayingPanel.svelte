@@ -1,0 +1,257 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { tick } from "svelte";
+
+  import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
+  import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
+  import Artwork from "#lib/ui/Artwork.svelte";
+
+  import { runPlaybackViewTransition } from "./playback-view-transition";
+  import PlaybackHistory from "./PlaybackHistory.svelte";
+  import PlaybackQueue from "./PlaybackQueue.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  const playback = app.playback;
+  const currentView = $derived(app.playbackPanelView === "now-playing");
+  const queueView = $derived(app.playbackPanelView === "queue");
+  let restoreFocus: HTMLElement | null = null;
+  let wasOpen = false;
+  let panel = $state<HTMLElement>();
+
+  function close() {
+    playback.transition({ type: "collapse" });
+  }
+
+  async function openFullPlayer(event: MouseEvent) {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    app.playbackReturnUrl = `${location.pathname}${location.search}${location.hash}`;
+    app.playbackViewTransitionTarget = "sidebar";
+    await tick();
+    await runPlaybackViewTransition(() => goto(client.href("/now-playing")));
+  }
+
+  $effect(() => {
+    const open = playback.mode === "desktop-panel";
+    if (open && !wasOpen) {
+      restoreFocus = document.activeElement as HTMLElement | null;
+    }
+    if (!open && wasOpen) {
+      restoreFocus?.focus();
+    }
+    wasOpen = open;
+  });
+
+  const sidebarPanel = style.ref("sidebar");
+</script>
+
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === "Escape" && playback.mode === "desktop-panel") close();
+  }}
+/>
+
+<button
+  {...style(
+    "fixed inset-0 z-55 hidden bg-black/55 backdrop-blur-xs playback-sidebar-scrim max-wide-shell:block",
+  )}
+  type="button"
+  data-open={playback.mode === "desktop-panel"}
+  onclick={close}
+  aria-label={$t`Close`}
+></button>
+<aside
+  bind:this={panel}
+  {...style(
+    sidebarPanel,
+    "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l playback-sidebar ambient-panel",
+    { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
+    style.forward({
+      style: playback.current
+        ? ambientPaletteStyle({
+            accent: playback.artwork
+              ? playback.current.accent
+              : placeholderArtworkAccent(playback.current.albumId ?? playback.current.id),
+            palette: playback.current.artwork?.palette,
+            seed: playback.current.albumId ?? playback.current.id,
+          })
+        : undefined,
+    }),
+  )}
+  inert={playback.mode !== "desktop-panel"}
+  aria-hidden={playback.mode !== "desktop-panel"}
+  aria-label={currentView && playback.current
+    ? $t`Now Playing overview`
+    : $t`Queue and playback history`}
+  data-open={playback.mode === "desktop-panel"}
+  data-has-player={Boolean(playback.current)}
+  data-ambient={currentView && Boolean(playback.current)}
+  data-view={app.playbackPanelView}
+>
+  <header
+    {...style(
+      "top-0 z-10 flex items-center justify-between gap-3 now-playing-panel-top now-playing-panel-inset",
+      {
+        [sidebarPanel("data-[ambient=false]")]: "sticky bg-surface",
+        [sidebarPanel("data-[view=now-playing]")]: "pb-3",
+      },
+    )}
+  >
+    <strong {...style("block truncate text-accent-text text-sm")}>
+      {currentView && playback.current ? $t`Playing now` : $t`Listening activity`}
+    </strong>
+    <button
+      {...style("button-icon button-size-lg")}
+      type="button"
+      onclick={close}
+      aria-label={$t`Close`}><span {...style("icon-lucide--x text-xl")}></span></button
+    >
+  </header>
+
+  {#if currentView && playback.current}
+    <div {...style("text-center select-text now-playing-panel-bottom now-playing-panel-inset")}>
+      <a
+        {...style(
+          "grid mx-auto w-full place-items-center rounded-xl transition-transform select-none motion-reduce:transition-none actionable:ah:scale-[1.01]",
+          { "playback-sidebar:": playbackArtworkTransition.for("artwork") },
+        )}
+        href={client.href("/now-playing")}
+        aria-label={$t`Open Now Playing`}
+        onclick={(event) => void openFullPlayer(event)}
+      >
+        <Artwork
+          id={playback.current.albumId ?? playback.current.id}
+          title={playback.current.album}
+          accent={playback.current.accent}
+          artwork={playback.artwork ?? undefined}
+          size="sidebar"
+        />
+      </a>
+      <a
+        {...style(
+          "line-clamp-2 mx-auto mt-5 max-w-[24ch] text-xl leading-snug font-bold text-balance link",
+        )}
+        href={client.href("/now-playing")}
+        onclick={(event) => void openFullPlayer(event)}
+      >
+        <span {...style({ "playback-sidebar:": playbackTransition.for("text-title") })}>
+          {playback.current.title}
+        </span>
+      </a>
+      {#if playback.current.primaryArtistId}
+        <a
+          {...style("block truncate mt-2 link-muted")}
+          href={client.href(`/artists/${encodeURIComponent(playback.current.primaryArtistId)}`)}
+        >
+          <span {...style({ "playback-sidebar:": playbackTransition.for("text-artist") })}>
+            {playback.current.artist}
+          </span>
+        </a>
+      {:else}
+        <span {...style("block truncate mt-2 text-muted")}>
+          <span {...style({ "playback-sidebar:": playbackTransition.for("text-artist") })}>
+            {playback.current.artist}
+          </span>
+        </span>
+      {/if}
+      {#if playback.current.albumId}
+        <a
+          {...style("block truncate mt-1 text-sm link-muted")}
+          href={client.href(`/albums/${encodeURIComponent(playback.current.albumId)}`)}
+        >
+          <span {...style({ "playback-sidebar:": playbackTransition.for("text-album") })}>
+            {playback.current.album}
+          </span>
+        </a>
+      {:else}
+        <span {...style("block truncate mt-1 text-muted text-sm")}>
+          <span {...style({ "playback-sidebar:": playbackTransition.for("text-album") })}>
+            {playback.current.album}
+          </span>
+        </span>
+      {/if}
+
+      {#if playback.lyrics}
+        <section {...style("mt-6 pt-5 text-left border-line border-t")}>
+          <h2 {...style("font-semibold")}>{$t`Lyrics`}</h2>
+          <p {...style("line-clamp-6 mt-3 text-muted leading-6 whitespace-pre-wrap")}>
+            {playback.lyrics}
+          </p>
+        </section>
+      {/if}
+
+      {#if playback.credits.length}
+        <section {...style("mt-5 pt-5 text-left border-line border-t")}>
+          <h2 {...style("font-semibold")}>{$t`Credits`}</h2>
+          <div {...style("grid mt-3 gap-2 text-sm")}>
+            {#each playback.credits.slice(0, 3) as credit}
+              <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
+                <span {...style("truncate")}>{credit.artistName}</span>
+                <span {...style("text-muted")}>{credit.role}</span>
+              </p>
+            {/each}
+          </div>
+        </section>
+      {/if}
+
+      <a
+        {...style(
+          "inline-flex mx-auto mt-6 min-h-11 px-4 items-center justify-center gap-2 text-sm font-semibold rounded-full select-none link-muted",
+        )}
+        href={client.href("/now-playing")}
+        onclick={(event) => void openFullPlayer(event)}
+      >
+        <span {...style("icon-lucide--maximize-2")}></span>{$t`Open full player`}
+      </a>
+    </div>
+  {:else}
+    <div>
+      <div
+        {...style(
+          "sticky top-[calc(4rem+var(--safe-area-top))] z-10 grid mb-5 grid-cols-2 bg-surface border-line border-b now-playing-panel-inset",
+        )}
+        role="tablist"
+        aria-label={$t`Listening activity`}
+      >
+        <button
+          {...style(
+            "min-h-11 px-3 text-muted text-sm font-semibold border-transparent border-b-2 aria-selected:text-ink aria-selected:border-accent",
+          )}
+          type="button"
+          role="tab"
+          aria-selected={queueView}
+          onclick={() => (app.playbackPanelView = "queue")}
+        >
+          {$t`Queue`}
+        </button>
+        <button
+          {...style(
+            "min-h-11 px-3 text-muted text-sm font-semibold border-transparent border-b-2 aria-selected:text-ink aria-selected:border-accent",
+          )}
+          type="button"
+          role="tab"
+          aria-selected={!queueView}
+          onclick={() => (app.playbackPanelView = "history")}
+        >
+          {$t`Playback history`}
+        </button>
+      </div>
+
+      <div {...style("now-playing-panel-bottom")}>
+        {#if queueView}
+          <PlaybackQueue mode="sidebar" scrollRoot={panel} />
+        {:else}
+          <PlaybackHistory scrollRoot={panel} />
+        {/if}
+      </div>
+    </div>
+  {/if}
+</aside>

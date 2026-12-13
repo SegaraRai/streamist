@@ -1,0 +1,41 @@
+name: Compute component fingerprints
+description: Generate deterministic component content hashes
+
+outputs:
+  web_hash:
+    value: ${{ steps.fingerprints.outputs.web_hash }}
+  api_hash:
+    value: ${{ steps.fingerprints.outputs.api_hash }}
+  transcoder_hash:
+    value: ${{ steps.fingerprints.outputs.transcoder_hash }}
+  native_release_hash:
+    value: ${{ steps.fingerprints.outputs.native_release_hash }}
+  native_frontend_hash:
+    value: ${{ steps.fingerprints.outputs.native_frontend_verification_hash }}
+  native_windows_hash:
+    value: ${{ steps.fingerprints.outputs.native_windows_verification_hash }}
+  native_android_hash:
+    value: ${{ steps.fingerprints.outputs.native_android_verification_hash }}
+  native_windows_release_hash:
+    value: ${{ steps.fingerprints.outputs.native_windows_hash }}
+  native_android_release_hash:
+    value: ${{ steps.fingerprints.outputs.native_android_hash }}
+  infrastructure_hash:
+    value: ${{ steps.fingerprints.outputs.infrastructure_hash }}
+  tooling_hash:
+    value: ${{ steps.fingerprints.outputs.tooling_hash }}
+  server_verification_hash:
+    value: ${{ steps.fingerprints.outputs.server_verification_hash }}
+  transcoder_verification_hash:
+    value: ${{ steps.fingerprints.outputs.transcoder_verification_hash }}
+
+runs:
+  using: composite
+  steps:
+    - id: fingerprints
+      shell: bash
+      run: |
+        set -euo pipefail
+        node tools/ci/src/fingerprints.ts \
+          --github-output "$GITHUB_OUTPUT" \
+          --github-env "$GITHUB_ENV"

@@ -1,0 +1,23 @@
+{
+  "name": "@streamist/client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./playback": "./src/playback.ts",
+    "./playback-presentation": "./src/playback-presentation.ts",
+    "./api-transport": "./src/api-transport.ts",
+    "./media": "./src/media.ts",
+    "./offline": "./src/offline.ts"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

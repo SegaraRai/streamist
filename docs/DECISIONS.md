@@ -1,0 +1,71 @@
+# Decisions
+
+Choices whose reasons are not visible in the code. Revisit one when its stated condition
+changes, not because an alternative became popular.
+
+## Media
+
+- **No media subprocesses.** The transcoder links every codec statically (vendored with
+  checksums under `crates/media-sys/vendor`) and runs no FFmpeg, libvips, or other child
+  process. Uploads are untrusted: the pipeline checks dimensions before decoding, caps images at
+  32,768 px per side, 100 megapixels, and 512 MiB of decoder memory, builds libheif without
+  plugin loading, and fails corrupt input instead of producing partial output.
+- **Opus only, at 96 and 192 kbps VBR.** 96 kbps is the conservative data-saver point
+  (RFC 6716 puts full-band stereo music at 64–128 kbps). 192 kbps adds headroom for difficult
+  material at almost no encoding cost; 256 kbps was rejected because it is 57% larger than 160
+  while 192 is already above that range.
+  AAC remains an accepted input but is never generated: every supported browser plays WebM Opus.
+- **Deterministic WebM.** The muxer writes no source metadata, timestamps, or random UIDs, and
+  uses DiscardPadding so players output exactly the source samples. Identical inputs produce
+  identical bytes.
+- **Images are resampled in linear light** (Lanczos3, 16-bit, premultiplied alpha). Averaging
+  gamma-encoded values darkens thin bright lines such as white text on dark covers. Output is
+  8-bit sRGB AVIF; HDR is converted to SDR because artwork is consumed by browsers.
+- **Artwork palettes** are 12 OKLab clusters with pixel centroids, stored with a versioned
+  algorithm name (`oklab-kmeans-v1`) so that changing the algorithm never makes results
+  ambiguous. Every image has a palette; a fully transparent one gets a single neutral swatch.
+- **Local transcoding never falls back to the cloud.** A source committed with
+  `transcode: "local"` is claimed and encoded by the importing machine with the same binary and
+  the same result checks. It exists so large imports can avoid Containers entirely.
+- **Container shape.** One vCPU, 3 GiB, and 6 GB disk is the smallest shape Cloudflare will
+  schedule for the worst inputs (a 100-megapixel image uses about 1.5 GiB; a 2 GiB WAV needs
+  about 2.6 GB of disk). Audio is limited to four hours per job so it fits the 900-second
+  timeout; longer sources belong to local transcoding.
+
+## Caching
+
+- **Snapshot keys are immutable.** KV keys contain the library revision (and, for signed
+  snapshots, a four-hour window), so KV's eventual consistency can never serve revision N−1 for
+  N and nothing needs invalidation. The Durable Object's memory is only a hot cache because
+  hibernation discards it.
+- **Signed URL lifetimes overlap.** R2 URLs live six hours and signed snapshots are reused for
+  four, so any URL handed out has at least two hours left.
+- **Media bytes are never stored in KV.** Audio is served by a cacheable redirect to a
+  presigned R2 URL so range requests bypass the Worker; Cache Storage is the only offline media
+  cache.
+
+## Library model
+
+- **Playlist order uses private Fraci keys** stored as SQLite BLOBs, so a move writes one row.
+  Snapshots expose ordered ID arrays and sync events expose anchors, so clients never depend on
+  the key encoding.
+- **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
+  carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
+  set; add one only if cross-owner sharing becomes a requirement.
+- **Tags are entities, separate from file genres.** A track's effective tags are its own plus its
+  album's. An exclusion wins over an inclusion so that "exclude R18" hides a track that
+  "include vocals" also matches.
+
+## Native apps and authentication
+
+- **A small fixed-profile OAuth server instead of Better Auth.** Streamist has a few fixed
+  first-party public clients and one narrow scope. Revisit if third-party clients, OIDC
+  federation, or delegated scope administration become requirements.
+- **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
+  OS stores are a stronger boundary than a second vault with its own key bootstrap.
+- **Dexie for all UI state, including native.** The cache is reconstructable and shared with the
+  Web. Revisit if Android Auto or another native browsable library is required.
+- **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
+  a cross-platform audio wrapper that would hide the APIs OS integration needs.
+- **No automatic updater** until Windows builds have an Authenticode identity and Android
+  sideloaded updates have an install and rollback flow.
