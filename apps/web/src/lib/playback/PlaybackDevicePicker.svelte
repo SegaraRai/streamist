@@ -6,7 +6,13 @@
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import Slider from "#lib/ui/Slider.svelte";
 
-  let { id = "playback-devices" }: { id?: string } = $props();
+  let {
+    id = "playback-devices",
+    placement = "below",
+  }: {
+    id?: string;
+    placement?: "below" | "above";
+  } = $props();
 
   const app = useApp();
 
@@ -16,7 +22,7 @@
   const remote = $derived(app.playbackTarget !== "local");
 </script>
 
-<ActionMenu {id} label={$t`Devices`} triggerStyle={style(remote && "text-accent-text")}>
+<ActionMenu {id} {placement} label={$t`Devices`} triggerStyle={style(remote && "text-accent-text")}>
   {#snippet trigger()}
     <span {...style(remote ? "icon-lucide--speaker" : "icon-lucide--monitor-speaker", "text-xl")}
     ></span>

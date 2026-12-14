@@ -8,6 +8,7 @@
     id,
     label,
     bordered = false,
+    placement = "below",
     triggerStyle,
     trigger,
     children,
@@ -15,6 +16,8 @@
     id: string;
     label: string;
     bordered?: boolean;
+    /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
+    placement?: "below" | "above";
     triggerStyle?: StyleProps;
     trigger: Snippet;
     children: Snippet;
@@ -48,7 +51,10 @@
     {...style(
       menuButton.positionAnchor(),
       "fixed inset-auto z-30 grid overflow-y-auto my-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
-      "[position-area:block-end_span-inline-end] [position-try-fallbacks:flip-block,flip-inline] not-[:popover-open]:hidden backdrop:bg-transparent",
+      "[position-try-fallbacks:flip-block,flip-inline] not-[:popover-open]:hidden backdrop:bg-transparent",
+      placement === "above"
+        ? "[position-area:block-start_span-inline-start]"
+        : "[position-area:block-end_span-inline-end]",
     )}
     {id}
     data-action-popover

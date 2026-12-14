@@ -217,7 +217,7 @@ msgstr "All items"
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:131
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:150
 msgid "App authorization"
 msgstr "App authorization"
 
@@ -257,11 +257,11 @@ msgstr "Artwork"
 msgid "Artwork attached"
 msgstr "Artwork attached"
 
-#: src/lib/state.svelte.ts:1185
+#: src/lib/state.svelte.ts:1188
 msgid "Artwork processing failed"
 msgstr "Artwork processing failed"
 
-#: src/lib/state.svelte.ts:1196
+#: src/lib/state.svelte.ts:1199
 msgid "Artwork processing is still pending; retry attachment later"
 msgstr "Artwork processing is still pending; retry attachment later"
 
@@ -273,25 +273,25 @@ msgstr "Artwork upload failed"
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:65
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:88
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:115
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:84
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:107
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:134
 msgid "Authorization could not be completed."
 msgstr "Authorization could not be completed."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:61
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:80
 msgid "Authorization request expired."
 msgstr "Authorization request expired."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:71
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:90
 msgid "Authorization request is missing."
 msgstr "Authorization request is missing."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:208
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:230
 msgid "Authorization unavailable"
 msgstr "Authorization unavailable"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:121
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:140
 msgid "Authorize"
 msgstr "Authorize"
 
@@ -337,7 +337,7 @@ msgstr "Cached on device"
 #: src/lib/ui/DestructiveConfirmDialog.svelte:56
 #: src/routes/(app)/playlists/[id]/+page.svelte:126
 #: src/routes/(app)/playlists/+page.svelte:63
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:215
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -383,7 +383,7 @@ msgstr "Choose an artist"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "Choose an artist for every contributor and credit a primary artist"
 
-#: src/lib/state.svelte.ts:1170
+#: src/lib/state.svelte.ts:1173
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
@@ -403,7 +403,7 @@ msgstr "Choose how Streamist looks on this device."
 msgid "Choose the default stream for playback on this device."
 msgstr "Choose the default stream for playback on this device."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:141
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:160
 msgid "Choose what this app may do. You can sign it out from Settings at any time."
 msgstr "Choose what this app may do. You can sign it out from Settings at any time."
 
@@ -473,12 +473,12 @@ msgid "Conductor"
 msgstr "Conductor"
 
 #: src/platform/native/LoginPage.svelte:113
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:203
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:225
 msgid "Connect"
 msgstr "Connect"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:135
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:154
 msgid "Connect <0>{0}</0>?"
 msgstr "Connect <0>{0}</0>?"
 
@@ -490,12 +490,12 @@ msgstr "Connect Streamist"
 msgid "Connected"
 msgstr "Connected"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:107
+#: src/lib/playback/PlaybackDevicePicker.svelte:113
 msgid "Connecting to your other devices…"
 msgstr "Connecting to your other devices…"
 
 #: src/routes/(app)/settings/+page.svelte:107
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:203
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:225
 msgid "Connecting…"
 msgstr "Connecting…"
 
@@ -689,7 +689,7 @@ msgstr "Details"
 msgid "Device name"
 msgstr "Device name"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:19
+#: src/lib/playback/PlaybackDevicePicker.svelte:25
 msgid "Devices"
 msgstr "Devices"
 
@@ -984,7 +984,7 @@ msgstr "Listening activity"
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:224
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:246
 msgid "Loading authorization request…"
 msgstr "Loading authorization request…"
 
@@ -1027,8 +1027,8 @@ msgid "Main navigation"
 msgstr "Main navigation"
 
 #: src/routes/(app)/settings/+page.svelte:245
-msgid "Manage access, playback sessions, offline storage, and library health."
-msgstr "Manage access, playback sessions, offline storage, and library health."
+msgid "Manage access, this device, offline storage, and library health."
+msgstr "Manage access, this device, offline storage, and library health."
 
 #: src/lib/library/CollectionActions.svelte:232
 #: src/routes/(app)/playlists/[id]/+page.svelte:78
@@ -1057,7 +1057,7 @@ msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:103
-#: src/lib/state.svelte.ts:1167
+#: src/lib/state.svelte.ts:1170
 #: src/routes/(app)/upload/+page.svelte:464
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
@@ -1187,7 +1187,7 @@ msgstr "No tracks are affected."
 msgid "Not carried over"
 msgstr "Not carried over"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:108
+#: src/lib/playback/PlaybackDevicePicker.svelte:114
 msgid "Not connected to your other devices."
 msgstr "Not connected to your other devices."
 
@@ -1263,7 +1263,7 @@ msgstr "Open navigation"
 msgid "Open Now Playing"
 msgstr "Open Now Playing"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:112
+#: src/lib/playback/PlaybackDevicePicker.svelte:118
 msgid "Open Streamist on another device to play there or control it from here."
 msgstr "Open Streamist on another device to play there or control it from here."
 
@@ -1397,7 +1397,7 @@ msgstr "Play all"
 msgid "Play next"
 msgstr "Play next"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:26
+#: src/lib/playback/PlaybackDevicePicker.svelte:32
 msgid "Play on"
 msgstr "Play on"
 
@@ -1423,11 +1423,11 @@ msgstr "Playback position"
 msgid "Playback quality"
 msgstr "Playback quality"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:85
+#: src/lib/playback/PlaybackDevicePicker.svelte:91
 msgid "Playing"
 msgstr "Playing"
 
-#: src/lib/playback/PlaybackDevicePicker.svelte:49
+#: src/lib/playback/PlaybackDevicePicker.svelte:55
 #: src/lib/playback/PlaybackRemoteNotice.svelte:14
 msgid "Playing in another tab on this device"
 msgstr "Playing in another tab on this device"
@@ -1501,7 +1501,7 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/lib/state.svelte.ts:1192
+#: src/lib/state.svelte.ts:1195
 msgid "Processed artwork was not attached"
 msgstr "Processed artwork was not attached"
 
@@ -1734,7 +1734,7 @@ msgstr "Return to artists"
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:220
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:242
 msgid "Return to Streamist"
 msgstr "Return to Streamist"
 
@@ -1960,7 +1960,7 @@ msgid "Switch profile"
 msgstr "Switch profile"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:459
+#: src/lib/state.svelte.ts:462
 #: src/routes/(app)/upload/+page.svelte:374
 msgid "Sync failed"
 msgstr "Sync failed"
@@ -2086,16 +2086,16 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:142
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:161
 msgid "This app can read, play, and edit your library and upload files."
 msgstr "This app can read, play, and edit your library and upload files."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:63
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:82
 msgid "This authorization request has already been completed."
 msgstr "This authorization request has already been completed."
 
 #: src/lib/playback/PlaybackContextSections.svelte:17
-#: src/lib/playback/PlaybackDevicePicker.svelte:45
+#: src/lib/playback/PlaybackDevicePicker.svelte:51
 #: src/routes/(app)/settings/+page.svelte:324
 #: src/routes/(app)/settings/+page.svelte:643
 msgid "This device"
@@ -2201,8 +2201,8 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/state.svelte.ts:353
-#: src/lib/state.svelte.ts:376
+#: src/lib/state.svelte.ts:356
+#: src/lib/state.svelte.ts:379
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "Unable to load library"
@@ -2296,7 +2296,7 @@ msgid "Volume"
 msgstr "Volume"
 
 #. placeholder {0}: device.name
-#: src/lib/playback/PlaybackDevicePicker.svelte:93
+#: src/lib/playback/PlaybackDevicePicker.svelte:99
 msgid "Volume of {0}"
 msgstr "Volume of {0}"
 
@@ -2383,7 +2383,7 @@ msgstr "Your other devices list this one by this name, and can play on it or con
 
 #: src/lib/i18n.ts:77
 #: src/lib/i18n.ts:106
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:59
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:78
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 

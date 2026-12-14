@@ -263,6 +263,9 @@ export class AppState {
     this.libraryStatus = "loading";
     this.playerRestoreStatus = "restoring";
     this.quality = storedPlaybackQuality();
+    this.playbackDeviceName =
+      localStorage.getItem(this.client.key(DEVICE_NAME_KEY)) ??
+      defaultPlaybackDeviceName(playbackDeviceKind(platform, navigator.userAgent), navigator.userAgent);
     this.online = navigator.onLine;
     this.#audio = await createPlaybackBackend(this.client.scope);
     await this.#audio.setVolume(this.#localVolume);
@@ -1562,9 +1565,6 @@ export class AppState {
     }
     this.#playbackDeviceId = storedDeviceId(this.client, this.user.id) as DeviceId;
     const kind = playbackDeviceKind(platform, navigator.userAgent);
-    this.playbackDeviceName =
-      localStorage.getItem(this.client.key(DEVICE_NAME_KEY)) ??
-      defaultPlaybackDeviceName(kind, navigator.userAgent);
     const connect = new PlaybackConnect(this.client, {
       device: () => ({
         deviceId: this.#playbackDeviceId as DeviceId,

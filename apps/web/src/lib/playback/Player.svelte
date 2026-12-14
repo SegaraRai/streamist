@@ -303,7 +303,7 @@
         playbackFooterTransition.for("extra"),
       )}
     >
-      <PlaybackDevicePicker />
+      <PlaybackDevicePicker placement="above" />
       <button
         {...style("button-icon aria-expanded:text-accent-text")}
         type="button"

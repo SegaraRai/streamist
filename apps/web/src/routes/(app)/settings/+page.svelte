@@ -242,7 +242,7 @@
   <PageIntro
     title={$t`Settings`}
     eyebrow={$t`Your account`}
-    description={$t`Manage access, playback sessions, offline storage, and library health.`}
+    description={$t`Manage access, this device, offline storage, and library health.`}
   />
   {#if message}
     <p {...style("text-danger")} aria-live="polite">{$t(message)}</p>
@@ -346,7 +346,7 @@
         </label>
         <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
           <input
-            {...style("settings-preference-control")}
+            {...style("min-h-10 w-56 min-w-0 px-3 py-2 bg-raised rounded-ui-sm border border-line max-sm:w-auto max-sm:flex-1")}
             id="playback-device-name"
             maxlength="80"
             required

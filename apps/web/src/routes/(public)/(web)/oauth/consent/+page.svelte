@@ -50,6 +50,25 @@
   let details = $state<RequestDetails | null>(null);
   let error = $state<MessageDescriptor | null>(null);
   let chosen = $state<string[]>([]);
+
+  /** Changing data needs reading it: a `:write` scope keeps its `:read` scope checked. */
+  function choose(scope: string, checked: boolean) {
+    const next = new Set(chosen);
+    const [area, access] = scope.split(":");
+    if (checked) {
+      next.add(scope);
+      if (access === "write") {
+        next.add(`${area}:read`);
+      }
+    } else {
+      next.delete(scope);
+      if (access === "read") {
+        next.delete(`${area}:write`);
+      }
+    }
+    chosen = details?.scopes.filter((candidate) => next.has(candidate)) ?? [];
+  }
+
   let pending = $state(false);
   const requestToken = $derived(page.url.searchParams.get("request"));
 
@@ -157,7 +176,10 @@
                   type="checkbox"
                   value={scope}
                   disabled={pending}
-                  bind:group={chosen}
+                  checked={chosen.includes(scope)}
+                  onchange={(event) => {
+                    choose(scope, event.currentTarget.checked);
+                  }}
                 />
               {:else}
                 <span {...style("icon-lucide--check mt-1 text-accent-text")}></span>
