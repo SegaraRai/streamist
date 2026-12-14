@@ -33,6 +33,11 @@ export function apiWorker() {
   const deployed = site.hostname !== undefined;
   const origin = deployed ? `https://${site.hostname}` : "http://localhost:5173";
   const transcoderImage = process.env.STREAMIST_TRANSCODER_IMAGE?.trim();
+  // A declared secret must be supplied on the first deploy, so this optional one is declared only
+  // when the deployment provides it. Once set, it stays on the Worker.
+  const migrationImport = process.env.STREAMIST_MIGRATION_IMPORT_TOKEN?.trim()
+    ? { MIGRATION_IMPORT_TOKEN: bindings.secret() }
+    : {};
 
   const transcoder = defineContainer({
     name: names.transcoder,
@@ -128,11 +133,11 @@ export function apiWorker() {
         ANDROID_CERT_SHA256: bindings.text(site.androidCertSha256),
         ANDROID_PACKAGE_NAME: bindings.text(site.androidPackage),
         R2_BUCKET_NAME: bindings.text(names.media),
-        BOOTSTRAP_TOKEN: bindings.secret(),
-        MIGRATION_IMPORT_TOKEN: bindings.secret(),
         R2_ACCOUNT_ID: bindings.secret(),
         R2_ACCESS_KEY_ID: bindings.secret(),
         R2_SECRET_ACCESS_KEY: bindings.secret(),
+        BOOTSTRAP_TOKEN: bindings.secret(),
+        ...migrationImport,
       },
     }),
   };
