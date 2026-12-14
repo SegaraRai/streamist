@@ -95,7 +95,8 @@ instance is a manual operation.
 
 The transcoder image is pulled from Docker Hub (`segarai/streamist-transcoder`), tagged with the
 content hash of its sources. If a fork changes the transcoder, no image matches and the
-deployment builds it from the Dockerfile, which needs Docker.
+deployment builds it from the Dockerfile, which needs Docker and the codec sources
+(`git submodule update --init --depth 1`).
 
 ## With GitHub Actions
 

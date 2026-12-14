@@ -1,0 +1,24 @@
+[submodule "crates/media-sys/vendor/opus"]
+	path = crates/media-sys/vendor/opus
+	url = https://github.com/xiph/opus.git
+	shallow = true
+[submodule "crates/media-sys/vendor/soxr"]
+	path = crates/media-sys/vendor/soxr
+	url = https://git.code.sf.net/p/soxr/code
+	shallow = true
+[submodule "crates/media-sys/vendor/wavpack"]
+	path = crates/media-sys/vendor/wavpack
+	url = https://github.com/dbry/WavPack.git
+	shallow = true
+[submodule "crates/media-sys/vendor/aom"]
+	path = crates/media-sys/vendor/aom
+	url = https://aomedia.googlesource.com/aom
+	shallow = true
+[submodule "crates/media-sys/vendor/libde265"]
+	path = crates/media-sys/vendor/libde265
+	url = https://github.com/strukturag/libde265.git
+	shallow = true
+[submodule "crates/media-sys/vendor/libheif"]
+	path = crates/media-sys/vendor/libheif
+	url = https://github.com/strukturag/libheif.git
+	shallow = true

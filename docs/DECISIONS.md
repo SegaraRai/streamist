@@ -5,8 +5,8 @@ changes, not because an alternative became popular.
 
 ## Media
 
-- **No media subprocesses.** The transcoder links every codec statically (vendored with
-  checksums under `crates/media-sys/vendor`) and runs no FFmpeg, libvips, or other child
+- **No media subprocesses.** The transcoder links every codec statically (Git submodules pinned
+  to release tags under `crates/media-sys/vendor`) and runs no FFmpeg, libvips, or other child
   process. Uploads are untrusted: the pipeline checks dimensions before decoding, caps images at
   32,768 px per side, 100 megapixels, and 512 MiB of decoder memory, builds libheif without
   plugin loading, and fails corrupt input instead of producing partial output.

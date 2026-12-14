@@ -31,6 +31,9 @@ jobs:
     environment: docker-release
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The C codec sources are Git submodules (crates/media-sys/vendor).
+          submodules: true
       - id: hashes
         uses: $/.github/actions/component-fingerprints
       - id: published
@@ -93,6 +96,9 @@ jobs:
       STREAMIST_R2_SECRET_ACCESS_KEY: ${{ secrets.STREAMIST_R2_SECRET_ACCESS_KEY }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The C codec sources are Git submodules (crates/media-sys/vendor).
+          submodules: true
       - uses: voidzero-dev/setup-vp@v1.22.1
         with:
           cache: true

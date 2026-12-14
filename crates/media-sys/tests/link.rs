@@ -33,7 +33,7 @@ fn links_wavpack() {
 fn links_heif_with_aom_and_de265() {
     use streamist_media_sys::heif::*;
     let version = unsafe { CStr::from_ptr(heif_get_version()) };
-    assert_eq!(version.to_str().unwrap(), "1.23.1");
+    assert_eq!(version.to_str().unwrap(), "1.23.7");
     unsafe { heif_init(std::ptr::null_mut()) };
     let ctx = unsafe { heif_context_alloc() };
     let mut encoder = std::ptr::null_mut();

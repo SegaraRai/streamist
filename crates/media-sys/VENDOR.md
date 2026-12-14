@@ -1,17 +1,22 @@
 # Vendored C libraries
 
-`build.rs` compiles these release sources with CMake and links them statically. To update one,
-replace its directory with the new release, record the version and the SHA-256 of the archive
-here, and run `cargo test --workspace`.
+Each library under `vendor/` is a shallow Git submodule pinned to an upstream release tag.
+`build.rs` compiles them with CMake (WavPack with `cc`) and links them statically. Fetch them with
+`git submodule update --init --depth 1`.
 
-| Directory   | Library  | Version | Archive SHA-256                                                    |
-| ----------- | -------- | ------- | ------------------------------------------------------------------ |
-| `opus/`     | libopus  | 1.6.1   | `6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1` |
-| `soxr/`     | libsoxr  | 0.1.3   | -                                                                  |
-| `wavpack/`  | WavPack  | 5.9.0   | `b5291bc4e6d69ebbd3da3800c5bf4a70f19bb92679b23e09b3b612c1e648d1ff` |
-| `aom/`      | libaom   | 3.12.1  | `9e9775180dec7dfd61a79e00bda3809d43891aee6b2e331ff7f26986207ea22e` |
-| `libde265/` | libde265 | 1.0.16  | `b92beb6b53c346db9a8fae968d686ab706240099cdd5aff87777362d668b0de7` |
-| `libheif/`  | libheif  | 1.23.1  | `0de0327f60fcd47de90d5654c6fe152232738d60d84fe084ec3e0f35e03b166a` |
+| Directory   | Library  | Tag       | Upstream                                 |
+| ----------- | -------- | --------- | ---------------------------------------- |
+| `opus/`     | libopus  | `v1.6.1`  | <https://github.com/xiph/opus>           |
+| `soxr/`     | libsoxr  | `0.1.3`   | <https://sourceforge.net/projects/soxr/> |
+| `wavpack/`  | WavPack  | `5.9.0`   | <https://github.com/dbry/WavPack>        |
+| `aom/`      | libaom   | `v3.15.3` | <https://aomedia.googlesource.com/aom>   |
+| `libde265/` | libde265 | `v1.1.3`  | <https://github.com/strukturag/libde265> |
+| `libheif/`  | libheif  | `v1.23.7` | <https://github.com/strukturag/libheif>  |
+
+To update one, check out the new release tag in its submodule
+(`git -C vendor/aom fetch --depth 1 origin tag v3.16.0 && git -C vendor/aom checkout v3.16.0`),
+update the table, and run `cargo test --workspace`. Keep them on current releases: they decode
+untrusted uploads.
 
 libaom uses NASM for its SIMD paths when it is on `PATH` and falls back to portable C otherwise.
 libheif is built without plugin loading and with only the libde265 and libaom codecs.

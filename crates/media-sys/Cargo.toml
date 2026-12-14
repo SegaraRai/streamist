@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 publish.workspace = true
-description = "Statically linked libopus, libsoxr and libwavpack built from vendored, checksum-pinned sources"
+description = "Statically linked codec libraries built from release-pinned Git submodules"
 links = "streamist_media"
 # libopus and libwavpack are BSD-3-Clause; libsoxr is LGPL-2.1-or-later and is linked unmodified.
 license = "BSD-3-Clause AND LGPL-2.1-or-later"

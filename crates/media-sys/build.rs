@@ -1,5 +1,4 @@
-//! Builds the vendored codec libraries. Sources are the release tarballs pinned in
-//! `vendor/README.md`, trimmed of tests, docs and the optional DNN model data.
+//! Builds the vendored codec libraries: Git submodules pinned to release tags (see VENDOR.md).
 
 fn main() {
     println!("cargo:rerun-if-changed=vendor");
@@ -27,8 +26,8 @@ fn main() {
         .define("CMAKE_POLICY_VERSION_MINIMUM", "3.5")
         .profile("Release")
         .build();
-    // libwavpack's own CMake build needs MASM and CPack; only the decoder sources are vendored,
-    // so compile them directly with the portable C paths.
+    // libwavpack's own CMake build needs MASM and CPack, so compile its library sources directly
+    // with the portable C paths.
     let mut wavpack = cc::Build::new();
     wavpack
         .include("vendor/wavpack/include")

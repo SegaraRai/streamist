@@ -183,6 +183,30 @@ async function listFiles(root: string, directory = root): Promise<string[]> {
   return files;
 }
 
+/**
+ * Commits of the Git submodules (the vendored C libraries), by path. A submodule is fingerprinted
+ * by its pinned commit, not by the files of its checkout.
+ */
+const submoduleCommits = new Map<string, string>();
+
+async function listSubmodules(root: string): Promise<string[]> {
+  const { stdout } = await execFileAsync("git", ["ls-files", "-z", "--stage"], {
+    cwd: root,
+    encoding: "buffer",
+    maxBuffer: 16 * 1024 * 1024,
+  });
+  const paths: string[] = [];
+  for (const entry of stdout.toString("utf8").split("\0")) {
+    const match = /^160000 ([0-9a-f]+) \d+\t(.+)$/u.exec(entry);
+    if (match?.[1] && match[2]) {
+      const path = normalizePath(match[2]);
+      submoduleCommits.set(path, match[1]);
+      paths.push(path);
+    }
+  }
+  return paths;
+}
+
 async function listSourceFiles(root: string): Promise<string[]> {
   try {
     const { stdout: topLevelOutput } = await execFileAsync(
@@ -202,7 +226,13 @@ async function listSourceFiles(root: string): Promise<string[]> {
     const included = new Set(
       stdout.toString("utf8").split("\0").filter(Boolean).map(normalizePath),
     );
-    return (await listFiles(root)).filter((path) => included.has(path));
+    const submodules = await listSubmodules(root);
+    const insideSubmodule = (path: string) =>
+      submodules.some((submodule) => path.startsWith(`${submodule}/`));
+    return [
+      ...(await listFiles(root)).filter((path) => included.has(path) && !insideSubmodule(path)),
+      ...submodules,
+    ].toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0));
   } catch {
     return listFiles(root);
   }
@@ -223,7 +253,10 @@ function digestParts(parts: readonly (readonly [string, string | Buffer])[]): st
 
 async function fingerprintFiles(root: string, files: readonly string[]): Promise<string> {
   const parts = await Promise.all(
-    files.map(async (path) => [path, await readFile(resolve(root, path))] as const),
+    files.map(async (path) => {
+      const commit = submoduleCommits.get(path);
+      return [path, commit ? `submodule ${commit}` : await readFile(resolve(root, path))] as const;
+    }),
   );
   return digestParts(parts);
 }

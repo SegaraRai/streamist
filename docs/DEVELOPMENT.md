@@ -1,7 +1,9 @@
 # Development
 
 Requires Node.js (the version in `package.json`), Rust (`rust-toolchain.toml`), Vite+ (`vp`), and
-Docker for the transcoder Container. Package scripts, ESLint, and Prettier are intentionally not used.
+Docker for the transcoder Container. The C codec sources are Git submodules: clone with
+`--recurse-submodules --shallow-submodules`, or run `git submodule update --init --depth 1`.
+Package scripts, ESLint, and Prettier are intentionally not used.
 
 ```powershell
 vp install

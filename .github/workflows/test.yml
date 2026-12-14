@@ -70,6 +70,9 @@ jobs:
       HASH: ${{ needs.fingerprints.outputs.transcoder }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The C codec sources are Git submodules (crates/media-sys/vendor).
+          submodules: true
       - id: verified
         uses: actions/cache/restore@v6.1.0
         with:
@@ -113,6 +116,9 @@ jobs:
       HASH: ${{ needs.fingerprints.outputs.transcoder }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The C codec sources are Git submodules (crates/media-sys/vendor).
+          submodules: true
       - id: verified
         uses: actions/cache/restore@v6.1.0
         with:
@@ -187,6 +193,9 @@ jobs:
       HASH: ${{ needs.fingerprints.outputs.native_windows }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The C codec sources are Git submodules (crates/media-sys/vendor).
+          submodules: true
       - id: verified
         uses: actions/cache/restore@v6.1.0
         with:
@@ -235,6 +244,9 @@ jobs:
       HASH: ${{ needs.fingerprints.outputs.native_android }}
     steps:
       - uses: actions/checkout@v7.0.1
+        with:
+          # The C codec sources are Git submodules (crates/media-sys/vendor).
+          submodules: true
       - id: verified
         uses: actions/cache/restore@v6.1.0
         with:
