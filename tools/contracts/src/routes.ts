@@ -9,12 +9,16 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 // - pages read data through remote functions, so `load` files are exceptions;
 // - routes the native platform refuses are exactly the declared Web-only routes;
 // - every page runs the Worker first (`runWorkerFirst` in apps/web/cloudflare.config.ts), since
-//   Static Assets would otherwise answer it with a 404.
+//   Static Assets would otherwise answer it with a 404; so does the endpoint browsers call
+//   remote functions through.
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const defaultRoutesRoot = resolve(repositoryRoot, "apps/web/src/routes");
 const defaultNativeServer = resolve(repositoryRoot, "apps/web/src/platform/native/server.ts");
 const defaultWorkerConfig = resolve(repositoryRoot, "apps/web/cloudflare.config.ts");
+const defaultSourceRoot = resolve(repositoryRoot, "apps/web/src");
+// SvelteKit's `${base}/${appDir}/remote/${id}`, with the default appDir.
+const remoteFunctionPath = "/_app/remote/x";
 
 const defaultWebOnlyRoutes = new Map([
   ["/oauth/consent", "public"],
@@ -89,6 +93,8 @@ export interface RouteContractOptions {
   nativeServer?: string;
   /** `runWorkerFirst` patterns; read from apps/web/cloudflare.config.ts by default. */
   workerFirst?: readonly string[];
+  /** Whether the app defines remote functions; found in apps/web/src by default. */
+  remoteFunctions?: boolean;
   webOnlyRoutes?: ReadonlyMap<string, string>;
   loadExceptions?: ReadonlySet<string>;
 }
@@ -99,6 +105,7 @@ export function verifyRouteContracts({
   webOnlyRoutes = defaultWebOnlyRoutes,
   loadExceptions = defaultLoadExceptions,
   workerFirst = workerFirstPatterns(defaultWorkerConfig),
+  remoteFunctions = walk(defaultSourceRoot).some((file) => /\.remote\.[jt]s$/u.test(file)),
 }: RouteContractOptions = {}): { shared: number; webOnly: number } {
   const errors: string[] = [];
   const files = walk(routesRoot);
@@ -164,6 +171,12 @@ export function verifyRouteContracts({
     if (!workerFirst.some((pattern) => coveredBy(pattern, sample))) {
       errors.push(`Route ${route.path} is not in runWorkerFirst, so Static Assets would 404 it`);
     }
+  }
+
+  if (remoteFunctions && !workerFirst.some((pattern) => coveredBy(pattern, remoteFunctionPath))) {
+    errors.push(
+      "Remote functions are not in runWorkerFirst, so client-side navigation cannot load data",
+    );
   }
 
   if (errors.length > 0) {

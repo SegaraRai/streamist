@@ -32,6 +32,8 @@ export default defineConfig(() => {
           "/oauth/consent*",
           "/oauth/native/*",
           "/.well-known/streamist-release",
+          // Browsers call remote functions here on client-side navigation.
+          "/_app/remote/*",
         ],
         htmlHandling: "auto-trailing-slash",
         notFoundHandling: "404-page",

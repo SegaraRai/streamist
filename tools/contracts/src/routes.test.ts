@@ -16,6 +16,7 @@ interface Roots {
   routesRoot: string;
   nativeServer: string;
   workerFirst: readonly string[];
+  remoteFunctions: boolean;
 }
 
 async function withRoutes(run: (roots: Roots) => Promise<void>): Promise<void> {
@@ -29,6 +30,7 @@ async function withRoutes(run: (roots: Roots) => Promise<void>): Promise<void> {
       routesRoot,
       nativeServer,
       workerFirst: ["/", "/oauth/*"],
+      remoteFunctions: false,
     });
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -87,4 +89,25 @@ test("rejects pages that Static Assets would answer before the Worker", () =>
       () => verifyRouteContracts({ ...roots, webOnlyRoutes: new Map(), loadExceptions: new Set() }),
       /Route \/register is not in runWorkerFirst/u,
     );
+  }));
+
+test("rejects remote functions that Static Assets would answer before the Worker", () =>
+  withRoutes(async (roots) => {
+    assert.throws(
+      () =>
+        verifyRouteContracts({
+          ...roots,
+          webOnlyRoutes: new Map(),
+          loadExceptions: new Set(),
+          remoteFunctions: true,
+        }),
+      /Remote functions are not in runWorkerFirst/u,
+    );
+    verifyRouteContracts({
+      ...roots,
+      webOnlyRoutes: new Map(),
+      loadExceptions: new Set(),
+      workerFirst: [...roots.workerFirst, "/_app/remote/*"],
+      remoteFunctions: true,
+    });
   }));
