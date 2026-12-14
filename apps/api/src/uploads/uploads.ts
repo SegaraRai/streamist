@@ -8,6 +8,7 @@ import {
   SignUploadPartsRequestSchema,
   decodeCueSheet,
   parseCueSheet,
+  uploadMediaType,
   validateCueSheet,
   type SourceFileKind,
 } from "@streamist/core";
@@ -218,6 +219,8 @@ uploads.post("/", async (context) => {
   if (parsed.data.byteSize > MAX_UPLOAD_BYTES) {
     return context.json({ error: "files larger than 2 GiB are not supported" }, 413);
   }
+  // Media is served from the app's origin, so its type comes from the known formats only.
+  const mediaType = uploadMediaType(parsed.data.kind, parsed.data.filename, parsed.data.mediaType);
   const user = context.var.principal.user;
   const sourceId = parsed.data.sourceId ?? uuidV7();
   const sourceFileId = uuidV7();
@@ -237,7 +240,7 @@ uploads.post("/", async (context) => {
         key,
         parsed.data.filename,
         parsed.data.kind,
-        parsed.data.mediaType,
+        mediaType,
         parsed.data.byteSize,
         parsed.data.sha256,
         parsed.data.imageOwner
@@ -265,7 +268,7 @@ uploads.post("/", async (context) => {
   }
   const upload = await context.env.MEDIA.createMultipartUpload(key, {
     httpMetadata: {
-      contentType: parsed.data.mediaType,
+      contentType: mediaType,
       cacheControl: "private, max-age=14400, immutable",
     },
     customMetadata: {
@@ -291,7 +294,7 @@ uploads.post("/", async (context) => {
       upload.uploadId,
       parsed.data.filename,
       parsed.data.kind,
-      parsed.data.mediaType,
+      mediaType,
       parsed.data.byteSize,
       parsed.data.sha256,
       parsed.data.imageOwner

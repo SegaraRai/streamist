@@ -38,4 +38,27 @@ describe("mediaObjectResponse", () => {
     expect(response.headers.get("content-range")).toBe("bytes 0-4/5");
     expect(response.headers.get("content-length")).toBe("5");
   });
+
+  it("keeps media from running as a page on the app's origin", () => {
+    const response = mediaObjectResponse(null, objectWithReturnedRange(), "image/png", true);
+
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("content-security-policy")).toBe("sandbox; default-src 'none'");
+    expect(response.headers.get("content-disposition")).toBeNull();
+  });
+
+  it("serves an original as an attachment under its name", () => {
+    const response = mediaObjectResponse(
+      null,
+      objectWithReturnedRange(),
+      "application/octet-stream",
+      false,
+      { filename: "notes.html" },
+    );
+
+    expect(response.headers.get("content-type")).toBe("application/octet-stream");
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="notes.html"; filename*=UTF-8''notes.html`,
+    );
+  });
 });

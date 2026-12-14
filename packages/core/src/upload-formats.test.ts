@@ -5,9 +5,11 @@ import {
   formatForFilename,
   imageFileAccept,
   imageMediaTypes,
+  isUploadMediaType,
   uploadFileAccept,
   uploadFormat,
   uploadKind,
+  uploadMediaType,
 } from "./upload-formats.ts";
 
 describe("upload formats", () => {
@@ -73,5 +75,22 @@ describe("upload formats", () => {
         file,
       });
     }
+  });
+
+  it("stores an upload's type only from the formats of its kind", () => {
+    expect(uploadMediaType("image", "cover.JPG", "text/html")).toBe("image/jpeg");
+    expect(uploadMediaType("supplemental", "notes", "text/plain; charset=utf-8")).toBe(
+      "text/plain",
+    );
+    expect(uploadMediaType("supplemental", "page.html", "text/html")).toBe(
+      "application/octet-stream",
+    );
+    // A name of another kind does not lend its type.
+    expect(uploadMediaType("supplemental", "cover.png", "image/svg+xml")).toBe(
+      "application/octet-stream",
+    );
+    expect(isUploadMediaType("audio/flac")).toBe(true);
+    expect(isUploadMediaType("application/octet-stream")).toBe(true);
+    expect(isUploadMediaType("text/html")).toBe(false);
   });
 });

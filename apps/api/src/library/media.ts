@@ -1,7 +1,9 @@
 import {
   CreateMediaLinksRequestSchema,
   extensionForFormat,
+  isUploadMediaType,
   PublicLibraryEntitySchema,
+  UNKNOWN_MEDIA_TYPE,
   type Entity,
   type Profile,
   type PublicLibraryEntity,
@@ -166,7 +168,11 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
       path,
       objectKey: row.object_key,
       filename: row.filename,
-      mediaType: row.media_type,
+      // Uploads before media types were checked kept whatever type the client declared.
+      mediaType:
+        resource !== "source" || isUploadMediaType(row.media_type)
+          ? row.media_type
+          : UNKNOWN_MEDIA_TYPE,
       byteSize: row.byte_size,
     });
   }
@@ -233,6 +239,9 @@ export async function serveMediaObject(
   objectKey: string,
   mediaType: string,
   cacheable: boolean,
+  attachment?: {
+    filename: string;
+  },
 ): Promise<Response> {
   const object = await lib.env.MEDIA.get(
     objectKey,
@@ -242,5 +251,5 @@ export async function serveMediaObject(
     console.warn(structuredLog("warn", "media.r2_object_missing", { objectKey }));
     return jsonError("Not found", 404);
   }
-  return mediaObjectResponse(range, object, mediaType, cacheable);
+  return mediaObjectResponse(range, object, mediaType, cacheable, attachment);
 }

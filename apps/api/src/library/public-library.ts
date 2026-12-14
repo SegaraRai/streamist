@@ -1,6 +1,8 @@
 import {
   PublicLibraryEntitySchema,
   TrackDetailsSchema,
+  UNKNOWN_MEDIA_TYPE,
+  isUploadMediaType,
   type Entity,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -246,8 +248,9 @@ export async function servePublicMedia(
         ? { name: "audio_variants", id: "variant_id", entityType: "audioVariant" }
         : { name: "image_variants", id: "variant_id", entityType: "imageVariant" };
   const row = [
-    ...lib.sql.exec<{ object_key: string; media_type: string }>(
-      `SELECT blob.object_key, blob.media_type
+    ...lib.sql.exec<{ object_key: string; media_type: string; filename: string | null }>(
+      `SELECT blob.object_key, blob.media_type,
+              ${resource === "source" ? "media.filename" : "NULL"} AS filename
          FROM ${table.name} AS media
          JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
          JOIN entities AS entity
@@ -266,7 +269,20 @@ export async function servePublicMedia(
     );
     return jsonError("Not found", 404);
   }
-  return serveMediaObject(lib, range, row.object_key, row.media_type, resource !== "source");
+  if (resource === "source") {
+    // Uploads before media types were checked kept whatever type the client declared.
+    return serveMediaObject(
+      lib,
+      range,
+      row.object_key,
+      isUploadMediaType(row.media_type) ? row.media_type : UNKNOWN_MEDIA_TYPE,
+      false,
+      {
+        filename: row.filename ?? id,
+      },
+    );
+  }
+  return serveMediaObject(lib, range, row.object_key, row.media_type, true);
 }
 
 /** Reads the text of a track that the snapshot leaves out. */
