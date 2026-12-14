@@ -232,7 +232,8 @@ try {
   }
   console.info("transcoder smoke test passed");
 } catch (error) {
-  console.error(docker("logs", container));
+  // The container writes its errors to stderr, which `docker` above would not capture.
+  execFileSync("docker", ["logs", container], { stdio: "inherit" });
   throw error;
 } finally {
   docker("rm", "--force", container);
