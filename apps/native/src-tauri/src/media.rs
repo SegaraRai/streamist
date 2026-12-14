@@ -24,6 +24,23 @@ fn is_safe_image_path(path: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
+/// The type an image response is served as: the server's, when it names an image, else opaque
+/// bytes, so that no response of this privileged scheme can render as a document.
+fn image_content_type(server: Option<&str>) -> &str {
+    match server {
+        Some(value)
+            if value.starts_with("image/")
+                && !value.starts_with("image/svg")
+                && value
+                    .bytes()
+                    .all(|byte| byte.is_ascii_graphic() || byte == b' ') =>
+        {
+            value
+        }
+        _ => "application/octet-stream",
+    }
+}
+
 fn error_response(status: http::StatusCode) -> http::Response<Vec<u8>> {
     http::Response::builder()
         .status(status)
@@ -75,12 +92,13 @@ pub(crate) fn handle<R: Runtime>(
             }
         };
         let status = response.status().as_u16();
-        let content_type = response
-            .headers()
-            .get("content-type")
-            .and_then(|value| value.to_str().ok())
-            .unwrap_or("application/octet-stream")
-            .to_owned();
+        let content_type = image_content_type(
+            response
+                .headers()
+                .get("content-type")
+                .and_then(|value| value.to_str().ok()),
+        )
+        .to_owned();
 
         let body = match response.bytes().await {
             Ok(body) => body.to_vec(),
@@ -93,7 +111,12 @@ pub(crate) fn handle<R: Runtime>(
             .status(status)
             .header(http::header::CONTENT_TYPE, content_type)
             .header(http::header::CONTENT_LENGTH, body.len().to_string())
-            .header(http::header::CACHE_CONTROL, "private, no-store");
+            .header(http::header::CACHE_CONTROL, "private, no-store")
+            .header(http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+            .header(
+                http::header::CONTENT_SECURITY_POLICY,
+                "sandbox; default-src 'none'",
+            );
         responder.respond(
             builder
                 .body(body)
@@ -105,6 +128,20 @@ pub(crate) fn handle<R: Runtime>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serves_only_raster_image_types() {
+        assert_eq!(image_content_type(Some("image/avif")), "image/avif");
+        assert_eq!(
+            image_content_type(Some("image/svg+xml")),
+            "application/octet-stream"
+        );
+        assert_eq!(
+            image_content_type(Some("text/html")),
+            "application/octet-stream"
+        );
+        assert_eq!(image_content_type(None), "application/octet-stream");
+    }
 
     #[test]
     fn accepts_only_exact_image_media_paths() {

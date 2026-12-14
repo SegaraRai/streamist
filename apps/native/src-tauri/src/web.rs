@@ -101,9 +101,20 @@ async fn forward_api(
             let mut response = Response::new(Body::from(body));
             *response.status_mut() = status;
             *response.headers_mut() = headers;
-            response.headers_mut().insert(
+            let headers = response.headers_mut();
+            headers.insert(
                 header::CACHE_CONTROL,
                 HeaderValue::from_static("private, no-store"),
+            );
+            // API responses share the pages' origin; none may render as a document there,
+            // whatever the instance sends.
+            headers.insert(
+                header::X_CONTENT_TYPE_OPTIONS,
+                HeaderValue::from_static("nosniff"),
+            );
+            headers.insert(
+                header::CONTENT_SECURITY_POLICY,
+                HeaderValue::from_static("sandbox; default-src 'none'"),
             );
             response
         }
@@ -185,5 +196,70 @@ pub(crate) fn shutdown() {
         && let Err(error) = tauri::async_runtime::block_on(webview.shutdown())
     {
         eprintln!("the web application did not shut down cleanly: {error}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn header_of(response: &http::Response<Vec<u8>>, name: &str) -> Option<String> {
+        response
+            .headers()
+            .get(name)
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned)
+    }
+
+    /// Every page, error pages included, carries the CSP of the native build: scripts only from
+    /// the app itself and the hashes SvelteKit adds, and no framing or plugins.
+    #[test]
+    fn pages_carry_the_native_content_security_policy() {
+        tauri::async_runtime::block_on(async {
+            let webview = server()
+                .host_services(|| Ok(HostServices::new()))
+                .webview(SCHEME, RESPONSE_BODY_BYTES)
+                .await
+                .expect("the web application starts");
+            for path in ["/login", "/a/test/p/owner/no-such-page"] {
+                let request = http::Request::builder()
+                    .uri(format!(
+                        "{}{}",
+                        SCHEME.start_url().trim_end_matches('/'),
+                        path
+                    ))
+                    .body(Vec::new())
+                    .unwrap();
+                let response = webview.respond(request).await;
+                assert_eq!(
+                    header_of(&response, "content-type").as_deref(),
+                    Some("text/html")
+                );
+                let csp = header_of(&response, "content-security-policy")
+                    .unwrap_or_else(|| panic!("{path} has no CSP"));
+                let directives: Vec<&str> = csp.split(';').map(str::trim).collect();
+                let script = directives
+                    .iter()
+                    .find(|directive| directive.starts_with("script-src "))
+                    .unwrap_or_else(|| panic!("{path} has no script-src"));
+                assert!(script.starts_with("script-src 'self'"), "{path}: {script}");
+                assert!(
+                    script
+                        .split_whitespace()
+                        .skip(2)
+                        .all(|source| source.starts_with("'sha256-")),
+                    "{path}: {script}"
+                );
+                for required in [
+                    "object-src 'none'",
+                    "base-uri 'none'",
+                    "frame-ancestors 'none'",
+                    "frame-src 'none'",
+                ] {
+                    assert!(directives.contains(&required), "{path} lacks {required}");
+                }
+            }
+            webview.shutdown().await.unwrap();
+        });
     }
 }
