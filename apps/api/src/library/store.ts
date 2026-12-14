@@ -746,6 +746,53 @@ export function migrate(lib: LibraryDurableObject): void {
       VALUES (11, unixepoch('subsec') * 1000);
     `);
   }
+  const version12 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 12",
+    ),
+  ][0];
+  if (!version12) {
+    // An entity upsert fires these triggers under its own conflict policy, which overrides the
+    // triggers' OR IGNORE: a second edit to an album's track before the album was remeasured
+    // failed on the primary key. The triggers now skip albums that are already marked.
+    lib.sql.exec(`
+      DROP TRIGGER album_analysis_track_inserted;
+      DROP TRIGGER album_analysis_track_updated;
+      DROP TRIGGER album_analysis_measured;
+      DROP TRIGGER album_analysis_remeasured;
+      CREATE TRIGGER album_analysis_track_inserted AFTER INSERT ON entities
+      WHEN NEW.entity_type = 'track'
+      BEGIN
+        INSERT INTO album_analysis_dirty(album_id)
+        SELECT json_extract(NEW.payload, '$.albumId') WHERE json_extract(NEW.payload, '$.albumId') IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM album_analysis_dirty WHERE album_id = json_extract(NEW.payload, '$.albumId'));
+      END;
+      CREATE TRIGGER album_analysis_track_updated AFTER UPDATE ON entities
+      WHEN NEW.entity_type = 'track'
+      BEGIN
+        INSERT INTO album_analysis_dirty(album_id)
+        SELECT json_extract(OLD.payload, '$.albumId') WHERE json_extract(OLD.payload, '$.albumId') IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM album_analysis_dirty WHERE album_id = json_extract(OLD.payload, '$.albumId'));
+        INSERT INTO album_analysis_dirty(album_id)
+        SELECT json_extract(NEW.payload, '$.albumId') WHERE json_extract(NEW.payload, '$.albumId') IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM album_analysis_dirty WHERE album_id = json_extract(NEW.payload, '$.albumId'));
+      END;
+      CREATE TRIGGER album_analysis_measured AFTER INSERT ON track_analysis
+      BEGIN
+        INSERT INTO album_analysis_dirty(album_id)
+        SELECT (SELECT json_extract(payload, '$.albumId') FROM entities WHERE entity_type = 'track' AND entity_id = NEW.track_id) WHERE (SELECT json_extract(payload, '$.albumId') FROM entities WHERE entity_type = 'track' AND entity_id = NEW.track_id) IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM album_analysis_dirty WHERE album_id = (SELECT json_extract(payload, '$.albumId') FROM entities WHERE entity_type = 'track' AND entity_id = NEW.track_id));
+      END;
+      CREATE TRIGGER album_analysis_remeasured AFTER UPDATE ON track_analysis
+      BEGIN
+        INSERT INTO album_analysis_dirty(album_id)
+        SELECT (SELECT json_extract(payload, '$.albumId') FROM entities WHERE entity_type = 'track' AND entity_id = NEW.track_id) WHERE (SELECT json_extract(payload, '$.albumId') FROM entities WHERE entity_type = 'track' AND entity_id = NEW.track_id) IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM album_analysis_dirty WHERE album_id = (SELECT json_extract(payload, '$.albumId') FROM entities WHERE entity_type = 'track' AND entity_id = NEW.track_id));
+      END;
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (12, unixepoch('subsec') * 1000);
+    `);
+  }
   lib.sql.exec(trackSourceIndex);
 }
 
