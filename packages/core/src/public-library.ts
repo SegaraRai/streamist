@@ -111,7 +111,6 @@ export const PublicImageSchema = z.object({
 export const PublicTrackSchema = TrackSchema.omit({
   userId: true,
   sourceFileId: true,
-  audioVariantIds: true,
 }).extend({
   sourceFile: PublicSourceFileSchema.nullable(),
   variants: z.array(PublicAudioVariantSchema),

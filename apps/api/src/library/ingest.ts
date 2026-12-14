@@ -563,13 +563,6 @@ export function materializeIngest(
       track.artifactIds
         .map((artifactId) => ready.get(artifactId)?.durationMs)
         .find((duration): duration is number => typeof duration === "number") ?? track.durationMs;
-    const audioVariantIds = track.artifactIds
-      .filter((artifactId) => ready.has(artifactId))
-      .map((artifactId) => {
-        const spec = specs.get(artifactId);
-        return spec?.spec.kind === "audio" ? spec.variantId : undefined;
-      })
-      .filter((variantId): variantId is NonNullable<typeof variantId> => Boolean(variantId));
     entities.push({
       entityType: "track",
       id: track.id,
@@ -579,7 +572,6 @@ export function materializeIngest(
       albumId: ingestPlan.album.id,
       credits: track.artistIds.map((artistId) => ({ artistId, role: "primary" })),
       sourceFileId: command.sourceFileId,
-      audioVariantIds,
       discNumber: ingestPlan.discNumber ?? track.discNumber,
       trackNumber: track.trackNumber,
       durationMs: resolvedDurationMs,

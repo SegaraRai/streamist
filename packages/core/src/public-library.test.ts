@@ -60,7 +60,6 @@ describe("public library contract", () => {
       /objectKey|sha256|internal-source-id|internal-variant-id|users\/private/u,
     );
     expect(PublicTrackSchema.keyof().options).not.toContain("sourceFileId");
-    expect(PublicTrackSchema.keyof().options).not.toContain("audioVariantIds");
   });
 
   it("accepts absolute HTTPS media URLs for native snapshots without accepting R2 URLs", () => {

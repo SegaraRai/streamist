@@ -72,7 +72,6 @@ const track = entity({
     { artistId: artistB.id, role: "featured" },
   ],
   sourceFileId,
-  audioVariantIds: [variant.id],
   discNumber: 1,
   trackNumber: 1,
   durationMs: 1_000,

@@ -586,12 +586,6 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
     const existingSource = snapshot.data.entities.find(
       (entity) => entity.entityType === "source" && entity.id === sourceId,
     );
-    const sourceFileIds = new Set<string>(
-      Array.isArray(existingSource?.fileIds)
-        ? existingSource.fileIds.filter((value): value is string => typeof value === "string")
-        : [],
-    );
-    sourceFileIds.add(sourceFileId);
     const now = new Date().toISOString();
     const response = await library.fetch(
       `https://library.internal/mutations?userId=${encodeURIComponent(user.id)}`,
@@ -616,7 +610,6 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
                   userId: user.id,
                   kind: "upload",
                   filename: uploadRecord.filename,
-                  fileIds: [...sourceFileIds],
                   revision: snapshot.data.revision + 1,
                   createdAt:
                     typeof existingSource?.createdAt === "string" ? existingSource.createdAt : now,
@@ -855,15 +848,6 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
   const existingSource = snapshot.data.entities.find(
     (entity) => entity.entityType === "source" && entity.id === sourceId,
   );
-  const sourceFileIds = new Set<string>(
-    Array.isArray(existingSource?.fileIds)
-      ? existingSource.fileIds.filter((value): value is string => typeof value === "string")
-      : [],
-  );
-  if (cueBinding) {
-    sourceFileIds.add(cueBinding.cueSheetSourceFileId);
-  }
-  sourceFileIds.add(sourceFileId);
   const sourceRevision = snapshot.data.revision + 1;
   const mutations: Array<Record<string, unknown>> = [
     {
@@ -882,7 +866,6 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
           userId: user.id,
           kind: "upload",
           filename: uploadRecord.filename,
-          fileIds: [...sourceFileIds],
           revision: sourceRevision,
           createdAt: typeof existingSource?.createdAt === "string" ? existingSource.createdAt : now,
           updatedAt: now,

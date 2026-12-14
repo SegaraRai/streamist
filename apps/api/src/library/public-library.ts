@@ -33,10 +33,11 @@ export function publicLibraryEntities(
   lib: LibraryDurableObject,
   entities: Entity[] = storedEntities(lib),
 ): PublicLibraryEntity[] {
-  const variants = new Map(
+  const variantsByTrack = Map.groupBy(
     entities
       .filter((entity) => entity.entityType === "audioVariant")
-      .map((variant) => [variant.id, variant]),
+      .toSorted((a, b) => a.purpose.localeCompare(b.purpose) || a.id.localeCompare(b.id)),
+    (variant) => variant.trackId,
   );
   const sourceFiles = new Map(
     entities
@@ -125,7 +126,7 @@ export function publicLibraryEntities(
       ];
     }
     if (entity.entityType === "track") {
-      const { userId: _userId, sourceFileId, audioVariantIds, ...value } = entity;
+      const { userId: _userId, sourceFileId, ...value } = entity;
       const source = sourceFiles.get(sourceFileId);
       return [
         PublicLibraryEntitySchema.parse({
@@ -142,24 +143,16 @@ export function publicLibraryEntities(
               }
             : null,
           analysis: trackAnalysis(entity.id),
-          variants: audioVariantIds.flatMap((id) => {
-            const variant = variants.get(id);
-            if (!variant) {
-              return [];
-            }
-            return [
-              {
-                purpose: variant.purpose,
-                format: variant.format,
-                mediaType: variant.mediaType,
-                byteSize: variant.byteSize,
-                durationMs: variant.durationMs,
-                createdAt: variant.createdAt,
-                updatedAt: variant.updatedAt,
-                path: `/media/audio/${variant.id}`,
-              },
-            ];
-          }),
+          variants: (variantsByTrack.get(entity.id) ?? []).map((variant) => ({
+            purpose: variant.purpose,
+            format: variant.format,
+            mediaType: variant.mediaType,
+            byteSize: variant.byteSize,
+            durationMs: variant.durationMs,
+            createdAt: variant.createdAt,
+            updatedAt: variant.updatedAt,
+            path: `/media/audio/${variant.id}`,
+          })),
         }),
       ];
     }

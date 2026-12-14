@@ -140,7 +140,6 @@ export const TrackSchema = z.object({
   albumId: AlbumIdSchema,
   credits: PrimaryArtistCreditsSchema,
   sourceFileId: SourceFileIdSchema,
-  audioVariantIds: z.array(AudioVariantIdSchema).default([]),
   discNumber: z.int().positive().default(1),
   trackNumber: z.int().nonnegative(),
   durationMs: z.int().nonnegative(),
@@ -234,7 +233,6 @@ export const SourceSchema = z.object({
   id: SourceIdSchema,
   kind: z.enum(["upload", "import", "migration"]),
   filename: z.string().trim().min(1).max(1024).nullable().default(null),
-  fileIds: z.array(SourceFileIdSchema).default([]),
   ...ownedRecordMetadata,
 });
 
