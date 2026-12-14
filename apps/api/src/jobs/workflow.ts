@@ -6,7 +6,9 @@ import {
   type TransformResult,
 } from "@streamist/core";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
+import { NonRetryableError } from "cloudflare:workflows";
 
+import { libraryName } from "../auth/accounts.ts";
 import type { Env } from "../env.ts";
 import { signR2Object } from "../media/storage.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
@@ -28,7 +30,6 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
     // Workflow instances can outlive a deploy, so normalize older compatible
     // command payloads before the current implementation consumes them.
     const command = TransformCommandSchema.parse(event.payload);
-    const library = this.env.LIBRARIES.getByName(command.userId);
     const owner = `workflow:${event.instanceId}`;
     console.info(
       structuredLog("info", "workflow.started", {
@@ -39,6 +40,13 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         sourceFileId: command.sourceFileId,
       }),
     );
+    const name = await step.do("resolve library", () =>
+      libraryName(this.env.ACCOUNTS, command.userId),
+    );
+    if (!name) {
+      throw new NonRetryableError(`account ${command.userId} no longer exists`);
+    }
+    const library = this.env.LIBRARIES.getByName(name);
     let mediaReady = false;
     for (let attempt = 0; attempt < 1_440; attempt += 1) {
       const readiness = await step.do(`check media readiness ${String(attempt + 1)}`, () =>

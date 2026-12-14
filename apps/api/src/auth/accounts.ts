@@ -25,3 +25,12 @@ export const replaceSetupInvitation = [
   `INSERT INTO account_invitations (token_hash, username, owner, expires_at)
     SELECT ?, NULL, 1, ? WHERE NOT EXISTS (SELECT 1 FROM users)`,
 ] as const;
+
+/** Names the library Durable Object of an account, or null when the account does not exist. */
+export async function libraryName(accounts: D1Database, userId: string): Promise<string | null> {
+  const row = await accounts
+    .prepare("SELECT durable_object_name FROM users WHERE id = ?")
+    .bind(userId)
+    .first<{ durable_object_name: string }>();
+  return row?.durable_object_name ?? null;
+}

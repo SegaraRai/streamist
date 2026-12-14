@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { z } from "zod";
 
-import { replaceSetupInvitation } from "./auth/accounts.ts";
+import { libraryName, replaceSetupInvitation } from "./auth/accounts.ts";
 import { auth, authenticatedUser, bearerGrant, requireSession } from "./auth/auth.ts";
 import { oauth, oauthAuthorizationServerMetadata } from "./auth/oauth.ts";
 import { applicationOrigins, applyApiSecurityHeaders, isTrustedWrite } from "./auth/security.ts";
@@ -672,7 +672,11 @@ app.post("/internal/migrations/library", async (context) => {
   if (!body.userId || !Array.isArray(body.entities)) {
     return jsonError("Invalid batch", 400);
   }
-  const library = context.env.LIBRARIES.getByName(body.userId);
+  const name = await libraryName(context.env.ACCOUNTS, body.userId);
+  if (!name) {
+    return jsonError("Unknown account", 404);
+  }
+  const library = context.env.LIBRARIES.getByName(name);
   return library.fetch("https://library.internal/internal/migrations/library", {
     method: "POST",
     headers: { "content-type": "application/json" },
