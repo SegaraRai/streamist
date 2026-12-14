@@ -13,13 +13,10 @@ import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { storedEntities } from "./snapshot.ts";
+import type { LibraryCaller } from "./types.ts";
 
-export function nativeMediaResponse(
-  lib: LibraryDurableObject,
-  body: string,
-  request: Request,
-): string {
-  const origin = nativeMediaOrigin(lib, request);
+export function nativeMediaResponse(body: string, caller: LibraryCaller): string {
+  const origin = nativeMediaOrigin(caller);
   if (!origin) {
     return body;
   }
@@ -28,11 +25,10 @@ export function nativeMediaResponse(
 }
 
 export function nativeMediaEntities(
-  lib: LibraryDurableObject,
   entities: PublicLibraryEntity[],
-  request: Request,
+  caller: LibraryCaller,
 ): PublicLibraryEntity[] {
-  const origin = nativeMediaOrigin(lib, request);
+  const origin = nativeMediaOrigin(caller);
   if (!origin) {
     return entities;
   }
@@ -41,11 +37,9 @@ export function nativeMediaEntities(
   );
 }
 
-export function nativeMediaOrigin(lib: LibraryDurableObject, request: Request): string | null {
-  if (request.headers.get("sec-streamist-native") !== "1") {
-    return null;
-  }
-  const candidate = request.headers.get("x-streamist-media-origin");
+/** The HTTPS origin native media URLs are made absolute against, or null for the Web. */
+export function nativeMediaOrigin(caller: LibraryCaller): string | null {
+  const candidate = caller.mediaOrigin;
   if (!candidate) {
     return null;
   }
@@ -76,21 +70,16 @@ export function replaceMediaOrigin(value: unknown, origin: string): unknown {
  * Resolves `/media/{source|audio|image}/{id}` paths to stored objects for signed downloads.
  * Visibility follows servePublicMedia, so a managed profile cannot link to hidden media.
  */
-export async function resolveMediaLinks(
+export function resolveMediaLinks(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  const userId = url.searchParams.get("userId");
-  const parsed = CreateMediaLinksRequestSchema.safeParse(await request.json().catch(() => null));
-  if (!userId || !parsed.success) {
+  caller: LibraryCaller,
+  body: unknown,
+): Response {
+  const parsed = CreateMediaLinksRequestSchema.safeParse(body);
+  if (!parsed.success) {
     return jsonError("Invalid media link request", 400);
   }
-  const profile = requestedProfile(
-    lib,
-    request,
-    request.headers.get("x-streamist-owner-name") ?? undefined,
-  );
+  const profile = requestedProfile(lib, caller);
   const entities = new Map<string, Entity>(
     storedEntities(lib).map((entity) => [entity.id, entity]),
   );
@@ -243,18 +232,18 @@ export function profileCanAccessMedia(
 
 export async function serveMediaObject(
   lib: LibraryDurableObject,
-  request: Request,
+  range: string | null,
   objectKey: string,
   mediaType: string,
   cacheable: boolean,
 ): Promise<Response> {
   const object = await lib.env.MEDIA.get(
     objectKey,
-    request.headers.has("range") ? { range: request.headers } : undefined,
+    range ? { range: new Headers({ range }) } : undefined,
   );
   if (!object) {
     console.warn(structuredLog("warn", "media.r2_object_missing", { objectKey }));
     return jsonError("Not found", 404);
   }
-  return mediaObjectResponse(request, object, mediaType, cacheable);
+  return mediaObjectResponse(range, object, mediaType, cacheable);
 }

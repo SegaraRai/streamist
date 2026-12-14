@@ -15,7 +15,7 @@ function objectWithReturnedRange(): R2ObjectBody {
 describe("mediaObjectResponse", () => {
   it("returns a full R2 object as 200 when the request has no Range header", () => {
     const response = mediaObjectResponse(
-      new Request("https://example.test/media/audio/track"),
+      null,
       objectWithReturnedRange(),
       "audio/webm; codecs=opus",
       true,
@@ -28,9 +28,7 @@ describe("mediaObjectResponse", () => {
 
   it("returns a ranged R2 object as 206 when the request has a Range header", () => {
     const response = mediaObjectResponse(
-      new Request("https://example.test/media/audio/track", {
-        headers: { range: "bytes=0-4" },
-      }),
+      "bytes=0-4",
       objectWithReturnedRange(),
       "audio/webm; codecs=opus",
       true,

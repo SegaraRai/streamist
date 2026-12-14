@@ -25,6 +25,7 @@ import { persistEntity } from "./entities.ts";
 import { materializeIngest } from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
 import { currentRevision } from "./store.ts";
+import type { LibraryCaller } from "./types.ts";
 
 export function jobFiles(
   lib: LibraryDurableObject,
@@ -206,12 +207,15 @@ export function parseJobCursor(
   }
 }
 
-export function listJobs(lib: LibraryDurableObject, url: URL): Response {
-  const requestedLimit = Number(url.searchParams.get("limit") ?? 30);
+export function listJobs(
+  lib: LibraryDurableObject,
+  page: { limit?: string | undefined; cursor?: string | undefined },
+): Response {
+  const requestedLimit = Number(page.limit ?? 30);
   if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
     return jsonError("Invalid job page size", 400);
   }
-  const rawCursor = url.searchParams.get("cursor");
+  const rawCursor = page.cursor ?? null;
   const cursor = parseJobCursor(lib, rawCursor);
   if (rawCursor && !cursor) {
     return jsonError("Invalid job cursor", 400);
@@ -263,7 +267,7 @@ export function listJobs(lib: LibraryDurableObject, url: URL): Response {
   });
 }
 
-export function getJob(lib: LibraryDurableObject, jobId: string, request: Request): Response {
+export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: string): Response {
   const row = [
     ...lib.sql.exec<{ payload: string; status: string }>(
       "SELECT payload, status FROM jobs WHERE job_id = ?",
@@ -278,11 +282,7 @@ export function getJob(lib: LibraryDurableObject, jobId: string, request: Reques
     status: row.status,
   });
   const detail = publicJob(lib, job, jobFiles(lib, [jobId]).get(jobId) ?? []);
-  const profile = requestedProfile(
-    lib,
-    request,
-    request.headers.get("x-streamist-owner-name") ?? undefined,
-  );
+  const profile = requestedProfile(lib, caller);
   if (profile.kind !== "owner") {
     return Response.json({ ok: true, data: detail });
   }
@@ -389,15 +389,15 @@ export function jobDiagnostics(lib: LibraryDurableObject, jobId: string): Respon
   return Response.json({ ok: true, data: diagnostics });
 }
 
-export async function createJob(lib: LibraryDurableObject, request: Request): Promise<Response> {
-  const candidate = await request.json<{
+export function createJob(lib: LibraryDurableObject, request: unknown): Response {
+  const candidate = request as {
     job?: unknown;
     items?: unknown[];
     artifacts?: unknown[];
     command?: unknown;
     commands?: unknown[];
     idempotencyKey?: string;
-  }>();
+  };
   const parsedJob = JobSchema.safeParse(candidate.job);
   const parsedItems = (candidate.items ?? []).map((item) => JobItemSchema.safeParse(item));
   const parsedArtifacts = (candidate.artifacts ?? []).map((artifact) =>
@@ -531,11 +531,8 @@ export async function createJob(lib: LibraryDurableObject, request: Request): Pr
   );
 }
 
-export async function importMigrationBatch(
-  lib: LibraryDurableObject,
-  request: Request,
-): Promise<Response> {
-  const body = await request.json<{ batchId?: string; userId?: string; entities?: unknown[] }>();
+export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown): Response {
+  const body = batch as { batchId?: string; userId?: string; entities?: unknown[] };
   if (!body.batchId || !body.userId || !Array.isArray(body.entities)) {
     return jsonError("Invalid migration batch", 400);
   }
@@ -614,15 +611,14 @@ export async function importMigrationBatch(
   return Response.json({ outcome: "applied", revision, count: entities.length });
 }
 
-export async function handleJobCommand(
+export type JobAction = "commands" | "retry" | "claim" | "complete" | "fail";
+
+export function handleJobCommand(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  const [, , , jobId, action] = url.pathname.split("/");
-  if (!jobId || !action) {
-    return jsonError("Invalid job command", 400);
-  }
+  jobId: string,
+  action: JobAction,
+  input: unknown = null,
+): Response {
   if (action === "commands") {
     return Response.json({
       ok: true,
@@ -702,7 +698,7 @@ export async function handleJobCommand(
     });
   }
   if (action === "claim") {
-    const body = await request.json<{ itemId: string; owner: string; leaseMillis?: number }>();
+    const body = input as { itemId: string; owner: string; leaseMillis?: number };
     if (!body.itemId || !body.owner || body.owner.length > 256) {
       return jsonError("Invalid claim request", 400);
     }
@@ -748,7 +744,7 @@ export async function handleJobCommand(
     });
   }
   if (action === "complete") {
-    const body = await request.json<{
+    const body = input as {
       itemId: string;
       owner: string;
       fence: number;
@@ -765,7 +761,7 @@ export async function handleJobCommand(
           height?: number;
         }>;
       };
-    }>();
+    };
     const item = [
       ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
         "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
@@ -870,13 +866,13 @@ export async function handleJobCommand(
     return Response.json({ ok: true });
   }
   if (action === "fail") {
-    const body = await request.json<{
+    const body = input as {
       itemId: string;
       owner: string;
       fence: number;
       error: unknown;
       retryable: boolean;
-    }>();
+    };
     const item = [
       ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
         "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",

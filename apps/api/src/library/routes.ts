@@ -4,7 +4,7 @@ import { Hono, type Context } from "hono";
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
-import { callerLibrary, libraryHeaders, libraryUrl } from "./caller.ts";
+import { callerLibrary, libraryCaller } from "./caller.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
   const { user } = context.var.principal;
@@ -27,16 +27,13 @@ function sessionData(context: Context<AppEnv>, revision: number) {
 export const session = new Hono<AppEnv>();
 
 session.get("/session", authenticate, requireScope("account:read"), async (context) => {
-  const revisionResponse = await callerLibrary(context).fetch("https://library.internal/revision");
-  const data = await revisionResponse.json<{ data?: { revision?: number } }>();
-  return context.json({ ok: true, data: sessionData(context, data.data?.revision ?? 0) });
+  const revision = await callerLibrary(context).revision();
+  return context.json({ ok: true, data: sessionData(context, revision) });
 });
 
 session.get("/bootstrap", authenticate, requireScope("library:read"), async (context) => {
   const startedAt = performance.now();
-  const snapshotResponse = await callerLibrary(context).fetch(libraryUrl(context, "/snapshot"), {
-    headers: libraryHeaders(context),
-  });
+  const snapshotResponse = await callerLibrary(context).snapshot(libraryCaller(context));
   if (!snapshotResponse.ok) {
     return snapshotResponse;
   }
@@ -58,24 +55,33 @@ export const library = new Hono<AppEnv>();
 
 library.use("*", authenticate);
 
-for (const path of ["/snapshot", "/sync", "/jobs"] as const) {
-  library.get(path, requireScope("library:read"), (context) =>
-    callerLibrary(context).fetch(libraryUrl(context, path, new URL(context.req.url).search), {
-      headers: libraryHeaders(context),
-    }),
-  );
-}
-
-library.get("/tracks/:trackId/:part{analysis|details}", requireScope("library:read"), (context) =>
-  callerLibrary(context).fetch(
-    libraryUrl(
-      context,
-      `/tracks/${encodeURIComponent(context.req.param("trackId"))}/${context.req.param("part")}`,
-    ),
-    { headers: libraryHeaders(context) },
-  ),
+library.get("/snapshot", requireScope("library:read"), (context) =>
+  callerLibrary(context).snapshot(libraryCaller(context)),
 );
 
+library.get("/sync", requireScope("library:read"), (context) =>
+  callerLibrary(context).sync(libraryCaller(context), {
+    after: context.req.query("after"),
+    limit: context.req.query("limit"),
+  }),
+);
+
+library.get("/jobs", requireScope("library:read"), (context) =>
+  callerLibrary(context).jobs({
+    limit: context.req.query("limit"),
+    cursor: context.req.query("cursor"),
+  }),
+);
+
+library.get("/tracks/:trackId/analysis", requireScope("library:read"), (context) =>
+  callerLibrary(context).trackAnalysis(libraryCaller(context), context.req.param("trackId")),
+);
+
+library.get("/tracks/:trackId/details", requireScope("library:read"), (context) =>
+  callerLibrary(context).trackDetails(libraryCaller(context), context.req.param("trackId")),
+);
+
+// A WebSocket upgrade cannot cross RPC, so playback alone is forwarded as a request.
 library.get("/playback", requireScope("library:read"), (context) => {
   const url = new URL("/playback", "https://library.internal");
   url.search = new URL(context.req.url).search;
@@ -83,10 +89,7 @@ library.get("/playback", requireScope("library:read"), (context) => {
 });
 
 library.get("/jobs/:jobId", requireScope("library:read"), (context) =>
-  callerLibrary(context).fetch(
-    libraryUrl(context, `/jobs/${encodeURIComponent(context.req.param("jobId"))}`),
-    { headers: libraryHeaders(context) },
-  ),
+  callerLibrary(context).job(libraryCaller(context), context.req.param("jobId")),
 );
 
 library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context) => {
@@ -94,10 +97,7 @@ library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context
   if (unavailable) {
     return unavailable;
   }
-  const response = await callerLibrary(context).fetch(
-    `https://library.internal/internal/jobs/${context.req.param("jobId")}/retry`,
-    { method: "POST" },
-  );
+  const response = await callerLibrary(context).jobCommand(context.req.param("jobId"), "retry");
   if (!response.ok) {
     return response;
   }

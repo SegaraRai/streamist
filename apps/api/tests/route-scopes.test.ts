@@ -59,7 +59,10 @@ describe("route scopes", () => {
           }),
         }),
       },
-      LIBRARIES: { getByName: () => ({ fetch: library }) },
+      // Every RPC method of the library stub answers through the same spy.
+      LIBRARIES: {
+        getByName: () => new Proxy({}, { get: () => library }),
+      },
     } as unknown as Env;
     return {
       library,

@@ -8,6 +8,7 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { LibraryCaller } from "../src/library/types.ts";
 import { createTrack, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -40,20 +41,20 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
   try {
     const userId = randomUUIDv7();
     let revision = 0;
-    const origin = "https://library.internal";
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
     async function apply(command: unknown) {
-      const response = await library.fetch(
-        new Request(`${origin}/commands?userId=${userId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            commandId: randomUUIDv7(),
-            userId,
-            baseRevision: revision,
-            createdAt: new Date().toISOString(),
-            command,
-          }),
-        }),
-      );
+      const response = library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: revision,
+        createdAt: new Date().toISOString(),
+        command,
+      });
       const receipt = LibraryCommandReceiptSchema.parse(
         (await response.json<{ data: unknown }>()).data,
       );
@@ -73,11 +74,7 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       });
     }
     async function pull(profileId?: string) {
-      const response = await library.fetch(
-        new Request(`${origin}/sync?after=0&userId=${userId}`, {
-          headers: profileId ? { "x-streamist-profile": profileId } : {},
-        }),
-      );
+      const response = library.sync({ ...caller, profileId: profileId ?? null }, { after: "0" });
       return unwrap(PullChangesResponseSchema.parse(await response.json())).entities;
     }
 
@@ -119,39 +116,30 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
     ).toEqual(["BGM", "R18"]);
     expect(byType(owned, "album")[0]?.tagIds).toEqual([bgm]);
 
-    const created = await library.fetch(
-      new Request(`${origin}/profiles?userId=${userId}`, {
-        method: "POST",
-        body: JSON.stringify({ name: "Kids", defaultVisibility: "visible" }),
-      }),
-    );
+    const created = library.createProfile(caller, {
+      name: "Kids",
+      defaultVisibility: "visible",
+    });
     const profileId = (await created.json<{ data: { id: string } }>()).data.id;
-    const ruled = await library.fetch(
-      new Request(`${origin}/profiles/${profileId}/rules?userId=${userId}`, {
-        method: "PUT",
-        body: JSON.stringify({
-          rules: [{ subjectType: "tag", subjectId: r18, effect: "exclude" }],
-        }),
-      }),
-    );
+    const ruled = library.changeProfile(profileId, {
+      type: "replaceRules",
+      body: {
+        rules: [{ subjectType: "tag", subjectId: r18, effect: "exclude" }],
+      },
+    });
     expect(ruled.status).toBe(200);
     expect(db.prepare("SELECT subject_type FROM profile_visibility_rules").all()).toEqual([
       { subject_type: "tag" },
     ]);
 
-    const snapshot = await library.fetch(
-      new Request(`${origin}/snapshot?userId=${userId}`, {
-        headers: { "x-streamist-profile": profileId },
-      }),
-    );
+    const snapshot = await library.snapshot({ ...caller, profileId: profileId });
     const projected = unwrap(LibrarySnapshotResponseSchema.parse(await snapshot.json())).entities;
     expect(byType(projected, "track").map(({ id }) => id)).toEqual([plainTrack]);
     // A tag carried only by hidden music is not named to the profile.
     expect(byType(projected, "tag").map(({ name }) => name)).toEqual(["BGM"]);
 
     // Saving profile rules advances the library revision.
-    const current = await library.fetch(new Request(`${origin}/revision?userId=${userId}`));
-    revision = (await current.json<{ data: { revision: number } }>()).data.revision;
+    revision = library.revision();
     expect((await apply({ type: "tag.delete", tagId: bgm })).outcome).toBe("applied");
     const remaining = await pull();
     expect(byType(remaining, "tag").map(({ name }) => name)).toEqual(["R18"]);

@@ -18,7 +18,7 @@ import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
 import { snapshotEntities, storedEntities } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
-import type { PublicSnapshotCache } from "./types.ts";
+import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
 
 export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshotCache {
   const revision = currentRevision(lib);
@@ -191,12 +191,14 @@ export function publicLibraryEntities(
   });
 }
 
+/** Serves `/media/{source|audio|image|variant}/{id}` as the caller's profile may see it. */
 export async function servePublicMedia(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
+  caller: LibraryCaller,
+  path: string,
+  range: string | null,
 ): Promise<Response> {
-  const [, , resource, id] = url.pathname.split("/");
+  const [, , resource, id] = path.split("/");
   if (
     !id ||
     (resource !== "source" &&
@@ -206,15 +208,7 @@ export async function servePublicMedia(
   ) {
     return jsonError("Not found", 404);
   }
-  const userId = url.searchParams.get("userId");
-  if (!userId) {
-    return jsonError("Not found", 404);
-  }
-  const profile = requestedProfile(
-    lib,
-    request,
-    request.headers.get("x-streamist-owner-name") ?? undefined,
-  );
+  const profile = requestedProfile(lib, caller);
   if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
     return jsonError("Not found", 404);
   }
@@ -242,7 +236,7 @@ export async function servePublicMedia(
     if (!legacyRow) {
       return jsonError("Not found", 404);
     }
-    return serveMediaObject(lib, request, legacyRow.object_key, legacyRow.media_type, true);
+    return serveMediaObject(lib, range, legacyRow.object_key, legacyRow.media_type, true);
   }
   const table =
     resource === "source"
@@ -271,7 +265,7 @@ export async function servePublicMedia(
     );
     return jsonError("Not found", 404);
   }
-  return serveMediaObject(lib, request, row.object_key, row.media_type, resource !== "source");
+  return serveMediaObject(lib, range, row.object_key, row.media_type, resource !== "source");
 }
 
 /** Serves the text of a track that the snapshot leaves out. */

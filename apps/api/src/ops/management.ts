@@ -15,81 +15,38 @@ import {
   SessionSummarySchema,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
+import { callerLibrary, libraryCaller } from "../library/caller.ts";
 
 export const management = new Hono<AppEnv>();
 
 management.use("*", authenticate);
 
-function activeProfileId(request: Request): string | null {
-  const header = request.headers.get("x-streamist-profile");
-  if (header && ProfileIdSchema.safeParse(header).success) {
-    return header;
-  }
-  const cookie = request.headers.get("cookie") ?? "";
-  const value = cookie
-    .split(";")
-    .map((part) => part.trim().split("="))
-    .find(([name]) => name === "streamist_profile")?.[1];
-  if (!value) {
-    return null;
-  }
-  try {
-    const candidate = decodeURIComponent(value);
-    return ProfileIdSchema.safeParse(candidate).success ? candidate : null;
-  } catch {
-    return null;
-  }
-}
-
-function profileHeaders(request: Request): Headers {
-  const headers = new Headers({ "content-type": "application/json" });
-  const profileId = activeProfileId(request);
-  if (profileId) {
-    headers.set("x-streamist-profile", profileId);
-  }
-  return headers;
-}
-
-management.get("/profiles", requireScope("library:read"), async (context) => {
-  const user = context.var.principal.user;
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  return library.fetch(
-    `https://library.internal/profiles?ownerName=${encodeURIComponent(user.displayName)}`,
-    { headers: profileHeaders(context.req.raw) },
-  );
-});
+management.get("/profiles", requireScope("library:read"), (context) =>
+  callerLibrary(context).profiles(libraryCaller(context)),
+);
 
 management.post("/profiles", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
   const parsed = LibraryProfileCreateRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  return library.fetch(
-    `https://library.internal/profiles?ownerName=${encodeURIComponent(user.displayName)}`,
-    {
-      method: "POST",
-      headers: profileHeaders(context.req.raw),
-      body: JSON.stringify(parsed.data),
-    },
-  );
+  return callerLibrary(context).createProfile(libraryCaller(context), parsed.data);
 });
 
 management.post("/profiles/active", requireScope("library:read"), async (context) => {
-  const user = context.var.principal.user;
   const parsed = ProfileIdSchema.safeParse(
     (await context.req.json<{ profileId?: unknown }>()).profileId,
   );
   if (!parsed.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const profilesResponse = await library.fetch(
-    `https://library.internal/profiles?ownerName=${encodeURIComponent(user.displayName)}`,
-  );
+  const profilesResponse = await callerLibrary(context).profiles({
+    ...libraryCaller(context),
+    profileId: null,
+  });
   const payload = await profilesResponse.json<{ data?: { profiles?: Array<{ id: string }> } }>();
   if (!payload.data?.profiles?.some(({ id }) => id === parsed.data)) {
     return context.json({ error: "Profile not found" }, 404);
@@ -103,92 +60,60 @@ management.post("/profiles/active", requireScope("library:read"), async (context
 });
 
 management.get("/profiles/:profileId/rules", requireScope("library:read"), async (context) => {
-  const user = context.var.principal.user;
   const parsed = ProfileIdSchema.safeParse(context.req.param("profileId"));
   if (!parsed.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return context.env.LIBRARIES.getByName(user.durableObjectName).fetch(
-    `https://library.internal/profiles/${encodeURIComponent(parsed.data)}/rules`,
-  );
+  return callerLibrary(context).changeProfile(parsed.data, { type: "rules" });
 });
 
 management.put("/profiles/:profileId/rules", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
   const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
   const body = LibraryProfileRulesReplaceRequestSchema.safeParse(await context.req.json());
   if (!profileId.success || !body.success) {
     return context.json({ error: "Invalid rules" }, 400);
   }
-  return context.env.LIBRARIES.getByName(user.durableObjectName).fetch(
-    `https://library.internal/profiles/${encodeURIComponent(profileId.data)}/rules`,
-    {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body.data),
-    },
-  );
+  return callerLibrary(context).changeProfile(profileId.data, {
+    type: "replaceRules",
+    body: body.data,
+  });
 });
 
 management.patch("/profiles/:profileId", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
   const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
   const body = LibraryProfileUpdateRequestSchema.safeParse(await context.req.json());
   if (!profileId.success || !body.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return context.env.LIBRARIES.getByName(user.durableObjectName).fetch(
-    `https://library.internal/profiles/${encodeURIComponent(profileId.data)}`,
-    {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body.data),
-    },
-  );
+  return callerLibrary(context).changeProfile(profileId.data, { type: "update", body: body.data });
 });
 
 management.delete("/profiles/:profileId", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
   const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
   if (!profileId.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return context.env.LIBRARIES.getByName(user.durableObjectName).fetch(
-    `https://library.internal/profiles/${encodeURIComponent(profileId.data)}`,
-    { method: "DELETE" },
-  );
+  return callerLibrary(context).changeProfile(profileId.data, { type: "delete" });
 });
 
-management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {
-  const user = context.var.principal.user;
-  const params = new URLSearchParams({
-    userId: user.id,
-    sourceArtistId: context.req.query("sourceArtistId") ?? "",
-    targetArtistId: context.req.query("targetArtistId") ?? "",
-  });
-  return context.env.LIBRARIES.getByName(user.durableObjectName).fetch(
-    "https://library.internal/artist-merge-preview?" + params,
-  );
-});
+management.get("/library/artist-merge-preview", requireScope("library:read"), (context) =>
+  callerLibrary(context).previewArtistMerge(
+    libraryCaller(context),
+    context.req.query("sourceArtistId") ?? null,
+    context.req.query("targetArtistId") ?? null,
+  ),
+);
 
 management.post("/library/commands", requireScope("library:write"), async (context) => {
   const user = context.var.principal.user;
   const parsed = LibraryCommandEnvelopeSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   if (parsed.data.userId !== user.id) {
     return context.json({ error: "owner mismatch" }, 403);
   }
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch(
-    `https://library.internal/commands?userId=${encodeURIComponent(user.id)}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(parsed.data),
-    },
-  );
+  const response = await callerLibrary(context).execute(libraryCaller(context), parsed.data);
   if (!response.ok) {
     return response;
   }
@@ -200,7 +125,7 @@ management.patch("/account/profile", requireScope("account:write"), async (conte
   const user = context.var.principal.user;
   const parsed = ProfileUpdateRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const displayName = parsed.data.displayName ?? user.displayName;
   const locale = parsed.data.locale ?? user.locale;
@@ -302,7 +227,7 @@ management.patch("/account/passkeys/:passkeyId", requireScope("account:write"), 
   const user = context.var.principal.user;
   const parsed = PasskeyRenameRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const result = await context.env.ACCOUNTS.prepare(
     "UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?",
@@ -335,9 +260,8 @@ management.delete(
 );
 
 management.get("/library/usage", requireScope("library:read"), async (context) => {
-  const user = context.var.principal.user;
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch("https://library.internal/usage");
+  const library = callerLibrary(context);
+  const response = await library.usage();
   if (!response.ok) {
     return response;
   }
@@ -346,9 +270,8 @@ management.get("/library/usage", requireScope("library:read"), async (context) =
 });
 
 management.get("/library/repair", requireScope("library:read"), async (context) => {
-  const user = context.var.principal.user;
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch("https://library.internal/repair", { method: "POST" });
+  const library = callerLibrary(context);
+  const response = await library.repair(false);
   if (!response.ok) {
     return response;
   }
@@ -357,11 +280,8 @@ management.get("/library/repair", requireScope("library:read"), async (context) 
 });
 
 management.post("/library/repair", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch("https://library.internal/repair?apply=true", {
-    method: "POST",
-  });
+  const library = callerLibrary(context);
+  const response = await library.repair(true);
   if (!response.ok) {
     return response;
   }
@@ -370,11 +290,8 @@ management.post("/library/repair", requireScope("library:write"), async (context
 });
 
 management.post("/library/reconcile/deletions", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch("https://library.internal/reconcile/deletions", {
-    method: "POST",
-  });
+  const library = callerLibrary(context);
+  const response = await library.reconcileDeletions();
   if (!response.ok) {
     return response;
   }

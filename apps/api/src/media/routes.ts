@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
-import { callerLibrary, libraryHeaders, libraryUrl } from "../library/caller.ts";
+import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { jsonError } from "../utils.ts";
 import { attachmentDisposition, createR2Signer } from "./storage.ts";
 
@@ -34,13 +34,7 @@ media.post("/api/media/links", authenticate, requireScope("library:read"), async
   if (!parsed.success) {
     return jsonError("Invalid media link request", 400);
   }
-  const headers = libraryHeaders(context);
-  headers.set("content-type", "application/json");
-  const resolved = await callerLibrary(context).fetch(libraryUrl(context, "/media-links"), {
-    method: "POST",
-    headers,
-    body: JSON.stringify(parsed.data),
-  });
+  const resolved = await callerLibrary(context).mediaLinks(libraryCaller(context), parsed.data);
   if (!resolved.ok) {
     return resolved;
   }
@@ -65,9 +59,10 @@ media.post("/api/media/links", authenticate, requireScope("library:read"), async
   });
 });
 
-media.get("/media/*", authenticate, requireScope("library:read"), (context) => {
-  const incoming = new URL(context.req.url);
-  return callerLibrary(context).fetch(libraryUrl(context, incoming.pathname, incoming.search), {
-    headers: libraryHeaders(context),
-  });
-});
+media.get("/media/*", authenticate, requireScope("library:read"), (context) =>
+  callerLibrary(context).media(
+    libraryCaller(context),
+    new URL(context.req.url).pathname,
+    context.req.header("range") ?? null,
+  ),
+);

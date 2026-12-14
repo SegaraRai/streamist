@@ -10,6 +10,7 @@ import {
   type OfflineMutationEnvelope,
   type PlannedEntityWrite,
 } from "@streamist/core";
+import { z } from "zod";
 
 import { jsonError } from "../utils.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
@@ -17,7 +18,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
 import { applyReorder } from "./ordering.ts";
 import { currentRevision } from "./store.ts";
-import type { ReceiptRow } from "./types.ts";
+import type { LibraryCaller, ReceiptRow } from "./types.ts";
 
 export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCommand): Entity[] {
   const { keys, scanTypes } = libraryCommandReadScope(command);
@@ -28,18 +29,15 @@ export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCo
   return [...found.values()];
 }
 
-export async function executeLibraryCommand(
+export function executeLibraryCommand(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  const userId = url.searchParams.get("userId");
-  if (!userId) {
-    return jsonError("Missing library owner", 400);
-  }
-  const parsed = LibraryCommandEnvelopeSchema.safeParse(await request.json());
+  caller: LibraryCaller,
+  body: unknown,
+): Response {
+  const { userId } = caller;
+  const parsed = LibraryCommandEnvelopeSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
   }
   const envelope = parsed.data;
   if (envelope.userId !== userId) {

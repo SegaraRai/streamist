@@ -11,6 +11,17 @@ export interface EntityRow {
 
 export type OrderedField = "entries";
 
+/** Who calls the library, as the Worker authenticated them. */
+export interface LibraryCaller {
+  userId: string;
+  /** The owner's display name, which names the owner profile. */
+  ownerName: string;
+  /** The profile the client views; null views the owner profile. */
+  profileId: string | null;
+  /** For the native app, the origin its media URLs must be made absolute against. */
+  mediaOrigin: string | null;
+}
+
 export interface ImageRow {
   [key: string]: SqlStorageValue;
   image_id: string;

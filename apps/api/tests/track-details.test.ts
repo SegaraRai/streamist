@@ -7,6 +7,7 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { LibraryCaller } from "../src/library/types.ts";
 import { createTrack, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -22,21 +23,21 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();
-    const origin = "https://library.internal";
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
     let revision = 0;
     async function apply(command: unknown) {
-      const response = await library.fetch(
-        new Request(`${origin}/commands?userId=${userId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            commandId: randomUUIDv7(),
-            userId,
-            baseRevision: revision,
-            createdAt: new Date().toISOString(),
-            command,
-          }),
-        }),
-      );
+      const response = library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: revision,
+        createdAt: new Date().toISOString(),
+        command,
+      });
       const receipt = LibraryCommandReceiptSchema.parse(
         (await response.json<{ data: unknown }>()).data,
       );
@@ -66,7 +67,7 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
     });
 
     const snapshot = PullChangesResponseSchema.parse(
-      await (await library.fetch(new Request(`${origin}/sync?after=0&userId=${userId}`))).json(),
+      await library.sync(caller, { after: "0" }).json(),
     );
     if (!snapshot.ok) {
       throw new Error(snapshot.error.message);
@@ -78,18 +79,14 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
     expect(track).not.toHaveProperty("sourceTags");
 
     const details = TrackDetailsResponseSchema.parse(
-      await (
-        await library.fetch(new Request(`${origin}/tracks/${trackId}/details?userId=${userId}`))
-      ).json(),
+      await library.trackDetails(caller, trackId).json(),
     );
     expect(details).toMatchObject({
       ok: true,
       data: { id: trackId, comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
-    const missing = await library.fetch(
-      new Request(`${origin}/tracks/${randomUUIDv7()}/details?userId=${userId}`),
-    );
+    const missing = library.trackDetails(caller, randomUUIDv7());
     expect(missing.status).toBe(404);
   } finally {
     db.close();

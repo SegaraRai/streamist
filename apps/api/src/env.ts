@@ -1,6 +1,8 @@
 import type { Container } from "@cloudflare/containers";
 import type { TransformCommand } from "@streamist/core";
 
+import type { LibraryDurableObject } from "./library/durable-object.ts";
+
 export interface SessionUser {
   id: string;
   username: string;
@@ -29,7 +31,7 @@ export interface Env {
   MEDIA: R2Bucket;
   BACKUPS: R2Bucket;
   LIBRARY_CACHE: KVNamespace;
-  LIBRARIES: DurableObjectNamespace;
+  LIBRARIES: DurableObjectNamespace<LibraryDurableObject>;
   TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
   TRANSFORM_WORKFLOW: TransformWorkflowBinding;
   Transcoder: DurableObjectNamespace<Container>;

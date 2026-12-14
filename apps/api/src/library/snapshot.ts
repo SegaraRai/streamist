@@ -1,6 +1,5 @@
 import { EntitySchema, type Entity, type PublicLibraryEntity } from "@streamist/core";
 
-import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
   audioVariantEntity,
@@ -23,6 +22,7 @@ import {
   type EntityRow,
   type ImageRow,
   type ImageVariantRow,
+  type LibraryCaller,
   type SnapshotLoadResult,
   type SnapshotOrderedRelationRow,
   type SnapshotOrderGroupRow,
@@ -62,22 +62,15 @@ export function entityExists(
 
 export async function serveSnapshot(
   lib: LibraryDurableObject,
-  request: Request,
+  caller: LibraryCaller,
 ): Promise<Response> {
   const startedAt = performance.now();
-  const userId = new URL(request.url).searchParams.get("userId");
-  if (!userId) {
-    return jsonError("Missing library owner", 400);
-  }
-  const profile = requestedProfile(
-    lib,
-    request,
-    request.headers.get("x-streamist-owner-name") ?? undefined,
-  );
+  const { userId } = caller;
+  const profile = requestedProfile(lib, caller);
   const state = currentSnapshotState(lib);
   const revision = state.revision;
   if (profile.kind === "managed") {
-    const entities = nativeMediaEntities(lib, projectedLibrary(lib, profile), request);
+    const entities = nativeMediaEntities(projectedLibrary(lib, profile), caller);
     return snapshotResponse(
       lib,
       JSON.stringify({ ok: true, data: { revision, entities } }),
@@ -93,7 +86,7 @@ export async function serveSnapshot(
   if (lib.deliveredSnapshotCache?.key === deliveryKey) {
     return snapshotResponse(
       lib,
-      nativeMediaResponse(lib, lib.deliveredSnapshotCache.response, request),
+      nativeMediaResponse(lib.deliveredSnapshotCache.response, caller),
       "memory",
       revision,
       startedAt,
@@ -110,7 +103,7 @@ export async function serveSnapshot(
     const loaded = await inFlight;
     return snapshotResponse(
       lib,
-      nativeMediaResponse(lib, loaded.response, request),
+      nativeMediaResponse(loaded.response, caller),
       loaded.source,
       revision,
       startedAt,

@@ -6,6 +6,7 @@ import {
   type TransformCommand,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env, SessionUser } from "../env.ts";
@@ -33,10 +34,7 @@ const SIGNED_URL_SECONDS = 6 * 60 * 60;
 
 async function localCommands(env: Env, user: SessionUser, jobId: string) {
   const library = env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch(
-    `https://library.internal/internal/jobs/${encodeURIComponent(jobId)}/commands`,
-    { method: "POST" },
-  );
+  const response = await library.jobCommand(jobId, "commands");
   if (!response.ok) {
     return null;
   }
@@ -104,14 +102,11 @@ localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
   }
   const owner = `local:${crypto.randomUUID()}`;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch(
-    `https://library.internal/internal/jobs/${encodeURIComponent(jobId)}/claim`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemId, owner, leaseMillis: LEASE_MILLIS }),
-    },
-  );
+  const response = await library.jobCommand(jobId, "claim", {
+    itemId,
+    owner,
+    leaseMillis: LEASE_MILLIS,
+  });
   if (!response.ok) {
     return context.json({ error: "claim failed" }, 503);
   }
@@ -160,7 +155,7 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
   const { jobId, itemId } = context.req.param();
   const parsed = LocalTransformResultRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const command = await findCommand(context.env, user, jobId, itemId);
   if (command instanceof Response) {
@@ -194,19 +189,12 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
     );
   }
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch(
-    `https://library.internal/internal/jobs/${encodeURIComponent(jobId)}/complete`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        itemId,
-        owner: parsed.data.owner,
-        fence: parsed.data.fence,
-        result: completed,
-      }),
-    },
-  );
+  const response = await library.jobCommand(jobId, "complete", {
+    itemId,
+    owner: parsed.data.owner,
+    fence: parsed.data.fence,
+    result: completed,
+  });
   if (!response.ok) {
     return context.json({ error: await response.text() }, response.status === 409 ? 409 : 503);
   }
@@ -226,27 +214,20 @@ localTransforms.post("/:jobId/items/:itemId/fail", async (context) => {
   const { jobId, itemId } = context.req.param();
   const parsed = LocalTransformFailureRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const command = await findCommand(context.env, user, jobId, itemId);
   if (command instanceof Response) {
     return command;
   }
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.fetch(
-    `https://library.internal/internal/jobs/${encodeURIComponent(jobId)}/fail`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        itemId,
-        owner: parsed.data.owner,
-        fence: parsed.data.fence,
-        retryable: false,
-        error: { code: "local_transform_failed", message: parsed.data.message, retryable: false },
-      }),
-    },
-  );
+  const response = await library.jobCommand(jobId, "fail", {
+    itemId,
+    owner: parsed.data.owner,
+    fence: parsed.data.fence,
+    retryable: false,
+    error: { code: "local_transform_failed", message: parsed.data.message, retryable: false },
+  });
   if (!response.ok) {
     return context.json({ error: await response.text() }, response.status === 409 ? 409 : 503);
   }

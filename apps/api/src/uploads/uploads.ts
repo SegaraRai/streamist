@@ -17,9 +17,11 @@ import {
   type TransformCommand,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
+import { ownerCaller } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -243,7 +245,7 @@ uploads.post("/", async (context) => {
   }
   const parsed = CreateUploadRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   if (parsed.data.byteSize > MAX_UPLOAD_BYTES) {
     return context.json({ error: "files larger than 2 GiB are not supported" }, 413);
@@ -352,7 +354,7 @@ uploads.post("/", async (context) => {
 uploads.post("/parts", async (context) => {
   const parsed = SignUploadPartsRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const user = context.var.principal.user;
   const pending = await context.env.ACCOUNTS.prepare(
@@ -402,7 +404,7 @@ uploads.post("/parts", async (context) => {
 uploads.put("/:sourceFileId/parts", async (context) => {
   const parsed = CheckpointUploadPartsRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const user = context.var.principal.user;
   const sourceFileId = context.req.param("sourceFileId");
@@ -478,7 +480,7 @@ uploads.delete("/:sourceFileId", async (context) => {
 uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
   const parsed = CompleteUploadRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const user = context.var.principal.user;
   const sourceId = context.req.param("sourceId");
@@ -581,7 +583,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
   if (["audio", "image", "cueSheet", "supplemental"].includes(uploadRecord.kind)) {
     const storedCueBinding = parseStoredCueBinding(uploadRecord.cue_binding);
     const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-    const snapshotResponse = await library.fetch("https://library.internal/snapshot");
+    const snapshotResponse = await library.snapshot(ownerCaller(user));
     const snapshot = await snapshotResponse.json<{
       data: { revision: number; entities: Array<Record<string, unknown>> };
     }>();
@@ -589,71 +591,64 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
       (entity) => entity.entityType === "source" && entity.id === sourceId,
     );
     const now = new Date().toISOString();
-    const response = await library.fetch(
-      `https://library.internal/mutations?userId=${encodeURIComponent(user.id)}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          mutations: [
-            {
-              mutationId: uuidV7(),
-              deviceId: uuidV7(),
+    const response = await library.pushMutations(ownerCaller(user), {
+      mutations: [
+        {
+          mutationId: uuidV7(),
+          deviceId: uuidV7(),
+          userId: user.id,
+          baseRevision: snapshot.data.revision,
+          createdAt: now,
+          operation: {
+            type: "put",
+            entityType: "source",
+            entityId: sourceId,
+            value: {
+              entityType: "source",
+              id: sourceId,
               userId: user.id,
-              baseRevision: snapshot.data.revision,
-              createdAt: now,
-              operation: {
-                type: "put",
-                entityType: "source",
-                entityId: sourceId,
-                value: {
-                  entityType: "source",
-                  id: sourceId,
-                  userId: user.id,
-                  kind: "upload",
-                  filename: uploadRecord.filename,
-                  revision: snapshot.data.revision + 1,
-                  createdAt:
-                    typeof existingSource?.createdAt === "string" ? existingSource.createdAt : now,
-                  updatedAt: now,
-                },
-              },
+              kind: "upload",
+              filename: uploadRecord.filename,
+              revision: snapshot.data.revision + 1,
+              createdAt:
+                typeof existingSource?.createdAt === "string" ? existingSource.createdAt : now,
+              updatedAt: now,
             },
-            {
-              mutationId: uuidV7(),
-              deviceId: uuidV7(),
+          },
+        },
+        {
+          mutationId: uuidV7(),
+          deviceId: uuidV7(),
+          userId: user.id,
+          baseRevision: snapshot.data.revision + 1,
+          createdAt: now,
+          operation: {
+            type: "put",
+            entityType: "sourceFile",
+            entityId: sourceFileId,
+            value: {
+              entityType: "sourceFile",
+              id: sourceFileId,
+              sourceId,
               userId: user.id,
-              baseRevision: snapshot.data.revision + 1,
+              kind: uploadRecord.kind,
+              filename: uploadRecord.filename,
+              mediaType: uploadRecord.media_type,
+              byteSize: object.size,
+              sha256: parsed.data.sha256,
+              objectKey: key,
+              parentSourceFileId: null,
+              cueSheetFileId: storedCueBinding?.cueSheetSourceFileId ?? null,
+              cueFileIndex: storedCueBinding?.cueFileIndex ?? null,
+              cueFileName: storedCueBinding?.cueFileName ?? null,
+              revision: snapshot.data.revision + 2,
               createdAt: now,
-              operation: {
-                type: "put",
-                entityType: "sourceFile",
-                entityId: sourceFileId,
-                value: {
-                  entityType: "sourceFile",
-                  id: sourceFileId,
-                  sourceId,
-                  userId: user.id,
-                  kind: uploadRecord.kind,
-                  filename: uploadRecord.filename,
-                  mediaType: uploadRecord.media_type,
-                  byteSize: object.size,
-                  sha256: parsed.data.sha256,
-                  objectKey: key,
-                  parentSourceFileId: null,
-                  cueSheetFileId: storedCueBinding?.cueSheetSourceFileId ?? null,
-                  cueFileIndex: storedCueBinding?.cueFileIndex ?? null,
-                  cueFileName: storedCueBinding?.cueFileName ?? null,
-                  revision: snapshot.data.revision + 2,
-                  createdAt: now,
-                  updatedAt: now,
-                },
-              },
+              updatedAt: now,
             },
-          ],
-        }),
-      },
-    );
+          },
+        },
+      ],
+    });
     if (!(await mutationBatchSucceeded(response, 2))) {
       console.error(
         structuredLog("error", "upload.metadata_failed", {
@@ -682,7 +677,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
     return context.json({ ok: true, data: { outcome: "stored" } });
   }
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const snapshotResponse = await library.fetch("https://library.internal/snapshot");
+  const snapshotResponse = await library.snapshot(ownerCaller(user));
   const snapshot = await snapshotResponse.json<{
     data: { revision: number; entities: Array<Record<string, unknown>> };
   }>();
@@ -943,14 +938,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
       },
     },
   });
-  const libraryMutations = await library.fetch(
-    `https://library.internal/mutations?userId=${encodeURIComponent(user.id)}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ mutations }),
-    },
-  );
+  const libraryMutations = await library.pushMutations(ownerCaller(user), { mutations });
   if (!(await mutationBatchSucceeded(libraryMutations, mutations.length))) {
     console.error(
       structuredLog("error", "upload.metadata_failed", {
@@ -962,37 +950,33 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
     );
     return context.json({ error: "library metadata update failed" }, 409);
   }
-  const createJobResponse = await library.fetch("https://library.internal/internal/jobs", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      job,
-      items: [
-        {
-          id: itemId,
-          jobId,
-          sourceFileId,
-          status: "pending",
-          attempt: 0,
-          artifactIds: variants.map(({ artifactId }) => artifactId),
-          error: null,
-          revision: 0,
-          updatedAt: now,
-        },
-      ],
-      artifacts: variants.map(({ artifactId, spec }) => ({
-        id: artifactId,
-        itemId,
-        kind: spec.kind,
-        status: "planned",
-        objectKey: null,
+  const createJobResponse = await library.createJob({
+    job,
+    items: [
+      {
+        id: itemId,
+        jobId,
+        sourceFileId,
+        status: "pending",
+        attempt: 0,
+        artifactIds: variants.map(({ artifactId }) => artifactId),
         error: null,
         revision: 0,
         updatedAt: now,
-      })),
-      command,
-      idempotencyKey: command.idempotencyKey,
-    }),
+      },
+    ],
+    artifacts: variants.map(({ artifactId, spec }) => ({
+      id: artifactId,
+      itemId,
+      kind: spec.kind,
+      status: "planned",
+      objectKey: null,
+      error: null,
+      revision: 0,
+      updatedAt: now,
+    })),
+    command,
+    idempotencyKey: command.idempotencyKey,
   });
   if (!createJobResponse.ok) {
     return context.json({ error: "transform job creation failed" }, 503);
@@ -1041,7 +1025,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
 uploads.post("/:sourceId/commit", async (context) => {
   const parsed = CommitUploadSourceRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
-    return context.json({ error: parsed.error.flatten() }, 400);
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
   const executor = parsed.data.transcode ?? "cloud";
   if (executor === "cloud") {
@@ -1188,7 +1172,7 @@ uploads.post("/:sourceId/commit", async (context) => {
   }
 
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const snapshotResponse = await library.fetch("https://library.internal/snapshot");
+  const snapshotResponse = await library.snapshot(ownerCaller(user));
   const snapshot = await snapshotResponse.json<{
     data: { revision: number; entities: Array<Record<string, unknown>> };
   }>();
@@ -1395,10 +1379,12 @@ uploads.post("/:sourceId/commit", async (context) => {
     updatedAt: now,
   };
   const bundleIdempotencyKey = `bundle:${user.id}:${sourceId}`;
-  const createJobResponse = await library.fetch("https://library.internal/internal/jobs", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ job, items, artifacts, commands, idempotencyKey: bundleIdempotencyKey }),
+  const createJobResponse = await library.createJob({
+    job,
+    items,
+    artifacts,
+    commands,
+    idempotencyKey: bundleIdempotencyKey,
   });
   if (!createJobResponse.ok) {
     console.error(
@@ -1428,7 +1414,11 @@ uploads.post("/:sourceId/commit", async (context) => {
     label: albumTitle,
     kind: persisted.job.kind,
     status: persisted.job.status,
-    progress: { processed: 0, total: persisted.job.itemIds.length, percent: 0 },
+    progress: {
+      processed: 0,
+      total: persisted.job.itemIds.length,
+      percent: 0,
+    },
     requestedAt: persisted.job.requestedAt,
     startedAt: persisted.job.startedAt,
     finishedAt: persisted.job.finishedAt,

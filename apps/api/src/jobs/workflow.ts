@@ -62,18 +62,11 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
       throw new Error("media transform remained unavailable for 24 hours");
     }
     const claim = await step.do("claim job item", async () => {
-      const response = await library.fetch(
-        `https://library.internal/internal/jobs/${command.jobId}/claim`,
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            itemId: command.itemId,
-            owner,
-            leaseMillis: 21_600_000,
-          }),
-        },
-      );
+      const response = await library.jobCommand(command.jobId, "claim", {
+        itemId: command.itemId,
+        owner,
+        leaseMillis: 21_600_000,
+      });
       if (!response.ok) {
         throw new Error(`claim failed with ${response.status}`);
       }
@@ -159,19 +152,12 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         artifacts,
       });
       await step.do("persist result", async () => {
-        const response = await library.fetch(
-          `https://library.internal/internal/jobs/${command.jobId}/complete`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              itemId: command.itemId,
-              owner,
-              fence: claim.fence,
-              result: completed,
-            }),
-          },
-        );
+        const response = await library.jobCommand(command.jobId, "complete", {
+          itemId: command.itemId,
+          owner,
+          fence: claim.fence,
+          result: completed,
+        });
         if (!response.ok) {
           throw new Error(
             `persist result failed with ${response.status}: ${await response.text()}`,
@@ -198,20 +184,16 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         }),
       );
       await step.do("persist failure", async () => {
-        await library.fetch(`https://library.internal/internal/jobs/${command.jobId}/fail`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            itemId: command.itemId,
-            owner,
-            fence: claim.fence,
+        await library.jobCommand(command.jobId, "fail", {
+          itemId: command.itemId,
+          owner,
+          fence: claim.fence,
+          retryable: false,
+          error: {
+            code: "transform_failed",
+            message: diagnostic.errorMessage,
             retryable: false,
-            error: {
-              code: "transform_failed",
-              message: diagnostic.errorMessage,
-              retryable: false,
-            },
-          }),
+          },
         });
       });
       throw error;

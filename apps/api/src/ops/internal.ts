@@ -1,6 +1,6 @@
 import { getContainer } from "@cloudflare/containers";
 import { Hono } from "hono";
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 
 import { libraryName, replaceSetupInvitation } from "../auth/accounts.ts";
 import type { AppEnv } from "../auth/principal.ts";
@@ -16,7 +16,7 @@ const SETUP_LINK_MILLIS = 24 * 60 * 60 * 1_000;
  * secret the routes do not exist.
  */
 function requireSecret(name: "BOOTSTRAP_TOKEN" | "MIGRATION_IMPORT_TOKEN") {
-  return createMiddleware<AppEnv>(async (context, next) => {
+  return defineMiddleware<AppEnv>(async (context, next) => {
     const secret = context.env[name]?.trim();
     if (!secret) {
       return jsonError("Not found", 404);
@@ -198,9 +198,5 @@ internal.post("/migrations/library", requireSecret("MIGRATION_IMPORT_TOKEN"), as
     return jsonError("Unknown account", 404);
   }
   const library = context.env.LIBRARIES.getByName(name);
-  return library.fetch("https://library.internal/internal/migrations/library", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ batchId: idempotencyKey, ...body }),
-  });
+  return library.importMigrationBatch({ batchId: idempotencyKey, ...body });
 });

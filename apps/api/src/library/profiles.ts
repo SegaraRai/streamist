@@ -9,13 +9,14 @@ import {
   type ProfileVisibilitySubjectType,
   type PublicLibraryEntity,
 } from "@streamist/core";
+import { z } from "zod";
 
 import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { publicLibraryEntities } from "./public-library.ts";
 import { entityExists } from "./snapshot.ts";
 import { bumpLibraryRevision } from "./store.ts";
-import type { ProfileRow } from "./types.ts";
+import type { LibraryCaller, ProfileRow } from "./types.ts";
 
 export function profileFromRow(lib: LibraryDurableObject, row: ProfileRow): Profile {
   return ProfileSchema.parse({
@@ -65,13 +66,9 @@ export function ownerProfiles(lib: LibraryDurableObject, ownerName?: string): Pr
   );
 }
 
-export function requestedProfile(
-  lib: LibraryDurableObject,
-  request: Request,
-  ownerName?: string,
-): Profile {
-  const profiles = ownerProfiles(lib, ownerName);
-  const requested = request.headers.get("x-streamist-profile");
+export function requestedProfile(lib: LibraryDurableObject, caller: LibraryCaller): Profile {
+  const profiles = ownerProfiles(lib, caller.ownerName);
+  const requested = caller.profileId;
   const selected = profiles.find(({ id }) => id === requested);
   if (selected) {
     return selected;
@@ -91,23 +88,23 @@ export function requestedProfile(
   return profiles.find(({ kind }) => kind === "owner")!;
 }
 
-export function listProfiles(lib: LibraryDurableObject, request: Request, url: URL): Response {
-  const profiles = ownerProfiles(lib, url.searchParams.get("ownerName") ?? undefined);
-  const requested = request.headers.get("x-streamist-profile");
+export function listProfiles(lib: LibraryDurableObject, caller: LibraryCaller): Response {
+  const profiles = ownerProfiles(lib, caller.ownerName);
+  const requested = caller.profileId;
   const active =
     profiles.find(({ id }) => id === requested) ?? profiles.find(({ kind }) => kind === "owner")!;
   return Response.json({ ok: true, data: { profiles, activeProfileId: active.id } });
 }
 
-export async function createProfile(
+export function createProfile(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  ensureOwnerProfile(lib, url.searchParams.get("ownerName") ?? undefined);
-  const parsed = LibraryProfileCreateRequestSchema.safeParse(await request.json());
+  caller: LibraryCaller,
+  body: unknown,
+): Response {
+  ensureOwnerProfile(lib, caller.ownerName);
+  const parsed = LibraryProfileCreateRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
   }
   const now = Date.now();
   const id = crypto.randomUUID();
@@ -133,20 +130,24 @@ export async function createProfile(
   );
 }
 
-export async function handleProfileRequest(
+export type ProfileOperation =
+  | { type: "rules" }
+  | { type: "replaceRules"; body: unknown }
+  | { type: "update"; body: unknown }
+  | { type: "delete" };
+
+export function changeProfile(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  const parts = url.pathname.split("/").filter(Boolean);
-  const profileId = parts[1];
+  profileId: string,
+  operation: ProfileOperation,
+): Response {
   const row = [
     ...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId),
   ][0];
   if (!row) {
     return jsonError("Not found", 404);
   }
-  if (request.method === "GET" && parts.length === 3 && parts[2] === "rules") {
+  if (operation.type === "rules") {
     const rules = [
       ...lib.sql.exec<{
         profile_id: string;
@@ -165,13 +166,13 @@ export async function handleProfileRequest(
     }));
     return Response.json({ ok: true, data: { rules } });
   }
-  if (request.method === "PUT" && parts.length === 3 && parts[2] === "rules") {
+  if (operation.type === "replaceRules") {
     if (row.kind === "owner") {
       return jsonError("Owner visibility cannot be restricted", 409);
     }
-    const parsed = LibraryProfileRulesReplaceRequestSchema.safeParse(await request.json());
+    const parsed = LibraryProfileRulesReplaceRequestSchema.safeParse(operation.body);
     if (!parsed.success) {
-      return Response.json({ error: parsed.error.flatten() }, { status: 400 });
+      return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
     }
     const now = Date.now();
     lib.ctx.storage.transactionSync(() => {
@@ -208,10 +209,10 @@ export async function handleProfileRequest(
       },
     });
   }
-  if (request.method === "PATCH" && parts.length === 2) {
-    const parsed = LibraryProfileUpdateRequestSchema.safeParse(await request.json());
+  if (operation.type === "update") {
+    const parsed = LibraryProfileUpdateRequestSchema.safeParse(operation.body);
     if (!parsed.success) {
-      return Response.json({ error: parsed.error.flatten() }, { status: 400 });
+      return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
     }
     if (row.kind === "owner" && parsed.data.defaultVisibility === "hidden") {
       return jsonError("Owner visibility cannot be restricted", 409);
@@ -239,17 +240,14 @@ export async function handleProfileRequest(
       ),
     });
   }
-  if (request.method === "DELETE" && parts.length === 2) {
-    if (row.kind === "owner") {
-      return jsonError("Owner profile cannot be deleted", 409);
-    }
-    lib.ctx.storage.transactionSync(() => {
-      lib.sql.exec("DELETE FROM profiles WHERE profile_id = ?", profileId);
-      bumpLibraryRevision(lib);
-    });
-    return new Response(null, { status: 204 });
+  if (row.kind === "owner") {
+    return jsonError("Owner profile cannot be deleted", 409);
   }
-  return jsonError("Not found", 404);
+  lib.ctx.storage.transactionSync(() => {
+    lib.sql.exec("DELETE FROM profiles WHERE profile_id = ?", profileId);
+    bumpLibraryRevision(lib);
+  });
+  return new Response(null, { status: 204 });
 }
 
 export function profileRules(

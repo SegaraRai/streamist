@@ -185,9 +185,7 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
     "SELECT id, durable_object_name FROM users ORDER BY id",
   ).all<{ id: string; durable_object_name: string }>();
   for (const user of users.results) {
-    const response = await env.LIBRARIES.getByName(user.durable_object_name).fetch(
-      "https://library.internal/internal/backup",
-    );
+    const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
     if (!response.ok) {
       throw new Error(`library backup failed for ${user.id}: ${response.status}`);
     }

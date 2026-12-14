@@ -8,6 +8,7 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, createTrack, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -26,21 +27,21 @@ it("projects track analysis and measures albums as one programme across moves", 
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();
-    const origin = "https://library.internal";
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
     let revision = 0;
     async function apply(command: unknown) {
-      const response = await library.fetch(
-        new Request(`${origin}/commands?userId=${userId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            commandId: randomUUIDv7(),
-            userId,
-            baseRevision: revision,
-            createdAt: new Date().toISOString(),
-            command,
-          }),
-        }),
-      );
+      const response = library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: revision,
+        createdAt: new Date().toISOString(),
+        command,
+      });
       const receipt = LibraryCommandReceiptSchema.parse(
         (await response.json<{ data: unknown }>()).data,
       );
@@ -49,47 +50,40 @@ it("projects track analysis and measures albums as one programme across moves", 
     }
     async function putTrack(trackId: string, albumId: string) {
       const now = new Date().toISOString();
-      const response = await library.fetch(
-        new Request(`${origin}/mutations?userId=${userId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            mutations: [
-              {
-                mutationId: randomUUIDv7(),
-                deviceId: randomUUIDv7(),
+      const response = library.pushMutations(caller, {
+        mutations: [
+          {
+            mutationId: randomUUIDv7(),
+            deviceId: randomUUIDv7(),
+            userId,
+            baseRevision: revision,
+            createdAt: now,
+            operation: {
+              type: "put",
+              entityType: "track",
+              entityId: trackId,
+              value: {
+                entityType: "track",
+                id: trackId,
                 userId,
-                baseRevision: revision,
+                title: trackId,
+                albumId,
+                credits: [{ artistId, role: "primary" }],
+                sourceFileId: randomUUIDv7(),
+                trackNumber: 1,
+                durationMs: 1_000,
+                revision: 0,
                 createdAt: now,
-                operation: {
-                  type: "put",
-                  entityType: "track",
-                  entityId: trackId,
-                  value: {
-                    entityType: "track",
-                    id: trackId,
-                    userId,
-                    title: trackId,
-                    albumId,
-                    credits: [{ artistId, role: "primary" }],
-                    sourceFileId: randomUUIDv7(),
-                    trackNumber: 1,
-                    durationMs: 1_000,
-                    revision: 0,
-                    createdAt: now,
-                    updatedAt: now,
-                  },
-                },
+                updatedAt: now,
               },
-            ],
-          }),
-        }),
-      );
+            },
+          },
+        ],
+      });
       revision = (await response.json<{ data: { revision: number } }>()).data.revision;
     }
     async function pull(after: number) {
-      const response = await library.fetch(
-        new Request(`${origin}/sync?after=${after}&userId=${userId}`),
-      );
+      const response = library.sync(caller, { after: String(after) });
       const parsed = PullChangesResponseSchema.parse(await response.json());
       if (!parsed.ok) {
         throw new Error(parsed.error.message);
@@ -156,16 +150,12 @@ it("projects track analysis and measures albums as one programme across moves", 
       analysis: { integratedLufs: -24.95, truePeakDbtp: -6.1, trackCount: 1 },
     });
 
-    const detail = await library.fetch(
-      new Request(`${origin}/tracks/${quiet}/analysis?userId=${userId}`),
-    );
+    const detail = library.trackAnalysis(caller, quiet);
     expect(detail.status).toBe(200);
     const body = TrackAnalysisResponseSchema.parse((await detail.json<{ data: unknown }>()).data);
     expect(body.analysis.signal.pcmSha256).toBe("a".repeat(64));
     expect(body.analysis.waveform.points).toBe(2);
-    const missing = await library.fetch(
-      new Request(`${origin}/tracks/${randomUUIDv7()}/analysis?userId=${userId}`),
-    );
+    const missing = library.trackAnalysis(caller, randomUUIDv7());
     expect(missing.status).toBe(404);
   } finally {
     db.close();

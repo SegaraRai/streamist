@@ -3,6 +3,8 @@ import type { Context } from "hono";
 
 import type { AppEnv } from "../auth/principal.ts";
 import { readCookie } from "../auth/principal.ts";
+import type { SessionUser } from "../env.ts";
+import type { LibraryCaller } from "./types.ts";
 
 /** The profile a client views: its header, else the Web's profile cookie. */
 export function requestedProfileId(request: Request): string | null {
@@ -27,30 +29,21 @@ export function callerLibrary(context: Context<AppEnv>) {
   return context.env.LIBRARIES.getByName(context.var.principal.user.durableObjectName);
 }
 
-/** A library URL for the authenticated account; the object reads the caller's ID from it. */
-export function libraryUrl(context: Context<AppEnv>, path: string, search = ""): URL {
-  const url = new URL(path, "https://library.internal");
-  url.search = search;
-  url.searchParams.set("userId", context.var.principal.user.id);
-  return url;
+/**
+ * Who the library serves: the account, its active profile, and for the native app the origin
+ * its media links must use.
+ */
+export function libraryCaller(context: Context<AppEnv>): LibraryCaller {
+  const { user } = context.var.principal;
+  return {
+    userId: user.id,
+    ownerName: user.displayName,
+    profileId: requestedProfileId(context.req.raw),
+    mediaOrigin: context.req.header("sec-streamist-native") === "1" ? context.env.APP_ORIGIN : null,
+  };
 }
 
-/**
- * The request headers forwarded to the library, plus who is calling: the active profile, the
- * owner's display name, and for the native app the origin its media links must use.
- */
-export function libraryHeaders(context: Context<AppEnv>): Headers {
-  const headers = new Headers(context.req.raw.headers);
-  headers.delete("x-streamist-media-origin");
-  if (headers.get("sec-streamist-native") === "1") {
-    headers.set("x-streamist-media-origin", context.env.APP_ORIGIN);
-  }
-  const profileId = requestedProfileId(context.req.raw);
-  if (profileId) {
-    headers.set("x-streamist-profile", profileId);
-  } else {
-    headers.delete("x-streamist-profile");
-  }
-  headers.set("x-streamist-owner-name", context.var.principal.user.displayName);
-  return headers;
+/** The owner's own view of the library, for server-side work on the owner's behalf. */
+export function ownerCaller(user: SessionUser): LibraryCaller {
+  return { userId: user.id, ownerName: user.displayName, profileId: null, mediaOrigin: null };
 }

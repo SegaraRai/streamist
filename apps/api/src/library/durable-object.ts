@@ -22,24 +22,35 @@ import {
   importMigrationBatch,
   jobDiagnostics,
   listJobs,
+  type JobAction,
 } from "./jobs.ts";
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaLinks } from "./media.ts";
 import { upgradePlaybackSocket } from "./playback-socket.ts";
 import {
+  changeProfile,
   createProfile,
-  handleProfileRequest,
   listProfiles,
   projectedLibrary,
   requestedProfile,
+  type ProfileOperation,
 } from "./profiles.ts";
 import { servePublicMedia, serveTrackDetails } from "./public-library.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pullChanges, pushMutations } from "./sync.ts";
-import type { DeliveredSnapshotCache, PublicSnapshotCache, SnapshotLoadResult } from "./types.ts";
+import type {
+  DeliveredSnapshotCache,
+  LibraryCaller,
+  PublicSnapshotCache,
+  SnapshotLoadResult,
+} from "./types.ts";
 
 export class LibraryDurableObject extends DurableObject<Env> {
+  // The domain modules receive this object; expose the storage and bindings to them.
+  declare public readonly ctx: DurableObjectState<{}>;
+  declare public readonly env: Env;
+
   readonly sql: SqlStorage;
 
   publicSnapshotCache: PublicSnapshotCache | null = null;
@@ -49,12 +60,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
     value: Promise<SnapshotLoadResult>;
   } | null = null;
 
-  // The domain modules receive this object; expose the storage and bindings to them.
-  declare public readonly ctx: DurableObjectState<{}>;
-  declare public readonly env: Env;
-
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
+
     this.sql = state.storage.sql;
     void state.blockConcurrencyWhile(async () => {
       migrate(this);
@@ -66,121 +74,156 @@ export class LibraryDurableObject extends DurableObject<Env> {
     await processDeletionOutbox(this);
   }
 
-  async fetch(request: Request): Promise<Response> {
-    const url = new URL(request.url);
+  /** Only the playback socket arrives over HTTP: a WebSocket upgrade cannot use RPC. */
+  override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
-      return upgradePlaybackSocket(this, url);
-    }
-    if (request.method === "GET" && url.pathname === "/snapshot") {
-      return serveSnapshot(this, request);
-    }
-    if (request.method === "GET" && url.pathname === "/profiles") {
-      return listProfiles(this, request, url);
-    }
-    if (request.method === "POST" && url.pathname === "/profiles") {
-      return createProfile(this, request, url);
-    }
-    if (url.pathname.startsWith("/profiles/")) {
-      return handleProfileRequest(this, request, url);
-    }
-    if (request.method === "GET" && url.pathname === "/internal/backup") {
-      return backup(this);
-    }
-    if (request.method === "GET" && url.pathname === "/revision") {
-      return Response.json({ ok: true, data: { revision: currentRevision(this) } });
-    }
-    if (request.method === "GET" && url.pathname === "/sync") {
-      return pullChanges(this, request, url);
-    }
-    if (request.method === "POST" && url.pathname === "/mutations") {
-      return pushMutations(this, request, url);
-    }
-    if (request.method === "GET" && url.pathname === "/artist-merge-preview") {
-      const owner = UserIdSchema.safeParse(url.searchParams.get("userId"));
-      const parsed = ArtistMergeCommandSchema.safeParse({
-        type: "artist.merge",
-        sourceArtistId: url.searchParams.get("sourceArtistId"),
-        targetArtistId: url.searchParams.get("targetArtistId"),
-      });
-      if (!owner.success || !parsed.success) {
-        return jsonError("Invalid merge", 400);
-      }
-      try {
-        const impact = previewArtistMerge(
-          entitiesForCommand(this, parsed.data),
-          parsed.data,
-          owner.data,
-          new Date().toISOString(),
-        );
-        return Response.json({ revision: currentRevision(this), ...impact });
-      } catch (error) {
-        if (error instanceof LibraryCommandPlanError) {
-          return jsonError(error.code, 422);
-        }
-        throw error;
-      }
-    }
-    if (request.method === "POST" && url.pathname === "/commands") {
-      return executeLibraryCommand(this, request, url);
-    }
-    const trackPart = /^\/tracks\/([^/]+)\/(analysis|details)$/u.exec(url.pathname);
-    if (request.method === "GET" && trackPart?.[1]) {
-      const trackId = decodeURIComponent(trackPart[1]);
-      const details = trackPart[2] === "details";
-      const profile = requestedProfile(
-        this,
-        request,
-        request.headers.get("x-streamist-owner-name") ?? undefined,
-      );
-      if (
-        profile.kind === "managed" &&
-        !projectedLibrary(this, profile).some(
-          (entity) => entity.entityType === "track" && entity.id === trackId,
-        )
-      ) {
-        return jsonError(details ? "Track not found" : "Track analysis not found", 404);
-      }
-      return details ? serveTrackDetails(this, trackId) : serveTrackAnalysis(this, trackId);
-    }
-    if (request.method === "GET" && url.pathname === "/usage") {
-      return usage(this);
-    }
-    if (request.method === "GET" && url.pathname.startsWith("/media/")) {
-      return servePublicMedia(this, request, url);
-    }
-    if (request.method === "POST" && url.pathname === "/media-links") {
-      return resolveMediaLinks(this, request, url);
-    }
-    if (request.method === "POST" && url.pathname === "/repair") {
-      return repair(this, url.searchParams.get("apply") === "true");
-    }
-    if (request.method === "POST" && url.pathname === "/reconcile/deletions") {
-      return reconcileObjectDeletions(this);
-    }
-    if (request.method === "POST" && url.pathname === "/internal/jobs") {
-      return createJob(this, request);
-    }
-    if (request.method === "POST" && url.pathname === "/internal/migrations/library") {
-      return importMigrationBatch(this, request);
-    }
-    if (request.method === "POST" && url.pathname.startsWith("/internal/jobs/")) {
-      return handleJobCommand(this, request, url);
-    }
-    if (
-      request.method === "GET" &&
-      url.pathname.startsWith("/internal/jobs/") &&
-      url.pathname.endsWith("/diagnostics")
-    ) {
-      const jobId = url.pathname.slice("/internal/jobs/".length, -"/diagnostics".length);
-      return jobDiagnostics(this, jobId);
-    }
-    if (request.method === "GET" && url.pathname === "/jobs") {
-      return listJobs(this, url);
-    }
-    if (request.method === "GET" && url.pathname.startsWith("/jobs/")) {
-      return getJob(this, url.pathname.slice("/jobs/".length), request);
+      return upgradePlaybackSocket(this, new URL(request.url));
     }
     return jsonError("Not found", 404);
+  }
+
+  // Library reads, as the caller's profile sees them.
+
+  revision(): number {
+    return currentRevision(this);
+  }
+
+  snapshot(caller: LibraryCaller): Promise<Response> {
+    return serveSnapshot(this, caller);
+  }
+
+  sync(
+    caller: LibraryCaller,
+    cursor: { after?: string | undefined; limit?: string | undefined },
+  ): Response {
+    return pullChanges(this, caller, cursor);
+  }
+
+  trackAnalysis(caller: LibraryCaller, trackId: string): Response {
+    return this.#visibleTrack(caller, trackId)
+      ? serveTrackAnalysis(this, trackId)
+      : jsonError("Track analysis not found", 404);
+  }
+
+  trackDetails(caller: LibraryCaller, trackId: string): Response {
+    return this.#visibleTrack(caller, trackId)
+      ? serveTrackDetails(this, trackId)
+      : jsonError("Track not found", 404);
+  }
+
+  media(caller: LibraryCaller, path: string, range: string | null): Promise<Response> {
+    return servePublicMedia(this, caller, path, range);
+  }
+
+  mediaLinks(caller: LibraryCaller, request: unknown): Response {
+    return resolveMediaLinks(this, caller, request);
+  }
+
+  jobs(page: { limit?: string | undefined; cursor?: string | undefined }): Response {
+    return listJobs(this, page);
+  }
+
+  job(caller: LibraryCaller, jobId: string): Response {
+    return getJob(this, caller, jobId);
+  }
+
+  previewArtistMerge(
+    caller: LibraryCaller,
+    sourceArtistId: string | null,
+    targetArtistId: string | null,
+  ): Response {
+    const parsed = ArtistMergeCommandSchema.safeParse({
+      type: "artist.merge",
+      sourceArtistId,
+      targetArtistId,
+    });
+    if (!parsed.success) {
+      return jsonError("Invalid merge", 400);
+    }
+    try {
+      const impact = previewArtistMerge(
+        entitiesForCommand(this, parsed.data),
+        parsed.data,
+        UserIdSchema.parse(caller.userId),
+        new Date().toISOString(),
+      );
+      return Response.json({ revision: currentRevision(this), ...impact });
+    } catch (error) {
+      if (error instanceof LibraryCommandPlanError) {
+        return jsonError(error.code, 422);
+      }
+      throw error;
+    }
+  }
+
+  // Library changes.
+
+  execute(caller: LibraryCaller, envelope: unknown): Response {
+    return executeLibraryCommand(this, caller, envelope);
+  }
+
+  pushMutations(caller: LibraryCaller, request: unknown): Response {
+    return pushMutations(this, caller, request);
+  }
+
+  // Profiles.
+
+  profiles(caller: LibraryCaller): Response {
+    return listProfiles(this, caller);
+  }
+
+  createProfile(caller: LibraryCaller, request: unknown): Response {
+    return createProfile(this, caller, request);
+  }
+
+  changeProfile(profileId: string, operation: ProfileOperation): Response {
+    return changeProfile(this, profileId, operation);
+  }
+
+  // Maintenance.
+
+  usage(): Response {
+    return usage(this);
+  }
+
+  repair(apply: boolean): Promise<Response> {
+    return repair(this, apply);
+  }
+
+  reconcileDeletions(): Promise<Response> {
+    return reconcileObjectDeletions(this);
+  }
+
+  backup(): Promise<Response> {
+    return backup(this);
+  }
+
+  // Transform jobs, for uploads, the Workflow and local transcoders.
+
+  createJob(request: unknown): Response {
+    return createJob(this, request);
+  }
+
+  jobCommand(jobId: string, action: JobAction, input?: unknown): Response {
+    return handleJobCommand(this, jobId, action, input);
+  }
+
+  jobDiagnostics(jobId: string): Response {
+    return jobDiagnostics(this, jobId);
+  }
+
+  importMigrationBatch(batch: unknown): Response {
+    return importMigrationBatch(this, batch);
+  }
+
+  #visibleTrack(caller: LibraryCaller, trackId: string): boolean {
+    const profile = requestedProfile(this, caller);
+    return (
+      profile.kind === "owner" ||
+      projectedLibrary(this, profile).some(
+        (entity) => entity.entityType === "track" && entity.id === trackId,
+      )
+    );
   }
 
   override async webSocketMessage(socket: WebSocket, message: ArrayBuffer | string): Promise<void> {

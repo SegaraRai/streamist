@@ -6,6 +6,7 @@ import {
   type OfflineMutationEnvelope,
   type PublicLibraryEntity,
 } from "@streamist/core";
+import { z } from "zod";
 
 import { hasCompleteSyncHistory } from "../sync/sync-history.ts";
 import { jsonError } from "../utils.ts";
@@ -30,37 +31,33 @@ import type {
   AudioVariantRow,
   EntityRow,
   ImageVariantRow,
+  LibraryCaller,
   ReceiptRow,
   SourceFileRow,
   SyncEventRow,
 } from "./types.ts";
 
-export async function pullChanges(
+export function pullChanges(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  const userId = url.searchParams.get("userId");
-  if (!userId) {
-    return jsonError("Missing library owner", 400);
-  }
-  const rawAfter = Number(url.searchParams.get("after") ?? 0);
+  caller: LibraryCaller,
+  cursor: {
+    after?: string | undefined;
+    limit?: string | undefined;
+  },
+): Response {
+  const rawAfter = Number(cursor.after ?? 0);
   if (!Number.isSafeInteger(rawAfter) || rawAfter < 0) {
     return jsonError("Invalid revision cursor", 400);
   }
   const revision = currentRevision(lib);
   const changed = revision > rawAfter;
-  const profile = requestedProfile(
-    lib,
-    request,
-    request.headers.get("x-streamist-owner-name") ?? undefined,
-  );
+  const profile = requestedProfile(lib, caller);
   if (profile.kind === "managed") {
     return Response.json({
       ok: true,
       data: {
         mode: "snapshot",
-        entities: changed ? nativeMediaEntities(lib, projectedLibrary(lib, profile), request) : [],
+        entities: changed ? nativeMediaEntities(projectedLibrary(lib, profile), caller) : [],
         deleted: [],
         revision,
         changed,
@@ -70,10 +67,16 @@ export async function pullChanges(
   if (!changed) {
     return Response.json({
       ok: true,
-      data: { mode: "delta", entities: [], deleted: [], revision, changed: false },
+      data: {
+        mode: "delta",
+        entities: [],
+        deleted: [],
+        revision,
+        changed: false,
+      },
     });
   }
-  const rawLimit = Number(url.searchParams.get("limit") ?? 250);
+  const rawLimit = Number(cursor.limit ?? 250);
   const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 1_000) : 250;
   const events = [
     ...lib.sql.exec<SyncEventRow>(
@@ -183,7 +186,7 @@ export async function pullChanges(
     ok: true,
     data: {
       mode,
-      entities: nativeMediaEntities(lib, selected, request),
+      entities: nativeMediaEntities(selected, caller),
       deleted: mode === "snapshot" ? [] : [...deleted.values()],
       revision,
       changed,
@@ -244,18 +247,15 @@ export function storedEntityIncludingDeleted(
   });
 }
 
-export async function pushMutations(
+export function pushMutations(
   lib: LibraryDurableObject,
-  request: Request,
-  url: URL,
-): Promise<Response> {
-  const userId = url.searchParams.get("userId");
-  if (!userId) {
-    return jsonError("Missing library owner", 400);
-  }
-  const parsed = PushMutationsRequestSchema.safeParse(await request.json());
+  caller: LibraryCaller,
+  body: unknown,
+): Response {
+  const { userId } = caller;
+  const parsed = PushMutationsRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: parsed.error.flatten() }, { status: 400 });
+    return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
   }
   const receipts: unknown[] = [];
   for (const candidate of parsed.data.mutations) {

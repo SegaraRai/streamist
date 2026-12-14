@@ -7,6 +7,7 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { LibraryCaller } from "../src/library/types.ts";
 import { createTrack, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -22,21 +23,21 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();
-    const origin = "https://library.internal";
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
     let revision = 0;
     async function apply(command: unknown) {
-      const response = await library.fetch(
-        new Request(`${origin}/commands?userId=${userId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            commandId: randomUUIDv7(),
-            userId,
-            baseRevision: revision,
-            createdAt: new Date().toISOString(),
-            command,
-          }),
-        }),
-      );
+      const response = library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: revision,
+        createdAt: new Date().toISOString(),
+        command,
+      });
       const receipt = LibraryCommandReceiptSchema.parse(
         (await response.json<{ data: unknown }>()).data,
       );
@@ -44,7 +45,7 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
       expect(receipt).toMatchObject({ outcome: "applied" });
     }
     async function entries() {
-      const response = await library.fetch(new Request(`${origin}/sync?after=0&userId=${userId}`));
+      const response = library.sync(caller, { after: "0" });
       const result = PullChangesResponseSchema.parse(await response.json());
       if (!result.ok) {
         throw new Error(result.error.message);
