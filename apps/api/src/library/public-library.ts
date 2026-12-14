@@ -198,7 +198,9 @@ export function publicLibraryEntities(
         PublicLibraryEntitySchema.parse({
           ...value,
           preview,
-          downloadPath: source?.objectKey ? `/media/source/${source.id}` : null,
+          // Embedded artwork has no original of its own: its source is the audio file.
+          downloadPath:
+            source?.objectKey && source.kind === "image" ? `/media/source/${source.id}` : null,
         }),
       ];
     }

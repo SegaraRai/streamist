@@ -121,3 +121,22 @@ library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context
   }
   return context.json({ ok: true });
 });
+
+library.delete("/jobs/:jobId", requireScope("library:write"), async (context) => {
+  const result = await callerLibrary(context).discardJob(context.req.param("jobId"));
+  if (!result.ok) {
+    return failureResponse(result);
+  }
+  const { deletedSourceFileIds, removed } = result.data;
+  // The files are gone, so the uploads can no longer be committed again.
+  const now = Date.now();
+  await context.env.ACCOUNTS.batch(
+    deletedSourceFileIds.map((sourceFileId) =>
+      context.env.ACCOUNTS.prepare(
+        `UPDATE uploads SET status = 'aborted', aborted_at = ?, last_activity_at = ?
+          WHERE source_file_id = ? AND user_id = ?`,
+      ).bind(now, now, sourceFileId, context.var.principal.user.id),
+    ),
+  );
+  return context.json({ ok: true, data: { removed } });
+});

@@ -215,12 +215,20 @@ export function profileCanAccessMedia(
     return Boolean(imageId && visibleImageIds.has(imageId));
   }
   if (resource === "source") {
-    return storedEntities(lib).some(
+    const entities = storedEntities(lib);
+    // Artwork embedded in an audio file names that file as its source; seeing the artwork
+    // does not open the audio, which only its tracks do.
+    const uploadedImage = entities.some(
+      (entity) =>
+        entity.entityType === "sourceFile" && entity.id === mediaId && entity.kind === "image",
+    );
+    return entities.some(
       (entity) =>
         (entity.entityType === "track" &&
           entity.sourceFileId === mediaId &&
           visibleTrackIds.has(entity.id)) ||
-        (entity.entityType === "image" &&
+        (uploadedImage &&
+          entity.entityType === "image" &&
           entity.sourceFileId === mediaId &&
           visibleImageIds.has(entity.id)),
     );

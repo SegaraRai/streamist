@@ -19,6 +19,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
 import { applyReorder } from "./ordering.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
+import { sourceFilesLeftUnused } from "./source-cleanup.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, ReceiptRow } from "./types.ts";
 
@@ -77,7 +78,7 @@ export function executeLibraryCommand(
       LibraryCommandReceiptSchema.parse(
         commitCommandPlan(lib, envelope, [
           ...plan.writes,
-          ...unreferencedImageSources(lib, plan.writes),
+          ...sourceFilesLeftUnused(lib, plan.writes),
         ]),
       ),
     );
@@ -108,56 +109,6 @@ export function storeCommandReceipt(
     JSON.stringify(receipt),
     Date.now(),
   );
-}
-
-/**
- * The uploaded originals that no image uses once `writes` delete theirs. An original whose image
- * is gone can no longer be listed or downloaded, so it is deleted with its last image. Artwork
- * embedded in an audio file shares that file as its source and leaves it alone.
- */
-export function unreferencedImageSources(
-  lib: LibraryDurableObject,
-  writes: readonly PlannedEntityWrite[],
-): PlannedEntityWrite[] {
-  const deletedImageIds = writes.flatMap((write) =>
-    write.type === "delete" && write.entityType === "image" ? [write.entityId] : [],
-  );
-  if (deletedImageIds.length === 0) {
-    return [];
-  }
-  const deleted = new Set(deletedImageIds);
-  const sources = new Map<string, string | null>();
-  for (const imageId of deletedImageIds) {
-    for (const source of lib.sql.exec<{ source_file_id: string; blob_object_key: string | null }>(
-      `SELECT source.source_file_id, source.blob_object_key
-         FROM images AS image
-         JOIN source_files AS source ON source.source_file_id = image.source_file_id
-         JOIN entities AS entity ON entity.entity_type = 'sourceFile'
-           AND entity.entity_id = source.source_file_id AND entity.deleted = 0
-        WHERE image.image_id = ? AND source.kind = 'image'`,
-      imageId,
-    )) {
-      sources.set(source.source_file_id, source.blob_object_key);
-    }
-  }
-  return [...sources].flatMap(([sourceFileId, objectKey]) => {
-    const stillUsed = [
-      ...lib.sql.exec<{ image_id: string }>(
-        "SELECT image_id FROM images WHERE source_file_id = ?",
-        sourceFileId,
-      ),
-    ].some(({ image_id }) => !deleted.has(image_id));
-    return stillUsed
-      ? []
-      : [
-          {
-            type: "delete" as const,
-            entityType: "sourceFile" as const,
-            entityId: sourceFileId,
-            objectKey,
-          },
-        ];
-  });
 }
 
 export function commitCommandPlan(

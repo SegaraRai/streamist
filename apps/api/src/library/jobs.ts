@@ -22,6 +22,7 @@ import { persistEntity } from "./entities.ts";
 import { materializeIngest, type CompletedArtifact } from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
+import { applySourceFileDeletes, unusedSourceFileDeletes } from "./source-cleanup.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -584,6 +585,75 @@ export function retryJob(lib: LibraryDurableObject, jobId: string) {
       ),
     ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
   });
+}
+
+/**
+ * Gives up the items of a failed job that did not succeed: they leave the job, and their uploaded
+ * files are deleted unless a track or image uses them. A job left with no item is removed.
+ * Returns the source files deleted, for the upload records to follow.
+ */
+export function discardJob(lib: LibraryDurableObject, jobId: string) {
+  const job = [
+    ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
+  ][0];
+  if (!job) {
+    return fail(404, "Transform job was not found");
+  }
+  if (!["failed", "partially_succeeded"].includes(job.status)) {
+    return fail(409, "Only failed jobs can be discarded");
+  }
+  const items = [
+    ...lib.sql.exec<{ item_id: string; command: string }>(
+      `SELECT items.item_id, commands.command
+         FROM job_items items
+         JOIN job_commands commands ON commands.item_id = items.item_id
+        WHERE items.job_id = ? AND items.status IN ('failed', 'cancelled')`,
+      jobId,
+    ),
+  ];
+  const sourceFileIds = items.map(
+    ({ command }) => TransformCommandSchema.parse(JSON.parse(command)).sourceFileId,
+  );
+  let deleted: string[] = [];
+  let removed = false;
+  lib.ctx.storage.transactionSync(() => {
+    for (const { item_id: itemId } of items) {
+      // Outputs of a failed attempt are queued already; this catches any left behind, and the
+      // deletion consumer keeps every object an entity still references.
+      for (const { object_key: objectKey } of lib.sql.exec<{ object_key: string }>(
+        "SELECT object_key FROM artifacts WHERE item_id = ? AND object_key IS NOT NULL",
+        itemId,
+      )) {
+        lib.sql.exec(
+          `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
+           VALUES (?, 'discarded_job', 0, ?)
+           ON CONFLICT(object_key) DO NOTHING`,
+          objectKey,
+          Date.now(),
+        );
+      }
+      lib.sql.exec("DELETE FROM artifacts WHERE item_id = ?", itemId);
+      lib.sql.exec("DELETE FROM job_commands WHERE item_id = ?", itemId);
+      lib.sql.exec("DELETE FROM job_items WHERE item_id = ?", itemId);
+    }
+    const remaining = [
+      ...lib.sql.exec<{ count: number }>(
+        "SELECT COUNT(*) AS count FROM job_items WHERE job_id = ?",
+        jobId,
+      ),
+    ][0]?.count;
+    removed = !remaining;
+    if (removed) {
+      lib.sql.exec("DELETE FROM job_commands WHERE job_id = ?", jobId);
+      lib.sql.exec("DELETE FROM jobs WHERE job_id = ?", jobId);
+    } else {
+      recomputeJob(lib, jobId);
+    }
+    const deletes = unusedSourceFileDeletes(lib, sourceFileIds);
+    applySourceFileDeletes(lib, deletes, "discarded_job");
+    deleted = deletes.map(({ entityId }) => entityId);
+  });
+  return ok({ removed, deletedSourceFileIds: deleted });
 }
 
 export interface JobItemClaim {

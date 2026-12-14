@@ -1,0 +1,219 @@
+import { randomUUIDv7 } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+
+import type { ImagePalette, SourceFileKind } from "@streamist/core";
+import { expect, it, vi } from "vite-plus/test";
+
+import { materializeIngest } from "../src/library/ingest.ts";
+import { recomputeJob } from "../src/library/jobs.ts";
+import { publicLibraryEntities } from "../src/library/public-library.ts";
+import type { LibraryCaller } from "../src/library/types.ts";
+import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    readonly ctx: DurableObjectState;
+    constructor(ctx: DurableObjectState) {
+      this.ctx = ctx;
+    }
+  },
+}));
+
+const palette: ImagePalette = {
+  algorithm: "oklab-kmeans-v1",
+  dominant: "#223344",
+  accent: "#88ccaa",
+  swatches: [
+    { hex: "#88ccaa", population: 1, x: 0.5, y: 0.5, lightness: 0.7, chroma: 0.1, hue: 160 },
+  ],
+};
+
+/**
+ * Uploads one audio file with a log beside it and commits the source. With `ingest`, the
+ * transcoder returns the track and its embedded artwork.
+ */
+async function importAlbum({ ingest }: { ingest: boolean }) {
+  const { db, library } = await openLibrary();
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const sourceId = randomUUIDv7();
+  const store = (kind: SourceFileKind, filename: string) => {
+    const sourceFileId = randomUUIDv7();
+    const objectKey = `users/${userId}/sources/${sourceId}/${sourceFileId}`;
+    data(
+      library.storeUploadedFile(caller, {
+        sourceId,
+        sourceFileId,
+        kind,
+        filename,
+        mediaType: kind === "audio" ? "audio/flac" : "text/plain",
+        byteSize: 4,
+        sha256: "a".repeat(64),
+        objectKey,
+        cueBinding: null,
+      }),
+    );
+    return { sourceFileId, objectKey, filename, kind };
+  };
+  const audio = store("audio", "take.flac");
+  const log = store("supplemental", "rip.log");
+  const { job } = data(
+    library.commitSource(caller, {
+      sourceId,
+      executor: "cloud",
+      files: [audio, log].map((file) => ({
+        ...file,
+        sha256: "a".repeat(64),
+        cueBinding: null,
+        imageOwner: null,
+      })),
+      cueSheets: [],
+    }),
+  );
+  if (ingest) {
+    const [item] = data(library.jobItems(job.id)).items;
+    const command = item!.command;
+    const artifacts = command.artifacts.map((artifact) => ({
+      outcome: "ready" as const,
+      artifactId: artifact.artifactId,
+      objectKey: artifact.destinationObjectKey,
+      byteSize: 1,
+      sha256: "b".repeat(64),
+      ...(artifact.spec.kind === "audio"
+        ? { durationMs: 1_000, analysis: audioAnalysis() }
+        : { width: Math.min(artifact.spec.width, 600), height: 600, palette }),
+    }));
+    library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
+  }
+  return { db, library, caller, userId, sourceId, job, audio, log };
+}
+
+function liveSourceFiles(db: DatabaseSync) {
+  return db
+    .prepare(
+      `SELECT entity_id AS id FROM entities WHERE entity_type = 'sourceFile' AND deleted = 0
+        ORDER BY entity_id`,
+    )
+    .all()
+    .map(({ id }) => id);
+}
+
+function queuedDeletions(db: DatabaseSync) {
+  return db
+    .prepare("SELECT object_key AS objectKey FROM deletion_outbox")
+    .all()
+    .map(({ objectKey }) => objectKey);
+}
+
+const entityId = (db: DatabaseSync, entityType: string) =>
+  db
+    .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = ? AND deleted = 0")
+    .get(entityType)?.id as string;
+
+it("deletes a track's original and the files beside it with the track", async () => {
+  const { db, library, caller, userId, audio, log } = await importAlbum({ ingest: true });
+  try {
+    // The album keeps its embedded artwork, which does not keep the audio file.
+    expect(entityId(db, "image")).toBeTruthy();
+    data(
+      library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: library.revision(),
+        createdAt: new Date().toISOString(),
+        command: { type: "track.delete", trackId: entityId(db, "track") },
+      }),
+    );
+    expect(liveSourceFiles(db)).toEqual([]);
+    expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
+    expect(entityId(db, "image")).toBeTruthy();
+  } finally {
+    db.close();
+  }
+});
+
+it("offers no original for artwork embedded in an audio file", async () => {
+  const { db, library } = await importAlbum({ ingest: true });
+  try {
+    const image = publicLibraryEntities(library).find((entity) => entity.entityType === "image");
+    expect(image).toMatchObject({ entityType: "image", downloadPath: null });
+    const track = publicLibraryEntities(library).find((entity) => entity.entityType === "track");
+    expect(track).toMatchObject({ sourceFile: { downloadPath: expect.any(String) } });
+  } finally {
+    db.close();
+  }
+});
+
+it("discards the files of a failed import", async () => {
+  const { db, library, job, audio, log } = await importAlbum({ ingest: false });
+  try {
+    db.prepare("UPDATE job_items SET status = 'failed' WHERE job_id = ?").run(job.id);
+    library.ctx.storage.transactionSync(() => recomputeJob(library, job.id));
+    expect(data(library.discardJob(job.id))).toEqual({
+      removed: true,
+      deletedSourceFileIds: expect.arrayContaining([audio.sourceFileId, log.sourceFileId]),
+    });
+    expect(liveSourceFiles(db)).toEqual([]);
+    expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
+    expect(library.discardJob(job.id)).toMatchObject({ ok: false, status: 404 });
+  } finally {
+    db.close();
+  }
+});
+
+it("refuses to discard a job that has not failed", async () => {
+  const { db, library, job } = await importAlbum({ ingest: false });
+  try {
+    expect(library.discardJob(job.id)).toMatchObject({ ok: false, status: 409 });
+    expect(liveSourceFiles(db)).toHaveLength(2);
+  } finally {
+    db.close();
+  }
+});
+
+it("discards an upload that was never committed, and keeps a committed one", async () => {
+  const committed = await importAlbum({ ingest: false });
+  try {
+    expect(
+      committed.library.discardUncommittedSource(committed.userId, committed.sourceId),
+    ).toEqual({ committed: true, discarded: 0 });
+    expect(liveSourceFiles(committed.db)).toHaveLength(2);
+  } finally {
+    committed.db.close();
+  }
+
+  const { db, library } = await openLibrary();
+  try {
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const sourceId = randomUUIDv7();
+    const sourceFileId = randomUUIDv7();
+    const objectKey = `users/${userId}/sources/${sourceId}/${sourceFileId}`;
+    data(
+      library.storeUploadedFile(caller, {
+        sourceId,
+        sourceFileId,
+        kind: "audio",
+        filename: "take.flac",
+        mediaType: "audio/flac",
+        byteSize: 4,
+        sha256: "a".repeat(64),
+        objectKey,
+        cueBinding: null,
+      }),
+    );
+    expect(library.discardUncommittedSource(userId, sourceId)).toEqual({
+      committed: false,
+      discarded: 1,
+    });
+    expect(liveSourceFiles(db)).toEqual([]);
+    expect(queuedDeletions(db)).toEqual([objectKey]);
+  } finally {
+    db.close();
+  }
+});

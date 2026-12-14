@@ -18,6 +18,7 @@ import {
   claimJobItem,
   completeJobItem,
   createJob,
+  discardJob,
   failJobItem,
   getJob,
   importMigrationBatch,
@@ -41,6 +42,7 @@ import {
 import { readTrackDetails, servePublicMedia } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
 import { serveSnapshot } from "./snapshot.ts";
+import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pullChanges, pushMutations } from "./sync.ts";
@@ -241,6 +243,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return retryJob(this, jobId);
   }
 
+  discardJob(jobId: string) {
+    return discardJob(this, jobId);
+  }
+
   claimJobItem(jobId: string, claim: JobItemClaim) {
     return claimJobItem(this, jobId, claim);
   }
@@ -261,6 +267,11 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   commitSource(caller: LibraryCaller, commit: SourceCommit) {
     return commitSource(this, caller, commit);
+  }
+
+  /** Discards a source uploaded by `userId` that was never committed. */
+  discardUncommittedSource(userId: string, sourceId: string) {
+    return discardUncommittedSource(this, userId, sourceId);
   }
 
   importMigrationBatch(batch: unknown) {

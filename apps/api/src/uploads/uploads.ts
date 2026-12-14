@@ -28,13 +28,17 @@ import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError, safeObjectKey, uuidV7 } from "../utils.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
-export const uploads = new Hono<AppEnv>();
-
-uploads.use("*", authenticate, requireScope("uploads"));
-
 const MULTIPART_THRESHOLD = 64 * 1024 * 1024;
+
 const PART_SIZE = 64 * 1024 * 1024;
+
 const STALE_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000;
+
+/**
+ * How long finished uploads wait to be committed. An interrupted import resumes from the
+ * browser's upload queue, so its files are kept for a week before they are discarded.
+ */
+const UNCOMMITTED_UPLOAD_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 
 interface PendingUploadRow {
   user_id: string;
@@ -184,7 +188,7 @@ async function abortPendingUpload(
 export async function cleanupStaleUploads(
   env: Env,
   staleBefore = Date.now() - STALE_UPLOAD_AGE_MS,
-): Promise<{ aborted: number; failed: number }> {
+): Promise<{ aborted: number; failed: number; discarded: number }> {
   const rows = await env.ACCOUNTS.prepare(
     `SELECT source_file_id, user_id, object_key, upload_id FROM uploads
       WHERE status = 'pending' AND last_activity_at < ?
@@ -213,8 +217,55 @@ export async function cleanupStaleUploads(
       failed += 1;
     }
   }
-  return { aborted, failed };
+  return { aborted, failed, ...(await discardUncommittedUploads(env)) };
 }
+
+/** Discards the sources whose files finished uploading a week ago but were never committed. */
+async function discardUncommittedUploads(
+  env: Env,
+  completedBefore = Date.now() - UNCOMMITTED_UPLOAD_AGE_MS,
+): Promise<{ discarded: number }> {
+  const sources = await env.ACCOUNTS.prepare(
+    `SELECT DISTINCT uploads.user_id, uploads.source_id, users.durable_object_name
+       FROM uploads JOIN users ON users.id = uploads.user_id
+      WHERE uploads.status = 'completed' AND uploads.committed_at IS NULL
+        AND uploads.completed_at < ?
+      LIMIT 50`,
+  )
+    .bind(completedBefore)
+    .all<{ user_id: string; source_id: string; durable_object_name: string }>();
+  let discarded = 0;
+  for (const source of sources.results) {
+    const result = await env.LIBRARIES.getByName(
+      source.durable_object_name,
+    ).discardUncommittedSource(source.user_id, source.source_id);
+    const now = Date.now();
+    await env.ACCOUNTS.prepare(
+      result.committed
+        ? `UPDATE uploads SET committed_at = ?1
+            WHERE user_id = ?2 AND source_id = ?3 AND status = 'completed'`
+        : `UPDATE uploads SET status = 'aborted', aborted_at = ?1, last_activity_at = ?1
+            WHERE user_id = ?2 AND source_id = ?3 AND status = 'completed'`,
+    )
+      .bind(now, source.user_id, source.source_id)
+      .run();
+    if (!result.committed) {
+      discarded += 1;
+      console.info(
+        structuredLog("info", "upload.uncommitted_discarded", {
+          userId: source.user_id,
+          sourceId: source.source_id,
+          files: result.discarded,
+        }),
+      );
+    }
+  }
+  return { discarded };
+}
+
+export const uploads = new Hono<AppEnv>();
+
+uploads.use("*", authenticate, requireScope("uploads"));
 
 uploads.get("/", async (context) => {
   const user = context.var.principal.user;
@@ -740,6 +791,12 @@ uploads.post("/:sourceId/commit", async (context) => {
     return context.json({ error: committed.message }, committed.status);
   }
   const { created, job, queue } = committed.data;
+  await context.env.ACCOUNTS.prepare(
+    `UPDATE uploads SET committed_at = ?
+      WHERE user_id = ? AND source_id = ? AND status = 'completed' AND committed_at IS NULL`,
+  )
+    .bind(Date.now(), user.id, sourceId)
+    .run();
   for (let offset = 0; offset < queue.length; offset += 100) {
     await context.env.TRANSFORM_QUEUE.sendBatch(
       queue.slice(offset, offset + 100).map((body) => ({ body })),

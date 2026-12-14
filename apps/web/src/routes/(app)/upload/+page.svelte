@@ -14,11 +14,19 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
-  import { fixturesEnabled, getJob, getSystemReadiness, retryJob, uuidV7 } from "#lib/api.ts";
+  import {
+    discardJob,
+    fixturesEnabled,
+    getJob,
+    getSystemReadiness,
+    retryJob,
+    uuidV7,
+  } from "#lib/api.ts";
   import { errorCodeMessage, errorMessage, LocalizedError, type UiMessage } from "#lib/i18n.ts";
   import { databaseFor, type UploadIntent } from "#lib/offline/db.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
   import { JobRefreshLoop } from "#lib/upload/job-refresh.ts";
   import { groupUploadSelection } from "#lib/upload/upload-groups.ts";
@@ -604,6 +612,29 @@
     }
   }
 
+  let discardDialog = $state<HTMLDialogElement>();
+  let pendingDiscardId = $state<string | null>(null);
+
+  async function discard() {
+    const jobId = pendingDiscardId;
+    if (!jobId) {
+      return;
+    }
+    const filename = app.library.jobs.find((job) => job.id === jobId)?.filename ?? "";
+    retrying[jobId] = true;
+    try {
+      await discardJob(client, jobId);
+      delete failures[filename];
+      delete jobDetails[jobId];
+      await app.refreshJobs();
+    } catch (error) {
+      failures[filename] = errorMessage(error, msg`Could not discard the failed files`);
+    } finally {
+      retrying[jobId] = false;
+      pendingDiscardId = null;
+    }
+  }
+
   async function retry(jobId: string) {
     const filename = app.library.jobs.find((job) => job.id === jobId)?.filename ?? "";
     retrying[jobId] = true;
@@ -964,6 +995,18 @@
                 aria-busy={retrying[job.id]}
               ></span>
             </button>
+            <button
+              {...style("button-icon")}
+              type="button"
+              aria-label={$t`Discard the failed files of ${job.filename}`}
+              disabled={retrying[job.id]}
+              onclick={() => {
+                pendingDiscardId = job.id;
+                discardDialog?.showModal();
+              }}
+            >
+              <span {...style("icon-lucide--trash-2 text-lg")}></span>
+            </button>
           {/if}
         </article>
         {#if jobDetails[job.id]}
@@ -1025,3 +1068,13 @@
     {/if}
   </section>
 </div>
+
+<ConfirmDialog
+  bind:element={discardDialog}
+  labelledby="discard-job-title"
+  title={$t`Discard the failed files?`}
+  message={$t`The files that could not be imported are deleted from the server. Files already in your library are kept.`}
+  confirmLabel={$t`Discard`}
+  danger
+  onconfirm={discard}
+/>
