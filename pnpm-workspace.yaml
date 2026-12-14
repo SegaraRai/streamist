@@ -21,9 +21,9 @@ catalog:
   "@napi-rs/keyring": ^2.1.2
   "@simplewebauthn/browser": ^14.2.0
   "@simplewebauthn/server": ^14.2.0
-  "@stillwind/cli": ^0.15.3
-  "@stillwind/integration": ^0.15.3
-  "@stillwind/plugin-iconify": ^0.15.3
+  "@stillwind/cli": ^0.15.4
+  "@stillwind/integration": ^0.15.4
+  "@stillwind/plugin-iconify": ^0.15.4
   "@sveltejs/adapter-cloudflare": ^10.0.0
   "@sveltejs/adapter-static": ^4.0.1
   "@sveltejs/kit": ^3.5.2
@@ -44,7 +44,7 @@ catalog:
   hono: ^5.0.2
   lingui-for-svelte: ^0.7.3
   picocolors: ^1.1.1
-  stillwind: ^0.15.3
+  stillwind: ^0.15.4
   svelte: ^5.60.2
   svelte-check: ^4.8.0
   svelte2tsx: ^0.7.65
@@ -87,20 +87,5 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - "@iconify-json/lucide"
-  - "@stillwind/analysis@0.15.3"
-  - "@stillwind/cli@0.15.3"
-  - "@stillwind/config@0.15.3"
-  - "@stillwind/host@0.15.3"
-  - "@stillwind/integration@0.15.3"
-  - "@stillwind/language-server@0.15.3"
-  - "@stillwind/native-darwin-arm64@0.15.3"
-  - "@stillwind/native-darwin-x64@0.15.3"
-  - "@stillwind/native-linux-arm64-gnu@0.15.3"
-  - "@stillwind/native-linux-x64-gnu@0.15.3"
-  - "@stillwind/native-wasm32-wasi@0.15.3"
-  - "@stillwind/native-win32-arm64-msvc@0.15.3"
-  - "@stillwind/native-win32-x64-msvc@0.15.3"
-  - "@stillwind/native@0.15.3"
-  - "@stillwind/plugin-iconify@0.15.3"
-  - "@stillwind/projection@0.15.3"
-  - stillwind@0.15.3
+  - "@stillwind/*"
+  - stillwind

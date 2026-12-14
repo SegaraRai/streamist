@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "devDependencies": {
+    "@stillwind/cli": "catalog:",
     "@types/node": "catalog:",
+    "stillwind": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
