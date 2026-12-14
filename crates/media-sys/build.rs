@@ -87,7 +87,8 @@ fn build_heif() -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) 
     let mut aom = cmake::Config::new("vendor/aom");
     // libaom takes its version from `git describe` when it can, and otherwise from its CHANGELOG;
     // the two format it differently, and a shallow submodule has no tags. A Git path that does
-    // not exist makes every build read the CHANGELOG.
+    // not exist makes every build read the CHANGELOG. Reported upstream:
+    // https://aomedia.issues.chromium.org/issues/596675583
     aom.define("GIT_EXECUTABLE", "git-disabled")
         .define("ENABLE_DOCS", "0")
         .define("ENABLE_EXAMPLES", "0")
