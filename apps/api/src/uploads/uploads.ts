@@ -6,14 +6,10 @@ import {
   CueAudioBindingSchema,
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
-  TransformCommandSchema,
-  cueFileForBinding,
   decodeCueSheet,
   parseCueSheet,
   validateCueSheet,
-  type CueFile,
   type SourceFileKind,
-  type TransformCommand,
 } from "@streamist/core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -25,8 +21,6 @@ import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { safeObjectKey, uuidV7 } from "../utils.ts";
-import { sameDestination } from "./ingest-plan.ts";
-import { planImageVariants, planUploadTracks } from "./transform-variants.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
 export const uploads = new Hono<AppEnv>();
@@ -68,17 +62,19 @@ interface CompletedUploadRow {
   created_at: number;
 }
 
+/** The owner an image upload declared, as `image_owner` stores it. */
+const ImageOwnerSchema = z.object({
+  type: z.enum(["album", "artist", "playlist"]),
+  id: z.string(),
+  name: z.string(),
+  role: z.enum(["artwork", "heroBackground"]).nullable(),
+});
+
 function parseStoredCueBinding(value: string | null) {
   if (value === null) {
     return null;
   }
   return CueAudioBindingSchema.parse(JSON.parse(value));
-}
-
-function cueReleaseDate(cue: ReturnType<typeof parseCueSheet> | null): string | null {
-  const declared = cue?.rems.find(({ key }) => key === "DATE")?.value ?? null;
-  const match = declared?.match(/^(\d{4})(?:[-/.](\d{2})(?:[-/.](\d{2}))?)?/u);
-  return match ? `${match[1]}-${match[2] ?? "01"}-${match[3] ?? "01"}` : null;
 }
 
 async function loadCheckpointedParts(env: Env, sourceFileId: string) {
@@ -605,44 +601,6 @@ uploads.post("/:sourceId/commit", async (context) => {
   if (requestedIds.length !== parsed.data.sourceFileIds.length) {
     return context.json({ error: "sourceFileIds must be unique" }, 400);
   }
-  const { targetAlbumId, discNumber } = parsed.data;
-  const existingCommit = await context.env.ACCOUNTS.prepare(
-    "SELECT job_summary, source_file_ids FROM source_commits WHERE user_id = ? AND source_id = ?",
-  )
-    .bind(user.id, sourceId)
-    .first<{ job_summary: string; source_file_ids: string }>();
-  if (existingCommit) {
-    const committedIds = (JSON.parse(existingCommit.source_file_ids) as string[]).toSorted(
-      (left, right) => left.localeCompare(right),
-    );
-    if (
-      committedIds.length !== requestedIds.length ||
-      committedIds.some((sourceFileId, index) => sourceFileId !== requestedIds[index])
-    ) {
-      return context.json(
-        { error: "this source was already committed with another file set" },
-        409,
-      );
-    }
-    const {
-      destination,
-      executor: committedExecutor = "cloud",
-      ...job
-    } = JSON.parse(existingCommit.job_summary);
-    if (!sameDestination(destination, parsed.data)) {
-      return context.json(
-        { error: "this source was already committed to another destination" },
-        409,
-      );
-    }
-    if (committedExecutor !== executor) {
-      return context.json(
-        { error: "this source was already committed for another transcoder" },
-        409,
-      );
-    }
-    return context.json({ ok: true, data: { job } });
-  }
   const rows = await context.env.ACCOUNTS.prepare(
     `SELECT source_id, source_file_id, object_key, filename, kind, media_type, byte_size,
             expected_sha256, image_owner, cue_binding, status, created_at
@@ -662,13 +620,6 @@ uploads.post("/:sourceId/commit", async (context) => {
   if (rows.results.some((row) => row.status !== "completed")) {
     return context.json({ error: "all source files must finish uploading before commit" }, 409);
   }
-  const audioRows = rows.results.filter((row) => row.kind === "audio");
-  const imageRows = rows.results.filter((row) => row.kind === "image");
-  const explicitlyOwnedImages = imageRows.filter((row) => row.image_owner !== null);
-  if (audioRows.length === 0 && explicitlyOwnedImages.length !== imageRows.length) {
-    return context.json({ error: "an import source must contain at least one audio file" }, 422);
-  }
-
   const cueRows = rows.results.filter((row) => row.kind === "cueSheet");
   const cueSheets = new Map<string, ReturnType<typeof parseCueSheet>>();
   for (const row of cueRows) {
@@ -687,315 +638,53 @@ uploads.post("/:sourceId/commit", async (context) => {
       return context.json({ error: `invalid CUE sheet: ${row.filename}` }, 422);
     }
   }
-  const boundSections = new Set<string>();
-  const audioPlans: Array<{
-    row: CompletedUploadRow;
-    cueFile?: CueFile;
-    cue: ReturnType<typeof parseCueSheet> | null;
-    tracks: ReturnType<typeof planUploadTracks>;
-  }> = [];
-  for (const row of audioRows) {
-    const binding = parseStoredCueBinding(row.cue_binding);
-    if (!binding && cueRows.length > 0) {
-      return context.json({ error: `audio is missing a CUE binding: ${row.filename}` }, 422);
-    }
-    let cue: ReturnType<typeof parseCueSheet> | null = null;
-    let cueFile: CueFile | undefined;
-    if (binding) {
-      cue = cueSheets.get(binding.cueSheetSourceFileId) ?? null;
-      if (!cue) {
-        return context.json({ error: "bound CUE source file was not found" }, 422);
-      }
-      try {
-        cueFile = cueFileForBinding(cue, binding);
-      } catch {
-        return context.json({ error: `CUE binding no longer matches: ${row.filename}` }, 422);
-      }
-      boundSections.add(`${binding.cueSheetSourceFileId}:${String(binding.cueFileIndex)}`);
-    }
-    audioPlans.push({
-      row,
-      cue,
-      ...(cueFile ? { cueFile } : {}),
-      tracks: planUploadTracks(user.id, row.filename, cueFile, cue?.performer),
-    });
-  }
-  for (const row of cueRows) {
-    const cue = cueSheets.get(row.source_file_id)!;
-    for (const fileIndex of cue.files.keys()) {
-      if (!boundSections.has(`${row.source_file_id}:${String(fileIndex)}`)) {
-        return context.json(
-          {
-            error: `CUE references audio that was not uploaded: ${cue.files[fileIndex]!.filename}`,
-          },
-          422,
-        );
-      }
-    }
-  }
-
-  if (!audioPlans.length && (targetAlbumId || discNumber)) {
-    return context.json({ error: "album destination requires audio" }, 400);
-  }
-  const destination = { targetAlbumId, discNumber };
-  const firstCue = audioPlans.find((plan) => plan.cue)?.cue ?? null;
-  const albumTitle =
-    firstCue?.title ?? audioRows[0]?.filename.replace(/\.[^.]+$/u, "") ?? "Artwork";
-  const performers = audioPlans.flatMap((plan) => plan.tracks.map(({ artistName }) => artistName));
-  if (performers.length === 0) {
-    performers.push("Unknown Artist");
-  }
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  // The library checks the album again when it imports, in case it is deleted meanwhile.
-  if (targetAlbumId && !(await library.albumExists(targetAlbumId))) {
-    return context.json({ error: "target album not found" }, 404);
-  }
-  const album = {
-    id: targetAlbumId ?? uuidV7(),
-    title: albumTitle,
-    artistNames: [firstCue?.performer ?? performers[0]!],
-    catalog: firstCue?.catalog ?? null,
-    songwriter: firstCue?.songwriter ?? null,
-  };
-  const jobId = uuidV7();
-  const now = new Date().toISOString();
-  const commands: TransformCommand[] = [];
-  const items: Array<Record<string, unknown>> = [];
-  const artifacts: Array<Record<string, unknown>> = [];
-
-  for (const plan of audioPlans) {
-    const itemId = uuidV7();
-    const plannedTracks = plan.tracks;
-    const audioVariants = plannedTracks.flatMap(({ variants }) => variants);
-    const embeddedArtworkId = uuidV7();
-    const embeddedArtworkVariants = planImageVariants(
-      user.id,
-      embeddedArtworkId,
-      "embedded_artwork",
-    );
-    const variants = [...audioVariants, ...embeddedArtworkVariants];
-    const command = TransformCommandSchema.parse({
-      schemaVersion: 1,
-      idempotencyKey: `transform:${user.id}:${plan.row.source_file_id}:${plan.row.expected_sha256}`,
-      userId: user.id,
-      jobId,
-      itemId,
-      sourceFileId: plan.row.source_file_id,
-      sourceObjectKey: plan.row.object_key,
-      expectedSourceSha256: plan.row.expected_sha256,
+  const committed = await context.env.LIBRARIES.getByName(user.durableObjectName).commitSource(
+    ownerCaller(user),
+    {
+      sourceId,
       executor,
-      artifacts: variants,
-      ingestPlan: {
-        useSourceMetadata: !plan.cueFile,
-        ...destination,
-        album,
-        tracks: plannedTracks.map((plannedTrack) => ({
-          id: plannedTrack.id,
-          title:
-            plannedTrack.track.title ??
-            plan.cue?.title ??
-            plan.row.filename.replace(/\.[^.]+$/u, ""),
-          artistNames: [plannedTrack.artistName],
-          trackNumber: plannedTrack.track.number,
-          discNumber: 1,
-          durationMs: plannedTrack.durationMs,
-          artifactIds: plannedTrack.artifactIds,
-          genre:
-            plannedTrack.track.rems.find(({ key }) => key === "GENRE")?.value ??
-            plan.cue?.rems.find(({ key }) => key === "GENRE")?.value ??
-            null,
-          releaseDate: cueReleaseDate(plan.cue),
-          comment: plannedTrack.track.rems.find(({ key }) => key === "COMMENT")?.value ?? null,
-          isrc: plannedTrack.track.isrc,
-          songwriter: plannedTrack.track.songwriter ?? plan.cue?.songwriter ?? null,
-          cueFlags: plannedTrack.track.flags,
-          pregapFrames: plannedTrack.track.pregapFrames,
-          postgapFrames: plannedTrack.track.postgapFrames,
-          gapPolicy: "appendToPrevious",
-        })),
-      },
-      imageIngestPlan: {
-        imageId: embeddedArtworkId,
-        artifactIds: embeddedArtworkVariants.map(({ artifactId }) => artifactId),
-        owner: { type: "album", id: album.id },
-        name: `${album.title} artwork`,
-        role: "artwork",
-      },
-    });
-    commands.push(command);
-    items.push({
-      id: itemId,
-      jobId,
-      sourceFileId: plan.row.source_file_id,
-      status: "pending",
-      attempt: 0,
-      artifactIds: variants.map(({ artifactId }) => artifactId),
-      error: null,
-      revision: 0,
-      updatedAt: now,
-    });
-    artifacts.push(
-      ...variants.map(({ artifactId, spec }) => ({
-        id: artifactId,
-        itemId,
-        kind: spec.kind,
-        status: "planned",
-        objectKey: null,
-        error: null,
-        revision: 0,
-        updatedAt: now,
+      targetAlbumId: parsed.data.targetAlbumId,
+      discNumber: parsed.data.discNumber,
+      files: rows.results.map((row) => ({
+        sourceFileId: row.source_file_id,
+        objectKey: row.object_key,
+        filename: row.filename,
+        kind: row.kind,
+        sha256: row.expected_sha256,
+        cueBinding: parseStoredCueBinding(row.cue_binding),
+        imageOwner: row.image_owner ? ImageOwnerSchema.parse(JSON.parse(row.image_owner)) : null,
       })),
-    );
-  }
-
-  for (const row of imageRows) {
-    const itemId = uuidV7();
-    const imageId = uuidV7();
-    const variants = planImageVariants(user.id, imageId, "input");
-    const explicitOwner = row.image_owner
-      ? (JSON.parse(row.image_owner) as {
-          type: "album" | "artist" | "playlist";
-          id: string;
-          name: string;
-          role: "artwork" | "heroBackground" | null;
-        })
-      : null;
-    const owner = explicitOwner
-      ? { type: explicitOwner.type, id: explicitOwner.id }
-      : { type: "album" as const, id: album.id };
-    const command = TransformCommandSchema.parse({
-      schemaVersion: 1,
-      idempotencyKey: `transform:${user.id}:${row.source_file_id}:${row.expected_sha256}`,
-      userId: user.id,
-      jobId,
-      itemId,
-      sourceFileId: row.source_file_id,
-      sourceObjectKey: row.object_key,
-      expectedSourceSha256: row.expected_sha256,
-      executor,
-      artifacts: variants,
-      ...(!explicitOwner
-        ? { ingestPlan: { useSourceMetadata: false, ...destination, album, tracks: [] } }
-        : {}),
-      imageIngestPlan: {
-        imageId,
-        artifactIds: variants.map(({ artifactId }) => artifactId),
-        owner,
-        name: explicitOwner?.name ?? row.filename,
-        role: explicitOwner ? explicitOwner.role : "artwork",
-      },
-    });
-    commands.push(command);
-    items.push({
-      id: itemId,
-      jobId,
-      sourceFileId: row.source_file_id,
-      status: "pending",
-      attempt: 0,
-      artifactIds: variants.map(({ artifactId }) => artifactId),
-      error: null,
-      revision: 0,
-      updatedAt: now,
-    });
-    artifacts.push(
-      ...variants.map(({ artifactId }) => ({
-        id: artifactId,
-        itemId,
-        kind: "image",
-        status: "planned",
-        objectKey: null,
-        error: null,
-        revision: 0,
-        updatedAt: now,
-      })),
-    );
-  }
-  if (commands.length === 0) {
-    return context.json({ error: "the source contains no transformable files" }, 422);
-  }
-  const job = {
-    id: jobId,
-    userId: user.id,
-    kind: "ingest",
-    status: "queued",
-    itemIds: items.map(({ id }) => id),
-    requestedAt: now,
-    startedAt: null,
-    finishedAt: null,
-    revision: 0,
-    updatedAt: now,
-  };
-  const bundleIdempotencyKey = `bundle:${user.id}:${sourceId}`;
-  const createJobResponse = await library.createJob({
-    job,
-    items,
-    artifacts,
-    commands,
-    idempotencyKey: bundleIdempotencyKey,
-  });
-  if (!createJobResponse.ok) {
-    console.error(
-      structuredLog("error", "upload.bundle_job_create_failed", {
-        userId: user.id,
-        sourceId,
-        fileCount: rows.results.length,
-        outcome: String(createJobResponse.status),
-      }),
-    );
-    return context.json({ error: "transform job creation failed" }, 503);
-  }
-  const persisted = createJobResponse.data;
-  const original = persisted.commands.find((item) => item.ingestPlan?.tracks.length)?.ingestPlan;
-  if (!persisted.created && !sameDestination(original, destination)) {
-    return context.json({ error: "this source was already committed to another destination" }, 409);
-  }
-  if (!persisted.created && persisted.commands.some((command) => command.executor !== executor)) {
-    return context.json({ error: "this source was already committed for another transcoder" }, 409);
-  }
-  const summary = {
-    id: persisted.job.id,
-    label: albumTitle,
-    kind: persisted.job.kind,
-    status: persisted.job.status,
-    progress: {
-      processed: 0,
-      total: persisted.job.itemIds.length,
-      percent: 0,
+      cueSheets: [...cueSheets].map(([sourceFileId, sheet]) => ({ sourceFileId, sheet })),
     },
-    requestedAt: persisted.job.requestedAt,
-    startedAt: persisted.job.startedAt,
-    finishedAt: persisted.job.finishedAt,
-    updatedAt: persisted.job.updatedAt,
-  };
-  if (persisted.created && executor === "cloud") {
-    for (let offset = 0; offset < persisted.commands.length; offset += 100) {
-      await context.env.TRANSFORM_QUEUE.sendBatch(
-        persisted.commands.slice(offset, offset + 100).map((body) => ({ body })),
+  );
+  if (!committed.ok) {
+    if (committed.status >= 500) {
+      console.error(
+        structuredLog("error", "upload.bundle_job_create_failed", {
+          userId: user.id,
+          sourceId,
+          fileCount: rows.results.length,
+          outcome: String(committed.status),
+        }),
       );
     }
+    return context.json({ error: committed.message }, committed.status);
   }
-  await context.env.ACCOUNTS.prepare(
-    `INSERT OR IGNORE INTO source_commits
-       (source_id, user_id, job_id, job_summary, source_file_ids, committed_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      sourceId,
-      user.id,
-      persisted.job.id,
-      JSON.stringify({ ...summary, destination, executor }),
-      JSON.stringify(requestedIds),
-      Date.now(),
-    )
-    .run();
-  console.info(
-    structuredLog("info", "upload.bundle_committed", {
-      userId: user.id,
-      sourceId,
-      jobId: persisted.job.id,
-      fileCount: rows.results.length,
-      transformItemCount: commands.length,
-    }),
-  );
-  return context.json({ ok: true, data: { job: summary } });
+  const { created, job, queue } = committed.data;
+  for (let offset = 0; offset < queue.length; offset += 100) {
+    await context.env.TRANSFORM_QUEUE.sendBatch(
+      queue.slice(offset, offset + 100).map((body) => ({ body })),
+    );
+  }
+  if (created) {
+    console.info(
+      structuredLog("info", "upload.bundle_committed", {
+        userId: user.id,
+        sourceId,
+        jobId: job.id,
+        fileCount: rows.results.length,
+      }),
+    );
+  }
+  return context.json({ ok: true, data: { job } });
 });

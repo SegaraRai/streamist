@@ -149,3 +149,51 @@ it("matches ingest artists by name when each result is imported", async () => {
     db.close();
   }
 });
+
+it("commits a source once, and refuses another destination or transcoder", async () => {
+  const { library } = await openLibrary();
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const sourceId = randomUUIDv7();
+  const sourceFileId = randomUUIDv7();
+  const commit = {
+    sourceId,
+    executor: "local" as const,
+    files: [
+      {
+        sourceFileId,
+        objectKey: `users/${userId}/sources/${sourceId}/${sourceFileId}`,
+        filename: "take.flac",
+        kind: "audio" as const,
+        sha256: "a".repeat(64),
+        cueBinding: null,
+        imageOwner: null,
+      },
+    ],
+    cueSheets: [],
+  };
+
+  const first = data(library.commitSource(caller, commit));
+  expect(first.created).toBe(true);
+  expect(first.queue).toEqual([]);
+  const [item] = data(library.jobItems(first.job.id)).items;
+  expect(item?.command.ingestPlan?.tracks[0]?.artistNames).toEqual(["Unknown Artist"]);
+
+  const again = data(library.commitSource(caller, commit));
+  expect(again).toMatchObject({ created: false, job: { id: first.job.id }, queue: [] });
+  expect(library.commitSource(caller, { ...commit, executor: "cloud" })).toMatchObject({
+    ok: false,
+    status: 409,
+  });
+  expect(library.commitSource(caller, { ...commit, discNumber: 2 })).toMatchObject({
+    ok: false,
+    status: 409,
+  });
+  expect(
+    library.commitSource(caller, {
+      ...commit,
+      sourceId: randomUUIDv7(),
+      targetAlbumId: randomUUIDv7(),
+    }),
+  ).toMatchObject({ ok: false, status: 404 });
+});

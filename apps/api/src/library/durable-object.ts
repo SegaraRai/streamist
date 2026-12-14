@@ -42,7 +42,8 @@ import {
 } from "./profiles.ts";
 import { readTrackDetails, servePublicMedia } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
-import { entityExists, serveSnapshot } from "./snapshot.ts";
+import { serveSnapshot } from "./snapshot.ts";
+import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pullChanges, pushMutations } from "./sync.ts";
 import type {
@@ -236,8 +237,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return storeUploadedFile(this, caller, file);
   }
 
-  albumExists(albumId: string): boolean {
-    return entityExists(this, "album", albumId);
+  commitSource(caller: LibraryCaller, commit: SourceCommit) {
+    return commitSource(this, caller, commit);
   }
 
   importMigrationBatch(batch: unknown) {
