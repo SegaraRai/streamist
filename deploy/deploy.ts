@@ -196,7 +196,10 @@ async function deploy(): Promise<void> {
     for (const path of ["/healthz", "/", "/register", "/oauth/consent?request=smoke-test"]) {
       await retry(8, 5_000, () => expectOk(path));
     }
-    run(process.execPath, [join(ROOT, "tools/ci/src/verify-web-release.ts"), `${origin}/`]);
+    // New assets can take a moment to reach every edge after the Worker version goes live.
+    await retry(6, 10_000, async () =>
+      run(process.execPath, [join(ROOT, "tools/ci/src/verify-web-release.ts"), `${origin}/`]),
+    );
     await retry(6, 10_000, () =>
       expectOk("/internal/transcoder/healthz", { headers: authorization }),
     );
