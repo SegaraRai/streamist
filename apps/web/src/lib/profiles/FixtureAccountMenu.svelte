@@ -2,7 +2,13 @@
   import { goto } from "$app/navigation";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { onMount } from "svelte";
 
+  import {
+    currentPreviewScenario,
+    previewScenarioHref,
+    previewScenarios,
+  } from "#lib/preview/preview.ts";
   import {
     fixtureProfileCounts,
     fixtureProfileIds,
@@ -24,6 +30,10 @@
   } = $props();
 
   const menuId = "fixture-account-menu";
+  let currentScenario = $state<string | null>(null);
+  onMount(() => {
+    currentScenario = currentPreviewScenario().id;
+  });
   const trigger = style.ref("trigger");
   const activeFixtureProfile = $derived(serverFixtureProfile ?? app.fixtureProfile);
   const fixtureProfileName = (profile: FixtureProfileId) =>
@@ -110,6 +120,27 @@
           {profileSummary(profile)}
         </span>
       </button>
+    {/each}
+    <!-- A development tool: scenario names stay in English. -->
+    <p {...style("px-3 pt-2 pb-1 text-muted text-xs border-line border-t")}>Preview scenarios</p>
+    {#each previewScenarios as scenario (scenario.id)}
+      <!-- A full load, so the app starts over in the scenario. -->
+      <a
+        {...style(
+          "grid px-3 py-1.5 grid-cols-[1fr_auto] items-center gap-x-3 rounded-ui-sm aria-current:bg-hover actionable:ah:bg-hover",
+        )}
+        href={client.href(previewScenarioHref(scenario))}
+        role="menuitem"
+        title={scenario.description}
+        aria-current={currentScenario === scenario.id ? "true" : undefined}
+        data-sveltekit-reload
+        data-preview-scenario={scenario.id}
+      >
+        <span {...style("text-sm")}>{scenario.title}</span>
+        {#if currentScenario === scenario.id}
+          <span {...style("icon-lucide--check text-accent-text")} aria-hidden="true"></span>
+        {/if}
+      </a>
     {/each}
   </div>
 </div>

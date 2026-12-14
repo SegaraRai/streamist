@@ -29,7 +29,6 @@ import { getContext, setContext } from "svelte";
 
 import {
   cacheLibrarySnapshot,
-  deviceId as storedDeviceId,
   fixturesEnabled,
   flushLibraryCommands,
   getJobs,
@@ -39,6 +38,7 @@ import {
   loadSnapshot,
   pullChanges,
   queueLibraryCommand,
+  deviceId as storedDeviceId,
   uuidV7,
   type TrackText,
 } from "#lib/api.ts";
@@ -50,7 +50,12 @@ import { databaseFor } from "#lib/offline/db.ts";
 import { saveMedia } from "#lib/offline/media-download.ts";
 import { offlineTrackUrl } from "#lib/offline/offline-media.ts";
 import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
-import { PlaybackConnect, type PlaybackConnectionState } from "#lib/playback/playback-connect.ts";
+import {
+  PlaybackConnect,
+  type PlaybackConnectHandlers,
+  type PlaybackConnectionState,
+  type PlaybackLink,
+} from "#lib/playback/playback-connect.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import {
   storedPlaybackQuality,
@@ -63,6 +68,7 @@ import { commitUploadSource, uploadFile, type UploadProgress } from "#lib/upload
 import { openProfile, platform } from "#platform/client";
 
 const DEVICE_NAME_KEY = "streamist:playback-device-name";
+const FIXTURE_DEVICE_ID = "0198ad68-0e00-7000-8000-00000000f001";
 /** How often the playing device re-anchors its position while nothing else changes. */
 const POSITION_REPORT_MILLIS = 30_000;
 
@@ -128,7 +134,7 @@ export class AppState {
   #entities: PublicLibraryEntity[] = [];
   #initialising: Promise<void> | null = null;
   #lastPlayerPersist = 0;
-  #playbackConnect: PlaybackConnect | null = null;
+  #playbackConnect: PlaybackLink | null = null;
   #playbackConnectionId = $state<string | null>(null);
   #playbackDeviceId: DeviceId | null = null;
   /** This device's own volume; `volume` shows the playing device's while another one plays. */
@@ -265,7 +271,10 @@ export class AppState {
     this.quality = storedPlaybackQuality();
     this.playbackDeviceName =
       localStorage.getItem(this.client.key(DEVICE_NAME_KEY)) ??
-      defaultPlaybackDeviceName(playbackDeviceKind(platform, navigator.userAgent), navigator.userAgent);
+      defaultPlaybackDeviceName(
+        playbackDeviceKind(platform, navigator.userAgent),
+        navigator.userAgent,
+      );
     this.online = navigator.onLine;
     this.#audio = await createPlaybackBackend(this.client.scope);
     await this.#audio.setVolume(this.#localVolume);
@@ -319,6 +328,7 @@ export class AppState {
         this.source = "fixture";
         this.libraryStatus = "ready";
         this.playerRestoreStatus = "ready";
+        await this.#startPlaybackConnect();
         return;
       }
       const session = initialSession ?? (await getSession(this.client));
@@ -345,7 +355,7 @@ export class AppState {
         this.#publishProfileMediaAccess();
         await this.#restorePlayer();
         this.playerRestoreStatus = "ready";
-        this.#startPlaybackConnect();
+        void this.#startPlaybackConnect();
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary)
           .then(() => {
             if (this.online) {
@@ -365,7 +375,7 @@ export class AppState {
       this.#publishProfileMediaAccess();
       await this.#restorePlayer();
       this.playerRestoreStatus = "ready";
-      this.#startPlaybackConnect();
+      void this.#startPlaybackConnect();
       if (this.online) {
         void this.#trySync();
       }
@@ -745,6 +755,7 @@ export class AppState {
     this.libraryStatus = "ready";
     this.playerRestoreStatus = "ready";
     localStorage.setItem(fixtureStorageKey, profile);
+    await this.#startPlaybackConnect();
   }
 
   dismissError() {
@@ -1559,13 +1570,20 @@ export class AppState {
 
   // The account's other devices.
 
-  #startPlaybackConnect() {
-    if (!this.user || this.#playbackConnect || this.source === "fixture") {
+  async #startPlaybackConnect() {
+    if (this.#playbackConnect) {
       return;
     }
-    this.#playbackDeviceId = storedDeviceId(this.client, this.user.id) as DeviceId;
+    const fixture = this.source === "fixture";
+    if (!fixture && !this.user) {
+      return;
+    }
+    // Fixture pages have no account; one fixed device stands for the browser.
+    this.#playbackDeviceId = (
+      this.user ? storedDeviceId(this.client, this.user.id) : FIXTURE_DEVICE_ID
+    ) as DeviceId;
     const kind = playbackDeviceKind(platform, navigator.userAgent);
-    const connect = new PlaybackConnect(this.client, {
+    const handlers: PlaybackConnectHandlers = {
       device: () => ({
         deviceId: this.#playbackDeviceId as DeviceId,
         name: this.playbackDeviceName,
@@ -1575,7 +1593,7 @@ export class AppState {
       }),
       onConnection: (state) => {
         this.playbackConnection = state;
-        this.#playbackConnectionId = connect.connectionId;
+        this.#playbackConnectionId = this.#playbackConnect?.connectionId ?? null;
         this.#followTarget();
       },
       onDevices: (devices) => {
@@ -1593,9 +1611,15 @@ export class AppState {
         }
       },
       onCommand: (command) => void this.#runCommand(command),
-    });
-    this.#playbackConnect = connect;
-    connect.start();
+    };
+    const link = fixture
+      ? (await import("#preview")).fixturePlaybackLink(
+          handlers,
+          this.library.tracks.map(({ id }) => id as TrackId),
+        )
+      : new PlaybackConnect(this.client, handlers);
+    this.#playbackConnect = link;
+    link.start();
   }
 
   #stopPlaybackConnect() {

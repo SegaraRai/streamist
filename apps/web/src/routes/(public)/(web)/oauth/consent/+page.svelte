@@ -6,6 +6,8 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
+  import { fixturesEnabled } from "#lib/api.ts";
+
   interface RequestDetails {
     client: {
       id: string;
@@ -90,6 +92,17 @@
       error = msg`Authorization request is missing.`;
       return;
     }
+    if (fixturesEnabled) {
+      // Fixture builds have no API; preview scenarios name canned requests.
+      const fixture = (await import("#preview")).fixtureAuthorizationRequest(requestToken);
+      if (!fixture) {
+        error = authorizationError(404);
+        return;
+      }
+      details = fixture;
+      chosen = [...fixture.suggested];
+      return;
+    }
     try {
       const response = await fetch(`/oauth/request/${encodeURIComponent(requestToken)}`, {
         credentials: "include",
@@ -110,6 +123,10 @@
 
   async function decide(accept: boolean) {
     if (!requestToken || pending) {
+      return;
+    }
+    if (fixturesEnabled) {
+      await goto("/preview");
       return;
     }
     pending = true;

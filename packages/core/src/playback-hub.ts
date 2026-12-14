@@ -1,8 +1,9 @@
+import type { z } from "zod";
+
 import {
   anchorPlaybackState,
   pausedPlaybackState,
   playbackPositionMs,
-  type DeviceId,
   type PlaybackClientMessageSchema,
   type PlaybackCommand,
   type PlaybackCommandError,
@@ -12,8 +13,8 @@ import {
   type PlaybackServerMessage,
   type PlaybackSession,
   type PlaybackState,
-} from "@streamist/core";
-import type { z } from "zod";
+} from "./playback.ts";
+import type { DeviceId } from "./primitives.ts";
 
 /** How long a playing device may reconnect before playback pauses. */
 export const RECONNECT_GRACE_MILLIS = 15_000;
@@ -39,7 +40,8 @@ export interface HubStore {
   setAlarm(at: number | null): void;
 }
 
-export type PlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
+/** A client message as the hub reads it, with its defaults applied. */
+export type ParsedPlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
 
 export const EMPTY_SESSION: PlaybackSession = {
   revision: 0,
@@ -50,8 +52,9 @@ export const EMPTY_SESSION: PlaybackSession = {
 };
 
 /**
- * The playback state machine of one account. It owns no connection: the Durable Object hands it
- * the open connections on every event, so it works the same after hibernation.
+ * The playback state machine of one account. It owns no connection: its host hands it the open
+ * connections on every event, so it works the same after the API's Durable Object hibernates and
+ * in the web app's fixtures, which run it in memory.
  */
 export class PlaybackHub {
   readonly #connections: () => readonly HubConnection[];
@@ -78,7 +81,7 @@ export class PlaybackHub {
     return { serverTime: this.#now(), devices: this.devices(), session: this.#store.session() };
   }
 
-  message(connection: HubConnection, message: PlaybackClientMessage): void {
+  message(connection: HubConnection, message: ParsedPlaybackClientMessage): void {
     switch (message.type) {
       case "hello":
         this.#hello(connection, message.device, message.previousConnectionId);

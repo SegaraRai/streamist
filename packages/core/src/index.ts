@@ -13,6 +13,7 @@ export * from "./media-download.ts";
 export * from "./media-types.ts";
 export * from "./media.ts";
 export * from "./ordering.ts";
+export * from "./playback-hub.ts";
 export * from "./playback.ts";
 export * from "./primitives.ts";
 export * from "./profiles.ts";

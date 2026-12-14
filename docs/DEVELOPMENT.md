@@ -30,6 +30,12 @@ curl.exe -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" http://localhost:5
 ```
 
 For UI work without an API, set `$env:VITE_USE_FIXTURES = "true"` before starting the web app.
+The fixture library stands in for your account. Preview scenarios reproduce states that otherwise
+need an API or other devices, such as another device playing or an agent's consent screen. Open any
+page with `?preview=<id>`, for example `/tracks?preview=remote`, or pick one from the library menu at
+the bottom of the sidebar. Playback scenarios run the API's own playback hub in the page with
+simulated devices, so the device menu and remote controls work. Scenarios live in
+`apps/web/src/lib/preview/scenarios.ts`; add one when a change adds such a state.
 
 ## Repository
 

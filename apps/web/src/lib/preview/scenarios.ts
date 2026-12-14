@@ -1,0 +1,152 @@
+import type { DeviceId, PlaybackDeviceKind, PlaybackState, TrackId } from "@streamist/core";
+
+/** A device a scenario connects to the preview hub besides this page. */
+export interface PreviewDevice {
+  deviceId: DeviceId;
+  name: string;
+  kind: PlaybackDeviceKind;
+  canPlay?: boolean;
+  volume?: number | null;
+  /** Another tab of this page's device: it takes this page's device ID and name. */
+  sameDevice?: boolean;
+}
+
+export interface PreviewPlayback {
+  /** Which of the scenario's devices plays. */
+  deviceIndex: number;
+  state: PlaybackState;
+}
+
+export interface PreviewScenario {
+  id: string;
+  title: string;
+  description: string;
+  /** Where the scenario opens. */
+  href: string;
+  /** Whether the page reaches the preview hub at all. */
+  online: boolean;
+  devices: readonly PreviewDevice[];
+  /** What plays when the scenario starts, from the fixture library's track IDs. */
+  playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
+}
+
+const livingRoom: PreviewDevice = {
+  deviceId: "0198ad68-0e00-7000-8000-00000000a001" as DeviceId,
+  name: "Living room",
+  kind: "android",
+  volume: 0.45,
+};
+
+const office: PreviewDevice = {
+  deviceId: "0198ad68-0e00-7000-8000-00000000a002" as DeviceId,
+  name: "Office PC",
+  kind: "windows",
+  volume: 0.8,
+};
+
+const firefox: PreviewDevice = {
+  deviceId: "0198ad68-0e00-7000-8000-00000000a003" as DeviceId,
+  name: "Firefox on Linux",
+  kind: "web",
+  volume: 1,
+};
+
+function playing(deviceIndex: number, trackIds: readonly TrackId[]): PreviewPlayback | null {
+  const queueIds = trackIds.slice(0, 12);
+  const current = queueIds[2] ?? queueIds[0];
+  if (!current) {
+    return null;
+  }
+  return {
+    deviceIndex,
+    state: {
+      currentTrackId: current,
+      queueIds,
+      playing: true,
+      positionMs: 47_000,
+      repeat: "all",
+      shuffled: false,
+    },
+  };
+}
+
+/** The states worth seeing, each one URL away. */
+export const previewScenarios: readonly PreviewScenario[] = [
+  {
+    id: "alone",
+    title: "Only this device",
+    description: "Connected, with no other device open.",
+    href: "/tracks",
+    online: true,
+    devices: [],
+  },
+  {
+    id: "devices",
+    title: "Other devices, nothing playing",
+    description: "Pick a device from the player's device menu, or play here.",
+    href: "/tracks",
+    online: true,
+    devices: [livingRoom, office, firefox],
+  },
+  {
+    id: "remote",
+    title: "Another device plays",
+    description: "Living room plays; this page is its remote.",
+    href: "/tracks",
+    online: true,
+    devices: [livingRoom, office],
+    playback: (trackIds) => playing(0, trackIds),
+  },
+  {
+    id: "tab",
+    title: "Another tab plays",
+    description: "Another tab of this browser plays; this page controls it.",
+    href: "/tracks",
+    online: true,
+    devices: [{ ...firefox, sameDevice: true }, livingRoom],
+    playback: (trackIds) => playing(0, trackIds),
+  },
+  {
+    id: "offline",
+    title: "Hub unreachable",
+    description: "The page plays on its own and shows that it is not connected.",
+    href: "/tracks",
+    online: false,
+    devices: [],
+  },
+  {
+    id: "consent-mcp",
+    title: "Consent: MCP agent",
+    description: "An agent asks for every scope; reads and playback start checked.",
+    href: "/oauth/consent?request=fixture-mcp",
+    online: true,
+    devices: [],
+  },
+  {
+    id: "consent-cli",
+    title: "Consent: CLI",
+    description: "The CLI asks for its usual scopes, all checked.",
+    href: "/oauth/consent?request=fixture-cli",
+    online: true,
+    devices: [],
+  },
+  {
+    id: "consent-app",
+    title: "Consent: Windows app",
+    description: "An app gets every scope; nothing to choose.",
+    href: "/oauth/consent?request=fixture-windows",
+    online: true,
+    devices: [],
+  },
+];
+
+export const defaultPreviewScenarioId = "alone";
+
+/** An authorization request as `GET /oauth/request/:token` answers. */
+export interface FixtureAuthorizationRequest {
+  client: { id: string; name: string; platform: string };
+  scope: string;
+  choosable: boolean;
+  scopes: string[];
+  suggested: string[];
+}

@@ -1,10 +1,3 @@
-import type {
-  DeviceId,
-  PlaybackDeviceInfo,
-  PlaybackServerMessage,
-  PlaybackSession,
-  PlaybackState,
-} from "@streamist/core";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
 import {
@@ -12,8 +5,15 @@ import {
   PlaybackHub,
   RECONNECT_GRACE_MILLIS,
   type HubConnection,
-  type PlaybackClientMessage,
-} from "./hub.ts";
+  type ParsedPlaybackClientMessage,
+} from "./playback-hub.ts";
+import type {
+  PlaybackDeviceInfo,
+  PlaybackServerMessage,
+  PlaybackSession,
+  PlaybackState,
+} from "./playback.ts";
+import type { DeviceId } from "./primitives.ts";
 
 const desk = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
 const phone = "0198ad68-0e00-7000-8000-00000000000f" as DeviceId;
@@ -81,7 +81,7 @@ function connect(id: string, deviceId: DeviceId, options: Partial<PlaybackDevice
   return connection;
 }
 
-function send(connection: FakeConnection, message: PlaybackClientMessage) {
+function send(connection: FakeConnection, message: ParsedPlaybackClientMessage) {
   hub.message(connection, message);
 }
 

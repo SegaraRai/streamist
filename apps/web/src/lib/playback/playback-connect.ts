@@ -12,6 +12,10 @@ import {
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 
+const PING_MILLIS = 30_000;
+const PONG_TIMEOUT_MILLIS = 10_000;
+const COMMAND_TIMEOUT_MILLIS = 10_000;
+
 export type PlaybackConnectionState = "disconnected" | "connecting" | "connected";
 
 export interface PlaybackConnectHandlers {
@@ -26,15 +30,25 @@ export interface PlaybackConnectHandlers {
   onCommand(command: PlaybackCommand): void;
 }
 
-const PING_MILLIS = 30_000;
-const PONG_TIMEOUT_MILLIS = 10_000;
-const COMMAND_TIMEOUT_MILLIS = 10_000;
+/** What the app needs from its link to the account's playback hub. */
+export interface PlaybackLink {
+  readonly connectionId: string | null;
+  /** The hub's clock now. */
+  serverNow(): number;
+  start(): void;
+  stop(): void;
+  reportState(state: PlaybackState, claim?: boolean): void;
+  command(command: PlaybackCommand): Promise<PlaybackCommandError | "offline" | null>;
+  transfer(deviceId: DeviceId, play?: boolean): void;
+  updateDevice(change: { name?: string; volume?: number }): void;
+  focus(): void;
+}
 
 /**
  * One page's connection to the account's playback hub. It reconnects on its own with backoff;
  * while it is down, the page plays on its own as if no other device existed.
  */
-export class PlaybackConnect {
+export class PlaybackConnect implements PlaybackLink {
   readonly #client: ClientContext;
   readonly #handlers: PlaybackConnectHandlers;
   #socket: WebSocket | null = null;
