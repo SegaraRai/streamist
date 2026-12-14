@@ -155,8 +155,14 @@ try {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
   }
-  // No media tools ship beside the binary.
-  docker("exec", container, "sh", "-c", "! command -v ffmpeg && ! command -v vips");
+
+  // The image is distroless: no shell, and no media tools beside the binary.
+  for (const path of ["/bin/sh", "/usr/bin/ffmpeg", "/usr/bin/vips"]) {
+    assert.throws(
+      () => execFileSync("docker", ["cp", `${container}:${path}`, "-"], { stdio: "ignore" }),
+      `${path} exists in the image`,
+    );
+  }
 
   const audioOutputs = (prefix) => [
     {
