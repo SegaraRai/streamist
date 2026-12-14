@@ -640,14 +640,16 @@ export function materializeIngest(
       });
     }
   }
-  materializeEntities(lib, command, entities, now);
   // A range's analysis rides on one of its outputs; every output of a track shares a range.
+  // It is stored first because a track cannot be stored without one.
   for (const track of ingestPlan.tracks) {
     const analysis = track.artifactIds
       .map((artifactId) => ready.get(artifactId)?.analysis)
       .find((candidate) => candidate !== undefined);
-    if (analysis) {
-      storeTrackAnalysis(lib, track.id, analysis);
+    if (!analysis) {
+      throw new Error(`Transcoder returned no audio analysis for track ${track.id}`);
     }
+    storeTrackAnalysis(lib, track.id, analysis);
   }
+  materializeEntities(lib, command, entities, now);
 }

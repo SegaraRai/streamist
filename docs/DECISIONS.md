@@ -30,6 +30,9 @@ changes, not because an alternative became popular.
   zero because every decoder must apply it. Tracks keep their 0.1 LU histogram of gating blocks
   so an album, whose membership is editable, is gated as one programme; averaging track
   loudness would ignore the relative gate.
+  Every track has an analysis, because tracks are only created from transcoded sources; a
+  library imported from elsewhere must be transcoded again rather than bring tracks without
+  one.
 - **Local transcoding never falls back to the cloud.** A source committed with
   `transcode: "local"` is claimed and encoded by the importing machine with the same binary and
   the same result checks. It exists so large imports can avoid Containers entirely.

@@ -3,6 +3,7 @@ import { PublicLibraryEntitySchema, type Entity, type PublicLibraryEntity } from
 import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
 import {
+  EMPTY_ALBUM_ANALYSIS,
   albumAnalysisSummaries,
   refreshAlbumAnalyses,
   trackAnalysisSummaries,
@@ -47,6 +48,13 @@ export function publicLibraryEntities(
   refreshAlbumAnalyses(lib);
   const trackAnalyses = trackAnalysisSummaries(lib);
   const albumAnalyses = albumAnalysisSummaries(lib);
+  const trackAnalysis = (trackId: string) => {
+    const analysis = trackAnalyses.get(trackId);
+    if (!analysis) {
+      throw new Error(`Missing track analysis: ${trackId}`);
+    }
+    return analysis;
+  };
   const images = new Map<string, Extract<Entity, { entityType: "image" }>>(
     entities.filter((entity) => entity.entityType === "image").map((image) => [image.id, image]),
   );
@@ -111,7 +119,7 @@ export function publicLibraryEntities(
           ...value,
           artwork: artwork({ type: entity.entityType, id: entity.id }),
           ...(entity.entityType === "album"
-            ? { analysis: albumAnalyses.get(entity.id) ?? null }
+            ? { analysis: albumAnalyses.get(entity.id) ?? EMPTY_ALBUM_ANALYSIS }
             : {}),
         }),
       ];
@@ -133,7 +141,7 @@ export function publicLibraryEntities(
                 updatedAt: source.updatedAt,
               }
             : null,
-          analysis: trackAnalyses.get(entity.id) ?? null,
+          analysis: trackAnalysis(entity.id),
           variants: audioVariantIds.flatMap((id) => {
             const variant = variants.get(id);
             if (!variant) {

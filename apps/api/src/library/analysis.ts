@@ -186,6 +186,13 @@ export function trackAnalysisSummaries(
   );
 }
 
+/** An album with no analysed tracks: nothing to gate, no peak. */
+export const EMPTY_ALBUM_ANALYSIS: AlbumAnalysisSummary = {
+  integratedLufs: null,
+  truePeakDbtp: null,
+  trackCount: 0,
+};
+
 export function albumAnalysisSummaries(
   lib: LibraryDurableObject,
 ): Map<string, AlbumAnalysisSummary> {
@@ -209,13 +216,19 @@ export function albumAnalysisSummaries(
 export function analysisChangesAfter(
   lib: LibraryDurableObject,
   revision: number,
-): Array<{ entityType: "album" | "track"; entityId: string }> {
+): {
+  entityType: "album" | "track";
+  entityId: string;
+}[] {
   return [
     ...lib.sql.exec<{ entity_type: "album" | "track"; entity_id: string }>(
       `SELECT DISTINCT entity_type, entity_id FROM analysis_changes WHERE revision > ?`,
       revision,
     ),
-  ].map((row) => ({ entityType: row.entity_type, entityId: row.entity_id }));
+  ].map((row) => ({
+    entityType: row.entity_type,
+    entityId: row.entity_id,
+  }));
 }
 
 /** The full analysis of a track, including its waveform, for the owner's library. */

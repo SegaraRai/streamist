@@ -83,7 +83,7 @@ export const PublicAlbumSchema = AlbumSchema.omit({
   userId: true,
 }).extend({
   artwork: PublicArtworkSchema.nullable(),
-  analysis: AlbumAnalysisSummarySchema.nullable().default(null),
+  analysis: AlbumAnalysisSummarySchema,
 });
 
 export const PublicPlaylistSchema = PlaylistSchema.omit({
@@ -115,7 +115,7 @@ export const PublicTrackSchema = TrackSchema.omit({
 }).extend({
   sourceFile: PublicSourceFileSchema.nullable(),
   variants: z.array(PublicAudioVariantSchema),
-  analysis: TrackAnalysisSummarySchema.nullable().default(null),
+  analysis: TrackAnalysisSummarySchema,
   ...publicRecord,
 });
 

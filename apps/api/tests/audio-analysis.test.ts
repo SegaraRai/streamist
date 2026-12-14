@@ -5,14 +5,13 @@ import {
   LibraryCommandReceiptSchema,
   PullChangesResponseSchema,
   TrackAnalysisResponseSchema,
-  type AudioAnalysis,
   type PublicLibraryEntity,
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
-import { storeTrackAnalysis } from "../src/library/analysis.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { audioAnalysis, createTrack } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -57,33 +56,6 @@ async function openLibrary() {
   const library = new LibraryDurableObject(state, {} as Env);
   await ready;
   return { db, library };
-}
-
-const bin = (lufs: number) => Math.floor((lufs + 70) * 10);
-
-function analysis(lufs: number, blocks: number, truePeakDbtp: number): AudioAnalysis {
-  return {
-    algorithm: "streamist-audio-analysis/1",
-    loudness: {
-      integratedLufs: lufs,
-      truePeakDbtp,
-      loudnessRangeLu: 4.5,
-      maxMomentaryLufs: lufs + 3,
-      maxShortTermLufs: lufs + 2,
-      histogram: [[bin(lufs), blocks]],
-    },
-    silence: { audibleStartMs: 120, audibleEndMs: 180_000, gaps: [] },
-    waveform: { points: 2, peak: "gP8=", rms: "QIA=" },
-    signal: {
-      mono: false,
-      sampleRate: 44_100,
-      channels: 2,
-      pcmSha256: "a".repeat(64),
-      samplePeakDbfs: truePeakDbtp - 0.4,
-      clippedSamples: 0,
-      clipEvents: 0,
-    },
-  };
 }
 
 const byId = (entities: readonly PublicLibraryEntity[], id: string) =>
@@ -176,10 +148,24 @@ it("projects track analysis and measures albums as one programme across moves", 
         credits: [{ artistId, role: "primary" }],
       });
     }
-    await putTrack(loud, firstAlbum);
-    await putTrack(quiet, firstAlbum);
-    storeTrackAnalysis(library, loud, analysis(-8, 1_800, 0.4));
-    storeTrackAnalysis(library, quiet, analysis(-25, 1_800, -6.1));
+    // A track cannot exist without its analysis.
+    const unanalysed = randomUUIDv7();
+    const before = revision;
+    await putTrack(unanalysed, firstAlbum);
+    expect(revision).toBe(before);
+    expect((await pull(0)).entities.some((entity) => entity.id === unanalysed)).toBe(false);
+
+    for (const [id, analysis] of [
+      [loud, audioAnalysis(-8, 1_800, 0.4)],
+      [quiet, audioAnalysis(-25, 1_800, -6.1)],
+    ] as const) {
+      revision = createTrack(library, {
+        userId,
+        revision,
+        track: { id, albumId: firstAlbum, primaryArtistId: artistId },
+        analysis,
+      });
+    }
 
     const full = await pull(0);
     expect(byId(full.entities, loud)).toMatchObject({
@@ -194,11 +180,13 @@ it("projects track analysis and measures albums as one programme across moves", 
     expect(byId(full.entities, firstAlbum)).toMatchObject({
       analysis: { integratedLufs: -7.95, truePeakDbtp: 0.4, trackCount: 2 },
     });
-    expect(byId(full.entities, secondAlbum)).toMatchObject({ analysis: null });
+    expect(byId(full.entities, secondAlbum)).toMatchObject({
+      analysis: { integratedLufs: null, truePeakDbtp: null, trackCount: 0 },
+    });
 
-    const before = revision;
+    const beforeMove = revision;
     await putTrack(quiet, secondAlbum);
-    const delta = await pull(before);
+    const delta = await pull(beforeMove);
     expect(delta.mode).toBe("delta");
     expect(byId(delta.entities, firstAlbum)).toMatchObject({
       analysis: { integratedLufs: -7.95, truePeakDbtp: 0.4, trackCount: 1 },

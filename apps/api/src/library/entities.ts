@@ -29,7 +29,10 @@ export function activeEntities(lib: LibraryDurableObject): Entity[] {
 
 export function entitiesByKeys(
   lib: LibraryDurableObject,
-  keys: ReadonlyArray<{ entityType: Entity["entityType"]; entityId: string }>,
+  keys: readonly {
+    entityType: Entity["entityType"];
+    entityId: string;
+  }[],
 ): Entity[] {
   if (keys.length === 0) {
     return [];
@@ -271,6 +274,18 @@ export function persistEntity(
   revision: number,
   updatedAt: number,
 ): void {
+  if (
+    entity.entityType === "track" &&
+    ![
+      ...lib.sql.exec<{ present: number }>(
+        "SELECT 1 AS present FROM track_analysis WHERE track_id = ?",
+        entity.id,
+      ),
+    ][0]
+  ) {
+    // Tracks come only from transcoded sources, and the transcoder analyses every range.
+    throw new Error(`Track ${entity.id} has no audio analysis`);
+  }
   const typedMedia =
     entity.entityType === "image" ||
     entity.entityType === "sourceFile" ||

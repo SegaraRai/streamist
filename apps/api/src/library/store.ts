@@ -661,9 +661,11 @@ export function migrate(lib: LibraryDurableObject): void {
     ),
   ][0];
   if (!version10) {
-    // Audio analysis is measured, not edited, so it lives beside the track payload. Album
-    // values derive from their tracks; triggers mark an album whenever its membership or a
-    // member's analysis may have changed, and readers recompute the marked albums.
+    // Audio analysis is measured, not edited, so it lives beside the track payload. Every
+    // track has one: ingest stores it before the track, which the deferred key allows within
+    // the transaction. Album values derive from their tracks; triggers mark an album whenever
+    // its membership or a member's analysis may have changed, and readers recompute the
+    // marked albums.
     lib.sql.exec(`
       CREATE TABLE track_analysis (
         track_entity_type TEXT NOT NULL DEFAULT 'track' CHECK (track_entity_type = 'track'),
@@ -680,6 +682,7 @@ export function migrate(lib: LibraryDurableObject): void {
         measured_at INTEGER NOT NULL,
         FOREIGN KEY(track_entity_type, track_id)
           REFERENCES entities(entity_type, entity_id) ON DELETE CASCADE
+          DEFERRABLE INITIALLY DEFERRED
       );
       CREATE TABLE album_analysis (
         album_id TEXT PRIMARY KEY,

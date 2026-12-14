@@ -7,12 +7,27 @@ import {
   type PublicLibraryEntity,
 } from "./index.ts";
 
-const id = (suffix: string) => `0198f4ec-7bb9-7000-8000-${suffix.padStart(12, "0")}`;
 const record = {
   revision: 1,
   createdAt: "2026-07-31T00:00:00.000Z",
   updatedAt: "2026-07-31T00:00:00.000Z",
 };
+const albumAnalysis = {
+  integratedLufs: null,
+  truePeakDbtp: null,
+  trackCount: 0,
+};
+const trackAnalysis = {
+  algorithm: "streamist-audio-analysis/1",
+  integratedLufs: -14,
+  truePeakDbtp: -1,
+  loudnessRangeLu: 5,
+  audibleStartMs: 0,
+  audibleEndMs: 1_000,
+  mono: false,
+};
+
+const id = (suffix: string) => `0198f4ec-7bb9-7000-8000-${suffix.padStart(12, "0")}`;
 const parse = (value: unknown): PublicLibraryEntity => PublicLibraryEntitySchema.parse(value);
 
 const artist = parse({
@@ -32,6 +47,7 @@ const album = parse({
   primaryArtistId: artist.id,
   tagIds: [bgm.id],
   artwork: null,
+  analysis: albumAnalysis,
   ...record,
 });
 const otherAlbum = parse({
@@ -40,6 +56,7 @@ const otherAlbum = parse({
   title: "Single",
   primaryArtistId: artist.id,
   artwork: null,
+  analysis: albumAnalysis,
   ...record,
 });
 const track = (suffix: string, title: string, albumId: string, tagIds: string[] = []) =>
@@ -54,6 +71,7 @@ const track = (suffix: string, title: string, albumId: string, tagIds: string[] 
     tagIds,
     sourceFile: null,
     variants: [],
+    analysis: trackAnalysis,
     ...record,
   });
 const entities = [

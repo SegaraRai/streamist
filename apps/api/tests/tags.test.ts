@@ -11,6 +11,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { createTrack } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -98,45 +99,17 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       revision = receipt.revision;
       return receipt;
     }
-    async function putTrack(trackId: string, tagIds: string[]) {
-      const now = new Date().toISOString();
-      const response = await library.fetch(
-        new Request(`${origin}/mutations?userId=${userId}`, {
-          method: "POST",
-          body: JSON.stringify({
-            mutations: [
-              {
-                mutationId: randomUUIDv7(),
-                deviceId: randomUUIDv7(),
-                userId,
-                baseRevision: revision,
-                createdAt: now,
-                operation: {
-                  type: "put",
-                  entityType: "track",
-                  entityId: trackId,
-                  value: {
-                    entityType: "track",
-                    id: trackId,
-                    userId,
-                    title: trackId,
-                    albumId,
-                    primaryArtistId: artistId,
-                    sourceFileId: randomUUIDv7(),
-                    trackNumber: 1,
-                    durationMs: 1_000,
-                    tagIds,
-                    revision: 0,
-                    createdAt: now,
-                    updatedAt: now,
-                  },
-                },
-              },
-            ],
-          }),
-        }),
-      );
-      revision = (await response.json<{ data: { revision: number } }>()).data.revision;
+    function putTrack(trackId: string, tagIds: string[]) {
+      revision = createTrack(library, {
+        userId,
+        revision,
+        track: {
+          id: trackId,
+          albumId,
+          primaryArtistId: artistId,
+          tagIds,
+        },
+      });
     }
     async function pull(profileId?: string) {
       const response = await library.fetch(
@@ -171,8 +144,8 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       outcome: "rejected",
       errorCode: "tag_name_conflict",
     });
-    await putTrack(plainTrack, []);
-    await putTrack(ratedTrack, [r18]);
+    putTrack(plainTrack, []);
+    putTrack(ratedTrack, [r18]);
     expect((await apply({ type: "album.update", albumId, patch: { tagIds: [bgm] } })).outcome).toBe(
       "applied",
     );
