@@ -538,7 +538,7 @@
     </button>
   </div>
 
-  <div {...style("grid p-5 gap-5 settings-card")}>
+  <div {...style("grid px-1 py-5 gap-5 settings-card")}>
     <div {...style("grid gap-4 sm:grid-cols-2")}>
       <label {...style("form-field")}>
         {$t`Profile name`}
