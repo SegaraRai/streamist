@@ -1,9 +1,12 @@
 import { randomUUIDv7 } from "node:crypto";
 
+import { TransformCommandSchema } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import { materializeIngest } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
-import { data, openLibrary } from "./library-fixtures.ts";
+import { planUploadTracks } from "../src/uploads/transform-variants.ts";
+import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -14,7 +17,7 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-it("records uploaded files and matches ingest artists by name", async () => {
+it("records uploaded files in their source", async () => {
   const { db, library } = await openLibrary();
   try {
     const userId = randomUUIDv7();
@@ -54,36 +57,94 @@ it("records uploaded files and matches ingest artists by name", async () => {
     expect(
       db.prepare("SELECT COUNT(*) AS n FROM entities WHERE entity_type = 'sourceFile'").get()?.n,
     ).toBe(2);
+  } finally {
+    db.close();
+  }
+});
 
-    const artistId = randomUUIDv7();
+it("matches ingest artists by name when each result is imported", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const existingId = randomUUIDv7();
     data(
       library.execute(caller, {
         commandId: randomUUIDv7(),
         userId,
         baseRevision: library.revision(),
         createdAt: new Date().toISOString(),
-        command: { type: "artist.create", artistId, name: "Björk" },
+        command: { type: "artist.create", artistId: existingId, name: "Björk" },
       }),
     );
-    const planned = data(
-      library.planIngestArtists({
-        targetAlbumId: null,
-        artistNames: ["  BJÖRK ", "Guest"],
-        albumPerformer: null,
-      }),
-    );
-    expect(planned.primaryArtistId).toBe(artistId);
-    expect(planned.artists).toEqual([
-      { name: "  BJÖRK ", id: artistId },
-      { name: "Guest", id: expect.not.stringMatching(artistId) },
+    // Two ingests planned before either is imported both name the same new artist.
+    const ingest = (filename: string, trackArtist: string) => {
+      const [planned] = planUploadTracks(userId, filename);
+      const command = TransformCommandSchema.parse({
+        schemaVersion: 1,
+        idempotencyKey: `transform:${userId}:${filename}:${"a".repeat(64)}`,
+        userId,
+        jobId: randomUUIDv7(),
+        itemId: randomUUIDv7(),
+        sourceFileId: randomUUIDv7(),
+        sourceObjectKey: `users/${userId}/sources/${filename}`,
+        expectedSourceSha256: "a".repeat(64),
+        artifacts: planned!.variants,
+        ingestPlan: {
+          album: { id: randomUUIDv7(), title: filename, artistNames: ["  BJÖRK "] },
+          tracks: [
+            {
+              id: planned!.id,
+              title: filename,
+              artistNames: [trackArtist],
+              trackNumber: 1,
+              discNumber: 1,
+              durationMs: 1_000,
+              artifactIds: planned!.artifactIds,
+            },
+          ],
+        },
+      });
+      const artifacts = command.artifacts.map((artifact) => ({
+        outcome: "ready" as const,
+        artifactId: artifact.artifactId,
+        objectKey: artifact.destinationObjectKey,
+        byteSize: 1,
+        sha256: "b".repeat(64),
+        durationMs: 1_000,
+        analysis: audioAnalysis(),
+      }));
+      return () => {
+        library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
+      };
+    };
+    const first = ingest("one.flac", "New Artist");
+    const second = ingest("two.flac", "new artist");
+    first();
+    second();
+
+    const artists = db
+      .prepare(
+        "SELECT entity_id AS id, json_extract(payload, '$.name') AS name FROM entities WHERE entity_type = 'artist' AND deleted = 0 ORDER BY name",
+      )
+      .all();
+    expect(artists).toEqual([
+      { id: existingId, name: "Björk" },
+      { id: expect.any(String), name: "New Artist" },
     ]);
-    expect(
-      library.planIngestArtists({
-        targetAlbumId: randomUUIDv7(),
-        artistNames: ["Guest"],
-        albumPerformer: null,
-      }),
-    ).toMatchObject({ ok: false, status: 404 });
+    const credits = db
+      .prepare(
+        "SELECT json_extract(payload, '$.credits[0].artistId') AS artistId FROM entities WHERE entity_type IN ('album', 'track') ORDER BY entity_type",
+      )
+      .all()
+      .map(({ artistId }) => artistId);
+    const newArtistId = artists[1]?.id;
+    expect(credits).toEqual([existingId, existingId, newArtistId, newArtistId]);
   } finally {
     db.close();
   }

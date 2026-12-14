@@ -1,10 +1,8 @@
 import type { CueAudioBinding, MutationReceipt, SourceFileKind } from "@streamist/core";
 
 import { uuidV7 } from "../utils.ts";
-import { resolveLibraryArtistNames } from "./artist-names.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { fail, ok } from "./result.ts";
-import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import { pushMutations } from "./sync.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -99,27 +97,4 @@ export function storeUploadedFile(
   return mutationsApplied(result.data.receipts, 2)
     ? ok(null)
     : fail(409, "File metadata update failed");
-}
-
-/** Where committed uploads go, and the artists their tracks name. */
-export interface IngestDestination {
-  targetAlbumId: string | null;
-  artistNames: string[];
-  albumPerformer: string | null;
-}
-
-/** The artists an ingest credits, each matched to an existing artist by name or newly made. */
-export function planIngestArtists(lib: LibraryDurableObject, destination: IngestDestination) {
-  if (destination.targetAlbumId && !entityExists(lib, "album", destination.targetAlbumId)) {
-    return fail(404, "Target album not found");
-  }
-  const { artistIds, primaryArtistId } = resolveLibraryArtistNames(
-    lib,
-    destination.artistNames,
-    destination.albumPerformer,
-  );
-  return ok({
-    artists: [...artistIds].map(([name, id]) => ({ name, id })),
-    primaryArtistId,
-  });
 }

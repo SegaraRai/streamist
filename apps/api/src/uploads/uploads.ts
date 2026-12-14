@@ -746,21 +746,14 @@ uploads.post("/:sourceId/commit", async (context) => {
     performers.push("Unknown Artist");
   }
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const planned = await library.planIngestArtists({
-    targetAlbumId: targetAlbumId ?? null,
-    artistNames: performers,
-    albumPerformer: firstCue?.performer ?? null,
-  });
-  if (!planned.ok) {
-    return context.json({ error: planned.message }, planned.status);
+  // The library checks the album again when it imports, in case it is deleted meanwhile.
+  if (targetAlbumId && !(await library.albumExists(targetAlbumId))) {
+    return context.json({ error: "target album not found" }, 404);
   }
-  const { primaryArtistId } = planned.data;
-  const artistIds = new Map(planned.data.artists.map(({ name, id }) => [name, id]));
-  const artists = [...artistIds].map(([name, id]) => ({ id, name, sortName: null }));
   const album = {
     id: targetAlbumId ?? uuidV7(),
     title: albumTitle,
-    artistIds: [primaryArtistId],
+    artistNames: [firstCue?.performer ?? performers[0]!],
     catalog: firstCue?.catalog ?? null,
     songwriter: firstCue?.songwriter ?? null,
   };
@@ -795,7 +788,6 @@ uploads.post("/:sourceId/commit", async (context) => {
       ingestPlan: {
         useSourceMetadata: !plan.cueFile,
         ...destination,
-        artists,
         album,
         tracks: plannedTracks.map((plannedTrack) => ({
           id: plannedTrack.id,
@@ -803,7 +795,7 @@ uploads.post("/:sourceId/commit", async (context) => {
             plannedTrack.track.title ??
             plan.cue?.title ??
             plan.row.filename.replace(/\.[^.]+$/u, ""),
-          artistIds: [artistIds.get(plannedTrack.artistName)!],
+          artistNames: [plannedTrack.artistName],
           trackNumber: plannedTrack.track.number,
           discNumber: 1,
           durationMs: plannedTrack.durationMs,
@@ -883,7 +875,7 @@ uploads.post("/:sourceId/commit", async (context) => {
       executor,
       artifacts: variants,
       ...(!explicitOwner
-        ? { ingestPlan: { useSourceMetadata: false, ...destination, artists, album, tracks: [] } }
+        ? { ingestPlan: { useSourceMetadata: false, ...destination, album, tracks: [] } }
         : {}),
       imageIngestPlan: {
         imageId,

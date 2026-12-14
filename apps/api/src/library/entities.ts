@@ -6,6 +6,7 @@ import {
   type TransformCommand,
 } from "@streamist/core";
 
+import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { ensureOrderRows, orderedIds, replaceOrderRows, sortByOrder } from "./ordering.ts";
 import { currentRevision } from "./store.ts";
@@ -481,7 +482,7 @@ export function materializeEntities(
     const receipt = applyMutationInTransaction(
       lib,
       OfflineMutationEnvelopeSchema.parse({
-        mutationId: crypto.randomUUID(),
+        mutationId: uuidV7(),
         deviceId: command.itemId,
         userId: command.userId,
         baseRevision: currentRevision(lib),

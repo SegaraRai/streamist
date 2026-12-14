@@ -42,7 +42,7 @@ import {
 } from "./profiles.ts";
 import { readTrackDetails, servePublicMedia } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
-import { serveSnapshot } from "./snapshot.ts";
+import { entityExists, serveSnapshot } from "./snapshot.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pullChanges, pushMutations } from "./sync.ts";
 import type {
@@ -51,12 +51,7 @@ import type {
   PublicSnapshotCache,
   SnapshotLoadResult,
 } from "./types.ts";
-import {
-  planIngestArtists,
-  storeUploadedFile,
-  type IngestDestination,
-  type UploadedFile,
-} from "./uploads.ts";
+import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
 
 export class LibraryDurableObject extends DurableObject<Env> {
   // The domain modules receive this object; expose the storage and bindings to them.
@@ -241,8 +236,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return storeUploadedFile(this, caller, file);
   }
 
-  planIngestArtists(destination: IngestDestination) {
-    return planIngestArtists(this, destination);
+  albumExists(albumId: string): boolean {
+    return entityExists(this, "album", albumId);
   }
 
   importMigrationBatch(batch: unknown) {

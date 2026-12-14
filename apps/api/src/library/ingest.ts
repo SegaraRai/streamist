@@ -168,7 +168,6 @@ export async function reconcileIngestIntegrity(
     }
     const command = parsed.data;
     const expected = [
-      ...(command.ingestPlan?.artists.map((artist) => `artist:${artist.id}`) ?? []),
       ...(command.ingestPlan ? [`album:${command.ingestPlan.album.id}`] : []),
       ...(command.ingestPlan?.tracks.map((track) => `track:${track.id}`) ?? []),
       ...(command.imageIngestPlan ? [`image:${command.imageIngestPlan.imageId}`] : []),
@@ -467,64 +466,64 @@ export function materializeIngest(
     return;
   }
   let ingestPlan = command.ingestPlan;
-  if (ingestPlan.useSourceMetadata && sourceMetadata && ingestPlan.tracks.length === 1) {
-    const artistName =
-      sourceMetadata.artist ?? sourceMetadata.albumArtist ?? ingestPlan.artists[0]?.name;
-    if (artistName) {
-      const resolved = resolveLibraryArtistNames(
-        lib,
-        [artistName],
-        sourceMetadata.albumArtist ?? null,
-      );
-      const artistId = ArtistIdSchema.parse(resolved.artistIds.get(artistName));
-      const albumArtistId = ArtistIdSchema.parse(resolved.primaryArtistId);
-      const track = ingestPlan.tracks[0];
-      if (track) {
-        ingestPlan = {
-          ...ingestPlan,
-          artists: [
-            ...new Map(
-              [...resolved.artistIds].map(([name, id]) => [
-                id,
-                { id: ArtistIdSchema.parse(id), name, sortName: null },
-              ]),
-            ).values(),
-          ],
-          album: {
-            ...ingestPlan.album,
-            title: sourceMetadata.album ?? ingestPlan.album.title,
-            artistIds: [albumArtistId],
-          },
-          tracks: [
-            {
-              ...track,
-              title: sourceMetadata.title ?? track.title,
-              artistIds: [artistId],
-              trackNumber: sourceMetadata.trackNumber ?? track.trackNumber,
-              discNumber: sourceMetadata.discNumber ?? track.discNumber,
-              genre: sourceMetadata.genre ?? track.genre,
-              releaseDate: sourceMetadata.releaseDate ?? track.releaseDate,
-              comment: sourceMetadata.comment ?? track.comment,
-              isrc: sourceMetadata.isrc ?? track.isrc,
-              songwriter: sourceMetadata.songwriter ?? track.songwriter,
-            },
-          ],
-        };
-      }
+  const [plannedTrack] = ingestPlan.tracks;
+  if (
+    ingestPlan.useSourceMetadata &&
+    sourceMetadata &&
+    plannedTrack &&
+    ingestPlan.tracks.length === 1
+  ) {
+    // A lone file without a CUE sheet describes itself better than its filename does.
+    const trackArtist = sourceMetadata.artist ?? sourceMetadata.albumArtist;
+    const albumArtist = sourceMetadata.albumArtist ?? sourceMetadata.artist;
+    ingestPlan = {
+      ...ingestPlan,
+      album: {
+        ...ingestPlan.album,
+        title: sourceMetadata.album ?? ingestPlan.album.title,
+        artistNames: albumArtist ? [albumArtist] : ingestPlan.album.artistNames,
+      },
+      tracks: [
+        {
+          ...plannedTrack,
+          title: sourceMetadata.title ?? plannedTrack.title,
+          artistNames: trackArtist ? [trackArtist] : plannedTrack.artistNames,
+          trackNumber: sourceMetadata.trackNumber ?? plannedTrack.trackNumber,
+          discNumber: sourceMetadata.discNumber ?? plannedTrack.discNumber,
+          genre: sourceMetadata.genre ?? plannedTrack.genre,
+          releaseDate: sourceMetadata.releaseDate ?? plannedTrack.releaseDate,
+          comment: sourceMetadata.comment ?? plannedTrack.comment,
+          isrc: sourceMetadata.isrc ?? plannedTrack.isrc,
+          songwriter: sourceMetadata.songwriter ?? plannedTrack.songwriter,
+        },
+      ],
+    };
+  }
+  // Names become artists here, inside the import's transaction: an artist made by an earlier
+  // ingest or by hand is found, and one name never becomes two artists.
+  const artistIds = resolveLibraryArtistNames(lib, [
+    ...ingestPlan.album.artistNames,
+    ...ingestPlan.tracks.flatMap((track) => track.artistNames),
+  ]);
+  const artistId = (name: string) => ArtistIdSchema.parse(artistIds.get(name));
+  const newArtists = new Map<string, string>();
+  for (const [name, id] of artistIds) {
+    if (!newArtists.has(id) && !entityExists(lib, "artist", id)) {
+      newArtists.set(id, name);
     }
   }
   entities.push(
-    ...ingestPlan.artists
-      .filter((artist) => !entityExists(lib, "artist", artist.id))
-      .map((artist) => ({
-        entityType: "artist",
-        ...artist,
-        userId: command.userId,
-        description: "",
-        revision: 0,
-        createdAt: now,
-        updatedAt: now,
-      })),
+    ...[...newArtists].map(([id, name]) => ({
+      entityType: "artist",
+      id,
+      name,
+      sortName: null,
+      userId: command.userId,
+      description: "",
+      revision: 0,
+      createdAt: now,
+      updatedAt: now,
+    })),
   );
   const existingAlbumRow = [
     ...lib.sql.exec<EntityRow>(
@@ -540,8 +539,8 @@ export function materializeIngest(
     entities.push({
       entityType: "album",
       ...ingestPlan.album,
-      credits: ingestPlan.album.artistIds.map((artistId) => ({
-        artistId,
+      credits: ingestPlan.album.artistNames.map((name) => ({
+        artistId: artistId(name),
         role: "primary",
       })),
       userId: command.userId,
@@ -566,7 +565,7 @@ export function materializeIngest(
       title: track.title,
       sortTitle: null,
       albumId: ingestPlan.album.id,
-      credits: track.artistIds.map((artistId) => ({ artistId, role: "primary" })),
+      credits: track.artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
       sourceFileId: command.sourceFileId,
       discNumber: ingestPlan.discNumber ?? track.discNumber,
       trackNumber: track.trackNumber,

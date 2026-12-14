@@ -12,7 +12,6 @@ import {
 import {
   AlbumIdSchema,
   ArtifactIdSchema,
-  ArtistIdSchema,
   AudioVariantIdSchema,
   ByteSizeSchema,
   ImageIdSchema,
@@ -252,6 +251,8 @@ export const TransformSpecSchema = z.discriminatedUnion("kind", [
   ImageTransformSpecSchema,
 ]);
 
+const IngestArtistNameSchema = z.string().trim().min(1).max(512);
+
 export const TransformCommandSchema = z.object({
   schemaVersion: z.literal(1),
   idempotencyKey: z.string().min(16).max(256),
@@ -279,18 +280,13 @@ export const TransformCommandSchema = z.object({
       useSourceMetadata: z.boolean().default(false),
       targetAlbumId: AlbumIdSchema.optional(),
       discNumber: z.int().positive().optional(),
-      artists: z.array(
-        z.object({
-          id: ArtistIdSchema,
-          name: z.string().trim().min(1).max(512),
-          sortName: z.string().trim().max(512).nullable().default(null),
-        }),
-      ),
+      // Artists are named, not identified: the library matches each name to an artist when it
+      // imports the result, so ingests planned side by side cannot create one name twice.
       album: z.object({
         id: AlbumIdSchema,
         title: z.string().trim().min(1).max(512),
         // The first artist is the primary one.
-        artistIds: z.array(ArtistIdSchema).min(1),
+        artistNames: z.array(IngestArtistNameSchema).min(1),
         catalog: z.string().trim().max(128).nullable().default(null),
         songwriter: z.string().trim().max(512).nullable().default(null),
       }),
@@ -298,7 +294,7 @@ export const TransformCommandSchema = z.object({
         z.object({
           id: TrackIdSchema,
           title: z.string().trim().min(1).max(512),
-          artistIds: z.array(ArtistIdSchema).min(1),
+          artistNames: z.array(IngestArtistNameSchema).min(1),
           trackNumber: z.int().nonnegative(),
           discNumber: z.int().positive(),
           durationMs: z.int().nonnegative(),
