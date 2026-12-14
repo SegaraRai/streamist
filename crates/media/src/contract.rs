@@ -28,6 +28,10 @@ pub struct SourceMetadata {
     pub isrc: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub songwriter: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub composer: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lyricist: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

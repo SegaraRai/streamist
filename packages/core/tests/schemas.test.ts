@@ -187,42 +187,6 @@ describe("wire schemas", () => {
     expect(ImageSchema.safeParse(withoutPalette).success).toBe(false);
   });
 
-  it("normalizes legacy millisecond CUE ranges for queued jobs across deploys", () => {
-    const command = TransformCommandSchema.parse({
-      schemaVersion: 1,
-      idempotencyKey: "legacy-cue-command",
-      userId: "0198f4ec-7bb9-7000-8000-000000000001",
-      jobId: "0198f4ec-7bb9-7000-8000-000000000002",
-      itemId: "0198f4ec-7bb9-7000-8000-000000000003",
-      sourceFileId: "0198f4ec-7bb9-7000-8000-000000000004",
-      sourceObjectKey: "users/user/source.flac",
-      expectedSourceSha256: "a".repeat(64),
-      artifacts: [
-        {
-          artifactId: "0198f4ec-7bb9-7000-8000-000000000005",
-          variantId: "0198f4ec-7bb9-7000-8000-000000000006",
-          destinationObjectKey: "users/user/track.weba",
-          spec: {
-            kind: "audio",
-            format: "opus",
-            bitrateKbps: 96,
-            qualityTier: "mobile",
-            cueRange: { trackNumber: 1, startMs: 1_000, endMs: 2_000 },
-          },
-        },
-      ],
-    });
-    expect(command.artifacts[0]?.spec).toMatchObject({
-      cueRange: {
-        startFrame: 75,
-        endFrame: 150,
-        timeBase: 75,
-        prependSilenceFrames: 0,
-        appendSilenceFrames: 0,
-      },
-    });
-  });
-
   it("accepts resumable upload checkpoints with opaque R2 etags", () => {
     expect(
       CheckpointUploadPartsRequestSchema.safeParse({

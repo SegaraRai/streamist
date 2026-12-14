@@ -1,12 +1,13 @@
 import {
   JobSchema,
   PublicJobSummarySchema,
-  type Job,
   TransformCommandSchema,
   cueFileForBinding,
+  ingestContributors,
   type CueAudioBinding,
   type CueFile,
   type CueSheet,
+  type Job,
   type PublicJobSummary,
   type SourceFileKind,
   type TransformCommand,
@@ -187,8 +188,6 @@ export function commitSource(
     id: commit.targetAlbumId ?? uuidV7(),
     title: albumTitle,
     artistNames: [firstCue?.performer ?? performers[0] ?? "Unknown Artist"],
-    catalog: firstCue?.catalog ?? null,
-    songwriter: firstCue?.songwriter ?? null,
   };
   const jobId = uuidV7();
   const now = new Date().toISOString();
@@ -253,6 +252,7 @@ export function commitSource(
         useSourceMetadata: !plan.cueFile,
         ...destination,
         album,
+        discCatalog: plan.cue?.catalog?.trim().slice(0, 128) || null,
         tracks: plan.tracks.map((plannedTrack) => ({
           id: plannedTrack.id,
           title:
@@ -271,11 +271,12 @@ export function commitSource(
           releaseDate: cueReleaseDate(plan.cue),
           comment: plannedTrack.track.rems.find(({ key }) => key === "COMMENT")?.value ?? null,
           isrc: plannedTrack.track.isrc,
-          songwriter: plannedTrack.track.songwriter ?? plan.cue?.songwriter ?? null,
+          contributors: ingestContributors({
+            songwriter: plannedTrack.track.songwriter ?? plan.cue?.songwriter,
+          }),
           cueFlags: plannedTrack.track.flags,
           pregapFrames: plannedTrack.track.pregapFrames,
           postgapFrames: plannedTrack.track.postgapFrames,
-          gapPolicy: "appendToPrevious",
         })),
       },
       imageIngestPlan: {

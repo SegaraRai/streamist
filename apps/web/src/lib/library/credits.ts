@@ -22,9 +22,9 @@ export interface CreditDraft extends CreditPayload {
 export interface CreditPayload {
   artistId: string;
   role: CreditRole;
-  roleLabel?: string | undefined;
-  creditedAs?: string | undefined;
-  leadingJoin?: string | undefined;
+  roleLabel?: string | null | undefined;
+  creditedAs?: string | null | undefined;
+  leadingJoin?: string | null | undefined;
 }
 
 export function creditDrafts(credits: readonly CreditPayload[]): CreditDraft[] {
@@ -34,7 +34,7 @@ export function creditDrafts(credits: readonly CreditPayload[]): CreditDraft[] {
     role: credit.role,
     ...(credit.roleLabel && { roleLabel: credit.roleLabel }),
     ...(credit.creditedAs && { creditedAs: credit.creditedAs }),
-    ...(credit.leadingJoin !== undefined && { leadingJoin: credit.leadingJoin }),
+    ...(typeof credit.leadingJoin === "string" && { leadingJoin: credit.leadingJoin }),
   }));
 }
 

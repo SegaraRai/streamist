@@ -82,7 +82,6 @@ const track = entity({
   releaseDate: null,
   genre: null,
   bpm: null,
-  sensitive: false,
   ...metadata,
 }) as Extract<Entity, { entityType: "track" }>;
 const playlist = entity({
@@ -319,6 +318,7 @@ describe("library management contracts", () => {
       ],
       images: [{ id: sourceImageId, previousRole: "artwork", role: null }],
     });
+    const noCreditText = { creditedAs: null, leadingJoin: null, roleLabel: null };
     const plan = planLibraryCommand(
       [source, target, sourceImage, targetImage, album, unrelated, track],
       { type: "artist.merge", sourceArtistId: artistA.id, targetArtistId: artistB.id },
@@ -340,7 +340,7 @@ describe("library management contracts", () => {
           type: "put",
           entity: expect.objectContaining({
             entityType: "album",
-            credits: [{ artistId: artistB.id, role: "primary" }],
+            credits: [{ artistId: artistB.id, role: "primary", ...noCreditText }],
           }),
         }),
         expect.objectContaining({
@@ -348,8 +348,8 @@ describe("library management contracts", () => {
           entity: expect.objectContaining({
             entityType: "track",
             credits: [
-              { artistId: artistB.id, role: "primary" },
-              { artistId: artistB.id, role: "featured" },
+              { artistId: artistB.id, role: "primary", ...noCreditText },
+              { artistId: artistB.id, role: "featured", ...noCreditText },
             ],
           }),
         }),
@@ -605,7 +605,6 @@ it("keeps source tags, exact CD frame offsets and silence after retitling", () =
     trackNumber: 2,
     startFrame: 991,
     endFrame: 5012,
-    timeBase: 75,
     prependSilenceFrames: 0,
     appendSilenceFrames: 150,
   };

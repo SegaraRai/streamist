@@ -33,7 +33,6 @@ const command = TransformCommandSchema.parse({
           trackNumber: 1,
           startFrame: 75,
           endFrame: 150,
-          timeBase: 75,
           prependSilenceFrames: 10,
           appendSilenceFrames: 20,
         },

@@ -82,7 +82,6 @@
   let lyrics = $state("");
   // The snapshot has no comment or lyrics; saving leaves them alone until they are read.
   let textLoaded = $state(false);
-  let sensitive = $state(false);
   let tagNames = $state<string[]>([]);
   const recentPlaylists = $derived(app.library.recentPlaylists());
   const allPlaylists = $derived(app.library.playlists());
@@ -121,7 +120,6 @@
         error = errorMessage(cause, msg`Could not load the comment and lyrics`);
       },
     );
-    sensitive = track.sensitive ?? false;
     tagNames = (track.tags ?? []).map((tag) => tag.name);
     detail?.showModal();
   }
@@ -147,7 +145,6 @@
         genre: genre.trim() || null,
         bpm: bpm ? Number(bpm) : null,
         ...(textLoaded ? { comment: comment || null, lyrics: lyrics || null } : {}),
-        sensitive,
         tagIds: await app.library.resolveTagIds(tagNames),
       });
       detail?.close();
@@ -474,10 +471,6 @@
         rows="5"
         disabled={!textLoaded}
         bind:value={lyrics}></textarea>
-    </label>
-    <label {...style("flex w-fit items-center gap-2.5 text-ink")}>
-      <input type="checkbox" bind:checked={sensitive} />
-      {$t`Sensitive`}
     </label>
     <dl {...style("definition-list")}>
       <div {...style("definition-row")}>

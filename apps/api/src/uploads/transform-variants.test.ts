@@ -38,7 +38,6 @@ describe("upload transform presets", () => {
           trackNumber: index + 1,
           startFrame: index * 75,
           endFrame: index === 0 ? 75 : null,
-          timeBase: 75,
         });
       }
     }

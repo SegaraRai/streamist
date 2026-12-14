@@ -89,7 +89,6 @@ export const TrackUpdateCommandSchema = z.object({
       releaseDate: ReleaseDateSchema.nullable().optional(),
       genre: z.string().trim().max(256).nullable().optional(),
       bpm: z.number().positive().nullable().optional(),
-      sensitive: z.boolean().optional(),
       tagIds: TagIdsSchema.optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
@@ -115,7 +114,6 @@ export const AlbumCreateCommandSchema = z.object({
   credits: PrimaryArtistCreditsSchema,
   releaseDate: AlbumSchema.shape.releaseDate,
   discs: AlbumSchema.shape.discs,
-  catalog: AlbumSchema.shape.catalog,
 });
 
 export const AlbumUpdateCommandSchema = z.object({
@@ -125,9 +123,8 @@ export const AlbumUpdateCommandSchema = z.object({
     .object({
       title: NonEmptyTextSchema.optional(),
       sortTitle: nullableText.optional(),
-      releaseDate: AlbumSchema.shape.releaseDate,
-      discs: AlbumSchema.shape.discs,
-      catalog: AlbumSchema.shape.catalog.unwrap().optional(),
+      releaseDate: AlbumSchema.shape.releaseDate.unwrap().optional(),
+      discs: AlbumSchema.shape.discs.unwrap().optional(),
       description: DescriptionSchema.optional(),
       credits: PrimaryArtistCreditsSchema.optional(),
       tagIds: TagIdsSchema.optional(),
@@ -154,7 +151,7 @@ export const ArtistUpdateCommandSchema = z.object({
   patch: z
     .object({
       name: NonEmptyTextSchema.optional(),
-      aliases: ArtistSchema.shape.aliases,
+      aliases: ArtistSchema.shape.aliases.unwrap().optional(),
       sortName: nullableText.optional(),
       description: DescriptionSchema.optional(),
     })

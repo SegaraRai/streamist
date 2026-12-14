@@ -1,3 +1,6 @@
+/** CD audio frames per second: every CUE sheet position and frame range counts in these. */
+export const CUE_FRAMES_PER_SECOND = 75;
+
 export interface CueRem {
   key: string;
   value: string;
@@ -115,10 +118,10 @@ function parseFrames(argument: string | undefined, command: string, line: number
   const minutes = Number(match[1]);
   const seconds = Number(match[2]);
   const frames = Number(match[3]);
-  if (!Number.isSafeInteger(minutes) || seconds >= 60 || frames >= 75) {
+  if (!Number.isSafeInteger(minutes) || seconds >= 60 || frames >= CUE_FRAMES_PER_SECOND) {
     throw new CueSheetParseError(`invalid ${command} timestamp`, line);
   }
-  return (minutes * 60 + seconds) * 75 + frames;
+  return (minutes * 60 + seconds) * CUE_FRAMES_PER_SECOND + frames;
 }
 
 function parseRem(argument: string | undefined, line: number): CueRem {
@@ -357,7 +360,7 @@ export function cueFramesToMilliseconds(frames: number): number {
   if (!Number.isSafeInteger(frames) || frames < 0) {
     throw new RangeError("frames must be a non-negative safe integer");
   }
-  return Math.round((frames * 1000) / 75);
+  return Math.round((frames * 1000) / CUE_FRAMES_PER_SECOND);
 }
 
 export function planCueFileTrackRanges(file: CueFile): Array<{

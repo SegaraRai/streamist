@@ -48,7 +48,7 @@ export const UserSchema = z.object({
 });
 
 export const ArtistSchema = z.object({
-  aliases: z.array(NonEmptyTextSchema).optional(),
+  aliases: z.array(NonEmptyTextSchema).default([]),
   id: ArtistIdSchema,
   name: NonEmptyTextSchema,
   sortName: z.string().trim().max(512).nullable().default(null),
@@ -82,27 +82,25 @@ export const ReleaseDateSchema = z.object({
 });
 
 export const AlbumSchema = z.object({
-  releaseDate: ReleaseDateSchema.nullable().optional(),
+  releaseDate: ReleaseDateSchema.nullable().default(null),
   discs: z
     .array(
       z.object({
         discNumber: z.int().positive(),
-        title: NonEmptyTextSchema.optional(),
-        catalog: NonEmptyTextSchema.optional(),
+        title: NonEmptyTextSchema.nullable().default(null),
+        catalog: NonEmptyTextSchema.nullable().default(null),
       }),
     )
     .refine(
       (discs) => new Set(discs.map((d) => d.discNumber)).size === discs.length,
       "Duplicate disc",
     )
-    .optional(),
+    .default([]),
   id: AlbumIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(512).nullable().default(null),
   description: DescriptionSchema,
   credits: PrimaryArtistCreditsSchema,
-  catalog: z.string().trim().max(128).nullable().default(null),
-  songwriter: z.string().trim().max(512).nullable().default(null),
   tagIds: TagIdsSchema.default([]),
   ...ownedRecordMetadata,
 });
@@ -112,7 +110,6 @@ export const FrameCueRangeSchema = z
     trackNumber: z.int().positive().max(999),
     startFrame: z.int().nonnegative(),
     endFrame: z.int().positive().nullable(),
-    timeBase: z.literal(75).default(75),
     prependSilenceFrames: z.int().nonnegative().default(0),
     appendSilenceFrames: z.int().nonnegative().default(0),
   })
@@ -121,6 +118,7 @@ export const FrameCueRangeSchema = z
     "Invalid cue range",
   );
 
+/** The tags a source file carried: a key is present only when the file had that tag. */
 export const SourceTagsSchema = z.object({
   title: z.string().trim().min(1).max(512).optional(),
   album: z.string().trim().min(1).max(512).optional(),
@@ -133,6 +131,8 @@ export const SourceTagsSchema = z.object({
   comment: z.string().max(20_000).optional(),
   isrc: z.string().trim().min(1).max(128).optional(),
   songwriter: z.string().trim().min(1).max(512).optional(),
+  composer: z.string().trim().min(1).max(512).optional(),
+  lyricist: z.string().trim().min(1).max(512).optional(),
 });
 
 export const TrackSchema = z.object({
@@ -150,15 +150,12 @@ export const TrackSchema = z.object({
   releaseDate: ReleaseDateSchema.nullable().default(null),
   genre: z.string().trim().max(256).nullable().default(null),
   bpm: z.number().positive().nullable().default(null),
-  sensitive: z.boolean().default(false),
   isrc: z.string().trim().max(128).nullable().default(null),
-  songwriter: z.string().trim().max(512).nullable().default(null),
-  cueRange: FrameCueRangeSchema.nullable().optional(),
-  sourceTags: SourceTagsSchema.optional(),
+  cueRange: FrameCueRangeSchema.nullable().default(null),
+  sourceTags: SourceTagsSchema.nullable().default(null),
   cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
   pregapFrames: z.int().nonnegative().nullable().default(null),
   postgapFrames: z.int().nonnegative().nullable().default(null),
-  cueGapPolicy: z.literal("appendToPrevious").default("appendToPrevious"),
   tagIds: TagIdsSchema.default([]),
   ...ownedRecordMetadata,
 });

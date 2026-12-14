@@ -218,9 +218,9 @@ function replaceCreditArtist<
   T extends {
     artistId: string;
     role: string;
-    roleLabel?: string | undefined;
-    creditedAs?: string | undefined;
-    leadingJoin?: string | undefined;
+    roleLabel?: string | null | undefined;
+    creditedAs?: string | null | undefined;
+    leadingJoin?: string | null | undefined;
   },
 >(credits: readonly T[], sourceId: string, targetId: string): T[] {
   const seen = new Set<string>();
@@ -588,7 +588,7 @@ export function planLibraryCommand(
       const target = get("artist", command.targetArtistId);
       put({
         ...target,
-        aliases: unique([...(target.aliases ?? []), source.name, ...(source.aliases ?? [])]).filter(
+        aliases: unique([...target.aliases, source.name, ...source.aliases]).filter(
           (name) => name !== target.name,
         ),
       });
@@ -824,14 +824,14 @@ export function previewArtistMerge(
     removedArtist: {
       id: source.id,
       name: source.name,
-      aliases: source.aliases ?? [],
+      aliases: source.aliases,
       description: source.description,
       sortName: source.sortName,
     },
     retainedArtist: {
       id: target.id,
       name: target.name,
-      previousAliases: target.aliases ?? [],
+      previousAliases: target.aliases,
       aliases,
     },
     albums: albums.toSorted((a, b) => a.id.localeCompare(b.id)),

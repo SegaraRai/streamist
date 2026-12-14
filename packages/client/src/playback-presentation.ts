@@ -24,7 +24,7 @@ export interface PlaybackCredit {
   artistId: string;
   artistName: string;
   role: CreditRole;
-  roleLabel?: string | undefined;
+  roleLabel?: string | null | undefined;
 }
 
 export interface PlaybackOutputDevice {

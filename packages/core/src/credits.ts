@@ -26,11 +26,11 @@ export const CreditRoleSchema = z.enum(CREDIT_ROLES);
 
 export const ArtistCreditSchema = z.object({
   artistId: ArtistIdSchema,
-  creditedAs: NonEmptyTextSchema.optional(),
+  creditedAs: NonEmptyTextSchema.nullable().default(null),
   /** Text shown before this credit when another precedes it, such as " & " or " feat. ". */
-  leadingJoin: z.string().max(64).optional(),
+  leadingJoin: z.string().max(64).nullable().default(null),
   role: CreditRoleSchema.default("primary"),
-  roleLabel: z.string().trim().min(1).max(128).optional(),
+  roleLabel: z.string().trim().min(1).max(128).nullable().default(null),
 });
 
 export const ArtistCreditsSchema = z.array(ArtistCreditSchema).max(100);
@@ -68,9 +68,12 @@ export function defaultLeadingJoin(
  * The first credit's join is never shown.
  */
 export function formatArtistCredits(
-  credits: readonly (Pick<ArtistCredit, "creditedAs" | "leadingJoin" | "role"> & {
+  credits: readonly {
     artistName: string;
-  })[],
+    creditedAs?: string | null | undefined;
+    leadingJoin?: string | null | undefined;
+    role: ArtistCredit["role"];
+  }[],
 ): string {
   return credits
     .filter(isPerformingCredit)

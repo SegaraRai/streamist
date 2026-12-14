@@ -44,7 +44,6 @@ export function planUploadTracks(
     const cueRange = cueFile
       ? {
           trackNumber: track.number,
-          timeBase: 75 as const,
           ...range,
         }
       : null;

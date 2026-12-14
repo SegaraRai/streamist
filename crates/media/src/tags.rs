@@ -185,6 +185,7 @@ impl Fields {
                 StandardTag::Description(value) => ("description", value.to_string()),
                 StandardTag::IdentIsrc(value) => ("isrc", value.to_string()),
                 StandardTag::Composer(value) => ("composer", value.to_string()),
+                StandardTag::Lyricist(value) => ("lyricist", value.to_string()),
                 StandardTag::Writer(value) => ("writer", value.to_string()),
                 _ => return,
             };
@@ -209,6 +210,8 @@ impl Fields {
             "isrc" => "isrc",
             "songwriter" => "songwriter",
             "composer" => "composer",
+            "lyricist" => "lyricist",
+            "writer" => "writer",
             _ => return,
         };
         if let Some(value) = normalize_value(&tag.raw.value.to_string()) {
@@ -239,7 +242,9 @@ impl Fields {
             date: self.get(&["date", "year"]),
             comment: self.get(&["comment", "description"]),
             isrc: self.get(&["isrc"]),
-            songwriter: self.get(&["songwriter", "composer", "writer"]),
+            songwriter: self.get(&["songwriter", "writer"]),
+            composer: self.get(&["composer"]),
+            lyricist: self.get(&["lyricist"]),
         }
     }
 }

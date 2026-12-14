@@ -72,7 +72,7 @@ export function searchLibrary(
   const albums = new Map<string, { tagIds: readonly string[] }>();
   for (const entity of entities) {
     if (entity.entityType === "artist") {
-      names.set(entity.id, [entity.name, ...(entity.aliases ?? [])]);
+      names.set(entity.id, [entity.name, ...entity.aliases]);
     } else if (entity.entityType === "tag") {
       tagNames.set(entity.id, tagNameKey(entity.name));
     } else if (entity.entityType === "album") {
@@ -103,7 +103,7 @@ export function searchLibrary(
     const title = entity.entityType === "artist" ? entity.name : entity.title;
     const fields = [title];
     if (entity.entityType === "artist") {
-      fields.push(...(entity.aliases ?? []));
+      fields.push(...entity.aliases);
     }
     if (entity.entityType === "album" || entity.entityType === "track") {
       for (const credit of entity.credits) {

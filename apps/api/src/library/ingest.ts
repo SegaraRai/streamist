@@ -2,7 +2,9 @@ import {
   ArtistIdSchema,
   EntitySchema,
   TransformCommandSchema,
+  ingestContributors,
   mediaTypeForFormat,
+  type Album,
   type AudioAnalysis,
   type Entity,
   type ImagePalette,
@@ -278,6 +280,29 @@ export interface CompletedArtifact {
   analysis?: AudioAnalysis | undefined;
 }
 
+/**
+ * The album's discs once the disc the tracks land on carries a catalog number. A catalog already
+ * on that disc is kept; the discs come back unchanged when there is nothing to add.
+ */
+export function withDiscCatalog(
+  discs: Album["discs"],
+  discNumber: number,
+  catalog: string | null,
+): Album["discs"] {
+  if (!catalog) {
+    return discs;
+  }
+  const disc = discs.find((candidate) => candidate.discNumber === discNumber);
+  if (disc?.catalog) {
+    return discs;
+  }
+  return disc
+    ? discs.map((candidate) => (candidate === disc ? { ...candidate, catalog } : candidate))
+    : [...discs, { discNumber, title: null, catalog }].toSorted(
+        (left, right) => left.discNumber - right.discNumber,
+      );
+}
+
 export function materializeIngest(
   lib: LibraryDurableObject,
   command: TransformCommand,
@@ -502,6 +527,7 @@ export function materializeIngest(
     // A lone file without a CUE sheet describes itself better than its filename does.
     const trackArtist = sourceMetadata.artist ?? sourceMetadata.albumArtist;
     const albumArtist = sourceMetadata.albumArtist ?? sourceMetadata.artist;
+    const contributors = ingestContributors(sourceMetadata);
     ingestPlan = {
       ...ingestPlan,
       album: {
@@ -520,7 +546,7 @@ export function materializeIngest(
           releaseDate: sourceMetadata.releaseDate ?? plannedTrack.releaseDate,
           comment: sourceMetadata.comment ?? plannedTrack.comment,
           isrc: sourceMetadata.isrc ?? plannedTrack.isrc,
-          songwriter: sourceMetadata.songwriter ?? plannedTrack.songwriter,
+          contributors: contributors.length ? contributors : plannedTrack.contributors,
         },
       ],
     };
@@ -529,7 +555,10 @@ export function materializeIngest(
   // ingest or by hand is found, and one name never becomes two artists.
   const artistIds = resolveLibraryArtistNames(lib, [
     ...ingestPlan.album.artistNames,
-    ...ingestPlan.tracks.flatMap((track) => track.artistNames),
+    ...ingestPlan.tracks.flatMap((track) => [
+      ...track.artistNames,
+      ...track.contributors.map(({ name }) => name),
+    ]),
   ]);
   const artistId = (name: string) => ArtistIdSchema.parse(artistIds.get(name));
   const newArtists = new Map<string, string>();
@@ -561,23 +590,32 @@ export function materializeIngest(
   if (!existingAlbumRow && ingestPlan.targetAlbumId) {
     throw new Error("Target album no longer exists");
   }
+  const discNumber = ingestPlan.discNumber ?? ingestPlan.tracks[0]?.discNumber ?? 1;
   if (!existingAlbumRow) {
+    const { artistNames, ...album } = ingestPlan.album;
     entities.push({
       entityType: "album",
-      ...ingestPlan.album,
-      credits: ingestPlan.album.artistNames.map((name) => ({
+      ...album,
+      credits: artistNames.map((name) => ({
         artistId: artistId(name),
         role: "primary",
       })),
+      discs: withDiscCatalog([], discNumber, ingestPlan.discCatalog),
       userId: command.userId,
       sortTitle: null,
       description: "",
-      catalog: ingestPlan.album.catalog,
-      songwriter: ingestPlan.album.songwriter,
       revision: 0,
       createdAt: now,
       updatedAt: now,
     });
+  } else {
+    const album = projectEntity(lib, existingAlbumRow);
+    if (album.entityType === "album") {
+      const discs = withDiscCatalog(album.discs, discNumber, ingestPlan.discCatalog);
+      if (discs !== album.discs) {
+        entities.push({ ...album, discs, updatedAt: now });
+      }
+    }
   }
   for (const track of ingestPlan.tracks) {
     const resolvedDurationMs =
@@ -591,7 +629,14 @@ export function materializeIngest(
       title: track.title,
       sortTitle: null,
       albumId: ingestPlan.album.id,
-      credits: track.artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
+      credits: [
+        ...track.artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
+        ...track.contributors.map(({ name, role, roleLabel }) => ({
+          artistId: artistId(name),
+          role,
+          ...(roleLabel ? { roleLabel } : {}),
+        })),
+      ],
       sourceFileId: command.sourceFileId,
       discNumber: ingestPlan.discNumber ?? track.discNumber,
       trackNumber: track.trackNumber,
@@ -611,9 +656,7 @@ export function materializeIngest(
         : null,
       genre: track.genre,
       bpm: null,
-      sensitive: false,
       isrc: track.isrc,
-      songwriter: track.songwriter,
       cueRange:
         track.artifactIds.map((id) => specs.get(id)?.spec).find((spec) => spec?.kind === "audio")
           ?.cueRange ?? null,
@@ -621,7 +664,6 @@ export function materializeIngest(
       cueFlags: track.cueFlags,
       pregapFrames: track.pregapFrames,
       postgapFrames: track.postgapFrames,
-      cueGapPolicy: track.gapPolicy,
       revision: 0,
       createdAt: now,
       updatedAt: now,

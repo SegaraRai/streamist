@@ -4,7 +4,6 @@ import type {
   ImagePalette,
   ReleaseDate,
   SourceFileKind,
-  Track as LibraryTrack,
 } from "@streamist/core";
 
 export * from "./playback";
@@ -26,9 +25,9 @@ export interface ArtworkSource {
 }
 
 export interface ArtistCreditView {
-  creditedAs?: string | undefined;
-  leadingJoin?: string | undefined;
-  roleLabel?: string | undefined;
+  creditedAs?: string | null | undefined;
+  leadingJoin?: string | null | undefined;
+  roleLabel?: string | null | undefined;
   aliases?: string[] | undefined;
   artistId: string;
   artistName: string;
@@ -68,13 +67,10 @@ export interface Track {
   releaseDate?: ReleaseDate | null;
   genre?: string | null;
   bpm?: number | null;
-  sensitive?: boolean;
   isrc?: string | null;
-  songwriter?: string | null;
   cueFlags?: string[];
   pregapFrames?: number | null;
   postgapFrames?: number | null;
-  cueGapPolicy?: LibraryTrack["cueGapPolicy"];
   sourceFile?: {
     filename: string;
     kind: SourceFileKind;

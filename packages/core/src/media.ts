@@ -187,29 +187,12 @@ export const PendingUploadSchema = z
     }
   });
 
-const LegacyMillisecondCueRangeSchema = z
-  .object({
-    trackNumber: z.int().positive().max(999),
-    startMs: z.int().nonnegative(),
-    endMs: z.int().positive().nullable(),
-  })
-  .transform((range) => ({
-    trackNumber: range.trackNumber,
-    startFrame: Math.round((range.startMs * 75) / 1_000),
-    endFrame: range.endMs === null ? null : Math.round((range.endMs * 75) / 1_000),
-    timeBase: 75 as const,
-    prependSilenceFrames: 0,
-    appendSilenceFrames: 0,
-  }));
-
-export const CueRangeSchema = z.union([FrameCueRangeSchema, LegacyMillisecondCueRangeSchema]);
-
 export const AudioTransformSpecSchema = z.object({
   kind: z.literal("audio"),
   format: z.literal("opus"),
   bitrateKbps: z.int().positive().max(512),
   qualityTier: z.enum(["mobile", "high"]),
-  cueRange: CueRangeSchema.nullable().default(null),
+  cueRange: FrameCueRangeSchema.nullable().default(null),
 });
 
 export const ImageTransformSpecSchema = z.object({
@@ -253,6 +236,37 @@ export const TransformSpecSchema = z.discriminatedUnion("kind", [
 
 const IngestArtistNameSchema = z.string().trim().min(1).max(512);
 
+/** A named contributor to a track other than its performers, credited as an artist on import. */
+const IngestContributorSchema = z.object({
+  name: IngestArtistNameSchema,
+  role: z.enum(["composer", "lyricist"]),
+  roleLabel: z.string().trim().min(1).max(128).optional(),
+});
+
+export type IngestContributor = z.infer<typeof IngestContributorSchema>;
+
+/**
+ * The contributors a source names. A songwriter wrote both words and music, so it is credited as
+ * a composer that says so, and only when the source names no composer or lyricist of its own.
+ */
+export function ingestContributors(source: {
+  songwriter?: string | null | undefined;
+  composer?: string | null | undefined;
+  lyricist?: string | null | undefined;
+}): IngestContributor[] {
+  const name = (value: string | null | undefined) => value?.trim().slice(0, 512) || undefined;
+  const composer = name(source.composer);
+  const lyricist = name(source.lyricist);
+  const songwriter = name(source.songwriter);
+  if (!composer && !lyricist) {
+    return songwriter ? [{ name: songwriter, role: "composer", roleLabel: "Songwriter" }] : [];
+  }
+  return [
+    ...(composer ? [{ name: composer, role: "composer" as const }] : []),
+    ...(lyricist ? [{ name: lyricist, role: "lyricist" as const }] : []),
+  ];
+}
+
 export const TransformCommandSchema = z.object({
   schemaVersion: z.literal(1),
   idempotencyKey: z.string().min(16).max(256),
@@ -287,9 +301,9 @@ export const TransformCommandSchema = z.object({
         title: z.string().trim().min(1).max(512),
         // The first artist is the primary one.
         artistNames: z.array(IngestArtistNameSchema).min(1),
-        catalog: z.string().trim().max(128).nullable().default(null),
-        songwriter: z.string().trim().max(512).nullable().default(null),
       }),
+      // The catalog number of the disc the tracks land on: a CUE sheet's CATALOG.
+      discCatalog: z.string().trim().min(1).max(128).nullable().default(null),
       tracks: z.array(
         z.object({
           id: TrackIdSchema,
@@ -303,11 +317,10 @@ export const TransformCommandSchema = z.object({
           releaseDate: z.iso.date().nullable().default(null),
           comment: z.string().max(20_000).nullable().default(null),
           isrc: z.string().trim().max(128).nullable().default(null),
-          songwriter: z.string().trim().max(512).nullable().default(null),
+          contributors: z.array(IngestContributorSchema).max(100).default([]),
           cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
           pregapFrames: z.int().nonnegative().nullable().default(null),
           postgapFrames: z.int().nonnegative().nullable().default(null),
-          gapPolicy: z.literal("appendToPrevious").default("appendToPrevious"),
         }),
       ),
     })

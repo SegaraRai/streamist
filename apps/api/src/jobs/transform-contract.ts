@@ -1,8 +1,9 @@
 import {
   AudioAnalysisSchema,
-  mediaTypeForFormat,
+  CUE_FRAMES_PER_SECOND,
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
+  mediaTypeForFormat,
   type AudioAnalysis,
   type ImagePalette,
   type TransformCommand,
@@ -76,6 +77,8 @@ export interface ContainerResult {
     comment?: string;
     isrc?: string;
     songwriter?: string;
+    composer?: string;
+    lyricist?: string;
   };
 }
 
@@ -191,6 +194,8 @@ export function mapContainerSourceMetadata(
     ...(text(source.comment, 20_000) ? { comment: text(source.comment, 20_000) } : {}),
     ...(text(source.isrc, 128) ? { isrc: text(source.isrc, 128) } : {}),
     ...(text(source.songwriter, 512) ? { songwriter: text(source.songwriter, 512) } : {}),
+    ...(text(source.composer, 512) ? { composer: text(source.composer, 512) } : {}),
+    ...(text(source.lyricist, 512) ? { lyricist: text(source.lyricist, 512) } : {}),
   };
 }
 
@@ -220,7 +225,7 @@ export function toContainerBatchRequest(
               ? {
                   start_frame: cueRange.startFrame,
                   ...(cueRange.endFrame === null ? {} : { end_frame: cueRange.endFrame }),
-                  time_base: cueRange.timeBase,
+                  time_base: CUE_FRAMES_PER_SECOND,
                   prepend_silence_frames: cueRange.prependSilenceFrames,
                   append_silence_frames: cueRange.appendSilenceFrames,
                 }
