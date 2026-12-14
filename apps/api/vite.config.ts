@@ -13,7 +13,6 @@ export default defineConfig({
       build: {
         command:
           "vp exec wrangler deploy src/index.ts --name streamist-api-dry-run --dry-run --outdir dist --compatibility-date 2026-07-30 --compatibility-flags nodejs_compat",
-        dependsOn: ["@streamist/core#build"],
         cache: {
           input: [{ auto: true }, "!node_modules/**", "!dist/**"],
           output: ["dist/**"],
@@ -21,21 +20,18 @@ export default defineConfig({
       },
       check: {
         command: "vp exec tsc --noEmit",
-        dependsOn: ["@streamist/core#build"],
         cache: {
           input: [{ auto: true }, "!node_modules/**", "!dist/**"],
         },
       },
       lint: {
         command: "vp lint",
-        dependsOn: ["@streamist/core#build"],
         cache: {
           input: [{ auto: true }, "!node_modules/**", "!dist/**"],
         },
       },
       test: {
         command: "vp test run",
-        dependsOn: ["@streamist/core#build"],
         cache: {
           input: [{ auto: true }, "!node_modules/**", "!dist/**"],
         },

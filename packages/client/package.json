@@ -11,14 +11,16 @@
     "./playback": "./src/playback.ts",
     "./playback-presentation": "./src/playback-presentation.ts"
   },
-  "dependencies": {
-    "@streamist/core": "workspace:*",
-    "@tauri-apps/api": "catalog:"
-  },
   "devDependencies": {
+    "@streamist/core": "workspace:*",
+    "@tauri-apps/api": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "peerDependencies": {
+    "@streamist/core": "workspace:*",
+    "@tauri-apps/api": "catalog:"
   }
 }

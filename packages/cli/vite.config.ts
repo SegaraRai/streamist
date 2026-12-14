@@ -2,7 +2,6 @@ import { defineConfig } from "vite-plus";
 
 const task = (command: string, output: string[] = []) => ({
   command,
-  dependsOn: ["@streamist/core#build"],
   cache: {
     output,
     input: [{ auto: true as const }, "!node_modules/**", "!dist/**", "!dist-standalone/**"],

@@ -93,8 +93,6 @@ export default defineConfig({
       build: {
         command: "",
         dependsOn: [
-          "@streamist/client#build",
-          "@streamist/core#build",
           "@streamist/api#build",
           "@streamist/web#build",
           "@streamist/native#build",

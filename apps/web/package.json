@@ -36,7 +36,8 @@
     "@tauri-apps/api": "catalog:",
     "dexie": "catalog:",
     "hash-wasm": "catalog:",
-    "lingui-for-svelte": "catalog:"
+    "lingui-for-svelte": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@iconify-json/lucide": "catalog:",

@@ -148,7 +148,6 @@ async function deploy(): Promise<void> {
     image ? `Transcoder image: ${image}` : "Transcoder image: built from the Dockerfile",
   );
 
-  run("vp", ["run", "@streamist/core#build"]);
   run(process.execPath, ["deploy/setup.ts"]);
 
   const secretsDirectory = mkdtempSync(join(tmpdir(), "streamist-deploy-"));

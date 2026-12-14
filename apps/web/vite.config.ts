@@ -126,7 +126,7 @@ export default defineConfig(({ mode }) => {
         },
         build: {
           command: "vp build",
-          dependsOn: ["sync", "@streamist/core#build", "@streamist/client#build"],
+          dependsOn: ["sync"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
             output: [".svelte-kit/**", ".cloudflare/output/**"],
