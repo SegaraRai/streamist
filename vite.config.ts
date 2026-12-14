@@ -50,6 +50,7 @@ export default defineConfig({
       "typescript/await-thenable": "error",
       "typescript/no-floating-promises": "error",
       "typescript/no-misused-promises": "error",
+      "typescript/no-deprecated": "error",
       // Runtime schemas validate external data; branded values still require boundary assertions.
       "typescript/no-unsafe-type-assertion": "off",
       // Immutable projections are preferable to mutating source records inside Array#map.

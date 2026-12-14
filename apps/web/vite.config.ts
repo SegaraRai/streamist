@@ -91,11 +91,15 @@ export default defineConfig(({ mode }) => {
             : adapterCloudflare(),
         // Native builds write beside the Worker build so the two never replace each other.
         outDir: target === "native" ? ".svelte-kit-native" : ".svelte-kit",
+        // kit.files is deprecated in favor of separate packages, but one app serves both targets:
+        // only the folders differ, so splitting it would duplicate the whole app.
+        // oxlint-disable typescript/no-deprecated
         files: {
           assets:
             target === "native" ? "static-product" : fixturesEnabled ? "static" : "static-product",
           ...(target === "native" ? { serviceWorker: "src/service-worker.web-only" } : {}),
         },
+        // oxlint-enable typescript/no-deprecated
         csp: {
           mode: "hash",
           directives: streamistCspDirectives(target),

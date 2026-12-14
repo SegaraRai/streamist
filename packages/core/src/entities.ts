@@ -147,7 +147,7 @@ export const TrackSchema = z.object({
   lyrics: z.string().max(200_000).nullable().default(null),
   releaseDate: ReleaseDateSchema.nullable().default(null),
   genre: z.string().trim().max(256).nullable().default(null),
-  bpm: z.number().positive().finite().nullable().default(null),
+  bpm: z.number().positive().nullable().default(null),
   sensitive: z.boolean().default(false),
   isrc: z.string().trim().max(128).nullable().default(null),
   songwriter: z.string().trim().max(512).nullable().default(null),
@@ -184,12 +184,12 @@ export const PlaylistSchema = z.object({
 
 export const ImagePaletteSwatchSchema = z.object({
   hex: z.string().regex(/^#[\da-f]{6}$/u),
-  population: z.number().finite().min(0).max(1),
-  x: z.number().finite().min(0).max(1),
-  y: z.number().finite().min(0).max(1),
-  lightness: z.number().finite().min(0).max(1),
-  chroma: z.number().finite().min(0).max(0.5),
-  hue: z.number().finite().min(0).max(360),
+  population: z.number().min(0).max(1),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  lightness: z.number().min(0).max(1),
+  chroma: z.number().min(0).max(0.5),
+  hue: z.number().min(0).max(360),
 });
 
 export const ImagePaletteSchema = z.object({

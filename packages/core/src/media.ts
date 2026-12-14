@@ -55,7 +55,7 @@ export const CreateUploadRequestSchema = z
   })
   .refine((request) => request.kind === "image" || request.imageOwner === undefined, {
     path: ["imageOwner"],
-    message: "imageOwner is only valid for image uploads",
+    error: "imageOwner is only valid for image uploads",
   })
   .superRefine((request, context) => {
     if (request.kind !== "image") {

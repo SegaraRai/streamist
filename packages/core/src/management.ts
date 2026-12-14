@@ -86,7 +86,7 @@ export const TrackUpdateCommandSchema = z.object({
       lyrics: z.string().max(200_000).nullable().optional(),
       releaseDate: ReleaseDateSchema.nullable().optional(),
       genre: z.string().trim().max(256).nullable().optional(),
-      bpm: z.number().positive().finite().nullable().optional(),
+      bpm: z.number().positive().nullable().optional(),
       sensitive: z.boolean().optional(),
       tagIds: TagIdsSchema.optional(),
     })
@@ -125,7 +125,7 @@ export const AlbumUpdateCommandSchema = z.object({
       sortTitle: nullableText.optional(),
       releaseDate: AlbumSchema.shape.releaseDate,
       discs: AlbumSchema.shape.discs,
-      catalog: AlbumSchema.shape.catalog.removeDefault().optional(),
+      catalog: AlbumSchema.shape.catalog.unwrap().optional(),
       description: DescriptionSchema.optional(),
       credits: PrimaryArtistCreditsSchema.optional(),
       tagIds: TagIdsSchema.optional(),

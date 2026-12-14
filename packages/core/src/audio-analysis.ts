@@ -7,7 +7,7 @@ export const LOUDNESS_HISTOGRAM_FLOOR = -70;
 export const LOUDNESS_HISTOGRAM_STEP = 0.1;
 export const LOUDNESS_HISTOGRAM_BINS = 750;
 
-const Level = z.number().finite().nullable();
+const Level = z.number().nullable();
 
 export const LoudnessHistogramSchema = z
   .array(

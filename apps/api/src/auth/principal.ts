@@ -1,4 +1,4 @@
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
@@ -120,7 +120,7 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
   return user ? { user, scopes: ALL_SCOPES, clientId: null } : null;
 }
 
-export const authenticate = createMiddleware<AppEnv>(async (context, next) => {
+export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
   const principal = await requestPrincipal(context.req.raw, context.env);
   if (!principal) {
     return jsonError("Authentication required", 401);
@@ -134,7 +134,7 @@ const scopeChecks = new WeakSet<object>();
 
 /** Refuses the request unless the principal holds the scope. Every authenticated route has one. */
 export function requireScope(scope: Scope) {
-  const check = createMiddleware<AppEnv>(async (context, next) => {
+  const check = defineMiddleware<AppEnv>(async (context, next) => {
     if (!context.var.principal.scopes.has(scope)) {
       const response = jsonError(`This route requires the ${scope} scope`, 403);
       response.headers.set(

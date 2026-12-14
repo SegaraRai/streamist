@@ -231,7 +231,7 @@ describe("library management contracts", () => {
         userId,
         timestamp,
       ),
-    ).toThrowError(new LibraryCommandPlanError("owner_mismatch"));
+    ).toThrow(new LibraryCommandPlanError("owner_mismatch"));
   });
 
   it("removes a deleted track from playlists and schedules its variants for deletion", () => {
@@ -442,7 +442,7 @@ describe("library management contracts", () => {
         userId,
         timestamp,
       ),
-    ).toThrowError(new LibraryCommandPlanError("album_not_empty"));
+    ).toThrow(new LibraryCommandPlanError("album_not_empty"));
   });
 
   it("clears artwork without exposing image identifiers to the client command", () => {
