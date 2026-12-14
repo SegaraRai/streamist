@@ -22,6 +22,7 @@ import { z } from "zod";
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { ownerCaller } from "../library/caller.ts";
+import type { LibraryResult } from "../library/result.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -80,14 +81,14 @@ interface CompletedUploadRow {
   created_at: number;
 }
 
-export async function mutationBatchSucceeded(
-  response: Response,
+export function mutationBatchSucceeded(
+  result: LibraryResult<{ receipts: readonly unknown[]; revision: number }>,
   expectedReceipts: number,
-): Promise<boolean> {
-  if (!response.ok) {
+): boolean {
+  if (!result.ok) {
     return false;
   }
-  const parsed = PushMutationsResponseSchema.safeParse(await response.json());
+  const parsed = PushMutationsResponseSchema.safeParse(result);
   return (
     parsed.success &&
     parsed.data.ok &&
@@ -649,7 +650,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
         },
       ],
     });
-    if (!(await mutationBatchSucceeded(response, 2))) {
+    if (!mutationBatchSucceeded(response, 2)) {
       console.error(
         structuredLog("error", "upload.metadata_failed", {
           userId: user.id,
@@ -939,7 +940,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
     },
   });
   const libraryMutations = await library.pushMutations(ownerCaller(user), { mutations });
-  if (!(await mutationBatchSucceeded(libraryMutations, mutations.length))) {
+  if (!mutationBatchSucceeded(libraryMutations, mutations.length)) {
     console.error(
       structuredLog("error", "upload.metadata_failed", {
         userId: user.id,
@@ -981,11 +982,11 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
   if (!createJobResponse.ok) {
     return context.json({ error: "transform job creation failed" }, 503);
   }
-  const persisted = await createJobResponse.json<{
-    job: typeof job;
-    command: TransformCommand;
-  }>();
-  await context.env.TRANSFORM_QUEUE.send(persisted.command);
+  const persisted = createJobResponse.data;
+  const [queued] = persisted.commands;
+  if (queued) {
+    await context.env.TRANSFORM_QUEUE.send(queued);
+  }
   console.info(
     structuredLog("info", "upload.transform_queued", {
       userId: user.id,
@@ -1397,11 +1398,7 @@ uploads.post("/:sourceId/commit", async (context) => {
     );
     return context.json({ error: "transform job creation failed" }, 503);
   }
-  const persisted = await createJobResponse.json<{
-    created: boolean;
-    job: typeof job;
-    commands: TransformCommand[];
-  }>();
+  const persisted = createJobResponse.data;
   const original = persisted.commands.find((item) => item.ingestPlan?.tracks.length)?.ingestPlan;
   if (!persisted.created && !sameDestination(original, destination)) {
     return context.json({ error: "this source was already committed to another destination" }, 409);

@@ -19,13 +19,14 @@ import { z } from "zod";
 
 import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
+import { failureResponse, resultResponse } from "../library/result.ts";
 
 export const management = new Hono<AppEnv>();
 
 management.use("*", authenticate);
 
-management.get("/profiles", requireScope("library:read"), (context) =>
-  callerLibrary(context).profiles(libraryCaller(context)),
+management.get("/profiles", requireScope("library:read"), async (context) =>
+  resultResponse(await callerLibrary(context).profiles(libraryCaller(context))),
 );
 
 management.post("/profiles", requireScope("library:write"), async (context) => {
@@ -33,7 +34,10 @@ management.post("/profiles", requireScope("library:write"), async (context) => {
   if (!parsed.success) {
     return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
-  return callerLibrary(context).createProfile(libraryCaller(context), parsed.data);
+  return resultResponse(
+    await callerLibrary(context).createProfile(libraryCaller(context), parsed.data),
+    201,
+  );
 });
 
 management.post("/profiles/active", requireScope("library:read"), async (context) => {
@@ -43,12 +47,11 @@ management.post("/profiles/active", requireScope("library:read"), async (context
   if (!parsed.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  const profilesResponse = await callerLibrary(context).profiles({
+  const { data } = await callerLibrary(context).profiles({
     ...libraryCaller(context),
     profileId: null,
   });
-  const payload = await profilesResponse.json<{ data?: { profiles?: Array<{ id: string }> } }>();
-  if (!payload.data?.profiles?.some(({ id }) => id === parsed.data)) {
+  if (!data.profiles.some(({ id }) => id === parsed.data)) {
     return context.json({ error: "Profile not found" }, 404);
   }
   const secure = context.env.STAGE === "local" ? "" : "; Secure";
@@ -64,7 +67,7 @@ management.get("/profiles/:profileId/rules", requireScope("library:read"), async
   if (!parsed.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return callerLibrary(context).changeProfile(parsed.data, { type: "rules" });
+  return resultResponse(await callerLibrary(context).changeProfile(parsed.data, { type: "rules" }));
 });
 
 management.put("/profiles/:profileId/rules", requireScope("library:write"), async (context) => {
@@ -73,10 +76,12 @@ management.put("/profiles/:profileId/rules", requireScope("library:write"), asyn
   if (!profileId.success || !body.success) {
     return context.json({ error: "Invalid rules" }, 400);
   }
-  return callerLibrary(context).changeProfile(profileId.data, {
-    type: "replaceRules",
-    body: body.data,
-  });
+  return resultResponse(
+    await callerLibrary(context).changeProfile(profileId.data, {
+      type: "replaceRules",
+      body: body.data,
+    }),
+  );
 });
 
 management.patch("/profiles/:profileId", requireScope("library:write"), async (context) => {
@@ -85,7 +90,9 @@ management.patch("/profiles/:profileId", requireScope("library:write"), async (c
   if (!profileId.success || !body.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return callerLibrary(context).changeProfile(profileId.data, { type: "update", body: body.data });
+  return resultResponse(
+    await callerLibrary(context).changeProfile(profileId.data, { type: "update", body: body.data }),
+  );
 });
 
 management.delete("/profiles/:profileId", requireScope("library:write"), async (context) => {
@@ -93,16 +100,18 @@ management.delete("/profiles/:profileId", requireScope("library:write"), async (
   if (!profileId.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return callerLibrary(context).changeProfile(profileId.data, { type: "delete" });
+  const result = await callerLibrary(context).changeProfile(profileId.data, { type: "delete" });
+  return result.ok ? context.body(null, 204) : failureResponse(result);
 });
 
-management.get("/library/artist-merge-preview", requireScope("library:read"), (context) =>
-  callerLibrary(context).previewArtistMerge(
+management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {
+  const result = await callerLibrary(context).previewArtistMerge(
     libraryCaller(context),
     context.req.query("sourceArtistId") ?? null,
     context.req.query("targetArtistId") ?? null,
-  ),
-);
+  );
+  return result.ok ? context.json(result.data) : failureResponse(result);
+});
 
 management.post("/library/commands", requireScope("library:write"), async (context) => {
   const user = context.var.principal.user;
@@ -113,12 +122,11 @@ management.post("/library/commands", requireScope("library:write"), async (conte
   if (parsed.data.userId !== user.id) {
     return context.json({ error: "owner mismatch" }, 403);
   }
-  const response = await callerLibrary(context).execute(libraryCaller(context), parsed.data);
-  if (!response.ok) {
-    return response;
+  const result = await callerLibrary(context).execute(libraryCaller(context), parsed.data);
+  if (!result.ok) {
+    return failureResponse(result);
   }
-  const body = await response.json<{ ok?: boolean; data?: unknown }>();
-  return context.json({ ok: true, data: LibraryCommandReceiptSchema.parse(body.data) });
+  return context.json({ ok: true, data: LibraryCommandReceiptSchema.parse(result.data) });
 });
 
 management.patch("/account/profile", requireScope("account:write"), async (context) => {
@@ -260,44 +268,21 @@ management.delete(
 );
 
 management.get("/library/usage", requireScope("library:read"), async (context) => {
-  const library = callerLibrary(context);
-  const response = await library.usage();
-  if (!response.ok) {
-    return response;
-  }
-  const body = await response.json<{ data?: unknown }>();
-  return context.json({ ok: true, data: LibraryUsageSchema.parse(body.data) });
+  const { data } = await callerLibrary(context).usage();
+  return context.json({ ok: true, data: LibraryUsageSchema.parse(data) });
 });
 
 management.get("/library/repair", requireScope("library:read"), async (context) => {
-  const library = callerLibrary(context);
-  const response = await library.repair(false);
-  if (!response.ok) {
-    return response;
-  }
-  const body = await response.json<{ data?: unknown }>();
-  return context.json({ ok: true, data: RepairReportSchema.parse(body.data) });
+  const { data } = await callerLibrary(context).repair(false);
+  return context.json({ ok: true, data: RepairReportSchema.parse(data) });
 });
 
 management.post("/library/repair", requireScope("library:write"), async (context) => {
-  const library = callerLibrary(context);
-  const response = await library.repair(true);
-  if (!response.ok) {
-    return response;
-  }
-  const body = await response.json<{ data?: unknown }>();
-  return context.json({ ok: true, data: RepairReportSchema.parse(body.data) });
+  const { data } = await callerLibrary(context).repair(true);
+  return context.json({ ok: true, data: RepairReportSchema.parse(data) });
 });
 
 management.post("/library/reconcile/deletions", requireScope("library:write"), async (context) => {
-  const library = callerLibrary(context);
-  const response = await library.reconcileDeletions();
-  if (!response.ok) {
-    return response;
-  }
-  const body = await response.json<{ data?: unknown }>();
-  return context.json({
-    ok: true,
-    data: ObjectReconciliationReportSchema.parse(body.data),
-  });
+  const { data } = await callerLibrary(context).reconcileDeletions();
+  return context.json({ ok: true, data: ObjectReconciliationReportSchema.parse(data) });
 });

@@ -5,6 +5,7 @@ import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller } from "./caller.ts";
+import { failureResponse, resultResponse } from "./result.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
   const { user } = context.var.principal;
@@ -59,26 +60,37 @@ library.get("/snapshot", requireScope("library:read"), (context) =>
   callerLibrary(context).snapshot(libraryCaller(context)),
 );
 
-library.get("/sync", requireScope("library:read"), (context) =>
-  callerLibrary(context).sync(libraryCaller(context), {
-    after: context.req.query("after"),
-    limit: context.req.query("limit"),
-  }),
+library.get("/sync", requireScope("library:read"), async (context) =>
+  resultResponse(
+    await callerLibrary(context).sync(libraryCaller(context), {
+      after: context.req.query("after"),
+      limit: context.req.query("limit"),
+    }),
+  ),
 );
 
-library.get("/jobs", requireScope("library:read"), (context) =>
-  callerLibrary(context).jobs({
-    limit: context.req.query("limit"),
-    cursor: context.req.query("cursor"),
-  }),
+library.get("/jobs", requireScope("library:read"), async (context) =>
+  resultResponse(
+    await callerLibrary(context).jobs({
+      limit: context.req.query("limit"),
+      cursor: context.req.query("cursor"),
+    }),
+  ),
 );
 
-library.get("/tracks/:trackId/analysis", requireScope("library:read"), (context) =>
-  callerLibrary(context).trackAnalysis(libraryCaller(context), context.req.param("trackId")),
+library.get("/tracks/:trackId/analysis", requireScope("library:read"), async (context) =>
+  resultResponse(
+    await callerLibrary(context).trackAnalysis(
+      libraryCaller(context),
+      context.req.param("trackId"),
+    ),
+  ),
 );
 
-library.get("/tracks/:trackId/details", requireScope("library:read"), (context) =>
-  callerLibrary(context).trackDetails(libraryCaller(context), context.req.param("trackId")),
+library.get("/tracks/:trackId/details", requireScope("library:read"), async (context) =>
+  resultResponse(
+    await callerLibrary(context).trackDetails(libraryCaller(context), context.req.param("trackId")),
+  ),
 );
 
 // A WebSocket upgrade cannot cross RPC, so playback alone is forwarded as a request.
@@ -88,8 +100,10 @@ library.get("/playback", requireScope("library:read"), (context) => {
   return callerLibrary(context).fetch(url, { headers: context.req.raw.headers });
 });
 
-library.get("/jobs/:jobId", requireScope("library:read"), (context) =>
-  callerLibrary(context).job(libraryCaller(context), context.req.param("jobId")),
+library.get("/jobs/:jobId", requireScope("library:read"), async (context) =>
+  resultResponse(
+    await callerLibrary(context).job(libraryCaller(context), context.req.param("jobId")),
+  ),
 );
 
 library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context) => {
@@ -97,14 +111,11 @@ library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context
   if (unavailable) {
     return unavailable;
   }
-  const response = await callerLibrary(context).jobCommand(context.req.param("jobId"), "retry");
-  if (!response.ok) {
-    return response;
+  const result = await callerLibrary(context).retryJob(context.req.param("jobId"));
+  if (!result.ok) {
+    return failureResponse(result);
   }
-  const body = await response.json<{ data?: { commands?: unknown[] } }>();
-  const retried = (body.data?.commands ?? []).map((command) =>
-    TransformQueueMessageSchema.parse(command),
-  );
+  const retried = result.data.commands.map((command) => TransformQueueMessageSchema.parse(command));
   if (retried.length === 0) {
     return jsonError("Retry produced no transform commands", 409);
   }

@@ -4,6 +4,7 @@ import { defineMiddleware } from "hono/handler";
 
 import { libraryName, replaceSetupInvitation } from "../auth/accounts.ts";
 import type { AppEnv } from "../auth/principal.ts";
+import { failureResponse } from "../library/result.ts";
 import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
 import { structuredLog } from "./observability.ts";
@@ -198,5 +199,6 @@ internal.post("/migrations/library", requireSecret("MIGRATION_IMPORT_TOKEN"), as
     return jsonError("Unknown account", 404);
   }
   const library = context.env.LIBRARIES.getByName(name);
-  return library.importMigrationBatch({ batchId: idempotencyKey, ...body });
+  const result = await library.importMigrationBatch({ batchId: idempotencyKey, ...body });
+  return result.ok ? context.json(result.data) : failureResponse(result);
 });

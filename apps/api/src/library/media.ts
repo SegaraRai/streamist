@@ -1,6 +1,6 @@
 import {
-  extensionForFormat,
   CreateMediaLinksRequestSchema,
+  extensionForFormat,
   PublicLibraryEntitySchema,
   type Entity,
   type Profile,
@@ -12,6 +12,7 @@ import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
+import { fail, ok } from "./result.ts";
 import { storedEntities } from "./snapshot.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -70,14 +71,10 @@ export function replaceMediaOrigin(value: unknown, origin: string): unknown {
  * Resolves `/media/{source|audio|image}/{id}` paths to stored objects for signed downloads.
  * Visibility follows servePublicMedia, so a managed profile cannot link to hidden media.
  */
-export function resolveMediaLinks(
-  lib: LibraryDurableObject,
-  caller: LibraryCaller,
-  body: unknown,
-): Response {
+export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCaller, body: unknown) {
   const parsed = CreateMediaLinksRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return jsonError("Invalid media link request", 400);
+    return fail(400, "Invalid media link request");
   }
   const profile = requestedProfile(lib, caller);
   const entities = new Map<string, Entity>(
@@ -87,7 +84,7 @@ export function resolveMediaLinks(
   for (const path of parsed.data.paths) {
     const [, , resource = "", id = ""] = path.split("/");
     if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
-      return jsonError(`Not found: ${path}`, 404);
+      return fail(404, `Not found: ${path}`);
     }
     const row =
       resource === "source"
@@ -163,7 +160,7 @@ export function resolveMediaLinks(
               };
             })[0];
     if (!row) {
-      return jsonError(`Not found: ${path}`, 404);
+      return fail(404, `Not found: ${path}`);
     }
     links.push({
       path,
@@ -173,7 +170,7 @@ export function resolveMediaLinks(
       byteSize: row.byte_size,
     });
   }
-  return Response.json({ ok: true, data: { links } });
+  return ok({ links });
 }
 
 export function profileCanAccessMedia(

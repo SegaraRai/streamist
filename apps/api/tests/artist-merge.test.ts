@@ -7,6 +7,7 @@ import { expect, it, vi } from "vite-plus/test";
 import type { Env } from "../src/env.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
+import { data } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -28,11 +29,12 @@ it("previews artist merges without database writes and commits only at the revie
       },
       storage: {
         deleteAlarm: async () => {},
-        transactionSync(fn: () => void) {
+        transactionSync<T>(fn: () => T): T {
           db.exec("BEGIN");
           try {
-            fn();
+            const result = fn();
             db.exec("COMMIT");
+            return result;
           } catch (error) {
             db.exec("ROLLBACK");
             throw error;
@@ -68,7 +70,7 @@ it("previews artist merges without database writes and commits only at the revie
         createdAt: new Date().toISOString(),
         command,
       });
-      return LibraryCommandReceiptSchema.parse((await response.json<{ data: unknown }>()).data);
+      return LibraryCommandReceiptSchema.parse(data(response));
     }
     const merge = { type: "artist.merge", sourceArtistId, targetArtistId };
     const preview = (as = caller) => library.previewArtistMerge(as, sourceArtistId, targetArtistId);
@@ -80,14 +82,17 @@ it("previews artist merges without database writes and commits only at the revie
       (await apply(1, { type: "artist.create", artistId: targetArtistId, name: "Target" })).outcome,
     ).toBe("applied");
     const before = changes();
-    const previewed = ArtistMergePreviewSchema.parse(await preview().json());
+    const previewed = ArtistMergePreviewSchema.parse(data(preview()));
     expect(previewed.retainedArtist.aliases).toEqual(["Source"]);
     expect(previewed.revision).toBe(2);
-    expect(preview({ ...caller, userId: randomUUIDv7() }).status).toBe(422);
+    expect(preview({ ...caller, userId: randomUUIDv7() })).toMatchObject({
+      ok: false,
+      status: 422,
+    });
     expect(changes()).toBe(before);
     await apply(2, { type: "artist.update", artistId: sourceArtistId, patch: { name: "Changed" } });
     expect((await apply(previewed.revision, merge)).outcome).toBe("conflict");
-    const updated = ArtistMergePreviewSchema.parse(await preview().json());
+    const updated = ArtistMergePreviewSchema.parse(data(preview()));
     expect(updated.retainedArtist.aliases).toEqual(["Changed"]);
     expect((await apply(updated.revision, merge)).outcome).toBe("applied");
     expect(

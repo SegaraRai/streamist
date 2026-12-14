@@ -19,11 +19,11 @@ import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { sanitizeDiagnosticMessage } from "../ops/diagnostics.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
-import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { persistEntity } from "./entities.ts";
-import { materializeIngest } from "./ingest.ts";
+import { materializeIngest, type CompletedArtifact } from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
+import { fail, ok, type LibraryResult } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -210,15 +210,15 @@ export function parseJobCursor(
 export function listJobs(
   lib: LibraryDurableObject,
   page: { limit?: string | undefined; cursor?: string | undefined },
-): Response {
+) {
   const requestedLimit = Number(page.limit ?? 30);
   if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
-    return jsonError("Invalid job page size", 400);
+    return fail(400, "Invalid job page size");
   }
   const rawCursor = page.cursor ?? null;
   const cursor = parseJobCursor(lib, rawCursor);
   if (rawCursor && !cursor) {
-    return jsonError("Invalid job cursor", 400);
+    return fail(400, "Invalid job cursor");
   }
   const rows = cursor
     ? [
@@ -255,19 +255,16 @@ export function listJobs(
     return PublicJobSummarySchema.parse(summary);
   });
   const last = pageRows.at(-1);
-  return Response.json({
-    ok: true,
-    data: {
-      jobs,
-      page: {
-        hasMore,
-        nextCursor: hasMore && last ? jobCursor(lib, last.created_at, last.job_id) : null,
-      },
+  return ok({
+    jobs,
+    page: {
+      hasMore,
+      nextCursor: hasMore && last ? jobCursor(lib, last.created_at, last.job_id) : null,
     },
   });
 }
 
-export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: string): Response {
+export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: string) {
   const row = [
     ...lib.sql.exec<{ payload: string; status: string }>(
       "SELECT payload, status FROM jobs WHERE job_id = ?",
@@ -275,7 +272,7 @@ export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: 
     ),
   ][0];
   if (!row) {
-    return jsonError("Job was not found", 404);
+    return fail(404, "Job was not found");
   }
   const job = JobSchema.parse({
     ...(JSON.parse(row.payload) as object),
@@ -284,16 +281,13 @@ export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: 
   const detail = publicJob(lib, job, jobFiles(lib, [jobId]).get(jobId) ?? []);
   const profile = requestedProfile(lib, caller);
   if (profile.kind !== "owner") {
-    return Response.json({ ok: true, data: detail });
+    return ok(detail);
   }
   const importedTracks = [...lib.sql.exec(importedTracksQuery, jobId)];
-  return Response.json({
-    ok: true,
-    data: PublicJobDetailSchema.parse({ ...detail, importedTracks }),
-  });
+  return ok(PublicJobDetailSchema.parse({ ...detail, importedTracks }));
 }
 
-export function jobDiagnostics(lib: LibraryDurableObject, jobId: string): Response {
+export function jobDiagnostics(lib: LibraryDurableObject, jobId: string) {
   const jobRow = [
     ...lib.sql.exec<{
       payload: string;
@@ -307,7 +301,7 @@ export function jobDiagnostics(lib: LibraryDurableObject, jobId: string): Respon
     ),
   ][0];
   if (!jobRow) {
-    return jsonError("Job was not found", 404);
+    return fail(404, "Job was not found");
   }
   const job = JobSchema.parse({
     ...(JSON.parse(jobRow.payload) as object),
@@ -386,10 +380,17 @@ export function jobDiagnostics(lib: LibraryDurableObject, jobId: string): Respon
     plan: plans[0],
     plans,
   });
-  return Response.json({ ok: true, data: diagnostics });
+  return ok(diagnostics);
 }
 
-export function createJob(lib: LibraryDurableObject, request: unknown): Response {
+export interface CreatedJob {
+  /** False when the idempotency key named a job that already existed. */
+  created: boolean;
+  job: Job;
+  commands: TransformCommand[];
+}
+
+export function createJob(lib: LibraryDurableObject, request: unknown): LibraryResult<CreatedJob> {
   const candidate = request as {
     job?: unknown;
     items?: unknown[];
@@ -418,7 +419,7 @@ export function createJob(lib: LibraryDurableObject, request: unknown): Response
     parsedArtifacts.length === 0 ||
     parsedArtifacts.some((result) => !result.success)
   ) {
-    return jsonError("Invalid job definition", 400);
+    return fail(400, "Invalid job definition");
   }
   const body: {
     job: Job;
@@ -460,7 +461,7 @@ export function createJob(lib: LibraryDurableObject, request: unknown): Response
     new Set(body.commands.map((command) => command.idempotencyKey)).size !== body.commands.length ||
     body.commands.some((command) => command.jobId !== body.job.id || !itemIds.has(command.itemId))
   ) {
-    return jsonError("Job relationships are inconsistent", 400);
+    return fail(400, "Job relationships are inconsistent");
   }
   const existing = [
     ...lib.sql.exec<{ payload: string; command: string }>(
@@ -470,16 +471,15 @@ export function createJob(lib: LibraryDurableObject, request: unknown): Response
   ][0];
   if (existing) {
     const existingJob = JobSchema.parse(JSON.parse(existing.payload));
-    return Response.json({
+    return ok({
       created: false,
       job: existingJob,
-      command: JSON.parse(existing.command),
       commands: [
         ...lib.sql.exec<{ command: string }>(
           "SELECT command FROM job_commands WHERE job_id = ? ORDER BY item_id",
           existingJob.id,
         ),
-      ].map((row) => JSON.parse(row.command)),
+      ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
     });
   }
   const now = Date.now();
@@ -525,16 +525,13 @@ export function createJob(lib: LibraryDurableObject, request: unknown): Response
       );
     }
   });
-  return Response.json(
-    { created: true, job: body.job, command: body.commands[0], commands: body.commands },
-    { status: 201 },
-  );
+  return ok({ created: true, job: body.job, commands: body.commands });
 }
 
-export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown): Response {
+export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown) {
   const body = batch as { batchId?: string; userId?: string; entities?: unknown[] };
   if (!body.batchId || !body.userId || !Array.isArray(body.entities)) {
-    return jsonError("Invalid migration batch", 400);
+    return fail(400, "Invalid migration batch");
   }
   const existing = [
     ...lib.sql.exec<{ batch_id: string; end_revision: number }>(
@@ -543,11 +540,11 @@ export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown):
     ),
   ][0];
   if (existing) {
-    return Response.json({ outcome: "duplicate", revision: existing.end_revision });
+    return ok({ outcome: "duplicate", revision: existing.end_revision });
   }
   const parsedEntities = body.entities.map((candidate) => EntitySchema.safeParse(candidate));
   if (parsedEntities.some((result) => !result.success)) {
-    return jsonError("Migration contains an invalid entity", 400);
+    return fail(400, "Migration contains an invalid entity");
   }
   const entities = parsedEntities
     .map((result) => {
@@ -564,7 +561,7 @@ export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown):
       entity.entityType === "user" ? entity.id !== body.userId : entity.userId !== body.userId,
     )
   ) {
-    return jsonError("Migration entity ownership mismatch", 400);
+    return fail(400, "Migration entity ownership mismatch");
   }
   const startRevision = currentRevision(lib);
   let revision = startRevision;
@@ -608,303 +605,245 @@ export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown):
       Date.now(),
     );
   });
-  return Response.json({ outcome: "applied", revision, count: entities.length });
+  return ok({ outcome: "applied", revision, count: entities.length });
 }
 
-export type JobAction = "commands" | "retry" | "claim" | "complete" | "fail";
+/** The transform commands of a job, with the status of each item. */
+export function jobItems(lib: LibraryDurableObject, jobId: string) {
+  return ok({
+    items: [
+      ...lib.sql.exec<{ status: string; command: string }>(
+        `SELECT items.status, commands.command
+             FROM job_commands commands
+             JOIN job_items items ON items.item_id = commands.item_id
+            WHERE commands.job_id = ?
+            ORDER BY commands.item_id`,
+        jobId,
+      ),
+    ].map((row) => ({
+      status: row.status,
+      command: TransformCommandSchema.parse(JSON.parse(row.command)),
+    })),
+  });
+}
 
-export function handleJobCommand(
-  lib: LibraryDurableObject,
-  jobId: string,
-  action: JobAction,
-  input: unknown = null,
-): Response {
-  if (action === "commands") {
-    return Response.json({
-      ok: true,
-      data: {
-        items: [
-          ...lib.sql.exec<{ status: string; command: string }>(
-            `SELECT items.status, commands.command
-               FROM job_commands commands
-               JOIN job_items items ON items.item_id = commands.item_id
-              WHERE commands.job_id = ?
-              ORDER BY commands.item_id`,
-            jobId,
-          ),
-        ].map((row) => ({
-          status: row.status,
-          command: TransformCommandSchema.parse(JSON.parse(row.command)),
-        })),
-      },
-    });
+/** Returns a failed job's failed items to pending, and their commands to send again. */
+export function retryJob(lib: LibraryDurableObject, jobId: string) {
+  const job = [
+    ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
+  ][0];
+  if (!job) {
+    return fail(404, "Transform job was not found");
   }
-  if (action === "retry") {
-    const job = [
-      ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
-    ][0];
-    if (!job) {
-      return jsonError("Transform job was not found", 404);
-    }
-    if (!["failed", "partially_succeeded"].includes(job.status)) {
-      return jsonError("Only failed jobs can be retried", 409);
-    }
-    const now = Date.now();
-    lib.ctx.storage.transactionSync(() => {
-      lib.sql.exec(
-        `UPDATE job_items
-            SET status = 'pending',
-                payload = json_set(
-                  payload, '$.status', 'pending', '$.error', json('null'),
-                  '$.updatedAt', ?
-                ),
-                lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
-          WHERE job_id = ? AND status = 'failed'`,
-        new Date(now).toISOString(),
-        now,
-        jobId,
-      );
-      lib.sql.exec(
-        `UPDATE artifacts
-            SET status = 'planned', object_key = NULL, checksum = NULL,
-                payload = json_set(
-                  payload, '$.status', 'planned', '$.objectKey', json('null'),
-                  '$.error', json('null'), '$.updatedAt', ?
-                ),
-                updated_at = ?
-          WHERE item_id IN (
-            SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'
-          )`,
-        new Date(now).toISOString(),
-        now,
-        jobId,
-      );
-      recomputeJob(lib, jobId);
-    });
-    return Response.json({
-      ok: true,
-      data: {
-        commands: [
-          ...lib.sql.exec<{ command: string }>(
-            `SELECT commands.command
-               FROM job_commands commands
-               JOIN job_items items ON items.item_id = commands.item_id
-              WHERE commands.job_id = ? AND items.status = 'pending'
-              ORDER BY commands.item_id`,
-            jobId,
-          ),
-        ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
-      },
-    });
+  if (!["failed", "partially_succeeded"].includes(job.status)) {
+    return fail(409, "Only failed jobs can be retried");
   }
-  if (action === "claim") {
-    const body = input as { itemId: string; owner: string; leaseMillis?: number };
-    if (!body.itemId || !body.owner || body.owner.length > 256) {
-      return jsonError("Invalid claim request", 400);
-    }
-    const now = Date.now();
-    const requestedLease = body.leaseMillis ?? 21_600_000;
-    if (!Number.isSafeInteger(requestedLease) || requestedLease < 60_000) {
-      return jsonError("Invalid lease duration", 400);
-    }
-    const leaseExpiresAt = now + Math.min(requestedLease, 21_600_000);
-    const cursor = lib.sql.exec(
+  const now = Date.now();
+  lib.ctx.storage.transactionSync(() => {
+    lib.sql.exec(
       `UPDATE job_items
-          SET status = 'running',
-              payload = json_set(payload, '$.status', 'running', '$.updatedAt', ?),
-              lease_owner = ?, lease_expires_at = ?,
-              attempt = attempt + 1, updated_at = ?
-        WHERE job_id = ? AND item_id = ?
-          AND (
-            status = 'pending'
-            OR (status = 'running' AND lease_expires_at < ?)
-          )`,
+          SET status = 'pending',
+              payload = json_set(
+                payload, '$.status', 'pending', '$.error', json('null'),
+                '$.updatedAt', ?
+              ),
+              lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
+        WHERE job_id = ? AND status = 'failed'`,
       new Date(now).toISOString(),
-      body.owner,
-      leaseExpiresAt,
       now,
       jobId,
-      body.itemId,
+    );
+    lib.sql.exec(
+      `UPDATE artifacts
+          SET status = 'planned', object_key = NULL, checksum = NULL,
+              payload = json_set(
+                payload, '$.status', 'planned', '$.objectKey', json('null'),
+                '$.error', json('null'), '$.updatedAt', ?
+              ),
+              updated_at = ?
+        WHERE item_id IN (
+          SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'
+        )`,
+      new Date(now).toISOString(),
       now,
+      jobId,
     );
-    if (cursor.rowsWritten > 0) {
-      recomputeJob(lib, jobId);
-    }
-    const claimedItem = [
-      ...lib.sql.exec<{ attempt: number }>(
-        "SELECT attempt FROM job_items WHERE job_id = ? AND item_id = ?",
-        jobId,
-        body.itemId,
-      ),
-    ][0];
-    return Response.json({
-      claimed: cursor.rowsWritten > 0,
-      leaseExpiresAt,
-      fence: claimedItem?.attempt ?? 0,
-    });
-  }
-  if (action === "complete") {
-    const body = input as {
-      itemId: string;
-      owner: string;
-      fence: number;
-      result: {
-        sourceMetadata?: TransformResult["sourceMetadata"];
-        artifacts?: Array<{
-          outcome: "ready" | "failed" | "discarded";
-          artifactId: string;
-          objectKey?: string;
-          byteSize?: number;
-          sha256?: string;
-          durationMs?: number;
-          width?: number;
-          height?: number;
-        }>;
-      };
-    };
-    const item = [
-      ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
-        "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
-        jobId,
-        body.itemId,
-      ),
-    ][0];
-    const leaseDecision = finalizeLeaseDecision(
-      item && {
-        status: item.status,
-        leaseOwner: item.lease_owner,
-        attempt: item.attempt,
-      },
-      body.owner,
-      body.fence,
-    );
-    if (leaseDecision === "duplicate") {
-      return Response.json({ ok: true, duplicate: true });
-    }
-    if (leaseDecision === "reject") {
-      return jsonError("Job item lease is not owned by this workflow", 409);
-    }
-    const artifactIds = new Set(
-      [
-        ...lib.sql.exec<{ artifact_id: string }>(
-          "SELECT artifact_id FROM artifacts WHERE item_id = ?",
-          body.itemId,
-        ),
-      ].map(({ artifact_id }) => artifact_id),
-    );
-    if (
-      !body.result.artifacts ||
-      body.result.artifacts.length !== artifactIds.size ||
-      body.result.artifacts.some((artifact) => !artifactIds.has(artifact.artifactId))
-    ) {
-      return jsonError("Transform result does not match planned artifacts", 400);
-    }
-    const jobRow = [
+    recomputeJob(lib, jobId);
+  });
+  return ok({
+    commands: [
       ...lib.sql.exec<{ command: string }>(
-        "SELECT command FROM job_commands WHERE job_id = ? AND item_id = ?",
+        `SELECT commands.command
+             FROM job_commands commands
+             JOIN job_items items ON items.item_id = commands.item_id
+            WHERE commands.job_id = ? AND items.status = 'pending'
+            ORDER BY commands.item_id`,
         jobId,
+      ),
+    ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
+  });
+}
+
+export interface JobItemClaim {
+  itemId: string;
+  owner: string;
+  leaseMillis?: number;
+}
+
+/** Leases a pending item, or one whose lease ran out, to the transcoder named `owner`. */
+export function claimJobItem(lib: LibraryDurableObject, jobId: string, claim: JobItemClaim) {
+  const body = claim;
+  if (!body.itemId || !body.owner || body.owner.length > 256) {
+    return fail(400, "Invalid claim request");
+  }
+  const now = Date.now();
+  const requestedLease = body.leaseMillis ?? 21_600_000;
+  if (!Number.isSafeInteger(requestedLease) || requestedLease < 60_000) {
+    return fail(400, "Invalid lease duration");
+  }
+  const leaseExpiresAt = now + Math.min(requestedLease, 21_600_000);
+  const cursor = lib.sql.exec(
+    `UPDATE job_items
+        SET status = 'running',
+            payload = json_set(payload, '$.status', 'running', '$.updatedAt', ?),
+            lease_owner = ?, lease_expires_at = ?,
+            attempt = attempt + 1, updated_at = ?
+      WHERE job_id = ? AND item_id = ?
+        AND (
+          status = 'pending'
+          OR (status = 'running' AND lease_expires_at < ?)
+        )`,
+    new Date(now).toISOString(),
+    body.owner,
+    leaseExpiresAt,
+    now,
+    jobId,
+    body.itemId,
+    now,
+  );
+  if (cursor.rowsWritten > 0) {
+    recomputeJob(lib, jobId);
+  }
+  const claimedItem = [
+    ...lib.sql.exec<{ attempt: number }>(
+      "SELECT attempt FROM job_items WHERE job_id = ? AND item_id = ?",
+      jobId,
+      body.itemId,
+    ),
+  ][0];
+  return ok({
+    claimed: cursor.rowsWritten > 0,
+    leaseExpiresAt,
+    fence: claimedItem?.attempt ?? 0,
+  });
+}
+
+export interface JobItemCompletion {
+  itemId: string;
+  owner: string;
+  fence: number;
+  result: TransformResult;
+}
+
+/** Records a leased item's result, and imports what it produced when every artifact is ready. */
+export function completeJobItem(
+  lib: LibraryDurableObject,
+  jobId: string,
+  completion: JobItemCompletion,
+) {
+  const body = completion;
+  const item = [
+    ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
+      "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
+      jobId,
+      body.itemId,
+    ),
+  ][0];
+  const leaseDecision = finalizeLeaseDecision(
+    item && {
+      status: item.status,
+      leaseOwner: item.lease_owner,
+      attempt: item.attempt,
+    },
+    body.owner,
+    body.fence,
+  );
+  if (leaseDecision === "duplicate") {
+    return ok({ duplicate: true });
+  }
+  if (leaseDecision === "reject") {
+    return fail(409, "Job item lease is not owned by this workflow");
+  }
+  const artifactIds = new Set(
+    [
+      ...lib.sql.exec<{ artifact_id: string }>(
+        "SELECT artifact_id FROM artifacts WHERE item_id = ?",
         body.itemId,
       ),
-    ][0];
-    if (!jobRow) {
-      return jsonError("Transform job was not found", 404);
-    }
-    const command = TransformCommandSchema.parse(JSON.parse(jobRow.command));
-    const allReady = allPlannedArtifactsReady(command.artifacts, body.result.artifacts);
-    const itemStatus = allReady ? "succeeded" : "failed";
-    try {
-      lib.ctx.storage.transactionSync(() => {
-        if (allReady) {
-          materializeIngest(lib, command, body.result.artifacts ?? [], body.result.sourceMetadata);
-        }
-        for (const artifact of body.result.artifacts ?? []) {
-          lib.sql.exec(
-            `UPDATE artifacts
-              SET status = ?, object_key = ?, checksum = ?,
-                  payload = json_set(
-                    payload, '$.status', ?, '$.objectKey', json(?),
-                    '$.updatedAt', ?
-                  ),
-                  updated_at = ?
-            WHERE artifact_id = ? AND item_id = ?`,
-            artifact.outcome,
-            artifact.objectKey ?? null,
-            artifact.sha256 ?? null,
-            artifact.outcome,
-            JSON.stringify(artifact.objectKey ?? null),
-            new Date().toISOString(),
-            Date.now(),
-            artifact.artifactId,
-            body.itemId,
-          );
-        }
+    ].map(({ artifact_id }) => artifact_id),
+  );
+  if (
+    !body.result.artifacts ||
+    body.result.artifacts.length !== artifactIds.size ||
+    body.result.artifacts.some((artifact) => !artifactIds.has(artifact.artifactId))
+  ) {
+    return fail(400, "Transform result does not match planned artifacts");
+  }
+  const jobRow = [
+    ...lib.sql.exec<{ command: string }>(
+      "SELECT command FROM job_commands WHERE job_id = ? AND item_id = ?",
+      jobId,
+      body.itemId,
+    ),
+  ][0];
+  if (!jobRow) {
+    return fail(404, "Transform job was not found");
+  }
+  const command = TransformCommandSchema.parse(JSON.parse(jobRow.command));
+  const allReady = allPlannedArtifactsReady(command.artifacts, body.result.artifacts);
+  const itemStatus = allReady ? "succeeded" : "failed";
+  // Failed and discarded artifacts carry no object; only their outcome is stored.
+  const artifacts: CompletedArtifact[] = body.result.artifacts.map((artifact) =>
+    artifact.outcome === "ready"
+      ? artifact
+      : { outcome: artifact.outcome, artifactId: artifact.artifactId },
+  );
+  try {
+    lib.ctx.storage.transactionSync(() => {
+      if (allReady) {
+        materializeIngest(lib, command, artifacts, body.result.sourceMetadata);
+      }
+      for (const artifact of artifacts) {
         lib.sql.exec(
-          `UPDATE job_items SET status = ?,
-            payload = json_set(payload, '$.status', ?, '$.error', json('null'),
-                               '$.updatedAt', ?),
-            lease_owner = NULL,
-            lease_expires_at = NULL, updated_at = ?
-          WHERE job_id = ? AND item_id = ? AND status = 'running'
-            AND lease_owner = ? AND attempt = ?`,
-          itemStatus,
-          itemStatus,
+          `UPDATE artifacts
+            SET status = ?, object_key = ?, checksum = ?,
+                payload = json_set(
+                  payload, '$.status', ?, '$.objectKey', json(?),
+                  '$.updatedAt', ?
+                ),
+                updated_at = ?
+          WHERE artifact_id = ? AND item_id = ?`,
+          artifact.outcome,
+          artifact.objectKey ?? null,
+          artifact.sha256 ?? null,
+          artifact.outcome,
+          JSON.stringify(artifact.objectKey ?? null),
           new Date().toISOString(),
           Date.now(),
-          jobId,
+          artifact.artifactId,
           body.itemId,
-          body.owner,
-          body.fence,
         );
-        recomputeJob(lib, jobId);
-      });
-    } catch (error) {
-      return jsonError(
-        error instanceof Error ? error.message : "Failed to materialize ingest result",
-        409,
-      );
-    }
-    return Response.json({ ok: true });
-  }
-  if (action === "fail") {
-    const body = input as {
-      itemId: string;
-      owner: string;
-      fence: number;
-      error: unknown;
-      retryable: boolean;
-    };
-    const item = [
-      ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
-        "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
-        jobId,
-        body.itemId,
-      ),
-    ][0];
-    if (
-      finalizeLeaseDecision(
-        item && {
-          status: item.status,
-          leaseOwner: item.lease_owner,
-          attempt: item.attempt,
-        },
-        body.owner,
-        body.fence,
-      ) !== "apply"
-    ) {
-      return jsonError("Job item lease is not owned by this workflow", 409);
-    }
-    lib.ctx.storage.transactionSync(() => {
+      }
       lib.sql.exec(
         `UPDATE job_items SET status = ?,
-            payload = json_set(payload, '$.status', ?, '$.error', json(?),
-                               '$.updatedAt', ?),
-            lease_owner = NULL,
-            lease_expires_at = NULL, updated_at = ?
-          WHERE job_id = ? AND item_id = ? AND status = 'running'
-            AND lease_owner = ? AND attempt = ?`,
-        body.retryable ? "pending" : "failed",
-        body.retryable ? "pending" : "failed",
-        JSON.stringify(body.error),
+          payload = json_set(payload, '$.status', ?, '$.error', json('null'),
+                             '$.updatedAt', ?),
+          lease_owner = NULL,
+          lease_expires_at = NULL, updated_at = ?
+        WHERE job_id = ? AND item_id = ? AND status = 'running'
+          AND lease_owner = ? AND attempt = ?`,
+        itemStatus,
+        itemStatus,
         new Date().toISOString(),
         Date.now(),
         jobId,
@@ -914,9 +853,68 @@ export function handleJobCommand(
       );
       recomputeJob(lib, jobId);
     });
-    return Response.json({ ok: true });
+  } catch (error) {
+    return fail(
+      409,
+      error instanceof Error ? error.message : "Failed to materialize ingest result",
+    );
   }
-  return jsonError("Unknown job command", 404);
+  return ok({ duplicate: false });
+}
+
+export interface JobItemFailure {
+  itemId: string;
+  owner: string;
+  fence: number;
+  error: unknown;
+  retryable: boolean;
+}
+
+/** Records that a leased item failed, returning it to pending when the failure is retryable. */
+export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: JobItemFailure) {
+  const body = failure;
+  const item = [
+    ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
+      "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
+      jobId,
+      body.itemId,
+    ),
+  ][0];
+  if (
+    finalizeLeaseDecision(
+      item && {
+        status: item.status,
+        leaseOwner: item.lease_owner,
+        attempt: item.attempt,
+      },
+      body.owner,
+      body.fence,
+    ) !== "apply"
+  ) {
+    return fail(409, "Job item lease is not owned by this workflow");
+  }
+  lib.ctx.storage.transactionSync(() => {
+    lib.sql.exec(
+      `UPDATE job_items SET status = ?,
+          payload = json_set(payload, '$.status', ?, '$.error', json(?),
+                             '$.updatedAt', ?),
+          lease_owner = NULL,
+          lease_expires_at = NULL, updated_at = ?
+        WHERE job_id = ? AND item_id = ? AND status = 'running'
+          AND lease_owner = ? AND attempt = ?`,
+      body.retryable ? "pending" : "failed",
+      body.retryable ? "pending" : "failed",
+      JSON.stringify(body.error),
+      new Date().toISOString(),
+      Date.now(),
+      jobId,
+      body.itemId,
+      body.owner,
+      body.fence,
+    );
+    recomputeJob(lib, jobId);
+  });
+  return ok(null);
 }
 
 export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {

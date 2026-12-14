@@ -5,10 +5,11 @@ import {
   nextDeletionAlarm,
 } from "../ops/deletion-outbox.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { ok } from "./result.ts";
 
-export async function reconcileObjectDeletions(lib: LibraryDurableObject): Promise<Response> {
+export async function reconcileObjectDeletions(lib: LibraryDurableObject) {
   const data = await processDeletionOutbox(lib);
-  return Response.json({ ok: true, data });
+  return ok(data);
 }
 
 export function objectIsReferenced(lib: LibraryDurableObject, objectKey: string): boolean {

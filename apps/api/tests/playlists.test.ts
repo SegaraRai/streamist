@@ -8,7 +8,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
-import { createTrack, openLibrary } from "./library-fixtures.ts";
+import { createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -38,15 +38,13 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
         createdAt: new Date().toISOString(),
         command,
       });
-      const receipt = LibraryCommandReceiptSchema.parse(
-        (await response.json<{ data: unknown }>()).data,
-      );
+      const receipt = LibraryCommandReceiptSchema.parse(data(response));
       revision = receipt.revision;
       expect(receipt).toMatchObject({ outcome: "applied" });
     }
     async function entries() {
       const response = library.sync(caller, { after: "0" });
-      const result = PullChangesResponseSchema.parse(await response.json());
+      const result = PullChangesResponseSchema.parse(response);
       if (!result.ok) {
         throw new Error(result.error.message);
       }

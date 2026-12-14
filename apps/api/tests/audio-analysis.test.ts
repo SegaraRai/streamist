@@ -9,7 +9,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
-import { audioAnalysis, createTrack, openLibrary } from "./library-fixtures.ts";
+import { audioAnalysis, createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -42,9 +42,7 @@ it("projects track analysis and measures albums as one programme across moves", 
         createdAt: new Date().toISOString(),
         command,
       });
-      const receipt = LibraryCommandReceiptSchema.parse(
-        (await response.json<{ data: unknown }>()).data,
-      );
+      const receipt = LibraryCommandReceiptSchema.parse(data(response));
       expect(receipt.outcome).toBe("applied");
       revision = receipt.revision;
     }
@@ -80,11 +78,11 @@ it("projects track analysis and measures albums as one programme across moves", 
           },
         ],
       });
-      revision = (await response.json<{ data: { revision: number } }>()).data.revision;
+      revision = data(response).revision;
     }
     async function pull(after: number) {
       const response = library.sync(caller, { after: String(after) });
-      const parsed = PullChangesResponseSchema.parse(await response.json());
+      const parsed = PullChangesResponseSchema.parse(response);
       if (!parsed.ok) {
         throw new Error(parsed.error.message);
       }
@@ -151,12 +149,12 @@ it("projects track analysis and measures albums as one programme across moves", 
     });
 
     const detail = library.trackAnalysis(caller, quiet);
-    expect(detail.status).toBe(200);
-    const body = TrackAnalysisResponseSchema.parse((await detail.json<{ data: unknown }>()).data);
+    expect(detail.ok).toBe(true);
+    const body = TrackAnalysisResponseSchema.parse(data(detail));
     expect(body.analysis.signal.pcmSha256).toBe("a".repeat(64));
     expect(body.analysis.waveform.points).toBe(2);
     const missing = library.trackAnalysis(caller, randomUUIDv7());
-    expect(missing.status).toBe(404);
+    expect(missing).toMatchObject({ ok: false, status: 404 });
   } finally {
     db.close();
   }

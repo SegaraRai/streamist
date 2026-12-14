@@ -8,7 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
 import { jsonError } from "../utils.ts";
-import { serveTrackAnalysis } from "./analysis.ts";
+import { readTrackAnalysis } from "./analysis.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
   processDeletionOutbox,
@@ -16,13 +16,19 @@ import {
   scheduleDeletionAlarm,
 } from "./deletion.ts";
 import {
+  claimJobItem,
+  completeJobItem,
   createJob,
+  failJobItem,
   getJob,
-  handleJobCommand,
   importMigrationBatch,
   jobDiagnostics,
+  jobItems,
   listJobs,
-  type JobAction,
+  retryJob,
+  type JobItemClaim,
+  type JobItemCompletion,
+  type JobItemFailure,
 } from "./jobs.ts";
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaLinks } from "./media.ts";
@@ -35,7 +41,8 @@ import {
   requestedProfile,
   type ProfileOperation,
 } from "./profiles.ts";
-import { servePublicMedia, serveTrackDetails } from "./public-library.ts";
+import { readTrackDetails, servePublicMedia } from "./public-library.ts";
+import { fail, ok } from "./result.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pullChanges, pushMutations } from "./sync.ts";
@@ -82,7 +89,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return jsonError("Not found", 404);
   }
 
-  // Library reads, as the caller's profile sees them.
+  // Library reads, as the caller's profile sees them. The snapshot and media stay Responses:
+  // their headers and streamed bodies are the point.
 
   revision(): number {
     return currentRevision(this);
@@ -92,38 +100,35 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return serveSnapshot(this, caller);
   }
 
-  sync(
-    caller: LibraryCaller,
-    cursor: { after?: string | undefined; limit?: string | undefined },
-  ): Response {
+  sync(caller: LibraryCaller, cursor: { after?: string | undefined; limit?: string | undefined }) {
     return pullChanges(this, caller, cursor);
   }
 
-  trackAnalysis(caller: LibraryCaller, trackId: string): Response {
+  trackAnalysis(caller: LibraryCaller, trackId: string) {
     return this.#visibleTrack(caller, trackId)
-      ? serveTrackAnalysis(this, trackId)
-      : jsonError("Track analysis not found", 404);
+      ? readTrackAnalysis(this, trackId)
+      : fail(404, "Track analysis not found");
   }
 
-  trackDetails(caller: LibraryCaller, trackId: string): Response {
+  trackDetails(caller: LibraryCaller, trackId: string) {
     return this.#visibleTrack(caller, trackId)
-      ? serveTrackDetails(this, trackId)
-      : jsonError("Track not found", 404);
+      ? readTrackDetails(this, trackId)
+      : fail(404, "Track not found");
   }
 
   media(caller: LibraryCaller, path: string, range: string | null): Promise<Response> {
     return servePublicMedia(this, caller, path, range);
   }
 
-  mediaLinks(caller: LibraryCaller, request: unknown): Response {
+  mediaLinks(caller: LibraryCaller, request: unknown) {
     return resolveMediaLinks(this, caller, request);
   }
 
-  jobs(page: { limit?: string | undefined; cursor?: string | undefined }): Response {
+  jobs(page: { limit?: string | undefined; cursor?: string | undefined }) {
     return listJobs(this, page);
   }
 
-  job(caller: LibraryCaller, jobId: string): Response {
+  job(caller: LibraryCaller, jobId: string) {
     return getJob(this, caller, jobId);
   }
 
@@ -131,14 +136,14 @@ export class LibraryDurableObject extends DurableObject<Env> {
     caller: LibraryCaller,
     sourceArtistId: string | null,
     targetArtistId: string | null,
-  ): Response {
+  ) {
     const parsed = ArtistMergeCommandSchema.safeParse({
       type: "artist.merge",
       sourceArtistId,
       targetArtistId,
     });
     if (!parsed.success) {
-      return jsonError("Invalid merge", 400);
+      return fail(400, "Invalid merge");
     }
     try {
       const impact = previewArtistMerge(
@@ -147,10 +152,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
         UserIdSchema.parse(caller.userId),
         new Date().toISOString(),
       );
-      return Response.json({ revision: currentRevision(this), ...impact });
+      return ok({ revision: currentRevision(this), ...impact });
     } catch (error) {
       if (error instanceof LibraryCommandPlanError) {
-        return jsonError(error.code, 422);
+        return fail(422, error.code);
       }
       throw error;
     }
@@ -158,61 +163,78 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   // Library changes.
 
-  execute(caller: LibraryCaller, envelope: unknown): Response {
+  execute(caller: LibraryCaller, envelope: unknown) {
     return executeLibraryCommand(this, caller, envelope);
   }
 
-  pushMutations(caller: LibraryCaller, request: unknown): Response {
+  pushMutations(caller: LibraryCaller, request: unknown) {
     return pushMutations(this, caller, request);
   }
 
   // Profiles.
 
-  profiles(caller: LibraryCaller): Response {
+  profiles(caller: LibraryCaller) {
     return listProfiles(this, caller);
   }
 
-  createProfile(caller: LibraryCaller, request: unknown): Response {
+  createProfile(caller: LibraryCaller, request: unknown) {
     return createProfile(this, caller, request);
   }
 
-  changeProfile(profileId: string, operation: ProfileOperation): Response {
+  changeProfile(profileId: string, operation: ProfileOperation) {
     return changeProfile(this, profileId, operation);
   }
 
   // Maintenance.
 
-  usage(): Response {
+  usage() {
     return usage(this);
   }
 
-  repair(apply: boolean): Promise<Response> {
+  repair(apply: boolean) {
     return repair(this, apply);
   }
 
-  reconcileDeletions(): Promise<Response> {
+  reconcileDeletions() {
     return reconcileObjectDeletions(this);
   }
 
+  /** A Response, so a large library streams out instead of crossing RPC as one value. */
   backup(): Promise<Response> {
     return backup(this);
   }
 
   // Transform jobs, for uploads, the Workflow and local transcoders.
 
-  createJob(request: unknown): Response {
+  createJob(request: unknown) {
     return createJob(this, request);
   }
 
-  jobCommand(jobId: string, action: JobAction, input?: unknown): Response {
-    return handleJobCommand(this, jobId, action, input);
+  jobItems(jobId: string) {
+    return jobItems(this, jobId);
   }
 
-  jobDiagnostics(jobId: string): Response {
+  retryJob(jobId: string) {
+    return retryJob(this, jobId);
+  }
+
+  claimJobItem(jobId: string, claim: JobItemClaim) {
+    return claimJobItem(this, jobId, claim);
+  }
+
+  completeJobItem(jobId: string, completion: JobItemCompletion) {
+    return completeJobItem(this, jobId, completion);
+  }
+
+  failJobItem(jobId: string, failure: JobItemFailure) {
+    return failJobItem(this, jobId, failure);
+  }
+
+  jobDiagnostics(jobId: string) {
     return jobDiagnostics(this, jobId);
   }
 
-  importMigrationBatch(batch: unknown): Response {
+  importMigrationBatch(batch: unknown) {
     return importMigrationBatch(this, batch);
   }
 

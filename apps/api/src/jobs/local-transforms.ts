@@ -1,7 +1,6 @@
 import {
   LocalTransformFailureRequestSchema,
   LocalTransformResultRequestSchema,
-  TransformCommandSchema,
   TransformResultSchema,
   type TransformCommand,
 } from "@streamist/core";
@@ -34,17 +33,9 @@ const SIGNED_URL_SECONDS = 6 * 60 * 60;
 
 async function localCommands(env: Env, user: SessionUser, jobId: string) {
   const library = env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.jobCommand(jobId, "commands");
-  if (!response.ok) {
-    return null;
-  }
-  const body = await response.json<{
-    data: { items: Array<{ status: string; command: unknown }> };
-  }>();
-  const items = body.data.items.map(({ status, command }) => ({
-    status,
-    command: TransformCommandSchema.parse(command),
-  }));
+  const {
+    data: { items },
+  } = await library.jobItems(jobId);
   // Jobs from another account resolve to an empty set in this account's library.
   if (!items.length || items.some(({ command }) => command.userId !== user.id)) {
     return null;
@@ -102,15 +93,11 @@ localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
   }
   const owner = `local:${crypto.randomUUID()}`;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.jobCommand(jobId, "claim", {
-    itemId,
-    owner,
-    leaseMillis: LEASE_MILLIS,
-  });
-  if (!response.ok) {
+  const claimed = await library.claimJobItem(jobId, { itemId, owner, leaseMillis: LEASE_MILLIS });
+  if (!claimed.ok) {
     return context.json({ error: "claim failed" }, 503);
   }
-  const claim = await response.json<{ claimed: boolean; fence: number; leaseExpiresAt: number }>();
+  const claim = claimed.data;
   if (!claim.claimed) {
     return context.json({ error: "job item is already claimed or finished" }, 409);
   }
@@ -189,14 +176,14 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
     );
   }
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.jobCommand(jobId, "complete", {
+  const response = await library.completeJobItem(jobId, {
     itemId,
     owner: parsed.data.owner,
     fence: parsed.data.fence,
     result: completed,
   });
   if (!response.ok) {
-    return context.json({ error: await response.text() }, response.status === 409 ? 409 : 503);
+    return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
   }
   console.info(
     structuredLog("info", "local_transform.completed", {
@@ -221,7 +208,7 @@ localTransforms.post("/:jobId/items/:itemId/fail", async (context) => {
     return command;
   }
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.jobCommand(jobId, "fail", {
+  const response = await library.failJobItem(jobId, {
     itemId,
     owner: parsed.data.owner,
     fence: parsed.data.fence,
@@ -229,7 +216,7 @@ localTransforms.post("/:jobId/items/:itemId/fail", async (context) => {
     error: { code: "local_transform_failed", message: parsed.data.message, retryable: false },
   });
   if (!response.ok) {
-    return context.json({ error: await response.text() }, response.status === 409 ? 409 : 503);
+    return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
   }
   return context.json({ ok: true, data: {} });
 });

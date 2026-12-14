@@ -3,20 +3,22 @@ import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
   libraryCommandReadScope,
+  LibraryCommandReceiptSchema,
   planLibraryCommand,
   type Entity,
   type LibraryCommand,
   type LibraryCommandEnvelope,
+  type LibraryCommandReceipt,
   type OfflineMutationEnvelope,
   type PlannedEntityWrite,
 } from "@streamist/core";
 import { z } from "zod";
 
-import { jsonError } from "../utils.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
 import { applyReorder } from "./ordering.ts";
+import { fail, ok, type LibraryResult } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, ReceiptRow } from "./types.ts";
 
@@ -33,15 +35,15 @@ export function executeLibraryCommand(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
   body: unknown,
-): Response {
+): LibraryResult<LibraryCommandReceipt> {
   const { userId } = caller;
   const parsed = LibraryCommandEnvelopeSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
+    return fail(400, "Invalid request", z.treeifyError(parsed.error));
   }
   const envelope = parsed.data;
   if (envelope.userId !== userId) {
-    return jsonError("Library owner mismatch", 403);
+    return fail(403, "Library owner mismatch");
   }
   const prior = [
     ...lib.sql.exec<ReceiptRow>(
@@ -51,7 +53,7 @@ export function executeLibraryCommand(
   ][0];
   if (prior) {
     const receipt = JSON.parse(prior.receipt) as Record<string, unknown>;
-    return Response.json({ ok: true, data: { ...receipt, outcome: "duplicate" } });
+    return ok(LibraryCommandReceiptSchema.parse({ ...receipt, outcome: "duplicate" }));
   }
   const revision = currentRevision(lib);
   if (envelope.baseRevision !== revision) {
@@ -62,10 +64,7 @@ export function executeLibraryCommand(
       eventIds: [],
       errorCode: "revision_conflict",
     };
-    return Response.json({
-      ok: true,
-      data: receipt,
-    });
+    return ok(LibraryCommandReceiptSchema.parse(receipt));
   }
   try {
     const plan = planLibraryCommand(
@@ -74,7 +73,7 @@ export function executeLibraryCommand(
       envelope.userId,
       new Date().toISOString(),
     );
-    return Response.json({ ok: true, data: commitCommandPlan(lib, envelope, plan.writes) });
+    return ok(LibraryCommandReceiptSchema.parse(commitCommandPlan(lib, envelope, plan.writes)));
   } catch (error) {
     const errorCode =
       error instanceof LibraryCommandPlanError ? error.code : "command_execution_failed";
@@ -86,10 +85,7 @@ export function executeLibraryCommand(
       errorCode,
     };
     storeCommandReceipt(lib, envelope.commandId, receipt);
-    return Response.json({
-      ok: true,
-      data: receipt,
-    });
+    return ok(LibraryCommandReceiptSchema.parse(receipt));
   }
 }
 

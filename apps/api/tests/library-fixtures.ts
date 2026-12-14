@@ -10,9 +10,20 @@ import {
 import type { Env } from "../src/env.ts";
 import { storeTrackAnalysis } from "../src/library/analysis.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
+import type { LibraryFailure } from "../src/library/result.ts";
 import { applyMutationInTransaction } from "../src/library/sync.ts";
 
 /** A library Durable Object over in-memory SQLite. Tests mock `cloudflare:workers` first. */
+/** The data of a library result, failing the test when the library refused. */
+export function data<R extends { ok: true; data: unknown } | LibraryFailure>(
+  result: R,
+): Extract<R, { ok: true }>["data"] {
+  if (!result.ok) {
+    throw new Error(`${String(result.status)} ${result.message}`);
+  }
+  return (result as Extract<R, { ok: true }>).data;
+}
+
 export async function openLibrary() {
   const db = new DatabaseSync(":memory:");
   let ready: Promise<void> | undefined;
@@ -23,11 +34,12 @@ export async function openLibrary() {
     },
     storage: {
       deleteAlarm: async () => {},
-      transactionSync(fn: () => void) {
+      transactionSync<T>(fn: () => T): T {
         db.exec("BEGIN");
         try {
-          fn();
+          const result = fn();
           db.exec("COMMIT");
+          return result;
         } catch (error) {
           db.exec("ROLLBACK");
           throw error;

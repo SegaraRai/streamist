@@ -8,7 +8,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
-import { createTrack, openLibrary } from "./library-fixtures.ts";
+import { createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -38,9 +38,7 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
         createdAt: new Date().toISOString(),
         command,
       });
-      const receipt = LibraryCommandReceiptSchema.parse(
-        (await response.json<{ data: unknown }>()).data,
-      );
+      const receipt = LibraryCommandReceiptSchema.parse(data(response));
       revision = receipt.revision;
       expect(receipt).toMatchObject({ outcome: "applied" });
     }
@@ -66,9 +64,7 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
       patch: { comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
-    const snapshot = PullChangesResponseSchema.parse(
-      await library.sync(caller, { after: "0" }).json(),
-    );
+    const snapshot = PullChangesResponseSchema.parse(library.sync(caller, { after: "0" }));
     if (!snapshot.ok) {
       throw new Error(snapshot.error.message);
     }
@@ -78,16 +74,14 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
     expect(track).not.toHaveProperty("comment");
     expect(track).not.toHaveProperty("sourceTags");
 
-    const details = TrackDetailsResponseSchema.parse(
-      await library.trackDetails(caller, trackId).json(),
-    );
+    const details = TrackDetailsResponseSchema.parse(library.trackDetails(caller, trackId));
     expect(details).toMatchObject({
       ok: true,
       data: { id: trackId, comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
     const missing = library.trackDetails(caller, randomUUIDv7());
-    expect(missing.status).toBe(404);
+    expect(missing).toMatchObject({ ok: false, status: 404 });
   } finally {
     db.close();
   }

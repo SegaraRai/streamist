@@ -1,4 +1,5 @@
 import {
+  MutationReceiptSchema,
   EntitySchema,
   OfflineMutationEnvelopeSchema,
   PushMutationsRequestSchema,
@@ -9,7 +10,6 @@ import {
 import { z } from "zod";
 
 import { hasCompleteSyncHistory } from "../sync/sync-history.ts";
-import { jsonError } from "../utils.ts";
 import { analysisChangesAfter } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
@@ -26,6 +26,7 @@ import { nativeMediaEntities } from "./media.ts";
 import { applyReorder } from "./ordering.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
+import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type {
   AudioVariantRow,
@@ -44,36 +45,30 @@ export function pullChanges(
     after?: string | undefined;
     limit?: string | undefined;
   },
-): Response {
+) {
   const rawAfter = Number(cursor.after ?? 0);
   if (!Number.isSafeInteger(rawAfter) || rawAfter < 0) {
-    return jsonError("Invalid revision cursor", 400);
+    return fail(400, "Invalid revision cursor");
   }
   const revision = currentRevision(lib);
   const changed = revision > rawAfter;
   const profile = requestedProfile(lib, caller);
   if (profile.kind === "managed") {
-    return Response.json({
-      ok: true,
-      data: {
-        mode: "snapshot",
-        entities: changed ? nativeMediaEntities(projectedLibrary(lib, profile), caller) : [],
-        deleted: [],
-        revision,
-        changed,
-      },
+    return ok({
+      mode: "snapshot",
+      entities: changed ? nativeMediaEntities(projectedLibrary(lib, profile), caller) : [],
+      deleted: [],
+      revision,
+      changed,
     });
   }
   if (!changed) {
-    return Response.json({
-      ok: true,
-      data: {
-        mode: "delta",
-        entities: [],
-        deleted: [],
-        revision,
-        changed: false,
-      },
+    return ok({
+      mode: "delta",
+      entities: [],
+      deleted: [],
+      revision,
+      changed: false,
     });
   }
   const rawLimit = Number(cursor.limit ?? 250);
@@ -182,15 +177,12 @@ export function pullChanges(
           const entity = publicByKey.get(key);
           return entity ? [entity] : [];
         });
-  return Response.json({
-    ok: true,
-    data: {
-      mode,
-      entities: nativeMediaEntities(selected, caller),
-      deleted: mode === "snapshot" ? [] : [...deleted.values()],
-      revision,
-      changed,
-    },
+  return ok({
+    mode,
+    entities: nativeMediaEntities(selected, caller),
+    deleted: mode === "snapshot" ? [] : [...deleted.values()],
+    revision,
+    changed,
   });
 }
 
@@ -247,15 +239,11 @@ export function storedEntityIncludingDeleted(
   });
 }
 
-export function pushMutations(
-  lib: LibraryDurableObject,
-  caller: LibraryCaller,
-  body: unknown,
-): Response {
+export function pushMutations(lib: LibraryDurableObject, caller: LibraryCaller, body: unknown) {
   const { userId } = caller;
   const parsed = PushMutationsRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
+    return fail(400, "Invalid request", z.treeifyError(parsed.error));
   }
   const receipts: unknown[] = [];
   for (const candidate of parsed.data.mutations) {
@@ -282,9 +270,9 @@ export function pushMutations(
       });
     }
   }
-  return Response.json({
-    ok: true,
-    data: { receipts, revision: currentRevision(lib) },
+  return ok({
+    receipts: receipts.map((receipt) => MutationReceiptSchema.parse(receipt)),
+    revision: currentRevision(lib),
   });
 }
 

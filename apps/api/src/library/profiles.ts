@@ -11,9 +11,9 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
-import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { publicLibraryEntities } from "./public-library.ts";
+import { fail, ok } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { bumpLibraryRevision } from "./store.ts";
 import type { LibraryCaller, ProfileRow } from "./types.ts";
@@ -88,23 +88,19 @@ export function requestedProfile(lib: LibraryDurableObject, caller: LibraryCalle
   return profiles.find(({ kind }) => kind === "owner")!;
 }
 
-export function listProfiles(lib: LibraryDurableObject, caller: LibraryCaller): Response {
+export function listProfiles(lib: LibraryDurableObject, caller: LibraryCaller) {
   const profiles = ownerProfiles(lib, caller.ownerName);
   const requested = caller.profileId;
   const active =
     profiles.find(({ id }) => id === requested) ?? profiles.find(({ kind }) => kind === "owner")!;
-  return Response.json({ ok: true, data: { profiles, activeProfileId: active.id } });
+  return ok({ profiles, activeProfileId: active.id });
 }
 
-export function createProfile(
-  lib: LibraryDurableObject,
-  caller: LibraryCaller,
-  body: unknown,
-): Response {
+export function createProfile(lib: LibraryDurableObject, caller: LibraryCaller, body: unknown) {
   ensureOwnerProfile(lib, caller.ownerName);
   const parsed = LibraryProfileCreateRequestSchema.safeParse(body);
   if (!parsed.success) {
-    return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
+    return fail(400, "Invalid request", z.treeifyError(parsed.error));
   }
   const now = Date.now();
   const id = crypto.randomUUID();
@@ -118,15 +114,11 @@ export function createProfile(
     now,
     now,
   );
-  return Response.json(
-    {
-      ok: true,
-      data: profileFromRow(
-        lib,
-        [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", id)][0]!,
-      ),
-    },
-    { status: 201 },
+  return ok(
+    profileFromRow(
+      lib,
+      [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", id)][0]!,
+    ),
   );
 }
 
@@ -140,12 +132,12 @@ export function changeProfile(
   lib: LibraryDurableObject,
   profileId: string,
   operation: ProfileOperation,
-): Response {
+) {
   const row = [
     ...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId),
   ][0];
   if (!row) {
-    return jsonError("Not found", 404);
+    return fail(404, "Not found");
   }
   if (operation.type === "rules") {
     const rules = [
@@ -164,15 +156,15 @@ export function changeProfile(
       subjectId: rule.subject_id,
       effect: rule.effect,
     }));
-    return Response.json({ ok: true, data: { rules } });
+    return ok({ rules });
   }
   if (operation.type === "replaceRules") {
     if (row.kind === "owner") {
-      return jsonError("Owner visibility cannot be restricted", 409);
+      return fail(409, "Owner visibility cannot be restricted");
     }
     const parsed = LibraryProfileRulesReplaceRequestSchema.safeParse(operation.body);
     if (!parsed.success) {
-      return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
+      return fail(400, "Invalid request", z.treeifyError(parsed.error));
     }
     const now = Date.now();
     lib.ctx.storage.transactionSync(() => {
@@ -197,25 +189,20 @@ export function changeProfile(
       );
       bumpLibraryRevision(lib, now);
     });
-    return Response.json({
-      ok: true,
-      data: {
-        profile: profileFromRow(
-          lib,
-          [
-            ...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId),
-          ][0]!,
-        ),
-      },
+    return ok({
+      profile: profileFromRow(
+        lib,
+        [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId)][0]!,
+      ),
     });
   }
   if (operation.type === "update") {
     const parsed = LibraryProfileUpdateRequestSchema.safeParse(operation.body);
     if (!parsed.success) {
-      return Response.json({ error: z.treeifyError(parsed.error) }, { status: 400 });
+      return fail(400, "Invalid request", z.treeifyError(parsed.error));
     }
     if (row.kind === "owner" && parsed.data.defaultVisibility === "hidden") {
-      return jsonError("Owner visibility cannot be restricted", 409);
+      return fail(409, "Owner visibility cannot be restricted");
     }
     const name = parsed.data.name ?? row.name;
     const visibility = parsed.data.defaultVisibility ?? row.default_visibility;
@@ -232,22 +219,21 @@ export function changeProfile(
         bumpLibraryRevision(lib, now);
       }
     });
-    return Response.json({
-      ok: true,
-      data: profileFromRow(
+    return ok(
+      profileFromRow(
         lib,
         [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId)][0]!,
       ),
-    });
+    );
   }
   if (row.kind === "owner") {
-    return jsonError("Owner profile cannot be deleted", 409);
+    return fail(409, "Owner profile cannot be deleted");
   }
   lib.ctx.storage.transactionSync(() => {
     lib.sql.exec("DELETE FROM profiles WHERE profile_id = ?", profileId);
     bumpLibraryRevision(lib);
   });
-  return new Response(null, { status: 204 });
+  return ok(null);
 }
 
 export function profileRules(

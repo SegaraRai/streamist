@@ -8,8 +8,8 @@ import {
   type TrackAnalysisSummary,
 } from "@streamist/core";
 
-import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 
 interface TrackAnalysisRow extends Record<string, SqlStorageValue> {
@@ -232,7 +232,7 @@ export function analysisChangesAfter(
 }
 
 /** The full analysis of a track, including its waveform, for the owner's library. */
-export function serveTrackAnalysis(lib: LibraryDurableObject, trackId: string): Response {
+export function readTrackAnalysis(lib: LibraryDurableObject, trackId: string) {
   const row = [
     ...lib.sql.exec<{ analysis: string; measured_at: number }>(
       `SELECT analysis.analysis, analysis.measured_at
@@ -244,14 +244,11 @@ export function serveTrackAnalysis(lib: LibraryDurableObject, trackId: string): 
     ),
   ][0];
   if (!row) {
-    return jsonError("Track analysis not found", 404);
+    return fail(404, "Track analysis not found");
   }
-  return Response.json({
-    ok: true,
-    data: {
-      trackId,
-      measuredAt: new Date(row.measured_at).toISOString(),
-      analysis: AudioAnalysisSchema.parse(JSON.parse(row.analysis)),
-    },
+  return ok({
+    trackId,
+    measuredAt: new Date(row.measured_at).toISOString(),
+    analysis: AudioAnalysisSchema.parse(JSON.parse(row.analysis)),
   });
 }

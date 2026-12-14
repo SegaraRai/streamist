@@ -16,6 +16,7 @@ import {
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
+import { fail, ok } from "./result.ts";
 import { snapshotEntities, storedEntities } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
@@ -268,13 +269,13 @@ export async function servePublicMedia(
   return serveMediaObject(lib, range, row.object_key, row.media_type, resource !== "source");
 }
 
-/** Serves the text of a track that the snapshot leaves out. */
-export function serveTrackDetails(lib: LibraryDurableObject, trackId: string): Response {
+/** Reads the text of a track that the snapshot leaves out. */
+export function readTrackDetails(lib: LibraryDurableObject, trackId: string) {
   const track = publicLibrarySnapshot(lib).stored.find(
     (entity) => entity.entityType === "track" && entity.id === trackId,
   );
   if (track?.entityType !== "track") {
-    return jsonError("Track not found", 404);
+    return fail(404, "Track not found");
   }
-  return Response.json({ ok: true, data: TrackDetailsSchema.parse(track) });
+  return ok(TrackDetailsSchema.parse(track));
 }

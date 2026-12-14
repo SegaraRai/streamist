@@ -266,21 +266,24 @@ export async function reconcileIngestIntegrity(
   };
 }
 
+/** A transform result's artifact; only a ready one has an object. */
+export interface CompletedArtifact {
+  outcome: "ready" | "failed" | "discarded";
+  artifactId: string;
+  objectKey?: string | undefined;
+  byteSize?: number | undefined;
+  sha256?: string | undefined;
+  durationMs?: number | undefined;
+  width?: number | undefined;
+  height?: number | undefined;
+  palette?: ImagePalette | undefined;
+  analysis?: AudioAnalysis | undefined;
+}
+
 export function materializeIngest(
   lib: LibraryDurableObject,
   command: TransformCommand,
-  artifacts: Array<{
-    outcome: "ready" | "failed" | "discarded";
-    artifactId: string;
-    objectKey?: string;
-    byteSize?: number;
-    sha256?: string;
-    durationMs?: number;
-    width?: number;
-    height?: number;
-    palette?: ImagePalette;
-    analysis?: AudioAnalysis;
-  }>,
+  artifacts: readonly CompletedArtifact[],
   sourceMetadata?: TransformResult["sourceMetadata"],
 ): void {
   if (!command.ingestPlan && !command.imageIngestPlan) {

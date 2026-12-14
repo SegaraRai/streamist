@@ -5,6 +5,7 @@ import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
+import { ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 
 export async function backup(lib: LibraryDurableObject): Promise<Response> {
@@ -46,7 +47,7 @@ export async function backup(lib: LibraryDurableObject): Promise<Response> {
   });
 }
 
-export function usage(lib: LibraryDurableObject): Response {
+export function usage(lib: LibraryDurableObject) {
   const entityCounts: Record<string, number> = {};
   for (const row of lib.sql.exec<{
     entity_type: string;
@@ -125,27 +126,24 @@ export function usage(lib: LibraryDurableObject): Response {
       Date.now(),
     ),
   ][0];
-  return Response.json({
-    ok: true,
-    data: {
-      revision: currentRevision(lib),
-      entities: entityCounts,
-      sourceBytes,
-      variantBytes,
-      pendingDeletionObjects,
-      deletionOutbox: {
-        pending: deletionRows?.pending ?? 0,
-        leased: deletionRows?.leased ?? 0,
-        retrying: deletionRows?.retrying ?? 0,
-        completed: deletionRows?.completed ?? 0,
-        protected: deletionRows?.protected ?? 0,
-      },
-      jobs,
+  return ok({
+    revision: currentRevision(lib),
+    entities: entityCounts,
+    sourceBytes,
+    variantBytes,
+    pendingDeletionObjects,
+    deletionOutbox: {
+      pending: deletionRows?.pending ?? 0,
+      leased: deletionRows?.leased ?? 0,
+      retrying: deletionRows?.retrying ?? 0,
+      completed: deletionRows?.completed ?? 0,
+      protected: deletionRows?.protected ?? 0,
     },
+    jobs,
   });
 }
 
-export async function repair(lib: LibraryDurableObject, apply: boolean): Promise<Response> {
+export async function repair(lib: LibraryDurableObject, apply: boolean) {
   const entities = activeEntities(lib);
   const ids = new Set(entities.map((entity) => `${entity.entityType}:${entity.id}`));
   const repairedEntities = new Map<string, Entity>();
@@ -298,18 +296,15 @@ export async function repair(lib: LibraryDurableObject, apply: boolean): Promise
     }
   }
   const integrity = await reconcileIngestIntegrity(lib, apply, entities);
-  return Response.json({
-    ok: true,
-    data: {
-      revision: currentRevision(lib),
-      danglingPlaylistEntries,
-      danglingImageOwners,
-      danglingTrackAlbumIds,
-      danglingTrackArtistIds,
-      orphanVariants,
-      applied: apply,
-      eventIds,
-      ...integrity,
-    },
+  return ok({
+    revision: currentRevision(lib),
+    danglingPlaylistEntries,
+    danglingImageOwners,
+    danglingTrackAlbumIds,
+    danglingTrackArtistIds,
+    orphanVariants,
+    applied: apply,
+    eventIds,
+    ...integrity,
   });
 }

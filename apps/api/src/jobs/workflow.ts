@@ -62,15 +62,15 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
       throw new Error("media transform remained unavailable for 24 hours");
     }
     const claim = await step.do("claim job item", async () => {
-      const response = await library.jobCommand(command.jobId, "claim", {
+      const response = await library.claimJobItem(command.jobId, {
         itemId: command.itemId,
         owner,
         leaseMillis: 21_600_000,
       });
       if (!response.ok) {
-        throw new Error(`claim failed with ${response.status}`);
+        throw new Error(`claim failed with ${response.status}: ${response.message}`);
       }
-      return response.json<{ claimed: boolean; fence: number }>();
+      return response.data;
     });
     if (!claim.claimed) {
       console.warn(
@@ -152,16 +152,14 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         artifacts,
       });
       await step.do("persist result", async () => {
-        const response = await library.jobCommand(command.jobId, "complete", {
+        const response = await library.completeJobItem(command.jobId, {
           itemId: command.itemId,
           owner,
           fence: claim.fence,
           result: completed,
         });
         if (!response.ok) {
-          throw new Error(
-            `persist result failed with ${response.status}: ${await response.text()}`,
-          );
+          throw new Error(`persist result failed with ${response.status}: ${response.message}`);
         }
       });
       console.info(
@@ -184,7 +182,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         }),
       );
       await step.do("persist failure", async () => {
-        await library.jobCommand(command.jobId, "fail", {
+        await library.failJobItem(command.jobId, {
           itemId: command.itemId,
           owner,
           fence: claim.fence,

@@ -9,7 +9,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
-import { createTrack, openLibrary } from "./library-fixtures.ts";
+import { createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -55,9 +55,7 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
         createdAt: new Date().toISOString(),
         command,
       });
-      const receipt = LibraryCommandReceiptSchema.parse(
-        (await response.json<{ data: unknown }>()).data,
-      );
+      const receipt = LibraryCommandReceiptSchema.parse(data(response));
       revision = receipt.revision;
       return receipt;
     }
@@ -75,7 +73,7 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
     }
     async function pull(profileId?: string) {
       const response = library.sync({ ...caller, profileId: profileId ?? null }, { after: "0" });
-      return unwrap(PullChangesResponseSchema.parse(await response.json())).entities;
+      return unwrap(PullChangesResponseSchema.parse(response)).entities;
     }
 
     const artistId = randomUUIDv7();
@@ -120,14 +118,14 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       name: "Kids",
       defaultVisibility: "visible",
     });
-    const profileId = (await created.json<{ data: { id: string } }>()).data.id;
+    const profileId = data(created).id;
     const ruled = library.changeProfile(profileId, {
       type: "replaceRules",
       body: {
         rules: [{ subjectType: "tag", subjectId: r18, effect: "exclude" }],
       },
     });
-    expect(ruled.status).toBe(200);
+    expect(ruled.ok).toBe(true);
     expect(db.prepare("SELECT subject_type FROM profile_visibility_rules").all()).toEqual([
       { subject_type: "tag" },
     ]);
