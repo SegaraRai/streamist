@@ -1,8 +1,14 @@
 //! Builds the vendored codec libraries: Git submodules pinned to release tags (see VENDOR.md).
 
+/// The `vendor/opus` release tag. libopus reads its version from `git describe`, which finds no
+/// tags in a shallow submodule, so it is passed in instead; keep it in step with VENDOR.md.
+const OPUS_VERSION: &str = "1.6.1";
+
 fn main() {
     println!("cargo:rerun-if-changed=vendor");
     let opus = cmake::Config::new("vendor/opus")
+        .define("CMAKE_DISABLE_FIND_PACKAGE_Git", "TRUE")
+        .define("OPUS_PACKAGE_VERSION", OPUS_VERSION)
         .define("OPUS_BUILD_SHARED_LIBRARY", "OFF")
         .define("OPUS_BUILD_TESTING", "OFF")
         .define("OPUS_BUILD_PROGRAMS", "OFF")

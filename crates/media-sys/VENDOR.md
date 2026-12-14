@@ -15,8 +15,8 @@ Each library under `vendor/` is a shallow Git submodule pinned to an upstream re
 
 To update one, check out the new release tag in its submodule
 (`git -C vendor/aom fetch --depth 1 origin tag v3.16.0 && git -C vendor/aom checkout v3.16.0`),
-update the table, and run `cargo test --workspace`. Keep them on current releases: they decode
-untrusted uploads.
+update the table (and `OPUS_VERSION` in `build.rs` for libopus), and run `cargo test --workspace`.
+Keep them on current releases: they decode untrusted uploads.
 
 libaom uses NASM for its SIMD paths when it is on `PATH` and falls back to portable C otherwise.
 libheif is built without plugin loading and with only the libde265 and libaom codecs.
