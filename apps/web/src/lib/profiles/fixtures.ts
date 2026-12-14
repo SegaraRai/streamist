@@ -1,4 +1,5 @@
 import {
+  LIMITS,
   PublicJobDetailSchema,
   type PublicJobDetail,
   type PublicLibraryEntity,
@@ -298,7 +299,9 @@ const baseFixtureLibrary: LibrarySnapshot = {
       kind: "artist",
       title: "Nacre",
       subtitle: "2 tracks",
-      accent: "#84ccaf",
+      accent: fixtureArtworks.anime.palette.accent,
+      artwork: fixtureArtworks.anime,
+      backgroundArtwork: fixtureArtworks.photo,
       trackIds: ["t1", "t3"],
     },
     {
@@ -692,51 +695,121 @@ export const fixtureProfileCounts = Object.fromEntries(
 
 export const fixtureLibrary = fixtureLibraryFor("standard");
 
-export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
-  return library.collections.flatMap((collection) => {
-    if (!collection.artwork) {
-      return [];
-    }
-    const palette = collection.artwork.palette ?? {
-      algorithm: "oklab-kmeans-v1" as const,
-      dominant: collection.accent,
-      accent: collection.accent,
-      swatches: [
+/**
+ * Images each fixture collection holds besides its artwork and header background: a booklet,
+ * artist photos, and in the large library one album filled to the image limit, which exercises
+ * lazy loading and the full state of the image manager.
+ */
+const fixtureGalleries: Record<string, { total: number; name: string }> = {
+  a1: { total: 13, name: "Booklet page" },
+  r1: { total: 5, name: "Photo" },
+  p1: { total: 3, name: "Cover idea" },
+  "large-album-001": { total: LIMITS.albumImages, name: "Scan" },
+};
+
+const galleryArtworks = Object.values(fixtureArtworks);
+
+function fixtureImage(
+  collection: Collection,
+  id: string,
+  name: string,
+  role: "artwork" | "heroBackground" | null,
+  artwork: ArtworkSource,
+  createdAt: string,
+): PublicLibraryEntity {
+  const palette = artwork.palette ?? {
+    algorithm: "oklab-kmeans-v1" as const,
+    dominant: collection.accent,
+    accent: collection.accent,
+    swatches: [
+      {
+        hex: collection.accent,
+        population: 1,
+        x: 0.5,
+        y: 0.5,
+        lightness: 0.5,
+        chroma: 0,
+        hue: 0,
+      },
+    ],
+  };
+  const width = artwork.width ?? 1_024;
+  const height = artwork.height ?? 1_024;
+  return {
+    entityType: "image",
+    id,
+    name,
+    owner: {
+      type: collection.kind,
+      id: collection.id,
+    },
+    role,
+    width,
+    height,
+    palette,
+    preview: {
+      src: artwork.src,
+      sources: [
         {
-          hex: collection.accent,
-          population: 1,
-          x: 0.5,
-          y: 0.5,
-          lightness: 0.5,
-          chroma: 0,
-          hue: 0,
+          src: artwork.src,
+          width,
         },
       ],
-    };
-    const width = collection.artwork.width ?? 1_024;
-    const height = collection.artwork.height ?? 1_024;
-    return [
-      {
-        entityType: "image",
-        id: `${collection.id}-fixture-artwork`,
-        name: `${collection.title} artwork`,
-        owner: { type: collection.kind, id: collection.id },
-        role: "artwork",
-        width,
-        height,
-        palette,
-        preview: {
-          src: collection.artwork.src,
-          sources: [{ src: collection.artwork.src, width }],
-          width,
-          height,
-          palette,
-        },
-        revision: 0,
-        createdAt: collection.createdAt ?? new Date(0).toISOString(),
-        updatedAt: collection.updatedAt ?? new Date(0).toISOString(),
-      },
-    ] as unknown as PublicLibraryEntity[];
+      width,
+      height,
+      palette,
+    },
+    revision: 0,
+    createdAt,
+    updatedAt: createdAt,
+  } as unknown as PublicLibraryEntity;
+}
+
+export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEntity[] {
+  return library.collections.flatMap((collection) => {
+    const createdAt = collection.createdAt ?? new Date(0).toISOString();
+    const at = (index: number) =>
+      new Date(Date.parse(createdAt) + (index + 1) * 60_000).toISOString();
+    const images: PublicLibraryEntity[] = [];
+    if (collection.artwork) {
+      images.push(
+        fixtureImage(
+          collection,
+          `${collection.id}-fixture-artwork`,
+          `${collection.title} artwork`,
+          "artwork",
+          collection.artwork,
+          createdAt,
+        ),
+      );
+    }
+    if (collection.backgroundArtwork && collection.kind === "artist") {
+      images.push(
+        fixtureImage(
+          collection,
+          `${collection.id}-fixture-background`,
+          `${collection.title} header`,
+          "heroBackground",
+          collection.backgroundArtwork,
+          at(0),
+        ),
+      );
+    }
+    const gallery = fixtureGalleries[collection.id];
+    const count = gallery ? gallery.total - images.length : 0;
+    for (let index = 0; index < count; index += 1) {
+      images.push(
+        fixtureImage(
+          collection,
+          `${collection.id}-fixture-image-${String(index + 1).padStart(3, "0")}`,
+          `${gallery.name} ${String(index + 1)}`,
+          null,
+          galleryArtworks[index % galleryArtworks.length],
+          at(index + 1),
+        ),
+      );
+    }
+    return images;
   });
 }
 

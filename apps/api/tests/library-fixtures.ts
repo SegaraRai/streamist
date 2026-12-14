@@ -32,8 +32,12 @@ export async function openLibrary() {
       ready = init();
       return ready;
     },
+    // Background work, such as scheduling object deletion, is not awaited by these tests.
+    waitUntil() {},
     storage: {
       deleteAlarm: async () => {},
+      getAlarm: async () => null,
+      setAlarm: async () => {},
       transactionSync<T>(fn: () => T): T {
         db.exec("BEGIN");
         try {

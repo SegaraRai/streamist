@@ -33,18 +33,34 @@
   let deleteDialog = $state<HTMLDialogElement>();
   let pendingDeleteId = $state<string | null>(null);
   let status = $state<UiMessage | null>(null);
+  let uploading = $state(false);
 
-  async function upload(file: File) {
-    status = msg`Preparing image…`;
+  /** Adds the chosen files one after another, as many as the item still has room for. */
+  async function upload(files: readonly File[]) {
+    const room = Math.max(0, imageLimit(owner.type) - images.length);
+    const accepted = files.slice(0, room);
+    uploading = true;
     try {
-      await app.library.uploadCollectionImage(owner, file, null, (progress) => {
-        status = uploadProgressMessage(progress);
-      });
+      for (const [index, file] of accepted.entries()) {
+        status =
+          accepted.length > 1
+            ? msg`Preparing image ${String(index + 1)} of ${String(accepted.length)}…`
+            : msg`Preparing image…`;
+        await app.library.uploadCollectionImage(owner, file, null, (progress) => {
+          status = uploadProgressMessage(progress);
+        });
+      }
       await getAppData().refresh();
-      status = msg`Image added`;
+      status =
+        accepted.length < files.length
+          ? msg`Added ${String(accepted.length)} images; the rest would go past the limit.`
+          : accepted.length > 1
+            ? msg`Added ${String(accepted.length)} images`
+            : msg`Image added`;
     } catch (error) {
       status = errorMessage(error, msg`Image upload failed`);
     } finally {
+      uploading = false;
       if (uploadInput) {
         uploadInput.value = "";
       }
@@ -106,7 +122,7 @@
     <button
       {...style("button-primary")}
       type="button"
-      disabled={!app.mediaTransformAvailable || full}
+      disabled={!app.mediaTransformAvailable || full || uploading}
       onclick={() => {
         uploadInput?.click();
       }}
@@ -124,10 +140,12 @@
       {...style("sr-only")}
       type="file"
       accept={imageFileAccept}
-      disabled={!app.mediaTransformAvailable || full}
+      multiple
+      disabled={!app.mediaTransformAvailable || full || uploading}
       onchange={(event) => {
-        if (event.currentTarget.files?.[0]) {
-          void upload(event.currentTarget.files[0]);
+        const files = [...(event.currentTarget.files ?? [])];
+        if (files.length > 0) {
+          void upload(files);
         }
       }}
     />
@@ -153,7 +171,7 @@
             srcset={image.preview.sources
               .map((source) => `${resolveMediaUrl(source.src, "image")} ${source.width}w`)
               .join(", ")}
-            sizes="128px"
+            sizes="(max-width: 640px) calc(100vw - 4rem), 8rem"
             loading="lazy"
             decoding="async"
             width={image.preview.width}

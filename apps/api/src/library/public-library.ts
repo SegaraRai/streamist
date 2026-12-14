@@ -73,8 +73,20 @@ export function publicLibraryEntities(
     candidates.push(variant);
     variantsByImage.set(variant.imageId, candidates);
   }
-  for (const candidates of variantsByImage.values()) {
-    candidates.sort((left, right) => left.width - right.width);
+  for (const [imageId, candidates] of variantsByImage) {
+    // Images ingested before duplicate sizes were dropped may hold several variants of one
+    // width; a source set lists each width once, preferring the artwork variant.
+    const byWidth = new Map<number, (typeof candidates)[number]>();
+    for (const variant of candidates) {
+      const kept = byWidth.get(variant.width);
+      if (!kept || (kept.purpose !== "artwork" && variant.purpose === "artwork")) {
+        byWidth.set(variant.width, variant);
+      }
+    }
+    variantsByImage.set(
+      imageId,
+      [...byWidth.values()].toSorted((left, right) => left.width - right.width),
+    );
   }
   const imagesByOwnerRole = new Map<string, Extract<Entity, { entityType: "image" }>>();
   for (const image of images.values()) {

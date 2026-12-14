@@ -1,6 +1,12 @@
+import { ImagePaletteSchema, LIMITS } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fixtureLibraryFor, fixtureProfileCounts, fixtureProfileIds } from "./fixtures";
+import {
+  fixtureImageEntities,
+  fixtureLibraryFor,
+  fixtureProfileCounts,
+  fixtureProfileIds,
+} from "./fixtures";
 
 describe("fixture library profiles", () => {
   it("provides standard, empty, and large deterministic profiles", () => {
@@ -77,5 +83,44 @@ describe("fixture library profiles", () => {
     }
     expect(first).not.toBe(second);
     expect(first.tracks).not.toBe(second.tracks);
+  });
+});
+
+describe("fixture images", () => {
+  it.each(fixtureProfileIds)("are well-formed images of %s", (profile) => {
+    const images = fixtureImageEntities(fixtureLibraryFor(profile));
+    const roles = new Set<string>();
+    for (const parsed of images) {
+      if (parsed.entityType !== "image") {
+        throw new Error("not an image");
+      }
+      // Fixture previews are static files, which the public schema does not accept as media.
+      expect(parsed.preview.src).toMatch(/^\/fixtures\//u);
+      expect(ImagePaletteSchema.parse(parsed.palette)).toEqual(parsed.palette);
+      if (parsed.role) {
+        const role = `${parsed.owner.type}:${parsed.owner.id}:${parsed.role}`;
+        expect(roles.has(role)).toBe(false);
+        roles.add(role);
+      }
+    }
+    expect(new Set(images.map(({ id }) => id)).size).toBe(images.length);
+  });
+
+  it("fill one large album to the image limit and give an artist a header", () => {
+    const large = fixtureImageEntities(fixtureLibraryFor("large"));
+    const owned = large.filter(
+      (image) => image.entityType === "image" && image.owner.id === "large-album-001",
+    );
+    expect(owned).toHaveLength(LIMITS.albumImages);
+
+    const standard = fixtureImageEntities(fixtureLibraryFor("standard"));
+    expect(
+      standard.some(
+        (image) =>
+          image.entityType === "image" &&
+          image.owner.id === "r1" &&
+          image.role === "heroBackground",
+      ),
+    ).toBe(true);
   });
 });

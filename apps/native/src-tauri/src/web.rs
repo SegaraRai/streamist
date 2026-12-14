@@ -278,7 +278,8 @@ mod tests {
     }
 
     /// Every page, error pages included, carries the CSP of the native build: scripts only from
-    /// the app itself and the hashes SvelteKit adds, and no framing or plugins.
+    /// the app itself and hashed inline code (with `'unsafe-hashes'` for Svelte's event replay
+    /// handler), and no framing or plugins.
     #[test]
     fn pages_carry_the_native_content_security_policy() {
         tauri::async_runtime::block_on(async {
@@ -313,7 +314,8 @@ mod tests {
                     script
                         .split_whitespace()
                         .skip(2)
-                        .all(|source| source.starts_with("'sha256-")),
+                        .all(|source| source == "'unsafe-hashes'"
+                            || source.starts_with("'sha256-")),
                     "{path}: {script}"
                 );
                 for required in [

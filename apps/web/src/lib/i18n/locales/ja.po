@@ -137,7 +137,7 @@ msgstr "{title} の操作"
 msgid "Add contributor"
 msgstr "参加者を追加"
 
-#: src/lib/library/ImageManager.svelte:115
+#: src/lib/library/ImageManager.svelte:131
 msgid "Add image"
 msgstr "画像を追加"
 
@@ -165,6 +165,16 @@ msgstr "プレイリストに追加"
 #: src/routes/(app)/upload/+page.svelte:679
 msgid "Add to your library"
 msgstr "ライブラリに追加"
+
+#. placeholder {0}: String(accepted.length)
+#: src/lib/library/ImageManager.svelte:58
+msgid "Added {0} images"
+msgstr "{0}枚の画像を追加しました"
+
+#. placeholder {0}: String(accepted.length)
+#: src/lib/library/ImageManager.svelte:56
+msgid "Added {0} images; the rest would go past the limit."
+msgstr "{0}枚の画像を追加しました。残りは上限を超えるため追加していません。"
 
 #: src/lib/library/CollectionActions.svelte:499
 msgid "Affected albums"
@@ -249,21 +259,13 @@ msgstr "アーティスト"
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
-#: src/lib/library/ImageManager.svelte:191
+#: src/lib/library/ImageManager.svelte:209
 msgid "Artwork"
 msgstr "アートワーク"
 
 #: src/lib/library/CollectionActions.svelte:208
 msgid "Artwork attached"
 msgstr "アートワークを設定しました"
-
-#: src/lib/library/library-state.svelte.ts:551
-msgid "Artwork processing failed"
-msgstr "アートワークの処理に失敗しました"
-
-#: src/lib/library/library-state.svelte.ts:562
-msgid "Artwork processing is still pending; retry attachment later"
-msgstr "アートワークを処理中です。しばらくしてから再試行してください"
 
 #: src/lib/library/CollectionActions.svelte:210
 msgid "Artwork upload failed"
@@ -308,7 +310,7 @@ msgstr "利用状況"
 msgid "Available versions ({0})"
 msgstr "利用可能なバージョン（{0}）"
 
-#: src/lib/library/ImageManager.svelte:97
+#: src/lib/library/ImageManager.svelte:113
 msgid "Back"
 msgstr "戻る"
 
@@ -548,7 +550,7 @@ msgstr "タグの名前を変更できませんでした"
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並び替えられませんでした"
 
-#: src/lib/library/ImageManager.svelte:59
+#: src/lib/library/ImageManager.svelte:75
 #: src/lib/library/TrackActions.svelte:192
 msgid "Could not save the file"
 msgstr "ファイルを保存できませんでした"
@@ -618,8 +620,8 @@ msgid "Default visibility"
 msgstr "既定の表示設定"
 
 #: src/lib/library/CollectionActions.svelte:324
-#: src/lib/library/ImageManager.svelte:233
-#: src/lib/library/ImageManager.svelte:259
+#: src/lib/library/ImageManager.svelte:251
+#: src/lib/library/ImageManager.svelte:277
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
 #: src/routes/(app)/playlists/[id]/+page.svelte:92
 #: src/routes/(app)/playlists/[id]/+page.svelte:146
@@ -652,7 +654,7 @@ msgstr "アーティストを削除しますか？"
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
-#: src/lib/library/ImageManager.svelte:257
+#: src/lib/library/ImageManager.svelte:275
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
@@ -784,7 +786,7 @@ msgid "Enable shuffle"
 msgstr "シャッフルを有効化"
 
 #: src/lib/library/CollectionActions.svelte:294
-#: src/lib/library/ImageManager.svelte:221
+#: src/lib/library/ImageManager.svelte:239
 #: src/lib/library/TrackActions.svelte:306
 msgid "Encoded"
 msgstr "変換済み"
@@ -839,7 +841,7 @@ msgstr "準備しています…"
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
-#: src/lib/library/ImageManager.svelte:193
+#: src/lib/library/ImageManager.svelte:211
 msgid "Header background"
 msgstr "ヘッダー背景"
 
@@ -866,16 +868,20 @@ msgstr "完了済みの古いアップロードを隠す"
 msgid "Home"
 msgstr "ホーム"
 
-#: src/lib/library/ImageManager.svelte:44
+#: src/lib/library/ImageManager.svelte:59
 msgid "Image added"
 msgstr "画像を追加しました"
 
-#: src/lib/library/ImageManager.svelte:46
+#: src/lib/library/library-state.svelte.ts:553
+msgid "Image processing failed"
+msgstr "画像の処理に失敗しました"
+
+#: src/lib/library/ImageManager.svelte:61
 msgid "Image upload failed"
 msgstr "画像のアップロードに失敗しました"
 
-#: src/lib/library/ImageManager.svelte:90
-#: src/lib/library/ImageManager.svelte:103
+#: src/lib/library/ImageManager.svelte:106
+#: src/lib/library/ImageManager.svelte:119
 msgid "Images"
 msgstr "画像"
 
@@ -1122,7 +1128,7 @@ msgstr "複数の端末で使えるパスキー"
 msgid "Mute"
 msgstr "ミュート"
 
-#: src/lib/library/ImageManager.svelte:165
+#: src/lib/library/ImageManager.svelte:183
 msgid "Name"
 msgstr "名前"
 
@@ -1158,7 +1164,7 @@ msgstr "再生中の端末がありません。"
 msgid "No files are available"
 msgstr "保存できるファイルがありません"
 
-#: src/lib/library/ImageManager.svelte:248
+#: src/lib/library/ImageManager.svelte:266
 msgid "No images yet"
 msgstr "画像はまだありません"
 
@@ -1174,7 +1180,7 @@ msgstr "アイテムはありません"
 msgid "No playback history yet."
 msgstr "再生履歴はまだありません。"
 
-#: src/lib/library/ImageManager.svelte:190
+#: src/lib/library/ImageManager.svelte:208
 msgid "No role"
 msgstr "役割なし"
 
@@ -1272,7 +1278,7 @@ msgid "or choose files · audio, artwork, CUE, LOG, and notes"
 msgstr "またはファイルを選択 · 音声、アートワーク、CUE、LOG、ノート"
 
 #: src/lib/library/CollectionActions.svelte:284
-#: src/lib/library/ImageManager.svelte:211
+#: src/lib/library/ImageManager.svelte:229
 #: src/lib/library/TrackActions.svelte:295
 msgid "Original"
 msgstr "オリジナル"
@@ -1475,7 +1481,13 @@ msgstr "このブラウザ、この端末だけに保存される設定です。
 msgid "Preparing artwork…"
 msgstr "アートワークを準備中…"
 
-#: src/lib/library/ImageManager.svelte:38
+#. placeholder {0}: String(index + 1)
+#. placeholder {1}: String(accepted.length)
+#: src/lib/library/ImageManager.svelte:47
+msgid "Preparing image {0} of {1}…"
+msgstr "画像を準備中（{0}/{1}）…"
+
+#: src/lib/library/ImageManager.svelte:48
 msgid "Preparing image…"
 msgstr "画像を準備しています…"
 
@@ -1500,10 +1512,6 @@ msgstr "メインナビゲーション"
 #: src/lib/ui/AuthLayout.svelte:40
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
-
-#: src/lib/library/library-state.svelte.ts:558
-msgid "Processed artwork was not attached"
-msgstr "処理済みアートワークを設定できませんでした"
 
 #: src/routes/(app)/upload/+page.svelte:976
 msgid "Processed files"
@@ -1743,7 +1751,7 @@ msgid "Revoke"
 msgstr "取り消す"
 
 #: src/lib/library/CreditEditor.svelte:80
-#: src/lib/library/ImageManager.svelte:180
+#: src/lib/library/ImageManager.svelte:198
 msgid "Role"
 msgstr "役割"
 
@@ -2017,6 +2025,10 @@ msgstr "アルバムやトラックから参照されていない場合のみ、
 msgid "The change was rejected."
 msgstr "変更が拒否されました。"
 
+#: src/lib/library/library-state.svelte.ts:565
+msgid "The image is still being processed. It appears once processing finishes."
+msgstr "画像はまだ処理中です。処理が終わると表示されます。"
+
 #: src/lib/i18n.ts:89
 #: src/lib/i18n.ts:121
 msgid "The library changed elsewhere. Refresh and try again."
@@ -2036,6 +2048,10 @@ msgstr "操作に失敗しました"
 #: src/lib/playback/player-state.svelte.ts:813
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
+
+#: src/lib/library/library-state.svelte.ts:560
+msgid "The processed image was not added"
+msgstr "処理した画像を追加できませんでした"
 
 #: src/routes/(public)/(web)/register/+page.svelte:42
 msgid "The registration link could not be checked"
@@ -2101,7 +2117,7 @@ msgstr "この認可リクエストはすでに処理されています。"
 msgid "This device"
 msgstr "この端末"
 
-#: src/lib/library/ImageManager.svelte:57
+#: src/lib/library/ImageManager.svelte:73
 #: src/lib/library/TrackActions.svelte:189
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
@@ -2111,12 +2127,12 @@ msgstr "このファイルは利用できません"
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "Streamist を安定して動かすための上限を超えています。"
 
-#: src/lib/library/ImageManager.svelte:258
+#: src/lib/library/ImageManager.svelte:276
 msgid "This image and its generated variants will be deleted."
 msgstr "この画像と生成済みの派生画像を削除します。"
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/ImageManager.svelte:119
+#: src/lib/library/ImageManager.svelte:135
 msgid "This item has as many images as it can hold ({0})."
 msgstr "この項目に追加できる画像の上限（{0}枚）に達しています。"
 

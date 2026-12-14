@@ -110,12 +110,28 @@ pub fn render(
             largest.resize(width, height)?.to_raster()
         }
     };
-    let mut outputs = Vec::with_capacity(variants.len());
+    let mut outputs: Vec<Rendered> = Vec::with_capacity(variants.len());
+    let mut done: Vec<(u32, u32, u8, usize)> = Vec::new();
     for &(width, quality) in variants {
         if cancel.load(Ordering::Relaxed) {
             return Err("rendering was cancelled".into());
         }
+        // A source narrower than several requested widths fits each at its own size; one
+        // encode serves them all.
+        let (target_width, target_height) = size(width);
+        if let Some(done) = done
+            .iter()
+            .find(|&&(w, h, q, _)| (w, h, q) == (target_width, target_height, quality))
+        {
+            outputs.push(Rendered {
+                width: target_width,
+                height: target_height,
+                data: outputs[done.3].data.clone(),
+            });
+            continue;
+        }
         let raster = raster(width)?;
+        done.push((raster.width, raster.height, quality, outputs.len()));
         outputs.push(Rendered {
             width: raster.width,
             height: raster.height,
@@ -128,4 +144,38 @@ pub fn render(
         outputs,
         thumbnail: raster(PALETTE_WIDTH)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_a_small_source_once_for_every_wider_width() {
+        let source = Raster {
+            width: 120,
+            height: 60,
+            alpha: false,
+            pixels: (0..120 * 60)
+                .flat_map(|i| [(i % 251) as u8, 64, 192])
+                .collect(),
+        };
+        let rendition = render(
+            source,
+            &[(80, 80), (480, 80), (1_280, 80), (4_200, 60)],
+            OutputFormat::Avif,
+            ResizeSpace::Linear,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        let sizes: Vec<_> = rendition
+            .outputs
+            .iter()
+            .map(|output| (output.width, output.height))
+            .collect();
+        assert_eq!(sizes, [(80, 40), (120, 60), (120, 60), (120, 60)]);
+        assert_eq!(rendition.outputs[1].data, rendition.outputs[2].data);
+        // Another quality is another encode.
+        assert_ne!(rendition.outputs[2].data, rendition.outputs[3].data);
+    }
 }

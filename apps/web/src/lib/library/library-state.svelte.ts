@@ -2,7 +2,7 @@ import { msg } from "@lingui/core/macro";
 import type { MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
 import { tagNameKey, uploadKind } from "@streamist/core";
 
-import { getJobs, queueLibraryCommand, uuidV7 } from "#lib/api.ts";
+import { getJob, queueLibraryCommand, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
@@ -543,22 +543,26 @@ export class LibraryState {
     });
     const job =
       result.job ?? (await commitUploadSource(client, result.sourceId, [result.sourceFileId]));
-    for (let attempt = 0; attempt < 30; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
-      const jobs = (await getJobs(client)).jobs;
-      const current = jobs.find(({ id }) => id === job.id);
-      if (current?.status === "failed") {
-        throw new LocalizedError(msg`Artwork processing failed`);
+    // Encoding the largest variant of a big image can take a while; the wait grows to 5 s
+    // between checks and gives up after about three minutes.
+    const deadline = Date.now() + 180_000;
+    for (let delay = 1_000; Date.now() < deadline; delay = Math.min(delay * 1.5, 5_000)) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      const { status } = await getJob(client, job.id);
+      if (status === "failed") {
+        throw new LocalizedError(msg`Image processing failed`);
       }
-      if (current?.status !== "succeeded") {
+      if (status !== "succeeded") {
         continue;
       }
       await this.#host.sync();
       if (!this.collectionImages(owner).some((image) => !existingImageIds.has(image.id))) {
-        throw new LocalizedError(msg`Processed artwork was not attached`);
+        throw new LocalizedError(msg`The processed image was not added`);
       }
       return;
     }
-    throw new LocalizedError(msg`Artwork processing is still pending; retry attachment later`);
+    throw new LocalizedError(
+      msg`The image is still being processed. It appears once processing finishes.`,
+    );
   }
 }

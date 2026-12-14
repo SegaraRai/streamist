@@ -421,7 +421,33 @@ export function materializeIngest(
         createdAt: now,
         updatedAt: now,
       });
-      for (const { planned, result } of imageArtifacts) {
+      // A source narrower than a planned width renders at its own width for each wider one; only
+      // the widest plan of each size is kept, and the copies are deleted.
+      const plannedWidth = ({ planned }: (typeof imageArtifacts)[number]) =>
+        planned.spec.kind === "image" ? planned.spec.width : 0;
+      const keptBySize = new Map<string, (typeof imageArtifacts)[number]>();
+      for (const artifact of imageArtifacts) {
+        const size = `${String(artifact.result.width)}x${String(artifact.result.height)}`;
+        const kept = keptBySize.get(size);
+        if (!kept || plannedWidth(artifact) > plannedWidth(kept)) {
+          keptBySize.set(size, artifact);
+        }
+      }
+      const kept = new Set(keptBySize.values());
+      const copies = imageArtifacts.filter((artifact) => !kept.has(artifact));
+      for (const { result } of copies) {
+        lib.sql.exec(
+          `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
+           VALUES (?, 'duplicate_variant', 0, ?)
+           ON CONFLICT(object_key) DO NOTHING`,
+          result.objectKey,
+          Date.now(),
+        );
+      }
+      if (copies.length > 0) {
+        wakeDeletionConsumer(lib);
+      }
+      for (const { planned, result } of imageArtifacts.filter((artifact) => kept.has(artifact))) {
         if (planned.spec.kind !== "image") {
           continue;
         }

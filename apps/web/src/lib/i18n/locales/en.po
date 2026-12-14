@@ -137,7 +137,7 @@ msgstr "Actions for {title}"
 msgid "Add contributor"
 msgstr "Add contributor"
 
-#: src/lib/library/ImageManager.svelte:115
+#: src/lib/library/ImageManager.svelte:131
 msgid "Add image"
 msgstr "Add image"
 
@@ -165,6 +165,16 @@ msgstr "Add to playlist"
 #: src/routes/(app)/upload/+page.svelte:679
 msgid "Add to your library"
 msgstr "Add to your library"
+
+#. placeholder {0}: String(accepted.length)
+#: src/lib/library/ImageManager.svelte:58
+msgid "Added {0} images"
+msgstr "Added {0} images"
+
+#. placeholder {0}: String(accepted.length)
+#: src/lib/library/ImageManager.svelte:56
+msgid "Added {0} images; the rest would go past the limit."
+msgstr "Added {0} images; the rest would go past the limit."
 
 #: src/lib/library/CollectionActions.svelte:499
 msgid "Affected albums"
@@ -249,21 +259,13 @@ msgstr "Artists"
 msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
-#: src/lib/library/ImageManager.svelte:191
+#: src/lib/library/ImageManager.svelte:209
 msgid "Artwork"
 msgstr "Artwork"
 
 #: src/lib/library/CollectionActions.svelte:208
 msgid "Artwork attached"
 msgstr "Artwork attached"
-
-#: src/lib/library/library-state.svelte.ts:551
-msgid "Artwork processing failed"
-msgstr "Artwork processing failed"
-
-#: src/lib/library/library-state.svelte.ts:562
-msgid "Artwork processing is still pending; retry attachment later"
-msgstr "Artwork processing is still pending; retry attachment later"
 
 #: src/lib/library/CollectionActions.svelte:210
 msgid "Artwork upload failed"
@@ -308,7 +310,7 @@ msgstr "Availability"
 msgid "Available versions ({0})"
 msgstr "Available versions ({0})"
 
-#: src/lib/library/ImageManager.svelte:97
+#: src/lib/library/ImageManager.svelte:113
 msgid "Back"
 msgstr "Back"
 
@@ -548,7 +550,7 @@ msgstr "Could not rename the tag"
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
-#: src/lib/library/ImageManager.svelte:59
+#: src/lib/library/ImageManager.svelte:75
 #: src/lib/library/TrackActions.svelte:192
 msgid "Could not save the file"
 msgstr "Could not save the file"
@@ -618,8 +620,8 @@ msgid "Default visibility"
 msgstr "Default visibility"
 
 #: src/lib/library/CollectionActions.svelte:324
-#: src/lib/library/ImageManager.svelte:233
-#: src/lib/library/ImageManager.svelte:259
+#: src/lib/library/ImageManager.svelte:251
+#: src/lib/library/ImageManager.svelte:277
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
 #: src/routes/(app)/playlists/[id]/+page.svelte:92
 #: src/routes/(app)/playlists/[id]/+page.svelte:146
@@ -652,7 +654,7 @@ msgstr "Delete artist?"
 msgid "Delete from library"
 msgstr "Delete from library"
 
-#: src/lib/library/ImageManager.svelte:257
+#: src/lib/library/ImageManager.svelte:275
 msgid "Delete image?"
 msgstr "Delete image?"
 
@@ -784,7 +786,7 @@ msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
 #: src/lib/library/CollectionActions.svelte:294
-#: src/lib/library/ImageManager.svelte:221
+#: src/lib/library/ImageManager.svelte:239
 #: src/lib/library/TrackActions.svelte:306
 msgid "Encoded"
 msgstr "Encoded"
@@ -839,7 +841,7 @@ msgstr "Getting everything ready…"
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
-#: src/lib/library/ImageManager.svelte:193
+#: src/lib/library/ImageManager.svelte:211
 msgid "Header background"
 msgstr "Header background"
 
@@ -866,16 +868,20 @@ msgstr "Hide older completed uploads"
 msgid "Home"
 msgstr "Home"
 
-#: src/lib/library/ImageManager.svelte:44
+#: src/lib/library/ImageManager.svelte:59
 msgid "Image added"
 msgstr "Image added"
 
-#: src/lib/library/ImageManager.svelte:46
+#: src/lib/library/library-state.svelte.ts:553
+msgid "Image processing failed"
+msgstr "Image processing failed"
+
+#: src/lib/library/ImageManager.svelte:61
 msgid "Image upload failed"
 msgstr "Image upload failed"
 
-#: src/lib/library/ImageManager.svelte:90
-#: src/lib/library/ImageManager.svelte:103
+#: src/lib/library/ImageManager.svelte:106
+#: src/lib/library/ImageManager.svelte:119
 msgid "Images"
 msgstr "Images"
 
@@ -1122,7 +1128,7 @@ msgstr "Multi-device passkey"
 msgid "Mute"
 msgstr "Mute"
 
-#: src/lib/library/ImageManager.svelte:165
+#: src/lib/library/ImageManager.svelte:183
 msgid "Name"
 msgstr "Name"
 
@@ -1158,7 +1164,7 @@ msgstr "No device is playing."
 msgid "No files are available"
 msgstr "No files are available"
 
-#: src/lib/library/ImageManager.svelte:248
+#: src/lib/library/ImageManager.svelte:266
 msgid "No images yet"
 msgstr "No images yet"
 
@@ -1174,7 +1180,7 @@ msgstr "No items to manage"
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
-#: src/lib/library/ImageManager.svelte:190
+#: src/lib/library/ImageManager.svelte:208
 msgid "No role"
 msgstr "No role"
 
@@ -1272,7 +1278,7 @@ msgid "or choose files · audio, artwork, CUE, LOG, and notes"
 msgstr "or choose files · audio, artwork, CUE, LOG, and notes"
 
 #: src/lib/library/CollectionActions.svelte:284
-#: src/lib/library/ImageManager.svelte:211
+#: src/lib/library/ImageManager.svelte:229
 #: src/lib/library/TrackActions.svelte:295
 msgid "Original"
 msgstr "Original"
@@ -1475,7 +1481,13 @@ msgstr "Preferences stored only in this browser on this device."
 msgid "Preparing artwork…"
 msgstr "Preparing artwork…"
 
-#: src/lib/library/ImageManager.svelte:38
+#. placeholder {0}: String(index + 1)
+#. placeholder {1}: String(accepted.length)
+#: src/lib/library/ImageManager.svelte:47
+msgid "Preparing image {0} of {1}…"
+msgstr "Preparing image {0} of {1}…"
+
+#: src/lib/library/ImageManager.svelte:48
 msgid "Preparing image…"
 msgstr "Preparing image…"
 
@@ -1500,10 +1512,6 @@ msgstr "Primary navigation"
 #: src/lib/ui/AuthLayout.svelte:40
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
-
-#: src/lib/library/library-state.svelte.ts:558
-msgid "Processed artwork was not attached"
-msgstr "Processed artwork was not attached"
 
 #: src/routes/(app)/upload/+page.svelte:976
 msgid "Processed files"
@@ -1743,7 +1751,7 @@ msgid "Revoke"
 msgstr "Revoke"
 
 #: src/lib/library/CreditEditor.svelte:80
-#: src/lib/library/ImageManager.svelte:180
+#: src/lib/library/ImageManager.svelte:198
 msgid "Role"
 msgstr "Role"
 
@@ -2017,6 +2025,10 @@ msgstr "The artist will be removed only when no albums or tracks reference it."
 msgid "The change was rejected."
 msgstr "The change was rejected."
 
+#: src/lib/library/library-state.svelte.ts:565
+msgid "The image is still being processed. It appears once processing finishes."
+msgstr "The image is still being processed. It appears once processing finishes."
+
 #: src/lib/i18n.ts:89
 #: src/lib/i18n.ts:121
 msgid "The library changed elsewhere. Refresh and try again."
@@ -2036,6 +2048,10 @@ msgstr "The operation failed"
 #: src/lib/playback/player-state.svelte.ts:813
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
+
+#: src/lib/library/library-state.svelte.ts:560
+msgid "The processed image was not added"
+msgstr "The processed image was not added"
 
 #: src/routes/(public)/(web)/register/+page.svelte:42
 msgid "The registration link could not be checked"
@@ -2101,7 +2117,7 @@ msgstr "This authorization request has already been completed."
 msgid "This device"
 msgstr "This device"
 
-#: src/lib/library/ImageManager.svelte:57
+#: src/lib/library/ImageManager.svelte:73
 #: src/lib/library/TrackActions.svelte:189
 msgid "This file is not available"
 msgstr "This file is not available"
@@ -2111,12 +2127,12 @@ msgstr "This file is not available"
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "This goes past a limit that keeps Streamist running smoothly."
 
-#: src/lib/library/ImageManager.svelte:258
+#: src/lib/library/ImageManager.svelte:276
 msgid "This image and its generated variants will be deleted."
 msgstr "This image and its generated variants will be deleted."
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/ImageManager.svelte:119
+#: src/lib/library/ImageManager.svelte:135
 msgid "This item has as many images as it can hold ({0})."
 msgstr "This item has as many images as it can hold ({0})."
 

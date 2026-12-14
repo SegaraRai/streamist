@@ -1,4 +1,12 @@
 /**
+ * Svelte's server rendering gives an `<img>` with spread attributes `onload` and `onerror`
+ * attributes with exactly this source, which keep a load or error that happens before hydration.
+ * `'unsafe-hashes'` admits an inline handler only when its source has one of the listed hashes.
+ */
+/** @type {NonNullable<NonNullable<NonNullable<import("@sveltejs/kit/vite").Config["csp"]>["directives"]>["script-src"]>} */
+const svelteEventReplay = ["unsafe-hashes", "sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I="];
+
+/**
  * @param {"web" | "native"} target
  * @returns {NonNullable<import("@sveltejs/kit/vite").Config["csp"]>["directives"]}
  */
@@ -19,7 +27,7 @@ export function streamistCspDirectives(target) {
       "manifest-src": ["self"],
       "media-src": ["self", "data:", "blob:"],
       "object-src": ["none"],
-      "script-src": ["self"],
+      "script-src": ["self", ...svelteEventReplay],
       "style-src": ["self", "unsafe-inline"],
       "worker-src": ["self"],
     };
@@ -40,6 +48,7 @@ export function streamistCspDirectives(target) {
     "object-src": ["none"],
     "script-src": [
       "self",
+      ...svelteEventReplay,
       "https://static.cloudflareinsights.com",
       "https://challenges.cloudflare.com",
     ],
