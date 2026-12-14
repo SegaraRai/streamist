@@ -85,7 +85,11 @@ fn build_heif() -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) 
         println!("cargo:warning=nasm not found; building libaom without SIMD (slow AVIF encoding)");
     }
     let mut aom = cmake::Config::new("vendor/aom");
-    aom.define("ENABLE_DOCS", "0")
+    // libaom takes its version from `git describe` when it can, and otherwise from its CHANGELOG;
+    // the two format it differently, and a shallow submodule has no tags. A Git path that does
+    // not exist makes every build read the CHANGELOG.
+    aom.define("GIT_EXECUTABLE", "git-disabled")
+        .define("ENABLE_DOCS", "0")
         .define("ENABLE_EXAMPLES", "0")
         .define("ENABLE_TESTS", "0")
         .define("ENABLE_TESTDATA", "0")

@@ -1,10 +1,37 @@
-use std::ffi::CStr;
+use std::ffi::{CStr, c_char};
+
 use streamist_media_sys::*;
+
+// Version functions the crate does not otherwise need; declared here so the test can check that
+// each library reports the release in VENDOR.md, even when built from a shallow submodule.
+unsafe extern "C" {
+    fn aom_codec_version_str() -> *const c_char;
+    fn de265_get_version() -> *const c_char;
+    fn soxr_version() -> *const c_char;
+}
+
+fn version(string: *const c_char) -> &'static str {
+    unsafe { CStr::from_ptr(string) }.to_str().unwrap()
+}
+
+#[test]
+fn reports_vendored_releases() {
+    assert_eq!(
+        version(unsafe { opus_get_version_string() }),
+        "libopus 1.6.1"
+    );
+    assert_eq!(version(unsafe { soxr_version() }), "libsoxr-0.1.3");
+    assert_eq!(
+        version(unsafe { WavpackGetLibraryVersionString() }),
+        "5.9.0"
+    );
+    assert_eq!(version(unsafe { aom_codec_version_str() }), "v3.15.3");
+    assert_eq!(version(unsafe { de265_get_version() }), "1.1.3");
+    assert_eq!(version(unsafe { heif::heif_get_version() }), "1.23.7");
+}
 
 #[test]
 fn links_pinned_libraries() {
-    let version = unsafe { CStr::from_ptr(opus_get_version_string()) };
-    assert_eq!(version.to_str().unwrap(), "libopus 1.6.1");
     let mut error = std::ptr::null();
     let io = unsafe { soxr_io_spec(SOXR_FLOAT32_I, SOXR_FLOAT32_I) };
     let quality = unsafe { soxr_quality_spec(SOXR_HQ, 0) };
@@ -24,16 +51,9 @@ fn links_pinned_libraries() {
 }
 
 #[test]
-fn links_wavpack() {
-    let version = unsafe { CStr::from_ptr(WavpackGetLibraryVersionString()) };
-    assert_eq!(version.to_str().unwrap(), "5.9.0");
-}
-
-#[test]
 fn links_heif_with_aom_and_de265() {
     use streamist_media_sys::heif::*;
-    let version = unsafe { CStr::from_ptr(heif_get_version()) };
-    assert_eq!(version.to_str().unwrap(), "1.23.7");
+
     unsafe { heif_init(std::ptr::null_mut()) };
     let ctx = unsafe { heif_context_alloc() };
     let mut encoder = std::ptr::null_mut();
