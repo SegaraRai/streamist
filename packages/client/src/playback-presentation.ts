@@ -1,3 +1,5 @@
+import type { CreditRole } from "@streamist/core";
+
 export type PlaybackPresentationMode = "compact" | "desktop-panel" | "expanded";
 
 export type PlaybackPresentationTransition =
@@ -18,23 +20,10 @@ export interface PlaybackArtwork {
   height?: number;
 }
 
-/** The credit roles of `@streamist/core`, which this package does not depend on. */
-export type CreditRoleView =
-  | "primary"
-  | "featured"
-  | "remixer"
-  | "composer"
-  | "lyricist"
-  | "arranger"
-  | "producer"
-  | "performer"
-  | "conductor"
-  | "other";
-
 export interface PlaybackCredit {
   artistId: string;
   artistName: string;
-  role: CreditRoleView;
+  role: CreditRole;
   roleLabel?: string | undefined;
 }
 

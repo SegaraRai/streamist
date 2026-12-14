@@ -293,6 +293,7 @@ export type Playlist = z.infer<typeof PlaylistSchema>;
 export type PlaylistEntry = z.infer<typeof PlaylistEntrySchema>;
 export type Image = z.infer<typeof ImageSchema>;
 export type ImagePalette = z.infer<typeof ImagePaletteSchema>;
+export type ReleaseDate = z.infer<typeof ReleaseDateSchema>;
 export type Source = z.infer<typeof SourceSchema>;
 export type SourceFile = z.infer<typeof SourceFileSchema>;
 export type AudioVariant = z.infer<typeof AudioVariantSchema>;

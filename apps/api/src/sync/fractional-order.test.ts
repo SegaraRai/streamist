@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { generateOrderPosition, generateOrderPositions, type OrderPosition } from "./index.ts";
+import {
+  generateOrderPosition,
+  generateOrderPositions,
+  type OrderPosition,
+} from "./fractional-order.ts";
 
 describe("fractional ordering", () => {
   const compare = (left: Uint8Array, right: Uint8Array): number => {

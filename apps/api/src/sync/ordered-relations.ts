@@ -1,10 +1,10 @@
+import { reorder, type ReorderRequest } from "@streamist/core";
+
 import {
   generateOrderPosition,
   generateOrderPositions,
-  reorder,
   type OrderPosition,
-  type ReorderRequest,
-} from "@streamist/core";
+} from "./fractional-order.ts";
 
 export const ORDERED_RELATIONS_MIGRATION_SQL = `
   CREATE TABLE ordered_relation_groups (

@@ -1,4 +1,17 @@
-import type { CreditRoleView } from "./playback-presentation";
+import type {
+  AudioVariant,
+  CreditRole,
+  ImagePalette,
+  ReleaseDate,
+  SourceFileKind,
+  Track as LibraryTrack,
+} from "@streamist/core";
+
+export * from "./playback";
+export * from "./playback-presentation";
+export * from "./api-transport";
+export * from "./media";
+export * from "./offline";
 
 export type EntityKind = "album" | "artist" | "playlist";
 
@@ -12,21 +25,6 @@ export interface ArtworkSource {
   palette: ImagePalette;
 }
 
-export interface ImagePalette {
-  algorithm: "oklab-kmeans-v1";
-  dominant: string;
-  accent: string;
-  swatches: Array<{
-    hex: string;
-    population: number;
-    x: number;
-    y: number;
-    lightness: number;
-    chroma: number;
-    hue: number;
-  }>;
-}
-
 export interface ArtistCreditView {
   creditedAs?: string | undefined;
   leadingJoin?: string | undefined;
@@ -34,7 +32,7 @@ export interface ArtistCreditView {
   aliases?: string[] | undefined;
   artistId: string;
   artistName: string;
-  role: CreditRoleView;
+  role: CreditRole;
 }
 
 export interface VariantView {
@@ -42,7 +40,7 @@ export interface VariantView {
   label: string;
   audioUrl: string;
   format: string;
-  purpose: string;
+  purpose: AudioVariant["purpose"];
   mediaType: string;
   byteSize: number;
   createdAt: string;
@@ -67,11 +65,7 @@ export interface Track {
   durationMs?: number;
   discNumber?: number;
   trackNumber?: number;
-  releaseDate?: {
-    value: string;
-    precision: "year" | "month" | "day";
-    displayText: string | null;
-  } | null;
+  releaseDate?: ReleaseDate | null;
   genre?: string | null;
   bpm?: number | null;
   comment?: string | null;
@@ -82,10 +76,10 @@ export interface Track {
   cueFlags?: string[];
   pregapFrames?: number | null;
   postgapFrames?: number | null;
-  cueGapPolicy?: "appendToPrevious";
+  cueGapPolicy?: LibraryTrack["cueGapPolicy"];
   sourceFile?: {
     filename: string;
-    kind: "audio" | "image" | "cueSheet" | "supplemental";
+    kind: SourceFileKind;
     mediaType: string;
     byteSize: number;
     downloadPath: string | null;
@@ -154,9 +148,3 @@ export interface Mutation {
   createdAt: string;
   attempts: number;
 }
-
-export * from "./playback";
-export * from "./playback-presentation";
-export * from "./api-transport";
-export * from "./media";
-export * from "./offline";

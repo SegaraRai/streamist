@@ -1,8 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 
-import { generateOrderPosition, type OrderPosition } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
+import { generateOrderPosition, type OrderPosition } from "./fractional-order.ts";
 import {
   ORDERED_RELATIONS_MIGRATION_SQL,
   evenlySpacedOrder,

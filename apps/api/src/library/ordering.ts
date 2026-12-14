@@ -1,10 +1,6 @@
-import {
-  EntitySchema,
-  generateOrderPosition,
-  type Entity,
-  type OfflineMutationEnvelope,
-} from "@streamist/core";
+import { EntitySchema, type Entity, type OfflineMutationEnvelope } from "@streamist/core";
 
+import { generateOrderPosition } from "../sync/fractional-order.ts";
 import {
   evenlySpacedOrder,
   toOrderPosition,

@@ -9,6 +9,7 @@
     "@simplewebauthn/server": "catalog:",
     "@streamist/core": "workspace:*",
     "aws4fetch": "catalog:",
+    "fraci": "catalog:",
     "hono": "catalog:",
     "ulid": "catalog:",
     "zod": "catalog:"

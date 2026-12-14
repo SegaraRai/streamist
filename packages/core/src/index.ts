@@ -5,7 +5,6 @@ export * from "./credits.ts";
 export * from "./cue-selection.ts";
 export * from "./cue.ts";
 export * from "./entities.ts";
-export * from "./fractional-order.ts";
 export * from "./jobs.ts";
 export * from "./library-query.ts";
 export * from "./management-plan.ts";

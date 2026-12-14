@@ -1216,7 +1216,7 @@ export class AppState {
         variants.find(
           ({ format, purpose, mediaType }) =>
             format.toLowerCase() === "opus" &&
-            (purpose === "download" || purpose === "original") &&
+            purpose === "download" &&
             mediaType.startsWith("audio/webm"),
         )?.audioUrl ?? track.audioUrl
       );
