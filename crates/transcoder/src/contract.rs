@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-pub use streamist_media::contract::{ImagePalette, ImagePaletteSwatch, SourceMetadata};
+pub use streamist_media::contract::{
+    AudioAnalysis, ImagePalette, ImagePaletteSwatch, SourceMetadata,
+};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -149,6 +151,9 @@ pub struct OutputResult {
     pub height: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub palette: Option<ImagePalette>,
+    /// Carried by the first audio output of each range; the others share its signal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub analysis: Option<AudioAnalysis>,
 }
 
 fn default_avif_quality() -> u8 {

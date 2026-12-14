@@ -271,6 +271,35 @@ async fn frame_ranges_add_directive_silence_to_every_bitrate() {
     assert_eq!(durations[0], durations[1]);
     assert!((2_990..=3_010).contains(&durations[2]), "{durations:?}");
     assert!((390..=410).contains(&durations[3]), "{durations:?}");
+
+    // Each range is analysed once, on its first output.
+    let analysed: Vec<bool> = result
+        .outputs
+        .iter()
+        .map(|output| output.analysis.is_some())
+        .collect();
+    assert_eq!(analysed, [true, false, true, true]);
+    let second = result.outputs[0].analysis.as_ref().unwrap();
+    let padded = result.outputs[2].analysis.as_ref().unwrap();
+    let tail = result.outputs[3].analysis.as_ref().unwrap();
+    // A 440 Hz tone at -6 dBFS on both channels measures about -6.7 LUFS: K-weighting gains
+    // the 0.691 dB that the BS.1770 offset takes away only near 1 kHz. Gating blocks that
+    // straddle the added silence pull the integrated value lower still.
+    let momentary = second.loudness.max_momentary_lufs.unwrap();
+    assert!((-7.0..=-6.4).contains(&momentary), "{momentary}");
+    let loudness = second.loudness.integrated_lufs.unwrap();
+    assert!((-8.5..=-6.4).contains(&loudness), "{loudness}");
+    assert!(second.signal.mono);
+    assert_eq!(
+        (second.signal.sample_rate, second.signal.channels),
+        (44_100, 2)
+    );
+    // The tone repeats exactly every second, so only ranges of other lengths hash apart.
+    assert_eq!(second.signal.pcm_sha256, padded.signal.pcm_sha256);
+    assert_ne!(second.signal.pcm_sha256, tail.signal.pcm_sha256);
+    // The padded range starts with one second of directive silence.
+    let start = padded.silence.audible_start_ms.unwrap();
+    assert!((990..=1_010).contains(&start), "{start}");
 }
 
 #[tokio::test]

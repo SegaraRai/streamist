@@ -47,8 +47,6 @@ const album = entity({
   description: "",
   primaryArtistId: artistA.id,
   credits: [{ artistId: artistA.id, role: "primary" }],
-  replayGainDb: null,
-  replayPeak: null,
   ...metadata,
 }) as Extract<Entity, { entityType: "album" }>;
 const sourceFileId = id("30");
@@ -87,8 +85,6 @@ const track = entity({
   genre: null,
   bpm: null,
   sensitive: false,
-  replayGainDb: null,
-  replayPeak: null,
   ...metadata,
 }) as Extract<Entity, { entityType: "track" }>;
 const playlist = entity({

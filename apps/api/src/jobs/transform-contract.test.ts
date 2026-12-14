@@ -29,7 +29,6 @@ const command = TransformCommandSchema.parse({
         format: "opus",
         bitrateKbps: 96,
         qualityTier: "mobile",
-        normalizeReplayGain: true,
         cueRange: {
           trackNumber: 1,
           startFrame: 75,
@@ -252,6 +251,69 @@ describe("container batch contract", () => {
     result.outputs[1]!.palette = palette;
     result.outputs[1]!.palette.swatches[0]!.population = 2;
     expect(() => mapContainerResult(command, result)).toThrow(/palette/u);
+  });
+
+  it("validates and maps an audio analysis", () => {
+    const analysis = {
+      algorithm: "streamist-audio-analysis/1",
+      loudness: {
+        integrated_lufs: -9.4,
+        true_peak_dbtp: 0.3,
+        loudness_range_lu: 5.1,
+        max_momentary_lufs: -6.2,
+        max_short_term_lufs: -7.8,
+        histogram: [
+          [600, 12],
+          [606, 40],
+        ] as Array<[number, number]>,
+      },
+      silence: { audible_start_ms: 20, audible_end_ms: 995, gaps: [] },
+      waveform: { points: 2, peak: "gP8=", rms: "QIA=" },
+      signal: {
+        mono: false,
+        sample_rate: 44_100,
+        channels: 2,
+        pcm_sha256: "c".repeat(64),
+        sample_peak_dbfs: -0.1,
+        clipped_samples: 0,
+        clip_events: 0,
+      },
+    };
+    const result: ContainerResult = {
+      job_id: `${command.jobId}:${command.itemId}`,
+      status: "completed",
+      outputs: [
+        {
+          name: command.artifacts[0]!.artifactId,
+          bytes: 10,
+          content_type: "audio/webm; codecs=opus",
+          sha256: digest,
+          duration_ms: 1_000,
+          analysis,
+        },
+      ],
+      discarded_outputs: [command.artifacts[1]!.artifactId],
+    };
+
+    expect(mapContainerResult(command, result)[0]).toMatchObject({
+      outcome: "ready",
+      analysis: {
+        loudness: {
+          integratedLufs: -9.4,
+          histogram: [
+            [600, 12],
+            [606, 40],
+          ],
+        },
+        silence: { audibleStartMs: 20, audibleEndMs: 995 },
+        signal: { sampleRate: 44_100, pcmSha256: "c".repeat(64) },
+      },
+    });
+    analysis.loudness.histogram = [
+      [606, 40],
+      [600, 12],
+    ];
+    expect(() => mapContainerResult(command, result)).toThrow(/audio analysis/u);
   });
 
   it("rejects missing and duplicate output identities", () => {

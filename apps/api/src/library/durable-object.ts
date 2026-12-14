@@ -8,6 +8,7 @@ import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
 import { jsonError } from "../utils.ts";
+import { serveTrackAnalysis } from "./analysis.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
   processDeletionOutbox,
@@ -25,7 +26,13 @@ import {
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaLinks } from "./media.ts";
 import { upgradePlaybackSocket } from "./playback-socket.ts";
-import { createProfile, handleProfileRequest, listProfiles } from "./profiles.ts";
+import {
+  createProfile,
+  handleProfileRequest,
+  listProfiles,
+  projectedLibrary,
+  requestedProfile,
+} from "./profiles.ts";
 import { servePublicMedia } from "./public-library.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { currentRevision, migrate } from "./store.ts";
@@ -115,6 +122,24 @@ export class LibraryDurableObject extends DurableObject<Env> {
     }
     if (request.method === "POST" && url.pathname === "/commands") {
       return executeLibraryCommand(this, request, url);
+    }
+    const analysis = /^\/tracks\/([^/]+)\/analysis$/u.exec(url.pathname);
+    if (request.method === "GET" && analysis?.[1]) {
+      const trackId = decodeURIComponent(analysis[1]);
+      const profile = requestedProfile(
+        this,
+        request,
+        request.headers.get("x-streamist-owner-name") ?? undefined,
+      );
+      if (
+        profile.kind === "managed" &&
+        !projectedLibrary(this, profile).some(
+          (entity) => entity.entityType === "track" && entity.id === trackId,
+        )
+      ) {
+        return jsonError("Track analysis not found", 404);
+      }
+      return serveTrackAnalysis(this, trackId);
     }
     if (request.method === "GET" && url.pathname === "/usage") {
       return usage(this);

@@ -148,6 +148,16 @@ impl Decoder {
         sample != 0 && self.source.seek(sample)
     }
 
+    /// Channels in the source layout.
+    pub fn source_channels(&self) -> usize {
+        self.matrix.len()
+    }
+
+    /// The samples behind the last chunk, interleaved in the source channel layout.
+    pub fn source_samples(&self) -> &[f32] {
+        &self.scratch
+    }
+
     /// Append the next decoded chunk as interleaved stereo and return the source sample it
     /// starts at, or `None` at the end of the stream.
     pub fn next_chunk(&mut self, out: &mut Vec<f32>) -> Result<Option<u64>, String> {

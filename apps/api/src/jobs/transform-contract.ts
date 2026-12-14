@@ -1,7 +1,9 @@
 import {
+  AudioAnalysisSchema,
   mediaTypeForFormat,
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
+  type AudioAnalysis,
   type ImagePalette,
   type TransformCommand,
   type TransformResult,
@@ -50,7 +52,7 @@ export interface ContainerBatchRequest {
 export interface ContainerResult {
   job_id: string;
   status: "completed";
-  outputs: Array<{
+  outputs: {
     name: string;
     bytes: number;
     content_type: string;
@@ -59,7 +61,8 @@ export interface ContainerResult {
     width?: number;
     height?: number;
     palette?: ImagePalette;
-  }>;
+    analysis?: ContainerAudioAnalysis;
+  }[];
   discarded_outputs?: string[];
   source_metadata?: {
     title?: string;
@@ -74,6 +77,81 @@ export interface ContainerResult {
     isrc?: string;
     songwriter?: string;
   };
+}
+
+type Level = number | null;
+
+/** The transcoder's analysis of one audio range, as `streamist-media` serialises it. */
+export interface ContainerAudioAnalysis {
+  algorithm: string;
+  loudness: {
+    integrated_lufs: Level;
+    true_peak_dbtp: Level;
+    loudness_range_lu: Level;
+    max_momentary_lufs: Level;
+    max_short_term_lufs: Level;
+    histogram: [number, number][];
+  };
+  silence: {
+    audible_start_ms: number | null;
+    audible_end_ms: number | null;
+    gaps: {
+      start_ms: number;
+      end_ms: number;
+    }[];
+  };
+  waveform: {
+    points: number;
+    peak: string;
+    rms: string;
+  };
+  signal: {
+    mono: boolean;
+    sample_rate: number;
+    channels: number;
+    pcm_sha256: string;
+    sample_peak_dbfs: Level;
+    clipped_samples: number;
+    clip_events: number;
+  };
+}
+
+/** Validate a transcoder analysis; serde omits no field, so a missing one is an error. */
+export function mapContainerAnalysis(raw: ContainerAudioAnalysis): AudioAnalysis {
+  const { loudness, silence, waveform, signal } = raw;
+  return AudioAnalysisSchema.parse({
+    algorithm: raw.algorithm,
+    loudness: {
+      integratedLufs: loudness?.integrated_lufs,
+      truePeakDbtp: loudness?.true_peak_dbtp,
+      loudnessRangeLu: loudness?.loudness_range_lu,
+      maxMomentaryLufs: loudness?.max_momentary_lufs,
+      maxShortTermLufs: loudness?.max_short_term_lufs,
+      histogram: loudness?.histogram,
+    },
+    silence: {
+      audibleStartMs: silence?.audible_start_ms,
+      audibleEndMs: silence?.audible_end_ms,
+      gaps: silence?.gaps?.map((gap) => ({
+        startMs: gap.start_ms,
+        endMs: gap.end_ms,
+      })),
+    },
+    waveform: {
+      points: waveform?.points,
+      peak: waveform?.peak,
+      rms: waveform?.rms,
+    },
+    signal: {
+      mono: signal?.mono,
+      sampleRate: signal?.sample_rate,
+      channels: signal?.channels,
+      pcmSha256: signal?.pcm_sha256,
+      samplePeakDbfs: signal?.sample_peak_dbfs,
+      clippedSamples: signal?.clipped_samples,
+      clipEvents: signal?.clip_events,
+    },
+  });
 }
 
 export function mapContainerSourceMetadata(
@@ -237,6 +315,17 @@ export function mapContainerResult(
     if (artifact.spec.kind === "image" && output.palette === undefined) {
       throw new Error(`Missing transcoder image palette for ${artifact.artifactId}`);
     }
+    if (artifact.spec.kind !== "audio" && output.analysis !== undefined) {
+      throw new Error(`Unexpected transcoder analysis for ${artifact.artifactId}`);
+    }
+    let analysis: AudioAnalysis | undefined;
+    if (output.analysis !== undefined) {
+      try {
+        analysis = mapContainerAnalysis(output.analysis);
+      } catch {
+        throw new Error(`Invalid transcoder audio analysis for ${artifact.artifactId}`);
+      }
+    }
     return {
       outcome: "ready",
       artifactId: artifact.artifactId,
@@ -249,6 +338,7 @@ export function mapContainerResult(
       ...(output.palette === undefined
         ? {}
         : { palette: ImagePaletteSchema.parse(output.palette) }),
+      ...(analysis === undefined ? {} : { analysis }),
     };
   });
 }

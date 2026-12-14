@@ -3,6 +3,7 @@ import {
   EntitySchema,
   TransformCommandSchema,
   mediaTypeForFormat,
+  type AudioAnalysis,
   type Entity,
   type ImagePalette,
   type TransformCommand,
@@ -11,6 +12,7 @@ import {
 
 import { resolveIngestCollectionIds } from "../uploads/ingest-plan.ts";
 import { uuidV7 } from "../utils.ts";
+import { storeTrackAnalysis } from "./analysis.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
@@ -277,6 +279,7 @@ export function materializeIngest(
     width?: number;
     height?: number;
     palette?: ImagePalette;
+    analysis?: AudioAnalysis;
   }>,
   sourceMetadata?: TransformResult["sourceMetadata"],
 ): void {
@@ -550,8 +553,6 @@ export function materializeIngest(
       userId: command.userId,
       sortTitle: null,
       description: "",
-      replayGainDb: null,
-      replayPeak: null,
       catalog: ingestPlan.album.catalog,
       songwriter: ingestPlan.album.songwriter,
       revision: 0,
@@ -601,8 +602,6 @@ export function materializeIngest(
       genre: track.genre,
       bpm: null,
       sensitive: false,
-      replayGainDb: null,
-      replayPeak: null,
       isrc: track.isrc,
       songwriter: track.songwriter,
       cueRange:
@@ -642,4 +641,13 @@ export function materializeIngest(
     }
   }
   materializeEntities(lib, command, entities, now);
+  // A range's analysis rides on one of its outputs; every output of a track shares a range.
+  for (const track of ingestPlan.tracks) {
+    const analysis = track.artifactIds
+      .map((artifactId) => ready.get(artifactId)?.analysis)
+      .find((candidate) => candidate !== undefined);
+    if (analysis) {
+      storeTrackAnalysis(lib, track.id, analysis);
+    }
+  }
 }

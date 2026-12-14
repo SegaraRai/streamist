@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AudioAnalysisSchema } from "./audio-analysis.ts";
 import {
   FrameCueRangeSchema,
   ImageOwnerSchema,
@@ -209,7 +210,6 @@ export const AudioTransformSpecSchema = z.object({
   format: z.literal("opus"),
   bitrateKbps: z.int().positive().max(512),
   qualityTier: z.enum(["mobile", "high"]),
-  normalizeReplayGain: z.boolean().default(true),
   cueRange: CueRangeSchema.nullable().default(null),
 });
 
@@ -230,14 +230,12 @@ export const DEFAULT_AUDIO_PRESETS = [
     format: "opus",
     bitrateKbps: 96,
     qualityTier: "mobile",
-    normalizeReplayGain: true,
   },
   {
     kind: "audio",
     format: "opus",
     bitrateKbps: 192,
     qualityTier: "high",
-    normalizeReplayGain: true,
   },
 ] as const satisfies readonly Omit<z.infer<typeof AudioTransformSpecSchema>, "cueRange">[];
 
@@ -350,6 +348,7 @@ export const TransformResultSchema = z.object({
         width: z.int().positive().optional(),
         height: z.int().positive().optional(),
         palette: ImagePaletteSchema.optional(),
+        analysis: AudioAnalysisSchema.optional(),
       }),
       z.object({
         outcome: z.literal("failed"),

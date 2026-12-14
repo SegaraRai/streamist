@@ -550,6 +550,19 @@ for (const [method, path, target] of [
   });
 }
 
+app.get("/api/library/tracks/:trackId/analysis", async (context) => {
+  const user = context.get("user");
+  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
+  const url = new URL(
+    `/tracks/${encodeURIComponent(context.req.param("trackId"))}/analysis`,
+    "https://library.internal",
+  );
+  url.searchParams.set("userId", user.id);
+  return library.fetch(url, {
+    headers: profileLibraryHeaders(context.req.raw, context.env.APP_ORIGIN, user.displayName),
+  });
+});
+
 app.get("/api/library/playback", async (context) => {
   const user = context.get("user");
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);

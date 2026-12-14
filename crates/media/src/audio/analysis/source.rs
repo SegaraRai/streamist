@@ -1,0 +1,105 @@
+//! Properties of the decoded source before downmixing and resampling.
+
+use sha2::{Digest, Sha256};
+
+/// A sample at or above this magnitude is at full scale (-0.0009 dBFS).
+const FULL_SCALE: f32 = 0.9999;
+/// Consecutive full-scale samples in one channel that count as a clip.
+const CLIP_RUN: u32 = 3;
+
+pub struct SourceAnalyzer {
+    channels: usize,
+    hash: Sha256,
+    peak: f32,
+    runs: Vec<u32>,
+    clipped_samples: u64,
+    clip_events: u64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourceAnalysis {
+    pub channels: u16,
+    pub pcm_sha256: String,
+    pub sample_peak_dbfs: Option<f64>,
+    pub clipped_samples: u64,
+    pub clip_events: u64,
+}
+
+impl SourceAnalyzer {
+    pub fn new(channels: usize) -> Self {
+        Self {
+            channels,
+            hash: Sha256::new(),
+            peak: 0.0,
+            runs: vec![0; channels],
+            clipped_samples: 0,
+            clip_events: 0,
+        }
+    }
+
+    /// Feed interleaved samples in the source channel layout.
+    pub fn push(&mut self, samples: &[f32]) {
+        for frame in samples.chunks_exact(self.channels) {
+            for (run, &sample) in self.runs.iter_mut().zip(frame) {
+                self.hash.update(sample.to_le_bytes());
+                let magnitude = sample.abs();
+                self.peak = self.peak.max(magnitude);
+                if magnitude >= FULL_SCALE {
+                    *run += 1;
+                    if *run == CLIP_RUN {
+                        self.clip_events += 1;
+                        self.clipped_samples += u64::from(CLIP_RUN);
+                    } else if *run > CLIP_RUN {
+                        self.clipped_samples += 1;
+                    }
+                } else {
+                    *run = 0;
+                }
+            }
+        }
+    }
+
+    pub fn finish(self) -> SourceAnalysis {
+        SourceAnalysis {
+            channels: self.channels as u16,
+            pcm_sha256: self
+                .hash
+                .finalize()
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect(),
+            sample_peak_dbfs: (self.peak > 0.0).then(|| 20.0 * f64::from(self.peak).log10()),
+            clipped_samples: self.clipped_samples,
+            clip_events: self.clip_events,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_runs_of_full_scale_samples_per_channel() {
+        let mut analyzer = SourceAnalyzer::new(2);
+        // Left: a run of four full-scale samples; right: two, which is not a clip.
+        analyzer.push(&[
+            0.5, 0.5, 1.0, -1.0, -1.0, -1.0, 1.0, 0.2, 1.0, 0.2, 0.3, 0.3,
+        ]);
+        let analysis = analyzer.finish();
+        assert_eq!(analysis.clip_events, 1);
+        assert_eq!(analysis.clipped_samples, 4);
+        assert_eq!(analysis.sample_peak_dbfs, Some(0.0));
+    }
+
+    #[test]
+    fn hash_depends_only_on_the_samples() {
+        let samples = [0.25f32, -0.25, 0.5, -0.5];
+        let mut whole = SourceAnalyzer::new(2);
+        whole.push(&samples);
+        let mut split = SourceAnalyzer::new(2);
+        split.push(&samples[..2]);
+        split.push(&samples[2..]);
+        assert_eq!(whole.finish().pcm_sha256, split.finish().pcm_sha256);
+    }
+}

@@ -9,6 +9,7 @@ import {
 
 import { hasCompleteSyncHistory } from "../sync/sync-history.ts";
 import { jsonError } from "../utils.ts";
+import { analysisChangesAfter } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
   audioVariantEntity,
@@ -164,6 +165,11 @@ export async function pullChanges(
           }
         }
       }
+    }
+  }
+  if (mode === "delta") {
+    for (const change of analysisChangesAfter(lib, rawAfter)) {
+      addPublic(change.entityType, change.entityId);
     }
   }
   const selected =

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AlbumAnalysisSummarySchema, TrackAnalysisSummarySchema } from "./audio-analysis.ts";
 import {
   AlbumSchema,
   ArtistSchema,
@@ -82,6 +83,7 @@ export const PublicAlbumSchema = AlbumSchema.omit({
   userId: true,
 }).extend({
   artwork: PublicArtworkSchema.nullable(),
+  analysis: AlbumAnalysisSummarySchema.nullable().default(null),
 });
 
 export const PublicPlaylistSchema = PlaylistSchema.omit({
@@ -113,6 +115,7 @@ export const PublicTrackSchema = TrackSchema.omit({
 }).extend({
   sourceFile: PublicSourceFileSchema.nullable(),
   variants: z.array(PublicAudioVariantSchema),
+  analysis: TrackAnalysisSummarySchema.nullable().default(null),
   ...publicRecord,
 });
 

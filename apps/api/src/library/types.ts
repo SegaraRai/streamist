@@ -117,7 +117,7 @@ export interface SnapshotLoadResult {
   source: "kv-raw" | "origin";
 }
 
-export const SNAPSHOT_CACHE_VERSION = 7;
+export const SNAPSHOT_CACHE_VERSION = 8;
 export const SNAPSHOT_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const KV_VALUE_SAFE_BYTES = 24_000_000;
 

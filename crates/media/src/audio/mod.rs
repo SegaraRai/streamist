@@ -1,6 +1,8 @@
 //! Audio: decode any supported source, downmix to stereo, resample to 48 kHz with libsoxr,
-//! encode Opus with libopus and mux WebM, for every requested range and bitrate.
+//! encode Opus with libopus and mux WebM, for every requested range and bitrate, and analyse
+//! each range once on the way.
 
+pub mod analysis;
 mod ape;
 mod decode;
 mod opus;
@@ -20,9 +22,11 @@ use std::{
     thread,
 };
 
+pub use analysis::Analysis;
 pub use decode::{Container, Decoder};
 pub use opus::SAMPLE_RATE;
 
+use analysis::{OutputAnalyzer, SourceAnalyzer};
 use opus::Encoder;
 use resample::Resampler;
 
@@ -86,14 +90,15 @@ pub struct Job {
     pub variants: Vec<Variant>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Encoded {
     /// Playable 48 kHz samples, excluding encoder delay and padding.
     pub samples: u64,
+    pub analysis: Analysis,
 }
 
 impl Encoded {
-    pub fn duration_ms(self) -> u64 {
+    pub fn duration_ms(&self) -> u64 {
         (self.samples * 1_000).div_ceil(u64::from(opus::SAMPLE_RATE))
     }
 }
@@ -136,9 +141,33 @@ impl Worker {
     }
 }
 
+/// The output analyzer on its own thread, fed the same chunks as the encoders.
+struct AnalysisWorker {
+    sender: mpsc::SyncSender<Arc<[f32]>>,
+    handle: thread::JoinHandle<OutputAnalyzer>,
+}
+
+impl AnalysisWorker {
+    fn spawn() -> Result<Self, String> {
+        let (sender, receiver) = mpsc::sync_channel::<Arc<[f32]>>(32);
+        let handle = thread::Builder::new()
+            .name("analysis".into())
+            .spawn(move || {
+                let mut analyzer = OutputAnalyzer::new();
+                for chunk in receiver {
+                    analyzer.push(&chunk);
+                }
+                analyzer
+            })
+            .map_err(|error| format!("cannot start analysis: {error}"))?;
+        Ok(Self { sender, handle })
+    }
+}
+
 struct Sink {
     resampler: Option<Resampler>,
     encoders: Vec<Worker>,
+    analyzer: AnalysisWorker,
     samples: u64,
     resampled: Vec<f32>,
 }
@@ -165,6 +194,7 @@ impl Sink {
             // A closed channel means the worker failed; its error surfaces on join.
             let _ = worker.sender.send(chunk.clone());
         }
+        let _ = self.analyzer.sender.send(chunk);
         Ok(())
     }
 
@@ -318,12 +348,14 @@ fn encode_job(
             .iter()
             .map(|variant| Worker::spawn(variant.bitrate_kbps))
             .collect::<Result<_, String>>()?,
+        analyzer: AnalysisWorker::spawn()?,
         samples: 0,
         resampled: Vec::new(),
     };
     sink.silence(range.prepend)?;
     decoder.seek(range.start);
     let end = range.end.unwrap_or(u64::MAX);
+    let mut source = SourceAnalyzer::new(decoder.source_channels());
     let mut chunk = Vec::new();
     let mut reached = 0u64;
     loop {
@@ -339,6 +371,11 @@ fn encode_job(
         let from = range.start.max(position);
         let to = end.min(chunk_end);
         if from < to {
+            let channels = decoder.source_channels();
+            source.push(
+                &decoder.source_samples()
+                    [(from - position) as usize * channels..(to - position) as usize * channels],
+            );
             sink.feed(&chunk[((from - position) * 2) as usize..((to - position) * 2) as usize])?;
         }
         if chunk_end >= end {
@@ -355,6 +392,12 @@ fn encode_job(
     }
     sink.silence(range.append)?;
     let samples = sink.samples;
+    drop(sink.analyzer.sender);
+    let analyzer = sink
+        .analyzer
+        .handle
+        .join()
+        .map_err(|_| "analysis thread panicked".to_owned())?;
     for (worker, variant) in sink.encoders.into_iter().zip(&job.variants) {
         drop(worker.sender);
         let (pre_skip, packets) = worker
@@ -368,5 +411,8 @@ fn encode_job(
             .and_then(|()| std::io::Write::flush(&mut writer))
             .map_err(|error| format!("cannot write output: {error}"))?;
     }
-    Ok(Encoded { samples })
+    Ok(Encoded {
+        samples,
+        analysis: analyzer.finish(rate, source.finish()),
+    })
 }

@@ -11,7 +11,7 @@ pub use local::convert_local;
 pub use validate::validate_job;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     hash::{DefaultHasher, Hash, Hasher},
     path::{Path, PathBuf},
     sync::{
@@ -263,8 +263,9 @@ impl Executor {
                 .encode_audio(&input, &plan.ranges, &plan.audio, &cancel.0)
                 .await?;
             source_tags = Some(tags);
+            let mut analysed = HashSet::new();
             for target in &plan.audio {
-                let uploaded = self
+                let mut uploaded = self
                     .upload_output(
                         &target.name,
                         &target.path,
@@ -274,6 +275,9 @@ impl Executor {
                     )
                     .await?;
                 remove(&target.path).await?;
+                if analysed.insert(target.range) {
+                    uploaded.analysis = Some(encoded[target.range].analysis.clone());
+                }
                 results.insert(target.position, uploaded);
             }
         } else if !plan.embedded_images.is_empty() {
@@ -470,6 +474,7 @@ impl Executor {
             width: None,
             height: None,
             palette: None,
+            analysis: None,
         })
     }
 }

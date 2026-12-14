@@ -2,6 +2,11 @@ import { PublicLibraryEntitySchema, type Entity, type PublicLibraryEntity } from
 
 import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
+import {
+  albumAnalysisSummaries,
+  refreshAlbumAnalyses,
+  trackAnalysisSummaries,
+} from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
@@ -37,6 +42,11 @@ export function publicLibraryEntities(
       .filter((entity) => entity.entityType === "sourceFile")
       .map((sourceFile) => [sourceFile.id, sourceFile]),
   );
+  // Album analysis is derived lazily. Every write that marks an album also bumps the
+  // revision, so a snapshot cached for a revision never holds a stale album.
+  refreshAlbumAnalyses(lib);
+  const trackAnalyses = trackAnalysisSummaries(lib);
+  const albumAnalyses = albumAnalysisSummaries(lib);
   const images = new Map<string, Extract<Entity, { entityType: "image" }>>(
     entities.filter((entity) => entity.entityType === "image").map((image) => [image.id, image]),
   );
@@ -100,6 +110,9 @@ export function publicLibraryEntities(
         PublicLibraryEntitySchema.parse({
           ...value,
           artwork: artwork({ type: entity.entityType, id: entity.id }),
+          ...(entity.entityType === "album"
+            ? { analysis: albumAnalyses.get(entity.id) ?? null }
+            : {}),
         }),
       ];
     }
@@ -120,6 +133,7 @@ export function publicLibraryEntities(
                 updatedAt: source.updatedAt,
               }
             : null,
+          analysis: trackAnalyses.get(entity.id) ?? null,
           variants: audioVariantIds.flatMap((id) => {
             const variant = variants.get(id);
             if (!variant) {

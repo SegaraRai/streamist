@@ -137,6 +137,7 @@ function allowsReadToken(request: Request, mcp: boolean) {
   const path = new URL(request.url).pathname;
   return (
     path === "/api/library/snapshot" ||
+    /^\/api\/library\/tracks\/[^/]+\/analysis$/u.test(path) ||
     path === "/api/manage/library/artist-merge-preview" ||
     /^\/api\/library\/jobs(?:\/[a-f0-9-]{36})?$/iu.test(path)
   );

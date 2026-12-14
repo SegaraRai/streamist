@@ -24,6 +24,12 @@ changes, not because an alternative became popular.
 - **Artwork palettes** are 12 OKLab clusters with pixel centroids, stored with a versioned
   algorithm name (`oklab-kmeans-v1`) so that changing the algorithm never makes results
   ambiguous. Every image has a palette; a fully transparent one gets a single neutral swatch.
+- **Loudness is measured, never applied to the audio.** The transcoder records BS.1770
+  measurements and players apply gain, so normalization on/off, track or album mode, and the
+  target level stay player settings that need no re-encode. The Opus header's output gain stays
+  zero because every decoder must apply it. Tracks keep their 0.1 LU histogram of gating blocks
+  so an album, whose membership is editable, is gated as one programme; averaging track
+  loudness would ignore the relative gate.
 - **Local transcoding never falls back to the cloud.** A source committed with
   `transcode: "local"` is claimed and encoded by the importing machine with the same binary and
   the same result checks. It exists so large imports can avoid Containers entirely.

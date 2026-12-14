@@ -655,6 +655,79 @@ export function migrate(lib: LibraryDurableObject): void {
       VALUES (9, unixepoch('subsec') * 1000);
     `);
   }
+  const version10 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 10",
+    ),
+  ][0];
+  if (!version10) {
+    // Audio analysis is measured, not edited, so it lives beside the track payload. Album
+    // values derive from their tracks; triggers mark an album whenever its membership or a
+    // member's analysis may have changed, and readers recompute the marked albums.
+    lib.sql.exec(`
+      CREATE TABLE track_analysis (
+        track_entity_type TEXT NOT NULL DEFAULT 'track' CHECK (track_entity_type = 'track'),
+        track_id TEXT PRIMARY KEY,
+        algorithm TEXT NOT NULL CHECK (length(algorithm) BETWEEN 1 AND 128),
+        integrated_lufs REAL,
+        true_peak_dbtp REAL,
+        loudness_range_lu REAL,
+        audible_start_ms INTEGER CHECK (audible_start_ms IS NULL OR audible_start_ms >= 0),
+        audible_end_ms INTEGER CHECK (audible_end_ms IS NULL OR audible_end_ms >= 0),
+        mono INTEGER NOT NULL CHECK (mono IN (0, 1)),
+        loudness_histogram TEXT NOT NULL,
+        analysis TEXT NOT NULL,
+        measured_at INTEGER NOT NULL,
+        FOREIGN KEY(track_entity_type, track_id)
+          REFERENCES entities(entity_type, entity_id) ON DELETE CASCADE
+      );
+      CREATE TABLE album_analysis (
+        album_id TEXT PRIMARY KEY,
+        integrated_lufs REAL,
+        true_peak_dbtp REAL,
+        track_count INTEGER NOT NULL CHECK (track_count >= 0),
+        updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE album_analysis_dirty (album_id TEXT PRIMARY KEY NOT NULL);
+      CREATE TABLE analysis_changes (
+        revision INTEGER NOT NULL,
+        entity_type TEXT NOT NULL CHECK (entity_type IN ('album', 'track')),
+        entity_id TEXT NOT NULL,
+        PRIMARY KEY(revision, entity_type, entity_id)
+      );
+      CREATE INDEX IF NOT EXISTS tracks_by_album
+        ON entities(json_extract(payload, '$.albumId'))
+        WHERE entity_type = 'track' AND deleted = 0;
+      CREATE TRIGGER album_analysis_track_inserted AFTER INSERT ON entities
+      WHEN NEW.entity_type = 'track'
+      BEGIN
+        INSERT OR IGNORE INTO album_analysis_dirty(album_id)
+        VALUES (json_extract(NEW.payload, '$.albumId'));
+      END;
+      CREATE TRIGGER album_analysis_track_updated AFTER UPDATE ON entities
+      WHEN NEW.entity_type = 'track'
+      BEGIN
+        INSERT OR IGNORE INTO album_analysis_dirty(album_id)
+        VALUES (json_extract(OLD.payload, '$.albumId'));
+        INSERT OR IGNORE INTO album_analysis_dirty(album_id)
+        VALUES (json_extract(NEW.payload, '$.albumId'));
+      END;
+      CREATE TRIGGER album_analysis_measured AFTER INSERT ON track_analysis
+      BEGIN
+        INSERT OR IGNORE INTO album_analysis_dirty(album_id)
+        SELECT json_extract(payload, '$.albumId') FROM entities
+         WHERE entity_type = 'track' AND entity_id = NEW.track_id;
+      END;
+      CREATE TRIGGER album_analysis_remeasured AFTER UPDATE ON track_analysis
+      BEGIN
+        INSERT OR IGNORE INTO album_analysis_dirty(album_id)
+        SELECT json_extract(payload, '$.albumId') FROM entities
+         WHERE entity_type = 'track' AND entity_id = NEW.track_id;
+      END;
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (10, unixepoch('subsec') * 1000);
+    `);
+  }
   lib.sql.exec(trackSourceIndex);
 }
 

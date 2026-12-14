@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 
+pub use crate::audio::analysis::{
+    Analysis as AudioAnalysis, Gap, Loudness, Signal, Silence, Waveform,
+};
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SourceMetadata {
     #[serde(skip_serializing_if = "Option::is_none")]
