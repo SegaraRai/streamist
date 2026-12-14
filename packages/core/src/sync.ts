@@ -14,7 +14,7 @@ const ReorderMutationOperationSchema = z
     type: z.literal("reorder"),
     entityType: z.literal("playlist"),
     entityId: z.uuidv7(),
-    field: z.literal("trackIds"),
+    field: z.literal("entries"),
     itemId: z.uuidv7(),
     beforeId: z.uuidv7().optional(),
     afterId: z.uuidv7().optional(),
@@ -26,7 +26,7 @@ const ReorderMutationOperationSchema = z
         message: "Specify either beforeId or afterId, not both",
       });
     }
-    if (operation.field === "trackIds" && operation.entityType !== "playlist") {
+    if (operation.field === "entries" && operation.entityType !== "playlist") {
       context.addIssue({
         code: "custom",
         path: ["field"],

@@ -1,5 +1,4 @@
 import { randomUUIDv7 } from "node:crypto";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import {
   LibraryCommandReceiptSchema,
@@ -9,9 +8,7 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { Env } from "../src/env.ts";
-import { LibraryDurableObject } from "../src/library/durable-object.ts";
-import { createTrack } from "./library-fixtures.ts";
+import { createTrack, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -21,42 +18,6 @@ vi.mock("cloudflare:workers", () => ({
     }
   },
 }));
-
-async function openLibrary() {
-  const db = new DatabaseSync(":memory:");
-  let ready: Promise<void> | undefined;
-  const state = {
-    blockConcurrencyWhile(init: () => Promise<void>) {
-      ready = init();
-      return ready;
-    },
-    storage: {
-      deleteAlarm: async () => {},
-      transactionSync(fn: () => void) {
-        db.exec("BEGIN");
-        try {
-          fn();
-          db.exec("COMMIT");
-        } catch (error) {
-          db.exec("ROLLBACK");
-          throw error;
-        }
-      },
-      sql: {
-        exec(sql: string, ...args: SQLInputValue[]) {
-          if (!args.length && !/^\s*(SELECT|WITH|PRAGMA)/iu.test(sql)) {
-            db.exec(sql);
-            return [];
-          }
-          return db.prepare(sql).all(...args);
-        },
-      },
-    },
-  } as unknown as DurableObjectState;
-  const library = new LibraryDurableObject(state, {} as Env);
-  await ready;
-  return { db, library };
-}
 
 function unwrap<T>(result: { ok: true; data: T } | { ok: false; error: { message: string } }): T {
   if (!result.ok) {
@@ -106,7 +67,7 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
         track: {
           id: trackId,
           albumId,
-          primaryArtistId: artistId,
+          artistId,
           tagIds,
         },
       });

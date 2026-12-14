@@ -10,35 +10,39 @@ import {
 
 describe("structured credit editing", () => {
   it("creates editable rows without exposing a delimiter syntax", () => {
-    expect(creditDrafts([{ artistId: "artist-a", role: "Composer" }])).toEqual([
-      { key: "credit-0", artistId: "artist-a", role: "Composer" },
+    expect(creditDrafts([{ artistId: "artist-a", role: "composer", roleLabel: "Music" }])).toEqual([
+      { key: "credit-0", artistId: "artist-a", role: "composer", roleLabel: "Music" },
     ]);
   });
 
-  it("normalizes structured rows to the existing command payload", () => {
-    expect(creditPayload([{ key: "row-a", artistId: " artist-a ", role: " Producer " }])).toEqual([
-      { artistId: "artist-a", role: "Producer" },
-    ]);
+  it("trims rows into the command payload and drops empty labels", () => {
+    expect(
+      creditPayload([
+        { key: "row-a", artistId: " artist-a ", role: "producer", roleLabel: " ", creditedAs: "" },
+      ]),
+    ).toEqual([{ artistId: "artist-a", role: "producer" }]);
   });
 
-  it("rejects incomplete contributor rows", () => {
-    expect(creditsAreValid([{ key: "row-a", artistId: "artist-a", role: "" }])).toBe(false);
-    expect(creditsAreValid([{ key: "row-a", artistId: "", role: "Composer" }])).toBe(false);
+  it("requires an artist on every row and one primary artist", () => {
+    expect(creditsAreValid([{ key: "row-a", artistId: "", role: "primary" }])).toBe(false);
+    expect(creditsAreValid([{ key: "row-a", artistId: "artist-a", role: "composer" }])).toBe(false);
+    expect(creditsAreValid([{ key: "row-a", artistId: "artist-a", role: "primary" }])).toBe(true);
   });
 });
 
-it("preserves credited names and join phrases and searches non-performing roles", () => {
+it("joins performers with the join before each credit and searches other roles", () => {
   const credits = [
-    { artistId: "a", artistName: "Alice", creditedAs: "A", role: "primary", joinPhrase: " × " },
-    { artistId: "b", artistName: "Bob", role: "featured" },
-    { artistId: "c", artistName: "Composer", aliases: ["C"], role: "composer" },
+    { artistId: "a", artistName: "Alice", creditedAs: "A", role: "primary" as const },
+    { artistId: "b", artistName: "Bob", role: "primary" as const, leadingJoin: " × " },
+    { artistId: "c", artistName: "Carol", role: "featured" as const },
+    { artistId: "d", artistName: "Composer", aliases: ["D"], role: "composer" as const },
   ];
-  expect(displayCredits(credits, "fallback")).toBe("A × Bob");
-  expect(creditPayload(creditDrafts(credits))[0]).toEqual({
-    artistId: "a",
+  expect(displayCredits(credits, "fallback")).toBe("A × Bob feat. Carol");
+  expect(displayCredits([credits[3]], "fallback")).toBe("fallback");
+  expect(creditPayload(creditDrafts(credits))[1]).toEqual({
+    artistId: "b",
     role: "primary",
-    creditedAs: "A",
-    joinPhrase: " × ",
+    leadingJoin: " × ",
   });
-  expect(creditSearchText(credits)).toContain("Composer  C");
+  expect(creditSearchText(credits)).toContain("Composer  D");
 });

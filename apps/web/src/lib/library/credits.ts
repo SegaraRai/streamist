@@ -1,53 +1,67 @@
+import type { MessageDescriptor } from "@lingui/core";
+import { msg } from "@lingui/core/macro";
+import { formatArtistCredits, type CreditRole } from "@streamist/core";
+
+export const creditRoleNames: Record<CreditRole, MessageDescriptor> = {
+  primary: msg`Primary artist`,
+  featured: msg`Featured artist`,
+  remixer: msg`Remixer`,
+  composer: msg`Composer`,
+  lyricist: msg`Lyricist`,
+  arranger: msg`Arranger`,
+  producer: msg`Producer`,
+  performer: msg`Performer`,
+  conductor: msg`Conductor`,
+  other: msg`Other`,
+};
+
 export interface CreditDraft extends CreditPayload {
   key: string;
 }
 
 export interface CreditPayload {
-  creditedAs?: string | undefined;
-  joinPhrase?: string | undefined;
   artistId: string;
-  role: string;
+  role: CreditRole;
+  roleLabel?: string | undefined;
+  creditedAs?: string | undefined;
+  leadingJoin?: string | undefined;
 }
 
 export function creditDrafts(credits: readonly CreditPayload[]): CreditDraft[] {
   return credits.map((credit, index) => ({
     key: `credit-${index}`,
-    ...(credit.creditedAs && { creditedAs: credit.creditedAs }),
-    ...(credit.joinPhrase !== undefined && { joinPhrase: credit.joinPhrase }),
     artistId: credit.artistId,
     role: credit.role,
+    ...(credit.roleLabel && { roleLabel: credit.roleLabel }),
+    ...(credit.creditedAs && { creditedAs: credit.creditedAs }),
+    ...(credit.leadingJoin !== undefined && { leadingJoin: credit.leadingJoin }),
   }));
 }
 
 export function creditPayload(drafts: readonly CreditDraft[]): CreditPayload[] {
-  return drafts.map(({ artistId, role, creditedAs, joinPhrase }) => ({
-    ...(creditedAs && { creditedAs }),
-    ...(joinPhrase !== undefined && { joinPhrase }),
+  return drafts.map(({ artistId, role, roleLabel, creditedAs, leadingJoin }) => ({
     artistId: artistId.trim(),
-    role: role.trim(),
+    role,
+    ...(roleLabel?.trim() && { roleLabel: roleLabel.trim() }),
+    ...(creditedAs?.trim() && { creditedAs: creditedAs.trim() }),
+    ...(leadingJoin && { leadingJoin }),
   }));
 }
 
 export function creditsAreValid(drafts: readonly CreditDraft[]): boolean {
-  return drafts.every(({ artistId, role }) => Boolean(artistId.trim() && role.trim()));
+  return (
+    drafts.every(({ artistId }) => Boolean(artistId.trim())) &&
+    drafts.some(({ role }) => role === "primary")
+  );
 }
 
 export function displayCredits(
   credits: readonly (CreditPayload & { artistName: string })[],
   fallback: string,
 ) {
-  const performers = credits.filter((c) => ["primary", "featured", "guest"].includes(c.role));
-  if (!performers.length) {
-    return fallback;
-  }
-  return performers
-    .map(
-      (credit, i) =>
-        (credit.creditedAs ?? credit.artistName) +
-        (i === performers.length - 1 ? "" : (credit.joinPhrase ?? ", ")),
-    )
-    .join("");
+  return formatArtistCredits(credits) || fallback;
 }
+
 export function creditSearchText(
   credits?: readonly (CreditPayload & { artistName: string; aliases?: string[] | undefined })[],
 ) {

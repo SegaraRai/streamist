@@ -1,6 +1,7 @@
 import { resolveMediaUrl } from "@streamist/client/media";
 import {
   isStreamingMediaType,
+  primaryArtistId,
   type PublicLibraryEntity,
   type PublicLibraryTrack,
 } from "@streamist/core";
@@ -60,11 +61,8 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: track.id,
       title: track.title,
       sortTitle: track.sortTitle,
-      artist: displayCredits(
-        credits(track.credits),
-        artistMap.get(track.primaryArtistId)?.name ?? "Unknown artist",
-      ),
-      primaryArtistId: track.primaryArtistId,
+      artist: displayCredits(credits(track.credits), "Unknown artist"),
+      primaryArtistId: primaryArtistId(track.credits) ?? undefined,
       credits: credits(track.credits),
       album: album?.title ?? "Unknown album",
       albumId: track.albumId,
@@ -109,7 +107,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
   const trackIdsByArtist = new Map<string, string[]>();
   for (const track of coreTracks) {
     trackIdsByAlbum.set(track.albumId, [...(trackIdsByAlbum.get(track.albumId) ?? []), track.id]);
-    for (const id of new Set([track.primaryArtistId, ...track.credits.map((c) => c.artistId)])) {
+    for (const id of new Set(track.credits.map((c) => c.artistId))) {
       const ids = trackIdsByArtist.get(id) ?? [];
       ids.push(track.id);
       trackIdsByArtist.set(id, ids);
@@ -120,13 +118,10 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: album.id,
       kind: "album" as const,
       title: album.title,
-      subtitle: displayCredits(
-        credits(album.credits),
-        artistMap.get(album.primaryArtistId)?.name ?? "Unknown artist",
-      ),
+      subtitle: displayCredits(credits(album.credits), "Unknown artist"),
       description: album.description,
       sortTitle: album.sortTitle,
-      primaryArtistId: album.primaryArtistId,
+      primaryArtistId: primaryArtistId(album.credits) ?? undefined,
       credits: credits(album.credits),
       accent: album.artwork?.palette?.accent ?? accent(album.id),
       artwork: publicArtwork(album.artwork),
@@ -154,13 +149,14 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: playlist.id,
       kind: "playlist" as const,
       title: playlist.title,
-      subtitle: `${playlist.trackIds.length} tracks`,
+      subtitle: `${playlist.entries.length} tracks`,
       description: playlist.description,
       accent: playlist.artwork?.palette?.accent ?? accent(playlist.id),
       artwork: publicArtwork(playlist.artwork),
       createdAt: playlist.createdAt,
       updatedAt: playlist.updatedAt,
-      trackIds: playlist.trackIds,
+      trackIds: playlist.entries.map(({ trackId }) => trackId),
+      entries: playlist.entries.map(({ id, trackId }) => ({ id, trackId })),
     })),
   ];
   return { tracks, collections, tags, jobs: [], updatedAt: new Date().toISOString() };

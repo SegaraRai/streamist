@@ -46,6 +46,7 @@
     track,
     context,
     playlistId,
+    playlistEntryId,
     playlistIndex,
     playlistLength,
     triggerStyle,
@@ -53,12 +54,14 @@
     track: Track;
     context?: string;
     playlistId?: string;
+    /** The entry this row shows; playlist actions apply to it, not to every copy of the track. */
+    playlistEntryId?: string;
     playlistIndex?: number;
     playlistLength?: number;
     triggerStyle?: StyleProps;
   } = $props();
 
-  const instanceId = $derived(context ? `${context}-${track.id}` : track.id);
+  const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
   let detail = $state<HTMLDialogElement>();
   let playlistDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
@@ -108,7 +111,9 @@
     error = null;
     try {
       if (!creditsAreValid(credits)) {
-        throw new LocalizedError(msg`Choose an artist and enter a role for every contributor`);
+        throw new LocalizedError(
+          msg`Choose an artist for every contributor and credit a primary artist`,
+        );
       }
       await app.updateTrack(track.id, {
         title: title.trim(),
@@ -196,13 +201,13 @@
   }
 
   async function moveInPlaylist(direction: -1 | 1) {
-    if (!playlistId) {
+    if (!playlistId || !playlistEntryId) {
       return;
     }
     busy = true;
     error = null;
     try {
-      await app.movePlaylistTrack(playlistId, track.id, direction);
+      await app.movePlaylistEntry(playlistId, playlistEntryId, direction);
     } catch (cause) {
       error = errorMessage(cause, msg`Could not reorder the playlist`);
     } finally {
@@ -249,7 +254,6 @@
   >
     {#if downloaded}
       <span {...style("icon-lucide--trash-2")}></span>
-
       {$t`Remove download`}
     {:else}
       <span {...style("icon-lucide--download")}></span>
@@ -310,7 +314,7 @@
       </button>
     {/if}
   </ActionSubmenu>
-  {#if playlistId}
+  {#if playlistId && playlistEntryId}
     <button
       {...style("action-menu-item")}
       type="button"
@@ -340,7 +344,7 @@
       {...style("action-menu-item")}
       type="button"
       onclick={() => {
-        void app.removeTrackFromPlaylist(playlistId, track.id);
+        void app.removePlaylistEntry(playlistId, playlistEntryId);
       }}
     >
       <span {...style("icon-lucide--trash-2")}></span>

@@ -1,13 +1,13 @@
 export type PlaylistDropEdge = "before" | "after";
 
-export type PlaylistTrackPosition = { beforeId: string } | { afterId: string };
+export type PlaylistEntryPosition = { beforeId: string } | { afterId: string };
 
 export function playlistDropPosition(
-  trackId: string,
+  entryId: string,
   targetId: string,
   edge: PlaylistDropEdge,
-): PlaylistTrackPosition | null {
-  if (trackId === targetId) {
+): PlaylistEntryPosition | null {
+  if (entryId === targetId) {
     return null;
   }
   return edge === "before" ? { beforeId: targetId } : { afterId: targetId };

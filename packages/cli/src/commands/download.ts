@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { Option, type Command } from "@commander-js/extra-typings";
 import {
   planMediaDownloads,
+  primaryArtistId,
   type MediaDownloadItem,
   type MediaLink,
   type MediaQuality,
@@ -54,7 +55,8 @@ export function targetPath(
   if (album?.entityType !== "album") {
     return filename;
   }
-  const artist = entities.get(album.primaryArtistId);
+  const artistId = primaryArtistId(album.credits);
+  const artist = artistId ? entities.get(artistId) : undefined;
   const artistName = artist?.entityType === "artist" ? artist.name : "Unknown Artist";
   return join(safeName(artistName), safeName(album.title), filename);
 }

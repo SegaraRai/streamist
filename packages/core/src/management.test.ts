@@ -6,7 +6,6 @@ import {
   LibraryCommandSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
-  TrackIdSchema,
   UserIdSchema,
   libraryCommandReadScope,
   planLibraryCommand,
@@ -45,7 +44,6 @@ const album = entity({
   title: "Album",
   sortTitle: null,
   description: "",
-  primaryArtistId: artistA.id,
   credits: [{ artistId: artistA.id, role: "primary" }],
   ...metadata,
 }) as Extract<Entity, { entityType: "album" }>;
@@ -69,10 +67,9 @@ const track = entity({
   title: "Track",
   sortTitle: null,
   albumId: album.id,
-  primaryArtistId: artistA.id,
   credits: [
     { artistId: artistA.id, role: "primary" },
-    { artistId: artistB.id, role: "guest" },
+    { artistId: artistB.id, role: "featured" },
   ],
   sourceFileId,
   audioVariantIds: [variant.id],
@@ -92,7 +89,7 @@ const playlist = entity({
   id: id("60"),
   title: "Playlist",
   description: "",
-  trackIds: [track.id],
+  entries: [{ id: id("61"), trackId: track.id }],
   ...metadata,
 }) as Extract<Entity, { entityType: "playlist" }>;
 
@@ -156,30 +153,61 @@ describe("library management contracts", () => {
     ).toBe(false);
   });
 
-  it("adds existing tracks without duplicating playlist membership", () => {
+  it("adds a track again as a new playlist entry", () => {
     const plan = planLibraryCommand(
       [artistA, artistB, album, track, playlist],
-      { type: "playlist.tracks.add", playlistId: playlist.id, trackIds: [track.id] },
+      { type: "playlist.tracks.add", playlistId: playlist.id, trackIds: [track.id, track.id] },
       userId,
       timestamp,
+      (() => {
+        let next = 70;
+        return () => id(String(next++));
+      })(),
     );
     expect(plan.writes).toHaveLength(1);
     expect(plan.writes[0]).toMatchObject({
       type: "put",
-      entity: { entityType: "playlist", trackIds: [track.id] },
+      entity: {
+        entityType: "playlist",
+        entries: [
+          { id: id("61"), trackId: track.id },
+          { id: id("70"), trackId: track.id },
+          { id: id("71"), trackId: track.id },
+        ],
+      },
+    });
+  });
+
+  it("removes one entry and keeps the other appearances of its track", () => {
+    const repeated = {
+      ...playlist,
+      entries: [...playlist.entries, { id: id("62"), trackId: track.id }],
+    };
+    const plan = planLibraryCommand(
+      [repeated as typeof playlist],
+      LibraryCommandSchema.parse({
+        type: "playlist.entries.remove",
+        playlistId: playlist.id,
+        entryIds: [id("61")],
+      }),
+      userId,
+      timestamp,
+    );
+    expect(plan.writes[0]).toMatchObject({
+      entity: { entries: [{ id: id("62"), trackId: track.id }] },
     });
   });
 
   it("plans playlist reorders as native constant-write operations", () => {
-    const secondTrackId = TrackIdSchema.parse(id("51"));
+    const second = { id: id("62"), trackId: track.id };
     const plan = planLibraryCommand(
-      [{ ...playlist, trackIds: [track.id, secondTrackId] }],
-      {
-        type: "playlist.tracks.reorder",
+      [{ ...playlist, entries: [...playlist.entries, second] } as typeof playlist],
+      LibraryCommandSchema.parse({
+        type: "playlist.entries.reorder",
         playlistId: playlist.id,
-        trackId: secondTrackId,
-        beforeId: track.id,
-      },
+        entryId: second.id,
+        beforeId: id("61"),
+      }),
       userId,
       timestamp,
     );
@@ -188,9 +216,9 @@ describe("library management contracts", () => {
         type: "reorder",
         entityType: "playlist",
         entityId: playlist.id,
-        field: "trackIds",
-        itemId: secondTrackId,
-        beforeId: track.id,
+        field: "entries",
+        itemId: second.id,
+        beforeId: id("61"),
       },
     ]);
   });
@@ -218,7 +246,7 @@ describe("library management contracts", () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: "put",
-          entity: expect.objectContaining({ entityType: "playlist", trackIds: [] }),
+          entity: expect.objectContaining({ entityType: "playlist", entries: [] }),
         }),
         expect.objectContaining({
           type: "delete",
@@ -268,7 +296,6 @@ describe("library management contracts", () => {
     const unrelated = entity({
       ...album,
       id: id("21"),
-      primaryArtistId: artistB.id,
       credits: [{ artistId: artistB.id, role: "primary" }],
     });
     const inputs = [source, target, sourceImage, targetImage, album, unrelated, track];
@@ -285,8 +312,8 @@ describe("library management contracts", () => {
       tracks: [
         {
           id: track.id,
-          before: { primaryArtistId: source.id },
-          after: { primaryArtistId: target.id },
+          before: { credits: [{ artistId: source.id }, { artistId: artistB.id }] },
+          after: { credits: [{ artistId: target.id }, { artistId: artistB.id }] },
         },
       ],
       images: [{ id: sourceImageId, previousRole: "artwork", role: null }],
@@ -312,14 +339,17 @@ describe("library management contracts", () => {
           type: "put",
           entity: expect.objectContaining({
             entityType: "album",
-            primaryArtistId: artistB.id,
+            credits: [{ artistId: artistB.id, role: "primary" }],
           }),
         }),
         expect.objectContaining({
           type: "put",
           entity: expect.objectContaining({
             entityType: "track",
-            primaryArtistId: artistB.id,
+            credits: [
+              { artistId: artistB.id, role: "primary" },
+              { artistId: artistB.id, role: "featured" },
+            ],
           }),
         }),
         expect.objectContaining({
@@ -512,8 +542,8 @@ describe("release and artist management", () => {
       albumId: id("22"),
       title: album.title,
       credits: [
-        { artistId: artistB.id, role: "primary", creditedAs: "B", joinPhrase: " × " },
-        { artistId: artistA.id, role: "primary" },
+        { artistId: artistB.id, role: "primary", creditedAs: "B" },
+        { artistId: artistA.id, role: "primary", leadingJoin: " × " },
       ],
       releaseDate: { value: "2026-04-01", precision: "month" },
       discs: [{ discNumber: 2, catalog: "ABC-2", title: "Bonus" }],
@@ -522,8 +552,7 @@ describe("release and artist management", () => {
     expect(writes[0]).toMatchObject({
       entity: {
         id: id("22"),
-        primaryArtistId: artistB.id,
-        credits: [{ creditedAs: "B", joinPhrase: " × " }, { artistId: artistA.id }],
+        credits: [{ creditedAs: "B" }, { artistId: artistA.id, leadingJoin: " × " }],
         discs: [{ catalog: "ABC-2" }],
       },
     });
@@ -543,26 +572,29 @@ describe("release and artist management", () => {
     expect(() => planLibraryCommand([artistA], command, userId, timestamp)).toThrow();
   });
 
-  it("derives the primary projection from ordered credits and supports legacy patches", () => {
-    for (const patch of [
-      { primaryArtistId: artistB.id },
-      { primaryArtistId: artistA.id, credits: [{ artistId: artistB.id, role: "primary" }] },
-    ]) {
-      const command = LibraryCommandSchema.parse({
+  it("requires a primary artist among the credits", () => {
+    const update = (credits: unknown) =>
+      LibraryCommandSchema.safeParse({
         type: "track.update",
         trackId: track.id,
-        patch,
+        patch: { credits },
       });
-      const { writes } = planLibraryCommand([track, artistA, artistB], command, userId, timestamp);
-      expect(writes[0]).toMatchObject({
-        entity: {
-          primaryArtistId: artistB.id,
-          credits: expect.arrayContaining([{ artistId: artistB.id, role: "primary" }]),
-        },
-      });
-    }
-    expect(EntitySchema.parse({ ...track, credits: [] })).toMatchObject({
-      credits: [{ artistId: artistA.id, role: "primary" }],
+    expect(update([{ artistId: artistB.id, role: "composer" }]).success).toBe(false);
+    expect(update([{ artistId: artistB.id, role: "guest" }]).success).toBe(false);
+    expect(EntitySchema.safeParse({ ...track, credits: [] }).success).toBe(false);
+    const command = LibraryCommandSchema.parse({
+      type: "track.update",
+      trackId: track.id,
+      patch: {
+        credits: [
+          { artistId: artistB.id, role: "primary" },
+          { artistId: artistA.id, role: "other", roleLabel: "Strings" },
+        ],
+      },
+    });
+    const { writes } = planLibraryCommand([track, artistA, artistB], command, userId, timestamp);
+    expect(writes[0]).toMatchObject({
+      entity: { credits: [{ artistId: artistB.id }, { role: "other", roleLabel: "Strings" }] },
     });
   });
 });

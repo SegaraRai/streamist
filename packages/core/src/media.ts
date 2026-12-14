@@ -289,8 +289,8 @@ export const TransformCommandSchema = z.object({
       album: z.object({
         id: AlbumIdSchema,
         title: z.string().trim().min(1).max(512),
-        primaryArtistId: ArtistIdSchema,
-        artistIds: z.array(ArtistIdSchema),
+        // The first artist is the primary one.
+        artistIds: z.array(ArtistIdSchema).min(1),
         catalog: z.string().trim().max(128).nullable().default(null),
         songwriter: z.string().trim().max(512).nullable().default(null),
       }),
@@ -298,8 +298,7 @@ export const TransformCommandSchema = z.object({
         z.object({
           id: TrackIdSchema,
           title: z.string().trim().min(1).max(512),
-          primaryArtistId: ArtistIdSchema,
-          artistIds: z.array(ArtistIdSchema),
+          artistIds: z.array(ArtistIdSchema).min(1),
           trackNumber: z.int().nonnegative(),
           discNumber: z.int().positive(),
           durationMs: z.int().nonnegative(),
@@ -327,7 +326,9 @@ export const TransformCommandSchema = z.object({
     })
     .optional(),
 });
+
 export const TransformQueueMessageSchema = TransformCommandSchema;
+
 export const TransformRequestSchema = TransformCommandSchema;
 
 export const TransformResultSchema = z.object({

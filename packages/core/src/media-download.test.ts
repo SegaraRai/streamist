@@ -10,8 +10,7 @@ const track = (id: string, trackNumber: number, sourceId: string, discNumber = 1
     id,
     title: id,
     albumId: "album",
-    primaryArtistId: "artist",
-    credits: [],
+    credits: [{ artistId: "artist", role: "primary" }],
     discNumber,
     trackNumber,
     sourceFile: { downloadPath: `https://streamist.example/media/source/${sourceId}` },
@@ -23,8 +22,21 @@ const track = (id: string, trackNumber: number, sourceId: string, discNumber = 1
 
 const entities = [
   { entityType: "artist", id: "artist", name: "Artist" },
-  { entityType: "album", id: "album", title: "Album", primaryArtistId: "artist" },
-  { entityType: "playlist", id: "playlist", title: "Mix", trackIds: ["t2", "t1"] },
+  {
+    entityType: "album",
+    id: "album",
+    title: "Album",
+    credits: [{ artistId: "artist", role: "primary" }],
+  },
+  {
+    entityType: "playlist",
+    id: "playlist",
+    title: "Mix",
+    entries: [
+      { id: "e2", trackId: "t2" },
+      { id: "e1", trackId: "t1" },
+    ],
+  },
   track("t2", 2, "cue"),
   track("t1", 1, "cue"),
   track("t3", 1, "solo", 2),

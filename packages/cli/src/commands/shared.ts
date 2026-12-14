@@ -1,5 +1,10 @@
 import { Option } from "@commander-js/extra-typings";
-import { LibraryCommandSchema, type PublicLibraryEntity } from "@streamist/core";
+import {
+  formatArtistCredits,
+  LibraryCommandSchema,
+  type ArtistCredit,
+  type PublicLibraryEntity,
+} from "@streamist/core";
 import pc from "picocolors";
 
 import type { Context } from "../context.ts";
@@ -73,6 +78,16 @@ export function artistNames(entities: readonly PublicLibraryEntity[]) {
     }
   }
   return names;
+}
+
+/** The artist line of an album or track, as the web app shows it. */
+export function creditLine(credits: readonly ArtistCredit[], names: ReadonlyMap<string, string>) {
+  return formatArtistCredits(
+    credits.map((credit) => ({
+      ...credit,
+      artistName: names.get(credit.artistId) ?? credit.artistId,
+    })),
+  );
 }
 
 export function formatDuration(ms: number | null | undefined) {

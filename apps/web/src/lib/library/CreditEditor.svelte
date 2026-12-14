@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { CREDIT_ROLES, defaultLeadingJoin, isPerformingCredit } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import type { CreditDraft } from "#lib/library/credits.ts";
+  import { creditRoleNames, type CreditDraft } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
@@ -17,13 +18,24 @@
 
   let nextKey = 0;
 
+  // Joins only appear between performers, so each one follows the performer before it.
+  const previousPerformers = $derived(
+    new Map(
+      credits
+        .filter(isPerformingCredit)
+        .flatMap((credit, index, performers) =>
+          index === 0 ? [] : [[credit.key, performers[index - 1]!] as const],
+        ),
+    ),
+  );
+
   function addCredit() {
     credits = [
       ...credits,
       {
         key: `${id}-credit-${nextKey++}`,
         artistId: app.artists()[0]?.id ?? "",
-        role: "primary",
+        role: credits.some(({ role }) => role === "primary") ? "featured" : "primary",
       },
     ];
   }
@@ -34,16 +46,30 @@
 </script>
 
 <fieldset {...style("grid min-w-0 p-4 gap-3 rounded-ui-md border border-line")}>
-  <legend {...style("px-1.5 text-ink font-bold")}>{$t`Credits`}</legend>
+  <legend {...style("px-1.5 text-ink font-bold")}>
+    {$t`Credits`}
+  </legend>
   {#each credits as credit (credit.key)}
     <div
       {...style(
-        "grid grid-cols-[minmax(10rem,1fr)_minmax(10rem,1fr)_2.5rem] items-end gap-3 max-sm:grid-cols-[minmax(0,1fr)_2.5rem]",
+        "grid grid-cols-[6rem_minmax(10rem,1fr)_minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem]",
       )}
     >
-      <label {...style("form-field max-sm:col-span-full")}>
+      <label {...style("form-field max-md:col-span-full")}>
+        <span>{$t`Join before`}</span>
+        <input
+          {...style("form-control")}
+          maxlength="64"
+          placeholder={previousPerformers.has(credit.key)
+            ? defaultLeadingJoin(credit, previousPerformers.get(credit.key)!)
+            : ""}
+          disabled={!isPerformingCredit(credit) || !previousPerformers.has(credit.key)}
+          bind:value={credit.leadingJoin}
+        />
+      </label>
+      <label {...style("form-field max-md:col-span-full")}>
         <span>{$t`Artist`}</span>
-        <select {...style("form-control")} bind:value={credit.artistId} required>
+        <select {...style("form-control")} required bind:value={credit.artistId}>
           <option value="" disabled>{$t`Choose an artist`}</option>
           {#each app.artists() as artist}
             <option value={artist.id}>{artist.title}</option>
@@ -52,13 +78,21 @@
       </label>
       <label {...style("form-field")}>
         <span>{$t`Role`}</span>
+        <select {...style("form-control")} required bind:value={credit.role}>
+          {#each CREDIT_ROLES as role}
+            <option value={role}>{$t(creditRoleNames[role])}</option>
+          {/each}
+        </select>
+      </label>
+      <label {...style("form-field")}>
+        <span>{$t`Role label`}</span>
         <input
           {...style("form-control")}
-          bind:value={credit.role}
-          list={`${id}-credit-roles`}
-          maxlength="256"
-          placeholder={$t`Composer, producer, performer…`}
-          required
+          maxlength="128"
+          placeholder={credit.role === "other"
+            ? $t`Strings, vocals…`
+            : $t(creditRoleNames[credit.role])}
+          bind:value={credit.roleLabel}
         />
       </label>
       <button
@@ -66,23 +100,18 @@
           "mb-px text-muted bg-transparent button-icon-shape actionable:ah:text-danger actionable:ah:bg-hover",
         )}
         type="button"
-        onclick={() => removeCredit(credit.key)}
         aria-label={$t`Remove ${
           app.artists().find((artist) => artist.id === credit.artistId)?.title ??
           $t`Choose an artist`
         } from credits`}
+        onclick={() => {
+          removeCredit(credit.key);
+        }}
       >
         <span {...style("icon-lucide--trash-2")} aria-hidden="true"></span>
       </button>
     </div>
   {/each}
-  <datalist id={`${id}-credit-roles`}>
-    <option value="primary">{$t`Primary artist`}</option>
-    <option value="featured">{$t`Featured artist`}</option>
-    <option value="composer">{$t`Composer`}</option>
-    <option value="producer">{$t`Producer`}</option>
-    <option value="performer">{$t`Performer`}</option>
-  </datalist>
   <button {...style("button-secondary button-fit")} type="button" onclick={addCredit}>
     <span {...style("icon-lucide--plus")} aria-hidden="true"></span>
     {$t`Add contributor`}

@@ -122,13 +122,9 @@ export function planMediaDownloads(
           ? ordered(tracks.filter((track) => track.albumId === id))
           : entity.entityType === "artist"
             ? ordered(
-                tracks.filter(
-                  (track) =>
-                    track.primaryArtistId === id ||
-                    track.credits.some((credit) => credit.artistId === id),
-                ),
+                tracks.filter((track) => track.credits.some((credit) => credit.artistId === id)),
               )
-            : entity.trackIds.flatMap((trackId) => {
+            : entity.entries.flatMap(({ trackId }) => {
                 const track = byId.get(trackId);
                 return track?.entityType === "track" ? [track] : [];
               });

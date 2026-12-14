@@ -90,8 +90,8 @@ async function connect(edit = false) {
       }
       if (url.includes("/artist-merge-preview?")) {
         expect(init.method).toBe("GET");
-        const before = { primaryArtistId: id, credits: [{ artistId: id, role: "primary" }] };
-        const after = { primaryArtistId: user, credits: [{ artistId: user, role: "primary" }] };
+        const before = { credits: [{ artistId: id, role: "primary" }] };
+        const after = { credits: [{ artistId: user, role: "primary" }] };
         return Response.json({
           revision: 5,
           removedArtist: { id, name: "Source", aliases: [], sortName: null, description: "" },

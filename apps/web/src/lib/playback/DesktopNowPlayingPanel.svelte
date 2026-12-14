@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import { creditRoleNames } from "#lib/library/credits.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
@@ -64,10 +65,11 @@
     "fixed inset-0 z-55 hidden bg-black/55 backdrop-blur-xs playback-sidebar-scrim max-wide-shell:block",
   )}
   type="button"
+  aria-label={$t`Close`}
   data-open={playback.mode === "desktop-panel"}
   onclick={close}
-  aria-label={$t`Close`}
 ></button>
+
 <aside
   bind:this={panel}
   {...style(
@@ -112,8 +114,10 @@
       {...style("button-icon button-size-lg")}
       type="button"
       onclick={close}
-      aria-label={$t`Close`}><span {...style("icon-lucide--x text-xl")}></span></button
+      aria-label={$t`Close`}
     >
+      <span {...style("icon-lucide--x text-xl")}></span>
+    </button>
   </header>
 
   {#if currentView && playback.current}
@@ -125,7 +129,9 @@
         )}
         href={client.href("/now-playing")}
         aria-label={$t`Open Now Playing`}
-        onclick={(event) => void openFullPlayer(event)}
+        onclick={(event) => {
+          void openFullPlayer(event);
+        }}
       >
         <Artwork
           id={playback.current.albumId ?? playback.current.id}
@@ -140,7 +146,9 @@
           "line-clamp-2 mx-auto mt-5 max-w-[24ch] text-xl leading-snug font-bold text-balance link",
         )}
         href={client.href("/now-playing")}
-        onclick={(event) => void openFullPlayer(event)}
+        onclick={(event) => {
+          void openFullPlayer(event);
+        }}
       >
         <span {...style({ "playback-sidebar:": playbackTransition.for("text-title") })}>
           {playback.current.title}
@@ -181,7 +189,9 @@
 
       {#if playback.lyrics}
         <section {...style("mt-6 pt-5 text-left border-line border-t")}>
-          <h2 {...style("font-semibold")}>{$t`Lyrics`}</h2>
+          <h2 {...style("font-semibold")}>
+            {$t`Lyrics`}
+          </h2>
           <p {...style("line-clamp-6 mt-3 text-muted leading-6 whitespace-pre-wrap")}>
             {playback.lyrics}
           </p>
@@ -194,8 +204,12 @@
           <div {...style("grid mt-3 gap-2 text-sm")}>
             {#each playback.credits.slice(0, 3) as credit}
               <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
-                <span {...style("truncate")}>{credit.artistName}</span>
-                <span {...style("text-muted")}>{credit.role}</span>
+                <span {...style("truncate")}>
+                  {credit.artistName}
+                </span>
+                <span {...style("text-muted")}>
+                  {credit.roleLabel ?? $t(creditRoleNames[credit.role])}
+                </span>
               </p>
             {/each}
           </div>
@@ -207,9 +221,12 @@
           "inline-flex mx-auto mt-6 min-h-11 px-4 items-center justify-center gap-2 text-sm font-semibold rounded-full select-none link-muted",
         )}
         href={client.href("/now-playing")}
-        onclick={(event) => void openFullPlayer(event)}
+        onclick={(event) => {
+          void openFullPlayer(event);
+        }}
       >
-        <span {...style("icon-lucide--maximize-2")}></span>{$t`Open full player`}
+        <span {...style("icon-lucide--maximize-2")}></span>
+        {$t`Open full player`}
       </a>
     </div>
   {:else}
@@ -228,7 +245,9 @@
           type="button"
           role="tab"
           aria-selected={queueView}
-          onclick={() => (app.playbackPanelView = "queue")}
+          onclick={() => {
+            app.playbackPanelView = "queue";
+          }}
         >
           {$t`Queue`}
         </button>
@@ -239,7 +258,9 @@
           type="button"
           role="tab"
           aria-selected={!queueView}
-          onclick={() => (app.playbackPanelView = "history")}
+          onclick={() => {
+            app.playbackPanelView = "history";
+          }}
         >
           {$t`Playback history`}
         </button>

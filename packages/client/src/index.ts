@@ -1,3 +1,5 @@
+import type { CreditRoleView } from "./playback-presentation";
+
 export type EntityKind = "album" | "artist" | "playlist";
 
 export interface ArtworkSource {
@@ -27,11 +29,12 @@ export interface ImagePalette {
 
 export interface ArtistCreditView {
   creditedAs?: string | undefined;
-  joinPhrase?: string | undefined;
+  leadingJoin?: string | undefined;
+  roleLabel?: string | undefined;
   aliases?: string[] | undefined;
   artistId: string;
   artistName: string;
-  role: string;
+  role: CreditRoleView;
 }
 
 export interface VariantView {
@@ -108,7 +111,10 @@ export interface Collection {
   title: string;
   subtitle: string;
   accent: string;
+  /** Tracks in order; a playlist may list a track more than once. */
   trackIds: string[];
+  /** A playlist's entries, in the same order as `trackIds`. */
+  entries?: { id: string; trackId: string }[];
   description?: string;
   sortTitle?: string | null;
   sortName?: string | null;

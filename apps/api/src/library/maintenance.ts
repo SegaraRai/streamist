@@ -155,17 +155,17 @@ export async function repair(lib: LibraryDurableObject, apply: boolean): Promise
     const current = repairedEntities.get(entityKey) ?? entity;
     repairedEntities.set(entityKey, EntitySchema.parse({ ...current, ...patch }));
   };
-  let danglingPlaylistTrackIds = 0;
+  let danglingPlaylistEntries = 0;
   let danglingImageOwners = 0;
   let danglingTrackAlbumIds = 0;
   let danglingTrackArtistIds = 0;
   let orphanVariants = 0;
   for (const entity of entities) {
     if (entity.entityType === "playlist") {
-      const trackIds = entity.trackIds.filter((id) => ids.has(`track:${id}`));
-      danglingPlaylistTrackIds += entity.trackIds.length - trackIds.length;
-      if (apply && trackIds.length !== entity.trackIds.length) {
-        repairEntity(entity, { trackIds });
+      const entries = entity.entries.filter(({ trackId }) => ids.has(`track:${trackId}`));
+      danglingPlaylistEntries += entity.entries.length - entries.length;
+      if (apply && entries.length !== entity.entries.length) {
+        repairEntity(entity, { entries });
       }
     }
     if (entity.entityType === "image" && !ids.has(`${entity.owner.type}:${entity.owner.id}`)) {
@@ -183,7 +183,7 @@ export async function repair(lib: LibraryDurableObject, apply: boolean): Promise
       if (!ids.has(`album:${entity.albumId}`)) {
         danglingTrackAlbumIds += 1;
       }
-      if (!ids.has(`artist:${entity.primaryArtistId}`)) {
+      if (entity.credits.some((credit) => !ids.has(`artist:${credit.artistId}`))) {
         danglingTrackArtistIds += 1;
       }
     }
@@ -302,7 +302,7 @@ export async function repair(lib: LibraryDurableObject, apply: boolean): Promise
     ok: true,
     data: {
       revision: currentRevision(lib),
-      danglingPlaylistTrackIds,
+      danglingPlaylistEntries,
       danglingImageOwners,
       danglingTrackAlbumIds,
       danglingTrackArtistIds,

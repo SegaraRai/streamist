@@ -11,12 +11,27 @@ export function collectionsOf(library: LibrarySnapshot, kind: Collection["kind"]
 export function collectionDetail(
   library: LibrarySnapshot,
   id: string,
-): { collection: Collection; tracks: Track[] } | null {
+): {
+  collection: Collection;
+  tracks: Track[];
+  entryIds?: string[];
+} | null {
   const collection = library.collections.find((candidate) => candidate.id === id);
   if (!collection) {
     return null;
   }
   const tracksById = new Map(library.tracks.map((track) => [track.id, track]));
+  if (collection.entries) {
+    const shown = collection.entries.flatMap((entry) => {
+      const track = tracksById.get(entry.trackId);
+      return track ? [{ entryId: entry.id, track }] : [];
+    });
+    return {
+      collection,
+      tracks: shown.map(({ track }) => track),
+      entryIds: shown.map(({ entryId }) => entryId),
+    };
+  }
   return {
     collection,
     tracks: collection.trackIds.flatMap((trackId) => {

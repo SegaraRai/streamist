@@ -1,7 +1,7 @@
 import { EntitySchema, tagNameKey, type Entity } from "./entities.ts";
 import type { LibraryCommand } from "./management.ts";
 import { reorder } from "./ordering.ts";
-import type { TagId, TrackId, UserId } from "./primitives.ts";
+import { createUuidV7, type TagId, type TrackId, type UserId } from "./primitives.ts";
 
 type TypedEntity<T extends Entity["entityType"]> = Extract<Entity, { entityType: T }>;
 
@@ -21,7 +21,7 @@ export interface PlannedEntityReorder {
   type: "reorder";
   entityType: "playlist";
   entityId: string;
-  field: "trackIds";
+  field: "entries";
   itemId: string;
   beforeId?: string;
   afterId?: string;
@@ -66,8 +66,8 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       );
       break;
     case "playlist.update":
-    case "playlist.tracks.remove":
-    case "playlist.tracks.reorder":
+    case "playlist.entries.remove":
+    case "playlist.entries.reorder":
       keys.push({ entityType: "playlist", entityId: command.playlistId });
       break;
     case "playlist.delete":
@@ -85,9 +85,6 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       keys.push({ entityType: "track", entityId: command.trackId });
       if (command.patch.albumId) {
         keys.push({ entityType: "album", entityId: command.patch.albumId });
-      }
-      if (command.patch.primaryArtistId) {
-        keys.push({ entityType: "artist", entityId: command.patch.primaryArtistId });
       }
       keys.push(
         ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
@@ -107,9 +104,6 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       break;
     case "album.update":
       keys.push({ entityType: "album", entityId: command.albumId });
-      if (command.patch.primaryArtistId) {
-        keys.push({ entityType: "artist", entityId: command.patch.primaryArtistId });
-      }
       keys.push(
         ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
           entityType: "artist" as const,
@@ -212,29 +206,13 @@ function mergeDefined<T extends object>(value: T, patch: object): T {
   };
 }
 
-function updateCredits(
-  entity: TypedEntity<"track"> | TypedEntity<"album">,
-  patch: Extract<LibraryCommand, { type: "track.update" | "album.update" }>["patch"],
-) {
-  const merged = mergeDefined(entity, patch);
-  if (patch.primaryArtistId && !patch.credits) {
-    const previous = entity.credits.find((c) => c.role === "primary");
-    merged.credits = [
-      { artistId: patch.primaryArtistId, role: "primary" },
-      ...entity.credits.filter(
-        (c) => c !== previous && !(c.role === "primary" && c.artistId === patch.primaryArtistId),
-      ),
-    ];
-  }
-  return merged;
-}
-
 function replaceCreditArtist<
   T extends {
     artistId: string;
     role: string;
+    roleLabel?: string | undefined;
     creditedAs?: string | undefined;
-    joinPhrase?: string | undefined;
+    leadingJoin?: string | undefined;
   },
 >(credits: readonly T[], sourceId: string, targetId: string): T[] {
   const seen = new Set<string>();
@@ -246,8 +224,8 @@ function replaceCreditArtist<
       const creditKey = JSON.stringify([
         credit.artistId,
         credit.role,
+        credit.roleLabel,
         credit.creditedAs,
-        credit.joinPhrase,
       ]);
       if (seen.has(creditKey)) {
         return false;
@@ -262,6 +240,8 @@ export function planLibraryCommand(
   command: LibraryCommand,
   userId: UserId,
   occurredAt: string,
+  /** Makes the IDs of new playlist entries. */
+  createId: () => string = createUuidV7,
 ): LibraryCommandPlan {
   const entities = new Map(
     sourceEntities.map((entity) => [key(entity.entityType, entity.id), entity]),
@@ -311,13 +291,11 @@ export function planLibraryCommand(
     });
   };
 
-  const requireTracks = (trackIds: readonly TrackId[]): void => {
-    if (unique(trackIds).length !== trackIds.length) {
-      throw new LibraryCommandPlanError("duplicate_track");
-    }
-    for (const trackId of trackIds) {
+  const newEntries = (trackIds: readonly TrackId[]) => {
+    for (const trackId of unique(trackIds)) {
       get("track", trackId);
     }
+    return trackIds.map((trackId) => ({ id: createId(), trackId }));
   };
 
   const requireTags = (tagIds: readonly TagId[] | undefined): void => {
@@ -417,7 +395,6 @@ export function planLibraryCommand(
         id: command.albumId,
         userId,
         description: "",
-        primaryArtistId: command.credits.find((c) => c.role === "primary")?.artistId,
         revision: 0,
         createdAt: occurredAt,
       });
@@ -427,14 +404,13 @@ export function planLibraryCommand(
       if (has("playlist", command.playlistId)) {
         throw new LibraryCommandPlanError("already_exists");
       }
-      requireTracks(command.trackIds);
       put({
         entityType: "playlist",
         id: command.playlistId,
         userId,
         title: command.title,
         description: command.description ?? "",
-        trackIds: command.trackIds,
+        entries: newEntries(command.trackIds),
         revision: 0,
         createdAt: occurredAt,
         updatedAt: occurredAt,
@@ -454,30 +430,30 @@ export function planLibraryCommand(
     }
     case "playlist.tracks.add": {
       const playlist = get("playlist", command.playlistId);
-      requireTracks(command.trackIds);
-      put({ ...playlist, trackIds: unique([...playlist.trackIds, ...command.trackIds]) });
+      put({ ...playlist, entries: [...playlist.entries, ...newEntries(command.trackIds)] });
       break;
     }
-    case "playlist.tracks.remove": {
+    case "playlist.entries.remove": {
       const playlist = get("playlist", command.playlistId);
-      const removed = new Set(command.trackIds);
-      put({ ...playlist, trackIds: playlist.trackIds.filter((id) => !removed.has(id)) });
+      const removed = new Set<string>(command.entryIds);
+      put({ ...playlist, entries: playlist.entries.filter(({ id }) => !removed.has(id)) });
       break;
     }
-    case "playlist.tracks.reorder": {
+    case "playlist.entries.reorder": {
       const playlist = get("playlist", command.playlistId);
-      if (!playlist.trackIds.includes(command.trackId)) {
-        throw new LibraryCommandPlanError("track_not_in_playlist");
+      const entryIds: string[] = playlist.entries.map(({ id }) => id);
+      if (!entryIds.includes(command.entryId)) {
+        throw new LibraryCommandPlanError("entry_not_in_playlist");
       }
       if (command.beforeId && command.afterId) {
         throw new LibraryCommandPlanError("ambiguous_anchor");
       }
       const anchor = command.beforeId ?? command.afterId;
-      if (anchor && anchor !== command.trackId && !playlist.trackIds.includes(anchor)) {
+      if (anchor && anchor !== command.entryId && !entryIds.includes(anchor)) {
         throw new LibraryCommandPlanError("anchor_not_found");
       }
-      reorder(playlist.trackIds, {
-        itemId: command.trackId,
+      reorder(entryIds, {
+        itemId: command.entryId,
         ...(command.beforeId ? { beforeId: command.beforeId } : {}),
         ...(command.afterId ? { afterId: command.afterId } : {}),
       });
@@ -485,8 +461,8 @@ export function planLibraryCommand(
         type: "reorder",
         entityType: "playlist",
         entityId: playlist.id,
-        field: "trackIds",
-        itemId: command.trackId,
+        field: "entries",
+        itemId: command.entryId,
         ...(command.beforeId ? { beforeId: command.beforeId } : {}),
         ...(command.afterId ? { afterId: command.afterId } : {}),
       });
@@ -497,21 +473,21 @@ export function planLibraryCommand(
       if (command.patch.albumId) {
         get("album", command.patch.albumId);
       }
-      if (command.patch.primaryArtistId) {
-        get("artist", command.patch.primaryArtistId);
-      }
       for (const credit of command.patch.credits ?? []) {
         get("artist", credit.artistId);
       }
       requireTags(command.patch.tagIds);
-      put(updateCredits(track, command.patch));
+      put(mergeDefined(track, command.patch));
       break;
     }
     case "track.delete": {
       const track = get("track", command.trackId);
       for (const entity of entities.values()) {
-        if (entity.entityType === "playlist" && entity.trackIds.includes(track.id)) {
-          put({ ...entity, trackIds: entity.trackIds.filter((id) => id !== track.id) });
+        if (
+          entity.entityType === "playlist" &&
+          entity.entries.some(({ trackId }) => trackId === track.id)
+        ) {
+          put({ ...entity, entries: entity.entries.filter(({ trackId }) => trackId !== track.id) });
         }
         if (entity.entityType === "audioVariant" && entity.trackId === track.id) {
           remove(entity);
@@ -522,14 +498,11 @@ export function planLibraryCommand(
     }
     case "album.update": {
       const album = get("album", command.albumId);
-      if (command.patch.primaryArtistId) {
-        get("artist", command.patch.primaryArtistId);
-      }
       for (const credit of command.patch.credits ?? []) {
         get("artist", credit.artistId);
       }
       requireTags(command.patch.tagIds);
-      put(updateCredits(album, command.patch));
+      put(mergeDefined(album, command.patch));
       break;
     }
     case "album.delete": {
@@ -590,8 +563,7 @@ export function planLibraryCommand(
       const referenced = [...entities.values()].some(
         (entity) =>
           (entity.entityType === "album" || entity.entityType === "track") &&
-          (entity.primaryArtistId === artist.id ||
-            entity.credits.some((credit) => credit.artistId === artist.id)),
+          entity.credits.some((credit) => credit.artistId === artist.id),
       );
       if (referenced) {
         throw new LibraryCommandPlanError("artist_referenced");
@@ -620,26 +592,14 @@ export function planLibraryCommand(
         ),
       );
       for (const entity of Array.from(entities.values())) {
-        if (entity.entityType === "album") {
-          const primaryArtistId =
-            entity.primaryArtistId === source.id ? command.targetArtistId : entity.primaryArtistId;
-          const hasSourceCredit = entity.credits.some((credit) => credit.artistId === source.id);
-          const credits = hasSourceCredit
-            ? replaceCreditArtist(entity.credits, source.id, command.targetArtistId)
-            : entity.credits;
-          if (primaryArtistId !== entity.primaryArtistId || credits !== entity.credits) {
-            put({ ...entity, primaryArtistId, credits });
-          }
-        } else if (entity.entityType === "track") {
-          const primaryArtistId =
-            entity.primaryArtistId === source.id ? command.targetArtistId : entity.primaryArtistId;
-          const hasSourceCredit = entity.credits.some((credit) => credit.artistId === source.id);
-          const credits = hasSourceCredit
-            ? replaceCreditArtist(entity.credits, source.id, command.targetArtistId)
-            : entity.credits;
-          if (primaryArtistId !== entity.primaryArtistId || credits !== entity.credits) {
-            put({ ...entity, primaryArtistId, credits });
-          }
+        if (
+          (entity.entityType === "album" || entity.entityType === "track") &&
+          entity.credits.some((credit) => credit.artistId === source.id)
+        ) {
+          put({
+            ...entity,
+            credits: replaceCreditArtist(entity.credits, source.id, command.targetArtistId),
+          });
         } else if (
           entity.entityType === "image" &&
           entity.owner.type === "artist" &&
@@ -795,8 +755,8 @@ export function previewArtistMerge(
       const changes = {
         id: next.id,
         title: next.title,
-        before: { primaryArtistId: old.primaryArtistId, credits: old.credits },
-        after: { primaryArtistId: next.primaryArtistId, credits: next.credits },
+        before: { credits: old.credits },
+        after: { credits: next.credits },
       };
       if (next.entityType === "album") {
         albums.push(changes);

@@ -19,6 +19,7 @@
   const data = $derived(collectionDetailPageData(await getAppData(), page.params.id ?? ""));
   const collection = $derived(data.detail?.collection);
   const tracks = $derived(data.detail?.tracks ?? []);
+  const entryIds = $derived(data.detail?.entryIds ?? []);
 
   let editDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
@@ -86,7 +87,7 @@
         </button>
       {/snippet}
     </CollectionHero>
-    <TrackList {tracks} playlistId={collection.id} />
+    <TrackList {tracks} {entryIds} playlistId={collection.id} />
   </div>
 {:else}
   <div {...style("page-container empty-state")}>

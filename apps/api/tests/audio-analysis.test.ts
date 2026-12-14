@@ -1,5 +1,4 @@
 import { randomUUIDv7 } from "node:crypto";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import {
   LibraryCommandReceiptSchema,
@@ -9,9 +8,7 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { Env } from "../src/env.ts";
-import { LibraryDurableObject } from "../src/library/durable-object.ts";
-import { audioAnalysis, createTrack } from "./library-fixtures.ts";
+import { audioAnalysis, createTrack, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -21,42 +18,6 @@ vi.mock("cloudflare:workers", () => ({
     }
   },
 }));
-
-async function openLibrary() {
-  const db = new DatabaseSync(":memory:");
-  let ready: Promise<void> | undefined;
-  const state = {
-    blockConcurrencyWhile(init: () => Promise<void>) {
-      ready = init();
-      return ready;
-    },
-    storage: {
-      deleteAlarm: async () => {},
-      transactionSync(fn: () => void) {
-        db.exec("BEGIN");
-        try {
-          fn();
-          db.exec("COMMIT");
-        } catch (error) {
-          db.exec("ROLLBACK");
-          throw error;
-        }
-      },
-      sql: {
-        exec(sql: string, ...args: SQLInputValue[]) {
-          if (!args.length && !/^\s*(SELECT|WITH|PRAGMA)/iu.test(sql)) {
-            db.exec(sql);
-            return [];
-          }
-          return db.prepare(sql).all(...args);
-        },
-      },
-    },
-  } as unknown as DurableObjectState;
-  const library = new LibraryDurableObject(state, {} as Env);
-  await ready;
-  return { db, library };
-}
 
 const byId = (entities: readonly PublicLibraryEntity[], id: string) =>
   entities.find((entity) => entity.id === id);
@@ -109,7 +70,7 @@ it("projects track analysis and measures albums as one programme across moves", 
                     userId,
                     title: trackId,
                     albumId,
-                    primaryArtistId: artistId,
+                    credits: [{ artistId, role: "primary" }],
                     sourceFileId: randomUUIDv7(),
                     trackNumber: 1,
                     durationMs: 1_000,
@@ -162,7 +123,7 @@ it("projects track analysis and measures albums as one programme across moves", 
       revision = createTrack(library, {
         userId,
         revision,
-        track: { id, albumId: firstAlbum, primaryArtistId: artistId },
+        track: { id, albumId: firstAlbum, artistId },
         analysis,
       });
     }

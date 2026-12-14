@@ -74,6 +74,14 @@ changes, not because an alternative became popular.
 - **Playlist order uses private Fraci keys** stored as SQLite BLOBs, so a move writes one row.
   Snapshots expose ordered ID arrays and sync events expose anchors, so clients never depend on
   the key encoding.
+- **Playlists order entries, not tracks.** A track may appear more than once, so each
+  appearance has its own entry ID, and removing or moving one leaves the other appearances in
+  place.
+- **Credits are the only artist reference.** An album or track is filed under its first
+  `primary` credit; there is no separate primary-artist field to drift from the credits. Roles
+  are a fixed vocabulary that the apps can group and translate, and `roleLabel` keeps the
+  wording a release prints ("Strings arrangement") without adding roles. A join belongs to the
+  credit it introduces, so reordering or removing credits keeps each join with its credit.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.

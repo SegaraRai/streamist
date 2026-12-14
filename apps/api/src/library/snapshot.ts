@@ -12,6 +12,7 @@ import {
   sourceFileSelect,
 } from "./entities.ts";
 import { nativeMediaEntities, nativeMediaResponse } from "./media.ts";
+import { sortByOrder } from "./ordering.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
 import {
@@ -250,14 +251,14 @@ export function snapshotEntities(lib: LibraryDurableObject): Entity[] {
     [
       ...lib.sql.exec<SnapshotOrderGroupRow>(
         `SELECT owner_type, owner_id, field FROM ordered_relation_groups
-          WHERE field = 'trackIds'`,
+          WHERE field = 'entries'`,
       ),
     ].map((row) => `${row.owner_type}:${row.owner_id}:${row.field}`),
   );
   const orderedIds = new Map<string, string[]>();
   for (const row of lib.sql.exec<SnapshotOrderedRelationRow>(
     `SELECT owner_type, owner_id, field, item_id, position FROM ordered_relations
-      WHERE field = 'trackIds' ORDER BY owner_type, owner_id, field, position`,
+      WHERE field = 'entries' ORDER BY owner_type, owner_id, field, position`,
   )) {
     const key = `${row.owner_type}:${row.owner_id}:${row.field}`;
     const ids = orderedIds.get(key) ?? [];
@@ -324,9 +325,12 @@ export function snapshotEntities(lib: LibraryDurableObject): Entity[] {
     if (parsed.entityType !== "playlist") {
       return parsed;
     }
-    const orderKey = `${parsed.entityType}:${parsed.id}:trackIds`;
+    const orderKey = `${parsed.entityType}:${parsed.id}:entries`;
     return orderGroups.has(orderKey)
-      ? EntitySchema.parse({ ...parsed, trackIds: orderedIds.get(orderKey) ?? [] })
+      ? {
+          ...parsed,
+          entries: sortByOrder(parsed.entries, orderedIds.get(orderKey) ?? []),
+        }
       : parsed;
   });
 }

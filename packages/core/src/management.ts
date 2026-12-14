@@ -1,9 +1,9 @@
 import { z } from "zod";
 
+import { ArtistCreditsSchema, PrimaryArtistCreditsSchema } from "./credits.ts";
 import {
   AlbumSchema,
   ArtistSchema,
-  ArtistCreditSchema,
   ImageOwnerSchema,
   ImageRoleSchema,
   ReleaseDateSchema,
@@ -17,6 +17,7 @@ import {
   ImageIdSchema,
   MutationIdSchema,
   NonEmptyTextSchema,
+  PlaylistEntryIdSchema,
   PlaylistIdSchema,
   RevisionSchema,
   TagIdSchema,
@@ -56,18 +57,18 @@ export const PlaylistTracksAddCommandSchema = z.object({
   trackIds: z.array(TrackIdSchema).min(1).max(1_000),
 });
 
-export const PlaylistTracksRemoveCommandSchema = z.object({
-  type: z.literal("playlist.tracks.remove"),
+export const PlaylistEntriesRemoveCommandSchema = z.object({
+  type: z.literal("playlist.entries.remove"),
   playlistId: PlaylistIdSchema,
-  trackIds: z.array(TrackIdSchema).min(1).max(1_000),
+  entryIds: z.array(PlaylistEntryIdSchema).min(1).max(1_000),
 });
 
-export const PlaylistTracksReorderCommandSchema = z.object({
-  type: z.literal("playlist.tracks.reorder"),
+export const PlaylistEntriesReorderCommandSchema = z.object({
+  type: z.literal("playlist.entries.reorder"),
   playlistId: PlaylistIdSchema,
-  trackId: TrackIdSchema,
-  beforeId: TrackIdSchema.optional(),
-  afterId: TrackIdSchema.optional(),
+  entryId: PlaylistEntryIdSchema,
+  beforeId: PlaylistEntryIdSchema.optional(),
+  afterId: PlaylistEntryIdSchema.optional(),
 });
 
 export const TrackUpdateCommandSchema = z.object({
@@ -78,8 +79,7 @@ export const TrackUpdateCommandSchema = z.object({
       title: NonEmptyTextSchema.optional(),
       sortTitle: nullableText.optional(),
       albumId: AlbumIdSchema.optional(),
-      primaryArtistId: ArtistIdSchema.optional(),
-      credits: z.array(ArtistCreditSchema).max(100).optional(),
+      credits: PrimaryArtistCreditsSchema.optional(),
       discNumber: z.int().positive().optional(),
       trackNumber: z.int().nonnegative().optional(),
       comment: z.string().max(20_000).nullable().optional(),
@@ -110,10 +110,7 @@ export const AlbumCreateCommandSchema = z.object({
   type: z.literal("album.create"),
   albumId: AlbumIdSchema,
   title: NonEmptyTextSchema,
-  credits: z
-    .array(ArtistCreditSchema)
-    .min(1)
-    .refine((items) => items.some((c) => c.role === "primary"), "A primary artist is required"),
+  credits: PrimaryArtistCreditsSchema,
   releaseDate: AlbumSchema.shape.releaseDate,
   discs: AlbumSchema.shape.discs,
   catalog: AlbumSchema.shape.catalog,
@@ -130,8 +127,7 @@ export const AlbumUpdateCommandSchema = z.object({
       discs: AlbumSchema.shape.discs,
       catalog: AlbumSchema.shape.catalog.removeDefault().optional(),
       description: DescriptionSchema.optional(),
-      primaryArtistId: ArtistIdSchema.optional(),
-      credits: z.array(ArtistCreditSchema).max(100).optional(),
+      credits: PrimaryArtistCreditsSchema.optional(),
       tagIds: TagIdsSchema.optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
@@ -177,8 +173,7 @@ export const ArtistMergeCommandSchema = z
   .refine((value) => value.sourceArtistId !== value.targetArtistId, "Artists must differ");
 
 const mergeCredits = z.object({
-  primaryArtistId: ArtistIdSchema,
-  credits: z.array(ArtistCreditSchema),
+  credits: ArtistCreditsSchema,
 });
 const changedCredits = z.object({
   title: NonEmptyTextSchema,
@@ -269,8 +264,8 @@ export const LibraryCommandSchema = z.discriminatedUnion("type", [
   PlaylistUpdateCommandSchema,
   PlaylistDeleteCommandSchema,
   PlaylistTracksAddCommandSchema,
-  PlaylistTracksRemoveCommandSchema,
-  PlaylistTracksReorderCommandSchema,
+  PlaylistEntriesRemoveCommandSchema,
+  PlaylistEntriesReorderCommandSchema,
   TrackUpdateCommandSchema,
   TrackDeleteCommandSchema,
   AlbumUpdateCommandSchema,
@@ -356,7 +351,7 @@ export const LibraryUsageSchema = z.object({
 
 export const RepairReportSchema = z.object({
   revision: RevisionSchema,
-  danglingPlaylistTrackIds: z.int().nonnegative(),
+  danglingPlaylistEntries: z.int().nonnegative(),
   danglingImageReferences: z.int().nonnegative(),
   danglingTrackAlbumIds: z.int().nonnegative(),
   danglingTrackArtistIds: z.int().nonnegative(),

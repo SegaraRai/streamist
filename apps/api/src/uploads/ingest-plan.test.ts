@@ -23,7 +23,7 @@ describe("ingest collection identity", () => {
         entityType: "album",
         id: "album-existing",
         title: "Debut",
-        primaryArtistId: "artist-existing",
+        credits: [{ artistId: "artist-existing", role: "primary" }],
       },
     ];
     let generated = 0;

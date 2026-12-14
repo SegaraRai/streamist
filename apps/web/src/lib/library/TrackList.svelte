@@ -20,10 +20,13 @@
     tracks,
     compact = false,
     playlistId,
+    entryIds,
   }: {
     tracks: Track[];
     compact?: boolean;
     playlistId?: string;
+    /** The playlist entry of each track, in the same order; a track may appear more than once. */
+    entryIds?: string[];
   } = $props();
 
   const time = (seconds: number) =>
@@ -32,7 +35,7 @@
   let list = $state<HTMLDivElement>();
   let viewportHeight = $state(768);
   let scrollTop = $state(0);
-  let draggedTrackId = $state<string | null>(null);
+  let draggedRowId = $state<string | null>(null);
   let dropTargetId = $state<string | null>(null);
   let dropEdge = $state<PlaylistDropEdge | null>(null);
   let reorderAnnouncement = $state<MessageDescriptor | null>(null);
@@ -40,10 +43,10 @@
     virtualWindow(tracks.length, scrollTop, viewportHeight, rowHeight),
   );
   const visible = $derived(
-    tracks.slice(visibleWindow.start, visibleWindow.end).map((track, offset) => ({
-      track,
-      index: visibleWindow.start + offset,
-    })),
+    tracks.slice(visibleWindow.start, visibleWindow.end).map((track, offset) => {
+      const index = visibleWindow.start + offset;
+      return { track, index, rowId: entryIds?.[index] ?? track.id };
+    }),
   );
 
   onMount(() => {
@@ -67,17 +70,17 @@
     };
   });
 
-  function beginDrag(event: DragEvent, track: Track) {
-    if (!playlistId || !event.dataTransfer) {
+  function beginDrag(event: DragEvent, rowId: string) {
+    if (!playlistId || !entryIds || !event.dataTransfer) {
       return;
     }
-    draggedTrackId = track.id;
+    draggedRowId = rowId;
     event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", track.id);
+    event.dataTransfer.setData("text/plain", rowId);
   }
 
   function updateDropTarget(event: DragEvent, targetId: string) {
-    if (!playlistId || !draggedTrackId || draggedTrackId === targetId) {
+    if (!playlistId || !draggedRowId || draggedRowId === targetId) {
       return;
     }
     event.preventDefault();
@@ -89,20 +92,21 @@
     dropEdge = event.clientY < bounds.top + bounds.height / 2 ? "before" : "after";
   }
 
-  async function drop(event: DragEvent, target: Track) {
+  async function drop(event: DragEvent, targetId: string) {
     event.preventDefault();
-    if (!playlistId || !draggedTrackId || !dropEdge) {
+    if (!playlistId || !entryIds || !draggedRowId || !dropEdge) {
       finishDrag();
       return;
     }
-    const movedTrack = tracks.find((track) => track.id === draggedTrackId);
-    const position = playlistDropPosition(draggedTrackId, target.id, dropEdge);
+    const movedId = draggedRowId;
+    const movedTrack = tracks[entryIds.indexOf(movedId)];
+    const position = playlistDropPosition(movedId, targetId, dropEdge);
     finishDrag();
     if (!position || !movedTrack) {
       return;
     }
     try {
-      await app.reorderPlaylistTrack(playlistId, movedTrack.id, position);
+      await app.reorderPlaylistEntry(playlistId, movedId, position);
       reorderAnnouncement = msg`Moved ${movedTrack.title}`;
     } catch {
       reorderAnnouncement = msg`Could not reorder the playlist`;
@@ -110,7 +114,7 @@
   }
 
   function finishDrag() {
-    draggedTrackId = null;
+    draggedRowId = null;
     dropTargetId = null;
     dropEdge = null;
   }
@@ -137,9 +141,10 @@
       "--vv-total": `${tracks.length * rowHeight}px`,
     })}
   >
-    {#each visible as item (item.track.id)}
+    {#each visible as item (item.rowId)}
       {@const track = item.track}
       {@const index = item.index}
+      {@const rowId = item.rowId}
       <div
         {...style(
           trackRow,
@@ -158,14 +163,14 @@
         tabindex="-1"
         aria-rowindex={index + 1}
         data-current={app.current?.id === track.id}
-        data-dragged={draggedTrackId === track.id}
-        data-drop={dropTargetId === track.id ? dropEdge : undefined}
+        data-dragged={draggedRowId === rowId}
+        data-drop={dropTargetId === rowId ? dropEdge : undefined}
         data-reorderable={Boolean(playlistId)}
         ondragover={(event) => {
-          updateDropTarget(event, track.id);
+          updateDropTarget(event, rowId);
         }}
         ondrop={(event) => {
-          void drop(event, track);
+          void drop(event, rowId);
         }}
       >
         {#if playlistId}
@@ -179,7 +184,7 @@
             aria-label={$t`Drag ${track.title} to reorder`}
             aria-describedby={`playlist-reorder-help-${playlistId}`}
             ondragstart={(event) => {
-              beginDrag(event, track);
+              beginDrag(event, rowId);
             }}
             ondragend={() => {
               finishDrag();
@@ -272,6 +277,7 @@
         <TrackActions
           {track}
           {playlistId}
+          playlistEntryId={entryIds?.[index]}
           playlistIndex={playlistId ? index : undefined}
           playlistLength={playlistId ? tracks.length : undefined}
         />

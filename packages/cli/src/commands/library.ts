@@ -10,6 +10,7 @@ import { buildPatch, nonNegativeInt, positiveInt } from "./parse.ts";
 import {
   applyCommand,
   artistNames,
+  creditLine,
   formatDuration,
   patchOption,
   revisionOption,
@@ -76,7 +77,7 @@ function registerTracks(program: Command) {
           ctx.out.fields([
             ["title", pc.bold(entry.title)],
             ["id", entry.id],
-            ["artist", names.get(entry.primaryArtistId) ?? entry.primaryArtistId],
+            ["artist", creditLine(entry.credits, names)],
             ["album", entry.albumId],
             ["position", `${String(entry.discNumber)}-${String(entry.trackNumber)}`],
             ["duration", formatDuration(entry.durationMs)],
@@ -129,7 +130,7 @@ function registerAlbums(program: Command) {
           albums.toSorted((a, b) => a.title.localeCompare(b.title)),
           [
             { header: "ID", value: (a) => a.id },
-            { header: "ARTIST", value: (a) => names.get(a.primaryArtistId) },
+            { header: "ARTIST", value: (a) => creditLine(a.credits, names) },
             { header: "TITLE", value: (a) => a.title },
           ],
         ),
@@ -150,7 +151,7 @@ function registerAlbums(program: Command) {
         ctx.out.fields([
           ["title", pc.bold(collection.title)],
           ["id", collection.id],
-          ["artist", names.get(collection.primaryArtistId) ?? collection.primaryArtistId],
+          ["artist", creditLine(collection.credits, names)],
           ["released", collection.releaseDate ?? undefined],
         ]);
         const tracks = entities

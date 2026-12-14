@@ -297,7 +297,6 @@ export function projectedLibrary(
   const visibleArtistIds = new Set<string>();
   for (const track of tracks) {
     if (visibleTrackIds.has(track.id)) {
-      visibleArtistIds.add(track.primaryArtistId);
       for (const credit of track.credits) {
         visibleArtistIds.add(credit.artistId);
       }
@@ -305,7 +304,6 @@ export function projectedLibrary(
   }
   for (const entity of entities) {
     if (entity.entityType === "album" && visibleAlbumIds.has(entity.id)) {
-      visibleArtistIds.add(entity.primaryArtistId);
       for (const credit of entity.credits) {
         visibleArtistIds.add(credit.artistId);
       }
@@ -340,7 +338,7 @@ export function projectedLibrary(
     } else if (entity.entityType === "playlist" && visiblePlaylistIds.has(entity.id)) {
       projected.push({
         ...entity,
-        trackIds: entity.trackIds.filter((id) => visibleTrackIds.has(id)),
+        entries: entity.entries.filter(({ trackId }) => visibleTrackIds.has(trackId)),
       });
     } else if (entity.entityType === "image" && ownerVisible(entity.owner)) {
       projected.push(entity);

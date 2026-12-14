@@ -767,19 +767,19 @@ export class AppState {
     await this.sync();
   }
 
-  async removeTrackFromPlaylist(playlistId: string, trackId: string) {
+  async removePlaylistEntry(playlistId: string, entryId: string) {
     if (!this.user) {
       return;
     }
     await queueLibraryCommand(this.client, this.user.id, {
-      type: "playlist.tracks.remove",
+      type: "playlist.entries.remove",
       playlistId,
-      trackIds: [trackId],
+      entryIds: [entryId],
     });
     await this.sync();
   }
 
-  async movePlaylistTrack(playlistId: string, trackId: string, direction: -1 | 1) {
+  async movePlaylistEntry(playlistId: string, entryId: string, direction: -1 | 1) {
     const playlist = this.entities.find(
       (entity): entity is Extract<PublicLibraryEntity, { entityType: "playlist" }> =>
         entity.entityType === "playlist" && entity.id === playlistId,
@@ -787,34 +787,30 @@ export class AppState {
     if (!playlist) {
       return;
     }
-    const from = playlist.trackIds.findIndex((id) => id === trackId);
-    const to = from + direction;
-    if (from < 0 || to < 0 || to >= playlist.trackIds.length) {
+    const from = playlist.entries.findIndex(({ id }) => id === entryId);
+    const anchorId = playlist.entries[from + direction]?.id;
+    if (from < 0 || !anchorId) {
       return;
     }
-    const anchorId = playlist.trackIds[to];
-    if (!anchorId) {
-      return;
-    }
-    await this.reorderPlaylistTrack(
+    await this.reorderPlaylistEntry(
       playlistId,
-      trackId,
+      entryId,
       direction < 0 ? { beforeId: anchorId } : { afterId: anchorId },
     );
   }
 
-  async reorderPlaylistTrack(
+  async reorderPlaylistEntry(
     playlistId: string,
-    trackId: string,
+    entryId: string,
     position: { beforeId: string } | { afterId: string },
   ) {
     if (!this.user) {
       return;
     }
     await queueLibraryCommand(this.client, this.user.id, {
-      type: "playlist.tracks.reorder",
+      type: "playlist.entries.reorder",
       playlistId,
-      trackId,
+      entryId,
       ...position,
     });
     await this.sync();

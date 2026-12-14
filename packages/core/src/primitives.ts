@@ -7,6 +7,7 @@ export const AlbumIdSchema = entityId("AlbumId");
 export const ArtistIdSchema = entityId("ArtistId");
 export const TrackIdSchema = entityId("TrackId");
 export const PlaylistIdSchema = entityId("PlaylistId");
+export const PlaylistEntryIdSchema = entityId("PlaylistEntryId");
 export const ImageIdSchema = entityId("ImageId");
 export const SourceIdSchema = entityId("SourceId");
 export const SourceFileIdSchema = entityId("SourceFileId");
@@ -24,6 +25,7 @@ export type AlbumId = z.infer<typeof AlbumIdSchema>;
 export type ArtistId = z.infer<typeof ArtistIdSchema>;
 export type TrackId = z.infer<typeof TrackIdSchema>;
 export type PlaylistId = z.infer<typeof PlaylistIdSchema>;
+export type PlaylistEntryId = z.infer<typeof PlaylistEntryIdSchema>;
 export type ImageId = z.infer<typeof ImageIdSchema>;
 export type SourceId = z.infer<typeof SourceIdSchema>;
 export type SourceFileId = z.infer<typeof SourceFileIdSchema>;
@@ -35,6 +37,18 @@ export type JobItemId = z.infer<typeof JobItemIdSchema>;
 export type ArtifactId = z.infer<typeof ArtifactIdSchema>;
 export type MutationId = z.infer<typeof MutationIdSchema>;
 export type DeviceId = z.infer<typeof DeviceIdSchema>;
+
+/** A random UUIDv7, ordered by creation time. */
+export function createUuidV7(now = Date.now()): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  for (let index = 0; index < 6; index += 1) {
+    bytes[index] = Math.floor(now / 2 ** ((5 - index) * 8)) & 0xff;
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
 
 export const RevisionSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export type Revision = z.infer<typeof RevisionSchema>;

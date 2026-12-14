@@ -497,14 +497,12 @@ export function materializeIngest(
           album: {
             ...ingestPlan.album,
             title: sourceMetadata.album ?? ingestPlan.album.title,
-            primaryArtistId: albumArtistId,
             artistIds: [albumArtistId],
           },
           tracks: [
             {
               ...track,
               title: sourceMetadata.title ?? track.title,
-              primaryArtistId: artistId,
               artistIds: [artistId],
               trackNumber: sourceMetadata.trackNumber ?? track.trackNumber,
               discNumber: sourceMetadata.discNumber ?? track.discNumber,
@@ -579,7 +577,6 @@ export function materializeIngest(
       title: track.title,
       sortTitle: null,
       albumId: ingestPlan.album.id,
-      primaryArtistId: track.primaryArtistId,
       credits: track.artistIds.map((artistId) => ({ artistId, role: "primary" })),
       sourceFileId: command.sourceFileId,
       audioVariantIds,

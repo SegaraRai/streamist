@@ -356,8 +356,8 @@
     {#if collection.kind === "album"}
       <CreditEditor bind:credits id={`album-${collection.id}`} />
       {#if invalidCredits && !creditsAreValid(credits)}
-        <p role="alert" {...style("text-danger")}>
-          {$t`Choose an artist and enter a role for every contributor`}
+        <p {...style("text-danger")} role="alert">
+          {$t`Choose an artist for every contributor and credit a primary artist`}
         </p>
       {/if}
       <TagEditor bind:names={tagNames} id={`album-${collection.id}`} />
@@ -387,7 +387,9 @@
       void confirmMerge();
     }}
   >
-    <h2 id={`collection-merge-title-${collection.id}`}>{$t`Merge into`}</h2>
+    <h2 id={`collection-merge-title-${collection.id}`}>
+      {$t`Merge into`}
+    </h2>
     {#if !selectedMergeTarget}
       <label {...style("form-field")}>
         {collection.kind === "album" ? $t`Album` : $t`Artist`}
@@ -411,13 +413,17 @@
       </p>
       <div {...style("grid gap-3 sm:grid-cols-2")}>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
-          <span {...style("section-eyebrow")}>{$t`Source`}</span>
+          <span {...style("section-eyebrow")}>
+            {$t`Source`}
+          </span>
           <strong {...style("block truncate mt-1")}>
             {preview?.removedArtist.name ?? collection.title}
           </strong>
         </article>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
-          <span {...style("section-eyebrow")}>{$t`Target`}</span>
+          <span {...style("section-eyebrow")}>
+            {$t`Target`}
+          </span>
           <strong {...style("block truncate mt-1")}>
             {preview?.retainedArtist.name ?? selectedMergeTarget.title}
           </strong>
@@ -437,7 +443,9 @@
           {$t`Try again`}
         </button>
       {:else if collection.kind === "artist" && !preview}
-        <p role="status">{$t`Loading…`}</p>
+        <p role="status">
+          {$t`Loading…`}
+        </p>
       {:else}
         {#if preview}
           {#if addedAliases.length}
@@ -487,7 +495,9 @@
           {/if}
         {/if}
         <section {...style("action-details-card")}>
-          <h3 {...style("text-sm font-semibold")}>{$t`Affected albums`}</h3>
+          <h3 {...style("text-sm font-semibold")}>
+            {$t`Affected albums`}
+          </h3>
           {#if collection.kind === "album"}
             <p {...style("text-muted text-sm")}>
               {collection.title} → {selectedMergeTarget.title}
@@ -499,7 +509,9 @@
               {/each}
             </ul>
           {:else}
-            <p {...style("text-muted text-sm")}>{$t`No albums are affected.`}</p>
+            <p {...style("text-muted text-sm")}>
+              {$t`No albums are affected.`}
+            </p>
           {/if}
         </section>
         <section {...style("action-details-card")}>
@@ -515,7 +527,9 @@
               {/each}
             </ul>
           {:else}
-            <p {...style("text-muted text-sm")}>{$t`No tracks are affected.`}</p>
+            <p {...style("text-muted text-sm")}>
+              {$t`No tracks are affected.`}
+            </p>
           {/if}
         </section>
       {/if}

@@ -106,7 +106,6 @@ export function searchLibrary(
       fields.push(...(entity.aliases ?? []));
     }
     if (entity.entityType === "album" || entity.entityType === "track") {
-      fields.push(...(names.get(entity.primaryArtistId) ?? []));
       for (const credit of entity.credits) {
         fields.push(credit.creditedAs ?? "", ...(names.get(credit.artistId) ?? []));
       }
@@ -125,9 +124,7 @@ export function collectionTrackIds(
 ): string[] {
   return entities.flatMap((entity) =>
     entity.entityType === "track" &&
-    (kind === "album"
-      ? entity.albumId === id
-      : entity.primaryArtistId === id || entity.credits.some((c) => c.artistId === id))
+    (kind === "album" ? entity.albumId === id : entity.credits.some((c) => c.artistId === id))
       ? [entity.id]
       : [],
   );

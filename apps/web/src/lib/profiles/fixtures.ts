@@ -113,7 +113,7 @@ const baseFixtureLibrary: LibrarySnapshot = {
       albumId: "a1",
       lyrics:
         "Light through the wires\nA signal starts to bloom\nWe follow every echo\nUntil the room turns blue",
-      credits: [{ artistId: "r1", artistName: "Nacre", role: "Primary artist" }],
+      credits: [{ artistId: "r1", artistName: "Nacre", role: "primary" }],
       tags: [fixtureTags.vocal],
       albumTags: [fixtureTags.bgm],
       duration: 254,
@@ -647,10 +647,26 @@ const largeFixtureLibrary: LibrarySnapshot = {
   updatedAt: "2026-07-31T12:00:00.000Z",
 };
 
+/** Gives each fixture playlist the entries a real one has, one per listed track. */
+const withPlaylistEntries = (library: LibrarySnapshot): LibrarySnapshot => ({
+  ...library,
+  collections: library.collections.map((collection) =>
+    collection.kind === "playlist"
+      ? {
+          ...collection,
+          entries: collection.trackIds.map((trackId, index) => ({
+            id: `${collection.id}-entry-${String(index)}`,
+            trackId,
+          })),
+        }
+      : collection,
+  ),
+});
+
 const fixtureLibraries: Record<FixtureProfileId, LibrarySnapshot> = {
-  standard: standardFixtureLibrary,
-  empty: emptyFixtureLibrary,
-  large: largeFixtureLibrary,
+  standard: withPlaylistEntries(standardFixtureLibrary),
+  empty: withPlaylistEntries(emptyFixtureLibrary),
+  large: withPlaylistEntries(largeFixtureLibrary),
 };
 
 export const fixtureProfileIds = ["standard", "empty", "large"] as const;

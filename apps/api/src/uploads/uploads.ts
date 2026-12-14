@@ -792,7 +792,6 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
             album: {
               id: albumId,
               title: albumTitle,
-              primaryArtistId,
               artistIds: [primaryArtistId],
               catalog: cueCatalog,
               songwriter: cueSongwriter,
@@ -800,7 +799,6 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
             tracks: plannedTracks.map(({ id, track, artistName, durationMs, artifactIds }) => ({
               id,
               title: track.title ?? cueTitle ?? uploadRecord.filename.replace(/\.[^.]+$/u, ""),
-              primaryArtistId: artistIds.get(artistName),
               artistIds: [artistIds.get(artistName)],
               trackNumber: track.number,
               discNumber: 1,
@@ -1238,7 +1236,6 @@ uploads.post("/:sourceId/commit", async (context) => {
   const album = {
     id: targetAlbumId ?? uuidV7(),
     title: albumTitle,
-    primaryArtistId,
     artistIds: [primaryArtistId],
     catalog: firstCue?.catalog ?? null,
     songwriter: firstCue?.songwriter ?? null,
@@ -1282,7 +1279,6 @@ uploads.post("/:sourceId/commit", async (context) => {
             plannedTrack.track.title ??
             plan.cue?.title ??
             plan.row.filename.replace(/\.[^.]+$/u, ""),
-          primaryArtistId: artistIds.get(plannedTrack.artistName)!,
           artistIds: [artistIds.get(plannedTrack.artistName)!],
           trackNumber: plannedTrack.track.number,
           discNumber: 1,

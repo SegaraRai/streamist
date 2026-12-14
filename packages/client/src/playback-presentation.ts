@@ -18,10 +18,24 @@ export interface PlaybackArtwork {
   height?: number;
 }
 
+/** The credit roles of `@streamist/core`, which this package does not depend on. */
+export type CreditRoleView =
+  | "primary"
+  | "featured"
+  | "remixer"
+  | "composer"
+  | "lyricist"
+  | "arranger"
+  | "producer"
+  | "performer"
+  | "conductor"
+  | "other";
+
 export interface PlaybackCredit {
   artistId: string;
   artistName: string;
-  role: string;
+  role: CreditRoleView;
+  roleLabel?: string | undefined;
 }
 
 export interface PlaybackOutputDevice {

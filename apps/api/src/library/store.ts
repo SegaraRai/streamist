@@ -731,6 +731,21 @@ export function migrate(lib: LibraryDurableObject): void {
       VALUES (10, unixepoch('subsec') * 1000);
     `);
   }
+  const version11 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 11",
+    ),
+  ][0];
+  if (!version11) {
+    // Playlists now order entries rather than track IDs. No playlist had tracks yet, so the
+    // old order rows are dropped and the next read recreates them from each payload.
+    lib.sql.exec(`
+      DELETE FROM ordered_relations WHERE field = 'trackIds';
+      DELETE FROM ordered_relation_groups WHERE field = 'trackIds';
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (11, unixepoch('subsec') * 1000);
+    `);
+  }
   lib.sql.exec(trackSourceIndex);
 }
 

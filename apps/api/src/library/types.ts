@@ -9,7 +9,7 @@ export interface EntityRow {
   updated_at: number;
 }
 
-export type OrderedField = "trackIds";
+export type OrderedField = "entries";
 
 export interface ImageRow {
   [key: string]: SqlStorageValue;

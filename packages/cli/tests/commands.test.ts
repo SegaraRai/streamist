@@ -34,7 +34,7 @@ it("places files under artist and album folders", () => {
         entityType: "album",
         id: "album",
         title: "Album",
-        primaryArtistId: "artist",
+        credits: [{ artistId: "artist", role: "primary" }],
       } as PublicLibraryEntity,
     ],
   ]);

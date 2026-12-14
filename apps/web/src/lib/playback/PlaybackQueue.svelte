@@ -86,7 +86,7 @@
         "--vv-total": `${renderedItems.length * rowHeight}px`,
       })}
     >
-      {#each visible as item (item.track.id)}
+      {#each visible as item (item.queueIndex)}
         <div
           {...style("absolute inset-x-0 top-0 h-16 px-2 translate-y-(--vv-item-offset)", {
             [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",

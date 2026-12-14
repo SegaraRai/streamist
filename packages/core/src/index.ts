@@ -1,6 +1,7 @@
 export * from "./api.ts";
 export * from "./audio-analysis.ts";
 export * from "./bootstrap.ts";
+export * from "./credits.ts";
 export * from "./cue-selection.ts";
 export * from "./cue.ts";
 export * from "./entities.ts";

@@ -1,4 +1,5 @@
 import { randomUUIDv7 } from "node:crypto";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import {
   OfflineMutationEnvelopeSchema,
@@ -6,9 +7,47 @@ import {
   type MutationReceipt,
 } from "@streamist/core";
 
+import type { Env } from "../src/env.ts";
 import { storeTrackAnalysis } from "../src/library/analysis.ts";
-import type { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { LibraryDurableObject } from "../src/library/durable-object.ts";
 import { applyMutationInTransaction } from "../src/library/sync.ts";
+
+/** A library Durable Object over in-memory SQLite. Tests mock `cloudflare:workers` first. */
+export async function openLibrary() {
+  const db = new DatabaseSync(":memory:");
+  let ready: Promise<void> | undefined;
+  const state = {
+    blockConcurrencyWhile(init: () => Promise<void>) {
+      ready = init();
+      return ready;
+    },
+    storage: {
+      deleteAlarm: async () => {},
+      transactionSync(fn: () => void) {
+        db.exec("BEGIN");
+        try {
+          fn();
+          db.exec("COMMIT");
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
+      },
+      sql: {
+        exec(sql: string, ...args: SQLInputValue[]) {
+          if (!args.length && !/^\s*(SELECT|WITH|PRAGMA)/iu.test(sql)) {
+            db.exec(sql);
+            return [];
+          }
+          return db.prepare(sql).all(...args);
+        },
+      },
+    },
+  } as unknown as DurableObjectState;
+  const library = new LibraryDurableObject(state, {} as Env);
+  await ready;
+  return { db, library };
+}
 
 const bin = (lufs: number) => Math.floor((lufs + 70) * 10);
 
@@ -63,7 +102,7 @@ export function createTrack(
     track: {
       id: string;
       albumId: string;
-      primaryArtistId: string;
+      artistId: string;
       tagIds?: string[];
     };
     analysis?: AudioAnalysis;
@@ -95,7 +134,10 @@ export function createTrack(
             revision: 0,
             createdAt: now,
             updatedAt: now,
-            ...track,
+            id: track.id,
+            albumId: track.albumId,
+            credits: [{ artistId: track.artistId, role: "primary" }],
+            ...(track.tagIds && { tagIds: track.tagIds }),
           },
         },
       }),

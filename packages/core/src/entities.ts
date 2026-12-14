@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { PrimaryArtistCreditsSchema } from "./credits.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -9,6 +10,7 @@ import {
   ImageIdSchema,
   ImageVariantIdSchema,
   NonEmptyTextSchema,
+  PlaylistEntryIdSchema,
   PlaylistIdSchema,
   RevisionSchema,
   Sha256Schema,
@@ -38,13 +40,6 @@ export const UserSchema = z.object({
   locale: z.string().min(2).max(32).default("ja-JP"),
   closedAt: TimestampSchema.nullable().default(null),
   ...recordMetadata,
-});
-
-export const ArtistCreditSchema = z.object({
-  artistId: ArtistIdSchema,
-  creditedAs: NonEmptyTextSchema.optional(),
-  joinPhrase: z.string().optional(),
-  role: z.string().trim().min(1).max(128).default("primary"),
 });
 
 export const ArtistSchema = z.object({
@@ -103,8 +98,7 @@ export const AlbumSchema = z.object({
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(512).nullable().default(null),
   description: DescriptionSchema,
-  primaryArtistId: ArtistIdSchema,
-  credits: z.array(ArtistCreditSchema).default([]),
+  credits: PrimaryArtistCreditsSchema,
   catalog: z.string().trim().max(128).nullable().default(null),
   songwriter: z.string().trim().max(512).nullable().default(null),
   tagIds: TagIdsSchema.default([]),
@@ -144,8 +138,7 @@ export const TrackSchema = z.object({
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(512).nullable().default(null),
   albumId: AlbumIdSchema,
-  primaryArtistId: ArtistIdSchema,
-  credits: z.array(ArtistCreditSchema).default([]),
+  credits: PrimaryArtistCreditsSchema,
   sourceFileId: SourceFileIdSchema,
   audioVariantIds: z.array(AudioVariantIdSchema).default([]),
   discNumber: z.int().positive().default(1),
@@ -169,11 +162,24 @@ export const TrackSchema = z.object({
   ...ownedRecordMetadata,
 });
 
+/** One appearance of a track in a playlist; a track may appear more than once. */
+export const PlaylistEntrySchema = z.object({
+  id: PlaylistEntryIdSchema,
+  trackId: TrackIdSchema,
+});
+
 export const PlaylistSchema = z.object({
   id: PlaylistIdSchema,
   title: NonEmptyTextSchema,
   description: DescriptionSchema,
-  trackIds: z.array(TrackIdSchema).default([]),
+  entries: z
+    .array(PlaylistEntrySchema)
+    .max(10_000)
+    .refine(
+      (entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
+      "Duplicate playlist entry",
+    )
+    .default([]),
   ...ownedRecordMetadata,
 });
 
@@ -284,6 +290,7 @@ export type Artist = z.infer<typeof ArtistSchema>;
 export type Album = z.infer<typeof AlbumSchema>;
 export type Track = z.infer<typeof TrackSchema>;
 export type Playlist = z.infer<typeof PlaylistSchema>;
+export type PlaylistEntry = z.infer<typeof PlaylistEntrySchema>;
 export type Image = z.infer<typeof ImageSchema>;
 export type ImagePalette = z.infer<typeof ImagePaletteSchema>;
 export type Source = z.infer<typeof SourceSchema>;
@@ -292,33 +299,18 @@ export type AudioVariant = z.infer<typeof AudioVariantSchema>;
 export type ImageVariant = z.infer<typeof ImageVariantSchema>;
 export type Tag = z.infer<typeof TagSchema>;
 
-export const EntitySchema = z
-  .discriminatedUnion("entityType", [
-    UserSchema.extend({ entityType: z.literal("user") }),
-    ArtistSchema.extend({ entityType: z.literal("artist") }),
-    AlbumSchema.extend({ entityType: z.literal("album") }),
-    TrackSchema.extend({ entityType: z.literal("track") }),
-    PlaylistSchema.extend({ entityType: z.literal("playlist") }),
-    ImageSchema.extend({ entityType: z.literal("image") }),
-    SourceSchema.extend({ entityType: z.literal("source") }),
-    SourceFileSchema.extend({ entityType: z.literal("sourceFile") }),
-    AudioVariantSchema.extend({ entityType: z.literal("audioVariant") }),
-    ImageVariantSchema.extend({ entityType: z.literal("imageVariant") }),
-    TagSchema.extend({ entityType: z.literal("tag") }),
-  ])
-  .transform((entity) => {
-    if (entity.entityType === "album" || entity.entityType === "track") {
-      const first = entity.credits.find((c) => c.role === "primary");
-      if (first) {
-        entity.primaryArtistId = first.artistId;
-      } else {
-        entity.credits.unshift({
-          artistId: entity.primaryArtistId,
-          role: "primary",
-        });
-      }
-    }
-    return entity;
-  });
+export const EntitySchema = z.discriminatedUnion("entityType", [
+  UserSchema.extend({ entityType: z.literal("user") }),
+  ArtistSchema.extend({ entityType: z.literal("artist") }),
+  AlbumSchema.extend({ entityType: z.literal("album") }),
+  TrackSchema.extend({ entityType: z.literal("track") }),
+  PlaylistSchema.extend({ entityType: z.literal("playlist") }),
+  ImageSchema.extend({ entityType: z.literal("image") }),
+  SourceSchema.extend({ entityType: z.literal("source") }),
+  SourceFileSchema.extend({ entityType: z.literal("sourceFile") }),
+  AudioVariantSchema.extend({ entityType: z.literal("audioVariant") }),
+  ImageVariantSchema.extend({ entityType: z.literal("imageVariant") }),
+  TagSchema.extend({ entityType: z.literal("tag") }),
+]);
 
 export type Entity = z.infer<typeof EntitySchema>;

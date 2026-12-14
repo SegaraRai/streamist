@@ -7,7 +7,7 @@ import {
 } from "@streamist/core";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { ensureOrderRows, orderedIds, replaceOrderRows } from "./ordering.ts";
+import { ensureOrderRows, orderedIds, replaceOrderRows, sortByOrder } from "./ordering.ts";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
 import type {
@@ -262,7 +262,10 @@ export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity
   if (parsed.entityType === "playlist") {
     return EntitySchema.parse({
       ...parsed,
-      trackIds: orderedIds(lib, parsed.entityType, parsed.id, "trackIds"),
+      entries: sortByOrder(
+        parsed.entries,
+        orderedIds(lib, parsed.entityType, parsed.id, "entries"),
+      ),
     });
   }
   return parsed;

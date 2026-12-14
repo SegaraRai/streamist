@@ -39,14 +39,14 @@ function registerPlaylists(program: Command) {
       ctx.out.data({ revision, playlists }, () =>
         ctx.out.table(playlists, [
           { header: "ID", value: (p) => p.id },
-          { header: "TRACKS", value: (p) => p.trackIds.length },
+          { header: "TRACKS", value: (p) => p.entries.length },
           { header: "TITLE", value: (p) => p.title },
         ]),
       );
     });
   playlist
     .command("get")
-    .description("Show a playlist with its ordered tracks")
+    .description("Show a playlist with its ordered entries")
     .argument("<playlistId>")
     .action(async (playlistId, _options, command) => {
       const ctx = contextOf(command);
@@ -64,11 +64,12 @@ function registerPlaylists(program: Command) {
         ]);
         process.stdout.write("\n");
         ctx.out.table(
-          found.trackIds.map((id, index) => ({ id, index })),
+          found.entries.map((entry, index) => ({ ...entry, index })),
           [
             { header: "#", value: (t) => t.index + 1 },
-            { header: "ID", value: (t) => t.id },
-            { header: "TITLE", value: (t) => titles.get(t.id) ?? pc.dim("(missing)") },
+            { header: "ENTRY", value: (t) => t.id },
+            { header: "TRACK", value: (t) => t.trackId },
+            { header: "TITLE", value: (t) => titles.get(t.trackId) ?? pc.dim("(missing)") },
           ],
           "Empty playlist.",
         );
@@ -112,7 +113,7 @@ function registerPlaylists(program: Command) {
     });
   playlist
     .command("add")
-    .description("Append tracks")
+    .description("Append tracks; a track already in the playlist is added again")
     .argument("<playlistId>")
     .argument("<trackId...>")
     .addOption(revisionOption())
@@ -126,35 +127,35 @@ function registerPlaylists(program: Command) {
   playlist
     .command("remove")
     .alias("rm")
-    .description("Remove tracks from the playlist without deleting music")
+    .description("Remove entries from the playlist without deleting music")
     .argument("<playlistId>")
-    .argument("<trackId...>")
+    .argument("<entryId...>")
     .addOption(revisionOption())
-    .action(async (playlistId, trackIds, options, command) => {
+    .action(async (playlistId, entryIds, options, command) => {
       await applyCommand(
         contextOf(command),
-        { type: "playlist.tracks.remove", playlistId, trackIds },
+        { type: "playlist.entries.remove", playlistId, entryIds },
         options.baseRevision,
       );
     });
   playlist
     .command("move")
-    .description("Move one track before or after another")
+    .description("Move one entry before or after another")
     .argument("<playlistId>")
-    .argument("<trackId>")
-    .option("--before <trackId>")
-    .option("--after <trackId>")
+    .argument("<entryId>")
+    .option("--before <entryId>")
+    .option("--after <entryId>")
     .addOption(revisionOption())
-    .action(async (playlistId, trackId, options, command) => {
+    .action(async (playlistId, entryId, options, command) => {
       if (!options.before === !options.after) {
         throw new Error("Give exactly one of --before or --after.");
       }
       await applyCommand(
         contextOf(command),
         {
-          type: "playlist.tracks.reorder",
+          type: "playlist.entries.reorder",
           playlistId,
-          trackId,
+          entryId,
           ...(options.before ? { beforeId: options.before } : { afterId: options.after }),
         },
         options.baseRevision,

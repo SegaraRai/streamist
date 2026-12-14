@@ -27,8 +27,8 @@ import {
   PlaylistCreateCommandSchema,
   PlaylistIdSchema,
   PlaylistTracksAddCommandSchema,
-  PlaylistTracksRemoveCommandSchema,
-  PlaylistTracksReorderCommandSchema,
+  PlaylistEntriesRemoveCommandSchema,
+  PlaylistEntriesReorderCommandSchema,
   PlaylistUpdateCommandSchema,
   RevisionSchema,
   searchLibrary,
@@ -433,16 +433,20 @@ export function createServer({ origin, token, edit = false, transport = fetch }:
 
     for (const [name, description, schema] of [
       ["update_playlist", "Edit the playlist title or description.", PlaylistUpdateCommandSchema],
-      ["add_playlist_tracks", "Append tracks to a playlist.", PlaylistTracksAddCommandSchema],
       [
-        "remove_playlist_tracks",
-        "Remove tracks from a playlist without deleting music.",
-        PlaylistTracksRemoveCommandSchema,
+        "add_playlist_tracks",
+        "Append tracks to a playlist. A track may appear more than once; each addition is a new entry.",
+        PlaylistTracksAddCommandSchema,
       ],
       [
-        "reorder_playlist_track",
-        "Move one track within a playlist.",
-        PlaylistTracksReorderCommandSchema,
+        "remove_playlist_entries",
+        "Remove entries (by playlist entry ID) from a playlist without deleting music.",
+        PlaylistEntriesRemoveCommandSchema,
+      ],
+      [
+        "reorder_playlist_entry",
+        "Move one entry within a playlist, before or after another entry.",
+        PlaylistEntriesReorderCommandSchema,
       ],
     ] as const) {
       const { type, ...fields } = schema.shape;

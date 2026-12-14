@@ -17,7 +17,18 @@ export function orderedFields(
   lib: LibraryDurableObject,
   entity: Entity,
 ): Array<[OrderedField, string[]]> {
-  return entity.entityType === "playlist" ? [["trackIds", [...entity.trackIds]]] : [];
+  return entity.entityType === "playlist" ? [["entries", entity.entries.map(({ id }) => id)]] : [];
+}
+
+/** Items in the stored order; an item without a stored position keeps its place after them. */
+export function sortByOrder<T extends { id: string }>(
+  items: readonly T[],
+  order: readonly string[],
+): T[] {
+  const index = new Map(order.map((id, position) => [id, position]));
+  return items.toSorted(
+    (left, right) => (index.get(left.id) ?? order.length) - (index.get(right.id) ?? order.length),
+  );
 }
 
 export function hasOrderGroup(
