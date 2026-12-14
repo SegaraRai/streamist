@@ -360,15 +360,20 @@
         </button>
       </section>
 
-      <a
-        {...style(
-          "inline-flex mt-7 min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted now-playing-primary-next",
-        )}
-        href="#lyrics"
-      >
-        {$t`Lyrics`}
-        <span {...style("icon-lucide--chevrons-down")}></span>
-      </a>
+      <div {...style("mt-8 space-y-3 text-center")}>
+        <PlaybackRemoteNotice
+          {...style({ "playback-active:": playbackTransition.for("remote-notice") })}
+        />
+        <a
+          {...style(
+            "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted now-playing-primary-next",
+          )}
+          href="#lyrics"
+        >
+          {$t`Lyrics`}
+          <span {...style("icon-lucide--chevrons-down")}></span>
+        </a>
+      </div>
     </div>
 
     <section
@@ -421,7 +426,9 @@
         )}
       >
         <div {...style("flex mb-2 justify-center")}>
-          <PlaybackRemoteNotice />
+          <PlaybackRemoteNotice
+            {...style({ "playback-active:": playbackTransition.for("remote-notice") })}
+          />
         </div>
         <PlaybackProgress
           value={playback.positionSeconds}

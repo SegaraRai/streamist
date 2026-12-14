@@ -29,12 +29,12 @@
   {#if actions}
     <div {...style("settings-heading-row")}>
       <div {...style("min-w-0 flex-1")}>
-        <h2 {...style("text-base")}>{title}</h2>
+        <h2 {...style("settings-section-title")}>{title}</h2>
         {#if description}
-          <p {...style("settings-row-description")}>{description}</p>
+          <p {...style("settings-section-description")}>{description}</p>
         {/if}
       </div>
-      <div {...style("flex-none max-sm:self-start")}>
+      <div {...style("flex-none not-max-sm:mb-4 max-sm:self-start")}>
         {@render actions()}
       </div>
     </div>

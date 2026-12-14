@@ -26,6 +26,8 @@ import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts"
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { clearDownloads } from "#lib/offline/offline-media.ts";
 
+export const fixturesEnabled = dev && import.meta.env.VITE_USE_FIXTURES === "true";
+
 export class ApiRequestError extends LocalizedError {
   readonly status: number;
 
@@ -36,7 +38,7 @@ export class ApiRequestError extends LocalizedError {
   }
 }
 
-async function requestJson(
+export async function requestJson(
   client: ClientContext,
   path: string,
   init?: RequestInit,
@@ -276,10 +278,6 @@ export async function logout(client: ClientContext, userId: string): Promise<voi
     navigator.serviceWorker.controller?.postMessage({ type: "PURGE_USER", userId });
   }
 }
-
-export { requestJson };
-
-export const fixturesEnabled = dev && import.meta.env.VITE_USE_FIXTURES === "true";
 
 export async function getJobs(
   client: ClientContext,

@@ -244,16 +244,23 @@
     eyebrow={$t`Your account`}
     description={$t`Manage access, this device, offline storage, and library health.`}
   />
+
   {#if message}
-    <p {...style("text-danger")} aria-live="polite">{$t(message)}</p>
+    <p {...style("mb-4 text-danger")} aria-live="polite">
+      {$t(message)}
+    </p>
   {/if}
 
   <section {...style("settings-card")}>
-    <header {...style("flex p-5 items-center gap-4")}>
+    <header {...style("flex px-1 py-5 items-center gap-4")}>
       <Avatar {...style("size-15")} id={accountId} />
       <div {...style("flex-1")}>
-        <h2>{viewer?.displayName ?? $t`Streamist user`}</h2>
-        <p {...style("settings-row-description")}>@{viewer?.username}</p>
+        <h2>
+          {viewer?.displayName ?? $t`Streamist user`}
+        </h2>
+        <p {...style("settings-row-description")}>
+          @{viewer?.username}
+        </p>
       </div>
     </header>
     <form
@@ -346,7 +353,9 @@
         </label>
         <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
           <input
-            {...style("min-h-10 w-56 min-w-0 px-3 py-2 bg-raised rounded-ui-sm border border-line max-sm:w-auto max-sm:flex-1")}
+            {...style(
+              "min-h-10 w-56 min-w-0 px-3 py-2 bg-raised rounded-ui-sm border border-line max-sm:w-auto max-sm:flex-1",
+            )}
             id="playback-device-name"
             maxlength="80"
             required
@@ -434,7 +443,7 @@
   </SettingsSection>
 
   <SettingsSection id="storage-usage" title={$t`Storage & usage`}>
-    <div {...style("space-y-4 p-5 settings-card")}>
+    <div {...style("space-y-4 px-1 py-5 settings-card")}>
       <div {...style("grid grid-cols-3 gap-4 max-sm:grid-cols-2")}>
         <div {...style("grid gap-1.5")}>
           <span {...style("text-muted text-xs")}>

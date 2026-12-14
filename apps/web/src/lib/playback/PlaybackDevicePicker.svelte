@@ -4,7 +4,6 @@
 
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
-  import Slider from "#lib/ui/Slider.svelte";
 
   let {
     id = "playback-devices",
@@ -58,54 +57,40 @@
       </span>
     </button>
     {#each others as device (device.deviceId)}
-      <div {...style("grid gap-1 rounded-ui-sm")}>
-        <button
+      <button
+        {...style(
+          "flex p-2 items-center gap-3 text-left rounded-ui-sm hover:bg-hover",
+          "disabled:opacity-50 aria-current:text-accent-text",
+        )}
+        type="button"
+        disabled={!device.canPlay}
+        aria-current={device.active ? "true" : undefined}
+        onclick={() => {
+          void app.transferPlayback(device.deviceId);
+        }}
+      >
+        <span
           {...style(
-            "flex p-2 items-center gap-3 text-left rounded-ui-sm hover:bg-hover",
-            "disabled:opacity-50 aria-current:text-accent-text",
+            "flex-none text-lg",
+            {
+              web: "icon-lucide--monitor",
+              windows: "icon-lucide--laptop",
+              android: "icon-lucide--smartphone",
+              cli: "icon-lucide--terminal",
+            }[device.kind],
           )}
-          type="button"
-          disabled={!device.canPlay}
-          aria-current={device.active ? "true" : undefined}
-          onclick={() => {
-            void app.transferPlayback(device.deviceId);
-          }}
-        >
-          <span
-            {...style(
-              "flex-none text-lg",
-              {
-                web: "icon-lucide--monitor",
-                windows: "icon-lucide--laptop",
-                android: "icon-lucide--smartphone",
-                cli: "icon-lucide--terminal",
-              }[device.kind],
-            )}
-          ></span>
-          <span {...style("grid min-w-0")}>
-            <span {...style("truncate font-medium")}>
-              {device.name}
-            </span>
-            {#if device.active}
-              <span {...style("text-xs")}>
-                {$t`Playing`}
-              </span>
-            {/if}
+        ></span>
+        <span {...style("grid min-w-0")}>
+          <span {...style("truncate font-medium")}>
+            {device.name}
           </span>
-        </button>
-        {#if device.canPlay && device.volume !== null}
-          <Slider
-            {...style("mx-2 mb-1")}
-            label={$t`Volume of ${device.name}`}
-            value={device.volume}
-            max={1}
-            step={0.01}
-            onchange={(value) => {
-              app.setDeviceVolume(device.deviceId, value);
-            }}
-          />
-        {/if}
-      </div>
+          {#if device.active}
+            <span {...style("text-xs")}>
+              {$t`Playing`}
+            </span>
+          {/if}
+        </span>
+      </button>
     {/each}
     {#if app.playbackConnection !== "connected"}
       <p {...style("px-2 py-1 text-muted text-xs")}>

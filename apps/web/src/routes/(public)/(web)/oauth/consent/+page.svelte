@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
 
   import { fixturesEnabled } from "#lib/api.ts";
+  import Wordmark from "#lib/ui/Wordmark.svelte";
 
   interface RequestDetails {
     client: {
@@ -69,6 +70,21 @@
       }
     }
     chosen = details?.scopes.filter((candidate) => next.has(candidate)) ?? [];
+  }
+
+  function getPlatformType(platform: string): "CLI" | "MCP" | "Windows" | "Android" | "Other" {
+    switch (platform.toLowerCase()) {
+      case "cli":
+        return "CLI";
+      case "mcp":
+        return "MCP";
+      case "windows":
+        return "Windows";
+      case "android":
+        return "Android";
+      default:
+        return "Other";
+    }
   }
 
   let pending = $state(false);
@@ -157,11 +173,32 @@
 <svelte:head><title>{$t`Authorize`} · Streamist</title></svelte:head>
 
 <main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
-  <section {...style("w-full max-w-lg p-8 bg-surface rounded-3xl border border-line shadow-2xl")}>
-    <div
-      {...style("grid mb-6 size-14 place-items-center text-accent-text bg-current/10 rounded-full")}
-    >
-      <span {...style("icon-lucide--smartphone text-2xl")}></span>
+  <section
+    {...style(
+      "w-full max-w-xl p-4",
+      "sm:p-8 sm:bg-surface sm:rounded-xl sm:border sm:border-line sm:shadow-2xl",
+    )}
+  >
+    <div {...style("flex w-full justify-between")}>
+      <div
+        {...style(
+          "grid mb-6 size-14 place-items-center text-accent-text bg-current/10 rounded-full",
+        )}
+      >
+        <span
+          {...style(
+            "text-2xl",
+            {
+              CLI: "icon-lucide--terminal",
+              MCP: "icon-lucide--server",
+              Windows: "icon-lucide--laptop",
+              Android: "icon-lucide--smartphone",
+              Other: "icon-lucide--monitor-speaker",
+            }[getPlatformType(details?.client.platform ?? "Other")],
+          )}
+        ></span>
+      </div>
+      <Wordmark />
     </div>
     <p {...style("text-accent-text text-xs font-bold tracking-widest uppercase")}>
       {$t`App authorization`}
@@ -183,7 +220,7 @@
           <li>
             <label
               {...style(
-                "flex p-3 items-start gap-3 rounded-xl border border-line",
+                "flex p-3 items-start gap-3 rounded-ui-sm border border-line",
                 details.choosable && "cursor-pointer hover:bg-current/5",
               )}
             >

@@ -190,7 +190,9 @@
           size="row"
         />
       </span>
-      <div {...style("grid min-w-0 gap-1")}>
+      <div
+        {...style("relative grid min-w-0", app.playbackTarget === "local" ? "gap-1" : "gap-0.25")}
+      >
         <strong
           {...style("line-clamp-2 leading-tight", {
             "playback-player:": playbackTransition.for("text-title"),
@@ -206,11 +208,13 @@
           {playback.current.artist}
         </span>
         <span
-          {...style("truncate text-muted text-xs", {
+          {...style("absolute truncate text-muted text-xs", {
             "playback-player:": playbackTransition.for("text-album"),
           })}><!-- Intentionally empty. Only for view transition. --></span
         >
-        <PlaybackRemoteNotice />
+        <PlaybackRemoteNotice
+          {...style({ "playback-player:": playbackTransition.for("remote-notice") })}
+        />
       </div>
     </a>
     <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
