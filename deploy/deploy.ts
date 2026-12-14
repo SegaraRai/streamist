@@ -193,7 +193,7 @@ async function deploy(): Promise<void> {
     );
 
     console.info("Checking the instance");
-    for (const path of ["/healthz", "/", "/oauth/consent?request=smoke-test"]) {
+    for (const path of ["/healthz", "/", "/register", "/oauth/consent?request=smoke-test"]) {
       await retry(8, 5_000, () => expectOk(path));
     }
     run(process.execPath, [join(ROOT, "tools/ci/src/verify-web-release.ts"), `${origin}/`]);

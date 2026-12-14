@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { handle, isApiPath, isProtectedRoute, proxyApiRequest } from "../src/hooks.server";
+import { platformResponse } from "../src/platform/web/server";
 
 describe("API proxy", () => {
   it("recognizes API and authenticated media routes", () => {
@@ -35,21 +36,20 @@ describe("API proxy", () => {
   });
 
   it("reports the active Web release from the runtime binding", async () => {
-    const response = await handle({
-      event: {
+    const response = await platformResponse(
+      {
         url: new URL("https://music.example.com/.well-known/streamist-release"),
-        locals: {},
-        platform: { env: { WEB_RELEASE_ID: "web-release" } },
-      },
-      resolve: vi.fn(),
-    } as unknown as Parameters<typeof handle>[0]);
+      } as unknown as Parameters<typeof platformResponse>[0],
+      { WEB_RELEASE_ID: "web-release" },
+    );
 
-    expect(await response.json()).toEqual({
+    expect(response).not.toBeNull();
+    expect(await response?.json()).toEqual({
       ok: true,
       service: "streamist-web",
       releaseId: "web-release",
     });
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response?.headers.get("cache-control")).toBe("no-store");
   });
 
   it("forwards the path, query, method, headers and body through a service binding", async () => {

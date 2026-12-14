@@ -7,11 +7,14 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 //
 // - every page lives in the (app) or (public) group, which decides authentication;
 // - pages read data through remote functions, so `load` files are exceptions;
-// - routes the native platform refuses are exactly the declared Web-only routes.
+// - routes the native platform refuses are exactly the declared Web-only routes;
+// - every page runs the Worker first (`runWorkerFirst` in apps/web/cloudflare.config.ts), since
+//   Static Assets would otherwise answer it with a 404.
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const defaultRoutesRoot = resolve(repositoryRoot, "apps/web/src/routes");
 const defaultNativeServer = resolve(repositoryRoot, "apps/web/src/platform/native/server.ts");
+const defaultWorkerConfig = resolve(repositoryRoot, "apps/web/cloudflare.config.ts");
 
 const defaultWebOnlyRoutes = new Map([
   ["/oauth/consent", "public"],
@@ -66,9 +69,26 @@ function nativeWebOnlyPrefix(nativeServer: string): string | null {
   );
 }
 
+/** The `runWorkerFirst` patterns of the Web Worker's config. */
+function workerFirstPatterns(workerConfig: string): string[] {
+  const list = readFileSync(workerConfig, "utf8").match(/runWorkerFirst:\s*\[([^\]]*)\]/u)?.[1];
+  return [...(list ?? "").matchAll(/"([^"]+)"/gu)].map((match) => match[1] ?? "");
+}
+
+/** Whether a Static Assets `runWorkerFirst` pattern (`*` matches anything) covers a path. */
+function coveredBy(pattern: string, path: string): boolean {
+  const source = pattern
+    .split("*")
+    .map((part) => part.replaceAll(/[.+?^${}()|[\]\\]/gu, "\\$&"))
+    .join(".*");
+  return new RegExp(`^${source}$`, "u").test(path);
+}
+
 export interface RouteContractOptions {
   routesRoot?: string;
   nativeServer?: string;
+  /** `runWorkerFirst` patterns; read from apps/web/cloudflare.config.ts by default. */
+  workerFirst?: readonly string[];
   webOnlyRoutes?: ReadonlyMap<string, string>;
   loadExceptions?: ReadonlySet<string>;
 }
@@ -78,6 +98,7 @@ export function verifyRouteContracts({
   nativeServer = defaultNativeServer,
   webOnlyRoutes = defaultWebOnlyRoutes,
   loadExceptions = defaultLoadExceptions,
+  workerFirst = workerFirstPatterns(defaultWorkerConfig),
 }: RouteContractOptions = {}): { shared: number; webOnly: number } {
   const errors: string[] = [];
   const files = walk(routesRoot);
@@ -134,6 +155,14 @@ export function verifyRouteContracts({
           `Route ${route.path} is refused by the native platform but not declared Web-only`,
         );
       }
+    }
+  }
+
+  for (const route of routes.values()) {
+    // A dynamic segment stands for any value, such as `/albums/x`.
+    const sample = route.path.replaceAll(/\[[^\]]+\]/gu, "x");
+    if (!workerFirst.some((pattern) => coveredBy(pattern, sample))) {
+      errors.push(`Route ${route.path} is not in runWorkerFirst, so Static Assets would 404 it`);
     }
   }
 

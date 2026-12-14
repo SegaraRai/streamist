@@ -57,9 +57,11 @@ describe("architecture boundaries", () => {
     expect(
       violations(
         "apps/web/src",
-        /(?:from|import\s*\()\s*["'](?:\.{1,2}\/[^"']*apps\/api|cloudflare:workers|alchemy\/|@cloudflare\/containers)/u,
+        /(?:from|import\s*\()\s*["'](?:\.{1,2}\/[^"']*apps\/api|cloudflare:|alchemy\/|@cloudflare\/containers)/u,
       ),
-    ).toEqual([]);
+      // adapter-cloudflare hands the Worker's bindings only to `cloudflare:workers`; the Web
+      // platform's server module is the one place that reads them.
+    ).toEqual(["apps/web/src/platform/web/server.ts"]);
   });
 
   it("keeps the API independent from web implementation details", () => {

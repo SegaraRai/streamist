@@ -59,12 +59,12 @@ export function isApiPath(pathname: string): boolean {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const early = platformResponse(event);
+  const early = await platformResponse(event);
   if (early) {
     return early;
   }
   if (isApiPath(event.url.pathname)) {
-    return proxyApiRequest(event.request, event.url, event.platform?.env);
+    return proxyApiRequest(event.request, event.url);
   }
   if (!isRouteAvailable(event.route.id)) {
     error(404, "Not found");

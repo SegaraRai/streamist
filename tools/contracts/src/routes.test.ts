@@ -15,6 +15,7 @@ async function write(path: string, contents = "<main />"): Promise<void> {
 interface Roots {
   routesRoot: string;
   nativeServer: string;
+  workerFirst: readonly string[];
 }
 
 async function withRoutes(run: (roots: Roots) => Promise<void>): Promise<void> {
@@ -24,7 +25,11 @@ async function withRoutes(run: (roots: Roots) => Promise<void>): Promise<void> {
   try {
     await mkdir(routesRoot);
     await write(nativeServer, 'const WEB_ONLY_ROUTE_PREFIX = "/(public)/oauth/";\n');
-    await run({ routesRoot, nativeServer });
+    await run({
+      routesRoot,
+      nativeServer,
+      workerFirst: ["/", "/oauth/*"],
+    });
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -72,5 +77,14 @@ test("rejects stale exceptions", () =>
           loadExceptions: new Set(["/login/+page.server.ts"]),
         }),
       /Load exception is stale.*Web-only route exception is stale/su,
+    );
+  }));
+
+test("rejects pages that Static Assets would answer before the Worker", () =>
+  withRoutes(async (roots) => {
+    await write(join(roots.routesRoot, "(public)", "register", "+page.svelte"));
+    assert.throws(
+      () => verifyRouteContracts({ ...roots, webOnlyRoutes: new Map(), loadExceptions: new Set() }),
+      /Route \/register is not in runWorkerFirst/u,
     );
   }));

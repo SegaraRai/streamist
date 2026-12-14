@@ -15,7 +15,7 @@ export async function proxyApiRequest(
   return fetch(new Request(new URL(`${url.pathname}${url.search}`, HOST_API_ORIGIN), request));
 }
 
-export function platformResponse(_event: RequestEvent): Response | null {
+export async function platformResponse(_event: RequestEvent): Promise<Response | null> {
   return null;
 }
 

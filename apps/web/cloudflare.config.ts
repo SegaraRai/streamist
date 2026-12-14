@@ -19,6 +19,9 @@ export default defineConfig(() => {
         runWorkerFirst: [
           "/",
           "/login*",
+          "/now-playing*",
+          "/profiles*",
+          "/register*",
           "/albums*",
           "/artists*",
           "/playlists*",

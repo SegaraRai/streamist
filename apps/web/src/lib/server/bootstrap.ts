@@ -64,7 +64,7 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
   const request = new Request(new URL(`${scope.prefix}/api/bootstrap`, event.url), {
     headers: event.request.headers,
   });
-  const response = await proxyApiRequest(request, new URL(request.url), event.platform?.env);
+  const response = await proxyApiRequest(request, new URL(request.url));
   if (response.status === 401) {
     return null;
   }
