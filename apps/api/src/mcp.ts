@@ -14,6 +14,7 @@ import {
   CreateMediaLinksResponseSchema,
   CreateUploadApiResponseSchema,
   CreateUploadRequestSchema,
+  DeviceIdSchema,
   GetJobResponseSchema,
   imageMediaTypes,
   ImageOwnerSchema,
@@ -24,11 +25,15 @@ import {
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
   planMediaDownloads,
+  PlaybackCommandSchema,
+  PlaybackDeviceSchema,
+  playbackPositionMs,
+  PlaybackSessionSchema,
   PlaylistCreateCommandSchema,
-  PlaylistIdSchema,
-  PlaylistTracksAddCommandSchema,
   PlaylistEntriesRemoveCommandSchema,
   PlaylistEntriesReorderCommandSchema,
+  PlaylistIdSchema,
+  PlaylistTracksAddCommandSchema,
   PlaylistUpdateCommandSchema,
   RevisionSchema,
   searchLibrary,
@@ -50,7 +55,7 @@ import { tokenPrincipal, type AppEnv } from "./auth/principal.ts";
 import { SCOPES } from "./auth/scopes.ts";
 import { applicationOrigins } from "./auth/security.ts";
 import type { Env } from "./env.ts";
-import { jsonError, sha256 as digest, uuidV7 } from "./utils.ts";
+import { sha256 as digest, jsonError, uuidV7 } from "./utils.ts";
 
 type Options = {
   origin: string;
@@ -62,6 +67,7 @@ type Options = {
 
 export function createServer({ origin, token, scopes = new Set(), transport = fetch }: Options) {
   const edit = scopes.has("library:write");
+  const playback = scopes.has("playback");
   const uploads = edit && scopes.has("uploads");
   if (!URL.canParse(origin) || !/^[A-Za-z0-9_-]{43}$/u.test(token)) {
     throw new Error("Check STREAMIST_ORIGIN and STREAMIST_ACCESS_TOKEN");
@@ -390,6 +396,91 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
       return playlist ? output({ revision, playlist }) : output({ revision, missing: true }, true);
     },
   );
+
+  if (playback) {
+    const PlaybackOverviewSchema = z.object({
+      ok: z.literal(true),
+      data: z.object({
+        serverTime: z.int(),
+        devices: z.array(PlaybackDeviceSchema),
+        session: PlaybackSessionSchema,
+      }),
+    });
+
+    // A position is anchored to the hub's clock; an agent reads it as of the response.
+    const overview = (body: unknown) => {
+      const { serverTime, devices, session } = PlaybackOverviewSchema.parse(body).data;
+      const state = session.state && {
+        ...session.state,
+        positionMs: playbackPositionMs(session.state, serverTime),
+      };
+      return {
+        devices,
+        activeDeviceId: session.activeDeviceId,
+        lastActiveDeviceId: session.lastActiveDeviceId,
+        state: state && {
+          currentTrackId: state.currentTrackId,
+          queueIds: state.queueIds,
+          playing: state.playing,
+          positionMs: state.positionMs,
+          repeat: state.repeat,
+          shuffled: state.shuffled,
+        },
+      };
+    };
+
+    async function control(body: unknown) {
+      const response = await transport(new URL("/api/playback/control", url), {
+        method: "POST",
+        redirect: "error",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result: unknown = await response.json().catch(() => null);
+      if (response.status === 409) {
+        return output(result, true);
+      }
+      if (!response.ok) {
+        throw new Error("Streamist HTTP " + response.status);
+      }
+      return output(overview(result));
+    }
+
+    server.registerTool(
+      "get_playback",
+      {
+        description:
+          "List the account's connected devices, which one plays, and its queue, track and position.",
+        annotations: read,
+        inputSchema: {},
+      },
+      async () => output(overview(await request("/api/playback"))),
+    );
+
+    server.registerTool(
+      "control_playback",
+      {
+        description:
+          "Control the device that plays: play, pause, seek, skip, play tracks, change the queue, repeat or shuffle. setVolume goes to the device it names. When no device plays, play starts on deviceId, or else on the device that played last.",
+        annotations: { destructiveHint: false, readOnlyHint: false, openWorldHint: false },
+        inputSchema: { command: PlaybackCommandSchema, deviceId: DeviceIdSchema.optional() },
+      },
+      async ({ command, deviceId }) =>
+        control({ type: "command", command, ...(deviceId ? { deviceId } : {}) }),
+    );
+
+    server.registerTool(
+      "transfer_playback",
+      {
+        description:
+          "Move playback to another connected device, keeping the queue and position. play starts or pauses it there.",
+        annotations: { destructiveHint: false, readOnlyHint: false, openWorldHint: false },
+        inputSchema: { deviceId: DeviceIdSchema, play: z.boolean().optional() },
+      },
+      async ({ deviceId, play }) =>
+        control({ type: "transfer", deviceId, ...(play === undefined ? {} : { play }) }),
+    );
+  }
 
   if (edit) {
     async function apply(baseRevision: number, command: unknown, createdId?: string) {

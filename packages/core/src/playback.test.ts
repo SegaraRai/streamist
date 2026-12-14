@@ -1,55 +1,77 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isNewerPlaybackMessage, PlaybackMessageSchema } from "./playback.ts";
+import {
+  PlaybackClientMessageSchema,
+  PlaybackServerMessageSchema,
+  pausedPlaybackState,
+  playbackPositionMs,
+  type AnchoredPlaybackState,
+} from "./playback.ts";
 
 const deviceId = "0198ad68-0e00-7000-8000-000000000001";
 const trackId = "0198ad68-0e00-7000-8000-000000000002";
 
+const state: AnchoredPlaybackState = {
+  currentTrackId: trackId as AnchoredPlaybackState["currentTrackId"],
+  queueIds: [trackId] as AnchoredPlaybackState["queueIds"],
+  playing: true,
+  positionMs: 10_000,
+  repeat: "off",
+  shuffled: false,
+  anchorAt: 1_000,
+};
+
+describe("playback position", () => {
+  it("advances from the anchor while playing and holds while paused", () => {
+    expect(playbackPositionMs(state, 4_000)).toBe(13_000);
+    expect(playbackPositionMs({ ...state, playing: false }, 4_000)).toBe(10_000);
+    // A clock behind the anchor never moves the position back.
+    expect(playbackPositionMs(state, 500)).toBe(10_000);
+  });
+
+  it("pauses where the position stands", () => {
+    expect(pausedPlaybackState(state, 6_000)).toMatchObject({
+      playing: false,
+      positionMs: 15_000,
+      anchorAt: 6_000,
+    });
+  });
+});
+
 describe("playback protocol", () => {
-  it("accepts a bounded versioned playback state", () => {
+  it("accepts a device introduction and a state that does not claim by default", () => {
     expect(
-      PlaybackMessageSchema.parse({
-        schemaVersion: 1,
+      PlaybackClientMessageSchema.parse({
+        type: "hello",
+        device: { deviceId, name: "Desk", kind: "web", canPlay: true, volume: 0.7 },
+      }).type,
+    ).toBe("hello");
+    expect(
+      PlaybackClientMessageSchema.parse({
         type: "state",
-        deviceId,
-        sequence: 4,
-        sentAt: "2026-07-31T00:00:00.000Z",
         state: {
           currentTrackId: trackId,
           queueIds: [trackId],
-          positionMs: 12_000,
           playing: true,
-          volume: 0.7,
-          repeat: "all",
+          positionMs: 0,
+          repeat: "off",
           shuffled: false,
-          quality: "auto",
-          selectedVariantId: null,
         },
-      }).type,
-    ).toBe("state");
+      }),
+    ).toMatchObject({ claim: false });
   });
 
-  it("rejects unversioned and invalid-volume payloads", () => {
+  it("rejects invalid volumes, empty queues and unknown messages", () => {
+    expect(PlaybackClientMessageSchema.safeParse({ type: "device", volume: 4 }).success).toBe(
+      false,
+    );
     expect(
-      PlaybackMessageSchema.safeParse({
-        type: "state",
-        deviceId,
-        sequence: 1,
-        sentAt: "2026-07-31T00:00:00.000Z",
-        state: { volume: 4 },
+      PlaybackClientMessageSchema.safeParse({
+        type: "command",
+        commandId: "c1",
+        command: { type: "playTracks", trackIds: [], index: 0 },
       }).success,
     ).toBe(false);
-  });
-
-  it("drops duplicate and reordered messages per device", () => {
-    const message = PlaybackMessageSchema.parse({
-      schemaVersion: 1,
-      type: "requestState",
-      deviceId,
-      sequence: 7,
-      sentAt: "2026-07-31T00:00:00.000Z",
-    });
-    expect(isNewerPlaybackMessage(message, new Map([[deviceId, 6]]))).toBe(true);
-    expect(isNewerPlaybackMessage(message, new Map([[deviceId, 7]]))).toBe(false);
+    expect(PlaybackServerMessageSchema.safeParse({ type: "requestState" }).success).toBe(false);
   });
 });

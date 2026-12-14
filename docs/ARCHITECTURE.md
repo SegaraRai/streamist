@@ -7,7 +7,10 @@
 - **D1**: the small account directory, credentials, OAuth grants, and user-to-Durable-Object
   routing.
 - **Library Durable Object**: one SQLite-backed object per account holding library metadata,
-  sessions, monotonic sync events, mutations, jobs, artifacts, tombstones, and playback state.
+  sessions, monotonic sync events, mutations, jobs, artifacts, and tombstones.
+- **Playback Durable Object**: one per account, the hub its devices connect to. Every open client
+  holds a hibernatable WebSocket there; one connection plays and the others control it, and the
+  hub keeps the queue, the position anchored to its clock, and each device's name and volume.
 - **R2**: source files, generated media, images, migration manifests, and backups.
 - **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.
   Reconciliation and deletion are explicit, idempotent commands, never implicit cleanup.
@@ -41,10 +44,12 @@ every use, and reuse revokes the grant. Refresh tokens never enter a WebView: th
 store owns them, and access tokens stay in native memory.
 
 Every authenticated route declares the scope it needs: `account:read`, `account:write`,
-`library:read`, `library:write`, or `uploads`. A browser session holds all of them; a token holds
-what its client may hold and the account holder granted. The apps hold every scope, the CLI and
-agents everything but `account:write`, and an agent may change or upload anything only after
-the account holder allows edits. A test fails when an authenticated route declares no scope.
+`library:read`, `library:write`, `playback`, or `uploads`. A browser session holds all of them; a
+token holds what its client may hold and the account holder granted. The apps hold every scope,
+and the CLI and agents everything but `account:write`. For the CLI and agents the consent page
+lists each scope the client asked for, and the account holder picks which to grant; an agent's
+reads and playback start checked, edits and uploads unchecked. A test fails when an
+authenticated route declares no scope.
 
 Media URLs are canonical on every platform. Browsers authorize them with the session cookie;
 native code attaches a short-lived access token, so credentials never appear in markup or
@@ -65,6 +70,22 @@ Durable Object projects the snapshot and authorizes media against it. Track rule
 album rules, which override tag rules, which override the profile default; among tag rules an
 exclusion wins. Playlists only show visible tracks. Media URLs never contain a profile, so all
 profiles share the same cache keys. Profiles are not a security boundary.
+
+## Playback across devices
+
+Playback works like a remote control, not a shared room: every signed-in client connects to the
+account's playback hub without joining anything, and the hub lists the connected devices. One
+connection plays. Any other one shows what plays and sends commands, which the hub forwards to
+the player; only the player reports state. A client that starts playing while no device plays,
+or in another tab of the playing device, claims the player role with its state. Moving playback
+to another device hands it the queue and the position. Tabs of one browser share a device ID and
+appear as one device; a device chosen from elsewhere plays in its tab last in the foreground.
+Volume belongs to each device. When the player disconnects, the hub waits 15 seconds for it to
+return before it pauses playback.
+
+A client opens its WebSocket with a single-use ticket from `POST /api/playback/tickets`. The
+handshake cannot carry a bearer token, and a browser would attach its cookie to a handshake from
+any site. The CLI and MCP read and control playback over plain HTTP.
 
 ## Invariants
 

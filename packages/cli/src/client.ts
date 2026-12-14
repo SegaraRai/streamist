@@ -8,10 +8,13 @@ import {
   LibraryCommandReceiptSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
+  PlaybackDeviceSchema,
+  PlaybackSessionSchema,
   RevisionSchema,
   UserIdSchema,
   type LibraryCommand,
   type MediaLink,
+  type PlaybackControlRequest,
   type PublicLibraryEntity,
 } from "@streamist/core";
 import { z } from "zod";
@@ -31,6 +34,17 @@ const SessionSchema = z.object({
 });
 
 export type Snapshot = { revision: number; entities: PublicLibraryEntity[] };
+
+const PlaybackOverviewSchema = z.object({
+  ok: z.literal(true),
+  data: z.object({
+    serverTime: z.int(),
+    devices: z.array(PlaybackDeviceSchema),
+    session: PlaybackSessionSchema,
+  }),
+});
+
+export type PlaybackOverview = z.infer<typeof PlaybackOverviewSchema>["data"];
 
 /** Typed wrapper over the HTTP API, mirroring what the MCP tools can do. */
 export class StreamistClient {
@@ -89,6 +103,20 @@ export class StreamistClient {
       links.push(...data(result).links);
     }
     return links;
+  }
+
+  /** The account's connected devices and what plays. */
+  async playback(): Promise<PlaybackOverview> {
+    return data(PlaybackOverviewSchema.parse(await this.api.json("/api/playback")));
+  }
+
+  /** Controls the playing device, or moves playback; answers with the state after. */
+  async controlPlayback(request: PlaybackControlRequest): Promise<PlaybackOverview> {
+    return data(
+      PlaybackOverviewSchema.parse(
+        await this.api.json("/api/playback/control", { method: "POST", body: request }),
+      ),
+    );
   }
 
   /**

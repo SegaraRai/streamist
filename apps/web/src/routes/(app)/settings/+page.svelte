@@ -90,8 +90,9 @@
   }
 
   let offlineBytes = $state(0);
-  let playbackId = $state("");
-  let playbackRole = $state<"host" | "participant">("participant");
+  // The name arrives once the page connects; an edit replaces it until it is saved.
+  let editedDeviceName = $state<string | null>(null);
+  const playbackDeviceName = $derived(editedDeviceName ?? app.playbackDeviceName);
   let theme = $state<Theme>("system");
   let accentColor = $state(defaultAccentColor);
   const accentInputValue = $derived(parseAccentColor(accentColor) ?? defaultAccentColor);
@@ -319,11 +320,51 @@
   </section>
 
   <SettingsSection
-    id="playback-output"
+    id="this-device"
     title={$t`This device`}
     description={$t`Preferences stored only in this browser on this device.`}
   >
     <div {...style("grid settings-card")}>
+      <form
+        {...style("settings-preference")}
+        onsubmit={(event) => {
+          event.preventDefault();
+          app.renamePlaybackDevice(playbackDeviceName);
+          editedDeviceName = null;
+        }}
+      >
+        <label {...style("settings-preference-copy")} for="playback-device-name">
+          <strong>
+            {$t`Device name`}
+          </strong>
+          <small {...style("settings-preference-description")}>
+            {$t`Your other devices list this one by this name, and can play on it or control it while it plays.`}
+          </small>
+          <small {...style("text-muted text-xs")}>
+            {playbackStatus}
+          </small>
+        </label>
+        <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
+          <input
+            {...style("settings-preference-control")}
+            id="playback-device-name"
+            maxlength="80"
+            required
+            value={playbackDeviceName}
+            oninput={(event) => {
+              editedDeviceName = event.currentTarget.value;
+            }}
+          />
+          <button
+            {...style("button-secondary")}
+            type="submit"
+            disabled={!playbackDeviceName.trim() ||
+              playbackDeviceName.trim() === app.playbackDeviceName}
+          >
+            {$t`Rename`}
+          </button>
+        </span>
+      </form>
       <label {...style("settings-preference")}>
         <span {...style("settings-preference-copy")}>
           <strong>{$t`Theme`}</strong>
@@ -348,10 +389,12 @@
       </label>
       <label {...style("settings-preference")}>
         <span {...style("settings-preference-copy")}>
-          <strong>{$t`Accent color`}</strong>
-          <small {...style("settings-preference-description")}
-            >{$t`Personalize controls and highlights on this device.`}</small
-          >
+          <strong>
+            {$t`Accent color`}
+          </strong>
+          <small {...style("settings-preference-description")}>
+            {$t`Personalize controls and highlights on this device.`}
+          </small>
         </span>
         <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
           <input
@@ -368,7 +411,9 @@
       </label>
       <label {...style("settings-preference")}>
         <span {...style("settings-preference-copy")}>
-          <strong>{$t`Playback quality`}</strong>
+          <strong>
+            {$t`Playback quality`}
+          </strong>
           <small {...style("settings-preference-description")}>
             {$t`Choose the default stream for playback on this device.`}
           </small>
@@ -376,7 +421,9 @@
         <select
           {...style("settings-preference-control")}
           value={app.quality}
-          onchange={(event) => void app.setQuality(event.currentTarget.value)}
+          onchange={(event) => {
+            void app.setQuality(event.currentTarget.value);
+          }}
         >
           <option value="auto">{$t`Auto`}</option>
           <option value="low">{$t`Data saver`}</option>
@@ -386,8 +433,8 @@
     </div>
   </SettingsSection>
 
-  <SettingsSection title={$t`Storage & usage`}>
-    <div {...style("p-5 settings-card")}>
+  <SettingsSection id="storage-usage" title={$t`Storage & usage`}>
+    <div {...style("space-y-4 p-5 settings-card")}>
       <div {...style("grid grid-cols-3 gap-4 max-sm:grid-cols-2")}>
         <div {...style("grid gap-1.5")}>
           <span {...style("text-muted text-xs")}>
@@ -414,14 +461,20 @@
           </strong>
         </div>
       </div>
-      <button {...style("button-secondary")} type="button" onclick={() => void loadAccountData()}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        onclick={() => {
+          void loadAccountData();
+        }}
+      >
         <span {...style("icon-lucide--refresh-cw")}></span>
         {$t`Refresh usage`}
       </button>
     </div>
   </SettingsSection>
 
-  <SettingsSection title={$t`Offline`}>
+  <SettingsSection id="offline" title={$t`Offline`}>
     <div {...style("settings-list")}>
       <div {...style("settings-row")}>
         <span {...style("settings-icon")}>
@@ -470,6 +523,7 @@
 
   {#if app.canManageLibrary}
     <SettingsSection
+      id="tags"
       title={$t`Tags`}
       description={$t`Group albums and tracks by your own labels. Tracks inherit the tags of their album.`}
     >
@@ -478,52 +532,7 @@
   {/if}
 
   <SettingsSection
-    title={$t`Listen together`}
-    description={$t`Use the same room code on multiple devices to keep playback in sync.`}
-  >
-    <div {...style("grid gap-4")}>
-      <label {...style("form-field")}>
-        {$t`Room code`}
-        <input
-          {...style("form-control")}
-          placeholder={$t`living-room`}
-          maxlength="128"
-          bind:value={playbackId}
-        />
-      </label>
-      <label {...style("form-field")}>
-        {$t`Role`}
-        <select {...style("form-control")} bind:value={playbackRole}>
-          <option value="host">{$t`Host / leader`}</option>
-          <option value="participant">{$t`Participant`}</option>
-        </select>
-      </label>
-      <div {...style("flex mt-6 flex-wrap gap-2.5")}>
-        <button
-          {...style("button-secondary")}
-          type="button"
-          disabled={!playbackId.trim()}
-          onclick={() => app.startPlaybackSession(playbackId, playbackRole)}
-        >
-          {$t`Connect`}
-        </button>
-        {#if app.playbackSessionId}
-          <button
-            {...style("button-danger button-fit")}
-            type="button"
-            onclick={() => app.stopPlaybackSession()}
-          >
-            {$t`Disconnect`}
-          </button>
-        {/if}
-      </div>
-      <small {...style("text-muted")}>
-        {playbackStatus}
-      </small>
-    </div>
-  </SettingsSection>
-
-  <SettingsSection
+    id="passkeys"
     title={$t`Passkeys`}
     description={$t`Credentials that can sign in to your Streamist account.`}
   >
@@ -609,6 +618,7 @@
   </SettingsSection>
 
   <SettingsSection
+    id="signed-in-devices"
     title={$t`Signed-in devices`}
     description={$t`Browsers and devices that currently have access to your account.`}
   >
@@ -662,7 +672,9 @@
     <button
       {...style("button-secondary button-fit")}
       type="button"
-      onclick={() => void switchAccount()}
+      onclick={() => {
+        void switchAccount();
+      }}
     >
       {$t`Switch or add account`}
     </button>

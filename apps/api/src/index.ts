@@ -21,12 +21,14 @@ import {
 } from "./ops/observability.ts";
 import { runScheduledMaintenance } from "./ops/scheduled.ts";
 import { system } from "./ops/system.ts";
+import { playback } from "./playback/routes.ts";
 import { uploads } from "./uploads/uploads.ts";
 import { jsonError } from "./utils.ts";
 
-export { TransformWorkflow } from "./jobs/workflow.ts";
 export { Transcoder } from "./jobs/transcoder.ts";
+export { TransformWorkflow } from "./jobs/workflow.ts";
 export { LibraryDurableObject } from "./library/durable-object.ts";
+export { PlaybackDurableObject } from "./playback/durable-object.ts";
 
 export const app = new Hono<AppEnv>();
 
@@ -97,6 +99,7 @@ app.route("/api/auth", auth);
 app.route("/oauth", oauth);
 app.route("/api", session);
 app.route("/api/library", library);
+app.route("/api/playback", playback);
 app.route("/api/uploads/local-jobs", localTransforms);
 app.route("/api/uploads", uploads);
 app.route("/api/manage", management);

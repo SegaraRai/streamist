@@ -1,0 +1,346 @@
+import {
+  anchorPlaybackState,
+  pausedPlaybackState,
+  playbackPositionMs,
+  type DeviceId,
+  type PlaybackClientMessageSchema,
+  type PlaybackCommand,
+  type PlaybackCommandError,
+  type PlaybackControlRequest,
+  type PlaybackDevice,
+  type PlaybackDeviceInfo,
+  type PlaybackServerMessage,
+  type PlaybackSession,
+  type PlaybackState,
+} from "@streamist/core";
+import type { z } from "zod";
+
+/** How long a playing device may reconnect before playback pauses. */
+export const RECONNECT_GRACE_MILLIS = 15_000;
+
+/** One client connection, as the hub sees it. */
+export interface HubConnection {
+  readonly id: string;
+  /** Null until the connection says hello. */
+  readonly deviceId: DeviceId | null;
+  /** When the connection last came to the foreground. */
+  readonly focusedAt: number;
+  send(message: PlaybackServerMessage): void;
+  remember(deviceId: DeviceId | null, focusedAt: number): void;
+}
+
+/** Where the hub keeps what must outlive its memory. */
+export interface HubStore {
+  session(): PlaybackSession;
+  saveSession(session: PlaybackSession): void;
+  device(deviceId: DeviceId): PlaybackDeviceInfo | null;
+  saveDevice(device: PlaybackDeviceInfo): void;
+  /** Schedules `alarm()`, or cancels it with null. */
+  setAlarm(at: number | null): void;
+}
+
+export type PlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
+
+export const EMPTY_SESSION: PlaybackSession = {
+  revision: 0,
+  activeDeviceId: null,
+  activeConnectionId: null,
+  lastActiveDeviceId: null,
+  state: null,
+};
+
+/**
+ * The playback state machine of one account. It owns no connection: the Durable Object hands it
+ * the open connections on every event, so it works the same after hibernation.
+ */
+export class PlaybackHub {
+  readonly #connections: () => readonly HubConnection[];
+  readonly #store: HubStore;
+  readonly #now: () => number;
+
+  constructor(connections: () => readonly HubConnection[], store: HubStore, now = Date.now) {
+    this.#connections = connections;
+    this.#store = store;
+    this.#now = now;
+  }
+
+  /** The connected devices; connections of one device count once. */
+  devices(): PlaybackDevice[] {
+    const session = this.#store.session();
+    const ids = new Set(this.#identified().map(({ deviceId }) => deviceId));
+    return [...ids].flatMap((deviceId) => {
+      const device = this.#store.device(deviceId);
+      return device ? [{ ...device, active: session.activeDeviceId === deviceId }] : [];
+    });
+  }
+
+  overview() {
+    return { serverTime: this.#now(), devices: this.devices(), session: this.#store.session() };
+  }
+
+  message(connection: HubConnection, message: PlaybackClientMessage): void {
+    switch (message.type) {
+      case "hello":
+        this.#hello(connection, message.device, message.previousConnectionId);
+        return;
+      case "device":
+        this.#updateDevice(connection, message);
+        return;
+      case "focus":
+        connection.remember(connection.deviceId, this.#now());
+        return;
+      case "state":
+        this.#reportState(connection, message.state, message.claim);
+        return;
+      case "command": {
+        const error = this.#command(message.command);
+        connection.send({ type: "result", commandId: message.commandId, error });
+        return;
+      }
+      case "transfer":
+        this.transfer(message.deviceId, message.play, connection);
+        return;
+    }
+  }
+
+  /** A command or transfer from outside a connection: the CLI or an agent. */
+  control(request: PlaybackControlRequest): PlaybackCommandError | null {
+    if (request.type === "transfer") {
+      return this.transfer(request.deviceId, request.play, null);
+    }
+    return this.#command(request.command, request.deviceId);
+  }
+
+  close(connection: HubConnection): void {
+    const session = this.#store.session();
+    if (session.activeConnectionId === connection.id) {
+      // A reload or a dropped network reconnects; pause only when the device does not return.
+      this.#save({ ...session, activeConnectionId: null }, connection);
+      this.#store.setAlarm(this.#now() + RECONNECT_GRACE_MILLIS);
+    }
+    if (connection.deviceId) {
+      this.#broadcastDevices(connection);
+    }
+  }
+
+  /** The reconnect grace ended. */
+  alarm(): void {
+    const session = this.#store.session();
+    if (!session.activeDeviceId || session.activeConnectionId) {
+      return;
+    }
+    this.#save({
+      ...session,
+      activeDeviceId: null,
+      state: session.state && pausedPlaybackState(session.state, this.#now()),
+    });
+    this.#broadcastDevices();
+  }
+
+  transfer(
+    deviceId: DeviceId,
+    play: boolean | undefined,
+    from: HubConnection | null,
+  ): PlaybackCommandError | null {
+    const device = this.#store.device(deviceId);
+    const target = from?.deviceId === deviceId ? from : this.#preferredConnection(deviceId);
+    if (!device || !target) {
+      return "unknown_device";
+    }
+    if (!device.canPlay) {
+      return "not_playable";
+    }
+    const command: PlaybackCommand | null =
+      play === true ? { type: "play" } : play === false ? { type: "pause" } : null;
+    const session = this.#store.session();
+    if (session.activeConnectionId === target.id) {
+      if (command) {
+        target.send({ type: "command", command });
+      }
+      return null;
+    }
+    this.#activate(target, command);
+    return null;
+  }
+
+  #hello(
+    connection: HubConnection,
+    device: PlaybackDeviceInfo,
+    previousConnectionId: string | undefined,
+  ): void {
+    const known = this.#store.device(device.deviceId);
+    // A device keeps the volume it last reported; a new connection may not know it yet.
+    this.#store.saveDevice({ ...device, volume: device.volume ?? known?.volume ?? null });
+    connection.remember(device.deviceId, this.#now());
+    const session = this.#store.session();
+    connection.send({
+      type: "welcome",
+      connectionId: connection.id,
+      serverTime: this.#now(),
+      devices: this.devices(),
+      session,
+    });
+    this.#broadcastDevices(connection);
+    const resumes =
+      session.activeConnectionId === null ||
+      (previousConnectionId !== undefined && session.activeConnectionId === previousConnectionId);
+    if (session.activeDeviceId === device.deviceId && resumes && device.canPlay) {
+      // The playing device came back: it plays on, and its old connection, if still open, stops.
+      this.#activate(connection, null);
+    }
+  }
+
+  #updateDevice(
+    connection: HubConnection,
+    change: { name?: string | undefined; volume?: number | undefined },
+  ): void {
+    const device = connection.deviceId ? this.#store.device(connection.deviceId) : null;
+    if (!device) {
+      return;
+    }
+    this.#store.saveDevice({
+      ...device,
+      ...(change.name === undefined ? {} : { name: change.name }),
+      ...(change.volume === undefined ? {} : { volume: change.volume }),
+    });
+    this.#broadcastDevices();
+  }
+
+  #reportState(connection: HubConnection, state: PlaybackState, claim: boolean): void {
+    const session = this.#store.session();
+    if (session.activeConnectionId === connection.id) {
+      this.#save({ ...session, state: anchorPlaybackState(state, this.#now()) });
+      return;
+    }
+    // Otherwise only a claim counts; a stale player that lost a transfer is ignored.
+    const device = connection.deviceId ? this.#store.device(connection.deviceId) : null;
+    if (!claim || !device?.canPlay) {
+      return;
+    }
+    const previous = this.#connection(session.activeConnectionId);
+    this.#save(
+      {
+        ...session,
+        activeDeviceId: device.deviceId,
+        activeConnectionId: connection.id,
+        lastActiveDeviceId: device.deviceId,
+        state: anchorPlaybackState(state, this.#now()),
+      },
+      connection,
+    );
+    this.#store.setAlarm(null);
+    previous?.send({ type: "deactivate" });
+    if (session.activeDeviceId !== device.deviceId) {
+      this.#broadcastDevices();
+    }
+  }
+
+  #command(command: PlaybackCommand, preferredDeviceId?: DeviceId): PlaybackCommandError | null {
+    if (command.type === "setVolume") {
+      const target = this.#volumeTarget(command.deviceId);
+      if (!target) {
+        return "unknown_device";
+      }
+      target.send({ type: "command", command });
+      return null;
+    }
+    const session = this.#store.session();
+    const playing = this.#connection(session.activeConnectionId);
+    if (playing) {
+      playing.send({ type: "command", command });
+      return null;
+    }
+    // With no player, only starting playback means anything: it starts on a device.
+    if (command.type !== "play" && command.type !== "playTracks") {
+      return "no_active_device";
+    }
+    const deviceId = preferredDeviceId ?? session.lastActiveDeviceId;
+    const target = deviceId ? this.#preferredConnection(deviceId) : null;
+    if (!target) {
+      return preferredDeviceId ? "unknown_device" : "no_active_device";
+    }
+    if (!target.deviceId || !this.#store.device(target.deviceId)?.canPlay) {
+      return "not_playable";
+    }
+    this.#activate(target, command);
+    return null;
+  }
+
+  /** Makes a connection the player, stopping the one that played. */
+  #activate(target: HubConnection, command: PlaybackCommand | null): void {
+    const session = this.#store.session();
+    const now = this.#now();
+    const previous = this.#connection(session.activeConnectionId);
+    // The new player starts where the old one stands; it reports its own state once loaded.
+    const next = this.#save(
+      {
+        ...session,
+        activeDeviceId: target.deviceId,
+        activeConnectionId: target.id,
+        lastActiveDeviceId: target.deviceId,
+        state: session.state && {
+          ...session.state,
+          positionMs: playbackPositionMs(session.state, now),
+          anchorAt: now,
+        },
+      },
+      target,
+    );
+    this.#store.setAlarm(null);
+    if (previous && previous.id !== target.id) {
+      previous.send({ type: "deactivate" });
+    }
+    target.send({ type: "activate", session: next, command });
+    if (session.activeDeviceId !== target.deviceId) {
+      this.#broadcastDevices();
+    }
+  }
+
+  /** Stores a session with the next revision and sends it to every device. */
+  #save(session: PlaybackSession, except?: HubConnection): PlaybackSession {
+    const next = { ...session, revision: session.revision + 1 };
+    this.#store.saveSession(next);
+    for (const connection of this.#identified()) {
+      if (connection !== except) {
+        connection.send({ type: "session", session: next });
+      }
+    }
+    return next;
+  }
+
+  #broadcastDevices(except?: HubConnection): void {
+    const devices = this.devices();
+    for (const connection of this.#identified()) {
+      if (connection !== except) {
+        connection.send({ type: "devices", devices });
+      }
+    }
+  }
+
+  #identified(): (HubConnection & { deviceId: DeviceId })[] {
+    return this.#connections().filter(
+      (connection): connection is HubConnection & { deviceId: DeviceId } =>
+        connection.deviceId !== null,
+    );
+  }
+
+  #connection(id: string | null): HubConnection | null {
+    return id ? (this.#connections().find((connection) => connection.id === id) ?? null) : null;
+  }
+
+  /** The connection of a device that should play: the one last in the foreground. */
+  #preferredConnection(deviceId: DeviceId): HubConnection | null {
+    return (
+      this.#identified()
+        .filter((connection) => connection.deviceId === deviceId)
+        .toSorted((left, right) => right.focusedAt - left.focusedAt)[0] ?? null
+    );
+  }
+
+  /** Volume changes go to the device's player, or else its foreground connection. */
+  #volumeTarget(deviceId: DeviceId): HubConnection | null {
+    const session = this.#store.session();
+    const playing = this.#connection(session.activeConnectionId);
+    return playing?.deviceId === deviceId ? playing : this.#preferredConnection(deviceId);
+  }
+}

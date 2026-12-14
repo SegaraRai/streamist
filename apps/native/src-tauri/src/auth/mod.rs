@@ -31,15 +31,18 @@ pub mod accounts;
 use accounts::{Account, Accounts, account_id};
 
 const KEYRING_USER: &str = "oauth-refresh-token";
+
 /// The app runs the whole Web interface, account settings included, so it asks for every scope.
-const SCOPES: [&str; 6] = [
+const SCOPES: [&str; 7] = [
     "account:read",
     "account:write",
     "library:read",
     "library:write",
+    "playback",
     "uploads",
     "offline_access",
 ];
+
 /// Request headers a page may send to the API. Credentials, cookies, and hop-by-hop headers are
 /// never forwarded: the host authenticates every request itself.
 const FORWARDED_REQUEST_HEADERS: &[&str] = &[
@@ -49,6 +52,7 @@ const FORWARDED_REQUEST_HEADERS: &[&str] = &[
     "if-match",
     "if-none-match",
 ];
+
 /// The response body is returned decoded and whole.
 const DROPPED_RESPONSE_HEADERS: &[&str] = &[
     "connection",
@@ -58,6 +62,7 @@ const DROPPED_RESPONSE_HEADERS: &[&str] = &[
     "set-cookie",
     "transfer-encoding",
 ];
+
 #[cfg(target_os = "android")]
 const KEYRING_PENDING_USER: &str = "oauth-pending-authorization";
 

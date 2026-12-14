@@ -13,18 +13,23 @@ import {
   type PlaybackSourceContext,
 } from "@streamist/client/playback-presentation";
 import type {
+  DeviceId,
   MediaQuality,
+  PlaybackCommand,
+  PlaybackDevice,
+  PlaybackSession,
   PlaybackState,
   Profile,
   PublicLibraryEntity,
+  TrackId,
   User,
 } from "@streamist/core";
-import { isStreamingMediaType, PlaybackStateSchema, tagNameKey, uploadKind } from "@streamist/core";
+import { isStreamingMediaType, playbackPositionMs, tagNameKey, uploadKind } from "@streamist/core";
 import { getContext, setContext } from "svelte";
 
 import {
   cacheLibrarySnapshot,
-  deviceId,
+  deviceId as storedDeviceId,
   fixturesEnabled,
   flushLibraryCommands,
   getJobs,
@@ -44,11 +49,8 @@ import { viewLibrary } from "#lib/library/library-view.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { saveMedia } from "#lib/offline/media-download.ts";
 import { offlineTrackUrl } from "#lib/offline/offline-media.ts";
-import {
-  PlaybackSync,
-  type PlaybackConnectionState,
-  type PlaybackRole,
-} from "#lib/playback/playback-sync.ts";
+import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
+import { PlaybackConnect, type PlaybackConnectionState } from "#lib/playback/playback-connect.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import {
   storedPlaybackQuality,
@@ -58,7 +60,17 @@ import {
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
 import { commitUploadSource, uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
-import { openProfile } from "#platform/client";
+import { openProfile, platform } from "#platform/client";
+
+const DEVICE_NAME_KEY = "streamist:playback-device-name";
+/** How often the playing device re-anchors its position while nothing else changes. */
+const POSITION_REPORT_MILLIS = 30_000;
+
+/**
+ * Where this page's playback controls act. `local`: this page plays, or no device does.
+ * `tab`: another page of this device plays. `remote`: another device plays.
+ */
+export type PlaybackTarget = "local" | "tab" | "remote";
 
 /**
  * The signed-in app of one scope. The root layout creates it for the page's client context and
@@ -103,9 +115,11 @@ export class AppState {
   repeat = $state<"off" | "all" | "one">("off");
   quality = $state<PlaybackQuality>("auto");
   selectedVariantId = $state<string | null>(null);
-  playbackSessionId = $state<string | null>(null);
-  playbackRole = $state<PlaybackRole>("participant");
   playbackConnection = $state<PlaybackConnectionState>("disconnected");
+  /** The account's connected devices, this one included. */
+  playbackDevices = $state<PlaybackDevice[]>([]);
+  playbackSession = $state<PlaybackSession | null>(null);
+  playbackDeviceName = $state("");
   position = $state(0);
   volume = $state(0.72);
 
@@ -114,8 +128,16 @@ export class AppState {
   #entities: PublicLibraryEntity[] = [];
   #initialising: Promise<void> | null = null;
   #lastPlayerPersist = 0;
-  #playbackSync: PlaybackSync | null = null;
+  #playbackConnect: PlaybackConnect | null = null;
+  #playbackConnectionId = $state<string | null>(null);
+  #playbackDeviceId: DeviceId | null = null;
+  /** This device's own volume; `volume` shows the playing device's while another one plays. */
+  #localVolume = 0.72;
   #applyingRemotePlayback = false;
+  #mirrorTimer: ReturnType<typeof setInterval> | null = null;
+  #volumeReportTimer: ReturnType<typeof setTimeout> | null = null;
+  #lastPositionReport = 0;
+  #previousTarget: PlaybackTarget = "local";
   #readinessTimer: ReturnType<typeof setInterval> | null = null;
   #trackTexts = new Map<string, Promise<TrackText>>();
   #currentText = $state<(TrackText & { trackId: string }) | null>(null);
@@ -168,6 +190,42 @@ export class AppState {
     return this.activeProfile?.kind !== "managed";
   }
 
+  get playbackTarget(): PlaybackTarget {
+    const session = this.playbackSession;
+    if (
+      this.playbackConnection !== "connected" ||
+      !session?.activeConnectionId ||
+      session.activeConnectionId === this.#playbackConnectionId
+    ) {
+      return "local";
+    }
+    return session.activeDeviceId === this.#playbackDeviceId ? "tab" : "remote";
+  }
+
+  /** The device that plays, when it is not this page. */
+  get playbackRemoteDevice(): PlaybackDevice | null {
+    if (this.playbackTarget === "local") {
+      return null;
+    }
+    return (
+      this.playbackDevices.find(
+        ({ deviceId }) => deviceId === this.playbackSession?.activeDeviceId,
+      ) ?? null
+    );
+  }
+
+  get thisPlaybackDeviceId(): DeviceId | null {
+    return this.#playbackDeviceId;
+  }
+
+  /** Whether this page is the account's player. */
+  get #isPlayer(): boolean {
+    return (
+      this.#playbackConnectionId !== null &&
+      this.playbackSession?.activeConnectionId === this.#playbackConnectionId
+    );
+  }
+
   formatCount(value: number): string {
     return this.#countFormat.format(value);
   }
@@ -207,13 +265,16 @@ export class AppState {
     this.quality = storedPlaybackQuality();
     this.online = navigator.onLine;
     this.#audio = await createPlaybackBackend(this.client.scope);
-    await this.#audio.setVolume(this.volume);
+    await this.#audio.setVolume(this.#localVolume);
+    // While another device plays, this page shows that device's playback, not its own audio.
     this.#audio.addEventListener("timeupdate", () => {
-      if (this.#audio) {
+      if (this.#audio && this.playbackTarget === "local") {
         this.position = this.#audio.positionSeconds;
         if (Date.now() - this.#lastPlayerPersist > 5_000) {
           this.#lastPlayerPersist = Date.now();
           void this.#persistPlayer();
+        }
+        if (Date.now() - this.#lastPositionReport > POSITION_REPORT_MILLIS) {
           this.#broadcastPlayback();
         }
       }
@@ -221,10 +282,18 @@ export class AppState {
     this.#audio.addEventListener("ended", () => void this.#onEnded());
     this.#audio.addEventListener("nexttrack", () => void this.playNext());
     this.#audio.addEventListener("previoustrack", () => void this.playPrevious());
-    this.#audio.addEventListener("play", () => (this.playing = true));
+    this.#audio.addEventListener("play", () => {
+      if (this.playbackTarget === "local") {
+        this.playing = true;
+        this.#broadcastPlayback();
+      }
+    });
     this.#audio.addEventListener("pause", () => {
-      this.playing = false;
-      void this.#persistPlayer();
+      if (this.playbackTarget === "local") {
+        this.playing = false;
+        void this.#persistPlayer();
+        this.#broadcastPlayback();
+      }
     });
     window.addEventListener("online", () => {
       this.online = true;
@@ -273,6 +342,7 @@ export class AppState {
         this.#publishProfileMediaAccess();
         await this.#restorePlayer();
         this.playerRestoreStatus = "ready";
+        this.#startPlaybackConnect();
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary)
           .then(() => {
             if (this.online) {
@@ -292,6 +362,7 @@ export class AppState {
       this.#publishProfileMediaAccess();
       await this.#restorePlayer();
       this.playerRestoreStatus = "ready";
+      this.#startPlaybackConnect();
       if (this.online) {
         void this.#trySync();
       }
@@ -480,12 +551,17 @@ export class AppState {
   }
 
   async play(track: Track, context: readonly Track[] = this.library.tracks) {
-    this.playerRestoreStatus = "ready";
-    this.current = track;
     const tail = context.filter((candidate) => candidate.id !== track.id);
-    this.queue = [track, ...(this.shuffle ? this.#randomized(tail) : tail)];
-    this.position = 0;
-    await this.#startTrack(track);
+    const queue = [track, ...(this.shuffle ? this.#randomized(tail) : tail)];
+    if (this.playbackTarget === "remote") {
+      this.#remote({
+        type: "playTracks",
+        trackIds: queue.slice(0, 10_000).map(({ id }) => id as TrackId),
+        index: 0,
+      });
+      return;
+    }
+    await this.#playQueue(queue, 0);
   }
 
   async toggleTrack(track: Track, context = this.library.tracks) {
@@ -497,51 +573,36 @@ export class AppState {
   }
 
   async playNext() {
-    if (!this.current || this.queue.length === 0) {
+    if (this.playbackTarget !== "local") {
+      this.#remote({ type: "next" });
       return;
     }
-    const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
-    const nextIndex = currentIndex + 1;
-    if (nextIndex >= this.queue.length && this.repeat === "off") {
-      if (this.#audio) {
-        await this.#audio.pause();
-      }
-      this.position = this.current.duration;
-      return;
-    }
-    const next = this.queue[nextIndex % this.queue.length];
-    if (next) {
-      await this.#startTrack(next);
-    }
+    await this.#playNextLocal();
   }
 
   async playPrevious() {
-    if (!this.current || this.queue.length === 0) {
+    if (this.playbackTarget !== "local") {
+      this.#remote({ type: "previous" });
       return;
     }
-    const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
-    if (this.position > 5) {
-      this.seek(0);
-      return;
-    }
-    const previous = this.queue[(currentIndex - 1 + this.queue.length) % this.queue.length];
-    if (previous) {
-      await this.#startTrack(previous);
-    }
+    await this.#playPreviousLocal();
   }
 
   toggleShuffle() {
-    this.shuffle = !this.shuffle;
-    if (this.current) {
-      const remaining = this.queue.filter(({ id }) => id !== this.current?.id);
-      this.queue = [this.current, ...(this.shuffle ? this.#randomized(remaining) : remaining)];
+    if (this.playbackTarget !== "local") {
+      this.#remote({ type: "setShuffle", shuffled: !this.shuffle });
+      return;
     }
-    void this.#persistPlayer();
+    this.#setShuffleLocal(!this.shuffle);
   }
 
   cycleRepeat() {
-    this.repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
-    void this.#persistPlayer();
+    const repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
+    if (this.playbackTarget !== "local") {
+      this.#remote({ type: "setRepeat", repeat });
+      return;
+    }
+    this.#setRepeatLocal(repeat);
   }
 
   async setQuality(value: string) {
@@ -550,7 +611,7 @@ export class AppState {
     }
     this.quality = value;
     storePlaybackQuality(value);
-    if (!this.current || !this.#audio) {
+    if (!this.current || !this.#audio || this.playbackTarget !== "local") {
       return;
     }
     const wasPlaying = !this.#audio.paused;
@@ -563,86 +624,92 @@ export class AppState {
     if (wasPlaying) {
       await this.#audio.play();
     }
-    this.#broadcastPlayback();
   }
 
-  startPlaybackSession(sessionId: string, role: PlaybackRole) {
-    if (!this.user || !sessionId.trim()) {
+  /** Plays on a device: this one keeps the queue and position of the device that played. */
+  async transferPlayback(deviceId: DeviceId) {
+    if (deviceId !== this.#playbackDeviceId) {
+      this.#playbackConnect?.transfer(deviceId);
       return;
     }
-    this.#playbackSync?.disconnect();
-    this.playbackSessionId = sessionId.trim();
-    this.playbackRole = role;
-    this.#playbackSync = new PlaybackSync({
-      sessionId: this.playbackSessionId,
-      deviceId: deviceId(this.client, this.user.id),
-      role,
-      getState: () => this.#playbackState(),
-      applyState: (state) => void this.#applyPlaybackState(state),
-      onConnection: (connection) => (this.playbackConnection = connection),
-    });
-    this.#playbackSync.connect();
+    if (this.playbackTarget !== "local") {
+      await this.#takeOver(this.playing);
+    }
   }
 
-  stopPlaybackSession() {
-    this.#playbackSync?.disconnect();
-    this.#playbackSync = null;
-    this.playbackSessionId = null;
-    this.playbackConnection = "disconnected";
+  /** Sets a device's own volume, wherever it is. */
+  setDeviceVolume(deviceId: DeviceId, volume: number) {
+    if (deviceId === this.#playbackDeviceId) {
+      this.#setLocalVolume(volume);
+      return;
+    }
+    this.#remote({ type: "setVolume", deviceId, volume });
+  }
+
+  renamePlaybackDevice(name: string) {
+    const trimmed = name.trim().slice(0, 80);
+    if (!trimmed) {
+      return;
+    }
+    this.playbackDeviceName = trimmed;
+    localStorage.setItem(this.client.key(DEVICE_NAME_KEY), trimmed);
+    this.#playbackConnect?.updateDevice({ name: trimmed });
   }
 
   removeFromQueue(trackId: string) {
-    this.queue = this.queue.filter((track) => track.id !== trackId);
-    void this.#persistPlayer();
-    this.#broadcastPlayback();
+    if (this.playbackTarget !== "local") {
+      const index = this.queue.findIndex(({ id }) => id === trackId);
+      if (index >= 0) {
+        this.#remote({ type: "removeFromQueue", index });
+      }
+      return;
+    }
+    this.#removeFromQueueLocal(trackId);
   }
 
   moveInQueue(from: number, to: number) {
-    const next = [...this.queue];
-    const [track] = next.splice(from, 1);
-    if (!track) {
+    if (this.playbackTarget !== "local") {
+      this.#remote({ type: "moveInQueue", from, to });
       return;
     }
-    next.splice(to, 0, track);
-    this.queue = next;
-    void this.#persistPlayer();
-    this.#broadcastPlayback();
+    this.#moveInQueueLocal(from, to);
   }
 
   async toggle() {
-    if (!this.current) {
-      const first = this.library.tracks[0];
-      if (first) {
-        await this.play(first);
-      }
-    } else if (this.#audio) {
-      if (this.#audio.paused) {
-        await this.#audio.play();
-      } else {
-        await this.#audio.pause();
-      }
+    const target = this.playbackTarget;
+    if (target === "remote" || (target === "tab" && this.playing)) {
+      this.#remote({ type: this.playing ? "pause" : "play" });
+      return;
     }
+    if (target === "tab") {
+      // Pressing play in a tab plays in that tab.
+      await this.#takeOver(true);
+      return;
+    }
+    await this.#toggleLocal();
   }
 
   seek(value: number) {
-    if (this.#audio) {
-      void this.#audio.seek(value);
+    if (this.playbackTarget !== "local") {
+      this.position = value;
+      this.#remote({ type: "seek", positionMs: Math.max(0, Math.round(value * 1000)) });
+      return;
     }
-    this.position = value;
-    this.#broadcastPlayback();
+    this.#seekLocal(value);
   }
 
   setVolume(value: number) {
-    this.volume = value;
-    if (this.#audio) {
-      void this.#audio.setVolume(value);
+    const remote = this.playbackRemoteDevice;
+    if (remote) {
+      this.volume = value;
+      this.#remote({ type: "setVolume", deviceId: remote.deviceId, volume: value });
+      return;
     }
-    void this.#persistPlayer();
-    this.#broadcastPlayback();
+    this.#setLocalVolume(value);
   }
 
   clearSession() {
-    this.stopPlaybackSession();
+    this.#stopPlaybackConnect();
     if (this.#audio) {
       void this.#audio.clear();
     }
@@ -661,7 +728,7 @@ export class AppState {
     if (this.#audio) {
       void this.#audio.clear();
     }
-    this.stopPlaybackSession();
+    this.#stopPlaybackConnect();
     this.current = null;
     this.queue = [];
     this.playing = false;
@@ -751,11 +818,22 @@ export class AppState {
   }
 
   playNextAfterCurrent(track: Track) {
-    this.queue = this.queue.filter(({ id }) => id !== track.id);
-    const index = this.current
-      ? Math.max(0, this.queue.findIndex(({ id }) => id === this.current?.id) + 1)
-      : 0;
-    this.queue.splice(index, 0, track);
+    if (this.playbackTarget !== "local") {
+      this.#remote({ type: "enqueue", trackIds: [track.id as TrackId], next: true });
+      return;
+    }
+    this.#enqueueLocal([track], true);
+  }
+
+  #enqueueLocal(tracks: readonly Track[], next: boolean) {
+    const ids = new Set(tracks.map(({ id }) => id));
+    this.queue = this.queue.filter(({ id }) => !ids.has(id));
+    const index = !next
+      ? this.queue.length
+      : this.current
+        ? Math.max(0, this.queue.findIndex(({ id }) => id === this.current?.id) + 1)
+        : 0;
+    this.queue.splice(index, 0, ...tracks);
     this.queue = [...this.queue];
     void this.#persistPlayer();
     this.#broadcastPlayback();
@@ -1146,6 +1224,7 @@ export class AppState {
     this.#showCurrentText();
     this.position = saved.position;
     this.volume = saved.volume;
+    this.#localVolume = saved.volume;
     if (this.#audio) {
       await this.#audio.setVolume(saved.volume);
       if (this.current?.audioUrl) {
@@ -1158,7 +1237,8 @@ export class AppState {
   }
 
   async #persistPlayer() {
-    if (!this.user) {
+    // While another device plays, this page keeps the playback it last had itself.
+    if (!this.user || this.playbackTarget !== "local") {
       return;
     }
     await databaseFor(this.client, this.user.id).player.put({
@@ -1166,7 +1246,7 @@ export class AppState {
       queueIds: this.queue.map(({ id }) => id),
       currentId: this.current?.id ?? null,
       position: this.position,
-      volume: this.volume,
+      volume: this.#localVolume,
     });
   }
 
@@ -1299,18 +1379,353 @@ export class AppState {
     return result;
   }
 
+  // Playback on this page. Every method below acts on this page's own audio.
+
+  async #playQueue(queue: readonly Track[], index: number) {
+    const track = queue[index];
+    if (!track) {
+      return;
+    }
+    this.playerRestoreStatus = "ready";
+    this.queue = [...queue];
+    this.position = 0;
+    await this.#startTrack(track);
+  }
+
+  async #playNextLocal() {
+    if (!this.current || this.queue.length === 0) {
+      return;
+    }
+    const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
+    const nextIndex = currentIndex + 1;
+    if (nextIndex >= this.queue.length && this.repeat === "off") {
+      if (this.#audio) {
+        await this.#audio.pause();
+      }
+      this.position = this.current.duration;
+      return;
+    }
+    const next = this.queue[nextIndex % this.queue.length];
+    if (next) {
+      await this.#startTrack(next);
+    }
+  }
+
+  async #playPreviousLocal() {
+    if (!this.current || this.queue.length === 0) {
+      return;
+    }
+    const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
+    if (this.position > 5) {
+      this.#seekLocal(0);
+      return;
+    }
+    const previous = this.queue[(currentIndex - 1 + this.queue.length) % this.queue.length];
+    if (previous) {
+      await this.#startTrack(previous);
+    }
+  }
+
+  #setShuffleLocal(shuffled: boolean) {
+    if (shuffled === this.shuffle) {
+      return;
+    }
+    this.shuffle = shuffled;
+    if (this.current) {
+      const remaining = this.queue.filter(({ id }) => id !== this.current?.id);
+      this.queue = [this.current, ...(this.shuffle ? this.#randomized(remaining) : remaining)];
+    }
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
+  }
+
+  #setRepeatLocal(repeat: "off" | "all" | "one") {
+    this.repeat = repeat;
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
+  }
+
+  #removeFromQueueLocal(trackId: string) {
+    this.queue = this.queue.filter((track) => track.id !== trackId);
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
+  }
+
+  #moveInQueueLocal(from: number, to: number) {
+    const next = [...this.queue];
+    const [track] = next.splice(from, 1);
+    if (!track) {
+      return;
+    }
+    next.splice(to, 0, track);
+    this.queue = next;
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
+  }
+
+  async #toggleLocal(play?: boolean) {
+    if (!this.current) {
+      const first = this.library.tracks[0];
+      if (first && play !== false) {
+        await this.play(first);
+      }
+    } else if (this.#audio) {
+      if (this.#audio.paused && play !== false) {
+        await this.#audio.play();
+      } else if (!this.#audio.paused && play !== true) {
+        await this.#audio.pause();
+      }
+    }
+  }
+
+  #seekLocal(value: number) {
+    if (this.#audio) {
+      void this.#audio.seek(value);
+    }
+    this.position = value;
+    this.#broadcastPlayback();
+  }
+
+  #setLocalVolume(value: number) {
+    this.#localVolume = value;
+    if (this.playbackTarget === "local") {
+      this.volume = value;
+    }
+    if (this.#audio) {
+      void this.#audio.setVolume(value);
+    }
+    void this.#persistPlayer();
+    // A slider sends many values; the other devices need the last.
+    if (this.#volumeReportTimer) {
+      clearTimeout(this.#volumeReportTimer);
+    }
+    this.#volumeReportTimer = setTimeout(() => {
+      this.#volumeReportTimer = null;
+      this.#playbackConnect?.updateDevice({ volume: this.#localVolume });
+    }, 300);
+  }
+
+  /** Runs a command another device sent to this page. */
+  async #runCommand(command: PlaybackCommand) {
+    switch (command.type) {
+      case "play":
+        await this.#toggleLocal(true);
+        return;
+      case "pause":
+        await this.#toggleLocal(false);
+        return;
+      case "seek":
+        this.#seekLocal(command.positionMs / 1000);
+        return;
+      case "next":
+        await this.#playNextLocal();
+        return;
+      case "previous":
+        await this.#playPreviousLocal();
+        return;
+      case "playTracks": {
+        const queue = this.tracksFor(command.trackIds);
+        const index = queue.findIndex(({ id }) => id === command.trackIds[command.index]);
+        await this.#playQueue(queue, Math.max(0, index));
+        return;
+      }
+      case "setRepeat":
+        this.#setRepeatLocal(command.repeat);
+        return;
+      case "setShuffle":
+        this.#setShuffleLocal(command.shuffled);
+        return;
+      case "enqueue":
+        this.#enqueueLocal(this.tracksFor(command.trackIds), command.next);
+        return;
+      case "removeFromQueue": {
+        const track = this.queue[command.index];
+        if (track) {
+          this.#removeFromQueueLocal(track.id);
+        }
+        return;
+      }
+      case "moveInQueue":
+        this.#moveInQueueLocal(command.from, command.to);
+        return;
+      case "setVolume":
+        this.#setLocalVolume(command.volume);
+        return;
+    }
+  }
+
+  // The account's other devices.
+
+  #startPlaybackConnect() {
+    if (!this.user || this.#playbackConnect || this.source === "fixture") {
+      return;
+    }
+    this.#playbackDeviceId = storedDeviceId(this.client, this.user.id) as DeviceId;
+    const kind = playbackDeviceKind(platform, navigator.userAgent);
+    this.playbackDeviceName =
+      localStorage.getItem(this.client.key(DEVICE_NAME_KEY)) ??
+      defaultPlaybackDeviceName(kind, navigator.userAgent);
+    const connect = new PlaybackConnect(this.client, {
+      device: () => ({
+        deviceId: this.#playbackDeviceId as DeviceId,
+        name: this.playbackDeviceName,
+        kind,
+        canPlay: true,
+        volume: this.#localVolume,
+      }),
+      onConnection: (state) => {
+        this.playbackConnection = state;
+        this.#playbackConnectionId = connect.connectionId;
+        this.#followTarget();
+      },
+      onDevices: (devices) => {
+        this.playbackDevices = devices;
+        this.#followTarget();
+      },
+      onSession: (session) => {
+        this.playbackSession = session;
+        this.#followTarget();
+      },
+      onActivate: (session, command) => void this.#activated(session, command),
+      onDeactivate: () => {
+        if (this.#audio && !this.#audio.paused) {
+          void this.#audio.pause();
+        }
+      },
+      onCommand: (command) => void this.#runCommand(command),
+    });
+    this.#playbackConnect = connect;
+    connect.start();
+  }
+
+  #stopPlaybackConnect() {
+    this.#playbackConnect?.stop();
+    this.#playbackConnect = null;
+    this.#playbackConnectionId = null;
+    this.playbackSession = null;
+    this.playbackDevices = [];
+    this.#followTarget();
+  }
+
+  /** Sends a command to the device that plays. */
+  #remote(command: PlaybackCommand) {
+    const connect = this.#playbackConnect;
+    if (!connect) {
+      return;
+    }
+    void connect.command(command).then((error) => {
+      if (error === "offline") {
+        this.error = msg`The playing device could not be reached.`;
+      } else if (error) {
+        this.error = msg`No device is playing.`;
+      }
+    });
+  }
+
+  /** Plays the account's playback on this page from where it stands, and claims it. */
+  async #takeOver(play: boolean) {
+    const state = this.playbackSession?.state;
+    if (!state || !this.#playbackConnect) {
+      await this.#toggleLocal(play);
+      return;
+    }
+    const positionMs = playbackPositionMs(state, this.#playbackConnect.serverNow());
+    this.#previousTarget = "local";
+    this.#stopMirror();
+    await this.#applyPlaybackState({ ...state, positionMs, playing: play });
+    this.#playbackConnect.reportState(this.#playbackState(), true);
+  }
+
+  /** The hub made this page the player: take the session's playback, then run the command. */
+  async #activated(session: PlaybackSession, command: PlaybackCommand | null) {
+    const state = session.state;
+    const connect = this.#playbackConnect;
+    this.#stopMirror();
+    this.#previousTarget = "local";
+    // After a dropped connection this page still plays what the session holds: keep it.
+    const resumed = command === null && state !== null && state.currentTrackId === this.current?.id;
+    if (state && connect && !resumed) {
+      await this.#applyPlaybackState({
+        ...state,
+        positionMs: playbackPositionMs(state, connect.serverNow()),
+      });
+    }
+    this.volume = this.#localVolume;
+    if (command) {
+      await this.#runCommand(command);
+    }
+    this.#broadcastPlayback();
+  }
+
+  /** Shows the playing device's playback while another one plays, and this page's otherwise. */
+  #followTarget() {
+    const target = this.playbackTarget;
+    if (target !== "local") {
+      this.#mirror();
+    } else if (this.#previousTarget !== "local") {
+      // The other device stopped playing: this page shows its own playback again, paused where
+      // the account's playback stood.
+      this.#stopMirror();
+      this.volume = this.#localVolume;
+      const state = this.playbackSession?.state;
+      if (state && this.#playbackConnect && !this.#isPlayer) {
+        void this.#applyPlaybackState({
+          ...state,
+          positionMs: playbackPositionMs(state, this.#playbackConnect.serverNow()),
+          playing: false,
+        });
+      }
+    }
+    this.#previousTarget = target;
+  }
+
+  #mirror() {
+    const state = this.playbackSession?.state;
+    const connect = this.#playbackConnect;
+    if (this.#audio && !this.#audio.paused) {
+      void this.#audio.pause();
+    }
+    this.volume = this.playbackRemoteDevice?.volume ?? this.volume;
+    if (!state || !connect) {
+      this.playing = false;
+      this.#stopMirror();
+      return;
+    }
+    if (state.currentTrackId !== this.current?.id) {
+      this.current = this.library.tracks.find(({ id }) => id === state.currentTrackId) ?? null;
+      this.#showCurrentText();
+    }
+    this.queue = this.tracksFor(state.queueIds);
+    this.playing = state.playing;
+    this.repeat = state.repeat;
+    this.shuffle = state.shuffled;
+    const tick = () => {
+      const positionMs = playbackPositionMs(state, connect.serverNow());
+      this.position = Math.min(positionMs / 1000, this.current?.duration ?? Infinity);
+    };
+    tick();
+    this.#stopMirror();
+    if (state.playing) {
+      this.#mirrorTimer = setInterval(tick, 500);
+    }
+  }
+
+  #stopMirror() {
+    if (this.#mirrorTimer) {
+      clearInterval(this.#mirrorTimer);
+      this.#mirrorTimer = null;
+    }
+  }
+
   #playbackState(): PlaybackState {
-    return PlaybackStateSchema.parse({
-      currentTrackId: this.current?.id ?? null,
-      queueIds: this.queue.map(({ id }) => id),
+    return {
+      currentTrackId: (this.current?.id ?? null) as TrackId | null,
+      queueIds: this.queue.slice(0, 10_000).map(({ id }) => id as TrackId),
       positionMs: Math.max(0, Math.round(this.position * 1000)),
       playing: this.playing,
-      volume: this.volume,
       repeat: this.repeat,
       shuffled: this.shuffle,
-      quality: this.quality,
-      selectedVariantId: this.selectedVariantId,
-    });
+    };
   }
 
   async #applyPlaybackState(state: PlaybackState) {
@@ -1319,12 +1734,12 @@ export class AppState {
       this.queue = this.tracksFor(state.queueIds);
       this.current =
         this.library.tracks.find(({ id }) => id === state.currentTrackId) ?? this.queue[0] ?? null;
+      this.#showCurrentText();
       this.position = state.positionMs / 1000;
-      this.volume = state.volume;
       this.repeat = state.repeat;
       this.shuffle = state.shuffled;
+      this.playing = state.playing;
       if (this.#audio) {
-        await this.#audio.setVolume(state.volume);
         const media = this.current ? this.#playbackMedia(this.current) : undefined;
         if (media && this.#audio.source !== new URL(media.source, location.href).href) {
           await this.#audio.load(media, this.position);
@@ -1337,15 +1752,26 @@ export class AppState {
           await this.#audio.pause();
         }
       }
+      this.#updateMediaSession();
     } finally {
       this.#applyingRemotePlayback = false;
     }
   }
 
+  /**
+   * Tells the other devices what this page plays. A page that is not the player speaks only when
+   * it starts playing by itself, which makes it the player.
+   */
   #broadcastPlayback() {
-    if (!this.#applyingRemotePlayback) {
-      this.#playbackSync?.publish();
+    const connect = this.#playbackConnect;
+    if (!connect || this.#applyingRemotePlayback || this.playbackTarget === "remote") {
+      return;
     }
+    if (!this.#isPlayer && !this.playing) {
+      return;
+    }
+    this.#lastPositionReport = Date.now();
+    connect.reportState(this.#playbackState(), !this.#isPlayer);
   }
 
   #playbackPresentationSnapshot(): PlaybackPresentationSnapshot<Track> {

@@ -7,14 +7,49 @@
   import { onMount } from "svelte";
 
   interface RequestDetails {
-    client: { id: string; name: string; platform: string };
+    client: {
+      id: string;
+      name: string;
+      platform: string;
+    };
     scope: string;
+    /** Whether the account holder picks the scopes; the apps always get the whole request. */
+    choosable: boolean;
+    scopes: string[];
+    suggested: string[];
   }
+
+  const permissions: Record<string, { label: MessageDescriptor; description: MessageDescriptor }> =
+    {
+      "account:read": {
+        label: msg`See your account`,
+        description: msg`Your display name, signed-in devices, and passkeys.`,
+      },
+      "account:write": {
+        label: msg`Manage your account`,
+        description: msg`Change your profile, sign out devices, and manage passkeys.`,
+      },
+      "library:read": {
+        label: msg`Read your library`,
+        description: msg`Albums, tracks, playlists, tags, profiles, and import history.`,
+      },
+      "library:write": {
+        label: msg`Edit your library`,
+        description: msg`Change metadata, playlists, and profiles, and delete music.`,
+      },
+      uploads: {
+        label: msg`Upload files`,
+        description: msg`Import music and images into your library.`,
+      },
+      playback: {
+        label: msg`Control playback`,
+        description: msg`See which devices are playing and control what they play.`,
+      },
+    };
 
   let details = $state<RequestDetails | null>(null);
   let error = $state<MessageDescriptor | null>(null);
-  let allowEdits = $state(false);
-  const isMcp = $derived(details?.client.id === "streamist-mcp-http");
+  let chosen = $state<string[]>([]);
   let pending = $state(false);
   const requestToken = $derived(page.url.searchParams.get("request"));
 
@@ -48,6 +83,7 @@
         return;
       }
       details = body.data;
+      chosen = [...body.data.suggested];
     } catch {
       error = msg`Authorization could not be completed.`;
     }
@@ -64,7 +100,7 @@
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ accept, readOnly: isMcp && !allowEdits }),
+        body: JSON.stringify(details?.choosable ? { accept, scopes: chosen } : { accept }),
       });
       const body = (await response.json().catch(() => null)) as {
         data?: { redirectTo?: string };
@@ -100,21 +136,46 @@
           Connect <strong>{details.client.name}</strong>?
         </Trans>
       </h1>
-      {#if isMcp}
-        <p {...style("mt-4 text-muted leading-relaxed")}>
-          {$t`This agent can read your library and import history.`}
-        </p>
-        {#if details.scope.split(" ").includes("library:write")}
-          <label {...style("flex mt-6 items-center gap-3")}>
-            <input type="checkbox" disabled={pending} bind:checked={allowEdits} />
-            {$t`Allow changes, including uploads and deletions`}
-          </label>
-        {/if}
-      {:else}
-        <p {...style("mt-4 text-muted leading-relaxed")}>
-          {$t`This app can read, play, and edit your library and upload files.`}
-        </p>
-      {/if}
+      <p {...style("mt-4 text-muted leading-relaxed")}>
+        {details.choosable
+          ? $t`Choose what this app may do. You can sign it out from Settings at any time.`
+          : $t`This app can read, play, and edit your library and upload files.`}
+      </p>
+      <ul {...style("grid mt-6 gap-2")}>
+        {#each details.scopes as scope (scope)}
+          {@const permission = permissions[scope]}
+          <li>
+            <label
+              {...style(
+                "flex p-3 items-start gap-3 rounded-xl border border-line",
+                details.choosable && "cursor-pointer hover:bg-current/5",
+              )}
+            >
+              {#if details.choosable}
+                <input
+                  {...style("mt-1")}
+                  type="checkbox"
+                  value={scope}
+                  disabled={pending}
+                  bind:group={chosen}
+                />
+              {:else}
+                <span {...style("icon-lucide--check mt-1 text-accent-text")}></span>
+              {/if}
+              <span {...style("grid gap-0.5")}>
+                <span {...style("font-medium")}>
+                  {permission ? $t(permission.label) : scope}
+                </span>
+                {#if permission}
+                  <span {...style("text-muted text-sm")}>
+                    {$t(permission.description)}
+                  </span>
+                {/if}
+              </span>
+            </label>
+          </li>
+        {/each}
+      </ul>
       {#if error}
         <p role="alert" {...style("mt-4 text-danger")}>
           {$t(error)}
@@ -125,15 +186,19 @@
           {...style("button-secondary button-size-lg")}
           type="button"
           disabled={pending}
-          onclick={() => void decide(false)}
+          onclick={() => {
+            void decide(false);
+          }}
         >
           {$t`Cancel`}
         </button>
         <button
           {...style("button-primary button-size-lg")}
           type="button"
-          disabled={pending}
-          onclick={() => void decide(true)}
+          disabled={pending || (details.choosable && chosen.length === 0)}
+          onclick={() => {
+            void decide(true);
+          }}
         >
           {pending ? $t`Connecting…` : $t`Connect`}
         </button>

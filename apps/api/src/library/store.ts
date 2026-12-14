@@ -83,11 +83,6 @@ export function migrate(lib: LibraryDurableObject): void {
       next_attempt_at INTEGER NOT NULL,
       completed_at INTEGER
     );
-    CREATE TABLE IF NOT EXISTS playback_state (
-      session_id TEXT PRIMARY KEY,
-      payload TEXT NOT NULL,
-      updated_at INTEGER NOT NULL
-    );
     INSERT OR IGNORE INTO schema_migrations(version, applied_at)
     VALUES (1, unixepoch('subsec') * 1000);
   `);
@@ -791,6 +786,19 @@ export function migrate(lib: LibraryDurableObject): void {
       END;
       INSERT INTO schema_migrations(version, applied_at)
       VALUES (12, unixepoch('subsec') * 1000);
+    `);
+  }
+  const version13 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 13",
+    ),
+  ][0];
+  if (!version13) {
+    // Playback moved to its own Durable Object; the room-code sessions it kept are gone.
+    lib.sql.exec(`
+      DROP TABLE IF EXISTS playback_state;
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (13, unixepoch('subsec') * 1000);
     `);
   }
   lib.sql.exec(trackSourceIndex);

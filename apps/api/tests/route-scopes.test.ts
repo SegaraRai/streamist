@@ -89,6 +89,9 @@ describe("route scopes", () => {
       ["POST", "/api/uploads", "uploads"],
       ["DELETE", "/api/manage/account/passkeys/key", "account:write"],
       ["POST", "/api/auth/passkeys/options", "account:write"],
+      ["GET", "/api/playback", "playback"],
+      ["POST", "/api/playback/control", "playback"],
+      ["POST", "/api/playback/tickets", "playback"],
     ] as const) {
       const denied = request(read, method, path);
       const response = await denied.response;

@@ -18,7 +18,9 @@
 
   import DesktopNowPlayingPanel from "./DesktopNowPlayingPanel.svelte";
   import { runPlaybackViewTransition } from "./playback-view-transition";
+  import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
+  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
 
   const app = useApp();
@@ -208,6 +210,7 @@
             "playback-player:": playbackTransition.for("text-album"),
           })}><!-- Intentionally empty. Only for view transition. --></span
         >
+        <PlaybackRemoteNotice />
       </div>
     </a>
     <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
@@ -220,7 +223,9 @@
           type="button"
           aria-pressed={playback.shuffle}
           aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
-          onclick={() => playback.toggleShuffle()}
+          onclick={() => {
+            playback.toggleShuffle();
+          }}
         >
           <span {...style("icon-lucide--shuffle")}></span>
         </button>
@@ -228,7 +233,9 @@
           {...style("button-icon", playbackTransition.for("controls-previous"))}
           type="button"
           aria-label={$t`Previous`}
-          onclick={() => playback.playPrevious()}
+          onclick={() => {
+            playback.playPrevious();
+          }}
         >
           <span {...style("icon-lucide--skip-back text-xl")}></span>
         </button>
@@ -239,7 +246,9 @@
           )}
           type="button"
           aria-label={playback.playing ? $t`Pause` : $t`Play`}
-          onclick={() => playback.toggle()}
+          onclick={() => {
+            playback.toggle();
+          }}
         >
           <PlaybackToggleIcon {...style("size-5")} playing={playback.playing} />
         </button>
@@ -247,7 +256,9 @@
           {...style("button-icon", playbackTransition.for("controls-next"))}
           type="button"
           aria-label={$t`Next`}
-          onclick={() => playback.playNext()}
+          onclick={() => {
+            playback.playNext();
+          }}
         >
           <span {...style("icon-lucide--skip-forward text-xl")}></span>
         </button>
@@ -292,12 +303,15 @@
         playbackFooterTransition.for("extra"),
       )}
     >
+      <PlaybackDevicePicker />
       <button
         {...style("button-icon aria-expanded:text-accent-text")}
         type="button"
         aria-label={$t`Now Playing`}
         aria-expanded={playback.mode === "desktop-panel" && app.playbackPanelView === "now-playing"}
-        onclick={() => togglePanel("now-playing")}
+        onclick={() => {
+          togglePanel("now-playing");
+        }}
       >
         <span {...style("icon-lucide--panel-right-open text-xl")}></span>
       </button>
@@ -306,17 +320,26 @@
         type="button"
         aria-label={$t`Queue`}
         aria-expanded={playback.mode === "desktop-panel" && app.playbackPanelView !== "now-playing"}
-        onclick={() => togglePanel("queue")}
+        onclick={() => {
+          togglePanel("queue");
+        }}
       >
         <span {...style("icon-lucide--list-music text-xl")}></span>
       </button>
-      <div {...style("flex min-w-0 items-center gap-1.5")} onwheel={adjustVolumeWithWheel}>
+      <div
+        {...style("flex min-w-0 items-center gap-1.5")}
+        onwheel={(event) => {
+          adjustVolumeWithWheel(event);
+        }}
+      >
         <button
           {...style("flex-none button-icon")}
           type="button"
           aria-label={playback.volume === 0 ? $t`Unmute` : $t`Mute`}
           aria-pressed={playback.volume === 0}
-          onclick={toggleMute}
+          onclick={() => {
+            toggleMute();
+          }}
         >
           <span
             {...style(

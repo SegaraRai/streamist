@@ -14,8 +14,10 @@
   import Artwork from "#lib/ui/Artwork.svelte";
 
   import { runPlaybackViewTransition } from "./playback-view-transition";
+  import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";
+  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
 
   const app = useApp();
@@ -174,6 +176,11 @@
 
     {#if playback.current}
       <div {...style("flex items-center gap-2 pointer-events-auto")}>
+        <div
+          {...style("grid size-11 place-items-center bg-surface/80 rounded-full backdrop-blur-xl")}
+        >
+          <PlaybackDevicePicker id="mobile-playback-devices" />
+        </div>
         <div
           {...style("grid size-11 place-items-center bg-surface/80 rounded-full backdrop-blur-xl")}
         >
@@ -413,6 +420,9 @@
           "sticky bottom-0 mx-auto w-full max-w-2xl px-4 py-3 bg-canvas/70 border-line border-t backdrop-blur-xl",
         )}
       >
+        <div {...style("flex mb-2 justify-center")}>
+          <PlaybackRemoteNotice />
+        </div>
         <PlaybackProgress
           value={playback.positionSeconds}
           duration={playback.durationSeconds}

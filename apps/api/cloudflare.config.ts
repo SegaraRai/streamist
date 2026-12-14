@@ -104,6 +104,7 @@ export function apiWorker() {
       },
       exports: {
         LibraryDurableObject: exports.durableObject({ storage: "sqlite" }),
+        PlaybackDurableObject: exports.durableObject({ storage: "sqlite" }),
         Transcoder: exports.durableObject({ storage: "sqlite", container: transcoder }),
         TransformWorkflow: exports.workflow({ name: names.transformWorkflow }),
       },
@@ -115,6 +116,10 @@ export function apiWorker() {
         LIBRARIES: bindings.durableObject({
           worker: names.api,
           exportName: "LibraryDurableObject",
+        }),
+        PLAYBACK: bindings.durableObject({
+          worker: names.api,
+          exportName: "PlaybackDurableObject",
         }),
         Transcoder: bindings.durableObject({ worker: names.api, exportName: "Transcoder" }),
         TRANSFORM_QUEUE: bindings.queue({ name: names.transformQueue }),

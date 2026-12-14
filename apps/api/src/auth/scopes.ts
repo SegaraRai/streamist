@@ -7,6 +7,7 @@ export const SCOPES = [
   "account:write",
   "library:read",
   "library:write",
+  "playback",
   "uploads",
 ] as const;
 
@@ -42,10 +43,21 @@ export function normalizedScope(value: string, allowed: readonly Scope[]): strin
   return [...[...scopes].toSorted(), OFFLINE_ACCESS].join(" ");
 }
 
-/** Drops every scope that changes data, for a grant the account holder made read-only. */
-export function readOnlyScope(value: string): string {
-  return value
-    .split(" ")
-    .filter((scope) => scope === OFFLINE_ACCESS || scope.endsWith(":read"))
-    .join(" ");
+/**
+ * The scopes the account holder chose from a request, as a canonical scope string, or null when
+ * the choice grants nothing. A `:write` scope brings its `:read` scope along: no route lets a
+ * client change what it cannot read.
+ */
+export function chosenScope(requested: string, chosen: readonly string[]): string | null {
+  const offered = new Set(requested.split(/\s+/u).filter(isScope));
+  const granted = new Set(chosen.filter((scope) => isScope(scope) && offered.has(scope)));
+  for (const scope of granted) {
+    if (scope.endsWith(":write")) {
+      granted.add(scope.replace(/:write$/u, ":read"));
+    }
+  }
+  if (granted.size === 0) {
+    return null;
+  }
+  return [...[...granted].toSorted(), OFFLINE_ACCESS].join(" ");
 }

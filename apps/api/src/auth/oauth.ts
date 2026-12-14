@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import type { Env } from "../env.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { sessionUser } from "./principal.ts";
-import { normalizedScope, readOnlyScope, SCOPES, type Scope } from "./scopes.ts";
+import { chosenScope, normalizedScope, SCOPES, type Scope } from "./scopes.ts";
 
 const ACCESS_TOKEN_SECONDS = 10 * 60;
 const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
@@ -23,10 +23,21 @@ export interface NativeClient {
   scopes: readonly Scope[];
   /** What an authorization request without a scope parameter asks for. */
   defaultScopes: readonly Scope[];
+  /**
+   * Whether the account holder picks the scopes to grant. The apps need every scope to work;
+   * an agent gets what the account holder allows, starting from its default scopes.
+   */
+  choosable: boolean;
 }
 
 // Agents and the CLI never manage credentials; the apps run the full account settings.
-const agentScopes: readonly Scope[] = ["account:read", "library:read", "library:write", "uploads"];
+const agentScopes: readonly Scope[] = [
+  "account:read",
+  "library:read",
+  "library:write",
+  "playback",
+  "uploads",
+];
 
 const clients: readonly NativeClient[] = [
   {
@@ -34,7 +45,8 @@ const clients: readonly NativeClient[] = [
     name: "Streamist MCP",
     platform: "MCP",
     scopes: agentScopes,
-    defaultScopes: ["account:read", "library:read"],
+    defaultScopes: ["account:read", "library:read", "playback"],
+    choosable: true,
   },
   {
     id: "streamist-cli",
@@ -42,6 +54,7 @@ const clients: readonly NativeClient[] = [
     platform: "CLI",
     scopes: agentScopes,
     defaultScopes: agentScopes,
+    choosable: true,
   },
   {
     id: "streamist-windows",
@@ -49,6 +62,7 @@ const clients: readonly NativeClient[] = [
     platform: "Windows",
     scopes: SCOPES,
     defaultScopes: SCOPES,
+    choosable: false,
   },
   {
     id: "streamist-android",
@@ -56,6 +70,7 @@ const clients: readonly NativeClient[] = [
     platform: "Android",
     scopes: SCOPES,
     defaultScopes: SCOPES,
+    choosable: false,
   },
   {
     id: "streamist-android-debug",
@@ -63,6 +78,7 @@ const clients: readonly NativeClient[] = [
     platform: "Android",
     scopes: SCOPES,
     defaultScopes: SCOPES,
+    choosable: false,
   },
 ];
 
@@ -101,12 +117,28 @@ export function requestedScope(client: NativeClient, value: string | undefined):
   return normalizedScope(value ?? client.defaultScopes.join(" "), client.scopes);
 }
 
-/** Agents read only unless the account holder explicitly allows changes. */
-export function consentScope(clientId: string, requested: string, readOnly?: boolean) {
-  if (clientId === "streamist-mcp-http" && readOnly !== false) {
-    return readOnlyScope(requested);
+/** The scopes the consent screen offers, and which of them start checked. */
+export function consentChoices(client: NativeClient, requested: string) {
+  const scopes = requested.split(" ").filter((scope): scope is Scope => scope !== "offline_access");
+  return {
+    scopes,
+    suggested: scopes.filter((scope) => client.defaultScopes.includes(scope)),
+  };
+}
+
+/**
+ * The scope an accepted request grants: what the account holder chose for an agent, or the
+ * whole request for an app. Null when an agent was granted nothing.
+ */
+export function consentScope(
+  client: NativeClient,
+  requested: string,
+  chosen: readonly string[] | undefined,
+): string | null {
+  if (!client.choosable) {
+    return requested;
   }
-  return requested;
+  return chosenScope(requested, chosen ?? consentChoices(client, requested).suggested);
 }
 
 function oauthError(error: string, description: string, status = 400): Response {
@@ -362,8 +394,14 @@ oauth.get("/request/:token", async (context) => {
   return context.json({
     ok: true,
     data: {
-      client: { id: client.id, name: client.name, platform: client.platform },
+      client: {
+        id: client.id,
+        name: client.name,
+        platform: client.platform,
+      },
       scope: request.scope,
+      choosable: client.choosable,
+      ...consentChoices(client, request.scope),
     },
   });
 });
@@ -385,7 +423,7 @@ oauth.post("/request/:token/decision", async (context) => {
   if (!request) {
     return jsonError("Authorization request expired", 404);
   }
-  const body = await context.req.json<{ accept?: boolean; readOnly?: boolean }>();
+  const body = await context.req.json<{ accept?: boolean; scopes?: unknown }>();
   const now = Date.now();
   if (!body.accept) {
     await context.env.ACCOUNTS.prepare(
@@ -402,6 +440,14 @@ oauth.post("/request/:token/decision", async (context) => {
         }),
       },
     });
+  }
+  const client = clientById(request.client_id);
+  const chosen = Array.isArray(body.scopes)
+    ? body.scopes.filter((scope): scope is string => typeof scope === "string")
+    : undefined;
+  const scope = client ? consentScope(client, request.scope, chosen) : null;
+  if (!scope) {
+    return jsonError("Choose at least one permission", 400);
   }
   const code = randomToken();
   const codeHash = await sha256(code);
@@ -422,7 +468,7 @@ oauth.post("/request/:token/decision", async (context) => {
         request.client_id,
         request.redirect_uri,
         request.code_challenge,
-        consentScope(request.client_id, request.scope, body.readOnly),
+        scope,
         now + AUTHORIZATION_CODE_MILLIS,
         now,
       ),
@@ -432,7 +478,12 @@ oauth.post("/request/:token/decision", async (context) => {
   }
   return context.json({
     ok: true,
-    data: { redirectTo: withState(request.redirect_uri, { code, state: request.state }) },
+    data: {
+      redirectTo: withState(request.redirect_uri, {
+        code,
+        state: request.state,
+      }),
+    },
   });
 });
 

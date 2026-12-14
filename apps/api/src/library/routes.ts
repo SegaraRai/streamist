@@ -51,7 +51,7 @@ session.get("/bootstrap", authenticate, requireScope("library:read"), async (con
   return new Response(snapshotResponse.body, { status: snapshotResponse.status, headers });
 });
 
-/** Reading the library, its jobs and live playback. */
+/** Reading the library and its jobs. */
 export const library = new Hono<AppEnv>();
 
 library.use("*", authenticate);
@@ -92,13 +92,6 @@ library.get("/tracks/:trackId/details", requireScope("library:read"), async (con
     await callerLibrary(context).trackDetails(libraryCaller(context), context.req.param("trackId")),
   ),
 );
-
-// A WebSocket upgrade cannot cross RPC, so playback alone is forwarded as a request.
-library.get("/playback", requireScope("library:read"), (context) => {
-  const url = new URL("/playback", "https://library.internal");
-  url.search = new URL(context.req.url).search;
-  return callerLibrary(context).fetch(url, { headers: context.req.raw.headers });
-});
 
 library.get("/jobs/:jobId", requireScope("library:read"), async (context) =>
   resultResponse(

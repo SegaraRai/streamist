@@ -1,0 +1,263 @@
+import type {
+  DeviceId,
+  PlaybackDeviceInfo,
+  PlaybackServerMessage,
+  PlaybackSession,
+  PlaybackState,
+} from "@streamist/core";
+import { beforeEach, describe, expect, it } from "vite-plus/test";
+
+import {
+  EMPTY_SESSION,
+  PlaybackHub,
+  RECONNECT_GRACE_MILLIS,
+  type HubConnection,
+  type PlaybackClientMessage,
+} from "./hub.ts";
+
+const desk = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
+const phone = "0198ad68-0e00-7000-8000-00000000000f" as DeviceId;
+const track = "0198ad68-0e00-7000-8000-000000000001" as PlaybackState["queueIds"][number];
+
+class FakeConnection implements HubConnection {
+  deviceId: DeviceId | null = null;
+  focusedAt = 0;
+  readonly sent: PlaybackServerMessage[] = [];
+  readonly id: string;
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  send(message: PlaybackServerMessage) {
+    this.sent.push(message);
+  }
+
+  remember(deviceId: DeviceId | null, focusedAt: number) {
+    this.deviceId = deviceId;
+    this.focusedAt = focusedAt;
+  }
+
+  last<T extends PlaybackServerMessage["type"]>(type: T) {
+    return this.sent.findLast(
+      (message): message is Extract<PlaybackServerMessage, { type: T }> => message.type === type,
+    );
+  }
+}
+
+let now: number;
+let connections: FakeConnection[];
+let session: PlaybackSession;
+let devices: Map<string, PlaybackDeviceInfo>;
+let alarm: number | null;
+let hub: PlaybackHub;
+
+beforeEach(() => {
+  now = 1_000_000;
+  connections = [];
+  session = EMPTY_SESSION;
+  devices = new Map();
+  alarm = null;
+  hub = new PlaybackHub(
+    () => connections,
+    {
+      session: () => session,
+      saveSession: (next) => (session = next),
+      device: (id) => devices.get(id) ?? null,
+      saveDevice: (device) => devices.set(device.deviceId, device),
+      setAlarm: (at) => (alarm = at),
+    },
+    () => now,
+  );
+});
+
+function connect(id: string, deviceId: DeviceId, options: Partial<PlaybackDeviceInfo> = {}) {
+  const connection = new FakeConnection(id);
+  connections.push(connection);
+  send(connection, {
+    type: "hello",
+    device: { deviceId, name: id, kind: "web", canPlay: true, volume: 0.5, ...options },
+  });
+  return connection;
+}
+
+function send(connection: FakeConnection, message: PlaybackClientMessage) {
+  hub.message(connection, message);
+}
+
+function disconnect(connection: FakeConnection) {
+  connections = connections.filter((candidate) => candidate !== connection);
+  hub.close(connection);
+}
+
+const playing: PlaybackState = {
+  currentTrackId: track,
+  queueIds: [track],
+  playing: true,
+  positionMs: 0,
+  repeat: "off",
+  shuffled: false,
+};
+
+function command(connection: FakeConnection, type: "play" | "pause") {
+  send(connection, { type: "command", commandId: "c", command: { type } });
+}
+
+/** The connection starts playing by itself. */
+function claim(connection: FakeConnection, state: Partial<PlaybackState> = {}) {
+  send(connection, { type: "state", state: { ...playing, ...state }, claim: true });
+}
+
+describe("playback hub", () => {
+  it("lists connected devices once, however many connections each has", () => {
+    connect("desk-1", desk);
+    connect("desk-2", desk);
+    const remote = connect("phone", phone);
+    expect(hub.devices().map(({ deviceId }) => deviceId)).toEqual([desk, phone]);
+    expect(remote.last("welcome")?.devices).toHaveLength(2);
+  });
+
+  it("makes the device that starts playing the player, and remotes control it", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    claim(player);
+    expect(session).toMatchObject({
+      activeDeviceId: desk,
+      activeConnectionId: "desk",
+      lastActiveDeviceId: desk,
+      state: { playing: true, anchorAt: now },
+    });
+    expect(remote.last("session")?.session.activeDeviceId).toBe(desk);
+    expect(remote.last("devices")?.devices.find(({ active }) => active)?.deviceId).toBe(desk);
+
+    command(remote, "pause");
+    expect(player.last("command")).toEqual({ type: "command", command: { type: "pause" } });
+    expect(remote.last("result")).toMatchObject({ error: null });
+  });
+
+  it("refuses a remote command with nowhere to play, then plays on the last device", () => {
+    const remote = connect("phone", phone, { canPlay: false });
+    command(remote, "play");
+    expect(remote.last("result")).toMatchObject({ error: "no_active_device" });
+
+    command(remote, "pause");
+    expect(remote.last("result")).toMatchObject({ error: "no_active_device" });
+
+    const player = connect("desk", desk);
+    claim(player, { playing: false });
+    disconnect(player);
+    now += RECONNECT_GRACE_MILLIS;
+    hub.alarm();
+    expect(session.activeDeviceId).toBeNull();
+
+    const back = connect("desk-again", desk);
+    command(remote, "play");
+    expect(back.last("activate")).toMatchObject({ command: { type: "play" } });
+  });
+
+  it("keeps only the playing connection's state, anchored to the hub clock", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    claim(player);
+    now += 1_000;
+    send(remote, { type: "state", state: { ...playing, positionMs: 99_000 }, claim: false });
+    expect(session.state).toMatchObject({ positionMs: 0 });
+    send(player, { type: "state", state: { ...playing, positionMs: 1_000 }, claim: false });
+    expect(session.state).toMatchObject({ positionMs: 1_000, anchorAt: now });
+    expect(remote.last("session")?.session.state?.currentTrackId).toBe(track);
+  });
+
+  it("transfers playback with the position it reached", () => {
+    const player = connect("desk", desk);
+    const other = connect("phone", phone);
+    claim(player);
+    now += 30_000;
+    send(player, { type: "transfer", deviceId: phone });
+    expect(player.last("deactivate")).toBeDefined();
+    expect(other.last("activate")?.session).toMatchObject({
+      activeDeviceId: phone,
+      state: { positionMs: 30_000, playing: true },
+    });
+    // The old player's late report is dropped.
+    send(player, { type: "state", state: { ...playing, playing: false }, claim: false });
+    expect(session.state?.playing).toBe(true);
+  });
+
+  it("plays in the tab last in the foreground, and moves to a tab that starts playing", () => {
+    const first = connect("tab-1", desk);
+    now += 1;
+    const second = connect("tab-2", desk);
+    now += 1;
+    send(first, { type: "focus" });
+    const remote = connect("phone", phone);
+    send(remote, { type: "transfer", deviceId: desk, play: true });
+    expect(first.last("activate")).toBeDefined();
+    expect(second.last("activate")).toBeUndefined();
+
+    claim(second);
+    expect(first.last("deactivate")).toBeDefined();
+    expect(session).toMatchObject({ activeDeviceId: desk, activeConnectionId: "tab-2" });
+  });
+
+  it("waits for a dropped player to return before pausing", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    claim(player);
+    disconnect(player);
+    expect(alarm).toBe(now + RECONNECT_GRACE_MILLIS);
+    expect(session.activeDeviceId).toBe(desk);
+
+    const back = connect("desk-reconnected", desk);
+    expect(back.last("activate")).toMatchObject({ command: null });
+    expect(alarm).toBeNull();
+
+    disconnect(back);
+    now += RECONNECT_GRACE_MILLIS;
+    hub.alarm();
+    expect(session).toMatchObject({ activeDeviceId: null, lastActiveDeviceId: desk });
+    expect(session.state).toMatchObject({ playing: false, positionMs: RECONNECT_GRACE_MILLIS });
+    expect(remote.last("devices")?.devices.every(({ active }) => !active)).toBe(true);
+  });
+
+  it("hands playing over to the connection that replaces a half-open one", () => {
+    const stale = connect("desk", desk);
+    claim(stale);
+    const fresh = new FakeConnection("desk-new");
+    connections.push(fresh);
+    send(fresh, {
+      type: "hello",
+      device: { deviceId: desk, name: "Desk", kind: "web", canPlay: true, volume: null },
+      previousConnectionId: "desk",
+    });
+    expect(fresh.last("activate")).toBeDefined();
+    expect(stale.last("deactivate")).toBeDefined();
+    // The device keeps the volume it reported before.
+    expect(devices.get(desk)?.volume).toBe(0.5);
+  });
+
+  it("sends volume to the named device, not the one playing", () => {
+    const player = connect("desk", desk);
+    const other = connect("phone", phone);
+    claim(player);
+    expect(
+      hub.control({
+        type: "command",
+        command: { type: "setVolume", deviceId: phone, volume: 0.2 },
+      }),
+    ).toBeNull();
+    expect(other.last("command")?.command).toMatchObject({ type: "setVolume", volume: 0.2 });
+    expect(player.last("command")).toBeUndefined();
+    send(other, { type: "device", volume: 0.2 });
+    expect(hub.devices().find(({ deviceId }) => deviceId === phone)?.volume).toBe(0.2);
+  });
+
+  it("lets an agent pick the device when none plays", () => {
+    const player = connect("desk", desk);
+    connect("cli-like", phone, { canPlay: false });
+    expect(hub.control({ type: "command", command: { type: "play" }, deviceId: phone })).toBe(
+      "not_playable",
+    );
+    expect(hub.control({ type: "command", command: { type: "play" }, deviceId: desk })).toBeNull();
+    expect(player.last("activate")).toBeDefined();
+  });
+});

@@ -2,6 +2,7 @@ import type { Container } from "@cloudflare/containers";
 import type { TransformCommand } from "@streamist/core";
 
 import type { LibraryDurableObject } from "./library/durable-object.ts";
+import type { PlaybackDurableObject } from "./playback/durable-object.ts";
 
 export interface SessionUser {
   id: string;
@@ -32,6 +33,7 @@ export interface Env {
   BACKUPS: R2Bucket;
   LIBRARY_CACHE: KVNamespace;
   LIBRARIES: DurableObjectNamespace<LibraryDurableObject>;
+  PLAYBACK: DurableObjectNamespace<PlaybackDurableObject>;
   TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
   TRANSFORM_WORKFLOW: TransformWorkflowBinding;
   Transcoder: DurableObjectNamespace<Container>;

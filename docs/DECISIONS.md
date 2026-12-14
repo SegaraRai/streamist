@@ -100,5 +100,10 @@ changes, not because an alternative became popular.
   Web. Revisit if Android Auto or another native browsable library is required.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
   a cross-platform audio wrapper that would hide the APIs OS integration needs.
+- **Playback devices meet in a Durable Object over hibernatable WebSockets, not WebRTC.**
+  Discovery and signaling would need the hub anyway. An idle hibernated connection is billed
+  only when it connects and when it sends a message (at 20:1); outgoing messages and the
+  automatic ping response are free. The hub is its own Durable Object so that waking it never
+  runs the library's migrations or caches. Revisit if audio itself is streamed between devices.
 - **No automatic updater** until Windows builds have an Authenticode identity and Android
   sideloaded updates have an install and rollback flow.

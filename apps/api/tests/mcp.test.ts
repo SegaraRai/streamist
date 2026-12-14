@@ -320,3 +320,84 @@ it("binds merge confirmation to the preview direction and revision", async () =>
     await client.close();
   }
 });
+
+it("offers playback tools with the playback scope and reports commands with nowhere to play", async () => {
+  const device = randomUUIDv7();
+  const track = randomUUIDv7();
+  const bodies: unknown[] = [];
+  const overview = {
+    serverTime: 10_000,
+    devices: [
+      { deviceId: device, name: "Desk", kind: "web", canPlay: true, volume: 0.5, active: true },
+    ],
+    session: {
+      revision: 4,
+      activeDeviceId: device,
+      activeConnectionId: "c",
+      lastActiveDeviceId: device,
+      state: {
+        currentTrackId: track,
+        queueIds: [track],
+        playing: true,
+        positionMs: 1_000,
+        anchorAt: 4_000,
+        repeat: "off",
+        shuffled: false,
+      },
+    },
+  };
+  const server = createServer({
+    ...options,
+    scopes: new Set(["library:read", "playback"]),
+    transport: async (input, init) => {
+      const url = new Request(input).url;
+      if (url.endsWith("/api/playback")) {
+        return Response.json({ ok: true, data: overview });
+      }
+      bodies.push(JSON.parse(typeof init.body === "string" ? init.body : ""));
+      return bodies.length === 1
+        ? Response.json({ ok: true, data: overview })
+        : Response.json(
+            { error: { message: "No device is playing.", status: 409, code: "no_active_device" } },
+            { status: 409 },
+          );
+    },
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await server.connect(serverTransport);
+  const client = new Client({ name: "test", version: "0.0.0" });
+  await client.connect(clientTransport);
+  try {
+    expect((await client.listTools()).tools.map((t) => t.name)).toEqual(
+      expect.arrayContaining(["get_playback", "control_playback", "transfer_playback"]),
+    );
+    const state = await client.callTool({ name: "get_playback", arguments: {} });
+    // The position is read as of the hub's clock: 1 s at the anchor plus 6 s since.
+    expect(JSON.stringify(state)).toContain('\\"positionMs\\":7000');
+    await client.callTool({
+      name: "control_playback",
+      arguments: { command: { type: "pause" } },
+    });
+    const refused = await client.callTool({
+      name: "control_playback",
+      arguments: { command: { type: "play" } },
+    });
+    expect(refused.isError).toBe(true);
+    expect(JSON.stringify(refused)).toContain("no_active_device");
+    expect(bodies).toEqual([
+      { type: "command", command: { type: "pause" } },
+      { type: "command", command: { type: "play" } },
+    ]);
+  } finally {
+    await client.close();
+  }
+});
+
+it("hides playback tools without the playback scope", async () => {
+  const { client } = await connect();
+  try {
+    expect((await client.listTools()).tools.map((t) => t.name)).not.toContain("get_playback");
+  } finally {
+    await client.close();
+  }
+});

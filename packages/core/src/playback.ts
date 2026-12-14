@@ -1,56 +1,225 @@
 import { z } from "zod";
 
-import {
-  DeviceIdSchema,
-  AudioVariantIdSchema,
-  TimestampSchema,
-  TrackIdSchema,
-} from "./primitives.ts";
+import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
+
+/*
+ * Playback control across an account's devices. Every open client connects to the account's
+ * playback hub; one connection plays and the others are remotes. Remotes send commands, the hub
+ * forwards them to the playing connection, and only that connection reports the playback state.
+ */
 
 export const RepeatModeSchema = z.enum(["off", "all", "one"]);
 export const PlaybackQualitySchema = z.enum(["auto", "low", "high"]);
+export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
+const VolumeSchema = z.number().min(0).max(1);
+const QueueSchema = z.array(TrackIdSchema).max(10_000);
+
+/** What every device shares: the queue and where it is. Quality and volume stay per device. */
 export const PlaybackStateSchema = z.object({
   currentTrackId: TrackIdSchema.nullable(),
-  queueIds: z.array(TrackIdSchema).max(10_000),
-  positionMs: z.int().nonnegative(),
+  queueIds: QueueSchema,
   playing: z.boolean(),
-  volume: z.number().min(0).max(1),
+  /** The position at `anchorAt`; while playing, it advances with the clock from there. */
+  positionMs: z.int().nonnegative(),
   repeat: RepeatModeSchema,
   shuffled: z.boolean(),
-  quality: PlaybackQualitySchema,
-  selectedVariantId: AudioVariantIdSchema.nullable(),
 });
 
-const PlaybackMessageMetadataSchema = z.object({
-  schemaVersion: z.literal(1),
+/** The shared state as the hub stores it: the position is anchored to the hub's clock. */
+export const AnchoredPlaybackStateSchema = PlaybackStateSchema.extend({
+  /** Milliseconds since the epoch on the hub's clock. */
+  anchorAt: z.int().nonnegative(),
+});
+
+/** A device as it introduces itself. */
+export const PlaybackDeviceInfoSchema = z.object({
   deviceId: DeviceIdSchema,
-  sequence: z.int().nonnegative(),
-  sentAt: TimestampSchema,
+  name: z.string().trim().min(1).max(80),
+  kind: PlaybackDeviceKindSchema,
+  /** False for a client that only controls, such as the CLI. */
+  canPlay: z.boolean(),
+  volume: VolumeSchema.nullable(),
 });
 
-export const PlaybackMessageSchema = z.discriminatedUnion("type", [
-  PlaybackMessageMetadataSchema.extend({
-    type: z.literal("hello"),
-    sessionId: z.string().trim().min(1).max(128),
+/** A connected device. Several connections of one device, such as browser tabs, are one device. */
+export const PlaybackDeviceSchema = PlaybackDeviceInfoSchema.extend({
+  /** Whether this device plays the account's audio now. */
+  active: z.boolean(),
+});
+
+export const PlaybackSessionSchema = z.object({
+  /** Increases with every change of the session. */
+  revision: z.int().nonnegative(),
+  /** The device that plays, also while it reconnects. */
+  activeDeviceId: DeviceIdSchema.nullable(),
+  /** The connection of that device that plays; null while it reconnects. */
+  activeConnectionId: z.string().nullable(),
+  /** The device that played last, where a play command goes when no device plays. */
+  lastActiveDeviceId: DeviceIdSchema.nullable(),
+  state: AnchoredPlaybackStateSchema.nullable(),
+});
+
+export const PlaybackCommandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("play") }),
+  z.object({ type: z.literal("pause") }),
+  z.object({ type: z.literal("seek"), positionMs: z.int().nonnegative() }),
+  z.object({ type: z.literal("next") }),
+  z.object({ type: z.literal("previous") }),
+  z.object({
+    type: z.literal("playTracks"),
+    trackIds: QueueSchema.min(1),
+    index: z.int().nonnegative(),
   }),
-  PlaybackMessageMetadataSchema.extend({
+  z.object({ type: z.literal("setRepeat"), repeat: RepeatModeSchema }),
+  z.object({ type: z.literal("setShuffle"), shuffled: z.boolean() }),
+  z.object({
+    type: z.literal("enqueue"),
+    trackIds: QueueSchema.min(1),
+    /** Right after the current track rather than at the end. */
+    next: z.boolean(),
+  }),
+  z.object({ type: z.literal("removeFromQueue"), index: z.int().nonnegative() }),
+  z.object({
+    type: z.literal("moveInQueue"),
+    from: z.int().nonnegative(),
+    to: z.int().nonnegative(),
+  }),
+  /** Goes to the named device, which need not be the one playing. */
+  z.object({ type: z.literal("setVolume"), deviceId: DeviceIdSchema, volume: VolumeSchema }),
+]);
+
+const CommandIdSchema = z.string().min(1).max(64);
+
+/** Messages a client sends to the hub. */
+export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
+  /** The first message of a connection; until then it is no device. */
+  z.object({
+    type: z.literal("hello"),
+    device: PlaybackDeviceInfoSchema,
+    /**
+     * The connection this one replaces after a dropped network: if it played, this one plays on
+     * without the hub waiting for the old one to time out.
+     */
+    previousConnectionId: z.string().max(64).optional(),
+  }),
+  /** The device's name or volume changed. */
+  z.object({
+    type: z.literal("device"),
+    name: PlaybackDeviceInfoSchema.shape.name.optional(),
+    volume: VolumeSchema.optional(),
+  }),
+  /** The connection came to the foreground; another device that picks its device plays here. */
+  z.object({ type: z.literal("focus") }),
+  /**
+   * The state of the playing connection; the hub drops it from any other unless it claims:
+   * a connection that starts playing by itself, as when no device plays or in another tab of
+   * the playing device, becomes the player with its state.
+   */
+  z.object({
     type: z.literal("state"),
     state: PlaybackStateSchema,
+    claim: z.boolean().default(false),
   }),
-  PlaybackMessageMetadataSchema.extend({
-    type: z.literal("requestState"),
+  /** Goes to the playing device; with none, a play command starts the device that played last. */
+  z.object({
+    type: z.literal("command"),
+    commandId: CommandIdSchema,
+    command: PlaybackCommandSchema,
+  }),
+  /** Moves playback to a device, keeping the queue and position. */
+  z.object({
+    type: z.literal("transfer"),
+    deviceId: DeviceIdSchema,
+    /** Starts or pauses playback there; omitted, it keeps playing or paused. */
+    play: z.boolean().optional(),
+  }),
+]);
+
+/** Messages the hub sends to a client. */
+export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("welcome"),
+    connectionId: z.string(),
+    /** The hub's clock, to anchor positions on a client whose clock differs. */
+    serverTime: z.int().nonnegative(),
+    devices: z.array(PlaybackDeviceSchema),
+    session: PlaybackSessionSchema,
+  }),
+  z.object({ type: z.literal("devices"), devices: z.array(PlaybackDeviceSchema) }),
+  z.object({ type: z.literal("session"), session: PlaybackSessionSchema }),
+  /** This connection plays now: load the state, then run the command if there is one. */
+  z.object({
+    type: z.literal("activate"),
+    session: PlaybackSessionSchema,
+    command: PlaybackCommandSchema.nullable(),
+  }),
+  /** This connection no longer plays: stop the audio. */
+  z.object({ type: z.literal("deactivate") }),
+  /** A command for this connection to run: it plays, or the command names its device. */
+  z.object({ type: z.literal("command"), command: PlaybackCommandSchema }),
+  z.object({
+    type: z.literal("result"),
+    commandId: CommandIdSchema,
+    error: z.enum(["no_active_device", "unknown_device", "not_playable"]).nullable(),
+  }),
+]);
+
+/** A command or transfer from outside a connection, such as the CLI or an MCP agent. */
+export const PlaybackControlRequestSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("command"),
+    command: PlaybackCommandSchema,
+    /** Where to play when no device plays; defaults to the device that played last. */
+    deviceId: DeviceIdSchema.optional(),
+  }),
+  z.object({
+    type: z.literal("transfer"),
+    deviceId: DeviceIdSchema,
+    play: z.boolean().optional(),
   }),
 ]);
 
 export type RepeatMode = z.infer<typeof RepeatModeSchema>;
 export type PlaybackQuality = z.infer<typeof PlaybackQualitySchema>;
+export type PlaybackDeviceKind = z.infer<typeof PlaybackDeviceKindSchema>;
 export type PlaybackState = z.infer<typeof PlaybackStateSchema>;
-export type PlaybackMessage = z.infer<typeof PlaybackMessageSchema>;
+export type AnchoredPlaybackState = z.infer<typeof AnchoredPlaybackStateSchema>;
+export type PlaybackDeviceInfo = z.infer<typeof PlaybackDeviceInfoSchema>;
+export type PlaybackDevice = z.infer<typeof PlaybackDeviceSchema>;
+export type PlaybackSession = z.infer<typeof PlaybackSessionSchema>;
+export type PlaybackCommand = z.infer<typeof PlaybackCommandSchema>;
+export type PlaybackClientMessage = z.input<typeof PlaybackClientMessageSchema>;
+export type PlaybackServerMessage = z.infer<typeof PlaybackServerMessageSchema>;
+export type PlaybackControlRequest = z.infer<typeof PlaybackControlRequestSchema>;
+export type PlaybackCommandError = NonNullable<
+  Extract<PlaybackServerMessage, { type: "result" }>["error"]
+>;
 
-export function isNewerPlaybackMessage(
-  message: PlaybackMessage,
-  lastSequenceByDevice: ReadonlyMap<string, number>,
-): boolean {
-  return message.sequence > (lastSequenceByDevice.get(message.deviceId) ?? -1);
+/** The position of an anchored state at a time on the same clock. */
+export function playbackPositionMs(state: AnchoredPlaybackState, now: number): number {
+  return state.playing
+    ? Math.max(0, state.positionMs + Math.max(0, now - state.anchorAt))
+    : state.positionMs;
+}
+
+/** Anchors a reported state to the hub's clock. */
+export function anchorPlaybackState(state: PlaybackState, now: number): AnchoredPlaybackState {
+  return {
+    ...state,
+    anchorAt: now,
+  };
+}
+
+/** The same state, paused where it stands at `now`. */
+export function pausedPlaybackState(
+  state: AnchoredPlaybackState,
+  now: number,
+): AnchoredPlaybackState {
+  return {
+    ...state,
+    playing: false,
+    positionMs: playbackPositionMs(state, now),
+    anchorAt: now,
+  };
 }

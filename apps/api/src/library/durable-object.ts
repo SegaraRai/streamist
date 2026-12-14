@@ -7,7 +7,6 @@ import {
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
-import { jsonError } from "../utils.ts";
 import { readTrackAnalysis } from "./analysis.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
@@ -31,7 +30,6 @@ import {
 } from "./jobs.ts";
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaLinks } from "./media.ts";
-import { upgradePlaybackSocket } from "./playback-socket.ts";
 import {
   changeProfile,
   createProfile,
@@ -80,14 +78,6 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     await processDeletionOutbox(this);
-  }
-
-  /** Only the playback socket arrives over HTTP: a WebSocket upgrade cannot use RPC. */
-  override async fetch(request: Request): Promise<Response> {
-    if (request.headers.get("upgrade")?.toLowerCase() === "websocket") {
-      return upgradePlaybackSocket(this, new URL(request.url));
-    }
-    return jsonError("Not found", 404);
   }
 
   // Library reads, as the caller's profile sees them. The snapshot and media stay Responses:
@@ -253,30 +243,5 @@ export class LibraryDurableObject extends DurableObject<Env> {
         (entity) => entity.entityType === "track" && entity.id === trackId,
       )
     );
-  }
-
-  override async webSocketMessage(socket: WebSocket, message: ArrayBuffer | string): Promise<void> {
-    if (typeof message !== "string" || message.length > 64_000) {
-      socket.close(1009, "Message too large");
-      return;
-    }
-    const attachment = socket.deserializeAttachment() as { sessionId?: string } | null;
-    const sessionId = attachment?.sessionId;
-    if (!sessionId) {
-      return;
-    }
-    this.sql.exec(
-      `INSERT INTO playback_state(session_id, payload, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT(session_id) DO UPDATE SET payload = excluded.payload,
-       updated_at = excluded.updated_at`,
-      sessionId,
-      message,
-      Date.now(),
-    );
-    for (const peer of this.ctx.getWebSockets(sessionId)) {
-      if (peer !== socket) {
-        peer.send(message);
-      }
-    }
   }
 }
