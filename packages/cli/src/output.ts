@@ -4,7 +4,11 @@ export type Column<T> = { header: string; value: (row: T) => string | number | n
 
 /** Prints JSON with --json, otherwise an aligned table. */
 export class Output {
-  constructor(readonly json: boolean) {}
+  readonly json: boolean;
+
+  constructor(json: boolean) {
+    this.json = json;
+  }
 
   data(value: unknown, human?: () => void) {
     if (this.json || !human) {

@@ -48,8 +48,12 @@ export function currentLocale(): Locale {
 export type UiMessage = MessageDescriptor | string;
 
 export class LocalizedError extends Error {
-  constructor(readonly descriptor: MessageDescriptor) {
+  readonly descriptor: MessageDescriptor;
+
+  constructor(descriptor: MessageDescriptor) {
     super();
+
+    this.descriptor = descriptor;
   }
 
   override get message(): string {

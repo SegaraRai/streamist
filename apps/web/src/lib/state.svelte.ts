@@ -65,6 +65,8 @@ import { openProfile } from "#platform/client";
  * passes it down with `useApp()`; it never changes account or profile in place.
  */
 export class AppState {
+  readonly client: ClientContext;
+
   library = $state<LibrarySnapshot>({
     tracks: [],
     collections: [],
@@ -106,23 +108,25 @@ export class AppState {
   playbackConnection = $state<PlaybackConnectionState>("disconnected");
   position = $state(0);
   volume = $state(0.72);
-  private countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
-  private audio: PlaybackBackend | null = null;
-  private entities: PublicLibraryEntity[] = [];
-  private initialising: Promise<void> | null = null;
-  private lastPlayerPersist = 0;
-  private playbackSync: PlaybackSync | null = null;
-  private applyingRemotePlayback = false;
-  private readinessTimer: ReturnType<typeof setInterval> | null = null;
-  private trackTexts = new Map<string, Promise<TrackText>>();
-  private currentText = $state<(TrackText & { trackId: string }) | null>(null);
 
-  constructor(readonly client: ClientContext) {
+  #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
+  #audio: PlaybackBackend | null = null;
+  #entities: PublicLibraryEntity[] = [];
+  #initialising: Promise<void> | null = null;
+  #lastPlayerPersist = 0;
+  #playbackSync: PlaybackSync | null = null;
+  #applyingRemotePlayback = false;
+  #readinessTimer: ReturnType<typeof setInterval> | null = null;
+  #trackTexts = new Map<string, Promise<TrackText>>();
+  #currentText = $state<(TrackText & { trackId: string }) | null>(null);
+
+  constructor(client: ClientContext) {
+    this.client = client;
     this.activeProfileId = client.profile;
   }
 
   readonly playback = createPlaybackPresentationModel<Track>({
-    snapshot: () => this.playbackPresentationSnapshot(),
+    snapshot: () => this.#playbackPresentationSnapshot(),
     actions: {
       play: (track, context) => this.play(track, context),
       toggle: () => this.toggle(),
@@ -165,7 +169,7 @@ export class AppState {
   }
 
   formatCount(value: number): string {
-    return this.countFormat.format(value);
+    return this.#countFormat.format(value);
   }
 
   seedSession(session: { user: User; revision: number } | null) {
@@ -183,10 +187,10 @@ export class AppState {
       profileId?: string | null;
     } | null = null,
   ): Promise<void> {
-    return (this.initialising ??= this.start(session, fixtureProfile, initialLibrary));
+    return (this.#initialising ??= this.#start(session, fixtureProfile, initialLibrary));
   }
 
-  private async start(
+  async #start(
     initialSession: { user: User; revision: number } | null,
     initialFixtureProfile: FixtureProfileId | null,
     initialLibrary: {
@@ -202,30 +206,30 @@ export class AppState {
     this.playerRestoreStatus = "restoring";
     this.quality = storedPlaybackQuality();
     this.online = navigator.onLine;
-    this.audio = await createPlaybackBackend(this.client.scope);
-    await this.audio.setVolume(this.volume);
-    this.audio.addEventListener("timeupdate", () => {
-      if (this.audio) {
-        this.position = this.audio.positionSeconds;
-        if (Date.now() - this.lastPlayerPersist > 5_000) {
-          this.lastPlayerPersist = Date.now();
-          void this.persistPlayer();
-          this.broadcastPlayback();
+    this.#audio = await createPlaybackBackend(this.client.scope);
+    await this.#audio.setVolume(this.volume);
+    this.#audio.addEventListener("timeupdate", () => {
+      if (this.#audio) {
+        this.position = this.#audio.positionSeconds;
+        if (Date.now() - this.#lastPlayerPersist > 5_000) {
+          this.#lastPlayerPersist = Date.now();
+          void this.#persistPlayer();
+          this.#broadcastPlayback();
         }
       }
     });
-    this.audio.addEventListener("ended", () => void this.onEnded());
-    this.audio.addEventListener("nexttrack", () => void this.playNext());
-    this.audio.addEventListener("previoustrack", () => void this.playPrevious());
-    this.audio.addEventListener("play", () => (this.playing = true));
-    this.audio.addEventListener("pause", () => {
+    this.#audio.addEventListener("ended", () => void this.#onEnded());
+    this.#audio.addEventListener("nexttrack", () => void this.playNext());
+    this.#audio.addEventListener("previoustrack", () => void this.playPrevious());
+    this.#audio.addEventListener("play", () => (this.playing = true));
+    this.#audio.addEventListener("pause", () => {
       this.playing = false;
-      void this.persistPlayer();
+      void this.#persistPlayer();
     });
     window.addEventListener("online", () => {
       this.online = true;
       if (this.user) {
-        void this.trySync();
+        void this.#trySync();
         void this.refreshMediaReadiness();
       }
     });
@@ -239,7 +243,7 @@ export class AppState {
           initialFixtureProfile ?? (isFixtureProfileId(storedProfile) ? storedProfile : "standard");
         localStorage.setItem(fixtureStorageKey, this.fixtureProfile);
         this.library = fixtureLibraryFor(this.fixtureProfile);
-        this.entities = fixtureImageEntities(this.library);
+        this.#entities = fixtureImageEntities(this.library);
         this.source = "fixture";
         this.libraryStatus = "ready";
         this.playerRestoreStatus = "ready";
@@ -255,22 +259,24 @@ export class AppState {
       this.activeProfileId = profileData.activeProfileId;
       this.client.chooseProfile(profileData.activeProfileId);
       void this.refreshMediaReadiness();
-      this.readinessTimer ??= setInterval(() => void this.refreshMediaReadiness(), 15_000);
+      if (!this.#readinessTimer) {
+        this.#readinessTimer = setInterval(() => void this.refreshMediaReadiness(), 15_000);
+      }
       if (
         initialLibrary &&
         (!initialLibrary.profileId || initialLibrary.profileId === this.activeProfileId)
       ) {
-        this.entities = initialLibrary.entities;
+        this.#entities = initialLibrary.entities;
         this.library = viewLibrary(initialLibrary.entities);
         this.source = "network";
         this.libraryStatus = "ready";
-        this.publishProfileMediaAccess();
-        await this.restorePlayer();
+        this.#publishProfileMediaAccess();
+        await this.#restorePlayer();
         this.playerRestoreStatus = "ready";
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary)
           .then(() => {
             if (this.online) {
-              void this.trySync();
+              void this.#trySync();
             }
           })
           .catch((error: unknown) => {
@@ -279,15 +285,15 @@ export class AppState {
         return;
       }
       const result = await loadSnapshot(this.client, session.user.id);
-      this.entities = result.entities;
+      this.#entities = result.entities;
       this.source = result.source;
       this.library = viewLibrary(result.entities);
       this.libraryStatus = "ready";
-      this.publishProfileMediaAccess();
-      await this.restorePlayer();
+      this.#publishProfileMediaAccess();
+      await this.#restorePlayer();
       this.playerRestoreStatus = "ready";
       if (this.online) {
-        void this.trySync();
+        void this.#trySync();
       }
     } catch (error) {
       if (this.libraryStatus !== "ready") {
@@ -309,22 +315,22 @@ export class AppState {
     }
     await flushLibraryCommands(this.client, this.user.id);
     await pullChanges(this.client, this.user.id);
-    await this.refreshLibraryEntities();
+    await this.#refreshLibraryEntities();
     await this.refreshJobs();
   }
 
-  private async refreshLibraryEntities() {
+  async #refreshLibraryEntities() {
     if (!this.user) {
       return;
     }
     const records = await databaseFor(this.client, this.user.id).entities.toArray();
-    this.entities = records.map(({ value }) => value);
-    this.library = viewLibrary(this.entities);
+    this.#entities = records.map(({ value }) => value);
+    this.library = viewLibrary(this.#entities);
     this.libraryStatus = "ready";
-    this.publishProfileMediaAccess();
+    this.#publishProfileMediaAccess();
   }
 
-  private publishProfileMediaAccess(): void {
+  #publishProfileMediaAccess(): void {
     if (!("serviceWorker" in navigator)) {
       return;
     }
@@ -349,7 +355,7 @@ export class AppState {
         }
       }
     };
-    visit(this.entities);
+    visit(this.#entities);
     navigator.serviceWorker.controller?.postMessage({
       type: "PROFILE_MEDIA_ACCESS",
       urls: [...urls],
@@ -370,7 +376,7 @@ export class AppState {
     location.assign(await openProfile(this.client, profile.kind === "owner" ? null : profileId));
   }
 
-  private async trySync() {
+  async #trySync() {
     try {
       await this.sync();
       this.error = null;
@@ -426,7 +432,7 @@ export class AppState {
     );
     if (completed) {
       await pullChanges(this.client, this.user.id);
-      await this.refreshLibraryEntities();
+      await this.#refreshLibraryEntities();
       this.library.jobs = [...jobs, ...older];
     }
   }
@@ -477,9 +483,9 @@ export class AppState {
     this.playerRestoreStatus = "ready";
     this.current = track;
     const tail = context.filter((candidate) => candidate.id !== track.id);
-    this.queue = [track, ...(this.shuffle ? this.randomized(tail) : tail)];
+    this.queue = [track, ...(this.shuffle ? this.#randomized(tail) : tail)];
     this.position = 0;
-    await this.startTrack(track);
+    await this.#startTrack(track);
   }
 
   async toggleTrack(track: Track, context = this.library.tracks) {
@@ -497,15 +503,15 @@ export class AppState {
     const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
     const nextIndex = currentIndex + 1;
     if (nextIndex >= this.queue.length && this.repeat === "off") {
-      if (this.audio) {
-        await this.audio.pause();
+      if (this.#audio) {
+        await this.#audio.pause();
       }
       this.position = this.current.duration;
       return;
     }
     const next = this.queue[nextIndex % this.queue.length];
     if (next) {
-      await this.startTrack(next);
+      await this.#startTrack(next);
     }
   }
 
@@ -520,7 +526,7 @@ export class AppState {
     }
     const previous = this.queue[(currentIndex - 1 + this.queue.length) % this.queue.length];
     if (previous) {
-      await this.startTrack(previous);
+      await this.#startTrack(previous);
     }
   }
 
@@ -528,14 +534,14 @@ export class AppState {
     this.shuffle = !this.shuffle;
     if (this.current) {
       const remaining = this.queue.filter(({ id }) => id !== this.current?.id);
-      this.queue = [this.current, ...(this.shuffle ? this.randomized(remaining) : remaining)];
+      this.queue = [this.current, ...(this.shuffle ? this.#randomized(remaining) : remaining)];
     }
-    void this.persistPlayer();
+    void this.#persistPlayer();
   }
 
   cycleRepeat() {
     this.repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
-    void this.persistPlayer();
+    void this.#persistPlayer();
   }
 
   async setQuality(value: string) {
@@ -544,51 +550,51 @@ export class AppState {
     }
     this.quality = value;
     storePlaybackQuality(value);
-    if (!this.current || !this.audio) {
+    if (!this.current || !this.#audio) {
       return;
     }
-    const wasPlaying = !this.audio.paused;
-    const position = this.audio.positionSeconds;
-    const media = this.playbackMedia(this.current);
+    const wasPlaying = !this.#audio.paused;
+    const position = this.#audio.positionSeconds;
+    const media = this.#playbackMedia(this.current);
     if (!media) {
       return;
     }
-    await this.audio.load(media, position);
+    await this.#audio.load(media, position);
     if (wasPlaying) {
-      await this.audio.play();
+      await this.#audio.play();
     }
-    this.broadcastPlayback();
+    this.#broadcastPlayback();
   }
 
   startPlaybackSession(sessionId: string, role: PlaybackRole) {
     if (!this.user || !sessionId.trim()) {
       return;
     }
-    this.playbackSync?.disconnect();
+    this.#playbackSync?.disconnect();
     this.playbackSessionId = sessionId.trim();
     this.playbackRole = role;
-    this.playbackSync = new PlaybackSync({
+    this.#playbackSync = new PlaybackSync({
       sessionId: this.playbackSessionId,
       deviceId: deviceId(this.client, this.user.id),
       role,
-      getState: () => this.playbackState(),
-      applyState: (state) => void this.applyPlaybackState(state),
+      getState: () => this.#playbackState(),
+      applyState: (state) => void this.#applyPlaybackState(state),
       onConnection: (connection) => (this.playbackConnection = connection),
     });
-    this.playbackSync.connect();
+    this.#playbackSync.connect();
   }
 
   stopPlaybackSession() {
-    this.playbackSync?.disconnect();
-    this.playbackSync = null;
+    this.#playbackSync?.disconnect();
+    this.#playbackSync = null;
     this.playbackSessionId = null;
     this.playbackConnection = "disconnected";
   }
 
   removeFromQueue(trackId: string) {
     this.queue = this.queue.filter((track) => track.id !== trackId);
-    void this.persistPlayer();
-    this.broadcastPlayback();
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
   }
 
   moveInQueue(from: number, to: number) {
@@ -599,8 +605,8 @@ export class AppState {
     }
     next.splice(to, 0, track);
     this.queue = next;
-    void this.persistPlayer();
-    this.broadcastPlayback();
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
   }
 
   async toggle() {
@@ -609,36 +615,36 @@ export class AppState {
       if (first) {
         await this.play(first);
       }
-    } else if (this.audio) {
-      if (this.audio.paused) {
-        await this.audio.play();
+    } else if (this.#audio) {
+      if (this.#audio.paused) {
+        await this.#audio.play();
       } else {
-        await this.audio.pause();
+        await this.#audio.pause();
       }
     }
   }
 
   seek(value: number) {
-    if (this.audio) {
-      void this.audio.seek(value);
+    if (this.#audio) {
+      void this.#audio.seek(value);
     }
     this.position = value;
-    this.broadcastPlayback();
+    this.#broadcastPlayback();
   }
 
   setVolume(value: number) {
     this.volume = value;
-    if (this.audio) {
-      void this.audio.setVolume(value);
+    if (this.#audio) {
+      void this.#audio.setVolume(value);
     }
-    void this.persistPlayer();
-    this.broadcastPlayback();
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
   }
 
   clearSession() {
     this.stopPlaybackSession();
-    if (this.audio) {
-      void this.audio.clear();
+    if (this.#audio) {
+      void this.#audio.clear();
     }
     this.current = null;
     this.queue = [];
@@ -652,8 +658,8 @@ export class AppState {
     }
     const { fixtureStorageKey, fixtureImageEntities, fixtureLibraryFor } =
       await import("#fixtures");
-    if (this.audio) {
-      void this.audio.clear();
+    if (this.#audio) {
+      void this.#audio.clear();
     }
     this.stopPlaybackSession();
     this.current = null;
@@ -665,7 +671,7 @@ export class AppState {
     this.playbackPanelView = "now-playing";
     this.fixtureProfile = profile;
     this.library = fixtureLibraryFor(profile);
-    this.entities = fixtureImageEntities(this.library);
+    this.#entities = fixtureImageEntities(this.library);
     this.libraryStatus = "ready";
     this.playerRestoreStatus = "ready";
     localStorage.setItem(fixtureStorageKey, profile);
@@ -751,8 +757,8 @@ export class AppState {
       : 0;
     this.queue.splice(index, 0, track);
     this.queue = [...this.queue];
-    void this.persistPlayer();
-    this.broadcastPlayback();
+    void this.#persistPlayer();
+    this.#broadcastPlayback();
   }
 
   async updateTrack(trackId: string, patch: Record<string, unknown>) {
@@ -784,7 +790,7 @@ export class AppState {
   }
 
   async movePlaylistEntry(playlistId: string, entryId: string, direction: -1 | 1) {
-    const playlist = this.entities.find(
+    const playlist = this.#entities.find(
       (entity): entity is Extract<PublicLibraryEntity, { entityType: "playlist" }> =>
         entity.entityType === "playlist" && entity.id === playlistId,
     );
@@ -821,7 +827,7 @@ export class AppState {
   }
 
   async editCollection(id: string, patch: Record<string, unknown>) {
-    const entity = this.entities.find(
+    const entity = this.#entities.find(
       (candidate) =>
         candidate.id === id &&
         (candidate.entityType === "album" || candidate.entityType === "artist"),
@@ -945,19 +951,19 @@ export class AppState {
   }
 
   albums() {
-    return this.entities
+    return this.#entities
       .filter((entity) => entity.entityType === "album")
       .map((album) => ({ id: album.id, title: album.title }));
   }
 
   artists() {
-    return this.entities
+    return this.#entities
       .filter((entity) => entity.entityType === "artist")
       .map((artist) => ({ id: artist.id, title: artist.name }));
   }
 
   collectionHasImages(id: string): boolean {
-    const entity = this.entities.find((candidate) => candidate.id === id);
+    const entity = this.#entities.find((candidate) => candidate.id === id);
     return (
       (entity?.entityType === "album" ||
         entity?.entityType === "artist" ||
@@ -968,11 +974,11 @@ export class AppState {
 
   /** Downloads original or encoded files of tracks, images or collections to this device. */
   saveMedia(ids: readonly string[], quality: MediaQuality, options?: { includeArtwork?: boolean }) {
-    return saveMedia(this.client, this.entities, ids, quality, options);
+    return saveMedia(this.client, this.#entities, ids, quality, options);
   }
 
   collectionImages(owner: { type: "album" | "artist" | "playlist"; id: string }) {
-    return this.entities
+    return this.#entities
       .filter(
         (entity): entity is Extract<PublicLibraryEntity, { entityType: "image" }> =>
           entity.entityType === "image" &&
@@ -1023,7 +1029,7 @@ export class AppState {
     if (!this.user) {
       return;
     }
-    const entity = this.entities.find((candidate) => candidate.id === id);
+    const entity = this.#entities.find((candidate) => candidate.id === id);
     if (
       entity?.entityType !== "album" &&
       entity?.entityType !== "artist" &&
@@ -1113,7 +1119,7 @@ export class AppState {
   }
 
   playlists() {
-    return this.entities.filter((entity) => entity.entityType === "playlist");
+    return this.#entities.filter((entity) => entity.entityType === "playlist");
   }
 
   recentPlaylists(limit = 5) {
@@ -1127,7 +1133,7 @@ export class AppState {
       .map((collection) => ({ id: collection.id, title: collection.title }));
   }
 
-  private async restorePlayer() {
+  async #restorePlayer() {
     if (!this.user) {
       return;
     }
@@ -1137,21 +1143,21 @@ export class AppState {
     }
     this.queue = this.tracksFor(saved.queueIds);
     this.current = this.library.tracks.find((track) => track.id === saved.currentId) ?? null;
-    this.showCurrentText();
+    this.#showCurrentText();
     this.position = saved.position;
     this.volume = saved.volume;
-    if (this.audio) {
-      await this.audio.setVolume(saved.volume);
+    if (this.#audio) {
+      await this.#audio.setVolume(saved.volume);
       if (this.current?.audioUrl) {
-        const media = this.playbackMedia(this.current);
+        const media = this.#playbackMedia(this.current);
         if (media) {
-          await this.audio.load(media, saved.position);
+          await this.#audio.load(media, saved.position);
         }
       }
     }
   }
 
-  private async persistPlayer() {
+  async #persistPlayer() {
     if (!this.user) {
       return;
     }
@@ -1164,9 +1170,9 @@ export class AppState {
     });
   }
 
-  private async onEnded() {
+  async #onEnded() {
     if (this.repeat === "one" && this.current) {
-      await this.startTrack(this.current);
+      await this.#startTrack(this.current);
       return;
     }
     await this.playNext();
@@ -1178,24 +1184,24 @@ export class AppState {
    */
   trackText(track: Track): Promise<TrackText> {
     const key = `${track.id}@${track.updatedAt ?? ""}`;
-    let text = this.trackTexts.get(key);
+    let text = this.#trackTexts.get(key);
     if (!text) {
       text = getTrackText(this.client, track.id);
-      text.catch(() => this.trackTexts.delete(key));
-      this.trackTexts.set(key, text);
+      text.catch(() => this.#trackTexts.delete(key));
+      this.#trackTexts.set(key, text);
     }
     return text;
   }
 
-  private showCurrentText() {
+  #showCurrentText() {
     const track = this.current;
-    if (!track || this.currentText?.trackId === track.id) {
+    if (!track || this.#currentText?.trackId === track.id) {
       return;
     }
     this.trackText(track).then(
       (text) => {
         if (this.current?.id === track.id) {
-          this.currentText = { trackId: track.id, ...text };
+          this.#currentText = { trackId: track.id, ...text };
         }
       },
       // Lyrics are optional: offline or failed reads leave the panel without them.
@@ -1203,26 +1209,26 @@ export class AppState {
     );
   }
 
-  private async startTrack(track: Track) {
+  async #startTrack(track: Track) {
     this.current = track;
-    this.showCurrentText();
+    this.#showCurrentText();
     this.position = 0;
-    const media = this.playbackMedia(track);
-    if (this.audio && media) {
-      await this.audio.load(media);
-      await this.audio.play();
+    const media = this.#playbackMedia(track);
+    if (this.#audio && media) {
+      await this.#audio.load(media);
+      await this.#audio.play();
     } else {
       this.playing = false;
     }
-    this.updateMediaSession();
+    this.#updateMediaSession();
     if (this.user) {
       rememberTrack(this.client, track.id, this.user.id);
     }
-    await this.persistPlayer();
-    this.broadcastPlayback();
+    await this.#persistPlayer();
+    this.#broadcastPlayback();
   }
 
-  private audioUrl(track: Track): string | undefined {
+  #audioUrl(track: Track): string | undefined {
     if (this.user) {
       const offline = offlineTrackUrl(this.client, this.user.id, track.id);
       if (offline) {
@@ -1261,8 +1267,8 @@ export class AppState {
     return track.audioUrl ?? variants.at(0)?.audioUrl;
   }
 
-  private playbackMedia(track: Track): PlaybackMedia | undefined {
-    const source = this.audioUrl(track);
+  #playbackMedia(track: Track): PlaybackMedia | undefined {
+    const source = this.#audioUrl(track);
     if (!source) {
       return undefined;
     }
@@ -1279,7 +1285,7 @@ export class AppState {
     };
   }
 
-  private randomized<T>(values: readonly T[]): T[] {
+  #randomized<T>(values: readonly T[]): T[] {
     const result = [...values];
     for (let index = result.length - 1; index > 0; index--) {
       const target = Math.floor(Math.random() * (index + 1));
@@ -1293,7 +1299,7 @@ export class AppState {
     return result;
   }
 
-  private playbackState(): PlaybackState {
+  #playbackState(): PlaybackState {
     return PlaybackStateSchema.parse({
       currentTrackId: this.current?.id ?? null,
       queueIds: this.queue.map(({ id }) => id),
@@ -1307,8 +1313,8 @@ export class AppState {
     });
   }
 
-  private async applyPlaybackState(state: PlaybackState) {
-    this.applyingRemotePlayback = true;
+  async #applyPlaybackState(state: PlaybackState) {
+    this.#applyingRemotePlayback = true;
     try {
       this.queue = this.tracksFor(state.queueIds);
       this.current =
@@ -1317,32 +1323,32 @@ export class AppState {
       this.volume = state.volume;
       this.repeat = state.repeat;
       this.shuffle = state.shuffled;
-      if (this.audio) {
-        await this.audio.setVolume(state.volume);
-        const media = this.current ? this.playbackMedia(this.current) : undefined;
-        if (media && this.audio.source !== new URL(media.source, location.href).href) {
-          await this.audio.load(media, this.position);
+      if (this.#audio) {
+        await this.#audio.setVolume(state.volume);
+        const media = this.current ? this.#playbackMedia(this.current) : undefined;
+        if (media && this.#audio.source !== new URL(media.source, location.href).href) {
+          await this.#audio.load(media, this.position);
         } else {
-          await this.audio.seek(this.position);
+          await this.#audio.seek(this.position);
         }
         if (state.playing) {
-          await this.audio.play();
+          await this.#audio.play();
         } else {
-          await this.audio.pause();
+          await this.#audio.pause();
         }
       }
     } finally {
-      this.applyingRemotePlayback = false;
+      this.#applyingRemotePlayback = false;
     }
   }
 
-  private broadcastPlayback() {
-    if (!this.applyingRemotePlayback) {
-      this.playbackSync?.publish();
+  #broadcastPlayback() {
+    if (!this.#applyingRemotePlayback) {
+      this.#playbackSync?.publish();
     }
   }
 
-  private playbackPresentationSnapshot(): PlaybackPresentationSnapshot<Track> {
+  #playbackPresentationSnapshot(): PlaybackPresentationSnapshot<Track> {
     const current = this.current;
     return {
       current,
@@ -1353,7 +1359,7 @@ export class AppState {
       durationSeconds: current?.duration ?? 0,
       playing: this.playing,
       volume: this.volume,
-      lyrics: (this.currentText?.trackId === current?.id && this.currentText?.lyrics) || null,
+      lyrics: (this.#currentText?.trackId === current?.id && this.#currentText?.lyrics) || null,
       credits: current?.credits ?? [],
       offline: Boolean(
         this.user && current && offlineTrackUrl(this.client, this.user.id, current.id),
@@ -1361,7 +1367,7 @@ export class AppState {
       outputDevice: {
         id: "default",
         label: "This device",
-        kind: this.audio?.kind ?? "browser",
+        kind: this.#audio?.kind ?? "browser",
       },
       shuffle: this.shuffle,
       repeat: this.repeat,
@@ -1369,7 +1375,7 @@ export class AppState {
     };
   }
 
-  private updateMediaSession() {
+  #updateMediaSession() {
     if (!browser || !this.current || !("mediaSession" in navigator)) {
       return;
     }
@@ -1389,10 +1395,10 @@ export class AppState {
           ]
         : undefined,
     });
-    navigator.mediaSession.setActionHandler("play", () => void this.audio?.play());
+    navigator.mediaSession.setActionHandler("play", () => void this.#audio?.play());
     navigator.mediaSession.setActionHandler("pause", () => {
-      if (this.audio) {
-        void this.audio.pause();
+      if (this.#audio) {
+        void this.#audio.pause();
       }
     });
     navigator.mediaSession.setActionHandler("nexttrack", () => void this.playNext());

@@ -5,12 +5,16 @@ import { browserSession } from "./oauth.ts";
 import type { Api } from "./upload.ts";
 
 export class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    readonly path: string,
-    readonly body: string,
-  ) {
+  readonly status: number;
+  readonly path: string;
+  readonly body: string;
+
+  constructor(status: number, path: string, body: string) {
     super(`Streamist HTTP ${String(status)} ${path}: ${body}`);
+
+    this.status = status;
+    this.path = path;
+    this.body = body;
   }
 }
 

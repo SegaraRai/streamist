@@ -201,8 +201,12 @@ export async function sha256Blob(
 }
 
 export class UploadHttpError extends LocalizedError {
-  constructor(readonly status: number) {
+  readonly status: number;
+
+  constructor(status: number) {
     super(msg`Upload failed (${String(status)})`);
+
+    this.status = status;
   }
 }
 

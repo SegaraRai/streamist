@@ -89,10 +89,14 @@ export function transitionPlaybackPresentation(
  * Renderers share this contract while platform playback remains behind the adapter.
  */
 export class PlaybackPresentationModel<TTrack> {
-  constructor(private readonly adapter: PlaybackPresentationAdapter<TTrack>) {}
+  readonly #adapter: PlaybackPresentationAdapter<TTrack>;
+
+  constructor(adapter: PlaybackPresentationAdapter<TTrack>) {
+    this.#adapter = adapter;
+  }
 
   get snapshot(): PlaybackPresentationSnapshot<TTrack> {
-    return this.adapter.snapshot();
+    return this.#adapter.snapshot();
   }
 
   get current(): TTrack | null {
@@ -156,51 +160,51 @@ export class PlaybackPresentationModel<TTrack> {
   }
 
   play(track: TTrack, context?: readonly TTrack[]): Promise<void> {
-    return this.adapter.actions.play(track, context);
+    return this.#adapter.actions.play(track, context);
   }
 
   toggle(): Promise<void> {
-    return this.adapter.actions.toggle();
+    return this.#adapter.actions.toggle();
   }
 
   playNext(): Promise<void> {
-    return this.adapter.actions.playNext();
+    return this.#adapter.actions.playNext();
   }
 
   playPrevious(): Promise<void> {
-    return this.adapter.actions.playPrevious();
+    return this.#adapter.actions.playPrevious();
   }
 
   seek(positionSeconds: number): void {
-    this.adapter.actions.seek(positionSeconds);
+    this.#adapter.actions.seek(positionSeconds);
   }
 
   setVolume(volume: number): void {
-    this.adapter.actions.setVolume(volume);
+    this.#adapter.actions.setVolume(volume);
   }
 
   toggleShuffle(): void {
-    this.adapter.actions.toggleShuffle();
+    this.#adapter.actions.toggleShuffle();
   }
 
   cycleRepeat(): void {
-    this.adapter.actions.cycleRepeat();
+    this.#adapter.actions.cycleRepeat();
   }
 
   moveInQueue(from: number, to: number): void {
-    this.adapter.actions.moveInQueue(from, to);
+    this.#adapter.actions.moveInQueue(from, to);
   }
 
   removeFromQueue(trackId: string): void {
-    this.adapter.actions.removeFromQueue(trackId);
+    this.#adapter.actions.removeFromQueue(trackId);
   }
 
   playNextAfterCurrent(track: TTrack): void {
-    this.adapter.actions.playNextAfterCurrent(track);
+    this.#adapter.actions.playNextAfterCurrent(track);
   }
 
   transition(transition: PlaybackPresentationTransition): void {
-    this.adapter.actions.transition(transition);
+    this.#adapter.actions.transition(transition);
   }
 }
 

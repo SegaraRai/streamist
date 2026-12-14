@@ -190,12 +190,16 @@ const transitions = {
 export class InvalidTransitionError extends Error {
   override readonly name = "InvalidTransitionError";
 
-  constructor(
-    readonly subject: keyof typeof transitions,
-    readonly from: string,
-    readonly to: string,
-  ) {
+  readonly subject: keyof typeof transitions;
+  readonly from: string;
+  readonly to: string;
+
+  constructor(subject: keyof typeof transitions, from: string, to: string) {
     super(`Invalid ${subject} transition: ${from} -> ${to}`);
+
+    this.subject = subject;
+    this.from = from;
+    this.to = to;
   }
 }
 

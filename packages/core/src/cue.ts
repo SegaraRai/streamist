@@ -39,11 +39,12 @@ export interface CueSheet {
 }
 
 export class CueSheetParseError extends Error {
-  constructor(
-    message: string,
-    readonly line: number,
-  ) {
+  readonly line: number;
+
+  constructor(message: string, line: number) {
     super(`${message} at line ${line}`);
+
+    this.line = line;
     this.name = "CueSheetParseError";
   }
 }

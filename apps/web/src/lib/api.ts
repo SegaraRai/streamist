@@ -27,11 +27,12 @@ import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { clearDownloads } from "#lib/offline/offline-media.ts";
 
 export class ApiRequestError extends LocalizedError {
-  constructor(
-    readonly status: number,
-    message: MessageDescriptor,
-  ) {
+  readonly status: number;
+
+  constructor(status: number, message: MessageDescriptor) {
     super(message);
+
+    this.status = status;
   }
 }
 

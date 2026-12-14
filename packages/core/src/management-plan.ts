@@ -34,14 +34,21 @@ export interface LibraryCommandPlan {
 }
 
 export interface LibraryCommandReadScope {
-  keys: Array<{ entityType: Entity["entityType"]; entityId: string }>;
+  keys: {
+    entityType: Entity["entityType"];
+    entityId: string;
+  }[];
   scanTypes: Entity["entityType"][];
 }
 
 export class LibraryCommandPlanError extends Error {
   override readonly name: string;
-  constructor(readonly code: string) {
+  readonly code: string;
+
+  constructor(code: string) {
     super(code);
+
+    this.code = code;
     this.name = "LibraryCommandPlanError";
   }
 }

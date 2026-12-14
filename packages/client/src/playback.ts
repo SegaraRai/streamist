@@ -50,10 +50,12 @@ type ListenerMap = Map<PlaybackEventName, Set<() => void>>;
 
 abstract class EventPlaybackBackend implements PlaybackBackend {
   protected readonly listeners: ListenerMap = new Map();
+
   abstract readonly kind: "browser" | "native";
   abstract readonly source: string | null;
   abstract readonly positionSeconds: number;
   abstract readonly paused: boolean;
+
   abstract load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
   abstract play(): Promise<void>;
   abstract pause(): Promise<void>;
@@ -77,53 +79,55 @@ abstract class EventPlaybackBackend implements PlaybackBackend {
 
 export class HtmlPlaybackBackend extends EventPlaybackBackend {
   readonly kind = "browser" as const;
-  private readonly audio = new Audio();
+
+  readonly #audio = new Audio();
 
   constructor() {
     super();
-    this.audio.preload = "metadata";
+
+    this.#audio.preload = "metadata";
     for (const event of ["timeupdate", "ended", "play", "pause"] as const) {
-      this.audio.addEventListener(event, () => this.emit(event));
+      this.#audio.addEventListener(event, () => this.emit(event));
     }
   }
 
   get source(): string | null {
-    return this.audio.currentSrc || null;
+    return this.#audio.currentSrc || null;
   }
 
   get positionSeconds(): number {
-    return this.audio.currentTime;
+    return this.#audio.currentTime;
   }
 
   get paused(): boolean {
-    return this.audio.paused;
+    return this.#audio.paused;
   }
 
   async load(media: PlaybackMedia, positionSeconds = 0): Promise<void> {
-    this.audio.src = media.source;
-    this.audio.currentTime = positionSeconds;
+    this.#audio.src = media.source;
+    this.#audio.currentTime = positionSeconds;
   }
 
   async play(): Promise<void> {
-    await this.audio.play();
+    await this.#audio.play();
   }
 
   async pause(): Promise<void> {
-    this.audio.pause();
+    this.#audio.pause();
   }
 
   async seek(positionSeconds: number): Promise<void> {
-    this.audio.currentTime = positionSeconds;
+    this.#audio.currentTime = positionSeconds;
   }
 
   async setVolume(volume: number): Promise<void> {
-    this.audio.volume = volume;
+    this.#audio.volume = volume;
   }
 
   async clear(): Promise<void> {
-    this.audio.pause();
-    this.audio.removeAttribute("src");
-    this.audio.load();
+    this.#audio.pause();
+    this.#audio.removeAttribute("src");
+    this.#audio.load();
   }
 
   async dispose(): Promise<void> {
@@ -135,54 +139,58 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
 export class TauriPlaybackBackend extends EventPlaybackBackend {
   readonly kind = "native" as const;
 
-  constructor(private readonly scope: ClientScope) {
+  readonly #scope: ClientScope;
+
+  constructor(scope: ClientScope) {
     super();
+
+    this.#scope = scope;
   }
 
-  private snapshot: PlaybackSnapshot = {
+  #snapshot: PlaybackSnapshot = {
     source: null,
     positionSeconds: 0,
     durationSeconds: 0,
     volume: 0.72,
     playing: false,
   };
-  private unlisten: UnlistenFn[] = [];
-  private pollTimer: ReturnType<typeof setInterval> | null = null;
+  #unlisten: UnlistenFn[] = [];
+  #pollTimer: ReturnType<typeof setInterval> | null = null;
 
   async initialise(): Promise<void> {
-    this.unlisten = await Promise.all([
+    this.#unlisten = await Promise.all([
       listen<PlaybackSnapshot>("playback://state", ({ payload }) => {
-        this.acceptSnapshot(payload);
+        this.#acceptSnapshot(payload);
       }),
       listen("playback://next", () => this.emit("nexttrack")),
       listen("playback://previous", () => this.emit("previoustrack")),
     ]);
-    this.snapshot = await invoke<PlaybackSnapshot>("playback_state");
-    this.pollTimer = setInterval(() => {
+    this.#snapshot = await invoke<PlaybackSnapshot>("playback_state");
+    this.#pollTimer = setInterval(() => {
       void invoke<PlaybackSnapshot>("playback_state").then((snapshot) =>
-        this.acceptSnapshot(snapshot),
+        this.#acceptSnapshot(snapshot),
       );
     }, 500);
   }
 
   get source(): string | null {
-    return this.snapshot.source;
+    return this.#snapshot.source;
   }
 
   get positionSeconds(): number {
-    return this.snapshot.positionSeconds;
+    return this.#snapshot.positionSeconds;
   }
 
   get paused(): boolean {
-    return !this.snapshot.playing;
+    return !this.#snapshot.playing;
   }
 
   async load(media: PlaybackMedia, positionSeconds = 0): Promise<void> {
     // The host keeps playing for the account that loaded the media, whatever page controls it.
-    this.acceptSnapshot(
+    this.#acceptSnapshot(
       await invoke<PlaybackSnapshot>("playback_load", {
-        account: this.scope.account,
-        profile: this.scope.profile ?? "owner",
+        account: this.#scope.account,
+        profile: this.#scope.profile ?? "owner",
         media,
         positionSeconds,
       }),
@@ -190,40 +198,40 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
   }
 
   async play(): Promise<void> {
-    this.acceptSnapshot(await invoke<PlaybackSnapshot>("playback_play"));
+    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_play"));
   }
 
   async pause(): Promise<void> {
-    this.acceptSnapshot(await invoke<PlaybackSnapshot>("playback_pause"));
+    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_pause"));
   }
 
   async seek(positionSeconds: number): Promise<void> {
-    this.acceptSnapshot(await invoke<PlaybackSnapshot>("playback_seek", { positionSeconds }));
+    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_seek", { positionSeconds }));
   }
 
   async setVolume(volume: number): Promise<void> {
-    this.acceptSnapshot(await invoke<PlaybackSnapshot>("playback_set_volume", { volume }));
+    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_set_volume", { volume }));
   }
 
   async clear(): Promise<void> {
-    this.acceptSnapshot(await invoke<PlaybackSnapshot>("playback_clear"));
+    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_clear"));
   }
 
   async dispose(): Promise<void> {
-    for (const unlisten of this.unlisten) {
+    for (const unlisten of this.#unlisten) {
       unlisten();
     }
-    this.unlisten = [];
-    if (this.pollTimer) {
-      clearInterval(this.pollTimer);
+    this.#unlisten = [];
+    if (this.#pollTimer) {
+      clearInterval(this.#pollTimer);
     }
-    this.pollTimer = null;
+    this.#pollTimer = null;
     this.listeners.clear();
   }
 
-  private acceptSnapshot(snapshot: PlaybackSnapshot): void {
-    const previous = this.snapshot;
-    this.snapshot = snapshot;
+  #acceptSnapshot(snapshot: PlaybackSnapshot): void {
+    const previous = this.#snapshot;
+    this.#snapshot = snapshot;
     if (previous.playing !== snapshot.playing) {
       this.emit(snapshot.playing ? "play" : "pause");
     }

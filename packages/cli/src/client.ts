@@ -36,7 +36,11 @@ export type Snapshot = { revision: number; entities: PublicLibraryEntity[] };
 export class StreamistClient {
   #snapshot: Promise<Snapshot> | undefined;
 
-  constructor(readonly api: Api) {}
+  readonly api: Api;
+
+  constructor(api: Api) {
+    this.api = api;
+  }
 
   /** The whole library, read once per command. */
   snapshot(): Promise<Snapshot> {
