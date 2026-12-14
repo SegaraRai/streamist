@@ -1,7 +1,7 @@
 # Development
 
-Requires Node.js (`.node-version`), Rust (`rust-toolchain.toml`), Vite+ (`vp`), and Docker for the
-transcoder Container. Package scripts, ESLint, and Prettier are intentionally not used.
+Requires Node.js (the version in `package.json`), Rust (`rust-toolchain.toml`), Vite+ (`vp`), and
+Docker for the transcoder Container. Package scripts, ESLint, and Prettier are intentionally not used.
 
 ```powershell
 vp install

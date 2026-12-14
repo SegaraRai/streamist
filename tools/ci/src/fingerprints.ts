@@ -119,7 +119,6 @@ const sourceDefinitions: Record<string, Matcher> = {
       "vite.config.ts",
       ".github/workflows/test.yml",
       ".github/workflows/version-pr.yml",
-      ".node-version",
       ".vscode/settings.json",
       "tsconfig.json",
     ),
