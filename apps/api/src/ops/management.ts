@@ -16,11 +16,11 @@ import {
 } from "@streamist/core";
 import { Hono } from "hono";
 
-import { currentSessionHash } from "../auth/auth.ts";
-import type { Env, SessionUser } from "../env.ts";
+import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
 
-type Variables = { user: SessionUser };
-export const management = new Hono<{ Bindings: Env; Variables: Variables }>();
+export const management = new Hono<AppEnv>();
+
+management.use("*", authenticate);
 
 function activeProfileId(request: Request): string | null {
   const header = request.headers.get("x-streamist-profile");
@@ -52,8 +52,8 @@ function profileHeaders(request: Request): Headers {
   return headers;
 }
 
-management.get("/profiles", async (context) => {
-  const user = context.get("user");
+management.get("/profiles", requireScope("library:read"), async (context) => {
+  const user = context.var.principal.user;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
   return library.fetch(
     `https://library.internal/profiles?ownerName=${encodeURIComponent(user.displayName)}`,
@@ -61,8 +61,8 @@ management.get("/profiles", async (context) => {
   );
 });
 
-management.post("/profiles", async (context) => {
-  const user = context.get("user");
+management.post("/profiles", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const parsed = LibraryProfileCreateRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
@@ -78,8 +78,8 @@ management.post("/profiles", async (context) => {
   );
 });
 
-management.post("/profiles/active", async (context) => {
-  const user = context.get("user");
+management.post("/profiles/active", requireScope("library:read"), async (context) => {
+  const user = context.var.principal.user;
   const parsed = ProfileIdSchema.safeParse(
     (await context.req.json<{ profileId?: unknown }>()).profileId,
   );
@@ -102,8 +102,8 @@ management.post("/profiles/active", async (context) => {
   return context.json({ ok: true, data: { activeProfileId: parsed.data } });
 });
 
-management.get("/profiles/:profileId/rules", async (context) => {
-  const user = context.get("user");
+management.get("/profiles/:profileId/rules", requireScope("library:read"), async (context) => {
+  const user = context.var.principal.user;
   const parsed = ProfileIdSchema.safeParse(context.req.param("profileId"));
   if (!parsed.success) {
     return context.json({ error: "Invalid profile" }, 400);
@@ -113,8 +113,8 @@ management.get("/profiles/:profileId/rules", async (context) => {
   );
 });
 
-management.put("/profiles/:profileId/rules", async (context) => {
-  const user = context.get("user");
+management.put("/profiles/:profileId/rules", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
   const body = LibraryProfileRulesReplaceRequestSchema.safeParse(await context.req.json());
   if (!profileId.success || !body.success) {
@@ -130,8 +130,8 @@ management.put("/profiles/:profileId/rules", async (context) => {
   );
 });
 
-management.patch("/profiles/:profileId", async (context) => {
-  const user = context.get("user");
+management.patch("/profiles/:profileId", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
   const body = LibraryProfileUpdateRequestSchema.safeParse(await context.req.json());
   if (!profileId.success || !body.success) {
@@ -147,8 +147,8 @@ management.patch("/profiles/:profileId", async (context) => {
   );
 });
 
-management.delete("/profiles/:profileId", async (context) => {
-  const user = context.get("user");
+management.delete("/profiles/:profileId", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
   if (!profileId.success) {
     return context.json({ error: "Invalid profile" }, 400);
@@ -159,8 +159,8 @@ management.delete("/profiles/:profileId", async (context) => {
   );
 });
 
-management.get("/library/artist-merge-preview", async (context) => {
-  const user = context.get("user");
+management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {
+  const user = context.var.principal.user;
   const params = new URLSearchParams({
     userId: user.id,
     sourceArtistId: context.req.query("sourceArtistId") ?? "",
@@ -171,8 +171,8 @@ management.get("/library/artist-merge-preview", async (context) => {
   );
 });
 
-management.post("/library/commands", async (context) => {
-  const user = context.get("user");
+management.post("/library/commands", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const parsed = LibraryCommandEnvelopeSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
@@ -196,8 +196,8 @@ management.post("/library/commands", async (context) => {
   return context.json({ ok: true, data: LibraryCommandReceiptSchema.parse(body.data) });
 });
 
-management.patch("/account/profile", async (context) => {
-  const user = context.get("user");
+management.patch("/account/profile", requireScope("account:write"), async (context) => {
+  const user = context.var.principal.user;
   const parsed = ProfileUpdateRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
@@ -212,8 +212,8 @@ management.patch("/account/profile", async (context) => {
   return context.json({ ok: true, data: { displayName, locale } });
 });
 
-management.get("/account/sessions", async (context) => {
-  const user = context.get("user");
+management.get("/account/sessions", requireScope("account:read"), async (context) => {
+  const user = context.var.principal.user;
   const currentHash = await currentSessionHash(context.req.raw);
   const rows = await context.env.ACCOUNTS.prepare(
     `SELECT id, token_hash, created_at, last_seen_at, expires_at, user_agent
@@ -241,33 +241,37 @@ management.get("/account/sessions", async (context) => {
   return context.json({ ok: true, data: { sessions } });
 });
 
-management.delete("/account/sessions/:sessionId", async (context) => {
-  const user = context.get("user");
-  const currentHash = await currentSessionHash(context.req.raw);
-  const session = await context.env.ACCOUNTS.prepare(
-    "SELECT token_hash FROM sessions WHERE id = ? AND user_id = ?",
-  )
-    .bind(context.req.param("sessionId"), user.id)
-    .first<{ token_hash: string }>();
-  if (!session) {
-    return context.json({ error: "session not found" }, 404);
-  }
-  const result = await context.env.ACCOUNTS.prepare(
-    "DELETE FROM sessions WHERE id = ? AND user_id = ?",
-  )
-    .bind(context.req.param("sessionId"), user.id)
-    .run();
-  if (result.meta.changes !== 1) {
-    return context.json({ error: "session not found" }, 404);
-  }
-  return context.json({
-    ok: true,
-    data: SessionRevokeResultSchema.parse({ revokedCurrent: session.token_hash === currentHash }),
-  });
-});
+management.delete(
+  "/account/sessions/:sessionId",
+  requireScope("account:write"),
+  async (context) => {
+    const user = context.var.principal.user;
+    const currentHash = await currentSessionHash(context.req.raw);
+    const session = await context.env.ACCOUNTS.prepare(
+      "SELECT token_hash FROM sessions WHERE id = ? AND user_id = ?",
+    )
+      .bind(context.req.param("sessionId"), user.id)
+      .first<{ token_hash: string }>();
+    if (!session) {
+      return context.json({ error: "session not found" }, 404);
+    }
+    const result = await context.env.ACCOUNTS.prepare(
+      "DELETE FROM sessions WHERE id = ? AND user_id = ?",
+    )
+      .bind(context.req.param("sessionId"), user.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      return context.json({ error: "session not found" }, 404);
+    }
+    return context.json({
+      ok: true,
+      data: SessionRevokeResultSchema.parse({ revokedCurrent: session.token_hash === currentHash }),
+    });
+  },
+);
 
-management.get("/account/passkeys", async (context) => {
-  const user = context.get("user");
+management.get("/account/passkeys", requireScope("account:read"), async (context) => {
+  const user = context.var.principal.user;
   const rows = await context.env.ACCOUNTS.prepare(
     `SELECT id, name, created_at, device_type, backed_up, transports
        FROM passkeys WHERE user_id = ? ORDER BY created_at`,
@@ -294,8 +298,8 @@ management.get("/account/passkeys", async (context) => {
   return context.json({ ok: true, data: { passkeys } });
 });
 
-management.patch("/account/passkeys/:passkeyId", async (context) => {
-  const user = context.get("user");
+management.patch("/account/passkeys/:passkeyId", requireScope("account:write"), async (context) => {
+  const user = context.var.principal.user;
   const parsed = PasskeyRenameRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
@@ -311,23 +315,27 @@ management.patch("/account/passkeys/:passkeyId", async (context) => {
   return context.json({ ok: true, data: { id: context.req.param("passkeyId"), ...parsed.data } });
 });
 
-management.delete("/account/passkeys/:passkeyId", async (context) => {
-  const user = context.get("user");
-  const result = await context.env.ACCOUNTS.prepare(
-    `DELETE FROM passkeys
+management.delete(
+  "/account/passkeys/:passkeyId",
+  requireScope("account:write"),
+  async (context) => {
+    const user = context.var.principal.user;
+    const result = await context.env.ACCOUNTS.prepare(
+      `DELETE FROM passkeys
       WHERE id = ? AND user_id = ?
         AND (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1`,
-  )
-    .bind(context.req.param("passkeyId"), user.id, user.id)
-    .run();
-  if (result.meta.changes !== 1) {
-    return context.json({ error: "passkey not found or is the final passkey" }, 409);
-  }
-  return context.body(null, 204);
-});
+    )
+      .bind(context.req.param("passkeyId"), user.id, user.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      return context.json({ error: "passkey not found or is the final passkey" }, 409);
+    }
+    return context.body(null, 204);
+  },
+);
 
-management.get("/library/usage", async (context) => {
-  const user = context.get("user");
+management.get("/library/usage", requireScope("library:read"), async (context) => {
+  const user = context.var.principal.user;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
   const response = await library.fetch("https://library.internal/usage");
   if (!response.ok) {
@@ -337,8 +345,8 @@ management.get("/library/usage", async (context) => {
   return context.json({ ok: true, data: LibraryUsageSchema.parse(body.data) });
 });
 
-management.get("/library/repair", async (context) => {
-  const user = context.get("user");
+management.get("/library/repair", requireScope("library:read"), async (context) => {
+  const user = context.var.principal.user;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
   const response = await library.fetch("https://library.internal/repair", { method: "POST" });
   if (!response.ok) {
@@ -348,8 +356,8 @@ management.get("/library/repair", async (context) => {
   return context.json({ ok: true, data: RepairReportSchema.parse(body.data) });
 });
 
-management.post("/library/repair", async (context) => {
-  const user = context.get("user");
+management.post("/library/repair", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
   const response = await library.fetch("https://library.internal/repair?apply=true", {
     method: "POST",
@@ -361,8 +369,8 @@ management.post("/library/repair", async (context) => {
   return context.json({ ok: true, data: RepairReportSchema.parse(body.data) });
 });
 
-management.post("/library/reconcile/deletions", async (context) => {
-  const user = context.get("user");
+management.post("/library/reconcile/deletions", requireScope("library:write"), async (context) => {
+  const user = context.var.principal.user;
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
   const response = await library.fetch("https://library.internal/reconcile/deletions", {
     method: "POST",

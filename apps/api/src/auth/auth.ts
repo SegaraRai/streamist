@@ -11,30 +11,19 @@ import {
 import { Hono, type Context } from "hono";
 import { ulid } from "ulid";
 
-import type { Env, SessionUser } from "../env.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
+import { authenticate, readCookie, requireScope, sessionUser, type AppEnv } from "./principal.ts";
 import { applicationOrigins } from "./security.ts";
 
-type Variables = {
-  user: SessionUser;
-};
+type AuthContext = Context<AppEnv>;
 
-type AuthContext = Context<{
-  Bindings: Env;
-  Variables: Variables;
-}>;
-
-export const auth = new Hono<{
-  Bindings: Env;
-  Variables: Variables;
-}>();
+export const auth = new Hono<AppEnv>();
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const CHALLENGE_MILLIS = 5 * 60 * 1_000;
 const INVITATION_MILLIS = 7 * 24 * 60 * 60 * 1_000;
 const MAX_USERNAME_LENGTH = 64;
-const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
 type PasskeyAuthenticationMode = "default" | "hybrid";
 
@@ -70,155 +59,6 @@ function sessionCookie(token: string, secure: boolean): string {
   ]
     .filter(Boolean)
     .join("; ");
-}
-
-function readCookie(request: Request, name: string): string | undefined {
-  const cookie = request.headers.get("cookie");
-  return cookie
-    ?.split(";")
-    .map((part) => part.trim().split("=", 2))
-    .find(([key]) => key === name)?.[1];
-}
-
-export async function sessionUser(request: Request, env: Env): Promise<SessionUser | null> {
-  const token = readCookie(request, "streamist_session");
-  if (!token) {
-    return null;
-  }
-  const tokenHash = await sha256(token);
-  const now = Date.now();
-  const row = await env.ACCOUNTS.prepare(
-    `SELECT users.id, users.username, users.display_name, users.locale,
-            users.created_at, users.updated_at, users.durable_object_name,
-            sessions.last_seen_at
-       FROM sessions JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
-  )
-    .bind(tokenHash, now)
-    .first<{
-      id: string;
-      username: string;
-      display_name: string;
-      locale: string;
-      created_at: number;
-      updated_at: number;
-      durable_object_name: string;
-      last_seen_at: number;
-    }>();
-  if (!row) {
-    return null;
-  }
-  if (row.last_seen_at < now - SESSION_TOUCH_MILLIS) {
-    await env.ACCOUNTS.prepare(
-      `UPDATE sessions SET last_seen_at = ?
-        WHERE token_hash = ? AND last_seen_at < ?`,
-    )
-      .bind(now, tokenHash, now - SESSION_TOUCH_MILLIS)
-      .run();
-  }
-  return {
-    id: row.id,
-    username: row.username,
-    displayName: row.display_name,
-    locale: row.locale,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-    durableObjectName: row.durable_object_name,
-  };
-}
-
-function allowsReadToken(request: Request, mcp: boolean) {
-  if (mcp) {
-    return true;
-  }
-  if (request.method !== "GET") {
-    return false;
-  }
-  const path = new URL(request.url).pathname;
-  return (
-    path === "/api/library/snapshot" ||
-    /^\/api\/library\/tracks\/[^/]+\/(?:analysis|details)$/u.test(path) ||
-    path === "/api/manage/library/artist-merge-preview" ||
-    /^\/api\/library\/jobs(?:\/[a-f0-9-]{36})?$/iu.test(path)
-  );
-}
-
-export async function bearerGrant(
-  request: Request,
-  env: Env,
-  mcp = false,
-): Promise<{ user: SessionUser; edit: boolean } | null> {
-  const authorization = request.headers.get("authorization");
-  if (!authorization) {
-    return null;
-  }
-  const match = /^Bearer ([A-Za-z0-9_-]{43})$/u.exec(authorization);
-  if (!match?.[1]) {
-    return null;
-  }
-  const now = Date.now();
-  const row = await env.ACCOUNTS.prepare(
-    `SELECT users.id, users.username, users.display_name, users.locale,
-            users.created_at, users.updated_at, users.durable_object_name, oauth_access_tokens.scope, oauth_access_tokens.client_id
-       FROM oauth_access_tokens
-       JOIN users ON users.id = oauth_access_tokens.user_id
-      WHERE oauth_access_tokens.token_hash = ?
-        AND oauth_access_tokens.expires_at > ?
-        AND (? = 0 OR oauth_access_tokens.client_id = 'streamist-mcp-http')
-        AND oauth_access_tokens.revoked_at IS NULL`,
-  )
-    .bind(await sha256(match[1]), now, Number(mcp))
-    .first<{
-      scope: string;
-      client_id: string;
-      id: string;
-      username: string;
-      display_name: string;
-      locale: string;
-      created_at: number;
-      updated_at: number;
-      durable_object_name: string;
-    }>();
-  if (!row) {
-    return null;
-  }
-  const edit = row.scope === "library offline_access";
-  if (
-    !edit &&
-    (row.client_id !== "streamist-mcp-http" ||
-      row.scope !== "library.read offline_access" ||
-      !allowsReadToken(request, mcp))
-  ) {
-    return null;
-  }
-  return {
-    edit,
-    user: {
-      id: row.id,
-      username: row.username,
-      displayName: row.display_name,
-      locale: row.locale,
-      createdAt: row.created_at,
-      updatedAt: row.updated_at,
-      durableObjectName: row.durable_object_name,
-    },
-  };
-}
-
-export async function authenticatedUser(request: Request, env: Env): Promise<SessionUser | null> {
-  if (request.headers.has("authorization")) {
-    return (await bearerGrant(request, env))?.user ?? null;
-  }
-  return sessionUser(request, env);
-}
-
-export async function requireSession(request: Request, env: Env): Promise<SessionUser | Response> {
-  return (await authenticatedUser(request, env)) ?? jsonError("Authentication required", 401);
-}
-
-export async function currentSessionHash(request: Request): Promise<string | null> {
-  const token = readCookie(request, "streamist_session");
-  return token ? sha256(token) : null;
 }
 
 async function instanceOwner(context: AuthContext) {
@@ -539,11 +379,8 @@ auth.post("/login/verify", async (context) => {
   return createSession(context, challenge.user_id);
 });
 
-auth.post("/passkeys/options", async (context) => {
-  const user = await requireSession(context.req.raw, context.env);
-  if (user instanceof Response) {
-    return user;
-  }
+auth.post("/passkeys/options", authenticate, requireScope("account:write"), async (context) => {
+  const { user } = context.var.principal;
   const options = await generateRegistrationOptions({
     rpName: "Streamist",
     rpID: context.env.RP_ID,
@@ -583,11 +420,8 @@ auth.post("/passkeys/options", async (context) => {
   return context.json({ challengeId: id, options });
 });
 
-auth.post("/passkeys/verify", async (context) => {
-  const user = await requireSession(context.req.raw, context.env);
-  if (user instanceof Response) {
-    return user;
-  }
+auth.post("/passkeys/verify", authenticate, requireScope("account:write"), async (context) => {
+  const { user } = context.var.principal;
   const body = await context.req.json<{
     challengeId?: string;
     response?: RegistrationResponseJSON;

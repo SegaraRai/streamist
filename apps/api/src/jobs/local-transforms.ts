@@ -7,6 +7,7 @@ import {
 } from "@streamist/core";
 import { Hono } from "hono";
 
+import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env, SessionUser } from "../env.ts";
 import { createR2Signer } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
@@ -23,7 +24,9 @@ import {
  * `transcode: "local"`. The client never writes library state directly: it claims an item,
  * uploads to the signed artifact keys, and the result passes the same checks as Containers.
  */
-export const localTransforms = new Hono<{ Bindings: Env; Variables: { user: SessionUser } }>();
+export const localTransforms = new Hono<AppEnv>();
+
+localTransforms.use("*", authenticate, requireScope("uploads"));
 
 const LEASE_MILLIS = 6 * 60 * 60 * 1_000;
 const SIGNED_URL_SECONDS = 6 * 60 * 60;
@@ -69,7 +72,11 @@ async function findCommand(
 }
 
 localTransforms.get("/:jobId", async (context) => {
-  const items = await localCommands(context.env, context.get("user"), context.req.param("jobId"));
+  const items = await localCommands(
+    context.env,
+    context.var.principal.user,
+    context.req.param("jobId"),
+  );
   if (items === null) {
     return context.json({ error: "job not found" }, 404);
   }
@@ -89,7 +96,7 @@ localTransforms.get("/:jobId", async (context) => {
 });
 
 localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const { jobId, itemId } = context.req.param();
   const command = await findCommand(context.env, user, jobId, itemId);
   if (command instanceof Response) {
@@ -149,7 +156,7 @@ localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
 });
 
 localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const { jobId, itemId } = context.req.param();
   const parsed = LocalTransformResultRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
@@ -215,7 +222,7 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
 });
 
 localTransforms.post("/:jobId/items/:itemId/fail", async (context) => {
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const { jobId, itemId } = context.req.param();
   const parsed = LocalTransformFailureRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {

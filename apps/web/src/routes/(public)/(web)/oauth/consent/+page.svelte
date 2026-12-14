@@ -104,7 +104,7 @@
         <p {...style("mt-4 text-muted leading-relaxed")}>
           {$t`This agent can read your library and import history.`}
         </p>
-        {#if details.scope.split(" ").includes("library")}
+        {#if details.scope.split(" ").includes("library:write")}
           <label {...style("flex mt-6 items-center gap-3")}>
             <input type="checkbox" disabled={pending} bind:checked={allowEdits} />
             {$t`Allow changes, including uploads and deletions`}

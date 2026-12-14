@@ -19,7 +19,7 @@ async function connect(edit = false) {
   const calls: string[] = [];
   const server = createServer({
     ...options,
-    edit,
+    scopes: new Set(edit ? ["library:read", "library:write", "uploads"] : ["library:read"]),
     transport: async (input, init) => {
       const url = new Request(input).url;
       calls.push(url);

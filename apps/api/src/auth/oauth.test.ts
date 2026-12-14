@@ -1,25 +1,21 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Env } from "../env.ts";
-import { bearerGrant } from "./auth.ts";
-import { consentScope, normalizedScope, oauth, validRedirectUri } from "./oauth.ts";
+import {
+  clientById,
+  consentScope,
+  oauth,
+  requestedScope,
+  validRedirectUri,
+  type NativeClient,
+} from "./oauth.ts";
+
+const client = (id: NativeClient["id"]) => clientById(id)!;
 
 describe("native OAuth client policy", () => {
-  const windows = {
-    id: "streamist-windows" as const,
-    name: "Streamist for Windows",
-    platform: "Windows" as const,
-  };
-  const android = {
-    id: "streamist-android" as const,
-    name: "Streamist for Android",
-    platform: "Android" as const,
-  };
-  const androidDebug = {
-    id: "streamist-android-debug" as const,
-    name: "Streamist for Android Debug",
-    platform: "Android" as const,
-  };
+  const windows = client("streamist-windows");
+  const android = client("streamist-android");
+  const androidDebug = client("streamist-android-debug");
 
   it("accepts only ephemeral loopback redirects for Windows", () => {
     expect(
@@ -111,10 +107,19 @@ describe("native OAuth client policy", () => {
     ).toBe(false);
   });
 
-  it("allows only the fixed least-privilege native scope", () => {
-    expect(normalizedScope("offline_access library")).toBe("library offline_access");
-    expect(normalizedScope("library")).toBeNull();
-    expect(normalizedScope("library offline_access admin")).toBeNull();
+  it("grants each client at most its own scopes", () => {
+    expect(requestedScope(windows, undefined)).toBe(
+      "account:read account:write library:read library:write uploads offline_access",
+    );
+    expect(requestedScope(client("streamist-cli"), undefined)).toBe(
+      "account:read library:read library:write uploads offline_access",
+    );
+    expect(requestedScope(client("streamist-cli"), "library:read account:write")).toBeNull();
+    expect(requestedScope(windows, "offline_access library:read")).toBe(
+      "library:read offline_access",
+    );
+    expect(requestedScope(windows, "library offline_access")).toBeNull();
+    expect(requestedScope(windows, "offline_access")).toBeNull();
   });
 });
 
@@ -165,63 +170,23 @@ describe("MCP resource indicator", () => {
 });
 
 describe("MCP permissions", () => {
-  it("requires explicit editing consent and never expands a requested read scope", () => {
-    const full = "library offline_access";
-    const read = "library.read offline_access";
-    const client = "streamist-mcp-http";
-    expect(consentScope(client, full)).toBe(read);
-    expect(consentScope(client, full, true)).toBe(read);
-    expect(consentScope(client, read, false)).toBe(read);
-    expect(consentScope(client, full, false)).toBe(full);
-    expect(consentScope("streamist-cli", full)).toBe(full);
+  const mcp = client("streamist-mcp-http");
+
+  it("asks agents for read access unless they request more", () => {
+    expect(requestedScope(mcp, undefined)).toBe("account:read library:read offline_access");
+    expect(requestedScope(mcp, "library:read library:write uploads")).toBe(
+      "library:read library:write uploads offline_access",
+    );
+    expect(requestedScope(mcp, "account:write library:read")).toBeNull();
   });
 
-  it("accepts a separate metadata scope only for MCP", () => {
-    expect(normalizedScope("offline_access library.read", true)).toBe(
-      "library.read offline_access",
-    );
-    expect(normalizedScope("library.read offline_access")).toBeNull();
-    expect(normalizedScope("library.read library offline_access", true)).toBeNull();
-  });
-  it("restricts a metadata token on direct API requests as well as MCP", async () => {
-    const grant = (path: string, method = "GET", scope = "library.read offline_access") => {
-      const env = {
-        ACCOUNTS: {
-          prepare: () => ({
-            bind: () => ({
-              first: async () => ({ scope, client_id: "streamist-mcp-http", id: "owner" }),
-            }),
-          }),
-        },
-      } as unknown as Env;
-      return bearerGrant(
-        new Request("https://streamist.example" + path, {
-          method,
-          headers: { Authorization: "Bearer " + "a".repeat(43) },
-        }),
-        env,
-        path === "/mcp",
-      );
-    };
-    expect(await grant("/mcp", "POST")).toMatchObject({ edit: false });
-    expect(await grant("/mcp", "POST", "library offline_access")).toMatchObject({ edit: true });
-    for (const path of [
-      "/api/library/snapshot",
-      "/api/library/jobs?limit=2",
-      "/api/manage/library/artist-merge-preview",
-    ]) {
-      expect(await grant(path)).toMatchObject({ edit: false });
-      expect(await grant(path, "POST")).toBeNull();
-    }
-    for (const path of [
-      "/api/manage/library/commands",
-      "/api/uploads",
-      "/api/library/mutations",
-      "/api/manage/account/profile",
-    ]) {
-      expect(await grant(path, "POST")).toBeNull();
-      expect(await grant(path)).toBeNull();
-    }
-    expect(await grant("/mcp", "POST", "unknown")).toBeNull();
+  it("requires explicit editing consent and never expands a requested scope", () => {
+    const full = "account:read library:read library:write uploads offline_access";
+    const read = "account:read library:read offline_access";
+    expect(consentScope(mcp.id, full)).toBe(read);
+    expect(consentScope(mcp.id, full, true)).toBe(read);
+    expect(consentScope(mcp.id, read, false)).toBe(read);
+    expect(consentScope(mcp.id, full, false)).toBe(full);
+    expect(consentScope("streamist-cli", full)).toBe(full);
   });
 });

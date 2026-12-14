@@ -92,7 +92,7 @@ changes, not because an alternative became popular.
 ## Native apps and authentication
 
 - **A small fixed-profile OAuth server instead of Better Auth.** Streamist has a few fixed
-  first-party public clients and one narrow scope. Revisit if third-party clients, OIDC
+  first-party public clients, each limited to a fixed set of scopes. Revisit if third-party clients, OIDC
   federation, or delegated scope administration become requirements.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.

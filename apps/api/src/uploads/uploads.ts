@@ -18,7 +18,8 @@ import {
 } from "@streamist/core";
 import { Hono } from "hono";
 
-import type { Env, SessionUser } from "../env.ts";
+import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
+import type { Env } from "../env.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -27,8 +28,9 @@ import { resolveIngestCollectionIds, sameDestination } from "./ingest-plan.ts";
 import { planImageVariants, planUploadTracks } from "./transform-variants.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
-type Variables = { user: SessionUser };
-export const uploads = new Hono<{ Bindings: Env; Variables: Variables }>();
+export const uploads = new Hono<AppEnv>();
+
+uploads.use("*", authenticate, requireScope("uploads"));
 
 const MULTIPART_THRESHOLD = 64 * 1024 * 1024;
 const PART_SIZE = 64 * 1024 * 1024;
@@ -193,7 +195,7 @@ export async function cleanupStaleUploads(
 }
 
 uploads.get("/", async (context) => {
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const rows = await context.env.ACCOUNTS.prepare(
     `SELECT user_id, source_id, source_file_id, upload_id, filename, kind, media_type, byte_size,
             created_at, last_activity_at, object_key, cue_binding
@@ -213,7 +215,7 @@ uploads.get("/", async (context) => {
 });
 
 uploads.get("/:sourceFileId", async (context) => {
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const row = await context.env.ACCOUNTS.prepare(
     `SELECT user_id, source_id, source_file_id, upload_id, filename, kind, media_type, byte_size,
             created_at, last_activity_at, object_key, cue_binding
@@ -246,7 +248,7 @@ uploads.post("/", async (context) => {
   if (parsed.data.byteSize > MAX_UPLOAD_BYTES) {
     return context.json({ error: "files larger than 2 GiB are not supported" }, 413);
   }
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const sourceId = parsed.data.sourceId ?? uuidV7();
   const sourceFileId = uuidV7();
   const key = `users/${user.id}/sources/${sourceId}/${sourceFileId}`;
@@ -352,7 +354,7 @@ uploads.post("/parts", async (context) => {
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
   }
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const pending = await context.env.ACCOUNTS.prepare(
     `SELECT object_key, byte_size FROM uploads
       WHERE source_file_id = ? AND user_id = ? AND upload_id = ? AND status = 'pending'`,
@@ -402,7 +404,7 @@ uploads.put("/:sourceFileId/parts", async (context) => {
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
   }
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const sourceFileId = context.req.param("sourceFileId");
   const pending = await context.env.ACCOUNTS.prepare(
     `SELECT byte_size FROM uploads
@@ -448,7 +450,7 @@ uploads.put("/:sourceFileId/parts", async (context) => {
 });
 
 uploads.delete("/:sourceFileId", async (context) => {
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const sourceFileId = context.req.param("sourceFileId");
   const row = await context.env.ACCOUNTS.prepare(
     `SELECT object_key, upload_id FROM uploads
@@ -478,7 +480,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
   if (!parsed.success) {
     return context.json({ error: parsed.error.flatten() }, 400);
   }
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const sourceId = context.req.param("sourceId");
   const sourceFileId = context.req.param("sourceFileId");
   if (parsed.data.sourceFileId !== sourceFileId) {
@@ -1048,7 +1050,7 @@ uploads.post("/:sourceId/commit", async (context) => {
       return unavailable;
     }
   }
-  const user = context.get("user");
+  const user = context.var.principal.user;
   const sourceId = context.req.param("sourceId");
   const requestedIds = [...new Set(parsed.data.sourceFileIds)].toSorted((left, right) =>
     left.localeCompare(right),

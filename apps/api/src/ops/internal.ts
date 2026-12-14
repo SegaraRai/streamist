@@ -1,0 +1,206 @@
+import { getContainer } from "@cloudflare/containers";
+import { Hono } from "hono";
+import { createMiddleware } from "hono/factory";
+
+import { libraryName, replaceSetupInvitation } from "../auth/accounts.ts";
+import type { AppEnv } from "../auth/principal.ts";
+import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";
+import { diagnosticError } from "./diagnostics.ts";
+import { structuredLog } from "./observability.ts";
+import { mediaTransformReadiness } from "./readiness.ts";
+
+const SETUP_LINK_MILLIS = 24 * 60 * 60 * 1_000;
+
+/**
+ * Admits a request that presents the named deployment secret as its bearer token. Without the
+ * secret the routes do not exist.
+ */
+function requireSecret(name: "BOOTSTRAP_TOKEN" | "MIGRATION_IMPORT_TOKEN") {
+  return createMiddleware<AppEnv>(async (context, next) => {
+    const secret = context.env[name]?.trim();
+    if (!secret) {
+      return jsonError("Not found", 404);
+    }
+    if (!(await secretsMatch(context.req.header("authorization") ?? "", `Bearer ${secret}`))) {
+      return jsonError("Unauthorized", 401);
+    }
+    await next();
+    return undefined;
+  });
+}
+
+/** Endpoints for the deployment and the migration tool, never for clients. */
+export const internal = new Hono<AppEnv>();
+
+const deployment = requireSecret("BOOTSTRAP_TOKEN");
+
+internal.get("/transcoder/healthz", deployment, async (context) => {
+  try {
+    const container = getContainer(context.env.Transcoder, "deployment-health-check");
+    const response = await container.fetch("http://container/healthz");
+    if (!response.ok) {
+      console.error(
+        structuredLog("error", "container.health_failed", {
+          outcome: String(response.status),
+        }),
+      );
+      return jsonError("Transcoder is unhealthy", 503);
+    }
+    console.info(structuredLog("info", "container.health_succeeded"));
+    const health: { releaseId?: string } = await response
+      .json<{ releaseId?: string }>()
+      .catch(() => ({}));
+    return context.json({
+      ok: true,
+      service: "streamist-transcoder",
+      releaseId: health.releaseId ?? null,
+    });
+  } catch (error) {
+    console.error(structuredLog("error", "container.health_failed", diagnosticError(error)));
+    return jsonError("Transcoder is unavailable", 503);
+  }
+});
+
+// Issues the single-use link that creates the instance owner. The deploy script calls it, so
+// the bootstrap token itself never reaches a browser. Refused once the owner exists.
+internal.post("/setup-link", deployment, async (context) => {
+  const code = randomToken();
+  const expiresAt = Date.now() + SETUP_LINK_MILLIS;
+  const [clear, insert] = replaceSetupInvitation;
+  const [, inserted] = await context.env.ACCOUNTS.batch([
+    context.env.ACCOUNTS.prepare(clear),
+    context.env.ACCOUNTS.prepare(insert).bind(await sha256(code), expiresAt),
+  ]);
+  if (!inserted?.meta.changes) {
+    return jsonError("The instance already has an owner", 409);
+  }
+  return context.json({
+    url: `${context.env.APP_ORIGIN}/register#code=${encodeURIComponent(code)}`,
+    expiresAt,
+  });
+});
+
+internal.post("/deployment/readiness", deployment, async (context) => {
+  const body = await context.req.json<{
+    releaseId?: string;
+    state?: "ready" | "degraded";
+    message?: string;
+  }>();
+  const releaseId = body.releaseId?.trim();
+  if (
+    !releaseId ||
+    releaseId !== context.env.RELEASE_ID ||
+    !body.state ||
+    !["ready", "degraded"].includes(body.state)
+  ) {
+    return jsonError("Readiness update does not match the active release", 409);
+  }
+  const now = Date.now();
+  await context.env.ACCOUNTS.prepare(
+    `INSERT INTO deployment_readiness
+       (capability, state, target_release_id, ready_release_id, message, started_at, ready_at, updated_at)
+     VALUES ('mediaTransform', ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(capability) DO UPDATE SET
+       state = excluded.state,
+       target_release_id = excluded.target_release_id,
+       ready_release_id = excluded.ready_release_id,
+       message = excluded.message,
+       started_at = CASE
+         WHEN deployment_readiness.target_release_id = excluded.target_release_id
+         THEN deployment_readiness.started_at ELSE excluded.started_at END,
+       ready_at = excluded.ready_at,
+       updated_at = excluded.updated_at`,
+  )
+    .bind(
+      body.state,
+      releaseId,
+      body.state === "ready" ? releaseId : null,
+      body.message?.slice(0, 500) ?? null,
+      now,
+      body.state === "ready" ? now : null,
+      now,
+    )
+    .run();
+  console.info(
+    structuredLog("info", "deployment.readiness_updated", {
+      capability: "mediaTransform",
+      releaseId,
+      state: body.state,
+    }),
+  );
+  return context.json({ ok: true, data: await mediaTransformReadiness(context.env) });
+});
+
+internal.post("/deployment/releases", deployment, async (context) => {
+  const body = await context.req.json<{
+    deploymentId?: string;
+    releases?: Record<string, string>;
+  }>();
+  const deploymentId = body.deploymentId?.trim();
+  const releases = Object.entries(body.releases ?? {}).filter(
+    ([component, releaseId]) =>
+      /^[a-z][a-zA-Z]*$/u.test(component) && /^[a-f0-9]{64}$/u.test(releaseId),
+  );
+  if (!deploymentId || releases.length === 0) {
+    return jsonError("Invalid deployment release marker", 400);
+  }
+  const now = Date.now();
+  await context.env.ACCOUNTS.batch(
+    releases.map(([component, releaseId]) =>
+      context.env.ACCOUNTS.prepare(
+        `INSERT INTO deployment_releases (component, release_id, deployment_id, deployed_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(component) DO UPDATE SET
+           release_id = excluded.release_id,
+           deployment_id = excluded.deployment_id,
+           deployed_at = excluded.deployed_at`,
+      ).bind(component, releaseId, deploymentId.slice(0, 200), now),
+    ),
+  );
+  return context.json({ ok: true, data: { deploymentId, releases: Object.fromEntries(releases) } });
+});
+
+internal.get("/deployment/releases", deployment, async (context) => {
+  const result = await context.env.ACCOUNTS.prepare(
+    "SELECT component, release_id, deployment_id, deployed_at FROM deployment_releases",
+  ).all<{
+    component: string;
+    release_id: string;
+    deployment_id: string;
+    deployed_at: number;
+  }>();
+  return context.json({
+    ok: true,
+    data: Object.fromEntries(
+      result.results.map((row) => [
+        row.component,
+        {
+          releaseId: row.release_id,
+          deploymentId: row.deployment_id,
+          deployedAt: new Date(row.deployed_at).toISOString(),
+        },
+      ]),
+    ),
+  });
+});
+
+internal.post("/migrations/library", requireSecret("MIGRATION_IMPORT_TOKEN"), async (context) => {
+  const idempotencyKey = context.req.header("idempotency-key");
+  if (!idempotencyKey || idempotencyKey.length > 256) {
+    return jsonError("A valid idempotency-key is required", 400);
+  }
+  const body = await context.req.json<{ userId?: string; entities?: unknown[] }>();
+  if (!body.userId || !Array.isArray(body.entities)) {
+    return jsonError("Invalid batch", 400);
+  }
+  const name = await libraryName(context.env.ACCOUNTS, body.userId);
+  if (!name) {
+    return jsonError("Unknown account", 404);
+  }
+  const library = context.env.LIBRARIES.getByName(name);
+  return library.fetch("https://library.internal/internal/migrations/library", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ batchId: idempotencyKey, ...body }),
+  });
+});

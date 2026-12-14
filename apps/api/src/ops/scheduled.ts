@@ -1,0 +1,25 @@
+import type { Env } from "../env.ts";
+import { cleanupStaleUploads } from "../uploads/uploads.ts";
+import { runScheduledBackups } from "./backups.ts";
+
+/** Expires credentials and stale uploads, and runs the nightly backup. */
+export async function runScheduledMaintenance(
+  controller: ScheduledController,
+  env: Env,
+): Promise<void> {
+  const now = Date.now();
+  await env.ACCOUNTS.batch([
+    env.ACCOUNTS.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now),
+    env.ACCOUNTS.prepare("DELETE FROM auth_challenges WHERE expires_at <= ?").bind(now),
+    env.ACCOUNTS.prepare("DELETE FROM oauth_authorization_requests WHERE expires_at <= ?").bind(
+      now,
+    ),
+    env.ACCOUNTS.prepare("DELETE FROM oauth_authorization_codes WHERE expires_at <= ?").bind(now),
+    env.ACCOUNTS.prepare("DELETE FROM oauth_access_tokens WHERE expires_at <= ?").bind(now),
+    env.ACCOUNTS.prepare("DELETE FROM oauth_refresh_tokens WHERE expires_at <= ?").bind(now),
+  ]);
+  await cleanupStaleUploads(env);
+  if (controller.cron === "15 3 * * *") {
+    await runScheduledBackups(env, controller.scheduledTime);
+  }
+}

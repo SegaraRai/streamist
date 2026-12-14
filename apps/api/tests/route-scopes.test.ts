@@ -1,0 +1,109 @@
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import { authenticate, isScopeCheck } from "../src/auth/principal.ts";
+import type { Env } from "../src/env.ts";
+import { app } from "../src/index.ts";
+
+// Only the routes are under test; the runtime classes they import are never constructed.
+vi.mock("cloudflare:workers", () => ({ DurableObject: Object, WorkflowEntrypoint: Object }));
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
+vi.mock("@cloudflare/containers", () => ({ Container: Object, getContainer: vi.fn() }));
+
+type Route = (typeof app.routes)[number];
+
+function covers(middleware: Route, route: Route): boolean {
+  if (middleware.method !== "ALL" && middleware.method !== route.method) {
+    return false;
+  }
+  if (middleware.path.endsWith("/*")) {
+    const prefix = middleware.path.slice(0, -2);
+    return route.path === prefix || route.path.startsWith(prefix + "/");
+  }
+  return middleware.path === route.path;
+}
+
+describe("route scopes", () => {
+  it("declares a scope on every authenticated route", () => {
+    const authentications = app.routes.filter(({ handler }) => handler === authenticate);
+    const checks = app.routes.filter(({ handler }) => isScopeCheck(handler));
+    const undeclared = app.routes
+      .filter(({ handler }) => handler !== authenticate && !isScopeCheck(handler))
+      .filter((route) => authentications.some((middleware) => covers(middleware, route)))
+      .filter((route) => !checks.some((check) => covers(check, route)))
+      .map(({ method, path }) => `${method} ${path}`);
+    expect(undeclared).toEqual([]);
+    expect(authentications.length).toBeGreaterThan(5);
+  });
+
+  const token = "a".repeat(43);
+  const request = (scope: string, method: string, path: string) => {
+    const library = vi.fn(async () => Response.json({ ok: true, data: { revision: 3 } }));
+    const env = {
+      APP_ORIGIN: "https://streamist.example",
+      ACCOUNTS: {
+        prepare: () => ({
+          bind: () => ({
+            first: async () => ({
+              id: "user",
+              username: "owner",
+              display_name: "Owner",
+              locale: "en",
+              created_at: 0,
+              updated_at: 0,
+              durable_object_name: "user",
+              scope,
+              client_id: "streamist-cli",
+            }),
+            all: async () => ({ results: [] }),
+            run: async () => ({}),
+          }),
+        }),
+      },
+      LIBRARIES: { getByName: () => ({ fetch: library }) },
+    } as unknown as Env;
+    return {
+      library,
+      response: app.request(
+        "https://streamist.example" + path,
+        {
+          method,
+          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          ...(method === "GET" ? {} : { body: "{}" }),
+        },
+        env,
+      ),
+    };
+  };
+
+  it("lets a token reach only the routes its scopes allow", async () => {
+    const read = "account:read library:read offline_access";
+    const reading = request(read, "GET", "/api/library/snapshot");
+    expect((await reading.response).status).toBe(200);
+    expect(reading.library).toHaveBeenCalledOnce();
+
+    for (const [method, path, scope] of [
+      ["POST", "/api/manage/library/commands", "library:write"],
+      ["POST", "/api/uploads", "uploads"],
+      ["DELETE", "/api/manage/account/passkeys/key", "account:write"],
+      ["POST", "/api/auth/passkeys/options", "account:write"],
+    ] as const) {
+      const denied = request(read, method, path);
+      const response = await denied.response;
+      expect(response.status, `${method} ${path}`).toBe(403);
+      expect(response.headers.get("www-authenticate")).toContain(`scope="${scope}"`);
+      expect(denied.library).not.toHaveBeenCalled();
+    }
+
+    const session = request("library:read offline_access", "GET", "/api/session");
+    expect((await session.response).status).toBe(403);
+  });
+
+  it("refuses an unknown or malformed bearer token instead of falling back to a cookie", async () => {
+    const response = await app.request(
+      "https://streamist.example/api/library/snapshot",
+      { headers: { authorization: "Bearer short", cookie: "streamist_session=x" } },
+      {},
+    );
+    expect(response.status).toBe(401);
+  });
+});

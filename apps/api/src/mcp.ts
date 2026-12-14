@@ -43,18 +43,26 @@ import {
   TrackUpdateCommandSchema,
   UserIdSchema,
 } from "@streamist/core";
+import { Hono } from "hono";
 import { z } from "zod";
 
-import { sha256 as digest, uuidV7 } from "./utils.ts";
+import { tokenPrincipal, type AppEnv } from "./auth/principal.ts";
+import { SCOPES } from "./auth/scopes.ts";
+import { applicationOrigins } from "./auth/security.ts";
+import type { Env } from "./env.ts";
+import { jsonError, sha256 as digest, uuidV7 } from "./utils.ts";
 
 type Options = {
   origin: string;
   token: string;
-  edit?: boolean;
+  /** The scopes of the caller's token; tools that need others are not offered. */
+  scopes?: ReadonlySet<string>;
   transport?: (url: URL, init: RequestInit) => Promise<Response>;
 };
 
-export function createServer({ origin, token, edit = false, transport = fetch }: Options) {
+export function createServer({ origin, token, scopes = new Set(), transport = fetch }: Options) {
+  const edit = scopes.has("library:write");
+  const uploads = edit && scopes.has("uploads");
   if (!URL.canParse(origin) || !/^[A-Za-z0-9_-]{43}$/u.test(token)) {
     throw new Error("Check STREAMIST_ORIGIN and STREAMIST_ACCESS_TOKEN");
   }
@@ -475,78 +483,80 @@ export function createServer({ origin, token, edit = false, transport = fetch }:
       );
     }
 
-    server.registerTool(
-      "prepare_image_upload",
-      {
-        description:
-          "Stage a new image without replacing current artwork. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private. Use a distinct name to find the result.",
-        inputSchema: {
-          owner: ImageOwnerSchema,
-          name: z.string().trim().min(1).max(512),
-          filename: z.string().trim().min(1).max(1024),
-          mediaType: z.enum(imageMediaTypes),
-          byteSize: z
-            .int()
-            .positive()
-            .max(64 * 1024 * 1024 - 1),
-          sha256: Sha256Schema,
+    if (uploads) {
+      server.registerTool(
+        "prepare_image_upload",
+        {
+          description:
+            "Stage a new image without replacing current artwork. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private. Use a distinct name to find the result.",
+          inputSchema: {
+            owner: ImageOwnerSchema,
+            name: z.string().trim().min(1).max(512),
+            filename: z.string().trim().min(1).max(1024),
+            mediaType: z.enum(imageMediaTypes),
+            byteSize: z
+              .int()
+              .positive()
+              .max(64 * 1024 * 1024 - 1),
+            sha256: Sha256Schema,
+          },
         },
-      },
-      async ({ owner, name, ...file }) => {
-        const { entities, revision } = await snapshot();
-        if (!entities.some((e) => e.entityType === owner.type && e.id === owner.id)) {
-          return output({ missing: true, revision }, true);
-        }
-        const body = CreateUploadRequestSchema.parse({
-          ...file,
-          kind: "image",
-          imageOwner: owner,
-          imageName: name,
-          imageRole: null,
-        });
-        return output(
-          data(CreateUploadApiResponseSchema.parse(await request("/api/uploads", body))),
-        );
-      },
-    );
+        async ({ owner, name, ...file }) => {
+          const { entities, revision } = await snapshot();
+          if (!entities.some((e) => e.entityType === owner.type && e.id === owner.id)) {
+            return output({ missing: true, revision }, true);
+          }
+          const body = CreateUploadRequestSchema.parse({
+            ...file,
+            kind: "image",
+            imageOwner: owner,
+            imageName: name,
+            imageRole: null,
+          });
+          return output(
+            data(CreateUploadApiResponseSchema.parse(await request("/api/uploads", body))),
+          );
+        },
+      );
 
-    server.registerTool(
-      "finish_image_upload",
-      {
-        description:
-          "After PUT, verify the image and queue cloud conversion. Poll get_job, then list_images and set_image_role.",
-        inputSchema: {
-          sourceId: SourceIdSchema,
-          sourceFileId: SourceFileIdSchema,
-          sha256: Sha256Schema,
+      server.registerTool(
+        "finish_image_upload",
+        {
+          description:
+            "After PUT, verify the image and queue cloud conversion. Poll get_job, then list_images and set_image_role.",
+          inputSchema: {
+            sourceId: SourceIdSchema,
+            sourceFileId: SourceFileIdSchema,
+            sha256: Sha256Schema,
+          },
         },
-      },
-      async ({ sourceId, sourceFileId, sha256 }) => {
-        const path = "/api/uploads/" + sourceId;
-        const result = data(
-          CompleteUploadResponseSchema.parse(
-            await request(path + "/" + sourceFileId + "/complete", {
-              sourceFileId,
-              sha256,
-              parts: [],
-            }),
-          ),
-        );
-        if (result.outcome === "queued") {
-          return output({ job: result.job });
-        }
-        return output(
-          data(
-            CommitUploadSourceResponseSchema.parse(
-              await request(path + "/commit", {
-                sourceFileIds: [sourceFileId],
-                transcode: "cloud",
+        async ({ sourceId, sourceFileId, sha256 }) => {
+          const path = "/api/uploads/" + sourceId;
+          const result = data(
+            CompleteUploadResponseSchema.parse(
+              await request(path + "/" + sourceFileId + "/complete", {
+                sourceFileId,
+                sha256,
+                parts: [],
               }),
             ),
-          ),
-        );
-      },
-    );
+          );
+          if (result.outcome === "queued") {
+            return output({ job: result.job });
+          }
+          return output(
+            data(
+              CommitUploadSourceResponseSchema.parse(
+                await request(path + "/commit", {
+                  sourceFileIds: [sourceFileId],
+                  transcode: "cloud",
+                }),
+              ),
+            ),
+          );
+        },
+      );
+    }
 
     server.registerTool(
       "set_image_role",
@@ -694,4 +704,57 @@ export async function serveMcp(request: Request, options: Options) {
   } finally {
     await server.close();
   }
+}
+
+/**
+ * The MCP endpoint and its protected-resource metadata. Tools call the HTTP API through
+ * `dispatch` with the agent's own token, so they pass the same validation and scopes.
+ */
+export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Response>) {
+  const routes = new Hono<AppEnv>();
+
+  routes.get("/.well-known/oauth-protected-resource/mcp", (context) =>
+    context.json({
+      resource: new URL("/mcp", context.env.APP_ORIGIN).href,
+      authorization_servers: [context.env.APP_ORIGIN],
+      scopes_supported: [...SCOPES, "offline_access"],
+      bearer_methods_supported: ["header"],
+    }),
+  );
+
+  routes.all("/mcp", async (context) => {
+    const origin = context.env.APP_ORIGIN;
+    const source = context.req.header("Origin");
+    if (
+      source !== undefined &&
+      !applicationOrigins(origin, context.env.DEVELOPMENT_ORIGIN).includes(source)
+    ) {
+      return jsonError("Untrusted request origin", 403);
+    }
+    // Agents authenticate with a token only: a browser cookie must never drive tools.
+    const principal = await tokenPrincipal(context.req.raw, context.env);
+    if (!principal?.scopes.has("library:read")) {
+      return new Response(null, {
+        status: 401,
+        headers: {
+          "WWW-Authenticate":
+            'Bearer resource_metadata="' +
+            new URL("/.well-known/oauth-protected-resource/mcp", origin).href +
+            '"',
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    if (context.req.method !== "POST") {
+      return new Response(null, { status: 405, headers: { Allow: "POST" } });
+    }
+    return serveMcp(context.req.raw, {
+      origin,
+      token: context.req.header("Authorization")!.slice(7),
+      scopes: principal.scopes,
+      transport: (url, init) => dispatch(new Request(url, init), context.env),
+    });
+  });
+
+  return routes;
 }

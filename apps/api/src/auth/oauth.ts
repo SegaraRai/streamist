@@ -2,14 +2,13 @@ import { Hono } from "hono";
 
 import type { Env } from "../env.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
-import { sessionUser } from "./auth.ts";
+import { sessionUser } from "./principal.ts";
+import { normalizedScope, readOnlyScope, SCOPES, type Scope } from "./scopes.ts";
 
 const ACCESS_TOKEN_SECONDS = 10 * 60;
 const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
 const AUTHORIZATION_CODE_MILLIS = 90 * 1_000;
 const AUTHORIZATION_REQUEST_MILLIS = 10 * 60 * 1_000;
-const READ_SCOPE = "library.read offline_access";
-const REQUIRED_SCOPE = "library offline_access";
 
 export interface NativeClient {
   id:
@@ -20,37 +19,54 @@ export interface NativeClient {
     | "streamist-android-debug";
   name: string;
   platform: "CLI" | "MCP" | "Windows" | "Android";
+  /** The most a token of this client may hold. */
+  scopes: readonly Scope[];
+  /** What an authorization request without a scope parameter asks for. */
+  defaultScopes: readonly Scope[];
 }
+
+// Agents and the CLI never manage credentials; the apps run the full account settings.
+const agentScopes: readonly Scope[] = ["account:read", "library:read", "library:write", "uploads"];
 
 const clients: readonly NativeClient[] = [
   {
     id: "streamist-mcp-http",
     name: "Streamist MCP",
     platform: "MCP",
+    scopes: agentScopes,
+    defaultScopes: ["account:read", "library:read"],
   },
   {
     id: "streamist-cli",
     name: "Streamist CLI",
     platform: "CLI",
+    scopes: agentScopes,
+    defaultScopes: agentScopes,
   },
   {
     id: "streamist-windows",
     name: "Streamist for Windows",
     platform: "Windows",
+    scopes: SCOPES,
+    defaultScopes: SCOPES,
   },
   {
     id: "streamist-android",
     name: "Streamist for Android",
     platform: "Android",
+    scopes: SCOPES,
+    defaultScopes: SCOPES,
   },
   {
     id: "streamist-android-debug",
     name: "Streamist for Android Debug",
     platform: "Android",
+    scopes: SCOPES,
+    defaultScopes: SCOPES,
   },
 ];
 
-function clientById(value: string | null): NativeClient | undefined {
+export function clientById(value: string | null): NativeClient | undefined {
   return clients.find(({ id }) => id === value);
 }
 
@@ -80,22 +96,15 @@ export function validRedirectUri(client: NativeClient, value: string, appOrigin:
   );
 }
 
-export function normalizedScope(value: string | null, remote = false): string | null {
-  if (!value) {
-    return null;
-  }
-  const scopes = [...new Set(value.split(/\s+/u).filter(Boolean))].toSorted();
-  if (remote && scopes.join(" ") === READ_SCOPE) {
-    return READ_SCOPE;
-  }
-  return scopes.length === 2 && scopes[0] === "library" && scopes[1] === "offline_access"
-    ? REQUIRED_SCOPE
-    : null;
+/** The scope an authorization request asks for, or null when the client may not hold it. */
+export function requestedScope(client: NativeClient, value: string | undefined): string | null {
+  return normalizedScope(value ?? client.defaultScopes.join(" "), client.scopes);
 }
 
+/** Agents read only unless the account holder explicitly allows changes. */
 export function consentScope(clientId: string, requested: string, readOnly?: boolean) {
   if (clientId === "streamist-mcp-http" && readOnly !== false) {
-    return READ_SCOPE;
+    return readOnlyScope(requested);
   }
   return requested;
 }
@@ -284,7 +293,7 @@ oauth.get("/authorize", async (context) => {
   ) {
     return oauthError("invalid_target", "Invalid OAuth resource");
   }
-  const scope = normalizedScope(query.scope ?? (remote ? READ_SCOPE : null), remote);
+  const scope = requestedScope(client, query.scope);
   if (!scope) {
     return Response.redirect(
       withState(redirectUri, {
@@ -572,6 +581,6 @@ export function oauthAuthorizationServerMetadata(appOrigin: string): Record<stri
     grant_types_supported: ["authorization_code", "refresh_token"],
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
-    scopes_supported: ["library.read", "library", "offline_access"],
+    scopes_supported: [...SCOPES, "offline_access"],
   };
 }

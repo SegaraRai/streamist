@@ -40,6 +40,12 @@ dynamic client registration. Codes and tokens are stored as hashes, refresh toke
 every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS credential
 store owns them, and access tokens stay in native memory.
 
+Every authenticated route declares the scope it needs: `account:read`, `account:write`,
+`library:read`, `library:write`, or `uploads`. A browser session holds all of them; a token holds
+what its client may hold and the account holder granted. The apps hold every scope, the CLI and
+agents everything but `account:write`, and an agent may change or upload anything only after
+the account holder allows edits. A test fails when an authenticated route declares no scope.
+
 Media URLs are canonical on every platform. Browsers authorize them with the session cookie;
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.

@@ -32,6 +32,20 @@ export async function sha256(value: string): Promise<string> {
   return base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))));
 }
 
+/** Compares secrets in time independent of where they differ, by comparing their digests. */
+export async function secretsMatch(left: string, right: string): Promise<boolean> {
+  const [a, b] = await Promise.all(
+    [left, right].map(
+      async (value) => new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(value))),
+    ),
+  );
+  let difference = 0;
+  for (let index = 0; index < a!.length; index += 1) {
+    difference |= a![index]! ^ b![index]!;
+  }
+  return difference === 0;
+}
+
 export function jsonError(message: string, status: number): Response {
   return Response.json({ error: { message, status } }, { status });
 }
