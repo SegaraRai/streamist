@@ -170,6 +170,36 @@ pub(crate) async fn start(auth: Accounts) -> Result<Webview, String> {
     Ok(webview)
 }
 
+/// Where a navigation of the window may go.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Navigation {
+    /// A page of the app itself.
+    Allow,
+    /// A web page, which opens in the system browser instead of the window.
+    OpenExternally,
+    /// Anything else, which goes nowhere.
+    Deny,
+}
+
+/// Decides a navigation of the window. Only the app's own pages load in it: another origin
+/// would run in the window that holds the app's IPC, so web links open in the system browser.
+/// Scheme and host are compared directly, since a custom scheme has an opaque origin.
+pub(crate) fn navigation(url: &url::Url) -> Navigation {
+    let start = url::Url::parse(&SCHEME.start_url()).expect("the start URL is valid");
+    if url.scheme() == start.scheme()
+        && url.host_str() == start.host_str()
+        && url.port_or_known_default() == start.port_or_known_default()
+        && url.username().is_empty()
+        && url.password().is_none()
+    {
+        return Navigation::Allow;
+    }
+    if matches!(url.scheme(), "https" | "http") && url.host_str().is_some() {
+        return Navigation::OpenExternally;
+    }
+    Navigation::Deny
+}
+
 /// The `streamist` URI scheme protocol.
 pub(crate) fn handle<R: Runtime>(
     _context: UriSchemeContext<'_, R>,
@@ -209,6 +239,42 @@ mod tests {
             .get(name)
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned)
+    }
+
+    #[test]
+    fn keeps_the_window_on_the_app_pages() {
+        let page = |path: &str| {
+            url::Url::parse(&format!(
+                "{}{}",
+                SCHEME.start_url().trim_end_matches('/'),
+                path
+            ))
+            .unwrap()
+        };
+        assert_eq!(navigation(&page("/a/x/p/owner/albums")), Navigation::Allow);
+        let parse = |url: &str| url::Url::parse(url).unwrap();
+        assert_eq!(
+            navigation(&parse("https://github.com/SegaraRai/streamist")),
+            Navigation::OpenExternally
+        );
+        assert_eq!(
+            navigation(&parse(
+                "http://streamist-media.localhost/a/x/p/owner/media/image/1"
+            )),
+            Navigation::OpenExternally
+        );
+        assert_eq!(
+            navigation(&parse(
+                "streamist-media://localhost/a/x/p/owner/media/image/1"
+            )),
+            Navigation::Deny
+        );
+        assert_eq!(
+            navigation(&parse("file:///C:/Windows/win.ini")),
+            Navigation::Deny
+        );
+        assert_eq!(navigation(&parse("javascript:alert(1)")), Navigation::Deny);
+        assert_eq!(navigation(&parse("data:text/html,x")), Navigation::Deny);
     }
 
     /// Every page, error pages included, carries the CSP of the native build: scripts only from

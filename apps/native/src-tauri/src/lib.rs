@@ -5,7 +5,8 @@ mod playback;
 mod profile;
 mod web;
 
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
+use tauri_plugin_opener::OpenerExt;
 
 use auth::accounts::Accounts;
 use playback::PlaybackManager;
@@ -50,7 +51,26 @@ pub fn run() {
                 .cloned()
                 .ok_or("the main window is not configured")?;
             window.url = WebviewUrl::CustomProtocol(web::SCHEME.start_url().parse()?);
-            let window = WebviewWindowBuilder::from_config(app.handle(), &window)?.build()?;
+            let navigations = app.handle().clone();
+            let new_windows = app.handle().clone();
+            let window = WebviewWindowBuilder::from_config(app.handle(), &window)?
+                .on_navigation(move |url| match web::navigation(url) {
+                    web::Navigation::Allow => true,
+                    web::Navigation::OpenExternally => {
+                        let _ = navigations.opener().open_url(url.as_str(), None::<&str>);
+                        false
+                    }
+                    web::Navigation::Deny => false,
+                })
+                // The app never opens a second window; a web link asking for one opens in the
+                // system browser.
+                .on_new_window(move |url, _| {
+                    if web::navigation(&url) == web::Navigation::OpenExternally {
+                        let _ = new_windows.opener().open_url(url.as_str(), None::<&str>);
+                    }
+                    NewWindowResponse::Deny
+                })
+                .build()?;
             playback::install_windows_taskbar_controls(app.handle())?;
             playback::install_windows_media_controls(app.handle())?;
             // The scheme's responses reach the window whole, so the host reloads it on a new build.
