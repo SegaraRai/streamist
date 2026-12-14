@@ -1,12 +1,7 @@
 import { z } from "zod";
 
 import { AlbumSchema, ArtistSchema, PlaylistSchema, TrackSchema, UserSchema } from "./entities.ts";
-import {
-  JobDiagnosticsSchema,
-  JobItemStatusSchema,
-  PublicJobDetailSchema,
-  PublicJobSummarySchema,
-} from "./jobs.ts";
+import { JobItemStatusSchema, PublicJobDetailSchema, PublicJobSummarySchema } from "./jobs.ts";
 import {
   CheckpointUploadPartsRequestSchema,
   CompleteUploadRequestSchema,
@@ -191,7 +186,6 @@ export const GetJobResponseSchema = apiResult(PublicJobDetailSchema);
  * Internal observability contract. This must never be mounted on a user-facing
  * API route because it contains storage and workflow implementation details.
  */
-export const InternalJobDiagnosticsResponseSchema = apiResult(JobDiagnosticsSchema);
 export const ListPendingUploadsResponseSchema = apiResult(
   z.object({ uploads: z.array(PendingUploadSchema) }),
 );

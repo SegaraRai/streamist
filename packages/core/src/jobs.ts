@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import { SourceFileKindSchema } from "./entities.ts";
-import { TransformCommandSchema } from "./media.ts";
 import {
   AlbumIdSchema,
   ArtifactIdSchema,
@@ -130,25 +129,6 @@ export const PublicJobDetailSchema = PublicJobSummarySchema.extend({
       }),
     )
     .optional(),
-});
-
-export const JobItemDiagnosticSchema = JobItemSchema.extend({
-  leased: z.boolean(),
-  leaseExpiresAt: TimestampSchema.nullable(),
-});
-
-export const TransformPlanDiagnosticSchema = TransformCommandSchema.omit({
-  idempotencyKey: true,
-  expectedSourceSha256: true,
-});
-
-export const JobDiagnosticsSchema = z.object({
-  job: JobSchema,
-  items: z.array(JobItemDiagnosticSchema),
-  artifacts: z.array(ArtifactSchema),
-  idempotencyKey: z.string().min(16).max(256),
-  plan: TransformPlanDiagnosticSchema,
-  plans: z.array(TransformPlanDiagnosticSchema).min(1),
 });
 
 export type Artifact = z.infer<typeof ArtifactSchema>;

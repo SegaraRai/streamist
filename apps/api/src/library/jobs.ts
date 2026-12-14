@@ -1,7 +1,6 @@
 import {
   ArtifactSchema,
   EntitySchema,
-  JobDiagnosticsSchema,
   JobItemSchema,
   JobSchema,
   PublicJobDetailSchema,
@@ -17,7 +16,6 @@ import {
 
 import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { importedTracksQuery } from "../jobs/job-tracks.ts";
-import { sanitizeDiagnosticMessage } from "../ops/diagnostics.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { persistEntity } from "./entities.ts";
@@ -285,102 +283,6 @@ export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: 
   }
   const importedTracks = [...lib.sql.exec(importedTracksQuery, jobId)];
   return ok(PublicJobDetailSchema.parse({ ...detail, importedTracks }));
-}
-
-export function jobDiagnostics(lib: LibraryDurableObject, jobId: string) {
-  const jobRow = [
-    ...lib.sql.exec<{
-      payload: string;
-      command: string;
-      status: string;
-      idempotency_key: string;
-    }>(
-      `SELECT payload, command, status, idempotency_key
-         FROM jobs WHERE job_id = ?`,
-      jobId,
-    ),
-  ][0];
-  if (!jobRow) {
-    return fail(404, "Job was not found");
-  }
-  const job = JobSchema.parse({
-    ...(JSON.parse(jobRow.payload) as object),
-    status: jobRow.status,
-  });
-  const now = Date.now();
-  const items = [
-    ...lib.sql.exec<{
-      payload: string;
-      status: string;
-      attempt: number;
-      lease_owner: string | null;
-      lease_expires_at: number | null;
-    }>(
-      `SELECT payload, status, attempt, lease_owner, lease_expires_at
-         FROM job_items WHERE job_id = ? ORDER BY item_id`,
-      jobId,
-    ),
-  ].map((row) => {
-    const item = JobItemSchema.parse({
-      ...(JSON.parse(row.payload) as object),
-      status: row.status,
-      attempt: row.attempt,
-    });
-    return {
-      ...item,
-      error: item.error
-        ? { ...item.error, message: sanitizeDiagnosticMessage(item.error.message) }
-        : null,
-      leased:
-        row.lease_owner !== null && row.lease_expires_at !== null && row.lease_expires_at > now,
-      leaseExpiresAt:
-        row.lease_expires_at === null ? null : new Date(row.lease_expires_at).toISOString(),
-    };
-  });
-  const artifacts = [
-    ...lib.sql.exec<{
-      payload: string;
-      status: string;
-      object_key: string | null;
-    }>(
-      `SELECT a.payload, a.status, a.object_key
-         FROM artifacts a
-         JOIN job_items i ON i.item_id = a.item_id
-        WHERE i.job_id = ?
-        ORDER BY a.item_id, a.artifact_id`,
-      jobId,
-    ),
-  ].map((row) => {
-    const artifact = ArtifactSchema.parse({
-      ...(JSON.parse(row.payload) as object),
-      status: row.status,
-      objectKey: row.object_key,
-    });
-    return {
-      ...artifact,
-      error: artifact.error
-        ? { ...artifact.error, message: sanitizeDiagnosticMessage(artifact.error.message) }
-        : null,
-    };
-  });
-  const commands = [
-    ...lib.sql.exec<{ command: string }>(
-      "SELECT command FROM job_commands WHERE job_id = ? ORDER BY item_id",
-      jobId,
-    ),
-  ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
-  const plans = commands.map(
-    ({ expectedSourceSha256: _checksum, idempotencyKey: _idempotencyKey, ...plan }) => plan,
-  );
-  const diagnostics = JobDiagnosticsSchema.parse({
-    job,
-    items,
-    artifacts,
-    idempotencyKey: jobRow.idempotency_key,
-    plan: plans[0],
-    plans,
-  });
-  return ok(diagnostics);
 }
 
 export interface CreatedJob {

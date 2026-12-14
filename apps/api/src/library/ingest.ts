@@ -10,9 +10,8 @@ import {
   type TransformResult,
 } from "@streamist/core";
 
-import { resolveIngestCollectionIds } from "../uploads/ingest-plan.ts";
-import { uuidV7 } from "../utils.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
+import { resolveLibraryArtistNames } from "./artist-names.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
@@ -472,16 +471,10 @@ export function materializeIngest(
     const artistName =
       sourceMetadata.artist ?? sourceMetadata.albumArtist ?? ingestPlan.artists[0]?.name;
     if (artistName) {
-      const existing = [
-        ...lib.sql.exec<{ payload: string }>(
-          "SELECT payload FROM entities WHERE entity_type = 'artist' AND deleted = 0",
-        ),
-      ].map((row) => JSON.parse(row.payload) as Record<string, unknown>);
-      const resolved = resolveIngestCollectionIds(
-        existing,
+      const resolved = resolveLibraryArtistNames(
+        lib,
         [artistName],
         sourceMetadata.albumArtist ?? null,
-        uuidV7,
       );
       const artistId = ArtistIdSchema.parse(resolved.artistIds.get(artistName));
       const albumArtistId = ArtistIdSchema.parse(resolved.primaryArtistId);

@@ -10,42 +10,6 @@ export function sameDestination(original: Destination | undefined, requested: De
   );
 }
 
-export function resolveIngestCollectionIds(
-  entities: ReadonlyArray<Record<string, unknown>>,
-  artistNames: readonly string[],
-  albumPerformer: string | null,
-  createId: () => string,
-): {
-  artistIds: Map<string, string>;
-  primaryArtistId: string;
-} {
-  const normalize = (value: string) => value.normalize("NFKC").trim().toLocaleLowerCase("en-US");
-  const existingArtists = new Map<string, string>();
-  for (const entity of entities) {
-    if (
-      entity.entityType === "artist" &&
-      typeof entity.id === "string" &&
-      typeof entity.name === "string"
-    ) {
-      existingArtists.set(normalize(entity.name), entity.id);
-    }
-  }
-  const artistIds = new Map<string, string>();
-  const representative = albumPerformer ?? artistNames[0] ?? "Unknown Artist";
-  for (const name of [representative, ...artistNames]) {
-    if (!artistIds.has(name)) {
-      const normalized = normalize(name);
-      const id = existingArtists.get(normalized) ?? createId();
-      existingArtists.set(normalized, id);
-      artistIds.set(name, id);
-    }
-  }
-  return {
-    artistIds,
-    primaryArtistId: artistIds.get(representative)!,
-  };
-}
-
 export function allPlannedArtifactsReady(
   planned: ReadonlyArray<{
     artifactId: string;

@@ -22,7 +22,6 @@ import {
   failJobItem,
   getJob,
   importMigrationBatch,
-  jobDiagnostics,
   jobItems,
   listJobs,
   retryJob,
@@ -52,6 +51,12 @@ import type {
   PublicSnapshotCache,
   SnapshotLoadResult,
 } from "./types.ts";
+import {
+  planIngestArtists,
+  storeUploadedFile,
+  type IngestDestination,
+  type UploadedFile,
+} from "./uploads.ts";
 
 export class LibraryDurableObject extends DurableObject<Env> {
   // The domain modules receive this object; expose the storage and bindings to them.
@@ -230,8 +235,14 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return failJobItem(this, jobId, failure);
   }
 
-  jobDiagnostics(jobId: string) {
-    return jobDiagnostics(this, jobId);
+  // Uploads.
+
+  storeUploadedFile(caller: LibraryCaller, file: UploadedFile) {
+    return storeUploadedFile(this, caller, file);
+  }
+
+  planIngestArtists(destination: IngestDestination) {
+    return planIngestArtists(this, destination);
   }
 
   importMigrationBatch(batch: unknown) {
