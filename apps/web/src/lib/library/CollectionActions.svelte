@@ -42,10 +42,10 @@
   let artworkInput: HTMLInputElement;
   let artworkStatus = $state<UiMessage | null>(null);
   const recentMergeTargets = $derived(
-    app.recentCollectionTargets(collection.kind as "album" | "artist", collection.id),
+    app.library.recentCollectionTargets(collection.kind as "album" | "artist", collection.id),
   );
   const allMergeTargets = $derived(
-    app.collectionTargets(collection.kind as "album" | "artist", collection.id),
+    app.library.collectionTargets(collection.kind as "album" | "artist", collection.id),
   );
   const otherMergeTargets = $derived(
     allMergeTargets.filter(
@@ -54,10 +54,10 @@
   );
   const selectedMergeTarget = $derived(
     mergeTarget
-      ? app.collectionById(collection.kind as "album" | "artist", mergeTarget)
+      ? app.library.collectionById(collection.kind as "album" | "artist", mergeTarget)
       : undefined,
   );
-  const affectedTracks = $derived(app.tracksForCollection(collection));
+  const affectedTracks = $derived(app.library.tracksForCollection(collection));
   let preview = $state.raw<ArtistMergePreview>();
   let invalidCredits = $state(false);
   let mergeError = $state<UiMessage | null>(null);
@@ -83,7 +83,7 @@
   async function saveFiles(quality: "original" | "encoded") {
     artworkStatus = null;
     try {
-      const { saved } = await app.saveMedia([collection.id], quality, {
+      const { saved } = await app.library.saveMedia([collection.id], quality, {
         includeArtwork: collection.kind !== "artist",
       });
       artworkStatus = saved === 0 ? msg`No files are available` : null;
@@ -106,7 +106,7 @@
       invalidCredits = true;
       return;
     }
-    await app.editCollection(
+    await app.library.editCollection(
       collection.id,
       collection.kind === "album"
         ? {
@@ -114,7 +114,7 @@
             sortTitle: sortName.trim() || null,
             description: description.trim() || undefined,
             credits: creditPayload(credits),
-            tagIds: await app.resolveTagIds(tagNames),
+            tagIds: await app.library.resolveTagIds(tagNames),
           }
         : {
             name: title.trim(),
@@ -176,7 +176,7 @@
           app.error = errorMessage(error, msg`Could not refresh the library.`);
         });
       } else {
-        await app.mergeAlbums(collection.id, mergeTarget);
+        await app.library.mergeAlbums(collection.id, mergeTarget);
       }
     } catch (error) {
       preview = undefined;
@@ -191,13 +191,13 @@
     deleteDialog?.showModal();
   }
   async function confirmDelete() {
-    await app.deleteCollection(collection.kind as "album" | "artist", collection.id);
+    await app.library.deleteCollection(collection.kind as "album" | "artist", collection.id);
     await goto(client.href(`/${collection.kind}s`), { invalidateAll: true });
   }
   async function artwork(file: File) {
     artworkStatus = msg`Preparing artwork…`;
     try {
-      await app.uploadCollectionArtwork(
+      await app.library.uploadCollectionArtwork(
         { type: collection.kind as "album" | "artist", id: collection.id },
         file,
         (progress) => {
@@ -343,15 +343,15 @@
     </h2>
     <label {...style("form-field")}>
       {$t`Title`}
-      <input {...style("form-control")} bind:value={title} required maxlength="512" />
+      <input {...style("form-control")} required maxlength="512" bind:value={title} />
     </label>
     <label {...style("form-field")}>
       {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
-      <input {...style("form-control")} bind:value={sortName} maxlength="512" />
+      <input {...style("form-control")} maxlength="512" bind:value={sortName} />
     </label>
     <label {...style("form-field")}>
       {$t`Description`}
-      <textarea {...style("form-control")} bind:value={description} maxlength="20000"></textarea>
+      <textarea {...style("form-control")} maxlength="20000" bind:value={description}></textarea>
     </label>
     {#if collection.kind === "album"}
       <CreditEditor bind:credits id={`album-${collection.id}`} />

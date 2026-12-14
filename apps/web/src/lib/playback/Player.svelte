@@ -26,7 +26,7 @@
   const app = useApp();
   const client = app.client;
 
-  const playback = app.playback;
+  const playback = app.player.presentation;
   const swipeThreshold = 64;
 
   let swipeStartX: number | null = null;
@@ -70,8 +70,8 @@
       return;
     }
     event?.preventDefault();
-    app.playbackReturnUrl = `${location.pathname}${location.search}${location.hash}`;
-    app.playbackViewTransitionTarget = "player";
+    app.player.returnUrl = `${location.pathname}${location.search}${location.hash}`;
+    app.player.viewTransitionTarget = "player";
     await tick();
     await runPlaybackViewTransition(() => goto(client.href("/now-playing")));
   }
@@ -126,11 +126,11 @@
   }
 
   function togglePanel(view: "now-playing" | "queue") {
-    if (playback.mode === "desktop-panel" && app.playbackPanelView === view) {
+    if (playback.mode === "desktop-panel" && app.player.panelView === view) {
       playback.transition({ type: "collapse" });
       return;
     }
-    app.playbackPanelView = view;
+    app.player.panelView = view;
     playback.transition({ type: "show", mode: "desktop-panel" });
   }
 
@@ -191,7 +191,10 @@
         />
       </span>
       <div
-        {...style("relative grid min-w-0", app.playbackTarget === "local" ? "gap-1" : "gap-0.25")}
+        {...style(
+          "relative grid min-w-0",
+          app.player.hub.target === "local" ? "gap-1" : "gap-0.25",
+        )}
       >
         <strong
           {...style("line-clamp-2 leading-tight", {
@@ -312,7 +315,7 @@
         {...style("button-icon aria-expanded:text-accent-text")}
         type="button"
         aria-label={$t`Now Playing`}
-        aria-expanded={playback.mode === "desktop-panel" && app.playbackPanelView === "now-playing"}
+        aria-expanded={playback.mode === "desktop-panel" && app.player.panelView === "now-playing"}
         onclick={() => {
           togglePanel("now-playing");
         }}
@@ -323,7 +326,7 @@
         {...style("button-icon aria-expanded:text-accent-text")}
         type="button"
         aria-label={$t`Queue`}
-        aria-expanded={playback.mode === "desktop-panel" && app.playbackPanelView !== "now-playing"}
+        aria-expanded={playback.mode === "desktop-panel" && app.player.panelView !== "now-playing"}
         onclick={() => {
           togglePanel("queue");
         }}

@@ -16,9 +16,9 @@
   const app = useApp();
 
   const others = $derived(
-    app.playbackDevices.filter(({ deviceId }) => deviceId !== app.thisPlaybackDeviceId),
+    app.player.hub.devices.filter(({ deviceId }) => deviceId !== app.player.hub.deviceId),
   );
-  const remote = $derived(app.playbackTarget !== "local");
+  const remote = $derived(app.player.hub.target !== "local");
 </script>
 
 <ActionMenu {id} {placement} label={$t`Devices`} triggerStyle={style(remote && "text-accent-text")}>
@@ -36,11 +36,11 @@
         "aria-current:text-accent-text",
       )}
       type="button"
-      aria-current={app.playbackTarget === "local" ? "true" : undefined}
+      aria-current={app.player.hub.target === "local" ? "true" : undefined}
       onclick={() => {
-        const self = app.thisPlaybackDeviceId;
+        const self = app.player.hub.deviceId;
         if (self) {
-          void app.transferPlayback(self);
+          void app.player.transfer(self);
         }
       }}
     >
@@ -50,9 +50,9 @@
           {$t`This device`}
         </span>
         <span {...style("truncate text-muted text-xs")}>
-          {app.playbackTarget === "tab"
+          {app.player.hub.target === "tab"
             ? $t`Playing in another tab on this device`
-            : app.playbackDeviceName}
+            : app.player.deviceName}
         </span>
       </span>
     </button>
@@ -66,7 +66,7 @@
         disabled={!device.canPlay}
         aria-current={device.active ? "true" : undefined}
         onclick={() => {
-          void app.transferPlayback(device.deviceId);
+          void app.player.transfer(device.deviceId);
         }}
       >
         <span
@@ -92,9 +92,9 @@
         </span>
       </button>
     {/each}
-    {#if app.playbackConnection !== "connected"}
+    {#if app.player.hub.connection !== "connected"}
       <p {...style("px-2 py-1 text-muted text-xs")}>
-        {app.playbackConnection === "connecting"
+        {app.player.hub.connection === "connecting"
           ? $t`Connecting to your other devices…`
           : $t`Not connected to your other devices.`}
       </p>

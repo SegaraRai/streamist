@@ -1,0 +1,142 @@
+import type {
+  DeviceId,
+  PlaybackCommand,
+  PlaybackDevice,
+  PlaybackSession,
+  PlaybackState,
+} from "@streamist/core";
+
+import type {
+  PlaybackConnectHandlers,
+  PlaybackConnectionState,
+  PlaybackLink,
+} from "#lib/playback/playback-connect.ts";
+
+/**
+ * Where this page's playback controls act. `local`: this page plays, or no device does.
+ * `tab`: another page of this device plays. `remote`: another device plays.
+ */
+export type PlaybackTarget = "local" | "tab" | "remote";
+
+/** What the page's player does when the hub speaks to it. */
+export type PlaybackHubEvents = Pick<
+  PlaybackConnectHandlers,
+  "device" | "onActivate" | "onDeactivate" | "onCommand"
+> & {
+  /** The connection, the devices or the session changed: the target may have moved. */
+  onChange(): void;
+};
+
+/** This page's view of the account's playback hub: the devices, the session and who plays. */
+export class PlaybackHub {
+  connection = $state<PlaybackConnectionState>("disconnected");
+  /** The account's connected devices, this one included. */
+  devices = $state<PlaybackDevice[]>([]);
+  session = $state<PlaybackSession | null>(null);
+
+  readonly #events: PlaybackHubEvents;
+  #connectionId = $state<string | null>(null);
+  #deviceId: DeviceId | null = null;
+  #link: PlaybackLink | null = null;
+
+  constructor(events: PlaybackHubEvents) {
+    this.#events = events;
+  }
+
+  /** This device, once the page has connected. */
+  get deviceId(): DeviceId | null {
+    return this.#deviceId;
+  }
+
+  get linked(): boolean {
+    return this.#link !== null;
+  }
+
+  get target(): PlaybackTarget {
+    const session = this.session;
+    if (
+      this.connection !== "connected" ||
+      !session?.activeConnectionId ||
+      session.activeConnectionId === this.#connectionId
+    ) {
+      return "local";
+    }
+    return session.activeDeviceId === this.#deviceId ? "tab" : "remote";
+  }
+
+  /** The device that plays, when it is not this page. */
+  get remoteDevice(): PlaybackDevice | null {
+    if (this.target === "local") {
+      return null;
+    }
+    return this.devices.find(({ deviceId }) => deviceId === this.session?.activeDeviceId) ?? null;
+  }
+
+  /** Whether this page is the account's player. */
+  get isPlayer(): boolean {
+    return this.#connectionId !== null && this.session?.activeConnectionId === this.#connectionId;
+  }
+
+  async connect(
+    deviceId: DeviceId,
+    openLink: (handlers: PlaybackConnectHandlers) => PlaybackLink | Promise<PlaybackLink>,
+  ): Promise<void> {
+    if (this.#link) {
+      return;
+    }
+    this.#deviceId = deviceId;
+    const events = this.#events;
+    const link = await openLink({
+      device: () => events.device(),
+      onConnection: (state) => {
+        this.connection = state;
+        this.#connectionId = this.#link?.connectionId ?? null;
+        events.onChange();
+      },
+      onDevices: (devices) => {
+        this.devices = devices;
+        events.onChange();
+      },
+      onSession: (session) => {
+        this.session = session;
+        events.onChange();
+      },
+      onActivate: (session, command) => events.onActivate(session, command),
+      onDeactivate: () => events.onDeactivate(),
+      onCommand: (command) => events.onCommand(command),
+    });
+    this.#link = link;
+    link.start();
+  }
+
+  disconnect(): void {
+    this.#link?.stop();
+    this.#link = null;
+    this.#connectionId = null;
+    this.session = null;
+    this.devices = [];
+    this.#events.onChange();
+  }
+
+  /** The hub's clock now, or this device's while the page has no link. */
+  serverNow(): number {
+    return this.#link?.serverNow() ?? Date.now();
+  }
+
+  /** Sends a command to the device that plays. Resolves with why it failed, if it did. */
+  command(command: PlaybackCommand): ReturnType<PlaybackLink["command"]> {
+    return this.#link?.command(command) ?? Promise.resolve(null);
+  }
+
+  transfer(deviceId: DeviceId): void {
+    this.#link?.transfer(deviceId);
+  }
+
+  updateDevice(change: { name?: string; volume?: number }): void {
+    this.#link?.updateDevice(change);
+  }
+
+  reportState(state: PlaybackState, claim: boolean): void {
+    this.#link?.reportState(state, claim);
+  }
+}

@@ -106,7 +106,7 @@
       return;
     }
     try {
-      await app.reorderPlaylistEntry(playlistId, movedId, position);
+      await app.library.reorderPlaylistEntry(playlistId, movedId, position);
       reorderAnnouncement = msg`Moved ${movedTrack.title}`;
     } catch {
       reorderAnnouncement = msg`Could not reorder the playlist`;
@@ -162,7 +162,7 @@
         role="row"
         tabindex="-1"
         aria-rowindex={index + 1}
-        data-current={app.current?.id === track.id}
+        data-current={app.player.current?.id === track.id}
         data-dragged={draggedRowId === rowId}
         data-drop={dropTargetId === rowId ? dropEdge : undefined}
         data-reorderable={Boolean(playlistId)}
@@ -196,11 +196,11 @@
         <button
           {...style("grid size-8 flex-none place-items-center text-muted bg-transparent")}
           type="button"
-          aria-label={app.current?.id === track.id && app.playing
+          aria-label={app.player.current?.id === track.id && app.player.playing
             ? $t`Pause ${track.title}`
             : $t`Play ${track.title}`}
           onclick={() => {
-            void app.toggleTrack(track, tracks);
+            void app.player.toggleTrack(track, tracks);
           }}
         >
           <span
@@ -210,7 +210,7 @@
           >
             {index + 1}
           </span>
-          {#if app.current?.id === track.id && app.playing}
+          {#if app.player.current?.id === track.id && app.player.playing}
             <span
               {...style(
                 "inline-block opacity-0 transition-opacity [grid-area:1/1] icon-pause-solid",
@@ -238,7 +238,7 @@
             {...style("line-clamp-2 p-0 text-left text-ink leading-tight font-bold bg-transparent")}
             type="button"
             onclick={() => {
-              void app.toggleTrack(track, tracks);
+              void app.player.toggleTrack(track, tracks);
             }}
           >
             {track.title}

@@ -101,7 +101,7 @@
 
 <div
   {...style("min-h-svh font-sans text-ink text-sm antialiased bg-canvas")}
-  data-playback-view-transition-target={app.playbackViewTransitionTarget}
+  data-playback-view-transition-target={app.player.viewTransitionTarget}
   data-collection-view-transition-target={app.collectionViewTransitionTarget}
 >
   {@render children()}

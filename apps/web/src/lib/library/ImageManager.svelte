@@ -22,11 +22,11 @@
     owner: { type: "album" | "artist" | "playlist"; id: string };
     title: string;
     backHref: string;
-    initialImages: ReturnType<typeof app.collectionImages>;
+    initialImages: ReturnType<typeof app.library.collectionImages>;
   } = $props();
 
   const images = $derived(
-    app.libraryStatus === "ready" ? app.collectionImages(owner) : initialImages,
+    app.library.status === "ready" ? app.library.collectionImages(owner) : initialImages,
   );
   let uploadInput = $state<HTMLInputElement>();
   let deleteDialog = $state<HTMLDialogElement>();
@@ -36,7 +36,7 @@
   async function upload(file: File) {
     status = msg`Preparing image…`;
     try {
-      await app.uploadCollectionImage(owner, file, null, (progress) => {
+      await app.library.uploadCollectionImage(owner, file, null, (progress) => {
         status = uploadProgressMessage(progress);
       });
       await getAppData().refresh();
@@ -52,7 +52,7 @@
 
   async function saveImage(imageId: string, quality: "original" | "encoded") {
     try {
-      const { saved } = await app.saveMedia([imageId], quality);
+      const { saved } = await app.library.saveMedia([imageId], quality);
       status = saved === 0 ? msg`This file is not available` : null;
     } catch (error) {
       status = errorMessage(error, msg`Could not save the file`);
@@ -62,12 +62,12 @@
   async function setRole(image: (typeof images)[number], value: "" | "artwork" | "heroBackground") {
     if (value === "") {
       if (image.role) {
-        await app.replaceImageRole(owner, image.role, null);
+        await app.library.replaceImageRole(owner, image.role, null);
         await getAppData().refresh();
       }
       return;
     }
-    await app.replaceImageRole(owner, value, image.id);
+    await app.library.replaceImageRole(owner, value, image.id);
     await getAppData().refresh();
   }
 
@@ -75,13 +75,13 @@
     if (!pendingDeleteId) {
       return;
     }
-    await app.deleteImage(pendingDeleteId);
+    await app.library.deleteImage(pendingDeleteId);
     await getAppData().refresh();
     pendingDeleteId = null;
   }
 
   async function rename(image: (typeof images)[number], name: string) {
-    await app.renameImage(image.id, name);
+    await app.library.renameImage(image.id, name);
     await getAppData().refresh();
   }
 </script>

@@ -34,7 +34,7 @@
     if (!collection) {
       return;
     }
-    await app.renamePlaylist(collection.id, title);
+    await app.library.renamePlaylist(collection.id, title);
     await getAppData().refresh();
     editDialog?.close();
   }
@@ -43,7 +43,7 @@
     if (!collection) {
       return;
     }
-    await app.deletePlaylist(collection.id);
+    await app.library.deletePlaylist(collection.id);
     await goto(client.href("/playlists"), { invalidateAll: true });
   }
 </script>
@@ -64,7 +64,11 @@
         <button
           {...style("button-primary")}
           type="button"
-          onclick={() => tracks[0] && app.play(tracks[0], tracks)}
+          onclick={() => {
+            if (tracks[0]) {
+              app.player.play(tracks[0], tracks);
+            }
+          }}
         >
           <span {...style("icon-play-solid")}></span>
           {$t`Play`}
@@ -80,7 +84,9 @@
         <button
           {...style("button-danger button-fit")}
           type="button"
-          onclick={() => deleteDialog?.showModal()}
+          onclick={() => {
+            deleteDialog?.showModal();
+          }}
         >
           <span {...style("icon-lucide--trash-2")}></span>
           {$t`Delete`}

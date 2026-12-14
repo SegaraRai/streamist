@@ -18,7 +18,7 @@
   let title = $state("");
 
   async function create() {
-    const id = await app.createPlaylist(title);
+    const id = await app.library.createPlaylist(title);
     if (id) {
       await getAppData().refresh();
       title = "";

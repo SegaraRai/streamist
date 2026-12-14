@@ -59,7 +59,7 @@
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
-  const tagUsage = $derived(app.tagUsage());
+  const tagUsage = $derived(app.library.tagUsage());
   const allSubjects = $derived.by(() => {
     const albums = new Map(
       app.library.collections

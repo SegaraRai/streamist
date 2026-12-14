@@ -23,7 +23,7 @@
   const app = useApp();
   const client = app.client;
 
-  const playback = app.playback;
+  const playback = app.player.presentation;
   const swipeThreshold = 72;
   let previousMode = playback.mode;
   let swipeStartX: number | null = null;
@@ -34,7 +34,7 @@
   let scroller = $state<HTMLElement>();
   let activePage = $state(0);
   const returnToSidebar = $derived(
-    previousMode === "desktop-panel" && app.playbackPanelView === "now-playing",
+    previousMode === "desktop-panel" && app.player.panelView === "now-playing",
   );
 
   function updateActivePage() {
@@ -45,12 +45,12 @@
   }
 
   async function dismiss() {
-    app.playbackViewTransitionTarget = returnToSidebar ? "sidebar" : "player";
+    app.player.viewTransitionTarget = returnToSidebar ? "sidebar" : "player";
     await tick();
-    const returnUrl = app.playbackReturnUrl ?? client.href("/");
+    const returnUrl = app.player.returnUrl ?? client.href("/");
     await runPlaybackViewTransition(() => goto(returnUrl, { replaceState: true }));
-    app.playbackViewTransitionTarget = null;
-    app.playbackReturnUrl = null;
+    app.player.viewTransitionTarget = null;
+    app.player.returnUrl = null;
   }
 
   function resetDismissSwipe() {
@@ -360,7 +360,7 @@
         </button>
       </section>
 
-      <div {...style("mt-8 space-y-3 text-center")}>
+      <div {...style("space-y-3 mt-8 text-center")}>
         <PlaybackRemoteNotice
           {...style({ "playback-active:": playbackTransition.for("remote-notice") })}
         />
@@ -490,7 +490,7 @@
     >
       <PlaybackQueue mode="player" />
     </section>
-  {:else if app.playerRestoreStatus === "ready"}
+  {:else if app.player.restoreStatus === "ready"}
     <div {...style("grid min-h-[60svh] place-items-center text-center")}>
       <div>
         <h1 {...style("text-2xl font-bold")}>

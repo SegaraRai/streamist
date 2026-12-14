@@ -92,18 +92,18 @@
   let offlineBytes = $state(0);
   // The name arrives once the page connects; an edit replaces it until it is saved.
   let editedDeviceName = $state<string | null>(null);
-  const playbackDeviceName = $derived(editedDeviceName ?? app.playbackDeviceName);
+  const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
   let theme = $state<Theme>("system");
   let accentColor = $state(defaultAccentColor);
   const accentInputValue = $derived(parseAccentColor(accentColor) ?? defaultAccentColor);
   let loadedAccountUserId = $state<string | null>(null);
   const accountId = $derived(
-    app.source === "fixture" ? `fixture:${app.fixtureProfile}` : (viewer?.id ?? "account"),
+    app.library.source === "fixture" ? `fixture:${app.fixtureProfile}` : (viewer?.id ?? "account"),
   );
   const playbackStatus = $derived(
-    app.playbackConnection === "connected"
+    app.player.hub.connection === "connected"
       ? $t`Connected`
-      : app.playbackConnection === "connecting"
+      : app.player.hub.connection === "connecting"
         ? $t`Connecting…`
         : $t`Disconnected`,
   );
@@ -159,7 +159,7 @@
       inviteName = "";
       inviteLink = "";
       inviteOwner = "";
-      if (app.source !== "fixture") {
+      if (app.library.source !== "fixture") {
         void requestJson(client, "/auth/invitations")
           .then((capability) => {
             if ((capability as { allowed: boolean }).allowed && app.user?.id === account) {
@@ -222,7 +222,7 @@
   async function saveProfile() {
     message = null;
     try {
-      if (app.source !== "fixture") {
+      if (app.library.source !== "fixture") {
         await updateProfile(client, { displayName, locale });
       }
       if (app.user) {
@@ -276,7 +276,7 @@
           {...style("form-control")}
           required
           maxlength="512"
-          placeholder={app.source === "fixture" ? $t`Local preview` : undefined}
+          placeholder={app.library.source === "fixture" ? $t`Local preview` : undefined}
           bind:value={displayName}
         />
       </label>
@@ -336,7 +336,7 @@
         {...style("settings-preference")}
         onsubmit={(event) => {
           event.preventDefault();
-          app.renamePlaybackDevice(playbackDeviceName);
+          app.player.renameDevice(playbackDeviceName);
           editedDeviceName = null;
         }}
       >
@@ -368,7 +368,7 @@
             {...style("button-secondary")}
             type="submit"
             disabled={!playbackDeviceName.trim() ||
-              playbackDeviceName.trim() === app.playbackDeviceName}
+              playbackDeviceName.trim() === app.player.deviceName}
           >
             {$t`Rename`}
           </button>
@@ -429,9 +429,9 @@
         </span>
         <select
           {...style("settings-preference-control")}
-          value={app.quality}
+          value={app.player.quality}
           onchange={(event) => {
-            void app.setQuality(event.currentTarget.value);
+            void app.player.setQuality(event.currentTarget.value);
           }}
         >
           <option value="auto">{$t`Auto`}</option>

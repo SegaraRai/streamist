@@ -9,7 +9,7 @@
   const app = useApp();
 </script>
 
-{#if app.playbackTarget === "tab"}
+{#if app.player.hub.target === "tab"}
   <span
     {...style(
       "flex min-w-0 items-center gap-1 text-accent-text text-xs",
@@ -21,7 +21,7 @@
       {$t`Playing in another tab on this device`}
     </span>
   </span>
-{:else if app.playbackRemoteDevice}
+{:else if app.player.hub.remoteDevice}
   <span
     {...style(
       "flex min-w-0 items-center gap-1 text-accent-text text-xs",
@@ -31,7 +31,7 @@
     <span {...style("icon-lucide--speaker flex-none")}></span>
     <span {...style("truncate")}>
       <Trans>
-        Playing on <strong>{app.playbackRemoteDevice.name}</strong>
+        Playing on <strong>{app.player.hub.remoteDevice.name}</strong>
       </Trans>
     </span>
   </span>

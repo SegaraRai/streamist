@@ -32,9 +32,13 @@
         type="button"
         disabled={!tracks.length}
         onclick={() => {
-          if (!app.shuffle) app.toggleShuffle();
+          if (!app.player.shuffle) {
+            app.player.toggleShuffle();
+          }
           const first = tracks[0];
-          if (first) app.play(first, tracks);
+          if (first) {
+            app.player.play(first, tracks);
+          }
         }}
       >
         <span {...style("icon-lucide--shuffle")}></span>
@@ -46,7 +50,9 @@
         disabled={!tracks.length}
         onclick={() => {
           const first = tracks[0];
-          if (first) app.play(first, tracks);
+          if (first) {
+            app.player.play(first, tracks);
+          }
         }}
       >
         <span {...style("icon-play-solid")}></span>

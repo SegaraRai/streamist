@@ -26,10 +26,10 @@
   });
 
   $effect(() => {
-    if (!mounted || app.libraryStatus === "idle" || app.libraryStatus === "loading") {
+    if (!mounted || app.library.status === "idle" || app.library.status === "loading") {
       return;
     }
-    if (app.libraryStatus !== "ready" || !app.user) {
+    if (app.library.status !== "ready" || !app.user) {
       recentlyPlayed = data.tracks;
       return;
     }
@@ -43,7 +43,7 @@
     recentlyPlayed = recent.length ? recent : data.tracks;
   });
 
-  const resumeTrack = $derived(app.current ?? recentlyPlayed?.[0] ?? data.tracks[0]);
+  const resumeTrack = $derived(app.player.current ?? recentlyPlayed?.[0] ?? data.tracks[0]);
   const remainingTracks = $derived(recentlyPlayed?.filter((track) => track.id !== resumeTrack?.id));
 
   const recentTrack = style.ref("item");
@@ -98,10 +98,16 @@
             <button
               {...style("home-play", { [homeCompact]: "home-play-compact" })}
               type="button"
-              onclick={() => app.toggleTrack(track, recentlyPlayed ?? data.tracks)}
+              onclick={() => {
+                app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
+              }}
             >
-              <span {...style(app.playing ? "icon-pause-solid" : "icon-play-solid")}></span>
-              {app.playing ? $t`Pause` : app.current ? $t`Resume listening` : $t`Play`}
+              <span {...style(app.player.playing ? "icon-pause-solid" : "icon-play-solid")}></span>
+              {app.player.playing
+                ? $t`Pause`
+                : app.player.current
+                  ? $t`Resume listening`
+                  : $t`Play`}
             </button>
           </div>
         </div>
@@ -124,7 +130,7 @@
             )}
             type="button"
             onclick={() => {
-              app.toggleTrack(track, recentlyPlayed ?? data.tracks);
+              app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
             }}
           >
             <Artwork

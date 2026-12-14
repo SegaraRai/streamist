@@ -84,12 +84,14 @@
   let textLoaded = $state(false);
   let sensitive = $state(false);
   let tagNames = $state<string[]>([]);
-  const recentPlaylists = $derived(app.recentPlaylists());
-  const allPlaylists = $derived(app.playlists());
+  const recentPlaylists = $derived(app.library.recentPlaylists());
+  const allPlaylists = $derived(app.library.playlists());
   const otherPlaylists = $derived(
     allPlaylists.filter((playlist) => !recentPlaylists.some((recent) => recent.id === playlist.id)),
   );
-  const album = $derived(track.albumId ? app.collectionById("album", track.albumId) : undefined);
+  const album = $derived(
+    track.albumId ? app.library.collectionById("album", track.albumId) : undefined,
+  );
 
   function beginEdit() {
     title = track.title;
@@ -107,7 +109,7 @@
     textLoaded = false;
     error = null;
     const editing = track;
-    app.trackText(editing).then(
+    app.player.trackText(editing).then(
       (text) => {
         if (track.id === editing.id) {
           comment = text.comment ?? "";
@@ -132,7 +134,7 @@
           msg`Choose an artist for every contributor and credit a primary artist`,
         );
       }
-      await app.updateTrack(track.id, {
+      await app.library.updateTrack(track.id, {
         title: title.trim(),
         sortTitle: sortTitle.trim() || null,
         albumId,
@@ -146,7 +148,7 @@
         bpm: bpm ? Number(bpm) : null,
         ...(textLoaded ? { comment: comment || null, lyrics: lyrics || null } : {}),
         sensitive,
-        tagIds: await app.resolveTagIds(tagNames),
+        tagIds: await app.library.resolveTagIds(tagNames),
       });
       detail?.close();
     } catch (cause) {
@@ -182,7 +184,7 @@
   async function saveFile(quality: "original" | "encoded") {
     error = null;
     try {
-      const { saved } = await app.saveMedia([track.id], quality);
+      const { saved } = await app.library.saveMedia([track.id], quality);
       if (saved === 0) {
         error = msg`This file is not available`;
       }
@@ -195,7 +197,7 @@
     busy = true;
     error = null;
     try {
-      await app.addTrackToPlaylist(targetPlaylistId, track.id);
+      await app.library.addTrackToPlaylist(targetPlaylistId, track.id);
       playlistDialog?.close();
     } catch (cause) {
       error = errorMessage(cause, msg`Could not save track`);
@@ -213,7 +215,7 @@
   }
 
   async function confirmDelete() {
-    await app.deleteTrack(track.id);
+    await app.library.deleteTrack(track.id);
   }
 
   async function moveInPlaylist(direction: -1 | 1) {
@@ -223,7 +225,7 @@
     busy = true;
     error = null;
     try {
-      await app.movePlaylistEntry(playlistId, playlistEntryId, direction);
+      await app.library.movePlaylistEntry(playlistId, playlistEntryId, direction);
     } catch (cause) {
       error = errorMessage(cause, msg`Could not reorder the playlist`);
     } finally {
@@ -254,7 +256,7 @@
     {...style("action-menu-item")}
     type="button"
     onclick={() => {
-      app.playNextAfterCurrent(track);
+      app.player.playNextAfterCurrent(track);
     }}
   >
     <span {...style("icon-lucide--step-forward")}></span>
@@ -360,7 +362,7 @@
       {...style("action-menu-item")}
       type="button"
       onclick={() => {
-        void app.removePlaylistEntry(playlistId, playlistEntryId);
+        void app.library.removePlaylistEntry(playlistId, playlistEntryId);
       }}
     >
       <span {...style("icon-lucide--trash-2")}></span>
@@ -415,7 +417,7 @@
       <label {...style("form-field")}>
         {$t`Album`}
         <select {...style("form-control")} bind:value={albumId}>
-          {#each app.albums() as album}
+          {#each app.library.albums() as album}
             <option value={album.id}>{album.title}</option>
           {/each}
         </select>

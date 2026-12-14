@@ -13,7 +13,7 @@
   const app = useApp();
   const client = app.client;
 
-  const usage = $derived(app.tagUsage());
+  const usage = $derived(app.library.tagUsage());
   let editingId = $state<string | null>(null);
   let draft = $state("");
   let error = $state<UiMessage | null>(null);
@@ -41,7 +41,7 @@
       return;
     }
     try {
-      await app.renameTag(tag.id, name);
+      await app.library.renameTag(tag.id, name);
       editingId = null;
     } catch (cause) {
       error = errorMessage(cause, msg`Could not rename the tag`);
@@ -140,7 +140,7 @@
   title={$t`Delete tag?`}
   onconfirm={async () => {
     if (pendingDelete) {
-      await app.deleteTag(pendingDelete.id);
+      await app.library.deleteTag(pendingDelete.id);
     }
   }}
 >

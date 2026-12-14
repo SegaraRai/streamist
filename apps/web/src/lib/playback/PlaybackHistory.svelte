@@ -15,7 +15,7 @@
 
   let { scrollRoot }: { scrollRoot?: HTMLElement } = $props();
 
-  const playback = app.playback;
+  const playback = app.player.presentation;
   const rowHeight = 64;
 
   let viewportHeight = $state(256);

@@ -7,7 +7,7 @@
 
   const app = useApp();
 
-  const playback = app.playback;
+  const playback = app.player.presentation;
   const sourceTitle = $derived(
     playback.sourceContext?.kind === "library"
       ? $t`Your library`

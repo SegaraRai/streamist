@@ -34,7 +34,7 @@
       ...credits,
       {
         key: `${id}-credit-${nextKey++}`,
-        artistId: app.artists()[0]?.id ?? "",
+        artistId: app.library.artists()[0]?.id ?? "",
         role: credits.some(({ role }) => role === "primary") ? "featured" : "primary",
       },
     ];
@@ -71,7 +71,7 @@
         <span>{$t`Artist`}</span>
         <select {...style("form-control")} required bind:value={credit.artistId}>
           <option value="" disabled>{$t`Choose an artist`}</option>
-          {#each app.artists() as artist}
+          {#each app.library.artists() as artist}
             <option value={artist.id}>{artist.title}</option>
           {/each}
         </select>
@@ -101,7 +101,7 @@
         )}
         type="button"
         aria-label={$t`Remove ${
-          app.artists().find((artist) => artist.id === credit.artistId)?.title ??
+          app.library.artists().find((artist) => artist.id === credit.artistId)?.title ??
           $t`Choose an artist`
         } from credits`}
         onclick={() => {

@@ -77,7 +77,7 @@
     <span {...style("icon-lucide--search text-xl")}></span>
     <input
       {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
-      disabled={app.libraryStatus !== "ready"}
+      disabled={app.library.status !== "ready"}
       placeholder={$t`Artists, albums, tracks, or playlists`}
       bind:value={query}
       onkeydown={(event) => {
@@ -87,9 +87,9 @@
       }}
     />
   </label>
-  {#if app.libraryStatus === "loading" || app.libraryStatus === "idle"}
+  {#if app.library.status === "loading" || app.library.status === "idle"}
     <LibraryLoading />
-  {:else if app.libraryStatus === "error"}
+  {:else if app.library.status === "error"}
     <div {...style("empty-state")}>
       <h2>
         {$t`Unable to load library`}

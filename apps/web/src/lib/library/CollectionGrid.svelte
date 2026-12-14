@@ -175,9 +175,9 @@
             type="button"
             aria-label={$t`Play ${item.title}`}
             onclick={() => {
-              const tracks = app.tracksFor(item.trackIds);
+              const tracks = app.library.tracksFor(item.trackIds);
               if (tracks[0]) {
-                app.play(tracks[0], tracks);
+                app.player.play(tracks[0], tracks);
               }
             }}
           >
