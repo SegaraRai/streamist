@@ -67,15 +67,26 @@ export function createApi(origin: URL, accessToken: () => Promise<string>): Api 
       if (url.origin !== origin.origin) {
         throw new Error("Unexpected API origin");
       }
-      const response = await fetch(url, {
-        method: init.method ?? (init.body === undefined ? "GET" : "POST"),
-        redirect: "error",
-        headers: {
-          authorization: `Bearer ${await accessToken()}`,
-          ...(init.body === undefined ? {} : { "content-type": "application/json" }),
-        },
-        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
-      });
+      let response: Response;
+      for (let attempt = 0; ; attempt += 1) {
+        response = await fetch(url, {
+          method: init.method ?? (init.body === undefined ? "GET" : "POST"),
+          redirect: "error",
+          headers: {
+            authorization: `Bearer ${await accessToken()}`,
+            ...(init.body === undefined ? {} : { "content-type": "application/json" }),
+          },
+          ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
+        });
+        // A rate-limited request waits as long as the server asks, up to a minute, and is tried
+        // again; a longer wait is the daily ceiling and fails.
+        const seconds = Number(response.headers.get("retry-after") ?? "");
+        if (response.status !== 429 || attempt >= 2 || !(seconds >= 0 && seconds <= 60)) {
+          break;
+        }
+        process.stderr.write(`Too many requests; waiting ${String(seconds)} s before retrying.\n`);
+        await sleep(Math.max(1, seconds) * 1_000);
+      }
       if (!response.ok) {
         throw new HttpError(response.status, path, await response.text());
       }

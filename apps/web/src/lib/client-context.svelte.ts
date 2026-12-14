@@ -30,6 +30,8 @@ export class ClientContext {
   readonly api: ApiTransport;
   /** The profile requests are made for. Native pages take it from the URL and never change it. */
   profile = $state<string | null>(null);
+  /** Requests waiting because the API rate-limited them, which the shell tells the user about. */
+  rateLimitedRequests = $state(0);
 
   constructor(scope: ClientScope) {
     this.scope = scope;
@@ -39,7 +41,13 @@ export class ClientContext {
         : browser
           ? localStorage.getItem(this.key(ACTIVE_PROFILE_KEY))
           : null;
-    this.api = createApiTransport(scope, () => this.profile);
+    this.api = createApiTransport(
+      scope,
+      () => this.profile,
+      (waiting) => {
+        this.rateLimitedRequests = Math.max(0, this.rateLimitedRequests + (waiting ? 1 : -1));
+      },
+    );
   }
 
   /** Whether the page chooses its profile (browser) rather than its URL naming it (native). */

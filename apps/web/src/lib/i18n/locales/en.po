@@ -137,7 +137,7 @@ msgstr "Actions for {title}"
 msgid "Add contributor"
 msgstr "Add contributor"
 
-#: src/lib/library/ImageManager.svelte:114
+#: src/lib/library/ImageManager.svelte:115
 msgid "Add image"
 msgstr "Add image"
 
@@ -249,7 +249,7 @@ msgstr "Artists"
 msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
-#: src/lib/library/ImageManager.svelte:183
+#: src/lib/library/ImageManager.svelte:191
 msgid "Artwork"
 msgstr "Artwork"
 
@@ -308,7 +308,7 @@ msgstr "Availability"
 msgid "Available versions ({0})"
 msgstr "Available versions ({0})"
 
-#: src/lib/library/ImageManager.svelte:96
+#: src/lib/library/ImageManager.svelte:97
 msgid "Back"
 msgstr "Back"
 
@@ -434,7 +434,7 @@ msgstr "Clear history"
 #: src/lib/library/TrackActions.svelte:559
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:69
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:590
+#: src/lib/shell/AppShell.svelte:603
 #: src/routes/(app)/upload/+page.svelte:722
 msgid "Close"
 msgstr "Close"
@@ -548,7 +548,7 @@ msgstr "Could not rename the tag"
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
-#: src/lib/library/ImageManager.svelte:58
+#: src/lib/library/ImageManager.svelte:59
 #: src/lib/library/TrackActions.svelte:192
 msgid "Could not save the file"
 msgstr "Could not save the file"
@@ -618,8 +618,8 @@ msgid "Default visibility"
 msgstr "Default visibility"
 
 #: src/lib/library/CollectionActions.svelte:324
-#: src/lib/library/ImageManager.svelte:225
-#: src/lib/library/ImageManager.svelte:251
+#: src/lib/library/ImageManager.svelte:233
+#: src/lib/library/ImageManager.svelte:259
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
 #: src/routes/(app)/playlists/[id]/+page.svelte:92
 #: src/routes/(app)/playlists/[id]/+page.svelte:146
@@ -652,7 +652,7 @@ msgstr "Delete artist?"
 msgid "Delete from library"
 msgstr "Delete from library"
 
-#: src/lib/library/ImageManager.svelte:249
+#: src/lib/library/ImageManager.svelte:257
 msgid "Delete image?"
 msgstr "Delete image?"
 
@@ -784,7 +784,7 @@ msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
 #: src/lib/library/CollectionActions.svelte:294
-#: src/lib/library/ImageManager.svelte:213
+#: src/lib/library/ImageManager.svelte:221
 #: src/lib/library/TrackActions.svelte:306
 msgid "Encoded"
 msgstr "Encoded"
@@ -839,7 +839,7 @@ msgstr "Getting everything ready…"
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
-#: src/lib/library/ImageManager.svelte:185
+#: src/lib/library/ImageManager.svelte:193
 msgid "Header background"
 msgstr "Header background"
 
@@ -866,16 +866,16 @@ msgstr "Hide older completed uploads"
 msgid "Home"
 msgstr "Home"
 
-#: src/lib/library/ImageManager.svelte:43
+#: src/lib/library/ImageManager.svelte:44
 msgid "Image added"
 msgstr "Image added"
 
-#: src/lib/library/ImageManager.svelte:45
+#: src/lib/library/ImageManager.svelte:46
 msgid "Image upload failed"
 msgstr "Image upload failed"
 
-#: src/lib/library/ImageManager.svelte:89
-#: src/lib/library/ImageManager.svelte:102
+#: src/lib/library/ImageManager.svelte:90
+#: src/lib/library/ImageManager.svelte:103
 msgid "Images"
 msgstr "Images"
 
@@ -1047,7 +1047,7 @@ msgstr "Manage your account"
 msgid "Managed profile"
 msgstr "Managed profile"
 
-#: src/lib/i18n.ts:121
+#: src/lib/i18n.ts:127
 msgid "Media processing failed."
 msgstr "Media processing failed."
 
@@ -1056,7 +1056,7 @@ msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/i18n.ts:74
-#: src/lib/i18n.ts:103
+#: src/lib/i18n.ts:106
 #: src/lib/library/library-state.svelte.ts:533
 #: src/routes/(app)/upload/+page.svelte:464
 msgid "Media processing is temporarily unavailable."
@@ -1122,7 +1122,7 @@ msgstr "Multi-device passkey"
 msgid "Mute"
 msgstr "Mute"
 
-#: src/lib/library/ImageManager.svelte:157
+#: src/lib/library/ImageManager.svelte:165
 msgid "Name"
 msgstr "Name"
 
@@ -1150,7 +1150,7 @@ msgstr "Next"
 msgid "No albums are affected."
 msgstr "No albums are affected."
 
-#: src/lib/playback/player-state.svelte.ts:797
+#: src/lib/playback/player-state.svelte.ts:815
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -1158,7 +1158,7 @@ msgstr "No device is playing."
 msgid "No files are available"
 msgstr "No files are available"
 
-#: src/lib/library/ImageManager.svelte:240
+#: src/lib/library/ImageManager.svelte:248
 msgid "No images yet"
 msgstr "No images yet"
 
@@ -1174,7 +1174,7 @@ msgstr "No items to manage"
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
-#: src/lib/library/ImageManager.svelte:182
+#: src/lib/library/ImageManager.svelte:190
 msgid "No role"
 msgstr "No role"
 
@@ -1272,7 +1272,7 @@ msgid "or choose files · audio, artwork, CUE, LOG, and notes"
 msgstr "or choose files · audio, artwork, CUE, LOG, and notes"
 
 #: src/lib/library/CollectionActions.svelte:284
-#: src/lib/library/ImageManager.svelte:203
+#: src/lib/library/ImageManager.svelte:211
 #: src/lib/library/TrackActions.svelte:295
 msgid "Original"
 msgstr "Original"
@@ -1475,7 +1475,7 @@ msgstr "Preferences stored only in this browser on this device."
 msgid "Preparing artwork…"
 msgstr "Preparing artwork…"
 
-#: src/lib/library/ImageManager.svelte:37
+#: src/lib/library/ImageManager.svelte:38
 msgid "Preparing image…"
 msgstr "Preparing image…"
 
@@ -1676,7 +1676,7 @@ msgid "Repeat one track"
 msgstr "Repeat one track"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:97
+#: src/lib/i18n.ts:100
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
@@ -1743,7 +1743,7 @@ msgid "Revoke"
 msgstr "Revoke"
 
 #: src/lib/library/CreditEditor.svelte:80
-#: src/lib/library/ImageManager.svelte:172
+#: src/lib/library/ImageManager.svelte:180
 msgid "Role"
 msgstr "Role"
 
@@ -1892,8 +1892,8 @@ msgstr "Skipped"
 msgid "Small collections for particular moments."
 msgstr "Small collections for particular moments."
 
-#: src/lib/i18n.ts:89
-#: src/lib/i18n.ts:118
+#: src/lib/i18n.ts:92
+#: src/lib/i18n.ts:124
 msgid "Some submitted information is invalid."
 msgstr "Some submitted information is invalid."
 
@@ -2013,12 +2013,12 @@ msgstr "The album and the following tracks will be removed from your library."
 msgid "The artist will be removed only when no albums or tracks reference it."
 msgstr "The artist will be removed only when no albums or tracks reference it."
 
-#: src/lib/i18n.ts:123
+#: src/lib/i18n.ts:129
 msgid "The change was rejected."
 msgstr "The change was rejected."
 
-#: src/lib/i18n.ts:86
-#: src/lib/i18n.ts:115
+#: src/lib/i18n.ts:89
+#: src/lib/i18n.ts:121
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
@@ -2033,7 +2033,7 @@ msgstr "The local file is no longer available. Remove this entry and select the 
 msgid "The operation failed"
 msgstr "The operation failed"
 
-#: src/lib/playback/player-state.svelte.ts:795
+#: src/lib/playback/player-state.svelte.ts:813
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -2042,8 +2042,8 @@ msgid "The registration link could not be checked"
 msgstr "The registration link could not be checked"
 
 #: src/lib/api.ts:334
-#: src/lib/i18n.ts:83
-#: src/lib/i18n.ts:112
+#: src/lib/i18n.ts:86
+#: src/lib/i18n.ts:118
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
@@ -2052,7 +2052,7 @@ msgstr "The requested item was not found."
 msgid "The requested page could not be loaded."
 msgstr "The requested page could not be loaded."
 
-#: src/lib/i18n.ts:95
+#: src/lib/i18n.ts:98
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
@@ -2101,14 +2101,24 @@ msgstr "This authorization request has already been completed."
 msgid "This device"
 msgstr "This device"
 
-#: src/lib/library/ImageManager.svelte:56
+#: src/lib/library/ImageManager.svelte:57
 #: src/lib/library/TrackActions.svelte:189
 msgid "This file is not available"
 msgstr "This file is not available"
 
-#: src/lib/library/ImageManager.svelte:250
+#: src/lib/i18n.ts:77
+#: src/lib/i18n.ts:109
+msgid "This goes past a limit that keeps Streamist running smoothly."
+msgstr "This goes past a limit that keeps Streamist running smoothly."
+
+#: src/lib/library/ImageManager.svelte:258
 msgid "This image and its generated variants will be deleted."
 msgstr "This image and its generated variants will be deleted."
+
+#. placeholder {0}: app.formatCount(imageLimit(owner.type))
+#: src/lib/library/ImageManager.svelte:119
+msgid "This item has as many images as it can hold ({0})."
+msgstr "This item has as many images as it can hold ({0})."
 
 #: src/lib/library/CollectionActions.svelte:412
 msgid "This operation moves the source collection's content into the target and removes the source."
@@ -2153,7 +2163,11 @@ msgstr "Title"
 msgid "To join this server, open the invitation link you received. You can also host your own server using <0>Streamist on GitHub</0>."
 msgstr "To join this server, open the invitation link you received. You can also host your own server using <0>Streamist on GitHub</0>."
 
-#: src/lib/i18n.ts:92
+#: src/lib/shell/AppShell.svelte:585
+msgid "Too many requests at once. Waiting a moment before trying again…"
+msgstr "Too many requests at once. Waiting a moment before trying again…"
+
+#: src/lib/i18n.ts:95
 msgid "Too many requests. Try again shortly."
 msgstr "Too many requests. Try again shortly."
 
@@ -2331,8 +2345,8 @@ msgstr "Why this track is shown"
 msgid "Year"
 msgstr "Year"
 
-#: src/lib/i18n.ts:80
-#: src/lib/i18n.ts:109
+#: src/lib/i18n.ts:83
+#: src/lib/i18n.ts:115
 msgid "You do not have permission to do that."
 msgstr "You do not have permission to do that."
 
@@ -2376,8 +2390,8 @@ msgstr "Your music. Still yours."
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "Your other devices list this one by this name, and can play on it or control it while it plays."
 
-#: src/lib/i18n.ts:77
-#: src/lib/i18n.ts:106
+#: src/lib/i18n.ts:80
+#: src/lib/i18n.ts:112
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:96
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."

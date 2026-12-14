@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { LIMITS } from "./limits.ts";
 import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
 
 /*
@@ -13,7 +14,7 @@ export const PlaybackQualitySchema = z.enum(["auto", "low", "high"]);
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
 const VolumeSchema = z.number().min(0).max(1);
-const QueueSchema = z.array(TrackIdSchema).max(10_000);
+const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
 
 /** What every device shares: the queue and where it is. Quality and volume stay per device. */
 export const PlaybackStateSchema = z.object({
@@ -61,32 +62,56 @@ export const PlaybackSessionSchema = z.object({
 });
 
 export const PlaybackCommandSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("play") }),
-  z.object({ type: z.literal("pause") }),
-  z.object({ type: z.literal("seek"), positionMs: z.int().nonnegative() }),
-  z.object({ type: z.literal("next") }),
-  z.object({ type: z.literal("previous") }),
+  z.object({
+    type: z.literal("play"),
+  }),
+  z.object({
+    type: z.literal("pause"),
+  }),
+  z.object({
+    type: z.literal("seek"),
+    positionMs: z.int().nonnegative(),
+  }),
+  z.object({
+    type: z.literal("next"),
+  }),
+  z.object({
+    type: z.literal("previous"),
+  }),
   z.object({
     type: z.literal("playTracks"),
     trackIds: QueueSchema.min(1),
     index: z.int().nonnegative(),
   }),
-  z.object({ type: z.literal("setRepeat"), repeat: RepeatModeSchema }),
-  z.object({ type: z.literal("setShuffle"), shuffled: z.boolean() }),
+  z.object({
+    type: z.literal("setRepeat"),
+    repeat: RepeatModeSchema,
+  }),
+  z.object({
+    type: z.literal("setShuffle"),
+    shuffled: z.boolean(),
+  }),
   z.object({
     type: z.literal("enqueue"),
     trackIds: QueueSchema.min(1),
     /** Right after the current track rather than at the end. */
     next: z.boolean(),
   }),
-  z.object({ type: z.literal("removeFromQueue"), index: z.int().nonnegative() }),
+  z.object({
+    type: z.literal("removeFromQueue"),
+    index: z.int().nonnegative(),
+  }),
   z.object({
     type: z.literal("moveInQueue"),
     from: z.int().nonnegative(),
     to: z.int().nonnegative(),
   }),
   /** Goes to the named device, which need not be the one playing. */
-  z.object({ type: z.literal("setVolume"), deviceId: DeviceIdSchema, volume: VolumeSchema }),
+  z.object({
+    type: z.literal("setVolume"),
+    deviceId: DeviceIdSchema,
+    volume: VolumeSchema,
+  }),
 ]);
 
 const CommandIdSchema = z.string().min(1).max(64);
@@ -110,7 +135,9 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
     volume: VolumeSchema.optional(),
   }),
   /** The connection came to the foreground; another device that picks its device plays here. */
-  z.object({ type: z.literal("focus") }),
+  z.object({
+    type: z.literal("focus"),
+  }),
   /**
    * The state of the playing connection; the hub drops it from any other unless it claims:
    * a connection that starts playing by itself, as when no device plays or in another tab of
@@ -146,8 +173,14 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
     devices: z.array(PlaybackDeviceSchema),
     session: PlaybackSessionSchema,
   }),
-  z.object({ type: z.literal("devices"), devices: z.array(PlaybackDeviceSchema) }),
-  z.object({ type: z.literal("session"), session: PlaybackSessionSchema }),
+  z.object({
+    type: z.literal("devices"),
+    devices: z.array(PlaybackDeviceSchema),
+  }),
+  z.object({
+    type: z.literal("session"),
+    session: PlaybackSessionSchema,
+  }),
   /** This connection plays now: load the state, then run the command if there is one. */
   z.object({
     type: z.literal("activate"),
@@ -155,9 +188,14 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
     command: PlaybackCommandSchema.nullable(),
   }),
   /** This connection no longer plays: stop the audio. */
-  z.object({ type: z.literal("deactivate") }),
+  z.object({
+    type: z.literal("deactivate"),
+  }),
   /** A command for this connection to run: it plays, or the command names its device. */
-  z.object({ type: z.literal("command"), command: PlaybackCommandSchema }),
+  z.object({
+    type: z.literal("command"),
+    command: PlaybackCommandSchema,
+  }),
   z.object({
     type: z.literal("result"),
     commandId: CommandIdSchema,

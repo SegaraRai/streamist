@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { imageFileAccept } from "@streamist/core";
+  import { imageFileAccept, imageLimit } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -28,6 +28,7 @@
   const images = $derived(
     app.library.status === "ready" ? app.library.collectionImages(owner) : initialImages,
   );
+  const full = $derived(images.length >= imageLimit(owner.type));
   let uploadInput = $state<HTMLInputElement>();
   let deleteDialog = $state<HTMLDialogElement>();
   let pendingDeleteId = $state<string | null>(null);
@@ -105,7 +106,7 @@
     <button
       {...style("button-primary")}
       type="button"
-      disabled={!app.mediaTransformAvailable}
+      disabled={!app.mediaTransformAvailable || full}
       onclick={() => {
         uploadInput?.click();
       }}
@@ -113,12 +114,17 @@
       <span {...style("icon-lucide--upload")}></span>
       {$t`Add image`}
     </button>
+    {#if full}
+      <p {...style("text-muted text-sm")}>
+        {$t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`}
+      </p>
+    {/if}
     <input
       bind:this={uploadInput}
       {...style("sr-only")}
       type="file"
       accept={imageFileAccept}
-      disabled={!app.mediaTransformAvailable}
+      disabled={!app.mediaTransformAvailable || full}
       onchange={(event) => {
         if (event.currentTarget.files?.[0]) {
           void upload(event.currentTarget.files[0]);
@@ -148,6 +154,8 @@
               .map((source) => `${resolveMediaUrl(source.src, "image")} ${source.width}w`)
               .join(", ")}
             sizes="128px"
+            loading="lazy"
+            decoding="async"
             width={image.preview.width}
             height={image.preview.height}
             alt=""

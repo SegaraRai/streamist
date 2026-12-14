@@ -4,9 +4,12 @@ import {
   CompleteUploadRequestSchema,
   CreateUploadRequestSchema,
   CueAudioBindingSchema,
+  LIMITS,
+  LIMIT_EXCEEDED,
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
   decodeCueSheet,
+  imageLimit,
   parseCueSheet,
   uploadMediaType,
   validateCueSheet,
@@ -20,8 +23,9 @@ import type { Env } from "../env.ts";
 import { ownerCaller } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
+import { limitSigning } from "../ops/rate-limit.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
-import { safeObjectKey, uuidV7 } from "../utils.ts";
+import { jsonError, safeObjectKey, uuidV7 } from "../utils.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
 export const uploads = new Hono<AppEnv>();
@@ -30,7 +34,6 @@ uploads.use("*", authenticate, requireScope("uploads"));
 
 const MULTIPART_THRESHOLD = 64 * 1024 * 1024;
 const PART_SIZE = 64 * 1024 * 1024;
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
 const STALE_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000;
 
 interface PendingUploadRow {
@@ -70,6 +73,54 @@ const ImageOwnerSchema = z.object({
   name: z.string(),
   role: z.enum(["artwork", "heroBackground"]).nullable(),
 });
+
+/** Refuses an upload that would take an account past one of the instance's ceilings. */
+async function refuseUploadPastLimits(
+  env: Env,
+  user: AppEnv["Variables"]["principal"]["user"],
+  request: { sourceId?: string | undefined; imageOwner?: { type: string; id: string } | undefined },
+): Promise<Response | null> {
+  const counts = await env.ACCOUNTS.prepare(
+    `SELECT
+       (SELECT COUNT(*) FROM uploads WHERE user_id = ?1 AND status = 'pending') AS pending,
+       (SELECT COUNT(*) FROM uploads
+         WHERE user_id = ?1 AND source_id = ?2 AND status <> 'aborted') AS in_source,
+       (SELECT COUNT(*) FROM uploads
+         WHERE user_id = ?1 AND status = 'pending' AND image_owner IS NOT NULL
+           AND json_extract(image_owner, '$.type') = ?3
+           AND json_extract(image_owner, '$.id') = ?4) AS pending_images`,
+  )
+    .bind(
+      user.id,
+      request.sourceId ?? "",
+      request.imageOwner?.type ?? "",
+      request.imageOwner?.id ?? "",
+    )
+    .first<{ pending: number; in_source: number; pending_images: number }>();
+  if ((counts?.pending ?? 0) >= LIMITS.pendingUploads) {
+    return jsonError(
+      `At most ${String(LIMITS.pendingUploads)} uploads can be in progress`,
+      409,
+      LIMIT_EXCEEDED,
+    );
+  }
+  if ((counts?.in_source ?? 0) >= LIMITS.filesPerImport) {
+    return jsonError(
+      `An import has at most ${String(LIMITS.filesPerImport)} files`,
+      413,
+      LIMIT_EXCEEDED,
+    );
+  }
+  const owner = request.imageOwner;
+  if (owner) {
+    const limit = imageLimit(owner.type as Parameters<typeof imageLimit>[0]);
+    const stored = await env.LIBRARIES.getByName(user.durableObjectName).imageCount(owner);
+    if (stored + (counts?.pending_images ?? 0) >= limit) {
+      return jsonError(`This item has at most ${String(limit)} images`, 409, LIMIT_EXCEEDED);
+    }
+  }
+  return null;
+}
 
 function parseStoredCueBinding(value: string | null) {
   if (value === null) {
@@ -207,7 +258,7 @@ uploads.get("/:sourceFileId", async (context) => {
   return context.json({ ok: true, data: await pendingUploadResponse(context.env, row) });
 });
 
-uploads.post("/", async (context) => {
+uploads.post("/", limitSigning, async (context) => {
   const unavailable = await requireMediaTransform(context.env);
   if (unavailable) {
     return unavailable;
@@ -216,12 +267,16 @@ uploads.post("/", async (context) => {
   if (!parsed.success) {
     return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
-  if (parsed.data.byteSize > MAX_UPLOAD_BYTES) {
+  if (parsed.data.byteSize > LIMITS.uploadBytes) {
     return context.json({ error: "files larger than 2 GiB are not supported" }, 413);
   }
   // Media is served from the app's origin, so its type comes from the known formats only.
   const mediaType = uploadMediaType(parsed.data.kind, parsed.data.filename, parsed.data.mediaType);
   const user = context.var.principal.user;
+  const refused = await refuseUploadPastLimits(context.env, user, parsed.data);
+  if (refused) {
+    return refused;
+  }
   const sourceId = parsed.data.sourceId ?? uuidV7();
   const sourceFileId = uuidV7();
   const key = `users/${user.id}/sources/${sourceId}/${sourceFileId}`;
@@ -322,7 +377,7 @@ uploads.post("/", async (context) => {
   });
 });
 
-uploads.post("/parts", async (context) => {
+uploads.post("/parts", limitSigning, async (context) => {
   const parsed = SignUploadPartsRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: z.treeifyError(parsed.error) }, 400);
@@ -619,6 +674,17 @@ uploads.post("/:sourceId/commit", async (context) => {
     actualIds.some((sourceFileId, index) => sourceFileId !== requestedIds[index])
   ) {
     return context.json({ error: "the committed file set does not match the source" }, 409);
+  }
+  // An import's own images belong to the album it creates or joins.
+  const albumImages = rows.results.filter(
+    (row) => row.kind === "image" && row.image_owner === null,
+  ).length;
+  if (albumImages > LIMITS.albumImages) {
+    return jsonError(
+      `An album has at most ${String(LIMITS.albumImages)} images`,
+      413,
+      LIMIT_EXCEEDED,
+    );
   }
   if (rows.results.some((row) => row.status !== "completed")) {
     return context.json({ error: "all source files must finish uploading before commit" }, 409);

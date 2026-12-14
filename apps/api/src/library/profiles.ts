@@ -1,4 +1,5 @@
 import {
+  LIMITS,
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
@@ -13,7 +14,7 @@ import { z } from "zod";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { publicLibraryEntities } from "./public-library.ts";
-import { fail, ok } from "./result.ts";
+import { fail, limitExceeded, ok } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { bumpLibraryRevision } from "./store.ts";
 import type { LibraryCaller, ProfileRow } from "./types.ts";
@@ -101,6 +102,12 @@ export function createProfile(lib: LibraryDurableObject, caller: LibraryCaller, 
   const parsed = LibraryProfileCreateRequestSchema.safeParse(body);
   if (!parsed.success) {
     return fail(400, "Invalid request", z.treeifyError(parsed.error));
+  }
+  const [{ count }] = [
+    ...lib.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM profiles"),
+  ] as [{ count: number }];
+  if (count >= LIMITS.profiles) {
+    return limitExceeded(`A library has at most ${String(LIMITS.profiles)} profiles`);
   }
   const now = Date.now();
   const id = crypto.randomUUID();

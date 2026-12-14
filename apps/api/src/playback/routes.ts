@@ -5,6 +5,7 @@ import { z } from "zod";
 import { libraryName } from "../auth/accounts.ts";
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import { failureResponse } from "../library/result.ts";
+import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError } from "../utils.ts";
 
 function playbackHub(context: Context<AppEnv>) {
@@ -26,7 +27,7 @@ export const playback = new Hono<AppEnv>();
  * header, and a browser would send its cookie with a handshake from any site. The hub checks and
  * consumes it; the user part only finds the hub.
  */
-playback.get("/connect", async (context) => {
+playback.get("/connect", limitByAddress("RATE_LIMIT_PUBLIC", "connect"), async (context) => {
   if (context.req.header("upgrade")?.toLowerCase() !== "websocket") {
     return jsonError("Expected a WebSocket upgrade", 426);
   }

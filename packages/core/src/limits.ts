@@ -1,0 +1,42 @@
+/**
+ * Technical ceilings that keep one instance healthy: sync payloads, Durable Object storage and
+ * the number of objects a page renders. They are not plans or quotas, and every account has the
+ * same values. Clients read them to refuse early with the same numbers the API enforces.
+ */
+export const LIMITS = {
+  /** One uploaded file. */
+  uploadBytes: 2 * 1024 * 1024 * 1024,
+  /** Files in one import (one upload source). */
+  filesPerImport: 2_000,
+  /** Uploads of one account that have started but not finished. */
+  pendingUploads: 1_000,
+  /** Images of one album; booklets scan many pages. */
+  albumImages: 200,
+  /** Images of one artist, track or playlist. */
+  otherImages: 100,
+  /** Entries of one playlist, and tracks of one play queue. */
+  playlistTracks: 10_000,
+  /** Devices one account's playback hub remembers; the least recently seen is forgotten. */
+  playbackDevices: 100,
+  /** Browser sessions, and OAuth grants, of one account; the oldest is signed out. */
+  signedInDevices: 200,
+  /** Registration links that have not been used or expired yet. */
+  openInvitations: 20,
+  /** Profiles of one library. */
+  profiles: 20,
+  /** Tags of one library. */
+  tags: 1_000,
+  /** One playback WebSocket message. */
+  playbackMessageBytes: 1_000_000,
+} as const;
+
+/** The images an owner may have. */
+export function imageLimit(ownerType: "album" | "artist" | "track" | "playlist"): number {
+  return ownerType === "album" ? LIMITS.albumImages : LIMITS.otherImages;
+}
+
+/** The `code` of an error refused by one of the limits. */
+export const LIMIT_EXCEEDED = "limit_exceeded";
+
+/** The `code` of an error refused by rate limiting; `Retry-After` says when to try again. */
+export const RATE_LIMITED = "rate_limited";

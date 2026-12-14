@@ -67,4 +67,40 @@ describe("scoped API transport", () => {
     expect(scopedHref(scope, "/albums?x=1")).toBe(`/a/${"c".repeat(64)}/p/owner/albums?x=1`);
     expect(scopedHref(scope, "https://example.org/")).toBe("https://example.org/");
   });
+
+  it("waits as long as a rate-limited request asks and tries it again", async () => {
+    vi.useFakeTimers();
+    const responses = [
+      new Response("{}", { status: 429, headers: { "retry-after": "2" } }),
+      new Response("{}", { status: 200 }),
+    ];
+    const fetch = vi.fn(async () => responses.shift()!);
+    vi.stubGlobal("fetch", fetch);
+    const waits: ({ seconds: number } | null)[] = [];
+    const transport = createApiTransport(
+      browserScope,
+      () => null,
+      (waiting) => waits.push(waiting),
+    );
+
+    const pending = transport.request("/library", { method: "POST", body: "{}" });
+    await vi.advanceTimersByTimeAsync(2_000);
+    const response = await pending;
+
+    expect(response.status).toBe(200);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(waits).toEqual([{ seconds: 2 }, null]);
+    vi.useRealTimers();
+  });
+
+  it("returns a refusal that asks to wait past a minute, such as the daily ceiling", async () => {
+    const fetch = vi.fn(
+      async () => new Response("{}", { status: 429, headers: { "retry-after": "3600" } }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const response = await createApiTransport(browserScope, () => null).request("/library");
+
+    expect(response.status).toBe(429);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });

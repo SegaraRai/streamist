@@ -8,6 +8,7 @@ import { failureResponse } from "../library/result.ts";
 import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
 import { structuredLog } from "./observability.ts";
+import { clientAddress, rateLimitedResponse, withinRateLimit } from "./rate-limit.ts";
 import { mediaTransformReadiness } from "./readiness.ts";
 
 const SETUP_LINK_MILLIS = 24 * 60 * 60 * 1_000;
@@ -22,7 +23,19 @@ function requireSecret(name: "BOOTSTRAP_TOKEN" | "MIGRATION_IMPORT_TOKEN") {
     if (!secret) {
       return jsonError("Not found", 404);
     }
+    // Only failed attempts count. Past the limit, the address is refused even with the right
+    // secret for a minute, so guessing cannot continue between refusals.
+    const address = clientAddress(context.req.raw);
+    const blocked = `rate-limit:internal:${address}`;
+    if (await context.env.LIBRARY_CACHE.get(blocked)) {
+      return rateLimitedResponse();
+    }
     if (!(await secretsMatch(context.req.header("authorization") ?? "", `Bearer ${secret}`))) {
+      if (!(await withinRateLimit(context.env, "RATE_LIMIT_INTERNAL", `internal:${address}`))) {
+        await context.env.LIBRARY_CACHE.put(blocked, "1", { expirationTtl: 60 });
+        console.warn(structuredLog("warn", "internal.rate_limited", { errorCode: name }));
+        return rateLimitedResponse();
+      }
       return jsonError("Unauthorized", 401);
     }
     await next();

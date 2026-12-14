@@ -1,4 +1,5 @@
 import { EntitySchema, tagNameKey, type Entity } from "./entities.ts";
+import { LIMITS, LIMIT_EXCEEDED, imageLimit } from "./limits.ts";
 import type { LibraryCommand } from "./management.ts";
 import { reorder } from "./ordering.ts";
 import { createUuidV7, type TagId, type TrackId, type UserId } from "./primitives.ts";
@@ -437,6 +438,9 @@ export function planLibraryCommand(
     }
     case "playlist.tracks.add": {
       const playlist = get("playlist", command.playlistId);
+      if (playlist.entries.length + command.trackIds.length > LIMITS.playlistTracks) {
+        throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
+      }
       put({ ...playlist, entries: [...playlist.entries, ...newEntries(command.trackIds)] });
       break;
     }
@@ -725,7 +729,48 @@ export function planLibraryCommand(
     }
   }
 
+  assertWithinLimits(sourceEntities, entities.values());
   return { writes: [...writes.values()] };
+}
+
+/**
+ * Refuses a change that grows a library past one of its ceilings. A count that was already past
+ * the ceiling, as a library from before it may be, can still shrink or stay.
+ */
+function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): void {
+  const counts = (entities: Iterable<Entity>) => {
+    let tags = 0;
+    const images = new Map<string, number>();
+    const entries = new Map<string, number>();
+    for (const entity of entities) {
+      if (entity.entityType === "tag") {
+        tags += 1;
+      } else if (entity.entityType === "image") {
+        const owner = `${entity.owner.type}:${entity.owner.id}`;
+        images.set(owner, (images.get(owner) ?? 0) + 1);
+      } else if (entity.entityType === "playlist") {
+        entries.set(entity.id, entity.entries.length);
+      }
+    }
+    return { tags, images, entries };
+  };
+  const previous = counts(before);
+  const next = counts(after);
+  const grewPast = (count: number, was: number, limit: number) => count > limit && count > was;
+  if (grewPast(next.tags, previous.tags, LIMITS.tags)) {
+    throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
+  }
+  for (const [owner, count] of next.images) {
+    const ownerType = owner.slice(0, owner.indexOf(":")) as Parameters<typeof imageLimit>[0];
+    if (grewPast(count, previous.images.get(owner) ?? 0, imageLimit(ownerType))) {
+      throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
+    }
+  }
+  for (const [playlist, count] of next.entries) {
+    if (grewPast(count, previous.entries.get(playlist) ?? 0, LIMITS.playlistTracks)) {
+      throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
+    }
+  }
 }
 
 // Derive the preview from the same writes as execution, without persistence or receipts.

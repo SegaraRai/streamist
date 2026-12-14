@@ -135,6 +135,7 @@ export class PlayerState {
   #applyingRemotePlayback = false;
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #volumeReportTimer: ReturnType<typeof setTimeout> | null = null;
+  readonly #remoteVolumes = new Map<DeviceId, { volume: number }>();
   #lastPositionReport = 0;
   #previousTarget: PlaybackHub["target"] = "local";
   #trackTexts = new Map<string, Promise<TrackText>>();
@@ -388,11 +389,32 @@ export class PlayerState {
       this.#setLocalVolume(volume);
       return;
     }
+    this.#sendRemoteVolume(deviceId, volume);
+  }
+
+  /**
+   * Sends a slider's values to another device at most ten times a second, ending with the last:
+   * the hub closes a connection that floods it.
+   */
+  #sendRemoteVolume(deviceId: DeviceId, volume: number) {
+    const pending = this.#remoteVolumes.get(deviceId);
+    if (pending) {
+      pending.volume = volume;
+      return;
+    }
     this.#remote({
       type: "setVolume",
       deviceId,
       volume,
     });
+    const next = { volume };
+    this.#remoteVolumes.set(deviceId, next);
+    setTimeout(() => {
+      this.#remoteVolumes.delete(deviceId);
+      if (next.volume !== volume) {
+        this.#sendRemoteVolume(deviceId, next.volume);
+      }
+    }, 100);
   }
 
   renameDevice(name: string) {
@@ -475,11 +497,7 @@ export class PlayerState {
     const remote = this.hub.remoteDevice;
     if (remote) {
       this.volume = value;
-      this.#remote({
-        type: "setVolume",
-        deviceId: remote.deviceId,
-        volume: value,
-      });
+      this.#sendRemoteVolume(remote.deviceId, value);
       return;
     }
     this.#setLocalVolume(value);

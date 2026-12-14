@@ -573,6 +573,19 @@
         </a>
       {/if}
     </header>
+    {#if client.rateLimitedRequests > 0}
+      <div
+        {...style(
+          "flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-muted bg-current/5 rounded-ui-sm border border-line",
+        )}
+        role="status"
+      >
+        <span {...style("icon-lucide--hourglass flex-none")} aria-hidden="true"></span>
+        <span>
+          {$t`Too many requests at once. Waiting a moment before trying again…`}
+        </span>
+      </div>
+    {/if}
     {#if app.error}
       <div
         {...style(

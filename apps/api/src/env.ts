@@ -51,4 +51,11 @@ export interface Env {
   R2_BUCKET_NAME?: string;
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;
+  /** Rate limiting namespaces; absent in local development and tests. */
+  RATE_LIMIT_AUTH?: RateLimit;
+  RATE_LIMIT_PUBLIC?: RateLimit;
+  RATE_LIMIT_INTERNAL?: RateLimit;
+  RATE_LIMIT_API?: RateLimit;
+  RATE_LIMIT_AGENT?: RateLimit;
+  RATE_LIMIT_MEDIA?: RateLimit;
 }

@@ -1,4 +1,5 @@
 import {
+  LIMITS,
   EMPTY_SESSION,
   PlaybackClientMessageSchema,
   PlaybackDeviceInfoSchema,
@@ -18,10 +19,12 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.ts";
 import { randomToken } from "../utils.ts";
 
-/** A queue of 10,000 tracks fits; anything larger is not a playback message. */
-const MAX_MESSAGE_BYTES = 1_000_000;
+/** A player reports state a few times a second at most; far more is a broken client. */
+const MESSAGES_PER_SECOND = 20;
+
 /** How long a connection ticket stays valid: long enough to open a socket right away. */
 const TICKET_MILLIS = 30_000;
+
 /** Devices that have not connected for this long are forgotten. */
 const DEVICE_RETENTION_MILLIS = 180 * 24 * 60 * 60 * 1000;
 
@@ -42,6 +45,14 @@ export interface PlaybackOverview {
  * object sleeps between messages, so an idle connection costs nothing but the connection.
  */
 export class PlaybackDurableObject extends DurableObject<Env> {
+  /** Messages each connection sent in its current second; forgotten on hibernation. */
+  readonly #messageRates = new WeakMap<
+    WebSocket,
+    {
+      second: number;
+      count: number;
+    }
+  >();
   readonly #sql: SqlStorage;
   readonly #hub: PlaybackHub;
   /** Sockets whose close is being handled: they are no device any more. */
@@ -118,7 +129,12 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   }
 
   override webSocketMessage(socket: WebSocket, message: ArrayBuffer | string): void {
-    if (typeof message !== "string" || message.length > MAX_MESSAGE_BYTES) {
+    if (!this.#withinMessageRate(socket)) {
+      // A client sending this fast is broken; it reconnects with backoff.
+      socket.close(1008, "Too many messages");
+      return;
+    }
+    if (typeof message !== "string" || message.length > LIMITS.playbackMessageBytes) {
       socket.close(1009, "Message too large");
       return;
     }
@@ -139,6 +155,18 @@ export class PlaybackDurableObject extends DurableObject<Env> {
       return;
     }
     this.#hub.message(connection, parsed.data);
+  }
+
+  /** Counts a message in the connection's current second; pings are answered before this. */
+  #withinMessageRate(socket: WebSocket): boolean {
+    const second = Math.floor(Date.now() / 1_000);
+    const rate = this.#messageRates.get(socket);
+    if (!rate || rate.second !== second) {
+      this.#messageRates.set(socket, { second, count: 1 });
+      return true;
+    }
+    rate.count += 1;
+    return rate.count <= MESSAGES_PER_SECOND;
   }
 
   override webSocketClose(socket: WebSocket, code: number): void {
@@ -236,6 +264,12 @@ export class PlaybackDurableObject extends DurableObject<Env> {
           device.deviceId,
           JSON.stringify(device),
           now,
+        );
+        // The hub remembers a bounded number of devices: the least recently seen goes first.
+        sql.exec(
+          `DELETE FROM playback_devices WHERE device_id NOT IN (
+             SELECT device_id FROM playback_devices ORDER BY updated_at DESC LIMIT ?)`,
+          LIMITS.playbackDevices,
         );
         sql.exec(
           "DELETE FROM playback_devices WHERE updated_at < ?",

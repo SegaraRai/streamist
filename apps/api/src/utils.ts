@@ -46,8 +46,16 @@ export async function secretsMatch(left: string, right: string): Promise<boolean
   return difference === 0;
 }
 
-export function jsonError(message: string, status: number): Response {
-  return Response.json({ error: { message, status } }, { status });
+/** An API error. `code` names the refusals a client acts on, such as `limit_exceeded`. */
+export function jsonError(message: string, status: number, code?: string): Response {
+  return Response.json(
+    {
+      error: code === undefined ? { message, status } : { message, status, code },
+    },
+    {
+      status,
+    },
+  );
 }
 
 export function safeObjectKey(userId: string, key: string): boolean {

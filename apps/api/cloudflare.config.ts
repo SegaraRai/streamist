@@ -8,8 +8,14 @@ import {
 } from "cf/config";
 import type { WorkerConfig } from "cf/config";
 
-import { COMPATIBILITY_DATE, instance, resourceNames } from "../../deploy/instance.ts";
+import {
+  COMPATIBILITY_DATE,
+  instance,
+  rateLimitNamespaces,
+  resourceNames,
+} from "../../deploy/instance.ts";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+import { RATE_LIMITS } from "./src/ops/rate-limits.config.ts";
 
 /** Paths on the public hostname that reach this Worker; everything else goes to the web Worker. */
 const API_PATHS = [
@@ -30,6 +36,15 @@ const API_PATHS = [
 export function apiWorker() {
   const site = instance();
   const names = resourceNames(site.prefix);
+  const namespaces = rateLimitNamespaces(site.prefix);
+  const rateLimit = (name: keyof typeof namespaces) =>
+    bindings.rateLimit({
+      namespace: namespaces[name],
+      simple: {
+        limit: RATE_LIMITS[name],
+        period: 60,
+      },
+    });
   const deployed = site.hostname !== undefined;
   const origin = deployed ? `https://${site.hostname}` : "http://localhost:5173";
   const transcoderImage = process.env.STREAMIST_TRANSCODER_IMAGE?.trim();
@@ -142,6 +157,12 @@ export function apiWorker() {
         R2_ACCESS_KEY_ID: bindings.secret(),
         R2_SECRET_ACCESS_KEY: bindings.secret(),
         BOOTSTRAP_TOKEN: bindings.secret(),
+        RATE_LIMIT_AUTH: rateLimit("auth"),
+        RATE_LIMIT_PUBLIC: rateLimit("public"),
+        RATE_LIMIT_INTERNAL: rateLimit("internal"),
+        RATE_LIMIT_API: rateLimit("api"),
+        RATE_LIMIT_AGENT: rateLimit("agent"),
+        RATE_LIMIT_MEDIA: rateLimit("media"),
         ...migrationImport,
       },
     }),

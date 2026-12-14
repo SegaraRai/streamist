@@ -10,6 +10,7 @@ import {
   TagIdsSchema,
   TagNameSchema,
 } from "./entities.ts";
+import { LIMITS } from "./limits.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -27,12 +28,13 @@ import {
 } from "./primitives.ts";
 
 const nullableText = z.string().trim().max(512).nullable();
+
 export const PlaylistCreateCommandSchema = z.object({
   type: z.literal("playlist.create"),
   playlistId: PlaylistIdSchema,
   title: NonEmptyTextSchema,
   description: DescriptionSchema.optional(),
-  trackIds: z.array(TrackIdSchema).max(10_000).default([]),
+  trackIds: z.array(TrackIdSchema).max(LIMITS.playlistTracks).default([]),
 });
 
 export const PlaylistUpdateCommandSchema = z.object({

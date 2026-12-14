@@ -53,6 +53,11 @@ changes, not because an alternative became popular.
   `STREAMIST_DISTRIBUTION=true`, and deployment only where `STREAMIST_DEPLOY=true`. A repository
   variable is used instead of comparing `github.repository`, so a fork can opt in without editing
   files that would conflict when it syncs.
+- **Ceilings and rate limits protect the instance; they are not quotas.** Streamist has no plans,
+  so every limit is one fixed value for all accounts, chosen far above personal use and kept in
+  one place (`LIMITS`, `rate-limits.config.ts`). They bound what makes the instance slow or
+  expensive: snapshot size (images, playlists, tags), Durable Object storage, and request volume.
+  Do not make them per-user settings; raise a value instead if real use reaches it.
 - **Registration only through single-use links.** The setup link replaces typing the bootstrap
   token into a browser: that token also authorizes the deployment's internal endpoints and must
   stay with whoever deploys.

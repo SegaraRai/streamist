@@ -178,6 +178,38 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   // Maintenance.
 
+  /** Counts one request of the account on the UTC day, for the daily ceiling; returns the count. */
+  countRequest(day: string): number {
+    const key = `requests:${day}`;
+    const kv = this.ctx.storage.kv;
+    const count = (kv.get<number>(key) ?? 0) + 1;
+    kv.put(key, count);
+    if (count === 1) {
+      for (const [previous] of kv.list({ prefix: "requests:" })) {
+        if (previous !== key) {
+          kv.delete(previous);
+        }
+      }
+    }
+    return count;
+  }
+
+  /** Images an owner has, for the ceiling an image upload checks. */
+  imageCount(owner: { type: string; id: string }): number {
+    const [row] = [
+      ...this.sql.exec<{ count: number }>(
+        `SELECT COUNT(*) AS count
+           FROM images AS image
+           JOIN entities AS entity
+             ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
+          WHERE image.owner_type = ? AND image.owner_id = ? AND entity.deleted = 0`,
+        owner.type,
+        owner.id,
+      ),
+    ];
+    return row?.count ?? 0;
+  }
+
   usage() {
     return usage(this);
   }

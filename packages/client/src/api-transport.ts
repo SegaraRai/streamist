@@ -21,28 +21,75 @@ export interface ApiTransport {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
+/** A rate-limited request waits at most this long before it is tried again; longer, it fails. */
+const MAX_RETRY_WAIT_SECONDS = 60;
+const MAX_RETRIES = 2;
+
+/**
+ * How long a 429 response asks to wait, or null when the request should not be tried again: the
+ * wait is too long (the daily ceiling) or the body could not be sent twice.
+ */
+export function rateLimitWait(response: Response, init: RequestInit): number | null {
+  if (response.status !== 429 || init.body instanceof ReadableStream) {
+    return null;
+  }
+  const seconds = Number(response.headers.get("retry-after") ?? "");
+  if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_RETRY_WAIT_SECONDS) {
+    return null;
+  }
+  return Math.max(1, seconds);
+}
+
+function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, seconds * 1_000);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+}
+
 /**
  * Sends requests to the API of `scope`. Browsers authenticate with the session cookie and send the
  * selected profile as a header; in the native app the host behind the app's URI scheme attaches
- * the access token and the profile that the path names.
+ * the access token and the profile that the path names. A request the API rate-limits waits as
+ * long as it asks, telling `onRateLimited`, and is tried again.
  */
 export function createApiTransport(
   scope: ClientScope,
   selectedProfile: () => string | null,
+  onRateLimited?: (waiting: { seconds: number } | null) => void,
 ): ApiTransport {
   return {
     scope,
-    request(path, init = {}) {
+    async request(path, init = {}) {
       const headers = new Headers(init.headers);
       const profile = scope.profile === undefined ? selectedProfile() : null;
       if (profile) {
         headers.set("x-streamist-profile", profile);
       }
-      return fetch(`${scope.prefix}/api${path}`, {
-        ...init,
-        credentials: "include",
-        headers,
-      });
+      for (let attempt = 0; ; attempt += 1) {
+        const response = await fetch(`${scope.prefix}/api${path}`, {
+          ...init,
+          credentials: "include",
+          headers,
+        });
+        const seconds = attempt < MAX_RETRIES ? rateLimitWait(response, init) : null;
+        if (seconds === null) {
+          return response;
+        }
+        onRateLimited?.({ seconds });
+        try {
+          await wait(seconds, init.signal);
+        } finally {
+          onRateLimited?.(null);
+        }
+      }
     },
   };
 }

@@ -51,6 +51,22 @@ lists each scope the client asked for, and the account holder picks which to gra
 reads and playback start checked, edits and uploads unchecked. A test fails when an
 authenticated route declares no scope.
 
+Rate limits protect the instance from a runaway client or a leaked credential. Requests without
+an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted
+per address (an IPv6 address by its /48, since one subscriber can hold a whole /48); signed-in
+requests per credential, so each browser session, app, CLI and MCP grant
+counts apart, with media counted separately because players read it in many Range requests. MCP
+tool calls count once at `/mcp`, not again for the API requests they make. Each account also has
+a daily ceiling counted in its library, and the playback hub closes a connection that floods it.
+A refusal is `429` with `Retry-After` and the code `rate_limited`; the clients wait and retry.
+The limits live in `apps/api/src/ops/rate-limits.config.ts`.
+
+Count ceilings (`LIMITS` in `@streamist/core`) bound what one account can store where it would
+hurt the instance: files per import, images per owner, playlist length, tags, profiles,
+remembered devices, sessions and grants, and open invitations. They are the same for every
+account. Requests past one fail with the code `limit_exceeded`, and library commands are
+rejected with it; sessions, grants and devices instead forget the oldest.
+
 Media URLs are canonical on every platform. Browsers authorize them with the session cookie;
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.

@@ -7,6 +7,7 @@ export * from "./cue.ts";
 export * from "./entities.ts";
 export * from "./jobs.ts";
 export * from "./library-query.ts";
+export * from "./limits.ts";
 export * from "./management-plan.ts";
 export * from "./management.ts";
 export * from "./media-download.ts";

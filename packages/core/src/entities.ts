@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { PrimaryArtistCreditsSchema } from "./credits.ts";
+import { LIMITS } from "./limits.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -21,6 +22,10 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
+
+export const TAG_NAME_MAX_LENGTH = 64;
+
+export const MAX_TAGS_PER_ITEM = 64;
 
 const recordMetadata = {
   revision: RevisionSchema,
@@ -50,9 +55,6 @@ export const ArtistSchema = z.object({
   description: DescriptionSchema,
   ...ownedRecordMetadata,
 });
-
-export const TAG_NAME_MAX_LENGTH = 64;
-export const MAX_TAGS_PER_ITEM = 64;
 
 export const TagNameSchema = z.string().trim().min(1).max(TAG_NAME_MAX_LENGTH);
 
@@ -173,7 +175,7 @@ export const PlaylistSchema = z.object({
   description: DescriptionSchema,
   entries: z
     .array(PlaylistEntrySchema)
-    .max(10_000)
+    .max(LIMITS.playlistTracks)
     .refine(
       (entries) => new Set(entries.map(({ id }) => id)).size === entries.length,
       "Duplicate playlist entry",

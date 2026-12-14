@@ -66,6 +66,26 @@ const DROPPED_RESPONSE_HEADERS: &[&str] = &[
 #[cfg(target_os = "android")]
 const KEYRING_PENDING_USER: &str = "oauth-pending-authorization";
 
+/// A rate-limited media request is tried again at most this many times.
+const MAX_RATE_LIMIT_RETRIES: u32 = 2;
+
+/// How long a 429 response asks to wait, when it is a minute or less; a longer wait is the
+/// daily ceiling, which a retry cannot outlast.
+fn rate_limit_wait(response: &reqwest::Response) -> Option<Duration> {
+    if response.status() != StatusCode::TOO_MANY_REQUESTS {
+        return None;
+    }
+    let seconds = response
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    (seconds <= 60).then(|| Duration::from_secs(seconds.max(1)))
+}
+
 fn network_error(error: impl std::error::Error) -> AuthError {
     let mut message = error.to_string();
     let mut source = error.source();
@@ -415,22 +435,32 @@ impl AuthManager {
                 "native media URL is not a Streamist media URL".into(),
             ));
         }
-        let token = self.access_token().await?;
-        let mut request = self
-            .client
-            .get(url)
-            .bearer_auth(token)
-            .header("sec-streamist-native", "1")
-            .header("accept-encoding", "identity")
-            // A media response may legitimately stay open for the duration of a track.
-            .timeout(Duration::from_secs(24 * 60 * 60));
-        if let Some(profile_id) = profile {
-            request = request.header("x-streamist-profile", profile_id);
+        let mut attempt = 0;
+        loop {
+            let token = self.access_token().await?;
+            let mut request = self
+                .client
+                .get(url.clone())
+                .bearer_auth(token)
+                .header("sec-streamist-native", "1")
+                .header("accept-encoding", "identity")
+                // A media response may legitimately stay open for the duration of a track.
+                .timeout(Duration::from_secs(24 * 60 * 60));
+            if let Some(profile_id) = profile {
+                request = request.header("x-streamist-profile", profile_id);
+            }
+            if let Some(range) = range {
+                request = request.header("range", range);
+            }
+            let response = request.send().await.map_err(network_error)?;
+            match rate_limit_wait(&response) {
+                Some(wait) if attempt < MAX_RATE_LIMIT_RETRIES => {
+                    attempt += 1;
+                    tokio::time::sleep(wait).await;
+                }
+                _ => return Ok(response),
+            }
         }
-        if let Some(range) = range {
-            request = request.header("range", range);
-        }
-        request.send().await.map_err(network_error)
     }
 
     /// Forwards a same-origin `/api/*` request from the page or from server rendering to the
@@ -846,6 +876,29 @@ pub fn install_deep_link_handler(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn response(status: u16, retry_after: Option<&str>) -> reqwest::Response {
+        let mut builder = tauri::http::Response::builder().status(status);
+        if let Some(value) = retry_after {
+            builder = builder.header("retry-after", value);
+        }
+        reqwest::Response::from(builder.body(Vec::<u8>::new()).unwrap())
+    }
+
+    #[test]
+    fn waits_for_short_rate_limits_only() {
+        assert_eq!(
+            rate_limit_wait(&response(429, Some("30"))),
+            Some(Duration::from_secs(30))
+        );
+        assert_eq!(
+            rate_limit_wait(&response(429, Some("0"))),
+            Some(Duration::from_secs(1))
+        );
+        assert_eq!(rate_limit_wait(&response(429, Some("3600"))), None);
+        assert_eq!(rate_limit_wait(&response(429, None)), None);
+        assert_eq!(rate_limit_wait(&response(200, Some("30"))), None);
+    }
 
     fn manager() -> AuthManager {
         AuthManager {

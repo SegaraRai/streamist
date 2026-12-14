@@ -1,3 +1,4 @@
+import { LIMIT_EXCEEDED } from "@streamist/core";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 
 /** `z.treeifyError` output, typed so that it can cross RPC. */
@@ -14,6 +15,8 @@ export interface LibraryFailure {
   message: string;
   /** Validation issues, as `z.treeifyError` reports them. */
   details?: ValidationDetails;
+  /** Names a refusal a client acts on, such as `limit_exceeded`. */
+  code?: string;
 }
 
 /** What a library method returns: its data, or why it refused. RPC carries both as plain values. */
@@ -33,6 +36,16 @@ export function fail(
     : { ok: false, status, message, details };
 }
 
+/** A refusal by one of the library's ceilings (see `LIMITS`). */
+export function limitExceeded(message: string): LibraryFailure {
+  return {
+    ok: false,
+    status: 409,
+    message,
+    code: LIMIT_EXCEEDED,
+  };
+}
+
 /** The HTTP answer for a refusal, shaped as `jsonError` shapes every API error. */
 export function failureResponse(failure: LibraryFailure): Response {
   return Response.json(
@@ -41,6 +54,7 @@ export function failureResponse(failure: LibraryFailure): Response {
         message: failure.message,
         status: failure.status,
         ...(failure.details === undefined ? {} : { details: failure.details }),
+        ...(failure.code === undefined ? {} : { code: failure.code }),
       },
     },
     { status: failure.status },

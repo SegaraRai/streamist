@@ -52,6 +52,27 @@ export function instance(): Instance {
   };
 }
 
+/**
+ * IDs of the instance's rate limiting namespaces. An ID must be unique in the Cloudflare account
+ * and is a number, so it is derived from the prefix: instances with different prefixes count apart.
+ */
+export function rateLimitNamespaces(prefix: string) {
+  let hash = 0x811c9dc5;
+  for (const char of prefix) {
+    hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  }
+  const base = 1_000_000 + (hash % 100_000) * 10;
+  const id = (offset: number) => String(base + offset);
+  return {
+    auth: id(0),
+    public: id(1),
+    internal: id(2),
+    api: id(3),
+    agent: id(4),
+    media: id(5),
+  };
+}
+
 /** Physical names of the stateful resources, shared by the Worker config and the setup script. */
 export function resourceNames(prefix: string) {
   return {

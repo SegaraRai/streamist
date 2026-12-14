@@ -1,6 +1,8 @@
+import { LIMITS } from "@streamist/core";
 import { Hono } from "hono";
 
 import type { Env } from "../env.ts";
+import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope, SCOPES, type Scope } from "./scopes.ts";
@@ -269,6 +271,9 @@ async function createTokenPair(
     ),
   );
   await env.ACCOUNTS.batch(statements);
+  if (!input.previousRefreshHash) {
+    await revokeOldestGrants(env, input.userId);
+  }
   return {
     access_token: accessToken,
     refresh_token: refreshToken,
@@ -276,6 +281,23 @@ async function createTokenPair(
     scope: input.scope,
     expires_in: ACCESS_TOKEN_SECONDS,
   };
+}
+
+/** Keeps an account's live grants within the ceiling by signing out the least recently used. */
+async function revokeOldestGrants(env: Env, userId: string): Promise<void> {
+  const { results } = await env.ACCOUNTS.prepare(
+    `SELECT family_id, MAX(created_at) AS latest
+       FROM oauth_refresh_tokens
+      WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+      GROUP BY family_id
+      ORDER BY latest DESC
+      LIMIT -1 OFFSET ?`,
+  )
+    .bind(userId, Date.now(), LIMITS.signedInDevices)
+    .all<{ family_id: string }>();
+  for (const { family_id: familyId } of results) {
+    await revokeFamily(env, familyId);
+  }
 }
 
 async function revokeFamily(env: Env, familyId: string): Promise<void> {
@@ -292,7 +314,9 @@ async function revokeFamily(env: Env, familyId: string): Promise<void> {
 
 export const oauth = new Hono<{ Bindings: Env }>();
 
-oauth.get("/authorize", async (context) => {
+const limitOAuth = limitByAddress("RATE_LIMIT_PUBLIC", "oauth");
+
+oauth.get("/authorize", limitOAuth, async (context) => {
   const query = context.req.query();
   const client = clientById(query.client_id ?? null);
   const redirectUri = query.redirect_uri ?? "";
@@ -370,7 +394,7 @@ oauth.get("/authorize", async (context) => {
   );
 });
 
-oauth.get("/request/:token", async (context) => {
+oauth.get("/request/:token", limitOAuth, async (context) => {
   const user = await sessionUser(context.req.raw, context.env);
   if (!user) {
     return jsonError("Authentication required", 401);
@@ -406,7 +430,7 @@ oauth.get("/request/:token", async (context) => {
   });
 });
 
-oauth.post("/request/:token/decision", async (context) => {
+oauth.post("/request/:token/decision", limitOAuth, async (context) => {
   const user = await sessionUser(context.req.raw, context.env);
   if (!user) {
     return jsonError("Authentication required", 401);
@@ -487,7 +511,7 @@ oauth.post("/request/:token/decision", async (context) => {
   });
 });
 
-oauth.post("/token", async (context) => {
+oauth.post("/token", limitOAuth, async (context) => {
   let body: URLSearchParams;
   try {
     body = await formBody(context.req.raw);

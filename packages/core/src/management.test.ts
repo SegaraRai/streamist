@@ -6,6 +6,8 @@ import {
   LibraryCommandSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
+  LIMIT_EXCEEDED,
+  LIMITS,
   UserIdSchema,
   libraryCommandReadScope,
   planLibraryCommand,
@@ -736,5 +738,82 @@ describe("tags", () => {
         entity: expect.objectContaining({ id: target.id, tagIds: [vocal.id, bgm.id] }),
       }),
     );
+  });
+});
+
+describe("library ceilings", () => {
+  const tags = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      entity({
+        entityType: "tag",
+        id: id(String(100_000 + index)),
+        name: `Tag ${String(index)}`,
+        ...metadata,
+      }),
+    );
+
+  it("refuses a tag past the ceiling and keeps the tags of a library already past it", () => {
+    expect(() =>
+      planLibraryCommand(
+        tags(LIMITS.tags),
+        LibraryCommandSchema.parse({ type: "tag.create", tagId: id("72"), name: "One more" }),
+        userId,
+        timestamp,
+      ),
+    ).toThrow(new LibraryCommandPlanError(LIMIT_EXCEEDED));
+    const crowded = tags(LIMITS.tags + 1);
+    expect(() =>
+      planLibraryCommand(
+        crowded,
+        LibraryCommandSchema.parse({
+          type: "tag.update",
+          tagId: crowded[0]!.id,
+          patch: { name: "Renamed" },
+        }),
+        userId,
+        timestamp,
+      ),
+    ).not.toThrow();
+  });
+
+  it("refuses moving an image to an owner that has as many as it may", () => {
+    const full = Array.from({ length: LIMITS.otherImages }, (_, index) =>
+      libraryImage(id(String(200_000 + index)), { type: "playlist", id: playlist.id }, null),
+    );
+    const moved = libraryImage(id("300000"), { type: "album", id: album.id }, null);
+    expect(() =>
+      planLibraryCommand(
+        [playlist, album, moved, ...full],
+        LibraryCommandSchema.parse({
+          type: "image.move",
+          imageId: moved.id,
+          owner: { type: "playlist", id: playlist.id },
+        }),
+        userId,
+        timestamp,
+      ),
+    ).toThrow(new LibraryCommandPlanError(LIMIT_EXCEEDED));
+  });
+
+  it("refuses adding tracks past a playlist's ceiling", () => {
+    const long = entity({
+      ...playlist,
+      entries: Array.from({ length: LIMITS.playlistTracks }, (_, index) => ({
+        id: id(String(400_000 + index)),
+        trackId: track.id,
+      })),
+    }) as Extract<Entity, { entityType: "playlist" }>;
+    expect(() =>
+      planLibraryCommand(
+        [long, track],
+        LibraryCommandSchema.parse({
+          type: "playlist.tracks.add",
+          playlistId: long.id,
+          trackIds: [track.id],
+        }),
+        userId,
+        timestamp,
+      ),
+    ).toThrow(new LibraryCommandPlanError(LIMIT_EXCEEDED));
   });
 });

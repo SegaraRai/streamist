@@ -35,6 +35,9 @@ Neither `setup.ts` nor `cf deploy` deletes them; removing an instance is a manua
 approved operation. Durable Object classes are live exports: never mark one `deleted` or
 `renamed` without an approved migration plan, because Cloudflare deletes the data.
 
+Rate limiting namespaces have numeric IDs derived from `STREAMIST_PREFIX` (see
+`rateLimitNamespaces` in `deploy/instance.ts`); they hold only counters and need no cleanup.
+
 Containers must keep at least 3 GiB of memory per vCPU and at most 2 GB of disk per GiB of
 memory, or Cloudflare accepts the configuration but never schedules it.
 

@@ -55,6 +55,14 @@ import { tokenPrincipal, type AppEnv } from "./auth/principal.ts";
 import { SCOPES } from "./auth/scopes.ts";
 import { applicationOrigins } from "./auth/security.ts";
 import type { Env } from "./env.ts";
+import {
+  clientAddress,
+  limitDaily,
+  limitPrincipal,
+  markInternalRequest,
+  rateLimitedResponse,
+  withinRateLimit,
+} from "./ops/rate-limit.ts";
 import { sha256 as digest, jsonError, uuidV7 } from "./utils.ts";
 
 type Options = {
@@ -824,6 +832,23 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
     }
     // Agents authenticate with a token only: a browser cookie must never drive tools.
     const principal = await tokenPrincipal(context.req.raw, context.env);
+    if (!principal) {
+      // Without a token the endpoint only explains how to get one; it is counted by address.
+      if (
+        !(await withinRateLimit(
+          context.env,
+          "RATE_LIMIT_PUBLIC",
+          `mcp:${clientAddress(context.req.raw)}`,
+        ))
+      ) {
+        return rateLimitedResponse();
+      }
+    } else {
+      const limited = limitDaily(context, principal) ?? (await limitPrincipal(context, principal));
+      if (limited) {
+        return limited;
+      }
+    }
     if (!principal?.scopes.has("library:read")) {
       return new Response(null, {
         status: 401,
@@ -843,7 +868,8 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
       origin,
       token: context.req.header("Authorization")!.slice(7),
       scopes: principal.scopes,
-      transport: (url, init) => dispatch(new Request(url, init), context.env),
+      // The tool's own API requests were counted here, as one MCP request.
+      transport: (url, init) => dispatch(markInternalRequest(new Request(url, init)), context.env),
     });
   });
 

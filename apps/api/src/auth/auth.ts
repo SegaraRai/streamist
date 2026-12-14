@@ -8,9 +8,11 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
+import { LIMITS, LIMIT_EXCEEDED } from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { ulid } from "ulid";
 
+import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
 import { authenticate, readCookie, requireScope, sessionUser, type AppEnv } from "./principal.ts";
@@ -91,6 +93,19 @@ auth.post("/invitations", async (context) => {
   if (username !== null && username.length > MAX_USERNAME_LENGTH) {
     return jsonError("Invalid username", 400);
   }
+  const open = await context.env.ACCOUNTS.prepare(
+    `SELECT COUNT(*) AS count FROM account_invitations
+      WHERE owner = 0 AND expires_at > ?1 AND (?2 IS NULL OR username IS NOT ?2 COLLATE NOCASE)`,
+  )
+    .bind(Date.now(), username)
+    .first<{ count: number }>();
+  if ((open?.count ?? 0) >= LIMITS.openInvitations) {
+    return jsonError(
+      `At most ${String(LIMITS.openInvitations)} registration links can be open`,
+      409,
+      LIMIT_EXCEEDED,
+    );
+  }
   const token = randomToken();
   const expiresAt = Date.now() + INVITATION_MILLIS;
   const result = await context.env.ACCOUNTS.prepare(
@@ -109,7 +124,10 @@ auth.post("/invitations", async (context) => {
 });
 
 /** Tells the registration page what a link allows, without consuming it. */
-auth.post("/register/invitation", async (context) => {
+// Sign-in and registration need no account yet, so they are counted by address.
+const limitAuth = limitByAddress("RATE_LIMIT_AUTH", "auth");
+
+auth.post("/register/invitation", limitAuth, async (context) => {
   const { code } = await context.req.json<{ code?: unknown }>();
   if (typeof code !== "string" || !code.trim()) {
     return jsonError("Invalid registration code", 400);
@@ -123,7 +141,7 @@ auth.post("/register/invitation", async (context) => {
   return context.json({ username: invitation.username, owner: invitation.owner === 1 });
 });
 
-auth.post("/register/options", async (context) => {
+auth.post("/register/options", limitAuth, async (context) => {
   const body = await context.req.json<{
     username?: string;
     displayName?: string;
@@ -184,7 +202,7 @@ auth.post("/register/options", async (context) => {
   return context.json({ challengeId: id, options });
 });
 
-auth.post("/register/verify", async (context) => {
+auth.post("/register/verify", limitAuth, async (context) => {
   const body = await context.req.json<{
     challengeId?: string;
     response?: RegistrationResponseJSON;
@@ -266,7 +284,7 @@ auth.post("/register/verify", async (context) => {
   return createSession(context, userId);
 });
 
-auth.post("/login/options", async (context) => {
+auth.post("/login/options", limitAuth, async (context) => {
   const body = await context.req.json<{ username?: string; mode?: PasskeyAuthenticationMode }>();
   const username = body.username?.trim();
   if (!username) {
@@ -312,7 +330,7 @@ auth.post("/login/options", async (context) => {
   return context.json({ challengeId: id, options });
 });
 
-auth.post("/login/verify", async (context) => {
+auth.post("/login/verify", limitAuth, async (context) => {
   const body = await context.req.json<{
     challengeId?: string;
     response?: AuthenticationResponseJSON;
@@ -516,6 +534,13 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
       now,
       context.req.header("user-agent") ?? null,
     )
+    .run();
+  // An account keeps a bounded number of sessions: the oldest is signed out.
+  await context.env.ACCOUNTS.prepare(
+    `DELETE FROM sessions WHERE user_id = ?1 AND id NOT IN (
+       SELECT id FROM sessions WHERE user_id = ?1 ORDER BY created_at DESC LIMIT ?2)`,
+  )
+    .bind(userId, LIMITS.signedInDevices)
     .run();
   context.header("Set-Cookie", sessionCookie(token, context.env.STAGE !== "local"));
   return context.json({ ok: true });

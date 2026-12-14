@@ -2,6 +2,7 @@ import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
+import { limitDaily, limitPrincipal } from "../ops/rate-limit.ts";
 import { jsonError, sha256 } from "../utils.ts";
 import { ALL_SCOPES, grantedScopes, type Scope } from "./scopes.ts";
 
@@ -13,6 +14,8 @@ export interface Principal {
   scopes: ReadonlySet<Scope>;
   /** The OAuth client of a bearer token; null for a browser session. */
   clientId: string | null;
+  /** Names the credential, for rate limiting: a browser session, or an app's grant. */
+  credential: string;
 }
 
 export type AppEnv = {
@@ -93,7 +96,8 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
     return null;
   }
   const row = await env.ACCOUNTS.prepare(
-    `SELECT ${userColumns}, oauth_access_tokens.scope, oauth_access_tokens.client_id
+    `SELECT ${userColumns}, oauth_access_tokens.scope, oauth_access_tokens.client_id,
+            oauth_access_tokens.family_id
        FROM oauth_access_tokens
        JOIN users ON users.id = oauth_access_tokens.user_id
       WHERE oauth_access_tokens.token_hash = ?
@@ -101,11 +105,16 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
         AND oauth_access_tokens.revoked_at IS NULL`,
   )
     .bind(await sha256(match[1]), Date.now())
-    .first<UserRow & { scope: string; client_id: string }>();
+    .first<UserRow & { scope: string; client_id: string; family_id: string }>();
   if (!row) {
     return null;
   }
-  return { user: userFromRow(row), scopes: grantedScopes(row.scope), clientId: row.client_id };
+  return {
+    user: userFromRow(row),
+    scopes: grantedScopes(row.scope),
+    clientId: row.client_id,
+    credential: `grant:${row.family_id}`,
+  };
 }
 
 /**
@@ -117,13 +126,20 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
     return tokenPrincipal(request, env);
   }
   const user = await sessionUser(request, env);
-  return user ? { user, scopes: ALL_SCOPES, clientId: null } : null;
+  const session = user && (await currentSessionHash(request));
+  return user && session
+    ? { user, scopes: ALL_SCOPES, clientId: null, credential: `session:${session}` }
+    : null;
 }
 
 export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
   const principal = await requestPrincipal(context.req.raw, context.env);
   if (!principal) {
     return jsonError("Authentication required", 401);
+  }
+  const limited = limitDaily(context, principal) ?? (await limitPrincipal(context, principal));
+  if (limited) {
+    return limited;
   }
   context.set("principal", principal);
   await next();
