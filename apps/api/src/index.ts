@@ -550,11 +550,11 @@ for (const [method, path, target] of [
   });
 }
 
-app.get("/api/library/tracks/:trackId/analysis", async (context) => {
+app.get("/api/library/tracks/:trackId/:part{analysis|details}", async (context) => {
   const user = context.get("user");
   const library = context.env.LIBRARIES.getByName(user.durableObjectName);
   const url = new URL(
-    `/tracks/${encodeURIComponent(context.req.param("trackId"))}/analysis`,
+    `/tracks/${encodeURIComponent(context.req.param("trackId"))}/${context.req.param("part")}`,
     "https://library.internal",
   );
   url.searchParams.set("userId", user.id);

@@ -68,8 +68,6 @@ export interface Track {
   releaseDate?: ReleaseDate | null;
   genre?: string | null;
   bpm?: number | null;
-  comment?: string | null;
-  lyrics?: string | null;
   sensitive?: boolean;
   isrc?: string | null;
   songwriter?: string | null;

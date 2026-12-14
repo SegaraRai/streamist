@@ -25,7 +25,7 @@ import {
   RevisionSchema,
   TrackIdSchema,
 } from "./primitives.ts";
-import { PublicLibraryEntitySchema } from "./public-library.ts";
+import { PublicLibraryEntitySchema, TrackDetailsSchema } from "./public-library.ts";
 import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "./sync.ts";
 
 export const PageInfoSchema = z.object({
@@ -48,6 +48,8 @@ export const LibrarySnapshotResponseSchema = apiResult(
     entities: z.array(PublicLibraryEntitySchema),
   }),
 );
+
+export const TrackDetailsResponseSchema = apiResult(TrackDetailsSchema);
 
 export const PullChangesRequestSchema = z.object({
   afterRevision: RevisionSchema,
@@ -202,6 +204,7 @@ export const AbortUploadResponseSchema = apiResult(z.object({ aborted: z.literal
 export const ApiSchemas = {
   getSession: { response: GetSessionResponseSchema },
   snapshot: { response: LibrarySnapshotResponseSchema },
+  trackDetails: { response: TrackDetailsResponseSchema },
   pullChanges: {
     request: PullChangesRequestSchema,
     response: PullChangesResponseSchema,

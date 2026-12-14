@@ -1,4 +1,9 @@
-import { PublicLibraryEntitySchema, type Entity, type PublicLibraryEntity } from "@streamist/core";
+import {
+  PublicLibraryEntitySchema,
+  TrackDetailsSchema,
+  type Entity,
+  type PublicLibraryEntity,
+} from "@streamist/core";
 
 import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
@@ -126,7 +131,14 @@ export function publicLibraryEntities(
       ];
     }
     if (entity.entityType === "track") {
-      const { userId: _userId, sourceFileId, ...value } = entity;
+      const {
+        userId: _userId,
+        sourceFileId,
+        comment: _comment,
+        lyrics: _lyrics,
+        sourceTags: _sourceTags,
+        ...value
+      } = entity;
       const source = sourceFiles.get(sourceFileId);
       return [
         PublicLibraryEntitySchema.parse({
@@ -260,4 +272,15 @@ export async function servePublicMedia(
     return jsonError("Not found", 404);
   }
   return serveMediaObject(lib, request, row.object_key, row.media_type, resource !== "source");
+}
+
+/** Serves the text of a track that the snapshot leaves out. */
+export function serveTrackDetails(lib: LibraryDurableObject, trackId: string): Response {
+  const track = publicLibrarySnapshot(lib).stored.find(
+    (entity) => entity.entityType === "track" && entity.id === trackId,
+  );
+  if (track?.entityType !== "track") {
+    return jsonError("Track not found", 404);
+  }
+  return Response.json({ ok: true, data: TrackDetailsSchema.parse(track) });
 }

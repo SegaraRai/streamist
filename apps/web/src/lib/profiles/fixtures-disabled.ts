@@ -9,6 +9,8 @@ const unavailable = (): never => {
 };
 
 export const fixtureJobDetails: Record<string, PublicJobDetail> = {};
+export const fixtureTrackText: Record<string, { comment: string | null; lyrics: string | null }> =
+  {};
 export const fixtureUploadIntents = [];
 export const isFixtureProfileId = (value: string | null): value is FixtureProfileId =>
   value === "standard" || value === "empty" || value === "large";

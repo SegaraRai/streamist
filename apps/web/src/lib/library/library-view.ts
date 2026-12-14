@@ -73,8 +73,6 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       releaseDate: track.releaseDate,
       genre: track.genre,
       bpm: track.bpm,
-      comment: track.comment,
-      lyrics: track.lyrics,
       sensitive: track.sensitive,
       isrc: track.isrc,
       songwriter: track.songwriter,

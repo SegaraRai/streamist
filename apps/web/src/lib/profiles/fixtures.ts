@@ -111,8 +111,6 @@ const baseFixtureLibrary: LibrarySnapshot = {
       primaryArtistId: "r1",
       album: "Soft Circuits",
       albumId: "a1",
-      lyrics:
-        "Light through the wires\nA signal starts to bloom\nWe follow every echo\nUntil the room turns blue",
       credits: [{ artistId: "r1", artistName: "Nacre", role: "primary" }],
       tags: [fixtureTags.vocal],
       albumTags: [fixtureTags.bgm],
@@ -743,6 +741,14 @@ export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEnt
 }
 
 const fixtureJob = (candidate: unknown): PublicJobDetail => PublicJobDetailSchema.parse(candidate);
+
+export const fixtureTrackText: Record<string, { comment: string | null; lyrics: string | null }> = {
+  t1: {
+    comment: null,
+    lyrics:
+      "Light through the wires\nA signal starts to bloom\nWe follow every echo\nUntil the room turns blue",
+  },
+};
 
 export const fixtureJobDetails: Record<string, PublicJobDetail> = {
   "019fb700-0000-7000-8000-000000000001": fixtureJob({

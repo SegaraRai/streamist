@@ -14,6 +14,7 @@ import {
   ListJobsResponseSchema,
   PullChangesResponseSchema,
   SystemReadinessResponseSchema,
+  TrackDetailsResponseSchema,
   type ArtistMergePreview,
   type MediaLink,
   type PublicLibraryEntity,
@@ -303,6 +304,25 @@ export async function retryJob(client: ClientContext, jobId: string): Promise<vo
     return;
   }
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, { method: "POST" });
+}
+
+/** The long text of a track that the library snapshot leaves out. */
+export interface TrackText {
+  comment: string | null;
+  lyrics: string | null;
+}
+
+export async function getTrackText(client: ClientContext, trackId: string): Promise<TrackText> {
+  if (fixturesEnabled) {
+    const { fixtureTrackText } = await import("#fixtures");
+    return fixtureTrackText[trackId] ?? { comment: null, lyrics: null };
+  }
+  const { comment, lyrics } = unwrap(
+    TrackDetailsResponseSchema.parse(
+      await requestJson(client, `/library/tracks/${encodeURIComponent(trackId)}/details`),
+    ),
+  );
+  return { comment, lyrics };
 }
 
 export async function getJob(client: ClientContext, jobId: string) {

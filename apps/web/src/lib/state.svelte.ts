@@ -30,10 +30,12 @@ import {
   getJobs,
   getSession,
   getSystemReadiness,
+  getTrackText,
   loadSnapshot,
   pullChanges,
   queueLibraryCommand,
   uuidV7,
+  type TrackText,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, LocalizedError, type UiMessage } from "#lib/i18n.ts";
@@ -112,6 +114,8 @@ export class AppState {
   private playbackSync: PlaybackSync | null = null;
   private applyingRemotePlayback = false;
   private readinessTimer: ReturnType<typeof setInterval> | null = null;
+  private trackTexts = new Map<string, Promise<TrackText>>();
+  private currentText = $state<(TrackText & { trackId: string }) | null>(null);
 
   constructor(readonly client: ClientContext) {
     this.activeProfileId = client.profile;
@@ -1133,6 +1137,7 @@ export class AppState {
     }
     this.queue = this.tracksFor(saved.queueIds);
     this.current = this.library.tracks.find((track) => track.id === saved.currentId) ?? null;
+    this.showCurrentText();
     this.position = saved.position;
     this.volume = saved.volume;
     if (this.audio) {
@@ -1167,8 +1172,40 @@ export class AppState {
     await this.playNext();
   }
 
+  /**
+   * Reads a track's comment and lyrics, once per track version: the library snapshot leaves them
+   * out.
+   */
+  trackText(track: Track): Promise<TrackText> {
+    const key = `${track.id}@${track.updatedAt ?? ""}`;
+    let text = this.trackTexts.get(key);
+    if (!text) {
+      text = getTrackText(this.client, track.id);
+      text.catch(() => this.trackTexts.delete(key));
+      this.trackTexts.set(key, text);
+    }
+    return text;
+  }
+
+  private showCurrentText() {
+    const track = this.current;
+    if (!track || this.currentText?.trackId === track.id) {
+      return;
+    }
+    this.trackText(track).then(
+      (text) => {
+        if (this.current?.id === track.id) {
+          this.currentText = { trackId: track.id, ...text };
+        }
+      },
+      // Lyrics are optional: offline or failed reads leave the panel without them.
+      () => {},
+    );
+  }
+
   private async startTrack(track: Track) {
     this.current = track;
+    this.showCurrentText();
     this.position = 0;
     const media = this.playbackMedia(track);
     if (this.audio && media) {
@@ -1316,7 +1353,7 @@ export class AppState {
       durationSeconds: current?.duration ?? 0,
       playing: this.playing,
       volume: this.volume,
-      lyrics: current?.lyrics ?? null,
+      lyrics: (this.currentText?.trackId === current?.id && this.currentText?.lyrics) || null,
       credits: current?.credits ?? [],
       offline: Boolean(
         this.user && current && offlineTrackUrl(this.client, this.user.id, current.id),

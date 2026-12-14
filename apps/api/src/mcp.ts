@@ -38,6 +38,7 @@ import {
   TagCreateCommandSchema,
   TagIdSchema,
   TagUpdateCommandSchema,
+  TrackDetailsResponseSchema,
   TrackIdSchema,
   TrackUpdateCommandSchema,
   UserIdSchema,
@@ -218,6 +219,22 @@ export function createServer({ origin, token, edit = false, transport = fetch }:
         tracks: trackIds.map((id) => tracks.get(id) ?? { id, missing: true }),
       });
     },
+  );
+
+  server.registerTool(
+    "get_track_details",
+    {
+      description:
+        "Read a track's comment, lyrics and original file tags, which get_tracks leaves out.",
+      annotations: read,
+      inputSchema: { trackId: TrackIdSchema },
+    },
+    async ({ trackId }) =>
+      output(
+        data(
+          TrackDetailsResponseSchema.parse(await request(`/api/library/tracks/${trackId}/details`)),
+        ),
+      ),
   );
 
   server.registerTool(

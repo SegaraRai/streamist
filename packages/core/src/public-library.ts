@@ -108,9 +108,26 @@ export const PublicImageSchema = z.object({
   downloadPath: publicMediaLocator.nullable().default(null),
 });
 
+/**
+ * Long track text that the snapshot leaves out; clients read it per track when they show or edit
+ * it.
+ */
+export const TrackDetailsSchema = TrackSchema.pick({
+  id: true,
+  comment: true,
+  lyrics: true,
+  sourceTags: true,
+  revision: true,
+});
+
+export type TrackDetails = z.infer<typeof TrackDetailsSchema>;
+
 export const PublicTrackSchema = TrackSchema.omit({
   userId: true,
   sourceFileId: true,
+  comment: true,
+  lyrics: true,
+  sourceTags: true,
 }).extend({
   sourceFile: PublicSourceFileSchema.nullable(),
   variants: z.array(PublicAudioVariantSchema),

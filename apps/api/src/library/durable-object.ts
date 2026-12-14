@@ -33,7 +33,7 @@ import {
   projectedLibrary,
   requestedProfile,
 } from "./profiles.ts";
-import { servePublicMedia } from "./public-library.ts";
+import { servePublicMedia, serveTrackDetails } from "./public-library.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pullChanges, pushMutations } from "./sync.ts";
@@ -123,9 +123,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
     if (request.method === "POST" && url.pathname === "/commands") {
       return executeLibraryCommand(this, request, url);
     }
-    const analysis = /^\/tracks\/([^/]+)\/analysis$/u.exec(url.pathname);
-    if (request.method === "GET" && analysis?.[1]) {
-      const trackId = decodeURIComponent(analysis[1]);
+    const trackPart = /^\/tracks\/([^/]+)\/(analysis|details)$/u.exec(url.pathname);
+    if (request.method === "GET" && trackPart?.[1]) {
+      const trackId = decodeURIComponent(trackPart[1]);
+      const details = trackPart[2] === "details";
       const profile = requestedProfile(
         this,
         request,
@@ -137,9 +138,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
           (entity) => entity.entityType === "track" && entity.id === trackId,
         )
       ) {
-        return jsonError("Track analysis not found", 404);
+        return jsonError(details ? "Track not found" : "Track analysis not found", 404);
       }
-      return serveTrackAnalysis(this, trackId);
+      return details ? serveTrackDetails(this, trackId) : serveTrackAnalysis(this, trackId);
     }
     if (request.method === "GET" && url.pathname === "/usage") {
       return usage(this);

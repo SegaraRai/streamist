@@ -80,6 +80,8 @@
   let bpm = $state("");
   let comment = $state("");
   let lyrics = $state("");
+  // The snapshot has no comment or lyrics; saving leaves them alone until they are read.
+  let textLoaded = $state(false);
   let sensitive = $state(false);
   let tagNames = $state<string[]>([]);
   const recentPlaylists = $derived(app.recentPlaylists());
@@ -100,8 +102,23 @@
     releasePrecision = track.releaseDate?.precision ?? "day";
     genre = track.genre ?? "";
     bpm = track.bpm === null ? "" : String(track.bpm);
-    comment = track.comment ?? "";
-    lyrics = track.lyrics ?? "";
+    comment = "";
+    lyrics = "";
+    textLoaded = false;
+    error = null;
+    const editing = track;
+    app.trackText(editing).then(
+      (text) => {
+        if (track.id === editing.id) {
+          comment = text.comment ?? "";
+          lyrics = text.lyrics ?? "";
+          textLoaded = true;
+        }
+      },
+      (cause: unknown) => {
+        error = errorMessage(cause, msg`Could not load the comment and lyrics`);
+      },
+    );
     sensitive = track.sensitive ?? false;
     tagNames = (track.tags ?? []).map((tag) => tag.name);
     detail?.showModal();
@@ -127,8 +144,7 @@
           : null,
         genre: genre.trim() || null,
         bpm: bpm ? Number(bpm) : null,
-        comment: comment || null,
-        lyrics: lyrics || null,
+        ...(textLoaded ? { comment: comment || null, lyrics: lyrics || null } : {}),
         sensitive,
         tagIds: await app.resolveTagIds(tagNames),
       });
@@ -441,13 +457,21 @@
     />
     <label {...style("form-field")}>
       {$t`Comment`}
-      <textarea {...style("form-control")} maxlength="20000" rows="3" bind:value={comment}
-      ></textarea>
+      <textarea
+        {...style("form-control")}
+        maxlength="20000"
+        rows="3"
+        disabled={!textLoaded}
+        bind:value={comment}></textarea>
     </label>
     <label {...style("form-field")}>
       {$t`Lyrics`}
-      <textarea {...style("form-control")} maxlength="200000" rows="5" bind:value={lyrics}
-      ></textarea>
+      <textarea
+        {...style("form-control")}
+        maxlength="200000"
+        rows="5"
+        disabled={!textLoaded}
+        bind:value={lyrics}></textarea>
     </label>
     <label {...style("flex w-fit items-center gap-2.5 text-ink")}>
       <input type="checkbox" bind:checked={sensitive} />
