@@ -56,12 +56,13 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
   if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
     return fixtureBootstrap(event);
   }
-  // Remote functions see the URL of the page that called them, so this names the page's scope.
-  const scope = scopeFromPath(event.url.pathname);
+  // Remote queries may not read `event.url`; the server hook records the page instead.
+  const pageUrl = event.locals.pageUrl ?? event.url;
+  const scope = scopeFromPath(pageUrl.pathname);
   if (!scope) {
     return null;
   }
-  const request = new Request(new URL(`${scope.prefix}/api/bootstrap`, event.url), {
+  const request = new Request(new URL(`${scope.prefix}/api/bootstrap`, pageUrl), {
     headers: event.request.headers,
   });
   const response = await proxyApiRequest(request, new URL(request.url));
@@ -90,6 +91,27 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
         fixtureProfile: null,
       }
     : null;
+}
+
+/**
+ * The page a request belongs to. A remote query request names only its endpoint, so its page is
+ * the same-origin referrer, which names the native account and profile in its path. The Web serves
+ * one account per origin, so there the referrer never changes the answer.
+ */
+export function pageUrlOf(event: RequestEvent): URL {
+  if (!event.isRemoteRequest) {
+    return event.url;
+  }
+  const referrer = event.request.headers.get("referer");
+  if (!referrer) {
+    return event.url;
+  }
+  try {
+    const url = new URL(referrer);
+    return url.origin === event.url.origin ? url : event.url;
+  } catch {
+    return event.url;
+  }
 }
 
 /**

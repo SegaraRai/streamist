@@ -2,7 +2,7 @@ import { error, redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";
 
-import { bootstrapFor } from "#lib/server/bootstrap.ts";
+import { bootstrapFor, pageUrlOf } from "#lib/server/bootstrap.ts";
 import { scopeFromPath } from "#platform/scope";
 import { isRouteAvailable, platformResponse, proxyApiRequest } from "#platform/server";
 
@@ -59,6 +59,7 @@ export function isApiPath(pathname: string): boolean {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+  event.locals.pageUrl = pageUrlOf(event);
   const early = await platformResponse(event);
   if (early) {
     return early;

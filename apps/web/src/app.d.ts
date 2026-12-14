@@ -9,6 +9,8 @@ declare global {
     interface Locals {
       /** Resolved lazily by `bootstrapFor`, at most once per request. */
       bootstrap?: Promise<Bootstrap | null>;
+      /** The page the request renders or serves; set by the server hook (see `pageUrlOf`). */
+      pageUrl?: URL;
     }
   }
 }
