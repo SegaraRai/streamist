@@ -6,6 +6,10 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+bytemuck = "1.25.2"
+serde = { version = "1.0.230", features = ["derive"] }
+sha2 = "0.11.3"
+streamist-media-sys = { path = "../media-sys" }
 fast_image_resize = "6.2.0"
 image = { version = "0.25.10", default-features = false, features = [
   "bmp",
@@ -19,15 +23,15 @@ image = { version = "0.25.10", default-features = false, features = [
   "tiff",
   "webp",
 ] }
-bytemuck = "1.25.2"
+jxl-oxide = { version = "0.12.6", default-features = false, features = ["lcms2"] }
 # Static, so binaries do not depend on the build machine having Little CMS installed.
 lcms2 = { version = "6.3.0", features = ["static"] }
-jxl-oxide = { version = "0.12.6", default-features = false, features = ["image", "lcms2"] }
-streamist-tta = { path = "../tta" }
-streamist-tak = { path = "../tak" }
-streamist-media-sys = { path = "../media-sys" }
+# CMYK JPEG pixels, which the `image` crate only hands out converted to RGB.
+zune-core = "0.5.4"
+zune-jpeg = "0.5.15"
 ape-decoder = "0.3.2"
-symphonia-metadata = "0.6.1"
+streamist-tak = { path = "../tak" }
+streamist-tta = { path = "../tta" }
 symphonia = { version = "0.6.1", default-features = false, features = [
   "opt-simd",
   "all-meta",
@@ -44,5 +48,9 @@ symphonia = { version = "0.6.1", default-features = false, features = [
   "ogg",
   "wav",
 ] }
-serde = { version = "1.0.230", features = ["derive"] }
-sha2 = "0.11.3"
+symphonia-metadata = "0.6.1"
+
+[dev-dependencies]
+jpeg-encoder = "0.7.1"
+lcms2-sys = "4.2.0"
+zune-jpegxl = "0.5.3"

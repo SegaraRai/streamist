@@ -157,10 +157,30 @@ pub mod heif {
     pub const heif_colorspace_RGB: c_int = 1;
     pub const heif_chroma_interleaved_RGB: c_int = 10;
     pub const heif_chroma_interleaved_RGBA: c_int = 11;
+    pub const heif_chroma_interleaved_RRGGBB_LE: c_int = 14;
+    pub const heif_chroma_interleaved_RRGGBBAA_LE: c_int = 15;
     pub const heif_channel_interleaved: c_int = 10;
     pub const heif_compression_AV1: c_int = 4;
     pub const heif_color_profile_type_prof: u32 = u32::from_be_bytes(*b"prof");
     pub const heif_color_profile_type_rICC: u32 = u32::from_be_bytes(*b"rICC");
+
+    /// ITU-T H.273 code points. The C enums are `int`s.
+    #[repr(C)]
+    pub struct heif_color_profile_nclx {
+        pub version: u8,
+        pub color_primaries: c_int,
+        pub transfer_characteristics: c_int,
+        pub matrix_coefficients: c_int,
+        pub full_range_flag: u8,
+        pub color_primary_red_x: f32,
+        pub color_primary_red_y: f32,
+        pub color_primary_green_x: f32,
+        pub color_primary_green_y: f32,
+        pub color_primary_blue_x: f32,
+        pub color_primary_blue_y: f32,
+        pub color_primary_white_x: f32,
+        pub color_primary_white_y: f32,
+    }
 
     #[repr(C)]
     pub struct heif_writer {
@@ -240,6 +260,20 @@ pub mod heif {
             out_stride: *mut c_int,
         ) -> *mut u8;
         pub fn heif_image_release(image: *const heif_image);
+        pub fn heif_image_get_bits_per_pixel_range(
+            image: *const heif_image,
+            channel: c_int,
+        ) -> c_int;
+        pub fn heif_image_handle_get_nclx_color_profile(
+            handle: *const heif_image_handle,
+            out_data: *mut *mut heif_color_profile_nclx,
+        ) -> heif_error;
+        pub fn heif_image_set_nclx_color_profile(
+            image: *mut heif_image,
+            color_profile: *const heif_color_profile_nclx,
+        ) -> heif_error;
+        pub fn heif_nclx_color_profile_alloc() -> *mut heif_color_profile_nclx;
+        pub fn heif_nclx_color_profile_free(nclx_profile: *mut heif_color_profile_nclx);
         pub fn heif_context_get_encoder_for_format(
             ctx: *mut heif_context,
             format: c_int,

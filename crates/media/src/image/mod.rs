@@ -4,6 +4,7 @@
 //! AV1), JPEG XL through jxl-oxide, and everything else through the `image` crate. AVIF output
 //! uses libvips' former `heifsave` settings; [`OutputFormat`] leaves room for JPEG XL output.
 
+mod color;
 mod decode;
 mod heif;
 mod palette;

@@ -8,7 +8,11 @@ use std::{
 use image::DynamicImage;
 use streamist_media_sys::heif as sys;
 
-use super::{MAX_DIMENSION, Raster, decode::check_size};
+use super::{
+    MAX_DIMENSION, Raster,
+    color::{Color, TRANSFER_HLG, TRANSFER_LINEAR, TRANSFER_PQ, tone_map},
+    decode::check_size,
+};
 
 /// libheif refuses to encode larger images, as libvips did.
 const MAX_ENCODE_DIMENSION: u32 = 16_384;
@@ -77,7 +81,7 @@ impl Drop for Image {
     }
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Option<Vec<u8>>), String> {
+pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Color), String> {
     init();
     let context = Context(unsafe { sys::heif_context_alloc() });
     unsafe { sys::heif_context_set_maximum_image_size_limit(context.0, MAX_DIMENSION as i32) };
@@ -106,7 +110,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Option<Vec<u8>>), St
     };
     check_size(width.max(0) as u32, height.max(0) as u32)?;
     let alpha = unsafe { sys::heif_image_handle_has_alpha_channel(handle.0) } != 0;
-    let profile = unsafe {
+    let icc = unsafe {
         let kind = sys::heif_image_handle_get_color_profile_type(handle.0);
         if kind == sys::heif_color_profile_type_prof || kind == sys::heif_color_profile_type_rICC {
             let size = sys::heif_image_handle_get_raw_color_profile_size(handle.0);
@@ -118,10 +122,13 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Option<Vec<u8>>), St
             None
         }
     };
-    let chroma = if alpha {
-        sys::heif_chroma_interleaved_RGBA
-    } else {
-        sys::heif_chroma_interleaved_RGB
+    // Decode more than 8 bits as they are: HDR needs them, and so does a wide gamut.
+    let wide = unsafe { sys::heif_image_handle_get_luma_bits_per_pixel(handle.0) } > 8;
+    let chroma = match (alpha, wide) {
+        (false, false) => sys::heif_chroma_interleaved_RGB,
+        (true, false) => sys::heif_chroma_interleaved_RGBA,
+        (false, true) => sys::heif_chroma_interleaved_RRGGBB_LE,
+        (true, true) => sys::heif_chroma_interleaved_RRGGBBAA_LE,
     };
     let mut decoded = std::ptr::null_mut();
     check(
@@ -137,6 +144,21 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Option<Vec<u8>>), St
         "HEIF decode failed",
     )?;
     let decoded = Image(decoded);
+    // The code points of the `colr` box; libheif does not keep them on the decoded RGB image.
+    // An ICC profile, when there is one, takes precedence as it does in libheif.
+    let cicp = unsafe {
+        let mut nclx = std::ptr::null_mut();
+        let error = sys::heif_image_handle_get_nclx_color_profile(handle.0, &mut nclx);
+        (error.code == 0 && !nclx.is_null()).then(|| {
+            let code = |value: std::ffi::c_int| u16::try_from(value).unwrap_or(2);
+            let cicp = (
+                code((*nclx).color_primaries),
+                code((*nclx).transfer_characteristics),
+            );
+            sys::heif_nclx_color_profile_free(nclx);
+            cicp
+        })
+    };
     let mut stride = 0;
     let plane = unsafe {
         sys::heif_image_get_plane_readonly(decoded.0, sys::heif_channel_interleaved, &mut stride)
@@ -145,25 +167,70 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Option<Vec<u8>>), St
         return Err("HEIF decode produced no pixels".into());
     }
     let channels = if alpha { 4 } else { 3 };
-    let (width, height) = (width as usize, height as usize);
-    let row = width * channels;
-    let mut pixels = Vec::with_capacity(row * height);
-    for y in 0..height {
+    let bytes_per_sample = if wide { 2 } else { 1 };
+    let (width, height) = (width as u32, height as u32);
+    let row = width as usize * channels * bytes_per_sample;
+    let mut bytes = Vec::with_capacity(row * height as usize);
+    for y in 0..height as usize {
         let line = unsafe { std::slice::from_raw_parts(plane.add(y * stride as usize), row) };
-        pixels.extend_from_slice(line);
+        bytes.extend_from_slice(line);
     }
+    if !wide {
+        let image = if alpha {
+            DynamicImage::ImageRgba8(
+                image::RgbaImage::from_raw(width, height, bytes).ok_or("bad HEIF pixels")?,
+            )
+        } else {
+            DynamicImage::ImageRgb8(
+                image::RgbImage::from_raw(width, height, bytes).ok_or("bad HEIF pixels")?,
+            )
+        };
+        let color = match (icc, cicp) {
+            (Some(icc), _) => Color::Icc(icc),
+            (None, Some((primaries, transfer))) => Color::Cicp {
+                primaries,
+                transfer,
+            },
+            (None, None) => Color::Unspecified,
+        };
+        return Ok((image, color));
+    }
+    let bits = unsafe {
+        sys::heif_image_get_bits_per_pixel_range(decoded.0, sys::heif_channel_interleaved)
+    }
+    .clamp(9, 16);
+    let max = f32::from(u16::MAX >> (16 - bits));
+    let mut samples: Vec<f32> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| f32::from(u16::from_le_bytes(*pair)) / max)
+        .collect();
+    let color = match (icc, cicp) {
+        (Some(icc), _) => Color::Icc(icc),
+        (None, Some((primaries, transfer @ (TRANSFER_PQ | TRANSFER_HLG)))) => {
+            tone_map(&mut samples, channels, transfer);
+            Color::Cicp {
+                primaries,
+                transfer: TRANSFER_LINEAR,
+            }
+        }
+        (None, Some((primaries, transfer))) => Color::Cicp {
+            primaries,
+            transfer,
+        },
+        (None, None) => Color::Unspecified,
+    };
     let image = if alpha {
-        DynamicImage::ImageRgba8(
-            image::RgbaImage::from_raw(width as u32, height as u32, pixels)
-                .ok_or("bad HEIF pixels")?,
+        DynamicImage::ImageRgba32F(
+            image::Rgba32FImage::from_raw(width, height, samples).ok_or("bad HEIF pixels")?,
         )
     } else {
-        DynamicImage::ImageRgb8(
-            image::RgbImage::from_raw(width as u32, height as u32, pixels)
-                .ok_or("bad HEIF pixels")?,
+        DynamicImage::ImageRgb32F(
+            image::Rgb32FImage::from_raw(width, height, samples).ok_or("bad HEIF pixels")?,
         )
     };
-    Ok((image, profile))
+    Ok((image, color))
 }
 
 unsafe extern "C" fn collect_output(
@@ -182,7 +249,38 @@ unsafe extern "C" fn collect_output(
 }
 
 pub(super) fn encode_avif(raster: &Raster, quality: u8) -> Result<Vec<u8>, String> {
-    if raster.width > MAX_ENCODE_DIMENSION || raster.height > MAX_ENCODE_DIMENSION {
+    let chroma = if raster.alpha {
+        sys::heif_chroma_interleaved_RGBA
+    } else {
+        sys::heif_chroma_interleaved_RGB
+    };
+    let row = raster.width as usize * raster.channels();
+    encode(
+        raster.width,
+        raster.height,
+        chroma,
+        8,
+        &raster.pixels,
+        row,
+        None,
+        quality,
+    )
+}
+
+/// Encodes interleaved RGB(A) rows of `row` bytes, tagged with H.273 colour primaries and
+/// transfer characteristics when given.
+#[allow(clippy::too_many_arguments)]
+fn encode(
+    width: u32,
+    height: u32,
+    chroma: std::ffi::c_int,
+    bit_depth: std::ffi::c_int,
+    pixels: &[u8],
+    row: usize,
+    cicp: Option<(u16, u16)>,
+    quality: u8,
+) -> Result<Vec<u8>, String> {
+    if width > MAX_ENCODE_DIMENSION || height > MAX_ENCODE_DIMENSION {
         return Err("image too large to encode".into());
     }
     init();
@@ -238,17 +336,12 @@ pub(super) fn encode_avif(raster: &Raster, quality: u8) -> Result<Vec<u8>, Strin
             "cannot set intrabc",
         )?;
     }
-    let chroma = if raster.alpha {
-        sys::heif_chroma_interleaved_RGBA
-    } else {
-        sys::heif_chroma_interleaved_RGB
-    };
     let mut image = std::ptr::null_mut();
     check(
         unsafe {
             sys::heif_image_create(
-                raster.width as i32,
-                raster.height as i32,
+                width as i32,
+                height as i32,
                 sys::heif_colorspace_RGB,
                 chroma,
                 &mut image,
@@ -262,9 +355,9 @@ pub(super) fn encode_avif(raster: &Raster, quality: u8) -> Result<Vec<u8>, Strin
             sys::heif_image_add_plane(
                 image.0,
                 sys::heif_channel_interleaved,
-                raster.width as i32,
-                raster.height as i32,
-                8,
+                width as i32,
+                height as i32,
+                bit_depth,
             )
         },
         "cannot add HEIF plane",
@@ -275,11 +368,23 @@ pub(super) fn encode_avif(raster: &Raster, quality: u8) -> Result<Vec<u8>, Strin
     if plane.is_null() {
         return Err("cannot write HEIF plane".into());
     }
-    let row = raster.width as usize * raster.channels();
-    for (y, line) in raster.pixels.chunks_exact(row).enumerate() {
+    for (y, line) in pixels.chunks_exact(row).enumerate() {
         unsafe {
             std::ptr::copy_nonoverlapping(line.as_ptr(), plane.add(y * stride as usize), row)
         };
+    }
+    if let Some((primaries, transfer)) = cicp {
+        unsafe {
+            let nclx = sys::heif_nclx_color_profile_alloc();
+            if nclx.is_null() {
+                return Err("cannot describe HEIF colors".into());
+            }
+            (*nclx).color_primaries = primaries.into();
+            (*nclx).transfer_characteristics = transfer.into();
+            let error = sys::heif_image_set_nclx_color_profile(image.0, nclx);
+            sys::heif_nclx_color_profile_free(nclx);
+            check(error, "cannot describe HEIF colors")?;
+        }
     }
     let options = unsafe { sys::heif_encoding_options_alloc() };
     let result = check(
@@ -306,4 +411,52 @@ pub(super) fn encode_avif(raster: &Raster, quality: u8) -> Result<Vec<u8>, Strin
         "cannot write AVIF",
     )?;
     Ok(output)
+}
+
+/// An AVIF of 10-bit RGB samples tagged with H.273 code points, for tests.
+#[cfg(test)]
+pub(super) fn encode_cicp_test_image(
+    width: u32,
+    height: u32,
+    samples: &[u16],
+    primaries: u16,
+    transfer: u16,
+) -> Vec<u8> {
+    let bytes: Vec<u8> = samples
+        .iter()
+        .flat_map(|sample| sample.to_le_bytes())
+        .collect();
+    encode(
+        width,
+        height,
+        sys::heif_chroma_interleaved_RRGGBB_LE,
+        10,
+        &bytes,
+        width as usize * 6,
+        Some((primaries, transfer)),
+        100,
+    )
+    .unwrap()
+}
+
+/// An AVIF of 8-bit RGB pixels tagged with H.273 code points, for tests.
+#[cfg(test)]
+pub(super) fn encode_cicp_test_image_8bit(
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+    primaries: u16,
+    transfer: u16,
+) -> Vec<u8> {
+    encode(
+        width,
+        height,
+        sys::heif_chroma_interleaved_RGB,
+        8,
+        pixels,
+        width as usize * 3,
+        Some((primaries, transfer)),
+        100,
+    )
+    .unwrap()
 }

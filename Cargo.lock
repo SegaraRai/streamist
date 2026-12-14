@@ -2631,6 +2631,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "jpeg-encoder"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0370574b86f7eca156b9f298392b5e69a23f8c86f3f865add60bbc2e79467a6"
+
+[[package]]
 name = "js-sys"
 version = "0.3.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2775,7 +2781,6 @@ checksum = "d36c662923f47586880211f3bc7c0d83fb3a9b410d278c7bde93450748abeef3"
 dependencies = [
  "brotli-decompressor 5.0.3",
  "bytemuck",
- "image",
  "jxl-bitstream",
  "jxl-color",
  "jxl-frame",
@@ -4933,8 +4938,10 @@ dependencies = [
  "bytemuck",
  "fast_image_resize",
  "image",
+ "jpeg-encoder",
  "jxl-oxide",
  "lcms2",
+ "lcms2-sys",
  "serde",
  "sha2 0.11.3",
  "streamist-media-sys",
@@ -4942,6 +4949,9 @@ dependencies = [
  "streamist-tta",
  "symphonia",
  "symphonia-metadata",
+ "zune-core",
+ "zune-jpeg",
+ "zune-jpegxl",
 ]
 
 [[package]]
@@ -7214,6 +7224,15 @@ name = "zune-jpeg"
 version = "0.5.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
+dependencies = [
+ "zune-core",
+]
+
+[[package]]
+name = "zune-jpegxl"
+version = "0.5.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51dc9fa4bd004eb3cabd2f76ac20deb4c5c48b526cdbd0719e62bd4e97e32449"
 dependencies = [
  "zune-core",
 ]
