@@ -102,6 +102,12 @@ describe("route scopes", () => {
 
     const session = request("library:read offline_access", "GET", "/api/session");
     expect((await session.response).status).toBe(403);
+
+    // An agent without account access still checks its edits against the library revision.
+    const revision = request("library:read offline_access", "GET", "/api/library/revision");
+    expect((await revision.response).status).toBe(200);
+    const unread = request("account:read offline_access", "GET", "/api/library/revision");
+    expect((await unread.response).status).toBe(403);
   });
 
   it("refuses an unknown or malformed bearer token instead of falling back to a cookie", async () => {

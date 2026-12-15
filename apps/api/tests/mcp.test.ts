@@ -29,8 +29,8 @@ async function connect(edit = false) {
       function ok(data: unknown) {
         return Response.json({ ok: true, data });
       }
-      if (url.includes("/api/library/sync?")) {
-        return ok({ mode: "delta", entities: [], deleted: [], revision: 5, changed: false });
+      if (url.endsWith("/api/library/revision")) {
+        return ok({ revision: 5 });
       }
       if (url.endsWith("/snapshot")) {
         return ok({

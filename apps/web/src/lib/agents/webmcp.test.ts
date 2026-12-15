@@ -23,7 +23,7 @@ async function register(options: { canManageLibrary?: boolean; allow?: boolean }
       async fetch(path, init) {
         const body: unknown = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
         requests.push({ path, body });
-        if (path.startsWith("/library/sync?")) {
+        if (path === "/library/revision") {
           return Response.json({ ok: true, data: { revision: 5 } });
         }
         return Response.json({

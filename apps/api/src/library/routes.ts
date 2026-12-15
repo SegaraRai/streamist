@@ -69,6 +69,16 @@ library.get("/sync", requireScope("library:read"), async (context) =>
   ),
 );
 
+// What an edit is checked against, without reading the library itself.
+library.get("/revision", requireScope("library:read"), async (context) =>
+  context.json({
+    ok: true,
+    data: {
+      revision: await callerLibrary(context).revision(),
+    },
+  }),
+);
+
 library.get("/jobs", requireScope("library:read"), async (context) =>
   resultResponse(
     await callerLibrary(context).jobs({
@@ -138,5 +148,10 @@ library.delete("/jobs/:jobId", requireScope("library:write"), async (context) =>
       ).bind(now, now, sourceFileId, context.var.principal.user.id),
     ),
   );
-  return context.json({ ok: true, data: { removed } });
+  return context.json({
+    ok: true,
+    data: {
+      removed,
+    },
+  });
 });

@@ -45,15 +45,10 @@ export type AgentToolHandlers = {
   [Name in AgentToolName]: (input: AgentToolInput<Name>) => Promise<AgentToolResult>;
 };
 
-const SyncRevisionSchema = z.union([
-  z.object({
-    ok: z.literal(true),
-    data: z.object({ revision: RevisionSchema }),
-  }),
-  z.object({
-    ok: z.literal(false),
-  }),
-]);
+const RevisionResponseSchema = z.object({
+  ok: z.literal(true),
+  data: z.object({ revision: RevisionSchema }),
+});
 
 const encoder = new TextEncoder();
 
@@ -149,9 +144,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
 
   async function apply(baseRevision: number, command: unknown, createdId?: string) {
     // An edit made against an older library is refused here, not merged by the server.
-    const { revision } = data(
-      SyncRevisionSchema.parse(await request("/library/sync?limit=1&after=" + baseRevision)),
-    );
+    const { revision } = RevisionResponseSchema.parse(await request("/library/revision")).data;
     if (revision !== baseRevision) {
       return result({ outcome: "conflict", revision }, true);
     }
