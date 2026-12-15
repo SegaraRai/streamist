@@ -270,9 +270,11 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+          # Cargo.lock would miss the cache in every release, because it holds the version.
           cache-dependency-path: |
             pnpm-lock.yaml
-            Cargo.lock
+            apps/native/src-tauri/Cargo.toml
+            crates/tauri-plugin-streamist-playback/android/build.gradle.kts
       - if: steps.verified.outputs.cache-hit != 'true'
         uses: android-actions/setup-android@v4.0.4
       - if: steps.verified.outputs.cache-hit != 'true'

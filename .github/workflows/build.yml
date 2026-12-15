@@ -240,9 +240,14 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: gradle
+          # Cargo.lock would miss the cache in every release, because it holds the version.
+          # This file separates the key from the debug build in test.yml, which lacks the
+          # dependencies of the release lint: they would be downloaded each time.
           cache-dependency-path: |
             pnpm-lock.yaml
-            Cargo.lock
+            apps/native/src-tauri/Cargo.toml
+            crates/tauri-plugin-streamist-playback/android/build.gradle.kts
+            .github/workflows/build.yml
       - uses: android-actions/setup-android@v4.0.4
       - name: Install the Android SDK and NDK
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;29.0.14206865"
