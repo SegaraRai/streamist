@@ -701,7 +701,7 @@ pub async fn native_auth_login(
     #[cfg(target_os = "android")]
     {
         accounts.begin(server)?.start_android(&app).await?;
-        return Ok(None);
+        Ok(None)
     }
 
     #[cfg(target_os = "windows")]

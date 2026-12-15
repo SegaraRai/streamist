@@ -51,7 +51,7 @@ pub struct PlaybackSnapshot {
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum PlaybackError {
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
     #[error("the playback engine is unavailable on this platform")]
     Unsupported,
     #[error("native playback failed: {0}")]
@@ -69,30 +69,40 @@ impl Serialize for PlaybackError {
 
 /// The player, and the scope of the media it has loaded. Playback keeps the account it was
 /// loaded for: a page of another account controls it, but never re-authenticates it.
-pub struct PlaybackManager(Mutex<PlatformPlayer>, Mutex<Option<Scope>>);
+pub struct PlaybackManager {
+    /// On Android the player lives in the Kotlin media service.
+    #[cfg(not(target_os = "android"))]
+    player: Mutex<PlatformPlayer>,
+    loaded: Mutex<Option<Scope>>,
+}
 
 impl PlaybackManager {
     pub fn new() -> Self {
-        Self(Mutex::new(PlatformPlayer::new()), Mutex::new(None))
+        Self {
+            #[cfg(not(target_os = "android"))]
+            player: Mutex::new(PlatformPlayer::new()),
+            loaded: Mutex::new(None),
+        }
     }
 
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     fn loaded(&self) -> Option<Scope> {
-        self.1.lock().ok()?.clone()
+        self.loaded.lock().ok()?.clone()
     }
 
     fn set_loaded(&self, scope: Option<Scope>) {
-        if let Ok(mut loaded) = self.1.lock() {
+        if let Ok(mut loaded) = self.loaded.lock() {
             *loaded = scope;
         }
     }
 
+    #[cfg(not(target_os = "android"))]
     fn with_player<T>(
         &self,
         operation: impl FnOnce(&mut PlatformPlayer) -> Result<T, PlaybackError>,
     ) -> Result<T, PlaybackError> {
         let mut player = self
-            .0
+            .player
             .lock()
             .map_err(|_| PlaybackError::Native("playback state lock was poisoned".into()))?;
         operation(&mut player)
@@ -380,10 +390,10 @@ struct VolumePayload {
     volume: f64,
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "android")))]
 struct PlatformPlayer;
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(not(any(target_os = "windows", target_os = "android")))]
 impl PlatformPlayer {
     fn new() -> Self {
         Self
