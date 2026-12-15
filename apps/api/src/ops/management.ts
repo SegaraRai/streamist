@@ -4,15 +4,15 @@ import {
   GrantSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
-  LibraryUsageSchema,
-  ObjectReconciliationReportSchema,
-  PasskeySummarySchema,
-  PasskeyRenameRequestSchema,
-  ProfileUpdateRequestSchema,
   LibraryProfileCreateRequestSchema,
-  ProfileIdSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
+  LibraryUsageSchema,
+  ObjectReconciliationReportSchema,
+  PasskeyRenameRequestSchema,
+  PasskeySummarySchema,
+  ProfileIdSchema,
+  ProfileUpdateRequestSchema,
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
@@ -64,7 +64,12 @@ management.post("/profiles/active", requireScope("library:read"), async (context
     "set-cookie",
     `streamist_profile=${encodeURIComponent(parsed.data)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
   );
-  return context.json({ ok: true, data: { activeProfileId: parsed.data } });
+  return context.json({
+    ok: true,
+    data: {
+      activeProfileId: parsed.data,
+    },
+  });
 });
 
 management.get("/profiles/:profileId/rules", requireScope("library:read"), async (context) => {
@@ -72,7 +77,11 @@ management.get("/profiles/:profileId/rules", requireScope("library:read"), async
   if (!parsed.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  return resultResponse(await callerLibrary(context).changeProfile(parsed.data, { type: "rules" }));
+  return resultResponse(
+    await callerLibrary(context).changeProfile(parsed.data, {
+      type: "rules",
+    }),
+  );
 });
 
 management.put("/profiles/:profileId/rules", requireScope("library:write"), async (context) => {
@@ -96,7 +105,10 @@ management.patch("/profiles/:profileId", requireScope("library:write"), async (c
     return context.json({ error: "Invalid profile" }, 400);
   }
   return resultResponse(
-    await callerLibrary(context).changeProfile(profileId.data, { type: "update", body: body.data }),
+    await callerLibrary(context).changeProfile(profileId.data, {
+      type: "update",
+      body: body.data,
+    }),
   );
 });
 
@@ -105,7 +117,9 @@ management.delete("/profiles/:profileId", requireScope("library:write"), async (
   if (!profileId.success) {
     return context.json({ error: "Invalid profile" }, 400);
   }
-  const result = await callerLibrary(context).changeProfile(profileId.data, { type: "delete" });
+  const result = await callerLibrary(context).changeProfile(profileId.data, {
+    type: "delete",
+  });
   return result.ok ? context.body(null, 204) : failureResponse(result);
 });
 
@@ -131,7 +145,10 @@ management.post("/library/commands", requireScope("library:write"), async (conte
   if (!result.ok) {
     return failureResponse(result);
   }
-  return context.json({ ok: true, data: LibraryCommandReceiptSchema.parse(result.data) });
+  return context.json({
+    ok: true,
+    data: LibraryCommandReceiptSchema.parse(result.data),
+  });
 });
 
 management.patch("/account/profile", requireScope("account:write"), async (context) => {
@@ -147,7 +164,13 @@ management.patch("/account/profile", requireScope("account:write"), async (conte
   )
     .bind(displayName, locale, Date.now(), user.id)
     .run();
-  return context.json({ ok: true, data: { displayName, locale } });
+  return context.json({
+    ok: true,
+    data: {
+      displayName,
+      locale,
+    },
+  });
 });
 
 management.get("/account/sessions", requireScope("account:read"), async (context) => {
@@ -176,7 +199,12 @@ management.get("/account/sessions", requireScope("account:read"), async (context
       current: row.token_hash === currentHash,
     }),
   );
-  return context.json({ ok: true, data: { sessions } });
+  return context.json({
+    ok: true,
+    data: {
+      sessions,
+    },
+  });
 });
 
 management.delete(
@@ -300,7 +328,10 @@ management.get("/account/passkeys", requireScope("account:read"), async (context
       transports: JSON.parse(row.transports),
     }),
   );
-  return context.json({ ok: true, data: { passkeys } });
+  return context.json({
+    ok: true,
+    data: { passkeys },
+  });
 });
 
 management.patch("/account/passkeys/:passkeyId", requireScope("account:write"), async (context) => {
@@ -317,7 +348,10 @@ management.patch("/account/passkeys/:passkeyId", requireScope("account:write"), 
   if (result.meta.changes !== 1) {
     return context.json({ error: "passkey not found" }, 404);
   }
-  return context.json({ ok: true, data: { id: context.req.param("passkeyId"), ...parsed.data } });
+  return context.json({
+    ok: true,
+    data: { id: context.req.param("passkeyId"), ...parsed.data },
+  });
 });
 
 management.delete(
@@ -341,20 +375,32 @@ management.delete(
 
 management.get("/library/usage", requireScope("library:read"), async (context) => {
   const { data } = await callerLibrary(context).usage();
-  return context.json({ ok: true, data: LibraryUsageSchema.parse(data) });
+  return context.json({
+    ok: true,
+    data: LibraryUsageSchema.parse(data),
+  });
 });
 
 management.get("/library/repair", requireScope("library:read"), async (context) => {
   const { data } = await callerLibrary(context).repair(false);
-  return context.json({ ok: true, data: RepairReportSchema.parse(data) });
+  return context.json({
+    ok: true,
+    data: RepairReportSchema.parse(data),
+  });
 });
 
 management.post("/library/repair", requireScope("library:write"), async (context) => {
   const { data } = await callerLibrary(context).repair(true);
-  return context.json({ ok: true, data: RepairReportSchema.parse(data) });
+  return context.json({
+    ok: true,
+    data: RepairReportSchema.parse(data),
+  });
 });
 
 management.post("/library/reconcile/deletions", requireScope("library:write"), async (context) => {
   const { data } = await callerLibrary(context).reconcileDeletions();
-  return context.json({ ok: true, data: ObjectReconciliationReportSchema.parse(data) });
+  return context.json({
+    ok: true,
+    data: ObjectReconciliationReportSchema.parse(data),
+  });
 });

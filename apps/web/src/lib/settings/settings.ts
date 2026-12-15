@@ -20,10 +20,10 @@ import { requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 
+export type AccountGrant = ReturnType<typeof GrantSummarySchema.parse>;
+export type AccountPasskey = ReturnType<typeof PasskeySummarySchema.parse>;
 export type AccountSession = ReturnType<typeof SessionSummarySchema.parse>;
 export type AccountUsage = ReturnType<typeof LibraryUsageSchema.parse>;
-export type AccountPasskey = ReturnType<typeof PasskeySummarySchema.parse>;
-export type AccountGrant = ReturnType<typeof GrantSummarySchema.parse>;
 export type LibraryProfile = ReturnType<typeof ProfileSchema.parse>;
 
 // The generic describes the endpoint-specific payload validated by each public caller.
@@ -43,7 +43,10 @@ function data<T>(response: unknown): T {
 
 export async function updateProfile(
   client: ClientContext,
-  input: { displayName: string; locale: string },
+  input: {
+    displayName: string;
+    locale: string;
+  },
 ): Promise<void> {
   await requestJson(client, "/manage/account/profile", {
     method: "PATCH",
@@ -83,7 +86,10 @@ export async function createLibraryProfile(
   const body = LibraryProfileCreateRequestSchema.parse(input);
   return ProfileSchema.parse(
     data(
-      await requestJson(client, "/manage/profiles", { method: "POST", body: JSON.stringify(body) }),
+      await requestJson(client, "/manage/profiles", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
     ),
   );
 }
@@ -91,7 +97,10 @@ export async function createLibraryProfile(
 export async function updateLibraryProfile(
   client: ClientContext,
   profileId: string,
-  input: { name?: string; defaultVisibility?: "visible" | "hidden" },
+  input: {
+    name?: string;
+    defaultVisibility?: "visible" | "hidden";
+  },
 ): Promise<LibraryProfile> {
   const body = LibraryProfileUpdateRequestSchema.parse(input);
   return ProfileSchema.parse(
@@ -216,6 +225,10 @@ export async function requestRepair(
   client: ClientContext,
 ): Promise<ReturnType<typeof RepairReportSchema.parse>> {
   return RepairReportSchema.parse(
-    data(await requestJson(client, "/manage/library/repair", { method: "POST" })),
+    data(
+      await requestJson(client, "/manage/library/repair", {
+        method: "POST",
+      }),
+    ),
   );
 }
