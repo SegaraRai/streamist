@@ -30,21 +30,22 @@ import {
   TagIdSchema,
   TrackIdSchema,
 } from "./primitives.ts";
+import type { Scope } from "./scopes.ts";
 import { imageMediaTypes } from "./upload-formats.ts";
 
-/**
- * What a caller must be allowed to do to be offered a tool: read the library, control playback,
- * edit the library, or edit it and upload files.
- */
-export type AgentToolAccess = "read" | "playback" | "edit" | "uploads";
-
 export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
-  access: AgentToolAccess;
+  /**
+   * Every scope that the API routes the tool calls require. A caller is offered the tool only
+   * when it holds them all, so any set of granted scopes leaves a working set of tools.
+   */
+  scopes: readonly Scope[];
+  /** Reads only; changes only by adding (or by steering playback); or may overwrite and remove. */
+  effect: "read" | "additive" | "destructive";
+  /** The person confirms it before it runs: an agent asks them, a page shows its own dialog. */
+  confirm?: true;
+  /** Needs the agent to send a file over HTTP itself, which an agent in a page cannot do. */
+  remoteOnly?: true;
   description: string;
-  /** Reads only; otherwise it changes the library or playback. */
-  readOnly: boolean;
-  /** For a change: whether it overwrites or removes data. Left out where not yet declared. */
-  destructive?: boolean;
   input: Shape;
 }
 
@@ -68,21 +69,26 @@ const artistPair = { sourceArtistId: ArtistIdSchema, targetArtistId: ArtistIdSch
  */
 export const AGENT_TOOLS = {
   list_jobs: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description: "Recent library jobs, newest first. Follow nextCursor for older imports.",
-    input: { cursor: z.string().optional(), limit: pageLimit },
+    input: {
+      cursor: z.string().optional(),
+      limit: pageLimit,
+    },
   }),
   get_job: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       "Get processing status, files and current track IDs for a job. Track revisions are not library revisions.",
-    input: { jobId: JobIdSchema },
+    input: {
+      jobId: JobIdSchema,
+    },
   }),
   search_library: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       'Search titles and names. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
     input: {
@@ -93,28 +99,28 @@ export const AGENT_TOOLS = {
     },
   }),
   list_tags: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       "List tags with how many albums and tracks carry each directly. Tracks also inherit their album's tags.",
     input: {},
   }),
   get_tracks: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description: "Read tracks in requested order. Use revision as baseRevision for edits.",
     input: { trackIds: z.array(TrackIdSchema).min(1).max(100) },
   }),
   get_track_details: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       "Read a track's comment, lyrics and original file tags, which get_tracks leaves out.",
     input: { trackId: TrackIdSchema },
   }),
   get_collection: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description: "Read an album or artist with its credits, aliases and matching track IDs.",
     input: {
       id: z.union([ArtistIdSchema, AlbumIdSchema]),
@@ -122,15 +128,15 @@ export const AGENT_TOOLS = {
     },
   }),
   list_images: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       "List images and their assigned roles for one album, artist or playlist. Use revision for set_image_role.",
     input: { owner: ImageOwnerSchema },
   }),
   get_media_links: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       "Create temporary download URLs (about 15 minutes) for tracks, images, or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. quality original is the uploaded file, encoded is the transcoded download. Keep URLs private.",
     input: {
@@ -140,52 +146,64 @@ export const AGENT_TOOLS = {
     },
   }),
   preview_artist_merge: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description:
       "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. Page through changes before confirming.",
-    input: { ...artistPair, offset: z.int().nonnegative().optional(), limit: pageLimit },
+    input: {
+      ...artistPair,
+      offset: z.int().nonnegative().optional(),
+      limit: pageLimit,
+    },
   }),
   get_playlist: tool({
-    access: "read",
-    readOnly: true,
+    scopes: ["library:read"],
+    effect: "read",
     description: "Read a playlist with its ordered track IDs.",
     input: { playlistId: PlaylistIdSchema },
   }),
   get_playback: tool({
-    access: "playback",
-    readOnly: true,
+    scopes: ["playback"],
+    effect: "read",
     description:
       "List the account's connected devices, which one plays, and its queue, track and position.",
     input: {},
   }),
   control_playback: tool({
-    access: "playback",
-    readOnly: false,
-    destructive: false,
+    scopes: ["playback"],
+    effect: "additive",
     description:
       "Control the device that plays: play, pause, seek, skip, play tracks, change the queue, repeat or shuffle. setVolume goes to the device it names. When no device plays, play starts on deviceId, or else on the device that played last.",
-    input: { command: PlaybackCommandSchema, deviceId: DeviceIdSchema.optional() },
+    input: {
+      command: PlaybackCommandSchema,
+      deviceId: DeviceIdSchema.optional(),
+    },
   }),
   transfer_playback: tool({
-    access: "playback",
-    readOnly: false,
-    destructive: false,
+    scopes: ["playback"],
+    effect: "additive",
     description:
       "Move playback to another connected device, keeping the queue and position. play starts or pauses it there.",
-    input: { deviceId: DeviceIdSchema, play: z.boolean().optional() },
+    input: {
+      deviceId: DeviceIdSchema,
+      play: z.boolean().optional(),
+    },
   }),
   merge_artists: tool({
-    access: "edit",
-    readOnly: false,
-    destructive: true,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
     description:
       "Delete the source artist and transfer credits, aliases and images to the target. Confirm the preview with the user first. Preview again on conflict.",
-    input: { ...artistPair, baseRevision: RevisionSchema, previewKey: z.string().length(43) },
+    input: {
+      ...artistPair,
+      baseRevision: RevisionSchema,
+      previewKey: z.string().length(43),
+    },
   }),
   create_playlist: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
     description: "Create a playlist, optionally with ordered track IDs.",
     input: {
       ...PlaylistCreateCommandSchema.omit({ type: true, playlistId: true }).shape,
@@ -193,21 +211,27 @@ export const AGENT_TOOLS = {
     },
   }),
   update_playlist: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description: "Edit the playlist title or description.",
-    input: { ...commandFields(PlaylistUpdateCommandSchema.shape), baseRevision: RevisionSchema },
+    input: {
+      ...commandFields(PlaylistUpdateCommandSchema.shape),
+      baseRevision: RevisionSchema,
+    },
   }),
   add_playlist_tracks: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
     description:
       "Append tracks to a playlist. A track may appear more than once; each addition is a new entry.",
-    input: { ...commandFields(PlaylistTracksAddCommandSchema.shape), baseRevision: RevisionSchema },
+    input: {
+      ...commandFields(PlaylistTracksAddCommandSchema.shape),
+      baseRevision: RevisionSchema,
+    },
   }),
   remove_playlist_entries: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description: "Remove entries (by playlist entry ID) from a playlist without deleting music.",
     input: {
       ...commandFields(PlaylistEntriesRemoveCommandSchema.shape),
@@ -215,8 +239,8 @@ export const AGENT_TOOLS = {
     },
   }),
   reorder_playlist_entry: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description: "Move one entry within a playlist, before or after another entry.",
     input: {
       ...commandFields(PlaylistEntriesReorderCommandSchema.shape),
@@ -224,8 +248,9 @@ export const AGENT_TOOLS = {
     },
   }),
   prepare_image_upload: tool({
-    access: "uploads",
-    readOnly: false,
+    scopes: ["library:read", "uploads"],
+    effect: "additive",
+    remoteOnly: true,
     description:
       "Stage a new image without replacing current artwork. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private. Use a distinct name to find the result.",
     input: {
@@ -241,15 +266,20 @@ export const AGENT_TOOLS = {
     },
   }),
   finish_image_upload: tool({
-    access: "uploads",
-    readOnly: false,
+    scopes: ["uploads"],
+    effect: "additive",
+    remoteOnly: true,
     description:
       "After PUT, verify the image and queue cloud conversion. Poll get_job, then list_images and set_image_role.",
-    input: { sourceId: SourceIdSchema, sourceFileId: SourceFileIdSchema, sha256: Sha256Schema },
+    input: {
+      sourceId: SourceIdSchema,
+      sourceFileId: SourceFileIdSchema,
+      sha256: Sha256Schema,
+    },
   }),
   set_image_role: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description:
       "Assign an existing image of this owner as artwork or artist heroBackground. Use null to clear the role. Previous images are retained.",
     input: {
@@ -258,24 +288,24 @@ export const AGENT_TOOLS = {
     },
   }),
   create_artist: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
     description: "Create a new artist with optional aliases.",
     input: ArtistCreateCommandSchema.omit({ type: true, artistId: true }).extend({
       baseRevision: RevisionSchema,
     }).shape,
   }),
   create_album: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
     description: "Create a separate edition. Include at least one primary credit.",
     input: AlbumCreateCommandSchema.omit({ type: true, albumId: true }).extend({
       baseRevision: RevisionSchema,
     }).shape,
   }),
   update_album: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description:
       "Edit a release, including ordered credits, release date, discs and tagIds. tagIds replaces the album's tags, which its tracks inherit.",
     input: {
@@ -285,8 +315,8 @@ export const AGENT_TOOLS = {
     },
   }),
   update_artist: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description: "Edit an artist and their aliases.",
     input: {
       artistId: ArtistIdSchema,
@@ -295,9 +325,8 @@ export const AGENT_TOOLS = {
     },
   }),
   update_track: tool({
-    access: "edit",
-    readOnly: false,
-    destructive: true,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description:
       "Patch one track. tagIds replaces the track's own tags; album tags still apply. On conflict, read again and review the changes before retrying.",
     input: {
@@ -307,14 +336,14 @@ export const AGENT_TOOLS = {
     },
   }),
   create_tag: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
     description: "Create a tag. Names are unique regardless of case and width.",
     input: { name: TagCreateCommandSchema.shape.name, baseRevision: RevisionSchema },
   }),
   rename_tag: tool({
-    access: "edit",
-    readOnly: false,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
     description: "Rename a tag. Albums, tracks and profile rules keep it.",
     input: {
       tagId: TagIdSchema,
@@ -323,12 +352,15 @@ export const AGENT_TOOLS = {
     },
   }),
   delete_tag: tool({
-    access: "edit",
-    readOnly: false,
-    destructive: true,
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
     description:
       "Delete a tag and remove it from every album and track. Confirm with the user first.",
-    input: { tagId: TagIdSchema, baseRevision: RevisionSchema },
+    input: {
+      tagId: TagIdSchema,
+      baseRevision: RevisionSchema,
+    },
   }),
 } as const;
 
@@ -338,3 +370,10 @@ export type AgentToolName = keyof typeof AGENT_TOOLS;
 export type AgentToolInput<Name extends AgentToolName> = z.output<
   z.ZodObject<(typeof AGENT_TOOLS)[Name]["input"]>
 >;
+
+/** The tools a caller holding `scopes` can use, in the order agents see them. */
+export function agentToolsFor(scopes: ReadonlySet<string>): AgentToolName[] {
+  return (Object.keys(AGENT_TOOLS) as AgentToolName[]).filter((name) =>
+    (AGENT_TOOLS[name] as AgentTool).scopes.every((scope) => scopes.has(scope)),
+  );
+}

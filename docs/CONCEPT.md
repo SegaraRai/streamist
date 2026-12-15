@@ -25,9 +25,9 @@ clients share one version.
 ## A data store that agents manage
 
 Everything a user can do to a library is also available to AI agents: through the CLI, through
-the MCP endpoint at `/mcp`, and through WebMCP in the web app (not implemented yet). These
-surfaces use the same commands, validation, and authorization as the UI, so an agent can neither
-do less nor bypass more than a person.
+the MCP endpoint at `/mcp`, and through WebMCP in the web app. These surfaces use the same
+commands, validation, and authorization as the UI, so an agent can neither do less nor bypass
+more than a person.
 
 Streamist itself contains no AI features, such as tagging, recommendation, or summarization, and
 calls no model. It stays a well-structured, well-validated store whose data agents read and

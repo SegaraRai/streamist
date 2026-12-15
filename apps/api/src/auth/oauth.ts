@@ -1,11 +1,11 @@
-import { LIMITS } from "@streamist/core";
+import { LIMITS, SCOPES, type Scope } from "@streamist/core";
 import { Hono } from "hono";
 
 import type { Env } from "../env.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { sessionUser } from "./principal.ts";
-import { chosenScope, normalizedScope, SCOPES, type Scope } from "./scopes.ts";
+import { chosenScope, normalizedScope } from "./scopes.ts";
 
 const ACCESS_TOKEN_SECONDS = 10 * 60;
 const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;

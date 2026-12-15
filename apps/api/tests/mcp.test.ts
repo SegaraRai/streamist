@@ -6,13 +6,14 @@ import { expect, it } from "vite-plus/test";
 
 import { serveMcp, createServer } from "../src/mcp.ts";
 
+const id = randomUUIDv7();
+const user = randomUUIDv7();
+
 const options = {
   origin: "https://streamist.example",
   token: "x".repeat(43),
+  userId: user,
 };
-
-const id = randomUUIDv7();
-const user = randomUUIDv7();
 const date = new Date().toISOString();
 
 async function connect(edit = false) {
@@ -28,8 +29,8 @@ async function connect(edit = false) {
       function ok(data: unknown) {
         return Response.json({ ok: true, data });
       }
-      if (url.endsWith("/api/session")) {
-        return ok({ user: { id: user }, revision: 5 });
+      if (url.includes("/api/library/sync?")) {
+        return ok({ mode: "delta", entities: [], deleted: [], revision: 5, changed: false });
       }
       if (url.endsWith("/snapshot")) {
         return ok({

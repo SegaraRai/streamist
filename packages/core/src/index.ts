@@ -1,3 +1,4 @@
+export * from "./agent-tool-runner.ts";
 export * from "./agent-tools.ts";
 export * from "./api.ts";
 export * from "./audio-analysis.ts";
@@ -21,5 +22,6 @@ export * from "./playback.ts";
 export * from "./primitives.ts";
 export * from "./profiles.ts";
 export * from "./public-library.ts";
+export * from "./scopes.ts";
 export * from "./sync.ts";
 export * from "./upload-formats.ts";

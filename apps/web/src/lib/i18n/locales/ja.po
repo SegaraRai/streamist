@@ -114,7 +114,7 @@ msgstr "この曲について"
 msgid "Accent color"
 msgstr "アクセントカラー"
 
-#: src/lib/shell/AppShell.svelte:122
+#: src/lib/shell/AppShell.svelte:127
 msgid "Account"
 msgstr "アカウント"
 
@@ -205,7 +205,7 @@ msgid "Album, playlist, or track"
 msgstr "アルバム、プレイリスト、またはトラック"
 
 #: src/lib/profiles/ProfileManager.svelte:258
-#: src/lib/shell/AppShell.svelte:126
+#: src/lib/shell/AppShell.svelte:131
 #: src/routes/(app)/albums/+page.svelte:17
 #: src/routes/(app)/albums/+page.svelte:21
 msgid "Albums"
@@ -226,6 +226,10 @@ msgstr "すべてのアイテム"
 #: src/routes/(public)/(web)/register/+page.svelte:133
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:73
+msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
+msgstr "このページを使っているエージェントが、次の操作の許可を求めています。許可しない限り何も変わりません。"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:204
 msgid "App authorization"
@@ -250,7 +254,7 @@ msgstr "アーティスト"
 msgid "Artist not found"
 msgstr "アーティストが見つかりません"
 
-#: src/lib/shell/AppShell.svelte:127
+#: src/lib/shell/AppShell.svelte:132
 #: src/routes/(app)/artists/+page.svelte:17
 #: src/routes/(app)/artists/+page.svelte:21
 msgid "Artists"
@@ -442,13 +446,13 @@ msgstr "履歴を消去"
 #: src/lib/library/TrackActions.svelte:552
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:69
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:603
+#: src/lib/shell/AppShell.svelte:608
 #: src/routes/(app)/upload/+page.svelte:798
 msgid "Close"
 msgstr "閉じる"
 
-#: src/lib/shell/AppShell.svelte:350
-#: src/lib/shell/AppShell.svelte:373
+#: src/lib/shell/AppShell.svelte:355
+#: src/lib/shell/AppShell.svelte:378
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
@@ -630,6 +634,7 @@ msgstr "日"
 msgid "Default visibility"
 msgstr "既定の表示設定"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:66
 #: src/lib/library/CollectionActions.svelte:324
 #: src/lib/library/ImageManager.svelte:251
 #: src/lib/library/ImageManager.svelte:277
@@ -688,6 +693,10 @@ msgstr "タグを削除しますか？"
 #: src/lib/library/TrackActions.svelte:601
 msgid "Delete track?"
 msgstr "トラックを削除しますか？"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:78
+msgid "Deleted artist"
+msgstr "削除されるアーティスト"
 
 #: src/lib/library/CollectionActions.svelte:353
 msgid "Description"
@@ -887,7 +896,7 @@ msgstr "詳細を隠す"
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
-#: src/lib/shell/AppShell.svelte:124
+#: src/lib/shell/AppShell.svelte:129
 #: src/lib/shell/MobilePrimaryNavigation.svelte:12
 #: src/routes/(app)/+page.svelte:55
 msgid "Home"
@@ -915,7 +924,7 @@ msgstr "画像"
 msgid "Images ({0})"
 msgstr "画像（{0}）"
 
-#: src/lib/shell/AppShell.svelte:408
+#: src/lib/shell/AppShell.svelte:413
 #: src/routes/(app)/upload/+page.svelte:750
 msgid "Import"
 msgstr "インポート"
@@ -940,7 +949,7 @@ msgstr "インポートの確定に失敗しました"
 msgid "Import jobs"
 msgstr "インポートジョブ"
 
-#: src/lib/shell/AppShell.svelte:572
+#: src/lib/shell/AppShell.svelte:577
 #: src/routes/(app)/+page.svelte:207
 #: src/routes/(app)/albums/+page.svelte:39
 #: src/routes/(app)/artists/+page.svelte:31
@@ -998,11 +1007,19 @@ msgstr "大規模ライブラリ"
 msgid "Last seen {0}"
 msgstr "最終アクセス {0}"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:65
+msgid "Let the agent delete a tag?"
+msgstr "エージェントにタグの削除を許可しますか？"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:65
+msgid "Let the agent merge artists?"
+msgstr "エージェントにアーティストの統合を許可しますか？"
+
 #: src/lib/shell/MobilePrimaryNavigation.svelte:21
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/lib/shell/AppShell.svelte:401
+#: src/lib/shell/AppShell.svelte:406
 msgid "Library tools"
 msgstr "ライブラリツール"
 
@@ -1057,7 +1074,7 @@ msgstr "この曲の歌詞はありません。"
 msgid "Made by you"
 msgstr "あなたが作成"
 
-#: src/lib/shell/AppShell.svelte:381
+#: src/lib/shell/AppShell.svelte:386
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
@@ -1101,6 +1118,7 @@ msgstr "メディア処理は一時的に利用できません。"
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:66
 #: src/lib/library/CollectionActions.svelte:299
 #: src/lib/library/CollectionActions.svelte:549
 msgid "Merge"
@@ -1264,7 +1282,7 @@ msgstr "再生中"
 msgid "Now Playing overview"
 msgstr "再生中の概要"
 
-#: src/lib/shell/AppShell.svelte:538
+#: src/lib/shell/AppShell.svelte:543
 #: src/routes/(app)/settings/+page.svelte:486
 msgid "Offline"
 msgstr "オフライン"
@@ -1289,7 +1307,7 @@ msgstr "オフライントラック"
 msgid "Open full player"
 msgstr "フルプレイヤーを開く"
 
-#: src/lib/shell/AppShell.svelte:485
+#: src/lib/shell/AppShell.svelte:490
 msgid "Open navigation"
 msgstr "ナビゲーションを開く"
 
@@ -1488,7 +1506,7 @@ msgid "Playlist not found"
 msgstr "プレイリストが見つかりません"
 
 #: src/lib/profiles/ProfileManager.svelte:261
-#: src/lib/shell/AppShell.svelte:129
+#: src/lib/shell/AppShell.svelte:134
 #: src/routes/(app)/playlists/+page.svelte:30
 #: src/routes/(app)/playlists/+page.svelte:34
 msgid "Playlists"
@@ -1595,7 +1613,7 @@ msgstr "プロファイル"
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:253
 #: src/lib/playback/MobileNowPlaying.svelte:489
 #: src/lib/playback/Player.svelte:328
-#: src/lib/shell/AppShell.svelte:545
+#: src/lib/shell/AppShell.svelte:550
 msgid "Queue"
 msgstr "キュー"
 
@@ -1610,6 +1628,10 @@ msgstr "待機中"
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:36
 msgid "Read your library"
 msgstr "ライブラリの閲覧"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:84
+msgid "Receives its credits, aliases and images"
+msgstr "クレジット・別名・画像の移動先"
 
 #: src/lib/playback/PlaybackHistory.svelte:50
 #: src/routes/(app)/upload/+page.svelte:959
@@ -1717,11 +1739,11 @@ msgstr "1曲リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
-#: src/lib/shell/AppShell.svelte:448
+#: src/lib/shell/AppShell.svelte:453
 msgid "Resize navigation"
 msgstr "ナビゲーションの幅を変更"
 
-#: src/lib/shell/AppShell.svelte:460
+#: src/lib/shell/AppShell.svelte:465
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
@@ -1816,8 +1838,8 @@ msgstr "表示設定を保存"
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
-#: src/lib/shell/AppShell.svelte:125
-#: src/lib/shell/AppShell.svelte:560
+#: src/lib/shell/AppShell.svelte:130
+#: src/lib/shell/AppShell.svelte:565
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
 #: src/routes/(app)/search/+page.svelte:72
 #: src/routes/(app)/search/+page.svelte:75
@@ -1871,7 +1893,7 @@ msgstr "セッションを取り消しました"
 
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
-#: src/lib/shell/AppShell.svelte:416
+#: src/lib/shell/AppShell.svelte:421
 #: src/routes/(app)/settings/+page.svelte:239
 #: src/routes/(app)/settings/+page.svelte:243
 msgid "Settings"
@@ -2002,6 +2024,7 @@ msgstr "同期に失敗しました"
 msgid "System"
 msgstr "システム"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:94
 #: src/lib/tags/TagManager.svelte:154
 msgid "Tag"
 msgstr "タグ"
@@ -2119,6 +2142,7 @@ msgstr "この保留中アップロードはサーバーにありません。最
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:90
 #: src/lib/tags/TagManager.svelte:149
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "このタグはすべてのアルバムとトラックから外れます。このタグに対するプロファイルのルールも効かなくなります。"
@@ -2221,7 +2245,7 @@ msgstr "タイトル"
 msgid "To join this server, open the invitation link you received. You can also host your own server using <0>Streamist on GitHub</0>."
 msgstr "このサーバーに参加するには、受け取った招待リンクを開いてください。<0>GitHub の Streamist</0> を使って自分のサーバーを立てることもできます。"
 
-#: src/lib/shell/AppShell.svelte:585
+#: src/lib/shell/AppShell.svelte:590
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -2247,7 +2271,7 @@ msgid "Track number"
 msgstr "トラック番号"
 
 #: src/lib/profiles/ProfileManager.svelte:266
-#: src/lib/shell/AppShell.svelte:128
+#: src/lib/shell/AppShell.svelte:133
 #: src/routes/(app)/search/+page.svelte:117
 #: src/routes/(app)/tracks/+page.svelte:18
 #: src/routes/(app)/tracks/+page.svelte:22

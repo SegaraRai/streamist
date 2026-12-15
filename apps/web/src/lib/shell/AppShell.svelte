@@ -7,6 +7,9 @@
   import { onMount } from "svelte";
   import { fly } from "svelte/transition";
 
+  import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
+  import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
+  import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
   import Player from "#lib/playback/Player.svelte";
   import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
@@ -43,6 +46,9 @@
   const app = useApp();
   const client = app.client;
   const currentRoute = $derived(app.client.route(page.url.pathname));
+
+  const agentConfirmations = new AgentConfirmations();
+  offerAgentTools(app, agentConfirmations);
 
   let {
     children,
@@ -617,4 +623,5 @@
     <Player />
     <MobilePrimaryNavigation />
   {/if}
+  <AgentConfirmDialog confirmations={agentConfirmations} />
 </div>

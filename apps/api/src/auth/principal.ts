@@ -1,10 +1,11 @@
+import type { Scope } from "@streamist/core";
 import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
 import { limitDaily, limitPrincipal } from "../ops/rate-limit.ts";
 import { jsonError, sha256 } from "../utils.ts";
-import { ALL_SCOPES, grantedScopes, type Scope } from "./scopes.ts";
+import { ALL_SCOPES, grantedScopes } from "./scopes.ts";
 
 const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
