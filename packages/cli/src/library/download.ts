@@ -15,9 +15,9 @@ import {
 } from "@streamist/core";
 import pc from "picocolors";
 
-import { contextOf } from "../context.ts";
-import { formatBytes } from "../output.ts";
-import { positiveInt } from "./parse.ts";
+import { contextOf } from "../shared/context.ts";
+import { formatBytes } from "../shared/format.ts";
+import { positiveInt } from "../shared/options.ts";
 
 const qualityOption = () =>
   new Option("-q, --quality <quality>", "original: the uploaded file; encoded: the transcode")

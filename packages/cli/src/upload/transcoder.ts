@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { standaloneDirectory } from "./standalone.ts";
+import { standaloneDirectory } from "../shared/standalone.ts";
 
 /** Platforms with a prebuilt transcoder, published as `@streamist/cli-<platform>-<arch>`. */
 export const TRANSCODER_PLATFORMS = ["win32-x64", "linux-x64", "linux-arm64", "darwin-arm64"];

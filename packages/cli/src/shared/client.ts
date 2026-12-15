@@ -24,7 +24,7 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
-import type { Api } from "./upload.ts";
+import type { Api } from "../auth/session.ts";
 
 function data<T>(result: { ok: true; data: T } | { ok: false; error: { message?: string } }): T {
   if (!result.ok) {

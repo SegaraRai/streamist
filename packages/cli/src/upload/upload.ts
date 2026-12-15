@@ -24,6 +24,8 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
+import type { Api } from "../auth/session.ts";
+
 export type Kind = Exclude<SourceFileKind, "supplemental">;
 
 export interface PlannedFile {
@@ -167,11 +169,6 @@ export async function sha256File(path: string): Promise<string> {
     hash.update(chunk as Buffer);
   }
   return hash.digest("hex");
-}
-
-export interface Api {
-  json(path: string, init?: { method?: string; body?: unknown }): Promise<unknown>;
-  put(url: string, body: Uint8Array<ArrayBuffer>): Promise<{ etag: string }>;
 }
 
 function data<T>(result: { ok: boolean; data?: T }): T {

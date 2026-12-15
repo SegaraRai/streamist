@@ -1,9 +1,9 @@
 import type { MediaDownloadItem, PublicLibraryEntity } from "@streamist/core";
 import { expect, it } from "vite-plus/test";
 
-import { safeName, targetPath } from "../src/commands/download.ts";
-import { buildPatch, collectSet } from "../src/commands/parse.ts";
-import { displayWidth } from "../src/output.ts";
+import { safeName, targetPath } from "../src/library/download.ts";
+import { buildPatch, collectSet } from "../src/shared/options.ts";
+import { displayWidth } from "../src/shared/output.ts";
 
 it("parses --set as text or typed JSON", () => {
   let patch = collectSet("title=1999");

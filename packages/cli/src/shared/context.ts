@@ -1,7 +1,7 @@
-import { accountName } from "./accounts.ts";
+import { accountName } from "../auth/accounts.ts";
+import { connect } from "../auth/session.ts";
 import { StreamistClient } from "./client.ts";
 import { Output } from "./output.ts";
-import { connect } from "./session.ts";
 
 export type GlobalOptions = { account?: string; json?: boolean };
 

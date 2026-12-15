@@ -2,8 +2,8 @@ import type { Command } from "@commander-js/extra-typings";
 import { GrantNameSchema } from "@streamist/core";
 import pc from "picocolors";
 
-import { contextOf } from "../context.ts";
-import { confirm } from "./library.ts";
+import { confirm } from "../shared/confirm.ts";
+import { contextOf } from "../shared/context.ts";
 
 const date = (value: string) => new Date(value).toLocaleString();
 

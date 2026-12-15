@@ -2,7 +2,12 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import { credential, environmentTarget, readAccounts, selected, serverOrigin } from "./accounts.ts";
 import { browserSession } from "./oauth.ts";
-import type { Api } from "./upload.ts";
+
+/** How commands reach the API: JSON requests, and uploads to presigned URLs. */
+export interface Api {
+  json(path: string, init?: { method?: string; body?: unknown }): Promise<unknown>;
+  put(url: string, body: Uint8Array<ArrayBuffer>): Promise<{ etag: string }>;
+}
 
 export class HttpError extends Error {
   readonly status: number;

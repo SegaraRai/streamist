@@ -1,21 +1,21 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
-import { collectionTrackIds, formatReleaseDate, searchLibrary } from "@streamist/core";
+import {
+  collectionTrackIds,
+  formatArtistCredits,
+  formatReleaseDate,
+  searchLibrary,
+  type ArtistCredit,
+  type PublicLibraryEntity,
+} from "@streamist/core";
 import pc from "picocolors";
 
-import { contextOf } from "../context.ts";
-import { formatBytes } from "../output.ts";
-import { buildPatch, nonNegativeInt, positiveInt } from "./parse.ts";
-import {
-  applyCommand,
-  artistNames,
-  creditLine,
-  formatDuration,
-  patchOption,
-  revisionOption,
-  setOption,
-} from "./shared.ts";
+import { confirm } from "../shared/confirm.ts";
+import { contextOf } from "../shared/context.ts";
+import { formatBytes, formatDuration } from "../shared/format.ts";
+import { buildPatch, nonNegativeInt, positiveInt } from "../shared/options.ts";
+import { applyCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 
 export function registerLibrary(program: Command) {
   program
@@ -316,15 +316,22 @@ function registerArtists(program: Command) {
     });
 }
 
-export async function confirm(question: string): Promise<boolean> {
-  if (!process.stdin.isTTY) {
-    throw new Error("Confirmation needed; pass --yes in scripts.");
+function artistNames(entities: readonly PublicLibraryEntity[]) {
+  const names = new Map<string, string>();
+  for (const entity of entities) {
+    if (entity.entityType === "artist") {
+      names.set(entity.id, entity.name);
+    }
   }
-  const { createInterface } = await import("node:readline/promises");
-  const rl = createInterface({ input: process.stdin, output: process.stderr });
-  try {
-    return /^y(?:es)?$/iu.test((await rl.question(`${question} [y/N] `)).trim());
-  } finally {
-    rl.close();
-  }
+  return names;
+}
+
+/** The artist line of an album or track, as the web app shows it. */
+function creditLine(credits: readonly ArtistCredit[], names: ReadonlyMap<string, string>) {
+  return formatArtistCredits(
+    credits.map((credit) => ({
+      ...credit,
+      artistName: names.get(credit.artistId) ?? credit.artistId,
+    })),
+  );
 }

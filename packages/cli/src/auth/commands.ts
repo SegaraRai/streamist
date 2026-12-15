@@ -2,6 +2,7 @@ import type { Command } from "@commander-js/extra-typings";
 import pc from "picocolors";
 import { z } from "zod";
 
+import { contextOf } from "../shared/context.ts";
 import {
   accountName,
   credential,
@@ -10,9 +11,8 @@ import {
   selected,
   serverOrigin,
   type Account,
-} from "../accounts.ts";
-import { contextOf } from "../context.ts";
-import { browserSession } from "../oauth.ts";
+} from "./accounts.ts";
+import { browserSession } from "./oauth.ts";
 
 async function revoke(entry: Account) {
   const store = await credential(entry);

@@ -1,6 +1,9 @@
 import pc from "picocolors";
 
-export type Column<T> = { header: string; value: (row: T) => string | number | null | undefined };
+export type Column<T> = {
+  header: string;
+  value: (row: T) => string | number | null | undefined;
+};
 
 /** Prints JSON with --json, otherwise an aligned table. */
 export class Output {
@@ -86,18 +89,4 @@ export function displayWidth(value: string): number {
         : 1;
   }
   return width;
-}
-
-export function formatBytes(bytes: number | null | undefined): string {
-  if (bytes === null || bytes === undefined) {
-    return "";
-  }
-  const units = ["B", "KiB", "MiB", "GiB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${unit === 0 ? String(value) : value.toFixed(1)} ${units[unit]}`;
 }

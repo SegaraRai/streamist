@@ -5,7 +5,8 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { planSources, transcodeLocally, type Api } from "./upload.ts";
+import type { Api } from "../auth/session.ts";
+import { planSources, transcodeLocally } from "./upload.ts";
 
 async function folder(files: Record<string, string>) {
   const directory = await mkdtemp(join(tmpdir(), "streamist-upload-"));

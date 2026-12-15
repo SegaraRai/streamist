@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { z } from "zod";
 
-import { STANDALONE_KEYRING_FILENAME, standaloneDirectory } from "./standalone.ts";
+import { STANDALONE_KEYRING_FILENAME, standaloneDirectory } from "../shared/standalone.ts";
 
 export function serverOrigin(value: string) {
   const url = new URL(value);

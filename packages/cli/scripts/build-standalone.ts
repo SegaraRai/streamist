@@ -1,6 +1,6 @@
 // Builds the standalone CLI: a Node.js single executable application from the bundle that
 // `vp pack` writes to dist-standalone/, with the native keyring module and the transcoder next to
-// it. The CLI finds both through src/standalone.ts. Run it on the platform it builds for, after
+// it. The CLI finds both through src/shared/standalone.ts. Run it on the platform it builds for, after
 // `vp run @streamist/cli#build`:
 //
 //   vp run @streamist/cli#build:standalone --transcoder <path> --out <directory>

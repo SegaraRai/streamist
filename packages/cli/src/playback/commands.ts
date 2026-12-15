@@ -9,10 +9,10 @@ import {
 } from "@streamist/core";
 import pc from "picocolors";
 
-import type { PlaybackOverview } from "../client.ts";
-import { contextOf, type Context } from "../context.ts";
-import { HttpError } from "../session.ts";
-import { formatDuration } from "./shared.ts";
+import { HttpError } from "../auth/session.ts";
+import type { PlaybackOverview } from "../shared/client.ts";
+import { contextOf, type Context } from "../shared/context.ts";
+import { formatDuration } from "../shared/format.ts";
 
 function parseDeviceId(value: string): DeviceId {
   const parsed = DeviceIdSchema.safeParse(value);

@@ -1,14 +1,9 @@
 import { Option } from "@commander-js/extra-typings";
-import {
-  formatArtistCredits,
-  LibraryCommandSchema,
-  type ArtistCredit,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+import { LibraryCommandSchema } from "@streamist/core";
 import pc from "picocolors";
 
-import type { Context } from "../context.ts";
-import { collectSet, nonNegativeInt, parseJsonObject } from "./parse.ts";
+import type { Context } from "../shared/context.ts";
+import { collectSet, nonNegativeInt, parseJsonObject } from "../shared/options.ts";
 
 /** --base-revision: fail on concurrent edits, as MCP edits do. Defaults to the current revision. */
 export const revisionOption = () =>
@@ -60,40 +55,4 @@ export async function applyCommand(
   if (!ok) {
     process.exitCode = 1;
   }
-}
-
-export function titleOf(entity: PublicLibraryEntity): string {
-  return entity.entityType === "artist" ||
-    entity.entityType === "image" ||
-    entity.entityType === "tag"
-    ? entity.name
-    : entity.title;
-}
-
-export function artistNames(entities: readonly PublicLibraryEntity[]) {
-  const names = new Map<string, string>();
-  for (const entity of entities) {
-    if (entity.entityType === "artist") {
-      names.set(entity.id, entity.name);
-    }
-  }
-  return names;
-}
-
-/** The artist line of an album or track, as the web app shows it. */
-export function creditLine(credits: readonly ArtistCredit[], names: ReadonlyMap<string, string>) {
-  return formatArtistCredits(
-    credits.map((credit) => ({
-      ...credit,
-      artistName: names.get(credit.artistId) ?? credit.artistId,
-    })),
-  );
-}
-
-export function formatDuration(ms: number | null | undefined) {
-  if (ms === null || ms === undefined) {
-    return "";
-  }
-  const seconds = Math.round(ms / 1000);
-  return `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, "0")}`;
 }

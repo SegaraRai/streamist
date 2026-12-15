@@ -2,11 +2,12 @@ import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
 import { CUE_TEXT_ENCODINGS } from "@streamist/core";
+import pc from "picocolors";
 
-import { contextOf } from "../context.ts";
-import { locateTranscoder } from "../transcoder.ts";
-import { binaryTranscoder, planSources, uploadSource } from "../upload.ts";
-import { positiveInt } from "./parse.ts";
+import { contextOf } from "../shared/context.ts";
+import { positiveInt } from "../shared/options.ts";
+import { locateTranscoder } from "./transcoder.ts";
+import { binaryTranscoder, planSources, uploadSource } from "./upload.ts";
 
 export function registerUpload(program: Command) {
   program
@@ -58,5 +59,40 @@ export function registerUpload(program: Command) {
         });
         process.stdout.write(JSON.stringify(outcome) + "\n");
       }
+    });
+}
+
+/** Import and conversion jobs, listed under the library commands. */
+export function registerJobs(program: Command) {
+  const job = program.command("job").description("Follow import and conversion jobs");
+  job
+    .command("list")
+    .alias("ls")
+    .description("Recent jobs, newest first")
+    .option("--cursor <cursor>", "Continue from nextCursor")
+    .option("-n, --limit <n>", "Maximum jobs", positiveInt, 30)
+    .action(async (options, command) => {
+      const ctx = contextOf(command);
+      const result = await (await ctx.client()).jobs(options);
+      ctx.out.data(result, () => {
+        ctx.out.table(result.jobs, [
+          { header: "ID", value: (j) => j.id },
+          { header: "STATUS", value: (j) => j.status },
+          { header: "REQUESTED", value: (j) => j.requestedAt },
+          { header: "LABEL", value: (j) => j.label },
+        ]);
+        if (result.page.nextCursor) {
+          ctx.out.info(pc.dim(`More: --cursor ${result.page.nextCursor}`));
+        }
+      });
+    });
+  job
+    .command("get")
+    .description("Processing status, files and imported track IDs")
+    .argument("<jobId>")
+    .action(async (jobId, _options, command) => {
+      const ctx = contextOf(command);
+      const result = await (await ctx.client()).job(jobId);
+      ctx.out.data(result);
     });
 }

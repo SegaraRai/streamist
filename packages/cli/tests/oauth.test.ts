@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { expect, it } from "vite-plus/test";
 
-import { browserSession } from "../src/oauth.ts";
+import { browserSession } from "../src/auth/oauth.ts";
 
 it("checks callback state, uses PKCE and serializes concurrent refreshes", async () => {
   const grants: URLSearchParams[] = [];

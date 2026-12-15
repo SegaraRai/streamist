@@ -13,17 +13,16 @@ import {
 } from "@streamist/core";
 import pc from "picocolors";
 
-import { contextOf } from "../context.ts";
-import { sha256File } from "../upload.ts";
-import { buildPatch, positiveInt } from "./parse.ts";
-import { applyCommand, patchOption, revisionOption, setOption } from "./shared.ts";
+import { contextOf } from "../shared/context.ts";
+import { buildPatch } from "../shared/options.ts";
+import { sha256File } from "../upload/upload.ts";
+import { applyCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 
 const OWNER_TYPES = ["album", "artist", "playlist"] as const;
 
 export function registerCollections(program: Command) {
   registerPlaylists(program);
   registerImages(program);
-  registerJobs(program);
 }
 
 function registerPlaylists(program: Command) {
@@ -278,39 +277,5 @@ function registerImages(program: Command) {
         },
         options.baseRevision,
       );
-    });
-}
-
-function registerJobs(program: Command) {
-  const job = program.command("job").description("Follow import and conversion jobs");
-  job
-    .command("list")
-    .alias("ls")
-    .description("Recent jobs, newest first")
-    .option("--cursor <cursor>", "Continue from nextCursor")
-    .option("-n, --limit <n>", "Maximum jobs", positiveInt, 30)
-    .action(async (options, command) => {
-      const ctx = contextOf(command);
-      const result = await (await ctx.client()).jobs(options);
-      ctx.out.data(result, () => {
-        ctx.out.table(result.jobs, [
-          { header: "ID", value: (j) => j.id },
-          { header: "STATUS", value: (j) => j.status },
-          { header: "REQUESTED", value: (j) => j.requestedAt },
-          { header: "LABEL", value: (j) => j.label },
-        ]);
-        if (result.page.nextCursor) {
-          ctx.out.info(pc.dim(`More: --cursor ${result.page.nextCursor}`));
-        }
-      });
-    });
-  job
-    .command("get")
-    .description("Processing status, files and imported track IDs")
-    .argument("<jobId>")
-    .action(async (jobId, _options, command) => {
-      const ctx = contextOf(command);
-      const result = await (await ctx.client()).job(jobId);
-      ctx.out.data(result);
     });
 }

@@ -81,7 +81,7 @@ describe("locating the transcoder", () => {
 it("ships a package for every platform the CLI looks for", async () => {
   const { readFile } = await import("node:fs/promises");
   const manifest = JSON.parse(
-    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+    await readFile(new URL("../../package.json", import.meta.url), "utf8"),
   ) as { optionalDependencies: Record<string, string> };
   const packaged = Object.keys(manifest.optionalDependencies)
     .map((name) => name.replace("@streamist/cli-", ""))
@@ -90,7 +90,10 @@ it("ships a package for every platform the CLI looks for", async () => {
   expect(packaged).toEqual(TRANSCODER_PLATFORMS.toSorted());
   for (const target of TRANSCODER_PLATFORMS) {
     const platform = JSON.parse(
-      await readFile(new URL(`../../cli-native/${target}/package.json`, import.meta.url), "utf8"),
+      await readFile(
+        new URL(`../../../cli-native/${target}/package.json`, import.meta.url),
+        "utf8",
+      ),
     ) as { name: string; os: string[]; cpu: string[] };
     expect(platform.name).toBe(`@streamist/cli-${target}`);
     expect(`${platform.os[0]}-${platform.cpu[0]}`).toBe(target);
