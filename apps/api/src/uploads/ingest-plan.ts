@@ -22,6 +22,7 @@ export function allPlannedArtifactsReady(
     objectKey?: string;
     byteSize?: number;
     sha256?: string;
+    crc32?: number;
   }>,
 ): boolean {
   if (planned.length !== results.length) {
@@ -44,7 +45,10 @@ export function allPlannedArtifactsReady(
       Number.isSafeInteger(result.byteSize) &&
       (result.byteSize ?? -1) >= 0 &&
       typeof result.sha256 === "string" &&
-      /^[a-f\d]{64}$/u.test(result.sha256)
+      /^[a-f\d]{64}$/u.test(result.sha256) &&
+      Number.isInteger(result.crc32) &&
+      (result.crc32 ?? -1) >= 0 &&
+      (result.crc32 ?? -1) <= 0xffff_ffff
     );
   });
 }

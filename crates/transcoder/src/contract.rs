@@ -124,11 +124,20 @@ pub struct CueTrack {
 pub struct JobResult {
     pub job_id: String,
     pub status: JobStatus,
+    /// The source as it was read, which the service keeps with it.
+    pub input: InputResult,
     pub outputs: Vec<OutputResult>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub discarded_outputs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_metadata: Option<SourceMetadata>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InputResult {
+    pub bytes: u64,
+    pub sha256: String,
+    pub crc32: u32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -143,6 +152,7 @@ pub struct OutputResult {
     pub bytes: u64,
     pub content_type: String,
     pub sha256: String,
+    pub crc32: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -60,6 +60,9 @@ export const Sha256Schema = z
   .string()
   .regex(/^[a-f0-9]{64}$/u, "Expected a lowercase hexadecimal SHA-256");
 
+/** The CRC-32 of a stored file, as ZIP archives record it: an unsigned 32-bit integer. */
+export const Crc32Schema = z.int().nonnegative().max(0xffff_ffff);
+
 export const NonEmptyTextSchema = z.string().trim().min(1).max(512);
 export const DescriptionSchema = z.string().max(20_000).default("");
 export const ByteSizeSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);

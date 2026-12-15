@@ -19,6 +19,7 @@ describe("wire schemas", () => {
     mediaType: "audio/flac; codecs=flac",
     byteSize: 42,
     sha256: "a".repeat(64),
+    crc32: 0,
     kind: "audio" as const,
   };
 
@@ -96,6 +97,7 @@ describe("wire schemas", () => {
       mediaType: "image/jpeg",
       byteSize: 42,
       sha256: "a".repeat(64),
+      crc32: 0,
       kind: "image" as const,
       imageName: "Front cover",
     };
@@ -130,6 +132,7 @@ describe("wire schemas", () => {
         mediaType: "audio/flac; codecs=flac",
         byteSize: 42,
         sha256: "wrong",
+        crc32: 0,
         kind: "audio",
       }).success,
     ).toBe(false);

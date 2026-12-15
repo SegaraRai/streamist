@@ -16,6 +16,7 @@ import { structuredLog } from "../ops/observability.ts";
 import { mediaTransformReadiness } from "../ops/readiness.ts";
 import {
   mapContainerResult,
+  mapContainerSource,
   mapContainerSourceMetadata,
   toContainerBatchRequest,
   verifyContainerObjects,
@@ -150,6 +151,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         itemId: command.itemId,
         sourceMetadata: mapContainerSourceMetadata(result),
         rawSourceTags: result.source_metadata?.raw_tags,
+        source: mapContainerSource(result),
         artifacts,
       });
       await step.do("persist result", async () => {

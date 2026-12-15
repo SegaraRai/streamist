@@ -71,6 +71,7 @@ describe("upload text encodings", () => {
     mediaType: "application/x-cue",
     byteSize: 100,
     sha256: "a".repeat(64),
+    crc32: 0,
     kind,
     textEncoding: "shift_jis",
   });

@@ -17,7 +17,12 @@ import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { materializeIngest, storeSourceFileTags, type CompletedArtifact } from "./ingest.ts";
+import {
+  materializeIngest,
+  recordSourceDigests,
+  storeSourceFileTags,
+  type CompletedArtifact,
+} from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { applySourceFileDeletes, unusedSourceFileDeletes } from "./source-cleanup.ts";
@@ -702,6 +707,7 @@ export function completeJobItem(
       if (allReady) {
         materializeIngest(lib, command, artifacts, body.result.sourceMetadata);
         storeSourceFileTags(lib, command.sourceFileId, body.result.rawSourceTags);
+        recordSourceDigests(lib, command, body.result.source);
       }
       for (const artifact of artifacts) {
         lib.sql.exec(

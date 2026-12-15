@@ -67,6 +67,10 @@ describe("container batch contract", () => {
       ]),
     );
 
+    expect(request.input).toEqual({
+      url: "https://storage.example/input?signature=one",
+      expected_sha256: digest,
+    });
     expect(request.operation.type).toBe("batch");
     expect(request.operation.outputs).toHaveLength(2);
     expect(request.operation.outputs[0]).toMatchObject({
@@ -92,12 +96,14 @@ describe("container batch contract", () => {
     const result: ContainerResult = {
       job_id: `${command.jobId}:${command.itemId}`,
       status: "completed",
+      input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
       outputs: [
         {
           name: command.artifacts[0]!.artifactId,
           bytes: 10,
           content_type: "audio/webm; codecs=opus",
           sha256: digest,
+          crc32: 0,
         },
       ],
       discarded_outputs: [command.artifacts[1]!.artifactId],
@@ -129,11 +135,13 @@ describe("container batch contract", () => {
     const result: ContainerResult = {
       job_id: `${command.jobId}:${command.itemId}`,
       status: "completed",
+      input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
       outputs: command.artifacts.map((artifact, index) => ({
         name: artifact.artifactId,
         bytes: index + 10,
         content_type: index === 0 ? "audio/webm; codecs=opus" : "image/avif",
         sha256: digest,
+        crc32: 0,
       })),
     };
     const complete = new Map(
@@ -166,12 +174,14 @@ describe("container batch contract", () => {
     const result: ContainerResult = {
       job_id: `${command.jobId}:${command.itemId}`,
       status: "completed",
+      input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
       outputs: [
         {
           name: command.artifacts[1]!.artifactId,
           bytes: 20,
           content_type: "image/avif",
           sha256: "b".repeat(64),
+          crc32: 0xffff_ffff,
           palette: {
             algorithm: "oklab-kmeans-v1",
             dominant: "#112233",
@@ -194,14 +204,15 @@ describe("container batch contract", () => {
           bytes: 10,
           content_type: "audio/webm; codecs=opus",
           sha256: digest,
+          crc32: 7,
           duration_ms: 1_000,
         },
       ],
     };
 
     expect(mapContainerResult(command, result)).toEqual([
-      expect.objectContaining({ byteSize: 10, sha256: digest, durationMs: 1_000 }),
-      expect.objectContaining({ byteSize: 20, sha256: "b".repeat(64) }),
+      expect.objectContaining({ byteSize: 10, sha256: digest, crc32: 7, durationMs: 1_000 }),
+      expect.objectContaining({ byteSize: 20, sha256: "b".repeat(64), crc32: 0xffff_ffff }),
     ]);
   });
 
@@ -209,18 +220,21 @@ describe("container batch contract", () => {
     const result: ContainerResult = {
       job_id: `${command.jobId}:${command.itemId}`,
       status: "completed",
+      input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
       outputs: [
         {
           name: command.artifacts[0]!.artifactId,
           bytes: 10,
           content_type: "audio/webm; codecs=opus",
           sha256: digest,
+          crc32: 0,
         },
         {
           name: command.artifacts[1]!.artifactId,
           bytes: 20,
           content_type: "image/avif",
           sha256: digest,
+          crc32: 0,
           width: 480,
           height: 480,
           palette: {
@@ -295,12 +309,14 @@ describe("container batch contract", () => {
     const result: ContainerResult = {
       job_id: `${command.jobId}:${command.itemId}`,
       status: "completed",
+      input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
       outputs: [
         {
           name: command.artifacts[0]!.artifactId,
           bytes: 10,
           content_type: "audio/webm; codecs=opus",
           sha256: digest,
+          crc32: 0,
           duration_ms: 1_000,
           analysis,
         },
@@ -335,11 +351,13 @@ describe("container batch contract", () => {
       bytes: 10,
       content_type: "audio/webm; codecs=opus",
       sha256: digest,
+      crc32: 0,
     };
     expect(() =>
       mapContainerResult(command, {
         job_id: `${command.jobId}:${command.itemId}`,
         status: "completed",
+        input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
         outputs: [output],
       }),
     ).toThrow(/count/u);
@@ -347,6 +365,7 @@ describe("container batch contract", () => {
       mapContainerResult(command, {
         job_id: `${command.jobId}:${command.itemId}`,
         status: "completed",
+        input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
         outputs: [output, output],
       }),
     ).toThrow(/Duplicate/u);
@@ -356,18 +375,21 @@ describe("container batch contract", () => {
     const result: ContainerResult = {
       job_id: `${command.jobId}:${command.itemId}`,
       status: "completed",
+      input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
       outputs: [
         {
           name: command.artifacts[0]!.artifactId,
           bytes: 10,
           content_type: "audio/ogg",
           sha256: digest,
+          crc32: 0,
         },
         {
           name: command.artifacts[1]!.artifactId,
           bytes: 20,
           content_type: "image/avif",
           sha256: digest,
+          crc32: 0,
         },
       ],
     };
@@ -380,6 +402,7 @@ describe("container batch contract", () => {
       mapContainerSourceMetadata({
         job_id: "metadata",
         status: "completed",
+        input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
         outputs: [],
         source_metadata: {
           title: "  Track\nTitle  ",
@@ -407,6 +430,7 @@ describe("container batch contract", () => {
       mapContainerSourceMetadata({
         job_id: "invalid-date",
         status: "completed",
+        input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
         outputs: [],
         source_metadata: {
           date: "2024-99-99",
@@ -420,6 +444,7 @@ describe("container batch contract", () => {
       mapContainerSourceMetadata({
         job_id: "metadata",
         status: "completed",
+        input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
         outputs: [],
         source_metadata: {
           artist: "First",

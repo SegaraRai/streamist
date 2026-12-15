@@ -479,6 +479,30 @@ async fn image_batch_renders_avif_variants_and_discards_missing_artwork() {
 }
 
 #[tokio::test]
+async fn reports_digests_of_the_input_and_outputs() {
+    let input = png(1000, 500);
+    let server = Server::start(input.clone()).await;
+    let executor = Executor::new(config()).unwrap();
+    let operation = |name: &str| Operation::Image {
+        outputs: vec![ImageOutput {
+            name: name.into(),
+            width: 480,
+            output: server.output(name),
+        }],
+        quality: 80,
+    };
+    let result = executor
+        .execute(server.request("digests", operation("w480")))
+        .await
+        .unwrap();
+    assert_eq!(result.input.bytes, input.len() as u64);
+    assert_eq!(result.input.crc32, crc32fast::hash(&input));
+    assert_eq!(result.input.sha256.len(), 64);
+    let (_, stored) = server.storage.upload("w480");
+    assert_eq!(result.outputs[0].crc32, crc32fast::hash(&stored));
+}
+
+#[tokio::test]
 async fn image_operation_rejects_non_images() {
     let server = Server::start(b"not an image at all".to_vec()).await;
     let executor = Executor::new(config()).unwrap();

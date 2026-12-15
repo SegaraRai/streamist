@@ -55,6 +55,7 @@ export interface SourceFileRow {
   media_type: string;
   byte_size: number;
   sha256: string | null;
+  crc32: number | null;
   created_at: string;
 }
 
@@ -70,6 +71,7 @@ export interface AudioVariantRow {
   media_type: string;
   byte_size: number;
   sha256: string;
+  crc32: number;
   created_at: string;
 }
 
@@ -86,6 +88,7 @@ export interface ImageVariantRow {
   media_type: string;
   byte_size: number;
   sha256: string;
+  crc32: number;
   created_at: string;
 }
 

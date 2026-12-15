@@ -20,6 +20,7 @@ describe("public library contract", () => {
             id: "019fb612-839d-7704-b54e-e95567e5380e",
             objectKey: "users/private/source.flac",
             sha256: "a".repeat(64),
+            crc32: 0,
           },
         ],
       },
@@ -42,6 +43,7 @@ describe("public library contract", () => {
       id: "internal-source-id",
       objectKey: "users/private/source.flac",
       sha256: "a".repeat(64),
+      crc32: 0,
     });
     const variant = PublicAudioVariantSchema.parse({
       purpose: "stream",
@@ -55,6 +57,7 @@ describe("public library contract", () => {
       id: "internal-variant-id",
       objectKey: "users/private/stream.webm",
       sha256: "b".repeat(64),
+      crc32: 0,
     });
     expect(JSON.stringify({ source, variant })).not.toMatch(
       /objectKey|sha256|internal-source-id|internal-variant-id|users\/private/u,

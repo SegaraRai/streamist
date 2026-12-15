@@ -285,6 +285,7 @@ export interface CompletedArtifact {
   objectKey?: string | undefined;
   byteSize?: number | undefined;
   sha256?: string | undefined;
+  crc32?: number | undefined;
   durationMs?: number | undefined;
   width?: number | undefined;
   height?: number | undefined;
@@ -336,6 +337,38 @@ export function storeSourceFileTags(
   );
 }
 
+/**
+ * Gives the source file the digests the transcoder measured, so every file whose ingest
+ * succeeded has both.
+ */
+export function recordSourceDigests(
+  lib: LibraryDurableObject,
+  command: TransformCommand,
+  source: TransformResult["source"],
+): void {
+  const row = [
+    ...lib.sql.exec<EntityRow>(
+      `SELECT entity_type, entity_id, payload, revision, updated_at
+         FROM entities
+        WHERE entity_type = 'sourceFile' AND entity_id = ? AND deleted = 0`,
+      command.sourceFileId,
+    ),
+  ][0];
+  const sourceFile = row ? projectEntity(lib, row) : null;
+  if (
+    sourceFile?.entityType !== "sourceFile" ||
+    (sourceFile.sha256 === source.sha256 && sourceFile.crc32 === source.crc32)
+  ) {
+    return;
+  }
+  materializeEntities(
+    lib,
+    command,
+    [{ ...sourceFile, sha256: source.sha256, crc32: source.crc32 }],
+    new Date().toISOString(),
+  );
+}
+
 export function materializeIngest(
   lib: LibraryDurableObject,
   command: TransformCommand,
@@ -366,11 +399,13 @@ export function materializeIngest(
           objectKey: string;
           byteSize: number;
           sha256: string;
+          crc32: number;
         } =>
           artifact.outcome === "ready" &&
           typeof artifact.objectKey === "string" &&
           typeof artifact.byteSize === "number" &&
-          typeof artifact.sha256 === "string",
+          typeof artifact.sha256 === "string" &&
+          typeof artifact.crc32 === "number",
       )
       .map((artifact) => [artifact.artifactId, artifact]),
   );
@@ -520,6 +555,7 @@ export function materializeIngest(
           objectKey: result.objectKey,
           byteSize: result.byteSize,
           sha256: result.sha256,
+          crc32: result.crc32,
           width: result.width,
           height: result.height,
           revision: 0,
@@ -728,6 +764,7 @@ export function materializeIngest(
         objectKey: result.objectKey,
         byteSize: result.byteSize,
         sha256: result.sha256,
+        crc32: result.crc32,
         durationMs: result.durationMs ?? resolvedDurationMs,
         revision: 0,
         createdAt: now,

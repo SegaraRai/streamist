@@ -833,6 +833,21 @@ export function migrate(lib: LibraryDurableObject): void {
       VALUES (15, unixepoch('subsec') * 1000);
     `);
   }
+  const version16 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 16",
+    ),
+  ][0];
+  if (!version16) {
+    // What ZIP archives of a file record. The transcoder measures what it reads and the Worker
+    // the rest, so a file is missing it only until its source is processed.
+    lib.sql.exec(`
+      ALTER TABLE media_blobs ADD COLUMN crc32 INTEGER
+        CHECK (crc32 IS NULL OR crc32 BETWEEN 0 AND 4294967295);
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (16, unixepoch('subsec') * 1000);
+    `);
+  }
   lib.sql.exec(trackSourceIndex);
 }
 

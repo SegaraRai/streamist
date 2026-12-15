@@ -247,6 +247,7 @@ it("stages artwork, submits stored files for conversion and revision-checks role
         arguments: {
           owner: { ...owner, id: ownerId },
           sha256,
+          crc32: 0,
           byteSize,
           name: "Portrait",
           mediaType: "image/png",

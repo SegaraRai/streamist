@@ -9,6 +9,7 @@ import {
   LIMIT_EXCEEDED,
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
+  crc32,
   decodeCueSheet,
   imageLimit,
   parseCueSheet,
@@ -26,7 +27,7 @@ import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
-import { jsonError, safeObjectKey, uuidV7 } from "../utils.ts";
+import { jsonError, safeObjectKey, sha256Hex, uuidV7 } from "../utils.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
 const MULTIPART_THRESHOLD = 64 * 1024 * 1024;
@@ -64,7 +65,7 @@ interface CompletedUploadRow {
   kind: SourceFileKind;
   media_type: string;
   byte_size: number;
-  expected_sha256: string;
+  expected_sha256: string | null;
   image_owner: string | null;
   cue_binding: string | null;
   text_encoding: string | null;
@@ -350,7 +351,7 @@ uploads.post("/", limitSigning, async (context) => {
         parsed.data.kind,
         mediaType,
         parsed.data.byteSize,
-        parsed.data.sha256,
+        parsed.data.sha256 ?? null,
         parsed.data.imageOwner
           ? JSON.stringify({
               ...parsed.data.imageOwner,
@@ -385,7 +386,7 @@ uploads.post("/", limitSigning, async (context) => {
       sourceId,
       sourceFileId,
       filename: parsed.data.filename,
-      expectedSha256: parsed.data.sha256,
+      ...(parsed.data.sha256 ? { expectedSha256: parsed.data.sha256 } : {}),
     },
   });
   await context.env.ACCOUNTS.prepare(
@@ -405,7 +406,7 @@ uploads.post("/", limitSigning, async (context) => {
       parsed.data.kind,
       mediaType,
       parsed.data.byteSize,
-      parsed.data.sha256,
+      parsed.data.sha256 ?? null,
       parsed.data.imageOwner
         ? JSON.stringify({
             ...parsed.data.imageOwner,
@@ -583,7 +584,7 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
       kind: SourceFileKind;
       media_type: string;
       byte_size: number;
-      expected_sha256: string;
+      expected_sha256: string | null;
       cue_binding: string | null;
     }>();
   if (!uploadRecord) {
@@ -649,8 +650,29 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
   if (object.size !== uploadRecord.byte_size) {
     return context.json({ error: "uploaded object size does not match declaration" }, 409);
   }
-  if (uploadRecord.expected_sha256 !== parsed.data.sha256) {
+  const declaredSha256 = uploadRecord.expected_sha256 ?? parsed.data.sha256 ?? null;
+  if (
+    uploadRecord.expected_sha256 &&
+    parsed.data.sha256 &&
+    uploadRecord.expected_sha256 !== parsed.data.sha256
+  ) {
     return context.json({ error: "checksum does not match upload declaration" }, 409);
+  }
+  // The transcoder measures what it reads; nothing reads these small files, so the Worker does.
+  let digests: { sha256: string | null; crc32: number | null } = {
+    sha256: declaredSha256,
+    crc32: null,
+  };
+  if (uploadRecord.kind === "cueSheet" || uploadRecord.kind === "supplemental") {
+    const body = await context.env.MEDIA.get(key);
+    if (!body) {
+      return context.json({ error: "uploaded object was not found" }, 409);
+    }
+    const bytes = new Uint8Array(await body.arrayBuffer());
+    digests = { sha256: await sha256Hex(bytes), crc32: crc32(bytes) };
+    if (declaredSha256 && declaredSha256 !== digests.sha256) {
+      return context.json({ error: "uploaded object does not match its checksum" }, 409);
+    }
   }
   const stored = await context.env.LIBRARIES.getByName(user.durableObjectName).storeUploadedFile(
     ownerCaller(user),
@@ -661,7 +683,8 @@ uploads.post("/:sourceId/:sourceFileId/complete", async (context) => {
       filename: uploadRecord.filename,
       mediaType: uploadRecord.media_type,
       byteSize: object.size,
-      sha256: parsed.data.sha256,
+      sha256: digests.sha256,
+      crc32: digests.crc32,
       objectKey: key,
       cueBinding,
     },

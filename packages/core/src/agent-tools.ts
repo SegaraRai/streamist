@@ -263,7 +263,8 @@ export const AGENT_TOOLS = {
         .int()
         .positive()
         .max(64 * 1024 * 1024 - 1),
-      sha256: Sha256Schema,
+      /** Optional: the server measures the file itself, and checks it against this when given. */
+      sha256: Sha256Schema.optional(),
     },
   }),
   finish_image_upload: tool({
@@ -275,7 +276,7 @@ export const AGENT_TOOLS = {
     input: {
       sourceId: SourceIdSchema,
       sourceFileId: SourceFileIdSchema,
-      sha256: Sha256Schema,
+      sha256: Sha256Schema.optional(),
     },
   }),
   set_image_role: tool({

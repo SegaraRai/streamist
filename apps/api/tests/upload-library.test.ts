@@ -1,9 +1,9 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { TransformCommandSchema } from "@streamist/core";
+import { TransformCommandSchema, type TransformCommand } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
-import { materializeIngest } from "../src/library/ingest.ts";
+import { materializeIngest, recordSourceDigests } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { planUploadTracks } from "../src/uploads/transform-variants.ts";
 import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
@@ -35,7 +35,9 @@ it("records uploaded files in their source", async () => {
       filename: "take.flac",
       mediaType: "audio/flac",
       byteSize: 4,
-      sha256: "a".repeat(64),
+      // Clients need not declare digests; the transcoder measures audio when it reads it.
+      sha256: null,
+      crc32: null,
       objectKey: `users/${userId}/sources/${sourceId}/${sourceFileId}`,
       cueBinding: null,
     });
@@ -57,6 +59,32 @@ it("records uploaded files in their source", async () => {
     expect(
       db.prepare("SELECT COUNT(*) AS n FROM entities WHERE entity_type = 'sourceFile'").get()?.n,
     ).toBe(2);
+    const digests = () =>
+      db
+        .prepare(
+          `SELECT source.source_file_id AS id, blob.sha256, blob.crc32
+             FROM source_files AS source
+             JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
+            ORDER BY id`,
+        )
+        .all();
+    expect(digests()).toEqual([
+      { id: first, sha256: null, crc32: null },
+      { id: expect.any(String), sha256: null, crc32: null },
+    ]);
+    // A succeeded ingest gives its source what the transcoder measured.
+    const command = { userId, itemId: randomUUIDv7(), sourceFileId: first } as TransformCommand;
+    library.ctx.storage.transactionSync(() =>
+      recordSourceDigests(library, command, {
+        byteSize: 4,
+        sha256: "c".repeat(64),
+        crc32: 0xcbf4_3926,
+      }),
+    );
+    expect(digests()).toEqual([
+      { id: first, sha256: "c".repeat(64), crc32: 0xcbf4_3926 },
+      { id: expect.any(String), sha256: null, crc32: null },
+    ]);
   } finally {
     db.close();
   }
@@ -116,6 +144,7 @@ it("matches ingest artists by name when each result is imported", async () => {
         objectKey: artifact.destinationObjectKey,
         byteSize: 1,
         sha256: "b".repeat(64),
+        crc32: 0,
         durationMs: 1_000,
         analysis: audioAnalysis(),
       }));

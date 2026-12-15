@@ -49,6 +49,7 @@ async function importAlbum({ ingest }: { ingest: boolean }) {
         mediaType: kind === "audio" ? "audio/flac" : "text/plain",
         byteSize: 4,
         sha256: "a".repeat(64),
+        crc32: 0,
         objectKey,
         cueBinding: null,
       }),
@@ -79,6 +80,7 @@ async function importAlbum({ ingest }: { ingest: boolean }) {
       objectKey: artifact.destinationObjectKey,
       byteSize: 1,
       sha256: "b".repeat(64),
+      crc32: 0,
       ...(artifact.spec.kind === "audio"
         ? { durationMs: 1_000, analysis: audioAnalysis() }
         : { width: Math.min(artifact.spec.width, 600), height: 600, palette }),
@@ -203,6 +205,7 @@ it("discards an upload that was never committed, and keeps a committed one", asy
         mediaType: "audio/flac",
         byteSize: 4,
         sha256: "a".repeat(64),
+        crc32: 0,
         objectKey,
         cueBinding: null,
       }),

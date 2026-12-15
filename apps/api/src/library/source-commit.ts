@@ -29,7 +29,8 @@ export interface CommittedFile {
   objectKey: string;
   filename: string;
   kind: SourceFileKind;
-  sha256: string;
+  /** What the upload declared, if anything. */
+  sha256: string | null;
   cueBinding: CueAudioBinding | null;
   imageOwner: {
     type: "album" | "artist" | "playlist";
@@ -224,13 +225,13 @@ export function commitSource(
   };
   const commandBase = (itemId: string, file: CommittedFile) => ({
     schemaVersion: 1,
-    idempotencyKey: `transform:${userId}:${file.sourceFileId}:${file.sha256}`,
+    idempotencyKey: `transform:${userId}:${file.sourceFileId}`,
     userId,
     jobId,
     itemId,
     sourceFileId: file.sourceFileId,
     sourceObjectKey: file.objectKey,
-    expectedSourceSha256: file.sha256,
+    ...(file.sha256 ? { expectedSourceSha256: file.sha256 } : {}),
     executor: commit.executor,
   });
 

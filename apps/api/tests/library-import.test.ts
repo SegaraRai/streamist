@@ -76,6 +76,7 @@ function library(userId: string) {
     objectKey: keyOf(name),
     byteSize: 10,
     sha256,
+    crc32: 0,
     ...record,
     ...extra,
   });
@@ -108,6 +109,7 @@ function library(userId: string) {
     objectKey: keyOf("track.opus"),
     byteSize: 20,
     sha256,
+    crc32: 0,
     durationMs: 1_000,
     ...record,
   };
@@ -138,6 +140,7 @@ function library(userId: string) {
     objectKey: keyOf("cover.avif"),
     byteSize: 30,
     sha256,
+    crc32: 0,
     width: 10,
     height: 10,
     ...record,

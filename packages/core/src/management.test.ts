@@ -60,6 +60,7 @@ const variant = entity({
   objectKey: `users/${userId}/tracks/file.weba`,
   byteSize: 100,
   sha256: "a".repeat(64),
+  crc32: 0,
   durationMs: 1_000,
   ...metadata,
 }) as Extract<Entity, { entityType: "audioVariant" }>;
@@ -485,6 +486,7 @@ describe("library management contracts", () => {
       objectKey: `users/${userId}/images/artwork.avif`,
       byteSize: 100,
       sha256: "b".repeat(64),
+      crc32: 0,
       width: 1_000,
       height: 1_000,
       ...metadata,

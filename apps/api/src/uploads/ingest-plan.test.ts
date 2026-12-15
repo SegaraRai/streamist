@@ -14,6 +14,7 @@ describe("ingest artifact finalization", () => {
       objectKey: "users/u/one.weba",
       byteSize: 10,
       sha256: "a".repeat(64),
+      crc32: 0,
     },
     {
       artifactId: "two",
@@ -21,6 +22,7 @@ describe("ingest artifact finalization", () => {
       objectKey: "users/u/two.weba",
       byteSize: 20,
       sha256: "b".repeat(64),
+      crc32: 0,
     },
   ];
 

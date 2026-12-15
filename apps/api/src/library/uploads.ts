@@ -15,7 +15,9 @@ export interface UploadedFile {
   filename: string;
   mediaType: string;
   byteSize: number;
-  sha256: string;
+  /** Measured or declared; the transcoder fills in what is missing for what it reads. */
+  sha256: string | null;
+  crc32: number | null;
   objectKey: string;
   cueBinding: CueAudioBinding | null;
 }
@@ -80,6 +82,7 @@ export function storeUploadedFile(
         mediaType: file.mediaType,
         byteSize: file.byteSize,
         sha256: file.sha256,
+        crc32: file.crc32,
         objectKey: file.objectKey,
         parentSourceFileId: null,
         cueSheetFileId: file.cueBinding?.cueSheetSourceFileId ?? null,

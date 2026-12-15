@@ -39,8 +39,8 @@ use tracing::{info, warn};
 use crate::{
     config::Config,
     contract::{
-        AudioCodec, BatchOutput, ImageSource, JobRequest, JobResult, JobStatus, Operation,
-        OutputObject, OutputResult,
+        AudioCodec, BatchOutput, ImageSource, InputResult, JobRequest, JobResult, JobStatus,
+        Operation, OutputObject, OutputResult,
     },
     error::AppError,
     http_io,
@@ -349,6 +349,11 @@ impl Executor {
         Ok(JobResult {
             job_id: request.job_id.clone(),
             status: JobStatus::Completed,
+            input: InputResult {
+                bytes: downloaded.bytes,
+                sha256: downloaded.sha256,
+                crc32: downloaded.crc32,
+            },
             outputs,
             discarded_outputs,
             source_metadata: source_tags.map(|tags| tags.metadata),
@@ -470,6 +475,7 @@ impl Executor {
             bytes: transfer.bytes,
             content_type: content_type.to_owned(),
             sha256: transfer.sha256,
+            crc32: transfer.crc32,
             duration_ms,
             width: None,
             height: None,

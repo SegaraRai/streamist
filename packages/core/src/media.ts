@@ -16,6 +16,7 @@ import {
   ArtifactIdSchema,
   AudioVariantIdSchema,
   ByteSizeSchema,
+  Crc32Schema,
   ImageIdSchema,
   ImageVariantIdSchema,
   JobIdSchema,
@@ -47,7 +48,10 @@ export const CreateUploadRequestSchema = z
     filename: z.string().trim().min(1).max(1024),
     mediaType: z.string().trim().min(1).max(255),
     byteSize: ByteSizeSchema.positive(),
-    sha256: Sha256Schema,
+    /**
+     * Optional: the server measures every file itself. When given, the file must match it.
+     */
+    sha256: Sha256Schema.optional(),
     kind: SourceFileKindSchema,
     cueBinding: CueAudioBindingSchema.optional(),
     /** The encoding a CUE sheet is read in; detected from its bytes when absent. */
@@ -100,11 +104,15 @@ export const CreateUploadRequestSchema = z
         message: "cueBinding requires an explicit sourceId",
       });
     }
-    if (request.kind === "supplemental" && request.byteSize > 1024 * 1024) {
+    // The Worker reads these whole to check them, as the transcoder never sees them.
+    if (
+      (request.kind === "supplemental" || request.kind === "cueSheet") &&
+      request.byteSize > 1024 * 1024
+    ) {
       context.addIssue({
         code: "custom",
         path: ["byteSize"],
-        message: "supplemental files must not exceed 1 MiB",
+        message: `${request.kind === "cueSheet" ? "CUE sheets" : "supplemental files"} must not exceed 1 MiB`,
       });
     }
   });
@@ -150,7 +158,8 @@ export const CompleteUploadRequestSchema = z.object({
     )
     .max(10_000)
     .default([]),
-  sha256: Sha256Schema,
+  /** Optional; checked against the SHA-256 the upload declared, when both are given. */
+  sha256: Sha256Schema.optional(),
 });
 
 export const UploadCheckpointPartSchema = z.object({
@@ -305,7 +314,8 @@ export const TransformCommandSchema = z.object({
   itemId: JobItemIdSchema,
   sourceFileId: SourceFileIdSchema,
   sourceObjectKey: z.string().min(1).max(2048),
-  expectedSourceSha256: Sha256Schema,
+  /** What the upload declared, if anything; the transcoder measures the source either way. */
+  expectedSourceSha256: Sha256Schema.optional(),
   // Local commands are claimed by a client-side transcoder and must never reach Containers.
   executor: z.enum(["cloud", "local"]).default("cloud"),
   artifacts: z
@@ -380,6 +390,12 @@ export const TransformResultSchema = z.object({
     lyrics: z.string().max(200_000).optional(),
   }).optional(),
   rawSourceTags: z.array(RawSourceTagSchema).optional(),
+  /** The source file as the transcoder read it; stored with it once its ingest succeeds. */
+  source: z.object({
+    byteSize: ByteSizeSchema,
+    sha256: Sha256Schema,
+    crc32: Crc32Schema,
+  }),
   artifacts: z.array(
     z.discriminatedUnion("outcome", [
       z.object({
@@ -388,6 +404,7 @@ export const TransformResultSchema = z.object({
         objectKey: z.string().min(1).max(2048),
         byteSize: ByteSizeSchema,
         sha256: Sha256Schema,
+        crc32: Crc32Schema,
         durationMs: z.int().nonnegative().optional(),
         width: z.int().positive().optional(),
         height: z.int().positive().optional(),

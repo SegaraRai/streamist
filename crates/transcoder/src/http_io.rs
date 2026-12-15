@@ -16,6 +16,35 @@ use crate::error::AppError;
 pub struct TransferResult {
     pub bytes: u64,
     pub sha256: String,
+    /// What ZIP archives record for the file.
+    pub crc32: u32,
+}
+
+/// The digests of a file, read once.
+struct Digests {
+    sha256: Sha256,
+    crc32: crc32fast::Hasher,
+}
+
+impl Digests {
+    fn new() -> Self {
+        Self {
+            sha256: Sha256::new(),
+            crc32: crc32fast::Hasher::new(),
+        }
+    }
+
+    fn update(&mut self, bytes: &[u8]) {
+        self.sha256.update(bytes);
+        self.crc32.update(bytes);
+    }
+
+    fn finish(self) -> (String, u32) {
+        (
+            hex_digest(self.sha256.finalize().as_slice()),
+            self.crc32.finalize(),
+        )
+    }
 }
 
 pub fn client() -> Result<Client, AppError> {
@@ -74,7 +103,7 @@ pub async fn download(
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
     let mut total = 0u64;
-    let mut digest = Sha256::new();
+    let mut digest = Digests::new();
     let mut stream = response.bytes_stream();
     while let Some(chunk) = stream.next().await {
         let chunk = chunk.map_err(|error| sanitized_request_error("download body", &error))?;
@@ -92,9 +121,11 @@ pub async fn download(
     file.flush()
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
+    let (sha256, crc32) = digest.finish();
     Ok(TransferResult {
         bytes: total,
-        sha256: hex_digest(digest.finalize().as_slice()),
+        sha256,
+        crc32,
     })
 }
 
@@ -112,7 +143,7 @@ pub async fn upload(
     if size > max_bytes {
         return Err(AppError::SizeLimit);
     }
-    let sha256 = digest_file(path).await?;
+    let (sha256, crc32) = digest_file(path).await?;
     let body = reqwest::Body::wrap_stream(ReaderStream::new(
         File::open(path)
             .await
@@ -136,6 +167,7 @@ pub async fn upload(
     Ok(TransferResult {
         bytes: size,
         sha256,
+        crc32,
     })
 }
 
@@ -163,17 +195,19 @@ pub async fn local_input(path: &Path, max_bytes: u64) -> Result<TransferResult, 
     if bytes > max_bytes {
         return Err(AppError::SizeLimit);
     }
+    let (sha256, crc32) = digest_file(path).await?;
     Ok(TransferResult {
         bytes,
-        sha256: digest_file(path).await?,
+        sha256,
+        crc32,
     })
 }
 
-async fn digest_file(path: &Path) -> Result<String, AppError> {
+async fn digest_file(path: &Path) -> Result<(String, u32), AppError> {
     let mut file = File::open(path)
         .await
         .map_err(|e| AppError::Internal(e.to_string()))?;
-    let mut digest = Sha256::new();
+    let mut digest = Digests::new();
     let mut buffer = vec![0u8; 64 * 1024];
     loop {
         let read = tokio::io::AsyncReadExt::read(&mut file, &mut buffer)
@@ -184,7 +218,7 @@ async fn digest_file(path: &Path) -> Result<String, AppError> {
         }
         digest.update(&buffer[..read]);
     }
-    Ok(hex_digest(digest.finalize().as_slice()))
+    Ok(digest.finish())
 }
 
 fn hex_digest(bytes: &[u8]) -> String {
@@ -208,7 +242,10 @@ mod tests {
         fs::write(&path, b"streamist").await.unwrap();
         assert_eq!(
             digest_file(&path).await.unwrap(),
-            "01ad834a6826955a1a4cb01be96d229f0bd52f640f3e29e441de7c896c716802"
+            (
+                "01ad834a6826955a1a4cb01be96d229f0bd52f640f3e29e441de7c896c716802".to_owned(),
+                crc32fast::hash(b"streamist")
+            )
         );
     }
 

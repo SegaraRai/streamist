@@ -47,7 +47,7 @@ export interface ContainerBatchRequest {
   job_id: string;
   input: {
     url: string;
-    expected_sha256: string;
+    expected_sha256?: string;
   };
   operation: {
     type: "batch";
@@ -58,11 +58,18 @@ export interface ContainerBatchRequest {
 export interface ContainerResult {
   job_id: string;
   status: "completed";
+  /** The source as the transcoder read it. */
+  input: {
+    bytes: number;
+    sha256: string;
+    crc32: number;
+  };
   outputs: {
     name: string;
     bytes: number;
     content_type: string;
     sha256: string;
+    crc32: number;
     duration_ms?: number;
     width?: number;
     height?: number;
@@ -234,7 +241,10 @@ export function toContainerBatchRequest(
 ): ContainerBatchRequest {
   return {
     job_id: `${command.jobId}:${command.itemId}`,
-    input: { url: inputUrl, expected_sha256: command.expectedSourceSha256 },
+    input: {
+      url: inputUrl,
+      ...(command.expectedSourceSha256 ? { expected_sha256: command.expectedSourceSha256 } : {}),
+    },
     operation: {
       type: "batch",
       outputs: command.artifacts.map((artifact) => {
@@ -365,6 +375,7 @@ export function mapContainerResult(
       objectKey: artifact.destinationObjectKey,
       byteSize: output.bytes,
       sha256: output.sha256,
+      crc32: output.crc32,
       ...(output.duration_ms === undefined ? {} : { durationMs: output.duration_ms }),
       ...(output.width === undefined ? {} : { width: output.width }),
       ...(output.height === undefined ? {} : { height: output.height }),
@@ -374,6 +385,15 @@ export function mapContainerResult(
       ...(analysis === undefined ? {} : { analysis }),
     };
   });
+}
+
+/** The source file's measurements, which its entity keeps once the ingest succeeds. */
+export function mapContainerSource(result: ContainerResult): TransformResult["source"] {
+  return {
+    byteSize: result.input.bytes,
+    sha256: result.input.sha256,
+    crc32: result.input.crc32,
+  };
 }
 
 export function verifyContainerObjects(

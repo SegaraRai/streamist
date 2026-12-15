@@ -80,6 +80,11 @@ async function ingest(useSourceMetadata: boolean) {
     idempotencyKey: command.idempotencyKey,
     jobId: command.jobId,
     itemId: command.itemId,
+    source: {
+      byteSize: 4,
+      sha256,
+      crc32: 0,
+    },
     sourceMetadata: {
       artist: "First",
       // Width and case do not make another artist.
@@ -125,6 +130,7 @@ async function ingest(useSourceMetadata: boolean) {
             objectKey: "source.flac",
             byteSize: 1,
             sha256,
+            crc32: 0,
             ...record,
           }),
         },
@@ -141,6 +147,7 @@ async function ingest(useSourceMetadata: boolean) {
           objectKey: "track.opus",
           byteSize: 1,
           sha256,
+          crc32: 0,
           durationMs: 1_000,
           analysis: audioAnalysis(),
         },

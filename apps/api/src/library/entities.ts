@@ -71,7 +71,8 @@ export function sourceFileSelect(lib: LibraryDurableObject, where = ""): string 
                  source.filename, source.parent_source_file_id, source.cue_sheet_file_id,
                  source.cue_file_index, source.cue_file_name, source.blob_object_key AS object_key,
                  COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
-                 COALESCE(blob.byte_size, 0) AS byte_size, blob.sha256, source.created_at
+                 COALESCE(blob.byte_size, 0) AS byte_size, blob.sha256, blob.crc32,
+                 source.created_at
             FROM source_files AS source
             JOIN entities AS entity
               ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
@@ -82,7 +83,7 @@ export function sourceFileSelect(lib: LibraryDurableObject, where = ""): string 
 export function audioVariantSelect(lib: LibraryDurableObject, where = ""): string {
   return `SELECT variant.variant_id, variant.user_id, variant.track_id, variant.purpose,
                  variant.format, variant.duration_ms, variant.blob_object_key AS object_key,
-                 blob.media_type, blob.byte_size, blob.sha256, variant.created_at
+                 blob.media_type, blob.byte_size, blob.sha256, blob.crc32, variant.created_at
             FROM audio_variants AS variant
             JOIN entities AS entity
               ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
@@ -94,7 +95,7 @@ export function imageVariantSelect(lib: LibraryDurableObject, where = ""): strin
   return `SELECT variant.variant_id, variant.user_id, variant.image_id, variant.purpose,
                  variant.format, variant.width, variant.height,
                  variant.blob_object_key AS object_key,
-                 blob.media_type, blob.byte_size, blob.sha256, variant.created_at
+                 blob.media_type, blob.byte_size, blob.sha256, blob.crc32, variant.created_at
             FROM image_variants AS variant
             JOIN entities AS entity
               ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
@@ -117,6 +118,7 @@ export function sourceFileEntity(
     mediaType: row.media_type,
     byteSize: row.byte_size,
     sha256: row.sha256,
+    crc32: row.crc32,
     objectKey: row.object_key,
     parentSourceFileId: row.parent_source_file_id,
     cueSheetFileId: row.cue_sheet_file_id,
@@ -144,6 +146,7 @@ export function audioVariantEntity(
     objectKey: row.object_key,
     byteSize: row.byte_size,
     sha256: row.sha256,
+    crc32: row.crc32,
     durationMs: row.duration_ms,
     revision: entity.revision,
     createdAt: row.created_at,
@@ -167,6 +170,7 @@ export function imageVariantEntity(
     objectKey: row.object_key,
     byteSize: row.byte_size,
     sha256: row.sha256,
+    crc32: row.crc32,
     width: row.width,
     height: row.height,
     revision: entity.revision,
@@ -317,17 +321,19 @@ export function persistEntity(
     if (entity.objectKey) {
       lib.sql.exec(
         `INSERT INTO media_blobs(
-           object_key, media_type, byte_size, sha256, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?)
+           object_key, media_type, byte_size, sha256, crc32, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(object_key) DO UPDATE SET
            media_type = excluded.media_type,
            byte_size = excluded.byte_size,
            sha256 = COALESCE(excluded.sha256, media_blobs.sha256),
+           crc32 = COALESCE(excluded.crc32, media_blobs.crc32),
            updated_at = excluded.updated_at`,
         entity.objectKey,
         entity.mediaType,
         entity.byteSize,
         entity.sha256,
+        entity.crc32,
         entity.createdAt,
         updatedAt,
       );

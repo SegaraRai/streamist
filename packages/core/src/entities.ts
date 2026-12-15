@@ -7,6 +7,7 @@ import {
   ArtistIdSchema,
   AudioVariantIdSchema,
   ByteSizeSchema,
+  Crc32Schema,
   DescriptionSchema,
   ImageIdSchema,
   ImageVariantIdSchema,
@@ -259,6 +260,8 @@ export const SourceFileSchema = z.object({
   mediaType: z.string().trim().min(1).max(255),
   byteSize: ByteSizeSchema,
   sha256: Sha256Schema.nullable().default(null),
+  /** Present whenever the file has an object. */
+  crc32: Crc32Schema.nullable().default(null),
   objectKey: z.string().min(1).max(2048).nullable().default(null),
   parentSourceFileId: SourceFileIdSchema.nullable().default(null),
   cueSheetFileId: SourceFileIdSchema.nullable().default(null),
@@ -273,6 +276,7 @@ const variantBlobMetadata = {
   objectKey: z.string().min(1).max(2048),
   byteSize: ByteSizeSchema,
   sha256: Sha256Schema,
+  crc32: Crc32Schema,
 };
 
 export const AudioVariantSchema = z.object({
