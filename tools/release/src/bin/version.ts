@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // Release versioning: one version, set by `pnpm version -r` on the fixed group in
-// pnpm-workspace.yaml, covers the server, the native apps and the CLI.
+// pnpm-workspace.yaml, covers the server, the native apps, the CLI and the shared packages.
 //
 //   vp run @streamist/tool-release#version sync   copy the version to Tauri and Cargo (Version PR)
 //   vp run @streamist/tool-release#version check  verify that every place agrees (`vp run check`)
@@ -18,7 +18,14 @@ interface Manifest {
 }
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
-const PRODUCTS = ["apps/api", "apps/web", "apps/native", "packages/cli"];
+const PACKAGES = [
+  "apps/api",
+  "apps/web",
+  "apps/native",
+  "packages/cli",
+  "packages/client",
+  "packages/core",
+];
 const PLATFORM_ROOT = "packages/cli-native";
 const TAURI_CONFIG = "apps/native/src-tauri/tauri.conf.json";
 const CARGO_MANIFEST = "Cargo.toml";
@@ -32,7 +39,7 @@ function packageDirectories(): string[] {
   const platforms = readdirSync(join(ROOT, PLATFORM_ROOT), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => `${PLATFORM_ROOT}/${entry.name}`);
-  return [...PRODUCTS, ...platforms];
+  return [...PACKAGES, ...platforms];
 }
 
 /** The fixed group of pnpm-workspace.yaml, read without a YAML parser. */

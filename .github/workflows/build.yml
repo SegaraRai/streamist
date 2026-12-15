@@ -204,9 +204,9 @@ jobs:
           New-Item -ItemType Directory -Path $output -Force | Out-Null
           $installers = @(Get-ChildItem target/release/bundle/nsis/*.exe)
           if ($installers.Count -ne 1) { throw "Expected one NSIS installer" }
-          Copy-Item $installers[0].FullName (Join-Path $output "streamist-$env:VERSION-windows-x64-setup.exe")
-          Compress-Archive -LiteralPath (Get-Item target/release/streamist.exe).FullName `
-            -DestinationPath (Join-Path $output "streamist-$env:VERSION-windows-x64-portable.zip")
+          Copy-Item $installers[0].FullName (Join-Path $output "Streamist-$env:VERSION-windows-x64-setup.exe")
+          Compress-Archive -LiteralPath (Get-Item target/release/Streamist.exe).FullName `
+            -DestinationPath (Join-Path $output "Streamist-$env:VERSION-windows-x64-portable.zip")
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: streamist-native-windows
@@ -277,7 +277,7 @@ jobs:
           apks=(apps/native/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release*.apk)
           if [[ ${#apks[@]} -ne 1 || ! -f "${apks[0]}" ]]; then echo "Expected one APK" >&2; exit 1; fi
           suffix=$([[ "$SIGNED" == "true" ]] && echo "" || echo "-unsigned")
-          cp "${apks[0]}" "$RUNNER_TEMP/streamist-native-android/streamist-$VERSION-android-arm64$suffix.apk"
+          cp "${apks[0]}" "$RUNNER_TEMP/streamist-native-android/Streamist-$VERSION-android-arm64$suffix.apk"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: streamist-native-android

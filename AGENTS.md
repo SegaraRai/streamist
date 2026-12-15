@@ -38,6 +38,9 @@ secrets, branches, releases, or production data.
   HTTP, or child processes go in the package's `tests/`. Rust unit tests live in
   `#[cfg(test)] mod tests`.
 - Rust modules with submodules use `foo/mod.rs`, never `foo.rs` beside `foo/`.
+- Write the product name as "Streamist" wherever people read it (UI, prose, display names such
+  as the MCP server title, release file names); keep "streamist" for identifiers (packages,
+  crates, the CLI command, OAuth clients, headers, environment variables).
 - Repository tooling is TypeScript in a workspace package under `tools/`, run directly by Node.js.
 - Record a decision in [docs/DECISIONS.md](docs/DECISIONS.md) only when its reason is not
   visible in the code and someone would otherwise revisit it.

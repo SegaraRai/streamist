@@ -62,7 +62,8 @@ overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
 
-# One version covers the server, the native apps and the CLI; see docs/OPERATIONS.md.
+# One version covers every product package and the shared packages they build from; see
+# docs/OPERATIONS.md.
 # tools/release/src/bin/version.ts keeps the fixed group in step with the workspace.
 versioning:
   maxBump: minor
@@ -75,6 +76,8 @@ versioning:
       - "@streamist/cli-linux-arm64"
       - "@streamist/cli-linux-x64"
       - "@streamist/cli-win32-x64"
+      - "@streamist/client"
+      - "@streamist/core"
       - "@streamist/native"
       - "@streamist/web"
 

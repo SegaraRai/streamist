@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 
+import packageJson from "../../package.json" with { type: "json" };
 import { oauthAuthorizationServerMetadata } from "../auth/oauth.ts";
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import { jsonError } from "../utils.ts";
@@ -13,11 +14,14 @@ system.get("/healthz", (context) =>
     {
       ok: true,
       service: "streamist-api",
+      version: packageJson.version,
       stage: context.env.STAGE,
       releaseId: context.env.RELEASE_ID,
     },
     200,
-    { "cache-control": "no-store" },
+    {
+      "cache-control": "no-store",
+    },
   ),
 );
 
@@ -46,7 +50,9 @@ system.get("/.well-known/assetlinks.json", (context) => {
       },
     ],
     200,
-    { "cache-control": "public, max-age=3600" },
+    {
+      "cache-control": "public, max-age=3600",
+    },
   );
 });
 

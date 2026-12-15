@@ -10,6 +10,7 @@ import {
 } from "@streamist/core";
 import { Hono } from "hono";
 
+import packageJson from "../package.json" with { type: "json" };
 import { tokenPrincipal, type AppEnv } from "./auth/principal.ts";
 import { applicationOrigins } from "./auth/security.ts";
 import type { Env } from "./env.ts";
@@ -57,7 +58,12 @@ export function createServer({
     throw new Error("Expected an HTTPS origin or local HTTP origin");
   }
 
-  const server = new McpServer({ name: "streamist", version: "0.0.0" });
+  const server = new McpServer({
+    name: "streamist",
+    title: "Streamist",
+    version: packageJson.version,
+  });
+
   const handlers = agentToolHandlers({
     fetch: (path, init) =>
       transport(new URL("/api" + path, url), {

@@ -4,6 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { expect, it } from "vite-plus/test";
 
+import packageJson from "../package.json" with { type: "json" };
 import { serveMcp, createServer } from "../src/mcp.ts";
 
 const id = randomUUIDv7();
@@ -224,7 +225,15 @@ it("serves a stateless Streamable HTTP initialization", async () => {
     options,
   );
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ result: { serverInfo: { name: "streamist" } } });
+  expect(await response.json()).toMatchObject({
+    result: {
+      serverInfo: {
+        name: "streamist",
+        title: "Streamist",
+        version: packageJson.version,
+      },
+    },
+  });
 });
 
 it("stages artwork, submits stored files for conversion and revision-checks role changes", async () => {
