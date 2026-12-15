@@ -67,7 +67,7 @@ msgstr "非表示：{0}件"
 
 #. placeholder {0}: app.formatCount(jobDetails[job.id]?.progress.processed ?? 0)
 #. placeholder {1}: app.formatCount(jobDetails[job.id]?.progress.total ?? 0)
-#: src/routes/(app)/upload/+page.svelte:1022
+#: src/routes/(app)/upload/+page.svelte:1067
 msgid "{0} of {1} processed"
 msgstr "{1}件中{0}件処理済み"
 
@@ -76,7 +76,7 @@ msgstr "{1}件中{0}件処理済み"
 msgid "{0} visible"
 msgstr "表示：{0}件"
 
-#: src/routes/(app)/upload/+page.svelte:851
+#: src/routes/(app)/upload/+page.svelte:896
 msgid "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
 msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップロード#件を表示}}"
 
@@ -93,7 +93,7 @@ msgstr "{title}のアートワーク"
 msgid "<0>{device}</0> · added {0}"
 msgstr "<0>{device}</0> · 追加日時 {0}"
 
-#: src/routes/(app)/upload/+page.svelte:724
+#: src/routes/(app)/upload/+page.svelte:769
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
@@ -162,7 +162,7 @@ msgstr "タグはアルバムやトラックの編集画面から追加できま
 msgid "Add to playlist"
 msgstr "プレイリストに追加"
 
-#: src/routes/(app)/upload/+page.svelte:710
+#: src/routes/(app)/upload/+page.svelte:755
 msgid "Add to your library"
 msgstr "ライブラリに追加"
 
@@ -239,6 +239,7 @@ msgstr "編曲"
 #: src/lib/library/CollectionActions.svelte:573
 #: src/lib/library/CreditEditor.svelte:71
 #: src/lib/library/TrackActions.svelte:478
+#: src/lib/upload/CueEncodingDialog.svelte:109
 #: src/routes/(app)/artists/[id]/+page.svelte:21
 #: src/routes/(app)/artists/[id]/+page.svelte:27
 msgid "Artist"
@@ -337,13 +338,14 @@ msgstr "端末内キャッシュ"
 #: src/lib/tags/TagManager.svelte:94
 #: src/lib/ui/ConfirmDialog.svelte:64
 #: src/lib/ui/DestructiveConfirmDialog.svelte:56
+#: src/lib/upload/CueEncodingDialog.svelte:138
 #: src/routes/(app)/playlists/[id]/+page.svelte:132
 #: src/routes/(app)/playlists/+page.svelte:63
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:269
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/routes/(app)/upload/+page.svelte:105
+#: src/routes/(app)/upload/+page.svelte:109
 msgid "Cancelled"
 msgstr "キャンセル"
 
@@ -355,11 +357,11 @@ msgstr "メタデータ、プレイリスト、プロフィールの変更と、
 msgid "Change your profile, sign out devices, and manage passkeys."
 msgstr "プロフィールの変更、端末のサインアウト、パスキーの管理。"
 
-#: src/routes/(app)/upload/+page.svelte:86
+#: src/routes/(app)/upload/+page.svelte:90
 msgid "Checking file"
 msgstr "ファイルを確認中"
 
-#: src/lib/upload/upload.ts:35
+#: src/lib/upload/upload.ts:36
 msgid "Checking file · {percent}%"
 msgstr "ファイルを確認中 · {percent}%"
 
@@ -405,6 +407,10 @@ msgstr "この端末でのStreamistの表示を選びます。"
 msgid "Choose the default stream for playback on this device."
 msgstr "この端末で再生に使用する音質を選びます。"
 
+#: src/lib/upload/CueEncodingDialog.svelte:84
+msgid "Choose the text encoding of {filename}"
+msgstr "{filename} の文字コードを選択"
+
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:214
 msgid "Choose what this app may do. You can sign it out from Settings at any time."
 msgstr "このアプリに許可する操作を選んでください。設定からいつでもサインアウトできます。"
@@ -437,7 +443,7 @@ msgstr "履歴を消去"
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:69
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:118
 #: src/lib/shell/AppShell.svelte:603
-#: src/routes/(app)/upload/+page.svelte:753
+#: src/routes/(app)/upload/+page.svelte:798
 msgid "Close"
 msgstr "閉じる"
 
@@ -462,7 +468,7 @@ msgstr "コレクション"
 msgid "Comment"
 msgstr "コメント"
 
-#: src/routes/(app)/upload/+page.svelte:101
+#: src/routes/(app)/upload/+page.svelte:105
 msgid "Completed"
 msgstr "完了"
 
@@ -501,6 +507,7 @@ msgstr "ほかの端末に接続中…"
 msgid "Connecting…"
 msgstr "接続しています…"
 
+#: src/lib/upload/CueEncodingDialog.svelte:141
 #: src/routes/(public)/(web)/register/+page.svelte:130
 msgid "Continue"
 msgstr "続ける"
@@ -517,15 +524,15 @@ msgstr "パスキーで続行"
 msgid "Control playback"
 msgstr "再生の操作"
 
-#: src/routes/(app)/upload/+page.svelte:336
+#: src/routes/(app)/upload/+page.svelte:340
 msgid "Could not abort the previous upload"
 msgstr "以前のアップロードを中止できませんでした"
 
-#: src/routes/(app)/upload/+page.svelte:456
+#: src/routes/(app)/upload/+page.svelte:463
 msgid "Could not abort the server upload"
 msgstr "サーバー上のアップロードを中止できませんでした"
 
-#: src/routes/(app)/upload/+page.svelte:631
+#: src/routes/(app)/upload/+page.svelte:676
 msgid "Could not discard the failed files"
 msgstr "失敗したファイルを破棄できませんでした"
 
@@ -599,7 +606,7 @@ msgid "Credits are not available for this track."
 msgstr "この曲のクレジット情報はありません。"
 
 #. placeholder {0}: section.filename
-#: src/routes/(app)/upload/+page.svelte:517
+#: src/routes/(app)/upload/+page.svelte:533
 msgid "CUE references an unselected file: {0}"
 msgstr "CUEが参照するファイルが選択されていません：{0}"
 
@@ -687,7 +694,7 @@ msgid "Description"
 msgstr "説明"
 
 #: src/lib/library/TrackActions.svelte:244
-#: src/routes/(app)/upload/+page.svelte:983
+#: src/routes/(app)/upload/+page.svelte:1028
 msgid "Details"
 msgstr "詳細"
 
@@ -713,17 +720,17 @@ msgstr "ディスク {0}"
 msgid "Disc number"
 msgstr "ディスク番号"
 
-#: src/routes/(app)/upload/+page.svelte:884
-#: src/routes/(app)/upload/+page.svelte:1077
+#: src/routes/(app)/upload/+page.svelte:929
+#: src/routes/(app)/upload/+page.svelte:1136
 msgid "Discard"
 msgstr "破棄"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:1001
+#: src/routes/(app)/upload/+page.svelte:1046
 msgid "Discard the failed files of {0}"
 msgstr "{0} の失敗したファイルを破棄"
 
-#: src/routes/(app)/upload/+page.svelte:1075
+#: src/routes/(app)/upload/+page.svelte:1134
 msgid "Discard the failed files?"
 msgstr "失敗したファイルを破棄しますか？"
 
@@ -814,7 +821,7 @@ msgstr "登録リンクのコードを入力してください。"
 msgid "Error {0}"
 msgstr "エラー {0}"
 
-#: src/routes/(app)/upload/+page.svelte:108
+#: src/routes/(app)/upload/+page.svelte:112
 msgid "Failed"
 msgstr "失敗"
 
@@ -822,11 +829,15 @@ msgstr "失敗"
 msgid "Featured artist"
 msgstr "フィーチャリング"
 
-#: src/routes/(app)/upload/+page.svelte:90
+#: src/lib/upload/CueEncodingDialog.svelte:118
+msgid "File"
+msgstr "ファイル"
+
+#: src/routes/(app)/upload/+page.svelte:94
 msgid "Finalizing"
 msgstr "完了処理中"
 
-#: src/lib/upload/upload.ts:39
+#: src/lib/upload/upload.ts:40
 msgid "Finalizing · {percent}%"
 msgstr "最終処理中 · {percent}%"
 
@@ -868,11 +879,11 @@ msgstr "非表示"
 msgid "Hide"
 msgstr "非表示"
 
-#: src/routes/(app)/upload/+page.svelte:983
+#: src/routes/(app)/upload/+page.svelte:1028
 msgid "Hide details"
 msgstr "詳細を隠す"
 
-#: src/routes/(app)/upload/+page.svelte:850
+#: src/routes/(app)/upload/+page.svelte:895
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
@@ -905,7 +916,7 @@ msgid "Images ({0})"
 msgstr "画像（{0}）"
 
 #: src/lib/shell/AppShell.svelte:408
-#: src/routes/(app)/upload/+page.svelte:705
+#: src/routes/(app)/upload/+page.svelte:750
 msgid "Import"
 msgstr "インポート"
 
@@ -916,12 +927,16 @@ msgstr "インポート"
 msgid "Import audio files or a CUE sheet to get started."
 msgstr "音声ファイルまたはCUEシートをインポートしてください。"
 
-#: src/routes/(app)/upload/+page.svelte:302
+#: src/routes/(app)/upload/+page.svelte:516
+msgid "Import cancelled"
+msgstr "インポートを取り消しました"
+
+#: src/routes/(app)/upload/+page.svelte:306
 msgid "Import commit failed"
 msgstr "インポートの確定に失敗しました"
 
-#: src/routes/(app)/upload/+page.svelte:900
-#: src/routes/(app)/upload/+page.svelte:917
+#: src/routes/(app)/upload/+page.svelte:945
+#: src/routes/(app)/upload/+page.svelte:962
 msgid "Import jobs"
 msgstr "インポートジョブ"
 
@@ -930,7 +945,7 @@ msgstr "インポートジョブ"
 #: src/routes/(app)/albums/+page.svelte:39
 #: src/routes/(app)/artists/+page.svelte:31
 #: src/routes/(app)/tracks/+page.svelte:74
-#: src/routes/(app)/upload/+page.svelte:709
+#: src/routes/(app)/upload/+page.svelte:754
 msgid "Import music"
 msgstr "音楽を追加"
 
@@ -942,7 +957,7 @@ msgstr "音楽と画像をライブラリに取り込みます。"
 msgid "Instrumental, BGM, ASMR…"
 msgstr "インスト、BGM、ASMR…"
 
-#: src/routes/(app)/upload/+page.svelte:863
+#: src/routes/(app)/upload/+page.svelte:908
 msgid "Interrupted uploads"
 msgstr "中断されたアップロード"
 
@@ -1000,7 +1015,7 @@ msgstr "ライト"
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
-#: src/routes/(app)/upload/+page.svelte:1066
+#: src/routes/(app)/upload/+page.svelte:1111
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
@@ -1071,18 +1086,18 @@ msgstr "管理対象プロファイル"
 msgid "Media processing failed."
 msgstr "メディア処理に失敗しました。"
 
-#: src/routes/(app)/upload/+page.svelte:717
+#: src/routes/(app)/upload/+page.svelte:762
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
 #: src/lib/library/library-state.svelte.ts:533
-#: src/routes/(app)/upload/+page.svelte:472
+#: src/routes/(app)/upload/+page.svelte:479
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/routes/(app)/upload/+page.svelte:160
+#: src/routes/(app)/upload/+page.svelte:164
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -1100,12 +1115,12 @@ msgid "Metadata is cached automatically. Tracks are downloaded from their action
 msgstr "メタデータは自動的にキャッシュされます。トラックは操作メニューからダウンロードできます。"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:485
+#: src/lib/upload/upload.ts:489
 msgid "Missing ETag for part {0}"
 msgstr "パート{0}のETagがありません"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:475
+#: src/lib/upload/upload.ts:479
 msgid "Missing signed URL for part {0}"
 msgstr "パート{0}の署名URLがありません"
 
@@ -1115,7 +1130,7 @@ msgstr "月"
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map(file => file.name).join(", ")
-#: src/routes/(app)/upload/+page.svelte:521
+#: src/routes/(app)/upload/+page.svelte:537
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEが参照する「{0}」の候補が複数あります：{1}"
 
@@ -1211,7 +1226,7 @@ msgstr "引き継がれない情報"
 msgid "Not connected to your other devices."
 msgstr "ほかの端末に接続していません。"
 
-#: src/routes/(app)/upload/+page.svelte:411
+#: src/routes/(app)/upload/+page.svelte:417
 msgid "Not enough browser storage to persist this upload for resume"
 msgstr "再開用アップロードを保存する端末容量が不足しています"
 
@@ -1297,7 +1312,7 @@ msgstr "またはファイルを選択 · 音声、アートワーク、CUE、LO
 msgid "Original"
 msgstr "オリジナル"
 
-#: src/routes/(app)/upload/+page.svelte:877
+#: src/routes/(app)/upload/+page.svelte:922
 msgid "Original file required to continue"
 msgstr "続行するには元のファイルが必要です"
 
@@ -1369,7 +1384,7 @@ msgstr "パスキー"
 #: src/lib/playback/MobileNowPlaying.svelte:461
 #: src/lib/playback/Player.svelte:255
 #: src/routes/(app)/+page.svelte:107
-#: src/routes/(app)/upload/+page.svelte:812
+#: src/routes/(app)/upload/+page.svelte:857
 msgid "Pause"
 msgstr "一時停止"
 
@@ -1378,7 +1393,7 @@ msgstr "一時停止"
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
-#: src/routes/(app)/upload/+page.svelte:92
+#: src/routes/(app)/upload/+page.svelte:96
 msgid "Paused"
 msgstr "一時停止"
 
@@ -1527,18 +1542,18 @@ msgstr "メインナビゲーション"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
-#: src/routes/(app)/upload/+page.svelte:1019
+#: src/routes/(app)/upload/+page.svelte:1064
 msgid "Processed files"
 msgstr "処理対象ファイル"
 
-#: src/routes/(app)/upload/+page.svelte:97
+#: src/routes/(app)/upload/+page.svelte:101
 msgid "Processing"
 msgstr "処理中"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:791
-#: src/routes/(app)/upload/+page.svelte:959
+#: src/routes/(app)/upload/+page.svelte:836
+#: src/routes/(app)/upload/+page.svelte:1004
 msgid "Processing {0}"
 msgstr "{0} の処理状況"
 
@@ -1588,7 +1603,7 @@ msgstr "キュー"
 msgid "Queue and playback history"
 msgstr "キューと再生履歴"
 
-#: src/routes/(app)/upload/+page.svelte:84
+#: src/routes/(app)/upload/+page.svelte:88
 msgid "Queued"
 msgstr "待機中"
 
@@ -1597,7 +1612,7 @@ msgid "Read your library"
 msgstr "ライブラリの閲覧"
 
 #: src/lib/playback/PlaybackHistory.svelte:50
-#: src/routes/(app)/upload/+page.svelte:914
+#: src/routes/(app)/upload/+page.svelte:959
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
@@ -1643,7 +1658,7 @@ msgid "Remixer"
 msgstr "リミックス"
 
 #: src/lib/playback/PlaybackQueue.svelte:147
-#: src/routes/(app)/upload/+page.svelte:836
+#: src/routes/(app)/upload/+page.svelte:881
 msgid "Remove"
 msgstr "削除"
 
@@ -1710,7 +1725,7 @@ msgstr "ナビゲーションの幅を変更"
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/upload/+page.svelte:827
+#: src/routes/(app)/upload/+page.svelte:872
 msgid "Restart"
 msgstr "最初から"
 
@@ -1723,7 +1738,7 @@ msgstr "既定に戻す"
 msgid "Results for “<0>{query}</0>” ({0})"
 msgstr "「<0>{query}</0>」の検索結果：{0}件"
 
-#: src/routes/(app)/upload/+page.svelte:820
+#: src/routes/(app)/upload/+page.svelte:865
 msgid "Resume"
 msgstr "再開"
 
@@ -1732,11 +1747,11 @@ msgid "Resume listening"
 msgstr "再生を再開"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:989
+#: src/routes/(app)/upload/+page.svelte:1034
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
-#: src/routes/(app)/upload/+page.svelte:649
+#: src/routes/(app)/upload/+page.svelte:694
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
@@ -1797,7 +1812,7 @@ msgstr "ファイルを保存"
 msgid "Save visibility"
 msgstr "表示設定を保存"
 
-#: src/lib/upload/upload.ts:390
+#: src/lib/upload/upload.ts:393
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
@@ -1821,20 +1836,20 @@ msgstr "再生中の端末を確認し、再生内容を操作します。"
 msgid "See your account"
 msgstr "アカウントの閲覧"
 
-#: src/routes/(app)/upload/+page.svelte:478
-#: src/routes/(app)/upload/+page.svelte:591
+#: src/routes/(app)/upload/+page.svelte:485
+#: src/routes/(app)/upload/+page.svelte:613
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
 
-#: src/routes/(app)/upload/+page.svelte:711
+#: src/routes/(app)/upload/+page.svelte:756
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "ファイルをまとめて選択するか、フォルダーを選んでアルバムごとに取り込めます。"
 
-#: src/routes/(app)/upload/+page.svelte:747
+#: src/routes/(app)/upload/+page.svelte:792
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "CUEシートと、そこに記載されたすべての音声ファイルを同時に選択してください。"
 
-#: src/routes/(app)/upload/+page.svelte:867
+#: src/routes/(app)/upload/+page.svelte:912
 msgid "Select the original files again to continue, or discard these items."
 msgstr "続けるには元のファイルを選び直すか、不要な項目を破棄してください。"
 
@@ -1882,7 +1897,7 @@ msgstr "シャッフル"
 msgid "Sign in"
 msgstr "サインイン"
 
-#: src/routes/(app)/upload/+page.svelte:406
+#: src/routes/(app)/upload/+page.svelte:412
 msgid "Sign in before uploading"
 msgstr "アップロードする前にサインインしてください"
 
@@ -1902,7 +1917,7 @@ msgstr "ログイン中の端末"
 msgid "Single-device passkey"
 msgstr "単一の端末でのみ使えるパスキー"
 
-#: src/routes/(app)/upload/+page.svelte:103
+#: src/routes/(app)/upload/+page.svelte:107
 msgid "Skipped"
 msgstr "スキップ"
 
@@ -1915,7 +1930,7 @@ msgstr "特別な時間のための小さなコレクション。"
 msgid "Some submitted information is invalid."
 msgstr "入力内容に誤りがあります。"
 
-#: src/routes/(app)/upload/+page.svelte:741
+#: src/routes/(app)/upload/+page.svelte:786
 #: src/routes/+error.svelte:21
 msgid "Something went wrong"
 msgstr "問題が発生しました"
@@ -1960,7 +1975,7 @@ msgstr "Streamistユーザー"
 msgid "Strings, vocals…"
 msgstr "ストリングス、ボーカルなど"
 
-#: src/routes/(app)/upload/+page.svelte:414
+#: src/routes/(app)/upload/+page.svelte:420
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "補足ファイルは1 MB以下にしてください"
 
@@ -1979,7 +1994,7 @@ msgstr "プロファイルを切り替え"
 
 #: src/lib/i18n.test.ts:51
 #: src/lib/state.svelte.ts:238
-#: src/routes/(app)/upload/+page.svelte:382
+#: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -2019,6 +2034,10 @@ msgstr "統合先のアートワークを優先"
 msgid "Target background takes precedence"
 msgstr "統合先の背景を優先"
 
+#: src/lib/upload/CueEncodingDialog.svelte:90
+msgid "Text encoding"
+msgstr "文字コード"
+
 #: src/routes/(public)/(web)/register/+page.svelte:29
 msgid "That username is already taken."
 msgstr "このユーザー名はすでに使われています。"
@@ -2035,7 +2054,11 @@ msgstr "アルバムやトラックから参照されていない場合のみ、
 msgid "The change was rejected."
 msgstr "変更が拒否されました。"
 
-#: src/routes/(app)/upload/+page.svelte:1076
+#: src/lib/upload/CueEncodingDialog.svelte:87
+msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
+msgstr "この CUE シートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
+
+#: src/routes/(app)/upload/+page.svelte:1135
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
@@ -2048,7 +2071,7 @@ msgstr "画像はまだ処理中です。処理が終わると表示されます
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
-#: src/routes/(app)/upload/+page.svelte:326
+#: src/routes/(app)/upload/+page.svelte:330
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
@@ -2086,13 +2109,13 @@ msgstr "要求されたページを読み込めませんでした。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/routes/(app)/upload/+page.svelte:235
+#: src/routes/(app)/upload/+page.svelte:239
 msgid "The server no longer has this pending upload. Restart it."
 msgstr "この保留中アップロードはサーバーにありません。最初から実行してください。"
 
 #: src/lib/api.ts:64
 #: src/lib/api.ts:366
-#: src/lib/upload/upload.ts:370
+#: src/lib/upload/upload.ts:373
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -2130,6 +2153,10 @@ msgstr "この認可リクエストはすでに処理されています。"
 #: src/routes/(app)/settings/+page.svelte:652
 msgid "This device"
 msgstr "この端末"
+
+#: src/lib/upload/CueEncodingDialog.svelte:133
+msgid "This encoding does not read the file as a CUE sheet."
+msgstr "この文字コードでは CUE シートとして読み込めません。"
 
 #: src/lib/library/ImageManager.svelte:73
 #: src/lib/library/TrackActions.svelte:186
@@ -2184,6 +2211,7 @@ msgstr "このトラックはライブラリとすべてのプレイリストか
 
 #: src/lib/library/CollectionActions.svelte:345
 #: src/lib/library/TrackActions.svelte:404
+#: src/lib/upload/CueEncodingDialog.svelte:101
 #: src/routes/(app)/playlists/[id]/+page.svelte:121
 #: src/routes/(app)/playlists/+page.svelte:58
 msgid "Title"
@@ -2240,8 +2268,8 @@ msgstr "タイトル、アーティスト、アルバム名、または tag:BGM 
 msgid "Try again"
 msgstr "再試行"
 
-#: src/routes/(app)/upload/+page.svelte:682
-#: src/routes/(app)/upload/+page.svelte:693
+#: src/routes/(app)/upload/+page.svelte:727
+#: src/routes/(app)/upload/+page.svelte:738
 msgid "Unable to load jobs"
 msgstr "ジョブを読み込めませんでした"
 
@@ -2267,22 +2295,22 @@ msgstr "次に再生する曲"
 msgid "Upload artwork"
 msgstr "アートワークをアップロード"
 
-#: src/routes/(app)/upload/+page.svelte:544
-#: src/routes/(app)/upload/+page.svelte:554
-#: src/routes/(app)/upload/+page.svelte:565
-#: src/routes/(app)/upload/+page.svelte:599
+#: src/routes/(app)/upload/+page.svelte:566
+#: src/routes/(app)/upload/+page.svelte:576
+#: src/routes/(app)/upload/+page.svelte:587
+#: src/routes/(app)/upload/+page.svelte:621
 msgid "Upload did not complete"
 msgstr "アップロードが完了しませんでした"
 
-#: src/lib/upload/upload.ts:229
-#: src/routes/(app)/upload/+page.svelte:388
-#: src/routes/(app)/upload/+page.svelte:484
-#: src/routes/(app)/upload/+page.svelte:579
+#: src/lib/upload/upload.ts:232
+#: src/routes/(app)/upload/+page.svelte:393
+#: src/routes/(app)/upload/+page.svelte:491
+#: src/routes/(app)/upload/+page.svelte:601
 msgid "Upload failed"
 msgstr "アップロードに失敗しました"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:207
+#: src/lib/upload/upload.ts:210
 msgid "Upload failed ({0})"
 msgstr "アップロードに失敗しました（{0}）"
 
@@ -2290,15 +2318,15 @@ msgstr "アップロードに失敗しました（{0}）"
 msgid "Upload files"
 msgstr "ファイルのアップロード"
 
-#: src/routes/(app)/upload/+page.svelte:764
+#: src/routes/(app)/upload/+page.svelte:809
 msgid "Upload queue"
 msgstr "アップロードキュー"
 
-#: src/routes/(app)/upload/+page.svelte:88
+#: src/routes/(app)/upload/+page.svelte:92
 msgid "Uploading"
 msgstr "アップロード中"
 
-#: src/lib/upload/upload.ts:37
+#: src/lib/upload/upload.ts:38
 msgid "Uploading · {percent}%"
 msgstr "アップロード中 · {percent}%"
 
@@ -2339,7 +2367,7 @@ msgstr "表示"
 msgid "Volume"
 msgstr "音量"
 
-#: src/routes/(app)/upload/+page.svelte:94
+#: src/routes/(app)/upload/+page.svelte:98
 msgid "Waiting"
 msgstr "処理待ち"
 

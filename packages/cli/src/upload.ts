@@ -12,12 +12,14 @@ import {
   LocalTransformItemsResponseSchema,
   SignUploadPartsResponseSchema,
   decodeCueSheet,
+  detectCueSheetEncoding,
   formatForFilename,
   parseCueSheet,
   resolveCueReference,
   uploadFormat,
   validateCueSheet,
   type CueAudioBinding,
+  type CueTextEncoding,
   type SourceFileKind,
 } from "@streamist/core";
 import { z } from "zod";
@@ -29,6 +31,8 @@ export interface PlannedFile {
   kind: Kind;
   cueFileIndex?: number;
   cueFileName?: string;
+  /** The encoding a CUE sheet is read in. */
+  textEncoding?: CueTextEncoding;
 }
 
 /** One import source: a CUE sheet with its audio, or loose audio from one directory. */
@@ -38,11 +42,49 @@ export interface PlannedSource {
 }
 
 /**
+ * The encoding to read a CUE sheet in: the one asked for, or the detected one when detection is
+ * sure. When it is not, the choice is the caller's, so this fails with what each encoding reads.
+ */
+function cueEncoding(
+  name: string,
+  bytes: Uint8Array,
+  requested: CueTextEncoding | undefined,
+): CueTextEncoding {
+  if (requested) {
+    return requested;
+  }
+  const decoding = detectCueSheetEncoding(bytes);
+  if (decoding.confident) {
+    return decoding.encoding;
+  }
+  const readings = decoding.readings.map(({ encoding, text }) => {
+    let title: string;
+    try {
+      const sheet = parseCueSheet(text);
+      title = [sheet.title, ...sheet.files.map((file) => file.filename)]
+        .filter(Boolean)
+        .join(" / ");
+    } catch {
+      title = "(not a CUE sheet)";
+    }
+    return `  ${encoding}: ${title}`;
+  });
+  throw new Error(
+    `The text encoding of ${name} is unclear. Pass --cue-encoding with one of:\n${readings.join("\n")}`,
+  );
+}
+
+/**
  * Group a CUE sheet, an audio file or a directory into import sources the same way the web
  * importer does: each CUE sheet claims the audio it references, and images in a directory with
  * a single source become its artwork.
  */
-export async function planSources(input: string): Promise<PlannedSource[]> {
+export async function planSources(
+  input: string,
+  options: {
+    cueEncoding?: CueTextEncoding;
+  } = {},
+): Promise<PlannedSource[]> {
   const target = resolve(input);
   const info = await stat(target);
   const directory = info.isDirectory() ? target : dirname(target);
@@ -57,9 +99,17 @@ export async function planSources(input: string): Promise<PlannedSource[]> {
   const claimed = new Set<string>(cueFiles.map(({ path }) => path));
   const sources: PlannedSource[] = [];
   for (const cueFile of cueFiles) {
-    const cue = parseCueSheet(decodeCueSheet(await readFile(cueFile.path)));
+    const bytes = await readFile(cueFile.path);
+    const textEncoding = cueEncoding(cueFile.name, bytes, options.cueEncoding);
+    const cue = parseCueSheet(decodeCueSheet(bytes, textEncoding));
     validateCueSheet(cue);
-    const files: PlannedFile[] = [{ path: cueFile.path, kind: "cueSheet" }];
+    const files: PlannedFile[] = [
+      {
+        path: cueFile.path,
+        kind: "cueSheet",
+        textEncoding,
+      },
+    ];
     for (const [cueFileIndex, section] of cue.files.entries()) {
       const match = resolveCueReference(
         section.filename,
@@ -151,6 +201,7 @@ async function uploadOne(
           sha256,
           kind: file.kind,
           cueBinding,
+          textEncoding: file.textEncoding,
         },
       }),
     ),

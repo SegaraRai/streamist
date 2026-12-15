@@ -4,6 +4,7 @@ import {
   CompleteUploadRequestSchema,
   CreateUploadRequestSchema,
   CueAudioBindingSchema,
+  CueTextEncodingSchema,
   LIMITS,
   LIMIT_EXCEEDED,
   PendingUploadSchema,
@@ -66,6 +67,7 @@ interface CompletedUploadRow {
   expected_sha256: string;
   image_owner: string | null;
   cue_binding: string | null;
+  text_encoding: string | null;
   status: "pending" | "completed" | "aborted";
   created_at: number;
 }
@@ -335,9 +337,9 @@ uploads.post("/", limitSigning, async (context) => {
     await context.env.ACCOUNTS.prepare(
       `INSERT INTO uploads
         (source_file_id, user_id, source_id, object_key, filename, kind, media_type,
-         byte_size, expected_sha256, image_owner, cue_binding, status, created_at,
-         last_activity_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+         byte_size, expected_sha256, image_owner, cue_binding, text_encoding, status,
+         created_at, last_activity_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
     )
       .bind(
         sourceFileId,
@@ -357,6 +359,7 @@ uploads.post("/", limitSigning, async (context) => {
             })
           : null,
         parsed.data.cueBinding ? JSON.stringify(parsed.data.cueBinding) : null,
+        parsed.data.textEncoding ?? null,
         Date.now(),
         Date.now(),
       )
@@ -388,9 +391,9 @@ uploads.post("/", limitSigning, async (context) => {
   await context.env.ACCOUNTS.prepare(
     `INSERT INTO uploads
       (source_file_id, user_id, source_id, object_key, upload_id, filename,
-       kind, media_type, byte_size, expected_sha256, image_owner, cue_binding, status,
-       created_at, last_activity_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
+       kind, media_type, byte_size, expected_sha256, image_owner, cue_binding, text_encoding,
+       status, created_at, last_activity_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
   )
     .bind(
       sourceFileId,
@@ -411,6 +414,7 @@ uploads.post("/", limitSigning, async (context) => {
           })
         : null,
       parsed.data.cueBinding ? JSON.stringify(parsed.data.cueBinding) : null,
+      parsed.data.textEncoding ?? null,
       Date.now(),
       Date.now(),
     )
@@ -712,7 +716,7 @@ uploads.post("/:sourceId/commit", async (context) => {
   }
   const rows = await context.env.ACCOUNTS.prepare(
     `SELECT source_id, source_file_id, object_key, filename, kind, media_type, byte_size,
-            expected_sha256, image_owner, cue_binding, status, created_at
+            expected_sha256, image_owner, cue_binding, text_encoding, status, created_at
        FROM uploads
       WHERE user_id = ? AND source_id = ? AND status <> 'aborted'
       ORDER BY created_at, source_file_id`,
@@ -751,7 +755,8 @@ uploads.post("/:sourceId/commit", async (context) => {
       return context.json({ error: "CUE object was not found" }, 409);
     }
     try {
-      const cue = parseCueSheet(decodeCueSheet(await object.arrayBuffer()));
+      const encoding = CueTextEncodingSchema.nullable().parse(row.text_encoding);
+      const cue = parseCueSheet(decodeCueSheet(await object.arrayBuffer(), encoding));
       validateCueSheet(cue);
       cueSheets.set(row.source_file_id, cue);
     } catch {

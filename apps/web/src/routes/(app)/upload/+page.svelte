@@ -3,12 +3,15 @@
   import { goto } from "$app/navigation";
   import {
     decodeCueSheet,
+    detectCueSheetEncoding,
     parseCueSheet,
     resolveCueReference,
     uploadFormat,
     uploadKind,
     validateCueSheet,
     type CueAudioBinding,
+    type CueSheetDecoding,
+    type CueTextEncoding,
   } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -28,6 +31,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
+  import CueEncodingDialog from "#lib/upload/CueEncodingDialog.svelte";
   import { JobRefreshLoop } from "#lib/upload/job-refresh.ts";
   import { groupUploadSelection } from "#lib/upload/upload-groups.ts";
   import {
@@ -361,6 +365,7 @@
           sourceId: intent.sourceId ?? undefined,
           kind: intent.kind,
           cueBinding: intent.cueBinding ?? undefined,
+          textEncoding: intent.textEncoding ?? undefined,
           resume: restart ? undefined : cloneCheckpoint(intent.checkpoint),
           onCheckpoint: async (checkpoint) => {
             await db.uploads.update(intent.id, { checkpoint: cloneCheckpoint(checkpoint) });
@@ -400,6 +405,7 @@
     sourceId?: string,
     kind?: UploadKind,
     cueBinding?: CueAudioBinding,
+    textEncoding?: CueTextEncoding,
   ): Promise<UploadFileResult | null> {
     const locale = app.user?.locale;
     if (!app.user) {
@@ -427,6 +433,7 @@
       bundleCommitted: false,
       kind: kind ?? uploadKind(file),
       cueBinding: cueBinding ?? null,
+      textEncoding: textEncoding ?? null,
       checkpoint: null,
       createdAt: new Date().toISOString(),
     };
@@ -489,6 +496,7 @@
     const pending = [...files];
     const cuePlans: Array<{
       cueFile: File;
+      textEncoding: CueTextEncoding;
       sourceId: string;
       companionFiles: File[];
       audioFiles: Array<{
@@ -499,7 +507,15 @@
     }> = [];
     const claimed = new Set<File>();
     for (const cueFile of pending.filter((file) => uploadKind(file) === "cueSheet")) {
-      const cue = parseCueSheet(decodeCueSheet(await cueFile.arrayBuffer()));
+      const bytes = await cueFile.arrayBuffer();
+      const decoding = detectCueSheetEncoding(bytes);
+      const textEncoding = decoding.confident
+        ? decoding.encoding
+        : await chooseCueEncoding(cueFile.name, decoding);
+      if (!textEncoding) {
+        throw new LocalizedError(msg`Import cancelled`);
+      }
+      const cue = parseCueSheet(decodeCueSheet(bytes, textEncoding));
       validateCueSheet(cue);
       const sourceId = createUploadSourceId();
       const audioFiles: Array<{
@@ -525,7 +541,7 @@
         audioFiles.push({ file: audio, cueFileIndex, cueFileName: section.filename });
         claimed.add(audio);
       }
-      cuePlans.push({ cueFile, sourceId, companionFiles: [], audioFiles });
+      cuePlans.push({ cueFile, textEncoding, sourceId, companionFiles: [], audioFiles });
     }
     let ordinaryFiles = pending.filter((file) => !claimed.has(file));
     if (cuePlans.length === 1) {
@@ -539,7 +555,13 @@
     for (const plan of cuePlans) {
       try {
         const completed: UploadFileResult[] = [];
-        const cueUpload = await enqueue(plan.cueFile, plan.sourceId, "cueSheet");
+        const cueUpload = await enqueue(
+          plan.cueFile,
+          plan.sourceId,
+          "cueSheet",
+          undefined,
+          plan.textEncoding,
+        );
         if (!cueUpload) {
           throw new LocalizedError(msg`Upload did not complete`);
         }
@@ -611,6 +633,29 @@
       await Promise.all([app.sync(), app.refreshJobs()]);
     }
   }
+
+  let cueEncodingDialog = $state<HTMLDialogElement>();
+  let cueEncodingRequest = $state<{
+    filename: string;
+    decoding: CueSheetDecoding;
+    resolve: (encoding: CueTextEncoding | null) => void;
+  } | null>(null);
+
+  /** Asks which encoding a CUE sheet is in when detection could not tell. */
+  function chooseCueEncoding(
+    filename: string,
+    decoding: CueSheetDecoding,
+  ): Promise<CueTextEncoding | null> {
+    return new Promise((resolve) => {
+      cueEncodingRequest = { filename, decoding, resolve };
+    });
+  }
+
+  $effect(() => {
+    if (cueEncodingRequest && cueEncodingDialog && !cueEncodingDialog.open) {
+      cueEncodingDialog.showModal();
+    }
+  });
 
   let discardDialog = $state<HTMLDialogElement>();
   let pendingDiscardId = $state<string | null>(null);
@@ -1068,6 +1113,20 @@
     {/if}
   </section>
 </div>
+
+{#if cueEncodingRequest}
+  {#key cueEncodingRequest}
+    <CueEncodingDialog
+      bind:element={cueEncodingDialog}
+      filename={cueEncodingRequest.filename}
+      decoding={cueEncodingRequest.decoding}
+      onchoose={(encoding) => {
+        cueEncodingRequest?.resolve(encoding);
+        cueEncodingRequest = null;
+      }}
+    />
+  {/key}
+{/if}
 
 <ConfirmDialog
   bind:element={discardDialog}

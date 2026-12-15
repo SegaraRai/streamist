@@ -11,6 +11,7 @@ import {
   uploadFormat,
   type CreateUploadResponse,
   type CueAudioBinding,
+  type CueTextEncoding,
   type PublicJobSummary,
   type SourceFileId,
   type SourceFileKind,
@@ -68,6 +69,8 @@ export interface UploadFileOptions {
   sourceId?: string;
   kind?: SourceFileKind;
   cueBinding?: CueAudioBinding;
+  /** The encoding a CUE sheet upload is read in, as the person importing it confirmed. */
+  textEncoding?: CueTextEncoding;
   imageOwner?: { type: "album" | "artist" | "playlist"; id: string };
   imageName?: string;
   imageRole?: "artwork" | "heroBackground" | null;
@@ -408,6 +411,7 @@ export async function uploadFile(
             sha256: hash,
             kind: options.kind ?? format.kind,
             cueBinding: options.cueBinding,
+            textEncoding: options.textEncoding,
             imageOwner: options.imageOwner,
             imageName: options.imageName,
             imageRole: options.imageRole,

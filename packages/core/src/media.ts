@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AudioAnalysisSchema } from "./audio-analysis.ts";
+import { CueTextEncodingSchema } from "./cue-encoding.ts";
 import {
   FrameCueRangeSchema,
   ImageOwnerSchema,
@@ -48,6 +49,8 @@ export const CreateUploadRequestSchema = z
     sha256: Sha256Schema,
     kind: SourceFileKindSchema,
     cueBinding: CueAudioBindingSchema.optional(),
+    /** The encoding a CUE sheet is read in; detected from its bytes when absent. */
+    textEncoding: CueTextEncodingSchema.optional(),
     imageOwner: ImageOwnerSchema.optional(),
     imageName: z.string().trim().min(1).max(512).optional(),
     imageRole: ImageRoleSchema.nullable().optional(),
@@ -80,6 +83,13 @@ export const CreateUploadRequestSchema = z
         code: "custom",
         path: ["cueBinding"],
         message: "cueBinding is only valid for audio uploads",
+      });
+    }
+    if (request.textEncoding && request.kind !== "cueSheet") {
+      context.addIssue({
+        code: "custom",
+        path: ["textEncoding"],
+        message: "textEncoding is only valid for CUE sheet uploads",
       });
     }
     if (request.cueBinding && !request.sourceId) {

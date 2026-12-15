@@ -1,5 +1,6 @@
 import type {
   CueAudioBinding,
+  CueTextEncoding,
   LibraryCommandEnvelope,
   PublicLibraryEntity,
   SourceFileKind,
@@ -47,6 +48,7 @@ export interface UploadIntent {
   bundleCommitted?: boolean;
   kind: SourceFileKind;
   cueBinding: CueAudioBinding | null;
+  textEncoding?: CueTextEncoding | null;
   checkpoint: import("../upload/upload").UploadCheckpoint | null;
   createdAt: string;
 }

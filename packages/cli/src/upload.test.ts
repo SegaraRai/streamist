@@ -75,6 +75,20 @@ describe("planning import sources", () => {
     const broken = await folder({ "disc.cue": cue("missing.wav") });
     await expect(planSources(join(broken, "disc.cue"))).rejects.toThrow("missing audio");
   });
+
+  it("needs --cue-encoding when the CUE sheet's encoding is unclear", async () => {
+    const directory = await folder({ "disc.flac": "audio" });
+    // "漢字" in Shift_JIS reads as other ideographs in GBK.
+    const title = Buffer.from([0x8a, 0xbf, 0x8e, 0x9a]);
+    await writeFile(
+      join(directory, "disc.cue"),
+      Buffer.concat([Buffer.from('TITLE "'), title, Buffer.from(cue("disc.flac").slice(12))]),
+    );
+    await expect(planSources(directory)).rejects.toThrow("--cue-encoding");
+    const [source] = await planSources(directory, { cueEncoding: "shift_jis" });
+    expect(source!.label).toBe("漢字");
+    expect(source!.files[0]).toMatchObject({ kind: "cueSheet", textEncoding: "shift_jis" });
+  });
 });
 
 describe("local transcoding", () => {

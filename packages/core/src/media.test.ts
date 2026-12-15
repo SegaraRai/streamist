@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { AudioTransformSpecSchema, ImageTransformSpecSchema, ingestContributors } from "./media.ts";
+import {
+  AudioTransformSpecSchema,
+  CreateUploadRequestSchema,
+  ImageTransformSpecSchema,
+  ingestContributors,
+} from "./media.ts";
 
 describe("transform limits", () => {
   it("accepts non-preset Opus bitrates within the transcoder range", () => {
@@ -49,5 +54,25 @@ describe("ingest contributors", () => {
 
   it("names nobody when the source names nobody", () => {
     expect(ingestContributors({ songwriter: null, composer: " " })).toEqual([]);
+  });
+});
+
+describe("upload text encodings", () => {
+  const upload = (kind: string) => ({
+    filename: "disc.cue",
+    mediaType: "application/x-cue",
+    byteSize: 100,
+    sha256: "a".repeat(64),
+    kind,
+    textEncoding: "shift_jis",
+  });
+
+  it("accepts a text encoding for CUE sheets only", () => {
+    expect(CreateUploadRequestSchema.safeParse(upload("cueSheet")).success).toBe(true);
+    expect(CreateUploadRequestSchema.safeParse(upload("audio")).success).toBe(false);
+    expect(
+      CreateUploadRequestSchema.safeParse({ ...upload("cueSheet"), textEncoding: "koi8-r" })
+        .success,
+    ).toBe(false);
   });
 });

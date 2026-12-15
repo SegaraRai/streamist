@@ -25,7 +25,9 @@ starts a temporary browser session. Explicit `--account` ignores both environmen
 audio it references, even when the extension differs. Images in a directory that holds a single
 import become its artwork. Loose audio without a CUE sheet becomes one import. Use `--dry-run` to
 see the plan. `--album` and `--disc` add the tracks to an existing album. Each import prints one
-JSON line with its job ID.
+JSON line with its job ID. When a CUE sheet's text encoding cannot be told from its bytes, the
+upload stops and lists what each candidate encoding reads; pass `--cue-encoding` with the right one,
+such as `--cue-encoding shift_jis`.
 
 ## Downloading
 

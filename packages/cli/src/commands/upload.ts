@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
+import { CUE_TEXT_ENCODINGS } from "@streamist/core";
 
 import { contextOf } from "../context.ts";
 import { locateTranscoder } from "../transcoder.ts";
@@ -20,10 +21,19 @@ export function registerUpload(program: Command) {
     .option("--transcoder <path>", "Transcoder binary instead of the bundled one")
     .option("--album <id>", "Add tracks to an existing album")
     .option("--disc <n>", "Disc number within --album", positiveInt)
+    .addOption(
+      new Option(
+        "--cue-encoding <encoding>",
+        "Text encoding of the CUE sheets, when detection cannot tell",
+      ).choices(CUE_TEXT_ENCODINGS),
+    )
     .option("--dry-run", "Print the planned sources without uploading")
     .action(async (input, options, command) => {
       const ctx = contextOf(command);
-      const sources = await planSources(input);
+      const sources = await planSources(
+        input,
+        options.cueEncoding ? { cueEncoding: options.cueEncoding } : {},
+      );
       // Resolve before signing in or uploading, so a missing binary fails without side effects.
       const transcoder =
         options.transcode === "local"
