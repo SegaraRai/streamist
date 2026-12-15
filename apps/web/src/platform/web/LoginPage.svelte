@@ -76,8 +76,8 @@
     </button>
     <p {...style("mt-6 text-sm text-subtle leading-relaxed")}>
       <Trans>
-        To join this server, open the invitation link you received. You can also host your own
-        server using
+        To join this Streamist, open the invitation link you received. You can also host your own
+        using
         <a
           {...style("underline underline-offset-2")}
           href="https://github.com/SegaraRai/streamist"

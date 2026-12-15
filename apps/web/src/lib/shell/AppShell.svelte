@@ -373,13 +373,14 @@
   <aside
     bind:this={sidebar}
     {...style(
-      "fixed inset-y-0 left-0 z-40 flex overflow-y-auto w-(--sidebar-width) px-3 pt-5 pb-26 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70",
+      "fixed inset-y-0 left-0 z-40 flex overflow-y-auto w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70 shell:data-[has-player=true]:pb-26",
     )}
     hidden={playbackRoute}
     inert={mobileViewport && !mobileNav}
     aria-hidden={mobileViewport && !mobileNav}
     data-open={mobileNav}
     data-dragging={sidebarDragging}
+    data-has-player={Boolean(app.player.current)}
   >
     <div {...style("flex px-2.5 pb-9 items-center gap-2 text-lg tracking-tight")}>
       <Wordmark />
@@ -521,7 +522,6 @@
             <Artwork
               id={pageHeader.info.artwork.id}
               title={pageHeader.info.artwork.title}
-              accent={pageHeader.info.artwork.accent}
               artwork={pageHeader.info.artwork.artwork}
               kind={pageHeader.info.artwork.kind}
               size="row"
@@ -543,7 +543,7 @@
           </span>
         </div>
       {:else}
-        <span {...style("truncate mx-auto min-w-0 shell:hidden")}>
+        <span {...style("absolute left-1/2 -translate-x-1/2 shell:hidden")}>
           <Wordmark />
         </span>
       {/if}

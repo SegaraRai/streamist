@@ -5,6 +5,7 @@
 
   import type { Track } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
 
   let {
     track,
@@ -20,9 +21,10 @@
 </script>
 
 <div
+  use:actionMenuOnContextMenu
   {...style(
     trackRow,
-    "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b hover:bg-hover",
+    "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b hover:bg-hover has-[[data-action-popover]:popover-open]:bg-selected",
   )}
 >
   <button
@@ -36,7 +38,6 @@
     <Artwork
       id={track.albumId ?? track.id}
       title={track.album}
-      accent={track.accent}
       artwork={track.artwork}
       size="row"
     />

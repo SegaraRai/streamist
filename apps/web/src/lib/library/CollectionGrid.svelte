@@ -148,13 +148,7 @@
                 "collection-target:": collectionTransition.for("artwork"),
               })}
             >
-              <Artwork
-                id={item.id}
-                title={item.title}
-                accent={item.accent}
-                artwork={item.artwork}
-                kind={item.kind}
-              />
+              <Artwork id={item.id} title={item.title} artwork={item.artwork} kind={item.kind} />
             </span>
           </a>
           <button

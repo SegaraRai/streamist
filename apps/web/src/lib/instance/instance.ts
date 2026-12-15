@@ -49,13 +49,13 @@ export async function createInvitation(
   const code = z.object({ error: z.object({ code: z.string() }) }).safeParse(body).data?.error.code;
   if (code === "limit_exceeded") {
     throw new LocalizedError(
-      msg`${LIMITS.openInvitations} invitation links are already open. Revoke one to make another.`,
+      msg`You already have ${LIMITS.openInvitations} open invitations. Revoke one to create another.`,
     );
   }
   if (code === "username_unavailable") {
     throw new LocalizedError(msg`A member already has this username.`);
   }
-  throw new LocalizedError(msg`The invitation link could not be made.`);
+  throw new LocalizedError(msg`Could not create the link.`);
 }
 
 export async function revokeInvitation(client: ClientContext, id: string): Promise<void> {

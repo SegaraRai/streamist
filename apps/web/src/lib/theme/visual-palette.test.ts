@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ambientPaletteStyle, artworkGlowColor } from "./visual-palette";
+import { ambientPaletteStyle, artworkGlowColor, paletteBackdrop } from "./visual-palette";
 
 describe("ambient artwork palettes", () => {
   it("uses an image's dominant color for compact header glow", () => {
@@ -39,5 +39,23 @@ describe("ambient artwork palettes", () => {
     expect(first).toContain("--visual-dominant:");
     expect(first).toContain("--visual-swatch-3:");
     expect(first).toContain("--visual-swatch-3-y:");
+  });
+});
+
+describe("palette backdrops", () => {
+  it("lays smaller areas of color over larger ones, and the dominant color under all", () => {
+    const backdrop = paletteBackdrop({
+      dominant: "#102030",
+      swatches: [
+        { hex: "#111111", population: 0.6, x: 0.5, y: 0.5, chroma: 0 },
+        { hex: "#ff0000", population: 0.1, x: 0.25, y: 0.75, chroma: 0.2 },
+      ],
+    });
+    expect(backdrop.indexOf("25% 75%, #ff0000")).toBeLessThan(backdrop.indexOf("#111111"));
+    expect(backdrop.endsWith("linear-gradient(#102030, #102030)")).toBe(true);
+  });
+
+  it("is the dominant color alone without swatches", () => {
+    expect(paletteBackdrop({ dominant: "#102030" })).toBe("linear-gradient(#102030, #102030)");
   });
 });

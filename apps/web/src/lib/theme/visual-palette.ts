@@ -6,7 +6,7 @@ interface PaletteSwatchLike {
   chroma: number;
 }
 
-interface PaletteLike {
+export interface PaletteLike {
   dominant: string;
   accent: string;
   swatches: PaletteSwatchLike[];
@@ -16,6 +16,25 @@ interface VisualPaletteOptions {
   accent: string;
   palette?: PaletteLike;
   seed: string;
+}
+
+/** A blurred impression of an image from its palette, as a `background-image`. */
+export function paletteBackdrop({
+  dominant,
+  swatches = [],
+}: Pick<PaletteLike, "dominant"> & Partial<PaletteLike>): string {
+  const base = validHex(dominant) ?? "#808080";
+  const blobs = swatches
+    .filter((swatch) => validHex(swatch.hex))
+    // The first layer is on top: small areas of color go over large ones.
+    .toSorted((left, right) => left.population - right.population)
+    .map((swatch) => {
+      const x = Math.round(swatch.x * 100);
+      const y = Math.round(swatch.y * 100);
+      const radius = Math.round(35 + Math.sqrt(Math.max(0, swatch.population)) * 60);
+      return `radial-gradient(circle at ${x}% ${y}%, ${swatch.hex}, transparent ${radius}%)`;
+    });
+  return [...blobs, `linear-gradient(${base}, ${base})`].join(", ");
 }
 
 const fallbackAccents = ["#5b8def", "#e879a9", "#f2b45b", "#53c7a2", "#9a7bea"] as const;

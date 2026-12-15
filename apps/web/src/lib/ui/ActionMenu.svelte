@@ -1,13 +1,15 @@
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
-  import type { Snippet } from "svelte";
+  import { tick, type Snippet } from "svelte";
 
+  import { onActionMenuOpen, type MenuPoint } from "#lib/ui/context-menu.ts";
   import { closePopoverOnAction } from "#lib/ui/popover.ts";
 
   let {
     id,
     label,
     bordered = false,
+    plain = false,
     placement = "below",
     triggerStyle,
     trigger,
@@ -16,6 +18,8 @@
     id: string;
     label: string;
     bordered?: boolean;
+    /** Never gives the button a background, for rows that highlight as a whole. */
+    plain?: boolean;
     /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
     placement?: "below" | "above";
     triggerStyle?: StyleProps;
@@ -26,17 +30,71 @@
   const menuButton = style.ref("menu-button");
 
   const menu = style.ref("menu");
+
+  let popover = $state<HTMLElement>();
+  // Set while the menu is open at the pointer rather than at its button.
+  let point = $state<MenuPoint | null>(null);
+  let open = $state(false);
+
+  // Scrolling what the menu belongs to closes it, as the browser's own menus do. The menu and its
+  // submenus may scroll themselves.
+  $effect(() => {
+    if (!open) {
+      return;
+    }
+    const close = ({ target }: Event) => {
+      if (popover && target !== popover && target instanceof Node && target.contains(popover)) {
+        popover.hidePopover();
+      }
+    };
+    addEventListener("scroll", close, { capture: true, passive: true });
+    return () => {
+      removeEventListener("scroll", close, { capture: true });
+    };
+  });
+
+  async function openAt({ x, y }: MenuPoint) {
+    if (!popover) {
+      return;
+    }
+    popover.hidePopover();
+    point = { x, y };
+    await tick();
+    popover.showPopover();
+    const margin = 8;
+    const { width, height } = popover.getBoundingClientRect();
+    // Flips to the other side of the pointer rather than sliding, so that a corner stays on it.
+    const place = (start: number, size: number, available: number) => {
+      if (start + size + margin <= available) {
+        return start;
+      }
+      return start - size >= margin ? start - size : Math.max(margin, available - size - margin);
+    };
+    point = {
+      x: place(x, width, innerWidth),
+      y: place(y, height, innerHeight),
+    };
+  }
 </script>
 
-<div data-action-menu {...style(menu, style.anchorScope([menuButton]), "relative flex-none")}>
+<div
+  use:onActionMenuOpen={(target) => {
+    void openAt(target);
+  }}
+  {...style(menu, style.anchorScope([menuButton]), "relative flex-none")}
+  data-action-menu
+>
   <button
     {...style(
       menuButton,
       menuButton.asAnchor(),
-      "button-icon data-[bordered=true]:border data-[bordered=true]:border-line data-[bordered=true]:button-size-md",
+      plain
+        ? "text-muted bg-transparent button-icon-shape actionable:ah:text-ink"
+        : "button-icon data-[bordered=true]:border data-[bordered=true]:border-line data-[bordered=true]:button-size-md",
       {
-        [menu("has-[>[popover]:popover-open]")]:
-          "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]",
+        [menu("has-[>[popover]:popover-open]")]: plain
+          ? "text-ink"
+          : "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]",
       },
       style.forward(triggerStyle ?? {}),
     )}
@@ -47,18 +105,34 @@
     {@render trigger()}
   </button>
   <div
+    bind:this={popover}
     use:closePopoverOnAction
     {...style(
       menuButton.positionAnchor(),
-      "fixed inset-auto z-30 grid overflow-y-auto my-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
-      "[position-try-fallbacks:flip-block,flip-inline] not-[:popover-open]:hidden backdrop:bg-transparent",
-      placement === "above"
-        ? "[position-area:block-start_span-inline-start]"
-        : "[position-area:block-end_span-inline-end]",
+      "fixed inset-auto z-30 grid overflow-y-auto overscroll-contain my-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
+      "action-menu-flip not-[:popover-open]:hidden backdrop:bg-transparent",
+      point
+        ? "top-(--menu-y) right-auto bottom-auto left-(--menu-x) m-0"
+        : placement === "above"
+          ? "[position-area:block-start_span-inline-start]"
+          : "[position-area:block-end_span-inline-end]",
+      {
+        "--menu-x": `${point?.x ?? 0}px`,
+        "--menu-y": `${point?.y ?? 0}px`,
+      },
     )}
     {id}
     data-action-popover
     popover="auto"
+    ontoggle={(event) => {
+      if (event.target !== event.currentTarget) {
+        return;
+      }
+      open = event.newState === "open";
+      if (!open) {
+        point = null;
+      }
+    }}
     aria-label={label}
   >
     {@render children()}

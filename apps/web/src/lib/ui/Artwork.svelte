@@ -4,31 +4,60 @@
 
   import { useApp } from "#lib/state.svelte.ts";
   import {
-    placeholderArtworkAccent,
     placeholderArtworkDataUri,
     type PlaceholderArtworkKind,
   } from "#lib/theme/placeholder-artwork.ts";
+  import { paletteBackdrop, type PaletteLike } from "#lib/theme/visual-palette.ts";
 
   const app = useApp();
 
   let {
     title,
     id,
-    accent,
     artwork,
     size = "card",
     kind = "album",
   }: {
     title: string;
     id: string;
-    accent?: string;
-    artwork?: { src: string; srcset?: string; width?: number; height?: number };
+    artwork?: {
+      src: string;
+      srcset?: string;
+      width?: number;
+      height?: number;
+      palette?: Pick<PaletteLike, "dominant"> & Partial<PaletteLike>;
+    };
     size?: "feature" | "card" | "row" | "panel" | "hero" | "sidebar" | "stage";
     kind?: Exclude<PlaceholderArtworkKind, "account">;
   } = $props();
 
-  const placeholderAccent = $derived(placeholderArtworkAccent(id));
-  const resolvedAccent = $derived(artwork && accent ? accent : placeholderAccent);
+  // The colors stand in only until the image is there: left behind it, they would show around its
+  // edges as a border.
+  let loadedSrc = $state<string | null>(null);
+  const backdrop = $derived(
+    artwork?.palette && loadedSrc !== artwork.src ? paletteBackdrop(artwork.palette) : "none",
+  );
+
+  /** Also notices an image that finished loading before the page took over from the server. */
+  function whenLoaded(node: HTMLImageElement, src: string) {
+    let current = src;
+    const check = () => {
+      if (node.complete && node.naturalWidth > 0) {
+        loadedSrc = current;
+      }
+    };
+    node.addEventListener("load", check);
+    check();
+    return {
+      update(next: string) {
+        current = next;
+      },
+      destroy() {
+        node.removeEventListener("load", check);
+      },
+    };
+  }
+
   const placeholder = $derived(placeholderArtworkDataUri(kind, id));
   const responsiveSizes = {
     feature: "(max-width: 900px) 100vw, 70vw",
@@ -48,11 +77,11 @@
   {...style(
     artworkBox,
     artworkBox.asContainer("inline-size"),
-    "grid overflow-hidden aspect-square flex-none place-items-center text-black font-bold bg-(color:--art-accent) rounded-artwork artwork",
+    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) rounded-artwork",
     "data-[kind=album]:rounded-album data-[kind=artist]:rounded-artist data-[kind=playlist]:rounded-playlist",
-    "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(14rem,40vw)] data-[size=panel]:w-24 data-[size=row]:w-11 data-[size=row]:text-lg data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
+    "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(14rem,40vw)] data-[size=panel]:w-24 data-[size=row]:w-11 data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
     "max-sm:data-[size=hero]:w-[min(12rem,52vw)] max-sm:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
-    { "--art-accent": resolvedAccent },
+    { "--artwork-backdrop": backdrop },
   )}
   data-kind={kind}
   data-size={size}
@@ -60,6 +89,7 @@
 >
   {#if artwork}
     <img
+      use:whenLoaded={artwork.src}
       {...style("object-cover size-full")}
       src={artwork.src}
       srcset={artwork.srcset}

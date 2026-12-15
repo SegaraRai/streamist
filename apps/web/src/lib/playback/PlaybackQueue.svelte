@@ -104,11 +104,13 @@
               <ActionMenu
                 id={`queue-track-actions-${item.track.id}-${item.visualIndex}`}
                 label={$t`Actions for ${item.track.title}`}
+                plain
               >
                 {#snippet trigger()}
                   <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
                 {/snippet}
                 <button
+                  {...style("action-menu-item")}
                   type="button"
                   onclick={() => {
                     playback.playNextAfterCurrent(item.track);
@@ -118,6 +120,7 @@
                   {$t`Play next`}
                 </button>
                 <button
+                  {...style("action-menu-item")}
                   type="button"
                   disabled={item.queueIndex === 0}
                   onclick={() => {
@@ -128,6 +131,7 @@
                   {$t`Move track up`}
                 </button>
                 <button
+                  {...style("action-menu-item")}
                   type="button"
                   disabled={item.queueIndex === playback.queue.length - 1}
                   onclick={() => {
@@ -138,6 +142,7 @@
                   {$t`Move track down`}
                 </button>
                 <button
+                  {...style("action-menu-item")}
                   type="button"
                   onclick={() => {
                     playback.removeFromQueue(item.track.id);

@@ -25,16 +25,16 @@ const tokenPermissions: Record<TokenScope, Permission> = {
     description: msg`See which devices are playing and control what they play.`,
   },
   "signins:read": {
-    label: msg`See where you are signed in`,
+    label: msg`See sign-ins`,
     description: msg`Signed-in browsers, connected apps, and the names of your passkeys.`,
   },
   "signins:write": {
-    label: msg`Manage where you are signed in`,
-    description: msg`Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed.`,
+    label: msg`Manage sign-ins`,
+    description: msg`Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed.`,
   },
   "members:read": {
     label: msg`See members`,
-    description: msg`Who uses this Streamist, and its open invitation links.`,
+    description: msg`Who uses this Streamist, and its open invitations.`,
   },
   "members:write": {
     label: msg`Invite members`,

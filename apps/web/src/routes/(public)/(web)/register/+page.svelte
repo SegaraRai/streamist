@@ -23,7 +23,7 @@
 
   function failure(reason: unknown, fallback: Parameters<typeof errorMessage>[1]): UiMessage {
     if (reason instanceof ApiRequestError && [403, 404].includes(reason.status)) {
-      return msg`This registration link is invalid or has expired. Ask for a new one.`;
+      return msg`This link does not work or has expired. Ask for a new one.`;
     }
     if (reason instanceof ApiRequestError && reason.status === 409) {
       return msg`That username is already taken.`;
@@ -39,7 +39,7 @@
       username = link.username ?? "";
     } catch (reason) {
       link = null;
-      error = failure(reason, msg`The registration link could not be checked`);
+      error = failure(reason, msg`Could not check the link`);
     } finally {
       pending = false;
     }
@@ -89,12 +89,12 @@
       <span {...style("icon-lucide--user-key text-3xl")}></span>
     </div>
     <h2 {...style("mb-3 text-3xl font-semibold tracking-tight")}>
-      {link?.owner ? $t`Create your library` : $t`Join this server`}
+      {link?.owner ? $t`Create your library` : $t`Join this Streamist`}
     </h2>
     <p>
       {link
         ? $t`Choose a username and register a passkey. No password needed.`
-        : $t`Enter the code from your registration link.`}
+        : $t`Enter the code from the link you received.`}
     </p>
     {#if link}
       <label {...style("login-field")}>
@@ -110,7 +110,7 @@
       </label>
     {:else}
       <label {...style("login-field")}>
-        <span>{$t`Registration code`}</span>
+        <span>{$t`Code`}</span>
         <input
           {...style("login-control")}
           type="password"

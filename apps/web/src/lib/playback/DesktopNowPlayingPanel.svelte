@@ -137,7 +137,6 @@
         <Artwork
           id={playback.current.albumId ?? playback.current.id}
           title={playback.current.album}
-          accent={playback.current.accent}
           artwork={playback.artwork ?? undefined}
           size="sidebar"
         />

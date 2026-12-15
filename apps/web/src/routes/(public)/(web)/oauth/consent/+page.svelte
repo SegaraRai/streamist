@@ -74,17 +74,17 @@
       case 401:
         return msg`Your session has expired. Sign in again.`;
       case 404:
-        return msg`Authorization request expired.`;
+        return msg`This page has expired. Start again from the app.`;
       case 409:
-        return msg`This authorization request has already been completed.`;
+        return msg`You already answered this request. To connect again, start from the app.`;
       default:
-        return msg`Authorization could not be completed.`;
+        return msg`Could not connect the app. Try again.`;
     }
   }
 
   onMount(async () => {
     if (!requestToken) {
-      error = msg`Authorization request is missing.`;
+      error = msg`Open this page from the app you want to connect.`;
       return;
     }
     if (fixturesEnabled) {
@@ -112,7 +112,7 @@
       details = body.data;
       chosen = [...body.data.suggested];
     } catch {
-      error = msg`Authorization could not be completed.`;
+      error = msg`Could not connect the app. Try again.`;
     }
   });
 
@@ -147,13 +147,13 @@
       }
       window.location.assign(body.data.redirectTo);
     } catch {
-      error = msg`Authorization could not be completed.`;
+      error = msg`Could not connect the app. Try again.`;
       pending = false;
     }
   }
 </script>
 
-<svelte:head><title>{$t`Authorize`} · Streamist</title></svelte:head>
+<svelte:head><title>{$t`Connect an app`} · Streamist</title></svelte:head>
 
 {#snippet permissionText(scope: string, required: boolean)}
   {@const permission = permissions[scope]}
@@ -203,7 +203,7 @@
       <Wordmark />
     </div>
     <p {...style("text-accent-text text-xs font-bold tracking-widest uppercase")}>
-      {$t`App authorization`}
+      {$t`Connect an app`}
     </p>
     {#if details}
       <h1 {...style("mt-3 text-3xl font-semibold tracking-tight")}>
@@ -236,8 +236,8 @@
       {/if}
       <p {...style("mt-4 text-muted leading-relaxed")}>
         {details.optional.length > 0
-          ? $t`Choose what else this app may do. You can sign it out from Settings at any time.`
-          : $t`This app needs these permissions. You can sign it out from Settings at any time.`}
+          ? $t`Choose what this app can do. You can disconnect it in Settings at any time.`
+          : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
       </p>
       <ul {...style("grid mt-6 gap-2")}>
         {#each details.required as scope (scope)}
@@ -281,7 +281,7 @@
           bind:value={name}
         />
         <small {...style("font-normal text-muted text-sm")}>
-          {$t`Tells this connection apart from others in Settings, for example the agent or computer it runs on.`}
+          {$t`Helps you recognize it in Settings, for example “Work PC”.`}
         </small>
       </label>
       {#if error}
@@ -308,12 +308,12 @@
             void decide(true);
           }}
         >
-          {pending ? $t`Connecting…` : $t`Connect`}
+          {pending ? $t`Connecting…` : $t`Connect app`}
         </button>
       </div>
     {:else if error}
       <h1 {...style("mt-3 text-2xl font-semibold")}>
-        {$t`Authorization unavailable`}
+        {$t`This app can't be connected`}
       </h1>
       <p {...style("mt-4 text-danger")}>
         {$t(error)}
@@ -329,7 +329,7 @@
       </button>
     {:else}
       <p {...style("mt-4 text-muted")}>
-        {$t`Loading authorization request…`}
+        {$t`Loading…`}
       </p>
     {/if}
   </section>

@@ -87,12 +87,12 @@
   <PageIntro
     title={$t`Instance`}
     eyebrow={$t`Your Streamist`}
-    description={$t`Who uses this Streamist, and links that invite someone new.`}
+    description={$t`See who uses this Streamist and invite someone new.`}
   />
 
   {#if !app.instanceOwner}
     <p {...style("text-muted")}>
-      {$t`Only the owner of this Streamist manages its members.`}
+      {$t`Only the owner of this Streamist can use this page.`}
     </p>
   {:else}
     {#if loadError}
@@ -144,7 +144,7 @@
     <SettingsSection
       id="invitations"
       title={$t`Invitations`}
-      description={$t`A link adds one member. It works once and expires in 7 days.`}
+      description={$t`Each link lets one person join within 7 days.`}
     >
       <form
         {...style("grid px-1 pb-5 items-end gap-3 sm:grid-cols-[1fr_auto]")}
@@ -159,7 +159,7 @@
             {...style("form-control")}
             autocomplete="off"
             maxlength="64"
-            placeholder={$t`Optional: let them choose`}
+            placeholder={$t`Leave empty to let them choose`}
             bind:value={username}
           />
         </label>
@@ -179,12 +179,13 @@
           <p {...style("text-sm")}>
             {#if created.invitation.username}
               <Trans>
-                Send this link to the person you invite. It registers
-                <strong>@{created.invitation.username}</strong> and works until
-                {date(created.invitation.expiresAt)}.
+                Send this link to the person you are inviting. They can join as
+                <strong>@{created.invitation.username}</strong> until {date(
+                  created.invitation.expiresAt,
+                )}.
               </Trans>
             {:else}
-              {$t`Send this link to the person you invite. They choose a username, and it works until ${date(created.invitation.expiresAt)}.`}
+              {$t`Send this link to the person you are inviting. They can join until ${date(created.invitation.expiresAt)} and choose a username themselves.`}
             {/if}
             {#if created.replaced}
               {$t`The earlier link for this username no longer works.`}
@@ -208,7 +209,7 @@
             </button>
           </div>
           <p {...style("text-muted text-xs")}>
-            {$t`This is the only time the link is shown.`}
+            {$t`Copy it now. The link is not shown again.`}
           </p>
         </div>
       {/if}
@@ -221,7 +222,7 @@
             </span>
             <div {...style("settings-row-content")}>
               <strong>
-                {invitation.username ? `@${invitation.username}` : $t`Any username`}
+                {invitation.username ? `@${invitation.username}` : $t`They choose a username`}
               </strong>
             </div>
             <div {...style("settings-row-aside")}>
@@ -242,7 +243,7 @@
         {:else}
           {#if invitations}
             <p {...style("settings-empty")}>
-              {$t`No invitation links are open.`}
+              {$t`No open invitations.`}
             </p>
           {/if}
         {/each}
@@ -254,7 +255,7 @@
 <ConfirmDialog
   bind:element={revokeDialog}
   labelledby="revoke-invitation-title"
-  title={$t`Revoke invitation link?`}
+  title={$t`Revoke this invitation?`}
   confirmLabel={$t`Revoke`}
   danger
   onconfirm={async () => {
@@ -274,6 +275,6 @@
   }}
 >
   {#snippet message()}
-    {$t`The link stops working at once. Anyone who has it can no longer register.`}
+    {$t`The link stops working, and no one can join with it.`}
   {/snippet}
 </ConfirmDialog>

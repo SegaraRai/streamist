@@ -10,6 +10,7 @@
     creditsAreValid,
     type CreditDraft,
   } from "#lib/library/credits.ts";
+  import { formatDuration } from "#lib/library/duration.ts";
   import {
     downloadTrack,
     readOfflineTrackIds,
@@ -29,13 +30,6 @@
   const app = useApp();
   const client = app.client;
 
-  const seconds = $derived(
-    new Intl.NumberFormat(app.user?.locale ?? "en", {
-      style: "unit",
-      unit: "second",
-      unitDisplay: "short",
-    }),
-  );
   const bytes = $derived(
     new Intl.NumberFormat(app.user?.locale ?? "en", {
       style: "unit",
@@ -240,21 +234,12 @@
 <ActionMenu
   id={`track-actions-${instanceId}`}
   label={$t`Actions for ${track.title}`}
+  plain
   {triggerStyle}
 >
   {#snippet trigger()}
     <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
   {/snippet}
-  <button {...style("action-menu-item")} type="button" onclick={beginEdit}>
-    <span {...style("icon-lucide--info")}></span>
-    {$t`Details`}
-  </button>
-  {#if app.canManageLibrary}
-    <a {...style("action-menu-item")} href={client.href("/profiles")}>
-      <span {...style("icon-lucide--users-round")}></span>
-      {$t`Profile visibility`}
-    </a>
-  {/if}
   <button
     {...style("action-menu-item")}
     type="button"
@@ -265,6 +250,35 @@
     <span {...style("icon-lucide--step-forward")}></span>
     {$t`Play next`}
   </button>
+  {#if app.canManageLibrary}
+    <ActionSubmenu
+      id={`track-playlist-${instanceId}`}
+      label={$t`Add to playlist`}
+      icon={style("icon-lucide--list-plus")}
+      disabled={!allPlaylists.length}
+    >
+      {#each recentPlaylists as playlist}
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          disabled={busy}
+          onclick={() => {
+            void addToPlaylist(playlist.id);
+          }}
+        >
+          <span {...style("icon-lucide--list-plus")}></span>
+          <span {...style("truncate")}>{playlist.title}</span>
+        </button>
+      {/each}
+      {#if otherPlaylists.length > 0}
+        <div {...style("action-menu-divider")} role="separator"></div>
+        <button {...style("action-menu-item")} type="button" onclick={openOtherPlaylists}>
+          <span {...style("icon-lucide--list-filter")}></span>
+          {$t`Other playlists`}
+        </button>
+      {/if}
+    </ActionSubmenu>
+  {/if}
   <button
     {...style("action-menu-item")}
     type="button"
@@ -284,7 +298,8 @@
   <ActionSubmenu
     id={`track-save-${instanceId}`}
     label={$t`Save file`}
-    icon={style("icon-lucide--download")}
+    icon={style("icon-lucide--hard-drive-download")}
+    disabled={!track.sourceFile?.downloadPath && !track.variants?.length}
   >
     <button
       {...style("action-menu-item")}
@@ -309,33 +324,19 @@
       {$t`Encoded`}
     </button>
   </ActionSubmenu>
-  <ActionSubmenu
-    id={`track-playlist-${instanceId}`}
-    label={$t`Add to playlist`}
-    icon={style("icon-lucide--list-plus")}
-  >
-    {#each recentPlaylists as playlist}
-      <button
-        {...style("action-menu-item")}
-        type="button"
-        disabled={busy}
-        onclick={() => {
-          void addToPlaylist(playlist.id);
-        }}
-      >
-        <span {...style("icon-lucide--list-plus")}></span>
-        <span {...style("truncate")}>{playlist.title}</span>
-      </button>
-    {/each}
-    {#if otherPlaylists.length > 0}
-      <div {...style("action-menu-divider")} role="separator"></div>
-      <button {...style("action-menu-item")} type="button" onclick={openOtherPlaylists}>
-        <span {...style("icon-lucide--list-filter")}></span>
-        {$t`Other playlists`}
-      </button>
-    {/if}
-  </ActionSubmenu>
-  {#if playlistId && playlistEntryId}
+  <div {...style("action-menu-divider")} role="separator"></div>
+  <button {...style("action-menu-item")} type="button" onclick={beginEdit}>
+    <span {...style(app.canManageLibrary ? "icon-lucide--pencil" : "icon-lucide--info")}></span>
+    {app.canManageLibrary ? $t`Details and edit` : $t`Details`}
+  </button>
+  {#if app.canManageLibrary}
+    <a {...style("action-menu-item")} href={client.href("/profiles")}>
+      <span {...style("icon-lucide--users-round")}></span>
+      {$t`Profile visibility`}
+    </a>
+  {/if}
+  {#if app.canManageLibrary && playlistId && playlistEntryId}
+    <div {...style("action-menu-divider")} role="separator"></div>
     <button
       {...style("action-menu-item")}
       type="button"
@@ -372,14 +373,13 @@
       {$t`Remove from this playlist`}
     </button>
   {/if}
-  <button {...style("action-menu-item")} type="button" onclick={beginEdit}>
-    <span {...style("icon-lucide--pencil")}></span>
-    {$t`Edit`}
-  </button>
-  <button {...style("text-danger action-menu-item")} type="button" onclick={openDelete}>
-    <span {...style("icon-lucide--trash-2")}></span>
-    {$t`Delete from library`}
-  </button>
+  {#if app.canManageLibrary}
+    <div {...style("action-menu-divider")} role="separator"></div>
+    <button {...style("text-danger action-menu-item")} type="button" onclick={openDelete}>
+      <span {...style("icon-lucide--trash-2")}></span>
+      {$t`Delete from library`}
+    </button>
+  {/if}
   {#if error}
     <small {...style("text-danger")}>
       {typeof error === "string" ? error : $t(error)}
@@ -405,76 +405,90 @@
         </h2>
       </div>
     </header>
-    <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
+    <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
+      <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
+        <label {...style("form-field")}>
+          {$t`Title`}
+          <input {...style("form-control")} maxlength="512" required bind:value={title} />
+        </label>
+        <label {...style("form-field")}
+          >{$t`Sort title`}<input
+            {...style("form-control")}
+            bind:value={sortTitle}
+            maxlength="512"
+          /></label
+        >
+        <label {...style("form-field")}>
+          {$t`Album`}
+          <select {...style("form-control")} bind:value={albumId}>
+            {#each app.library.albums() as album}
+              <option value={album.id}>{album.title}</option>
+            {/each}
+          </select>
+        </label>
+        <label {...style("form-field")}>
+          {$t`Disc number`}
+          <input
+            {...style("form-control")}
+            type="number"
+            min="1"
+            required
+            bind:value={discNumber}
+          />
+        </label>
+        <label {...style("form-field")}>
+          {$t`Track number`}
+          <input
+            {...style("form-control")}
+            type="number"
+            min="0"
+            required
+            bind:value={trackNumber}
+          />
+        </label>
+        <label {...style("form-field")}>
+          {$t`Release date, if not the album's`}
+          <ReleaseDateInput
+            placeholder={track.albumReleaseDate
+              ? formatReleaseDate(track.albumReleaseDate)
+              : undefined}
+            bind:value={releaseDate}
+          />
+        </label>
+        <label {...style("form-field")}>
+          {$t`Genre`}
+          <input {...style("form-control")} maxlength="256" bind:value={genre} />
+        </label>
+        <label {...style("form-field")}>
+          {$t`BPM`}
+          <input {...style("form-control")} type="number" min="0.01" step="any" bind:value={bpm} />
+        </label>
+      </div>
+      <CreditEditor bind:credits id={`track-${instanceId}`} />
+      <TagEditor
+        bind:names={tagNames}
+        id={`track-${instanceId}`}
+        inherited={(track.albumTags ?? []).map((tag) => tag.name)}
+      />
       <label {...style("form-field")}>
-        {$t`Title`}
-        <input {...style("form-control")} maxlength="512" required bind:value={title} />
-      </label>
-      <label {...style("form-field")}
-        >{$t`Sort title`}<input
+        {$t`Comment`}
+        <textarea
           {...style("form-control")}
-          bind:value={sortTitle}
-          maxlength="512"
-        /></label
-      >
-      <label {...style("form-field")}>
-        {$t`Album`}
-        <select {...style("form-control")} bind:value={albumId}>
-          {#each app.library.albums() as album}
-            <option value={album.id}>{album.title}</option>
-          {/each}
-        </select>
+          maxlength="20000"
+          rows="3"
+          disabled={!textLoaded}
+          bind:value={comment}></textarea>
       </label>
       <label {...style("form-field")}>
-        {$t`Disc number`}
-        <input {...style("form-control")} type="number" min="1" required bind:value={discNumber} />
+        {$t`Lyrics`}
+        <textarea
+          {...style("form-control")}
+          maxlength="200000"
+          rows="5"
+          disabled={!textLoaded}
+          bind:value={lyrics}></textarea>
       </label>
-      <label {...style("form-field")}>
-        {$t`Track number`}
-        <input {...style("form-control")} type="number" min="0" required bind:value={trackNumber} />
-      </label>
-      <label {...style("form-field")}>
-        {$t`Release date, if not the album's`}
-        <ReleaseDateInput
-          placeholder={track.albumReleaseDate
-            ? formatReleaseDate(track.albumReleaseDate)
-            : undefined}
-          bind:value={releaseDate}
-        />
-      </label>
-      <label {...style("form-field")}>
-        {$t`Genre`}
-        <input {...style("form-control")} maxlength="256" bind:value={genre} />
-      </label>
-      <label {...style("form-field")}>
-        {$t`BPM`}
-        <input {...style("form-control")} type="number" min="0.01" step="any" bind:value={bpm} />
-      </label>
-    </div>
-    <CreditEditor bind:credits id={`track-${instanceId}`} />
-    <TagEditor
-      bind:names={tagNames}
-      id={`track-${instanceId}`}
-      inherited={(track.albumTags ?? []).map((tag) => tag.name)}
-    />
-    <label {...style("form-field")}>
-      {$t`Comment`}
-      <textarea
-        {...style("form-control")}
-        maxlength="20000"
-        rows="3"
-        disabled={!textLoaded}
-        bind:value={comment}></textarea>
-    </label>
-    <label {...style("form-field")}>
-      {$t`Lyrics`}
-      <textarea
-        {...style("form-control")}
-        maxlength="200000"
-        rows="5"
-        disabled={!textLoaded}
-        bind:value={lyrics}></textarea>
-    </label>
+    </fieldset>
     <dl {...style("definition-list")}>
       <div {...style("definition-row")}>
         <dt {...style("definition-term")}>
@@ -497,7 +511,7 @@
           {$t`Duration`}
         </dt>
         <dd {...style("tabular-nums select-text definition-value")}>
-          {seconds.format(track.duration)}
+          {formatDuration(track.duration)}
         </dd>
       </div>
       <div {...style("definition-row")}>
@@ -574,9 +588,11 @@
       >
         {$t`Close`}
       </button>
-      <button {...style("button-primary")} type="submit">
-        {$t`Save`}
-      </button>
+      {#if app.canManageLibrary}
+        <button {...style("button-primary")} type="submit">
+          {$t`Save`}
+        </button>
+      {/if}
     </div>
   </form>
 </ModalDialog>

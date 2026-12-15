@@ -17,6 +17,7 @@
   } from "#lib/offline/offline-media.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { formatDay, formatMoment } from "#lib/settings/dates.ts";
+  import RenameForm from "#lib/settings/RenameForm.svelte";
   import {
     getGrants,
     getSessions,
@@ -71,6 +72,10 @@
   let selectedPasskey = $state<AccountPasskey>();
   let passkeys = $state<AccountPasskey[] | null>(null);
   let grants = $state<AccountGrant[] | null>(null);
+  let clearDialog = $state<HTMLDialogElement>();
+  let signOutDialog = $state<HTMLDialogElement>();
+  let selectedSession = $state<AccountSession>();
+  let renamingId = $state<string | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
   let selectedGrant = $state<AccountGrant>();
   let offlineBytes = $state(0);
@@ -197,6 +202,9 @@
       message = { text: msg`The operation failed`, failed: true };
     }
   }
+  function browserName({ userAgent }: AccountSession): string {
+    return userAgent ? defaultPlaybackDeviceName("web", userAgent) : $t`Unknown browser`;
+  }
   async function signOut() {
     if (app.user) {
       await logout(client, app.user.id);
@@ -238,7 +246,7 @@
   <PageIntro
     title={$t`Settings`}
     eyebrow={$t`Your account`}
-    description={$t`Manage access, this device, offline storage, and library health.`}
+    description={$t`Your account, this device, and offline storage.`}
   />
 
   {#if message}
@@ -515,16 +523,9 @@
         <button
           {...style("button-danger button-fit")}
           type="button"
-          onclick={() =>
-            void run(
-              async () => {
-                if (app.user) {
-                  await clearDownloads(client, app.user.id);
-                }
-                offlineBytes = 0;
-              },
-              msg`Offline downloads cleared`,
-            )}
+          onclick={() => {
+            clearDialog?.showModal();
+          }}
         >
           {$t`Clear`}
         </button>
@@ -545,7 +546,7 @@
   <SettingsSection
     id="passkeys"
     title={$t`Passkeys`}
-    description={$t`Credentials that can sign in to your Streamist account.`}
+    description={$t`Sign in with these instead of a password.`}
   >
     {#snippet actions()}
       {#if nativeClient}
@@ -583,47 +584,59 @@
             <span {...style("settings-icon")}>
               <span {...style("icon-lucide--key-round")}></span>
             </span>
-            <div {...style("settings-row-content")}>
-              <strong>
-                {passkey.name}
-              </strong>
-              <p {...style("settings-row-description")}>
-                {device}
-              </p>
-            </div>
-            <div {...style("settings-row-aside")}>
-              {$t`Added ${formatDay(passkey.createdAt, app.user?.locale)}`}
-            </div>
-            {#if !nativeClient}
-              <div {...style("settings-row-actions")}>
-                <button
-                  {...style("button-secondary")}
-                  type="button"
-                  onclick={() => {
-                    const name = prompt($t`Passkey name`, passkey.name)?.trim();
-                    if (name)
-                      void run(
-                        async () => {
-                          await renamePasskey(client, passkey.id, name);
-                          passkeys = await getPasskeys(client);
-                        },
-                        msg`Passkey renamed`,
-                      );
-                  }}
-                >
-                  {$t`Rename`}
-                </button>
-                <button
-                  {...style("button-danger button-fit")}
-                  type="button"
-                  onclick={() => {
-                    selectedPasskey = passkey;
-                    deleteDialog?.showModal();
-                  }}
-                >
-                  {$t`Delete`}
-                </button>
+            {#if renamingId === passkey.id}
+              <RenameForm
+                value={passkey.name}
+                label={$t`Passkey name`}
+                maxlength={512}
+                onsave={(name) =>
+                  run(
+                    async () => {
+                      await renamePasskey(client, passkey.id, name);
+                      passkeys = await getPasskeys(client);
+                      renamingId = null;
+                    },
+                    msg`Passkey renamed`,
+                  )}
+                oncancel={() => {
+                  renamingId = null;
+                }}
+              />
+            {:else}
+              <div {...style("settings-row-content")}>
+                <strong>
+                  {passkey.name}
+                </strong>
+                <p {...style("settings-row-description")}>
+                  {device}
+                </p>
               </div>
+              <div {...style("settings-row-aside")}>
+                {$t`Added ${formatDay(passkey.createdAt, app.user?.locale)}`}
+              </div>
+              {#if !nativeClient}
+                <div {...style("settings-row-actions")}>
+                  <button
+                    {...style("button-secondary")}
+                    type="button"
+                    onclick={() => {
+                      renamingId = passkey.id;
+                    }}
+                  >
+                    {$t`Rename`}
+                  </button>
+                  <button
+                    {...style("button-danger button-fit")}
+                    type="button"
+                    onclick={() => {
+                      selectedPasskey = passkey;
+                      deleteDialog?.showModal();
+                    }}
+                  >
+                    {$t`Delete`}
+                  </button>
+                </div>
+              {/if}
             {/if}
           </div>
         {/each}
@@ -636,7 +649,7 @@
   <SettingsSection
     id="connected-apps"
     title={$t`Connected apps`}
-    description={$t`Apps, the CLI, and MCP clients you allowed to use your account. Each keeps access until you disconnect it or it goes unused for 30 days.`}
+    description={$t`Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically.`}
   >
     <div {...style("settings-list")}>
       {#if grants}
@@ -654,76 +667,90 @@
                 )}
               ></span>
             </span>
-            <div {...style("settings-row-content")}>
-              <span {...style("flex flex-wrap items-center gap-2")}>
-                <strong>
-                  {grant.name ?? grant.client.name}
-                </strong>
-                {#if grant.current}
-                  <span {...style("badge")}>{$t`This app`}</span>
-                {/if}
-              </span>
-              {#if grant.name || grant.client.host}
-                <p {...style("flex flex-wrap gap-x-3 settings-row-description")}>
-                  {#if grant.name}
-                    <span>{grant.client.name}</span>
-                  {/if}
-                  {#if grant.client.host}
-                    <span>{grant.client.host}</span>
-                  {/if}
-                </p>
-              {/if}
-              <ul {...style("flex mt-2 flex-wrap gap-1.5 list-none")} aria-label={$t`Permissions`}>
-                {#each grant.scopes as scope}
-                  <li {...style("badge")}>
-                    {permissions[scope] ? $t(permissions[scope].label) : scope}
-                  </li>
-                {/each}
-              </ul>
-            </div>
-            {#if !grant.current}
-              <div {...style("settings-row-aside")}>
-                {$t`Last active ${formatMoment(grant.lastUsedAt, app.user?.locale)}`}
-              </div>
-            {/if}
-            <div {...style("settings-row-actions")}>
-              <button
-                {...style("button-secondary")}
-                type="button"
-                onclick={() => {
-                  const name = prompt(
-                    $t`Name this connection. Leave it empty to use the app's own name.`,
-                    grant.name ?? "",
-                  );
-                  if (name !== null)
-                    void run(
-                      async () => {
-                        await renameGrant(client, grant.id, name.trim() || null);
-                        grants = await getGrants(client);
-                      },
-                      msg`Connection renamed`,
-                    );
+            {#if renamingId === grant.id}
+              <RenameForm
+                value={grant.name ?? ""}
+                label={$t`App name`}
+                maxlength={80}
+                placeholder={grant.client.name}
+                required={false}
+                onsave={(name) =>
+                  run(
+                    async () => {
+                      await renameGrant(client, grant.id, name || null);
+                      grants = await getGrants(client);
+                      renamingId = null;
+                    },
+                    msg`App renamed`,
+                  )}
+                oncancel={() => {
+                  renamingId = null;
                 }}
-              >
-                {$t`Rename`}
-              </button>
+              />
+            {:else}
+              <div {...style("settings-row-content")}>
+                <span {...style("flex flex-wrap items-center gap-2")}>
+                  <strong>
+                    {grant.name ?? grant.client.name}
+                  </strong>
+                  {#if grant.current}
+                    <span {...style("badge")}>{$t`This app`}</span>
+                  {/if}
+                </span>
+                {#if grant.name || grant.client.host}
+                  <p {...style("flex flex-wrap gap-x-3 settings-row-description")}>
+                    {#if grant.name}
+                      <span>{grant.client.name}</span>
+                    {/if}
+                    {#if grant.client.host}
+                      <span>{grant.client.host}</span>
+                    {/if}
+                  </p>
+                {/if}
+                <ul
+                  {...style("flex mt-2 flex-wrap gap-1.5 list-none")}
+                  aria-label={$t`Permissions`}
+                >
+                  {#each grant.scopes as scope}
+                    <li {...style("badge")}>
+                      {permissions[scope] ? $t(permissions[scope].label) : scope}
+                    </li>
+                  {/each}
+                </ul>
+              </div>
               {#if !grant.current}
+                <div {...style("settings-row-aside")}>
+                  {$t`Last active ${formatMoment(grant.lastUsedAt, app.user?.locale)}`}
+                </div>
+              {/if}
+              <div {...style("settings-row-actions")}>
                 <button
-                  {...style("button-danger button-fit")}
+                  {...style("button-secondary")}
                   type="button"
                   onclick={() => {
-                    selectedGrant = grant;
-                    revokeGrantDialog?.showModal();
+                    renamingId = grant.id;
                   }}
                 >
-                  {$t`Disconnect`}
+                  {$t`Rename`}
                 </button>
-              {/if}
-            </div>
+                {#if !grant.current}
+                  <button
+                    {...style("button-danger button-fit")}
+                    type="button"
+                    onclick={() => {
+                      selectedGrant = grant;
+                      revokeGrantDialog?.showModal();
+                    }}
+                  >
+                    {$t`Disconnect`}
+                  </button>
+                {/if}
+              </div>
+            {/if}
           </div>
         {:else}
           <p {...style("settings-empty")}>
-            {$t`No apps are connected.`}
+            {$t`No connected apps.`}
           </p>
         {/each}
       {:else}
@@ -734,16 +761,9 @@
 
   <SettingsSection
     id="signed-in-devices"
-    title={$t`Signed-in devices`}
-    description={$t`Browsers and devices that currently have access to your account.`}
+    title={$t`Signed-in browsers`}
+    description={$t`Browsers signed in to your account.`}
   >
-    {#snippet actions()}
-      {#if sessions?.length}
-        <span {...style("badge")}>
-          {$t`${app.formatCount(sessions.length)} active`}
-        </span>
-      {/if}
-    {/snippet}
     <div {...style("settings-list")}>
       {#if sessions}
         {#each sessions as session}
@@ -760,9 +780,7 @@
             <div {...style("settings-row-content")}>
               <span {...style("flex flex-wrap items-center gap-2")}>
                 <strong title={session.userAgent}>
-                  {session.userAgent
-                    ? defaultPlaybackDeviceName("web", session.userAgent)
-                    : $t`Unknown browser`}
+                  {browserName(session)}
                 </strong>
                 {#if session.current}
                   <span {...style("badge")}>{$t`This device`}</span>
@@ -776,16 +794,12 @@
               <button
                 {...style("button-danger button-fit")}
                 type="button"
-                onclick={() =>
-                  void run(
-                    async () => {
-                      await revokeSession(client, session.id);
-                      sessions = sessions?.filter(({ id }) => id !== session.id) ?? null;
-                    },
-                    msg`Session revoked`,
-                  )}
+                onclick={() => {
+                  selectedSession = session;
+                  signOutDialog?.showModal();
+                }}
               >
-                {$t`Revoke`}
+                {$t`Sign out`}
               </button>
             {/if}
           </div>
@@ -824,9 +838,57 @@
 </div>
 
 <ConfirmDialog
+  bind:element={clearDialog}
+  labelledby="clear-downloads-title"
+  title={$t`Clear downloads?`}
+  message={$t`Downloaded tracks are removed from this device. They stay in your library.`}
+  confirmLabel={$t`Clear`}
+  danger
+  onconfirm={() =>
+    run(
+      async () => {
+        if (app.user) {
+          await clearDownloads(client, app.user.id);
+        }
+        offlineBytes = 0;
+      },
+      msg`Offline downloads cleared`,
+    )}
+/>
+
+<ConfirmDialog
+  bind:element={signOutDialog}
+  labelledby="sign-out-browser-title"
+  title={$t`Sign out this browser?`}
+  confirmLabel={$t`Sign out`}
+  danger
+  onconfirm={async () => {
+    const session = selectedSession;
+    if (!session) {
+      return;
+    }
+    await run(
+      async () => {
+        await revokeSession(client, session.id);
+        sessions = sessions?.filter(({ id }) => id !== session.id) ?? null;
+      },
+      msg`Browser signed out`,
+    );
+  }}
+>
+  {#snippet message()}
+    {#if selectedSession}
+      <Trans>
+        “<strong>{browserName(selectedSession)}</strong>” has to sign in again with a passkey.
+      </Trans>
+    {/if}
+  {/snippet}
+</ConfirmDialog>
+
+<ConfirmDialog
   bind:element={revokeGrantDialog}
   labelledby="revoke-grant-title"
-  title={$t`Disconnect app?`}
+  title={$t`Disconnect this app?`}
   confirmLabel={$t`Disconnect`}
   danger
   onconfirm={async () => {
@@ -847,8 +909,8 @@
   {#snippet message()}
     {#if selectedGrant}
       <Trans>
-        “<strong>{selectedGrant.name ?? selectedGrant.client.name}</strong>” loses access to your
-        account at once. To use it again, connect it again.
+        “<strong>{selectedGrant.name ?? selectedGrant.client.name}</strong>” can no longer use your
+        account. You can connect it again later.
       </Trans>
     {/if}
   {/snippet}

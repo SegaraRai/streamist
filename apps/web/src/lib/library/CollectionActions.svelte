@@ -275,7 +275,8 @@
   <ActionSubmenu
     id={`collection-save-${collection.id}`}
     label={$t`Save files`}
-    icon={style("icon-lucide--download")}
+    icon={style("icon-lucide--hard-drive-download")}
+    disabled={!collection.trackIds.length}
   >
     <button
       {...style("action-menu-item")}
@@ -302,6 +303,7 @@
     id={`collection-merge-${collection.id}`}
     label={$t`Merge`}
     icon={style("icon-lucide--merge")}
+    disabled={!recentMergeTargets.length && !otherMergeTargets.length}
   >
     {#each recentMergeTargets as target}
       <button

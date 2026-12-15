@@ -726,7 +726,6 @@
                       <Artwork
                         id={subject.id}
                         title={subject.label}
-                        accent={subject.accent}
                         artwork={subject.artwork}
                         kind="album"
                         size="row"
@@ -776,7 +775,6 @@
                       <Artwork
                         id={subject.id}
                         title={subject.label}
-                        accent={subject.accent}
                         artwork={subject.artwork}
                         kind={subject.type === "playlist" ? "playlist" : "album"}
                       />

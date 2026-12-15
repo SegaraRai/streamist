@@ -4,10 +4,12 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
+  import { formatDuration } from "#lib/library/duration.ts";
   import { playlistDropPosition, type PlaylistDropEdge } from "#lib/library/playlist-order.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import type { Track } from "#lib/types.ts";
+  import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
 
   import Artwork from "../ui/Artwork.svelte";
@@ -19,18 +21,19 @@
   let {
     tracks,
     compact = false,
+    showAlbum = true,
     playlistId,
     entryIds,
   }: {
     tracks: Track[];
     compact?: boolean;
+    /** Off where every track is from the album the page is about. */
+    showAlbum?: boolean;
     playlistId?: string;
     /** The playlist entry of each track, in the same order; a track may appear more than once. */
     entryIds?: string[];
   } = $props();
 
-  const time = (seconds: number) =>
-    `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
   const rowHeight = 68;
   let list = $state<HTMLDivElement>();
   let viewportHeight = $state(768);
@@ -146,11 +149,12 @@
       {@const index = item.index}
       {@const rowId = item.rowId}
       <div
+        use:actionMenuOnContextMenu
         {...style(
           trackRow,
           "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
-          "hover:bg-hover has-[[data-action-popover]:popover-open]:z-40 data-[current=true]:text-accent-text data-[dragged=true]:opacity-40 data-[reorderable=true]:grid-cols-[1.6rem_2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
-          "max-sm:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_1.8rem_2.8rem_minmax(0,1fr)_2.5rem]",
+          "hover:bg-hover has-[[data-action-popover]:popover-open]:z-40 has-[[data-action-popover]:popover-open]:bg-selected data-[album=false]:grid-cols-[2rem_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[dragged=true]:opacity-40 data-[reorderable=true]:grid-cols-[1.6rem_2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+          "max-sm:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[album=false]:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_1.8rem_2.8rem_minmax(0,1fr)_2.5rem]",
           {
             "or(before,after):":
               "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
@@ -163,6 +167,7 @@
         tabindex="-1"
         aria-rowindex={index + 1}
         data-current={app.player.current?.id === track.id}
+        data-album={showAlbum}
         data-dragged={draggedRowId === rowId}
         data-drop={dropTargetId === rowId ? dropEdge : undefined}
         data-reorderable={Boolean(playlistId)}
@@ -229,7 +234,6 @@
         <Artwork
           id={track.albumId ?? track.id}
           title={track.album}
-          accent={track.accent}
           artwork={track.artwork}
           size="row"
         />
@@ -257,7 +261,9 @@
             <TagChips tags={track.tags ?? []} compact />
           </div>
         </div>
-        {#if track.albumId}
+        {#if !showAlbum}
+          <!-- The page already names the album. -->
+        {:else if track.albumId}
           <a
             {...style("line-clamp-2 text-xs leading-tight link-muted max-sm:hidden")}
             href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
@@ -272,7 +278,7 @@
         <span
           {...style("flex-none text-muted text-xs whitespace-nowrap tabular-nums max-sm:hidden")}
         >
-          {time(track.duration)}
+          {formatDuration(track.duration)}
         </span>
         <TrackActions
           {track}

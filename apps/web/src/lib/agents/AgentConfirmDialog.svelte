@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { getInvitations } from "#lib/instance/instance.ts";
+  import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { getGrants, getSessions } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
@@ -80,7 +81,11 @@
         .then((sessions) => {
           const session = sessions.find((entry) => entry.id === id);
           if (shown === call && session) {
-            signinName = session.current ? $t`This device` : (session.userAgent ?? id);
+            signinName = session.current
+              ? $t`This device`
+              : session.userAgent
+                ? defaultPlaybackDeviceName("web", session.userAgent)
+                : $t`Unknown browser`;
           }
         })
         .catch(() => {});
@@ -90,7 +95,9 @@
         .then((invitations) => {
           const invitation = invitations.find((entry) => entry.id === id);
           if (shown === call && invitation) {
-            invitationName = invitation.username ? `@${invitation.username}` : $t`Any username`;
+            invitationName = invitation.username
+              ? `@${invitation.username}`
+              : $t`They choose a username`;
           }
         })
         .catch(() => {});
@@ -102,8 +109,8 @@
     delete_tag: $t`Let the agent delete a tag?`,
     disconnect_app: $t`Let the agent disconnect an app?`,
     sign_out_browser: $t`Let the agent sign out a browser?`,
-    create_invitation: $t`Let the agent make an invitation link?`,
-    revoke_invitation: $t`Let the agent revoke an invitation link?`,
+    create_invitation: $t`Let the agent create an invitation?`,
+    revoke_invitation: $t`Let the agent revoke an invitation?`,
   } as Record<string, string>);
 
   const confirmLabels = $derived({
@@ -131,7 +138,7 @@
 >
   {#snippet children()}
     <p {...style("text-muted leading-relaxed")}>
-      {$t`An agent using this page asks to do this. Nothing changes unless you allow it.`}
+      {$t`An agent on this page wants to do the following.`}
     </p>
     {#if shown?.name === "merge_artists"}
       <section {...style("action-details-card")}>
@@ -164,7 +171,7 @@
       </section>
     {:else if shown?.name === "disconnect_app"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`The app loses access to your account at once. To use it again, connect it again.`}
+        {$t`The app can no longer use your account. You can connect it again later.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("section-eyebrow")}>
@@ -176,7 +183,7 @@
       </section>
     {:else if shown?.name === "sign_out_browser"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`The browser is signed out at once. Whoever uses it must sign in again with a passkey.`}
+        {$t`This browser has to sign in again with a passkey.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("section-eyebrow")}>
@@ -188,19 +195,19 @@
       </section>
     {:else if shown?.name === "create_invitation"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`Whoever opens the link can join this Streamist. It works once and expires in 7 days.`}
+        {$t`One person with the link can join this Streamist within 7 days.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("section-eyebrow")}>
           {$t`Username`}
         </span>
         <strong>
-          {field("username") || $t`Any username`}
+          {field("username") || $t`They choose a username`}
         </strong>
       </section>
     {:else if shown?.name === "revoke_invitation"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`The link stops working at once. Anyone who has it can no longer register.`}
+        {$t`The link stops working, and no one can join with it.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("section-eyebrow")}>

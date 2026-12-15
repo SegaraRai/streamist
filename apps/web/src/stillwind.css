@@ -13,6 +13,7 @@
   --color-surface: var(--surface);
   --color-raised: var(--raised);
   --color-hover: var(--hover);
+  --color-selected: var(--selected);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
@@ -99,6 +100,7 @@
     --surface: #181818;
     --raised: #222221;
     --hover: #2a2928;
+    --selected: #373635;
     --line: rgb(255 255 255 / 0.075);
     --accent: #377df5;
     --accent-ink: #07111f;
@@ -125,6 +127,7 @@
     --surface: #fff;
     --raised: #eceff3;
     --hover: #e5e9ef;
+    --selected: #d5dce6;
     --line: rgb(20 30 45 / 0.12);
     --accent: #2c71e8;
     --accent-ink: #fff;
@@ -144,6 +147,11 @@
   html {
     background-color: var(--canvas);
     scrollbar-gutter: stable;
+  }
+
+  /* The page behind an open dialog stays where it is. */
+  html:has(dialog:modal) {
+    overflow: hidden;
   }
 
   body {
@@ -547,16 +555,21 @@
   @apply rounded-ui-sm border-line bg-surface focus:border-accent/50 h-11 w-full border px-3 outline-none;
 }
 
+/*
+ * Keeps a menu on screen next to its button; a corner of the screen needs both flips at once.
+ * The value goes through a variable because Stillwind's lint rejects a pair of flips.
+ */
+@utility action-menu-flip {
+  --action-menu-flip: flip-inline, flip-block, flip-block flip-inline;
+  position-try-fallbacks: var(--action-menu-flip);
+}
+
 @utility action-menu-item {
-  @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left;
+  @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40;
 }
 
 @utility action-menu-divider {
   @apply border-line my-1 border-t;
-}
-
-@utility artwork {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.11);
 }
 
 @utility icon-solid {

@@ -75,7 +75,6 @@
     <Artwork
       id={collection.id}
       title={collection.title}
-      accent={resolvedAccent}
       artwork={collection.artwork}
       kind={collection.kind}
       size="hero"

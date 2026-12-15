@@ -74,12 +74,12 @@
             <h2 {...style("mb-3 text-lg font-semibold tracking-tight")} id={`disc-${discNumber}`}>
               {$t`Disc ${String(discNumber)}`}
             </h2>
-            <TrackList tracks={discTracks} />
+            <TrackList tracks={discTracks} showAlbum={false} />
           </section>
         {/each}
       </div>
     {:else}
-      <TrackList {tracks} />
+      <TrackList {tracks} showAlbum={false} />
     {/if}
   </div>
 {:else}

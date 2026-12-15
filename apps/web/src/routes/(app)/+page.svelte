@@ -71,7 +71,6 @@
               id={track.albumId ?? track.id}
               title={track.album}
               artwork={track.artwork}
-              accent={track.accent}
               size="feature"
             />
           </a>
@@ -136,7 +135,6 @@
             <Artwork
               id={track.albumId ?? track.id}
               title={track.album}
-              accent={track.accent}
               artwork={track.artwork}
               size="row"
             />

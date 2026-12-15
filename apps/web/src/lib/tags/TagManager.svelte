@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import RenameForm from "#lib/settings/RenameForm.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import type { TagView } from "#lib/types.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
@@ -15,23 +16,16 @@
 
   const usage = $derived(app.library.tagUsage());
   let editingId = $state<string | null>(null);
-  let draft = $state("");
   let error = $state<UiMessage | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
   let pendingDelete = $state<TagView | null>(null);
 
   function beginRename(tag: TagView) {
     editingId = tag.id;
-    draft = tag.name;
     error = null;
   }
 
-  async function rename(tag: TagView) {
-    const name = draft.trim();
-    if (!name || name === tag.name) {
-      editingId = null;
-      return;
-    }
+  async function rename(tag: TagView, name: string) {
     if (
       app.library.tags.some(
         (other) => other.id !== tag.id && tagNameKey(other.name) === tagNameKey(name),
@@ -69,33 +63,15 @@
           <span {...style("icon-lucide--tag")}></span>
         </span>
         {#if editingId === tag.id}
-          <form
-            {...style("flex min-w-0 flex-1 gap-2")}
-            onsubmit={(event) => {
-              event.preventDefault();
-              void rename(tag);
+          <RenameForm
+            value={tag.name}
+            label={$t`Tag name`}
+            maxlength={TAG_NAME_MAX_LENGTH}
+            onsave={(name) => rename(tag, name)}
+            oncancel={() => {
+              editingId = null;
             }}
-          >
-            <input
-              {...style("min-w-0 flex-1 form-control")}
-              aria-label={$t`Tag name`}
-              maxlength={TAG_NAME_MAX_LENGTH}
-              required
-              bind:value={draft}
-            />
-            <button {...style("button-primary button-fit")} type="submit">
-              {$t`Save`}
-            </button>
-            <button
-              {...style("button-secondary button-fit")}
-              type="button"
-              onclick={() => {
-                editingId = null;
-              }}
-            >
-              {$t`Cancel`}
-            </button>
-          </form>
+          />
         {:else}
           <div {...style("settings-row-content")}>
             <a {...style("font-bold")} href={client.href(searchPath(tagQuery(tag.name)))}>
