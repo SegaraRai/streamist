@@ -298,7 +298,7 @@ msgstr "認可リクエストがありません。"
 msgid "Authorization unavailable"
 msgstr "認可できません"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:174
 msgid "Authorize"
 msgstr "認可"
 
@@ -1739,7 +1739,7 @@ msgstr "1曲リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:181
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:183
 msgid "Required"
 msgstr "必須"
 

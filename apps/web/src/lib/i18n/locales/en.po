@@ -298,7 +298,7 @@ msgstr "Authorization request is missing."
 msgid "Authorization unavailable"
 msgstr "Authorization unavailable"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:174
 msgid "Authorize"
 msgstr "Authorize"
 
@@ -1739,7 +1739,7 @@ msgstr "Repeat one track"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:181
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:183
 msgid "Required"
 msgstr "Required"
 
