@@ -1,9 +1,10 @@
-import { LIMITS, SCOPES, type Scope } from "@streamist/core";
+import { GrantNameSchema, LIMITS, SCOPES, type Scope } from "@streamist/core";
 import { Hono } from "hono";
 
 import type { Env } from "../env.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
+import { recordGrant } from "./grants.ts";
 import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope } from "./scopes.ts";
 
@@ -251,6 +252,7 @@ async function createTokenPair(
       env.ACCOUNTS.prepare(
         "UPDATE oauth_authorization_codes SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
       ).bind(now, input.codeHash),
+      env.ACCOUNTS.prepare(recordGrant).bind(now, input.codeHash),
     );
   }
   if (input.previousRefreshHash) {
@@ -321,7 +323,8 @@ async function revokeOldestGrants(env: Env, userId: string): Promise<void> {
   }
 }
 
-async function revokeFamily(env: Env, familyId: string): Promise<void> {
+/** Signs out a grant: revokes every token of its family. */
+export async function revokeFamily(env: Env, familyId: string): Promise<void> {
   const now = Date.now();
   await env.ACCOUNTS.batch([
     env.ACCOUNTS.prepare(
@@ -467,7 +470,7 @@ oauth.post("/request/:token/decision", limitOAuth, async (context) => {
   if (!request) {
     return jsonError("Authorization request expired", 404);
   }
-  const body = await context.req.json<{ accept?: boolean; scopes?: unknown }>();
+  const body = await context.req.json<{ accept?: boolean; scopes?: unknown; name?: unknown }>();
   const now = Date.now();
   if (!body.accept) {
     await context.env.ACCOUNTS.prepare(
@@ -493,6 +496,16 @@ oauth.post("/request/:token/decision", limitOAuth, async (context) => {
   if (!scope) {
     return jsonError("Choose at least one permission", 400);
   }
+  // An empty name leaves the grant under the client's own name.
+  const named =
+    body.name === undefined ||
+    body.name === null ||
+    (typeof body.name === "string" && !body.name.trim())
+      ? null
+      : GrantNameSchema.safeParse(body.name);
+  if (named && !named.success) {
+    return jsonError("Invalid name", 400);
+  }
   const code = randomToken();
   const codeHash = await sha256(code);
   try {
@@ -503,8 +516,8 @@ oauth.post("/request/:token/decision", limitOAuth, async (context) => {
       context.env.ACCOUNTS.prepare(
         `INSERT INTO oauth_authorization_codes
           (token_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope,
-           expires_at, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           expires_at, created_at, name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         codeHash,
         tokenHash,
@@ -515,6 +528,7 @@ oauth.post("/request/:token/decision", limitOAuth, async (context) => {
         scope,
         now + AUTHORIZATION_CODE_MILLIS,
         now,
+        named?.data ?? null,
       ),
     ]);
   } catch {

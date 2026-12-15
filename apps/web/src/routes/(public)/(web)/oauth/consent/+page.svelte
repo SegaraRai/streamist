@@ -7,6 +7,7 @@
   import { onMount } from "svelte";
 
   import { fixturesEnabled } from "#lib/api.ts";
+  import { permissions } from "#lib/oauth/permissions.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
   interface RequestDetails {
@@ -23,37 +24,10 @@
     suggested: string[];
   }
 
-  const permissions: Record<string, { label: MessageDescriptor; description: MessageDescriptor }> =
-    {
-      "account:read": {
-        label: msg`See your account`,
-        description: msg`Your display name, signed-in devices, and passkeys.`,
-      },
-      "account:write": {
-        label: msg`Manage your account`,
-        description: msg`Change your profile, sign out devices, and manage passkeys.`,
-      },
-      "library:read": {
-        label: msg`Read your library`,
-        description: msg`Albums, tracks, playlists, tags, profiles, and import history.`,
-      },
-      "library:write": {
-        label: msg`Edit your library`,
-        description: msg`Change metadata, playlists, and profiles, and delete music.`,
-      },
-      uploads: {
-        label: msg`Upload files`,
-        description: msg`Import music and images into your library.`,
-      },
-      playback: {
-        label: msg`Control playback`,
-        description: msg`See which devices are playing and control what they play.`,
-      },
-    };
-
   let details = $state<RequestDetails | null>(null);
   let error = $state<MessageDescriptor | null>(null);
   let chosen = $state<string[]>([]);
+  let name = $state("");
 
   /** Changing data needs reading it: a `:write` scope keeps its `:read` scope checked. */
   function choose(scope: string, checked: boolean) {
@@ -153,7 +127,11 @@
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ accept, scopes: chosen }),
+        body: JSON.stringify({
+          accept,
+          scopes: chosen,
+          name: name.trim() || null,
+        }),
       });
       const body = (await response.json().catch(() => null)) as {
         data?: { redirectTo?: string };
@@ -265,6 +243,20 @@
           </li>
         {/each}
       </ul>
+      <label {...style("mt-6 form-field")}>
+        {$t`Name`}
+        <input
+          {...style("form-control")}
+          autocomplete="off"
+          maxlength="80"
+          disabled={pending}
+          placeholder={details.client.name}
+          bind:value={name}
+        />
+        <small {...style("font-normal text-muted text-sm")}>
+          {$t`Tells this connection apart from others in Settings, for example the agent or computer it runs on.`}
+        </small>
+      </label>
       {#if error}
         <p role="alert" {...style("mt-4 text-danger")}>
           {$t(error)}

@@ -332,6 +332,36 @@ export const SessionRevokeResultSchema = z.object({
   revokedCurrent: z.boolean(),
 });
 
+/** What an account holder calls an app, the CLI or an MCP client they connected. */
+export const GrantNameSchema = z.string().trim().min(1).max(80);
+
+/** A grant an app, the CLI or an MCP client holds: one accepted authorization and its tokens. */
+export const GrantSummarySchema = z.object({
+  id: z.string().min(1),
+  client: z.object({
+    id: z.string().min(1),
+    name: NonEmptyTextSchema,
+    platform: z.enum(["CLI", "MCP", "Windows", "Android"]),
+  }),
+  /** The account holder's name for it; null shows the client's name. */
+  name: GrantNameSchema.nullable(),
+  scopes: z.array(z.string().min(1)),
+  createdAt: TimestampSchema,
+  /** When it last renewed its tokens, which it does every few minutes while in use. */
+  lastUsedAt: TimestampSchema,
+  expiresAt: TimestampSchema,
+  /** Whether the request itself comes with this grant. */
+  current: z.boolean(),
+});
+
+export const GrantRenameRequestSchema = z.object({
+  name: GrantNameSchema.nullable(),
+});
+
+export const GrantRevokeResultSchema = z.object({
+  revokedCurrent: z.boolean(),
+});
+
 export const LibraryUsageSchema = z.object({
   revision: RevisionSchema,
   entities: z.record(z.string(), z.int().nonnegative()),

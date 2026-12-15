@@ -1,4 +1,7 @@
 import {
+  GrantRenameRequestSchema,
+  GrantRevokeResultSchema,
+  GrantSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibraryUsageSchema,
@@ -17,6 +20,8 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
+import { clientById, revokeFamily } from "../auth/oauth.ts";
 import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
@@ -202,6 +207,73 @@ management.delete(
     });
   },
 );
+
+management.get("/account/grants", requireScope("account:read"), async (context) => {
+  const { user, credential } = context.var.principal;
+  const rows = await context.env.ACCOUNTS.prepare(listGrants)
+    .bind(user.id, Date.now())
+    .all<GrantRow>();
+  const grants = rows.results.flatMap((row) => {
+    const client = clientById(row.client_id);
+    if (!client) {
+      return [];
+    }
+    return [
+      GrantSummarySchema.parse({
+        id: row.family_id,
+        client: {
+          id: client.id,
+          name: client.name,
+          platform: client.platform,
+        },
+        name: row.name,
+        scopes: row.scope.split(" ").filter((scope) => scope && scope !== "offline_access"),
+        createdAt: new Date(row.created_at).toISOString(),
+        lastUsedAt: new Date(row.last_used_at).toISOString(),
+        expiresAt: new Date(row.expires_at).toISOString(),
+        current: credential === `grant:${row.family_id}`,
+      }),
+    ];
+  });
+  return context.json({ ok: true, data: { grants } });
+});
+
+management.patch("/account/grants/:grantId", requireScope("account:write"), async (context) => {
+  const parsed = GrantRenameRequestSchema.safeParse(await context.req.json());
+  if (!parsed.success) {
+    return context.json({ error: z.treeifyError(parsed.error) }, 400);
+  }
+  const result = await context.env.ACCOUNTS.prepare(renameGrant)
+    .bind(parsed.data.name, context.req.param("grantId"), context.var.principal.user.id)
+    .run();
+  if (result.meta.changes !== 1) {
+    return context.json({ error: "grant not found" }, 404);
+  }
+  return context.json({
+    ok: true,
+    data: {
+      name: parsed.data.name,
+    },
+  });
+});
+
+management.delete("/account/grants/:grantId", requireScope("account:write"), async (context) => {
+  const { user, credential } = context.var.principal;
+  const grantId = context.req.param("grantId");
+  const grant = await context.env.ACCOUNTS.prepare(findGrant)
+    .bind(grantId, user.id)
+    .first<{ family_id: string }>();
+  if (!grant) {
+    return context.json({ error: "grant not found" }, 404);
+  }
+  await revokeFamily(context.env, grant.family_id);
+  return context.json({
+    ok: true,
+    data: GrantRevokeResultSchema.parse({
+      revokedCurrent: credential === `grant:${grantId}`,
+    }),
+  });
+});
 
 management.get("/account/passkeys", requireScope("account:read"), async (context) => {
   const user = context.var.principal.user;

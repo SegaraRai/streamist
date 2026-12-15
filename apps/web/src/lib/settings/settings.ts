@@ -1,5 +1,8 @@
 import { msg } from "@lingui/core/macro";
 import {
+  GrantRenameRequestSchema,
+  GrantRevokeResultSchema,
+  GrantSummarySchema,
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
@@ -20,6 +23,7 @@ import { LocalizedError } from "#lib/i18n.ts";
 export type AccountSession = ReturnType<typeof SessionSummarySchema.parse>;
 export type AccountUsage = ReturnType<typeof LibraryUsageSchema.parse>;
 export type AccountPasskey = ReturnType<typeof PasskeySummarySchema.parse>;
+export type AccountGrant = ReturnType<typeof GrantSummarySchema.parse>;
 export type LibraryProfile = ReturnType<typeof ProfileSchema.parse>;
 
 // The generic describes the endpoint-specific payload validated by each public caller.
@@ -148,6 +152,34 @@ export async function revokeSession(client: ClientContext, id: string): Promise<
   return SessionRevokeResultSchema.parse(
     data(
       await requestJson(client, `/manage/account/sessions/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      }),
+    ),
+  ).revokedCurrent;
+}
+
+export async function getGrants(client: ClientContext): Promise<AccountGrant[]> {
+  const body = data<{ grants: unknown[] }>(await requestJson(client, "/manage/account/grants"));
+  return GrantSummarySchema.array().parse(body.grants);
+}
+
+/** Names a connected app; null gives it back the client's own name. */
+export async function renameGrant(
+  client: ClientContext,
+  id: string,
+  name: string | null,
+): Promise<void> {
+  const body = GrantRenameRequestSchema.parse({ name });
+  await requestJson(client, `/manage/account/grants/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function revokeGrant(client: ClientContext, id: string): Promise<boolean> {
+  return GrantRevokeResultSchema.parse(
+    data(
+      await requestJson(client, `/manage/account/grants/${encodeURIComponent(id)}`, {
         method: "DELETE",
       }),
     ),

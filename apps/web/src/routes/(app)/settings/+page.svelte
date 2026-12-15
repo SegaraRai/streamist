@@ -9,19 +9,24 @@
   import { addPasskey } from "#lib/auth.ts";
   import { applyLocale, storedLocale } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
+  import { permissions } from "#lib/oauth/permissions.ts";
   import {
     clearDownloads,
     offlineStorageUsage,
     readOfflineTrackIds,
   } from "#lib/offline/offline-media.ts";
   import {
+    getGrants,
     getSessions,
     getPasskeys,
     getUsage,
     deletePasskey,
+    renameGrant,
     renamePasskey,
+    revokeGrant,
     revokeSession,
     updateProfile,
+    type AccountGrant,
     type AccountSession,
     type AccountPasskey,
     type AccountUsage,
@@ -62,6 +67,9 @@
   let deleteDialog = $state<HTMLDialogElement>();
   let selectedPasskey = $state<AccountPasskey>();
   let passkeys = $state<AccountPasskey[] | null>(null);
+  let grants = $state<AccountGrant[] | null>(null);
+  let revokeGrantDialog = $state<HTMLDialogElement>();
+  let selectedGrant = $state<AccountGrant>();
   let inviteOwner = $state("");
   let inviteName = $state("");
   let inviteLink = $state("");
@@ -191,10 +199,11 @@
   }
   async function loadAccountData(announce = true) {
     const load = async () => {
-      [sessions, usage, passkeys] = await Promise.all([
+      [sessions, usage, passkeys, grants] = await Promise.all([
         getSessions(client),
         getUsage(client),
         getPasskeys(client),
+        getGrants(client),
       ]);
     };
     if (announce) {
@@ -627,6 +636,87 @@
   </SettingsSection>
 
   <SettingsSection
+    id="connected-apps"
+    title={$t`Connected apps`}
+    description={$t`Apps, the CLI, and MCP clients you allowed to use your account. Each keeps access until you disconnect it or it goes unused for 30 days.`}
+  >
+    <div {...style("settings-list")}>
+      {#if grants}
+        {#each grants as grant (grant.id)}
+          {@const lastUsed = new Date(grant.lastUsedAt).toLocaleString(app.user?.locale)}
+          <div {...style("settings-row")}>
+            <span {...style("settings-icon")}>
+              <span
+                {...style(
+                  {
+                    CLI: "icon-lucide--terminal",
+                    MCP: "icon-lucide--server",
+                    Windows: "icon-lucide--laptop",
+                    Android: "icon-lucide--smartphone",
+                  }[grant.client.platform],
+                )}
+              ></span>
+            </span>
+            <div {...style("settings-row-content")}>
+              <strong>
+                {grant.name ?? grant.client.name}
+              </strong>
+              <p {...style("settings-row-description")}>
+                {#if grant.current}
+                  {$t`${grant.client.name} · this app`}
+                {:else}
+                  {$t`${grant.client.name} · last active ${lastUsed}`}
+                {/if}
+              </p>
+              <p {...style("settings-row-description")}>
+                {grant.scopes
+                  .map((scope) => (permissions[scope] ? $t(permissions[scope].label) : scope))
+                  .join(" · ")}
+              </p>
+            </div>
+            <button
+              {...style("button-secondary")}
+              type="button"
+              onclick={() => {
+                const name = prompt(
+                  $t`Name this connection. Leave it empty to use the app's own name.`,
+                  grant.name ?? "",
+                );
+                if (name !== null)
+                  void run(
+                    async () => {
+                      await renameGrant(client, grant.id, name.trim() || null);
+                      grants = await getGrants(client);
+                    },
+                    msg`Connection renamed`,
+                  );
+              }}
+            >
+              {$t`Rename`}
+            </button>
+            {#if !grant.current}
+              <button
+                {...style("button-danger button-fit")}
+                type="button"
+                onclick={() => {
+                  selectedGrant = grant;
+                  revokeGrantDialog?.showModal();
+                }}
+              >
+                {$t`Disconnect`}
+              </button>
+            {/if}
+          </div>
+        {:else}
+          <p {...style("px-1 py-5 settings-row-description")}>
+            {$t`No apps are connected.`}
+          </p>
+        {/each}
+      {/if}
+    </div>
+  </SettingsSection>
+
+  <SettingsSection
     id="signed-in-devices"
     title={$t`Signed-in devices`}
     description={$t`Browsers and devices that currently have access to your account.`}
@@ -699,6 +789,37 @@
     {$t`Sign out`}
   </button>
 </div>
+
+<ConfirmDialog
+  bind:element={revokeGrantDialog}
+  labelledby="revoke-grant-title"
+  title={$t`Disconnect app?`}
+  confirmLabel={$t`Disconnect`}
+  danger
+  onconfirm={async () => {
+    const grant = selectedGrant;
+    if (!grant) {
+      return;
+    }
+    // This app's own grant has no Disconnect button: Sign out ends it.
+    await run(
+      async () => {
+        await revokeGrant(client, grant.id);
+        grants = grants?.filter(({ id }) => id !== grant.id) ?? null;
+      },
+      msg`App disconnected`,
+    );
+  }}
+>
+  {#snippet message()}
+    {#if selectedGrant}
+      <Trans>
+        “<strong>{selectedGrant.name ?? selectedGrant.client.name}</strong>” loses access to your
+        account at once. To use it again, connect it again.
+      </Trans>
+    {/if}
+  {/snippet}
+</ConfirmDialog>
 
 <ConfirmDialog
   bind:element={deleteDialog}

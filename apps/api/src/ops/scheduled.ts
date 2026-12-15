@@ -1,3 +1,4 @@
+import { forgetExpiredGrants } from "../auth/grants.ts";
 import type { Env } from "../env.ts";
 import { cleanupStaleUploads } from "../uploads/uploads.ts";
 import { runScheduledBackups } from "./backups.ts";
@@ -17,6 +18,7 @@ export async function runScheduledMaintenance(
     env.ACCOUNTS.prepare("DELETE FROM oauth_authorization_codes WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare("DELETE FROM oauth_access_tokens WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare("DELETE FROM oauth_refresh_tokens WHERE expires_at <= ?").bind(now),
+    env.ACCOUNTS.prepare(forgetExpiredGrants),
   ]);
   await cleanupStaleUploads(env);
   if (controller.cron === "15 3 * * *") {
