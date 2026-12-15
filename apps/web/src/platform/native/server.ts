@@ -1,4 +1,9 @@
+import { getRequestEvent } from "$app/server";
+import { installMediaUrlResolver } from "@streamist/client/media";
 import type { RequestEvent } from "@sveltejs/kit";
+
+import { resolveNativeMediaUrl } from "./media-url";
+import { scopeFromPath } from "./scope";
 
 /**
  * The origin that names the Tauri host's API forwarder for server-side JavaScript. It resolves
@@ -6,6 +11,14 @@ import type { RequestEvent } from "@sveltejs/kit";
  * access token that never enters JavaScript.
  */
 const HOST_API_ORIGIN = "https://streamist.internal";
+
+// Svelte keeps the image URLs of the rendered page when it takes over, so they must be the host's
+// from the start. One process renders the pages of every account: each request has its own scope.
+installMediaUrlResolver((source, purpose) => {
+  const { locals, url } = getRequestEvent();
+  const prefix = scopeFromPath((locals.pageUrl ?? url).pathname)?.prefix ?? "";
+  return resolveNativeMediaUrl(source, purpose, prefix);
+});
 
 export async function proxyApiRequest(
   request: Request,

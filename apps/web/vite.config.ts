@@ -83,6 +83,13 @@ export default defineConfig(({ mode }) => {
                 backend: "quickjs",
                 rendering: "async",
                 assets: true,
+                // QuickJS has no Intl of its own.
+                requirements: [
+                  "Intl.DateTimeFormat",
+                  "Intl.NumberFormat",
+                  "Intl.PluralRules",
+                  "Intl.Segmenter",
+                ],
                 intl: {
                   locales: ["en", "ja"],
                   timeZoneData: "golden",
