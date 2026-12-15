@@ -45,7 +45,7 @@ import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision, migrate } from "./store.ts";
-import { pullChanges, pushMutations } from "./sync.ts";
+import { pruneSyncHistory, pullChanges, pushMutations } from "./sync.ts";
 import type {
   DeliveredSnapshotCache,
   LibraryCaller,
@@ -74,6 +74,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     this.sql = state.storage.sql;
     void state.blockConcurrencyWhile(async () => {
       migrate(this);
+      pruneSyncHistory(this);
       await scheduleDeletionAlarm(this);
     });
   }

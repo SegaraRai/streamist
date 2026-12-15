@@ -816,6 +816,23 @@ export function migrate(lib: LibraryDurableObject): void {
       VALUES (14, unixepoch('subsec') * 1000);
     `);
   }
+  const version15 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 15",
+    ),
+  ][0];
+  if (!version15) {
+    // Deleting a subject used to leave its profile rules behind.
+    lib.sql.exec(`
+      DELETE FROM profile_visibility_rules WHERE NOT EXISTS (
+        SELECT 1 FROM entities
+         WHERE entity_type = subject_type AND entity_id = subject_id AND deleted = 0
+      );
+      CREATE INDEX mutation_receipts_created ON mutation_receipts(created_at);
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (15, unixepoch('subsec') * 1000);
+    `);
+  }
   lib.sql.exec(trackSourceIndex);
 }
 

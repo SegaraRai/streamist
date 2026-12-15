@@ -1,3 +1,6 @@
+/** The most revisions one sync answers as a delta. A client further behind gets a snapshot. */
+export const SYNC_DELTA_LIMIT = 1_000;
+
 export function hasCompleteSyncHistory(
   events: readonly { revision: number }[],
   afterRevision: number,

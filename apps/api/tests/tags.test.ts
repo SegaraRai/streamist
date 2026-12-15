@@ -122,11 +122,15 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
     const ruled = library.changeProfile(profileId, {
       type: "replaceRules",
       body: {
-        rules: [{ subjectType: "tag", subjectId: r18, effect: "exclude" }],
+        rules: [
+          { subjectType: "tag", subjectId: r18, effect: "exclude" },
+          { subjectType: "tag", subjectId: bgm, effect: "include" },
+        ],
       },
     });
     expect(ruled.ok).toBe(true);
     expect(db.prepare("SELECT subject_type FROM profile_visibility_rules").all()).toEqual([
+      { subject_type: "tag" },
       { subject_type: "tag" },
     ]);
 
@@ -139,9 +143,15 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
     // Saving profile rules advances the library revision.
     revision = library.revision();
     expect((await apply({ type: "tag.delete", tagId: bgm })).outcome).toBe("applied");
+    // Only the deleted tag's rules go with it.
+    expect(db.prepare("SELECT subject_id FROM profile_visibility_rules").all()).toEqual([
+      { subject_id: r18 },
+    ]);
     const remaining = await pull();
     expect(byType(remaining, "tag").map(({ name }) => name)).toEqual(["R18"]);
     expect(byType(remaining, "album")[0]?.tagIds).toEqual([]);
+    expect((await apply({ type: "tag.delete", tagId: r18 })).outcome).toBe("applied");
+    expect(db.prepare("SELECT subject_id FROM profile_visibility_rules").all()).toEqual([]);
   } finally {
     db.close();
   }

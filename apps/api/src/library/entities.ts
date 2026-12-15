@@ -456,6 +456,11 @@ export function deleteStoredEntity(
   if (entityType === "sourceFile") {
     lib.sql.exec("DELETE FROM source_file_tags WHERE source_file_id = ?", entityId);
   }
+  lib.sql.exec(
+    "DELETE FROM profile_visibility_rules WHERE subject_type = ? AND subject_id = ?",
+    entityType,
+    entityId,
+  );
 }
 
 export function materializeEntities(

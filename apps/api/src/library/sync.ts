@@ -1,6 +1,6 @@
 import {
-  MutationReceiptSchema,
   EntitySchema,
+  MutationReceiptSchema,
   OfflineMutationEnvelopeSchema,
   PushMutationsRequestSchema,
   type Entity,
@@ -9,7 +9,7 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
-import { hasCompleteSyncHistory } from "../sync/sync-history.ts";
+import { SYNC_DELTA_LIMIT, hasCompleteSyncHistory } from "../sync/sync-history.ts";
 import { analysisChangesAfter } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
@@ -37,6 +37,23 @@ import type {
   SourceFileRow,
   SyncEventRow,
 } from "./types.ts";
+
+const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
+
+/**
+ * Drops history nothing reads any more: changes too old for a delta, and receipts of mutations
+ * too old to be retried. A later retry is still not applied twice, because its base revision
+ * has passed.
+ */
+export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): void {
+  const oldest = currentRevision(lib) - SYNC_DELTA_LIMIT;
+  lib.sql.exec("DELETE FROM sync_events WHERE revision <= ?", oldest);
+  lib.sql.exec("DELETE FROM analysis_changes WHERE revision <= ?", oldest);
+  lib.sql.exec(
+    "DELETE FROM mutation_receipts WHERE created_at < ?",
+    now - RECEIPT_RETENTION_MILLIS,
+  );
+}
 
 export function pullChanges(
   lib: LibraryDurableObject,
@@ -72,7 +89,8 @@ export function pullChanges(
     });
   }
   const rawLimit = Number(cursor.limit ?? 250);
-  const limit = Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 1_000) : 250;
+  const limit =
+    Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, SYNC_DELTA_LIMIT) : 250;
   const events = [
     ...lib.sql.exec<SyncEventRow>(
       `SELECT revision, operation FROM sync_events
