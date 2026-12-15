@@ -351,7 +351,7 @@ export const LibraryUsageSchema = z.object({
 export const RepairReportSchema = z.object({
   revision: RevisionSchema,
   danglingPlaylistEntries: z.int().nonnegative(),
-  danglingImageReferences: z.int().nonnegative(),
+  danglingImageOwners: z.int().nonnegative(),
   danglingTrackAlbumIds: z.int().nonnegative(),
   danglingTrackArtistIds: z.int().nonnegative(),
   orphanVariants: z.int().nonnegative(),

@@ -1,6 +1,5 @@
 import {
   ArtifactSchema,
-  EntitySchema,
   JobItemSchema,
   JobSchema,
   PublicJobDetailSchema,
@@ -18,12 +17,10 @@ import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { persistEntity } from "./entities.ts";
 import { materializeIngest, storeSourceFileTags, type CompletedArtifact } from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { applySourceFileDeletes, unusedSourceFileDeletes } from "./source-cleanup.ts";
-import { currentRevision } from "./store.ts";
 import type { LibraryCaller } from "./types.ts";
 
 export function jobFiles(
@@ -429,86 +426,6 @@ export function createJob(lib: LibraryDurableObject, request: unknown): LibraryR
     }
   });
   return ok({ created: true, job: body.job, commands: body.commands });
-}
-
-export function importMigrationBatch(lib: LibraryDurableObject, batch: unknown) {
-  const body = batch as { batchId?: string; userId?: string; entities?: unknown[] };
-  if (!body.batchId || !body.userId || !Array.isArray(body.entities)) {
-    return fail(400, "Invalid migration batch");
-  }
-  const existing = [
-    ...lib.sql.exec<{ batch_id: string; end_revision: number }>(
-      "SELECT batch_id, end_revision FROM migration_batches WHERE batch_id = ?",
-      body.batchId,
-    ),
-  ][0];
-  if (existing) {
-    return ok({ outcome: "duplicate", revision: existing.end_revision });
-  }
-  const parsedEntities = body.entities.map((candidate) => EntitySchema.safeParse(candidate));
-  if (parsedEntities.some((result) => !result.success)) {
-    return fail(400, "Migration contains an invalid entity");
-  }
-  const entities = parsedEntities
-    .map((result) => {
-      if (!result.success) {
-        throw new Error("unreachable");
-      }
-      return result.data;
-    })
-    .toSorted(
-      (left, right) => Number(left.entityType === "image") - Number(right.entityType === "image"),
-    );
-  if (
-    entities.some((entity) =>
-      entity.entityType === "user" ? entity.id !== body.userId : entity.userId !== body.userId,
-    )
-  ) {
-    return fail(400, "Migration entity ownership mismatch");
-  }
-  const startRevision = currentRevision(lib);
-  let revision = startRevision;
-  lib.ctx.storage.transactionSync(() => {
-    for (const entity of entities) {
-      revision += 1;
-      const migrated = {
-        ...entity,
-        revision,
-        updatedAt: new Date().toISOString(),
-      };
-      const entityId = "id" in migrated ? migrated.id : body.userId;
-      persistEntity(lib, EntitySchema.parse(migrated), revision, Date.now());
-      lib.sql.exec(
-        `INSERT INTO sync_events(revision, event_id, mutation_id, operation, occurred_at)
-         VALUES (?, ?, NULL, ?, ?)`,
-        revision,
-        crypto.randomUUID(),
-        JSON.stringify({
-          type: "put",
-          entityType: migrated.entityType,
-          entityId,
-          value: migrated,
-        }),
-        new Date().toISOString(),
-      );
-    }
-    lib.sql.exec(
-      "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
-      revision,
-      Date.now(),
-    );
-    lib.sql.exec(
-      `INSERT INTO migration_batches
-        (batch_id, start_revision, end_revision, entity_count, applied_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      body.batchId,
-      startRevision,
-      revision,
-      entities.length,
-      Date.now(),
-    );
-  });
-  return ok({ outcome: "applied", revision, count: entities.length });
 }
 
 /** The transform commands of a job, with the status of each item. */

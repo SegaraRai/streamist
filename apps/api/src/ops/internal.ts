@@ -4,7 +4,7 @@ import { defineMiddleware } from "hono/handler";
 
 import { libraryName, replaceSetupInvitation } from "../auth/accounts.ts";
 import type { AppEnv } from "../auth/principal.ts";
-import { failureResponse } from "../library/result.ts";
+import { resultResponse } from "../library/result.ts";
 import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
 import { structuredLog } from "./observability.ts";
@@ -198,20 +198,37 @@ internal.get("/deployment/releases", deployment, async (context) => {
   });
 });
 
-internal.post("/migrations/library", requireSecret("MIGRATION_IMPORT_TOKEN"), async (context) => {
+const importer = requireSecret("MIGRATION_IMPORT_TOKEN");
+
+/** The ID of an account, which every entity of an import into its library names. */
+internal.get("/import/users/:username", importer, async (context) => {
+  const user = await context.env.ACCOUNTS.prepare(
+    "SELECT id, username FROM users WHERE username = ?",
+  )
+    .bind(context.req.param("username"))
+    .first<{ id: string; username: string }>();
+  return user ? context.json({ ok: true, data: user }) : jsonError("Unknown account", 404);
+});
+
+/** Applies one batch of an import into an account's library; see docs/IMPORT.md. */
+internal.post("/import/users/:userId/library", importer, async (context) => {
   const idempotencyKey = context.req.header("idempotency-key");
   if (!idempotencyKey || idempotencyKey.length > 256) {
     return jsonError("A valid idempotency-key is required", 400);
   }
-  const body = await context.req.json<{ userId?: string; entities?: unknown[] }>();
-  if (!body.userId || !Array.isArray(body.entities)) {
-    return jsonError("Invalid batch", 400);
-  }
-  const name = await libraryName(context.env.ACCOUNTS, body.userId);
+  const userId = context.req.param("userId");
+  const name = await libraryName(context.env.ACCOUNTS, userId);
   if (!name) {
     return jsonError("Unknown account", 404);
   }
+  let batch: unknown;
+  try {
+    batch = await context.req.json();
+  } catch {
+    return jsonError("The batch is not JSON", 400);
+  }
   const library = context.env.LIBRARIES.getByName(name);
-  const result = await library.importMigrationBatch({ batchId: idempotencyKey, ...body });
-  return result.ok ? context.json(result.data) : failureResponse(result);
+  return resultResponse(
+    await library.importLibraryBatch({ batchId: idempotencyKey, userId, batch }),
+  );
 });

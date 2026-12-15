@@ -85,7 +85,7 @@ source files.
 | `STREAMIST_R2_SECRET_ACCESS_KEY`   | yes      | R2 S3 secret access key.                                                                       |
 | `STREAMIST_PREFIX`                 | no       | Prefix of every resource name (default `streamist`). Use different ones for several instances. |
 | `STREAMIST_LOCATION`               | no       | D1 and R2 location hint (default `apac`).                                                      |
-| `STREAMIST_MIGRATION_IMPORT_TOKEN` | no       | Enables the library import endpoint used to migrate from older Streamist versions.             |
+| `STREAMIST_MIGRATION_IMPORT_TOKEN` | no       | Enables the library import endpoint ([docs/IMPORT.md](../docs/IMPORT.md)).                     |
 | `STREAMIST_TRANSCODER_IMAGE`       | no       | `build` to build the transcoder from its Dockerfile (needs Docker) instead of pulling it.      |
 
 Resources are named `<prefix>-accounts`, `<prefix>-media`, `<prefix>-backups`,

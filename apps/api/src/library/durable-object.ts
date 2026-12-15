@@ -14,6 +14,7 @@ import {
   reconcileObjectDeletions,
   scheduleDeletionAlarm,
 } from "./deletion.ts";
+import { importLibraryBatch } from "./import.ts";
 import {
   claimJobItem,
   completeJobItem,
@@ -21,7 +22,6 @@ import {
   discardJob,
   failJobItem,
   getJob,
-  importMigrationBatch,
   jobItems,
   listJobs,
   retryJob,
@@ -274,8 +274,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return discardUncommittedSource(this, userId, sourceId);
   }
 
-  importMigrationBatch(batch: unknown) {
-    return importMigrationBatch(this, batch);
+  /** Applies one batch of an import, at most once per `batchId`. */
+  importLibraryBatch(request: { batchId: string; userId: string; batch: unknown }) {
+    return importLibraryBatch(this, request);
   }
 
   #visibleTrack(caller: LibraryCaller, trackId: string): boolean {

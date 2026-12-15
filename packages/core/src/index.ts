@@ -9,6 +9,7 @@ export * from "./cue-selection.ts";
 export * from "./cue.ts";
 export * from "./entities.ts";
 export * from "./jobs.ts";
+export * from "./library-import.ts";
 export * from "./library-query.ts";
 export * from "./limits.ts";
 export * from "./management-plan.ts";
