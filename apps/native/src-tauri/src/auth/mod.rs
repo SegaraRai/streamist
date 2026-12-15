@@ -33,13 +33,15 @@ use accounts::{Account, Accounts, account_id};
 const KEYRING_USER: &str = "oauth-refresh-token";
 
 /// The app runs the whole Web interface, account settings included, so it asks for every scope.
-const SCOPES: [&str; 7] = [
-    "account:read",
-    "account:write",
+/// Passkeys are no scope: the app lists them, and a browser adds, renames or removes them.
+const SCOPES: [&str; 8] = [
     "library:read",
     "library:write",
-    "playback",
     "uploads",
+    "playback",
+    "account:write",
+    "signins:read",
+    "signins:write",
     "offline_access",
 ];
 

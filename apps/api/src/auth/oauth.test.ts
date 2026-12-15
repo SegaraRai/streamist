@@ -110,15 +110,16 @@ describe("native OAuth client policy", () => {
 
   it("grants each client at most its own scopes", () => {
     expect(requestedScope(windows, undefined)).toBe(
-      "account:read account:write library:read library:write playback uploads offline_access",
+      "account:write library:read library:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(client("streamist-cli"), undefined)).toBe(
-      "account:read library:read library:write playback uploads offline_access",
+      "library:read library:write playback uploads offline_access",
     );
-    expect(requestedScope(client("streamist-cli"), "library:read account:write")).toBeNull();
+    // account:read is gone: every token reads who it signs in as.
+    expect(requestedScope(client("streamist-cli"), "library:read account:read")).toBeNull();
     // The apps require every scope, whatever a request names.
     expect(requestedScope(windows, "offline_access library:read")).toBe(
-      "account:read account:write library:read library:write playback uploads offline_access",
+      "account:write library:read library:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(windows, "library offline_access")).toBeNull();
     expect(requestedScope(client("streamist-mcp-http"), "offline_access")).toBe(
@@ -177,27 +178,24 @@ describe("MCP permissions", () => {
   const mcp = client("streamist-mcp-http");
 
   it("asks agents for read access and playback unless they request more", () => {
-    expect(requestedScope(mcp, undefined)).toBe(
-      "account:read library:read playback offline_access",
-    );
+    expect(requestedScope(mcp, undefined)).toBe("library:read playback offline_access");
     expect(requestedScope(mcp, "library:read library:write uploads")).toBe(
       "library:read library:write uploads offline_access",
     );
-    expect(requestedScope(mcp, "account:write library:read")).toBeNull();
+    expect(requestedScope(mcp, "account:read library:read")).toBeNull();
+    expect(requestedScope(mcp, "signins:write")).toBe("library:read signins:write offline_access");
   });
 
   it("adds the scopes a client cannot work without to every request", () => {
     expect(requestedScope(mcp, "playback")).toBe("library:read playback offline_access");
     expect(requestedScope(client("streamist-cli"), "uploads")).toBe(
-      "account:read library:read uploads offline_access",
+      "library:read uploads offline_access",
     );
   });
 
   it("grants agents what the account holder chose, never more than requested", () => {
-    const full = "account:read library:read library:write playback uploads offline_access";
-    expect(consentScope(mcp, full, undefined)).toBe(
-      "account:read library:read playback offline_access",
-    );
+    const full = "library:read library:write playback uploads offline_access";
+    expect(consentScope(mcp, full, undefined)).toBe("library:read playback offline_access");
     expect(consentScope(mcp, full, ["library:write", "uploads"])).toBe(
       "library:read library:write uploads offline_access",
     );
@@ -209,12 +207,24 @@ describe("MCP permissions", () => {
   });
 
   it("shows required scopes first and starts the rest from the default scopes", () => {
-    const full = "account:read library:read library:write playback uploads offline_access";
+    const full =
+      "account:write library:read library:write playback signins:read signins:write uploads offline_access";
     expect(consentChoices(mcp, full)).toEqual({
       required: ["library:read"],
-      optional: ["account:read", "library:write", "playback", "uploads"],
-      suggested: ["account:read", "playback"],
+      optional: [
+        "library:write",
+        "uploads",
+        "playback",
+        "account:write",
+        "signins:read",
+        "signins:write",
+      ],
+      suggested: ["playback"],
     });
+    // Managing sign-ins brings seeing them along; editing the account details reads nothing more.
+    expect(consentScope(mcp, full, ["signins:write", "account:write"])).toBe(
+      "account:write library:read signins:read signins:write offline_access",
+    );
   });
 
   it("gives apps the whole request, which they all require", () => {

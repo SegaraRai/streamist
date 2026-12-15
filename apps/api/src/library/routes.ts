@@ -1,7 +1,7 @@
 import { TransformQueueMessageSchema, encodeBase64UrlJson } from "@streamist/core";
 import { Hono, type Context } from "hono";
 
-import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
+import { authenticate, requireIdentity, requireScope, type AppEnv } from "../auth/principal.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller } from "./caller.ts";
@@ -27,7 +27,7 @@ function sessionData(context: Context<AppEnv>, revision: number) {
 /** The signed-in account, alone or together with the first library snapshot. */
 export const session = new Hono<AppEnv>();
 
-session.get("/session", authenticate, requireScope("account:read"), async (context) => {
+session.get("/session", authenticate, requireIdentity, async (context) => {
   const revision = await callerLibrary(context).revision();
   return context.json({ ok: true, data: sessionData(context, revision) });
 });

@@ -6,6 +6,7 @@ import {
   AlbumUpdateCommandSchema,
   ArtistCreateCommandSchema,
   ArtistUpdateCommandSchema,
+  GrantNameSchema,
   ImageRoleReplaceCommandSchema,
   PlaylistCreateCommandSchema,
   PlaylistEntriesRemoveCommandSchema,
@@ -360,6 +361,43 @@ export const AGENT_TOOLS = {
     input: {
       tagId: TagIdSchema,
       baseRevision: RevisionSchema,
+    },
+  }),
+  list_signins: tool({
+    scopes: ["signins:read"],
+    effect: "read",
+    description:
+      "List where the account is signed in: browser sessions, connected apps (the CLI, MCP clients like this one, the native apps) and the names of passkeys. current marks the caller's own.",
+    input: {},
+  }),
+  rename_app: tool({
+    scopes: ["signins:read", "signins:write"],
+    effect: "destructive",
+    description:
+      "Name a connected app so the account holder can tell it apart. A null name shows the app's own name.",
+    input: {
+      appId: z.string().min(1),
+      name: GrantNameSchema.nullable(),
+    },
+  }),
+  disconnect_app: tool({
+    scopes: ["signins:read", "signins:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Disconnect a connected app at once; it must be connected again to return. Disconnecting the caller's own ends this connection. Confirm with the user first.",
+    input: {
+      appId: z.string().min(1),
+    },
+  }),
+  sign_out_browser: tool({
+    scopes: ["signins:read", "signins:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Sign out a browser session at once; whoever uses it must sign in again with a passkey. Confirm with the user first.",
+    input: {
+      sessionId: z.string().min(1),
     },
   }),
 } as const;

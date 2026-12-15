@@ -104,7 +104,8 @@ export function browserSession(
       redirect_uri: redirect,
       response_type: "code",
       state,
-      scope: "account:read library:read library:write playback uploads offline_access",
+      scope:
+        "library:read library:write uploads playback account:write signins:read signins:write offline_access",
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }).toString();

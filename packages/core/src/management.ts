@@ -299,7 +299,7 @@ export const LibraryCommandReceiptSchema = z.object({
   errorCode: z.string().min(1).nullable(),
 });
 
-export const ProfileUpdateRequestSchema = z
+export const AccountUpdateRequestSchema = z
   .object({
     displayName: NonEmptyTextSchema.optional(),
     locale: z.string().trim().min(2).max(32).optional(),

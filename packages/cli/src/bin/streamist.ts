@@ -9,6 +9,7 @@ import { registerCollections } from "../commands/collections.ts";
 import { registerDownload } from "../commands/download.ts";
 import { registerLibrary } from "../commands/library.ts";
 import { registerPlayback } from "../commands/playback.ts";
+import { registerSignins } from "../commands/signins.ts";
 import { registerUpload } from "../commands/upload.ts";
 import { HttpError } from "../session.ts";
 
@@ -36,6 +37,7 @@ registerLibrary(program);
 registerCollections(program);
 program.commandsGroup("Playback:");
 registerPlayback(program);
+registerSignins(program);
 
 try {
   await program.parseAsync();

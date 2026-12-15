@@ -14,8 +14,13 @@ import {
 import { collectionTrackIds, searchLibrary } from "./library-query.ts";
 import {
   ArtistMergePreviewSchema,
+  GrantRevokeResultSchema,
+  GrantSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
+  PasskeySummarySchema,
+  SessionRevokeResultSchema,
+  SessionSummarySchema,
 } from "./management.ts";
 import { planMediaDownloads } from "./media-download.ts";
 import { CreateUploadRequestSchema } from "./media.ts";
@@ -140,6 +145,34 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       throw new Error("Streamist HTTP " + response.status);
     }
     return result(overview(answer));
+  }
+
+  /** Sends a change to a sign-in; a missing one is reported, not thrown. */
+  async function changeSignin(path: string, method: "PATCH" | "DELETE", body?: unknown) {
+    const response = await runtime.fetch(path, {
+      method,
+      ...(body
+        ? {
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          }
+        : {}),
+    });
+    if (response.status === 404) {
+      return {
+        found: false as const,
+        body: null,
+      };
+    }
+    if (!response.ok) {
+      throw new Error("Streamist HTTP " + response.status);
+    }
+    return {
+      found: true as const,
+      body: (await response.json()) as unknown,
+    };
   }
 
   async function apply(baseRevision: number, command: unknown, createdId?: string) {
@@ -526,6 +559,96 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       return apply(baseRevision, {
         type: "tag.delete",
         tagId,
+      });
+    },
+
+    async list_signins() {
+      const [sessions, apps, passkeys] = await Promise.all([
+        request("/manage/account/sessions"),
+        request("/manage/account/grants"),
+        request("/manage/account/passkeys"),
+      ]);
+      return result({
+        browsers: z
+          .object({
+            ok: z.literal(true),
+            data: z.object({
+              sessions: z.array(SessionSummarySchema),
+            }),
+          })
+          .parse(sessions).data.sessions,
+        apps: z
+          .object({
+            ok: z.literal(true),
+            data: z.object({
+              grants: z.array(GrantSummarySchema),
+            }),
+          })
+          .parse(apps).data.grants,
+        passkeys: z
+          .object({
+            ok: z.literal(true),
+            data: z.object({
+              passkeys: z.array(PasskeySummarySchema),
+            }),
+          })
+          .parse(passkeys)
+          .data.passkeys.map(({ id, name, createdAt }) => ({
+            id,
+            name,
+            createdAt,
+          })),
+      });
+    },
+
+    async rename_app({ appId, name }) {
+      const answer = await changeSignin(
+        "/manage/account/grants/" + encodeURIComponent(appId),
+        "PATCH",
+        { name },
+      );
+      return answer.found
+        ? result({ outcome: "renamed", name })
+        : result({ outcome: "not_found" }, true);
+    },
+
+    async disconnect_app({ appId }) {
+      const answer = await changeSignin(
+        "/manage/account/grants/" + encodeURIComponent(appId),
+        "DELETE",
+      );
+      if (!answer.found) {
+        return result({ outcome: "not_found" }, true);
+      }
+      const { revokedCurrent } = z
+        .object({
+          ok: z.literal(true),
+          data: GrantRevokeResultSchema,
+        })
+        .parse(answer.body).data;
+      return result({
+        outcome: "disconnected",
+        revokedCurrent,
+      });
+    },
+
+    async sign_out_browser({ sessionId }) {
+      const answer = await changeSignin(
+        "/manage/account/sessions/" + encodeURIComponent(sessionId),
+        "DELETE",
+      );
+      if (!answer.found) {
+        return result({ outcome: "not_found" }, true);
+      }
+      const { revokedCurrent } = z
+        .object({
+          ok: z.literal(true),
+          data: SessionRevokeResultSchema,
+        })
+        .parse(answer.body).data;
+      return result({
+        outcome: "signed_out",
+        revokedCurrent,
       });
     },
   };

@@ -167,6 +167,26 @@ export function requireScope(scope: Scope) {
   return check;
 }
 
+/** Lets any authenticated principal through: the route only tells it who it signs in as. */
+export const requireIdentity = defineMiddleware<AppEnv>(async (_context, next) => {
+  await next();
+  return undefined;
+});
+scopeChecks.add(requireIdentity);
+
+/**
+ * Refuses every principal but a browser session. Passkeys sign in to the account, so no app,
+ * CLI or agent token may add, rename or remove one.
+ */
+export const requireBrowserSession = defineMiddleware<AppEnv>(async (context, next) => {
+  if (context.var.principal.clientId !== null) {
+    return jsonError("Manage passkeys in a browser signed in to Streamist", 403);
+  }
+  await next();
+  return undefined;
+});
+scopeChecks.add(requireBrowserSession);
+
 export function isScopeCheck(handler: unknown): boolean {
   return typeof handler === "function" && scopeChecks.has(handler);
 }

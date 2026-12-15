@@ -79,7 +79,7 @@ describe("route scopes", () => {
   };
 
   it("lets a token reach only the routes its scopes allow", async () => {
-    const read = "account:read library:read offline_access";
+    const read = "library:read signins:read offline_access";
     const reading = request(read, "GET", "/api/library/snapshot");
     expect((await reading.response).status).toBe(200);
     expect(reading.library).toHaveBeenCalledOnce();
@@ -87,8 +87,9 @@ describe("route scopes", () => {
     for (const [method, path, scope] of [
       ["POST", "/api/manage/library/commands", "library:write"],
       ["POST", "/api/uploads", "uploads"],
-      ["DELETE", "/api/manage/account/passkeys/key", "account:write"],
-      ["POST", "/api/auth/passkeys/options", "account:write"],
+      ["PATCH", "/api/manage/account", "account:write"],
+      ["DELETE", "/api/manage/account/sessions/s", "signins:write"],
+      ["DELETE", "/api/manage/account/grants/g", "signins:write"],
       ["GET", "/api/playback", "playback"],
       ["POST", "/api/playback/control", "playback"],
       ["POST", "/api/playback/tickets", "playback"],
@@ -100,13 +101,29 @@ describe("route scopes", () => {
       expect(denied.library).not.toHaveBeenCalled();
     }
 
+    // Any token reads who it signs in as.
     const session = request("library:read offline_access", "GET", "/api/session");
-    expect((await session.response).status).toBe(403);
+    expect((await session.response).status).not.toBe(403);
+
+    // Passkeys sign in to the account: no token changes them, whatever it holds.
+    const every =
+      "library:read library:write uploads playback account:write signins:read signins:write offline_access";
+    for (const [method, path] of [
+      ["PATCH", "/api/manage/account/passkeys/key"],
+      ["DELETE", "/api/manage/account/passkeys/key"],
+      ["POST", "/api/auth/passkeys/options"],
+      ["POST", "/api/auth/passkeys/verify"],
+    ] as const) {
+      const response = await request(every, method, path).response;
+      expect(response.status, `${method} ${path}`).toBe(403);
+    }
+    const listing = request("signins:read offline_access", "GET", "/api/manage/account/passkeys");
+    expect((await listing.response).status).toBe(200);
 
     // An agent without account access still checks its edits against the library revision.
     const revision = request("library:read offline_access", "GET", "/api/library/revision");
     expect((await revision.response).status).toBe(200);
-    const unread = request("account:read offline_access", "GET", "/api/library/revision");
+    const unread = request("signins:read offline_access", "GET", "/api/library/revision");
     expect((await unread.response).status).toBe(403);
   });
 

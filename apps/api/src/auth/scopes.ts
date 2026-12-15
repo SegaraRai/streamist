@@ -39,8 +39,9 @@ export function chosenScope(requested: string, chosen: readonly string[]): strin
   const offered = new Set(requested.split(/\s+/u).filter(isScope));
   const granted = new Set(chosen.filter((scope) => isScope(scope) && offered.has(scope)));
   for (const scope of granted) {
-    if (scope.endsWith(":write")) {
-      granted.add(scope.replace(/:write$/u, ":read"));
+    const read = scope.replace(/:write$/u, ":read");
+    if (read !== scope && isScope(read)) {
+      granted.add(read);
     }
   }
   if (granted.size === 0) {

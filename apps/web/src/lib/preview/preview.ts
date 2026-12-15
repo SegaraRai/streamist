@@ -55,10 +55,19 @@ export function fixturePlaybackLink(
   });
 }
 
-const allScopes = ["account:read", "library:read", "library:write", "playback", "uploads"];
+const allScopes = [
+  "account:write",
+  "library:read",
+  "library:write",
+  "playback",
+  "signins:read",
+  "signins:write",
+  "uploads",
+];
 
 /** An authorization request as `GET /oauth/request/:token` answers, for `fixture-*` tokens. */
 export function fixtureAuthorizationRequest(token: string): FixtureAuthorizationRequest | null {
+  const optional = allScopes.filter((scope) => scope !== "library:read");
   switch (token) {
     case "fixture-mcp":
       return {
@@ -69,8 +78,8 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
         },
         scope: [...allScopes, "offline_access"].join(" "),
         required: ["library:read"],
-        optional: allScopes.filter((scope) => scope !== "library:read"),
-        suggested: ["account:read", "playback"],
+        optional,
+        suggested: ["playback"],
       };
     case "fixture-cli":
       return {
@@ -80,11 +89,9 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           platform: "CLI",
         },
         scope: [...allScopes, "offline_access"].join(" "),
-        required: ["account:read", "library:read"],
-        optional: allScopes.filter((scope) => scope !== "account:read" && scope !== "library:read"),
-        suggested: allScopes.filter(
-          (scope) => scope !== "account:read" && scope !== "library:read",
-        ),
+        required: ["library:read"],
+        optional,
+        suggested: ["library:write", "playback", "uploads"],
       };
     case "fixture-windows":
       return {
@@ -93,8 +100,8 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           name: "Streamist for Windows",
           platform: "Windows",
         },
-        scope: ["account:read", "account:write", ...allScopes.slice(1), "offline_access"].join(" "),
-        required: ["account:read", "account:write", ...allScopes.slice(1)],
+        scope: [...allScopes, "offline_access"].join(" "),
+        required: allScopes,
         optional: [],
         suggested: [],
       };

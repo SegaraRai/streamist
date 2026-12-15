@@ -1,4 +1,5 @@
 import {
+  AccountUpdateRequestSchema,
   GrantRenameRequestSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
@@ -12,7 +13,6 @@ import {
   PasskeyRenameRequestSchema,
   PasskeySummarySchema,
   ProfileIdSchema,
-  ProfileUpdateRequestSchema,
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
@@ -22,7 +22,13 @@ import { z } from "zod";
 
 import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
 import { clientById, revokeFamily } from "../auth/oauth.ts";
-import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
+import {
+  authenticate,
+  currentSessionHash,
+  requireBrowserSession,
+  requireScope,
+  type AppEnv,
+} from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 
@@ -151,9 +157,9 @@ management.post("/library/commands", requireScope("library:write"), async (conte
   });
 });
 
-management.patch("/account/profile", requireScope("account:write"), async (context) => {
+management.patch("/account", requireScope("account:write"), async (context) => {
   const user = context.var.principal.user;
-  const parsed = ProfileUpdateRequestSchema.safeParse(await context.req.json());
+  const parsed = AccountUpdateRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: z.treeifyError(parsed.error) }, 400);
   }
@@ -173,7 +179,7 @@ management.patch("/account/profile", requireScope("account:write"), async (conte
   });
 });
 
-management.get("/account/sessions", requireScope("account:read"), async (context) => {
+management.get("/account/sessions", requireScope("signins:read"), async (context) => {
   const user = context.var.principal.user;
   const currentHash = await currentSessionHash(context.req.raw);
   const rows = await context.env.ACCOUNTS.prepare(
@@ -209,7 +215,7 @@ management.get("/account/sessions", requireScope("account:read"), async (context
 
 management.delete(
   "/account/sessions/:sessionId",
-  requireScope("account:write"),
+  requireScope("signins:write"),
   async (context) => {
     const user = context.var.principal.user;
     const currentHash = await currentSessionHash(context.req.raw);
@@ -236,7 +242,7 @@ management.delete(
   },
 );
 
-management.get("/account/grants", requireScope("account:read"), async (context) => {
+management.get("/account/grants", requireScope("signins:read"), async (context) => {
   const { user, credential } = context.var.principal;
   const rows = await context.env.ACCOUNTS.prepare(listGrants)
     .bind(user.id, Date.now())
@@ -266,7 +272,7 @@ management.get("/account/grants", requireScope("account:read"), async (context) 
   return context.json({ ok: true, data: { grants } });
 });
 
-management.patch("/account/grants/:grantId", requireScope("account:write"), async (context) => {
+management.patch("/account/grants/:grantId", requireScope("signins:write"), async (context) => {
   const parsed = GrantRenameRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: z.treeifyError(parsed.error) }, 400);
@@ -285,7 +291,7 @@ management.patch("/account/grants/:grantId", requireScope("account:write"), asyn
   });
 });
 
-management.delete("/account/grants/:grantId", requireScope("account:write"), async (context) => {
+management.delete("/account/grants/:grantId", requireScope("signins:write"), async (context) => {
   const { user, credential } = context.var.principal;
   const grantId = context.req.param("grantId");
   const grant = await context.env.ACCOUNTS.prepare(findGrant)
@@ -303,7 +309,7 @@ management.delete("/account/grants/:grantId", requireScope("account:write"), asy
   });
 });
 
-management.get("/account/passkeys", requireScope("account:read"), async (context) => {
+management.get("/account/passkeys", requireScope("signins:read"), async (context) => {
   const user = context.var.principal.user;
   const rows = await context.env.ACCOUNTS.prepare(
     `SELECT id, name, created_at, device_type, backed_up, transports
@@ -334,7 +340,7 @@ management.get("/account/passkeys", requireScope("account:read"), async (context
   });
 });
 
-management.patch("/account/passkeys/:passkeyId", requireScope("account:write"), async (context) => {
+management.patch("/account/passkeys/:passkeyId", requireBrowserSession, async (context) => {
   const user = context.var.principal.user;
   const parsed = PasskeyRenameRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
@@ -354,24 +360,20 @@ management.patch("/account/passkeys/:passkeyId", requireScope("account:write"), 
   });
 });
 
-management.delete(
-  "/account/passkeys/:passkeyId",
-  requireScope("account:write"),
-  async (context) => {
-    const user = context.var.principal.user;
-    const result = await context.env.ACCOUNTS.prepare(
-      `DELETE FROM passkeys
+management.delete("/account/passkeys/:passkeyId", requireBrowserSession, async (context) => {
+  const user = context.var.principal.user;
+  const result = await context.env.ACCOUNTS.prepare(
+    `DELETE FROM passkeys
       WHERE id = ? AND user_id = ?
         AND (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1`,
-    )
-      .bind(context.req.param("passkeyId"), user.id, user.id)
-      .run();
-    if (result.meta.changes !== 1) {
-      return context.json({ error: "passkey not found or is the final passkey" }, 409);
-    }
-    return context.body(null, 204);
-  },
-);
+  )
+    .bind(context.req.param("passkeyId"), user.id, user.id)
+    .run();
+  if (result.meta.changes !== 1) {
+    return context.json({ error: "passkey not found or is the final passkey" }, 409);
+  }
+  return context.body(null, 204);
+});
 
 management.get("/library/usage", requireScope("library:read"), async (context) => {
   const { data } = await callerLibrary(context).usage();

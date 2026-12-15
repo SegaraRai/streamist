@@ -41,14 +41,14 @@ function data<T>(response: unknown): T {
   return response.data as T;
 }
 
-export async function updateProfile(
+export async function updateAccount(
   client: ClientContext,
   input: {
     displayName: string;
     locale: string;
   },
 ): Promise<void> {
-  await requestJson(client, "/manage/account/profile", {
+  await requestJson(client, "/manage/account", {
     method: "PATCH",
     body: JSON.stringify(input),
   });

@@ -43,13 +43,14 @@ dynamic client registration. Codes and tokens are stored as hashes, refresh toke
 every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS credential
 store owns them, and access tokens stay in native memory.
 
-Every authenticated route declares the scope it needs: `account:read`, `account:write`,
-`library:read`, `library:write`, `playback`, or `uploads`. A browser session holds all of them; a
-token holds what its client may hold and the account holder granted. The apps hold every scope,
-and the CLI and agents everything but `account:write`. For the CLI and agents the consent page
-lists each scope the client asked for, and the account holder picks which to grant; an agent's
-reads and playback start checked, edits and uploads unchecked. A test fails when an
-authenticated route declares no scope.
+Every authenticated route declares what it needs: a scope (`account:write`, `library:read`,
+`library:write`, `playback`, `signins:read`, `signins:write`, or `uploads`), any principal (who
+it signs in as), or a browser session (adding, renaming and removing passkeys). A browser session
+holds every scope; a token holds what its client may hold and the account holder granted. The
+apps hold every scope, and so may the CLI and agents. For the CLI and agents the consent page
+lists each scope the client asked for, and the account holder picks which to grant; reads and
+playback start checked for agents, and library edits and uploads also for the CLI, while the
+profile and sign-ins start unchecked. A test fails when an authenticated route declares nothing.
 
 Rate limits protect the instance from a runaway client or a leaked credential. Requests without
 an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted

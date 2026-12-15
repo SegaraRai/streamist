@@ -4,13 +4,18 @@ import {
   ArtistMergePreviewSchema,
   CreateMediaLinksResponseSchema,
   GetJobResponseSchema,
+  GrantRevokeResultSchema,
+  GrantSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
+  PasskeySummarySchema,
   PlaybackDeviceSchema,
   PlaybackSessionSchema,
   RevisionSchema,
+  SessionRevokeResultSchema,
+  SessionSummarySchema,
   UserIdSchema,
   type LibraryCommand,
   type MediaLink,
@@ -103,6 +108,46 @@ export class StreamistClient {
       links.push(...data(result).links);
     }
     return links;
+  }
+
+  /** Where the account is signed in: browsers, connected apps and passkeys. */
+  async signins() {
+    const [sessions, grants, passkeys] = await Promise.all([
+      this.api.json("/api/manage/account/sessions"),
+      this.api.json("/api/manage/account/grants"),
+      this.api.json("/api/manage/account/passkeys"),
+    ]);
+    const ok = <T extends z.ZodRawShape>(shape: T) =>
+      z.object({ ok: z.literal(true), data: z.object(shape) });
+    return {
+      browsers: ok({ sessions: z.array(SessionSummarySchema) }).parse(sessions).data.sessions,
+      apps: ok({ grants: z.array(GrantSummarySchema) }).parse(grants).data.grants,
+      passkeys: ok({ passkeys: z.array(PasskeySummarySchema) }).parse(passkeys).data.passkeys,
+    };
+  }
+
+  async renameApp(appId: string, name: string | null): Promise<void> {
+    await this.api.json("/api/manage/account/grants/" + encodeURIComponent(appId), {
+      method: "PATCH",
+      body: { name },
+    });
+  }
+
+  /** Disconnects an app; true when it was this CLI's own sign-in. */
+  async disconnectApp(appId: string): Promise<boolean> {
+    const value = await this.api.json("/api/manage/account/grants/" + encodeURIComponent(appId), {
+      method: "DELETE",
+    });
+    return z.object({ ok: z.literal(true), data: GrantRevokeResultSchema }).parse(value).data
+      .revokedCurrent;
+  }
+
+  async signOutBrowser(sessionId: string): Promise<void> {
+    const value = await this.api.json(
+      "/api/manage/account/sessions/" + encodeURIComponent(sessionId),
+      { method: "DELETE" },
+    );
+    z.object({ ok: z.literal(true), data: SessionRevokeResultSchema }).parse(value);
   }
 
   /** The account's connected devices and what plays. */

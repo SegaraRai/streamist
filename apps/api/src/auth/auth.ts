@@ -15,7 +15,13 @@ import { ulid } from "ulid";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
-import { authenticate, readCookie, requireScope, sessionUser, type AppEnv } from "./principal.ts";
+import {
+  authenticate,
+  readCookie,
+  requireBrowserSession,
+  sessionUser,
+  type AppEnv,
+} from "./principal.ts";
 import { applicationOrigins } from "./security.ts";
 
 type AuthContext = Context<AppEnv>;
@@ -397,7 +403,7 @@ auth.post("/login/verify", limitAuth, async (context) => {
   return createSession(context, challenge.user_id);
 });
 
-auth.post("/passkeys/options", authenticate, requireScope("account:write"), async (context) => {
+auth.post("/passkeys/options", authenticate, requireBrowserSession, async (context) => {
   const { user } = context.var.principal;
   const options = await generateRegistrationOptions({
     rpName: "Streamist",
@@ -438,7 +444,7 @@ auth.post("/passkeys/options", authenticate, requireScope("account:write"), asyn
   return context.json({ challengeId: id, options });
 });
 
-auth.post("/passkeys/verify", authenticate, requireScope("account:write"), async (context) => {
+auth.post("/passkeys/verify", authenticate, requireBrowserSession, async (context) => {
   const { user } = context.var.principal;
   const body = await context.req.json<{
     challengeId?: string;

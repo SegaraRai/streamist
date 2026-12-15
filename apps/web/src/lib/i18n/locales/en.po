@@ -14,7 +14,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/routes/(app)/settings/+page.svelte:816
+#: src/routes/(app)/settings/+page.svelte:818
 msgid "“<0>{0}</0>” loses access to your account at once. To use it again, connect it again."
 msgstr "“<0>{0}</0>” loses access to your account at once. To use it again, connect it again."
 
@@ -61,17 +61,17 @@ msgid "{0, plural, one {# track} other {# tracks}} · {collections, plural, one 
 msgstr "{0, plural, one {# track} other {# tracks}} · {collections, plural, one {# collection} other {# collections}}"
 
 #. placeholder {0}: grant.client.name
-#: src/routes/(app)/settings/+page.svelte:668
+#: src/routes/(app)/settings/+page.svelte:670
 msgid "{0} · last active {lastUsed}"
 msgstr "{0} · last active {lastUsed}"
 
 #. placeholder {0}: grant.client.name
-#: src/routes/(app)/settings/+page.svelte:666
+#: src/routes/(app)/settings/+page.svelte:668
 msgid "{0} · this app"
 msgstr "{0} · this app"
 
 #. placeholder {0}: app.formatCount(sessions.length)
-#: src/routes/(app)/settings/+page.svelte:730
+#: src/routes/(app)/settings/+page.svelte:732
 msgid "{0} active"
 msgstr "{0} active"
 
@@ -137,6 +137,10 @@ msgstr "Account"
 msgid "Account information refreshed"
 msgstr "Account information refreshed"
 
+#: src/routes/(app)/settings/+page.svelte:241
+msgid "Account updated"
+msgstr "Account updated"
+
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
 #: src/lib/library/TrackActions.svelte:242
@@ -160,10 +164,6 @@ msgstr "Add image"
 msgid "Add passkey"
 msgstr "Add passkey"
 
-#: src/routes/(app)/settings/+page.svelte:560
-msgid "Add passkeys from the Streamist website in your system browser."
-msgstr "Add passkeys from the Streamist website in your system browser."
-
 #: src/lib/tags/TagEditor.svelte:103
 msgid "Add tag"
 msgstr "Add tag"
@@ -180,6 +180,10 @@ msgstr "Add to playlist"
 #: src/routes/(app)/upload/+page.svelte:755
 msgid "Add to your library"
 msgstr "Add to your library"
+
+#: src/routes/(app)/settings/+page.svelte:560
+msgid "Add, rename, and delete passkeys from the Streamist website in your system browser."
+msgstr "Add, rename, and delete passkeys from the Streamist website in your system browser."
 
 #. placeholder {0}: String(accepted.length)
 #: src/lib/library/ImageManager.svelte:58
@@ -230,7 +234,7 @@ msgstr "Albums"
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 
-#: src/lib/oauth/permissions.ts:19
+#: src/lib/oauth/permissions.ts:20
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 
@@ -242,7 +246,7 @@ msgstr "All items"
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:76
+#: src/lib/agents/AgentConfirmDialog.svelte:117
 msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
 msgstr "An agent using this page asks to do this. Nothing changes unless you allow it."
 
@@ -250,11 +254,11 @@ msgstr "An agent using this page asks to do this. Nothing changes unless you all
 msgid "App authorization"
 msgstr "App authorization"
 
-#: src/routes/(app)/settings/+page.svelte:810
+#: src/routes/(app)/settings/+page.svelte:812
 msgid "App disconnected"
 msgstr "App disconnected"
 
-#: src/routes/(app)/settings/+page.svelte:641
+#: src/routes/(app)/settings/+page.svelte:643
 msgid "Apps, the CLI, and MCP clients you allowed to use your account. Each keeps access until you disconnect it or it goes unused for 30 days."
 msgstr "Apps, the CLI, and MCP clients you allowed to use your account. Each keeps access until you disconnect it or it goes unused for 30 days."
 
@@ -350,7 +354,11 @@ msgstr "Best quality"
 msgid "BPM"
 msgstr "BPM"
 
-#: src/routes/(app)/settings/+page.svelte:722
+#: src/lib/agents/AgentConfirmDialog.svelte:166
+msgid "Browser"
+msgstr "Browser"
+
+#: src/routes/(app)/settings/+page.svelte:724
 msgid "Browsers and devices that currently have access to your account."
 msgstr "Browsers and devices that currently have access to your account."
 
@@ -376,13 +384,13 @@ msgstr "Cancel"
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/lib/oauth/permissions.ts:23
+#: src/lib/oauth/permissions.ts:24
 msgid "Change metadata, playlists, and profiles, and delete music."
 msgstr "Change metadata, playlists, and profiles, and delete music."
 
-#: src/lib/oauth/permissions.ts:15
-msgid "Change your profile, sign out devices, and manage passkeys."
-msgstr "Change your profile, sign out devices, and manage passkeys."
+#: src/lib/oauth/permissions.ts:16
+msgid "Change your display name and language."
+msgstr "Change your display name and language."
 
 #: src/routes/(app)/upload/+page.svelte:90
 msgid "Checking file"
@@ -525,7 +533,11 @@ msgstr "Connect Streamist"
 msgid "Connected"
 msgstr "Connected"
 
-#: src/routes/(app)/settings/+page.svelte:640
+#: src/lib/agents/AgentConfirmDialog.svelte:154
+msgid "Connected app"
+msgstr "Connected app"
+
+#: src/routes/(app)/settings/+page.svelte:642
 msgid "Connected apps"
 msgstr "Connected apps"
 
@@ -538,7 +550,7 @@ msgstr "Connecting to your other devices…"
 msgid "Connecting…"
 msgstr "Connecting…"
 
-#: src/routes/(app)/settings/+page.svelte:691
+#: src/routes/(app)/settings/+page.svelte:693
 msgid "Connection renamed"
 msgstr "Connection renamed"
 
@@ -555,7 +567,7 @@ msgstr "Continue in browser"
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
-#: src/lib/oauth/permissions.ts:30
+#: src/lib/oauth/permissions.ts:27
 msgid "Control playback"
 msgstr "Control playback"
 
@@ -657,22 +669,22 @@ msgstr "Data saver"
 msgid "Default visibility"
 msgstr "Default visibility"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:69
+#: src/lib/agents/AgentConfirmDialog.svelte:96
 #: src/lib/library/CollectionActions.svelte:328
 #: src/lib/library/ImageManager.svelte:251
 #: src/lib/library/ImageManager.svelte:277
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
 #: src/routes/(app)/playlists/[id]/+page.svelte:92
 #: src/routes/(app)/playlists/[id]/+page.svelte:146
-#: src/routes/(app)/settings/+page.svelte:630
-#: src/routes/(app)/settings/+page.svelte:828
+#: src/routes/(app)/settings/+page.svelte:631
+#: src/routes/(app)/settings/+page.svelte:830
 msgid "Delete"
 msgstr "Delete"
 
 #. placeholder {0}: collection.title
 #. placeholder {0}: selectedPasskey.name
 #: src/routes/(app)/playlists/[id]/+page.svelte:151
-#: src/routes/(app)/settings/+page.svelte:846
+#: src/routes/(app)/settings/+page.svelte:848
 msgid "Delete “<0>{0}</0>”?"
 msgstr "Delete “<0>{0}</0>”?"
 
@@ -697,7 +709,7 @@ msgstr "Delete from library"
 msgid "Delete image?"
 msgstr "Delete image?"
 
-#: src/routes/(app)/settings/+page.svelte:827
+#: src/routes/(app)/settings/+page.svelte:829
 msgid "Delete passkey?"
 msgstr "Delete passkey?"
 
@@ -717,7 +729,7 @@ msgstr "Delete tag?"
 msgid "Delete track?"
 msgstr "Delete track?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:81
+#: src/lib/agents/AgentConfirmDialog.svelte:122
 msgid "Deleted artist"
 msgstr "Deleted artist"
 
@@ -766,12 +778,13 @@ msgstr "Discard the failed files of {0}"
 msgid "Discard the failed files?"
 msgstr "Discard the failed files?"
 
-#: src/routes/(app)/settings/+page.svelte:706
-#: src/routes/(app)/settings/+page.svelte:797
+#: src/lib/agents/AgentConfirmDialog.svelte:97
+#: src/routes/(app)/settings/+page.svelte:708
+#: src/routes/(app)/settings/+page.svelte:799
 msgid "Disconnect"
 msgstr "Disconnect"
 
-#: src/routes/(app)/settings/+page.svelte:796
+#: src/routes/(app)/settings/+page.svelte:798
 msgid "Disconnect app?"
 msgstr "Disconnect app?"
 
@@ -834,7 +847,11 @@ msgstr "Edit metadata"
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
-#: src/lib/oauth/permissions.ts:22
+#: src/lib/oauth/permissions.ts:15
+msgid "Edit your account details"
+msgstr "Edit your account details"
+
+#: src/lib/oauth/permissions.ts:23
 msgid "Edit your library"
 msgstr "Edit your library"
 
@@ -994,7 +1011,7 @@ msgstr "Import jobs"
 msgid "Import music"
 msgstr "Import music"
 
-#: src/lib/oauth/permissions.ts:27
+#: src/lib/oauth/permissions.ts:40
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
@@ -1039,17 +1056,25 @@ msgid "Large library"
 msgstr "Large library"
 
 #. placeholder {0}: new Date(session.lastSeenAt).toLocaleString(app.user?.locale)
-#: src/routes/(app)/settings/+page.svelte:745
+#: src/routes/(app)/settings/+page.svelte:747
 msgid "Last seen {0}"
 msgstr "Last seen {0}"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:68
+#: src/lib/agents/AgentConfirmDialog.svelte:89
 msgid "Let the agent delete a tag?"
 msgstr "Let the agent delete a tag?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:67
+#: src/lib/agents/AgentConfirmDialog.svelte:90
+msgid "Let the agent disconnect an app?"
+msgstr "Let the agent disconnect an app?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:88
 msgid "Let the agent merge artists?"
 msgstr "Let the agent merge artists?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:91
+msgid "Let the agent sign out a browser?"
+msgstr "Let the agent sign out a browser?"
 
 #: src/lib/shell/MobilePrimaryNavigation.svelte:21
 msgid "Library"
@@ -1081,7 +1106,7 @@ msgid "Loading your library"
 msgstr "Loading your library"
 
 #: src/lib/library/CollectionActions.svelte:455
-#: src/routes/(app)/settings/+page.svelte:730
+#: src/routes/(app)/settings/+page.svelte:732
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -1127,9 +1152,9 @@ msgstr "Manage images"
 msgid "Manage profiles"
 msgstr "Manage profiles"
 
-#: src/lib/oauth/permissions.ts:14
-msgid "Manage your account"
-msgstr "Manage your account"
+#: src/lib/oauth/permissions.ts:35
+msgid "Manage where you are signed in"
+msgstr "Manage where you are signed in"
 
 #: src/lib/profiles/ProfileSwitcher.svelte:47
 msgid "Managed profile"
@@ -1154,7 +1179,7 @@ msgstr "Media processing is temporarily unavailable."
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:69
+#: src/lib/agents/AgentConfirmDialog.svelte:95
 #: src/lib/library/CollectionActions.svelte:303
 #: src/lib/library/CollectionActions.svelte:557
 msgid "Merge"
@@ -1212,7 +1237,7 @@ msgstr "Mute"
 msgid "Name"
 msgstr "Name"
 
-#: src/routes/(app)/settings/+page.svelte:682
+#: src/routes/(app)/settings/+page.svelte:684
 msgid "Name this connection. Leave it empty to use the app's own name."
 msgstr "Name this connection. Leave it empty to use the app's own name."
 
@@ -1240,7 +1265,7 @@ msgstr "Next"
 msgid "No albums are affected."
 msgstr "No albums are affected."
 
-#: src/routes/(app)/settings/+page.svelte:712
+#: src/routes/(app)/settings/+page.svelte:714
 msgid "No apps are connected."
 msgstr "No apps are connected."
 
@@ -1423,15 +1448,15 @@ msgstr "Passkey"
 msgid "Passkey added"
 msgstr "Passkey added"
 
-#: src/routes/(app)/settings/+page.svelte:840
+#: src/routes/(app)/settings/+page.svelte:842
 msgid "Passkey deleted"
 msgstr "Passkey deleted"
 
-#: src/routes/(app)/settings/+page.svelte:609
+#: src/routes/(app)/settings/+page.svelte:610
 msgid "Passkey name"
 msgstr "Passkey name"
 
-#: src/routes/(app)/settings/+page.svelte:616
+#: src/routes/(app)/settings/+page.svelte:617
 msgid "Passkey renamed"
 msgstr "Passkey renamed"
 
@@ -1632,10 +1657,6 @@ msgstr "Profile deleted"
 msgid "Profile name"
 msgstr "Profile name"
 
-#: src/routes/(app)/settings/+page.svelte:241
-msgid "Profile updated"
-msgstr "Profile updated"
-
 #: src/lib/library/CollectionActions.svelte:247
 #: src/lib/library/TrackActions.svelte:255
 msgid "Profile visibility"
@@ -1666,11 +1687,11 @@ msgstr "Queue and playback history"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/lib/oauth/permissions.ts:18
+#: src/lib/oauth/permissions.ts:19
 msgid "Read your library"
 msgstr "Read your library"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:89
+#: src/lib/agents/AgentConfirmDialog.svelte:130
 msgid "Receives its credits, aliases and images"
 msgstr "Receives its credits, aliases and images"
 
@@ -1755,8 +1776,8 @@ msgid "Remove tag {name}"
 msgstr "Remove tag {name}"
 
 #: src/routes/(app)/settings/+page.svelte:382
-#: src/routes/(app)/settings/+page.svelte:620
-#: src/routes/(app)/settings/+page.svelte:695
+#: src/routes/(app)/settings/+page.svelte:621
+#: src/routes/(app)/settings/+page.svelte:697
 msgid "Rename"
 msgstr "Rename"
 
@@ -1847,7 +1868,7 @@ msgstr "Return to playlists"
 msgid "Return to Streamist"
 msgstr "Return to Streamist"
 
-#: src/routes/(app)/settings/+page.svelte:761
+#: src/routes/(app)/settings/+page.svelte:763
 msgid "Revoke"
 msgstr "Revoke"
 
@@ -1901,12 +1922,12 @@ msgid "Search across locally cached music, even when you are offline."
 msgstr "Search across locally cached music, even when you are offline."
 
 #: src/lib/oauth/permissions.ts:31
+msgid "See where you are signed in"
+msgstr "See where you are signed in"
+
+#: src/lib/oauth/permissions.ts:28
 msgid "See which devices are playing and control what they play."
 msgstr "See which devices are playing and control what they play."
-
-#: src/lib/oauth/permissions.ts:10
-msgid "See your account"
-msgstr "See your account"
 
 #: src/routes/(app)/upload/+page.svelte:485
 #: src/routes/(app)/upload/+page.svelte:613
@@ -1937,7 +1958,7 @@ msgstr "Send this link to the person you invite. They choose a username. It work
 msgid "Server URL"
 msgstr "Server URL"
 
-#: src/routes/(app)/settings/+page.svelte:758
+#: src/routes/(app)/settings/+page.svelte:760
 msgid "Session revoked"
 msgstr "Session revoked"
 
@@ -1977,11 +1998,20 @@ msgstr "Sign in before uploading"
 msgid "Sign in to manage offline media"
 msgstr "Sign in to manage offline media"
 
-#: src/routes/(app)/settings/+page.svelte:789
+#: src/lib/agents/AgentConfirmDialog.svelte:98
+#: src/routes/(app)/settings/+page.svelte:791
 msgid "Sign out"
 msgstr "Sign out"
 
-#: src/routes/(app)/settings/+page.svelte:721
+#: src/lib/oauth/permissions.ts:36
+msgid "Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed."
+msgstr "Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed."
+
+#: src/lib/oauth/permissions.ts:32
+msgid "Signed-in browsers, connected apps, and the names of your passkeys."
+msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
+
+#: src/routes/(app)/settings/+page.svelte:723
 msgid "Signed-in devices"
 msgstr "Signed-in devices"
 
@@ -2051,7 +2081,7 @@ msgstr "Strings, vocals…"
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "Supplemental files must be 1 MB or smaller"
 
-#: src/routes/(app)/settings/+page.svelte:778
+#: src/routes/(app)/settings/+page.svelte:780
 msgid "Switch or add account"
 msgstr "Switch or add account"
 
@@ -2074,7 +2104,7 @@ msgstr "Sync failed"
 msgid "System"
 msgstr "System"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:101
+#: src/lib/agents/AgentConfirmDialog.svelte:142
 #: src/lib/tags/TagManager.svelte:154
 msgid "Tag"
 msgstr "Tag"
@@ -2123,9 +2153,17 @@ msgstr "That username is already taken."
 msgid "The album and the following tracks will be removed from your library."
 msgstr "The album and the following tracks will be removed from your library."
 
+#: src/lib/agents/AgentConfirmDialog.svelte:150
+msgid "The app loses access to your account at once. To use it again, connect it again."
+msgstr "The app loses access to your account at once. To use it again, connect it again."
+
 #: src/lib/library/CollectionActions.svelte:576
 msgid "The artist will be removed only when no albums or tracks reference it."
 msgstr "The artist will be removed only when no albums or tracks reference it."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:162
+msgid "The browser is signed out at once. Whoever uses it must sign in again with a passkey."
+msgstr "The browser is signed out at once. Whoever uses it must sign in again with a passkey."
 
 #: src/lib/i18n.ts:129
 msgid "The change was rejected."
@@ -2196,7 +2234,7 @@ msgstr "The server no longer has this pending upload. Restart it."
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:97
+#: src/lib/agents/AgentConfirmDialog.svelte:138
 #: src/lib/tags/TagManager.svelte:149
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "The tag will be removed from every album and track. Profile rules for it stop applying."
@@ -2225,10 +2263,11 @@ msgstr "This app needs these permissions. You can sign it out from Settings at a
 msgid "This authorization request has already been completed."
 msgstr "This authorization request has already been completed."
 
+#: src/lib/agents/AgentConfirmDialog.svelte:80
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
 #: src/routes/(app)/settings/+page.svelte:340
-#: src/routes/(app)/settings/+page.svelte:742
+#: src/routes/(app)/settings/+page.svelte:744
 msgid "This device"
 msgstr "This device"
 
@@ -2392,7 +2431,7 @@ msgstr "Upload failed"
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 
-#: src/lib/oauth/permissions.ts:26
+#: src/lib/oauth/permissions.ts:39
 msgid "Upload files"
 msgstr "Upload files"
 
@@ -2486,10 +2525,6 @@ msgstr "You do not have permission to do that."
 #: src/routes/(app)/settings/+page.svelte:253
 msgid "Your account"
 msgstr "Your account"
-
-#: src/lib/oauth/permissions.ts:11
-msgid "Your display name, signed-in devices, and passkeys."
-msgstr "Your display name, signed-in devices, and passkeys."
 
 #: src/lib/playback/PlaybackContextSections.svelte:13
 #: src/lib/playback/PlaybackContextSections.svelte:14

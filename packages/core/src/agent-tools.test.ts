@@ -34,6 +34,13 @@ describe("agentToolsFor", () => {
     expect(agentToolsFor(new Set(["uploads"]))).toEqual(["finish_image_upload"]);
     expect(agentToolsFor(new Set(["library:read", "uploads"]))).toContain("prepare_image_upload");
     expect(agentToolsFor(new Set(["library:read"]))).not.toContain("update_track");
-    expect(agentToolsFor(new Set(["account:read"]))).toEqual([]);
+    expect(agentToolsFor(new Set(["account:write"]))).toEqual([]);
+    expect(agentToolsFor(new Set(["signins:read"]))).toEqual(["list_signins"]);
+    expect(agentToolsFor(new Set(["signins:read", "signins:write"]))).toEqual([
+      "list_signins",
+      "rename_app",
+      "disconnect_app",
+      "sign_out_browser",
+    ]);
   });
 });

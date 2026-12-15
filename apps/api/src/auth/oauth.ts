@@ -34,14 +34,9 @@ export interface NativeClient {
   requiredScopes: readonly Scope[];
 }
 
-// Agents and the CLI never manage credentials; the apps run the full account settings.
-const agentScopes: readonly Scope[] = [
-  "account:read",
-  "library:read",
-  "library:write",
-  "playback",
-  "uploads",
-];
+// Agents and the CLI may hold every scope: passkeys are no scope, so no token manages them.
+// What reaches beyond the library starts unchecked on the consent screen.
+const agentScopes: readonly Scope[] = SCOPES;
 
 const clients: readonly NativeClient[] = [
   {
@@ -49,7 +44,7 @@ const clients: readonly NativeClient[] = [
     name: "Streamist MCP",
     platform: "MCP",
     scopes: agentScopes,
-    defaultScopes: ["account:read", "library:read", "playback"],
+    defaultScopes: ["library:read", "playback"],
     // Nearly every tool reads the library; the rest are what the account holder allows.
     requiredScopes: ["library:read"],
   },
@@ -58,9 +53,9 @@ const clients: readonly NativeClient[] = [
     name: "Streamist CLI",
     platform: "CLI",
     scopes: agentScopes,
-    defaultScopes: agentScopes,
-    // Commands name the account they change and read the library they work on.
-    requiredScopes: ["account:read", "library:read"],
+    defaultScopes: ["library:read", "library:write", "playback", "uploads"],
+    // Every command reads the library it works on.
+    requiredScopes: ["library:read"],
   },
   {
     id: "streamist-windows",
@@ -134,7 +129,8 @@ export function requestedScope(client: NativeClient, value: string | undefined):
  * may grant and which of those start checked. Scopes the request lacks are not shown.
  */
 export function consentChoices(client: NativeClient, requested: string) {
-  const scopes = requested.split(" ").filter((scope): scope is Scope => scope !== "offline_access");
+  const requestedSet = new Set(requested.split(" "));
+  const scopes = SCOPES.filter((scope) => requestedSet.has(scope));
   const optional = scopes.filter((scope) => !client.requiredScopes.includes(scope));
   return {
     required: scopes.filter((scope) => client.requiredScopes.includes(scope)),

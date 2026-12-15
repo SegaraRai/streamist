@@ -2,6 +2,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { getGrants, getSessions } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
 
@@ -55,6 +56,48 @@
     );
   }
 
+  // A sign-in is named by what Settings shows for it, read when the dialog opens.
+  let signinName = $state<string | null>(null);
+  $effect(() => {
+    const call = shown;
+    signinName = null;
+    if (call?.name === "disconnect_app") {
+      const id = field("appId");
+      void getGrants(app.client)
+        .then((grants) => {
+          const grant = grants.find((entry) => entry.id === id);
+          if (shown === call && grant) {
+            signinName = grant.name ?? grant.client.name;
+          }
+        })
+        .catch(() => {});
+    } else if (call?.name === "sign_out_browser") {
+      const id = field("sessionId");
+      void getSessions(app.client)
+        .then((sessions) => {
+          const session = sessions.find((entry) => entry.id === id);
+          if (shown === call && session) {
+            signinName = session.current ? $t`This device` : (session.userAgent ?? id);
+          }
+        })
+        .catch(() => {});
+    }
+  });
+
+  const titles = $derived({
+    merge_artists: $t`Let the agent merge artists?`,
+    delete_tag: $t`Let the agent delete a tag?`,
+    disconnect_app: $t`Let the agent disconnect an app?`,
+    sign_out_browser: $t`Let the agent sign out a browser?`,
+  } as Record<string, string>);
+
+  const confirmLabels = $derived({
+    merge_artists: $t`Merge`,
+    delete_tag: $t`Delete`,
+    disconnect_app: $t`Disconnect`,
+    sign_out_browser: $t`Sign out`,
+  } as Record<string, string>);
+
   function tagName(id: string): string {
     return app.library.tags.find((tag) => tag.id === id)?.name ?? id;
   }
@@ -63,10 +106,8 @@
 <DestructiveConfirmDialog
   bind:element
   labelledby="agent-confirm-title"
-  title={shown?.name === "merge_artists"
-    ? $t`Let the agent merge artists?`
-    : $t`Let the agent delete a tag?`}
-  confirmLabel={shown?.name === "merge_artists" ? $t`Merge` : $t`Delete`}
+  title={titles[shown?.name ?? ""] ?? ""}
+  confirmLabel={confirmLabels[shown?.name ?? ""] ?? ""}
   onconfirm={() => {
     shown?.settle(true);
   }}
@@ -102,6 +143,30 @@
         </span>
         <strong>
           {tagName(field("tagId"))}
+        </strong>
+      </section>
+    {:else if shown?.name === "disconnect_app"}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`The app loses access to your account at once. To use it again, connect it again.`}
+      </p>
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {$t`Connected app`}
+        </span>
+        <strong>
+          {signinName ?? field("appId")}
+        </strong>
+      </section>
+    {:else if shown?.name === "sign_out_browser"}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`The browser is signed out at once. Whoever uses it must sign in again with a passkey.`}
+      </p>
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {$t`Browser`}
+        </span>
+        <strong>
+          {signinName ?? field("sessionId")}
         </strong>
       </section>
     {/if}

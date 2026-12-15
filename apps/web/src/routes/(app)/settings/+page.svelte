@@ -25,7 +25,7 @@
     renamePasskey,
     revokeGrant,
     revokeSession,
-    updateProfile,
+    updateAccount,
     type AccountGrant,
     type AccountSession,
     type AccountPasskey,
@@ -228,17 +228,17 @@
     await goto("/login");
   }
 
-  async function saveProfile() {
+  async function saveAccount() {
     message = null;
     try {
       if (app.library.source !== "fixture") {
-        await updateProfile(client, { displayName, locale });
+        await updateAccount(client, { displayName, locale });
       }
       if (app.user) {
         app.user = { ...app.user, displayName, locale };
       }
       applyLocale(locale);
-      message = msg`Profile updated`;
+      message = msg`Account updated`;
     } catch {
       message = msg`The operation failed`;
     }
@@ -276,7 +276,7 @@
       {...style("grid px-1 pb-5 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]")}
       onsubmit={(event) => {
         event.preventDefault();
-        void saveProfile();
+        void saveAccount();
       }}
     >
       <label {...style("form-field")}>
@@ -557,7 +557,7 @@
     {#snippet actions()}
       {#if nativeClient}
         <p {...style("max-w-xs text-muted text-sm")}>
-          {$t`Add passkeys from the Streamist website in your system browser.`}
+          {$t`Add, rename, and delete passkeys from the Streamist website in your system browser.`}
         </p>
       {:else}
         <button
@@ -602,33 +602,35 @@
                 </Trans>
               </p>
             </div>
-            <button
-              {...style("button-secondary")}
-              type="button"
-              onclick={() => {
-                const name = prompt($t`Passkey name`, passkey.name)?.trim();
-                if (name)
-                  void run(
-                    async () => {
-                      await renamePasskey(client, passkey.id, name);
-                      passkeys = await getPasskeys(client);
-                    },
-                    msg`Passkey renamed`,
-                  );
-              }}
-            >
-              {$t`Rename`}
-            </button>
-            <button
-              {...style("button-danger button-fit")}
-              type="button"
-              onclick={() => {
-                selectedPasskey = passkey;
-                deleteDialog?.showModal();
-              }}
-            >
-              {$t`Delete`}
-            </button>
+            {#if !nativeClient}
+              <button
+                {...style("button-secondary")}
+                type="button"
+                onclick={() => {
+                  const name = prompt($t`Passkey name`, passkey.name)?.trim();
+                  if (name)
+                    void run(
+                      async () => {
+                        await renamePasskey(client, passkey.id, name);
+                        passkeys = await getPasskeys(client);
+                      },
+                      msg`Passkey renamed`,
+                    );
+                }}
+              >
+                {$t`Rename`}
+              </button>
+              <button
+                {...style("button-danger button-fit")}
+                type="button"
+                onclick={() => {
+                  selectedPasskey = passkey;
+                  deleteDialog?.showModal();
+                }}
+              >
+                {$t`Delete`}
+              </button>
+            {/if}
           </div>
         {/each}
       {/if}

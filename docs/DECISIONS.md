@@ -104,6 +104,11 @@ changes, not because an alternative became popular.
 - **A small fixed-profile OAuth server instead of Better Auth.** Streamist has a few fixed
   first-party public clients, each limited to a fixed set of scopes. Revisit if third-party clients, OIDC
   federation, or delegated scope administration become requirements.
+- **Passkeys are no OAuth scope.** Only a browser session adds, renames or removes one; a token
+  with `signins:read` sees their names. A passkey is how the account signs in, so a leaked app,
+  CLI or agent token that could add one would keep the account after it is revoked. Sessions and
+  connected apps are scopes (`signins:write`), even for agents: ending one never grants access,
+  and an account holder with several agents wants them to tidy up after themselves.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **Dexie for all UI state, including native.** The cache is reconstructable and shared with the
