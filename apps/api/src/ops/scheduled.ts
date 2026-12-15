@@ -1,3 +1,4 @@
+import { forgetUnusedClientMetadata, unusedClientMetadataCutoff } from "../auth/client-metadata.ts";
 import { forgetExpiredGrants } from "../auth/grants.ts";
 import type { Env } from "../env.ts";
 import { cleanupStaleUploads } from "../uploads/uploads.ts";
@@ -19,6 +20,7 @@ export async function runScheduledMaintenance(
     env.ACCOUNTS.prepare("DELETE FROM oauth_access_tokens WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare("DELETE FROM oauth_refresh_tokens WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare(forgetExpiredGrants),
+    env.ACCOUNTS.prepare(forgetUnusedClientMetadata).bind(unusedClientMetadataCutoff(now)),
   ]);
   await cleanupStaleUploads(env);
   if (controller.cron === "15 3 * * *") {

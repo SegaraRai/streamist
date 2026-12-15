@@ -75,6 +75,11 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           id: "streamist-mcp-http",
           name: "Streamist MCP",
           platform: "MCP",
+          host: null,
+        },
+        redirect: {
+          host: "127.0.0.1:49152",
+          local: false,
         },
         scope: [...allScopes, "offline_access"].join(" "),
         required: ["library:read"],
@@ -87,11 +92,33 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           id: "streamist-cli",
           name: "Streamist CLI",
           platform: "CLI",
+          host: null,
+        },
+        redirect: {
+          host: "127.0.0.1:49152",
+          local: false,
         },
         scope: [...allScopes, "offline_access"].join(" "),
         required: ["library:read"],
         optional,
         suggested: ["library:write", "playback", "uploads"],
+      };
+    case "fixture-metadata":
+      return {
+        client: {
+          id: "https://agent.example/oauth/client.json",
+          name: "Example Agent",
+          platform: "MCP",
+          host: "agent.example",
+        },
+        redirect: {
+          host: "127.0.0.1:33418",
+          local: true,
+        },
+        scope: [...allScopes, "offline_access"].join(" "),
+        required: ["library:read"],
+        optional,
+        suggested: ["playback"],
       };
     case "fixture-windows":
       return {
@@ -99,6 +126,11 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           id: "streamist-windows",
           name: "Streamist for Windows",
           platform: "Windows",
+          host: null,
+        },
+        redirect: {
+          host: "127.0.0.1:49152",
+          local: false,
         },
         scope: [...allScopes, "offline_access"].join(" "),
         required: allScopes,

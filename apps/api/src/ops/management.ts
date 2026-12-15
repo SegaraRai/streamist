@@ -21,7 +21,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
-import { clientById, revokeFamily } from "../auth/oauth.ts";
+import { grantClient, revokeFamily } from "../auth/oauth.ts";
 import {
   authenticate,
   currentSessionHash,
@@ -248,18 +248,14 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
     .bind(user.id, Date.now())
     .all<GrantRow>();
   const grants = rows.results.flatMap((row) => {
-    const client = clientById(row.client_id);
+    const client = grantClient(row.client_id, row.client_name, context.env.APP_ORIGIN);
     if (!client) {
       return [];
     }
     return [
       GrantSummarySchema.parse({
         id: row.family_id,
-        client: {
-          id: client.id,
-          name: client.name,
-          platform: client.platform,
-        },
+        client,
         name: row.name,
         scopes: row.scope.split(" ").filter((scope) => scope && scope !== "offline_access"),
         createdAt: new Date(row.created_at).toISOString(),

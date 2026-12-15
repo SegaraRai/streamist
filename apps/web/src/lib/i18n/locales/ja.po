@@ -14,7 +14,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/routes/(app)/settings/+page.svelte:818
+#: src/routes/(app)/settings/+page.svelte:821
 msgid "“<0>{0}</0>” loses access to your account at once. To use it again, connect it again."
 msgstr "「<0>{0}</0>」は直ちにアカウントへアクセスできなくなります。再び使うには、もう一度接続してください。"
 
@@ -60,18 +60,8 @@ msgstr "{0, plural, other {#曲}}"
 msgid "{0, plural, one {# track} other {# tracks}} · {collections, plural, one {# collection} other {# collections}}"
 msgstr "{0, plural, other {#曲}}・{collections, plural, other {#コレクション}}"
 
-#. placeholder {0}: grant.client.name
-#: src/routes/(app)/settings/+page.svelte:670
-msgid "{0} · last active {lastUsed}"
-msgstr "{0} · 最終使用 {lastUsed}"
-
-#. placeholder {0}: grant.client.name
-#: src/routes/(app)/settings/+page.svelte:668
-msgid "{0} · this app"
-msgstr "{0} · このアプリ"
-
 #. placeholder {0}: app.formatCount(sessions.length)
-#: src/routes/(app)/settings/+page.svelte:732
+#: src/routes/(app)/settings/+page.svelte:735
 msgid "{0} active"
 msgstr "有効なセッション：{0}件"
 
@@ -90,6 +80,14 @@ msgstr "{1}件中{0}件処理済み"
 #: src/lib/profiles/ProfileManager.svelte:646
 msgid "{0} visible"
 msgstr "表示：{0}件"
+
+#: src/routes/(app)/settings/+page.svelte:673
+msgid "{clientLabel} · last active {lastUsed}"
+msgstr "{clientLabel} · 最終使用 {lastUsed}"
+
+#: src/routes/(app)/settings/+page.svelte:671
+msgid "{clientLabel} · this app"
+msgstr "{clientLabel} · このアプリ"
 
 #: src/routes/(app)/upload/+page.svelte:896
 msgid "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
@@ -250,11 +248,11 @@ msgstr "すでにアカウントをお持ちですか？"
 msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
 msgstr "このページを使っているエージェントが、次の操作の許可を求めています。許可しない限り何も変わりません。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:202
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:212
 msgid "App authorization"
 msgstr "アプリの認可"
 
-#: src/routes/(app)/settings/+page.svelte:812
+#: src/routes/(app)/settings/+page.svelte:815
 msgid "App disconnected"
 msgstr "アプリの接続を解除しました"
 
@@ -307,25 +305,25 @@ msgstr "アートワークのアップロードに失敗しました"
 msgid "Authentication failed"
 msgstr "認証に失敗しました"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:77
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:111
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:146
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:87
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:121
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:156
 msgid "Authorization could not be completed."
 msgstr "認可を完了できませんでした。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:73
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:83
 msgid "Authorization request expired."
 msgstr "認可リクエストの有効期限が切れました。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:83
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:93
 msgid "Authorization request is missing."
 msgstr "認可リクエストがありません。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:289
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:322
 msgid "Authorization unavailable"
 msgstr "認可できません"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:152
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:162
 msgid "Authorize"
 msgstr "認可"
 
@@ -358,7 +356,7 @@ msgstr "BPM"
 msgid "Browser"
 msgstr "ブラウザ"
 
-#: src/routes/(app)/settings/+page.svelte:724
+#: src/routes/(app)/settings/+page.svelte:727
 msgid "Browsers and devices that currently have access to your account."
 msgstr "現在アカウントへアクセスできるブラウザと端末です。"
 
@@ -376,7 +374,7 @@ msgstr "端末内キャッシュ"
 #: src/lib/upload/CueEncodingDialog.svelte:138
 #: src/routes/(app)/playlists/[id]/+page.svelte:132
 #: src/routes/(app)/playlists/+page.svelte:63
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:274
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:307
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -446,7 +444,7 @@ msgstr "この端末で再生に使用する音質を選びます。"
 msgid "Choose the text encoding of {filename}"
 msgstr "{filename} の文字コードを選択"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:212
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:245
 msgid "Choose what else this app may do. You can sign it out from Settings at any time."
 msgstr "このアプリにほかに許可する操作を選んでください。設定からいつでもサインアウトできます。"
 
@@ -516,12 +514,12 @@ msgid "Conductor"
 msgstr "指揮"
 
 #: src/platform/native/LoginPage.svelte:113
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:284
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:317
 msgid "Connect"
 msgstr "接続"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:206
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:216
 msgid "Connect <0>{0}</0>?"
 msgstr "<0>{0}</0> と連携しますか？"
 
@@ -546,11 +544,11 @@ msgid "Connecting to your other devices…"
 msgstr "ほかの端末に接続中…"
 
 #: src/routes/(app)/settings/+page.svelte:115
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:284
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:317
 msgid "Connecting…"
 msgstr "接続しています…"
 
-#: src/routes/(app)/settings/+page.svelte:693
+#: src/routes/(app)/settings/+page.svelte:696
 msgid "Connection renamed"
 msgstr "接続の名前を変更しました"
 
@@ -677,14 +675,14 @@ msgstr "既定の表示設定"
 #: src/routes/(app)/playlists/[id]/+page.svelte:92
 #: src/routes/(app)/playlists/[id]/+page.svelte:146
 #: src/routes/(app)/settings/+page.svelte:631
-#: src/routes/(app)/settings/+page.svelte:830
+#: src/routes/(app)/settings/+page.svelte:833
 msgid "Delete"
 msgstr "削除"
 
 #. placeholder {0}: collection.title
 #. placeholder {0}: selectedPasskey.name
 #: src/routes/(app)/playlists/[id]/+page.svelte:151
-#: src/routes/(app)/settings/+page.svelte:848
+#: src/routes/(app)/settings/+page.svelte:851
 msgid "Delete “<0>{0}</0>”?"
 msgstr "「<0>{0}</0>」を削除しますか？"
 
@@ -709,7 +707,7 @@ msgstr "ライブラリから削除"
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
-#: src/routes/(app)/settings/+page.svelte:829
+#: src/routes/(app)/settings/+page.svelte:832
 msgid "Delete passkey?"
 msgstr "パスキーを削除しますか？"
 
@@ -779,12 +777,12 @@ msgid "Discard the failed files?"
 msgstr "失敗したファイルを破棄しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:97
-#: src/routes/(app)/settings/+page.svelte:708
-#: src/routes/(app)/settings/+page.svelte:799
+#: src/routes/(app)/settings/+page.svelte:711
+#: src/routes/(app)/settings/+page.svelte:802
 msgid "Disconnect"
 msgstr "接続を解除"
 
-#: src/routes/(app)/settings/+page.svelte:798
+#: src/routes/(app)/settings/+page.svelte:801
 msgid "Disconnect app?"
 msgstr "アプリの接続を解除しますか？"
 
@@ -1056,7 +1054,7 @@ msgid "Large library"
 msgstr "大規模ライブラリ"
 
 #. placeholder {0}: new Date(session.lastSeenAt).toLocaleString(app.user?.locale)
-#: src/routes/(app)/settings/+page.svelte:747
+#: src/routes/(app)/settings/+page.svelte:750
 msgid "Last seen {0}"
 msgstr "最終アクセス {0}"
 
@@ -1097,7 +1095,7 @@ msgstr "再生アクティビティ"
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:305
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:338
 msgid "Loading authorization request…"
 msgstr "認可リクエストを読み込んでいます…"
 
@@ -1106,7 +1104,7 @@ msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
 #: src/lib/library/CollectionActions.svelte:455
-#: src/routes/(app)/settings/+page.svelte:732
+#: src/routes/(app)/settings/+page.svelte:735
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -1138,6 +1136,10 @@ msgstr "あなたが作成"
 #: src/lib/shell/AppShell.svelte:387
 msgid "Main navigation"
 msgstr "メインナビゲーション"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:239
+msgid "Make sure this is the app you want to connect."
+msgstr "接続したいアプリであることを確認してください。"
 
 #: src/routes/(app)/settings/+page.svelte:254
 msgid "Manage access, this device, offline storage, and library health."
@@ -1233,11 +1235,11 @@ msgid "Mute"
 msgstr "ミュート"
 
 #: src/lib/library/ImageManager.svelte:183
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:247
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:280
 msgid "Name"
 msgstr "名前"
 
-#: src/routes/(app)/settings/+page.svelte:684
+#: src/routes/(app)/settings/+page.svelte:687
 msgid "Name this connection. Leave it empty to use the app's own name."
 msgstr "この接続の名前を入力してください。空欄にするとアプリ自身の名前を使います。"
 
@@ -1265,7 +1267,7 @@ msgstr "次へ"
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
 
-#: src/routes/(app)/settings/+page.svelte:714
+#: src/routes/(app)/settings/+page.svelte:717
 msgid "No apps are connected."
 msgstr "接続済みのアプリはありません。"
 
@@ -1448,7 +1450,7 @@ msgstr "パスキー"
 msgid "Passkey added"
 msgstr "パスキーを追加しました"
 
-#: src/routes/(app)/settings/+page.svelte:842
+#: src/routes/(app)/settings/+page.svelte:845
 msgid "Passkey deleted"
 msgstr "パスキーを削除しました"
 
@@ -1672,6 +1674,10 @@ msgstr "プロファイルの表示設定を保存しました"
 msgid "Profiles"
 msgstr "プロファイル"
 
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:223
+msgid "Published by"
+msgstr "公開元"
+
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:253
 #: src/lib/playback/MobileNowPlaying.svelte:489
 #: src/lib/playback/Player.svelte:328
@@ -1777,7 +1783,7 @@ msgstr "タグ {name} を外す"
 
 #: src/routes/(app)/settings/+page.svelte:382
 #: src/routes/(app)/settings/+page.svelte:621
-#: src/routes/(app)/settings/+page.svelte:697
+#: src/routes/(app)/settings/+page.svelte:700
 msgid "Rename"
 msgstr "名前を変更"
 
@@ -1806,7 +1812,7 @@ msgstr "1曲リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:161
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:171
 msgid "Required"
 msgstr "必須"
 
@@ -1864,11 +1870,15 @@ msgstr "アーティスト一覧に戻る"
 msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:301
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:334
 msgid "Return to Streamist"
 msgstr "Streamist に戻る"
 
-#: src/routes/(app)/settings/+page.svelte:763
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:229
+msgid "Returns to"
+msgstr "戻り先"
+
+#: src/routes/(app)/settings/+page.svelte:766
 msgid "Revoke"
 msgstr "取り消す"
 
@@ -1958,7 +1968,7 @@ msgstr "招待する相手にこのリンクを送ってください。ユーザ
 msgid "Server URL"
 msgstr "サーバーの URL"
 
-#: src/routes/(app)/settings/+page.svelte:760
+#: src/routes/(app)/settings/+page.svelte:763
 msgid "Session revoked"
 msgstr "セッションを取り消しました"
 
@@ -1999,7 +2009,7 @@ msgid "Sign in to manage offline media"
 msgstr "オフラインメディアを管理するにはサインインしてください"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:98
-#: src/routes/(app)/settings/+page.svelte:791
+#: src/routes/(app)/settings/+page.svelte:794
 msgid "Sign out"
 msgstr "サインアウト"
 
@@ -2011,7 +2021,7 @@ msgstr "ブラウザのサインアウトと、接続済みアプリの名前の
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "サインイン中のブラウザ、接続済みアプリ、パスキーの名前を確認します。"
 
-#: src/routes/(app)/settings/+page.svelte:723
+#: src/routes/(app)/settings/+page.svelte:726
 msgid "Signed-in devices"
 msgstr "ログイン中の端末"
 
@@ -2081,7 +2091,7 @@ msgstr "ストリングス、ボーカルなど"
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "補足ファイルは1 MB以下にしてください"
 
-#: src/routes/(app)/settings/+page.svelte:780
+#: src/routes/(app)/settings/+page.svelte:783
 msgid "Switch or add account"
 msgstr "アカウントの切り替え・追加"
 
@@ -2137,7 +2147,7 @@ msgstr "統合先のアートワークを優先"
 msgid "Target background takes precedence"
 msgstr "統合先の背景を優先"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:257
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:290
 msgid "Tells this connection apart from others in Settings, for example the agent or computer it runs on."
 msgstr "設定画面でほかの接続と区別するための名前です。たとえば、使うエージェントやコンピューターの名前を付けます。"
 
@@ -2255,11 +2265,15 @@ msgstr "表示されるトラックがないため、このアルバムは非表
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "表示されるように設定されたトラックを含むため、このアルバムも表示されます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:213
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:246
 msgid "This app needs these permissions. You can sign it out from Settings at any time."
 msgstr "このアプリには次の権限が必要です。設定からいつでもサインアウトできます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:75
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:237
+msgid "This app runs on your computer. Connect it if you just started it."
+msgstr "このアプリはこのコンピューターで動いています。いま起動したものであれば接続してください。"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:85
 msgid "This authorization request has already been completed."
 msgstr "この認可リクエストはすでに処理されています。"
 
@@ -2267,7 +2281,7 @@ msgstr "この認可リクエストはすでに処理されています。"
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
 #: src/routes/(app)/settings/+page.svelte:340
-#: src/routes/(app)/settings/+page.svelte:744
+#: src/routes/(app)/settings/+page.svelte:747
 msgid "This device"
 msgstr "この端末"
 
@@ -2559,7 +2573,7 @@ msgstr "ほかの端末にはこの名前で表示され、この端末で再生
 
 #: src/lib/i18n.ts:80
 #: src/lib/i18n.ts:112
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:71
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:81
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 

@@ -15,6 +15,16 @@
       id: string;
       name: string;
       platform: string;
+      /**
+       * The host of the URL a third-party MCP client named itself by. Streamist fetched its
+       * metadata from there; the name is only what the client says about itself.
+       */
+      host: string | null;
+    };
+    /** Where the code goes; `local` when only a program on this computer receives it. */
+    redirect: {
+      host: string;
+      local: boolean;
     };
     scope: string;
     /** Granted with any acceptance: what the app cannot work without. */
@@ -207,6 +217,29 @@
           Connect <strong>{details.client.name}</strong>?
         </Trans>
       </h1>
+      {#if details.client.host}
+        <dl {...style("grid mt-4 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm")}>
+          <dt {...style("text-muted")}>
+            {$t`Published by`}
+          </dt>
+          <dd {...style("font-mono break-all")}>
+            {details.client.host}
+          </dd>
+          <dt {...style("text-muted")}>
+            {$t`Returns to`}
+          </dt>
+          <dd {...style("font-mono break-all")}>
+            {details.redirect.host}
+          </dd>
+        </dl>
+        <p {...style("mt-2 text-muted text-sm")}>
+          {#if details.redirect.local}
+            {$t`This app runs on your computer. Connect it if you just started it.`}
+          {:else}
+            {$t`Make sure this is the app you want to connect.`}
+          {/if}
+        </p>
+      {/if}
       <p {...style("mt-4 text-muted leading-relaxed")}>
         {details.optional.length > 0
           ? $t`Choose what else this app may do. You can sign it out from Settings at any time.`

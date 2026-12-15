@@ -342,6 +342,11 @@ export const GrantSummarySchema = z.object({
     id: z.string().min(1),
     name: NonEmptyTextSchema,
     platform: z.enum(["CLI", "MCP", "Windows", "Android"]),
+    /**
+     * The host of the URL an MCP client named itself by, through its Client ID Metadata
+     * Document; null for Streamist's own clients.
+     */
+    host: z.string().min(1).nullable(),
   }),
   /** The account holder's name for it; null shows the client's name. */
   name: GrantNameSchema.nullable(),

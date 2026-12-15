@@ -115,6 +115,7 @@ it("lists an account's live grants with the name chosen when it was accepted", (
         last_used_at: 40,
         expires_at: 1_000,
         scope: "library:read playback offline_access",
+        client_name: null,
       },
       {
         family_id: "named",
@@ -124,6 +125,7 @@ it("lists an account's live grants with the name chosen when it was accepted", (
         last_used_at: 30,
         expires_at: 1_000,
         scope: "library:read playback offline_access",
+        client_name: null,
       },
     ]);
 

@@ -38,10 +38,15 @@ serves SSR and local development, not the public API.
 
 Browsers use an HttpOnly passkey session cookie. The native apps, the CLI, and MCP clients are
 fixed first-party public OAuth clients using Authorization Code with PKCE S256 in the system
-browser, returning through a loopback listener or, on Android, a verified App Link. There is no
-dynamic client registration. Codes and tokens are stored as hashes, refresh tokens rotate on
-every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS credential
-store owns them, and access tokens stay in native memory.
+browser, returning through a loopback listener or, on Android, a verified App Link. Other MCP
+clients name themselves by the HTTPS URL of a Client ID Metadata Document: the server fetches it
+(no redirects, at most 5 KB, never from an IP address or local name), keeps the validated name and
+redirect URIs in D1 for as long as its `Cache-Control` says within five minutes and a day, and
+then gives the client what its own MCP client may get. The consent page shows the URL's host
+beside the claimed name, and says so when the client runs on the computer (loopback redirects only).
+There is no dynamic client registration. Codes and tokens are stored as hashes, refresh tokens
+rotate on every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS
+credential store owns them, and access tokens stay in native memory.
 
 Every authenticated route declares what it needs: a scope (`account:write`, `library:read`,
 `library:write`, `playback`, `signins:read`, `signins:write`, or `uploads`), any principal (who

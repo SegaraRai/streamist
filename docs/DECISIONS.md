@@ -102,8 +102,8 @@ changes, not because an alternative became popular.
 ## Native apps and authentication
 
 - **A small fixed-profile OAuth server instead of Better Auth.** Streamist has a few fixed
-  first-party public clients, each limited to a fixed set of scopes. Revisit if third-party clients, OIDC
-  federation, or delegated scope administration become requirements.
+  first-party public clients, each limited to a fixed set of scopes. Revisit if third-party
+  clients, OIDC federation, or delegated scope administration become requirements.
 - **Passkeys are no OAuth scope.** Only a browser session adds, renames or removes one; a token
   with `signins:read` sees their names. A passkey is how the account signs in, so a leaked app,
   CLI or agent token that could add one would keep the account after it is revoked. Sessions and
@@ -111,6 +111,13 @@ changes, not because an alternative became popular.
   and an account holder with several agents wants them to tidy up after themselves.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
+- **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A
+  metadata client stores nothing until someone signs in with it, while open registration would let
+  anyone fill the accounts database with clients. MCP clients try a metadata document before
+  registration. A metadata client gets the scopes of Streamist's own MCP client, since the
+  document's name is only a claim; its host is what the consent page vouches for. Documents are kept
+  in D1 rather than the Cache API because the cache is per data center and token renewals would then
+  refetch them. Revisit if a client Streamist must support can only register dynamically.
 - **Dexie for all UI state, including native.** The cache is reconstructable and shared with the
   Web. Revisit if Android Auto or another native browsable library is required.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not

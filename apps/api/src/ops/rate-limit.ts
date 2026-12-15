@@ -150,7 +150,11 @@ export function limitByAddress(binding: RateLimitBinding, group: string) {
   });
 }
 
-const AGENT_CLIENTS = new Set(["streamist-mcp-http", "streamist-cli"]);
+// Clients that name themselves by a metadata document URL are MCP clients too.
+const isAgentClient = (clientId: string) =>
+  clientId === "streamist-mcp-http" ||
+  clientId === "streamist-cli" ||
+  clientId.startsWith("https://");
 
 /** Who a signed-in request is counted as: each browser session and each app or token apart. */
 export function credentialKey(principal: Principal): string {
@@ -172,7 +176,7 @@ export async function limitPrincipal(
   const media = context.req.path.startsWith("/media/");
   const binding: RateLimitBinding = media
     ? "RATE_LIMIT_MEDIA"
-    : principal.clientId && AGENT_CLIENTS.has(principal.clientId)
+    : principal.clientId && isAgentClient(principal.clientId)
       ? "RATE_LIMIT_AGENT"
       : "RATE_LIMIT_API";
   if (!(await withinRateLimit(context.env, binding, credentialKey(principal)))) {

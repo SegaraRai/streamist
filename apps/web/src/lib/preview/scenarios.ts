@@ -131,6 +131,15 @@ export const previewScenarios: readonly PreviewScenario[] = [
     devices: [],
   },
   {
+    id: "consent-metadata",
+    title: "Consent: MCP client by metadata document",
+    description:
+      "A third-party agent named by its URL; its host shows, with a note that it runs on this computer.",
+    href: "/oauth/consent?request=fixture-metadata",
+    online: true,
+    devices: [],
+  },
+  {
     id: "consent-app",
     title: "Consent: Windows app",
     description: "An app gets every scope; nothing to choose.",
@@ -148,6 +157,11 @@ export interface FixtureAuthorizationRequest {
     id: string;
     name: string;
     platform: string;
+    host: string | null;
+  };
+  redirect: {
+    host: string;
+    local: boolean;
   };
   scope: string;
   required: string[];

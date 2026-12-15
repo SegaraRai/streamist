@@ -4,6 +4,14 @@ import { Hono } from "hono";
 import type { Env } from "../env.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
+import {
+  isMetadataClientId,
+  loopbackOnly,
+  metadataClientHost,
+  redirectAllowed,
+  resolveClientMetadata,
+  type ClientMetadata,
+} from "./client-metadata.ts";
 import { recordGrant } from "./grants.ts";
 import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope } from "./scopes.ts";
@@ -83,11 +91,104 @@ const clients: readonly NativeClient[] = [
   },
 ];
 
+/**
+ * An MCP client that names itself by the URL of its Client ID Metadata Document. It may do what
+ * Streamist's own MCP client may; its name is only a claim, so screens show its host beside it.
+ */
+export interface MetadataClient {
+  id: string;
+  name: string;
+  platform: "MCP";
+  scopes: readonly Scope[];
+  defaultScopes: readonly Scope[];
+  requiredScopes: readonly Scope[];
+  metadata: ClientMetadata;
+}
+
+export type OAuthClient = NativeClient | MetadataClient;
+
 export function clientById(value: string | null): NativeClient | undefined {
   return clients.find(({ id }) => id === value);
 }
 
-export function validRedirectUri(client: NativeClient, value: string, appOrigin: string): boolean {
+export function metadataClient(metadata: ClientMetadata): MetadataClient {
+  const mcp = clientById("streamist-mcp-http")!;
+  return {
+    id: metadata.clientId,
+    name: metadata.clientName ?? metadataClientHost(metadata.clientId),
+    platform: "MCP",
+    scopes: mcp.scopes,
+    defaultScopes: mcp.defaultScopes,
+    requiredScopes: mcp.requiredScopes,
+    metadata,
+  };
+}
+
+/** Whether a client reaches Streamist through `/mcp` and so names it as the OAuth resource. */
+function remoteClient(client: OAuthClient): boolean {
+  return client.id === "streamist-mcp-http" || "metadata" in client;
+}
+
+type ClientResolution =
+  | { ok: true; client: OAuthClient }
+  | { ok: false; error: string; transient: boolean };
+
+/** Finds one of Streamist's own clients, or fetches the document a metadata client ID names. */
+export async function resolveClient(
+  env: Env,
+  clientId: string | null | undefined,
+  fetcher?: typeof fetch,
+): Promise<ClientResolution> {
+  const native = clientById(clientId ?? null);
+  if (native) {
+    return { ok: true, client: native };
+  }
+  if (!clientId || !isMetadataClientId(clientId, env.APP_ORIGIN)) {
+    return { ok: false, error: "Unknown client", transient: false };
+  }
+  const resolved = await resolveClientMetadata(env, clientId, fetcher);
+  return resolved.ok ? { ok: true, client: metadataClient(resolved.metadata) } : resolved;
+}
+
+/**
+ * How a grant shows its client: Streamist's own clients by their names, a metadata client by
+ * the name its document claimed when last fetched, or by its host.
+ */
+export function grantClient(
+  clientId: string,
+  claimedName: string | null,
+  appOrigin: string,
+): {
+  id: string;
+  name: string;
+  platform: OAuthClient["platform"];
+  host: string | null;
+} | null {
+  const native = clientById(clientId);
+  if (native) {
+    return {
+      id: native.id,
+      name: native.name,
+      platform: native.platform,
+      host: null,
+    };
+  }
+  if (!isMetadataClientId(clientId, appOrigin)) {
+    return null;
+  }
+  const host = metadataClientHost(clientId);
+  return {
+    id: clientId,
+    name: claimedName ?? host,
+    platform: "MCP",
+    host,
+  };
+}
+
+export function validRedirectUri(client: OAuthClient, value: string, appOrigin: string): boolean {
+  if ("metadata" in client) {
+    return redirectAllowed(client.metadata, value);
+  }
   let redirect: URL;
   try {
     redirect = new URL(value);
@@ -117,7 +218,7 @@ export function validRedirectUri(client: NativeClient, value: string, appOrigin:
  * The scope an authorization request asks for, with the client's required scopes added, or null
  * when it asks for a scope the client may not hold.
  */
-export function requestedScope(client: NativeClient, value: string | undefined): string | null {
+export function requestedScope(client: OAuthClient, value: string | undefined): string | null {
   return normalizedScope(
     [value ?? client.defaultScopes.join(" "), ...client.requiredScopes].join(" "),
     client.scopes,
@@ -128,7 +229,7 @@ export function requestedScope(client: NativeClient, value: string | undefined):
  * What the consent screen shows: the required scopes first, then the ones the account holder
  * may grant and which of those start checked. Scopes the request lacks are not shown.
  */
-export function consentChoices(client: NativeClient, requested: string) {
+export function consentChoices(client: OAuthClient, requested: string) {
   const requestedSet = new Set(requested.split(" "));
   const scopes = SCOPES.filter((scope) => requestedSet.has(scope));
   const optional = scopes.filter((scope) => !client.requiredScopes.includes(scope));
@@ -144,7 +245,7 @@ export function consentChoices(client: NativeClient, requested: string) {
  * among the rest, or the suggested ones when nothing was chosen. Null when that is nothing.
  */
 export function consentScope(
-  client: NativeClient,
+  client: OAuthClient,
   requested: string,
   chosen: readonly string[] | undefined,
 ): string | null {
@@ -338,9 +439,16 @@ const limitOAuth = limitByAddress("RATE_LIMIT_PUBLIC", "oauth");
 
 oauth.get("/authorize", limitOAuth, async (context) => {
   const query = context.req.query();
-  const client = clientById(query.client_id ?? null);
+  // A client that cannot be trusted is never sent the person back: the error is shown here.
+  const resolved = await resolveClient(context.env, query.client_id);
+  if (!resolved.ok) {
+    return query.client_id && isMetadataClientId(query.client_id, context.env.APP_ORIGIN)
+      ? oauthError("invalid_client", resolved.error)
+      : oauthError("invalid_request", "Unknown client or redirect URI");
+  }
+  const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
-  if (!client || !validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
+  if (!validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
     return oauthError("invalid_request", "Unknown client or redirect URI");
   }
   if (
@@ -360,7 +468,7 @@ oauth.get("/authorize", limitOAuth, async (context) => {
       302,
     );
   }
-  const remote = client.id === "streamist-mcp-http";
+  const remote = remoteClient(client);
   if (
     (remote || query.resource !== undefined) &&
     (!remote ||
@@ -431,10 +539,12 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
   if (!request) {
     return jsonError("Authorization request expired", 404);
   }
-  const client = clientById(request.client_id);
-  if (!client) {
-    return jsonError("OAuth client is unavailable", 400);
+  const resolved = await resolveClient(context.env, request.client_id);
+  if (!resolved.ok) {
+    return jsonError("OAuth client is unavailable", resolved.transient ? 503 : 400);
   }
+  const { client } = resolved;
+  const metadata = "metadata" in client ? client.metadata : null;
   return context.json({
     ok: true,
     data: {
@@ -442,6 +552,13 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
         id: client.id,
         name: client.name,
         platform: client.platform,
+        // Set for a client that named itself by a URL: the only part of it Streamist verified.
+        host: metadata ? metadataClientHost(client.id) : null,
+      },
+      redirect: {
+        host: new URL(request.redirect_uri).host,
+        // A loopback redirect proves nothing about which program receives the code.
+        local: metadata ? loopbackOnly(metadata) : false,
       },
       scope: request.scope,
       ...consentChoices(client, request.scope),
@@ -484,11 +601,15 @@ oauth.post("/request/:token/decision", limitOAuth, async (context) => {
       },
     });
   }
-  const client = clientById(request.client_id);
+  const resolved = await resolveClient(context.env, request.client_id);
+  if (!resolved.ok) {
+    return jsonError("OAuth client is unavailable", resolved.transient ? 503 : 400);
+  }
+  const { client } = resolved;
   const chosen = Array.isArray(body.scopes)
     ? body.scopes.filter((scope): scope is string => typeof scope === "string")
     : undefined;
-  const scope = client ? consentScope(client, request.scope, chosen) : null;
+  const scope = consentScope(client, request.scope, chosen);
   if (!scope) {
     return jsonError("Choose at least one permission", 400);
   }
@@ -549,13 +670,16 @@ oauth.post("/token", limitOAuth, async (context) => {
     return oauthError("invalid_request", "Use application/x-www-form-urlencoded");
   }
   const grantType = body.get("grant_type");
-  const client = clientById(body.get("client_id"));
-  if (!client) {
-    return oauthError("invalid_client", "Unknown public client", 401);
+  const resolved = await resolveClient(context.env, body.get("client_id"));
+  if (!resolved.ok) {
+    return resolved.transient
+      ? oauthError("temporarily_unavailable", resolved.error, 503)
+      : oauthError("invalid_client", "Unknown public client", 401);
   }
+  const { client } = resolved;
   if (
     body.has("resource") &&
-    (client.id !== "streamist-mcp-http" ||
+    (!remoteClient(client) ||
       body.getAll("resource").length !== 1 ||
       body.get("resource") !== new URL("/mcp", context.env.APP_ORIGIN).href)
   ) {
@@ -659,9 +783,14 @@ oauth.post("/revoke", async (context) => {
   } catch {
     return oauthError("invalid_request", "Use application/x-www-form-urlencoded");
   }
-  const client = clientById(body.get("client_id"));
+  // Revoking needs only the client ID the token was issued to, so no document is fetched.
+  const clientId = body.get("client_id");
   const token = body.get("token");
-  if (!client || !token) {
+  if (
+    !clientId ||
+    !(clientById(clientId) || isMetadataClientId(clientId, context.env.APP_ORIGIN)) ||
+    !token
+  ) {
     return oauthError("invalid_request", "Client and token are required");
   }
   const tokenHash = await sha256(token);
@@ -670,7 +799,7 @@ oauth.post("/revoke", async (context) => {
   )
     .bind(tokenHash)
     .first<{ family_id: string; client_id: string }>();
-  if (refresh?.client_id === client.id) {
+  if (refresh?.client_id === clientId) {
     await revokeFamily(context.env, refresh.family_id);
   }
   return context.body(null, 200, { "cache-control": "no-store" });
@@ -686,6 +815,7 @@ export function oauthAuthorizationServerMetadata(appOrigin: string): Record<stri
     grant_types_supported: ["authorization_code", "refresh_token"],
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
+    client_id_metadata_document_supported: true,
     scopes_supported: [...SCOPES, "offline_access"],
   };
 }

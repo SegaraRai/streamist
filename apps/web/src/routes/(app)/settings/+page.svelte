@@ -646,6 +646,9 @@
       {#if grants}
         {#each grants as grant (grant.id)}
           {@const lastUsed = new Date(grant.lastUsedAt).toLocaleString(app.user?.locale)}
+          {@const clientLabel = grant.client.host
+            ? `${grant.client.name} (${grant.client.host})`
+            : grant.client.name}
           <div {...style("settings-row")}>
             <span {...style("settings-icon")}>
               <span
@@ -665,9 +668,9 @@
               </strong>
               <p {...style("settings-row-description")}>
                 {#if grant.current}
-                  {$t`${grant.client.name} · this app`}
+                  {$t`${clientLabel} · this app`}
                 {:else}
-                  {$t`${grant.client.name} · last active ${lastUsed}`}
+                  {$t`${clientLabel} · last active ${lastUsed}`}
                 {/if}
               </p>
               <p {...style("settings-row-description")}>
