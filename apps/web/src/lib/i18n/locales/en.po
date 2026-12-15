@@ -215,7 +215,7 @@ msgstr "Albums"
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:37
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:38
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 
@@ -231,7 +231,7 @@ msgstr "Already have an account?"
 msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
 msgstr "An agent using this page asks to do this. Nothing changes unless you allow it."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:204
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:224
 msgid "App authorization"
 msgstr "App authorization"
 
@@ -280,25 +280,25 @@ msgstr "Artwork upload failed"
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:102
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:136
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:167
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:103
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:137
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:168
 msgid "Authorization could not be completed."
 msgstr "Authorization could not be completed."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:98
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:99
 msgid "Authorization request expired."
 msgstr "Authorization request expired."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:108
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:109
 msgid "Authorization request is missing."
 msgstr "Authorization request is missing."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:284
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:297
 msgid "Authorization unavailable"
 msgstr "Authorization unavailable"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:173
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
 msgid "Authorize"
 msgstr "Authorize"
 
@@ -345,7 +345,7 @@ msgstr "Cached on device"
 #: src/lib/upload/CueEncodingDialog.svelte:138
 #: src/routes/(app)/playlists/[id]/+page.svelte:132
 #: src/routes/(app)/playlists/+page.svelte:63
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:269
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:282
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -353,11 +353,11 @@ msgstr "Cancel"
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:41
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:42
 msgid "Change metadata, playlists, and profiles, and delete music."
 msgstr "Change metadata, playlists, and profiles, and delete music."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:33
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:34
 msgid "Change your profile, sign out devices, and manage passkeys."
 msgstr "Change your profile, sign out devices, and manage passkeys."
 
@@ -415,9 +415,9 @@ msgstr "Choose the default stream for playback on this device."
 msgid "Choose the text encoding of {filename}"
 msgstr "Choose the text encoding of {filename}"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:214
-msgid "Choose what this app may do. You can sign it out from Settings at any time."
-msgstr "Choose what this app may do. You can sign it out from Settings at any time."
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:234
+msgid "Choose what else this app may do. You can sign it out from Settings at any time."
+msgstr "Choose what else this app may do. You can sign it out from Settings at any time."
 
 #: src/routes/(app)/profiles/+page.svelte:26
 msgid "Choose which albums, playlists, and tracks each profile can see."
@@ -485,12 +485,12 @@ msgid "Conductor"
 msgstr "Conductor"
 
 #: src/platform/native/LoginPage.svelte:113
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:279
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:292
 msgid "Connect"
 msgstr "Connect"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:208
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:228
 msgid "Connect <0>{0}</0>?"
 msgstr "Connect <0>{0}</0>?"
 
@@ -507,7 +507,7 @@ msgid "Connecting to your other devices…"
 msgstr "Connecting to your other devices…"
 
 #: src/routes/(app)/settings/+page.svelte:107
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:279
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:292
 msgid "Connecting…"
 msgstr "Connecting…"
 
@@ -524,7 +524,7 @@ msgstr "Continue in browser"
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:48
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:49
 msgid "Control playback"
 msgstr "Control playback"
 
@@ -802,7 +802,7 @@ msgstr "Edit metadata"
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:40
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:41
 msgid "Edit your library"
 msgstr "Edit your library"
 
@@ -958,7 +958,7 @@ msgstr "Import jobs"
 msgid "Import music"
 msgstr "Import music"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:45
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:46
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
@@ -1036,7 +1036,7 @@ msgstr "Listening activity"
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:300
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:313
 msgid "Loading authorization request…"
 msgstr "Loading authorization request…"
 
@@ -1091,7 +1091,7 @@ msgstr "Manage images"
 msgid "Manage profiles"
 msgstr "Manage profiles"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:32
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:33
 msgid "Manage your account"
 msgstr "Manage your account"
 
@@ -1625,7 +1625,7 @@ msgstr "Queue and playback history"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:36
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:37
 msgid "Read your library"
 msgstr "Read your library"
 
@@ -1739,6 +1739,10 @@ msgstr "Repeat one track"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:181
+msgid "Required"
+msgstr "Required"
+
 #: src/lib/shell/AppShell.svelte:454
 msgid "Resize navigation"
 msgstr "Resize navigation"
@@ -1793,7 +1797,7 @@ msgstr "Return to artists"
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:296
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:309
 msgid "Return to Streamist"
 msgstr "Return to Streamist"
 
@@ -1850,11 +1854,11 @@ msgstr "Search"
 msgid "Search across locally cached music, even when you are offline."
 msgstr "Search across locally cached music, even when you are offline."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:49
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:50
 msgid "See which devices are playing and control what they play."
 msgstr "See which devices are playing and control what they play."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:28
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:29
 msgid "See your account"
 msgstr "See your account"
 
@@ -2163,11 +2167,11 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:215
-msgid "This app can read, play, and edit your library and upload files."
-msgstr "This app can read, play, and edit your library and upload files."
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:235
+msgid "This app needs these permissions. You can sign it out from Settings at any time."
+msgstr "This app needs these permissions. You can sign it out from Settings at any time."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:100
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:101
 msgid "This authorization request has already been completed."
 msgstr "This authorization request has already been completed."
 
@@ -2338,7 +2342,7 @@ msgstr "Upload failed"
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:44
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:45
 msgid "Upload files"
 msgstr "Upload files"
 
@@ -2437,7 +2441,7 @@ msgstr "You do not have permission to do that."
 msgid "Your account"
 msgstr "Your account"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:29
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:30
 msgid "Your display name, signed-in devices, and passkeys."
 msgstr "Your display name, signed-in devices, and passkeys."
 
@@ -2474,7 +2478,7 @@ msgstr "Your other devices list this one by this name, and can play on it or con
 
 #: src/lib/i18n.ts:80
 #: src/lib/i18n.ts:112
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:96
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:97
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 

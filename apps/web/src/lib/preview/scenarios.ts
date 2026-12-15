@@ -144,9 +144,13 @@ export const defaultPreviewScenarioId = "alone";
 
 /** An authorization request as `GET /oauth/request/:token` answers. */
 export interface FixtureAuthorizationRequest {
-  client: { id: string; name: string; platform: string };
+  client: {
+    id: string;
+    name: string;
+    platform: string;
+  };
   scope: string;
-  choosable: boolean;
-  scopes: string[];
+  required: string[];
+  optional: string[];
   suggested: string[];
 }

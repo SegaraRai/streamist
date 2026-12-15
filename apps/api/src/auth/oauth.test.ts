@@ -116,11 +116,14 @@ describe("native OAuth client policy", () => {
       "account:read library:read library:write playback uploads offline_access",
     );
     expect(requestedScope(client("streamist-cli"), "library:read account:write")).toBeNull();
+    // The apps require every scope, whatever a request names.
     expect(requestedScope(windows, "offline_access library:read")).toBe(
-      "library:read offline_access",
+      "account:read account:write library:read library:write playback uploads offline_access",
     );
     expect(requestedScope(windows, "library offline_access")).toBeNull();
-    expect(requestedScope(windows, "offline_access")).toBeNull();
+    expect(requestedScope(client("streamist-mcp-http"), "offline_access")).toBe(
+      "library:read offline_access",
+    );
   });
 });
 
@@ -183,6 +186,13 @@ describe("MCP permissions", () => {
     expect(requestedScope(mcp, "account:write library:read")).toBeNull();
   });
 
+  it("adds the scopes a client cannot work without to every request", () => {
+    expect(requestedScope(mcp, "playback")).toBe("library:read playback offline_access");
+    expect(requestedScope(client("streamist-cli"), "uploads")).toBe(
+      "account:read library:read uploads offline_access",
+    );
+  });
+
   it("grants agents what the account holder chose, never more than requested", () => {
     const full = "account:read library:read library:write playback uploads offline_access";
     expect(consentScope(mcp, full, undefined)).toBe(
@@ -191,17 +201,26 @@ describe("MCP permissions", () => {
     expect(consentScope(mcp, full, ["library:write", "uploads"])).toBe(
       "library:read library:write uploads offline_access",
     );
-    expect(consentScope(mcp, "library:read offline_access", ["library:write"])).toBeNull();
-    expect(consentScope(mcp, full, [])).toBeNull();
+    expect(consentScope(mcp, "library:read offline_access", ["library:write"])).toBe(
+      "library:read offline_access",
+    );
+    expect(consentScope(mcp, full, [])).toBe("library:read offline_access");
+    expect(consentScope(mcp, "playback offline_access", [])).toBeNull();
   });
 
-  it("starts agents from their default scopes and gives apps the whole request", () => {
+  it("shows required scopes first and starts the rest from the default scopes", () => {
     const full = "account:read library:read library:write playback uploads offline_access";
     expect(consentChoices(mcp, full)).toEqual({
-      scopes: ["account:read", "library:read", "library:write", "playback", "uploads"],
-      suggested: ["account:read", "library:read", "playback"],
+      required: ["library:read"],
+      optional: ["account:read", "library:write", "playback", "uploads"],
+      suggested: ["account:read", "playback"],
     });
+  });
+
+  it("gives apps the whole request, which they all require", () => {
     const windows = client("streamist-windows");
+    const full = requestedScope(windows, undefined)!;
+    expect(consentChoices(windows, full)).toMatchObject({ optional: [], suggested: [] });
     expect(consentScope(windows, full, [])).toBe(full);
   });
 });

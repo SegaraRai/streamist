@@ -68,9 +68,9 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           platform: "MCP",
         },
         scope: [...allScopes, "offline_access"].join(" "),
-        choosable: true,
-        scopes: allScopes,
-        suggested: ["account:read", "library:read", "playback"],
+        required: ["library:read"],
+        optional: allScopes.filter((scope) => scope !== "library:read"),
+        suggested: ["account:read", "playback"],
       };
     case "fixture-cli":
       return {
@@ -80,9 +80,11 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           platform: "CLI",
         },
         scope: [...allScopes, "offline_access"].join(" "),
-        choosable: true,
-        scopes: allScopes,
-        suggested: allScopes,
+        required: ["account:read", "library:read"],
+        optional: allScopes.filter((scope) => scope !== "account:read" && scope !== "library:read"),
+        suggested: allScopes.filter(
+          (scope) => scope !== "account:read" && scope !== "library:read",
+        ),
       };
     case "fixture-windows":
       return {
@@ -92,8 +94,8 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           platform: "Windows",
         },
         scope: ["account:read", "account:write", ...allScopes.slice(1), "offline_access"].join(" "),
-        choosable: false,
-        scopes: ["account:read", "account:write", ...allScopes.slice(1)],
+        required: ["account:read", "account:write", ...allScopes.slice(1)],
+        optional: [],
         suggested: [],
       };
     default:

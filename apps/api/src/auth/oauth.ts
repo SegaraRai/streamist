@@ -26,10 +26,11 @@ export interface NativeClient {
   /** What an authorization request without a scope parameter asks for. */
   defaultScopes: readonly Scope[];
   /**
-   * Whether the account holder picks the scopes to grant. The apps need every scope to work;
-   * an agent gets what the account holder allows, starting from its default scopes.
+   * What the client cannot work without. Every request carries these and every grant includes
+   * them; the account holder chooses among the other requested scopes, starting from the
+   * default ones.
    */
-  choosable: boolean;
+  requiredScopes: readonly Scope[];
 }
 
 // Agents and the CLI never manage credentials; the apps run the full account settings.
@@ -48,7 +49,8 @@ const clients: readonly NativeClient[] = [
     platform: "MCP",
     scopes: agentScopes,
     defaultScopes: ["account:read", "library:read", "playback"],
-    choosable: true,
+    // Nearly every tool reads the library; the rest are what the account holder allows.
+    requiredScopes: ["library:read"],
   },
   {
     id: "streamist-cli",
@@ -56,7 +58,8 @@ const clients: readonly NativeClient[] = [
     platform: "CLI",
     scopes: agentScopes,
     defaultScopes: agentScopes,
-    choosable: true,
+    // Commands name the account they change and read the library they work on.
+    requiredScopes: ["account:read", "library:read"],
   },
   {
     id: "streamist-windows",
@@ -64,7 +67,7 @@ const clients: readonly NativeClient[] = [
     platform: "Windows",
     scopes: SCOPES,
     defaultScopes: SCOPES,
-    choosable: false,
+    requiredScopes: SCOPES,
   },
   {
     id: "streamist-android",
@@ -72,7 +75,7 @@ const clients: readonly NativeClient[] = [
     platform: "Android",
     scopes: SCOPES,
     defaultScopes: SCOPES,
-    choosable: false,
+    requiredScopes: SCOPES,
   },
   {
     id: "streamist-android-debug",
@@ -80,7 +83,7 @@ const clients: readonly NativeClient[] = [
     platform: "Android",
     scopes: SCOPES,
     defaultScopes: SCOPES,
-    choosable: false,
+    requiredScopes: SCOPES,
   },
 ];
 
@@ -114,39 +117,57 @@ export function validRedirectUri(client: NativeClient, value: string, appOrigin:
   );
 }
 
-/** The scope an authorization request asks for, or null when the client may not hold it. */
+/**
+ * The scope an authorization request asks for, with the client's required scopes added, or null
+ * when it asks for a scope the client may not hold.
+ */
 export function requestedScope(client: NativeClient, value: string | undefined): string | null {
-  return normalizedScope(value ?? client.defaultScopes.join(" "), client.scopes);
+  return normalizedScope(
+    [value ?? client.defaultScopes.join(" "), ...client.requiredScopes].join(" "),
+    client.scopes,
+  );
 }
 
-/** The scopes the consent screen offers, and which of them start checked. */
+/**
+ * What the consent screen shows: the required scopes first, then the ones the account holder
+ * may grant and which of those start checked. Scopes the request lacks are not shown.
+ */
 export function consentChoices(client: NativeClient, requested: string) {
   const scopes = requested.split(" ").filter((scope): scope is Scope => scope !== "offline_access");
+  const optional = scopes.filter((scope) => !client.requiredScopes.includes(scope));
   return {
-    scopes,
-    suggested: scopes.filter((scope) => client.defaultScopes.includes(scope)),
+    required: scopes.filter((scope) => client.requiredScopes.includes(scope)),
+    optional,
+    suggested: optional.filter((scope) => client.defaultScopes.includes(scope)),
   };
 }
 
 /**
- * The scope an accepted request grants: what the account holder chose for an agent, or the
- * whole request for an app. Null when an agent was granted nothing.
+ * The scope an accepted request grants: the required scopes and what the account holder chose
+ * among the rest, or the suggested ones when nothing was chosen. Null when that is nothing.
  */
 export function consentScope(
   client: NativeClient,
   requested: string,
   chosen: readonly string[] | undefined,
 ): string | null {
-  if (!client.choosable) {
-    return requested;
-  }
-  return chosenScope(requested, chosen ?? consentChoices(client, requested).suggested);
+  const { required, suggested } = consentChoices(client, requested);
+  return chosenScope(requested, [...required, ...(chosen ?? suggested)]);
 }
 
 function oauthError(error: string, description: string, status = 400): Response {
   return Response.json(
-    { error, error_description: description },
-    { status, headers: { "cache-control": "no-store", pragma: "no-cache" } },
+    {
+      error,
+      error_description: description,
+    },
+    {
+      status,
+      headers: {
+        "cache-control": "no-store",
+        pragma: "no-cache",
+      },
+    },
   );
 }
 
@@ -424,7 +445,6 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
         platform: client.platform,
       },
       scope: request.scope,
-      choosable: client.choosable,
       ...consentChoices(client, request.scope),
     },
   });

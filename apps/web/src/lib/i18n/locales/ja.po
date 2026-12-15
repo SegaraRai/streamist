@@ -215,7 +215,7 @@ msgstr "アルバム"
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "表示できるトラックがないアルバムとアーティストは自動的に非表示になります。空のプレイリストは、そのプレイリストのルールで表示が許可されていれば表示されます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:37
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:38
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "アルバム、トラック、プレイリスト、タグ、プロフィール、取り込み履歴。"
 
@@ -231,7 +231,7 @@ msgstr "すでにアカウントをお持ちですか？"
 msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
 msgstr "このページを使っているエージェントが、次の操作の許可を求めています。許可しない限り何も変わりません。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:204
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:224
 msgid "App authorization"
 msgstr "アプリの認可"
 
@@ -280,25 +280,25 @@ msgstr "アートワークのアップロードに失敗しました"
 msgid "Authentication failed"
 msgstr "認証に失敗しました"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:102
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:136
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:167
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:103
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:137
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:168
 msgid "Authorization could not be completed."
 msgstr "認可を完了できませんでした。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:98
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:99
 msgid "Authorization request expired."
 msgstr "認可リクエストの有効期限が切れました。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:108
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:109
 msgid "Authorization request is missing."
 msgstr "認可リクエストがありません。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:284
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:297
 msgid "Authorization unavailable"
 msgstr "認可できません"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:173
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:193
 msgid "Authorize"
 msgstr "認可"
 
@@ -345,7 +345,7 @@ msgstr "端末内キャッシュ"
 #: src/lib/upload/CueEncodingDialog.svelte:138
 #: src/routes/(app)/playlists/[id]/+page.svelte:132
 #: src/routes/(app)/playlists/+page.svelte:63
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:269
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:282
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -353,11 +353,11 @@ msgstr "キャンセル"
 msgid "Cancelled"
 msgstr "キャンセル"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:41
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:42
 msgid "Change metadata, playlists, and profiles, and delete music."
 msgstr "メタデータ、プレイリスト、プロフィールの変更と、音楽の削除。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:33
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:34
 msgid "Change your profile, sign out devices, and manage passkeys."
 msgstr "プロフィールの変更、端末のサインアウト、パスキーの管理。"
 
@@ -415,9 +415,9 @@ msgstr "この端末で再生に使用する音質を選びます。"
 msgid "Choose the text encoding of {filename}"
 msgstr "{filename} の文字コードを選択"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:214
-msgid "Choose what this app may do. You can sign it out from Settings at any time."
-msgstr "このアプリに許可する操作を選んでください。設定からいつでもサインアウトできます。"
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:234
+msgid "Choose what else this app may do. You can sign it out from Settings at any time."
+msgstr "このアプリにほかに許可する操作を選んでください。設定からいつでもサインアウトできます。"
 
 #: src/routes/(app)/profiles/+page.svelte:26
 msgid "Choose which albums, playlists, and tracks each profile can see."
@@ -485,12 +485,12 @@ msgid "Conductor"
 msgstr "指揮"
 
 #: src/platform/native/LoginPage.svelte:113
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:279
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:292
 msgid "Connect"
 msgstr "接続"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:208
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:228
 msgid "Connect <0>{0}</0>?"
 msgstr "<0>{0}</0> と連携しますか？"
 
@@ -507,7 +507,7 @@ msgid "Connecting to your other devices…"
 msgstr "ほかの端末に接続中…"
 
 #: src/routes/(app)/settings/+page.svelte:107
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:279
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:292
 msgid "Connecting…"
 msgstr "接続しています…"
 
@@ -524,7 +524,7 @@ msgstr "ブラウザで続行"
 msgid "Continue with passkey"
 msgstr "パスキーで続行"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:48
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:49
 msgid "Control playback"
 msgstr "再生の操作"
 
@@ -802,7 +802,7 @@ msgstr "メタデータを編集"
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:40
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:41
 msgid "Edit your library"
 msgstr "ライブラリの編集"
 
@@ -958,7 +958,7 @@ msgstr "インポートジョブ"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:45
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:46
 msgid "Import music and images into your library."
 msgstr "音楽と画像をライブラリに取り込みます。"
 
@@ -1036,7 +1036,7 @@ msgstr "再生アクティビティ"
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:300
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:313
 msgid "Loading authorization request…"
 msgstr "認可リクエストを読み込んでいます…"
 
@@ -1091,7 +1091,7 @@ msgstr "画像を管理"
 msgid "Manage profiles"
 msgstr "プロファイルを管理"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:32
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:33
 msgid "Manage your account"
 msgstr "アカウントの管理"
 
@@ -1625,7 +1625,7 @@ msgstr "キューと再生履歴"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:36
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:37
 msgid "Read your library"
 msgstr "ライブラリの閲覧"
 
@@ -1739,6 +1739,10 @@ msgstr "1曲リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:181
+msgid "Required"
+msgstr "必須"
+
 #: src/lib/shell/AppShell.svelte:454
 msgid "Resize navigation"
 msgstr "ナビゲーションの幅を変更"
@@ -1793,7 +1797,7 @@ msgstr "アーティスト一覧に戻る"
 msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:296
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:309
 msgid "Return to Streamist"
 msgstr "Streamist に戻る"
 
@@ -1850,11 +1854,11 @@ msgstr "検索"
 msgid "Search across locally cached music, even when you are offline."
 msgstr "オフラインでも、端末にキャッシュされた音楽を検索できます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:49
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:50
 msgid "See which devices are playing and control what they play."
 msgstr "再生中の端末を確認し、再生内容を操作します。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:28
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:29
 msgid "See your account"
 msgstr "アカウントの閲覧"
 
@@ -2163,11 +2167,11 @@ msgstr "表示されるトラックがないため、このアルバムは非表
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "表示されるように設定されたトラックを含むため、このアルバムも表示されます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:215
-msgid "This app can read, play, and edit your library and upload files."
-msgstr "このアプリはライブラリの閲覧・再生・編集とファイルのアップロードができます。"
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:235
+msgid "This app needs these permissions. You can sign it out from Settings at any time."
+msgstr "このアプリには次の権限が必要です。設定からいつでもサインアウトできます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:100
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:101
 msgid "This authorization request has already been completed."
 msgstr "この認可リクエストはすでに処理されています。"
 
@@ -2338,7 +2342,7 @@ msgstr "アップロードに失敗しました"
 msgid "Upload failed ({0})"
 msgstr "アップロードに失敗しました（{0}）"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:44
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:45
 msgid "Upload files"
 msgstr "ファイルのアップロード"
 
@@ -2437,7 +2441,7 @@ msgstr "この操作を行う権限がありません。"
 msgid "Your account"
 msgstr "あなたのアカウント"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:29
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:30
 msgid "Your display name, signed-in devices, and passkeys."
 msgstr "表示名、ログイン中の端末、パスキー。"
 
@@ -2474,7 +2478,7 @@ msgstr "ほかの端末にはこの名前で表示され、この端末で再生
 
 #: src/lib/i18n.ts:80
 #: src/lib/i18n.ts:112
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:96
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:97
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 

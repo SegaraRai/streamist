@@ -16,9 +16,10 @@
       platform: string;
     };
     scope: string;
-    /** Whether the account holder picks the scopes; the apps always get the whole request. */
-    choosable: boolean;
-    scopes: string[];
+    /** Granted with any acceptance: what the app cannot work without. */
+    required: string[];
+    /** What the account holder chooses whether to grant, and which start checked. */
+    optional: string[];
     suggested: string[];
   }
 
@@ -69,7 +70,7 @@
         next.delete(`${area}:write`);
       }
     }
-    chosen = details?.scopes.filter((candidate) => next.has(candidate)) ?? [];
+    chosen = details?.optional.filter((candidate) => next.has(candidate)) ?? [];
   }
 
   function getPlatformType(platform: string): "CLI" | "MCP" | "Windows" | "Android" | "Other" {
@@ -152,7 +153,7 @@
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(details?.choosable ? { accept, scopes: chosen } : { accept }),
+        body: JSON.stringify({ accept, scopes: chosen }),
       });
       const body = (await response.json().catch(() => null)) as {
         data?: { redirectTo?: string };
@@ -171,6 +172,25 @@
 </script>
 
 <svelte:head><title>{$t`Authorize`} · Streamist</title></svelte:head>
+
+{#snippet permissionText(scope: string, required: boolean)}
+  {@const permission = permissions[scope]}
+  <span {...style("grid gap-0.5")}>
+    <span {...style("flex items-center gap-2 font-medium")}>
+      {permission ? $t(permission.label) : scope}
+      {#if required}
+        <span {...style("font-normal text-muted text-xs")}>
+          {$t`Required`}
+        </span>
+      {/if}
+    </span>
+    {#if permission}
+      <span {...style("text-muted text-sm")}>
+        {$t(permission.description)}
+      </span>
+    {/if}
+  </span>
+{/snippet}
 
 <main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
   <section
@@ -210,44 +230,37 @@
         </Trans>
       </h1>
       <p {...style("mt-4 text-muted leading-relaxed")}>
-        {details.choosable
-          ? $t`Choose what this app may do. You can sign it out from Settings at any time.`
-          : $t`This app can read, play, and edit your library and upload files.`}
+        {details.optional.length > 0
+          ? $t`Choose what else this app may do. You can sign it out from Settings at any time.`
+          : $t`This app needs these permissions. You can sign it out from Settings at any time.`}
       </p>
       <ul {...style("grid mt-6 gap-2")}>
-        {#each details.scopes as scope (scope)}
-          {@const permission = permissions[scope]}
+        {#each details.required as scope (scope)}
+          <li>
+            <div {...style("flex p-3 items-start gap-3 rounded-ui-sm border border-line")}>
+              <span {...style("icon-lucide--check mt-1 text-accent-text")}></span>
+              {@render permissionText(scope, true)}
+            </div>
+          </li>
+        {/each}
+        {#each details.optional as scope (scope)}
           <li>
             <label
               {...style(
-                "flex p-3 items-start gap-3 rounded-ui-sm border border-line",
-                details.choosable && "cursor-pointer hover:bg-current/5",
+                "flex p-3 items-start gap-3 rounded-ui-sm border border-line cursor-pointer hover:bg-current/5",
               )}
             >
-              {#if details.choosable}
-                <input
-                  {...style("mt-1")}
-                  type="checkbox"
-                  value={scope}
-                  disabled={pending}
-                  checked={chosen.includes(scope)}
-                  onchange={(event) => {
-                    choose(scope, event.currentTarget.checked);
-                  }}
-                />
-              {:else}
-                <span {...style("icon-lucide--check mt-1 text-accent-text")}></span>
-              {/if}
-              <span {...style("grid gap-0.5")}>
-                <span {...style("font-medium")}>
-                  {permission ? $t(permission.label) : scope}
-                </span>
-                {#if permission}
-                  <span {...style("text-muted text-sm")}>
-                    {$t(permission.description)}
-                  </span>
-                {/if}
-              </span>
+              <input
+                {...style("mt-1")}
+                type="checkbox"
+                value={scope}
+                disabled={pending}
+                checked={chosen.includes(scope)}
+                onchange={(event) => {
+                  choose(scope, event.currentTarget.checked);
+                }}
+              />
+              {@render permissionText(scope, false)}
             </label>
           </li>
         {/each}
@@ -271,7 +284,7 @@
         <button
           {...style("button-primary button-size-lg")}
           type="button"
-          disabled={pending || (details.choosable && chosen.length === 0)}
+          disabled={pending || (details.required.length === 0 && chosen.length === 0)}
           onclick={() => {
             void decide(true);
           }}
