@@ -163,7 +163,7 @@
   >
     <span
       {...style(
-        "absolute top-1 left-1/2 hidden h-0.5 w-8 bg-muted/50 rounded-full -translate-x-1/2 pointer-events-none [@media(hover:none)_and_(pointer:coarse)]:block",
+        "absolute top-1 left-1/2 hidden h-0.5 w-8 bg-muted/50 rounded-full -translate-x-1/2 pointer-events-none [@media(hover:none)_and_(pointer:coarse)]:max-shell:block",
       )}
       aria-hidden="true"
     ></span>

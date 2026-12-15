@@ -441,7 +441,7 @@
 
       <div
         {...style(
-          "sticky bottom-0 mx-auto w-full max-w-2xl px-4 py-3 bg-canvas/70 border-line border-t backdrop-blur-xl",
+          "sticky bottom-0 mx-auto w-full max-w-2xl px-4 py-3 bg-canvas/40 rounded-ui-md backdrop-blur-xl",
         )}
       >
         <div {...style("flex mb-2 justify-center")}>
