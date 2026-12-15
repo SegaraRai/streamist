@@ -16,10 +16,9 @@ const migrations = readdirSync(folder)
   .filter((name) => name.endsWith(".sql"))
   .toSorted();
 
-/** A directory migrated up to, but not including, `before`. */
-function directory(before = "9999") {
+function directory() {
   const db = new DatabaseSync(":memory:");
-  for (const name of migrations.filter((file) => file < before)) {
+  for (const name of migrations) {
     db.exec(readFileSync(new URL(name, folder), "utf8"));
   }
   db.exec(`
@@ -59,26 +58,6 @@ const refresh = (
       values.replaced ?? null,
       values.created,
     );
-
-it("keeps the grants signed in before grants were recorded, under the client's name", () => {
-  const db = directory("0015");
-  try {
-    refresh(db, "r1", "f1", 0, "a", { created: 10, revoked: 20, replaced: "r2" });
-    refresh(db, "r2", "f1", 1, "a", { created: 20 });
-    db.exec(readFileSync(new URL("0015_oauth_grants.sql", folder), "utf8"));
-    expect(db.prepare("SELECT * FROM oauth_grants").all()).toEqual([
-      {
-        family_id: "f1",
-        user_id: "a",
-        client_id: "streamist-mcp-http",
-        name: null,
-        created_at: 10,
-      },
-    ]);
-  } finally {
-    db.close();
-  }
-});
 
 it("lists an account's live grants with the name chosen when it was accepted", () => {
   const db = directory();

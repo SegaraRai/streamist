@@ -6,7 +6,7 @@ import {
   type OrderPosition,
 } from "./fractional-order.ts";
 
-export const ORDERED_RELATIONS_MIGRATION_SQL = `
+export const ORDERED_RELATIONS_SCHEMA = `
   CREATE TABLE ordered_relation_groups (
     owner_type TEXT NOT NULL,
     owner_id TEXT NOT NULL,
@@ -27,8 +27,6 @@ export const ORDERED_RELATIONS_MIGRATION_SQL = `
   );
   CREATE INDEX ordered_relations_order
     ON ordered_relations(owner_type, owner_id, field, position);
-  INSERT INTO schema_migrations(version, applied_at)
-  VALUES (3, unixepoch('subsec') * 1000);
 `;
 
 export interface OrderedItem {

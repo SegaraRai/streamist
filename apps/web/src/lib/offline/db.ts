@@ -65,39 +65,12 @@ export class UserDatabase extends Dexie {
 
   constructor(userId: string) {
     super(`streamist-${userId}`);
-    this.version(1).stores({
+    this.version(5).stores({
       entities: "&key,entityType,entityId,revision",
       state: "&key,userId,revision",
-      outbox: "&mutationId,createdAt,baseRevision",
-      receipts: "&mutationId,revision,outcome",
-      events: "&revision,&eventId,mutationId",
-      player: "&key",
-    });
-    this.version(2).stores({
-      entities: "&key,entityType,entityId,revision",
-      state: "&key,userId,revision",
-      outbox: "&mutationId,createdAt,baseRevision",
-      receipts: "&mutationId,revision,outcome",
-      events: "&revision,&eventId,mutationId",
-      player: "&key",
-      uploads: "&id,status,createdAt",
-    });
-    this.version(3).stores({
-      entities: "&key,entityType,entityId,revision",
-      state: "&key,userId,revision",
-      outbox: "&mutationId,createdAt,baseRevision",
-      receipts: "&mutationId,revision,outcome",
-      events: "&revision,&eventId,mutationId",
       player: "&key",
       uploads: "&id,status,createdAt",
       commands: "&commandId,createdAt,baseRevision",
-    });
-    this.version(4).stores({
-      outbox: null,
-      receipts: null,
-      events: null,
-    });
-    this.version(5).stores({
       offline: "&id",
     });
   }

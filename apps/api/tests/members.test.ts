@@ -18,34 +18,15 @@ const migrations = readdirSync(folder)
   .filter((name) => name.endsWith(".sql"))
   .toSorted();
 
-function directory(before = "9999") {
+function directory() {
   const db = new DatabaseSync(":memory:");
-  for (const name of migrations.filter((file) => file < before)) {
+  for (const name of migrations) {
     db.exec(readFileSync(new URL(name, folder), "utf8"));
   }
   return db;
 }
 
 const week = 7 * 24 * 60 * 60 * 1000;
-
-it("gives existing registration links an id and the time they were made", () => {
-  const db = directory("0017");
-  try {
-    db.exec(`
- INSERT INTO account_invitations(token_hash,username,owner,expires_at) VALUES ('a','guest',0,${String(week + 5)});
- INSERT INTO account_invitations(token_hash,username,owner,expires_at) VALUES ('b',NULL,0,${String(week + 9)});
- `);
-    db.exec(readFileSync(new URL("0017_invitation_ids.sql", folder), "utf8"));
-    const rows = db
-      .prepare("SELECT id, created_at FROM account_invitations ORDER BY token_hash")
-      .all();
-    expect(rows.map((row) => row.created_at)).toEqual([5, 9]);
-    expect(new Set(rows.map((row) => row.id)).size).toBe(2);
-    expect(rows[0]?.id).toMatch(/^[\da-f]{32}$/u);
-  } finally {
-    db.close();
-  }
-});
 
 it("lists members, owner first, with when they were last active", () => {
   const db = directory();

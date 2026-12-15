@@ -4,31 +4,20 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { generateOrderPosition, type OrderPosition } from "./fractional-order.ts";
 import {
-  ORDERED_RELATIONS_MIGRATION_SQL,
+  ORDERED_RELATIONS_SCHEMA,
   evenlySpacedOrder,
   planOrderedReorder,
   projectOrderedIds,
 } from "./ordered-relations.ts";
 
 describe("ordered relation persistence", () => {
-  it("migrates a version 2 database with BLOB positions and supports an empty group", () => {
+  it("keeps positions as BLOBs and supports an empty group", () => {
     const database = new DatabaseSync(":memory:");
     database.exec(`
       PRAGMA foreign_keys = ON;
-      CREATE TABLE schema_migrations (
-        version INTEGER PRIMARY KEY,
-        applied_at INTEGER NOT NULL
-      );
-      INSERT INTO schema_migrations(version, applied_at) VALUES (1, 1), (2, 2);
-      ${ORDERED_RELATIONS_MIGRATION_SQL}
+      ${ORDERED_RELATIONS_SCHEMA}
     `);
 
-    expect(
-      database
-        .prepare("SELECT version FROM schema_migrations ORDER BY version")
-        .all()
-        .map((row) => row.version),
-    ).toEqual([1, 2, 3]);
     expect(
       database
         .prepare("PRAGMA table_info(ordered_relations)")
@@ -45,7 +34,7 @@ describe("ordered relation persistence", () => {
     database.close();
   });
 
-  it("seeds and projects a legacy array in bytewise order", () => {
+  it("seeds and projects an array in bytewise order", () => {
     const ids = ["track-c", "track-a", "track-b"];
     const seeded = evenlySpacedOrder(ids);
     expect(projectOrderedIds(seeded.toReversed())).toEqual(ids);
@@ -66,11 +55,7 @@ describe("ordered relation persistence", () => {
   it("enforces unique positions and can rebalance after key exhaustion", () => {
     const database = new DatabaseSync(":memory:");
     database.exec(`
-      CREATE TABLE schema_migrations (
-        version INTEGER PRIMARY KEY,
-        applied_at INTEGER NOT NULL
-      );
-      ${ORDERED_RELATIONS_MIGRATION_SQL}
+      ${ORDERED_RELATIONS_SCHEMA}
     `);
     database
       .prepare("INSERT INTO ordered_relation_groups(owner_type, owner_id, field) VALUES (?, ?, ?)")
