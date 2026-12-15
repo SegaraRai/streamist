@@ -32,6 +32,7 @@ function fixtureSession(): NonNullable<SessionData> {
       updatedAt: now,
     },
     revision: 0,
+    instanceOwner: false,
   };
 }
 

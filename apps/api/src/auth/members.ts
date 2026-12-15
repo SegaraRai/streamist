@@ -55,8 +55,8 @@ export const createInvitation = `INSERT INTO account_invitations
   SELECT ?1, ?2, 0, ?3, ?4, ?5
    WHERE ?2 IS NULL OR NOT EXISTS (SELECT 1 FROM users WHERE username = ?2 COLLATE NOCASE)
   ON CONFLICT(username) DO UPDATE SET
-    token_hash = excluded.token_hash, expires_at = excluded.expires_at, id = excluded.id,
-    created_at = excluded.created_at`;
+    token_hash = excluded.token_hash, username = excluded.username,
+    expires_at = excluded.expires_at, id = excluded.id, created_at = excluded.created_at`;
 
 /** Revokes a link that adds a member. Binds its id. */
 export const revokeInvitation = `DELETE FROM account_invitations WHERE owner = 0 AND id = ?`;

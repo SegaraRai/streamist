@@ -35,6 +35,7 @@
   let loadedFor = $state<string | null>(null);
 
   const date = (value: string) => new Date(value).toLocaleString(app.user?.locale);
+  const day = (value: string) => new Date(value).toLocaleDateString(app.user?.locale);
   const describe = (error: unknown) =>
     error instanceof LocalizedError ? error.descriptor : msg`The operation failed`;
 
@@ -60,10 +61,10 @@
     }
     creating = true;
     createError = null;
-    created = null;
-    copied = false;
     try {
+      // A link is shown only once: a failure keeps the one on screen.
       created = await createInvitation(client, username.trim() || null);
+      copied = false;
       username = "";
       invitations = await getInvitations(client);
     } catch (error) {
@@ -114,7 +115,7 @@
                 {/if}
               </strong>
               <p {...style("settings-row-description")}>
-                @{member.username} · {$t`joined ${date(member.createdAt)}`}
+                @{member.username} · {$t`joined ${day(member.createdAt)}`}
                 {#if member.lastActiveAt}
                   · {$t`last active ${date(member.lastActiveAt)}`}
                 {/if}
@@ -248,6 +249,9 @@
     try {
       await revokeInvitation(client, invitation.id);
       invitations = invitations?.filter(({ id }) => id !== invitation.id) ?? null;
+      if (created?.invitation.id === invitation.id) {
+        created = null;
+      }
     } catch (error) {
       loadError = describe(error);
     }

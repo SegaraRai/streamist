@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import type { MessageDescriptor } from "@lingui/core";
+  import { isScope, withImplied } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
@@ -39,21 +40,14 @@
   let chosen = $state<string[]>([]);
   let name = $state("");
 
-  /** Changing data needs reading it: a `:write` scope keeps its `:read` scope checked. */
+  /** A scope keeps what it implies checked, and unchecking that unchecks the scope too. */
   function choose(scope: string, checked: boolean) {
-    const next = new Set(chosen);
-    const [area, access] = scope.split(":");
-    if (checked) {
-      next.add(scope);
-      if (access === "write") {
-        next.add(`${area}:read`);
-      }
-    } else {
-      next.delete(scope);
-      if (access === "read") {
-        next.delete(`${area}:write`);
-      }
-    }
+    const current = chosen.filter(isScope);
+    const next = new Set<string>(
+      checked
+        ? withImplied([...current, scope].filter(isScope))
+        : current.filter((held) => !withImplied([held]).some((implied) => implied === scope)),
+    );
     chosen = details?.optional.filter((candidate) => next.has(candidate)) ?? [];
   }
 

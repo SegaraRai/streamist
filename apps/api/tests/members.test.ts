@@ -84,13 +84,14 @@ it("makes, replaces, lists and revokes registration links", () => {
       db.prepare(createInvitation).run(hash, username, now + week, id, now).changes;
     expect(create("h1", "Guest", "i1", 10)).toBe(1);
     expect(create("h2", null, "i2", 20)).toBe(1);
-    // A member's username is taken; a link for the same username replaces the earlier one.
+    // A member's username is taken; a link for the same username replaces the earlier one
+    // and registers it as written last.
     expect(create("h3", "OWNER", "i3", 30)).toBe(0);
     expect(db.prepare(findInvitationFor).get(40, "guest")).toBeDefined();
     expect(db.prepare(countOtherInvitations).get(40, "guest")).toEqual({ count: 1 });
     expect(create("h4", "guest", "i4", 40)).toBe(1);
     expect(db.prepare(findInvitation).get("h1", 50)).toBeUndefined();
-    expect(db.prepare(findInvitation).get("h4", 50)).toEqual({ username: "Guest", owner: 0 });
+    expect(db.prepare(findInvitation).get("h4", 50)).toEqual({ username: "guest", owner: 0 });
 
     // The setup link is never listed or revoked here.
     const [, setup] = replaceSetupInvitation;
@@ -106,7 +107,7 @@ it("makes, replaces, lists and revokes registration links", () => {
         .all(50)
         .map((row) => [row.id, row.username]),
     ).toEqual([
-      ["i4", "Guest"],
+      ["i4", "guest"],
       ["i2", null],
     ]);
     expect(db.prepare(listInvitations).all(week + 25)).toHaveLength(1);

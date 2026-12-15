@@ -115,7 +115,7 @@ msgstr "<0>{device}</0> · added {0}"
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
-#: src/routes/(app)/instance/+page.svelte:131
+#: src/routes/(app)/instance/+page.svelte:132
 msgid "A link adds one member. It works once and expires in 7 days."
 msgstr "A link adds one member. It works once and expires in 7 days."
 
@@ -140,7 +140,7 @@ msgstr "About this track"
 msgid "Accent color"
 msgstr "Accent color"
 
-#: src/lib/shell/AppShell.svelte:132
+#: src/lib/shell/AppShell.svelte:137
 msgid "Account"
 msgstr "Account"
 
@@ -235,7 +235,7 @@ msgid "Album, playlist, or track"
 msgstr "Album, playlist, or track"
 
 #: src/lib/profiles/ProfileManager.svelte:258
-#: src/lib/shell/AppShell.svelte:136
+#: src/lib/shell/AppShell.svelte:141
 #: src/routes/(app)/albums/+page.svelte:17
 #: src/routes/(app)/albums/+page.svelte:21
 msgid "Albums"
@@ -263,11 +263,11 @@ msgstr "An agent using this page asks to do this. Nothing changes unless you all
 
 #: src/lib/agents/AgentConfirmDialog.svelte:93
 #: src/lib/agents/AgentConfirmDialog.svelte:198
-#: src/routes/(app)/instance/+page.svelte:208
+#: src/routes/(app)/instance/+page.svelte:209
 msgid "Any username"
 msgstr "Any username"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:212
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:206
 msgid "App authorization"
 msgstr "App authorization"
 
@@ -298,7 +298,7 @@ msgstr "Artist"
 msgid "Artist not found"
 msgstr "Artist not found"
 
-#: src/lib/shell/AppShell.svelte:137
+#: src/lib/shell/AppShell.svelte:142
 #: src/routes/(app)/artists/+page.svelte:17
 #: src/routes/(app)/artists/+page.svelte:21
 msgid "Artists"
@@ -324,25 +324,25 @@ msgstr "Artwork upload failed"
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:87
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:121
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:156
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:81
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:115
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:150
 msgid "Authorization could not be completed."
 msgstr "Authorization could not be completed."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:83
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:77
 msgid "Authorization request expired."
 msgstr "Authorization request expired."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:93
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:87
 msgid "Authorization request is missing."
 msgstr "Authorization request is missing."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:322
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:316
 msgid "Authorization unavailable"
 msgstr "Authorization unavailable"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:162
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:156
 msgid "Authorize"
 msgstr "Authorize"
 
@@ -393,7 +393,7 @@ msgstr "Cached on device"
 #: src/lib/upload/CueEncodingDialog.svelte:138
 #: src/routes/(app)/playlists/[id]/+page.svelte:132
 #: src/routes/(app)/playlists/+page.svelte:63
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:307
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:301
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -463,7 +463,7 @@ msgstr "Choose the default stream for playback on this device."
 msgid "Choose the text encoding of {filename}"
 msgstr "Choose the text encoding of {filename}"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:245
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:239
 msgid "Choose what else this app may do. You can sign it out from Settings at any time."
 msgstr "Choose what else this app may do. You can sign it out from Settings at any time."
 
@@ -494,13 +494,13 @@ msgstr "Clear history"
 #: src/lib/library/TrackActions.svelte:555
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:69
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:623
+#: src/lib/shell/AppShell.svelte:628
 #: src/routes/(app)/upload/+page.svelte:798
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/shell/AppShell.svelte:360
-#: src/lib/shell/AppShell.svelte:383
+#: src/lib/shell/AppShell.svelte:365
+#: src/lib/shell/AppShell.svelte:388
 msgid "Close navigation"
 msgstr "Close navigation"
 
@@ -533,12 +533,12 @@ msgid "Conductor"
 msgstr "Conductor"
 
 #: src/platform/native/LoginPage.svelte:113
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:317
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:311
 msgid "Connect"
 msgstr "Connect"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:216
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:210
 msgid "Connect <0>{0}</0>?"
 msgstr "Connect <0>{0}</0>?"
 
@@ -563,7 +563,7 @@ msgid "Connecting to your other devices…"
 msgstr "Connecting to your other devices…"
 
 #: src/routes/(app)/settings/+page.svelte:88
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:317
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:311
 msgid "Connecting…"
 msgstr "Connecting…"
 
@@ -588,11 +588,11 @@ msgstr "Continue with passkey"
 msgid "Control playback"
 msgstr "Control playback"
 
-#: src/routes/(app)/instance/+page.svelte:191
+#: src/routes/(app)/instance/+page.svelte:192
 msgid "Copied"
 msgstr "Copied"
 
-#: src/routes/(app)/instance/+page.svelte:191
+#: src/routes/(app)/instance/+page.svelte:192
 msgid "Copy"
 msgstr "Copy"
 
@@ -656,7 +656,7 @@ msgid "Create and revoke invitation links."
 msgstr "Create and revoke invitation links."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:114
-#: src/routes/(app)/instance/+page.svelte:152
+#: src/routes/(app)/instance/+page.svelte:153
 msgid "Create link"
 msgstr "Create link"
 
@@ -979,7 +979,7 @@ msgstr "Hide details"
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
-#: src/lib/shell/AppShell.svelte:134
+#: src/lib/shell/AppShell.svelte:139
 #: src/lib/shell/MobilePrimaryNavigation.svelte:12
 #: src/routes/(app)/+page.svelte:55
 msgid "Home"
@@ -1007,7 +1007,7 @@ msgstr "Images"
 msgid "Images ({0})"
 msgstr "Images ({0})"
 
-#: src/lib/shell/AppShell.svelte:418
+#: src/lib/shell/AppShell.svelte:423
 #: src/routes/(app)/upload/+page.svelte:750
 msgid "Import"
 msgstr "Import"
@@ -1032,7 +1032,7 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/lib/shell/AppShell.svelte:592
+#: src/lib/shell/AppShell.svelte:597
 #: src/routes/(app)/+page.svelte:207
 #: src/routes/(app)/albums/+page.svelte:39
 #: src/routes/(app)/artists/+page.svelte:31
@@ -1045,9 +1045,9 @@ msgstr "Import music"
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
-#: src/lib/shell/AppShell.svelte:435
-#: src/routes/(app)/instance/+page.svelte:82
-#: src/routes/(app)/instance/+page.svelte:86
+#: src/lib/shell/AppShell.svelte:440
+#: src/routes/(app)/instance/+page.svelte:83
+#: src/routes/(app)/instance/+page.svelte:87
 msgid "Instance"
 msgstr "Instance"
 
@@ -1067,7 +1067,7 @@ msgstr "Invalid management API response"
 msgid "Invitation"
 msgstr "Invitation"
 
-#: src/routes/(app)/instance/+page.svelte:130
+#: src/routes/(app)/instance/+page.svelte:131
 msgid "Invitations"
 msgstr "Invitations"
 
@@ -1091,8 +1091,8 @@ msgstr "Join before"
 msgid "Join this server"
 msgstr "Join this server"
 
-#. placeholder {0}: date(member.createdAt)
-#: src/routes/(app)/instance/+page.svelte:117
+#. placeholder {0}: day(member.createdAt)
+#: src/routes/(app)/instance/+page.svelte:118
 msgid "joined {0}"
 msgstr "joined {0}"
 
@@ -1105,7 +1105,7 @@ msgid "Large library"
 msgstr "Large library"
 
 #. placeholder {0}: date(member.lastActiveAt)
-#: src/routes/(app)/instance/+page.svelte:119
+#: src/routes/(app)/instance/+page.svelte:120
 msgid "last active {0}"
 msgstr "last active {0}"
 
@@ -1142,7 +1142,7 @@ msgstr "Let the agent sign out a browser?"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:411
+#: src/lib/shell/AppShell.svelte:416
 msgid "Library tools"
 msgstr "Library tools"
 
@@ -1159,7 +1159,7 @@ msgstr "Listening activity"
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:338
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:332
 msgid "Loading authorization request…"
 msgstr "Loading authorization request…"
 
@@ -1195,7 +1195,7 @@ msgstr "Lyrics are not available for this track."
 
 #. placeholder {0}: date(invitation.createdAt)
 #. placeholder {1}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:211
+#: src/routes/(app)/instance/+page.svelte:212
 msgid "Made {0} · expires {1}"
 msgstr "Made {0} · expires {1}"
 
@@ -1203,11 +1203,11 @@ msgstr "Made {0} · expires {1}"
 msgid "Made by you"
 msgstr "Made by you"
 
-#: src/lib/shell/AppShell.svelte:391
+#: src/lib/shell/AppShell.svelte:396
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:239
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:233
 msgid "Make sure this is the app you want to connect."
 msgstr "Make sure this is the app you want to connect."
 
@@ -1251,7 +1251,7 @@ msgstr "Media processing is temporarily unavailable."
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
-#: src/routes/(app)/instance/+page.svelte:102
+#: src/routes/(app)/instance/+page.svelte:103
 msgid "Members"
 msgstr "Members"
 
@@ -1313,7 +1313,7 @@ msgid "Mute"
 msgstr "Mute"
 
 #: src/lib/library/ImageManager.svelte:183
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:280
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:274
 msgid "Name"
 msgstr "Name"
 
@@ -1361,7 +1361,7 @@ msgstr "No files are available"
 msgid "No images yet"
 msgstr "No images yet"
 
-#: src/routes/(app)/instance/+page.svelte:228
+#: src/routes/(app)/instance/+page.svelte:229
 msgid "No invitation links are open."
 msgstr "No invitation links are open."
 
@@ -1432,7 +1432,7 @@ msgstr "Now Playing"
 msgid "Now Playing overview"
 msgstr "Now Playing overview"
 
-#: src/lib/shell/AppShell.svelte:558
+#: src/lib/shell/AppShell.svelte:563
 #: src/routes/(app)/settings/+page.svelte:438
 msgid "Offline"
 msgstr "Offline"
@@ -1453,7 +1453,7 @@ msgstr "Offline library"
 msgid "Offline tracks"
 msgstr "Offline tracks"
 
-#: src/routes/(app)/instance/+page.svelte:93
+#: src/routes/(app)/instance/+page.svelte:94
 msgid "Only the owner of this Streamist manages its members."
 msgstr "Only the owner of this Streamist manages its members."
 
@@ -1461,7 +1461,7 @@ msgstr "Only the owner of this Streamist manages its members."
 msgid "Open full player"
 msgstr "Open full player"
 
-#: src/lib/shell/AppShell.svelte:505
+#: src/lib/shell/AppShell.svelte:510
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -1474,7 +1474,7 @@ msgstr "Open Now Playing"
 msgid "Open Streamist on another device to play there or control it from here."
 msgstr "Open Streamist on another device to play there or control it from here."
 
-#: src/routes/(app)/instance/+page.svelte:146
+#: src/routes/(app)/instance/+page.svelte:147
 msgid "Optional: let them choose"
 msgstr "Optional: let them choose"
 
@@ -1524,7 +1524,7 @@ msgstr "Output device"
 msgid "Overrides only"
 msgstr "Overrides only"
 
-#: src/routes/(app)/instance/+page.svelte:112
+#: src/routes/(app)/instance/+page.svelte:113
 msgid "Owner"
 msgstr "Owner"
 
@@ -1668,7 +1668,7 @@ msgid "Playlist not found"
 msgstr "Playlist not found"
 
 #: src/lib/profiles/ProfileManager.svelte:261
-#: src/lib/shell/AppShell.svelte:139
+#: src/lib/shell/AppShell.svelte:144
 #: src/routes/(app)/playlists/+page.svelte:30
 #: src/routes/(app)/playlists/+page.svelte:34
 msgid "Playlists"
@@ -1768,14 +1768,14 @@ msgstr "Profile visibility saved"
 msgid "Profiles"
 msgstr "Profiles"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:223
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:217
 msgid "Published by"
 msgstr "Published by"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:253
 #: src/lib/playback/MobileNowPlaying.svelte:489
 #: src/lib/playback/Player.svelte:328
-#: src/lib/shell/AppShell.svelte:565
+#: src/lib/shell/AppShell.svelte:570
 msgid "Queue"
 msgstr "Queue"
 
@@ -1906,15 +1906,15 @@ msgstr "Repeat one track"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:171
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:165
 msgid "Required"
 msgstr "Required"
 
-#: src/lib/shell/AppShell.svelte:468
+#: src/lib/shell/AppShell.svelte:473
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:480
+#: src/lib/shell/AppShell.svelte:485
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
@@ -1964,22 +1964,22 @@ msgstr "Return to artists"
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:334
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:328
 msgid "Return to Streamist"
 msgstr "Return to Streamist"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:229
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:223
 msgid "Returns to"
 msgstr "Returns to"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:115
-#: src/routes/(app)/instance/+page.svelte:222
-#: src/routes/(app)/instance/+page.svelte:241
+#: src/routes/(app)/instance/+page.svelte:223
+#: src/routes/(app)/instance/+page.svelte:242
 #: src/routes/(app)/settings/+page.svelte:709
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/routes/(app)/instance/+page.svelte:240
+#: src/routes/(app)/instance/+page.svelte:241
 msgid "Revoke invitation link?"
 msgstr "Revoke invitation link?"
 
@@ -2020,8 +2020,8 @@ msgstr "Save visibility"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/shell/AppShell.svelte:135
-#: src/lib/shell/AppShell.svelte:580
+#: src/lib/shell/AppShell.svelte:140
+#: src/lib/shell/AppShell.svelte:585
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
 #: src/routes/(app)/search/+page.svelte:72
 #: src/routes/(app)/search/+page.svelte:75
@@ -2067,12 +2067,12 @@ msgstr "Select the original files again to continue, or discard these items."
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:165
+#: src/routes/(app)/instance/+page.svelte:166
 msgid "Send this link to the person you invite. It registers <0>@{0}</0> and works until {1}."
 msgstr "Send this link to the person you invite. It registers <0>@{0}</0> and works until {1}."
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:171
+#: src/routes/(app)/instance/+page.svelte:172
 msgid "Send this link to the person you invite. They choose a username, and it works until {0}."
 msgstr "Send this link to the person you invite. They choose a username, and it works until {0}."
 
@@ -2086,7 +2086,7 @@ msgstr "Session revoked"
 
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
-#: src/lib/shell/AppShell.svelte:426
+#: src/lib/shell/AppShell.svelte:431
 #: src/routes/(app)/settings/+page.svelte:208
 #: src/routes/(app)/settings/+page.svelte:212
 msgid "Settings"
@@ -2217,7 +2217,7 @@ msgid "Switch profile"
 msgstr "Switch profile"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:243
+#: src/lib/state.svelte.ts:239
 #: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "Sync failed"
@@ -2259,7 +2259,7 @@ msgstr "Target artwork takes precedence"
 msgid "Target background takes precedence"
 msgstr "Target background takes precedence"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:290
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:284
 msgid "Tells this connection apart from others in Settings, for example the agent or computer it runs on."
 msgstr "Tells this connection apart from others in Settings, for example the agent or computer it runs on."
 
@@ -2295,7 +2295,7 @@ msgstr "The change was rejected."
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 
-#: src/routes/(app)/instance/+page.svelte:174
+#: src/routes/(app)/instance/+page.svelte:175
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
@@ -2317,7 +2317,7 @@ msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:203
-#: src/routes/(app)/instance/+page.svelte:257
+#: src/routes/(app)/instance/+page.svelte:261
 msgid "The link stops working at once. Anyone who has it can no longer register."
 msgstr "The link stops working at once. Anyone who has it can no longer register."
 
@@ -2325,7 +2325,7 @@ msgstr "The link stops working at once. Anyone who has it can no longer register
 msgid "The local file is no longer available. Remove this entry and select the file again."
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
-#: src/routes/(app)/instance/+page.svelte:39
+#: src/routes/(app)/instance/+page.svelte:40
 #: src/routes/(app)/settings/+page.svelte:157
 #: src/routes/(app)/settings/+page.svelte:176
 #: src/routes/(app)/settings/+page.svelte:203
@@ -2390,15 +2390,15 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:246
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:240
 msgid "This app needs these permissions. You can sign it out from Settings at any time."
 msgstr "This app needs these permissions. You can sign it out from Settings at any time."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:237
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:231
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "This app runs on your computer. Connect it if you just started it."
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:85
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:79
 msgid "This authorization request has already been completed."
 msgstr "This authorization request has already been completed."
 
@@ -2428,7 +2428,7 @@ msgstr "This goes past a limit that keeps Streamist running smoothly."
 msgid "This image and its generated variants will be deleted."
 msgstr "This image and its generated variants will be deleted."
 
-#: src/routes/(app)/instance/+page.svelte:195
+#: src/routes/(app)/instance/+page.svelte:196
 msgid "This is the only time the link is shown."
 msgstr "This is the only time the link is shown."
 
@@ -2481,7 +2481,7 @@ msgstr "Title"
 msgid "To join this server, open the invitation link you received. You can also host your own server using <0>Streamist on GitHub</0>."
 msgstr "To join this server, open the invitation link you received. You can also host your own server using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:605
+#: src/lib/shell/AppShell.svelte:610
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -2507,7 +2507,7 @@ msgid "Track number"
 msgstr "Track number"
 
 #: src/lib/profiles/ProfileManager.svelte:266
-#: src/lib/shell/AppShell.svelte:138
+#: src/lib/shell/AppShell.svelte:143
 #: src/routes/(app)/search/+page.svelte:117
 #: src/routes/(app)/tracks/+page.svelte:18
 #: src/routes/(app)/tracks/+page.svelte:22
@@ -2533,8 +2533,8 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/state.svelte.ts:187
-#: src/lib/state.svelte.ts:203
+#: src/lib/state.svelte.ts:183
+#: src/lib/state.svelte.ts:199
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "Unable to load library"
@@ -2596,7 +2596,7 @@ msgstr "Use your passkey to open your library. No password needed."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:195
 #: src/platform/web/LoginPage.svelte:60
-#: src/routes/(app)/instance/+page.svelte:141
+#: src/routes/(app)/instance/+page.svelte:142
 #: src/routes/(public)/(web)/register/+page.svelte:101
 msgid "Username"
 msgstr "Username"
@@ -2645,7 +2645,7 @@ msgstr "Welcome back"
 msgid "Who uses this Streamist, and its open invitation links."
 msgstr "Who uses this Streamist, and its open invitation links."
 
-#: src/routes/(app)/instance/+page.svelte:88
+#: src/routes/(app)/instance/+page.svelte:89
 msgid "Who uses this Streamist, and links that invite someone new."
 msgstr "Who uses this Streamist, and links that invite someone new."
 
@@ -2712,11 +2712,11 @@ msgstr "Your other devices list this one by this name, and can play on it or con
 
 #: src/lib/i18n.ts:80
 #: src/lib/i18n.ts:112
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:81
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:75
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/instance/+page.svelte:87
+#: src/routes/(app)/instance/+page.svelte:88
 msgid "Your Streamist"
 msgstr "Your Streamist"
 

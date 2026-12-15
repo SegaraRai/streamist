@@ -8,7 +8,8 @@ export interface AgentConfirmation {
 
 /** Tool calls from an agent in the page that wait for the person to allow them, oldest first. */
 export class AgentConfirmations {
-  pending = $state<AgentConfirmation[]>([]);
+  // Raw: a settled call is found by identity, which a deep state proxy would hide.
+  pending = $state.raw<AgentConfirmation[]>([]);
 
   /** Resolves with whether the person allowed the call. */
   request(name: AgentToolName, input: unknown): Promise<boolean> {

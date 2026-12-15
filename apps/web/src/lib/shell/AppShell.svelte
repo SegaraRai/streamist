@@ -2,9 +2,10 @@
   import { dev } from "$app/env";
   import { goto } from "$app/navigation";
   import { navigating, page } from "$app/state";
+  import type { Session } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { fly } from "svelte/transition";
 
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
@@ -57,14 +58,18 @@
     librarySnapshot,
   }: {
     children: import("svelte").Snippet;
-    session: {
-      user: NonNullable<typeof app.user>;
-      revision: number;
-      instanceOwner?: boolean;
-    } | null;
+    session: Session | null;
     fixtureProfile: FixtureProfileId | null;
     librarySnapshot: Parameters<typeof app.initialise>[2];
   } = $props();
+
+  // The first render, on the server too, already shows what only the instance owner sees.
+  untrack(() => {
+    if (!app.user) {
+      app.instanceOwner = session?.instanceOwner ?? false;
+    }
+  });
+
   const nativeGestureEdgeSize = 24;
   const pageHeaderTransition = (node: Element) =>
     fly(node, {

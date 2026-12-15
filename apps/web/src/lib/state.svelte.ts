@@ -1,6 +1,6 @@
 import { browser, dev } from "$app/env";
 import { msg } from "@lingui/core/macro";
-import type { Profile, PublicLibraryEntity, User } from "@streamist/core";
+import type { Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
 import { getContext, setContext } from "svelte";
 
 import {
@@ -93,15 +93,15 @@ export class AppState {
     return this.#countFormat.format(value);
   }
 
-  seedSession(session: { user: User; revision: number; instanceOwner?: boolean } | null) {
+  seedSession(session: Session | null) {
     if (browser && session && !this.user) {
       this.user = session.user;
-      this.instanceOwner = session.instanceOwner ?? false;
+      this.instanceOwner = session.instanceOwner;
     }
   }
 
   initialise(
-    session: { user: User; revision: number; instanceOwner?: boolean } | null = null,
+    session: Session | null = null,
     fixtureProfile: FixtureProfileId | null = null,
     initialLibrary: {
       entities: PublicLibraryEntity[];
@@ -113,11 +113,7 @@ export class AppState {
   }
 
   async #start(
-    initialSession: {
-      user: User;
-      revision: number;
-      instanceOwner?: boolean;
-    } | null,
+    initialSession: Session | null,
     initialFixtureProfile: FixtureProfileId | null,
     initialLibrary: {
       entities: PublicLibraryEntity[];
@@ -161,7 +157,7 @@ export class AppState {
         return;
       }
       this.user = session.user;
-      this.instanceOwner = session.instanceOwner ?? false;
+      this.instanceOwner = session.instanceOwner;
       const profileData = await getProfiles(this.client);
       this.profiles = profileData.profiles;
       this.activeProfileId = profileData.activeProfileId;

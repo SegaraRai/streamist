@@ -14,7 +14,7 @@
   const app = useApp();
 
   let element = $state<HTMLDialogElement>();
-  let shown = $state<AgentConfirmation | null>(null);
+  let shown = $state.raw<AgentConfirmation | null>(null);
   const current = $derived(confirmations.pending[0] ?? null);
 
   // One call at a time: the dialog opens for the oldest and reopens for the next.

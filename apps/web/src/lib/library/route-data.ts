@@ -1,11 +1,8 @@
-import type { PublicLibraryEntity, User } from "@streamist/core";
+import type { PublicLibraryEntity, Session, User } from "@streamist/core";
 
 import type { Collection, Track } from "#lib/types.ts";
 
-export type SessionData = {
-  user: User;
-  revision: number;
-} | null;
+export type SessionData = Session | null;
 
 export type LibrarySnapshotData = {
   entities: PublicLibraryEntity[];
