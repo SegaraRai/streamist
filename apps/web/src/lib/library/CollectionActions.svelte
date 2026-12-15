@@ -8,7 +8,6 @@
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import {
     creditDrafts,
     creditPayload,
@@ -137,7 +136,6 @@
             description: description.trim() || undefined,
           },
     );
-    await getAppData().refresh();
     dialog?.close();
   }
   async function selectTarget(id: string) {
@@ -200,7 +198,7 @@
     } finally {
       submitting = false;
     }
-    await goto(client.href(destination), { invalidateAll: true });
+    await goto(client.href(destination));
   }
   function openDelete() {
     deleteDialog?.showModal();
@@ -209,9 +207,7 @@
     await app.library.deleteCollection(collection.kind as "album" | "artist", collection.id);
     // Only its own page goes away with it; a list it was deleted from stays.
     if (page.params.id === collection.id) {
-      await goto(client.href(`/${collection.kind}s`), { invalidateAll: true });
-    } else {
-      await getAppData().refresh();
+      await goto(client.href(`/${collection.kind}s`));
     }
   }
   async function artwork(file: File) {
@@ -224,7 +220,6 @@
           artworkStatus = uploadProgressMessage(progress);
         },
       );
-      await getAppData().refresh();
       artworkStatus = msg`Artwork attached`;
     } catch (error) {
       artworkStatus = errorMessage(error, msg`Artwork upload failed`);

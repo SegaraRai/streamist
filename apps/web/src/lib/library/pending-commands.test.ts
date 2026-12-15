@@ -1,0 +1,88 @@
+import type { LibraryCommand, LibraryCommandEnvelope, PublicLibraryEntity } from "@streamist/core";
+import { expect, it } from "vite-plus/test";
+
+import { applyPendingCommands, isPendingEntry } from "./pending-commands";
+
+const library = [
+  { entityType: "album", id: "al1", title: "Album", description: "Notes", tagIds: ["g1"] },
+  { entityType: "track", id: "t1", albumId: "al1", title: "One", tagIds: ["g1"] },
+  { entityType: "track", id: "t2", albumId: "al2", title: "Two", tagIds: [] },
+  { entityType: "tag", id: "g1", name: "BGM" },
+  {
+    entityType: "playlist",
+    id: "p1",
+    title: "List",
+    entries: [
+      { id: "e1", trackId: "t1" },
+      { id: "e2", trackId: "t2" },
+    ],
+  },
+] as unknown as PublicLibraryEntity[];
+
+function apply(...commands: object[]) {
+  const entities = applyPendingCommands(
+    library,
+    commands.map(
+      (command, index) =>
+        ({
+          commandId: `c${String(index)}`,
+          baseRevision: 1,
+          createdAt: "2026-01-01T00:00:00.000Z",
+          command: command as LibraryCommand,
+        }) as LibraryCommandEnvelope,
+    ),
+  );
+  return new Map<string, Record<string, unknown>>(
+    entities.map((entity) => [entity.id, { ...entity }]),
+  );
+}
+
+const entriesOf = (playlist: Record<string, unknown> | undefined) =>
+  (playlist?.entries ?? []) as { id: string; trackId: string }[];
+const trackIds = (playlist: Record<string, unknown> | undefined) =>
+  entriesOf(playlist).map(({ trackId }) => trackId);
+
+it("shows a playlist made and filled offline", () => {
+  const playlist = apply(
+    { type: "playlist.create", playlistId: "p2", title: "New", trackIds: [] },
+    { type: "playlist.tracks.add", playlistId: "p2", trackIds: ["t2", "t1"] },
+    { type: "playlist.update", playlistId: "p2", patch: { title: "Newer" } },
+  ).get("p2");
+  expect(playlist).toMatchObject({ title: "Newer", artwork: null });
+  expect(trackIds(playlist)).toEqual(["t2", "t1"]);
+  expect(entriesOf(playlist).every(({ id }) => isPendingEntry(id))).toBe(true);
+});
+
+it("reorders and removes playlist entries, leaving out those that are gone", () => {
+  const reordered = {
+    type: "playlist.entries.reorder",
+    playlistId: "p1",
+    entryId: "e2",
+    beforeId: "e1",
+  };
+  expect(trackIds(apply(reordered).get("p1"))).toEqual(["t2", "t1"]);
+  expect(trackIds(apply({ ...reordered, beforeId: "gone" }).get("p1"))).toEqual(["t1", "t2"]);
+  const removed = { type: "playlist.entries.remove", playlistId: "p1", entryIds: ["e1"] };
+  expect(trackIds(apply(removed).get("p1"))).toEqual(["t2"]);
+});
+
+it("changes only the fields a patch sets", () => {
+  const album = apply({
+    type: "album.update",
+    albumId: "al1",
+    patch: { title: "Renamed", description: undefined },
+  }).get("al1");
+  expect(album).toMatchObject({ title: "Renamed", description: "Notes" });
+});
+
+it("removes what goes with a deleted album or tag", () => {
+  const withoutAlbum = apply({ type: "album.delete", albumId: "al1" });
+  expect([...withoutAlbum.keys()]).toEqual(["t2", "g1", "p1"]);
+  expect(trackIds(withoutAlbum.get("p1"))).toEqual(["t2"]);
+  expect(apply({ type: "tag.delete", tagId: "g1" }).get("t1")).toMatchObject({ tagIds: [] });
+});
+
+it("leaves the library alone for changes only the server can work out", () => {
+  const merged = apply({ type: "album.merge", sourceAlbumId: "al1", targetAlbumId: "al2" });
+  expect([...merged.values()]).toEqual(library);
+});

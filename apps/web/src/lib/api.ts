@@ -5,7 +5,6 @@ import {
   ArtistMergePreviewSchema,
   CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
-  decodeBase64UrlJson,
   GetJobResponseSchema,
   GetSessionResponseSchema,
   LibraryCommandEnvelopeSchema,
@@ -26,6 +25,7 @@ import {
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts";
+import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { clearDownloads } from "#lib/offline/offline-media.ts";
 
@@ -73,7 +73,7 @@ export async function getSession(client: ClientContext): Promise<Session | null>
   try {
     const parsed = GetSessionResponseSchema.parse(await requestJson(client, "/session"));
     const session = unwrap(parsed);
-    localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
+    rememberSession(client, session);
     return session;
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 401) {
@@ -81,45 +81,47 @@ export async function getSession(client: ClientContext): Promise<Session | null>
       return null;
     }
     if (error instanceof TypeError) {
-      const saved = localStorage.getItem(client.key("streamist:last-session"));
+      const saved = savedSession(client);
       if (saved) {
-        return unwrap(GetSessionResponseSchema.parse({ ok: true, data: JSON.parse(saved) }));
+        return saved;
       }
     }
     throw error;
   }
 }
 
-export async function loadBootstrap(client: ClientContext): Promise<{
-  session: Session;
-  librarySnapshot: {
-    entities: PublicLibraryEntity[];
-    revision: number;
-  };
-} | null> {
-  const response = await client.api.request("/bootstrap");
-  if (response.status === 401) {
-    localStorage.removeItem(client.key("streamist:last-session"));
+/** Keeps the session so that the app can open without a connection. */
+export function rememberSession(client: ClientContext, session: Session): void {
+  localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
+}
+
+function savedSession(client: ClientContext): Session | null {
+  const saved = localStorage.getItem(client.key("streamist:last-session"));
+  return saved
+    ? unwrap(GetSessionResponseSchema.parse({ ok: true, data: JSON.parse(saved) }))
+    : null;
+}
+
+/** What the server would render the app from, as this device last saw it. */
+export async function cachedAppData(client: ClientContext): Promise<LayoutRouteData | null> {
+  const session = savedSession(client);
+  if (!session) {
     return null;
   }
-  if (!response.ok) {
-    throw new ApiRequestError(response.status, apiErrorMessage(null, response.status));
+  const db = databaseFor(client, session.user.id);
+  const state = await db.state.get("sync");
+  if (!state) {
+    return null;
   }
-  const encodedSession = response.headers.get("x-streamist-session");
-  if (!encodedSession) {
-    throw new Error("Bootstrap response did not include the session");
-  }
-  const session = unwrap(
-    GetSessionResponseSchema.parse({ ok: true, data: decodeBase64UrlJson(encodedSession) }),
-  );
-  const librarySnapshot = unwrap(LibrarySnapshotResponseSchema.parse(await response.json()));
-  const profiledLibrarySnapshot = {
-    ...librarySnapshot,
-    profileId: response.headers.get("x-streamist-profile-id"),
-  };
-  localStorage.setItem(client.key("streamist:last-session"), JSON.stringify(session));
-  await cacheLibrarySnapshot(client, session.user.id, profiledLibrarySnapshot);
-  return { session, librarySnapshot: profiledLibrarySnapshot };
+  const entities = (await db.entities.toArray()).map(({ value }) => value);
+  return layoutRouteData({
+    session,
+    librarySnapshot: {
+      entities,
+      revision: state.revision,
+      profileId: client.profile,
+    },
+  });
 }
 
 export async function getSystemReadiness(client: ClientContext) {
@@ -406,6 +408,12 @@ export async function applyArtistMerge(
   return true;
 }
 
+let lastQueuedAt = 0;
+
+/**
+ * Queues a change and sends it when there is a connection. Without one it stays queued: the
+ * library shows it at once, and the next sync sends it.
+ */
 export async function queueLibraryCommand(
   client: ClientContext,
   userId: string,
@@ -417,12 +425,17 @@ export async function queueLibraryCommand(
     commandId: uuidV7(),
     userId,
     baseRevision: revision,
-    createdAt: new Date().toISOString(),
+    // The queue is sent in this order, so no two changes may share a moment.
+    createdAt: new Date((lastQueuedAt = Math.max(Date.now(), lastQueuedAt + 1))).toISOString(),
     command: LibraryCommandSchema.parse(command),
   });
   await db.commands.put(envelope);
-  if (navigator.onLine) {
+  try {
     await flushLibraryCommands(client, userId);
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
   }
 }
 

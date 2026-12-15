@@ -254,11 +254,16 @@
     let stopShellPrecache = () => {};
     let disposed = false;
     if (!dev && usesServiceWorker && "serviceWorker" in navigator) {
-      void navigator.serviceWorker.register("/service-worker.js").then((registration) => {
-        if (!disposed) {
-          stopShellPrecache = scheduleShellPrecache(registration);
-        }
-      });
+      navigator.serviceWorker.register("/service-worker.js").then(
+        (registration) => {
+          if (!disposed) {
+            stopShellPrecache = scheduleShellPrecache(registration);
+          }
+        },
+        () => {
+          // Offline, the worker that is already installed goes on; the next page load retries.
+        },
+      );
     }
     const mobileQuery = matchMedia("(max-width: 900px)");
     const playbackOverlayQuery = matchMedia("(max-width: 1439px)");

@@ -5,7 +5,6 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
@@ -43,7 +42,6 @@
 
   async function save() {
     await app.library.renamePlaylist(collection.id, title);
-    await getAppData().refresh();
     editDialog?.close();
   }
 
@@ -59,9 +57,7 @@
     await app.library.deletePlaylist(collection.id);
     // Only its own page goes away with it; a list it was deleted from stays.
     if (page.params.id === collection.id) {
-      await goto(client.href("/playlists"), { invalidateAll: true });
-    } else {
-      await getAppData().refresh();
+      await goto(client.href("/playlists"));
     }
   }
 </script>

@@ -4,7 +4,6 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import { sortImages } from "#lib/library/image-order.ts";
   import { resolveMediaUrl } from "#lib/offline/media-url.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -87,7 +86,6 @@
           status = uploadProgressMessage(progress);
         });
       }
-      await getAppData().refresh();
       status =
         accepted.length < files.length
           ? msg`Added ${String(accepted.length)} images; the rest would go past the limit.`
@@ -117,12 +115,10 @@
     if (value === "") {
       if (image.role) {
         await app.library.replaceImageRole(owner, image.role, null);
-        await getAppData().refresh();
       }
       return;
     }
     await app.library.replaceImageRole(owner, value, image.id);
-    await getAppData().refresh();
   }
 
   async function confirmDelete() {
@@ -130,13 +126,11 @@
       return;
     }
     await app.library.deleteImage(pendingDeleteId);
-    await getAppData().refresh();
     pendingDeleteId = null;
   }
 
   async function rename(image: Image, name: string) {
     await app.library.renameImage(image.id, name);
-    await getAppData().refresh();
   }
 </script>
 

@@ -20,7 +20,6 @@
   async function create() {
     const id = await app.library.createPlaylist(title);
     if (id) {
-      await getAppData().refresh();
       title = "";
       dialog?.close();
     }

@@ -1,7 +1,9 @@
+import { version } from "$app/env";
 import { error, redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";
 
+import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
 import { bootstrapFor, pageUrlOf } from "#lib/server/bootstrap.ts";
 import { scopeFromPath } from "#platform/scope";
 import { isRouteAvailable, platformResponse, proxyApiRequest } from "#platform/server";
@@ -96,6 +98,7 @@ export const handle: Handle = async ({ event, resolve }) => {
     // The Cloudflare adapter uses the Cache API for cacheable responses. HTML
     // must move atomically with its immutable client assets across releases.
     response.headers.set("cache-control", "no-store");
+    response.headers.set(VERSION_HEADER, version);
   }
   return response;
 };

@@ -107,6 +107,11 @@ export default defineConfig(({ mode }) => {
         version: {
           name: releaseId,
         },
+        // The app shell registers the service worker. A second registration, as the module that
+        // SvelteKit makes of it, would reinstall the worker on every page load.
+        serviceWorker: {
+          register: false,
+        },
       }),
     ],
     fmt: {

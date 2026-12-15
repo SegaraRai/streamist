@@ -1,0 +1,150 @@
+import {
+  reorder,
+  type LibraryCommand,
+  type LibraryCommandEnvelope,
+  type PublicLibraryEntity,
+} from "@streamist/core";
+
+type Playlist = Extract<PublicLibraryEntity, { entityType: "playlist" }>;
+
+const PENDING_ENTRY = "pending-";
+
+/** Whether the server has yet to name this playlist entry, so that no change can refer to it. */
+export function isPendingEntry(entryId: string): boolean {
+  return entryId.startsWith(PENDING_ENTRY);
+}
+
+/**
+ * The library as it will be once the queued changes are sent. Changes whose result only the
+ * server works out, such as merges and images, show after the next sync.
+ */
+export function applyPendingCommands(
+  entities: readonly PublicLibraryEntity[],
+  pending: readonly LibraryCommandEnvelope[],
+): PublicLibraryEntity[] {
+  return pending.reduce(
+    (library, envelope) => applyCommand(library, envelope.command, envelope),
+    [...entities],
+  );
+}
+
+function applyCommand(
+  entities: PublicLibraryEntity[],
+  command: LibraryCommand,
+  { commandId, baseRevision, createdAt }: LibraryCommandEnvelope,
+): PublicLibraryEntity[] {
+  const without = (...ids: string[]) => entities.filter(({ id }) => !ids.includes(id));
+  const patch = (id: string, values: object) => {
+    const changed = Object.fromEntries(
+      Object.entries(values).filter(([, value]) => value !== undefined),
+    );
+    return entities.map((entity) =>
+      entity.id === id ? { ...entity, ...changed, updatedAt: createdAt } : entity,
+    );
+  };
+  const entries = (id: string, change: (current: Playlist["entries"]) => Playlist["entries"]) =>
+    entities.map((entity) =>
+      entity.entityType === "playlist" && entity.id === id
+        ? { ...entity, entries: change(entity.entries), updatedAt: createdAt }
+        : entity,
+    );
+  const added = (trackIds: readonly Playlist["entries"][number]["trackId"][]) =>
+    trackIds.map((trackId, index) => ({
+      id: `${PENDING_ENTRY}${commandId}-${String(index)}` as Playlist["entries"][number]["id"],
+      trackId,
+    }));
+
+  switch (command.type) {
+    case "playlist.create":
+      return [
+        ...without(command.playlistId),
+        {
+          entityType: "playlist",
+          id: command.playlistId,
+          title: command.title,
+          description: command.description ?? "",
+          entries: added(command.trackIds),
+          artwork: null,
+          revision: baseRevision,
+          createdAt,
+          updatedAt: createdAt,
+        },
+      ];
+    case "playlist.update":
+      return patch(command.playlistId, command.patch);
+    case "playlist.delete":
+      return without(command.playlistId);
+    case "playlist.tracks.add":
+      return entries(command.playlistId, (current) => [...current, ...added(command.trackIds)]);
+    case "playlist.entries.remove":
+      return entries(command.playlistId, (current) =>
+        current.filter(({ id }) => !command.entryIds.includes(id)),
+      );
+    case "playlist.entries.reorder":
+      return entries(command.playlistId, (current) => {
+        const byId = new Map(current.map((entry) => [entry.id, entry]));
+        const { entryId, beforeId, afterId } = command;
+        // The playlist may have changed on another device since; the server decides then.
+        if ([entryId, beforeId, afterId].some((id) => id !== undefined && !byId.has(id))) {
+          return current;
+        }
+        return reorder([...byId.keys()], { itemId: entryId, beforeId, afterId }).flatMap(
+          (id) => byId.get(id) ?? [],
+        );
+      });
+    case "track.update":
+      return patch(command.trackId, command.patch);
+    case "track.delete":
+      return withoutTracks(entities, new Set([command.trackId]));
+    case "album.update":
+      return patch(command.albumId, command.patch);
+    case "album.delete":
+      return withoutTracks(
+        without(command.albumId),
+        new Set(
+          entities.flatMap((entity) =>
+            entity.entityType === "track" && entity.albumId === command.albumId ? [entity.id] : [],
+          ),
+        ),
+      );
+    case "artist.update":
+      return patch(command.artistId, command.patch);
+    case "tag.create":
+      return [
+        ...without(command.tagId),
+        {
+          entityType: "tag",
+          id: command.tagId,
+          name: command.name,
+          revision: baseRevision,
+          createdAt,
+          updatedAt: createdAt,
+        },
+      ];
+    case "tag.update":
+      return patch(command.tagId, command.patch);
+    case "tag.delete":
+      return without(command.tagId).map((entity) =>
+        (entity.entityType === "track" || entity.entityType === "album") &&
+        entity.tagIds.includes(command.tagId)
+          ? { ...entity, tagIds: entity.tagIds.filter((id) => id !== command.tagId) }
+          : entity,
+      );
+    default:
+      return entities;
+  }
+}
+
+function withoutTracks(
+  entities: readonly PublicLibraryEntity[],
+  trackIds: ReadonlySet<string>,
+): PublicLibraryEntity[] {
+  return entities.flatMap((entity) => {
+    if (entity.entityType === "track" && trackIds.has(entity.id)) {
+      return [];
+    }
+    return entity.entityType === "playlist"
+      ? { ...entity, entries: entity.entries.filter(({ trackId }) => !trackIds.has(trackId)) }
+      : entity;
+  });
+}

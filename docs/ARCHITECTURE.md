@@ -79,6 +79,13 @@ Media URLs are canonical on every platform. Browsers authorize them with the ses
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.
 
+Offline, the Web service worker answers every navigation with one stored page, `/offline`. It
+gives the library in Dexie to the query all pages read, and then opens the page that was asked
+for; library pages themselves are never cached, so none can show an older library. Edits wait in
+the command queue and are applied over the Dexie copy for display only. The shell is stored per
+release, and the one before it stays until the new one is complete. Saved media is served only to
+pages whose profile may read it, by an allow-list the page sends and the worker stores.
+
 Exported files leave through links that carry their own authorization, so a download manager
 can open them: single files as signed R2 URLs, and collections as `/api/media/archives/{token}`.
 That link lasts 15 minutes and only a hash of its token is stored. Opening it reads the library

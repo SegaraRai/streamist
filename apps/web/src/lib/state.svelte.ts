@@ -12,9 +12,11 @@ import {
   getSystemReadiness,
   loadSnapshot,
   pullChanges,
+  rememberSession,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+import { getAppData } from "#lib/library/app-data.remote.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { PlayerState } from "#lib/playback/player-state.svelte.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
@@ -158,6 +160,7 @@ export class AppState {
       }
       this.user = session.user;
       this.instanceOwner = session.instanceOwner;
+      rememberSession(this.client, session);
       const profileData = await getProfiles(this.client);
       this.profiles = profileData.profiles;
       this.activeProfileId = profileData.activeProfileId;
@@ -175,9 +178,7 @@ export class AppState {
         void player.connect();
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary)
           .then(() => {
-            if (this.online) {
-              void this.#trySync();
-            }
+            return this.#trySync();
           })
           .catch((error: unknown) => {
             this.error = errorMessage(error, msg`Unable to load library`);
@@ -188,9 +189,7 @@ export class AppState {
       library.load(result.entities, result.source);
       await player.restore();
       void player.connect();
-      if (this.online) {
-        void this.#trySync();
-      }
+      void this.#trySync();
     } catch (error) {
       library.fail();
       if (player.restoreStatus !== "ready") {
@@ -203,14 +202,42 @@ export class AppState {
     }
   }
 
+  /**
+   * Sends the queued changes and shows the library as it is now. Without a connection it shows
+   * the library saved on this device, with those changes still queued.
+   */
   async sync() {
     if (!this.user) {
       return;
     }
-    await flushLibraryCommands(this.client, this.user.id);
-    await pullChanges(this.client, this.user.id);
+    try {
+      await flushLibraryCommands(this.client, this.user.id);
+      await pullChanges(this.client, this.user.id);
+      this.online = navigator.onLine;
+    } catch (error) {
+      if (!(error instanceof TypeError)) {
+        // A refused change is no longer queued and must not stay on screen.
+        await this.library.reload();
+        throw error;
+      }
+      this.online = false;
+    }
     await this.library.reload();
     await this.refreshJobs();
+  }
+
+  publishLibrary(library: { entities: PublicLibraryEntity[]; revision: number }): void {
+    const query = getAppData();
+    const data = query.current;
+    if (data) {
+      query.set({
+        ...data,
+        librarySnapshot: {
+          ...library,
+          profileId: this.activeProfileId,
+        },
+      });
+    }
   }
 
   async switchProfile(profileId: string): Promise<void> {
@@ -232,10 +259,6 @@ export class AppState {
       await this.sync();
       this.error = null;
     } catch (error) {
-      if (error instanceof TypeError) {
-        this.online = false;
-        return;
-      }
       this.error = errorMessage(error, msg`Sync failed`);
     }
   }
@@ -293,6 +316,10 @@ export class AppState {
     try {
       const readiness = await getSystemReadiness(this.client);
       this.mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
+      if (!this.online && navigator.onLine) {
+        // The server answers again, which the browser's own event does not tell.
+        await this.#trySync();
+      }
     } catch {
       this.mediaTransformAvailable = false;
     }

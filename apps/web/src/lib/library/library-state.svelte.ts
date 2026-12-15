@@ -1,3 +1,4 @@
+import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
 import { tagNameKey, uploadKind } from "@streamist/core";
@@ -6,6 +7,7 @@ import { getJob, queueLibraryCommand, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
+import { applyPendingCommands, isPendingEntry } from "#lib/library/pending-commands.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia } from "#lib/offline/media-download.ts";
 import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
@@ -16,11 +18,21 @@ type ImageOwner = {
   id: string;
 };
 
+function requireSentEntries(...entryIds: string[]): void {
+  if (entryIds.some(isPendingEntry)) {
+    throw new LocalizedError(
+      msg`Tracks added while offline can be moved or removed once you are online again.`,
+    );
+  }
+}
+
 /** What the library needs from the app it belongs to. */
 export interface LibraryHost {
   readonly client: ClientContext;
   readonly user: User | null;
   sync(): Promise<void>;
+  /** Gives the pages the library this state now shows. */
+  publishLibrary(library: { entities: PublicLibraryEntity[]; revision: number }): void;
   refreshMediaReadiness(): Promise<boolean>;
 }
 
@@ -38,9 +50,19 @@ export class LibraryState {
 
   readonly #host: LibraryHost;
   #entities: PublicLibraryEntity[] = [];
+  /** What the offline database held when it was last shown; see `reload`. */
+  #shown: string | null = null;
 
   constructor(host: LibraryHost) {
     this.#host = host;
+    if (browser && "serviceWorker" in navigator) {
+      // The first worker, and each one a release brings, starts without this page's list.
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        if (this.status === "ready") {
+          this.#publishProfileMediaAccess();
+        }
+      });
+    }
   }
 
   get tracks(): Track[] {
@@ -84,14 +106,41 @@ export class LibraryState {
     }
   }
 
-  /** Shows the entities the offline database holds now. */
+  /** Shows what the offline database holds now, with the changes that are still to be sent. */
   async reload(): Promise<void> {
     const user = this.#host.user;
     if (!user) {
       return;
     }
-    const records = await databaseFor(this.#host.client, user.id).entities.toArray();
-    this.#show(records.map(({ value }) => value));
+    const db = databaseFor(this.#host.client, user.id);
+    const [records, pending, state] = await db.transaction(
+      "r",
+      db.entities,
+      db.commands,
+      db.state,
+      () =>
+        Promise.all([
+          db.entities.toArray(),
+          db.commands.orderBy("createdAt").toArray(),
+          db.state.get("sync"),
+        ]),
+    );
+    const shown = [state?.updatedAt, ...pending.map(({ commandId }) => commandId)].join();
+    if (shown === this.#shown) {
+      return;
+    }
+    const entities = applyPendingCommands(
+      records.map(({ value }) => value),
+      pending,
+    );
+    const jobs = this.jobs;
+    this.#show(entities);
+    this.jobs = jobs;
+    this.#shown = shown;
+    this.#host.publishLibrary({
+      entities,
+      revision: state?.revision ?? 0,
+    });
   }
 
   #show(entities: PublicLibraryEntity[]): void {
@@ -332,6 +381,7 @@ export class LibraryState {
   }
 
   async removePlaylistEntry(playlistId: string, entryId: string) {
+    requireSentEntries(entryId);
     await this.#command({
       type: "playlist.entries.remove",
       playlistId,
@@ -364,6 +414,7 @@ export class LibraryState {
     entryId: string,
     position: { beforeId: string } | { afterId: string },
   ) {
+    requireSentEntries(entryId, ...Object.values(position));
     await this.#command({
       type: "playlist.entries.reorder",
       playlistId,

@@ -18,6 +18,7 @@ const defaultWebOnlyRoutes = new Map([
   ["/oauth/consent", "public"],
   ["/oauth/native/android/callback", "public"],
   ["/register", "public"],
+  ["/offline", "public"],
 ]);
 // A server load that only redirects a signed-in visitor away from the sign-in page.
 const defaultLoadExceptions = new Set(["/login/+page.server.ts"]);

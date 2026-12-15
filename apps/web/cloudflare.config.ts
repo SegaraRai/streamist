@@ -19,6 +19,7 @@ export default defineConfig(() => {
           "/",
           "/login*",
           "/register*",
+          "/offline*",
           "/now-playing*",
           "/albums*",
           "/artists*",
