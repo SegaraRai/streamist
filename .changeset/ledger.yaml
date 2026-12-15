@@ -1,0 +1,16 @@
+"@streamist/api@0.2.0":
+  dir: apps/api
+  intents:
+    - first-release
+"@streamist/cli@0.2.0":
+  dir: packages/cli
+  intents:
+    - first-release
+"@streamist/native@0.2.0":
+  dir: apps/native
+  intents:
+    - first-release
+"@streamist/web@0.2.0":
+  dir: apps/web
+  intents:
+    - first-release
