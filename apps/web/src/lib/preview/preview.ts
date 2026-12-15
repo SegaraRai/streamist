@@ -1,4 +1,4 @@
-import type { TrackId } from "@streamist/core";
+import { TOKEN_SCOPES, type TrackId } from "@streamist/core";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 
@@ -55,21 +55,12 @@ export function fixturePlaybackLink(
   });
 }
 
-const allScopes = [
-  "account:write",
-  "library:read",
-  "library:write",
-  "playback",
-  "signins:read",
-  "signins:write",
-  "uploads",
-  "members:read",
-  "members:write",
-];
-
-/** An authorization request as `GET /oauth/request/:token` answers, for `fixture-*` tokens. */
+/**
+ * An authorization request as `GET /oauth/request/:token` answers, for `fixture-*` tokens. The
+ * scopes come in the order the server lists them.
+ */
 export function fixtureAuthorizationRequest(token: string): FixtureAuthorizationRequest | null {
-  const optional = allScopes.filter((scope) => scope !== "library:read");
+  const optional = TOKEN_SCOPES.filter((scope) => scope !== "library:read");
   switch (token) {
     case "fixture-mcp":
       return {
@@ -83,7 +74,7 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           host: "127.0.0.1:49152",
           local: false,
         },
-        scope: [...allScopes, "offline_access"].join(" "),
+        scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
         required: ["library:read"],
         optional,
         suggested: ["playback"],
@@ -100,7 +91,7 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           host: "127.0.0.1:49152",
           local: false,
         },
-        scope: [...allScopes, "offline_access"].join(" "),
+        scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
         required: ["library:read"],
         optional,
         suggested: ["library:write", "playback", "uploads"],
@@ -117,7 +108,7 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           host: "127.0.0.1:33418",
           local: true,
         },
-        scope: [...allScopes, "offline_access"].join(" "),
+        scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
         required: ["library:read"],
         optional,
         suggested: ["playback"],
@@ -134,8 +125,8 @@ export function fixtureAuthorizationRequest(token: string): FixtureAuthorization
           host: "127.0.0.1:49152",
           local: false,
         },
-        scope: [...allScopes, "offline_access"].join(" "),
-        required: allScopes,
+        scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
+        required: [...TOKEN_SCOPES],
         optional: [],
         suggested: [],
       };

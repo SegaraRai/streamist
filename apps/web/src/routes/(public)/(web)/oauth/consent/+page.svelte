@@ -155,19 +155,19 @@
 
 <svelte:head><title>{$t`Connect an app`} · Streamist</title></svelte:head>
 
-{#snippet permissionText(scope: string, required: boolean)}
+{#snippet permissionText(scope: string, badge: string | null)}
   {@const permission = permissions[scope]}
-  <span {...style("grid gap-0.5")}>
-    <span {...style("flex items-center gap-2 font-medium")}>
+  <span {...style("grid min-w-0 flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[12rem_minmax(0,1fr)]")}>
+    <span {...style("flex flex-wrap items-baseline gap-x-2 text-sm font-medium")}>
       {permission ? $t(permission.label) : scope}
-      {#if required}
+      {#if badge}
         <span {...style("font-normal text-muted text-xs")}>
-          {$t`Required`}
+          {badge}
         </span>
       {/if}
     </span>
     {#if permission}
-      <span {...style("text-muted text-sm")}>
+      <span {...style("text-muted text-xs/5")}>
         {$t(permission.description)}
       </span>
     {/if}
@@ -177,40 +177,42 @@
 <main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
   <section
     {...style(
-      "w-full max-w-xl p-4",
+      "w-full max-w-2xl p-2 select-text",
       "sm:p-8 sm:bg-surface sm:rounded-xl sm:border sm:border-line sm:shadow-2xl",
     )}
   >
-    <div {...style("flex w-full justify-between")}>
-      <div
-        {...style(
-          "grid mb-6 size-14 place-items-center text-accent-text bg-current/10 rounded-full",
-        )}
-      >
-        <span
-          {...style(
-            "text-2xl",
-            {
-              CLI: "icon-lucide--terminal",
-              MCP: "icon-lucide--server",
-              Windows: "icon-lucide--laptop",
-              Android: "icon-lucide--smartphone",
-              Other: "icon-lucide--monitor-speaker",
-            }[getPlatformType(details?.client.platform ?? "Other")],
-          )}
-        ></span>
-      </div>
+    <div {...style("flex items-center justify-between gap-4")}>
+      <p {...style("text-accent-text text-xs font-bold tracking-widest uppercase")}>
+        {$t`Connect an app`}
+      </p>
       <Wordmark />
     </div>
-    <p {...style("text-accent-text text-xs font-bold tracking-widest uppercase")}>
-      {$t`Connect an app`}
-    </p>
     {#if details}
-      <h1 {...style("mt-3 text-3xl font-semibold tracking-tight")}>
-        <Trans>
-          Connect <strong>{details.client.name}</strong>?
-        </Trans>
-      </h1>
+      <div {...style("flex mt-5 items-center gap-4")}>
+        <span
+          {...style(
+            "grid size-11 flex-none place-items-center text-accent-text bg-current/10 rounded-full",
+          )}
+        >
+          <span
+            {...style(
+              "text-xl",
+              {
+                CLI: "icon-lucide--terminal",
+                MCP: "icon-lucide--server",
+                Windows: "icon-lucide--laptop",
+                Android: "icon-lucide--smartphone",
+                Other: "icon-lucide--monitor-speaker",
+              }[getPlatformType(details.client.platform)],
+            )}
+          ></span>
+        </span>
+        <h1 {...style("min-w-0 text-2xl font-semibold tracking-tight")}>
+          <Trans>
+            Connect <strong>{details.client.name}</strong>?
+          </Trans>
+        </h1>
+      </div>
       {#if details.client.host}
         <dl {...style("grid mt-4 grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm")}>
           <dt {...style("text-muted")}>
@@ -234,29 +236,25 @@
           {/if}
         </p>
       {/if}
-      <p {...style("mt-4 text-muted leading-relaxed")}>
+      <p {...style("mt-4 text-muted text-sm")}>
         {details.optional.length > 0
           ? $t`Choose what this app can do. You can disconnect it in Settings at any time.`
           : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
       </p>
-      <ul {...style("grid mt-6 gap-2")}>
+      <ul {...style("overflow-hidden mt-4 rounded-ui-sm border border-line")}>
         {#each details.required as scope (scope)}
-          <li>
-            <div {...style("flex p-3 items-start gap-3 rounded-ui-sm border border-line")}>
-              <span {...style("icon-lucide--check mt-1 text-accent-text")}></span>
-              {@render permissionText(scope, true)}
+          <li {...style("not-first:border-line not-first:border-t")}>
+            <div {...style("flex px-3 py-2 items-start gap-3")}>
+              <span {...style("icon-lucide--check mt-0.5 flex-none text-accent-text")}></span>
+              {@render permissionText(scope, details.optional.length > 0 ? $t`Required` : null)}
             </div>
           </li>
         {/each}
         {#each details.optional as scope (scope)}
-          <li>
-            <label
-              {...style(
-                "flex p-3 items-start gap-3 rounded-ui-sm border border-line cursor-pointer hover:bg-current/5",
-              )}
-            >
+          <li {...style("not-first:border-line not-first:border-t")}>
+            <label {...style("flex px-3 py-2 items-start gap-3 cursor-pointer hover:bg-current/5")}>
               <input
-                {...style("mt-1")}
+                {...style("mt-0.5 flex-none")}
                 type="checkbox"
                 value={scope}
                 disabled={pending}
@@ -265,12 +263,12 @@
                   choose(scope, event.currentTarget.checked);
                 }}
               />
-              {@render permissionText(scope, false)}
+              {@render permissionText(scope, null)}
             </label>
           </li>
         {/each}
       </ul>
-      <label {...style("mt-6 form-field")}>
+      <label {...style("mt-5 form-field")}>
         {$t`Name`}
         <input
           {...style("form-control")}
@@ -280,7 +278,7 @@
           placeholder={details.client.name}
           bind:value={name}
         />
-        <small {...style("font-normal text-muted text-sm")}>
+        <small {...style("font-normal text-muted text-xs")}>
           {$t`Helps you recognize it in Settings, for example “Work PC”.`}
         </small>
       </label>
@@ -289,7 +287,7 @@
           {$t(error)}
         </p>
       {/if}
-      <div {...style("grid mt-8 grid-cols-2 gap-3")}>
+      <div {...style("grid mt-6 grid-cols-2 gap-3")}>
         <button
           {...style("button-secondary button-size-lg")}
           type="button"
@@ -315,7 +313,7 @@
       <h1 {...style("mt-3 text-2xl font-semibold")}>
         {$t`This app can't be connected`}
       </h1>
-      <p {...style("mt-4 text-danger")}>
+      <p {...style("mt-4 text-danger")} role="alert">
         {$t(error)}
       </p>
       <button

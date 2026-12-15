@@ -757,7 +757,10 @@
   />
   <UploadDropZone bind:dragging disabled={!mediaTransformAvailable} onfiles={accept} />
   {#if !mediaTransformAvailable}
-    <div {...style("mt-4 p-4 text-muted bg-raised rounded-xl border border-line")} role="status">
+    <div
+      {...style("mt-4 p-4 text-muted bg-raised rounded-xl border border-line select-text")}
+      role="status"
+    >
       <strong {...style("text-ink")}>
         {$t`Media processing is temporarily unavailable`}
       </strong>
@@ -773,7 +776,7 @@
   {#if selectionError}
     <div
       {...style(
-        "grid mt-4 p-4 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-danger/8 rounded-ui-md border border-danger/40",
+        "grid mt-4 p-4 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-3 bg-danger/8 rounded-ui-md border border-danger/40 select-text",
       )}
       role="alert"
       aria-live="assertive"
@@ -846,7 +849,7 @@
                 ></div>
               {/if}
               {#if intent.error}
-                <small {...style("text-danger")}>
+                <small {...style("text-danger select-text")}>
                   {typeof intent.error === "string" ? intent.error : $t(intent.error)}
                 </small>
               {/if}
@@ -855,7 +858,9 @@
               <button
                 {...style("button-secondary")}
                 type="button"
-                onclick={() => void cancelIntent(intent.id)}
+                onclick={() => {
+                  void cancelIntent(intent.id);
+                }}
               >
                 {$t`Pause`}
               </button>
@@ -863,14 +868,18 @@
               <button
                 {...style("button-secondary")}
                 type="button"
-                onclick={() => void runIntent(intent)}
+                onclick={() => {
+                  void runIntent(intent);
+                }}
               >
                 {$t`Resume`}
               </button>
               <button
                 {...style("button-secondary")}
                 type="button"
-                onclick={() => void runIntent(intent, true)}
+                onclick={() => {
+                  void runIntent(intent, true);
+                }}
               >
                 {$t`Restart`}
               </button>
@@ -879,7 +888,9 @@
               <button
                 {...style("button-danger button-fit")}
                 type="button"
-                onclick={() => void removeIntent(intent.id)}
+                onclick={() => {
+                  void removeIntent(intent.id);
+                }}
               >
                 {$t`Remove`}
               </button>
@@ -892,7 +903,9 @@
           {...style("button-secondary")}
           type="button"
           aria-expanded={showAllCompletedUploads}
-          onclick={() => (showAllCompletedUploads = !showAllCompletedUploads)}
+          onclick={() => {
+            showAllCompletedUploads = !showAllCompletedUploads;
+          }}
         >
           {showAllCompletedUploads
             ? $t`Hide older completed uploads`
@@ -921,13 +934,19 @@
               <span {...style("icon-lucide--file-audio text-lg")}></span>
             </span>
             <div {...style("upload-item-copy")}>
-              <strong>{pending.filename}</strong>
-              <span {...style("upload-item-meta")}>{$t`Original file required to continue`}</span>
+              <strong>
+                {pending.filename}
+              </strong>
+              <span {...style("upload-item-meta")}>
+                {$t`Original file required to continue`}
+              </span>
             </div>
             <button
               {...style("button-danger button-fit")}
               type="button"
-              onclick={() => void removeServerPending(pending.sourceFileId)}
+              onclick={() => {
+                void removeServerPending(pending.sourceFileId);
+              }}
             >
               {$t`Discard`}
             </button>
@@ -1026,7 +1045,9 @@
             disabled={loadingJobDetails[job.id]}
             aria-expanded={Boolean(jobDetails[job.id])}
             aria-controls={`job-details-${job.id}`}
-            onclick={() => void toggleJobDetails(job.id)}
+            onclick={() => {
+              void toggleJobDetails(job.id);
+            }}
           >
             {jobDetails[job.id] ? $t`Hide details` : $t`Details`}
           </button>
@@ -1036,7 +1057,9 @@
               type="button"
               aria-label={$t`Retry ${job.filename}`}
               disabled={retrying[job.id]}
-              onclick={() => void retry(job.id)}
+              onclick={() => {
+                void retry(job.id);
+              }}
             >
               <span
                 {...style("icon-lucide--rotate-ccw text-lg aria-busy:animate-spin")}
@@ -1081,7 +1104,7 @@
                   <div {...style("flex-copy")}>
                     <strong {...style("line-clamp-2 leading-tight")}>{file.filename}</strong>
                     {#if file.failure}
-                      <small {...style("text-danger")}>
+                      <small {...style("text-danger select-text")}>
                         {$t(errorCodeMessage(file.failure.code))}
                       </small>
                     {/if}

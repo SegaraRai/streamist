@@ -20,7 +20,9 @@
     <h1 {...style("text-ink display-title")}>
       {page.status === 404 ? $t`Page not found` : $t`Something went wrong`}
     </h1>
-    <p>{page.error?.message ?? $t`The requested page could not be loaded.`}</p>
+    <p {...style("select-text")}>
+      {page.error?.message ?? $t`The requested page could not be loaded.`}
+    </p>
     <div {...style("flex mt-6 flex-wrap gap-2.5")}>
       <button {...style("button-secondary")} onclick={() => void invalidateAll()}
         >{$t`Try again`}</button

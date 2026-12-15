@@ -22,12 +22,15 @@
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
+  import { TrackSwipe } from "./track-swipe.svelte.ts";
+  import TrackSwiper from "./TrackSwiper.svelte";
 
   const app = useApp();
   const client = app.client;
 
   const playback = app.player.presentation;
   const swipeThreshold = 64;
+  const swipe = new TrackSwipe(app.player);
 
   let swipeStartX: number | null = null;
   let swipeStartY: number | null = null;
@@ -141,11 +144,12 @@
 
 {#if playback.current}
   <footer
+    use:swipe.gesture
     {...style(
       playerBar,
       playerBar.asContainer("inline-size"),
-      "fixed right-0 bottom-(--player-bottom-offset,0) left-0 z-70 grid px-6 py-1.5 grid-cols-[1fr_minmax(20rem,1.4fr)_1fr] items-center gap-5 border-line border-t backdrop-blur-2xl player-bar ambient-player",
-      "max-shell:grid-cols-[minmax(0,1fr)_auto] max-shell:gap-2 max-sm:px-3 max-sm:py-2",
+      "fixed right-0 bottom-(--player-bottom-offset,0) left-0 z-70 grid px-3 py-1.5 grid-cols-[1fr_minmax(20rem,1.4fr)_1fr] items-center gap-5 border-line border-t backdrop-blur-2xl player-bar ambient-player",
+      "max-shell:grid-cols-[minmax(0,1fr)_auto] max-shell:gap-2",
       { "playback-player:": playbackTransition.for("surface") },
       style.forward({
         style: ambientPaletteStyle({
@@ -157,6 +161,7 @@
         }),
       }),
     )}
+    data-sideways-swipe
     ontouchstart={beginOpenSwipe}
     ontouchmove={trackOpenSwipe}
     ontouchend={finishOpenSwipe}
@@ -176,48 +181,61 @@
         void openFullPlayer(event);
       }}
     >
-      <span
-        {...style("flex-none", {
-          [playerBar.at("width < 23.8125rem")]: "hidden",
-          "playback-player:": playbackArtworkTransition.for("artwork"),
-        })}
-      >
-        <Artwork
-          id={playback.current.albumId ?? playback.current.id}
-          title={playback.current.album}
-          artwork={playback.artwork ?? undefined}
-          size="row"
-        />
-      </span>
-      <div
-        {...style(
-          "relative grid min-w-0",
-          app.player.hub.target === "local" ? "gap-1" : "gap-0.25",
-        )}
-      >
-        <strong
-          {...style("line-clamp-2 leading-tight", {
-            "playback-player:": playbackTransition.for("text-title"),
-          })}
-        >
-          {playback.current.title}
-        </strong>
-        <span
-          {...style("truncate text-muted text-xs", {
-            "playback-player:": playbackTransition.for("text-artist"),
-          })}
-        >
-          {playback.current.artist}
-        </span>
-        <span
-          {...style("absolute truncate text-muted text-xs", {
-            "playback-player:": playbackTransition.for("text-album"),
-          })}><!-- Intentionally empty. Only for view transition. --></span
-        >
-        <PlaybackRemoteNotice
-          {...style({ "playback-player:": playbackTransition.for("remote-notice") })}
-        />
-      </div>
+      <TrackSwiper {...style("flex-1")} {swipe} track={playback.current}>
+        {#snippet pane(track, current)}
+          <div {...style("flex min-w-0 items-center gap-3")}>
+            <span
+              {...style(
+                "flex-none",
+                { [playerBar.at("width < 23.8125rem")]: "hidden" },
+                current && { "playback-player:": playbackArtworkTransition.for("artwork") },
+              )}
+            >
+              <Artwork
+                id={track.albumId ?? track.id}
+                title={track.album}
+                artwork={track.artwork}
+                size="player"
+              />
+            </span>
+            <div
+              {...style(
+                "relative grid min-w-0",
+                app.player.hub.target === "local" ? "gap-1" : "gap-0.25",
+              )}
+            >
+              <strong
+                {...style(
+                  "line-clamp-2 leading-tight",
+                  current && { "playback-player:": playbackTransition.for("text-title") },
+                )}
+              >
+                {track.title}
+              </strong>
+              <span
+                {...style(
+                  "truncate text-muted text-xs",
+                  current && { "playback-player:": playbackTransition.for("text-artist") },
+                )}
+              >
+                {track.artist}
+              </span>
+              {#if current}
+                <span
+                  {...style("absolute truncate text-muted text-xs", {
+                    "playback-player:": playbackTransition.for("text-album"),
+                  })}><!-- Intentionally empty. Only for view transition. --></span
+                >
+              {/if}
+              <PlaybackRemoteNotice
+                {...style(
+                  current && { "playback-player:": playbackTransition.for("remote-notice") },
+                )}
+              />
+            </div>
+          </div>
+        {/snippet}
+      </TrackSwiper>
     </a>
     <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
       <div {...style("flex items-center justify-center gap-3", playbackTransition.for("controls"))}>

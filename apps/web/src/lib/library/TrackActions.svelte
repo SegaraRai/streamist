@@ -381,7 +381,7 @@
     </button>
   {/if}
   {#if error}
-    <small {...style("text-danger")}>
+    <small role="alert" {...style("text-danger")}>
       {typeof error === "string" ? error : $t(error)}
     </small>
   {/if}
@@ -574,7 +574,7 @@
       {/each}
     </div>
     {#if error}
-      <p {...style("text-danger")}>
+      <p role="alert" {...style("text-danger")}>
         {typeof error === "string" ? error : $t(error)}
       </p>
     {/if}

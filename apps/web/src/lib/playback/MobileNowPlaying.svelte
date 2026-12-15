@@ -19,12 +19,15 @@
   import PlaybackQueue from "./PlaybackQueue.svelte";
   import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
+  import { TrackSwipe } from "./track-swipe.svelte.ts";
+  import TrackSwiper from "./TrackSwiper.svelte";
 
   const app = useApp();
   const client = app.client;
 
   const playback = app.player.presentation;
   const swipeThreshold = 72;
+  const swipe = new TrackSwipe(app.player);
   let previousMode = playback.mode;
   let swipeStartX: number | null = null;
   let swipeStartY: number | null = null;
@@ -192,83 +195,108 @@
 
   {#if playback.current}
     <div
+      use:swipe.gesture
       {...style(
-        "flex mx-auto max-w-5xl flex-col items-center justify-center snap-start snap-always now-playing-section",
+        "flex mx-auto max-w-5xl flex-col items-center justify-center touch-pan-y snap-start snap-always now-playing-section",
       )}
       id="now-playing"
       data-playback-transition-active={activePage === 0}
     >
-      <a
-        {...style(
-          "block overflow-hidden w-fit max-w-full flex-none rounded-artwork shadow-(shadow:--shadow-artwork-stage) transition-transform",
-          "motion-reduce:transition-none actionable:ah:scale-[1.01]",
-          { "playback-active:": playbackArtworkTransition.for("artwork") },
-        )}
-        href={client.href(
-          playback.current.albumId
-            ? `/albums/${encodeURIComponent(playback.current.albumId)}`
-            : "/albums",
-        )}
-        aria-label={playback.current.album}
-      >
-        <Artwork
-          id={playback.current.albumId ?? playback.current.id}
-          title={playback.current.album}
-          artwork={playback.artwork ?? undefined}
-          size="stage"
-        />
-      </a>
+      <TrackSwiper {...style("w-full")} {swipe} track={playback.current} wide>
+        {#snippet pane(track, current)}
+          <div {...style("flex min-w-0 flex-col items-center")}>
+            <a
+              {...style(
+                "block overflow-hidden w-fit max-w-full flex-none rounded-artwork shadow-(shadow:--shadow-artwork-stage) transition-transform",
+                "motion-reduce:transition-none actionable:ah:scale-[1.01]",
+                current && { "playback-active:": playbackArtworkTransition.for("artwork") },
+              )}
+              href={client.href(
+                track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/albums",
+              )}
+              aria-label={track.album}
+            >
+              <Artwork
+                id={track.albumId ?? track.id}
+                title={track.album}
+                artwork={track.artwork}
+                size="stage"
+              />
+            </a>
 
-      <div
-        {...style(
-          titleBox,
-          titleBox.asContainer("inline-size"),
-          "mt-7 w-full min-w-0 text-center select-text now-playing-primary-meta",
-        )}
-      >
-        <h1
-          {...style(
-            "line-clamp-3 mx-auto max-w-[24ch] text-[length:clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))] leading-[1.08] font-bold tracking-tight text-balance",
-            style.forward({ style: nowPlayingTitleStyle(playback.current.title) }),
-          )}
-        >
-          <span {...style({ "playback-active:": playbackTransition.for("text-title") })}>
-            {playback.current.title}
-          </span>
-        </h1>
-        {#if playback.current.primaryArtistId}
-          <a
-            {...style("block truncate mt-2 text-lg link-muted")}
-            href={client.href(`/artists/${encodeURIComponent(playback.current.primaryArtistId)}`)}
-          >
-            <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
-              {playback.current.artist}
-            </span>
-          </a>
-        {:else}
-          <span {...style("truncate mt-2 text-lg text-muted")}>
-            <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
-              {playback.current.artist}
-            </span>
-          </span>
-        {/if}
-        {#if playback.current.albumId}
-          <a
-            {...style("block truncate mt-1 text-sm link-muted")}
-            href={client.href(`/albums/${encodeURIComponent(playback.current.albumId)}`)}
-          >
-            <span {...style({ "playback-active:": playbackTransition.for("text-album") })}>
-              {playback.current.album}
-            </span>
-          </a>
-        {:else}
-          <span {...style("truncate mt-1 text-muted text-sm")}>
-            <span {...style({ "playback-active:": playbackTransition.for("text-album") })}>
-              {playback.current.album}
-            </span>
-          </span>
-        {/if}
-      </div>
+            <div
+              {...style(
+                titleBox,
+                titleBox.asContainer("inline-size"),
+                "mt-7 w-full min-w-0 text-center select-text now-playing-primary-meta",
+              )}
+            >
+              <h1
+                {...style(
+                  "line-clamp-3 mx-auto max-w-[24ch] text-[length:clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))] leading-[1.08] font-bold tracking-tight text-balance",
+                  style.forward({ style: nowPlayingTitleStyle(track.title) }),
+                )}
+              >
+                <span
+                  {...style(
+                    current && { "playback-active:": playbackTransition.for("text-title") },
+                  )}
+                >
+                  {track.title}
+                </span>
+              </h1>
+              {#if track.primaryArtistId}
+                <a
+                  {...style("block truncate mt-2 text-lg link-muted")}
+                  href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
+                >
+                  <span
+                    {...style(
+                      current && { "playback-active:": playbackTransition.for("text-artist") },
+                    )}
+                  >
+                    {track.artist}
+                  </span>
+                </a>
+              {:else}
+                <span {...style("truncate mt-2 text-lg text-muted")}>
+                  <span
+                    {...style(
+                      current && { "playback-active:": playbackTransition.for("text-artist") },
+                    )}
+                  >
+                    {track.artist}
+                  </span>
+                </span>
+              {/if}
+              {#if track.albumId}
+                <a
+                  {...style("block truncate mt-1 text-sm link-muted")}
+                  href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+                >
+                  <span
+                    {...style(
+                      current && { "playback-active:": playbackTransition.for("text-album") },
+                    )}
+                  >
+                    {track.album}
+                  </span>
+                </a>
+              {:else}
+                <span {...style("truncate mt-1 text-muted text-sm")}>
+                  <span
+                    {...style(
+                      current && { "playback-active:": playbackTransition.for("text-album") },
+                    )}
+                  >
+                    {track.album}
+                  </span>
+                </span>
+              {/if}
+            </div>
+          </div>
+        {/snippet}
+      </TrackSwiper>
 
       <PlaybackProgress
         {...style("mt-8 w-full max-w-2xl now-playing-primary-progress")}

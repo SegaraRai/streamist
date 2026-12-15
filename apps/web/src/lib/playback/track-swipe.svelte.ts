@@ -1,0 +1,211 @@
+import { untrack } from "svelte";
+
+import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
+import type { Track } from "#lib/types.ts";
+
+import type { PlayerState } from "./player-state.svelte.ts";
+import { queueNeighbors } from "./queue-neighbors.ts";
+
+/** How far a drag moves the tracks when there is none on that side. */
+const RESISTANCE = 0.22;
+/** How long to show the track swiped to while another device is still switching to it. */
+const REMOTE_WAIT_MILLIS = 2_500;
+
+/**
+ * Swiping sideways between tracks. The tracks follow the finger, and letting go either moves on to
+ * the neighbor or springs back. Create it while a component initializes.
+ */
+export class TrackSwipe {
+  /** How far the tracks are from their place, in pixels. */
+  offset = $state(0);
+  /** How long they take to get to `offset`, in milliseconds; 0 while they follow the finger. */
+  duration = $state(0);
+  readonly neighbors = $derived.by(() =>
+    queueNeighbors(this.#player.queue, this.#player.current?.id, this.#player.repeat),
+  );
+  /** The width from one track to the next. */
+  distance: () => number = () => innerWidth;
+
+  readonly #player: PlayerState;
+  #currentId: string | undefined;
+  #touchId: number | null = null;
+  #axis: "horizontal" | "vertical" | null = null;
+  #startX = 0;
+  #startY = 0;
+  #lastX = 0;
+  #lastTime = 0;
+  #velocity = 0;
+  #settling: { target: Track | null; timer: ReturnType<typeof setTimeout> } | null = null;
+
+  constructor(player: PlayerState) {
+    this.#player = player;
+    this.#currentId = player.current?.id;
+    // Before the new current track renders in its place, so that nothing moves twice.
+    $effect.pre(() => {
+      const id = player.current?.id;
+      untrack(() => {
+        if (id !== this.#currentId) {
+          this.#currentId = id;
+          this.#reset();
+        }
+      });
+    });
+    $effect(() => () => {
+      clearTimeout(this.#settling?.timer);
+    });
+  }
+
+  /** Whether neighbors may be in sight. */
+  get moving(): boolean {
+    return this.offset !== 0 || this.duration !== 0;
+  }
+
+  /** Listens on the element whose touches move the tracks. */
+  readonly gesture = (node: HTMLElement) => {
+    const start = (event: TouchEvent) => this.#start(event);
+    const move = (event: TouchEvent) => this.#move(event);
+    const end = (event: TouchEvent) => this.#end(event);
+    const cancel = () => {
+      if (this.#axis === "horizontal") {
+        this.#settle(null, 0);
+      }
+      this.#touchId = null;
+    };
+    node.addEventListener("touchstart", start, { passive: true });
+    node.addEventListener("touchmove", move, { passive: false });
+    node.addEventListener("touchend", end, { passive: true });
+    node.addEventListener("touchcancel", cancel, { passive: true });
+    return {
+      destroy() {
+        node.removeEventListener("touchstart", start);
+        node.removeEventListener("touchmove", move);
+        node.removeEventListener("touchend", end);
+        node.removeEventListener("touchcancel", cancel);
+      },
+    };
+  };
+
+  #start(event: TouchEvent) {
+    // A second swipe right after the first starts from the track that one led to.
+    this.#finish();
+    const touch = event.touches[0];
+    if (
+      event.touches.length !== 1 ||
+      !touch ||
+      this.#settling ||
+      isNativeGestureEdge(touch.clientX, innerWidth, 16) ||
+      (event.target instanceof Element && event.target.closest("[role=slider], [popover], dialog"))
+    ) {
+      if (this.#axis === "horizontal" && this.#touchId !== null) {
+        this.#settle(null, 0);
+      }
+      this.#touchId = null;
+      return;
+    }
+    this.#touchId = touch.identifier;
+    this.#axis = null;
+    this.#startX = this.#lastX = touch.clientX;
+    this.#startY = touch.clientY;
+    this.#lastTime = event.timeStamp;
+    this.#velocity = 0;
+  }
+
+  #move(event: TouchEvent) {
+    const touch = this.#touch(event.touches);
+    if (!touch) {
+      return;
+    }
+    const deltaX = touch.clientX - this.#startX;
+    const deltaY = touch.clientY - this.#startY;
+    if (!this.#axis && Math.max(Math.abs(deltaX), Math.abs(deltaY)) >= 6) {
+      this.#axis = Math.abs(deltaX) > Math.abs(deltaY) * 1.15 ? "horizontal" : "vertical";
+    }
+    if (this.#axis !== "horizontal") {
+      return;
+    }
+    event.preventDefault();
+    const elapsed = Math.max(1, event.timeStamp - this.#lastTime);
+    this.#velocity = this.#velocity * 0.4 + ((touch.clientX - this.#lastX) / elapsed) * 0.6;
+    this.#lastX = touch.clientX;
+    this.#lastTime = event.timeStamp;
+    const distance = this.distance();
+    this.duration = 0;
+    this.offset = this.#toward(deltaX)
+      ? Math.max(-distance, Math.min(distance, deltaX))
+      : deltaX * RESISTANCE;
+  }
+
+  #end(event: TouchEvent) {
+    const touch = this.#touch(event.changedTouches);
+    if (!touch) {
+      return;
+    }
+    this.#touchId = null;
+    if (this.#axis !== "horizontal") {
+      return;
+    }
+    // A finger that rested before it left the screen throws nothing.
+    const velocity = event.timeStamp - this.#lastTime >= 80 ? 0 : this.#velocity;
+    const delta = touch.clientX - this.#startX;
+    const projected = delta + velocity * 160;
+    const enough =
+      Math.abs(projected) >= Math.min(96, this.distance() * 0.35) &&
+      Math.sign(projected) === Math.sign(delta);
+    this.#settle(enough ? this.#toward(delta) : null, velocity);
+  }
+
+  #touch(touches: TouchList): Touch | undefined {
+    return Array.from(touches).find(({ identifier }) => identifier === this.#touchId);
+  }
+
+  /** The track a drag in this direction uncovers. */
+  #toward(delta: number): Track | null {
+    return delta > 0 ? this.neighbors.previous : this.neighbors.next;
+  }
+
+  #settle(target: Track | null, velocity: number) {
+    clearTimeout(this.#settling?.timer);
+    const distance = this.distance();
+    const end = target ? Math.sign(this.offset) * distance : 0;
+    const remaining = Math.abs(end - this.offset) / Math.max(1, distance);
+    const duration = matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? 0
+      : drawerSettleDuration(remaining, false, velocity, distance);
+    this.duration = duration;
+    this.offset = end;
+    this.#settling = { target, timer: setTimeout(() => this.#finish(), duration) };
+  }
+
+  /** Ends the move that is under way, and plays the track it led to. */
+  #finish() {
+    if (!this.#settling) {
+      return;
+    }
+    const { target, timer } = this.#settling;
+    clearTimeout(timer);
+    if (!target) {
+      this.#reset();
+      return;
+    }
+    void this.#player.skipTo(target);
+    if (this.#player.current?.id === target.id) {
+      this.#currentId = target.id;
+      this.#reset();
+    } else {
+      // Another device plays: the change arrives once it has switched.
+      this.#settling = {
+        target: null,
+        timer: setTimeout(() => this.#settle(null, 0), REMOTE_WAIT_MILLIS),
+      };
+    }
+  }
+
+  #reset() {
+    clearTimeout(this.#settling?.timer);
+    this.#settling = null;
+    this.#touchId = null;
+    this.#axis = null;
+    this.duration = 0;
+    this.offset = 0;
+  }
+}

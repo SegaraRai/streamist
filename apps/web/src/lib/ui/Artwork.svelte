@@ -27,7 +27,7 @@
       height?: number;
       palette?: Pick<PaletteLike, "dominant"> & Partial<PaletteLike>;
     };
-    size?: "feature" | "card" | "row" | "panel" | "hero" | "sidebar" | "stage";
+    size?: "feature" | "card" | "row" | "player" | "panel" | "hero" | "sidebar" | "stage";
     kind?: Exclude<PlaceholderArtworkKind, "account">;
   } = $props();
 
@@ -62,12 +62,16 @@
   const responsiveSizes = {
     feature: "(max-width: 900px) 100vw, 70vw",
     row: "44px",
+    player: "64px",
     panel: "96px",
     hero: "(max-width: 640px) min(12rem, 52vw), min(14rem, 40vw)",
     sidebar: "(max-width: 900px) calc(100vw - 2.5rem), 34rem",
     stage: "(max-width: 640px) min(78vw, 24rem, 42svh), min(26rem, 60vw, 42svh)",
     card: "(max-width: 640px) calc(50vw - 1.5rem), (max-width: 800px) 28vw, (max-width: 980px) 22vw, (max-width: 1160px) 18vw, (max-width: 1360px) 15vw, 12rem",
   } as const;
+
+  // The player keeps the covers of the next and previous tracks ready beside the visible one.
+  const eagerSizes = new Set(["feature", "hero", "player", "stage"]);
 
   // Containment keeps the artwork from growing with its placeholder text.
   const artworkBox = style.ref("artwork");
@@ -79,7 +83,7 @@
     artworkBox.asContainer("inline-size"),
     "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) rounded-artwork",
     "data-[kind=album]:rounded-album data-[kind=artist]:rounded-artist data-[kind=playlist]:rounded-playlist",
-    "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(14rem,40vw)] data-[size=panel]:w-24 data-[size=row]:w-11 data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
+    "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(14rem,40vw)] data-[size=panel]:w-24 data-[size=player]:w-[calc(var(--player-bar-height)-.8125rem)] data-[size=row]:w-11 data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
     "max-sm:data-[size=hero]:w-[min(12rem,52vw)] max-sm:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
     { "--artwork-backdrop": backdrop },
   )}
@@ -97,7 +101,7 @@
       width={artwork.width}
       height={artwork.height}
       alt=""
-      loading={size === "feature" || size === "hero" ? "eager" : "lazy"}
+      loading={eagerSizes.has(size) ? "eager" : "lazy"}
       decoding="async"
     />
   {:else}

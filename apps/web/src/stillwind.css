@@ -161,12 +161,16 @@
   }
 
   body,
-  dialog {
+  dialog,
+  button {
     user-select: none;
   }
 
+  /* What someone may want to copy into a search or a bug report. */
   input,
-  textarea {
+  textarea,
+  [role="alert"],
+  [role="status"] {
     user-select: text;
   }
 
@@ -336,7 +340,7 @@
 /* Controls */
 
 @utility button-shape {
-  @apply inline-flex flex-none items-center justify-center font-semibold not-motion-reduce:transition-[color,background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-flex flex-none items-center justify-center font-semibold select-none not-motion-reduce:transition-[color,background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-40;
   width: var(--button-width, auto);
   min-height: var(--button-size, 2.5rem);
   gap: var(--button-gap, 0.5rem);
@@ -437,7 +441,7 @@
 }
 
 @utility settings-section {
-  @apply my-10 scroll-mt-20;
+  @apply my-10 scroll-mt-20 select-text;
 }
 
 @utility settings-section-title {
@@ -841,7 +845,7 @@
   min-height: calc(var(--player-bar-height) + var(--safe-area-bottom));
 
   @media (hover: none) and (pointer: coarse) {
-    touch-action: pan-x;
+    touch-action: none;
   }
 
   @variant max-shell {

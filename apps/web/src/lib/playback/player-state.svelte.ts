@@ -328,6 +328,25 @@ export class PlayerState {
     await this.#playPreviousLocal();
   }
 
+  /** Plays a track of the queue and leaves the order of the queue as it is. */
+  async skipTo(track: Track) {
+    const index = this.queue.findIndex(({ id }) => id === track.id);
+    if (index < 0) {
+      return;
+    }
+    if (this.hub.target === "remote") {
+      // A command carries a limited number of tracks: the ones around this track if need be.
+      const start = index < 10_000 ? 0 : index;
+      this.#remote({
+        type: "playTracks",
+        trackIds: this.queue.slice(start, start + 10_000).map(({ id }) => id as TrackId),
+        index: index - start,
+      });
+      return;
+    }
+    await this.#startTrack(track);
+  }
+
   toggleShuffle() {
     if (this.hub.target !== "local") {
       this.#remote({

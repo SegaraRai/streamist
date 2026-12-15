@@ -114,7 +114,7 @@
     {/each}
   </div>
   {#if error}
-    <p {...style("text-danger")}>
+    <p {...style("text-danger")} role="alert">
       {typeof error === "string" ? error : $t(error)}
     </p>
   {/if}

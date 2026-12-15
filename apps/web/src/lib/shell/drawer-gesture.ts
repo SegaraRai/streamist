@@ -57,6 +57,15 @@ export function drawerSettleDuration(
   return Math.round(Math.min(260, Math.max(90, duration)));
 }
 
+/** Whether a touch starts in something that takes sideways swipes itself. */
+function startsInOwnSwipe(target: EventTarget | null): boolean {
+  return (
+    typeof Element !== "undefined" &&
+    target instanceof Element &&
+    target.closest("[data-sideways-swipe]") !== null
+  );
+}
+
 export function drawerGesture(node: HTMLElement, initialOptions: DrawerGestureOptions) {
   let options = initialOptions;
   let touchId: number | null = null;
@@ -83,7 +92,7 @@ export function drawerGesture(node: HTMLElement, initialOptions: DrawerGestureOp
       return;
     }
     const touch = event.touches[0];
-    if (!touch) {
+    if (!touch || startsInOwnSwipe(event.target)) {
       return;
     }
     const size = options.getSize();
