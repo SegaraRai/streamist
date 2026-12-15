@@ -29,16 +29,16 @@ Run streamist <command> --help for details.`,
 
 program.commandsGroup("Accounts:");
 registerAuth(program);
+registerSignins(program);
 program.commandsGroup("Import and download:");
 registerUpload(program);
+registerJobs(program);
 registerDownload(program);
 program.commandsGroup("Library:");
 registerLibrary(program);
 registerCollections(program);
-registerJobs(program);
 program.commandsGroup("Playback:");
 registerPlayback(program);
-registerSignins(program);
 
 try {
   await program.parseAsync();
