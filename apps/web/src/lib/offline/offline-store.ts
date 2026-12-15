@@ -37,9 +37,7 @@ export interface OfflineStoreListener {
  * Every platform has its own, created by `createOfflineStore` of `#platform/offline-store`.
  */
 export interface OfflineStore {
-  /** Whether many tracks can be saved at once. */
-  readonly savesCollections: boolean;
-  /** Reads what is saved and begins to report changes. Downloads begin with `update`. */
+  /** Reads what is saved and begins to report changes. Downloads may wait for `update`. */
   start(listener: OfflineStoreListener): Promise<void>;
   stop(): void;
   /**

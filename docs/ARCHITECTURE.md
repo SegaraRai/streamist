@@ -92,6 +92,15 @@ and the space they take; pages only ask and show what it reports. In the browser
 Dexie and the files are in Cache Storage, both per profile. A track is recorded as waiting before
 its files are fetched, so that an interrupted download goes on later.
 
+In the native apps the Tauri host owns all of it (`src/offline`): the record is in SQLite
+(`offline.db`), the files are beside it in the app's data directory, one folder per account shared
+by its profiles, and the host downloads whatever page the window shows. It also keeps each
+profile's library, taken from the bootstrap and sync answers it forwards. When the server cannot
+be reached, the host answers the bootstrap from that copy, so pages render as usual, and marks
+every answer of its own with `x-streamist-offline`; the API transport turns a marked answer into
+the `TypeError` that a failed `fetch` gives in the browser, so both share the offline logic above.
+Signing out removes the account's record, library and files.
+
 Exported files leave through links that carry their own authorization, so a download manager
 can open them: single files as signed R2 URLs, and collections as `/api/media/archives/{token}`.
 That link lasts 15 minutes and only a hash of its token is stored. Opening it reads the library

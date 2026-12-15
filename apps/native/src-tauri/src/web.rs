@@ -11,13 +11,17 @@
 //!                                                    → the same API forwarder, in-process
 //! ```
 
-use std::sync::OnceLock;
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, OnceLock},
+    time::{Duration, Instant},
+};
 
 use axum::{
     Router,
     body::{Body, Bytes},
     extract::{Path, Request, State},
-    http::{HeaderValue, StatusCode, header},
+    http::{HeaderName, HeaderValue, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::any,
 };
@@ -25,9 +29,13 @@ use fetchlet::{HostServices, OriginRouter};
 use fetchlet_http::{Server, Webview, WebviewScheme, router_transport};
 use tauri::{Runtime, UriSchemeContext, UriSchemeResponder, http};
 
-use crate::auth::{
-    AuthError,
-    accounts::{Accounts, Scope},
+use crate::{
+    auth::{
+        AuthError,
+        accounts::{Accounts, Scope},
+        sign_out,
+    },
+    offline::Offline,
 };
 
 /// Pages load from `http://streamist.localhost` on Windows (WebView2) and Android.
@@ -45,25 +53,68 @@ const REQUEST_BODY_BYTES: usize = 16 * 1024 * 1024;
 
 static WEBVIEW: OnceLock<Webview> = OnceLock::new();
 
+/// Marks an answer the host gave because the server could not be reached. `createApiTransport`
+/// and the page renderer look for it.
+const OFFLINE_HEADER: HeaderName = HeaderName::from_static("x-streamist-offline");
+
+/// How long reads are answered as offline once a server could not be reached. A page makes
+/// several at once, and each would otherwise wait for its own connection to fail.
+const UNREACHABLE_FOR: Duration = Duration::from_secs(5);
+
+#[derive(Clone)]
+struct Host {
+    accounts: Accounts,
+    offline: Offline,
+    /// When the server of an account last could not be reached.
+    unreachable: Arc<Mutex<HashMap<String, Instant>>>,
+}
+
+impl Host {
+    fn new(accounts: Accounts, offline: Offline) -> Self {
+        Self {
+            accounts,
+            offline,
+            unreachable: Arc::default(),
+        }
+    }
+
+    fn is_unreachable(&self, account: &str) -> bool {
+        self.unreachable
+            .lock()
+            .expect("no holder panics")
+            .get(account)
+            .is_some_and(|since| since.elapsed() < UNREACHABLE_FOR)
+    }
+
+    fn found(&self, account: &str, reachable: bool) {
+        let mut unreachable = self.unreachable.lock().expect("no holder panics");
+        if reachable {
+            unreachable.remove(account);
+        } else {
+            unreachable.insert(account.to_owned(), Instant::now());
+        }
+    }
+}
+
 /// The API forwarder, shared by the window and by server rendering.
 /// Every page and API path names its account and profile; nothing answers for a current account.
-fn api_router(accounts: Accounts) -> Router {
+fn api_router(host: Host) -> Router {
     Router::new()
         .route("/", any(open_last_account))
         .route("/a/{account}/p/{profile}/api/{*path}", any(forward_api))
-        .with_state(accounts)
+        .with_state(host)
 }
 
-async fn open_last_account(State(accounts): State<Accounts>) -> Redirect {
-    Redirect::temporary(&accounts.start_path())
+async fn open_last_account(State(host): State<Host>) -> Redirect {
+    Redirect::temporary(&host.accounts.start_path())
 }
 
 async fn forward_api(
-    State(accounts): State<Accounts>,
+    State(host): State<Host>,
     Path((account, profile, path)): Path<(String, String, String)>,
     request: Request,
 ) -> Response {
-    let scope: Scope = match accounts.scope(&account, &profile) {
+    let scope: Scope = match host.accounts.scope(&account, &profile) {
         Ok(scope) => scope,
         Err(AuthError::InvalidResponse(message)) => {
             return api_error(StatusCode::BAD_REQUEST, &message);
@@ -82,22 +133,40 @@ async fn forward_api(
 
     // Signing out also forgets the credentials that only this process holds.
     if parts.method == http::Method::POST && path == "auth/logout" {
-        return match accounts.logout(&account).await {
+        return match sign_out(&host.accounts, &host.offline, &account).await {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
             Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
         };
     }
 
-    match scope
+    if parts.method == http::Method::GET && host.is_unreachable(&account) {
+        let message = "the server could not be reached a moment ago";
+        return offline_answer(host.offline, account, profile, &path, message).await;
+    }
+    let answer = scope
         .api_response(
             &parts.method,
             &path_and_query,
             &parts.headers,
             body.to_vec(),
         )
-        .await
-    {
+        .await;
+    host.found(&account, !matches!(answer, Err(AuthError::Network(_))));
+    match answer {
         Ok((status, headers, body)) => {
+            let body = if status.is_success() && parts.method == http::Method::GET {
+                keep_library(
+                    host.offline,
+                    account,
+                    profile,
+                    path_and_query,
+                    &headers,
+                    body,
+                )
+                .await
+            } else {
+                body
+            };
             let mut response = Response::new(Body::from(body));
             *response.status_mut() = status;
             *response.headers_mut() = headers;
@@ -123,8 +192,103 @@ async fn forward_api(
             api_error(StatusCode::UNAUTHORIZED, "Authentication required")
         }
         Err(AuthError::InvalidResponse(message)) => api_error(StatusCode::BAD_REQUEST, &message),
-        Err(error) => api_error(StatusCode::BAD_GATEWAY, &error.to_string()),
+        Err(error) => {
+            offline_answer(host.offline, account, profile, &path, &error.to_string()).await
+        }
     }
+}
+
+/// Answers without the server: with the library as it was last kept, or with an error.
+async fn offline_answer(
+    offline: Offline,
+    account: String,
+    profile: String,
+    path: &str,
+    message: &str,
+) -> Response {
+    let saved = if path == "bootstrap" {
+        saved_library(offline, account, profile).await
+    } else {
+        None
+    };
+    let mut response = saved.unwrap_or_else(|| api_error(StatusCode::BAD_GATEWAY, message));
+    response
+        .headers_mut()
+        .insert(OFFLINE_HEADER, HeaderValue::from_static("1"));
+    response
+}
+
+const SESSION_HEADER: &str = "x-streamist-session";
+const PROFILE_HEADER: &str = "x-streamist-profile-id";
+const SYNC_PREFIX: &str = "/api/library/sync?after=";
+
+/// Keeps the library an answer brings, for a start without a connection, and returns the answer.
+async fn keep_library(
+    offline: Offline,
+    account: String,
+    profile: String,
+    path_and_query: String,
+    headers: &http::HeaderMap,
+    body: Vec<u8>,
+) -> Vec<u8> {
+    let header = |name| {
+        headers
+            .get(name)
+            .and_then(|value: &HeaderValue| value.to_str().ok())
+            .map(str::to_owned)
+    };
+    let session = header(SESSION_HEADER);
+    let profile_id = header(PROFILE_HEADER);
+    let after = path_and_query
+        .strip_prefix(SYNC_PREFIX)
+        .and_then(|after| after.parse::<i64>().ok());
+    let bootstrap = session.filter(|_| path_and_query == "/api/bootstrap");
+    if bootstrap.is_none() && after.is_none() {
+        return body;
+    }
+    // Finished before the page sees the answer, so that its next one finds this one applied.
+    let body = Bytes::from(body);
+    let answer = body.clone();
+    let kept = tauri::async_runtime::spawn_blocking(move || {
+        let database = &offline.database;
+        match (bootstrap, after) {
+            (Some(session), _) => database.save_bootstrap(
+                &account,
+                &profile,
+                &session,
+                profile_id.as_deref(),
+                &answer,
+            ),
+            (None, Some(after)) => database.save_changes(&account, &profile, after, &answer),
+            (None, None) => Ok(()),
+        }
+    })
+    .await;
+    if let Ok(Err(error)) = kept {
+        eprintln!("could not keep the library for offline use: {error}");
+    }
+    body.into()
+}
+
+async fn saved_library(offline: Offline, account: String, profile: String) -> Option<Response> {
+    let saved = tauri::async_runtime::spawn_blocking(move || {
+        offline.database.saved_bootstrap(&account, &profile)
+    })
+    .await
+    .ok()?
+    .inspect_err(|error| eprintln!("could not read the library kept for offline use: {error}"))
+    .ok()??;
+    let mut response = Response::new(Body::from(saved.body));
+    let headers = response.headers_mut();
+    headers.insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    headers.insert(SESSION_HEADER, saved.session.parse().ok()?);
+    if let Some(profile_id) = saved.profile_id {
+        headers.insert(PROFILE_HEADER, profile_id.parse().ok()?);
+    }
+    Some(response)
 }
 
 fn api_error(status: StatusCode, message: &str) -> Response {
@@ -149,8 +313,8 @@ fn server() -> Server {
 }
 
 /// Starts the application. Requests that arrive before it is ready are refused.
-pub(crate) async fn start(auth: Accounts) -> Result<Webview, String> {
-    let forwarder = api_router(auth);
+pub(crate) async fn start(accounts: Accounts, offline: Offline) -> Result<Webview, String> {
+    let forwarder = api_router(Host::new(accounts, offline));
     let routes = forwarder.clone();
     let webview = server()
         .host_services(move || {
@@ -280,6 +444,66 @@ mod tests {
     /// Every page, error pages included, carries the CSP of the native build: scripts only from
     /// the app itself and hashed inline code (with `'unsafe-hashes'` for Svelte's event replay
     /// handler), and no framing or plugins.
+    #[test]
+    fn answers_for_a_server_that_cannot_be_reached() {
+        tauri::async_runtime::block_on(async {
+            let directory = std::env::temp_dir().join(oauth2::CsrfToken::new_random().secret());
+            let account = crate::auth::accounts::account_id("https://streamist.example", "u");
+            let registry = serde_json::json!({ "accounts": [{
+                "id": account, "origin": "https://streamist.example", "userId": "u",
+                "displayName": "U", "username": "u",
+            }], "lastOpened": account });
+            std::fs::create_dir_all(&directory).unwrap();
+            std::fs::write(directory.join("accounts.json"), registry.to_string()).unwrap();
+            let accounts =
+                Accounts::open(crate::profile::NativeProfile::test(), directory.clone()).unwrap();
+            let offline = Offline::open(&directory, accounts.clone(), |_, _, _| {}).unwrap();
+            let host = Host::new(accounts, offline);
+            host.found(&account, false);
+            let get = async |path: &str| {
+                forward_api(
+                    State(host.clone()),
+                    Path((account.clone(), "owner".into(), path.into())),
+                    Request::new(Body::empty()),
+                )
+                .await
+            };
+
+            // Nothing is kept yet, so there is only the error.
+            let response = get("bootstrap").await;
+            assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+            assert!(response.headers().contains_key(OFFLINE_HEADER));
+
+            let mut headers = http::HeaderMap::new();
+            headers.insert(SESSION_HEADER, HeaderValue::from_static("session"));
+            let library = r#"{"ok":true,"data":{"revision":3,"entities":[]}}"#;
+            keep_library(
+                host.offline.clone(),
+                account.clone(),
+                "owner".into(),
+                "/api/bootstrap".into(),
+                &headers,
+                library.into(),
+            )
+            .await;
+            let response = get("bootstrap").await;
+            assert_eq!(response.status(), StatusCode::OK);
+            assert!(response.headers().contains_key(OFFLINE_HEADER));
+            assert_eq!(response.headers()[SESSION_HEADER], "session");
+            let body = axum::body::to_bytes(response.into_body(), 1024)
+                .await
+                .unwrap();
+            assert_eq!(body, library);
+
+            let response = get("library/jobs").await;
+            assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
+            assert!(response.headers().contains_key(OFFLINE_HEADER));
+
+            drop(host);
+            let _ = std::fs::remove_dir_all(directory);
+        });
+    }
+
     #[test]
     fn pages_carry_the_native_content_security_policy() {
         tauri::async_runtime::block_on(async {

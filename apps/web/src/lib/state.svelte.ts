@@ -163,12 +163,18 @@ export class AppState {
       this.user = session.user;
       this.instanceOwner = session.instanceOwner;
       rememberSession(this.client, session);
+      if (!this.client.choosesProfile) {
+        // Where the URL names the profile, saved music plays before the server is asked anything.
+        await this.offline.start(session.user.id);
+      }
       const profileData = await getProfiles(this.client);
       this.profiles = profileData.profiles;
       this.activeProfileId = profileData.activeProfileId;
       this.client.chooseProfile(profileData.activeProfileId);
-      // Before the player, which plays the saved file of the track it restores.
-      await this.offline.start(session.user.id);
+      if (this.client.choosesProfile) {
+        // Before the player, which plays the saved file of the track it restores.
+        await this.offline.start(session.user.id);
+      }
       void this.refreshMediaReadiness();
       if (!this.#readinessTimer) {
         this.#readinessTimer = setInterval(() => void this.refreshMediaReadiness(), 15_000);
@@ -181,8 +187,10 @@ export class AppState {
         await player.restore();
         void player.connect();
         void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary)
-          .then(() => {
-            return this.#trySync();
+          .then(async () => {
+            // Changes that are still to be sent show at once, however long the server takes.
+            await library.reload();
+            await this.#trySync();
           })
           .catch((error: unknown) => {
             this.error = errorMessage(error, msg`Unable to load library`);

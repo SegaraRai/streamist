@@ -21,6 +21,9 @@ export interface ApiTransport {
   request(path: string, init?: RequestInit): Promise<Response>;
 }
 
+/** The native host sets it on the answers it gives because the server could not be reached. */
+const OFFLINE_HEADER = "x-streamist-offline";
+
 /** A rate-limited request waits at most this long before it is tried again; longer, it fails. */
 const MAX_RETRY_WAIT_SECONDS = 60;
 const MAX_RETRIES = 2;
@@ -58,7 +61,8 @@ function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<
  * Sends requests to the API of `scope`. Browsers authenticate with the session cookie and send the
  * selected profile as a header; in the native app the host behind the app's URI scheme attaches
  * the access token and the profile that the path names. A request the API rate-limits waits as
- * long as it asks, telling `onRateLimited`, and is tried again.
+ * long as it asks, telling `onRateLimited`, and is tried again. Without a connection it throws a
+ * `TypeError`, as `fetch` does, also where the native host is there to answer.
  */
 export function createApiTransport(
   scope: ClientScope,
@@ -79,6 +83,9 @@ export function createApiTransport(
           credentials: "include",
           headers,
         });
+        if (response.headers.has(OFFLINE_HEADER)) {
+          throw new TypeError("The server cannot be reached");
+        }
         const seconds = attempt < MAX_RETRIES ? rateLimitWait(response, init) : null;
         if (seconds === null) {
           return response;

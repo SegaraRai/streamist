@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveNativeMediaUrl } from "./media-url";
+import { mediaPath, resolveNativeMediaUrl } from "./media-url";
 
 const PREFIX = `/a/${"a".repeat(64)}/p/owner`;
 
@@ -14,6 +14,12 @@ describe("native media URL resolution", () => {
 
     expect(resolved).toBe(`http://streamist-media.localhost${PREFIX}/media/image/cover_01-test`);
     expect(resolved).not.toMatch(/%2f|%252f/i);
+  });
+
+  it("names a file by the same path in either URL", () => {
+    const source = "https://music.example.com/media/image/cover";
+    expect(mediaPath(source)).toBe("/media/image/cover");
+    expect(mediaPath(resolveNativeMediaUrl(source, "image", PREFIX))).toBe("/media/image/cover");
   });
 
   it.each([

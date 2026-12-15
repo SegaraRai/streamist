@@ -1,16 +1,15 @@
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 #[cfg(target_os = "windows")]
 use tauri::Emitter;
-#[cfg(target_os = "windows")]
-use tauri::Manager;
 #[cfg(target_os = "android")]
 use tauri_plugin_streamist_playback::StreamistPlaybackExt;
 
 use crate::auth::accounts::{Accounts, Scope};
+use crate::offline::Offline;
 
 #[cfg(target_os = "windows")]
 mod taskbar;
@@ -148,9 +147,8 @@ pub async fn playback_load(
     let auth = accounts
         .scope(&account, &profile)
         .map_err(|error| PlaybackError::Native(error.to_string()))?;
-    if !auth.auth.valid_media(&media.source)
-        && !crate::offline::owns_file(&app, &auth.auth, &media.source)
-    {
+    let saved = app.state::<Offline>().owns(&account, &media.source);
+    if !auth.auth.valid_media(&media.source) && !saved {
         return Err(PlaybackError::Native(
             "Media belongs to another server".into(),
         ));
@@ -170,11 +168,11 @@ pub async fn playback_load(
     #[cfg(target_os = "android")]
     {
         let account = auth.account().clone();
-        let access_token = auth
-            .auth
-            .access_token()
-            .await
-            .map_err(|error| PlaybackError::Native(error.to_string()))?;
+        // A saved file plays without a connection, and so without a token.
+        let access_token = match auth.auth.access_token().await {
+            Err(_) if saved => String::new(),
+            token => token.map_err(|error| PlaybackError::Native(error.to_string()))?,
+        };
         manager.set_loaded(Some(auth));
         app.streamist_playback()
             .run(
@@ -216,11 +214,11 @@ pub async fn playback_play(
             .loaded()
             .ok_or_else(|| PlaybackError::Native("No playback account".into()))?;
         let account = auth.account();
-        let access_token = auth
-            .auth
-            .access_token()
-            .await
-            .map_err(|error| PlaybackError::Native(error.to_string()))?;
+        // Without a connection a saved file still plays; another one waits for `setToken`.
+        let access_token = match auth.auth.access_token().await {
+            Err(crate::auth::AuthError::Network(_)) => String::new(),
+            token => token.map_err(|error| PlaybackError::Native(error.to_string()))?,
+        };
         app.streamist_playback()
             .run(
                 "play",

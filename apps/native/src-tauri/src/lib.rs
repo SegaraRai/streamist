@@ -37,10 +37,14 @@ pub fn run() {
                 .map_err(|error| format!("invalid native profile: {error}"))?;
             let auth = Accounts::open(profile, app.path().app_data_dir()?)
                 .map_err(|error| format!("native authentication is unavailable: {error}"))?;
+            let offline = offline::start(app.handle(), &app.path().app_data_dir()?, auth.clone())
+                .map_err(|error| format!("offline storage is unavailable: {error}"))?;
             // The pages are rendered in this process before the window asks for the first one.
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
-            let webview = tauri::async_runtime::block_on(web::start(auth.clone()))?;
+            let webview =
+                tauri::async_runtime::block_on(web::start(auth.clone(), offline.clone()))?;
             app.manage(auth);
+            app.manage(offline);
             auth::install_deep_link_handler(app.handle());
             let mut window = app
                 .config()
@@ -96,9 +100,10 @@ pub fn run() {
             auth::native_auth_login,
             auth::native_auth_complete_redirect,
             auth::native_auth_logout,
-            offline::native_media_download,
-            offline::native_media_remove,
-            offline::native_media_clear,
+            offline::offline_snapshot,
+            offline::offline_save,
+            offline::offline_remove,
+            offline::offline_update,
             playback::playback_state,
             playback::playback_load,
             playback::playback_play,

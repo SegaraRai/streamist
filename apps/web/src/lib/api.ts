@@ -253,15 +253,8 @@ export function deviceId(client: ClientContext, userId: string): string {
 
 export async function logout(client: ClientContext, userId: string): Promise<void> {
   const scoped = client.key(userId);
-  // Native downloads are files of the account's session, which signing out removes.
-  const native = client.scope.account !== null;
-  if (native) {
-    await purgeOfflineFiles(client, userId);
-  }
   await requestJson(client, "/auth/logout", { method: "POST" });
-  if (!native) {
-    await purgeOfflineFiles(client, userId);
-  }
+  await purgeOfflineFiles(client, userId);
   await purgeUserDatabase(client, userId);
   localStorage.removeItem(`streamist-device:${scoped}`);
   localStorage.removeItem(`streamist:search-history:${scoped}`);

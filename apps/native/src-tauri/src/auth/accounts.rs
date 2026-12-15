@@ -53,7 +53,7 @@ fn storage(e: impl ToString) -> AuthError {
 /// The profile segment of a scoped path. `owner` is the account's own library.
 pub const OWNER_PROFILE: &str = "owner";
 
-fn parse_profile(segment: &str) -> Result<Option<String>, AuthError> {
+pub fn parse_profile(segment: &str) -> Result<Option<String>, AuthError> {
     if segment == OWNER_PROFILE {
         return Ok(None);
     }

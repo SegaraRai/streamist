@@ -72,7 +72,7 @@ changes, not because an alternative became popular.
   four, so any URL handed out has at least two hours left.
 - **Media bytes are never stored in KV.** Audio is served by a cacheable redirect to a
   presigned R2 URL so range requests bypass the Worker; Cache Storage is the only offline media
-  cache.
+  cache in the browser.
 
 ## Library model
 
@@ -124,8 +124,12 @@ changes, not because an alternative became popular.
   document's name is only a claim; its host is what the consent page vouches for. Documents are kept
   in D1 rather than the Cache API because the cache is per data center and token renewals would then
   refetch them. Revisit if a client Streamist must support can only register dynamically.
-- **Dexie for all UI state, including native.** The cache is reconstructable and shared with the
-  Web. Revisit if Android Auto or another native browsable library is required.
+- **The native host keeps the saved music and a library copy in SQLite; edits that wait stay in
+  Dexie.** The host has to render pages and download without a connection and whatever page the
+  window shows, which the WebView's storage cannot serve. The copy is taken from the API answers
+  that pass through the host, so pages need nothing of their own for it. Waiting edits are
+  validated, applied for display and sent by code shared with the Web. Revisit if edits must be
+  sent while no page is open, or Android Auto must show them.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
   a cross-platform audio wrapper that would hide the APIs OS integration needs.
 - **Playback devices meet in a Durable Object over hibernatable WebSockets, not WebRTC.**

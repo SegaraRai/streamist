@@ -1,6 +1,6 @@
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder, http};
 
-use crate::auth::accounts::Accounts;
+use crate::{auth::accounts::Accounts, offline::Offline};
 
 const IMAGE_PREFIX: &str = "/media/image/";
 
@@ -55,6 +55,21 @@ fn error_response(status: http::StatusCode) -> http::Response<Vec<u8>> {
         .expect("static media error response must be valid")
 }
 
+fn image_response(status: u16, content_type: &str, body: Vec<u8>) -> http::Response<Vec<u8>> {
+    http::Response::builder()
+        .status(status)
+        .header(http::header::CONTENT_TYPE, content_type)
+        .header(http::header::CONTENT_LENGTH, body.len().to_string())
+        .header(http::header::CACHE_CONTROL, "private, no-store")
+        .header(http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(
+            http::header::CONTENT_SECURITY_POLICY,
+            "sandbox; default-src 'none'",
+        )
+        .body(body)
+        .unwrap_or_else(|_| error_response(http::StatusCode::BAD_GATEWAY))
+}
+
 pub(crate) fn handle<R: Runtime>(
     context: UriSchemeContext<'_, R>,
     request: http::Request<Vec<u8>>,
@@ -82,7 +97,16 @@ pub(crate) fn handle<R: Runtime>(
         return;
     };
     let path = path.to_owned();
+    // The image behind a path never changes, so a saved one is as good as the server's.
+    let saved = context.app_handle().state::<Offline>().file(account, &path);
     tauri::async_runtime::spawn(async move {
+        if let Some((file, content_type)) = saved
+            && let Ok(body) = tokio::fs::read(file).await
+        {
+            let content_type = image_content_type(Some(&content_type));
+            responder.respond(image_response(200, content_type, body));
+            return;
+        }
         let source = scope.auth.media_source_for_path(&path);
         let response = match scope.media_response(source.as_str(), None).await {
             Ok(response) => response,
@@ -107,21 +131,7 @@ pub(crate) fn handle<R: Runtime>(
                 return;
             }
         };
-        let builder = http::Response::builder()
-            .status(status)
-            .header(http::header::CONTENT_TYPE, content_type)
-            .header(http::header::CONTENT_LENGTH, body.len().to_string())
-            .header(http::header::CACHE_CONTROL, "private, no-store")
-            .header(http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
-            .header(
-                http::header::CONTENT_SECURITY_POLICY,
-                "sandbox; default-src 'none'",
-            );
-        responder.respond(
-            builder
-                .body(body)
-                .unwrap_or_else(|_| error_response(http::StatusCode::BAD_GATEWAY)),
-        );
+        responder.respond(image_response(status, &content_type, body));
     });
 }
 

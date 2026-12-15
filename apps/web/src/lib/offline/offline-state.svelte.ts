@@ -39,10 +39,6 @@ export class OfflineState {
     return this.#store !== null;
   }
 
-  get savesCollections(): boolean {
-    return this.#store?.savesCollections ?? false;
-  }
-
   get count(): number {
     return this.#saved.size;
   }

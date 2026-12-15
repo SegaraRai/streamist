@@ -93,7 +93,11 @@ returns to an ephemeral loopback listener. Android returns to the application ID
 Windows Credential Manager or Android Keystore-backed storage and are never
 exposed to the WebView.
 
-Offline downloads are streamed to the application's private data directory and
-played through a file URI. The shared UI owns the index and eviction policy,
-while the native backend owns file I/O. Logging out removes both the index and
-private media directory.
+Music saved offline belongs to the Rust host (`src-tauri/src/offline`). It keeps
+the record in `offline.db` and the files under `offline/` in the application's
+private data directory, downloads them in the background while the app runs, and
+plays them through a file URI. The same database holds a copy of each profile's
+library, with which the app opens without a connection. Pages only choose tracks
+(`offline_save`, `offline_remove`, `offline_update`) and show
+`offline_snapshot`; `offline://changed` and `offline://failed` tell them when it
+changed. Logging out removes the account's record, library and files.

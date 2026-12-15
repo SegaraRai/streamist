@@ -10,7 +10,7 @@ import {
   unneededFiles,
   type OfflineRecord,
 } from "#lib/offline/offline-records.ts";
-import { notEnoughStorage } from "#lib/offline/offline-space.ts";
+import { deviceFull, filesMissing, notEnoughStorage } from "#lib/offline/offline-space.ts";
 import type {
   CreateOfflineStore,
   OfflineSnapshot,
@@ -58,8 +58,6 @@ function snapshotOf(records: readonly OfflineRecord[]): OfflineSnapshot {
  * goes on when it opens again. One tab at a time downloads, under a lock.
  */
 class WebOfflineStore implements OfflineStore {
-  readonly savesCollections = true;
-
   readonly #db: UserDatabase;
   readonly #cacheName: string;
   readonly #userId: string;
@@ -210,7 +208,7 @@ class WebOfflineStore implements OfflineStore {
       await this.cancel();
       this.#listener?.failed(
         named(error, "QuotaExceededError")
-          ? msg`This device is out of storage, so the remaining tracks were not saved offline`
+          ? deviceFull
           : errorMessage(error, msg`Could not save offline`),
       );
     }
@@ -252,9 +250,7 @@ class WebOfflineStore implements OfflineStore {
       }
     }
     if (missing > 0) {
-      this.#listener?.failed(
-        msg`Some tracks could not be saved offline because their files are not available`,
-      );
+      this.#listener?.failed(filesMissing);
     }
   }
 

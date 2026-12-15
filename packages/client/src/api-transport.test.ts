@@ -32,6 +32,14 @@ describe("scoped API transport", () => {
     return fetch;
   }
 
+  it("fails like fetch when the native host answers without a connection", async () => {
+    vi.stubGlobal("fetch", async () => {
+      return new Response("{}", { status: 502, headers: { "x-streamist-offline": "1" } });
+    });
+    const request = createApiTransport(nativeScope("a", null), () => null).request("/jobs");
+    await expect(request).rejects.toThrow(TypeError);
+  });
+
   it("sends the browser's selected profile as a header", async () => {
     const fetch = stubFetch();
     const profileId = "0198f4ec-7bb9-7000-8000-000000000021";

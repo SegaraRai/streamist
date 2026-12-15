@@ -104,7 +104,7 @@
     {/each}
   </ActionSubmenu>
 {/if}
-{#if app.offline.savesCollections}
+{#if app.offline.available}
   <div {...style("action-menu-divider")} role="separator"></div>
   <OfflineMenuItems {tracks} />
 {/if}

@@ -3,6 +3,12 @@ import type { MediaPurpose } from "@streamist/client/media";
 const NATIVE_MEDIA_ORIGIN = "http://streamist-media.localhost";
 const IMAGE_PATH = /^\/media\/image\/[A-Za-z0-9_-]+$/;
 
+/** The path of a media file, such as `/media/image/{id}`, in any URL a page loads it through. */
+export function mediaPath(url: string): string {
+  const { pathname } = new URL(url);
+  return pathname.slice(pathname.lastIndexOf("/media/"));
+}
+
 /** Maps an image to the host protocol, under the scope `prefix` the host answers it for. */
 export function resolveNativeMediaUrl(
   source: string,

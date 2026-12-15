@@ -1,181 +1,153 @@
-import { msg } from "@lingui/core/macro";
 import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { errorMessage } from "#lib/i18n.ts";
-import { notEnoughStorage } from "#lib/offline/offline-space.ts";
+import { deviceFull, filesMissing, notEnoughStorage } from "#lib/offline/offline-space.ts";
 import type {
   CreateOfflineStore,
+  OfflineSnapshot,
   OfflineStore,
   OfflineStoreListener,
   OfflineTrack,
 } from "#lib/offline/offline-store.ts";
 
-interface OfflineEntry {
-  trackId: string;
-  url: string;
-  bytes: number;
-  localUrl: string;
+import { mediaPath } from "./media-url";
+
+/** The profile an event of the host is about, and for `offline://failed` what went wrong. */
+interface HostEvent {
+  account: string;
+  profile: string;
+  reason: "full" | "missing" | null;
 }
 
-const maxOfflineBytes = 2_000_000_000;
+type HostError = { kind: "full"; needed: number; free: number } | { kind: "failed" };
+
+const isFull = (error: unknown): error is Extract<HostError, { kind: "full" }> =>
+  typeof error === "object" && error !== null && "kind" in error && error.kind === "full";
+
+/** The track with paths, which name the same files whatever the page loads them through. */
+const hostTrack = ({ id, url, bytes, images }: OfflineTrack) => ({
+  id,
+  path: mediaPath(url),
+  bytes,
+  images: images.map(mediaPath).toSorted(),
+});
 
 /**
- * The host writes the files, one track at a time; the record of them is still kept by the page,
- * in local storage.
+ * The host owns the files, the record of them and the downloads, which go on whatever page the
+ * window shows. This only passes on what the user chose and what the host reports.
  */
 class NativeOfflineStore implements OfflineStore {
-  readonly savesCollections = false;
-
-  readonly #client: ClientContext;
-  readonly #userId: string;
-  readonly #key: string;
+  readonly #scope: { account: string | null; profile: string };
+  readonly #unlisten: UnlistenFn[] = [];
   #listener: OfflineStoreListener | null = null;
-  #waiting: OfflineTrack[] = [];
-  #running = false;
+  #snapshot: OfflineSnapshot = { saved: [], waiting: [] };
+  #reading = false;
+  #readAgain = false;
 
-  constructor(client: ClientContext, userId: string) {
-    this.#client = client;
-    this.#userId = userId;
-    this.#key = `streamist:offline-tracks:${client.profileKey(userId)}`;
+  constructor(client: ClientContext) {
+    this.#scope = {
+      account: client.scope.account,
+      profile: client.scope.profile ?? "owner",
+    };
   }
 
   async start(listener: OfflineStoreListener): Promise<void> {
     this.#listener = listener;
-    this.#changed();
+    this.#unlisten.push(
+      await this.#listen("offline://changed", () => {
+        void this.#refresh();
+      }),
+      await this.#listen("offline://failed", ({ reason }) => {
+        this.#listener?.failed(reason === "full" ? deviceFull : filesMissing);
+      }),
+    );
+    await this.#read();
   }
 
   stop(): void {
     this.#listener = null;
-    this.#waiting = [];
+    for (const unlisten of this.#unlisten.splice(0)) {
+      unlisten();
+    }
   }
 
   async save(tracks: readonly OfflineTrack[]): Promise<void> {
-    const needed = tracks.reduce((sum, { bytes }) => sum + bytes, 0);
-    const used = [...this.#entries(), ...this.#waiting].reduce((sum, { bytes }) => sum + bytes, 0);
-    if (used + needed > maxOfflineBytes) {
-      throw notEnoughStorage(needed, Math.max(0, maxOfflineBytes - used));
-    }
-    this.#waiting.push(...tracks);
-    this.#changed();
-    if (!this.#running) {
-      this.#running = true;
-      void this.#download().finally(() => {
-        this.#running = false;
-      });
+    try {
+      await this.#invoke("offline_save", { tracks: tracks.map(hostTrack) });
+    } catch (error) {
+      throw isFull(error) ? notEnoughStorage(error.needed, error.free) : error;
     }
   }
 
   async remove(ids: readonly string[]): Promise<void> {
-    this.#waiting = this.#waiting.filter(({ id }) => !ids.includes(id));
-    for (const trackId of ids) {
-      await this.#invoke("native_media_remove", {
-        trackId,
-      });
-    }
-    this.#store(this.#entries().filter(({ trackId }) => !ids.includes(trackId)));
+    await this.#invoke("offline_remove", { ids });
   }
 
   async cancel(): Promise<void> {
-    this.#waiting = [];
-    this.#changed();
+    await this.remove(this.#snapshot.waiting);
   }
 
   async clear(): Promise<void> {
-    this.#waiting = [];
-    await this.remove(this.#entries().map(({ trackId }) => trackId));
+    await this.remove(this.#ids());
   }
 
-  async update(): Promise<void> {
-    // The files stay playable whatever the library does; nothing waits beyond the page.
-  }
-
-  async #download(): Promise<void> {
-    for (let track = this.#waiting[0]; track; track = this.#waiting[0]) {
-      const { id, url } = track;
-      try {
-        const result = await this.#invoke<{ bytes: number; localUrl: string }>(
-          "native_media_download",
-          {
-            profile: this.#client.scope.profile ?? "owner",
-            trackId: id,
-            sourceUrl: url,
-          },
-        );
-        if (this.#waiting[0] === track) {
-          this.#waiting.shift();
-          this.#store([
-            ...this.#entries().filter(({ trackId }) => trackId !== id),
-            {
-              trackId: id,
-              url,
-              ...result,
-            },
-          ]);
-        } else {
-          await this.#invoke("native_media_remove", {
-            trackId: id,
-          });
-        }
-      } catch (error) {
-        this.#waiting = this.#waiting.filter((waiting) => waiting !== track);
-        this.#changed();
-        this.#listener?.failed(errorMessage(error, msg`Could not save offline`));
+  async update(track: (id: string) => OfflineTrack | undefined): Promise<void> {
+    const gone: string[] = [];
+    const current: ReturnType<typeof hostTrack>[] = [];
+    for (const id of this.#ids()) {
+      const found = track(id);
+      if (found) {
+        current.push(hostTrack(found));
+      } else {
+        gone.push(id);
       }
     }
+    await this.#invoke("offline_update", { gone, current });
   }
 
-  #invoke<T = void>(command: string, args: Record<string, string>): Promise<T> {
-    return invoke<T>(command, {
-      account: this.#client.scope.account,
-      userId: this.#userId,
-      ...args,
+  #ids(): string[] {
+    return [...this.#snapshot.saved.map(({ id }) => id), ...this.#snapshot.waiting];
+  }
+
+  #invoke<T = void>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+    return invoke<T>(command, { ...this.#scope, ...args });
+  }
+
+  #listen(event: string, handle: (event: HostEvent) => void): Promise<UnlistenFn> {
+    return listen<HostEvent>(event, ({ payload }) => {
+      if (payload.account === this.#scope.account && payload.profile === this.#scope.profile) {
+        handle(payload);
+      }
     });
   }
 
-  #entries(): OfflineEntry[] {
+  async #read(): Promise<void> {
+    this.#snapshot = await this.#invoke<OfflineSnapshot>("offline_snapshot");
+    this.#listener?.changed(this.#snapshot);
+  }
+
+  /** Reads the snapshot again, once for all changes that happen while it is being read. */
+  async #refresh(): Promise<void> {
+    this.#readAgain = true;
+    if (this.#reading) {
+      return;
+    }
+    this.#reading = true;
     try {
-      const parsed: unknown = JSON.parse(localStorage.getItem(this.#key) ?? "[]");
-      return Array.isArray(parsed)
-        ? parsed.filter(
-            (value): value is OfflineEntry =>
-              typeof value === "object" &&
-              value !== null &&
-              typeof value.trackId === "string" &&
-              typeof value.url === "string" &&
-              typeof value.localUrl === "string" &&
-              typeof value.bytes === "number",
-          )
-        : [];
-    } catch {
-      return [];
+      while (this.#readAgain) {
+        this.#readAgain = false;
+        await this.#read();
+      }
+    } catch (error) {
+      console.error("The offline record can no longer be followed", error);
+    } finally {
+      this.#reading = false;
     }
   }
-
-  #store(entries: readonly OfflineEntry[]): void {
-    localStorage.setItem(this.#key, JSON.stringify(entries));
-    this.#changed();
-  }
-
-  #changed(): void {
-    this.#listener?.changed({
-      saved: this.#entries().map(({ trackId, localUrl, bytes }) => ({
-        id: trackId,
-        url: localUrl,
-        bytes,
-      })),
-      waiting: this.#waiting.map(({ id }) => id),
-    });
-  }
 }
 
-export const createOfflineStore: CreateOfflineStore = (client, userId) =>
-  new NativeOfflineStore(client, userId);
+export const createOfflineStore: CreateOfflineStore = (client) => new NativeOfflineStore(client);
 
-/** Removes the files of every profile of the account. The host needs its session to do so. */
-export async function purgeOfflineFiles(client: ClientContext, userId: string): Promise<void> {
-  await invoke("native_media_clear", {
-    account: client.scope.account,
-    userId,
-  });
-}
+/** The host removes the files itself when it signs the account out. */
+export async function purgeOfflineFiles(_client: ClientContext, _userId: string): Promise<void> {}

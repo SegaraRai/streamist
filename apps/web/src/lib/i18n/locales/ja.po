@@ -596,7 +596,7 @@ msgstr "サーバー上のアップロードを中止できませんでした"
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
 
-#: src/lib/offline/offline-state.svelte.ts:128
+#: src/lib/offline/offline-state.svelte.ts:124
 msgid "Could not change the music saved offline"
 msgstr "オフライン保存を変更できませんでした"
 
@@ -657,8 +657,7 @@ msgstr "タグの名前を変更できませんでした"
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並び替えられませんでした"
 
-#: src/platform/native/offline-store.ts:111
-#: src/platform/web/offline-store.ts:214
+#: src/platform/web/offline-store.ts:212
 msgid "Could not save offline"
 msgstr "オフラインに保存できませんでした"
 
@@ -1448,7 +1447,7 @@ msgstr "ほかの端末に接続していません。"
 msgid "Not enough browser storage to persist this upload for resume"
 msgstr "再開用アップロードを保存する端末容量が不足しています"
 
-#: src/lib/offline/offline-space.ts:20
+#: src/lib/offline/offline-space.ts:24
 msgid "Not enough space to save offline: {neededSize} needed, {freeSize} available"
 msgstr "オフライン保存の空き容量が足りません。必要な容量は{neededSize}、空きは{freeSize}です"
 
@@ -2239,7 +2238,7 @@ msgstr "特別な時間のための小さなコレクション。"
 msgid "Some submitted information is invalid."
 msgstr "入力内容に誤りがあります。"
 
-#: src/platform/web/offline-store.ts:256
+#: src/lib/offline/offline-space.ts:7
 msgid "Some tracks could not be saved offline because their files are not available"
 msgstr "ファイルがないため、一部の曲をオフラインに保存できませんでした"
 
@@ -2318,7 +2317,7 @@ msgid "Switch profile"
 msgstr "プロファイルを切り替え"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:269
+#: src/lib/state.svelte.ts:277
 #: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "同期に失敗しました"
@@ -2429,7 +2428,7 @@ msgstr "再生中の端末に接続できませんでした。"
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 
-#: src/lib/api.ts:351
+#: src/lib/api.ts:344
 #: src/lib/i18n.ts:86
 #: src/lib/i18n.ts:118
 msgid "The requested item was not found."
@@ -2449,7 +2448,7 @@ msgid "The server no longer has this pending upload. Restart it."
 msgstr "この保留中アップロードはサーバーにありません。最初から実行してください。"
 
 #: src/lib/api.ts:67
-#: src/lib/api.ts:372
+#: src/lib/api.ts:365
 #: src/lib/upload/upload.ts:373
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
@@ -2509,7 +2508,7 @@ msgstr "このブラウザで使い続けるには、パスキーでもう一度
 msgid "This device"
 msgstr "この端末"
 
-#: src/platform/web/offline-store.ts:213
+#: src/lib/offline/offline-space.ts:6
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "端末の空き容量がなくなったため、残りの曲はオフラインに保存されませんでした"
 
@@ -2548,7 +2547,7 @@ msgstr "元のコレクションの内容を統合先へ移し、元のコレク
 msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
-#: src/lib/offline/offline-state.svelte.ts:97
+#: src/lib/offline/offline-state.svelte.ts:93
 msgid "This track has no playback version to save offline"
 msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
 
@@ -2641,8 +2640,8 @@ msgstr "再試行"
 msgid "Unable to load jobs"
 msgstr "ジョブを読み込めませんでした"
 
-#: src/lib/state.svelte.ts:188
-#: src/lib/state.svelte.ts:202
+#: src/lib/state.svelte.ts:196
+#: src/lib/state.svelte.ts:210
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"

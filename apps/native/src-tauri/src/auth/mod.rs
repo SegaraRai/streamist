@@ -22,7 +22,7 @@ use tauri_plugin_opener::OpenerExt;
 use tokio::sync::Mutex;
 use url::Url;
 
-use crate::profile::NativeProfile;
+use crate::{offline::Offline, profile::NativeProfile};
 
 pub mod accounts;
 
@@ -150,6 +150,7 @@ impl AuthManager {
         let client = Client::builder()
             .https_only(true)
             .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30));
         #[cfg(target_os = "android")]
         // Android's platform verifier rejects some valid stapled OCSP responses. This client only
@@ -272,6 +273,12 @@ impl AuthManager {
                 && oauth.as_ref().and_then(|v| v.error.as_deref()) == Some("invalid_grant")
             {
                 return Err(AuthError::Cancelled);
+            }
+            if status.is_server_error() {
+                // The server is down, or what stands in front of it answers in its place.
+                return Err(AuthError::Network(format!(
+                    "the server answered with status {status}"
+                )));
             }
             let message = oauth
                 .and_then(|value| value.error_description)
@@ -770,9 +777,22 @@ fn receive_loopback(listener: TcpListener) -> Result<Url, AuthError> {
 #[tauri::command]
 pub async fn native_auth_logout(
     accounts: State<'_, Accounts>,
+    offline: State<'_, Offline>,
     account: String,
 ) -> Result<(), AuthError> {
-    accounts.logout(&account).await
+    sign_out(&accounts, &offline, &account).await
+}
+
+/// Signs `account` out and removes what the device keeps of it.
+pub async fn sign_out(
+    accounts: &Accounts,
+    offline: &Offline,
+    account: &str,
+) -> Result<(), AuthError> {
+    accounts.logout(account).await?;
+    offline
+        .forget(account)
+        .map_err(|error| AuthError::Credential(error.to_string()))
 }
 
 /// Completes an Android sign-in whose callback arrived while the page was away, and returns the

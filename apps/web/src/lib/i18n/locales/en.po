@@ -596,7 +596,7 @@ msgstr "Could not abort the server upload"
 msgid "Could not add the tracks to the playlist"
 msgstr "Could not add the tracks to the playlist"
 
-#: src/lib/offline/offline-state.svelte.ts:128
+#: src/lib/offline/offline-state.svelte.ts:124
 msgid "Could not change the music saved offline"
 msgstr "Could not change the music saved offline"
 
@@ -657,8 +657,7 @@ msgstr "Could not rename the tag"
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
-#: src/platform/native/offline-store.ts:111
-#: src/platform/web/offline-store.ts:214
+#: src/platform/web/offline-store.ts:212
 msgid "Could not save offline"
 msgstr "Could not save offline"
 
@@ -1448,7 +1447,7 @@ msgstr "Not connected to your other devices."
 msgid "Not enough browser storage to persist this upload for resume"
 msgstr "Not enough browser storage to persist this upload for resume"
 
-#: src/lib/offline/offline-space.ts:20
+#: src/lib/offline/offline-space.ts:24
 msgid "Not enough space to save offline: {neededSize} needed, {freeSize} available"
 msgstr "Not enough space to save offline: {neededSize} needed, {freeSize} available"
 
@@ -2239,7 +2238,7 @@ msgstr "Small collections for particular moments."
 msgid "Some submitted information is invalid."
 msgstr "Some submitted information is invalid."
 
-#: src/platform/web/offline-store.ts:256
+#: src/lib/offline/offline-space.ts:7
 msgid "Some tracks could not be saved offline because their files are not available"
 msgstr "Some tracks could not be saved offline because their files are not available"
 
@@ -2318,7 +2317,7 @@ msgid "Switch profile"
 msgstr "Switch profile"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:269
+#: src/lib/state.svelte.ts:277
 #: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "Sync failed"
@@ -2429,7 +2428,7 @@ msgstr "The playing device could not be reached."
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 
-#: src/lib/api.ts:351
+#: src/lib/api.ts:344
 #: src/lib/i18n.ts:86
 #: src/lib/i18n.ts:118
 msgid "The requested item was not found."
@@ -2449,7 +2448,7 @@ msgid "The server no longer has this pending upload. Restart it."
 msgstr "The server no longer has this pending upload. Restart it."
 
 #: src/lib/api.ts:67
-#: src/lib/api.ts:372
+#: src/lib/api.ts:365
 #: src/lib/upload/upload.ts:373
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
@@ -2509,7 +2508,7 @@ msgstr "This browser has to sign in again with a passkey."
 msgid "This device"
 msgstr "This device"
 
-#: src/platform/web/offline-store.ts:213
+#: src/lib/offline/offline-space.ts:6
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "This device is out of storage, so the remaining tracks were not saved offline"
 
@@ -2548,7 +2547,7 @@ msgstr "This operation moves the source collection's content into the target and
 msgid "This page has expired. Start again from the app."
 msgstr "This page has expired. Start again from the app."
 
-#: src/lib/offline/offline-state.svelte.ts:97
+#: src/lib/offline/offline-state.svelte.ts:93
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
@@ -2641,8 +2640,8 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/state.svelte.ts:188
-#: src/lib/state.svelte.ts:202
+#: src/lib/state.svelte.ts:196
+#: src/lib/state.svelte.ts:210
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "Unable to load library"
