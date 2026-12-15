@@ -86,22 +86,13 @@ jobs:
           name: streamist-cli-npm-files
       - name: Extract the built package files
         run: tar -xzf cli-npm-files.tar.gz && rm cli-npm-files.tar.gz
-      - name: Configure the bootstrap token
-        # Trusted publishing needs no token. A package must exist before npm can trust this
-        # workflow, so the first publication of a new package uses NPM_TOKEN.
-        env:
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          if [ -n "$NPM_TOKEN" ]; then
-            echo '//registry.npmjs.org/:_authToken=${NPM_TOKEN}' >> "$HOME/.npmrc"
-          fi
       - name: Stage
         env:
           VERSION: ${{ needs.version.outputs.version }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
-        # The job condition replaces pnpm's Git checks. Recursive staging covers the public
-        # packages (the CLI and its platform packages) and skips versions that already exist on
-        # npm. A maintainer publishes the staged versions by approving them with 2FA.
+        # npm trusts this workflow in the npm-release environment, so staging needs no token. The
+        # job condition replaces pnpm's Git checks. Recursive staging covers the public packages
+        # (the CLI and its platform packages) and skips versions that already exist on npm. A
+        # maintainer publishes the staged versions by approving them with 2FA.
         run: |
           case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
           vp exec pnpm stage publish -r --no-git-checks --provenance --tag "$tag" --report-summary

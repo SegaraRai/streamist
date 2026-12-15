@@ -90,9 +90,10 @@ The Deploy workflow publishes the transcoder image from the `docker-release` env
 variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` (a Docker Hub access token with
 Read & Write on the repository). Limit its deployment branches to `main`.
 
-The Release workflow publishes from the `npm-release` environment with provenance. Until the
-`@streamist` packages exist on npm it needs an `NPM_TOKEN` there; afterwards configure trusted
-publishing for each package and remove the token.
+The Release workflow stages the npm packages from the `npm-release` environment with provenance
+and without a token: each package on npm names `release.yml` and that environment as its trusted
+publisher. npm can trust a workflow only for a package that exists, so publish a placeholder of a
+new package and configure its trusted publisher before the first release that includes it.
 
 ## GitHub Actions
 
