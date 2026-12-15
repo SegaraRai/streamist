@@ -111,6 +111,35 @@ export function storeCommandReceipt(
   );
 }
 
+/**
+ * A profile rule on a merged album would go with it, and its tracks would follow the target's
+ * rules instead: a hidden album could show its tracks. Each track keeps the source's rule as its
+ * own, unless it has one or the target's rule says the same.
+ */
+function keepMergedAlbumRules(
+  lib: LibraryDurableObject,
+  sourceAlbumId: string,
+  targetAlbumId: string,
+): void {
+  lib.sql.exec(
+    `INSERT OR IGNORE INTO profile_visibility_rules(
+       profile_id, subject_type, subject_id, effect, updated_at)
+     SELECT rule.profile_id, 'track', track.entity_id, rule.effect, ?
+       FROM profile_visibility_rules AS rule
+       JOIN entities AS track ON track.entity_type = 'track' AND track.deleted = 0
+        AND json_extract(track.payload, '$.albumId') = rule.subject_id
+      WHERE rule.subject_type = 'album' AND rule.subject_id = ?
+        AND NOT EXISTS (
+          SELECT 1 FROM profile_visibility_rules AS target
+           WHERE target.profile_id = rule.profile_id AND target.subject_type = 'album'
+             AND target.subject_id = ? AND target.effect = rule.effect
+        )`,
+    Date.now(),
+    sourceAlbumId,
+    targetAlbumId,
+  );
+}
+
 export function commitCommandPlan(
   lib: LibraryDurableObject,
   envelope: LibraryCommandEnvelope,
@@ -120,6 +149,9 @@ export function commitCommandPlan(
   const eventIds: string[] = [];
   const occurredAt = new Date().toISOString();
   lib.ctx.storage.transactionSync(() => {
+    if (envelope.command.type === "album.merge") {
+      keepMergedAlbumRules(lib, envelope.command.sourceAlbumId, envelope.command.targetAlbumId);
+    }
     for (const write of writes) {
       revision += 1;
       const eventId = crypto.randomUUID();

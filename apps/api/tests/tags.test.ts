@@ -156,3 +156,111 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
     db.close();
   }
 });
+
+it("keeps a merged album's profile rules on its tracks", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    let revision = 0;
+    const apply = (command: unknown) => {
+      const receipt = LibraryCommandReceiptSchema.parse(
+        data(
+          library.execute(caller, {
+            commandId: randomUUIDv7(),
+            userId,
+            baseRevision: revision,
+            createdAt: new Date().toISOString(),
+            command,
+          }),
+        ),
+      );
+      revision = receipt.revision;
+      return receipt.outcome;
+    };
+    const artistId = randomUUIDv7();
+    const [hidden, shown, plain] = [randomUUIDv7(), randomUUIDv7(), randomUUIDv7()];
+    expect(apply({ type: "artist.create", artistId, name: "Artist" })).toBe("applied");
+    for (const albumId of [hidden, shown, plain]) {
+      apply({
+        type: "album.create",
+        albumId,
+        title: "Album",
+        credits: [{ artistId, role: "primary" }],
+      });
+    }
+    const [hiddenTrack, ruledTrack, shownTrack] = [randomUUIDv7(), randomUUIDv7(), randomUUIDv7()];
+    revision = createTrack(library, {
+      userId,
+      revision,
+      track: { id: hiddenTrack, albumId: hidden, artistId },
+    });
+    revision = createTrack(library, {
+      userId,
+      revision,
+      track: { id: ruledTrack, albumId: hidden, artistId },
+    });
+    revision = createTrack(library, {
+      userId,
+      revision,
+      track: { id: shownTrack, albumId: shown, artistId },
+    });
+    const profileId = data(
+      library.createProfile(caller, { name: "Kids", defaultVisibility: "visible" }),
+    ).id;
+    data(
+      library.changeProfile(profileId, {
+        type: "replaceRules",
+        body: {
+          rules: [
+            { subjectType: "album", subjectId: hidden, effect: "exclude" },
+            { subjectType: "track", subjectId: ruledTrack, effect: "include" },
+            { subjectType: "album", subjectId: shown, effect: "exclude" },
+          ],
+        },
+      }),
+    );
+    revision = library.revision();
+    const visibleTracks = async () => {
+      const snapshot = await library.snapshot({ ...caller, profileId });
+      return byType(
+        unwrap(LibrarySnapshotResponseSchema.parse(await snapshot.json())).entities,
+        "track",
+      )
+        .map(({ id }) => id)
+        .toSorted();
+    };
+    expect(await visibleTracks()).toEqual([ruledTrack]);
+
+    expect(apply({ type: "album.merge", sourceAlbumId: hidden, targetAlbumId: plain })).toBe(
+      "applied",
+    );
+    // The hidden album's track stays hidden; the track with its own rule keeps it.
+    expect(await visibleTracks()).toEqual([ruledTrack]);
+    // A target with the same rule needs no track rules.
+    expect(apply({ type: "album.merge", sourceAlbumId: shown, targetAlbumId: plain })).toBe(
+      "applied",
+    );
+    expect(await visibleTracks()).toEqual([ruledTrack]);
+    expect(
+      db
+        .prepare(
+          "SELECT subject_type, subject_id, effect FROM profile_visibility_rules ORDER BY subject_id",
+        )
+        .all(),
+    ).toEqual(
+      [
+        { subject_type: "track", subject_id: hiddenTrack, effect: "exclude" },
+        { subject_type: "track", subject_id: ruledTrack, effect: "include" },
+        { subject_type: "track", subject_id: shownTrack, effect: "exclude" },
+      ].toSorted((left, right) => left.subject_id.localeCompare(right.subject_id)),
+    );
+  } finally {
+    db.close();
+  }
+});
