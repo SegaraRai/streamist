@@ -25,24 +25,26 @@
   let popover = $state<HTMLElement>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let openedByHover = false;
+  // The parent item stays highlighted while its submenu is open, to show where it came from.
+  let open = $state(false);
 
   // A mouse opens the submenu by resting on it. Leaving waits a moment, so that the pointer can
   // cross the gap between the two menus.
-  function hover(event: PointerEvent, open: boolean) {
+  function hover(event: PointerEvent, entering: boolean) {
     if (event.pointerType !== "mouse" || disabled) {
       return;
     }
     clearTimeout(timer);
     timer = setTimeout(
       () => {
-        if (!open) {
+        if (!entering) {
           popover?.hidePopover();
         } else if (button?.isConnected && !popover?.matches(":popover-open")) {
           openedByHover = true;
           popover?.showPopover({ source: button });
         }
       },
-      open ? 80 : 220,
+      entering ? 80 : 220,
     );
   }
 
@@ -63,10 +65,11 @@
 >
   <button
     bind:this={button}
-    {...style(trigger, trigger.asAnchor(), "w-full action-menu-item")}
+    {...style(trigger, trigger.asAnchor(), "w-full action-menu-item aria-expanded:bg-hover")}
     type="button"
     {disabled}
     popovertarget={id}
+    aria-expanded={open}
     onclick={(event) => {
       // A click on what hovering just opened must not toggle it shut.
       if (openedByHover && popover?.matches(":popover-open")) {
@@ -81,6 +84,7 @@
   </button>
   <div
     bind:this={popover}
+    use:closePopoverOnAction
     {...style(
       trigger.positionAnchor(),
       "fixed inset-auto z-40 grid overflow-y-auto overscroll-contain mx-1.5 -mt-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
@@ -89,7 +93,11 @@
     {id}
     popover="auto"
     aria-label={label}
-    use:closePopoverOnAction
+    ontoggle={(event) => {
+      if (event.target === event.currentTarget) {
+        open = event.newState === "open";
+      }
+    }}
   >
     {@render children()}
   </div>

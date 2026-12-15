@@ -438,7 +438,7 @@
   }
 
   &:is(select):not([multiple], [size]) {
-    @apply select-chevron;
+    @apply select-none select-chevron;
   }
 }
 
@@ -536,7 +536,7 @@
   @apply rounded-ui-sm border-line bg-raised min-h-10 w-[min(12rem,42%)] flex-none border px-3 py-2 max-sm:w-full;
 
   &:is(select) {
-    @apply select-chevron;
+    @apply select-none select-chevron;
   }
 }
 
