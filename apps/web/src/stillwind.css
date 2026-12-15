@@ -662,7 +662,7 @@
 }
 
 @utility page-container {
-  @apply mx-auto w-full px-page-gutter py-7 max-sm:px-4 max-sm:py-4;
+  @apply mx-auto w-full px-page-gutter py-7 max-sm:px-3.25 max-sm:py-4;
   max-width: var(--page-max-width, var(--container-page));
 }
 

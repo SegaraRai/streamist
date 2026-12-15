@@ -460,7 +460,7 @@ msgstr "Clear history"
 #: src/lib/library/TrackActions.svelte:589
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:76
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:117
-#: src/lib/shell/AppShell.svelte:647
+#: src/lib/shell/AppShell.svelte:639
 #: src/routes/(app)/settings/+page.svelte:273
 #: src/routes/(app)/upload/+page.svelte:801
 msgid "Close"
@@ -1065,7 +1065,7 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/lib/shell/AppShell.svelte:616
+#: src/lib/shell/AppShell.svelte:593
 #: src/routes/(app)/+page.svelte:205
 #: src/routes/(app)/albums/+page.svelte:39
 #: src/routes/(app)/artists/+page.svelte:31
@@ -1468,7 +1468,7 @@ msgstr "Now Playing"
 msgid "Now Playing overview"
 msgstr "Now Playing overview"
 
-#: src/lib/shell/AppShell.svelte:582
+#: src/lib/shell/AppShell.svelte:581
 #: src/routes/(app)/settings/+page.svelte:500
 msgid "Offline"
 msgstr "Offline"
@@ -1814,7 +1814,7 @@ msgstr "Published by"
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:251
 #: src/lib/playback/MobileNowPlaying.svelte:558
 #: src/lib/playback/Player.svelte:420
-#: src/lib/shell/AppShell.svelte:589
+#: src/lib/shell/AppShell.svelte:599
 msgid "Queue"
 msgstr "Queue"
 
@@ -2063,7 +2063,6 @@ msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
 #: src/lib/shell/AppShell.svelte:135
-#: src/lib/shell/AppShell.svelte:604
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
 #: src/routes/(app)/search/+page.svelte:72
 #: src/routes/(app)/search/+page.svelte:75
@@ -2532,7 +2531,7 @@ msgstr "Title"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:629
+#: src/lib/shell/AppShell.svelte:621
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 

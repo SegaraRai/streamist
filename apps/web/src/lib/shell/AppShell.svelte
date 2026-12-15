@@ -571,10 +571,9 @@
           <Wordmark />
         </span>
       {/if}
-      <div
-        {...style("data-[compact=true]:flex-1 shell:flex-1")}
-        data-compact={compactPageHeaderVisible}
-      ></div>
+      <!-- Always takes the free space, so that what follows stays at the right edge whether the
+           page's title shows here or not. Search lives in the bottom navigation on small screens. -->
+      <div {...style("flex-1")}></div>
       {#if !app.online}
         <span {...style("inline-flex flex-none items-center gap-1.5 text-muted text-xs")}>
           <span {...style("icon-lucide--cloud-off text-sm")}></span>
@@ -582,6 +581,17 @@
             {$t`Offline`}
           </span>
         </span>
+      {/if}
+      {#if app.canManageLibrary}
+        <a
+          {...style(
+            "inline-flex items-center gap-2 text-ink text-sm font-semibold max-sm:hidden actionable:ah:text-accent-text",
+          )}
+          href={client.href("/upload")}
+        >
+          <span {...style("icon-lucide--plus text-lg")}></span>
+          {$t`Import music`}
+        </a>
       {/if}
       {#if app.player.current}
         <button
@@ -597,24 +607,6 @@
         >
           <span {...style("icon-lucide--list-music text-xl")}></span>
         </button>
-      {/if}
-      <a
-        {...style("ml-auto button-icon shell:hidden")}
-        href={client.href("/search")}
-        aria-label={$t`Search`}
-      >
-        <span {...style("icon-lucide--search text-xl")}></span>
-      </a>
-      {#if app.canManageLibrary}
-        <a
-          {...style(
-            "inline-flex items-center gap-2 text-ink text-sm font-semibold max-sm:hidden actionable:ah:text-accent-text",
-          )}
-          href={client.href("/upload")}
-        >
-          <span {...style("icon-lucide--plus text-lg")}></span>
-          {$t`Import music`}
-        </a>
       {/if}
     </header>
     {#if client.rateLimitedRequests > 0}
