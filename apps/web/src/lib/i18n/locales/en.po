@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/routes/(app)/settings/+page.svelte:911
+#: src/routes/(app)/settings/+page.svelte:915
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 
 #. placeholder {0}: browserName(selectedSession)
-#: src/routes/(app)/settings/+page.svelte:881
+#: src/routes/(app)/settings/+page.svelte:885
 msgid "“<0>{0}</0>” has to sign in again with a passkey."
 msgstr "“<0>{0}</0>” has to sign in again with a passkey."
 
@@ -114,12 +114,12 @@ msgstr "A tag with this name already exists"
 msgid "About this track"
 msgstr "About this track"
 
-#: src/routes/(app)/settings/+page.svelte:412
-#: src/routes/(app)/settings/+page.svelte:423
+#: src/routes/(app)/settings/+page.svelte:416
+#: src/routes/(app)/settings/+page.svelte:427
 msgid "Accent color"
 msgstr "Accent color"
 
-#: src/lib/shell/AppShell.svelte:137
+#: src/lib/shell/AppShell.svelte:132
 msgid "Account"
 msgstr "Account"
 
@@ -150,7 +150,7 @@ msgstr "Add contributor"
 msgid "Add image"
 msgstr "Add image"
 
-#: src/routes/(app)/settings/+page.svelte:570
+#: src/routes/(app)/settings/+page.svelte:574
 msgid "Add passkey"
 msgstr "Add passkey"
 
@@ -167,12 +167,12 @@ msgstr "Add to playlist"
 msgid "Add to your library"
 msgstr "Add to your library"
 
-#: src/routes/(app)/settings/+page.svelte:554
+#: src/routes/(app)/settings/+page.svelte:558
 msgid "Add, rename, and delete passkeys from the Streamist website in your system browser."
 msgstr "Add, rename, and delete passkeys from the Streamist website in your system browser."
 
 #. placeholder {0}: formatDay(passkey.createdAt, app.user?.locale)
-#: src/routes/(app)/settings/+page.svelte:615
+#: src/routes/(app)/settings/+page.svelte:619
 msgid "Added {0}"
 msgstr "Added {0}"
 
@@ -215,7 +215,7 @@ msgid "Album, playlist, or track"
 msgstr "Album, playlist, or track"
 
 #: src/lib/profiles/ProfileManager.svelte:267
-#: src/lib/shell/AppShell.svelte:141
+#: src/lib/shell/AppShell.svelte:136
 #: src/routes/(app)/albums/+page.svelte:17
 #: src/routes/(app)/albums/+page.svelte:21
 msgid "Albums"
@@ -241,19 +241,19 @@ msgstr "Already have an account?"
 msgid "An agent on this page wants to do the following."
 msgstr "An agent on this page wants to do the following."
 
-#: src/routes/(app)/settings/+page.svelte:905
+#: src/routes/(app)/settings/+page.svelte:909
 msgid "App disconnected"
 msgstr "App disconnected"
 
-#: src/routes/(app)/settings/+page.svelte:673
+#: src/routes/(app)/settings/+page.svelte:677
 msgid "App name"
 msgstr "App name"
 
-#: src/routes/(app)/settings/+page.svelte:684
+#: src/routes/(app)/settings/+page.svelte:688
 msgid "App renamed"
 msgstr "App renamed"
 
-#: src/routes/(app)/settings/+page.svelte:652
+#: src/routes/(app)/settings/+page.svelte:656
 msgid "Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically."
 msgstr "Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically."
 
@@ -276,7 +276,7 @@ msgstr "Artist"
 msgid "Artist not found"
 msgstr "Artist not found"
 
-#: src/lib/shell/AppShell.svelte:142
+#: src/lib/shell/AppShell.svelte:137
 #: src/routes/(app)/artists/+page.svelte:17
 #: src/routes/(app)/artists/+page.svelte:21
 msgid "Artists"
@@ -286,7 +286,7 @@ msgstr "Artists"
 msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
-#: src/lib/library/ImageManager.svelte:209
+#: src/lib/library/ImageManager.svelte:214
 msgid "Artwork"
 msgstr "Artwork"
 
@@ -306,7 +306,7 @@ msgstr "Audio, artwork, CUE, LOG, and notes"
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
-#: src/routes/(app)/settings/+page.svelte:447
+#: src/routes/(app)/settings/+page.svelte:451
 msgid "Auto"
 msgstr "Auto"
 
@@ -323,7 +323,7 @@ msgstr "Available versions ({0})"
 msgid "Back"
 msgstr "Back"
 
-#: src/routes/(app)/settings/+page.svelte:449
+#: src/routes/(app)/settings/+page.svelte:453
 msgid "Best quality"
 msgstr "Best quality"
 
@@ -335,16 +335,16 @@ msgstr "BPM"
 msgid "Browser"
 msgstr "Browser"
 
-#: src/routes/(app)/settings/+page.svelte:875
+#: src/routes/(app)/settings/+page.svelte:879
 msgid "Browser signed out"
 msgstr "Browser signed out"
 
-#: src/routes/(app)/settings/+page.svelte:765
+#: src/routes/(app)/settings/+page.svelte:769
 msgid "Browsers signed in to your account."
 msgstr "Browsers signed in to your account."
 
 #: src/lib/playback/PlaybackContextSections.svelte:58
-#: src/routes/(app)/settings/+page.svelte:468
+#: src/routes/(app)/settings/+page.svelte:472
 msgid "Cached on device"
 msgstr "Cached on device"
 
@@ -385,7 +385,7 @@ msgstr "Checking file… {percent}%"
 msgid "Choose a playlist for this track."
 msgstr "Choose a playlist for this track."
 
-#: src/lib/playback/MobileNowPlaying.svelte:527
+#: src/lib/playback/MobileNowPlaying.svelte:519
 msgid "Choose a track from your library to begin."
 msgstr "Choose a track from your library to begin."
 
@@ -415,11 +415,11 @@ msgstr "Choose files"
 msgid "Choose folder"
 msgstr "Choose folder"
 
-#: src/routes/(app)/settings/+page.svelte:391
+#: src/routes/(app)/settings/+page.svelte:395
 msgid "Choose how Streamist looks on this device."
 msgstr "Choose how Streamist looks on this device."
 
-#: src/routes/(app)/settings/+page.svelte:437
+#: src/routes/(app)/settings/+page.svelte:441
 msgid "Choose the default stream for playback on this device."
 msgstr "Choose the default stream for playback on this device."
 
@@ -439,16 +439,16 @@ msgstr "Choose which albums, playlists, and tracks each profile can see."
 msgid "Choose…"
 msgstr "Choose…"
 
-#: src/routes/(app)/settings/+page.svelte:530
-#: src/routes/(app)/settings/+page.svelte:845
+#: src/routes/(app)/settings/+page.svelte:534
+#: src/routes/(app)/settings/+page.svelte:849
 msgid "Clear"
 msgstr "Clear"
 
-#: src/routes/(app)/settings/+page.svelte:517
+#: src/routes/(app)/settings/+page.svelte:521
 msgid "Clear downloads"
 msgstr "Clear downloads"
 
-#: src/routes/(app)/settings/+page.svelte:843
+#: src/routes/(app)/settings/+page.svelte:847
 msgid "Clear downloads?"
 msgstr "Clear downloads?"
 
@@ -461,20 +461,20 @@ msgid "Clear history"
 msgstr "Clear history"
 
 #: src/lib/library/TrackActions.svelte:589
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:69
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:623
-#: src/routes/(app)/settings/+page.svelte:271
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:68
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:109
+#: src/lib/shell/AppShell.svelte:647
+#: src/routes/(app)/settings/+page.svelte:273
 #: src/routes/(app)/upload/+page.svelte:801
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/shell/AppShell.svelte:365
-#: src/lib/shell/AppShell.svelte:389
+#: src/lib/shell/AppShell.svelte:388
+#: src/lib/shell/AppShell.svelte:412
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/lib/playback/MobileNowPlaying.svelte:167
+#: src/lib/playback/MobileNowPlaying.svelte:159
 msgid "Close Now Playing"
 msgstr "Close Now Playing"
 
@@ -536,7 +536,7 @@ msgstr "Connected"
 msgid "Connected app"
 msgstr "Connected app"
 
-#: src/routes/(app)/settings/+page.svelte:651
+#: src/routes/(app)/settings/+page.svelte:655
 msgid "Connected apps"
 msgstr "Connected apps"
 
@@ -674,7 +674,7 @@ msgid "Created {0}"
 msgstr "Created {0}"
 
 #: src/lib/library/CreditEditor.svelte:50
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:203
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:194
 #: src/lib/playback/PlaybackContextSections.svelte:72
 msgid "Credits"
 msgstr "Credits"
@@ -688,11 +688,11 @@ msgstr "Credits are not available for this track."
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
-#: src/routes/(app)/settings/+page.svelte:406
+#: src/routes/(app)/settings/+page.svelte:410
 msgid "Dark"
 msgstr "Dark"
 
-#: src/routes/(app)/settings/+page.svelte:448
+#: src/routes/(app)/settings/+page.svelte:452
 msgid "Data saver"
 msgstr "Data saver"
 
@@ -702,20 +702,20 @@ msgstr "Default visibility"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:118
 #: src/lib/library/CollectionActions.svelte:330
-#: src/lib/library/ImageManager.svelte:251
-#: src/lib/library/ImageManager.svelte:277
+#: src/lib/library/ImageManager.svelte:256
+#: src/lib/library/ImageManager.svelte:282
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
 #: src/routes/(app)/playlists/[id]/+page.svelte:88
 #: src/routes/(app)/playlists/[id]/+page.svelte:142
-#: src/routes/(app)/settings/+page.svelte:636
-#: src/routes/(app)/settings/+page.svelte:923
+#: src/routes/(app)/settings/+page.svelte:640
+#: src/routes/(app)/settings/+page.svelte:927
 msgid "Delete"
 msgstr "Delete"
 
 #. placeholder {0}: collection.title
 #. placeholder {0}: selectedPasskey.name
 #: src/routes/(app)/playlists/[id]/+page.svelte:147
-#: src/routes/(app)/settings/+page.svelte:941
+#: src/routes/(app)/settings/+page.svelte:945
 msgid "Delete “<0>{0}</0>”?"
 msgstr "Delete “<0>{0}</0>”?"
 
@@ -736,11 +736,11 @@ msgstr "Delete artist?"
 msgid "Delete from library"
 msgstr "Delete from library"
 
-#: src/lib/library/ImageManager.svelte:275
+#: src/lib/library/ImageManager.svelte:280
 msgid "Delete image?"
 msgstr "Delete image?"
 
-#: src/routes/(app)/settings/+page.svelte:922
+#: src/routes/(app)/settings/+page.svelte:926
 msgid "Delete passkey?"
 msgstr "Delete passkey?"
 
@@ -777,7 +777,7 @@ msgstr "Details"
 msgid "Details and edit"
 msgstr "Details and edit"
 
-#: src/routes/(app)/settings/+page.svelte:355
+#: src/routes/(app)/settings/+page.svelte:359
 msgid "Device name"
 msgstr "Device name"
 
@@ -785,8 +785,8 @@ msgstr "Device name"
 msgid "Devices"
 msgstr "Devices"
 
-#: src/lib/playback/MobileNowPlaying.svelte:324
-#: src/lib/playback/Player.svelte:249
+#: src/lib/playback/MobileNowPlaying.svelte:316
+#: src/lib/playback/Player.svelte:243
 msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
@@ -814,12 +814,12 @@ msgid "Discard the failed files?"
 msgstr "Discard the failed files?"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:119
-#: src/routes/(app)/settings/+page.svelte:745
-#: src/routes/(app)/settings/+page.svelte:892
+#: src/routes/(app)/settings/+page.svelte:749
+#: src/routes/(app)/settings/+page.svelte:896
 msgid "Disconnect"
 msgstr "Disconnect"
 
-#: src/routes/(app)/settings/+page.svelte:891
+#: src/routes/(app)/settings/+page.svelte:895
 msgid "Disconnect this app?"
 msgstr "Disconnect this app?"
 
@@ -827,7 +827,7 @@ msgstr "Disconnect this app?"
 msgid "Disconnected"
 msgstr "Disconnected"
 
-#: src/routes/(app)/settings/+page.svelte:301
+#: src/routes/(app)/settings/+page.svelte:303
 msgid "Display name"
 msgstr "Display name"
 
@@ -844,7 +844,7 @@ msgstr "Download failed ({0})"
 msgid "Download original"
 msgstr "Download original"
 
-#: src/routes/(app)/settings/+page.svelte:844
+#: src/routes/(app)/settings/+page.svelte:848
 msgid "Downloaded tracks are removed from this device. They stay in your library."
 msgstr "Downloaded tracks are removed from this device. They stay in your library."
 
@@ -901,13 +901,13 @@ msgstr "Edit your library"
 msgid "Empty library"
 msgstr "Empty library"
 
-#: src/lib/playback/MobileNowPlaying.svelte:324
-#: src/lib/playback/Player.svelte:249
+#: src/lib/playback/MobileNowPlaying.svelte:316
+#: src/lib/playback/Player.svelte:243
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
 #: src/lib/library/CollectionActions.svelte:299
-#: src/lib/library/ImageManager.svelte:239
+#: src/lib/library/ImageManager.svelte:244
 #: src/lib/library/TrackActions.svelte:324
 msgid "Encoded"
 msgstr "Encoded"
@@ -979,11 +979,11 @@ msgstr "Genre"
 msgid "Getting everything ready…"
 msgstr "Getting everything ready…"
 
-#: src/routes/(app)/settings/+page.svelte:540
+#: src/routes/(app)/settings/+page.svelte:544
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
-#: src/lib/library/ImageManager.svelte:211
+#: src/lib/library/ImageManager.svelte:216
 msgid "Header background"
 msgstr "Header background"
 
@@ -1008,7 +1008,7 @@ msgstr "Hide details"
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
-#: src/lib/shell/AppShell.svelte:139
+#: src/lib/shell/AppShell.svelte:134
 #: src/lib/shell/MobilePrimaryNavigation.svelte:12
 #: src/routes/(app)/+page.svelte:55
 msgid "Home"
@@ -1036,7 +1036,7 @@ msgstr "Images"
 msgid "Images ({0})"
 msgstr "Images ({0})"
 
-#: src/lib/shell/AppShell.svelte:424
+#: src/lib/shell/AppShell.svelte:447
 msgid "Import"
 msgstr "Import"
 
@@ -1060,7 +1060,7 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/lib/shell/AppShell.svelte:592
+#: src/lib/shell/AppShell.svelte:616
 #: src/routes/(app)/+page.svelte:205
 #: src/routes/(app)/albums/+page.svelte:39
 #: src/routes/(app)/artists/+page.svelte:31
@@ -1074,7 +1074,7 @@ msgstr "Import music"
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
-#: src/lib/shell/AppShell.svelte:441
+#: src/lib/shell/AppShell.svelte:464
 #: src/routes/(app)/instance/+page.svelte:84
 #: src/routes/(app)/instance/+page.svelte:88
 msgid "Instance"
@@ -1125,7 +1125,7 @@ msgstr "Join this Streamist"
 msgid "Joined {0}"
 msgstr "Joined {0}"
 
-#: src/routes/(app)/settings/+page.svelte:311
+#: src/routes/(app)/settings/+page.svelte:313
 msgid "Language"
 msgstr "Language"
 
@@ -1137,8 +1137,8 @@ msgstr "Large library"
 #. placeholder {0}: formatMoment(grant.lastUsedAt, app.user?.locale)
 #. placeholder {0}: formatMoment(session.lastSeenAt, app.user?.locale)
 #: src/routes/(app)/instance/+page.svelte:132
-#: src/routes/(app)/settings/+page.svelte:723
-#: src/routes/(app)/settings/+page.svelte:791
+#: src/routes/(app)/settings/+page.svelte:727
+#: src/routes/(app)/settings/+page.svelte:795
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
@@ -1174,16 +1174,16 @@ msgstr "Let the agent sign out a browser?"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:417
+#: src/lib/shell/AppShell.svelte:440
 msgid "Library tools"
 msgstr "Library tools"
 
-#: src/routes/(app)/settings/+page.svelte:405
+#: src/routes/(app)/settings/+page.svelte:409
 msgid "Light"
 msgstr "Light"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:112
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:239
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:103
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:230
 msgid "Listening activity"
 msgstr "Listening activity"
 
@@ -1202,7 +1202,7 @@ msgstr "Loading your library"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/routes/(app)/settings/+page.svelte:306
+#: src/routes/(app)/settings/+page.svelte:308
 msgid "Local preview"
 msgstr "Local preview"
 
@@ -1211,14 +1211,14 @@ msgid "Lyricist"
 msgstr "Lyricist"
 
 #: src/lib/library/TrackActions.svelte:483
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:193
-#: src/lib/playback/MobileNowPlaying.svelte:400
-#: src/lib/playback/MobileNowPlaying.svelte:412
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:184
+#: src/lib/playback/MobileNowPlaying.svelte:392
+#: src/lib/playback/MobileNowPlaying.svelte:404
 #: src/lib/playback/PlaybackContextSections.svelte:32
 msgid "Lyrics"
 msgstr "Lyrics"
 
-#: src/lib/playback/MobileNowPlaying.svelte:446
+#: src/lib/playback/MobileNowPlaying.svelte:438
 #: src/lib/playback/PlaybackContextSections.svelte:37
 msgid "Lyrics are not available for this track."
 msgstr "Lyrics are not available for this track."
@@ -1227,7 +1227,7 @@ msgstr "Lyrics are not available for this track."
 msgid "Made by you"
 msgstr "Made by you"
 
-#: src/lib/shell/AppShell.svelte:397
+#: src/lib/shell/AppShell.svelte:420
 msgid "Main navigation"
 msgstr "Main navigation"
 
@@ -1275,7 +1275,7 @@ msgstr "Media processing status could not be confirmed."
 msgid "Members"
 msgstr "Members"
 
-#: src/routes/(app)/settings/+page.svelte:328
+#: src/routes/(app)/settings/+page.svelte:332
 msgid "Members and invitations"
 msgstr "Members and invitations"
 
@@ -1289,7 +1289,7 @@ msgstr "Merge"
 msgid "Merge into"
 msgstr "Merge into"
 
-#: src/routes/(app)/settings/+page.svelte:507
+#: src/routes/(app)/settings/+page.svelte:511
 msgid "Metadata is cached automatically. Tracks are downloaded from their action menu."
 msgstr "Metadata is cached automatically. Tracks are downloaded from their action menu."
 
@@ -1324,15 +1324,15 @@ msgstr "Move track up"
 msgid "Moved {0}"
 msgstr "Moved {0}"
 
-#: src/routes/(app)/settings/+page.svelte:579
+#: src/routes/(app)/settings/+page.svelte:583
 msgid "Multi-device passkey"
 msgstr "Multi-device passkey"
 
-#: src/lib/playback/Player.svelte:362
+#: src/lib/playback/Player.svelte:356
 msgid "Mute"
 msgstr "Mute"
 
-#: src/lib/library/ImageManager.svelte:183
+#: src/lib/library/ImageManager.svelte:188
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:272
 msgid "Name"
 msgstr "Name"
@@ -1350,9 +1350,9 @@ msgstr "New playlist"
 msgid "New profile"
 msgstr "New profile"
 
-#: src/lib/playback/MobileNowPlaying.svelte:362
-#: src/lib/playback/MobileNowPlaying.svelte:501
-#: src/lib/playback/Player.svelte:282
+#: src/lib/playback/MobileNowPlaying.svelte:354
+#: src/lib/playback/MobileNowPlaying.svelte:493
+#: src/lib/playback/Player.svelte:276
 msgid "Next"
 msgstr "Next"
 
@@ -1360,11 +1360,11 @@ msgstr "Next"
 msgid "No albums are affected."
 msgstr "No albums are affected."
 
-#: src/routes/(app)/settings/+page.svelte:808
+#: src/routes/(app)/settings/+page.svelte:812
 msgid "No browsers are signed in."
 msgstr "No browsers are signed in."
 
-#: src/routes/(app)/settings/+page.svelte:753
+#: src/routes/(app)/settings/+page.svelte:757
 msgid "No connected apps."
 msgstr "No connected apps."
 
@@ -1376,7 +1376,7 @@ msgstr "No device is playing."
 msgid "No files are available"
 msgstr "No files are available"
 
-#: src/lib/library/ImageManager.svelte:266
+#: src/lib/library/ImageManager.svelte:271
 msgid "No images yet"
 msgstr "No images yet"
 
@@ -1396,7 +1396,7 @@ msgstr "No open invitations."
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
-#: src/lib/library/ImageManager.svelte:208
+#: src/lib/library/ImageManager.svelte:213
 msgid "No role"
 msgstr "No role"
 
@@ -1426,7 +1426,7 @@ msgstr "Not enough browser storage to persist this upload for resume"
 msgid "Not enough offline storage is available"
 msgstr "Not enough offline storage is available"
 
-#: src/routes/(app)/settings/+page.svelte:463
+#: src/routes/(app)/settings/+page.svelte:467
 msgid "Not loaded"
 msgstr "Not loaded"
 
@@ -1446,21 +1446,21 @@ msgstr "Nothing is queued after this track."
 msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
-#: src/lib/playback/MobileNowPlaying.svelte:524
+#: src/lib/playback/MobileNowPlaying.svelte:516
 msgid "Nothing playing"
 msgstr "Nothing playing"
 
-#: src/lib/playback/MobileNowPlaying.svelte:150
-#: src/lib/playback/Player.svelte:334
+#: src/lib/playback/MobileNowPlaying.svelte:141
+#: src/lib/playback/Player.svelte:328
 msgid "Now Playing"
 msgstr "Now Playing"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:95
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:86
 msgid "Now Playing overview"
 msgstr "Now Playing overview"
 
-#: src/lib/shell/AppShell.svelte:558
-#: src/routes/(app)/settings/+page.svelte:496
+#: src/lib/shell/AppShell.svelte:582
+#: src/routes/(app)/settings/+page.svelte:500
 msgid "Offline"
 msgstr "Offline"
 
@@ -1468,15 +1468,15 @@ msgstr "Offline"
 msgid "Offline download failed"
 msgstr "Offline download failed"
 
-#: src/routes/(app)/settings/+page.svelte:855
+#: src/routes/(app)/settings/+page.svelte:859
 msgid "Offline downloads cleared"
 msgstr "Offline downloads cleared"
 
-#: src/routes/(app)/settings/+page.svelte:504
+#: src/routes/(app)/settings/+page.svelte:508
 msgid "Offline library"
 msgstr "Offline library"
 
-#: src/routes/(app)/settings/+page.svelte:476
+#: src/routes/(app)/settings/+page.svelte:480
 msgid "Offline tracks"
 msgstr "Offline tracks"
 
@@ -1488,16 +1488,16 @@ msgstr "One person with the link can join this Streamist within 7 days."
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:229
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:220
 msgid "Open full player"
 msgstr "Open full player"
 
-#: src/lib/shell/AppShell.svelte:511
+#: src/lib/shell/AppShell.svelte:535
 msgid "Open navigation"
 msgstr "Open navigation"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:132
-#: src/lib/playback/Player.svelte:179
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:123
+#: src/lib/playback/Player.svelte:173
 msgid "Open Now Playing"
 msgstr "Open Now Playing"
 
@@ -1510,7 +1510,7 @@ msgid "Open this page from the app you want to connect."
 msgstr "Open this page from the app you want to connect."
 
 #: src/lib/library/CollectionActions.svelte:289
-#: src/lib/library/ImageManager.svelte:229
+#: src/lib/library/ImageManager.svelte:234
 #: src/lib/library/TrackActions.svelte:313
 msgid "Original"
 msgstr "Original"
@@ -1523,7 +1523,7 @@ msgstr "Original file required to continue"
 msgid "Original file unavailable"
 msgstr "Original file unavailable"
 
-#: src/routes/(app)/settings/+page.svelte:460
+#: src/routes/(app)/settings/+page.svelte:464
 msgid "Original media"
 msgstr "Original media"
 
@@ -1563,33 +1563,33 @@ msgstr "Owner profile"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/settings/+page.svelte:582
+#: src/routes/(app)/settings/+page.svelte:586
 msgid "Passkey"
 msgstr "Passkey"
 
-#: src/routes/(app)/settings/+page.svelte:566
+#: src/routes/(app)/settings/+page.svelte:570
 msgid "Passkey added"
 msgstr "Passkey added"
 
-#: src/routes/(app)/settings/+page.svelte:935
+#: src/routes/(app)/settings/+page.svelte:939
 msgid "Passkey deleted"
 msgstr "Passkey deleted"
 
-#: src/routes/(app)/settings/+page.svelte:590
+#: src/routes/(app)/settings/+page.svelte:594
 msgid "Passkey name"
 msgstr "Passkey name"
 
-#: src/routes/(app)/settings/+page.svelte:599
+#: src/routes/(app)/settings/+page.svelte:603
 msgid "Passkey renamed"
 msgstr "Passkey renamed"
 
-#: src/routes/(app)/settings/+page.svelte:548
+#: src/routes/(app)/settings/+page.svelte:552
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: src/lib/playback/MobileNowPlaying.svelte:349
-#: src/lib/playback/MobileNowPlaying.svelte:488
-#: src/lib/playback/Player.svelte:272
+#: src/lib/playback/MobileNowPlaying.svelte:341
+#: src/lib/playback/MobileNowPlaying.svelte:480
+#: src/lib/playback/Player.svelte:266
 #: src/routes/(app)/+page.svelte:106
 #: src/routes/(app)/upload/+page.svelte:865
 msgid "Pause"
@@ -1608,17 +1608,17 @@ msgstr "Paused"
 msgid "Performer"
 msgstr "Performer"
 
-#: src/routes/(app)/settings/+page.svelte:712
+#: src/routes/(app)/settings/+page.svelte:716
 msgid "Permissions"
 msgstr "Permissions"
 
-#: src/routes/(app)/settings/+page.svelte:415
+#: src/routes/(app)/settings/+page.svelte:419
 msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
-#: src/lib/playback/MobileNowPlaying.svelte:349
-#: src/lib/playback/MobileNowPlaying.svelte:488
-#: src/lib/playback/Player.svelte:272
+#: src/lib/playback/MobileNowPlaying.svelte:341
+#: src/lib/playback/MobileNowPlaying.svelte:480
+#: src/lib/playback/Player.svelte:266
 #: src/routes/(app)/+page.svelte:109
 #: src/routes/(app)/albums/[id]/+page.svelte:60
 #: src/routes/(app)/artists/[id]/+page.svelte:45
@@ -1651,11 +1651,11 @@ msgstr "Play on"
 msgid "Play queue"
 msgstr "Play queue"
 
-#: src/lib/playback/MobileNowPlaying.svelte:316
+#: src/lib/playback/MobileNowPlaying.svelte:308
 msgid "Playback controls"
 msgstr "Playback controls"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:265
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:256
 #: src/lib/playback/PlaybackHistory.svelte:48
 msgid "Playback history"
 msgstr "Playback history"
@@ -1665,7 +1665,7 @@ msgstr "Playback history"
 msgid "Playback position"
 msgstr "Playback position"
 
-#: src/routes/(app)/settings/+page.svelte:434
+#: src/routes/(app)/settings/+page.svelte:438
 msgid "Playback quality"
 msgstr "Playback quality"
 
@@ -1678,7 +1678,7 @@ msgstr "Playing"
 msgid "Playing in another tab on this device"
 msgstr "Playing in another tab on this device"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:112
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:103
 msgid "Playing now"
 msgstr "Playing now"
 
@@ -1699,7 +1699,7 @@ msgid "Playlist not found"
 msgstr "Playlist not found"
 
 #: src/lib/profiles/ProfileManager.svelte:270
-#: src/lib/shell/AppShell.svelte:144
+#: src/lib/shell/AppShell.svelte:139
 #: src/routes/(app)/playlists/+page.svelte:30
 #: src/routes/(app)/playlists/+page.svelte:34
 msgid "Playlists"
@@ -1713,7 +1713,7 @@ msgstr "Please wait…"
 msgid "Popular in your library"
 msgstr "Popular in your library"
 
-#: src/routes/(app)/settings/+page.svelte:342
+#: src/routes/(app)/settings/+page.svelte:346
 msgid "Preferences stored only in this browser on this device."
 msgstr "Preferences stored only in this browser on this device."
 
@@ -1735,9 +1735,9 @@ msgstr "Preparing image…"
 msgid "Preview libraries"
 msgstr "Preview libraries"
 
-#: src/lib/playback/MobileNowPlaying.svelte:337
-#: src/lib/playback/MobileNowPlaying.svelte:476
-#: src/lib/playback/Player.svelte:259
+#: src/lib/playback/MobileNowPlaying.svelte:329
+#: src/lib/playback/MobileNowPlaying.svelte:468
+#: src/lib/playback/Player.svelte:253
 msgid "Previous"
 msgstr "Previous"
 
@@ -1803,14 +1803,14 @@ msgstr "Profiles"
 msgid "Published by"
 msgstr "Published by"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:252
-#: src/lib/playback/MobileNowPlaying.svelte:516
-#: src/lib/playback/Player.svelte:345
-#: src/lib/shell/AppShell.svelte:565
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:243
+#: src/lib/playback/MobileNowPlaying.svelte:508
+#: src/lib/playback/Player.svelte:339
+#: src/lib/shell/AppShell.svelte:589
 msgid "Queue"
 msgstr "Queue"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:96
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:87
 msgid "Queue and playback history"
 msgstr "Queue and playback history"
 
@@ -1844,7 +1844,7 @@ msgstr "Recently added"
 msgid "Referenced tracks ({0})"
 msgstr "Referenced tracks ({0})"
 
-#: src/routes/(app)/settings/+page.svelte:491
+#: src/routes/(app)/settings/+page.svelte:495
 msgid "Refresh usage"
 msgstr "Refresh usage"
 
@@ -1894,7 +1894,7 @@ msgstr "Remove download"
 msgid "Remove from this playlist"
 msgstr "Remove from this playlist"
 
-#: src/routes/(app)/settings/+page.svelte:520
+#: src/routes/(app)/settings/+page.svelte:524
 msgid "Remove media cached by Streamist"
 msgstr "Remove media cached by Streamist"
 
@@ -1902,9 +1902,9 @@ msgstr "Remove media cached by Streamist"
 msgid "Remove tag {name}"
 msgstr "Remove tag {name}"
 
-#: src/routes/(app)/settings/+page.svelte:383
-#: src/routes/(app)/settings/+page.svelte:626
-#: src/routes/(app)/settings/+page.svelte:734
+#: src/routes/(app)/settings/+page.svelte:387
+#: src/routes/(app)/settings/+page.svelte:630
+#: src/routes/(app)/settings/+page.svelte:738
 msgid "Rename"
 msgstr "Rename"
 
@@ -1913,18 +1913,18 @@ msgstr "Rename"
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/playback/MobileNowPlaying.svelte:380
-#: src/lib/playback/Player.svelte:304
+#: src/lib/playback/MobileNowPlaying.svelte:372
+#: src/lib/playback/Player.svelte:298
 msgid "Repeat all tracks"
 msgstr "Repeat all tracks"
 
-#: src/lib/playback/MobileNowPlaying.svelte:377
-#: src/lib/playback/Player.svelte:301
+#: src/lib/playback/MobileNowPlaying.svelte:369
+#: src/lib/playback/Player.svelte:295
 msgid "Repeat off"
 msgstr "Repeat off"
 
-#: src/lib/playback/MobileNowPlaying.svelte:379
-#: src/lib/playback/Player.svelte:303
+#: src/lib/playback/MobileNowPlaying.svelte:371
+#: src/lib/playback/Player.svelte:297
 msgid "Repeat one track"
 msgstr "Repeat one track"
 
@@ -1937,11 +1937,11 @@ msgstr "Request failed ({0})"
 msgid "Required"
 msgstr "Required"
 
-#: src/lib/shell/AppShell.svelte:474
+#: src/lib/shell/AppShell.svelte:497
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:486
+#: src/lib/shell/AppShell.svelte:509
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
@@ -1949,7 +1949,7 @@ msgstr "Resize playback panel"
 msgid "Restart"
 msgstr "Restart"
 
-#: src/routes/(app)/settings/+page.svelte:427
+#: src/routes/(app)/settings/+page.svelte:431
 msgid "Restore default"
 msgstr "Restore default"
 
@@ -2010,7 +2010,7 @@ msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
 #: src/lib/library/CreditEditor.svelte:80
-#: src/lib/library/ImageManager.svelte:198
+#: src/lib/library/ImageManager.svelte:203
 msgid "Role"
 msgstr "Role"
 
@@ -2025,7 +2025,7 @@ msgstr "Role label"
 msgid "Save"
 msgstr "Save"
 
-#: src/routes/(app)/settings/+page.svelte:317
+#: src/routes/(app)/settings/+page.svelte:320
 msgid "Save account information"
 msgstr "Save account information"
 
@@ -2046,8 +2046,8 @@ msgstr "Save visibility"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/shell/AppShell.svelte:140
-#: src/lib/shell/AppShell.svelte:580
+#: src/lib/shell/AppShell.svelte:135
+#: src/lib/shell/AppShell.svelte:604
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
 #: src/routes/(app)/search/+page.svelte:72
 #: src/routes/(app)/search/+page.svelte:75
@@ -2071,7 +2071,7 @@ msgid "See which devices are playing and control what they play."
 msgstr "See which devices are playing and control what they play."
 
 #: src/routes/(app)/instance/+page.svelte:90
-#: src/routes/(app)/settings/+page.svelte:331
+#: src/routes/(app)/settings/+page.svelte:335
 msgid "See who uses this Streamist and invite someone new."
 msgstr "See who uses this Streamist and invite someone new."
 
@@ -2109,7 +2109,7 @@ msgstr "Server URL"
 
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
-#: src/lib/shell/AppShell.svelte:432
+#: src/lib/shell/AppShell.svelte:455
 #: src/routes/(app)/settings/+page.svelte:243
 #: src/routes/(app)/settings/+page.svelte:247
 msgid "Settings"
@@ -2143,14 +2143,14 @@ msgstr "Sign in before uploading"
 msgid "Sign in to manage offline media"
 msgstr "Sign in to manage offline media"
 
-#: src/routes/(app)/settings/+page.svelte:549
+#: src/routes/(app)/settings/+page.svelte:553
 msgid "Sign in with these instead of a password."
 msgstr "Sign in with these instead of a password."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:120
-#: src/routes/(app)/settings/+page.svelte:802
-#: src/routes/(app)/settings/+page.svelte:836
-#: src/routes/(app)/settings/+page.svelte:863
+#: src/routes/(app)/settings/+page.svelte:806
+#: src/routes/(app)/settings/+page.svelte:840
+#: src/routes/(app)/settings/+page.svelte:867
 msgid "Sign out"
 msgstr "Sign out"
 
@@ -2158,11 +2158,11 @@ msgstr "Sign out"
 msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
 msgstr "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
 
-#: src/routes/(app)/settings/+page.svelte:862
+#: src/routes/(app)/settings/+page.svelte:866
 msgid "Sign out this browser?"
 msgstr "Sign out this browser?"
 
-#: src/routes/(app)/settings/+page.svelte:764
+#: src/routes/(app)/settings/+page.svelte:768
 msgid "Signed-in browsers"
 msgstr "Signed-in browsers"
 
@@ -2170,7 +2170,7 @@ msgstr "Signed-in browsers"
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
 
-#: src/routes/(app)/settings/+page.svelte:581
+#: src/routes/(app)/settings/+page.svelte:585
 msgid "Single-device passkey"
 msgstr "Single-device passkey"
 
@@ -2216,7 +2216,7 @@ msgstr "Source"
 msgid "Standard library"
 msgstr "Standard library"
 
-#: src/routes/(app)/settings/+page.svelte:455
+#: src/routes/(app)/settings/+page.svelte:459
 msgid "Storage & usage"
 msgstr "Storage & usage"
 
@@ -2224,7 +2224,7 @@ msgstr "Storage & usage"
 msgid "Streaming"
 msgstr "Streaming"
 
-#: src/routes/(app)/settings/+page.svelte:286
+#: src/routes/(app)/settings/+page.svelte:288
 msgid "Streamist user"
 msgstr "Streamist user"
 
@@ -2236,7 +2236,7 @@ msgstr "Strings, vocals…"
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "Supplemental files must be 1 MB or smaller"
 
-#: src/routes/(app)/settings/+page.svelte:825
+#: src/routes/(app)/settings/+page.svelte:829
 msgid "Switch or add account"
 msgstr "Switch or add account"
 
@@ -2255,7 +2255,7 @@ msgstr "Switch profile"
 msgid "Sync failed"
 msgstr "Sync failed"
 
-#: src/routes/(app)/settings/+page.svelte:404
+#: src/routes/(app)/settings/+page.svelte:408
 msgid "System"
 msgstr "System"
 
@@ -2276,7 +2276,7 @@ msgstr "Tag rules apply to tracks through their own tags and their album's tags.
 #: src/lib/profiles/ProfileManager.svelte:273
 #: src/lib/tags/TagChips.svelte:28
 #: src/lib/tags/TagEditor.svelte:45
-#: src/routes/(app)/settings/+page.svelte:539
+#: src/routes/(app)/settings/+page.svelte:543
 msgid "Tags"
 msgstr "Tags"
 
@@ -2395,7 +2395,7 @@ msgstr "The tag will be removed from every album and track. Profile rules for it
 msgid "The voices and makers behind your collection."
 msgstr "The voices and makers behind your collection."
 
-#: src/routes/(app)/settings/+page.svelte:389
+#: src/routes/(app)/settings/+page.svelte:393
 msgid "Theme"
 msgstr "Theme"
 
@@ -2413,7 +2413,7 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/routes/(app)/settings/+page.svelte:697
+#: src/routes/(app)/settings/+page.svelte:701
 msgid "This app"
 msgstr "This app"
 
@@ -2436,8 +2436,8 @@ msgstr "This browser has to sign in again with a passkey."
 #: src/lib/agents/AgentConfirmDialog.svelte:85
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
-#: src/routes/(app)/settings/+page.svelte:341
-#: src/routes/(app)/settings/+page.svelte:786
+#: src/routes/(app)/settings/+page.svelte:345
+#: src/routes/(app)/settings/+page.svelte:790
 msgid "This device"
 msgstr "This device"
 
@@ -2455,7 +2455,7 @@ msgstr "This file is not available"
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "This goes past a limit that keeps Streamist running smoothly."
 
-#: src/lib/library/ImageManager.svelte:276
+#: src/lib/library/ImageManager.svelte:281
 msgid "This image and its generated variants will be deleted."
 msgstr "This image and its generated variants will be deleted."
 
@@ -2512,7 +2512,7 @@ msgstr "Title"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:605
+#: src/lib/shell/AppShell.svelte:629
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -2538,7 +2538,7 @@ msgid "Track number"
 msgstr "Track number"
 
 #: src/lib/profiles/ProfileManager.svelte:275
-#: src/lib/shell/AppShell.svelte:143
+#: src/lib/shell/AppShell.svelte:138
 #: src/routes/(app)/search/+page.svelte:117
 #: src/routes/(app)/tracks/+page.svelte:18
 #: src/routes/(app)/tracks/+page.svelte:22
@@ -2575,7 +2575,7 @@ msgstr "Unable to load library"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/lib/playback/Player.svelte:362
+#: src/lib/playback/Player.svelte:356
 msgid "Unmute"
 msgstr "Unmute"
 
@@ -2657,7 +2657,7 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/playback/Player.svelte:380
+#: src/lib/playback/Player.svelte:374
 msgid "Volume"
 msgstr "Volume"
 
@@ -2747,7 +2747,7 @@ msgstr "Your library is ready for its first track."
 msgid "Your music. Still yours."
 msgstr "Your music. Still yours."
 
-#: src/routes/(app)/settings/+page.svelte:358
+#: src/routes/(app)/settings/+page.svelte:362
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "Your other devices list this one by this name, and can play on it or control it while it plays."
 

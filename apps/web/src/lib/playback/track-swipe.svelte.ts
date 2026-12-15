@@ -60,6 +60,22 @@ export class TrackSwipe {
     return this.offset !== 0 || this.duration !== 0;
   }
 
+  /** Whether the tracks follow a finger right now, rather than move by themselves. */
+  get following(): boolean {
+    return this.offset !== 0 && this.duration === 0;
+  }
+
+  /** The track coming into sight and how much of the way to it is done, from 0 to 1. */
+  get toward(): { track: Track; amount: number } | null {
+    const track = this.offset === 0 ? null : this.#toward(this.offset);
+    return (
+      track && {
+        track,
+        amount: Math.min(1, Math.abs(this.offset) / this.distance()),
+      }
+    );
+  }
+
   /** Listens on the element whose touches move the tracks. */
   readonly gesture = (node: HTMLElement) => {
     const start = (event: TouchEvent) => this.#start(event);

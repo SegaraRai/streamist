@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ambientPaletteStyle, artworkGlowColor, paletteBackdrop } from "./visual-palette";
+import { ambientPaletteStyle, paletteBackdrop } from "./visual-palette";
 
 describe("ambient artwork palettes", () => {
-  it("uses an image's dominant color for compact header glow", () => {
-    expect(artworkGlowColor("#0444a7", { dominant: "#fcc506" })).toBe("#fcc506");
-  });
-
-  it("keeps the resolved placeholder accent when there is no image palette", () => {
-    expect(artworkGlowColor("#84ccaf")).toBe("#84ccaf");
-  });
-
   it("uses extracted image colors and spatial swatches", () => {
     const style = ambientPaletteStyle({
       accent: "#84ccaf",
@@ -29,6 +21,21 @@ describe("ambient artwork palettes", () => {
     expect(style).toContain("--visual-accent:#e06070");
     expect(style).toContain("--visual-swatch-1:#102030");
     expect(style).toContain("--visual-swatch-1-x:20%");
+  });
+
+  it("mixes in the colors of the artwork a swipe leads to", () => {
+    const palette = (hex: string, x: number) => ({
+      dominant: hex,
+      accent: hex,
+      swatches: [0, 1, 2].map(() => ({ hex, population: 0.3, x, y: 0.5, chroma: 0.1 })),
+    });
+    const from = { accent: "#000000", seed: "a", palette: palette("#000000", 0.2) };
+    const to = { accent: "#ffffff", seed: "b", palette: palette("#ffffff", 0.8) };
+
+    const half = ambientPaletteStyle(from, { options: to, amount: 0.5 });
+    expect(half).toContain("--visual-dominant:#808080");
+    expect(half).toContain("--visual-swatch-1-x:50%");
+    expect(ambientPaletteStyle(from, { options: to, amount: 1 })).toBe(ambientPaletteStyle(to));
   });
 
   it("creates a stable complete palette for placeholders", () => {

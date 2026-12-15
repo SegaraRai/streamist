@@ -79,6 +79,10 @@
     --hero-glow-inline-radius: clamp(34rem, 58vw, 58rem);
     --hero-glow-block-radius: clamp(22rem, 42vw, 38rem);
     --hero-glow-inline-fade: 88%;
+    --ambient-transition:
+      --visual-dominant 420ms ease, --visual-accent 420ms ease, --visual-swatch-1 420ms ease,
+      --visual-swatch-1-x 420ms ease, --visual-swatch-1-y 420ms ease, --visual-swatch-2 420ms ease,
+      --visual-swatch-2-x 420ms ease, --visual-swatch-2-y 420ms ease;
 
     --scrollbar-size: 0.875rem;
     --scrollbar-thumb: color-mix(in oklab, var(--muted) 72%, var(--surface));
@@ -108,6 +112,7 @@
     --danger: #fa8d8d;
     --sidebar: #151514;
     --topbar: rgb(16 16 16 / 0.84);
+    --ambient-ground: 42%;
     --shadow-soft: 0 20px 50px rgb(0 0 0 / 0.24);
     --shadow-artwork: 0 1px 3px rgb(0 0 0 / 0.24), 0 6px 20px -12px rgb(0 0 0 / 0.62);
     --shadow-artwork-stage: 0 2px 8px rgb(0 0 0 / 0.24), 0 10px 36px -20px rgb(0 0 0 / 0.68);
@@ -135,6 +140,7 @@
     --danger: #b4232b;
     --sidebar: #fff;
     --topbar: rgb(247 248 250 / 0.88);
+    --ambient-ground: 24%;
     --shadow-soft: 0 20px 50px rgb(40 50 65 / 0.13);
     --shadow-artwork: 0 1px 3px rgb(40 50 65 / 0.12), 0 6px 20px -12px rgb(40 50 65 / 0.32);
     --shadow-artwork-stage: 0 2px 8px rgb(40 50 65 / 0.14), 0 10px 36px -20px rgb(40 50 65 / 0.38);
@@ -760,7 +766,7 @@
   @variant motion-safe {
     transition:
       transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
-      background 420ms ease;
+      var(--ambient-transition);
   }
 
   [data-playback-sidebar-dragging="true"] & {
@@ -807,30 +813,61 @@
   isolation: isolate;
   padding-top: var(--safe-area-top);
 
-  &::before {
+  &::before,
+  &::after {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: radial-gradient(
-      ellipse var(--page-header-glow-inline-radius) var(--page-header-glow-block-radius) at
-        clamp(9rem, 24vw, 22rem) 50%,
-      color-mix(in oklab, var(--page-header-accent) 24%, transparent),
-      transparent 78%
-    );
     content: "";
-    opacity: 0;
     pointer-events: none;
   }
 
-  &[data-page-info="true"]::before {
+  /*
+   * The blur grows rather than fades in: a half transparent blur leaves what is behind it sharp,
+   * and the logo unreadable over artwork.
+   */
+  &::before {
+    --header-ground: color-mix(
+      in oklab,
+      var(--topbar) calc(var(--header-cover, 0) * 100%),
+      transparent
+    );
+    background: var(--header-ground);
+    backdrop-filter: blur(calc(var(--header-cover, 0) * 24px));
+  }
+
+  /* The ground of `ambient-hero`, so that the two read as one surface while the hero passes. */
+  &[data-glow="artwork"]::before {
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(
+          in oklab,
+          var(--visual-dominant) calc(var(--ambient-ground) * var(--header-cover, 0)),
+          transparent
+        ),
+        transparent var(--hero-glow-inline-fade)
+      ),
+      var(--header-ground);
+  }
+
+  &::after {
+    background: radial-gradient(
+      ellipse var(--page-header-glow-inline-radius) var(--page-header-glow-block-radius) at
+        clamp(9rem, 24vw, 22rem) 50%,
+      color-mix(in oklab, var(--accent) 24%, transparent),
+      transparent 78%
+    );
+    opacity: 0;
+  }
+
+  &[data-glow="plain"]::after {
     opacity: 1;
   }
 
   @variant motion-safe {
-    &::before {
-      transition:
-        background 420ms ease,
-        opacity 180ms ease;
+    &::after {
+      transition: opacity 180ms ease;
     }
   }
 }
@@ -912,7 +949,58 @@
   padding-left: var(--safe-area-left);
 }
 
-/* Colors taken from the playing artwork */
+/*
+ * Colors taken from artwork. Registered, because only a typed property can fade from one value to
+ * another; a gradient itself cannot.
+ */
+
+@property --visual-dominant {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-swatch-1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-swatch-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-swatch-1-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --visual-swatch-1-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --visual-swatch-2-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --visual-swatch-2-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
 
 @utility ambient-stage {
   background-image:
@@ -938,9 +1026,9 @@
     );
 
   @variant motion-safe {
-    transition:
-      background 420ms ease,
-      opacity 420ms ease;
+    &:not([data-following="true"]) {
+      transition: var(--ambient-transition);
+    }
   }
 }
 
@@ -968,7 +1056,7 @@
       ),
       linear-gradient(
         90deg,
-        color-mix(in oklab, var(--visual-dominant) 42%, transparent),
+        color-mix(in oklab, var(--visual-dominant) var(--ambient-ground), transparent),
         transparent var(--hero-glow-inline-fade)
       );
     mask-image: linear-gradient(to bottom, black 0 68%, transparent 100%);
@@ -998,12 +1086,7 @@
   }
 
   @variant motion-safe {
-    &::before,
-    &[data-hero-background="true"]::after {
-      transition:
-        background 420ms ease,
-        opacity 420ms ease;
-    }
+    transition: var(--ambient-transition);
   }
 }
 
@@ -1027,16 +1110,21 @@
 @utility ambient-player {
   background:
     radial-gradient(
-      ellipse 18rem 7rem at 3.5rem 50%,
-      color-mix(in oklab, var(--visual-accent) 13%, transparent),
-      transparent 72%
+      ellipse 34rem 9rem at clamp(8rem, 24%, 24rem) 100%,
+      color-mix(in oklab, var(--visual-accent) 16%, transparent),
+      transparent 76%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--visual-dominant) calc(var(--ambient-ground) / 2), transparent),
+      color-mix(in oklab, var(--visual-dominant) calc(var(--ambient-ground) / 6), transparent)
     ),
     var(--topbar);
 
   @variant motion-safe {
-    transition:
-      background 420ms ease,
-      opacity 420ms ease;
+    &:not([data-following="true"]) {
+      transition: var(--ambient-transition);
+    }
   }
 }
 

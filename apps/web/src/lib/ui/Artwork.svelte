@@ -81,7 +81,7 @@
   {...style(
     artworkBox,
     artworkBox.asContainer("inline-size"),
-    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) rounded-artwork",
+    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) rounded-artwork select-none",
     "data-[kind=album]:rounded-album data-[kind=artist]:rounded-artist data-[kind=playlist]:rounded-playlist",
     "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(14rem,40vw)] data-[size=panel]:w-24 data-[size=player]:w-[calc(var(--player-bar-height)-.8125rem)] data-[size=row]:w-11 data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
     "max-sm:data-[size=hero]:w-[min(12rem,52vw)] max-sm:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
@@ -103,8 +103,18 @@
       alt=""
       loading={eagerSizes.has(size) ? "eager" : "lazy"}
       decoding="async"
+      ondragstart={(event) => {
+        event.preventDefault();
+      }}
     />
   {:else}
-    <img {...style("object-cover size-full")} src={placeholder} alt="" />
+    <img
+      {...style("object-cover size-full")}
+      src={placeholder}
+      alt=""
+      ondragstart={(event) => {
+        event.preventDefault();
+      }}
+    />
   {/if}
 </div>

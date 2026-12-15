@@ -264,7 +264,9 @@
             : "icon-lucide--check flex-none text-accent-text",
         )}
       ></span>
-      <span {...style("min-w-0 flex-1")}>{$t(message.text)}</span>
+      <span {...style("min-w-0 flex-1 select-text")}>
+        {$t(message.text)}
+      </span>
       <button
         {...style("flex-none button-icon")}
         type="button"
@@ -278,7 +280,7 @@
     </div>
   {/if}
 
-  <section {...style("settings-card")}>
+  <section {...style("select-text settings-card")}>
     <header {...style("flex px-1 py-5 items-center gap-4")}>
       <Avatar {...style("size-15")} id={accountId} />
       <div {...style("flex-1")}>
@@ -314,7 +316,9 @@
           <option value="en">English</option>
         </select>
       </label>
-      <button {...style("button-secondary")} type="submit">{$t`Save account information`}</button>
+      <button {...style("button-secondary")} type="submit">
+        {$t`Save account information`}
+      </button>
     </form>
 
     {#if app.instanceOwner}

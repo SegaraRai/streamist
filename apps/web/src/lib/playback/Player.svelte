@@ -11,8 +11,6 @@
     playbackTransition,
   } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
-  import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Slider from "#lib/ui/Slider.svelte";
 
@@ -22,6 +20,7 @@
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
+  import { trackAmbienceStyle } from "./track-ambience.ts";
   import { TrackSwipe } from "./track-swipe.svelte.ts";
   import TrackSwiper from "./TrackSwiper.svelte";
 
@@ -152,16 +151,11 @@
       "max-shell:grid-cols-[minmax(0,1fr)_auto] max-shell:gap-2",
       { "playback-player:": playbackTransition.for("surface") },
       style.forward({
-        style: ambientPaletteStyle({
-          accent: playback.artwork
-            ? playback.current.accent
-            : placeholderArtworkAccent(playback.current.albumId ?? playback.current.id),
-          palette: playback.current.artwork?.palette,
-          seed: playback.current.albumId ?? playback.current.id,
-        }),
+        style: trackAmbienceStyle(playback.current, swipe.toward),
       }),
     )}
     data-sideways-swipe
+    data-following={swipe.following}
     ontouchstart={beginOpenSwipe}
     ontouchmove={trackOpenSwipe}
     ontouchend={finishOpenSwipe}

@@ -166,7 +166,9 @@
           )}
         >
           <img
-            {...style("object-cover aspect-square size-32 rounded-artwork max-sm:size-full")}
+            {...style(
+              "object-cover aspect-square size-32 rounded-artwork select-none max-sm:size-full",
+            )}
             src={resolveMediaUrl(image.preview.src, "image")}
             srcset={image.preview.sources
               .map((source) => `${resolveMediaUrl(source.src, "image")} ${source.width}w`)
@@ -177,6 +179,9 @@
             width={image.preview.width}
             height={image.preview.height}
             alt=""
+            ondragstart={(event) => {
+              event.preventDefault();
+            }}
           />
           <div {...style("grid min-w-0 content-start gap-4")}>
             <label {...style("grid gap-1.5 font-medium")}>

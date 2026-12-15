@@ -7,13 +7,12 @@
   import { creditRoleNames } from "#lib/library/credits.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
-  import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
 
   import { runPlaybackViewTransition } from "./playback-view-transition";
   import PlaybackHistory from "./PlaybackHistory.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";
+  import { trackAmbienceStyle } from "./track-ambience.ts";
 
   const app = useApp();
   const client = app.client;
@@ -78,15 +77,7 @@
     "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l playback-sidebar ambient-panel",
     { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
     style.forward({
-      style: playback.current
-        ? ambientPaletteStyle({
-            accent: playback.artwork
-              ? playback.current.accent
-              : placeholderArtworkAccent(playback.current.albumId ?? playback.current.id),
-            palette: playback.current.artwork?.palette,
-            seed: playback.current.albumId ?? playback.current.id,
-          })
-        : undefined,
+      style: playback.current ? trackAmbienceStyle(playback.current) : undefined,
     }),
   )}
   inert={playback.mode !== "desktop-panel"}

@@ -13,7 +13,13 @@
 </script>
 
 <img
-  {...style("flex-none rounded-account", style.forward({ class: className, style: inline }))}
+  {...style(
+    "flex-none rounded-account select-none",
+    style.forward({ class: className, style: inline }),
+  )}
   src={placeholderArtworkDataUri("account", id)}
   alt=""
+  ondragstart={(event) => {
+    event.preventDefault();
+  }}
 />

@@ -12,7 +12,7 @@ export interface PaletteLike {
   swatches: PaletteSwatchLike[];
 }
 
-interface VisualPaletteOptions {
+export interface VisualPaletteOptions {
   accent: string;
   palette?: PaletteLike;
   seed: string;
@@ -39,13 +39,38 @@ export function paletteBackdrop({
 
 const fallbackAccents = ["#5b8def", "#e879a9", "#f2b45b", "#53c7a2", "#9a7bea"] as const;
 
-export function artworkGlowColor(accent: string, palette?: Pick<PaletteLike, "dominant">): string {
-  return validHex(palette?.dominant) ?? accent;
+/**
+ * The colors of an artwork's glow, as the custom properties that the `ambient-*` utilities paint
+ * with: the dominant color is the ground and the accent the highlight. `toward` mixes in another
+ * artwork's colors, from 0 to 1, for a glow that follows a swipe between two tracks.
+ */
+export function ambientPaletteStyle(
+  options: VisualPaletteOptions,
+  toward?: { options: VisualPaletteOptions; amount: number } | null,
+): string {
+  const from = ambientColors(options);
+  const to = toward ? ambientColors(toward.options) : from;
+  const amount = toward?.amount ?? 0;
+  const color = (left: string, right: string) => (amount ? mixHex(left, right, amount) : left);
+  const place = (left: number, right: number) =>
+    `${Math.round((left + (right - left) * amount) * 100)}%`;
+
+  return [
+    `--visual-dominant:${color(from.dominant, to.dominant)}`,
+    `--visual-accent:${color(from.accent, to.accent)}`,
+    ...from.swatches.flatMap((swatch, index) => {
+      const other = to.swatches[index];
+      return [
+        `--visual-swatch-${index + 1}:${color(swatch.hex, other.hex)}`,
+        `--visual-swatch-${index + 1}-x:${place(swatch.x, other.x)}`,
+        `--visual-swatch-${index + 1}-y:${place(swatch.y, other.y)}`,
+      ];
+    }),
+  ].join(";");
 }
 
-export function ambientPaletteStyle({ accent, palette, seed }: VisualPaletteOptions): string {
+function ambientColors({ accent, palette, seed }: VisualPaletteOptions): PaletteLike {
   const resolvedAccent = validHex(palette?.accent) ?? validHex(accent) ?? "#84ccaf";
-  const dominant = validHex(palette?.dominant) ?? mixHex(resolvedAccent, "#080b10", 0.82);
   const swatches = palette?.swatches
     .filter((swatch) => validHex(swatch.hex))
     .toSorted(
@@ -54,17 +79,11 @@ export function ambientPaletteStyle({ accent, palette, seed }: VisualPaletteOpti
     )
     .slice(0, 3);
   const fallback = syntheticSwatches(resolvedAccent, seed);
-  const selected = [0, 1, 2].map((index) => swatches?.[index] ?? fallback[index]);
-
-  return [
-    `--visual-dominant:${dominant}`,
-    `--visual-accent:${resolvedAccent}`,
-    ...selected.flatMap((swatch, index) => [
-      `--visual-swatch-${index + 1}:${swatch.hex}`,
-      `--visual-swatch-${index + 1}-x:${Math.round(swatch.x * 100)}%`,
-      `--visual-swatch-${index + 1}-y:${Math.round(swatch.y * 100)}%`,
-    ]),
-  ].join(";");
+  return {
+    dominant: validHex(palette?.dominant) ?? mixHex(resolvedAccent, "#080b10", 0.82),
+    accent: resolvedAccent,
+    swatches: [0, 1, 2].map((index) => swatches?.[index] ?? fallback[index]),
+  };
 }
 
 function syntheticSwatches(accent: string, seed: string): PaletteSwatchLike[] {

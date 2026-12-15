@@ -1,4 +1,5 @@
 import type { PlaceholderArtworkKind } from "#lib/theme/placeholder-artwork.ts";
+import type { PaletteLike } from "#lib/theme/visual-palette.ts";
 
 export type PageHeaderArtwork = {
   id: string;
@@ -9,9 +10,7 @@ export type PageHeaderArtwork = {
     srcset?: string;
     width?: number;
     height?: number;
-    palette: {
-      dominant: string;
-    };
+    palette: PaletteLike;
   };
   kind: Exclude<PlaceholderArtworkKind, "account">;
 };

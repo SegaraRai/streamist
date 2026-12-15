@@ -15,7 +15,7 @@
   import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import { artworkGlowColor } from "#lib/theme/visual-palette.ts";
+  import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
   import Wordmark from "#lib/ui/Wordmark.svelte";
@@ -128,11 +128,6 @@
 
   const playbackRoute = $derived(currentRoute === "/now-playing");
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
-  const compactPageHeaderAccent = $derived(
-    pageHeader.info?.artwork
-      ? artworkGlowColor(pageHeader.info.artwork.accent, pageHeader.info.artwork.artwork?.palette)
-      : "var(--accent)",
-  );
   const viewer = $derived(app.user ?? session?.user ?? null);
   const accountName = $derived(viewer?.displayName ?? $t`Account`);
   const links = $derived([
@@ -143,6 +138,31 @@
     { href: "/tracks", label: $t`Tracks`, icon: style("icon-lucide--disc-3") },
     { href: "/playlists", label: $t`Playlists`, icon: style("icon-lucide--list-music") },
   ]);
+
+  // The same colors as the page's own header, whose glow continues behind this one.
+  const pageAmbience = $derived.by(() => {
+    const artwork = pageHeader.info?.artwork;
+    return artwork
+      ? ambientPaletteStyle({
+          accent: artwork.accent,
+          palette: artwork.artwork?.palette,
+          seed: `${artwork.kind}:${artwork.id}`,
+        })
+      : undefined;
+  });
+  // At the top nothing is behind the header, which then lets the page's glow through. Its own
+  // background comes in with the distance scrolled, so that no single pixel switches it.
+  const HEADER_COVER_DISTANCE = 160;
+  let headerCover = $state(0);
+
+  function updateHeaderCover() {
+    // A scroll lock takes the page out of the scroller, which then reports the top.
+    if (document.body.style.position !== "fixed") {
+      const progress = Math.min(1, Math.max(0, window.scrollY / HEADER_COVER_DISTANCE));
+      // Smoothstep: neither end of the distance shows as a change of pace.
+      headerCover = progress * progress * (3 - 2 * progress);
+    }
+  }
 
   function updateSidebarWidth(value: number, commit: boolean) {
     sidebarWidth = value;
@@ -214,6 +234,7 @@
   }
 
   onMount(() => {
+    updateHeaderCover();
     if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
       void import("../profiles/FixtureAccountMenu.svelte").then(({ default: component }) => {
         FixtureAccountMenu = component;
@@ -284,6 +305,8 @@
     }
   });
 </script>
+
+<svelte:window onscroll={updateHeaderCover} />
 
 <svelte:head>
   <title>Streamist</title>
@@ -499,11 +522,12 @@
   >
     <header
       {...style(
-        "sticky top-0 z-25 flex h-18 px-page-gutter items-center gap-2.5 bg-topbar border-transparent border-b backdrop-blur-xl app-header max-shell:px-4 max-sm:h-15",
-        { "--page-header-accent": compactPageHeaderAccent },
+        "sticky top-0 z-25 flex h-18 px-page-gutter items-center gap-2.5 border-transparent border-b app-header max-shell:px-4 max-sm:h-15",
+        { "--header-cover": headerCover },
+        style.forward({ style: pageAmbience }),
       )}
       data-app-header
-      data-page-info={compactPageHeaderVisible}
+      data-glow={pageAmbience ? "artwork" : compactPageHeaderVisible ? "plain" : "none"}
       hidden={playbackRoute}
     >
       <button

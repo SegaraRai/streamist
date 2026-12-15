@@ -8,9 +8,7 @@
   import { isVerticalSwipe } from "#lib/shell/swipe.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
   import { nowPlayingTitleStyle } from "#lib/theme/text-fit.ts";
-  import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
 
   import { runPlaybackViewTransition } from "./playback-view-transition";
@@ -19,6 +17,7 @@
   import PlaybackQueue from "./PlaybackQueue.svelte";
   import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
   import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
+  import { trackAmbienceStyle } from "./track-ambience.ts";
   import { TrackSwipe } from "./track-swipe.svelte.ts";
   import TrackSwiper from "./TrackSwiper.svelte";
 
@@ -136,18 +135,11 @@
     "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
     playbackTransition.for("surface"),
     style.forward({
-      style: ambientPaletteStyle({
-        accent: playback.artwork
-          ? (playback.current?.accent ?? "#84ccaf")
-          : placeholderArtworkAccent(
-              playback.current?.albumId ?? playback.current?.id ?? "empty-player",
-            ),
-        palette: playback.current?.artwork?.palette,
-        seed: playback.current?.albumId ?? playback.current?.id ?? "empty-player",
-      }),
+      style: playback.current && trackAmbienceStyle(playback.current, swipe.toward),
     }),
   )}
   aria-label={$t`Now Playing`}
+  data-following={swipe.following}
   ontouchstart={beginDismissSwipe}
   ontouchmove={trackDismissSwipe}
   ontouchend={finishDismissSwipe}
