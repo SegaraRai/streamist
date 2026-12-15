@@ -113,6 +113,7 @@
     --sidebar: #151514;
     --topbar: rgb(16 16 16 / 0.84);
     --ambient-ground: 42%;
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     --shadow-soft: 0 20px 50px rgb(0 0 0 / 0.24);
     --shadow-artwork: 0 1px 3px rgb(0 0 0 / 0.24), 0 6px 20px -12px rgb(0 0 0 / 0.62);
     --shadow-artwork-stage: 0 2px 8px rgb(0 0 0 / 0.24), 0 10px 36px -20px rgb(0 0 0 / 0.68);
@@ -141,6 +142,7 @@
     --sidebar: #fff;
     --topbar: rgb(247 248 250 / 0.88);
     --ambient-ground: 24%;
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666b73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
     --shadow-soft: 0 20px 50px rgb(40 50 65 / 0.13);
     --shadow-artwork: 0 1px 3px rgb(40 50 65 / 0.12), 0 6px 20px -12px rgb(40 50 65 / 0.32);
     --shadow-artwork-stage: 0 2px 8px rgb(40 50 65 / 0.14), 0 10px 36px -20px rgb(40 50 65 / 0.38);
@@ -418,11 +420,25 @@
   @apply text-muted grid min-w-0 gap-1.5;
 }
 
+/* The browser's own arrow sits against the edge; this one keeps the same inset as the text. */
+@utility select-chevron {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
 @utility form-control {
   @apply rounded-ui-sm border-line bg-raised min-h-10 w-full min-w-0 border px-3 py-2;
 
   &:is(textarea) {
     @apply min-h-24 resize-y;
+  }
+
+  &:is(select):not([multiple], [size]) {
+    @apply select-chevron;
   }
 }
 
@@ -518,6 +534,10 @@
 
 @utility settings-preference-control {
   @apply rounded-ui-sm border-line bg-raised min-h-10 w-[min(12rem,42%)] flex-none border px-3 py-2 max-sm:w-full;
+
+  &:is(select) {
+    @apply select-chevron;
+  }
 }
 
 @utility settings-heading-row {

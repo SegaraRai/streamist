@@ -5,8 +5,11 @@
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
+  import { sortImages } from "#lib/library/image-order.ts";
   import { resolveMediaUrl } from "#lib/offline/media-url.ts";
+  import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
@@ -25,9 +28,43 @@
     initialImages: ReturnType<typeof app.library.collectionImages>;
   } = $props();
 
-  const images = $derived(
-    app.library.status === "ready" ? app.library.collectionImages(owner) : initialImages,
+  type Image = (typeof initialImages)[number];
+  type Role = "" | "artwork" | "heroBackground";
+
+  const VIEW_KEY = "streamist:image-view";
+
+  // The name each image had when this page first showed it: renaming one does not move it until
+  // the page is opened again, so that it does not jump away while someone edits it.
+  const sortNames = new Map<string, string>();
+  const images = $derived.by(() => {
+    const current =
+      app.library.status === "ready" ? app.library.collectionImages(owner) : initialImages;
+    for (const image of current) {
+      if (!sortNames.has(image.id)) {
+        sortNames.set(image.id, image.name);
+      }
+    }
+    return sortImages(current, (image) => sortNames.get(image.id) ?? image.name);
+  });
+  let view = $state<"grid" | "list">(
+    typeof localStorage !== "undefined" && localStorage.getItem(VIEW_KEY) === "list"
+      ? "list"
+      : "grid",
   );
+
+  function setView(next: "grid" | "list") {
+    view = next;
+    localStorage.setItem(VIEW_KEY, next);
+  }
+
+  function roleLabel(role: Image["role"]) {
+    return role === "artwork"
+      ? $t`Artwork`
+      : role === "heroBackground"
+        ? $t`Header background`
+        : null;
+  }
+
   const full = $derived(images.length >= imageLimit(owner.type));
   let uploadInput = $state<HTMLInputElement>();
   let deleteDialog = $state<HTMLDialogElement>();
@@ -76,7 +113,7 @@
     }
   }
 
-  async function setRole(image: (typeof images)[number], value: "" | "artwork" | "heroBackground") {
+  async function setRole(image: Image, value: Role) {
     if (value === "") {
       if (image.role) {
         await app.library.replaceImageRole(owner, image.role, null);
@@ -97,7 +134,7 @@
     pendingDeleteId = null;
   }
 
-  async function rename(image: (typeof images)[number], name: string) {
+  async function rename(image: Image, name: string) {
     await app.library.renameImage(image.id, name);
     await getAppData().refresh();
   }
@@ -105,157 +142,276 @@
 
 <svelte:head><title>{$t`Images`} · {title} · Streamist</title></svelte:head>
 
-<div {...style("mx-auto w-full max-w-page px-page-gutter py-12 max-sm:px-4")}>
-  <header {...style("flex mb-8 flex-wrap items-end justify-between gap-4")}>
-    <div {...style("min-w-0")}>
-      <a {...style("inline-flex mb-3 items-center gap-1.5")} href={client.href(backHref)}>
-        <span {...style("icon-lucide--arrow-left")}></span>
-        {$t`Back`}
-      </a>
-      <p {...style("mb-1 text-muted text-sm")}>
-        {title}
-      </p>
-      <h1 {...style("text-4xl font-semibold tracking-tight")}>
-        {$t`Images`}
-      </h1>
-    </div>
+{#snippet preview(image: Image, sizes: string)}
+  <img
+    {...style("object-cover aspect-square size-full bg-hover rounded-artwork select-none")}
+    src={resolveMediaUrl(image.preview.src, "image")}
+    srcset={image.preview.sources
+      .map((source) => `${resolveMediaUrl(source.src, "image")} ${source.width}w`)
+      .join(", ")}
+    {sizes}
+    loading="lazy"
+    decoding="async"
+    width={image.preview.width}
+    height={image.preview.height}
+    alt=""
+    ondragstart={(event) => {
+      event.preventDefault();
+    }}
+  />
+{/snippet}
+
+{#snippet nameField(image: Image, compact: boolean)}
+  <input
+    {...style(
+      "form-control",
+      compact &&
+        "min-h-8 px-2 py-1 text-sm font-semibold bg-transparent border-transparent hover:border-line focus:bg-raised focus:border-line",
+    )}
+    value={image.name}
+    maxlength="512"
+    aria-label={$t`Name`}
+    onkeydown={(event) => {
+      if (event.key === "Enter") {
+        event.currentTarget.blur();
+      } else if (event.key === "Escape") {
+        event.currentTarget.value = image.name;
+        event.currentTarget.blur();
+      }
+    }}
+    onblur={(event) => {
+      const name = event.currentTarget.value.trim();
+      if (name && name !== image.name) {
+        void rename(image, name);
+      } else {
+        event.currentTarget.value = image.name;
+      }
+    }}
+  />
+{/snippet}
+
+{#snippet imageMenu(image: Image, withRoles: boolean)}
+  <ActionMenu id={`image-actions-${image.id}`} label={$t`Image actions`}>
+    {#snippet trigger()}
+      <span {...style("icon-lucide--ellipsis text-lg")}></span>
+    {/snippet}
+    {#if withRoles}
+      {#if image.role !== "artwork"}
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          onclick={() => {
+            void setRole(image, "artwork");
+          }}
+        >
+          <span {...style("icon-lucide--image")}></span>
+          {$t`Use as artwork`}
+        </button>
+      {/if}
+      {#if owner.type === "artist" && image.role !== "heroBackground"}
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          onclick={() => {
+            void setRole(image, "heroBackground");
+          }}
+        >
+          <span {...style("icon-lucide--image-up")}></span>
+          {$t`Use as header background`}
+        </button>
+      {/if}
+      {#if image.role}
+        <button
+          {...style("action-menu-item")}
+          type="button"
+          onclick={() => {
+            void setRole(image, "");
+          }}
+        >
+          <span {...style("icon-lucide--circle-off")}></span>
+          {$t`Stop using`}
+        </button>
+      {/if}
+      <div {...style("action-menu-divider")}></div>
+    {/if}
     <button
-      {...style("button-primary")}
+      {...style("action-menu-item")}
       type="button"
-      disabled={!app.mediaTransformAvailable || full || uploading}
+      disabled={!image.downloadPath}
       onclick={() => {
-        uploadInput?.click();
+        void saveImage(image.id, "original");
       }}
     >
-      <span {...style("icon-lucide--upload")}></span>
-      {$t`Add image`}
+      <span {...style("icon-lucide--download")}></span>
+      {$t`Save original`}
     </button>
-    {#if full}
-      <p {...style("text-muted text-sm")}>
-        {$t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`}
-      </p>
-    {/if}
-    <input
-      bind:this={uploadInput}
-      {...style("sr-only")}
-      type="file"
-      accept={imageFileAccept}
-      multiple
-      disabled={!app.mediaTransformAvailable || full || uploading}
-      onchange={(event) => {
-        const files = [...(event.currentTarget.files ?? [])];
-        if (files.length > 0) {
-          void upload(files);
-        }
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void saveImage(image.id, "encoded");
       }}
-    />
-  </header>
+    >
+      <span {...style("icon-lucide--file-down")}></span>
+      {$t`Save encoded`}
+    </button>
+    <div {...style("action-menu-divider")}></div>
+    <button
+      {...style("text-danger action-menu-item")}
+      type="button"
+      onclick={() => {
+        pendingDeleteId = image.id;
+        deleteDialog?.showModal();
+      }}
+    >
+      <span {...style("icon-lucide--trash-2")}></span>
+      {$t`Delete`}
+    </button>
+  </ActionMenu>
+{/snippet}
+
+<div {...style("page-container")}>
+  <a {...style("inline-flex mb-4 items-center gap-1.5 link-muted")} href={client.href(backHref)}>
+    <span {...style("icon-lucide--arrow-left")}></span>
+    {title}
+  </a>
+  <PageIntro
+    title={$t`Images`}
+    eyebrow={title}
+    description={full
+      ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
+      : undefined}
+  >
+    {#snippet actions()}
+      <div {...style("flex items-center gap-2")}>
+        <div
+          {...style("flex p-0.5 gap-0.5 rounded-ui-md border border-line")}
+          role="group"
+          aria-label={$t`View`}
+        >
+          <button
+            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+            type="button"
+            aria-label={$t`Grid`}
+            aria-pressed={view === "grid"}
+            onclick={() => {
+              setView("grid");
+            }}
+          >
+            <span {...style("icon-lucide--layout-grid")}></span>
+          </button>
+          <button
+            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+            type="button"
+            aria-label={$t`List`}
+            aria-pressed={view === "list"}
+            onclick={() => {
+              setView("list");
+            }}
+          >
+            <span {...style("icon-lucide--list")}></span>
+          </button>
+        </div>
+        <button
+          {...style("button-primary")}
+          type="button"
+          disabled={!app.mediaTransformAvailable || full || uploading}
+          onclick={() => {
+            uploadInput?.click();
+          }}
+        >
+          <span {...style("icon-lucide--upload")}></span>
+          {$t`Add image`}
+        </button>
+      </div>
+    {/snippet}
+  </PageIntro>
+
+  <input
+    bind:this={uploadInput}
+    {...style("sr-only")}
+    type="file"
+    accept={imageFileAccept}
+    multiple
+    disabled={!app.mediaTransformAvailable || full || uploading}
+    onchange={(event) => {
+      const files = [...(event.currentTarget.files ?? [])];
+      if (files.length > 0) {
+        void upload(files);
+      }
+    }}
+  />
 
   {#if status}
-    <p {...style("mb-5 text-muted")} aria-live="polite">
+    <p {...style("mb-5 text-muted")} role="status">
       {typeof status === "string" ? status : $t(status)}
     </p>
   {/if}
 
-  {#if images.length}
-    <ul {...style("grid gap-4")}>
+  {#if images.length && view === "grid"}
+    <ul
+      {...style(
+        "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-sm:grid-cols-2 max-sm:gap-3",
+      )}
+    >
+      {#each images as image (image.id)}
+        <li {...style("grid min-w-0 content-start gap-2")}>
+          <div {...style("relative")}>
+            {@render preview(image, "(max-width: 640px) 50vw, 14rem")}
+            {#if image.role}
+              <span
+                {...style(
+                  "absolute top-2 left-2 px-2 py-0.5 text-ink text-xs font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
+                )}
+              >
+                {roleLabel(image.role)}
+              </span>
+            {/if}
+          </div>
+          <div {...style("flex min-w-0 items-start gap-1")}>
+            <div {...style("grid min-w-0 flex-1 gap-0.5")}>
+              {@render nameField(image, true)}
+              <span {...style("px-2 text-muted text-xs tabular-nums")}>
+                {image.width} × {image.height}
+              </span>
+            </div>
+            {@render imageMenu(image, true)}
+          </div>
+        </li>
+      {/each}
+    </ul>
+  {:else if images.length}
+    <ul {...style("grid rounded-ui-lg border border-line")}>
       {#each images as image (image.id)}
         <li
           {...style(
-            "grid p-4 grid-cols-[8rem_minmax(0,1fr)] gap-5 bg-raised rounded-ui-lg border border-line max-sm:grid-cols-1",
+            "grid p-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b last:border-b-0",
+            "max-md:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2",
           )}
         >
-          <img
-            {...style(
-              "object-cover aspect-square size-32 rounded-artwork select-none max-sm:size-full",
-            )}
-            src={resolveMediaUrl(image.preview.src, "image")}
-            srcset={image.preview.sources
-              .map((source) => `${resolveMediaUrl(source.src, "image")} ${source.width}w`)
-              .join(", ")}
-            sizes="(max-width: 640px) calc(100vw - 4rem), 8rem"
-            loading="lazy"
-            decoding="async"
-            width={image.preview.width}
-            height={image.preview.height}
-            alt=""
-            ondragstart={(event) => {
-              event.preventDefault();
+          <div {...style("max-md:row-span-2")}>
+            {@render preview(image, "4.5rem")}
+          </div>
+          {@render nameField(image, false)}
+          <select
+            {...style("form-control max-md:col-start-2 max-md:row-start-2")}
+            aria-label={$t`Role`}
+            value={image.role ?? ""}
+            onchange={(event) => {
+              void setRole(image, event.currentTarget.value as Role);
             }}
-          />
-          <div {...style("grid min-w-0 content-start gap-4")}>
-            <label {...style("grid gap-1.5 font-medium")}>
-              {$t`Name`}
-              <input
-                value={image.name}
-                maxlength="512"
-                onblur={(event) => {
-                  const name = event.currentTarget.value.trim();
-                  if (name && name !== image.name) {
-                    void rename(image, name);
-                  } else {
-                    event.currentTarget.value = image.name;
-                  }
-                }}
-              />
-            </label>
-            <label {...style("grid gap-1.5 font-medium")}>
-              {$t`Role`}
-              <select
-                value={image.role ?? ""}
-                onchange={(event) => {
-                  void setRole(
-                    image,
-                    event.currentTarget.value as "" | "artwork" | "heroBackground",
-                  );
-                }}
-              >
-                <option value="">{$t`No role`}</option>
-                <option value="artwork">{$t`Artwork`}</option>
-                {#if owner.type === "artist"}
-                  <option value="heroBackground">{$t`Header background`}</option>
-                {/if}
-              </select>
-            </label>
-            <div {...style("flex flex-wrap items-center justify-between gap-3 text-muted text-xs")}>
-              <span>
-                {image.width} × {image.height}
-              </span>
-              <span {...style("flex flex-wrap gap-2")}>
-                <button
-                  {...style("button-secondary")}
-                  type="button"
-                  disabled={!image.downloadPath}
-                  onclick={() => {
-                    void saveImage(image.id, "original");
-                  }}
-                >
-                  <span {...style("icon-lucide--download")}></span>
-                  {$t`Original`}
-                </button>
-                <button
-                  {...style("button-secondary")}
-                  type="button"
-                  onclick={() => {
-                    void saveImage(image.id, "encoded");
-                  }}
-                >
-                  <span {...style("icon-lucide--file-down")}></span>
-                  {$t`Encoded`}
-                </button>
-              </span>
-              <button
-                {...style("button-danger")}
-                type="button"
-                onclick={() => {
-                  pendingDeleteId = image.id;
-                  deleteDialog?.showModal();
-                }}
-              >
-                <span {...style("icon-lucide--trash-2")}></span>
-                {$t`Delete`}
-              </button>
-            </div>
+          >
+            <option value="">{$t`No role`}</option>
+            <option value="artwork">{$t`Artwork`}</option>
+            {#if owner.type === "artist"}
+              <option value="heroBackground">{$t`Header background`}</option>
+            {/if}
+          </select>
+          <span {...style("text-right text-muted text-xs tabular-nums max-md:hidden")}>
+            {image.width} × {image.height}
+          </span>
+          <div {...style("max-md:col-start-3 max-md:row-start-1")}>
+            {@render imageMenu(image, false)}
           </div>
         </li>
       {/each}
