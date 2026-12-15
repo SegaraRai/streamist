@@ -453,6 +453,9 @@ export function deleteStoredEntity(
   if (entityType === "image") {
     lib.sql.exec("DELETE FROM images WHERE image_id = ?", entityId);
   }
+  if (entityType === "sourceFile") {
+    lib.sql.exec("DELETE FROM source_file_tags WHERE source_file_id = ?", entityId);
+  }
 }
 
 export function materializeEntities(

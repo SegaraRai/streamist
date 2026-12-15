@@ -52,6 +52,14 @@ describe("ingest contributors", () => {
     ]);
   });
 
+  it("credits every name a source repeats", () => {
+    expect(ingestContributors({ composer: ["A", " "], lyricist: ["B", "C"] })).toEqual([
+      { name: "A", role: "composer" },
+      { name: "B", role: "lyricist" },
+      { name: "C", role: "lyricist" },
+    ]);
+  });
+
   it("names nobody when the source names nobody", () => {
     expect(ingestContributors({ songwriter: null, composer: " " })).toEqual([]);
   });

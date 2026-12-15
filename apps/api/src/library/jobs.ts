@@ -19,7 +19,7 @@ import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { persistEntity } from "./entities.ts";
-import { materializeIngest, type CompletedArtifact } from "./ingest.ts";
+import { materializeIngest, storeSourceFileTags, type CompletedArtifact } from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { applySourceFileDeletes, unusedSourceFileDeletes } from "./source-cleanup.ts";
@@ -784,6 +784,7 @@ export function completeJobItem(
     lib.ctx.storage.transactionSync(() => {
       if (allReady) {
         materializeIngest(lib, command, artifacts, body.result.sourceMetadata);
+        storeSourceFileTags(lib, command.sourceFileId, body.result.rawSourceTags);
       }
       for (const artifact of artifacts) {
         lib.sql.exec(

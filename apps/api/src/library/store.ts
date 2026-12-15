@@ -801,6 +801,21 @@ export function migrate(lib: LibraryDurableObject): void {
       VALUES (13, unixepoch('subsec') * 1000);
     `);
   }
+  const version14 = [
+    ...lib.sql.exec<{ version: number }>(
+      "SELECT version FROM schema_migrations WHERE version = 14",
+    ),
+  ][0];
+  if (!version14) {
+    lib.sql.exec(`
+      CREATE TABLE source_file_tags (
+        source_file_id TEXT PRIMARY KEY NOT NULL,
+        tags TEXT NOT NULL CHECK (json_valid(tags))
+      );
+      INSERT INTO schema_migrations(version, applied_at)
+      VALUES (14, unixepoch('subsec') * 1000);
+    `);
+  }
   lib.sql.exec(trackSourceIndex);
 }
 

@@ -167,6 +167,7 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
       jobId: command.jobId,
       itemId: command.itemId,
       sourceMetadata: mapContainerSourceMetadata(result),
+      rawSourceTags: result.source_metadata?.raw_tags,
       artifacts,
     });
   } catch (error) {

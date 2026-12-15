@@ -6,9 +6,13 @@ import {
   mediaTypeForFormat,
   type AudioAnalysis,
   type ImagePalette,
+  type RawSourceTag,
   type TransformCommand,
   type TransformResult,
 } from "@streamist/core";
+
+/** Names credited in one role; a track's credits hold 100 in all. */
+const MAX_NAMES_PER_ROLE = 25;
 
 interface ContainerDestination {
   url: string;
@@ -79,6 +83,14 @@ export interface ContainerResult {
     songwriter?: string;
     composer?: string;
     lyricist?: string;
+    artists?: string[];
+    album_artists?: string[];
+    songwriters?: string[];
+    composers?: string[];
+    lyricists?: string[];
+    lyrics?: string;
+    bpm?: number;
+    raw_tags?: RawSourceTag[];
   };
 }
 
@@ -168,6 +180,23 @@ export function mapContainerSourceMetadata(
     const normalized = value?.replaceAll(/\s+/gu, " ").trim();
     return normalized ? Array.from(normalized).slice(0, limit).join("") : undefined;
   };
+  // Comments and lyrics keep their line breaks. The limit counts UTF-16 units, as the schema does.
+  const lines = (value: string | undefined, limit: number) =>
+    value?.replaceAll(/\r\n?/gu, "\n").trim().slice(0, limit).toWellFormed() || undefined;
+  const names = (values: string[] | undefined) => {
+    const named = [...new Set(values?.map((value) => text(value, 512)).filter(Boolean))].slice(
+      0,
+      MAX_NAMES_PER_ROLE,
+    ) as string[];
+    return named.length > 1 ? named : undefined;
+  };
+  const artists = names(source.artists);
+  const albumArtists = names(source.album_artists);
+  const songwriters = names(source.songwriters);
+  const composers = names(source.composers);
+  const lyricists = names(source.lyricists);
+  const comment = lines(source.comment, 20_000);
+  const lyrics = lines(source.lyrics, 200_000);
   const date = text(source.date, 64)?.match(/^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?/u);
   const candidateDate = date
     ? `${date[1]}-${(date[2] ?? "1").padStart(2, "0")}-${(date[3] ?? "1").padStart(2, "0")}`
@@ -191,11 +220,18 @@ export function mapContainerSourceMetadata(
       : {}),
     ...(text(source.genre, 256) ? { genre: text(source.genre, 256) } : {}),
     ...(releaseDate ? { releaseDate } : {}),
-    ...(text(source.comment, 20_000) ? { comment: text(source.comment, 20_000) } : {}),
+    ...(comment ? { comment } : {}),
     ...(text(source.isrc, 128) ? { isrc: text(source.isrc, 128) } : {}),
     ...(text(source.songwriter, 512) ? { songwriter: text(source.songwriter, 512) } : {}),
     ...(text(source.composer, 512) ? { composer: text(source.composer, 512) } : {}),
     ...(text(source.lyricist, 512) ? { lyricist: text(source.lyricist, 512) } : {}),
+    ...(artists ? { artists } : {}),
+    ...(albumArtists ? { albumArtists } : {}),
+    ...(songwriters ? { songwriters } : {}),
+    ...(composers ? { composers } : {}),
+    ...(lyricists ? { lyricists } : {}),
+    ...(lyrics ? { lyrics } : {}),
+    ...(Number.isFinite(source.bpm) && (source.bpm ?? 0) > 0 ? { bpm: source.bpm } : {}),
   };
 }
 

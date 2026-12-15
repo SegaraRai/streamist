@@ -3,20 +3,25 @@
 //! Formats symphonia cannot demux (APE, TAK, TTA, WavPack) carry APEv2 or ID3 tags, which are
 //! read with the standalone metadata readers at the positions those formats use.
 
-use std::{collections::HashMap, fs::File, io::SeekFrom, path::Path};
+use std::{borrow::Cow, collections::HashMap, fs::File, io::SeekFrom, path::Path};
 
 use symphonia::core::{
     formats::{FormatOptions, FormatReader, probe::Hint},
     io::MediaSourceStream,
     meta::{
-        MetadataOptions, MetadataReader, MetadataRevision, StandardTag, StandardVisualKey, Tag,
-        Visual,
+        MetadataContainer, MetadataOptions, MetadataReader, MetadataRevision, RawValue,
+        StandardTag, StandardVisualKey, Tag, Visual,
     },
 };
 use symphonia_metadata::{ape::ApeReader, id3v1::Id3v1Reader, id3v2::Id3v2Reader};
 
 use super::audio::Container;
-use crate::contract::SourceMetadata;
+use crate::contract::{RawTag, SourceMetadata};
+
+/// Longest value kept, in bytes. Lyrics, logs and embedded CUE sheets fit well within it.
+const MAX_VALUE_BYTES: usize = 64 * 1024;
+/// Total raw tag text kept per file, in bytes: results pass through stores limited to 1 MiB.
+const MAX_RAW_BYTES: usize = 256 * 1024;
 
 pub struct Artwork {
     pub data: Vec<u8>,
@@ -51,19 +56,26 @@ pub(crate) fn read_open(path: &Path, format: Option<&mut dyn FormatReader>) -> S
 
 fn from_revisions(revisions: &[MetadataRevision]) -> SourceTags {
     let mut fields = Fields::default();
+    let mut raw_tags = RawTags::default();
     let mut visuals = Vec::new();
-    for revision in revisions {
+    // ID3v1 cuts text at 30 bytes, so any other tag format in the file overrides it.
+    let (legacy, current): (Vec<_>, Vec<_>) = revisions
+        .iter()
+        .partition(|revision| revision.info.short_name == "id3v1");
+    for revision in legacy.into_iter().chain(current) {
         let containers = std::iter::once(&revision.media)
             .chain(revision.per_track.iter().map(|track| &track.metadata));
         for container in containers {
-            for tag in &container.tags {
-                fields.add(tag);
-            }
+            fields.merge(Fields::read(container));
+            raw_tags.add(revision.info.short_name, container);
             visuals.extend(container.visuals.iter());
         }
     }
     SourceTags {
-        metadata: fields.finish(),
+        metadata: SourceMetadata {
+            raw_tags: raw_tags.tags,
+            ..fields.finish()
+        },
         artwork: preferred_artwork(&visuals),
     }
 }
@@ -160,93 +172,274 @@ fn read_with<R: MetadataReader>(
 /// Field values from standard tags, with raw keys as a fallback for files symphonia does not map.
 #[derive(Default)]
 struct Fields {
-    standard: HashMap<&'static str, String>,
-    raw: HashMap<&'static str, String>,
+    standard: HashMap<&'static str, Vec<String>>,
+    raw: HashMap<&'static str, Vec<String>>,
 }
 
 impl Fields {
-    fn add(&mut self, tag: &Tag) {
-        if let Some(standard) = &tag.std {
-            let (field, value) = match standard {
-                StandardTag::TrackTitle(value) => ("title", value.to_string()),
-                StandardTag::Album(value) => ("album", value.to_string()),
-                StandardTag::Artist(value) => ("artist", value.to_string()),
-                StandardTag::AlbumArtist(value) => ("album_artist", value.to_string()),
-                StandardTag::TrackNumber(value) => ("track", value.to_string()),
-                StandardTag::DiscNumber(value) => ("disc", value.to_string()),
-                StandardTag::Genre(value) => ("genre", value.to_string()),
-                StandardTag::RecordingDate(value) | StandardTag::ReleaseDate(value) => {
-                    ("date", value.to_string())
-                }
-                StandardTag::RecordingYear(value) | StandardTag::ReleaseYear(value) => {
-                    ("year", value.to_string())
-                }
-                StandardTag::Comment(value) => ("comment", value.to_string()),
-                StandardTag::Description(value) => ("description", value.to_string()),
-                StandardTag::IdentIsrc(value) => ("isrc", value.to_string()),
-                StandardTag::Composer(value) => ("composer", value.to_string()),
-                StandardTag::Lyricist(value) => ("lyricist", value.to_string()),
-                StandardTag::Writer(value) => ("writer", value.to_string()),
-                _ => return,
-            };
-            if let Some(value) = normalize_value(&value) {
-                self.standard.insert(field, value);
-            }
-            return;
+    fn read(container: &MetadataContainer) -> Self {
+        let mut fields = Self::default();
+        for tag in &container.tags {
+            fields.add(tag);
         }
-        let key = normalize_key(&tag.raw.key);
-        let field = match key.as_str() {
-            "title" => "title",
-            "album" => "album",
-            "artist" => "artist",
-            "albumartist" | "albumartists" => "album_artist",
-            "track" | "tracknumber" => "track",
-            "disc" | "discnumber" => "disc",
-            "genre" => "genre",
-            "date" => "date",
-            "year" => "year",
-            "comment" => "comment",
-            "description" => "description",
-            "isrc" => "isrc",
-            "songwriter" => "songwriter",
-            "composer" => "composer",
-            "lyricist" => "lyricist",
-            "writer" => "writer",
-            _ => return,
+        fields
+    }
+
+    /// A later tag block replaces the fields it has, rather than repeating their values.
+    fn merge(&mut self, later: Self) {
+        self.standard.extend(later.standard);
+        self.raw.extend(later.raw);
+    }
+
+    fn add(&mut self, tag: &Tag) {
+        let (target, field, values) = if let Some(standard) = &tag.std {
+            let Some((field, value)) = standard_field(standard, tag) else {
+                return;
+            };
+            (&mut self.standard, field, vec![value])
+        } else if let Some(field) = id3v2_field(&tag.raw.key) {
+            (&mut self.standard, field, raw_values(&tag.raw.value))
+        } else if let Some(field) = raw_field(tag) {
+            (&mut self.raw, field, raw_values(&tag.raw.value))
+        } else {
+            return;
         };
-        if let Some(value) = normalize_value(&tag.raw.value.to_string()) {
-            self.raw.insert(field, value);
+        for value in values {
+            let value = match field {
+                "comment" | "description" | "lyrics" => normalize_text(&value),
+                _ => normalize_line(&value),
+            };
+            let known = target.entry(field).or_default();
+            if let Some(value) = value.filter(|value| !known.contains(value)) {
+                known.push(value);
+            }
+        }
+        if target.get(field).is_some_and(Vec::is_empty) {
+            target.remove(field);
         }
     }
 
-    fn get(&self, fields: &[&str]) -> Option<String> {
+    fn all(&self, fields: &[&'static str]) -> &[String] {
         fields
             .iter()
             .find_map(|field| self.standard.get(field).or_else(|| self.raw.get(field)))
-            .cloned()
+            .map_or(&[], Vec::as_slice)
     }
 
-    fn position(&self, field: &str) -> Option<u16> {
-        self.get(&[field])?.split('/').next()?.trim().parse().ok()
+    fn first(&self, fields: &[&'static str]) -> Option<String> {
+        self.all(fields).first().cloned()
+    }
+
+    fn joined(&self, fields: &[&'static str], separator: &str) -> Option<String> {
+        let values = self.all(fields);
+        (!values.is_empty()).then(|| values.join(separator))
+    }
+
+    /// All names when there are several; a single one is told by the singular field alone.
+    fn several(&self, fields: &[&'static str]) -> Vec<String> {
+        match self.all(fields) {
+            [] | [_] => Vec::new(),
+            names => names.to_vec(),
+        }
+    }
+
+    fn position(&self, field: &'static str) -> Option<u16> {
+        self.first(&[field])?.split('/').next()?.trim().parse().ok()
+    }
+
+    fn bpm(&self) -> Option<f64> {
+        self.first(&["bpm"])?
+            .replace(',', ".")
+            .parse()
+            .ok()
+            .filter(|bpm: &f64| bpm.is_finite() && *bpm > 0.0)
     }
 
     fn finish(self) -> SourceMetadata {
         SourceMetadata {
-            title: self.get(&["title"]),
-            album: self.get(&["album"]),
-            artist: self.get(&["artist"]),
-            album_artist: self.get(&["album_artist"]),
+            title: self.first(&["title"]),
+            album: self.first(&["album"]),
+            artist: self.first(&["artist"]),
+            album_artist: self.first(&["album_artist"]),
             track_number: self.position("track"),
             disc_number: self.position("disc"),
-            genre: self.get(&["genre"]),
-            date: self.get(&["date", "year"]),
-            comment: self.get(&["comment", "description"]),
-            isrc: self.get(&["isrc"]),
-            songwriter: self.get(&["songwriter", "writer"]),
-            composer: self.get(&["composer"]),
-            lyricist: self.get(&["lyricist"]),
+            genre: self.joined(&["genre"], "; "),
+            date: self.first(&["date", "year"]),
+            comment: self.joined(&["comment", "description"], "\n"),
+            isrc: self.first(&["isrc"]),
+            songwriter: self.first(&["songwriter", "writer"]),
+            composer: self.first(&["composer"]),
+            lyricist: self.first(&["lyricist"]),
+            artists: self.several(&["artist"]),
+            album_artists: self.several(&["album_artist"]),
+            songwriters: self.several(&["songwriter", "writer"]),
+            composers: self.several(&["composer"]),
+            lyricists: self.several(&["lyricist"]),
+            lyrics: self.first(&["lyrics"]),
+            bpm: self.bpm(),
+            raw_tags: Vec::new(),
         }
     }
+}
+
+fn standard_field(standard: &StandardTag, tag: &Tag) -> Option<(&'static str, String)> {
+    Some(match standard {
+        StandardTag::TrackTitle(value) => ("title", value.to_string()),
+        StandardTag::Album(value) => ("album", value.to_string()),
+        // MP4's freeform ARTISTS splits up the names that the artist tag already gives.
+        StandardTag::Artist(_) if last_key_part(&tag.raw.key).eq_ignore_ascii_case("artists") => {
+            return None;
+        }
+        StandardTag::Artist(value) => ("artist", value.to_string()),
+        StandardTag::AlbumArtist(value) => ("album_artist", value.to_string()),
+        StandardTag::TrackNumber(value) => ("track", value.to_string()),
+        StandardTag::DiscNumber(value) => ("disc", value.to_string()),
+        StandardTag::Genre(value) => ("genre", value.to_string()),
+        // ID3v2.3 keeps the day and month apart from the year, as DDMM.
+        StandardTag::RecordingDate(_) if tag.raw.key == "TDAT" => return None,
+        StandardTag::RecordingDate(value) | StandardTag::ReleaseDate(value) => {
+            ("date", value.to_string())
+        }
+        StandardTag::RecordingYear(value) | StandardTag::ReleaseYear(value) => {
+            ("year", value.to_string())
+        }
+        // iTunes keeps volume and gapless data in comments with descriptions such as iTunNORM.
+        StandardTag::Comment(_)
+            if sub_field(tag, "SHORT_DESCRIPTION")
+                .is_some_and(|description| description.starts_with("iTun")) =>
+        {
+            return None;
+        }
+        StandardTag::Comment(value) => ("comment", value.to_string()),
+        StandardTag::Description(value) => ("description", value.to_string()),
+        StandardTag::IdentIsrc(value) => ("isrc", value.to_string()),
+        StandardTag::Composer(value) => ("composer", value.to_string()),
+        StandardTag::Lyricist(value) => ("lyricist", value.to_string()),
+        StandardTag::Writer(value) => ("writer", value.to_string()),
+        StandardTag::Lyrics(value) => ("lyrics", value.to_string()),
+        StandardTag::Bpm(value) => ("bpm", value.to_string()),
+        _ => return None,
+    })
+}
+
+/// The field of an ID3v2 frame that symphonia leaves unmapped: one with several values, or with
+/// a value it could not parse, such as a fractional BPM.
+fn id3v2_field(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "TIT2" => "title",
+        "TALB" => "album",
+        "TPE1" => "artist",
+        "TPE2" => "album_artist",
+        "TCON" => "genre",
+        "TDRC" | "TDRL" => "date",
+        "TYER" => "year",
+        "TSRC" => "isrc",
+        "TCOM" => "composer",
+        "TEXT" => "lyricist",
+        "TBPM" => "bpm",
+        _ => return None,
+    })
+}
+
+fn raw_field(tag: &Tag) -> Option<&'static str> {
+    // A user-defined ID3v2 frame is named by its description, and a freeform MP4 one by the last
+    // part of `com.apple.iTunes:NAME`.
+    let key = match tag.raw.key.as_str() {
+        "TXXX" => sub_field(tag, "DESCRIPTION")?,
+        key => Cow::Borrowed(last_key_part(key)),
+    };
+    Some(match normalize_key(&key).as_str() {
+        "title" => "title",
+        "album" => "album",
+        "artist" => "artist",
+        "albumartist" | "albumartists" => "album_artist",
+        "track" | "tracknumber" => "track",
+        "disc" | "discnumber" => "disc",
+        "genre" => "genre",
+        "date" => "date",
+        "year" => "year",
+        "comment" => "comment",
+        "description" => "description",
+        "isrc" => "isrc",
+        "songwriter" => "songwriter",
+        "composer" => "composer",
+        "lyricist" => "lyricist",
+        "writer" => "writer",
+        // FFmpeg writes MP3 lyrics as a user-defined frame named `USLT`.
+        "lyrics" | "unsyncedlyrics" | "uslt" => "lyrics",
+        "bpm" | "tempo" | "tmpo" => "bpm",
+        _ => return None,
+    })
+}
+
+/// Tags as the file wrote them, up to [`MAX_RAW_BYTES`].
+#[derive(Default)]
+struct RawTags {
+    tags: Vec<RawTag>,
+    bytes: usize,
+}
+
+impl RawTags {
+    fn add(&mut self, format: &str, container: &MetadataContainer) {
+        for tag in &container.tags {
+            for value in raw_values(&tag.raw.value) {
+                let value = truncate(value.trim_matches('\0'), MAX_VALUE_BYTES);
+                if value.is_empty() {
+                    continue;
+                }
+                let raw = RawTag {
+                    format: format.to_owned(),
+                    key: tag.raw.key.clone(),
+                    description: ["DESCRIPTION", "SHORT_DESCRIPTION", "OWNER"]
+                        .iter()
+                        .find_map(|field| sub_field(tag, field))
+                        .map(Cow::into_owned)
+                        .filter(|description| !description.is_empty()),
+                    language: sub_field(tag, "LANGUAGE").map(Cow::into_owned),
+                    value: value.to_owned(),
+                };
+                let bytes = raw.key.len()
+                    + raw.description.as_ref().map_or(0, String::len)
+                    + raw.value.len();
+                // symphonia repeats a tag for each meaning it has, as with track `3/12`.
+                if self.bytes + bytes <= MAX_RAW_BYTES && !self.tags.contains(&raw) {
+                    self.bytes += bytes;
+                    self.tags.push(raw);
+                }
+            }
+        }
+    }
+}
+
+/// The text values of a tag. Binary data is dropped unless it is text, as MusicBrainz's ID is.
+fn raw_values(value: &RawValue) -> Vec<String> {
+    match value {
+        RawValue::StringList(values) => values.to_vec(),
+        RawValue::Binary(bytes) => std::str::from_utf8(bytes)
+            .ok()
+            .filter(|text| !text.contains(|char: char| char.is_control()))
+            .map(|text| vec![text.to_owned()])
+            .unwrap_or_default(),
+        RawValue::Flag => vec!["1".to_owned()],
+        value => vec![value.to_string()],
+    }
+}
+
+fn sub_field<'a>(tag: &'a Tag, name: &str) -> Option<Cow<'a, str>> {
+    let field = tag
+        .raw
+        .sub_fields
+        .as_ref()?
+        .iter()
+        .find(|field| field.field == name)?;
+    Some(match &field.value {
+        RawValue::String(value) => Cow::Borrowed(value.as_str()),
+        value => Cow::Owned(value.to_string()),
+    })
+}
+
+fn last_key_part(key: &str) -> &str {
+    key.rsplit(':').next().unwrap_or(key)
 }
 
 fn normalize_key(key: &str) -> String {
@@ -256,9 +449,27 @@ fn normalize_key(key: &str) -> String {
         .collect()
 }
 
-fn normalize_value(value: &str) -> Option<String> {
-    let normalized = value.split_whitespace().collect::<Vec<_>>().join(" ");
-    (!normalized.is_empty()).then_some(normalized)
+fn normalize_line(value: &str) -> Option<String> {
+    let normalized = value
+        .split(|char: char| char.is_whitespace() || char == '\0')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ");
+    (!normalized.is_empty()).then(|| truncate(&normalized, MAX_VALUE_BYTES).to_owned())
+}
+
+/// Text whose line breaks matter: they become `\n`, and only the edges are trimmed.
+fn normalize_text(value: &str) -> Option<String> {
+    let normalized = value
+        .replace('\0', "")
+        .replace("\r\n", "\n")
+        .replace('\r', "\n");
+    let trimmed = truncate(normalized.trim(), MAX_VALUE_BYTES);
+    (!trimmed.is_empty()).then(|| trimmed.to_owned())
+}
+
+fn truncate(value: &str, max_bytes: usize) -> &str {
+    &value[..value.floor_char_boundary(max_bytes)]
 }
 
 /// The front cover if one is marked, otherwise the first picture.
@@ -271,4 +482,150 @@ fn preferred_artwork(visuals: &[&Visual]) -> Option<Artwork> {
         data: visual.data.to_vec(),
         media_type: visual.media_type.clone(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use symphonia::core::{io::BufReader, meta::MetadataBuilder};
+    use symphonia_metadata::embedded::vorbis::{VORBIS_COMMENT_METADATA_INFO, read_vorbis_comment};
+
+    use super::*;
+
+    /// The metadata of a file that holds these Vorbis comments.
+    fn vorbis(comments: &[&str]) -> SourceMetadata {
+        let mut block = 0_u32.to_le_bytes().to_vec();
+        block.extend((comments.len() as u32).to_le_bytes());
+        for comment in comments {
+            block.extend((comment.len() as u32).to_le_bytes());
+            block.extend(comment.as_bytes());
+        }
+        let mut builder = MetadataBuilder::new(VORBIS_COMMENT_METADATA_INFO);
+        read_vorbis_comment(&mut BufReader::new(&block), &mut builder, &mut Vec::new()).unwrap();
+        from_revisions(&[builder.build()]).metadata
+    }
+
+    fn frame(id: &str, body: &[u8]) -> Vec<u8> {
+        let mut frame = id.as_bytes().to_vec();
+        frame.extend((body.len() as u32).to_be_bytes());
+        frame.extend([0, 0]);
+        frame.extend(body);
+        frame
+    }
+
+    /// An ID3v2.4 tag. Frames stay under 128 bytes, where plain and sync-safe sizes agree.
+    fn id3v2(frames: &[Vec<u8>]) -> Vec<u8> {
+        let body = frames.concat();
+        let mut tag = b"ID3\x04\0\0".to_vec();
+        tag.extend([0, 0, (body.len() >> 7) as u8, (body.len() & 0x7f) as u8]);
+        tag.extend(body);
+        tag
+    }
+
+    fn metadata(name: &str, bytes: &[u8]) -> SourceMetadata {
+        let path =
+            std::env::temp_dir().join(format!("streamist-tags-{}-{name}", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+        let tags = read(&path);
+        std::fs::remove_file(&path).unwrap();
+        tags.metadata
+    }
+
+    fn raw<'a>(metadata: &'a SourceMetadata, key: &str) -> Vec<&'a str> {
+        metadata
+            .raw_tags
+            .iter()
+            .filter(|tag| tag.key == key)
+            .map(|tag| tag.value.as_str())
+            .collect()
+    }
+
+    #[test]
+    fn vorbis_comments_keep_repeated_values_and_line_breaks() {
+        let tags = vorbis(&[
+            "TITLE=Song",
+            "ARTIST=First",
+            "ARTIST=Second",
+            "COMPOSER=Writer",
+            "GENRE=Rock",
+            "GENRE=Pop",
+            "COMMENT=One\r\nTwo",
+            "LYRICS=Line one\n\nLine two\n",
+            "BPM=128.5",
+            "TRACKNUMBER=3/12",
+            "MOOD=Calm",
+            "CUSTOM=Kept",
+        ]);
+        assert_eq!(tags.title.as_deref(), Some("Song"));
+        assert_eq!(tags.artist.as_deref(), Some("First"));
+        assert_eq!(tags.artists, ["First", "Second"]);
+        assert_eq!(tags.composer.as_deref(), Some("Writer"));
+        assert!(tags.composers.is_empty());
+        assert_eq!(tags.genre.as_deref(), Some("Rock; Pop"));
+        assert_eq!(tags.comment.as_deref(), Some("One\nTwo"));
+        assert_eq!(tags.lyrics.as_deref(), Some("Line one\n\nLine two"));
+        assert_eq!(tags.bpm, Some(128.5));
+        assert_eq!(tags.track_number, Some(3));
+        assert_eq!(raw(&tags, "ARTIST"), ["First", "Second"]);
+        assert_eq!(raw(&tags, "TRACKNUMBER"), ["3/12"]);
+        assert_eq!(raw(&tags, "CUSTOM"), ["Kept"]);
+        assert!(tags.raw_tags.iter().all(|tag| tag.format == "vorbis"));
+    }
+
+    #[test]
+    fn id3v2_frames_with_several_values_are_read() {
+        let mut file = id3v2(&[
+            frame("TPE1", b"\x03First\0Second"),
+            frame("TBPM", b"\x03120"),
+            frame("TYER", b"\x032001"),
+            frame("TDAT", b"\x030302"),
+            frame("USLT", b"\x03eng\0Line one\nLine two"),
+            frame("COMM", b"\x03eng\0A comment"),
+            frame("COMM", b"\x03engiTunNORM\0 00000A"),
+            frame("TXXX", b"\x03SONGWRITER\0Writer"),
+            frame("UFID", b"http://musicbrainz.org\0abc-123"),
+            frame("PRIV", b"owner\0\x01\x02"),
+        ]);
+        // A TTA file: its tags are read without a decoder.
+        file.extend(b"TTA1");
+        // ID3v1 holds shorter copies of the same names.
+        let mut legacy = b"TAGOld title".to_vec();
+        legacy.resize(33, 0);
+        legacy.extend(b"Firs");
+        legacy.resize(128, 0);
+        file.extend(legacy);
+
+        let tags = metadata("id3.tta", &file);
+        assert_eq!(tags.artists, ["First", "Second"]);
+        assert_eq!(tags.artist.as_deref(), Some("First"));
+        assert_eq!(tags.title.as_deref(), Some("Old title"));
+        assert_eq!(tags.bpm, Some(120.0));
+        assert_eq!(tags.date.as_deref(), Some("2001"));
+        assert_eq!(tags.lyrics.as_deref(), Some("Line one\nLine two"));
+        assert_eq!(tags.comment.as_deref(), Some("A comment"));
+        assert_eq!(tags.songwriter.as_deref(), Some("Writer"));
+        assert_eq!(raw(&tags, "UFID"), ["abc-123"]);
+        assert!(raw(&tags, "PRIV").is_empty());
+        let custom = tags.raw_tags.iter().find(|tag| tag.key == "TXXX").unwrap();
+        assert_eq!(custom.format, "id3v2");
+        assert_eq!(custom.description.as_deref(), Some("SONGWRITER"));
+        let lyrics = tags.raw_tags.iter().find(|tag| tag.key == "USLT").unwrap();
+        assert_eq!(lyrics.language.as_deref(), Some("eng"));
+    }
+
+    #[test]
+    fn raw_tags_stay_within_their_budget() {
+        let long = format!("NOTES=a{}", "\u{3042}".repeat(MAX_VALUE_BYTES));
+        let mut comments = vec![long.as_str()];
+        let others: Vec<String> = (0..6)
+            .map(|index| format!("LOG{index}={}", "x".repeat(MAX_VALUE_BYTES)))
+            .collect();
+        comments.extend(others.iter().map(String::as_str));
+        comments.push("LAST=short");
+        let tags = vorbis(&comments);
+        // Cut between characters, never inside one.
+        assert_eq!(raw(&tags, "NOTES")[0].len(), MAX_VALUE_BYTES);
+        assert_eq!(raw(&tags, "LAST"), ["short"]);
+        let total: usize = tags.raw_tags.iter().map(|tag| tag.value.len()).sum();
+        assert!(total <= MAX_RAW_BYTES);
+    }
 }

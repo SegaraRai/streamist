@@ -8,6 +8,7 @@ import {
   type AudioAnalysis,
   type Entity,
   type ImagePalette,
+  type RawSourceTag,
   type TransformCommand,
   type TransformResult,
 } from "@streamist/core";
@@ -20,6 +21,16 @@ import { materializeEntities, projectEntity } from "./entities.ts";
 import { recomputeJob } from "./jobs.ts";
 import { entityExists } from "./snapshot.ts";
 import type { EntityRow } from "./types.ts";
+
+/** Drops repeats: names that differ only in width or case are one artist. */
+function uniqueCredits<T extends { artistId: string; role: string }>(credits: readonly T[]): T[] {
+  return credits.filter(
+    (credit, index) =>
+      credits.findIndex(
+        ({ artistId, role }) => artistId === credit.artistId && role === credit.role,
+      ) === index,
+  );
+}
 
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
@@ -303,6 +314,27 @@ export function withDiscCatalog(
       );
 }
 
+/**
+ * Keeps every tag a file carried, including those no field covers, so that a field added later
+ * can be filled without reading the files again. They are beside the entities because nothing
+ * syncs or shows them.
+ */
+export function storeSourceFileTags(
+  lib: LibraryDurableObject,
+  sourceFileId: string,
+  tags: readonly RawSourceTag[] | undefined,
+): void {
+  if (!tags?.length || !entityExists(lib, "sourceFile", sourceFileId)) {
+    return;
+  }
+  lib.sql.exec(
+    `INSERT INTO source_file_tags(source_file_id, tags) VALUES (?, ?)
+     ON CONFLICT(source_file_id) DO UPDATE SET tags = excluded.tags`,
+    sourceFileId,
+    JSON.stringify(tags),
+  );
+}
+
 export function materializeIngest(
   lib: LibraryDurableObject,
   command: TransformCommand,
@@ -517,6 +549,9 @@ export function materializeIngest(
     return;
   }
   let ingestPlan = command.ingestPlan;
+  let lyrics: string | null = null;
+  let bpm: number | null = null;
+  const { lyrics: sourceLyrics, ...sourceTags } = sourceMetadata ?? {};
   const [plannedTrack] = ingestPlan.tracks;
   if (
     ingestPlan.useSourceMetadata &&
@@ -525,21 +560,30 @@ export function materializeIngest(
     ingestPlan.tracks.length === 1
   ) {
     // A lone file without a CUE sheet describes itself better than its filename does.
-    const trackArtist = sourceMetadata.artist ?? sourceMetadata.albumArtist;
-    const albumArtist = sourceMetadata.albumArtist ?? sourceMetadata.artist;
-    const contributors = ingestContributors(sourceMetadata);
+    const { artist, albumArtist, songwriter, composer, lyricist } = sourceMetadata;
+    const trackArtists = sourceMetadata.artists ?? (artist ? [artist] : []);
+    const albumArtists = sourceMetadata.albumArtists ?? (albumArtist ? [albumArtist] : []);
+    const trackArtistNames = trackArtists.length ? trackArtists : albumArtists;
+    const albumArtistNames = albumArtists.length ? albumArtists : trackArtists;
+    const contributors = ingestContributors({
+      songwriter: sourceMetadata.songwriters ?? songwriter,
+      composer: sourceMetadata.composers ?? composer,
+      lyricist: sourceMetadata.lyricists ?? lyricist,
+    });
+    lyrics = sourceLyrics ?? null;
+    bpm = sourceMetadata.bpm ?? null;
     ingestPlan = {
       ...ingestPlan,
       album: {
         ...ingestPlan.album,
         title: sourceMetadata.album ?? ingestPlan.album.title,
-        artistNames: albumArtist ? [albumArtist] : ingestPlan.album.artistNames,
+        artistNames: albumArtistNames.length ? albumArtistNames : ingestPlan.album.artistNames,
       },
       tracks: [
         {
           ...plannedTrack,
           title: sourceMetadata.title ?? plannedTrack.title,
-          artistNames: trackArtist ? [trackArtist] : plannedTrack.artistNames,
+          artistNames: trackArtistNames.length ? trackArtistNames : plannedTrack.artistNames,
           trackNumber: sourceMetadata.trackNumber ?? plannedTrack.trackNumber,
           discNumber: sourceMetadata.discNumber ?? plannedTrack.discNumber,
           genre: sourceMetadata.genre ?? plannedTrack.genre,
@@ -596,10 +640,9 @@ export function materializeIngest(
     entities.push({
       entityType: "album",
       ...album,
-      credits: artistNames.map((name) => ({
-        artistId: artistId(name),
-        role: "primary",
-      })),
+      credits: uniqueCredits(
+        artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
+      ),
       discs: withDiscCatalog([], discNumber, ingestPlan.discCatalog),
       userId: command.userId,
       sortTitle: null,
@@ -629,20 +672,20 @@ export function materializeIngest(
       title: track.title,
       sortTitle: null,
       albumId: ingestPlan.album.id,
-      credits: [
+      credits: uniqueCredits([
         ...track.artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
         ...track.contributors.map(({ name, role, roleLabel }) => ({
           artistId: artistId(name),
           role,
           ...(roleLabel ? { roleLabel } : {}),
         })),
-      ],
+      ]),
       sourceFileId: command.sourceFileId,
       discNumber: ingestPlan.discNumber ?? track.discNumber,
       trackNumber: track.trackNumber,
       durationMs: resolvedDurationMs,
       comment: track.comment,
-      lyrics: null,
+      lyrics,
       releaseDate: track.releaseDate
         ? {
             value: track.releaseDate,
@@ -655,12 +698,12 @@ export function materializeIngest(
           }
         : null,
       genre: track.genre,
-      bpm: null,
+      bpm,
       isrc: track.isrc,
       cueRange:
         track.artifactIds.map((id) => specs.get(id)?.spec).find((spec) => spec?.kind === "audio")
           ?.cueRange ?? null,
-      sourceTags: sourceMetadata,
+      sourceTags: sourceMetadata ? sourceTags : null,
       cueFlags: track.cueFlags,
       pregapFrames: track.pregapFrames,
       postgapFrames: track.postgapFrames,

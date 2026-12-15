@@ -395,4 +395,30 @@ describe("container batch contract", () => {
       }),
     ).toEqual({});
   });
+
+  it("keeps repeated names, line breaks and the tempo", () => {
+    expect(
+      mapContainerSourceMetadata({
+        job_id: "metadata",
+        status: "completed",
+        outputs: [],
+        source_metadata: {
+          artist: "First",
+          artists: ["First", " Second ", "First"],
+          composer: "Writer",
+          composers: ["Writer", "Writer "],
+          comment: "One\r\nTwo",
+          lyrics: "\nLine one\n\nLine two\n",
+          bpm: 128.5,
+        },
+      }),
+    ).toEqual({
+      artist: "First",
+      artists: ["First", "Second"],
+      composer: "Writer",
+      comment: "One\nTwo",
+      lyrics: "Line one\n\nLine two",
+      bpm: 128.5,
+    });
+  });
 });

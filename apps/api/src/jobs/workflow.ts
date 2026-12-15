@@ -149,6 +149,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         jobId: command.jobId,
         itemId: command.itemId,
         sourceMetadata: mapContainerSourceMetadata(result),
+        rawSourceTags: result.source_metadata?.raw_tags,
         artifacts,
       });
       await step.do("persist result", async () => {

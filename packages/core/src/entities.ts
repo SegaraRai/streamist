@@ -118,7 +118,12 @@ export const FrameCueRangeSchema = z
     "Invalid cue range",
   );
 
-/** The tags a source file carried: a key is present only when the file had that tag. */
+const SourceTagNamesSchema = z.array(z.string().trim().min(1).max(512)).min(2).max(100).optional();
+
+/**
+ * The tags a source file carried: a key is present only when the file had that tag. A plural key
+ * is present only when the file gave several names; its singular key then holds the first.
+ */
 export const SourceTagsSchema = z.object({
   title: z.string().trim().min(1).max(512).optional(),
   album: z.string().trim().min(1).max(512).optional(),
@@ -133,6 +138,12 @@ export const SourceTagsSchema = z.object({
   songwriter: z.string().trim().min(1).max(512).optional(),
   composer: z.string().trim().min(1).max(512).optional(),
   lyricist: z.string().trim().min(1).max(512).optional(),
+  artists: SourceTagNamesSchema,
+  albumArtists: SourceTagNamesSchema,
+  songwriters: SourceTagNamesSchema,
+  composers: SourceTagNamesSchema,
+  lyricists: SourceTagNamesSchema,
+  bpm: z.number().positive().optional(),
 });
 
 export const TrackSchema = z.object({

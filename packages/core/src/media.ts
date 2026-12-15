@@ -260,22 +260,41 @@ export type IngestContributor = z.infer<typeof IngestContributorSchema>;
  * a composer that says so, and only when the source names no composer or lyricist of its own.
  */
 export function ingestContributors(source: {
-  songwriter?: string | null | undefined;
-  composer?: string | null | undefined;
-  lyricist?: string | null | undefined;
+  songwriter?: string | readonly string[] | null | undefined;
+  composer?: string | readonly string[] | null | undefined;
+  lyricist?: string | readonly string[] | null | undefined;
 }): IngestContributor[] {
-  const name = (value: string | null | undefined) => value?.trim().slice(0, 512) || undefined;
-  const composer = name(source.composer);
-  const lyricist = name(source.lyricist);
-  const songwriter = name(source.songwriter);
-  if (!composer && !lyricist) {
-    return songwriter ? [{ name: songwriter, role: "composer", roleLabel: "Songwriter" }] : [];
+  const names = (value: string | readonly string[] | null | undefined) =>
+    (typeof value === "string" ? [value] : (value ?? []))
+      .map((name) => name.trim().slice(0, 512))
+      .filter(Boolean);
+  const composers = names(source.composer);
+  const lyricists = names(source.lyricist);
+  if (!composers.length && !lyricists.length) {
+    return names(source.songwriter).map((name) => ({
+      name,
+      role: "composer",
+      roleLabel: "Songwriter",
+    }));
   }
   return [
-    ...(composer ? [{ name: composer, role: "composer" as const }] : []),
-    ...(lyricist ? [{ name: lyricist, role: "lyricist" as const }] : []),
+    ...composers.map((name) => ({ name, role: "composer" as const })),
+    ...lyricists.map((name) => ({ name, role: "lyricist" as const })),
   ];
 }
+
+/** One tag as a source file wrote it; a tag with several values appears once per value. */
+export const RawSourceTagSchema = z.object({
+  /** The tag format, such as `id3v2` or `vorbis`. */
+  format: z.string().min(1),
+  key: z.string(),
+  /** What tells apart tags that share a key, such as an ID3v2 `TXXX` description. */
+  description: z.string().optional(),
+  language: z.string().optional(),
+  value: z.string(),
+});
+
+export type RawSourceTag = z.infer<typeof RawSourceTagSchema>;
 
 export const TransformCommandSchema = z.object({
   schemaVersion: z.literal(1),
@@ -355,7 +374,11 @@ export const TransformResultSchema = z.object({
   idempotencyKey: z.string().min(16).max(256),
   jobId: JobIdSchema,
   itemId: JobItemIdSchema,
-  sourceMetadata: SourceTagsSchema.optional(),
+  // Lyrics go to the track alone: its `sourceTags` would only repeat them.
+  sourceMetadata: SourceTagsSchema.extend({
+    lyrics: z.string().max(200_000).optional(),
+  }).optional(),
+  rawSourceTags: z.array(RawSourceTagSchema).optional(),
   artifacts: z.array(
     z.discriminatedUnion("outcome", [
       z.object({

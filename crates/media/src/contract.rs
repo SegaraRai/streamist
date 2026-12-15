@@ -4,6 +4,8 @@ pub use crate::audio::analysis::{
     Analysis as AudioAnalysis, Gap, Loudness, Signal, Silence, Waveform,
 };
 
+/// A file's tags by meaning. Names that a file gives more than once are listed in the plural
+/// fields, in file order; their singular field then holds the first.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SourceMetadata {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -32,6 +34,37 @@ pub struct SourceMetadata {
     pub composer: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lyricist: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artists: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub album_artists: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub songwriters: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub composers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lyricists: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lyrics: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bpm: Option<f64>,
+    /// Every text tag as the file wrote it, including those no field above covers.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub raw_tags: Vec<RawTag>,
+}
+
+/// One tag as a file wrote it. A tag with several values appears once per value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RawTag {
+    /// The tag format, such as `id3v2` or `vorbis`.
+    pub format: String,
+    pub key: String,
+    /// What tells apart tags that share a key, such as an ID3v2 `TXXX` description.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+    pub value: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
