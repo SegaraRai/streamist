@@ -55,6 +55,8 @@ export class AppState {
   readonly player: PlayerState = new PlayerState(this);
 
   user = $state<User | null>(null);
+  /** Whether the signed-in account owns the instance and so manages its members. */
+  instanceOwner = $state(false);
   profiles = $state<Profile[]>([]);
   activeProfileId = $state<string | null>(null);
   loaded = $state(false);
@@ -91,14 +93,15 @@ export class AppState {
     return this.#countFormat.format(value);
   }
 
-  seedSession(session: { user: User; revision: number } | null) {
+  seedSession(session: { user: User; revision: number; instanceOwner?: boolean } | null) {
     if (browser && session && !this.user) {
       this.user = session.user;
+      this.instanceOwner = session.instanceOwner ?? false;
     }
   }
 
   initialise(
-    session: { user: User; revision: number } | null = null,
+    session: { user: User; revision: number; instanceOwner?: boolean } | null = null,
     fixtureProfile: FixtureProfileId | null = null,
     initialLibrary: {
       entities: PublicLibraryEntity[];
@@ -113,6 +116,7 @@ export class AppState {
     initialSession: {
       user: User;
       revision: number;
+      instanceOwner?: boolean;
     } | null,
     initialFixtureProfile: FixtureProfileId | null,
     initialLibrary: {
@@ -157,6 +161,7 @@ export class AppState {
         return;
       }
       this.user = session.user;
+      this.instanceOwner = session.instanceOwner ?? false;
       const profileData = await getProfiles(this.client);
       this.profiles = profileData.profiles;
       this.activeProfileId = profileData.activeProfileId;
@@ -301,6 +306,7 @@ export class AppState {
   clearSession() {
     this.player.clear();
     this.user = null;
+    this.instanceOwner = false;
   }
 
   async switchFixtureProfile(profile: FixtureProfileId) {

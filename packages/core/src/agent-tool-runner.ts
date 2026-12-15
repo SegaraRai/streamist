@@ -16,8 +16,10 @@ import {
   ArtistMergePreviewSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
+  InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
+  MemberSummarySchema,
   PasskeySummarySchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
@@ -559,6 +561,26 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       return apply(baseRevision, {
         type: "tag.delete",
         tagId,
+      });
+    },
+
+    async list_members() {
+      const [members, invitations] = await Promise.all([
+        request("/manage/instance/members"),
+        request("/manage/instance/invitations"),
+      ]);
+      const ok = <T extends z.ZodRawShape>(shape: T) =>
+        z.object({
+          ok: z.literal(true),
+          data: z.object(shape),
+        });
+      return result({
+        members: ok({
+          members: z.array(MemberSummarySchema),
+        }).parse(members).data.members,
+        invitations: ok({
+          invitations: z.array(InvitationSummarySchema),
+        }).parse(invitations).data.invitations,
       });
     },
 

@@ -6,10 +6,12 @@ import {
   GetJobResponseSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
+  InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
+  MemberSummarySchema,
   PasskeySummarySchema,
   PlaybackDeviceSchema,
   PlaybackSessionSchema,
@@ -35,7 +37,10 @@ function data<T>(result: { ok: true; data: T } | { ok: false; error: { message?:
 
 const SessionSchema = z.object({
   ok: z.literal(true),
-  data: z.object({ user: z.object({ id: UserIdSchema }), revision: RevisionSchema }),
+  data: z.object({
+    user: z.object({ id: UserIdSchema }),
+    revision: RevisionSchema,
+  }),
 });
 
 export type Snapshot = { revision: number; entities: PublicLibraryEntity[] };
@@ -102,12 +107,35 @@ export class StreamistClient {
     for (let start = 0; start < paths.length; start += 100) {
       const result = CreateMediaLinksResponseSchema.parse(
         await this.api.json("/api/media/links", {
-          body: { paths: paths.slice(start, start + 100) },
+          body: {
+            paths: paths.slice(start, start + 100),
+          },
         }),
       );
       links.push(...data(result).links);
     }
     return links;
+  }
+
+  /** The instance's members and open invitation links; only its owner may read them. */
+  async members() {
+    const [members, invitations] = await Promise.all([
+      this.api.json("/api/manage/instance/members"),
+      this.api.json("/api/manage/instance/invitations"),
+    ]);
+    const ok = <T extends z.ZodRawShape>(shape: T) =>
+      z.object({
+        ok: z.literal(true),
+        data: z.object(shape),
+      });
+    return {
+      members: ok({
+        members: z.array(MemberSummarySchema),
+      }).parse(members).data.members,
+      invitations: ok({
+        invitations: z.array(InvitationSummarySchema),
+      }).parse(invitations).data.invitations,
+    };
   }
 
   /** Where the account is signed in: browsers, connected apps and passkeys. */
@@ -118,11 +146,20 @@ export class StreamistClient {
       this.api.json("/api/manage/account/passkeys"),
     ]);
     const ok = <T extends z.ZodRawShape>(shape: T) =>
-      z.object({ ok: z.literal(true), data: z.object(shape) });
+      z.object({
+        ok: z.literal(true),
+        data: z.object(shape),
+      });
     return {
-      browsers: ok({ sessions: z.array(SessionSummarySchema) }).parse(sessions).data.sessions,
-      apps: ok({ grants: z.array(GrantSummarySchema) }).parse(grants).data.grants,
-      passkeys: ok({ passkeys: z.array(PasskeySummarySchema) }).parse(passkeys).data.passkeys,
+      browsers: ok({
+        sessions: z.array(SessionSummarySchema),
+      }).parse(sessions).data.sessions,
+      apps: ok({
+        grants: z.array(GrantSummarySchema),
+      }).parse(grants).data.grants,
+      passkeys: ok({
+        passkeys: z.array(PasskeySummarySchema),
+      }).parse(passkeys).data.passkeys,
     };
   }
 
@@ -138,16 +175,25 @@ export class StreamistClient {
     const value = await this.api.json("/api/manage/account/grants/" + encodeURIComponent(appId), {
       method: "DELETE",
     });
-    return z.object({ ok: z.literal(true), data: GrantRevokeResultSchema }).parse(value).data
-      .revokedCurrent;
+    return z
+      .object({
+        ok: z.literal(true),
+        data: GrantRevokeResultSchema,
+      })
+      .parse(value).data.revokedCurrent;
   }
 
   async signOutBrowser(sessionId: string): Promise<void> {
     const value = await this.api.json(
       "/api/manage/account/sessions/" + encodeURIComponent(sessionId),
-      { method: "DELETE" },
+      {
+        method: "DELETE",
+      },
     );
-    z.object({ ok: z.literal(true), data: SessionRevokeResultSchema }).parse(value);
+    z.object({
+      ok: z.literal(true),
+      data: SessionRevokeResultSchema,
+    }).parse(value);
   }
 
   /** The account's connected devices and what plays. */
@@ -159,7 +205,10 @@ export class StreamistClient {
   async controlPlayback(request: PlaybackControlRequest): Promise<PlaybackOverview> {
     return data(
       PlaybackOverviewSchema.parse(
-        await this.api.json("/api/playback/control", { method: "POST", body: request }),
+        await this.api.json("/api/playback/control", {
+          method: "POST",
+          body: request,
+        }),
       ),
     );
   }
@@ -171,7 +220,10 @@ export class StreamistClient {
   async apply(command: LibraryCommand, baseRevision?: number) {
     const session = SessionSchema.parse(await this.api.json("/api/session")).data;
     if (baseRevision !== undefined && session.revision !== baseRevision) {
-      return { outcome: "conflict" as const, revision: session.revision };
+      return {
+        outcome: "conflict" as const,
+        revision: session.revision,
+      };
     }
     const envelope = LibraryCommandEnvelopeSchema.parse({
       commandId: randomUUIDv7(),
@@ -180,8 +232,10 @@ export class StreamistClient {
       createdAt: new Date().toISOString(),
       command,
     });
-    return z
-      .object({ ok: z.literal(true), data: LibraryCommandReceiptSchema })
-      .parse(await this.api.json("/api/manage/library/commands", { body: envelope })).data;
+    return z.object({ ok: z.literal(true), data: LibraryCommandReceiptSchema }).parse(
+      await this.api.json("/api/manage/library/commands", {
+        body: envelope,
+      }),
+    ).data;
   }
 }

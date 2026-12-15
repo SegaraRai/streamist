@@ -21,6 +21,7 @@ function sessionData(context: Context<AppEnv>, revision: number) {
       updatedAt: new Date(user.updatedAt).toISOString(),
     },
     revision,
+    instanceOwner: user.owner,
   };
 }
 

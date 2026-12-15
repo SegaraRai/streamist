@@ -35,6 +35,14 @@ export const permissions: Record<
     label: msg`Manage where you are signed in`,
     description: msg`Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed.`,
   },
+  "members:read": {
+    label: msg`See members`,
+    description: msg`Who uses this Streamist, and its open invitation links.`,
+  },
+  "members:write": {
+    label: msg`Invite members`,
+    description: msg`Create and revoke invitation links.`,
+  },
   uploads: {
     label: msg`Upload files`,
     description: msg`Import music and images into your library.`,

@@ -22,8 +22,9 @@ export const findInvitation = `SELECT username, owner FROM account_invitations
  */
 export const replaceSetupInvitation = [
   `DELETE FROM account_invitations WHERE owner = 1`,
-  `INSERT INTO account_invitations (token_hash, username, owner, expires_at)
-    SELECT ?, NULL, 1, ? WHERE NOT EXISTS (SELECT 1 FROM users)`,
+  `INSERT INTO account_invitations (token_hash, username, owner, expires_at, id, created_at)
+    SELECT ?, NULL, 1, ?, lower(hex(randomblob(16))), CAST(strftime('%s', 'now') AS INTEGER) * 1000
+     WHERE NOT EXISTS (SELECT 1 FROM users)`,
 ] as const;
 
 /** Names the library Durable Object of an account, or null when the account does not exist. */

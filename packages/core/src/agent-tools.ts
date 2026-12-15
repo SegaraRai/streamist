@@ -400,6 +400,13 @@ export const AGENT_TOOLS = {
       sessionId: z.string().min(1),
     },
   }),
+  list_members: tool({
+    scopes: ["members:read"],
+    effect: "read",
+    description:
+      "List the members of this Streamist instance and its open invitation links. Only the instance owner may; agents cannot create or revoke invitation links.",
+    input: {},
+  }),
 } as const;
 
 export type AgentToolName = keyof typeof AGENT_TOOLS;

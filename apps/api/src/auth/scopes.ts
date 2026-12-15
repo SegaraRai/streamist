@@ -1,4 +1,4 @@
-import { SCOPES, type Scope } from "@streamist/core";
+import { isOwnerScope, SCOPES, type Scope } from "@streamist/core";
 
 /** Grants refresh tokens; every token carries it and no route checks it. */
 export const OFFLINE_ACCESS = "offline_access";
@@ -9,9 +9,22 @@ export function isScope(value: string): value is Scope {
   return (SCOPES as readonly string[]).includes(value);
 }
 
-/** Reads a stored scope string, ignoring values that no route checks. */
-export function grantedScopes(value: string): ReadonlySet<Scope> {
-  return new Set(value.split(/\s+/u).filter(isScope));
+/**
+ * Reads a stored scope string, ignoring values that no route checks, and the owner's scopes for
+ * any other account.
+ */
+export function grantedScopes(value: string, owner: boolean): ReadonlySet<Scope> {
+  return new Set(
+    value
+      .split(/\s+/u)
+      .filter(isScope)
+      .filter((scope) => owner || !isOwnerScope(scope)),
+  );
+}
+
+/** What a browser session holds: every scope, but the owner's only for the owner. */
+export function sessionScopes(owner: boolean): ReadonlySet<Scope> {
+  return owner ? ALL_SCOPES : grantedScopes(SCOPES.join(" "), false);
 }
 
 /**

@@ -18,7 +18,7 @@ import {
   type ArtistMergePreview,
   type MediaLink,
   type PublicLibraryEntity,
-  type User,
+  type Session,
 } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -66,9 +66,7 @@ function unwrap<T>(result: { ok: boolean; data?: T; error?: unknown }): T {
   return result.data;
 }
 
-export async function getSession(
-  client: ClientContext,
-): Promise<{ user: User; revision: number } | null> {
+export async function getSession(client: ClientContext): Promise<Session | null> {
   try {
     const parsed = GetSessionResponseSchema.parse(await requestJson(client, "/session"));
     const session = unwrap(parsed);
@@ -90,8 +88,11 @@ export async function getSession(
 }
 
 export async function loadBootstrap(client: ClientContext): Promise<{
-  session: { user: User; revision: number };
-  librarySnapshot: { entities: PublicLibraryEntity[]; revision: number };
+  session: Session;
+  librarySnapshot: {
+    entities: PublicLibraryEntity[];
+    revision: number;
+  };
 } | null> {
   const response = await client.api.request("/bootstrap");
   if (response.status === 401) {

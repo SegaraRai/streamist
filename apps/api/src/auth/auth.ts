@@ -8,20 +8,14 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { LIMITS, LIMIT_EXCEEDED } from "@streamist/core";
+import { LIMITS } from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { ulid } from "ulid";
 
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
-import {
-  authenticate,
-  readCookie,
-  requireBrowserSession,
-  sessionUser,
-  type AppEnv,
-} from "./principal.ts";
+import { authenticate, readCookie, requireBrowserSession, type AppEnv } from "./principal.ts";
 import { applicationOrigins } from "./security.ts";
 
 type AuthContext = Context<AppEnv>;
@@ -30,7 +24,6 @@ export const auth = new Hono<AppEnv>();
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const CHALLENGE_MILLIS = 5 * 60 * 1_000;
-const INVITATION_MILLIS = 7 * 24 * 60 * 60 * 1_000;
 const MAX_USERNAME_LENGTH = 64;
 
 type PasskeyAuthenticationMode = "default" | "hybrid";
@@ -68,66 +61,6 @@ function sessionCookie(token: string, secure: boolean): string {
     .filter(Boolean)
     .join("; ");
 }
-
-async function instanceOwner(context: AuthContext) {
-  if (context.req.header("authorization")) {
-    return false;
-  }
-  const user = await sessionUser(context.req.raw, context.env);
-  return Boolean(
-    user &&
-    (await context.env.ACCOUNTS.prepare("SELECT 1 FROM users WHERE id=? AND is_owner=1")
-      .bind(user.id)
-      .first()),
-  );
-}
-
-auth.get("/invitations", async (context) =>
-  context.json({ allowed: await instanceOwner(context) }),
-);
-
-auth.post("/invitations", async (context) => {
-  if (!(await instanceOwner(context))) {
-    return jsonError("Owner session required", 403);
-  }
-  const { username: requested } = await context.req.json<{ username?: unknown }>();
-  if (requested !== undefined && requested !== null && typeof requested !== "string") {
-    return jsonError("Invalid username", 400);
-  }
-  // Without a username the invitee chooses one when registering.
-  const username = requested?.trim() || null;
-  if (username !== null && username.length > MAX_USERNAME_LENGTH) {
-    return jsonError("Invalid username", 400);
-  }
-  const open = await context.env.ACCOUNTS.prepare(
-    `SELECT COUNT(*) AS count FROM account_invitations
-      WHERE owner = 0 AND expires_at > ?1 AND (?2 IS NULL OR username IS NOT ?2 COLLATE NOCASE)`,
-  )
-    .bind(Date.now(), username)
-    .first<{ count: number }>();
-  if ((open?.count ?? 0) >= LIMITS.openInvitations) {
-    return jsonError(
-      `At most ${String(LIMITS.openInvitations)} registration links can be open`,
-      409,
-      LIMIT_EXCEEDED,
-    );
-  }
-  const token = randomToken();
-  const expiresAt = Date.now() + INVITATION_MILLIS;
-  const result = await context.env.ACCOUNTS.prepare(
-    `INSERT INTO account_invitations (token_hash, username, owner, expires_at)
-     SELECT ?1, ?2, 0, ?3
-      WHERE ?2 IS NULL OR NOT EXISTS (SELECT 1 FROM users WHERE username = ?2 COLLATE NOCASE)
-     ON CONFLICT(username) DO UPDATE SET
-       token_hash = excluded.token_hash, expires_at = excluded.expires_at`,
-  )
-    .bind(await sha256(token), username, expiresAt)
-    .run();
-  if (!result.meta.changes) {
-    return jsonError("Username unavailable", 409);
-  }
-  return context.json({ token, username, expiresAt });
-});
 
 /** Tells the registration page what a link allows, without consuming it. */
 // Sign-in and registration need no account yet, so they are counted by address.

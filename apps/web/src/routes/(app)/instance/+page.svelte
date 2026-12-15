@@ -1,0 +1,259 @@
+<script lang="ts">
+  import type { MessageDescriptor } from "@lingui/core";
+  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { LocalizedError } from "#lib/i18n.ts";
+  import {
+    createInvitation,
+    getInvitations,
+    getMembers,
+    revokeInvitation,
+    type CreatedInvitation,
+    type Invitation,
+    type Member,
+  } from "#lib/instance/instance.ts";
+  import SettingsSection from "#lib/settings/SettingsSection.svelte";
+  import PageIntro from "#lib/shell/PageIntro.svelte";
+  import { useApp } from "#lib/state.svelte.ts";
+  import Avatar from "#lib/ui/Avatar.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  let members = $state<Member[] | null>(null);
+  let invitations = $state<Invitation[] | null>(null);
+  let loadError = $state<MessageDescriptor | null>(null);
+  let username = $state("");
+  let creating = $state(false);
+  let createError = $state<MessageDescriptor | null>(null);
+  let created = $state<CreatedInvitation | null>(null);
+  let copied = $state(false);
+  let revokeDialog = $state<HTMLDialogElement>();
+  let selected = $state<Invitation>();
+  let loadedFor = $state<string | null>(null);
+
+  const date = (value: string) => new Date(value).toLocaleString(app.user?.locale);
+  const describe = (error: unknown) =>
+    error instanceof LocalizedError ? error.descriptor : msg`The operation failed`;
+
+  async function load() {
+    loadError = null;
+    try {
+      [members, invitations] = await Promise.all([getMembers(client), getInvitations(client)]);
+    } catch (error) {
+      loadError = describe(error);
+    }
+  }
+
+  $effect(() => {
+    if (app.user && app.instanceOwner && loadedFor !== app.user.id) {
+      loadedFor = app.user.id;
+      void load();
+    }
+  });
+
+  async function create() {
+    if (creating) {
+      return;
+    }
+    creating = true;
+    createError = null;
+    created = null;
+    copied = false;
+    try {
+      created = await createInvitation(client, username.trim() || null);
+      username = "";
+      invitations = await getInvitations(client);
+    } catch (error) {
+      createError = describe(error);
+    } finally {
+      creating = false;
+    }
+  }
+
+  async function copy(url: string) {
+    await navigator.clipboard.writeText(url);
+    copied = true;
+  }
+</script>
+
+<svelte:head><title>{$t`Instance`} · Streamist</title></svelte:head>
+
+<div {...style("page-container page-container-narrow")}>
+  <PageIntro
+    title={$t`Instance`}
+    eyebrow={$t`Your Streamist`}
+    description={$t`Who uses this Streamist, and links that invite someone new.`}
+  />
+
+  {#if !app.instanceOwner}
+    <p {...style("text-muted")}>
+      {$t`Only the owner of this Streamist manages its members.`}
+    </p>
+  {:else}
+    {#if loadError}
+      <p {...style("mb-4 text-danger")} role="alert">
+        {$t(loadError)}
+      </p>
+    {/if}
+
+    <SettingsSection id="members" title={$t`Members`}>
+      <div {...style("settings-list")}>
+        {#each members ?? [] as member (member.id)}
+          <div {...style("settings-row")}>
+            <Avatar {...style("size-10 flex-none")} id={member.id} />
+            <div {...style("settings-row-content")}>
+              <strong>
+                {member.displayName}
+                {#if member.owner}
+                  <span {...style("ml-1 font-normal text-muted text-xs")}>
+                    {$t`Owner`}
+                  </span>
+                {/if}
+              </strong>
+              <p {...style("settings-row-description")}>
+                @{member.username} · {$t`joined ${date(member.createdAt)}`}
+                {#if member.lastActiveAt}
+                  · {$t`last active ${date(member.lastActiveAt)}`}
+                {/if}
+              </p>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </SettingsSection>
+
+    <SettingsSection
+      id="invitations"
+      title={$t`Invitations`}
+      description={$t`A link adds one member. It works once and expires in 7 days.`}
+    >
+      <form
+        {...style("grid px-1 pb-5 items-end gap-3 sm:grid-cols-[1fr_auto]")}
+        onsubmit={(event) => {
+          event.preventDefault();
+          void create();
+        }}
+      >
+        <label {...style("form-field")}>
+          {$t`Username`}
+          <input
+            {...style("form-control")}
+            autocomplete="off"
+            maxlength="64"
+            placeholder={$t`Optional: let them choose`}
+            bind:value={username}
+          />
+        </label>
+        <button {...style("button-secondary")} type="submit" disabled={creating}>
+          <span {...style("icon-lucide--user-plus flex-none")}></span>
+          {$t`Create link`}
+        </button>
+        {#if createError}
+          <p {...style("text-danger text-sm sm:col-span-2")} role="alert">
+            {$t(createError)}
+          </p>
+        {/if}
+      </form>
+
+      {#if created}
+        <div {...style("grid mb-5 p-4 gap-3 bg-raised rounded-ui-sm border border-line")}>
+          <p {...style("text-sm")}>
+            {#if created.invitation.username}
+              <Trans>
+                Send this link to the person you invite. It registers
+                <strong>@{created.invitation.username}</strong> and works until
+                {date(created.invitation.expiresAt)}.
+              </Trans>
+            {:else}
+              {$t`Send this link to the person you invite. They choose a username, and it works until ${date(created.invitation.expiresAt)}.`}
+            {/if}
+            {#if created.replaced}
+              {$t`The earlier link for this username no longer works.`}
+            {/if}
+          </p>
+          <div {...style("flex items-center gap-2")}>
+            <output {...style("min-w-0 flex-1 font-mono text-sm break-all select-all")}>
+              {created.url}
+            </output>
+            <button
+              {...style("flex-none button-secondary")}
+              type="button"
+              onclick={() => {
+                void copy(created!.url);
+              }}
+            >
+              <span
+                {...style(copied ? "icon-lucide--check flex-none" : "icon-lucide--copy flex-none")}
+              ></span>
+              {copied ? $t`Copied` : $t`Copy`}
+            </button>
+          </div>
+          <p {...style("text-muted text-xs")}>
+            {$t`This is the only time the link is shown.`}
+          </p>
+        </div>
+      {/if}
+
+      <div {...style("settings-list")}>
+        {#each invitations ?? [] as invitation (invitation.id)}
+          <div {...style("settings-row")}>
+            <span {...style("settings-icon")}>
+              <span {...style("icon-lucide--link")}></span>
+            </span>
+            <div {...style("settings-row-content")}>
+              <strong>
+                {invitation.username ? `@${invitation.username}` : $t`Any username`}
+              </strong>
+              <p {...style("settings-row-description")}>
+                {$t`Made ${date(invitation.createdAt)} · expires ${date(invitation.expiresAt)}`}
+              </p>
+            </div>
+            <button
+              {...style("button-danger button-fit")}
+              type="button"
+              onclick={() => {
+                selected = invitation;
+                revokeDialog?.showModal();
+              }}
+            >
+              {$t`Revoke`}
+            </button>
+          </div>
+        {:else}
+          {#if invitations}
+            <p {...style("px-1 py-5 settings-row-description")}>
+              {$t`No invitation links are open.`}
+            </p>
+          {/if}
+        {/each}
+      </div>
+    </SettingsSection>
+  {/if}
+</div>
+
+<ConfirmDialog
+  bind:element={revokeDialog}
+  labelledby="revoke-invitation-title"
+  title={$t`Revoke invitation link?`}
+  confirmLabel={$t`Revoke`}
+  danger
+  onconfirm={async () => {
+    const invitation = selected;
+    if (!invitation) {
+      return;
+    }
+    try {
+      await revokeInvitation(client, invitation.id);
+      invitations = invitations?.filter(({ id }) => id !== invitation.id) ?? null;
+    } catch (error) {
+      loadError = describe(error);
+    }
+  }}
+>
+  {#snippet message()}
+    {$t`The link stops working at once. Anyone who has it can no longer register.`}
+  {/snippet}
+</ConfirmDialog>

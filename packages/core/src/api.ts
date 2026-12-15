@@ -33,9 +33,16 @@ const failure = z.object({ ok: z.literal(false), error: ApiErrorSchema });
 export const apiResult = <T extends z.ZodType>(data: T) =>
   z.discriminatedUnion("ok", [success(data), failure]);
 
-export const GetSessionResponseSchema = apiResult(
-  z.object({ user: UserSchema, revision: RevisionSchema }),
-);
+export const SessionSchema = z.object({
+  user: UserSchema,
+  revision: RevisionSchema,
+  /** Whether the account owns the instance: it alone manages members and registration links. */
+  instanceOwner: z.boolean().default(false),
+});
+
+export type Session = z.infer<typeof SessionSchema>;
+
+export const GetSessionResponseSchema = apiResult(SessionSchema);
 
 export const LibrarySnapshotResponseSchema = apiResult(
   z.object({

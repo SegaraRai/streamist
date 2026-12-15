@@ -367,6 +367,44 @@ export const GrantRevokeResultSchema = z.object({
   revokedCurrent: z.boolean(),
 });
 
+/** A member of the instance, as its owner sees them. */
+export const MemberSummarySchema = z.object({
+  id: z.string().min(1),
+  username: z.string().min(1).max(64),
+  displayName: NonEmptyTextSchema,
+  owner: z.boolean(),
+  createdAt: TimestampSchema,
+  /** When a browser session or connected app of theirs was last in use; null when never. */
+  lastActiveAt: TimestampSchema.nullable(),
+});
+
+/** An unused registration link. */
+export const InvitationSummarySchema = z.object({
+  id: z.string().min(1),
+  /** The username it registers; null lets the invitee choose one. */
+  username: z.string().min(1).max(64).nullable(),
+  createdAt: TimestampSchema,
+  expiresAt: TimestampSchema,
+});
+
+export const InvitationCreateRequestSchema = z.object({
+  /** Empty or null lets the invitee choose a username. */
+  username: z
+    .string()
+    .trim()
+    .max(64)
+    .nullish()
+    .transform((value) => value || null),
+});
+
+/** A new registration link: shown once, since only its hash is kept. */
+export const InvitationCreatedSchema = z.object({
+  invitation: InvitationSummarySchema,
+  url: z.url(),
+  /** Whether it took the place of an unused link for the same username. */
+  replaced: z.boolean(),
+});
+
 export const LibraryUsageSchema = z.object({
   revision: RevisionSchema,
   entities: z.record(z.string(), z.int().nonnegative()),

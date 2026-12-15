@@ -1,4 +1,4 @@
-import { GrantNameSchema, LIMITS, SCOPES, type Scope } from "@streamist/core";
+import { GrantNameSchema, isOwnerScope, LIMITS, SCOPES, type Scope } from "@streamist/core";
 import { Hono } from "hono";
 
 import type { Env } from "../env.ts";
@@ -42,9 +42,10 @@ export interface NativeClient {
   requiredScopes: readonly Scope[];
 }
 
-// Agents and the CLI may hold every scope: passkeys are no scope, so no token manages them.
-// What reaches beyond the library starts unchecked on the consent screen.
-const agentScopes: readonly Scope[] = SCOPES;
+// Agents and the CLI may hold every scope but `members:write`: passkeys are no scope, so no token
+// manages them, and a leaked agent token must not mint registration links for strangers. What
+// reaches beyond the library starts unchecked on the consent screen.
+const agentScopes: readonly Scope[] = SCOPES.filter((scope) => scope !== "members:write");
 
 const clients: readonly NativeClient[] = [
   {
@@ -219,10 +220,25 @@ export function validRedirectUri(client: OAuthClient, value: string, appOrigin: 
  * when it asks for a scope the client may not hold.
  */
 export function requestedScope(client: OAuthClient, value: string | undefined): string | null {
-  return normalizedScope(
-    [value ?? client.defaultScopes.join(" "), ...client.requiredScopes].join(" "),
-    client.scopes,
-  );
+  // A client may ask for every scope the server lists; those it may not hold are dropped, and
+  // only a scope no route knows makes the request invalid.
+  const asked = (value ?? client.defaultScopes.join(" "))
+    .split(/\s+/u)
+    .filter(
+      (scope) =>
+        !(SCOPES as readonly string[]).includes(scope) || client.scopes.includes(scope as Scope),
+    );
+  return normalizedScope([...asked, ...client.requiredScopes].join(" "), client.scopes);
+}
+
+/** A requested scope without the `members` scopes, for an account that does not own the instance. */
+export function scopeForAccount(scope: string, owner: boolean): string {
+  return owner
+    ? scope
+    : scope
+        .split(" ")
+        .filter((value) => !isOwnerScope(value))
+        .join(" ");
 }
 
 /**
@@ -510,7 +526,7 @@ oauth.get("/authorize", limitOAuth, async (context) => {
       client.id,
       redirectUri,
       query.code_challenge,
-      scope,
+      scopeForAccount(scope, user.owner),
       query.state,
       now + AUTHORIZATION_REQUEST_MILLIS,
       now,

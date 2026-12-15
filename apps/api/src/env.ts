@@ -12,6 +12,8 @@ export interface SessionUser {
   createdAt: number;
   updatedAt: number;
   durableObjectName: string;
+  /** Whether the account owns the instance and so manages its members. */
+  owner: boolean;
 }
 
 export type TransformQueueMessage = TransformCommand;

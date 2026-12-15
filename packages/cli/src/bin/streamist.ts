@@ -9,6 +9,7 @@ import { HttpError } from "../auth/session.ts";
 import { registerCollections } from "../library/collections.ts";
 import { registerLibrary } from "../library/commands.ts";
 import { registerDownload } from "../library/download.ts";
+import { registerMembers } from "../members/commands.ts";
 import { registerPlayback } from "../playback/commands.ts";
 import { registerSignins } from "../signins/commands.ts";
 import { registerJobs, registerUpload } from "../upload/commands.ts";
@@ -30,6 +31,7 @@ Run streamist <command> --help for details.`,
 program.commandsGroup("Accounts:");
 registerAuth(program);
 registerSignins(program);
+registerMembers(program);
 program.commandsGroup("Import and download:");
 registerUpload(program);
 registerJobs(program);

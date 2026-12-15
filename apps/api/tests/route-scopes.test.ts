@@ -36,7 +36,7 @@ describe("route scopes", () => {
   });
 
   const token = "a".repeat(43);
-  const request = (scope: string, method: string, path: string) => {
+  const request = (scope: string, method: string, path: string, owner = true) => {
     const library = vi.fn(async () => Response.json({ ok: true, data: { revision: 3 } }));
     const env = {
       APP_ORIGIN: "https://streamist.example",
@@ -51,6 +51,7 @@ describe("route scopes", () => {
               created_at: 0,
               updated_at: 0,
               durable_object_name: "user",
+              is_owner: owner ? 1 : 0,
               scope,
               client_id: "streamist-cli",
             }),
@@ -93,6 +94,10 @@ describe("route scopes", () => {
       ["GET", "/api/playback", "playback"],
       ["POST", "/api/playback/control", "playback"],
       ["POST", "/api/playback/tickets", "playback"],
+      ["GET", "/api/manage/instance/members", "members:read"],
+      ["GET", "/api/manage/instance/invitations", "members:read"],
+      ["POST", "/api/manage/instance/invitations", "members:write"],
+      ["DELETE", "/api/manage/instance/invitations/i", "members:write"],
     ] as const) {
       const denied = request(read, method, path);
       const response = await denied.response;
@@ -100,6 +105,19 @@ describe("route scopes", () => {
       expect(response.headers.get("www-authenticate")).toContain(`scope="${scope}"`);
       expect(denied.library).not.toHaveBeenCalled();
     }
+
+    // Only the instance owner holds the members scopes, whatever another account's token says;
+    // asking again for them would not help, so the refusal names no scope.
+    const owner = request("members:read offline_access", "GET", "/api/manage/instance/members");
+    expect((await owner.response).status).not.toBe(403);
+    const member = await request(
+      "members:read offline_access",
+      "GET",
+      "/api/manage/instance/members",
+      false,
+    ).response;
+    expect(member.status).toBe(403);
+    expect(member.headers.get("www-authenticate")).toBeNull();
 
     // Any token reads who it signs in as.
     const session = request("library:read offline_access", "GET", "/api/session");

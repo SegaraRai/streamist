@@ -57,7 +57,11 @@
     librarySnapshot,
   }: {
     children: import("svelte").Snippet;
-    session: { user: NonNullable<typeof app.user>; revision: number } | null;
+    session: {
+      user: NonNullable<typeof app.user>;
+      revision: number;
+      instanceOwner?: boolean;
+    } | null;
     fixtureProfile: FixtureProfileId | null;
     librarySnapshot: Parameters<typeof app.initialise>[2];
   } = $props();
@@ -421,6 +425,16 @@
           <span {...style("icon-lucide--settings flex-none text-[19px]")}></span>
           <span>{$t`Settings`}</span>
         </a>
+        {#if app.instanceOwner}
+          <a
+            {...style("sidebar-nav-link")}
+            aria-current={currentRoute.startsWith("/instance") ? "page" : undefined}
+            href={client.href("/instance")}
+          >
+            <span {...style("icon-lucide--users flex-none text-[19px]")}></span>
+            <span>{$t`Instance`}</span>
+          </a>
+        {/if}
       </nav>
     {/if}
     {#if FixtureAccountMenu && (serverFixtureProfile || app.library.source === "fixture")}

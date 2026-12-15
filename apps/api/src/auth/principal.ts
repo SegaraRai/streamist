@@ -1,11 +1,11 @@
-import type { Scope } from "@streamist/core";
+import { isOwnerScope, type Scope } from "@streamist/core";
 import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
 import { limitDaily, limitPrincipal } from "../ops/rate-limit.ts";
 import { jsonError, sha256 } from "../utils.ts";
-import { ALL_SCOPES, grantedScopes } from "./scopes.ts";
+import { grantedScopes, sessionScopes } from "./scopes.ts";
 
 const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
@@ -32,10 +32,11 @@ interface UserRow {
   created_at: number;
   updated_at: number;
   durable_object_name: string;
+  is_owner: number;
 }
 
 const userColumns = `users.id, users.username, users.display_name, users.locale,
-  users.created_at, users.updated_at, users.durable_object_name`;
+  users.created_at, users.updated_at, users.durable_object_name, users.is_owner`;
 
 function userFromRow(row: UserRow): SessionUser {
   return {
@@ -46,6 +47,7 @@ function userFromRow(row: UserRow): SessionUser {
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     durableObjectName: row.durable_object_name,
+    owner: row.is_owner === 1,
   };
 }
 
@@ -110,9 +112,10 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
   if (!row) {
     return null;
   }
+  const user = userFromRow(row);
   return {
-    user: userFromRow(row),
-    scopes: grantedScopes(row.scope),
+    user,
+    scopes: grantedScopes(row.scope, user.owner),
     clientId: row.client_id,
     credential: `grant:${row.family_id}`,
   };
@@ -129,7 +132,7 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
   const user = await sessionUser(request, env);
   const session = user && (await currentSessionHash(request));
   return user && session
-    ? { user, scopes: ALL_SCOPES, clientId: null, credential: `session:${session}` }
+    ? { user, scopes: sessionScopes(user.owner), clientId: null, credential: `session:${session}` }
     : null;
 }
 
@@ -153,6 +156,10 @@ const scopeChecks = new WeakSet<object>();
 export function requireScope(scope: Scope) {
   const check = defineMiddleware<AppEnv>(async (context, next) => {
     if (!context.var.principal.scopes.has(scope)) {
+      // Another account cannot gain the owner's scopes by signing in again.
+      if (isOwnerScope(scope) && !context.var.principal.user.owner) {
+        return jsonError("Only the instance owner may do this", 403);
+      }
       const response = jsonError(`This route requires the ${scope} scope`, 403);
       response.headers.set(
         "www-authenticate",

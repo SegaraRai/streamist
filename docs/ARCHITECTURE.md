@@ -49,10 +49,12 @@ rotate on every use, and reuse revokes the grant. Refresh tokens never enter a W
 credential store owns them, and access tokens stay in native memory.
 
 Every authenticated route declares what it needs: a scope (`account:write`, `library:read`,
-`library:write`, `playback`, `signins:read`, `signins:write`, or `uploads`), any principal (who
-it signs in as), or a browser session (adding, renaming and removing passkeys). A browser session
-holds every scope; a token holds what its client may hold and the account holder granted. The
-apps hold every scope, and so may the CLI and agents. For the CLI and agents the consent page
+`library:write`, `members:read`, `members:write`, `playback`, `signins:read`, `signins:write`, or
+`uploads`), any principal (who it signs in as), or a browser session (adding, renaming and
+removing passkeys). A browser session holds every scope; a token holds what its client may hold
+and the account holder granted. The apps hold every scope, and so may the CLI and agents, except
+`members:write`. The `members` scopes reach the instance's members only for its owner, and the
+consent page offers them to no one else. For the CLI and agents the consent page
 lists each scope the client asked for, and the account holder picks which to grant; reads and
 playback start checked for agents, and library edits and uploads also for the CLI, while the
 profile and sign-ins start unchecked. A test fails when an authenticated route declares nothing.
@@ -79,8 +81,10 @@ JavaScript-visible URLs.
 
 Accounts are created only through single-use registration links (`/register#code=…`); there is
 no public sign-up. While the instance has no account, the deployment issues a setup link with
-the `BOOTSTRAP_TOKEN` secret, and the account it creates owns the instance. The owner issues
-invitation links for further accounts, optionally fixing their usernames. The code travels in
+the `BOOTSTRAP_TOKEN` secret, and the account it creates owns the instance. On the Instance page
+the owner sees the members and issues, lists and revokes invitation links for further accounts,
+optionally fixing their usernames; a new link for a username replaces the earlier one. The code
+travels in
 the URL fragment, so it never reaches server logs or a Referer header, and the bootstrap token
 itself never reaches a browser.
 

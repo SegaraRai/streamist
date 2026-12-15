@@ -21,6 +21,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 
 import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
+import { instance } from "../auth/members.ts";
 import { grantClient, revokeFamily } from "../auth/oauth.ts";
 import {
   authenticate,
@@ -35,6 +36,8 @@ import { failureResponse, resultResponse } from "../library/result.ts";
 export const management = new Hono<AppEnv>();
 
 management.use("*", authenticate);
+
+management.route("/instance", instance);
 
 management.get("/profiles", requireScope("library:read"), async (context) =>
   resultResponse(await callerLibrary(context).profiles(libraryCaller(context))),

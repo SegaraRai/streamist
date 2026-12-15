@@ -7,6 +7,7 @@ import {
   consentScope,
   oauth,
   requestedScope,
+  scopeForAccount,
   validRedirectUri,
   type NativeClient,
 } from "./oauth.ts";
@@ -110,7 +111,7 @@ describe("native OAuth client policy", () => {
 
   it("grants each client at most its own scopes", () => {
     expect(requestedScope(windows, undefined)).toBe(
-      "account:write library:read library:write playback signins:read signins:write uploads offline_access",
+      "account:write library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(client("streamist-cli"), undefined)).toBe(
       "library:read library:write playback uploads offline_access",
@@ -119,7 +120,7 @@ describe("native OAuth client policy", () => {
     expect(requestedScope(client("streamist-cli"), "library:read account:read")).toBeNull();
     // The apps require every scope, whatever a request names.
     expect(requestedScope(windows, "offline_access library:read")).toBe(
-      "account:write library:read library:write playback signins:read signins:write uploads offline_access",
+      "account:write library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(windows, "library offline_access")).toBeNull();
     expect(requestedScope(client("streamist-mcp-http"), "offline_access")).toBe(
@@ -208,7 +209,7 @@ describe("MCP permissions", () => {
 
   it("shows required scopes first and starts the rest from the default scopes", () => {
     const full =
-      "account:write library:read library:write playback signins:read signins:write uploads offline_access";
+      "account:write library:read library:write members:read playback signins:read signins:write uploads offline_access";
     expect(consentChoices(mcp, full)).toEqual({
       required: ["library:read"],
       optional: [
@@ -218,6 +219,7 @@ describe("MCP permissions", () => {
         "account:write",
         "signins:read",
         "signins:write",
+        "members:read",
       ],
       suggested: ["playback"],
     });
@@ -232,5 +234,26 @@ describe("MCP permissions", () => {
     const full = requestedScope(windows, undefined)!;
     expect(consentChoices(windows, full)).toMatchObject({ optional: [], suggested: [] });
     expect(consentScope(windows, full, [])).toBe(full);
+  });
+});
+
+describe("member scopes", () => {
+  const mcp = client("streamist-mcp-http");
+
+  it("never lets agents or the CLI make invitation links, and drops what they may not hold", () => {
+    expect(mcp.scopes).toContain("members:read");
+    expect(mcp.scopes).not.toContain("members:write");
+    expect(client("streamist-cli").scopes).not.toContain("members:write");
+    expect(client("streamist-windows").scopes).toContain("members:write");
+    expect(requestedScope(mcp, "members:read members:write")).toBe(
+      "library:read members:read offline_access",
+    );
+    expect(requestedScope(mcp, "members:admin")).toBeNull();
+  });
+
+  it("shows the members scopes to the instance owner only", () => {
+    const scope = "library:read members:read members:write offline_access";
+    expect(scopeForAccount(scope, true)).toBe(scope);
+    expect(scopeForAccount(scope, false)).toBe("library:read offline_access");
   });
 });

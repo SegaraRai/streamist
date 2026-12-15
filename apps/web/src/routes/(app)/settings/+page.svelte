@@ -5,7 +5,7 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
-  import { logout, requestJson } from "#lib/api.ts";
+  import { logout } from "#lib/api.ts";
   import { addPasskey } from "#lib/auth.ts";
   import { applyLocale, storedLocale } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
@@ -70,33 +70,6 @@
   let grants = $state<AccountGrant[] | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
   let selectedGrant = $state<AccountGrant>();
-  let inviteOwner = $state("");
-  let inviteName = $state("");
-  let inviteLink = $state("");
-  let inviting = $state(false);
-
-  async function invite() {
-    if (inviting) {
-      return;
-    }
-    inviting = true;
-    inviteLink = "";
-    const name = inviteName.trim();
-    try {
-      const result = (await requestJson(client, "/auth/invitations", {
-        method: "POST",
-        body: JSON.stringify({ username: name || null }),
-      })) as { token: string };
-      if (inviteName.trim() === name) {
-        inviteLink = `${location.origin}/register#code=${encodeURIComponent(result.token)}`;
-      }
-    } catch {
-      message = msg`The operation failed`;
-    } finally {
-      inviting = false;
-    }
-  }
-
   let offlineBytes = $state(0);
   // The name arrives once the page connects; an edit replaces it until it is saved.
   let editedDeviceName = $state<string | null>(null);
@@ -163,19 +136,6 @@
     }
     if (app.user && loadedAccountUserId !== app.user.id) {
       loadedAccountUserId = app.user.id;
-      const account = app.user.id;
-      inviteName = "";
-      inviteLink = "";
-      inviteOwner = "";
-      if (app.library.source !== "fixture") {
-        void requestJson(client, "/auth/invitations")
-          .then((capability) => {
-            if ((capability as { allowed: boolean }).allowed && app.user?.id === account) {
-              inviteOwner = account;
-            }
-          })
-          .catch(() => {});
-      }
       displayName = app.user.displayName;
       locale = app.user.locale;
       void loadAccountData(false);
@@ -298,40 +258,23 @@
       </label>
       <button {...style("button-secondary")} type="submit">{$t`Save account information`}</button>
     </form>
-    {#if inviteOwner && inviteOwner === app.user?.id}
-      <form
-        {...style("grid p-5 gap-3 border-line border-t")}
-        onsubmit={(event) => {
-          event.preventDefault();
-          void invite();
-        }}
+
+    {#if app.instanceOwner}
+      <a
+        {...style("flex p-5 items-center gap-3 border-line border-t hover:bg-current/5")}
+        href={client.href("/instance")}
       >
-        <label {...style("form-field")}>
-          {$t`Invite a user`}
-          <input
-            {...style("form-control")}
-            autocomplete="off"
-            maxlength="64"
-            placeholder={$t`Username (optional)`}
-            bind:value={inviteName}
-            oninput={() => {
-              inviteLink = "";
-            }}
-          />
-        </label>
-        {#if inviteLink}
-          <output {...style("font-mono break-all select-all")}>{inviteLink}</output>
-          <p {...style("settings-row-description")}>
-            {inviteName.trim()
-              ? $t`Send this link to the person you invite. It registers the username above, works once, and expires in 7 days.`
-              : $t`Send this link to the person you invite. They choose a username. It works once and expires in 7 days.`}
-          </p>
-        {:else}
-          <button {...style("button-secondary")} type="submit" disabled={inviting}>
-            {$t`Create invitation link`}
-          </button>
-        {/if}
-      </form>
+        <span {...style("icon-lucide--users flex-none text-lg text-muted")}></span>
+        <span {...style("flex-1")}>
+          <strong>
+            {$t`Members and invitations`}
+          </strong>
+          <span {...style("block settings-row-description")}>
+            {$t`See who uses this Streamist and invite someone new.`}
+          </span>
+        </span>
+        <span {...style("icon-lucide--chevron-right flex-none text-muted")}></span>
+      </a>
     {/if}
   </section>
 

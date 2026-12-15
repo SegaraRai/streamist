@@ -109,6 +109,10 @@ changes, not because an alternative became popular.
   CLI or agent token that could add one would keep the account after it is revoked. Sessions and
   connected apps are scopes (`signins:write`), even for agents: ending one never grants access,
   and an account holder with several agents wants them to tidy up after themselves.
+- **No token from the CLI or an agent makes invitation links** (`members:write`). A link adds an
+  account that keeps its access after the token is revoked, the same reason passkeys are no
+  scope. Agents may read the members and open links (`members:read`). Removing a member is left
+  for account deletion, which must also remove its library.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A
