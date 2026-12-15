@@ -99,10 +99,7 @@
   async function saveFiles(quality: "original" | "encoded") {
     artworkStatus = null;
     try {
-      const { saved } = await app.library.saveMedia([collection.id], quality, {
-        includeArtwork: collection.kind !== "artist",
-      });
-      artworkStatus = saved === 0 ? msg`No files are available to export` : null;
+      await app.library.exportArchive([collection.id], quality);
     } catch (cause) {
       artworkStatus = errorMessage(cause, msg`Could not export the files`);
     }

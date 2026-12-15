@@ -79,6 +79,15 @@ Media URLs are canonical on every platform. Browsers authorize them with the ses
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.
 
+Exported files leave through links that carry their own authorization, so a download manager
+can open them: single files as signed R2 URLs, and collections as `/api/media/archives/{token}`.
+That link lasts 15 minutes and only a hash of its token is stored. Opening it reads the library
+again for the profile that made it, and the API Worker streams an uncompressed ZIP straight from
+R2. Every stored file's size and CRC-32 are recorded, so each header precedes its data and the
+archive's length is known before the first byte; Zip64 records appear only where a classic
+field overflows. The library Durable Object only lays out the archive, so a long download never
+holds it.
+
 Accounts are created only through single-use registration links (`/register#code=…`); there is
 no public sign-up. While the instance has no account, the deployment issues a setup link with
 the `BOOTSTRAP_TOKEN` secret, and the account it creates owns the instance. On the Instance page

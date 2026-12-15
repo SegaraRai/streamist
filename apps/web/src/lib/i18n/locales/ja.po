@@ -191,17 +191,17 @@ msgstr "{0}枚の画像を追加しました"
 msgid "Added {0} images; the rest would go past the limit."
 msgstr "{0}枚の画像を追加しました。残りは上限を超えるため追加していません。"
 
-#: src/lib/library/CollectionActions.svelte:543
+#: src/lib/library/CollectionActions.svelte:540
 msgid "Affected albums"
 msgstr "影響を受けるアルバム"
 
 #. placeholder {0}: app.formatCount(mergeTracks.length)
-#: src/lib/library/CollectionActions.svelte:563
+#: src/lib/library/CollectionActions.svelte:560
 msgid "Affected tracks ({0})"
 msgstr "影響を受けるトラック（{0}）"
 
-#: src/lib/library/CollectionActions.svelte:432
-#: src/lib/library/CollectionActions.svelte:617
+#: src/lib/library/CollectionActions.svelte:429
+#: src/lib/library/CollectionActions.svelte:614
 #: src/lib/library/TrackActions.svelte:429
 #: src/lib/library/TrackActions.svelte:510
 #: src/lib/library/TrackActions.svelte:658
@@ -266,8 +266,8 @@ msgstr "あなたのアカウントを使えるアプリやエージェントで
 msgid "Arranger"
 msgstr "編曲"
 
-#: src/lib/library/CollectionActions.svelte:432
-#: src/lib/library/CollectionActions.svelte:617
+#: src/lib/library/CollectionActions.svelte:429
+#: src/lib/library/CollectionActions.svelte:614
 #: src/lib/library/CreditEditor.svelte:71
 #: src/lib/library/TrackActions.svelte:502
 #: src/lib/upload/CueEncodingDialog.svelte:109
@@ -296,11 +296,11 @@ msgstr "アーティスト、アルバム、トラック、プレイリスト"
 msgid "Artwork"
 msgstr "アートワーク"
 
-#: src/lib/library/CollectionActions.svelte:231
+#: src/lib/library/CollectionActions.svelte:228
 msgid "Artwork attached"
 msgstr "アートワークを設定しました"
 
-#: src/lib/library/CollectionActions.svelte:233
+#: src/lib/library/CollectionActions.svelte:230
 msgid "Artwork upload failed"
 msgstr "アートワークのアップロードに失敗しました"
 
@@ -350,9 +350,9 @@ msgstr "あなたのアカウントでサインインしているブラウザで
 msgid "Cached on device"
 msgstr "端末内キャッシュ"
 
-#: src/lib/library/CollectionActions.svelte:410
-#: src/lib/library/CollectionActions.svelte:590
-#: src/lib/library/PlaylistActions.svelte:133
+#: src/lib/library/CollectionActions.svelte:407
+#: src/lib/library/CollectionActions.svelte:587
+#: src/lib/library/PlaylistActions.svelte:171
 #: src/lib/library/TrackActions.svelte:640
 #: src/lib/settings/RenameForm.svelte:69
 #: src/lib/ui/ConfirmDialog.svelte:64
@@ -400,12 +400,12 @@ msgstr "ユーザー名を決めて、パスキーを登録してください。
 msgid "Choose an artist"
 msgstr "アーティストを選択"
 
-#: src/lib/library/CollectionActions.svelte:397
+#: src/lib/library/CollectionActions.svelte:394
 #: src/lib/library/TrackActions.svelte:137
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
-#: src/lib/library/library-state.svelte.ts:543
+#: src/lib/library/library-state.svelte.ts:548
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
@@ -437,7 +437,7 @@ msgstr "このアプリに許可する操作を選んでください。連携は
 msgid "Choose which albums, playlists, and tracks each profile can see."
 msgstr "各プロファイルに表示するアルバム、プレイリスト、トラックを選択します。"
 
-#: src/lib/library/CollectionActions.svelte:441
+#: src/lib/library/CollectionActions.svelte:438
 msgid "Choose…"
 msgstr "選択…"
 
@@ -476,7 +476,7 @@ msgstr "再生中画面を閉じる"
 msgid "Code"
 msgstr "コード"
 
-#: src/lib/library/CollectionActions.svelte:244
+#: src/lib/library/CollectionActions.svelte:241
 msgid "Collection actions"
 msgstr "コレクション操作"
 
@@ -607,7 +607,8 @@ msgstr "失敗したファイルを破棄できませんでした"
 msgid "Could not export the file"
 msgstr "ファイルを書き出せませんでした"
 
-#: src/lib/library/CollectionActions.svelte:107
+#: src/lib/library/CollectionActions.svelte:104
+#: src/lib/library/PlaylistActions.svelte:54
 msgid "Could not export the files"
 msgstr "ファイルを書き出せませんでした"
 
@@ -615,7 +616,7 @@ msgstr "ファイルを書き出せませんでした"
 msgid "Could not load the comment and lyrics"
 msgstr "コメントと歌詞を読み込めませんでした"
 
-#: src/lib/library/CollectionActions.svelte:161
+#: src/lib/library/CollectionActions.svelte:158
 msgid "Could not load the merge preview. Check your connection and try again."
 msgstr "統合内容を取得できませんでした。接続を確認して再試行してください。"
 
@@ -623,11 +624,11 @@ msgstr "統合内容を取得できませんでした。接続を確認して再
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
-#: src/lib/library/CollectionActions.svelte:201
+#: src/lib/library/CollectionActions.svelte:198
 msgid "Could not merge."
 msgstr "統合できませんでした。"
 
-#: src/lib/library/CollectionActions.svelte:194
+#: src/lib/library/CollectionActions.svelte:191
 msgid "Could not refresh the library."
 msgstr "ライブラリを更新できませんでした。"
 
@@ -708,11 +709,11 @@ msgid "Default visibility"
 msgstr "既定の表示設定"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:118
-#: src/lib/library/CollectionActions.svelte:357
+#: src/lib/library/CollectionActions.svelte:354
 #: src/lib/library/ImageManager.svelte:268
 #: src/lib/library/ImageManager.svelte:438
-#: src/lib/library/PlaylistActions.svelte:105
-#: src/lib/library/PlaylistActions.svelte:146
+#: src/lib/library/PlaylistActions.svelte:143
+#: src/lib/library/PlaylistActions.svelte:184
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
 #: src/routes/(app)/settings/+page.svelte:640
 #: src/routes/(app)/settings/+page.svelte:927
@@ -721,7 +722,7 @@ msgstr "削除"
 
 #. placeholder {0}: collection.title
 #. placeholder {0}: selectedPasskey.name
-#: src/lib/library/PlaylistActions.svelte:151
+#: src/lib/library/PlaylistActions.svelte:189
 #: src/routes/(app)/settings/+page.svelte:945
 msgid "Delete “<0>{0}</0>”?"
 msgstr "「<0>{0}</0>」を削除しますか？"
@@ -731,11 +732,11 @@ msgstr "「<0>{0}</0>」を削除しますか？"
 msgid "Delete {0}"
 msgstr "{0} を削除"
 
-#: src/lib/library/CollectionActions.svelte:602
+#: src/lib/library/CollectionActions.svelte:599
 msgid "Delete album?"
 msgstr "アルバムを削除しますか？"
 
-#: src/lib/library/CollectionActions.svelte:602
+#: src/lib/library/CollectionActions.svelte:599
 msgid "Delete artist?"
 msgstr "アーティストを削除しますか？"
 
@@ -751,7 +752,7 @@ msgstr "画像を削除しますか？"
 msgid "Delete passkey?"
 msgstr "パスキーを削除しますか？"
 
-#: src/lib/library/PlaylistActions.svelte:145
+#: src/lib/library/PlaylistActions.svelte:183
 msgid "Delete playlist?"
 msgstr "プレイリストを削除しますか？"
 
@@ -771,7 +772,7 @@ msgstr "トラックを削除しますか？"
 msgid "Deleted artist"
 msgstr "削除されるアーティスト"
 
-#: src/lib/library/CollectionActions.svelte:386
+#: src/lib/library/CollectionActions.svelte:383
 msgid "Description"
 msgstr "説明"
 
@@ -859,23 +860,23 @@ msgstr "再生時間"
 msgid "Each link lets one person join within 7 days."
 msgstr "1つのリンクで1人が参加できます。期限は7日間です。"
 
-#: src/lib/library/PlaylistActions.svelte:74
+#: src/lib/library/PlaylistActions.svelte:112
 msgid "Edit"
 msgstr "編集"
 
-#: src/lib/library/CollectionActions.svelte:375
+#: src/lib/library/CollectionActions.svelte:372
 msgid "Edit album"
 msgstr "アルバムを編集"
 
-#: src/lib/library/CollectionActions.svelte:375
+#: src/lib/library/CollectionActions.svelte:372
 msgid "Edit artist"
 msgstr "アーティストを編集"
 
-#: src/lib/library/CollectionActions.svelte:253
+#: src/lib/library/CollectionActions.svelte:250
 msgid "Edit metadata"
 msgstr "メタデータを編集"
 
-#: src/lib/library/PlaylistActions.svelte:119
+#: src/lib/library/PlaylistActions.svelte:157
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
 
@@ -896,7 +897,8 @@ msgstr "空のライブラリ"
 msgid "Enable shuffle"
 msgstr "シャッフルを有効化"
 
-#: src/lib/library/CollectionActions.svelte:326
+#: src/lib/library/CollectionActions.svelte:323
+#: src/lib/library/PlaylistActions.svelte:105
 #: src/lib/library/TrackActions.svelte:331
 msgid "Encoded"
 msgstr "変換済み"
@@ -927,7 +929,8 @@ msgstr "変換後のファイルを書き出す"
 msgid "Export file"
 msgstr "ファイルを書き出す"
 
-#: src/lib/library/CollectionActions.svelte:304
+#: src/lib/library/CollectionActions.svelte:301
+#: src/lib/library/PlaylistActions.svelte:83
 msgid "Export files"
 msgstr "ファイルを書き出す"
 
@@ -1033,7 +1036,7 @@ msgstr "画像の操作"
 msgid "Image added"
 msgstr "画像を追加しました"
 
-#: src/lib/library/library-state.svelte.ts:560
+#: src/lib/library/library-state.svelte.ts:565
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -1047,7 +1050,7 @@ msgid "Images"
 msgstr "画像"
 
 #. placeholder {0}: app.formatCount(preview.images.length)
-#: src/lib/library/CollectionActions.svelte:522
+#: src/lib/library/CollectionActions.svelte:519
 msgid "Images ({0})"
 msgstr "画像（{0}）"
 
@@ -1214,7 +1217,7 @@ msgstr "過去のジョブを読み込む"
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
-#: src/lib/library/CollectionActions.svelte:484
+#: src/lib/library/CollectionActions.svelte:481
 #: src/routes/(app)/instance/+page.svelte:108
 #: src/routes/(app)/settings/+page.svelte:239
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:330
@@ -1254,8 +1257,8 @@ msgstr "メインナビゲーション"
 msgid "Make sure this is the app you want to connect."
 msgstr "連携したいアプリか確認してください。"
 
-#: src/lib/library/CollectionActions.svelte:263
-#: src/lib/library/PlaylistActions.svelte:84
+#: src/lib/library/CollectionActions.svelte:260
+#: src/lib/library/PlaylistActions.svelte:122
 msgid "Manage images"
 msgstr "画像を管理"
 
@@ -1281,7 +1284,7 @@ msgstr "メディア処理は一時的に利用できません"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
-#: src/lib/library/library-state.svelte.ts:540
+#: src/lib/library/library-state.svelte.ts:545
 #: src/routes/(app)/upload/+page.svelte:479
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
@@ -1299,12 +1302,12 @@ msgid "Members and invitations"
 msgstr "メンバーと招待"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:117
-#: src/lib/library/CollectionActions.svelte:331
-#: src/lib/library/CollectionActions.svelte:593
+#: src/lib/library/CollectionActions.svelte:328
+#: src/lib/library/CollectionActions.svelte:590
 msgid "Merge"
 msgstr "統合"
 
-#: src/lib/library/CollectionActions.svelte:428
+#: src/lib/library/CollectionActions.svelte:425
 msgid "Merge into"
 msgstr "統合先"
 
@@ -1356,7 +1359,7 @@ msgstr "ミュート"
 msgid "Name"
 msgstr "名前"
 
-#: src/lib/library/CollectionActions.svelte:491
+#: src/lib/library/CollectionActions.svelte:488
 msgid "New aliases"
 msgstr "新しい別名"
 
@@ -1375,7 +1378,7 @@ msgstr "新しいプロファイル"
 msgid "Next"
 msgstr "次へ"
 
-#: src/lib/library/CollectionActions.svelte:557
+#: src/lib/library/CollectionActions.svelte:554
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
 
@@ -1390,10 +1393,6 @@ msgstr "連携中のアプリはありません。"
 #: src/lib/playback/player-state.svelte.ts:854
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
-
-#: src/lib/library/CollectionActions.svelte:105
-msgid "No files are available to export"
-msgstr "書き出せるファイルがありません"
 
 #: src/lib/library/ImageManager.svelte:427
 msgid "No images yet"
@@ -1423,12 +1422,12 @@ msgstr "役割なし"
 msgid "No tags yet. Add them from the edit dialog of an album or track."
 msgstr "タグはまだありません。アルバムやトラックの編集画面から追加できます。"
 
-#: src/lib/library/CollectionActions.svelte:575
-#: src/lib/library/CollectionActions.svelte:639
+#: src/lib/library/CollectionActions.svelte:572
+#: src/lib/library/CollectionActions.svelte:636
 msgid "No tracks are affected."
 msgstr "影響を受けるトラックはありません。"
 
-#: src/lib/library/CollectionActions.svelte:503
+#: src/lib/library/CollectionActions.svelte:500
 msgid "Not carried over"
 msgstr "引き継がれない情報"
 
@@ -1524,7 +1523,8 @@ msgstr "ほかの端末でStreamistを開くと、そちらで再生したり、
 msgid "Open this page from the app you want to connect."
 msgstr "この画面は、連携したいアプリから開いてください。"
 
-#: src/lib/library/CollectionActions.svelte:316
+#: src/lib/library/CollectionActions.svelte:313
+#: src/lib/library/PlaylistActions.svelte:95
 #: src/lib/library/TrackActions.svelte:320
 msgid "Original"
 msgstr "オリジナル"
@@ -1545,11 +1545,11 @@ msgstr "オリジナルメディア"
 msgid "Other"
 msgstr "その他"
 
-#: src/lib/library/CollectionActions.svelte:351
+#: src/lib/library/CollectionActions.svelte:348
 msgid "Other albums"
 msgstr "その他のアルバム"
 
-#: src/lib/library/CollectionActions.svelte:351
+#: src/lib/library/CollectionActions.svelte:348
 msgid "Other artists"
 msgstr "その他のアーティスト"
 
@@ -1709,7 +1709,7 @@ msgstr "<0>{0}</0> で再生中"
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/lib/library/PlaylistActions.svelte:65
+#: src/lib/library/PlaylistActions.svelte:75
 msgid "Playlist actions"
 msgstr "プレイリスト操作"
 
@@ -1737,7 +1737,7 @@ msgstr "ライブラリ内の人気曲"
 msgid "Preferences stored only in this browser on this device."
 msgstr "このブラウザ、この端末だけに保存される設定です。"
 
-#: src/lib/library/CollectionActions.svelte:221
+#: src/lib/library/CollectionActions.svelte:218
 msgid "Preparing artwork…"
 msgstr "アートワークを準備中…"
 
@@ -1804,8 +1804,8 @@ msgstr "プロファイルを削除しました"
 msgid "Profile name"
 msgstr "プロファイル名"
 
-#: src/lib/library/CollectionActions.svelte:274
-#: src/lib/library/PlaylistActions.svelte:94
+#: src/lib/library/CollectionActions.svelte:271
+#: src/lib/library/PlaylistActions.svelte:132
 #: src/lib/library/TrackActions.svelte:342
 msgid "Profile visibility"
 msgstr "プロファイルの表示設定"
@@ -1861,7 +1861,7 @@ msgid "Recently added"
 msgstr "最近追加"
 
 #. placeholder {0}: app.formatCount(affectedTracks.length)
-#: src/lib/library/CollectionActions.svelte:627
+#: src/lib/library/CollectionActions.svelte:624
 msgid "Referenced tracks ({0})"
 msgstr "参照されているトラック（{0}）"
 
@@ -1881,7 +1881,7 @@ msgstr "パスキーを登録"
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
-#: src/lib/library/CollectionActions.svelte:391
+#: src/lib/library/CollectionActions.svelte:388
 msgid "Release date"
 msgstr "リリース日"
 
@@ -2047,8 +2047,8 @@ msgstr "役割"
 msgid "Role label"
 msgstr "役割の表記"
 
-#: src/lib/library/CollectionActions.svelte:413
-#: src/lib/library/PlaylistActions.svelte:136
+#: src/lib/library/CollectionActions.svelte:410
+#: src/lib/library/PlaylistActions.svelte:174
 #: src/lib/library/TrackActions.svelte:600
 #: src/lib/settings/RenameForm.svelte:66
 msgid "Save"
@@ -2220,21 +2220,21 @@ msgstr "入力内容に誤りがあります。"
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
-#: src/lib/library/CollectionActions.svelte:382
+#: src/lib/library/CollectionActions.svelte:379
 msgid "Sort name"
 msgstr "並べ替え用名前"
 
 #. placeholder {0}: preview.removedArtist.sortName
-#: src/lib/library/CollectionActions.svelte:507
+#: src/lib/library/CollectionActions.svelte:504
 msgid "Sort name: <0>{0}</0>"
 msgstr "並べ替え用の名前：<0>{0}</0>"
 
-#: src/lib/library/CollectionActions.svelte:382
+#: src/lib/library/CollectionActions.svelte:379
 #: src/lib/library/TrackActions.svelte:422
 msgid "Sort title"
 msgstr "並べ替え用タイトル"
 
-#: src/lib/library/CollectionActions.svelte:454
+#: src/lib/library/CollectionActions.svelte:451
 #: src/lib/library/TrackActions.svelte:526
 #: src/lib/playback/PlaybackContextSections.svelte:47
 msgid "Source"
@@ -2312,15 +2312,15 @@ msgstr "タグのルールは、トラック自身のタグとアルバムのタ
 msgid "Tags"
 msgstr "タグ"
 
-#: src/lib/library/CollectionActions.svelte:462
+#: src/lib/library/CollectionActions.svelte:459
 msgid "Target"
 msgstr "統合先"
 
-#: src/lib/library/CollectionActions.svelte:531
+#: src/lib/library/CollectionActions.svelte:528
 msgid "Target artwork takes precedence"
 msgstr "統合先のアートワークを優先"
 
-#: src/lib/library/CollectionActions.svelte:532
+#: src/lib/library/CollectionActions.svelte:529
 msgid "Target background takes precedence"
 msgstr "統合先の背景を優先"
 
@@ -2332,7 +2332,7 @@ msgstr "文字コード"
 msgid "That username is already taken."
 msgstr "このユーザー名はすでに使われています。"
 
-#: src/lib/library/CollectionActions.svelte:608
+#: src/lib/library/CollectionActions.svelte:605
 msgid "The album and the following tracks will be removed from your library."
 msgstr "このアルバムと、次のトラックがライブラリから削除されます。"
 
@@ -2340,7 +2340,7 @@ msgstr "このアルバムと、次のトラックがライブラリから削除
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "このアプリからアカウントを使えなくなります。あとでもう一度連携できます。"
 
-#: src/lib/library/CollectionActions.svelte:612
+#: src/lib/library/CollectionActions.svelte:609
 msgid "The artist will be removed only when no albums or tracks reference it."
 msgstr "アルバムやトラックから参照されていない場合のみ、アーティストを削除できます。"
 
@@ -2360,7 +2360,7 @@ msgstr "このユーザー名で前に作ったリンクは使えなくなりま
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/lib/library/library-state.svelte.ts:572
+#: src/lib/library/library-state.svelte.ts:577
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
@@ -2389,11 +2389,11 @@ msgstr "操作に失敗しました"
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
-#: src/lib/library/library-state.svelte.ts:567
+#: src/lib/library/library-state.svelte.ts:572
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 
-#: src/lib/api.ts:346
+#: src/lib/api.ts:349
 #: src/lib/i18n.ts:86
 #: src/lib/i18n.ts:118
 msgid "The requested item was not found."
@@ -2412,8 +2412,8 @@ msgstr "サーバーがリクエストを完了できませんでした。"
 msgid "The server no longer has this pending upload. Restart it."
 msgstr "この保留中アップロードはサーバーにありません。最初から実行してください。"
 
-#: src/lib/api.ts:64
-#: src/lib/api.ts:367
+#: src/lib/api.ts:67
+#: src/lib/api.ts:370
 #: src/lib/upload/upload.ts:373
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
@@ -2500,7 +2500,7 @@ msgstr "この項目に追加できる画像の上限（{0}枚）に達してい
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "このリンクは使えないか、期限が切れています。新しいリンクをもらってください。"
 
-#: src/lib/library/CollectionActions.svelte:449
+#: src/lib/library/CollectionActions.svelte:446
 msgid "This operation moves the source collection's content into the target and removes the source."
 msgstr "元のコレクションの内容を統合先へ移し、元のコレクションを削除します。"
 
@@ -2532,8 +2532,8 @@ msgstr "表示に設定されたタグが付いているため、このトラッ
 msgid "This track will be removed from your library and from every playlist."
 msgstr "このトラックはライブラリとすべてのプレイリストから削除されます。"
 
-#: src/lib/library/CollectionActions.svelte:378
-#: src/lib/library/PlaylistActions.svelte:122
+#: src/lib/library/CollectionActions.svelte:375
+#: src/lib/library/PlaylistActions.svelte:160
 #: src/lib/library/TrackActions.svelte:418
 #: src/lib/upload/CueEncodingDialog.svelte:101
 #: src/routes/(app)/playlists/+page.svelte:58
@@ -2578,7 +2578,7 @@ msgid "Tracks"
 msgstr "トラック"
 
 #. placeholder {0}: app.formatCount(affectedTracks.length)
-#: src/lib/library/CollectionActions.svelte:626
+#: src/lib/library/CollectionActions.svelte:623
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
 
@@ -2590,7 +2590,7 @@ msgstr "この端末にオフライン保存した曲を削除します。ライ
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、または tag:BGM のようなタグをお試しください。"
 
-#: src/lib/library/CollectionActions.svelte:480
+#: src/lib/library/CollectionActions.svelte:477
 #: src/routes/+error.svelte:28
 msgid "Try again"
 msgstr "再試行"
@@ -2623,7 +2623,7 @@ msgstr "次に再生"
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 
-#: src/lib/library/CollectionActions.svelte:287
+#: src/lib/library/CollectionActions.svelte:284
 msgid "Upload artwork"
 msgstr "アートワークをアップロード"
 
@@ -2776,7 +2776,7 @@ msgstr "アカウント、この端末、オフライン保存の設定です。
 msgid "Your library"
 msgstr "あなたのライブラリ"
 
-#: src/lib/library/CollectionActions.svelte:188
+#: src/lib/library/CollectionActions.svelte:185
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 

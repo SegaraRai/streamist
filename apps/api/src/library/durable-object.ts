@@ -30,7 +30,7 @@ import {
   type JobItemFailure,
 } from "./jobs.ts";
 import { backup, repair, usage } from "./maintenance.ts";
-import { resolveMediaLinks } from "./media.ts";
+import { resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import {
   changeProfile,
   createProfile,
@@ -116,6 +116,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   mediaLinks(caller: LibraryCaller, request: unknown) {
     return resolveMediaLinks(this, caller, request);
+  }
+
+  mediaArchive(caller: LibraryCaller, request: unknown) {
+    return resolveMediaArchive(this, caller, request);
   }
 
   jobs(page: { limit?: string | undefined; cursor?: string | undefined }) {

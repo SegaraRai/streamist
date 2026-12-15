@@ -1,27 +1,24 @@
 import { planMediaDownloads, type MediaQuality, type PublicLibraryEntity } from "@streamist/core";
 
-import { createMediaLinks } from "#lib/api.ts";
+import { createMediaArchive, createMediaLinks } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 
-/**
- * Saves the original or encoded files of tracks, images or whole collections through
- * temporary signed URLs. Several files download one after another; browsers may ask once to
- * allow multiple downloads.
- */
+/** Saves the original or encoded file of a track or an image through a temporary signed URL. */
 export async function saveMedia(
   client: ClientContext,
   entities: readonly PublicLibraryEntity[],
   ids: readonly string[],
   quality: MediaQuality,
-  options: { includeArtwork?: boolean } = {},
 ): Promise<{ saved: number; missing: string[] }> {
   const plan = planMediaDownloads(entities, {
     ids,
     quality,
-    includeArtwork: options.includeArtwork ?? false,
   });
   if (plan.items.length === 0) {
-    return { saved: 0, missing: plan.missing };
+    return {
+      saved: 0,
+      missing: plan.missing,
+    };
   }
   const links = await createMediaLinks(
     client,
@@ -31,14 +28,42 @@ export async function saveMedia(
     if (index > 0) {
       await new Promise((resolve) => setTimeout(resolve, 600));
     }
-    const anchor = document.createElement("a");
-    anchor.href = link.url;
-    anchor.download = link.filename;
-    anchor.rel = "noopener";
-    anchor.style.display = "none";
-    document.body.append(anchor);
-    anchor.click();
-    anchor.remove();
+    startDownload(link.url, link.filename);
   }
-  return { saved: links.length, missing: plan.missing };
+  return {
+    saved: links.length,
+    missing: plan.missing,
+  };
+}
+
+/**
+ * Saves tracks and collections as one ZIP archive, which the server streams straight to the
+ * browser's download manager: albums and playlists in folders with their artwork, artists by
+ * album.
+ */
+export async function exportArchive(
+  client: ClientContext,
+  ids: readonly string[],
+  quality: MediaQuality,
+): Promise<{ files: number; missing: string[] }> {
+  const archive = await createMediaArchive(client, {
+    ids: [...ids],
+    quality,
+  });
+  startDownload(archive.url, archive.filename);
+  return {
+    files: archive.fileCount,
+    missing: archive.missing,
+  };
+}
+
+function startDownload(url: string, filename: string) {
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = "noopener";
+  anchor.style.display = "none";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
 }

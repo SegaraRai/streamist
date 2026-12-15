@@ -1,13 +1,15 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { t, Trans } from "lingui-for-svelte/macro";
+  import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { errorMessage } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
+  import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
 
@@ -45,6 +47,14 @@
     editDialog?.close();
   }
 
+  async function exportFiles(quality: "original" | "encoded") {
+    try {
+      await app.library.exportArchive([collection.id], quality);
+    } catch (cause) {
+      app.error = errorMessage(cause, msg`Could not export the files`);
+    }
+  }
+
   async function remove() {
     await app.library.deletePlaylist(collection.id);
     // Only its own page goes away with it; a list it was deleted from stays.
@@ -67,6 +77,34 @@
   trigger={contextMenu ? undefined : ellipsis}
 >
   <CollectionPlaybackItems {collection} menuId={`playlist-actions-${instanceId}`} />
+  <div {...style("action-menu-divider")} role="separator"></div>
+  <ActionSubmenu
+    id={`playlist-export-${instanceId}`}
+    label={$t`Export files`}
+    icon={style("icon-lucide--hard-drive-download")}
+    disabled={!collection.trackIds.length}
+  >
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void exportFiles("original");
+      }}
+    >
+      <span {...style("icon-lucide--file")}></span>
+      {$t`Original`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void exportFiles("encoded");
+      }}
+    >
+      <span {...style("icon-lucide--file-down")}></span>
+      {$t`Encoded`}
+    </button>
+  </ActionSubmenu>
   {#if app.canManageLibrary}
     <div {...style("action-menu-divider")} role="separator"></div>
     <button {...style("action-menu-item")} type="button" onclick={openEdit}>

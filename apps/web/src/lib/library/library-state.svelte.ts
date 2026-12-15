@@ -7,7 +7,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
 import { databaseFor } from "#lib/offline/db.ts";
-import { saveMedia } from "#lib/offline/media-download.ts";
+import { exportArchive, saveMedia } from "#lib/offline/media-download.ts";
 import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
 import { commitUploadSource, uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
 
@@ -273,8 +273,13 @@ export class LibraryState {
   }
 
   /** Downloads original or encoded files of tracks, images or collections to this device. */
-  saveMedia(ids: readonly string[], quality: MediaQuality, options?: { includeArtwork?: boolean }) {
-    return saveMedia(this.#host.client, this.#entities, ids, quality, options);
+  saveMedia(ids: readonly string[], quality: MediaQuality) {
+    return saveMedia(this.#host.client, this.#entities, ids, quality);
+  }
+
+  /** Exports tracks or collections as one ZIP archive the server streams. */
+  exportArchive(ids: readonly string[], quality: MediaQuality) {
+    return exportArchive(this.#host.client, ids, quality);
   }
 
   // Playlists.

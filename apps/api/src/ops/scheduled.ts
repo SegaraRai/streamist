@@ -4,7 +4,7 @@ import type { Env } from "../env.ts";
 import { cleanupStaleUploads } from "../uploads/uploads.ts";
 import { runScheduledBackups } from "./backups.ts";
 
-/** Expires credentials and stale uploads, and runs the nightly backup. */
+/** Expires credentials, export links and stale uploads, and runs the nightly backup. */
 export async function runScheduledMaintenance(
   controller: ScheduledController,
   env: Env,
@@ -19,6 +19,7 @@ export async function runScheduledMaintenance(
     env.ACCOUNTS.prepare("DELETE FROM oauth_authorization_codes WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare("DELETE FROM oauth_access_tokens WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare("DELETE FROM oauth_refresh_tokens WHERE expires_at <= ?").bind(now),
+    env.ACCOUNTS.prepare("DELETE FROM media_archive_links WHERE expires_at <= ?").bind(now),
     env.ACCOUNTS.prepare(forgetExpiredGrants),
     env.ACCOUNTS.prepare(forgetUnusedClientMetadata).bind(unusedClientMetadataCutoff(now)),
   ]);

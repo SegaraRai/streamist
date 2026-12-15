@@ -280,5 +280,28 @@ export const CreateMediaLinksResponseSchema = apiResult(
   z.object({ links: z.array(MediaLinkSchema) }),
 );
 
+export const MediaQualitySchema = z.enum(["original", "encoded"]);
+
+/** Tracks, albums, artists or playlists to export as one ZIP archive. */
+export const CreateMediaArchiveRequestSchema = z.object({
+  ids: z.array(z.string().min(1).max(128)).min(1).max(100),
+  quality: MediaQualitySchema,
+});
+
+/** A short-lived link to the archive; it carries its own authorization, like a signed link. */
+export const MediaArchiveLinkSchema = z.object({
+  url: z.url(),
+  filename: z.string().min(1),
+  byteSize: z.number().int().nonnegative(),
+  fileCount: z.number().int().positive(),
+  /** Requested IDs that had no file of this quality. */
+  missing: z.array(z.string()),
+  expiresAt: z.string(),
+});
+
+export const CreateMediaArchiveResponseSchema = apiResult(MediaArchiveLinkSchema);
+
+export type CreateMediaArchiveRequest = z.infer<typeof CreateMediaArchiveRequestSchema>;
+export type MediaArchiveLink = z.infer<typeof MediaArchiveLinkSchema>;
 export type CreateMediaLinksRequest = z.infer<typeof CreateMediaLinksRequestSchema>;
 export type MediaLink = z.infer<typeof MediaLinkSchema>;

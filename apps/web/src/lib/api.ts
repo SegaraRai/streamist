@@ -3,6 +3,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
   ArtistMergePreviewSchema,
+  CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
   decodeBase64UrlJson,
   GetJobResponseSchema,
@@ -16,6 +17,8 @@ import {
   SystemReadinessResponseSchema,
   TrackDetailsResponseSchema,
   type ArtistMergePreview,
+  type CreateMediaArchiveRequest,
+  type MediaArchiveLink,
   type MediaLink,
   type PublicLibraryEntity,
   type Session,
@@ -467,6 +470,21 @@ export async function flushLibraryCommands(client: ClientContext, userId: string
   return completed;
 }
 
+/** A short-lived link to a ZIP archive of tracks and collections, streamed by the server. */
+export async function createMediaArchive(
+  client: ClientContext,
+  request: CreateMediaArchiveRequest,
+): Promise<MediaArchiveLink> {
+  return unwrap(
+    CreateMediaArchiveResponseSchema.parse(
+      await requestJson(client, "/media/archives", {
+        method: "POST",
+        body: JSON.stringify(request),
+      }),
+    ),
+  );
+}
+
 /** Temporary attachment URLs for `/media/...` paths, in request order. */
 export async function createMediaLinks(
   client: ClientContext,
@@ -477,7 +495,9 @@ export async function createMediaLinks(
     const result = CreateMediaLinksResponseSchema.parse(
       await requestJson(client, "/media/links", {
         method: "POST",
-        body: JSON.stringify({ paths: paths.slice(start, start + 100) }),
+        body: JSON.stringify({
+          paths: paths.slice(start, start + 100),
+        }),
       }),
     );
     links.push(...unwrap(result).links);

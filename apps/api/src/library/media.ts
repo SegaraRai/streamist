@@ -1,4 +1,5 @@
 import {
+  CreateMediaArchiveRequestSchema,
   CreateMediaLinksRequestSchema,
   extensionForFormat,
   isUploadMediaType,
@@ -9,6 +10,7 @@ import {
   type PublicLibraryEntity,
 } from "@streamist/core";
 
+import { planArchive } from "../media/archive-plan.ts";
 import { mediaObjectResponse } from "../media/media-response.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
@@ -88,79 +90,7 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
     if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
       return fail(404, `Not found: ${path}`);
     }
-    const row =
-      resource === "source"
-        ? [
-            ...lib.sql.exec<{
-              object_key: string;
-              media_type: string;
-              byte_size: number;
-              filename: string;
-            }>(
-              `SELECT blob.object_key, blob.media_type, blob.byte_size, media.filename
-                 FROM source_files AS media
-                 JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-                 JOIN entities AS entity
-                   ON entity.entity_type = 'sourceFile' AND entity.entity_id = media.source_file_id
-                WHERE media.source_file_id = ? AND entity.deleted = 0`,
-              id,
-            ),
-          ][0]
-        : resource === "audio"
-          ? [
-              ...lib.sql.exec<{
-                object_key: string;
-                media_type: string;
-                byte_size: number;
-                owner_id: string;
-                format: string;
-              }>(
-                `SELECT blob.object_key, blob.media_type, blob.byte_size,
-                        media.track_id AS owner_id, media.format
-                   FROM audio_variants AS media
-                   JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-                   JOIN entities AS entity
-                     ON entity.entity_type = 'audioVariant' AND entity.entity_id = media.variant_id
-                  WHERE media.variant_id = ? AND entity.deleted = 0`,
-                id,
-              ),
-            ].map((value) => {
-              const track = entities.get(value.owner_id);
-              const title = track?.entityType === "track" ? track.title : value.owner_id;
-              return {
-                ...value,
-                filename: `${title}.${extensionForFormat(value.format)}`,
-              };
-            })[0]
-          : [
-              ...lib.sql.exec<{
-                object_key: string;
-                media_type: string;
-                byte_size: number;
-                owner_id: string;
-                format: string;
-                width: number;
-              }>(
-                `SELECT blob.object_key, blob.media_type, blob.byte_size,
-                        media.image_id AS owner_id, media.format, media.width
-                   FROM image_variants AS media
-                   JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-                   JOIN entities AS entity
-                     ON entity.entity_type = 'imageVariant' AND entity.entity_id = media.variant_id
-                  WHERE media.variant_id = ? AND entity.deleted = 0`,
-                id,
-              ),
-            ].map((value) => {
-              const image = entities.get(value.owner_id);
-              const name =
-                image?.entityType === "image"
-                  ? image.name.replace(/\.[^.]*$/u, "")
-                  : value.owner_id;
-              return {
-                ...value,
-                filename: `${name}-${String(value.width)}.${extensionForFormat(value.format)}`,
-              };
-            })[0];
+    const row = storedMediaObject(lib, entities, resource, id);
     if (!row) {
       return fail(404, `Not found: ${path}`);
     }
@@ -177,6 +107,132 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
     });
   }
   return ok({ links });
+}
+
+/** The stored object behind `/media/{resource}/{id}`, named as a download of it is. */
+function storedMediaObject(
+  lib: LibraryDurableObject,
+  entities: ReadonlyMap<string, Entity>,
+  resource: string,
+  id: string,
+) {
+  if (resource === "source") {
+    return [
+      ...lib.sql.exec<{
+        object_key: string;
+        media_type: string;
+        byte_size: number;
+        crc32: number | null;
+        created_at: string;
+        filename: string;
+      }>(
+        `SELECT blob.object_key, blob.media_type, blob.byte_size, blob.crc32, blob.created_at,
+                media.filename
+              FROM source_files AS media
+              JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
+              JOIN entities AS entity
+                ON entity.entity_type = 'sourceFile' AND entity.entity_id = media.source_file_id
+            WHERE media.source_file_id = ? AND entity.deleted = 0`,
+        id,
+      ),
+    ][0];
+  }
+  if (resource === "audio") {
+    return [
+      ...lib.sql.exec<{
+        object_key: string;
+        media_type: string;
+        byte_size: number;
+        crc32: number | null;
+        created_at: string;
+        owner_id: string;
+        format: string;
+      }>(
+        `SELECT blob.object_key, blob.media_type, blob.byte_size, blob.crc32, blob.created_at,
+                media.track_id AS owner_id, media.format
+            FROM audio_variants AS media
+            JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
+            JOIN entities AS entity
+              ON entity.entity_type = 'audioVariant' AND entity.entity_id = media.variant_id
+          WHERE media.variant_id = ? AND entity.deleted = 0`,
+        id,
+      ),
+    ].map((value) => {
+      const track = entities.get(value.owner_id);
+      const title = track?.entityType === "track" ? track.title : value.owner_id;
+      return {
+        ...value,
+        filename: `${title}.${extensionForFormat(value.format)}`,
+      };
+    })[0];
+  }
+  return [
+    ...lib.sql.exec<{
+      object_key: string;
+      media_type: string;
+      byte_size: number;
+      crc32: number | null;
+      created_at: string;
+      owner_id: string;
+      format: string;
+      width: number;
+    }>(
+      `SELECT blob.object_key, blob.media_type, blob.byte_size, blob.crc32, blob.created_at,
+              media.image_id AS owner_id, media.format, media.width
+          FROM image_variants AS media
+          JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
+          JOIN entities AS entity
+            ON entity.entity_type = 'imageVariant' AND entity.entity_id = media.variant_id
+        WHERE media.variant_id = ? AND entity.deleted = 0`,
+      id,
+    ),
+  ].map((value) => {
+    const image = entities.get(value.owner_id);
+    const name =
+      image?.entityType === "image" ? image.name.replace(/\.[^.]*$/u, "") : value.owner_id;
+    return {
+      ...value,
+      filename: `${name}-${String(value.width)}.${extensionForFormat(value.format)}`,
+    };
+  })[0];
+}
+
+/**
+ * Lays out a ZIP archive of tracks and collections the caller can see. The Worker streams it;
+ * this only names its files and finds their objects.
+ */
+export function resolveMediaArchive(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+  body: unknown,
+) {
+  const parsed = CreateMediaArchiveRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return fail(400, "Invalid media archive request");
+  }
+  const stored = new Map<string, Entity>(storedEntities(lib).map((entity) => [entity.id, entity]));
+  const plan = planArchive(
+    projectedLibrary(lib, requestedProfile(lib, caller)),
+    parsed.data.ids,
+    parsed.data.quality,
+    (path) => {
+      const [, , resource = "", id = ""] = path.split("/");
+      const row = storedMediaObject(lib, stored, resource, id);
+      return row
+        ? {
+            objectKey: row.object_key,
+            size: row.byte_size,
+            crc32: row.crc32,
+            filename: row.filename,
+            modifiedAt: new Date(row.created_at),
+          }
+        : null;
+    },
+  );
+  if (!plan.files.length) {
+    return fail(404, "There are no files to export");
+  }
+  return ok(plan);
 }
 
 export function profileCanAccessMedia(
