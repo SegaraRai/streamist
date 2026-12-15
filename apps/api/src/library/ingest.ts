@@ -4,6 +4,7 @@ import {
   TransformCommandSchema,
   ingestContributors,
   mediaTypeForFormat,
+  sameReleaseDate,
   type Album,
   type AudioAnalysis,
   type Entity,
@@ -635,6 +636,10 @@ export function materializeIngest(
     throw new Error("Target album no longer exists");
   }
   const discNumber = ingestPlan.discNumber ?? ingestPlan.tracks[0]?.discNumber ?? 1;
+  // An album takes the first date its sources give; a track keeps its own only when it differs.
+  const sourceReleaseDate =
+    ingestPlan.tracks.find((track) => track.releaseDate)?.releaseDate ?? null;
+  let albumReleaseDate = sourceReleaseDate;
   if (!existingAlbumRow) {
     const { artistNames, ...album } = ingestPlan.album;
     entities.push({
@@ -644,6 +649,7 @@ export function materializeIngest(
         artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
       ),
       discs: withDiscCatalog([], discNumber, ingestPlan.discCatalog),
+      releaseDate: albumReleaseDate,
       userId: command.userId,
       sortTitle: null,
       description: "",
@@ -655,8 +661,9 @@ export function materializeIngest(
     const album = projectEntity(lib, existingAlbumRow);
     if (album.entityType === "album") {
       const discs = withDiscCatalog(album.discs, discNumber, ingestPlan.discCatalog);
-      if (discs !== album.discs) {
-        entities.push({ ...album, discs, updatedAt: now });
+      albumReleaseDate = album.releaseDate ?? sourceReleaseDate;
+      if (discs !== album.discs || albumReleaseDate !== album.releaseDate) {
+        entities.push({ ...album, discs, releaseDate: albumReleaseDate, updatedAt: now });
       }
     }
   }
@@ -686,17 +693,10 @@ export function materializeIngest(
       durationMs: resolvedDurationMs,
       comment: track.comment,
       lyrics,
-      releaseDate: track.releaseDate
-        ? {
-            value: track.releaseDate,
-            precision: /^\d{4}-01-01$/.test(track.releaseDate)
-              ? "year"
-              : /^\d{4}-\d{2}-01$/.test(track.releaseDate)
-                ? "month"
-                : "day",
-            displayText: null,
-          }
-        : null,
+      releaseDate:
+        !track.releaseDate || sameReleaseDate(track.releaseDate, albumReleaseDate)
+          ? null
+          : track.releaseDate,
       genre: track.genre,
       bpm,
       isrc: track.isrc,

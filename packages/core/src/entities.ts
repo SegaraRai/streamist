@@ -75,10 +75,10 @@ export function tagNameKey(name: string): string {
   return name.normalize("NFKC").trim().toLowerCase();
 }
 
+/** A date known to the year, month or day; the parts beyond its precision are the first. */
 export const ReleaseDateSchema = z.object({
   value: z.iso.date(),
   precision: z.enum(["year", "month", "day"]),
-  displayText: z.string().max(128).nullable().default(null),
 });
 
 export const AlbumSchema = z.object({
@@ -132,7 +132,7 @@ export const SourceTagsSchema = z.object({
   trackNumber: z.int().nonnegative().max(999).optional(),
   discNumber: z.int().positive().max(999).optional(),
   genre: z.string().trim().min(1).max(256).optional(),
-  releaseDate: z.iso.date().optional(),
+  releaseDate: ReleaseDateSchema.optional(),
   comment: z.string().max(20_000).optional(),
   isrc: z.string().trim().min(1).max(128).optional(),
   songwriter: z.string().trim().min(1).max(512).optional(),
@@ -158,6 +158,7 @@ export const TrackSchema = z.object({
   durationMs: z.int().nonnegative(),
   comment: z.string().max(20_000).nullable().default(null),
   lyrics: z.string().max(200_000).nullable().default(null),
+  /** Only when it differs from the album's, as on a compilation; see `trackReleaseDate`. */
   releaseDate: ReleaseDateSchema.nullable().default(null),
   genre: z.string().trim().max(256).nullable().default(null),
   bpm: z.number().positive().nullable().default(null),

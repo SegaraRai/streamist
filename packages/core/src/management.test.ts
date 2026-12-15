@@ -718,6 +718,59 @@ describe("tags", () => {
     ]);
   });
 
+  it("keeps the source album's date, discs and description when merging albums", () => {
+    const year = (value: string) => ({ value: `${value}-01-01`, precision: "year" as const });
+    const source = {
+      ...album,
+      id: id("21") as typeof album.id,
+      releaseDate: year("1999"),
+      description: "Liner notes",
+      discs: [
+        { discNumber: 1, title: null, catalog: "ABC-1" },
+        { discNumber: 2, title: "Bonus", catalog: null },
+      ],
+    };
+    const own = { ...track, id: id("51") as typeof track.id, albumId: source.id };
+    const dated = { ...own, id: id("52") as typeof track.id, releaseDate: year("1990") };
+    const merge = (target: typeof album) =>
+      planLibraryCommand(
+        [source, target, own, dated],
+        LibraryCommandSchema.parse({
+          type: "album.merge",
+          sourceAlbumId: source.id,
+          targetAlbumId: target.id,
+        }),
+        userId,
+        timestamp,
+      ).writes.flatMap((write) => (write.type === "put" ? [write.entity] : []));
+
+    const undated = merge({ ...album, discs: [{ discNumber: 1, title: "Main", catalog: null }] });
+    expect(undated).toContainEqual(
+      expect.objectContaining({
+        id: album.id,
+        releaseDate: year("1999"),
+        description: "Liner notes",
+        discs: [
+          { discNumber: 1, title: "Main", catalog: null },
+          { discNumber: 2, title: "Bonus", catalog: null },
+        ],
+      }),
+    );
+    expect(undated).toContainEqual(expect.objectContaining({ id: own.id, releaseDate: null }));
+
+    // A target with its own date keeps it; the moved tracks keep the date they had.
+    const datedTarget = merge({ ...album, releaseDate: year("2005") });
+    expect(datedTarget).toContainEqual(
+      expect.objectContaining({ id: album.id, releaseDate: year("2005") }),
+    );
+    expect(datedTarget).toContainEqual(
+      expect.objectContaining({ id: own.id, releaseDate: year("1999") }),
+    );
+    expect(datedTarget).toContainEqual(
+      expect.objectContaining({ id: dated.id, releaseDate: year("1990") }),
+    );
+  });
+
   it("keeps the source album's tags when merging albums", () => {
     const source = { ...album, id: id("21") as typeof album.id, tagIds: [bgm.id, vocal.id] };
     const target = { ...album, tagIds: [vocal.id] };

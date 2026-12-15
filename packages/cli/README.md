@@ -53,7 +53,7 @@ Run `streamist --help` and `streamist <command> --help` for the full list. Every
 ```powershell
 streamist album get ALBUM_ID
 streamist track update TRACK_ID --set title=Intro --set trackNumber:=1
-streamist album update ALBUM_ID --patch '{"releaseDate":{"value":"2024","precision":"year","displayText":null}}'
+streamist album update ALBUM_ID --patch '{"releaseDate":{"value":"2024-01-01","precision":"year"}}'
 streamist artist merge SOURCE_ID TARGET_ID
 streamist playlist create "Road trip" TRACK_ID TRACK_ID
 streamist image upload album ALBUM_ID cover.jpg

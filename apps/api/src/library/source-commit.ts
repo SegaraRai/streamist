@@ -4,6 +4,7 @@ import {
   TransformCommandSchema,
   cueFileForBinding,
   ingestContributors,
+  releaseDateFromText,
   type CueAudioBinding,
   type CueFile,
   type CueSheet,
@@ -57,10 +58,8 @@ export interface CommittedSource {
   queue: TransformCommand[];
 }
 
-function cueReleaseDate(cue: CueSheet | null): string | null {
-  const declared = cue?.rems.find(({ key }) => key === "DATE")?.value ?? null;
-  const match = declared?.match(/^(\d{4})(?:[-/.](\d{2})(?:[-/.](\d{2}))?)?/u);
-  return match ? `${match[1]}-${match[2] ?? "01"}-${match[3] ?? "01"}` : null;
+function cueReleaseDate(cue: CueSheet | null) {
+  return releaseDateFromText(cue?.rems.find(({ key }) => key === "DATE")?.value);
 }
 
 function jobSummary(lib: LibraryDurableObject, job: Job): PublicJobSummary {

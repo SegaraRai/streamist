@@ -1,6 +1,7 @@
 import { resolveMediaUrl } from "@streamist/client/media";
 import {
   isStreamingMediaType,
+  releaseYear,
   primaryArtistId,
   type PublicLibraryEntity,
   type PublicLibraryTrack,
@@ -71,6 +72,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       discNumber: track.discNumber,
       trackNumber: track.trackNumber,
       releaseDate: track.releaseDate,
+      albumReleaseDate: album?.releaseDate ?? null,
       genre: track.genre,
       bpm: track.bpm,
       isrc: track.isrc,
@@ -113,8 +115,14 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: album.id,
       kind: "album" as const,
       title: album.title,
-      subtitle: displayCredits(credits(album.credits), "Unknown artist"),
+      subtitle: [
+        displayCredits(credits(album.credits), "Unknown artist"),
+        releaseYear(album.releaseDate),
+      ]
+        .filter(Boolean)
+        .join(" · "),
       description: album.description,
+      releaseDate: album.releaseDate,
       sortTitle: album.sortTitle,
       primaryArtistId: primaryArtistId(album.credits) ?? undefined,
       credits: credits(album.credits),

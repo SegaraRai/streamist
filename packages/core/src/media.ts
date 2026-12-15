@@ -7,6 +7,7 @@ import {
   ImageOwnerSchema,
   ImagePaletteSchema,
   ImageRoleSchema,
+  ReleaseDateSchema,
   SourceFileKindSchema,
   SourceTagsSchema,
 } from "./entities.ts";
@@ -343,7 +344,7 @@ export const TransformCommandSchema = z.object({
           durationMs: z.int().nonnegative(),
           artifactIds: z.array(ArtifactIdSchema).min(1),
           genre: z.string().trim().max(256).nullable().default(null),
-          releaseDate: z.iso.date().nullable().default(null),
+          releaseDate: ReleaseDateSchema.nullable().default(null),
           comment: z.string().max(20_000).nullable().default(null),
           isrc: z.string().trim().max(128).nullable().default(null),
           contributors: z.array(IngestContributorSchema).max(100).default([]),

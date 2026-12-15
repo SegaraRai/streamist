@@ -87,6 +87,10 @@ async function ingest(useSourceMetadata: boolean) {
       composer: "First",
       lyrics: "Line one\nLine two",
       bpm: 128.5,
+      releaseDate: {
+        value: "2001-01-01",
+        precision: "day",
+      },
     },
     rawSourceTags: [
       {
@@ -163,7 +167,9 @@ async function ingest(useSourceMetadata: boolean) {
 
 it("fills a lone file's track from its tags", async () => {
   const { album, track, credits, tags, sourceFileId } = await ingest(true);
-  expect(track).toMatchObject({ lyrics: "Line one\nLine two", bpm: 128.5 });
+  expect(track).toMatchObject({ lyrics: "Line one\nLine two", bpm: 128.5, releaseDate: null });
+  // The album holds the date; New Year's Day stays a day.
+  expect(album.releaseDate).toEqual({ value: "2001-01-01", precision: "day" });
   expect(credits(track)).toEqual([
     ["First", "primary"],
     ["Second", "primary"],

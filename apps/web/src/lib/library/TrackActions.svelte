@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { formatReleaseDate, releaseDateFromText, sameReleaseDate } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
@@ -23,6 +24,7 @@
   import DestructiveConfirmDialog from "../ui/DestructiveConfirmDialog.svelte";
   import ModalDialog from "../ui/ModalDialog.svelte";
   import CreditEditor from "./CreditEditor.svelte";
+  import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
   const client = app.client;
@@ -75,7 +77,6 @@
   let discNumber = $state("1");
   let trackNumber = $state("0");
   let releaseDate = $state("");
-  let releasePrecision = $state<"year" | "month" | "day">("day");
   let genre = $state("");
   let bpm = $state("");
   let comment = $state("");
@@ -99,8 +100,7 @@
     credits = creditDrafts(track.credits ?? []);
     discNumber = String(track.discNumber ?? 1);
     trackNumber = String(track.trackNumber ?? 0);
-    releaseDate = track.releaseDate?.value ?? "";
-    releasePrecision = track.releaseDate?.precision ?? "day";
+    releaseDate = track.releaseDate ? formatReleaseDate(track.releaseDate) : "";
     genre = track.genre ?? "";
     bpm = track.bpm === null ? "" : String(track.bpm);
     comment = "";
@@ -124,6 +124,14 @@
     detail?.showModal();
   }
 
+  /** The date the track keeps: none when it is the album's own. */
+  function ownReleaseDate() {
+    const date = releaseDateFromText(releaseDate);
+    return albumId === track.albumId && sameReleaseDate(date, track.albumReleaseDate ?? null)
+      ? null
+      : date;
+  }
+
   async function save() {
     error = null;
     try {
@@ -139,9 +147,7 @@
         credits: creditPayload(credits),
         discNumber: Number(discNumber),
         trackNumber: Number(trackNumber),
-        releaseDate: releaseDate
-          ? { value: releaseDate, precision: releasePrecision, displayText: null }
-          : null,
+        releaseDate: ownReleaseDate(),
         genre: genre.trim() || null,
         bpm: bpm ? Number(bpm) : null,
         ...(textLoaded ? { comment: comment || null, lyrics: lyrics || null } : {}),
@@ -428,16 +434,13 @@
         <input {...style("form-control")} type="number" min="0" required bind:value={trackNumber} />
       </label>
       <label {...style("form-field")}>
-        {$t`Release date`}
-        <input {...style("form-control")} type="date" bind:value={releaseDate} />
-      </label>
-      <label {...style("form-field")}>
-        {$t`Date precision`}
-        <select {...style("form-control")} bind:value={releasePrecision}>
-          <option value="year">{$t`Year`}</option>
-          <option value="month">{$t`Month`}</option>
-          <option value="day">{$t`Day`}</option>
-        </select>
+        {$t`Release date, if not the album's`}
+        <ReleaseDateInput
+          placeholder={track.albumReleaseDate
+            ? formatReleaseDate(track.albumReleaseDate)
+            : undefined}
+          bind:value={releaseDate}
+        />
       </label>
       <label {...style("form-field")}>
         {$t`Genre`}

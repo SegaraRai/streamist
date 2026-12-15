@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
-import { collectionTrackIds, searchLibrary } from "@streamist/core";
+import { collectionTrackIds, formatReleaseDate, searchLibrary } from "@streamist/core";
 import pc from "picocolors";
 
 import { contextOf } from "../context.ts";
@@ -152,7 +152,12 @@ function registerAlbums(program: Command) {
           ["title", pc.bold(collection.title)],
           ["id", collection.id],
           ["artist", creditLine(collection.credits, names)],
-          ["released", collection.releaseDate ?? undefined],
+          [
+            "released",
+            "releaseDate" in collection && collection.releaseDate
+              ? formatReleaseDate(collection.releaseDate)
+              : undefined,
+          ],
         ]);
         const tracks = entities
           .filter((e) => e.entityType === "track" && e.albumId === albumId)

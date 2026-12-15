@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { imageFileAccept } from "@streamist/core";
+  import { formatReleaseDate, imageFileAccept, releaseDateFromText } from "@streamist/core";
   import type { ArtistMergePreview } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -24,6 +24,7 @@
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
   import CreditEditor from "./CreditEditor.svelte";
+  import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
   const client = app.client;
@@ -36,6 +37,7 @@
   let title = $state("");
   let sortName = $state("");
   let description = $state("");
+  let releaseDate = $state("");
   let credits = $state<CreditDraft[]>([]);
   let tagNames = $state<string[]>([]);
   let mergeTarget = $state("");
@@ -97,6 +99,7 @@
     title = collection.title;
     sortName = collection.sortTitle ?? collection.sortName ?? "";
     description = collection.description ?? "";
+    releaseDate = collection.releaseDate ? formatReleaseDate(collection.releaseDate) : "";
     credits = creditDrafts(collection.credits ?? []);
     tagNames = (collection.tags ?? []).map((tag) => tag.name);
     dialog?.showModal();
@@ -113,6 +116,7 @@
             title: title.trim(),
             sortTitle: sortName.trim() || null,
             description: description.trim() || undefined,
+            releaseDate: releaseDateFromText(releaseDate),
             credits: creditPayload(credits),
             tagIds: await app.library.resolveTagIds(tagNames),
           }
@@ -354,6 +358,10 @@
       <textarea {...style("form-control")} maxlength="20000" bind:value={description}></textarea>
     </label>
     {#if collection.kind === "album"}
+      <label {...style("form-field")}>
+        {$t`Release date`}
+        <ReleaseDateInput bind:value={releaseDate} />
+      </label>
       <CreditEditor bind:credits id={`album-${collection.id}`} />
       {#if invalidCredits && !creditsAreValid(credits)}
         <p {...style("text-danger")} role="alert">

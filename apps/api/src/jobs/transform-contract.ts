@@ -4,6 +4,7 @@ import {
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
   mediaTypeForFormat,
+  releaseDateFromText,
   type AudioAnalysis,
   type ImagePalette,
   type RawSourceTag,
@@ -197,16 +198,7 @@ export function mapContainerSourceMetadata(
   const lyricists = names(source.lyricists);
   const comment = lines(source.comment, 20_000);
   const lyrics = lines(source.lyrics, 200_000);
-  const date = text(source.date, 64)?.match(/^(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?/u);
-  const candidateDate = date
-    ? `${date[1]}-${(date[2] ?? "1").padStart(2, "0")}-${(date[3] ?? "1").padStart(2, "0")}`
-    : undefined;
-  const releaseDate =
-    candidateDate &&
-    !Number.isNaN(Date.parse(`${candidateDate}T00:00:00Z`)) &&
-    new Date(`${candidateDate}T00:00:00Z`).toISOString().startsWith(candidateDate)
-      ? candidateDate
-      : undefined;
+  const releaseDate = releaseDateFromText(text(source.date, 64));
   return {
     ...(text(source.title, 512) ? { title: text(source.title, 512) } : {}),
     ...(text(source.album, 512) ? { album: text(source.album, 512) } : {}),

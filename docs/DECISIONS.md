@@ -90,6 +90,11 @@ changes, not because an alternative became popular.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.
+- **Albums hold the release date; a track holds one only when it differs**, as a compilation's
+  tracks do. Keeping it on every track would make correcting an album's year an edit of each
+  track, and leave no single date when tracks disagree. Precision comes from how the date was
+  written (`2001`, `2001-02`); there is no separate display text, since the original wording is
+  kept with the source file's tags.
 - **Tags are entities, separate from file genres.** A track's effective tags are its own plus its
   album's. An exclusion wins over an inclusion so that "exclude R18" hides a track that
   "include vocals" also matches.

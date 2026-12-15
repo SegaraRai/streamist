@@ -71,18 +71,18 @@ entity. Each list holds at most 500 items. A batch:
 
 ### What each entity needs
 
-| Entity         | Notes                                                                                                            |
-| -------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `artist`       | Credits name artists by ID; merge duplicates before you import.                                                  |
-| `tag`          | Names are unique regardless of width and case.                                                                   |
-| `album`        | `credits` needs a primary artist. `discs` hold disc titles and catalog numbers.                                  |
-| `track`        | Needs an audio analysis: in `trackAnalyses` of the same batch, unless the library already has one for the track. |
-| `source`       | One per import or per folder; `kind` may be `migration`.                                                         |
-| `sourceFile`   | The original file. A track cut from a CUE sheet names its audio file, which names the sheet in `cueSheetFileId`. |
-| `audioVariant` | The encoded audio clients play: Ogg Opus, `stream` at about 128 kb/s and `download` at about 192 kb/s.           |
-| `image`        | Needs its palette; `role: "artwork"` makes it the cover.                                                         |
-| `imageVariant` | AVIF renditions of an image; clients choose by width.                                                            |
-| `playlist`     | Entries name tracks; a track may appear more than once.                                                          |
+| Entity         | Notes                                                                                                                                                                 |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `artist`       | Credits name artists by ID; merge duplicates before you import.                                                                                                       |
+| `tag`          | Names are unique regardless of width and case.                                                                                                                        |
+| `album`        | `credits` needs a primary artist. `discs` hold disc titles and catalog numbers. The album holds the release date.                                                     |
+| `track`        | Needs an audio analysis: in `trackAnalyses` of the same batch, unless the library already has one for the track. `releaseDate` only when it differs from the album's. |
+| `source`       | One per import or per folder; `kind` may be `migration`.                                                                                                              |
+| `sourceFile`   | The original file. A track cut from a CUE sheet names its audio file, which names the sheet in `cueSheetFileId`.                                                      |
+| `audioVariant` | The encoded audio clients play: Ogg Opus, `stream` at about 128 kb/s and `download` at about 192 kb/s.                                                                |
+| `image`        | Needs its palette; `role: "artwork"` makes it the cover.                                                                                                              |
+| `imageVariant` | AVIF renditions of an image; clients choose by width.                                                                                                                 |
+| `playlist`     | Entries name tracks; a track may appear more than once.                                                                                                               |
 
 ### Measuring audio and images
 

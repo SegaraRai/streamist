@@ -104,7 +104,10 @@ describe("container batch contract", () => {
     };
 
     expect(mapContainerResult(command, result)).toEqual([
-      expect.objectContaining({ outcome: "ready", byteSize: 10 }),
+      expect.objectContaining({
+        outcome: "ready",
+        byteSize: 10,
+      }),
       expect.objectContaining({
         outcome: "discarded",
         artifactId: command.artifacts[1]!.artifactId,
@@ -242,7 +245,10 @@ describe("container batch contract", () => {
 
     expect(mapContainerResult(command, result)[1]).toMatchObject({
       outcome: "ready",
-      palette: { algorithm: "oklab-kmeans-v1", accent: "#84ccaf" },
+      palette: {
+        algorithm: "oklab-kmeans-v1",
+        accent: "#84ccaf",
+      },
     });
     const palette = result.outputs[1]!.palette!;
     delete result.outputs[1]!.palette;
@@ -266,8 +272,16 @@ describe("container batch contract", () => {
           [606, 40],
         ] as Array<[number, number]>,
       },
-      silence: { audible_start_ms: 20, audible_end_ms: 995, gaps: [] },
-      waveform: { points: 2, peak: "gP8=", rms: "QIA=" },
+      silence: {
+        audible_start_ms: 20,
+        audible_end_ms: 995,
+        gaps: [],
+      },
+      waveform: {
+        points: 2,
+        peak: "gP8=",
+        rms: "QIA=",
+      },
       signal: {
         mono: false,
         sample_rate: 44_100,
@@ -384,14 +398,19 @@ describe("container batch contract", () => {
       albumArtist: "Album Artist",
       trackNumber: 3,
       discNumber: 2,
-      releaseDate: "2024-07-01",
+      releaseDate: {
+        value: "2024-07-01",
+        precision: "month",
+      },
     });
     expect(
       mapContainerSourceMetadata({
         job_id: "invalid-date",
         status: "completed",
         outputs: [],
-        source_metadata: { date: "2024-99-99" },
+        source_metadata: {
+          date: "2024-99-99",
+        },
       }),
     ).toEqual({});
   });

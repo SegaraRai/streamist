@@ -64,7 +64,9 @@ export interface Track {
   durationMs?: number;
   discNumber?: number;
   trackNumber?: number;
+  /** Only when it differs from the album's. */
   releaseDate?: ReleaseDate | null;
+  albumReleaseDate?: ReleaseDate | null;
   genre?: string | null;
   bpm?: number | null;
   isrc?: string | null;
@@ -112,6 +114,7 @@ export interface Collection {
   backgroundArtwork?: ArtworkSource;
   /** Tags assigned to an album. */
   tags?: TagView[];
+  releaseDate?: ReleaseDate | null;
   createdAt?: string;
   updatedAt?: string;
 }

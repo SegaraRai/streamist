@@ -3,6 +3,7 @@ import { LIMITS, LIMIT_EXCEEDED, imageLimit } from "./limits.ts";
 import type { LibraryCommand } from "./management.ts";
 import { reorder } from "./ordering.ts";
 import { createUuidV7, type TagId, type TrackId, type UserId } from "./primitives.ts";
+import { sameReleaseDate } from "./release-date.ts";
 
 type TypedEntity<T extends Entity["entityType"]> = Extract<Entity, { entityType: T }>;
 
@@ -542,9 +543,19 @@ export function planLibraryCommand(
             : [],
         ),
       );
+      // The merged album keeps its own date, or takes the source's. A moved track that relied
+      // on a different source date now holds that date itself.
+      const releaseDate = target.releaseDate ?? source.releaseDate;
+      const keptReleaseDate = sameReleaseDate(source.releaseDate, releaseDate)
+        ? null
+        : source.releaseDate;
       for (const entity of Array.from(entities.values())) {
         if (entity.entityType === "track" && entity.albumId === source.id) {
-          put({ ...entity, albumId: command.targetAlbumId });
+          put({
+            ...entity,
+            albumId: command.targetAlbumId,
+            releaseDate: entity.releaseDate ?? keptReleaseDate,
+          });
         } else if (
           entity.entityType === "image" &&
           entity.owner.type === "album" &&
@@ -557,10 +568,17 @@ export function planLibraryCommand(
           put({ ...entity, owner: { type: "album", id: target.id }, role });
         }
       }
-      const mergedTagIds = unique([...target.tagIds, ...source.tagIds]);
-      if (mergedTagIds.length !== target.tagIds.length) {
-        put({ ...target, tagIds: mergedTagIds });
-      }
+      const targetDiscs = new Set(target.discs.map(({ discNumber }) => discNumber));
+      put({
+        ...target,
+        tagIds: unique([...target.tagIds, ...source.tagIds]),
+        releaseDate,
+        description: target.description || source.description,
+        discs: [
+          ...target.discs,
+          ...source.discs.filter(({ discNumber }) => !targetDiscs.has(discNumber)),
+        ].toSorted((left, right) => left.discNumber - right.discNumber),
+      });
       remove(source);
       break;
     }
