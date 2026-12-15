@@ -128,18 +128,13 @@ export default defineConfig({
         },
       },
       "check:release": {
-        command: "node tools/release/src/version.ts check && vp exec pnpm change check",
+        command: "vp exec pnpm change check",
+        dependsOn: ["@streamist/tool-release#version:check"],
         cache: false,
       },
       "check:routes": {
-        command: "node tools/contracts/src/routes.ts",
-        cache: {
-          input: [
-            "apps/web/src/routes/**",
-            "apps/web/src/platform/native/server.ts",
-            "tools/contracts/src/routes.ts",
-          ],
-        },
+        command: "",
+        dependsOn: ["@streamist/web#check:routes"],
       },
       "check:rust": {
         command:
@@ -278,6 +273,11 @@ export default defineConfig({
             "crates/transcoder/examples/**",
           ],
         },
+      },
+      // Runs real jobs through a transcoder image: `vp run test:transcoder-smoke IMAGE`.
+      "test:transcoder-smoke": {
+        command: "node crates/transcoder/scripts/smoke.ts",
+        cache: false,
       },
       "test:native-rust": {
         command: "cargo test --manifest-path apps/native/src-tauri/Cargo.toml",

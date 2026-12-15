@@ -48,7 +48,7 @@ Do not add platform checks to the shared Svelte components.
 vp run --filter @streamist/web check
 vp run --filter @streamist/native build
 cd apps/native
-vp node scripts/native-profile.mjs debug dev
+vp run tauri dev
 ```
 
 `dev` enables the host's `dev` feature: it serves each new build of
@@ -60,8 +60,8 @@ After installing those prerequisites:
 
 ```powershell
 cd apps/native
-vp node scripts/native-profile.mjs debug android init
-vp node scripts/native-profile.mjs debug android dev
+vp run tauri android init
+vp run tauri android dev
 ```
 
 The default configuration is the local `debug` profile. Build mode (`debug` or
@@ -85,7 +85,7 @@ Windows release builds produce the optimized executable and unsigned NSIS
 installer:
 
 ```powershell
-vp node scripts/native-profile.mjs production build --bundles nsis
+vp run tauri:production build --bundles nsis
 ```
 
 Native sign-in uses Authorization Code + PKCE in the system browser. Windows

@@ -3,14 +3,14 @@
 import { Command, CommanderError } from "@commander-js/extra-typings";
 import pc from "picocolors";
 
-import packageJson from "../package.json" with { type: "json" };
-import { registerAuth } from "./commands/auth.ts";
-import { registerCollections } from "./commands/collections.ts";
-import { registerDownload } from "./commands/download.ts";
-import { registerLibrary } from "./commands/library.ts";
-import { registerPlayback } from "./commands/playback.ts";
-import { registerUpload } from "./commands/upload.ts";
-import { HttpError } from "./session.ts";
+import packageJson from "../../package.json" with { type: "json" };
+import { registerAuth } from "../commands/auth.ts";
+import { registerCollections } from "../commands/collections.ts";
+import { registerDownload } from "../commands/download.ts";
+import { registerLibrary } from "../commands/library.ts";
+import { registerPlayback } from "../commands/playback.ts";
+import { registerUpload } from "../commands/upload.ts";
+import { HttpError } from "../session.ts";
 
 const program = new Command()
   .name("streamist")

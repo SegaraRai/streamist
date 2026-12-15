@@ -113,7 +113,7 @@ requestの取得と結果の登録は `streamist upload --transcode local` が�
 - `crates/media-sys/`: libopus, libsoxr, libwavpack, libaom, libde265, libheif のvendor sourceとFFI
 - `crates/tak/`, `crates/tta/`: TAK・TTAのRust decoder
 - `examples/`: `encode_audio`, `render_image`, `read_tags`（手元での計測・確認用）
-- `tests/smoke.mjs`: コンテナイメージのend-to-end smoke test（CIで実行）
+- `scripts/smoke.ts`: コンテナイメージのend-to-end smoke test（CIで実行）
 
 ## Development
 
@@ -122,7 +122,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 docker build --platform linux/amd64 -t streamist-transcoder -f crates/transcoder/Dockerfile .
-node tests/smoke.mjs streamist-transcoder
+vp run test:transcoder-smoke streamist-transcoder
 ```
 
 ビルドにはCMakeとC/C++コンパイラが必要です。NASMがあればlibaomのSIMDを有効にします（ない場合もビルドできますがAVIF encodeが遅くなります）。コンテナはDebian trixie上の非root UID/GID `10001` で動作し、バイナリ以外にはCA証明書とC++ runtimeだけを含みます。

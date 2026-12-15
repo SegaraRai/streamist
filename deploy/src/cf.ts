@@ -5,7 +5,8 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 
-export const ROOT = resolve(import.meta.dirname, "..");
+/** The repository root. */
+export const ROOT = resolve(import.meta.dirname, "../..");
 
 const cfBin = join(dirname(createRequire(import.meta.url).resolve("cf/package.json")), "bin", "cf");
 

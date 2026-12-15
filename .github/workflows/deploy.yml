@@ -7,7 +7,7 @@ name: Deploy
 # - STREAMIST_DISTRIBUTION=true also publishes the transcoder image and builds the CLI and the
 #   native apps (only the upstream repository needs this).
 #
-# The deployment itself is `node deploy/deploy.ts`, the same script used from a computer.
+# The deployment itself is `vp run @streamist/deploy#deploy`, the same task used from a computer.
 on:
   push:
     branches:
@@ -106,4 +106,4 @@ jobs:
             - args: [--frozen-lockfile]
       # Workflow logs of a public fork are public, so the owner setup link is never printed here.
       - name: Deploy the instance
-        run: node deploy/deploy.ts --no-setup-link
+        run: vp run @streamist/deploy#deploy --no-setup-link

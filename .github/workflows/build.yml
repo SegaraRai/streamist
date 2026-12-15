@@ -93,12 +93,12 @@ jobs:
           cache: true
           run-install: |
             - args: [--frozen-lockfile]
-      - run: vp run @streamist/cli#build
       - name: Build the standalone CLI
         shell: bash
+        # The task runs in packages/cli, so the paths are absolute.
         run: |
-          node packages/cli/scripts/build-standalone.mjs \
-            --transcoder "target/release/$BINARY" --out "$RUNNER_TEMP/$ARCHIVE"
+          vp run @streamist/cli#build:standalone \
+            --transcoder "$GITHUB_WORKSPACE/target/release/$BINARY" --out "$RUNNER_TEMP/$ARCHIVE"
           "$RUNNER_TEMP/$ARCHIVE/streamist" --version
         env:
           BINARY: ${{ matrix.binary }}
@@ -196,7 +196,7 @@ jobs:
           cache-on-failure: true
       - name: Build the Windows release
         working-directory: apps/native
-        run: vp node scripts/native-profile.mjs production build --bundles nsis
+        run: vp run tauri:production build --bundles nsis
       - name: Package the Windows release
         shell: pwsh
         run: |
@@ -267,8 +267,8 @@ jobs:
       - name: Build the Android release
         working-directory: apps/native
         run: |
-          vp node scripts/native-profile.mjs production android init --ci --skip-targets-install
-          vp node scripts/native-profile.mjs production android build --target aarch64 --apk --ci
+          vp run tauri:production android init --ci --skip-targets-install
+          vp run tauri:production android build --target aarch64 --apk --ci
       - name: Package the Android release
         env:
           SIGNED: ${{ inputs.signed }}

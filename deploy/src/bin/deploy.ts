@@ -2,19 +2,22 @@
 // run the same steps. Settings and secrets come from the environment or `deploy/.env`
 // (see deploy/README.md).
 //
-//   node deploy/deploy.ts              deploy, then print the owner setup link if there is no owner
-//   node deploy/deploy.ts --no-setup-link
+//   vp run @streamist/deploy#deploy    deploy, then print the owner setup link if there is no owner
+//   vp run @streamist/deploy#deploy --no-setup-link
 //                                      deploy only (CI: workflow logs may be public)
-//   node deploy/deploy.ts setup-link   print a new owner setup link without deploying
+//   vp run @streamist/deploy#setup-link
+//                                      print a new owner setup link without deploying
 
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { generateFingerprints } from "../tools/ci/src/fingerprints.ts";
-import { cf, items, loadLocalEnv, ROOT } from "./cf.ts";
-import { instance, resourceNames, TRANSCODER_IMAGE_REPOSITORY } from "./instance.ts";
+import { generateFingerprints } from "@streamist/tool-ci/fingerprints";
+import { verifyWebRelease } from "@streamist/tool-ci/web-release";
+
+import { cf, items, loadLocalEnv, ROOT } from "../cf.ts";
+import { instance, resourceNames, TRANSCODER_IMAGE_REPOSITORY } from "../instance.ts";
 
 loadLocalEnv();
 
@@ -39,7 +42,10 @@ const bootstrapToken = required("STREAMIST_BOOTSTRAP_TOKEN");
 function run(command: string, args: string[], cwd = ROOT, env: Record<string, string> = {}): void {
   const result = spawnSync(command, args, {
     cwd,
-    env: { ...process.env, ...env },
+    env: {
+      ...process.env,
+      ...env,
+    },
     stdio: "inherit",
     shell: process.platform === "win32",
   });
@@ -148,7 +154,7 @@ async function deploy(): Promise<void> {
     image ? `Transcoder image: ${image}` : "Transcoder image: built from the Dockerfile",
   );
 
-  run(process.execPath, ["deploy/setup.ts"]);
+  run(process.execPath, [join(import.meta.dirname, "setup.ts")]);
 
   const secretsDirectory = mkdtempSync(join(tmpdir(), "streamist-deploy-"));
   const secretsFile = join(secretsDirectory, "api-secrets.json");
@@ -185,20 +191,14 @@ async function deploy(): Promise<void> {
     console.info("Deploying the web Worker");
     const web = join(ROOT, "apps/web");
     cf(["deploy"], { cwd: web, inherit: true, env: { STREAMIST_WEB_RELEASE_ID: hash("web") } });
-    run(
-      process.execPath,
-      [join(ROOT, "tools/ci/src/verify-web-release.ts"), ".cloudflare/output/v1/workers/default"],
-      web,
-    );
+    await verifyWebRelease(join(web, ".cloudflare/output/v1/workers/default"));
 
     console.info("Checking the instance");
     for (const path of ["/healthz", "/", "/register", "/oauth/consent?request=smoke-test"]) {
       await retry(8, 5_000, () => expectOk(path));
     }
     // New assets can take a moment to reach every edge after the Worker version goes live.
-    await retry(6, 10_000, async () =>
-      run(process.execPath, [join(ROOT, "tools/ci/src/verify-web-release.ts"), `${origin}/`]),
-    );
+    await retry(6, 10_000, () => verifyWebRelease(`${origin}/`));
     await retry(6, 10_000, () =>
       expectOk("/internal/transcoder/healthz", { headers: authorization }),
     );
@@ -228,5 +228,5 @@ if (command === "setup-link") {
     }
   }
 } else {
-  throw new Error("Usage: node deploy/deploy.ts [setup-link | --no-setup-link]");
+  throw new Error("Usage: vp run @streamist/deploy#deploy [--no-setup-link]");
 }

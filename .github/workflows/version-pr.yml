@@ -37,7 +37,7 @@ jobs:
           cache: true
           run-install: |
             - args: [--frozen-lockfile]
-      # tools/release/src/version.ts runs `cargo update --workspace` for the lock entries of the members.
+      # tools/release/src/bin/version.ts runs `cargo update --workspace` for the lock entries of the members.
       - name: Install the Rust toolchain from rust-toolchain.toml
         shell: bash
         run: |
@@ -57,9 +57,10 @@ jobs:
 
           plan=$(vp exec pnpm change status)
           vp exec pnpm version -r
-          node tools/release/src/version.ts sync
+          vp run @streamist/tool-release#version sync
           vp fmt
-          version=$(node tools/release/src/version.ts print)
+          # vp run prints a header before the task's output, so read the version directly.
+          version=$(jq -r .version packages/cli/package.json)
           title="chore(release): v$version"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'

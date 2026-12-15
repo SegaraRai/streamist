@@ -63,7 +63,7 @@ overrides:
   vitest@*: "catalog:"
 
 # One version covers the server, the native apps and the CLI; see docs/OPERATIONS.md.
-# tools/release/src/version.ts keeps the fixed group in step with the workspace.
+# tools/release/src/bin/version.ts keeps the fixed group in step with the workspace.
 versioning:
   maxBump: minor
   changelog:

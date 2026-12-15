@@ -1,4 +1,11 @@
 import {
+  COMPATIBILITY_DATE,
+  instance,
+  rateLimitNamespaces,
+  resourceNames,
+} from "@streamist/deploy/instance";
+import type { WorkerConfig } from "cf/config";
+import {
   bindings,
   defineConfig,
   defineContainer,
@@ -6,14 +13,7 @@ import {
   exports,
   triggers,
 } from "cf/config";
-import type { WorkerConfig } from "cf/config";
 
-import {
-  COMPATIBILITY_DATE,
-  instance,
-  rateLimitNamespaces,
-  resourceNames,
-} from "../../deploy/instance.ts";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 import { RATE_LIMITS } from "./src/ops/rate-limits.config.ts";
 

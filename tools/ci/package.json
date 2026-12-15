@@ -1,7 +1,15 @@
 {
   "name": "@streamist/tool-ci",
   "private": true,
+  "bin": {
+    "streamist-verify-web-release": "./src/bin/verify-web-release.ts"
+  },
   "type": "module",
+  "exports": {
+    "./fingerprints": "./src/fingerprints.ts",
+    "./web-release": "./src/web-release.ts",
+    "./package.json": "./package.json"
+  },
   "devDependencies": {
     "@types/node": "catalog:",
     "typescript": "catalog:",

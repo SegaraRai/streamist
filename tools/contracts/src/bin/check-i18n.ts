@@ -1,10 +1,13 @@
-import { type SpawnSyncReturns, spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+#!/usr/bin/env node
 
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const webRoot = resolve(repositoryRoot, "apps/web");
+// Checks that the Lingui catalogs of the web application in the working directory are
+// extracted, translated and compiled, and leaves them as they were.
+
+import { spawnSync, type SpawnSyncReturns } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+
+const webRoot = process.cwd();
 const localeRoot = resolve(webRoot, "src/lib/i18n/locales");
 const poFiles = [resolve(localeRoot, "en.po"), resolve(localeRoot, "ja.po")];
 const compiledFiles = [resolve(localeRoot, "en.ts"), resolve(localeRoot, "ja.ts")];
@@ -50,7 +53,7 @@ try {
     if (staleCatalogs.length > 0) {
       console.error("Lingui catalogs are stale. Run `vp run @streamist/web#i18n:extract`.");
       for (const path of staleCatalogs) {
-        console.error(`- ${path.slice(repositoryRoot.length + 1)}`);
+        console.error(`- ${relative(webRoot, path)}`);
       }
       failed = true;
     }
@@ -66,7 +69,7 @@ try {
           "Compiled Lingui catalogs are stale. Run `vp run @streamist/web#i18n:compile`.",
         );
         for (const path of staleBundles) {
-          console.error(`- ${path.slice(repositoryRoot.length + 1)}`);
+          console.error(`- ${relative(webRoot, path)}`);
         }
         failed = true;
       }

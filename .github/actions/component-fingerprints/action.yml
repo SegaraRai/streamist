@@ -32,10 +32,12 @@ outputs:
 runs:
   using: composite
   steps:
+    # Runs the script with the runner's Node.js instead of a vp task: every workflow starts here,
+    # before anything is installed.
     - id: fingerprints
       shell: bash
       run: |
         set -euo pipefail
-        node tools/ci/src/fingerprints.ts \
+        node tools/ci/src/bin/fingerprints.ts \
           --github-output "$GITHUB_OUTPUT" \
           --github-env "$GITHUB_ENV"

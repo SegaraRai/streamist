@@ -2,9 +2,9 @@
 
 ## Branches and deployment
 
-`main` is the only long-lived branch. Deployment is `node deploy/deploy.ts` everywhere: the
-Deploy workflow runs it for every push to `main`, and self-hosters may run it from a computer.
-It runs `deploy/setup.ts`, deploys the API Worker with the transcoder Container, waits for the
+`main` is the only long-lived branch. Deployment is `vp run @streamist/deploy#deploy`
+everywhere: the Deploy workflow runs it for every push to `main`, and self-hosters may run it from
+a computer. It runs `deploy/src/bin/setup.ts`, deploys the API Worker with the transcoder Container, waits for the
 Container rollout, deploys the web Worker, and smoke-tests the hostname. Only after the
 authenticated `/internal/transcoder/healthz` passes is media processing marked ready for the new
 API release; API and web health alone do not prove that transcoding can start. Instance
@@ -57,7 +57,7 @@ Durable Object point-in-time recovery covers the short term.
 
 The server, the native apps, and the CLI share one version: `versioning.fixed` in
 `pnpm-workspace.yaml` lists every product package. Record each user-observable change with
-`vp exec pnpm change`. `node tools/release/src/version.ts sync` copies the version to
+`vp exec pnpm change`. `vp run @streamist/tool-release#version sync` copies the version to
 `tauri.conf.json`, `Cargo.toml`, and `Cargo.lock`; `vp run check` verifies that they agree.
 Never edit a version by hand or push a `v*` tag.
 

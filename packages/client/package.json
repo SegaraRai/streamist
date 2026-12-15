@@ -9,7 +9,8 @@
     "./media": "./src/media.ts",
     "./offline": "./src/offline.ts",
     "./playback": "./src/playback.ts",
-    "./playback-presentation": "./src/playback-presentation.ts"
+    "./playback-presentation": "./src/playback-presentation.ts",
+    "./package.json": "./package.json"
   },
   "devDependencies": {
     "@streamist/core": "workspace:*",

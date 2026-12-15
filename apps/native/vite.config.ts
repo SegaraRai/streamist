@@ -9,16 +9,22 @@ export default defineConfig({
         command: "",
         dependsOn: ["@streamist/web#build:native"],
       },
+      // Runs a Tauri command with the debug or the production profile:
+      // `vp run tauri android init`, `vp run tauri:production build --bundles nsis`.
       tauri: {
-        command: "node scripts/native-profile.mjs debug",
+        command: "node scripts/native-profile.ts debug",
+        cache: false,
+      },
+      "tauri:production": {
+        command: "node scripts/native-profile.ts production",
         cache: false,
       },
       "tauri:dev": {
-        command: "node scripts/native-profile.mjs debug dev",
+        command: "node scripts/native-profile.ts debug dev",
         cache: false,
       },
       "tauri:build": {
-        command: "node scripts/native-profile.mjs debug build",
+        command: "node scripts/native-profile.ts debug build",
         dependsOn: ["build"],
         cache: false,
       },

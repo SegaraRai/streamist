@@ -1,7 +1,7 @@
 # Deploying an instance
 
 One deployment is one Streamist instance in one Cloudflare account, served on one hostname.
-Everything is deployed by `node deploy/deploy.ts`, from GitHub Actions or from a computer.
+Everything is deployed by `vp run @streamist/deploy#deploy`, from GitHub Actions or from a computer.
 
 ## For coding agents
 

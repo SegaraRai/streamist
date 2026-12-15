@@ -1,12 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const target = process.argv[2];
-
-if (!target) {
-  throw new Error("Usage: node tools/ci/src/verify-web-release.ts <build directory or URL>");
-}
-
 const clientGlobalPattern = /__sveltekit_([a-z0-9]+)/g;
 
 function matches(source: string, pattern: RegExp): Set<string> {
@@ -105,7 +99,10 @@ async function verifyRemote(url: string): Promise<string> {
   return serverHash;
 }
 
-const hash = target.startsWith("https://")
-  ? await verifyRemote(target)
-  : await verifyLocal(resolve(target));
-console.info(`Web release is consistent (${hash}).`);
+/**
+ * Checks that the server and the client of a web build, or of the deployment at an `https://`
+ * URL, come from the same build, and returns their payload hash.
+ */
+export async function verifyWebRelease(target: string): Promise<string> {
+  return target.startsWith("https://") ? verifyRemote(target) : verifyLocal(resolve(target));
+}

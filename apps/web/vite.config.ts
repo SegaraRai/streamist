@@ -6,8 +6,8 @@ import linguiForSvelte from "lingui-for-svelte/unplugin/vite";
 import linguiMacro from "unplugin-lingui-macro/vite";
 import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite-plus";
 
-import { streamistCspDirectives } from "./build/csp.js";
-import { streamistThemePrelude } from "./build/theme-prelude";
+import { streamistCspDirectives } from "./config/csp.ts";
+import { streamistThemePrelude } from "./config/theme-prelude.ts";
 
 // One SvelteKit application serves both clients. `vp build` produces the Cloudflare Worker;
 // `vp build --mode native` produces the fetchlet artifact that the Tauri host runs in-process.
@@ -146,8 +146,7 @@ export default defineConfig(({ mode }) => {
           },
         },
         "verify:product": {
-          command:
-            "node ../../tools/ci/src/verify-web-release.ts .cloudflare/output/v1/workers/default",
+          command: "streamist-verify-web-release .cloudflare/output/v1/workers/default",
           dependsOn: ["build"],
           cache: false,
         },
@@ -172,22 +171,23 @@ export default defineConfig(({ mode }) => {
           cache: false,
         },
         "i18n:check": {
-          command: "node ../../tools/contracts/src/i18n.ts",
+          command: "streamist-check-i18n",
           dependsOn: ["check"],
           cache: {
-            input: [
-              "lingui.config.ts",
-              "src/**",
-              "../../tools/contracts/src/i18n.ts",
-              ...cacheExcludes,
-            ],
+            input: ["lingui.config.ts", "src/**", ...cacheExcludes],
+          },
+        },
+        "check:routes": {
+          command: "streamist-check-routes",
+          cache: {
+            input: [{ auto: true }, ...cacheExcludes],
           },
         },
         lint: {
           command: "vp lint && stillwind check --max-warnings 0",
           dependsOn: ["i18n:check"],
           cache: {
-            input: [{ auto: true }, "../../tools/contracts/src/i18n.ts", ...cacheExcludes],
+            input: [{ auto: true }, ...cacheExcludes],
           },
         },
         "format:styles": {

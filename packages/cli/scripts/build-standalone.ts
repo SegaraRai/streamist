@@ -3,7 +3,7 @@
 // it. The CLI finds both through src/standalone.ts. Run it on the platform it builds for, after
 // `vp run @streamist/cli#build`:
 //
-//   node scripts/build-standalone.mjs --transcoder <path> --out <directory>
+//   vp run @streamist/cli#build:standalone --transcoder <path> --out <directory>
 
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -12,7 +12,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 const KEYRING_FILENAME = "streamist-keyring.node";
-const KEYRING_TRIPLES = {
+const KEYRING_TRIPLES: Record<string, string> = {
   "win32-x64": "win32-x64-msvc",
   "linux-x64": "linux-x64-gnu",
   "linux-arm64": "linux-arm64-gnu",
@@ -60,7 +60,7 @@ const require = createRequire(
   createRequire(join(root, "package.json")).resolve("@napi-rs/keyring"),
 );
 const keyringPackage = `@napi-rs/keyring-${triple}`;
-const { main } = require(`${keyringPackage}/package.json`);
+const { main } = require(`${keyringPackage}/package.json`) as { main: string };
 copyFileSync(
   join(dirname(require.resolve(`${keyringPackage}/package.json`)), main),
   join(out, KEYRING_FILENAME),

@@ -2,12 +2,12 @@
 // apply D1 migrations. Safe to run before every deploy: it creates what is missing, replaces
 // bucket settings with the declared ones, and never deletes anything.
 //
-// STREAMIST_HOSTNAME=streamist.example.com node deploy/setup.ts [--dry-run]
+// STREAMIST_HOSTNAME=streamist.example.com vp run @streamist/deploy#setup [--dry-run]
 
 import { join } from "node:path";
 
-import { cf, items, loadLocalEnv, ROOT } from "./cf.ts";
-import { instance, resourceNames } from "./instance.ts";
+import { cf, items, loadLocalEnv, ROOT } from "../cf.ts";
+import { instance, resourceNames } from "../instance.ts";
 
 loadLocalEnv();
 

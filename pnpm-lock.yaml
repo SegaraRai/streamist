@@ -373,6 +373,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 'catalog:'
         version: 5.20261210.1
+      '@streamist/deploy':
+        specifier: workspace:*
+        version: link:../../deploy
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -461,6 +464,15 @@ importers:
       '@stillwind/plugin-iconify':
         specifier: 'catalog:'
         version: 0.15.4(svelte2tsx@0.7.65(svelte@5.60.2)(typescript@6.0.3))(svelte@5.60.2)(typescript@6.0.3)
+      '@streamist/deploy':
+        specifier: workspace:*
+        version: link:../../deploy
+      '@streamist/tool-ci':
+        specifier: workspace:*
+        version: link:../../tools/ci
+      '@streamist/tool-contracts':
+        specifier: workspace:*
+        version: link:../../tools/contracts
       '@sveltejs/adapter-cloudflare':
         specifier: 'catalog:'
         version: 10.0.0(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.3(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@6.0.3))(svelte@5.60.2))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@6.0.3))(svelte@5.60.2)(typescript@6.0.3))(@types/node@26.6.12)(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@6.0.3))(vitest@5.1.2)(workerd@1.20261208.1)
@@ -506,6 +518,9 @@ importers:
 
   deploy:
     devDependencies:
+      '@streamist/tool-ci':
+        specifier: workspace:*
+        version: link:../tools/ci
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

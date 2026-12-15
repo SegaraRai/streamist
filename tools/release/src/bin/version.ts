@@ -1,9 +1,11 @@
+#!/usr/bin/env node
+
 // Release versioning: one version, set by `pnpm version -r` on the fixed group in
 // pnpm-workspace.yaml, covers the server, the native apps and the CLI.
 //
-//   node tools/release/src/version.ts sync   copy the version to Tauri and Cargo (Version PR)
-//   node tools/release/src/version.ts check  verify that every place agrees (part of `vp run check`)
-//   node tools/release/src/version.ts print  print the version
+//   vp run @streamist/tool-release#version sync   copy the version to Tauri and Cargo (Version PR)
+//   vp run @streamist/tool-release#version check  verify that every place agrees (`vp run check`)
+//   vp run @streamist/tool-release#version print  print the version
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -15,7 +17,7 @@ interface Manifest {
   optionalDependencies?: Record<string, string>;
 }
 
-const ROOT = resolve(import.meta.dirname, "../../..");
+const ROOT = resolve(import.meta.dirname, "../../../..");
 const PRODUCTS = ["apps/api", "apps/web", "apps/native", "packages/cli"];
 const PLATFORM_ROOT = "packages/cli-native";
 const TAURI_CONFIG = "apps/native/src-tauri/tauri.conf.json";
@@ -112,5 +114,5 @@ if (command === "sync") {
 } else if (command === "print") {
   process.stdout.write(`${releaseVersion()}\n`);
 } else {
-  throw new Error("Usage: node tools/release/src/version.ts sync|check|print");
+  throw new Error("Usage: vp run @streamist/tool-release#version sync|check|print");
 }

@@ -1,7 +1,5 @@
 {
   "extends": "$app/tsconfig",
-  "include": ["src", "tests", "*"],
-  "exclude": ["src/service-worker.ts"],
   "compilerOptions": {
     "allowJs": true,
     "checkJs": true,
@@ -13,5 +11,7 @@
     "sourceMap": true,
     "strict": true,
     "moduleResolution": "bundler"
-  }
+  },
+  "include": ["src", "tests", "config", "*"],
+  "exclude": ["src/service-worker.ts"]
 }

@@ -1,6 +1,5 @@
+import { COMPATIBILITY_DATE, instance, resourceNames } from "@streamist/deploy/instance";
 import { bindings, defineConfig } from "cf/config";
-
-import { COMPATIBILITY_DATE, instance, resourceNames } from "../../deploy/instance.ts";
 
 export default defineConfig(() => {
   const site = instance();

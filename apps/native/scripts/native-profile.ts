@@ -5,16 +5,14 @@ import { fileURLToPath } from "node:url";
 
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const [profile, ...command] = process.argv.slice(2);
-const profileConfigs = {
+const profileConfigs: Record<string, string> = {
   production: "tauri.production.conf.json",
   debug: "tauri.conf.json",
 };
-const config = profileConfigs[profile];
+const config = profile === undefined ? undefined : profileConfigs[profile];
 
-if (!config || command.length === 0) {
-  throw new Error(
-    "Usage: vp node scripts/native-profile.mjs <production|debug> <Tauri command...>",
-  );
+if (!profile || !config || command.length === 0) {
+  throw new Error("Usage: node scripts/native-profile.ts <production|debug> <Tauri command...>");
 }
 
 // rquickjs-sys uses bindgen for Android. Explicit headers also work when the
@@ -73,5 +71,5 @@ if (result.status !== 0) {
 }
 
 if (isAndroidInit) {
-  await import("./prepare-android-project.mjs");
+  await import("./prepare-android-project.ts");
 }

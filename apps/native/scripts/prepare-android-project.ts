@@ -33,7 +33,7 @@ await Promise.all(
   ].map((path) => rm(path, { force: true })),
 );
 
-function escapeGradleProperty(value) {
+function escapeGradleProperty(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll("\n", "\\n");
 }
 
@@ -153,7 +153,7 @@ await writeFile(mainActivityFile, mainActivity);
 
 const nativeProfile = process.env.STREAMIST_NATIVE_PROFILE;
 if (!nativeProfile) {
-  throw new Error("Use scripts/native-profile.mjs to select an Android profile before preparing");
+  throw new Error("Use scripts/native-profile.ts to select an Android profile before preparing");
 }
 
 // Only the production package is signed for release, with the key from the release environment.
@@ -181,9 +181,11 @@ let appBuild = await readFile(appBuildFile, "utf8");
 appBuild = appBuild.replace('\napply(from = "streamist.tls.gradle.kts")\n', "\n");
 appBuild = appBuild.replace('\napply(from = "streamist.debug.gradle.kts")\n', "\n");
 if (signingValues.length === 4) {
-  signing.storeFile = resolve(appRoot, signing.storeFile);
-  const generatedSigningProperties = Object.entries(signing)
-    .map(([name, value]) => `${name}=${escapeGradleProperty(value)}`)
+  const generatedSigningProperties = Object.entries({
+    ...signing,
+    storeFile: resolve(appRoot, signing.storeFile ?? ""),
+  })
+    .map(([name, value]) => `${name}=${escapeGradleProperty(value ?? "")}`)
     .join("\n");
   await writeFile(
     join(androidRoot, "app", "streamist-signing.properties"),
@@ -230,7 +232,7 @@ let gradleProperties = "";
 try {
   gradleProperties = await readFile(gradlePropertiesFile, "utf8");
 } catch (error) {
-  if (error.code !== "ENOENT") {
+  if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
     throw error;
   }
 }

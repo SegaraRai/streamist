@@ -8,15 +8,15 @@ export default defineConfig({
         cache: false,
       },
       setup: {
-        command: "node setup.ts",
+        command: "node src/bin/setup.ts",
         cache: false,
       },
       deploy: {
-        command: "node deploy.ts",
+        command: "node src/bin/deploy.ts",
         cache: false,
       },
       "setup-link": {
-        command: "node deploy.ts setup-link",
+        command: "node src/bin/deploy.ts setup-link",
         cache: false,
       },
     },

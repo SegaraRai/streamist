@@ -1,6 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 
 // One SvelteKit route tree serves the Web and the native app (apps/web, built with
 // `--mode native` for the Tauri host). This check keeps its structural rules:
@@ -12,11 +11,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 //   Static Assets would otherwise answer it with a 404; so does the endpoint browsers call
 //   remote functions through.
 
-const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-const defaultRoutesRoot = resolve(repositoryRoot, "apps/web/src/routes");
-const defaultNativeServer = resolve(repositoryRoot, "apps/web/src/platform/native/server.ts");
-const defaultWorkerConfig = resolve(repositoryRoot, "apps/web/cloudflare.config.ts");
-const defaultSourceRoot = resolve(repositoryRoot, "apps/web/src");
 // SvelteKit's `${base}/${appDir}/remote/${id}`, with the default appDir.
 const remoteFunctionPath = "/_app/remote/x";
 
@@ -89,23 +83,26 @@ function coveredBy(pattern: string, path: string): boolean {
 }
 
 export interface RouteContractOptions {
+  /** The web application's directory, which the other paths default to; the working directory. */
+  appRoot?: string;
   routesRoot?: string;
   nativeServer?: string;
-  /** `runWorkerFirst` patterns; read from apps/web/cloudflare.config.ts by default. */
+  /** `runWorkerFirst` patterns; read from cloudflare.config.ts by default. */
   workerFirst?: readonly string[];
-  /** Whether the app defines remote functions; found in apps/web/src by default. */
+  /** Whether the app defines remote functions; found in src by default. */
   remoteFunctions?: boolean;
   webOnlyRoutes?: ReadonlyMap<string, string>;
   loadExceptions?: ReadonlySet<string>;
 }
 
 export function verifyRouteContracts({
-  routesRoot = defaultRoutesRoot,
-  nativeServer = defaultNativeServer,
+  appRoot = process.cwd(),
+  routesRoot = resolve(appRoot, "src/routes"),
+  nativeServer = resolve(appRoot, "src/platform/native/server.ts"),
   webOnlyRoutes = defaultWebOnlyRoutes,
   loadExceptions = defaultLoadExceptions,
-  workerFirst = workerFirstPatterns(defaultWorkerConfig),
-  remoteFunctions = walk(defaultSourceRoot).some((file) => /\.remote\.[jt]s$/u.test(file)),
+  workerFirst = workerFirstPatterns(resolve(appRoot, "cloudflare.config.ts")),
+  remoteFunctions = walk(resolve(appRoot, "src")).some((file) => /\.remote\.[jt]s$/u.test(file)),
 }: RouteContractOptions = {}): { shared: number; webOnly: number } {
   const errors: string[] = [];
   const files = walk(routesRoot);
@@ -115,7 +112,7 @@ export function verifyRouteContracts({
     const route = routeFromDirectory(routesRoot, dirname(pageFile));
     if (route.group === null || !routeGroups.has(route.group)) {
       errors.push(
-        `Route ${route.path} must live in an (app) or (public) route group: ${relative(repositoryRoot, pageFile)}`,
+        `Route ${route.path} must live in an (app) or (public) route group: ${relative(appRoot, pageFile)}`,
       );
     }
     const previous = routes.get(route.path);
@@ -131,7 +128,7 @@ export function verifyRouteContracts({
     const key = `${route.path === "/" ? "" : route.path}/${basename(file)}`;
     if (!loadExceptions.has(key)) {
       errors.push(
-        `${relative(repositoryRoot, file)} defines a load function; read data through a remote function instead`,
+        `${relative(appRoot, file)} defines a load function; read data through a remote function instead`,
       );
     }
   }
@@ -183,12 +180,4 @@ export function verifyRouteContracts({
     throw new Error(`Route contract verification failed:\n- ${errors.join("\n- ")}`);
   }
   return { shared: routes.size - webOnlyRoutes.size, webOnly: webOnlyRoutes.size };
-}
-
-const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : null;
-if (invokedPath === import.meta.url) {
-  const result = verifyRouteContracts();
-  console.info(
-    `Verified route contracts: ${String(result.shared)} shared, ${String(result.webOnly)} Web-only.`,
-  );
 }

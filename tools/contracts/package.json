@@ -1,6 +1,10 @@
 {
   "name": "@streamist/tool-contracts",
   "private": true,
+  "bin": {
+    "streamist-check-i18n": "./src/bin/check-i18n.ts",
+    "streamist-check-routes": "./src/bin/check-routes.ts"
+  },
   "type": "module",
   "devDependencies": {
     "@types/node": "catalog:",
