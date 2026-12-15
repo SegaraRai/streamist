@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
+  import { pushState } from "$app/navigation";
+  import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
-  import { isVerticalSwipe } from "#lib/shell/swipe.ts";
+  import { scrollLock } from "#lib/shell/scroll-lock.ts";
+  import { touchMove } from "#lib/shell/touch-move.ts";
   import {
     playbackArtworkTransition,
     playbackFooterTransition,
@@ -15,6 +17,8 @@
   import Slider from "#lib/ui/Slider.svelte";
 
   import DesktopNowPlayingPanel from "./DesktopNowPlayingPanel.svelte";
+  import MobileNowPlaying from "./MobileNowPlaying.svelte";
+  import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import { runPlaybackViewTransition } from "./playback-view-transition";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
@@ -26,15 +30,49 @@
 
   const app = useApp();
   const client = app.client;
-
   const playback = app.player.presentation;
-  const swipeThreshold = 64;
+
   const swipe = new TrackSwipe(app.player);
 
-  let swipeStartX: number | null = null;
-  let swipeStartY: number | null = null;
-  let swipeLastX: number | null = null;
-  let swipeLastY: number | null = null;
+  // Now Playing opens from here as a sheet over the page, which stays beneath it, so that the
+  // sheet can follow a finger both up and down. The URL still names Now Playing.
+  const SHEET_SETTLE_MS = 280;
+  let pull: {
+    startX: number;
+    startY: number;
+    /** Where the sheet's top starts: the top of the bar. */
+    top: number;
+    locked: "up" | "other" | null;
+    samples: { y: number; time: number }[];
+  } | null = null;
+  const sheetOpen = $derived(Boolean(page.state.nowPlayingSheet));
+  /** The sheet's distance from the top of the screen while it moves; null at rest. */
+  let sheetOffset = $state<number | null>(null);
+  let sheetSettling = $state(false);
+  // Set from putting the sheet away until the history entry it had is gone.
+  let sheetClosing = $state(false);
+  const sheetVisible = $derived(sheetOffset !== null || (sheetOpen && !sheetClosing));
+
+  $effect(() => {
+    if (!sheetOpen) {
+      sheetClosing = false;
+    }
+  });
+
+  const sheetControl: NowPlayingSheetControl = {
+    drag(offset) {
+      if (!sheetSettling) {
+        sheetOffset = offset;
+      }
+    },
+    release(close) {
+      void settleSheet(close ? "closed" : "open");
+    },
+    close() {
+      void settleSheet("closed");
+    },
+  };
+
   let lastAudibleVolume = $state(playback.volume > 0 ? playback.volume : 0.72);
 
   $effect(() => {
@@ -64,7 +102,7 @@
     playback.setVolume(Math.min(1, Math.max(0, playback.volume - pixels / 2_000)));
   }
 
-  async function openFullPlayer(event?: MouseEvent) {
+  function openFullPlayer(event?: MouseEvent) {
     if (
       event &&
       (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
@@ -72,59 +110,86 @@
       return;
     }
     event?.preventDefault();
-    app.player.returnUrl = `${location.pathname}${location.search}${location.hash}`;
-    app.player.viewTransitionTarget = "player";
-    await tick();
-    await runPlaybackViewTransition(() => goto(client.href("/now-playing")));
+    sheetOffset = innerHeight;
+    // One frame at the bottom first, so that it slides up from there.
+    requestAnimationFrame(() => {
+      void settleSheet("open");
+    });
   }
 
   function resetOpenSwipe() {
-    swipeStartX = null;
-    swipeStartY = null;
-    swipeLastX = null;
-    swipeLastY = null;
+    pull = null;
+    if (sheetOffset !== null && !sheetSettling) {
+      void settleSheet("closed");
+    }
   }
 
   function beginOpenSwipe(event: TouchEvent) {
-    if (event.touches.length !== 1) {
-      resetOpenSwipe();
+    if (event.touches.length !== 1 || sheetSettling) {
+      pull = null;
       return;
     }
     const touch = event.touches[0];
-    swipeStartX = swipeLastX = touch.clientX;
-    swipeStartY = swipeLastY = touch.clientY;
+    pull = {
+      startX: touch.clientX,
+      startY: touch.clientY,
+      top: (event.currentTarget as HTMLElement).getBoundingClientRect().top,
+      locked: null,
+      samples: [{ y: touch.clientY, time: event.timeStamp }],
+    };
   }
 
   function trackOpenSwipe(event: TouchEvent) {
-    if (swipeStartX === null || swipeStartY === null || event.touches.length !== 1) {
+    if (!pull || event.touches.length !== 1) {
       return;
     }
     const touch = event.touches[0];
-    swipeLastX = touch.clientX;
-    swipeLastY = touch.clientY;
-    const deltaX = swipeLastX - swipeStartX;
-    const deltaY = swipeLastY - swipeStartY;
-    if (deltaY < -8 && Math.abs(deltaY) > Math.abs(deltaX)) {
-      event.preventDefault();
+    const deltaX = touch.clientX - pull.startX;
+    const deltaY = touch.clientY - pull.startY;
+    if (!pull.locked && Math.max(Math.abs(deltaX), Math.abs(deltaY)) > 8) {
+      pull.locked = deltaY < 0 && Math.abs(deltaY) > Math.abs(deltaX) ? "up" : "other";
     }
+    if (pull.locked !== "up") {
+      return;
+    }
+    event.preventDefault();
+    pull.samples = [...pull.samples, { y: touch.clientY, time: event.timeStamp }].filter(
+      (sample) => event.timeStamp - sample.time < 100,
+    );
+    sheetOffset = Math.max(0, Math.min(pull.top, pull.top + deltaY));
   }
 
   function finishOpenSwipe(event: TouchEvent) {
-    if (event.changedTouches.length === 1) {
-      swipeLastX = event.changedTouches[0].clientX;
-      swipeLastY = event.changedTouches[0].clientY;
+    const current = pull;
+    pull = null;
+    if (!current || current.locked !== "up" || sheetOffset === null) {
+      return;
     }
-    if (
-      swipeStartX !== null &&
-      swipeStartY !== null &&
-      swipeLastX !== null &&
-      swipeLastY !== null
-    ) {
-      if (isVerticalSwipe(swipeStartX, swipeStartY, swipeLastX, swipeLastY, "up", swipeThreshold)) {
-        void openFullPlayer();
-      }
+    const first = current.samples[0];
+    const last = current.samples.at(-1) ?? first;
+    const velocity = (last.y - first.y) / Math.max(1, last.time - first.time);
+    const travelled = 1 - sheetOffset / Math.max(1, current.top);
+    // A flick opens it from anywhere, and so does a pull past a quarter of the way.
+    const open = velocity < -0.4 || (velocity < 0.3 && travelled > 0.25);
+    event.preventDefault();
+    void settleSheet(open ? "open" : "closed");
+  }
+
+  async function settleSheet(target: "open" | "closed") {
+    sheetSettling = true;
+    sheetOffset = target === "open" ? 0 : innerHeight;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      await new Promise((resolve) => setTimeout(resolve, SHEET_SETTLE_MS));
     }
-    resetOpenSwipe();
+    if (target === "open" && !sheetOpen) {
+      app.player.returnUrl = `${location.pathname}${location.search}${location.hash}`;
+      pushState(client.href("/now-playing"), { nowPlayingSheet: true });
+    } else if (target === "closed" && sheetOpen) {
+      sheetClosing = true;
+      history.back();
+    }
+    sheetOffset = null;
+    sheetSettling = false;
   }
 
   function togglePanel(view: "now-playing" | "queue") {
@@ -141,9 +206,26 @@
 
 <DesktopNowPlayingPanel />
 
+{#if sheetVisible}
+  <div
+    use:scrollLock={sheetOpen}
+    {...style(
+      "fixed inset-0 z-90 will-change-transform translate-y-(--sheet-offset)",
+      !sheetOpen && "pointer-events-none",
+      sheetSettling &&
+        "transition-transform duration-280 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
+      { "--sheet-offset": `${String(sheetOffset ?? 0)}px` },
+    )}
+    data-sideways-swipe
+  >
+    <MobileNowPlaying preview={!sheetOpen} sheet={sheetControl} />
+  </div>
+{/if}
+
 {#if playback.current}
   <footer
     use:swipe.gesture
+    use:touchMove={trackOpenSwipe}
     {...style(
       playerBar,
       playerBar.asContainer("inline-size"),
@@ -157,7 +239,6 @@
     data-sideways-swipe
     data-following={swipe.following}
     ontouchstart={beginOpenSwipe}
-    ontouchmove={trackOpenSwipe}
     ontouchend={finishOpenSwipe}
     ontouchcancel={resetOpenSwipe}
   >

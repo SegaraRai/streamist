@@ -2,15 +2,17 @@
   import { goto } from "$app/navigation";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onDestroy, onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
 
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { isVerticalSwipe } from "#lib/shell/swipe.ts";
+  import { touchMove } from "#lib/shell/touch-move.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { nowPlayingTitleStyle } from "#lib/theme/text-fit.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
 
+  import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import { runPlaybackViewTransition } from "./playback-view-transition";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
@@ -20,6 +22,16 @@
   import { trackAmbienceStyle } from "./track-ambience.ts";
   import { TrackSwipe } from "./track-swipe.svelte.ts";
   import TrackSwiper from "./TrackSwiper.svelte";
+
+  let {
+    preview = false,
+    sheet,
+  }: {
+    /** Shown while the player bar is pulled up, before it opens: looks only. */
+    preview?: boolean;
+    /** Set when this lies over a page as a sheet, which a pull down puts away under the finger. */
+    sheet?: NowPlayingSheetControl;
+  } = $props();
 
   const app = useApp();
   const client = app.client;
@@ -32,11 +44,14 @@
   let swipeStartY: number | null = null;
   let swipeLastX: number | null = null;
   let swipeLastY: number | null = null;
+  let sheetPull: { y: number; time: number }[] | null = null;
 
   let scroller = $state<HTMLElement>();
   let activePage = $state(0);
+  // Where closing goes, which the close button points to: a sheet always goes down, back over the
+  // page it lies on; the page of its own goes back into the sidebar when it came from there.
   const returnToSidebar = $derived(
-    previousMode === "desktop-panel" && app.player.panelView === "now-playing",
+    !sheet && previousMode === "desktop-panel" && app.player.panelView === "now-playing",
   );
 
   function updateActivePage() {
@@ -47,6 +62,10 @@
   }
 
   async function dismiss() {
+    if (sheet) {
+      sheet.close();
+      return;
+    }
     app.player.viewTransitionTarget = returnToSidebar ? "sidebar" : "player";
     await tick();
     const returnUrl = app.player.returnUrl ?? client.href("/");
@@ -60,6 +79,10 @@
     swipeStartY = null;
     swipeLastX = null;
     swipeLastY = null;
+    if (sheetPull) {
+      sheetPull = null;
+      sheet?.release(false);
+    }
   }
 
   function beginDismissSwipe(event: TouchEvent) {
@@ -82,8 +105,16 @@
     swipeLastY = touch.clientY;
     const deltaX = swipeLastX - swipeStartX;
     const deltaY = swipeLastY - swipeStartY;
-    if (deltaY > 8 && Math.abs(deltaY) > Math.abs(deltaX)) {
+    if (!sheetPull && deltaY > 8 && Math.abs(deltaY) > Math.abs(deltaX)) {
+      sheetPull = sheet ? [] : null;
       event.preventDefault();
+    }
+    if (sheet && sheetPull) {
+      event.preventDefault();
+      sheetPull = [...sheetPull, { y: touch.clientY, time: event.timeStamp }].filter(
+        (sample) => event.timeStamp - sample.time < 100,
+      );
+      sheet.drag(Math.max(0, deltaY));
     }
   }
 
@@ -98,7 +129,16 @@
       swipeLastX !== null &&
       swipeLastY !== null
     ) {
-      if (
+      if (sheet && sheetPull) {
+        const first = sheetPull[0];
+        const last = sheetPull.at(-1) ?? first;
+        const velocity =
+          first && last ? (last.y - first.y) / Math.max(1, last.time - first.time) : 0;
+        const travelled = (swipeLastY - swipeStartY) / innerHeight;
+        sheetPull = null;
+        // A flick puts it away from anywhere, and so does a pull past a quarter of the way.
+        sheet.release(velocity > 0.4 || (velocity > -0.3 && travelled > 0.25));
+      } else if (
         isVerticalSwipe(swipeStartX, swipeStartY, swipeLastX, swipeLastY, "down", swipeThreshold)
       ) {
         void dismiss();
@@ -108,13 +148,21 @@
   }
 
   onMount(() => {
-    previousMode = playback.mode;
-    playback.transition({ type: "show", mode: "expanded" });
     requestAnimationFrame(updateActivePage);
   });
 
-  onDestroy(() => {
-    playback.transition({ type: "show", mode: previousMode });
+  // As a page of its own, this takes the place of the bar and the sidebar. As a sheet it lies
+  // over them and leaves them as they are, since they show again while it is pulled away.
+  $effect(() => {
+    if (preview || sheet) {
+      return;
+    }
+    const before = untrack(() => playback.mode);
+    previousMode = before;
+    playback.transition({ type: "show", mode: "expanded" });
+    return () => {
+      playback.transition({ type: "show", mode: before });
+    };
   });
 
   // The title sizes itself in container units of this box (see text-fit.ts).
@@ -123,7 +171,7 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !preview) {
       void dismiss();
     }
   }}
@@ -131,17 +179,19 @@
 
 <article
   bind:this={scroller}
+  use:touchMove={trackDismissSwipe}
   {...style(
     "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
-    playbackTransition.for("surface"),
+    !preview && playbackTransition.for("surface"),
     style.forward({
       style: playback.current && trackAmbienceStyle(playback.current, swipe.toward),
     }),
   )}
+  inert={preview}
   aria-label={$t`Now Playing`}
+  aria-hidden={preview || undefined}
   data-following={swipe.following}
   ontouchstart={beginDismissSwipe}
-  ontouchmove={trackDismissSwipe}
   ontouchend={finishDismissSwipe}
   ontouchcancel={resetDismissSwipe}
   onscroll={updateActivePage}

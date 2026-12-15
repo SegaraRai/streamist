@@ -382,7 +382,7 @@ msgstr "Checking file… {percent}%"
 msgid "Choose a playlist for this track."
 msgstr "Choose a playlist for this track."
 
-#: src/lib/playback/MobileNowPlaying.svelte:519
+#: src/lib/playback/MobileNowPlaying.svelte:569
 msgid "Choose a track from your library to begin."
 msgstr "Choose a track from your library to begin."
 
@@ -458,8 +458,8 @@ msgid "Clear history"
 msgstr "Clear history"
 
 #: src/lib/library/TrackActions.svelte:589
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:68
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:109
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:76
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:117
 #: src/lib/shell/AppShell.svelte:647
 #: src/routes/(app)/settings/+page.svelte:273
 #: src/routes/(app)/upload/+page.svelte:801
@@ -471,7 +471,7 @@ msgstr "Close"
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/lib/playback/MobileNowPlaying.svelte:159
+#: src/lib/playback/MobileNowPlaying.svelte:209
 msgid "Close Now Playing"
 msgstr "Close Now Playing"
 
@@ -671,7 +671,7 @@ msgid "Created {0}"
 msgstr "Created {0}"
 
 #: src/lib/library/CreditEditor.svelte:50
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:194
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:202
 #: src/lib/playback/PlaybackContextSections.svelte:72
 msgid "Credits"
 msgstr "Credits"
@@ -782,8 +782,8 @@ msgstr "Device name"
 msgid "Devices"
 msgstr "Devices"
 
-#: src/lib/playback/MobileNowPlaying.svelte:316
-#: src/lib/playback/Player.svelte:243
+#: src/lib/playback/MobileNowPlaying.svelte:366
+#: src/lib/playback/Player.svelte:324
 msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
@@ -898,8 +898,8 @@ msgstr "Edit your library"
 msgid "Empty library"
 msgstr "Empty library"
 
-#: src/lib/playback/MobileNowPlaying.svelte:316
-#: src/lib/playback/Player.svelte:243
+#: src/lib/playback/MobileNowPlaying.svelte:366
+#: src/lib/playback/Player.svelte:324
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
@@ -1191,8 +1191,8 @@ msgstr "Light"
 msgid "List"
 msgstr "List"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:103
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:230
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:111
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:238
 msgid "Listening activity"
 msgstr "Listening activity"
 
@@ -1220,14 +1220,14 @@ msgid "Lyricist"
 msgstr "Lyricist"
 
 #: src/lib/library/TrackActions.svelte:483
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:184
-#: src/lib/playback/MobileNowPlaying.svelte:392
-#: src/lib/playback/MobileNowPlaying.svelte:404
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:192
+#: src/lib/playback/MobileNowPlaying.svelte:442
+#: src/lib/playback/MobileNowPlaying.svelte:454
 #: src/lib/playback/PlaybackContextSections.svelte:32
 msgid "Lyrics"
 msgstr "Lyrics"
 
-#: src/lib/playback/MobileNowPlaying.svelte:438
+#: src/lib/playback/MobileNowPlaying.svelte:488
 #: src/lib/playback/PlaybackContextSections.svelte:37
 msgid "Lyrics are not available for this track."
 msgstr "Lyrics are not available for this track."
@@ -1337,7 +1337,7 @@ msgstr "Moved {0}"
 msgid "Multi-device passkey"
 msgstr "Multi-device passkey"
 
-#: src/lib/playback/Player.svelte:356
+#: src/lib/playback/Player.svelte:437
 msgid "Mute"
 msgstr "Mute"
 
@@ -1359,9 +1359,9 @@ msgstr "New playlist"
 msgid "New profile"
 msgstr "New profile"
 
-#: src/lib/playback/MobileNowPlaying.svelte:354
-#: src/lib/playback/MobileNowPlaying.svelte:493
-#: src/lib/playback/Player.svelte:276
+#: src/lib/playback/MobileNowPlaying.svelte:404
+#: src/lib/playback/MobileNowPlaying.svelte:543
+#: src/lib/playback/Player.svelte:357
 msgid "Next"
 msgstr "Next"
 
@@ -1455,16 +1455,16 @@ msgstr "Nothing is queued after this track."
 msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
-#: src/lib/playback/MobileNowPlaying.svelte:516
+#: src/lib/playback/MobileNowPlaying.svelte:566
 msgid "Nothing playing"
 msgstr "Nothing playing"
 
-#: src/lib/playback/MobileNowPlaying.svelte:141
-#: src/lib/playback/Player.svelte:328
+#: src/lib/playback/MobileNowPlaying.svelte:191
+#: src/lib/playback/Player.svelte:409
 msgid "Now Playing"
 msgstr "Now Playing"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:86
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:94
 msgid "Now Playing overview"
 msgstr "Now Playing overview"
 
@@ -1497,7 +1497,7 @@ msgstr "One person with the link can join this Streamist within 7 days."
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:220
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:228
 msgid "Open full player"
 msgstr "Open full player"
 
@@ -1505,8 +1505,8 @@ msgstr "Open full player"
 msgid "Open navigation"
 msgstr "Open navigation"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:123
-#: src/lib/playback/Player.svelte:173
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:131
+#: src/lib/playback/Player.svelte:254
 msgid "Open Now Playing"
 msgstr "Open Now Playing"
 
@@ -1595,9 +1595,9 @@ msgstr "Passkey renamed"
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: src/lib/playback/MobileNowPlaying.svelte:341
-#: src/lib/playback/MobileNowPlaying.svelte:480
-#: src/lib/playback/Player.svelte:266
+#: src/lib/playback/MobileNowPlaying.svelte:391
+#: src/lib/playback/MobileNowPlaying.svelte:530
+#: src/lib/playback/Player.svelte:347
 #: src/routes/(app)/+page.svelte:106
 #: src/routes/(app)/upload/+page.svelte:865
 msgid "Pause"
@@ -1624,9 +1624,9 @@ msgstr "Permissions"
 msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
-#: src/lib/playback/MobileNowPlaying.svelte:341
-#: src/lib/playback/MobileNowPlaying.svelte:480
-#: src/lib/playback/Player.svelte:266
+#: src/lib/playback/MobileNowPlaying.svelte:391
+#: src/lib/playback/MobileNowPlaying.svelte:530
+#: src/lib/playback/Player.svelte:347
 #: src/routes/(app)/+page.svelte:109
 #: src/routes/(app)/albums/[id]/+page.svelte:60
 #: src/routes/(app)/artists/[id]/+page.svelte:45
@@ -1659,11 +1659,11 @@ msgstr "Play on"
 msgid "Play queue"
 msgstr "Play queue"
 
-#: src/lib/playback/MobileNowPlaying.svelte:308
+#: src/lib/playback/MobileNowPlaying.svelte:358
 msgid "Playback controls"
 msgstr "Playback controls"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:256
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:264
 #: src/lib/playback/PlaybackHistory.svelte:48
 msgid "Playback history"
 msgstr "Playback history"
@@ -1686,7 +1686,7 @@ msgstr "Playing"
 msgid "Playing in another tab on this device"
 msgstr "Playing in another tab on this device"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:103
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:111
 msgid "Playing now"
 msgstr "Playing now"
 
@@ -1743,9 +1743,9 @@ msgstr "Preparing image…"
 msgid "Preview libraries"
 msgstr "Preview libraries"
 
-#: src/lib/playback/MobileNowPlaying.svelte:329
-#: src/lib/playback/MobileNowPlaying.svelte:468
-#: src/lib/playback/Player.svelte:253
+#: src/lib/playback/MobileNowPlaying.svelte:379
+#: src/lib/playback/MobileNowPlaying.svelte:518
+#: src/lib/playback/Player.svelte:334
 msgid "Previous"
 msgstr "Previous"
 
@@ -1811,14 +1811,14 @@ msgstr "Profiles"
 msgid "Published by"
 msgstr "Published by"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:243
-#: src/lib/playback/MobileNowPlaying.svelte:508
-#: src/lib/playback/Player.svelte:339
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:251
+#: src/lib/playback/MobileNowPlaying.svelte:558
+#: src/lib/playback/Player.svelte:420
 #: src/lib/shell/AppShell.svelte:589
 msgid "Queue"
 msgstr "Queue"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:87
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:95
 msgid "Queue and playback history"
 msgstr "Queue and playback history"
 
@@ -1921,18 +1921,18 @@ msgstr "Rename"
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/playback/MobileNowPlaying.svelte:372
-#: src/lib/playback/Player.svelte:298
+#: src/lib/playback/MobileNowPlaying.svelte:422
+#: src/lib/playback/Player.svelte:379
 msgid "Repeat all tracks"
 msgstr "Repeat all tracks"
 
-#: src/lib/playback/MobileNowPlaying.svelte:369
-#: src/lib/playback/Player.svelte:295
+#: src/lib/playback/MobileNowPlaying.svelte:419
+#: src/lib/playback/Player.svelte:376
 msgid "Repeat off"
 msgstr "Repeat off"
 
-#: src/lib/playback/MobileNowPlaying.svelte:371
-#: src/lib/playback/Player.svelte:297
+#: src/lib/playback/MobileNowPlaying.svelte:421
+#: src/lib/playback/Player.svelte:378
 msgid "Repeat one track"
 msgstr "Repeat one track"
 
@@ -2595,7 +2595,7 @@ msgstr "Unable to load library"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/lib/playback/Player.svelte:356
+#: src/lib/playback/Player.svelte:437
 msgid "Unmute"
 msgstr "Unmute"
 
@@ -2689,7 +2689,7 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/playback/Player.svelte:374
+#: src/lib/playback/Player.svelte:455
 msgid "Volume"
 msgstr "Volume"
 

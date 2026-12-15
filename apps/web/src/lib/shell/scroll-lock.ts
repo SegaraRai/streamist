@@ -4,7 +4,6 @@ let previousBodyStyles = {
   position: "",
   top: "",
   width: "",
-  overflowY: "",
 };
 let previousRootOverflow = "";
 
@@ -19,13 +18,13 @@ function acquire() {
     position: document.body.style.position,
     top: document.body.style.top,
     width: document.body.style.width,
-    overflowY: document.body.style.overflowY,
   };
   document.documentElement.style.overflow = "hidden";
   document.body.style.position = "fixed";
   document.body.style.top = `-${String(lockedScrollY)}px`;
+  // No scrollbar of the body's own: the root keeps its gutter (`scrollbar-gutter: stable`), and a
+  // second one would narrow the page while it is locked.
   document.body.style.width = "100%";
-  document.body.style.overflowY = "scroll";
 }
 
 function release() {
@@ -40,7 +39,6 @@ function release() {
   document.body.style.position = previousBodyStyles.position;
   document.body.style.top = previousBodyStyles.top;
   document.body.style.width = previousBodyStyles.width;
-  document.body.style.overflowY = previousBodyStyles.overflowY;
   window.scrollTo({
     top: lockedScrollY,
     behavior: "auto",

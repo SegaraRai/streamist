@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
@@ -56,7 +57,14 @@
 
 <svelte:window
   onkeydown={(event) => {
-    if (event.key === "Escape" && playback.mode === "desktop-panel") close();
+    // Escape closes Now Playing first when it lies over the panel.
+    if (
+      event.key === "Escape" &&
+      playback.mode === "desktop-panel" &&
+      !page.state.nowPlayingSheet
+    ) {
+      close();
+    }
   }}
 />
 
