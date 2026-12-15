@@ -99,7 +99,10 @@ export interface Collection {
   id: string;
   kind: EntityKind;
   title: string;
-  subtitle: string;
+  /** The artist credit of an album, as one name. */
+  artist?: string;
+  /** The release year of an album, where known. */
+  year?: string | null;
   accent: string;
   /** Tracks in order; a playlist may list a track more than once. */
   trackIds: string[];

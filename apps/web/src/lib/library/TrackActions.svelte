@@ -506,12 +506,20 @@
         </dt>
         <dd {...style("select-text definition-value")}>
           {#if track.sourceFile}
-            {track.sourceFile.filename} · {track.sourceFile.mediaType} ·
-            {bytes.format(track.sourceFile.byteSize)}
+            <span {...style("block wrap-break-word")}>
+              {track.sourceFile.filename}
+            </span>
+            <span {...style("flex flex-wrap gap-x-4 text-muted text-sm")}>
+              <span>
+                {track.sourceFile.mediaType}
+              </span>
+              <span {...style("tabular-nums")}>
+                {bytes.format(track.sourceFile.byteSize)}
+              </span>
+            </span>
             {#if track.sourceFile.downloadPath}
-              <br />
               <button
-                {...style("button-secondary")}
+                {...style("mt-2 button-secondary")}
                 type="button"
                 onclick={() => {
                   void saveFile("original");
@@ -532,9 +540,21 @@
     <div {...style("grid mt-4 grid-cols-2 gap-2 max-sm:grid-cols-1")}>
       {#each track.variants ?? [] as variant}
         <article {...style("grid min-w-0 p-3 gap-1 bg-raised rounded-ui-sm border border-line")}>
-          <strong>{variant.label}</strong>
-          <small {...style("text-muted")}>
-            {variant.mediaType} · {bytes.format(variant.byteSize)}
+          <span {...style("flex items-center justify-between gap-2")}>
+            <strong>
+              {variant.label}
+            </strong>
+            <span {...style("badge")}>
+              {variant.purpose === "download" ? $t`For download` : $t`For streaming`}
+            </span>
+          </span>
+          <small {...style("flex justify-between gap-2 text-muted")}>
+            <span>
+              {variant.mediaType}
+            </span>
+            <span {...style("tabular-nums")}>
+              {bytes.format(variant.byteSize)}
+            </span>
           </small>
         </article>
       {/each}
@@ -580,7 +600,9 @@
           }}
         >
           <span {...style("icon-lucide--list-plus")}></span>
-          <span {...style("truncate")}>{playlist.title}</span>
+          <span {...style("truncate")}>
+            {playlist.title}
+          </span>
         </button>
       {/each}
     </div>

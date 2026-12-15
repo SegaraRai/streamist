@@ -55,9 +55,11 @@
 </script>
 
 {#if app.library.tags.length === 0}
-  <p {...style("settings-row-description")}>
-    {$t`Add tags from the edit dialog of an album or track.`}
-  </p>
+  <div {...style("settings-list")}>
+    <p {...style("settings-empty")}>
+      {$t`No tags yet. Add them from the edit dialog of an album or track.`}
+    </p>
+  </div>
 {:else}
   <div {...style("settings-list")}>
     {#each app.library.tags as tag (tag.id)}
@@ -99,9 +101,17 @@
             <a {...style("font-bold")} href={client.href(searchPath(tagQuery(tag.name)))}>
               {tag.name}
             </a>
-            <p {...style("settings-row-description")}>
-              {$t`${plural(count.albums, { one: "# album", other: "# albums" })} · ${plural(count.tracks, { one: "# track", other: "# tracks" })}`}
-            </p>
+          </div>
+          <div {...style("settings-row-aside")}>
+            {#if count.albums}
+              <span>{$plural(count.albums, { one: "# album", other: "# albums" })}</span>
+            {/if}
+            {#if count.tracks}
+              <span>{$plural(count.tracks, { one: "# track", other: "# tracks" })}</span>
+            {/if}
+            {#if !count.albums && !count.tracks}
+              <span>{$t`Not used`}</span>
+            {/if}
           </div>
           <button
             {...style("button-icon")}

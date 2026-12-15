@@ -51,7 +51,7 @@
           (item) =>
             (!filtered ||
               (item.kind === "album" && matchesTagFilters(parsed, tagKeys(item.tags)))) &&
-            `${item.title} ${item.subtitle} ${item.aliases?.join(" ") ?? ""} ${creditSearchText(item.credits)}`
+            `${item.title} ${item.artist ?? ""} ${item.year ?? ""} ${item.aliases?.join(" ") ?? ""} ${creditSearchText(item.credits)}`
               .toLowerCase()
               .includes(normalized),
         )

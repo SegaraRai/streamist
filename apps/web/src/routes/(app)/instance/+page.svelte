@@ -13,6 +13,7 @@
     type Invitation,
     type Member,
   } from "#lib/instance/instance.ts";
+  import { formatDay, formatMoment } from "#lib/settings/dates.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -34,8 +35,8 @@
   let selected = $state<Invitation>();
   let loadedFor = $state<string | null>(null);
 
-  const date = (value: string) => new Date(value).toLocaleString(app.user?.locale);
-  const day = (value: string) => new Date(value).toLocaleDateString(app.user?.locale);
+  const date = (value: string) => formatMoment(value, app.user?.locale);
+  const day = (value: string) => formatDay(value, app.user?.locale);
   const describe = (error: unknown) =>
     error instanceof LocalizedError ? error.descriptor : msg`The operation failed`;
 
@@ -102,24 +103,38 @@
 
     <SettingsSection id="members" title={$t`Members`}>
       <div {...style("settings-list")}>
+        {#if !members && !loadError}
+          <p {...style("settings-empty")}>
+            {$t`Loading…`}
+          </p>
+        {/if}
         {#each members ?? [] as member (member.id)}
           <div {...style("settings-row")}>
             <Avatar {...style("size-10 flex-none")} id={member.id} />
             <div {...style("settings-row-content")}>
-              <strong>
-                {member.displayName}
+              <span {...style("flex flex-wrap items-center gap-2")}>
+                <strong>
+                  {member.displayName}
+                </strong>
                 {#if member.owner}
-                  <span {...style("ml-1 font-normal text-muted text-xs")}>
+                  <span {...style("badge")}>
                     {$t`Owner`}
                   </span>
                 {/if}
-              </strong>
+              </span>
               <p {...style("settings-row-description")}>
-                @{member.username} · {$t`joined ${day(member.createdAt)}`}
-                {#if member.lastActiveAt}
-                  · {$t`last active ${date(member.lastActiveAt)}`}
-                {/if}
+                @{member.username}
               </p>
+            </div>
+            <div {...style("settings-row-aside max-sm:pl-13.5")}>
+              {#if member.lastActiveAt}
+                <span>
+                  {$t`Last active ${date(member.lastActiveAt)}`}
+                </span>
+              {/if}
+              <span>
+                {$t`Joined ${day(member.createdAt)}`}
+              </span>
             </div>
           </div>
         {/each}
@@ -208,9 +223,10 @@
               <strong>
                 {invitation.username ? `@${invitation.username}` : $t`Any username`}
               </strong>
-              <p {...style("settings-row-description")}>
-                {$t`Made ${date(invitation.createdAt)} · expires ${date(invitation.expiresAt)}`}
-              </p>
+            </div>
+            <div {...style("settings-row-aside")}>
+              <span>{$t`Expires ${date(invitation.expiresAt)}`}</span>
+              <span>{$t`Created ${day(invitation.createdAt)}`}</span>
             </div>
             <button
               {...style("button-danger button-fit")}
@@ -225,7 +241,7 @@
           </div>
         {:else}
           {#if invitations}
-            <p {...style("px-1 py-5 settings-row-description")}>
+            <p {...style("settings-empty")}>
               {$t`No invitation links are open.`}
             </p>
           {/if}

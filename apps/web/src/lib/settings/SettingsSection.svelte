@@ -26,23 +26,22 @@
   {...attributes}
   {...style("settings-section", style.forward({ class: className, style: inline }))}
 >
-  {#if actions}
-    <div {...style("settings-heading-row")}>
-      <div {...style("min-w-0 flex-1")}>
-        <h2 {...style("settings-section-title")}>{title}</h2>
-        {#if description}
-          <p {...style("settings-section-description")}>{description}</p>
-        {/if}
-      </div>
-      <div {...style("flex-none not-max-sm:mb-4 max-sm:self-start")}>
+  <div {...style("settings-heading-row")}>
+    <div {...style("min-w-0 flex-1")}>
+      <h2 {...style("settings-section-title")}>
+        {title}
+      </h2>
+      {#if description}
+        <p {...style("settings-section-description")}>
+          {description}
+        </p>
+      {/if}
+    </div>
+    {#if actions}
+      <div {...style("flex-none max-sm:self-start")}>
         {@render actions()}
       </div>
-    </div>
-  {:else}
-    <h2 {...style("settings-section-title")}>{title}</h2>
-    {#if description}
-      <p {...style("settings-section-description")}>{description}</p>
     {/if}
-  {/if}
+  </div>
   {@render children()}
 </section>

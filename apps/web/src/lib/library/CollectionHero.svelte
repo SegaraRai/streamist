@@ -11,8 +11,6 @@
   import type { Collection } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
 
-  import { collectionSubtitleParts } from "./collection-subtitle";
-
   const app = useApp();
   const client = app.client;
 
@@ -21,6 +19,7 @@
     eyebrow,
     subtitle,
     subtitleHref,
+    year,
     description,
     actions,
   }: {
@@ -28,11 +27,11 @@
     eyebrow: string;
     subtitle?: string;
     subtitleHref?: string;
+    year?: string | null;
     description?: string;
     actions: Snippet;
   } = $props();
 
-  const linkedSubtitle = $derived(collectionSubtitleParts(subtitle ?? ""));
   const resolvedAccent = $derived(
     collection.artwork ? collection.accent : placeholderArtworkAccent(collection.id),
   );
@@ -83,7 +82,9 @@
     />
   </div>
   <div {...style("min-w-0 max-sm:text-center")}>
-    <span {...style("section-eyebrow")}>{eyebrow}</span>
+    <span {...style("section-eyebrow")}>
+      {eyebrow}
+    </span>
     <h1
       {...style(
         "max-w-[18ch] text-[length:clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))] leading-[1.08] font-semibold tracking-[-0.055em] text-balance select-text max-sm:text-[clamp(2.25rem,11vw,3.5rem)]",
@@ -94,30 +95,33 @@
         {collection.title}
       </span>
     </h1>
-    {#if subtitleHref && subtitle}
+    {#if subtitle}
       <p
-        {...style("mt-4 text-[1.05rem]", {
-          "collection-target:": collectionTransition.for("subtitle"),
-        })}
+        {...style(
+          "flex mt-4 flex-wrap items-baseline gap-x-5 gap-y-1 text-[1.05rem] max-sm:justify-center",
+          { "collection-target:": collectionTransition.for("subtitle") },
+        )}
       >
-        <a {...style("select-text link-muted")} href={client.href(subtitleHref)}
-          >{linkedSubtitle.label}</a
-        >
-        {#if linkedSubtitle.metadata}
-          <span {...style("text-muted")}>{linkedSubtitle.metadata}</span>
+        {#if subtitleHref}
+          <a {...style("select-text link-muted")} href={client.href(subtitleHref)}>
+            {subtitle}
+          </a>
+        {:else}
+          <span {...style("text-muted")}>
+            {subtitle}
+          </span>
         {/if}
-      </p>
-    {:else if subtitle}
-      <p
-        {...style("mt-4 text-[1.05rem] text-muted", {
-          "collection-target:": collectionTransition.for("subtitle"),
-        })}
-      >
-        {subtitle}
+        {#if year}
+          <span {...style("text-muted tabular-nums")}>
+            {year}
+          </span>
+        {/if}
       </p>
     {/if}
     {#if description}
-      <small {...style("block mt-3 max-w-xl text-muted leading-relaxed")}>{description}</small>
+      <small {...style("block mt-3 max-w-xl text-muted leading-relaxed")}>
+        {description}
+      </small>
     {/if}
     <div {...style("flex mt-6 flex-wrap gap-2.5 max-sm:justify-center")}>
       {@render actions()}

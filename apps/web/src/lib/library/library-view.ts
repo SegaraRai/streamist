@@ -89,7 +89,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       audioUrl: stream?.path,
       variants: track.variants.map((variant) => ({
         id: variant.path,
-        label: `${variant.format.toUpperCase()} · ${variant.purpose}`,
+        label: variant.format.toUpperCase(),
         audioUrl: variant.path,
         format: variant.format,
         purpose: variant.purpose,
@@ -115,12 +115,8 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: album.id,
       kind: "album" as const,
       title: album.title,
-      subtitle: [
-        displayCredits(credits(album.credits), "Unknown artist"),
-        releaseYear(album.releaseDate),
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      artist: displayCredits(credits(album.credits), "Unknown artist"),
+      year: releaseYear(album.releaseDate),
       description: album.description,
       releaseDate: album.releaseDate,
       sortTitle: album.sortTitle,
@@ -138,7 +134,6 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       kind: "artist" as const,
       title: artist.name,
       aliases: artist.aliases,
-      subtitle: `${trackIdsByArtist.get(artist.id)?.length ?? 0} tracks`,
       description: artist.description,
       sortName: artist.sortName,
       accent: artist.artwork?.palette?.accent ?? accent(artist.id),
@@ -152,7 +147,6 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: playlist.id,
       kind: "playlist" as const,
       title: playlist.title,
-      subtitle: `${playlist.entries.length} tracks`,
       description: playlist.description,
       accent: playlist.artwork?.palette?.accent ?? accent(playlist.id),
       artwork: publicArtwork(playlist.artwork),

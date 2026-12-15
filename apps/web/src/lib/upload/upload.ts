@@ -33,11 +33,11 @@ export function uploadProgressMessage({ phase, loaded, total }: UploadProgress) 
   const percent = Math.round((loaded / Math.max(1, total)) * 100);
   switch (phase) {
     case "hashing":
-      return msg`Checking file · ${percent}%`;
+      return msg`Checking file… ${percent}%`;
     case "uploading":
-      return msg`Uploading · ${percent}%`;
+      return msg`Uploading… ${percent}%`;
     default:
-      return msg`Finalizing · ${percent}%`;
+      return msg`Finalizing… ${percent}%`;
   }
 }
 

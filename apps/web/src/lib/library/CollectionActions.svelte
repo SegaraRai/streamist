@@ -457,11 +457,16 @@
       {:else}
         {#if preview}
           {#if addedAliases.length}
-            <p>
-              <Trans>
-                New aliases: <strong>{addedAliases.join(" · ")}</strong>
-              </Trans>
-            </p>
+            <section {...style("grid gap-1.5")}>
+              <h3 {...style("text-sm font-semibold")}>
+                {$t`New aliases`}
+              </h3>
+              <ul {...style("flex flex-wrap gap-1.5 list-none")}>
+                {#each addedAliases as alias}
+                  <li {...style("badge")}>{alias}</li>
+                {/each}
+              </ul>
+            </section>
           {/if}
           {#if preview.removedArtist.description || preview.removedArtist.sortName}
             <section {...style("action-details-card")}>
@@ -492,9 +497,11 @@
                   <li>
                     {image.name}
                     {#if image.previousRole && !image.role}
-                      · {image.previousRole === "artwork"
-                        ? $t`Target artwork takes precedence`
-                        : $t`Target background takes precedence`}
+                      <span {...style("block text-xs")}>
+                        {image.previousRole === "artwork"
+                          ? $t`Target artwork takes precedence`
+                          : $t`Target background takes precedence`}
+                      </span>
                     {/if}
                   </li>
                 {/each}

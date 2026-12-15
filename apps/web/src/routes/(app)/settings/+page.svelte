@@ -15,6 +15,8 @@
     offlineStorageUsage,
     readOfflineTrackIds,
   } from "#lib/offline/offline-media.ts";
+  import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
+  import { formatDay, formatMoment } from "#lib/settings/dates.ts";
   import {
     getGrants,
     getSessions,
@@ -61,7 +63,8 @@
   let locale = $state(
     untrack(() => data.session?.user.locale ?? (storedLocale() === "ja" ? "ja-JP" : "en")),
   );
-  let message = $state<MessageDescriptor | null>(null);
+  let message = $state<{ text: MessageDescriptor; failed: boolean } | null>(null);
+  let accountDataFailed = $state(false);
   let sessions = $state<AccountSession[] | null>(null);
   let usage = $state<AccountUsage | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
@@ -148,23 +151,41 @@
     accentColor = storedAccentColor() ?? untrack(effectiveDefaultAccent);
   });
 
+  // A success says its part and goes; a failure stays until it is read.
+  $effect(() => {
+    if (message && !message.failed) {
+      const timer = setTimeout(() => {
+        message = null;
+      }, 5000);
+      return () => {
+        clearTimeout(timer);
+      };
+    }
+  });
+
   async function run(action: () => Promise<void>, success: MessageDescriptor) {
     message = null;
     try {
       await action();
-      message = success;
+      message = { text: success, failed: false };
     } catch {
-      message = msg`The operation failed`;
+      message = { text: msg`The operation failed`, failed: true };
     }
   }
   async function loadAccountData(announce = true) {
     const load = async () => {
-      [sessions, usage, passkeys, grants] = await Promise.all([
-        getSessions(client),
-        getUsage(client),
-        getPasskeys(client),
-        getGrants(client),
-      ]);
+      accountDataFailed = false;
+      try {
+        [sessions, usage, passkeys, grants] = await Promise.all([
+          getSessions(client),
+          getUsage(client),
+          getPasskeys(client),
+          getGrants(client),
+        ]);
+      } catch (error) {
+        accountDataFailed = true;
+        throw error;
+      }
     };
     if (announce) {
       await run(load, msg`Account information refreshed`);
@@ -173,7 +194,7 @@
     try {
       await load();
     } catch {
-      message = msg`The operation failed`;
+      message = { text: msg`The operation failed`, failed: true };
     }
   }
   async function signOut() {
@@ -198,12 +219,18 @@
         app.user = { ...app.user, displayName, locale };
       }
       applyLocale(locale);
-      message = msg`Account updated`;
+      message = { text: msg`Account updated`, failed: false };
     } catch {
-      message = msg`The operation failed`;
+      message = { text: msg`The operation failed`, failed: true };
     }
   }
 </script>
+
+{#snippet listPlaceholder()}
+  <p {...style("settings-empty")}>
+    {accountDataFailed ? $t`Could not load this list.` : $t`Loading…`}
+  </p>
+{/snippet}
 
 <svelte:head><title>{$t`Settings`} · Streamist</title></svelte:head>
 
@@ -215,9 +242,32 @@
   />
 
   {#if message}
-    <p {...style("mb-4 text-danger")} aria-live="polite">
-      {$t(message)}
-    </p>
+    <div
+      {...style(
+        "sticky top-20 z-20 flex mb-4 px-4 py-3 items-center gap-3 bg-raised rounded-ui-sm border border-line shadow-2xl data-[failed=true]:text-danger max-sm:top-17",
+      )}
+      data-failed={message.failed}
+      role="status"
+    >
+      <span
+        {...style(
+          message.failed
+            ? "icon-lucide--circle-alert flex-none"
+            : "icon-lucide--check flex-none text-accent-text",
+        )}
+      ></span>
+      <span {...style("min-w-0 flex-1")}>{$t(message.text)}</span>
+      <button
+        {...style("flex-none button-icon")}
+        type="button"
+        aria-label={$t`Close`}
+        onclick={() => {
+          message = null;
+        }}
+      >
+        <span {...style("icon-lucide--x")}></span>
+      </button>
+    </div>
   {/if}
 
   <section {...style("settings-card")}>
@@ -538,44 +588,47 @@
                 {passkey.name}
               </strong>
               <p {...style("settings-row-description")}>
-                <Trans>
-                  <strong>{device}</strong> · added {new Date(passkey.createdAt).toLocaleString(
-                    app.user?.locale,
-                  )}
-                </Trans>
+                {device}
               </p>
             </div>
+            <div {...style("settings-row-aside")}>
+              {$t`Added ${formatDay(passkey.createdAt, app.user?.locale)}`}
+            </div>
             {#if !nativeClient}
-              <button
-                {...style("button-secondary")}
-                type="button"
-                onclick={() => {
-                  const name = prompt($t`Passkey name`, passkey.name)?.trim();
-                  if (name)
-                    void run(
-                      async () => {
-                        await renamePasskey(client, passkey.id, name);
-                        passkeys = await getPasskeys(client);
-                      },
-                      msg`Passkey renamed`,
-                    );
-                }}
-              >
-                {$t`Rename`}
-              </button>
-              <button
-                {...style("button-danger button-fit")}
-                type="button"
-                onclick={() => {
-                  selectedPasskey = passkey;
-                  deleteDialog?.showModal();
-                }}
-              >
-                {$t`Delete`}
-              </button>
+              <div {...style("settings-row-actions")}>
+                <button
+                  {...style("button-secondary")}
+                  type="button"
+                  onclick={() => {
+                    const name = prompt($t`Passkey name`, passkey.name)?.trim();
+                    if (name)
+                      void run(
+                        async () => {
+                          await renamePasskey(client, passkey.id, name);
+                          passkeys = await getPasskeys(client);
+                        },
+                        msg`Passkey renamed`,
+                      );
+                  }}
+                >
+                  {$t`Rename`}
+                </button>
+                <button
+                  {...style("button-danger button-fit")}
+                  type="button"
+                  onclick={() => {
+                    selectedPasskey = passkey;
+                    deleteDialog?.showModal();
+                  }}
+                >
+                  {$t`Delete`}
+                </button>
+              </div>
             {/if}
           </div>
         {/each}
+      {:else}
+        {@render listPlaceholder()}
       {/if}
     </div>
   </SettingsSection>
@@ -588,10 +641,6 @@
     <div {...style("settings-list")}>
       {#if grants}
         {#each grants as grant (grant.id)}
-          {@const lastUsed = new Date(grant.lastUsedAt).toLocaleString(app.user?.locale)}
-          {@const clientLabel = grant.client.host
-            ? `${grant.client.name} (${grant.client.host})`
-            : grant.client.name}
           <div {...style("settings-row")}>
             <span {...style("settings-icon")}>
               <span
@@ -606,60 +655,79 @@
               ></span>
             </span>
             <div {...style("settings-row-content")}>
-              <strong>
-                {grant.name ?? grant.client.name}
-              </strong>
-              <p {...style("settings-row-description")}>
+              <span {...style("flex flex-wrap items-center gap-2")}>
+                <strong>
+                  {grant.name ?? grant.client.name}
+                </strong>
                 {#if grant.current}
-                  {$t`${clientLabel} · this app`}
-                {:else}
-                  {$t`${clientLabel} · last active ${lastUsed}`}
+                  <span {...style("badge")}>{$t`This app`}</span>
                 {/if}
-              </p>
-              <p {...style("settings-row-description")}>
-                {grant.scopes
-                  .map((scope) => (permissions[scope] ? $t(permissions[scope].label) : scope))
-                  .join(" · ")}
-              </p>
+              </span>
+              {#if grant.name || grant.client.host}
+                <p {...style("flex flex-wrap gap-x-3 settings-row-description")}>
+                  {#if grant.name}
+                    <span>{grant.client.name}</span>
+                  {/if}
+                  {#if grant.client.host}
+                    <span>{grant.client.host}</span>
+                  {/if}
+                </p>
+              {/if}
+              <ul {...style("flex mt-2 flex-wrap gap-1.5 list-none")} aria-label={$t`Permissions`}>
+                {#each grant.scopes as scope}
+                  <li {...style("badge")}>
+                    {permissions[scope] ? $t(permissions[scope].label) : scope}
+                  </li>
+                {/each}
+              </ul>
             </div>
-            <button
-              {...style("button-secondary")}
-              type="button"
-              onclick={() => {
-                const name = prompt(
-                  $t`Name this connection. Leave it empty to use the app's own name.`,
-                  grant.name ?? "",
-                );
-                if (name !== null)
-                  void run(
-                    async () => {
-                      await renameGrant(client, grant.id, name.trim() || null);
-                      grants = await getGrants(client);
-                    },
-                    msg`Connection renamed`,
-                  );
-              }}
-            >
-              {$t`Rename`}
-            </button>
             {#if !grant.current}
+              <div {...style("settings-row-aside")}>
+                {$t`Last active ${formatMoment(grant.lastUsedAt, app.user?.locale)}`}
+              </div>
+            {/if}
+            <div {...style("settings-row-actions")}>
               <button
-                {...style("button-danger button-fit")}
+                {...style("button-secondary")}
                 type="button"
                 onclick={() => {
-                  selectedGrant = grant;
-                  revokeGrantDialog?.showModal();
+                  const name = prompt(
+                    $t`Name this connection. Leave it empty to use the app's own name.`,
+                    grant.name ?? "",
+                  );
+                  if (name !== null)
+                    void run(
+                      async () => {
+                        await renameGrant(client, grant.id, name.trim() || null);
+                        grants = await getGrants(client);
+                      },
+                      msg`Connection renamed`,
+                    );
                 }}
               >
-                {$t`Disconnect`}
+                {$t`Rename`}
               </button>
-            {/if}
+              {#if !grant.current}
+                <button
+                  {...style("button-danger button-fit")}
+                  type="button"
+                  onclick={() => {
+                    selectedGrant = grant;
+                    revokeGrantDialog?.showModal();
+                  }}
+                >
+                  {$t`Disconnect`}
+                </button>
+              {/if}
+            </div>
           </div>
         {:else}
-          <p {...style("px-1 py-5 settings-row-description")}>
+          <p {...style("settings-empty")}>
             {$t`No apps are connected.`}
           </p>
         {/each}
+      {:else}
+        {@render listPlaceholder()}
       {/if}
     </div>
   </SettingsSection>
@@ -670,28 +738,39 @@
     description={$t`Browsers and devices that currently have access to your account.`}
   >
     {#snippet actions()}
-      <span
-        {...style(
-          "px-2.5 py-1.5 flex-none text-muted text-xs bg-raised rounded-ui-sm max-sm:self-start",
-        )}
-      >
-        {sessions ? $t`${app.formatCount(sessions.length)} active` : $t`Loading…`}
-      </span>
+      {#if sessions?.length}
+        <span {...style("badge")}>
+          {$t`${app.formatCount(sessions.length)} active`}
+        </span>
+      {/if}
     {/snippet}
     <div {...style("settings-list")}>
       {#if sessions}
         {#each sessions as session}
           <div {...style("settings-row")}>
             <span {...style("settings-icon")}>
-              <span {...style("icon-lucide--smartphone")}></span>
+              <span
+                {...style(
+                  /Android|iPhone|iPad/u.test(session.userAgent ?? "")
+                    ? "icon-lucide--smartphone"
+                    : "icon-lucide--monitor",
+                )}
+              ></span>
             </span>
             <div {...style("settings-row-content")}>
-              <strong>
-                {session.current ? $t`This device` : session.userAgent}
-              </strong>
-              <p {...style("settings-row-description")}>
-                {$t`Last seen ${new Date(session.lastSeenAt).toLocaleString(app.user?.locale)}`}
-              </p>
+              <span {...style("flex flex-wrap items-center gap-2")}>
+                <strong title={session.userAgent}>
+                  {session.userAgent
+                    ? defaultPlaybackDeviceName("web", session.userAgent)
+                    : $t`Unknown browser`}
+                </strong>
+                {#if session.current}
+                  <span {...style("badge")}>{$t`This device`}</span>
+                {/if}
+              </span>
+            </div>
+            <div {...style("settings-row-aside")}>
+              {$t`Last active ${formatMoment(session.lastSeenAt, app.user?.locale)}`}
             </div>
             {#if !session.current}
               <button
@@ -710,7 +789,13 @@
               </button>
             {/if}
           </div>
+        {:else}
+          <p {...style("settings-empty")}>
+            {$t`No browsers are signed in.`}
+          </p>
         {/each}
+      {:else}
+        {@render listPlaceholder()}
       {/if}
     </div>
   </SettingsSection>

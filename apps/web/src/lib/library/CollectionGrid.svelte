@@ -9,8 +9,6 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import { virtualGridWindowIncludingIndex } from "#lib/ui/virtual-list.ts";
 
-  import { collectionSubtitleParts, localizedTrackSubtitle } from "./collection-subtitle";
-
   const app = useApp();
   const client = app.client;
 
@@ -126,14 +124,6 @@
   >
     {#each visible as entry (entry.item.id)}
       {@const item = entry.item}
-      {@const subtitle = collectionSubtitleParts(
-        item.kind === "album"
-          ? item.subtitle
-          : localizedTrackSubtitle(
-              item.subtitle,
-              $plural(item.trackIds.length, { one: "# track", other: "# tracks" }),
-            ),
-      )}
       <article
         {...style(gridItem, "relative min-w-0 [overflow-clip-margin:2rem]")}
         role="listitem"
@@ -201,26 +191,32 @@
             </strong>
           </a>
           <span
-            {...style("block truncate text-xs", {
+            {...style("flex min-w-0 justify-between gap-3 text-xs", {
               "collection-target:": collectionTransition.for("subtitle"),
             })}
           >
-            {#if item.kind === "album" && item.primaryArtistId}
-              <a
-                {...style("link-muted")}
-                href={client.href(`/artists/${encodeURIComponent(item.primaryArtistId)}`)}
-              >
-                {subtitle.label}
-              </a>
+            {#if item.kind !== "album"}
+              <span {...style("text-muted")}>
+                {$plural(item.trackIds.length, { one: "# track", other: "# tracks" })}
+              </span>
             {:else}
-              <span {...style("text-muted")}>
-                {subtitle.label}
-              </span>
-            {/if}
-            {#if subtitle.metadata}
-              <span {...style("text-muted")}>
-                {subtitle.metadata}
-              </span>
+              {#if item.primaryArtistId}
+                <a
+                  {...style("truncate min-w-0 link-muted")}
+                  href={client.href(`/artists/${encodeURIComponent(item.primaryArtistId)}`)}
+                >
+                  {item.artist}
+                </a>
+              {:else}
+                <span {...style("truncate min-w-0 text-muted")}>
+                  {item.artist}
+                </span>
+              {/if}
+              {#if item.year}
+                <span {...style("flex-none text-muted tabular-nums")}>
+                  {item.year}
+                </span>
+              {/if}
             {/if}
           </span>
         </div>

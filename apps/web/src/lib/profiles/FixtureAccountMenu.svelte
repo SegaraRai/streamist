@@ -47,7 +47,10 @@
   const profileSummary = (profile: FixtureProfileId) => {
     const counts = fixtureProfileCounts[profile];
     const collections = counts.albums + counts.artists + counts.playlists;
-    return $t`${plural(counts.tracks, { one: "# track", other: "# tracks" })} · ${plural(collections, { one: "# collection", other: "# collections" })}`;
+    return [
+      $plural(counts.tracks, { one: "# track", other: "# tracks" }),
+      $plural(collections, { one: "# collection", other: "# collections" }),
+    ];
   };
 
   async function switchFixtureProfile(profile: FixtureProfileId) {
@@ -77,8 +80,10 @@
       <strong {...style("truncate")}>
         {accountName}
       </strong>
-      <span {...style("truncate text-muted text-xs")}>
-        {profileSummary(activeFixtureProfile)}
+      <span {...style("flex gap-3 text-muted text-xs")}>
+        {#each profileSummary(activeFixtureProfile) as part}
+          <span {...style("truncate")}>{part}</span>
+        {/each}
       </span>
     </span>
     <span {...style("icon-lucide--chevrons-up-down text-base text-muted")} aria-hidden="true"
@@ -116,8 +121,10 @@
           <span {...style("icon-lucide--check row-span-2 text-accent-text")} aria-hidden="true"
           ></span>
         {/if}
-        <span {...style("col-start-2 text-muted text-xs")}>
-          {profileSummary(profile)}
+        <span {...style("flex col-start-2 gap-3 text-muted text-xs")}>
+          {#each profileSummary(profile) as part}
+            <span>{part}</span>
+          {/each}
         </span>
       </button>
     {/each}

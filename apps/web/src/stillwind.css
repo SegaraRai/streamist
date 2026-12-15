@@ -433,11 +433,11 @@
 }
 
 @utility settings-section-title {
-  @apply mb-4 text-xl font-semibold tracking-tight;
+  @apply text-xl font-semibold tracking-tight;
 }
 
 @utility settings-section-description {
-  @apply text-muted -mt-2 mb-4;
+  @apply text-muted mt-2;
 }
 
 @utility settings-card {
@@ -453,7 +453,7 @@
 }
 
 @utility settings-row {
-  @apply border-line flex min-h-[4.6rem] w-full items-center gap-3.5 border-b bg-transparent px-1 py-3 text-left last:border-b-0 max-sm:flex-wrap;
+  @apply border-line flex min-h-[4.6rem] w-full items-center gap-x-3.5 gap-y-1.5 border-b bg-transparent px-1 py-3 text-left last:border-b-0 max-sm:flex-wrap;
 }
 
 @utility settings-row-content {
@@ -462,6 +462,24 @@
 
 @utility settings-row-description {
   @apply text-muted mt-1;
+}
+
+/* What a row says besides its name: beside it, or below it on a narrow screen. */
+@utility settings-row-aside {
+  @apply text-muted flex flex-none flex-col items-end gap-0.5 text-sm tabular-nums max-sm:order-last max-sm:basis-full max-sm:items-start max-sm:pl-10.5;
+}
+
+/* Several buttons of one row, which take a line of their own on a narrow screen. */
+@utility settings-row-actions {
+  @apply flex flex-none gap-2 max-sm:order-last max-sm:mt-1 max-sm:basis-full max-sm:pl-10.5;
+}
+
+@utility settings-empty {
+  @apply text-muted px-1 py-5;
+}
+
+@utility badge {
+  @apply border-line bg-raised text-muted inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-normal;
 }
 
 @utility settings-icon {

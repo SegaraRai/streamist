@@ -70,9 +70,6 @@
   <strong {...style("text-ink text-lg")}>
     {$t`Drop your music here`}
   </strong>
-  <span>
-    {$t`or choose files · audio, artwork, CUE, LOG, and notes`}
-  </span>
   <div {...style("flex flex-wrap justify-center gap-2")}>
     <button
       {...style("button-primary")}
@@ -97,6 +94,9 @@
       {$t`Choose folder`}
     </button>
   </div>
+  <small>
+    {$t`Audio, artwork, CUE, LOG, and notes`}
+  </small>
 </label>
 
 <input

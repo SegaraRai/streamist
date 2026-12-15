@@ -5,7 +5,6 @@
   import { style } from "stillwind/svelte";
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
-  import { localizedTrackSubtitle } from "#lib/library/collection-subtitle.ts";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -55,10 +54,7 @@
     <CollectionHero
       {collection}
       eyebrow={$t`Playlist`}
-      subtitle={localizedTrackSubtitle(
-        collection.subtitle,
-        $plural(collection.trackIds.length, { one: "# track", other: "# tracks" }),
-      )}
+      subtitle={$plural(collection.trackIds.length, { one: "# track", other: "# tracks" })}
     >
       {#snippet actions()}
         <button

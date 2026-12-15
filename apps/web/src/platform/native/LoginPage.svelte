@@ -122,12 +122,26 @@
     </h1>
     {#each saved as account (account.id)}
       <button
-        {...style("mt-4 w-full button-secondary")}
+        {...style(
+          "grid mt-4 w-full px-4 py-3 gap-0.5 text-left bg-raised rounded-ui-sm border border-line disabled:opacity-50 actionable:ah:bg-hover",
+        )}
         type="button"
         disabled={pending}
-        onclick={() => void choose(account)}
+        onclick={() => {
+          void choose(account);
+        }}
       >
-        {account.displayName} · @{account.username} · {new URL(account.origin).host}
+        <strong {...style("truncate")}>
+          {account.displayName}
+        </strong>
+        <span {...style("flex min-w-0 justify-between gap-4 text-muted text-sm")}>
+          <span {...style("truncate")}>
+            @{account.username}
+          </span>
+          <span {...style("truncate")}>
+            {new URL(account.origin).host}
+          </span>
+        </span>
       </button>
     {/each}
     <form

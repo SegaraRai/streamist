@@ -546,11 +546,6 @@
         <span {...style("truncate mx-auto min-w-0 shell:hidden")}>
           <Wordmark />
         </span>
-        <span {...style("hidden text-muted text-sm font-medium shell:block")}>
-          {links.find((item) => item.href === currentRoute)?.label ??
-            pageHeader.info?.eyebrow ??
-            ""}
-        </span>
       {/if}
       <div
         {...style("data-[compact=true]:flex-1 shell:flex-1")}

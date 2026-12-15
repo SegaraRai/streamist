@@ -29,7 +29,8 @@
     type: SubjectType;
     id: string;
     label: string;
-    detail: string;
+    /** Shown apart from each other, such as an artist and an album. */
+    details: string[];
     accent: string;
     artwork?: {
       src: string;
@@ -73,7 +74,10 @@
           type: collection.kind as "album" | "playlist",
           id: collection.id,
           label: collection.title,
-          detail: collection.kind === "album" ? collection.subtitle : $t`Playlist`,
+          details:
+            collection.kind === "album"
+              ? [collection.artist, collection.year].filter((detail) => detail != null)
+              : [$t`Playlist`],
           accent: collection.accent,
           artwork: collection.artwork,
         })),
@@ -83,7 +87,7 @@
           type: "track" as const,
           id: track.id,
           label: track.title,
-          detail: `${track.artist} · ${track.album}`,
+          details: [track.artist, track.album],
           accent: track.accent || album?.accent || "#64748b",
           artwork: track.artwork ?? album?.artwork,
         };
@@ -94,7 +98,10 @@
           type: "tag" as const,
           id: tag.id,
           label: tag.name,
-          detail: $t`${plural(count.albums, { one: "# album", other: "# albums" })} · ${plural(count.tracks, { one: "# track", other: "# tracks" })}`,
+          details: [
+            $plural(count.albums, { one: "# album", other: "# albums" }),
+            $plural(count.tracks, { one: "# track", other: "# tracks" }),
+          ],
           accent: "#64748b",
         };
       }),
@@ -142,7 +149,9 @@
             (visibilityFilter === "hidden" && !visible) ||
             (visibilityFilter === "override" && effect !== "inherit")) &&
           (!normalizedQuery ||
-            `${subject.label} ${subject.detail}`.toLocaleLowerCase().includes(normalizedQuery))
+            `${subject.label} ${subject.details.join(" ")}`
+              .toLocaleLowerCase()
+              .includes(normalizedQuery))
         );
       })
       .toSorted(
@@ -737,12 +746,15 @@
                       {@render visibilityTag(subject, visible, "ghost", "xs", "inline", reason)}
                     </div>
                     <small
-                      {...style("block truncate text-muted select-text", {
+                      {...style("flex min-w-0 gap-4 text-muted select-text", {
                         [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
                       })}
-                      title={subject.detail}
                     >
-                      {subject.detail}
+                      {#each subject.details as detail}
+                        <span {...style("truncate min-w-0")} title={detail}>
+                          {detail}
+                        </span>
+                      {/each}
                     </small>
                   </div>
                   <div {...style("max-sm:col-span-full")}>
@@ -784,10 +796,16 @@
                         {subject.label}
                       </strong>
                       <small
-                        {...style("block truncate text-muted select-text")}
-                        title={subject.detail}
+                        {...style("flex min-w-0 justify-between gap-3 text-muted select-text")}
                       >
-                        {subject.detail}
+                        {#each subject.details as detail}
+                          <span
+                            {...style("truncate min-w-0 last:max-w-full last:flex-none")}
+                            title={detail}
+                          >
+                            {detail}
+                          </span>
+                        {/each}
                       </small>
                     </div>
                     <div {...style("mt-auto")}>

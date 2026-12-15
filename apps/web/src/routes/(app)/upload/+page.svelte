@@ -811,6 +811,9 @@
       </header>
       <div {...style("border-line border-t")} aria-live="polite">
         {#each displayedIntents as intent}
+          {@const percent = Math.round(
+            ((progress[intent.id]?.loaded ?? intent.loaded) / Math.max(1, intent.total)) * 100,
+          )}
           <article {...style("upload-item-row")}>
             <span {...style("upload-kind-icon")}>
               <FileKindIcon kind={intent.kind} />
@@ -819,11 +822,11 @@
               <strong>
                 {intent.filename}
               </strong>
-              <span {...style("upload-item-meta")}>
-                {statusLabel(progress[intent.id]?.phase ?? intent.status)} · {Math.round(
-                  ((progress[intent.id]?.loaded ?? intent.loaded) / Math.max(1, intent.total)) *
-                    100,
-                )}%
+              <span {...style("flex max-w-72 justify-between gap-4 upload-item-meta")}>
+                {statusLabel(progress[intent.id]?.phase ?? intent.status)}
+                {#if percent < 100}
+                  <span {...style("tabular-nums")}>{percent}%</span>
+                {/if}
               </span>
               {#if intent.status === "uploading"}
                 <div

@@ -34,7 +34,8 @@
     <CollectionHero
       {collection}
       eyebrow={$t`Album`}
-      subtitle={collection.subtitle}
+      subtitle={collection.artist}
+      year={collection.year}
       subtitleHref={collection.primaryArtistId
         ? `/artists/${encodeURIComponent(collection.primaryArtistId)}`
         : undefined}
