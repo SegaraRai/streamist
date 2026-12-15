@@ -1,52 +1,31 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
-  AlbumCreateCommandSchema,
-  AlbumIdSchema,
-  AlbumUpdateCommandSchema,
-  ArtistCreateCommandSchema,
-  ArtistIdSchema,
+  AGENT_TOOLS,
   ArtistMergePreviewSchema,
-  ArtistUpdateCommandSchema,
   collectionTrackIds,
   CommitUploadSourceResponseSchema,
   CompleteUploadResponseSchema,
   CreateMediaLinksResponseSchema,
   CreateUploadApiResponseSchema,
   CreateUploadRequestSchema,
-  DeviceIdSchema,
   GetJobResponseSchema,
-  imageMediaTypes,
-  ImageOwnerSchema,
-  ImageRoleReplaceCommandSchema,
-  JobIdSchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
   planMediaDownloads,
-  PlaybackCommandSchema,
   PlaybackDeviceSchema,
   playbackPositionMs,
   PlaybackSessionSchema,
-  PlaylistCreateCommandSchema,
-  PlaylistEntriesRemoveCommandSchema,
-  PlaylistEntriesReorderCommandSchema,
-  PlaylistIdSchema,
-  PlaylistTracksAddCommandSchema,
-  PlaylistUpdateCommandSchema,
   RevisionSchema,
   searchLibrary,
-  Sha256Schema,
-  SourceFileIdSchema,
-  SourceIdSchema,
-  TagCreateCommandSchema,
-  TagIdSchema,
-  TagUpdateCommandSchema,
   TrackDetailsResponseSchema,
-  TrackIdSchema,
-  TrackUpdateCommandSchema,
   UserIdSchema,
+  type AgentTool,
+  type AgentToolAccess,
+  type AgentToolInput,
+  type AgentToolName,
 } from "@streamist/core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -74,9 +53,6 @@ type Options = {
 };
 
 export function createServer({ origin, token, scopes = new Set(), transport = fetch }: Options) {
-  const edit = scopes.has("library:write");
-  const playback = scopes.has("playback");
-  const uploads = edit && scopes.has("uploads");
   if (!URL.canParse(origin) || !/^[A-Za-z0-9_-]{43}$/u.test(token)) {
     throw new Error("Check STREAMIST_ORIGIN and STREAMIST_ACCESS_TOKEN");
   }
@@ -94,7 +70,21 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
     throw new Error("Expected an HTTPS origin or local HTTP origin");
   }
 
-  const server = new McpServer({ name: "streamist", version: "0.0.0" });
+  const access = new Set<AgentToolAccess>(["read"]);
+  if (scopes.has("playback")) {
+    access.add("playback");
+  }
+  if (scopes.has("library:write")) {
+    access.add("edit");
+    if (scopes.has("uploads")) {
+      access.add("uploads");
+    }
+  }
+
+  const server = new McpServer({
+    name: "streamist",
+    version: "0.0.0",
+  });
 
   async function request(path: string, body?: unknown) {
     const response = await transport(new URL(path, url), {
@@ -119,6 +109,8 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
     return result.data;
   }
 
+  type Output = ReturnType<typeof output>;
+
   function output(value: unknown, isError = false) {
     return {
       content: [{ type: "text" as const, text: JSON.stringify(value) }],
@@ -126,18 +118,103 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
     };
   }
 
-  const read = { readOnlyHint: true, openWorldHint: false };
+  const snapshot = async () =>
+    data(LibrarySnapshotResponseSchema.parse(await request("/api/library/snapshot")));
 
-  const pageLimit = z.int().min(1).max(100).optional();
+  const mergeKey = (source: string, target: string, revision: number) =>
+    digest(JSON.stringify(["artist.merge", source, target, revision, token]));
 
-  server.registerTool(
-    "list_jobs",
-    {
-      description: "Recent library jobs, newest first. Follow nextCursor for older imports.",
-      annotations: read,
-      inputSchema: { cursor: z.string().optional(), limit: pageLimit },
-    },
-    async ({ cursor, limit }) => {
+  const PlaybackOverviewSchema = z.object({
+    ok: z.literal(true),
+    data: z.object({
+      serverTime: z.int(),
+      devices: z.array(PlaybackDeviceSchema),
+      session: PlaybackSessionSchema,
+    }),
+  });
+
+  // A position is anchored to the hub's clock; an agent reads it as of the response.
+  const overview = (body: unknown) => {
+    const { serverTime, devices, session } = PlaybackOverviewSchema.parse(body).data;
+    const state = session.state && {
+      ...session.state,
+      positionMs: playbackPositionMs(session.state, serverTime),
+    };
+    return {
+      devices,
+      activeDeviceId: session.activeDeviceId,
+      lastActiveDeviceId: session.lastActiveDeviceId,
+      state: state && {
+        currentTrackId: state.currentTrackId,
+        queueIds: state.queueIds,
+        playing: state.playing,
+        positionMs: state.positionMs,
+        repeat: state.repeat,
+        shuffled: state.shuffled,
+      },
+    };
+  };
+
+  async function control(body: unknown) {
+    const response = await transport(new URL("/api/playback/control", url), {
+      method: "POST",
+      redirect: "error",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    const result: unknown = await response.json().catch(() => null);
+    if (response.status === 409) {
+      return output(result, true);
+    }
+    if (!response.ok) {
+      throw new Error("Streamist HTTP " + response.status);
+    }
+    return output(overview(result));
+  }
+
+  async function apply(baseRevision: number, command: unknown, createdId?: string) {
+    const session = z
+      .object({
+        ok: z.literal(true),
+        data: z.object({
+          user: z.object({ id: UserIdSchema }),
+          revision: RevisionSchema,
+        }),
+      })
+      .parse(await request("/api/session")).data;
+    if (session.revision !== baseRevision) {
+      return output(
+        {
+          outcome: "conflict",
+          revision: session.revision,
+        },
+        true,
+      );
+    }
+    const envelope = LibraryCommandEnvelopeSchema.parse({
+      commandId: uuidV7(),
+      userId: session.user.id,
+      baseRevision,
+      createdAt: new Date().toISOString(),
+      command,
+    });
+    const receipt = z
+      .object({
+        ok: z.literal(true),
+        data: LibraryCommandReceiptSchema,
+      })
+      .parse(await request("/api/manage/library/commands", envelope)).data;
+    return output(
+      createdId && receipt.outcome === "applied" ? { ...receipt, createdId } : receipt,
+      receipt.outcome === "conflict" || receipt.outcome === "rejected",
+    );
+  }
+
+  const handlers: { [Name in AgentToolName]: (input: AgentToolInput<Name>) => Promise<Output> } = {
+    async list_jobs({ cursor, limit }) {
       const params = new URLSearchParams({ limit: String(limit ?? 30) });
       if (cursor) {
         params.set("cursor", cursor);
@@ -146,37 +223,11 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
         data(ListJobsResponseSchema.parse(await request("/api/library/jobs?" + params))),
       );
     },
-  );
-
-  server.registerTool(
-    "get_job",
-    {
-      description:
-        "Get processing status, files and current track IDs for a job. Track revisions are not library revisions.",
-      annotations: read,
-      inputSchema: { jobId: JobIdSchema },
+    async get_job({ jobId }) {
+      return output(data(GetJobResponseSchema.parse(await request("/api/library/jobs/" + jobId))));
     },
-    async ({ jobId }) =>
-      output(data(GetJobResponseSchema.parse(await request("/api/library/jobs/" + jobId)))),
-  );
 
-  const snapshot = async () =>
-    data(LibrarySnapshotResponseSchema.parse(await request("/api/library/snapshot")));
-
-  server.registerTool(
-    "search_library",
-    {
-      description:
-        'Search titles and names. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
-      annotations: read,
-      inputSchema: {
-        query: z.string().trim().min(1),
-        kind: z.enum(["artist", "album", "playlist", "track"]).optional(),
-        offset: z.int().nonnegative().optional(),
-        limit: pageLimit,
-      },
-    },
-    async ({ query, kind, offset = 0, limit = 30 }) => {
+    async search_library({ query, kind, offset = 0, limit = 30 }) {
       const { entities, revision } = await snapshot();
       const results = searchLibrary(entities, query, kind);
       return output({
@@ -185,17 +236,7 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
         results: results.slice(offset, offset + limit),
       });
     },
-  );
-
-  server.registerTool(
-    "list_tags",
-    {
-      description:
-        "List tags with how many albums and tracks carry each directly. Tracks also inherit their album's tags.",
-      annotations: read,
-      inputSchema: {},
-    },
-    async () => {
+    async list_tags() {
       const { entities, revision } = await snapshot();
       const counts = new Map<string, { albums: number; tracks: number }>();
       for (const entity of entities) {
@@ -222,16 +263,7 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
         ),
       });
     },
-  );
-
-  server.registerTool(
-    "get_tracks",
-    {
-      description: "Read tracks in requested order. Use revision as baseRevision for edits.",
-      annotations: read,
-      inputSchema: { trackIds: z.array(TrackIdSchema).min(1).max(100) },
-    },
-    async ({ trackIds }) => {
+    async get_tracks({ trackIds }) {
       const { entities, revision } = await snapshot();
       const tracks = new Map(
         entities.filter((e) => e.entityType === "track").map((t) => [t.id, t]),
@@ -241,35 +273,14 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
         tracks: trackIds.map((id) => tracks.get(id) ?? { id, missing: true }),
       });
     },
-  );
-
-  server.registerTool(
-    "get_track_details",
-    {
-      description:
-        "Read a track's comment, lyrics and original file tags, which get_tracks leaves out.",
-      annotations: read,
-      inputSchema: { trackId: TrackIdSchema },
-    },
-    async ({ trackId }) =>
-      output(
+    async get_track_details({ trackId }) {
+      return output(
         data(
           TrackDetailsResponseSchema.parse(await request(`/api/library/tracks/${trackId}/details`)),
         ),
-      ),
-  );
-
-  server.registerTool(
-    "get_collection",
-    {
-      description: "Read an album or artist with its credits, aliases and matching track IDs.",
-      annotations: read,
-      inputSchema: {
-        id: z.union([ArtistIdSchema, AlbumIdSchema]),
-        kind: z.enum(["artist", "album"]),
-      },
+      );
     },
-    async ({ id, kind }) => {
+    async get_collection({ id, kind }) {
       const { entities, revision } = await snapshot();
       const collection = entities.find((e) => e.entityType === kind && e.id === id);
       if (!collection) {
@@ -278,17 +289,7 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
       const trackIds = collectionTrackIds(entities, kind, id);
       return output({ collection, trackIds, revision });
     },
-  );
-
-  server.registerTool(
-    "list_images",
-    {
-      description:
-        "List images and their assigned roles for one album, artist or playlist. Use revision for set_image_role.",
-      annotations: read,
-      inputSchema: { owner: ImageOwnerSchema },
-    },
-    async ({ owner }) => {
+    async list_images({ owner }) {
       const { entities, revision } = await snapshot();
       const images = entities.flatMap((e) =>
         e.entityType === "image" && e.owner.type === owner.type && e.owner.id === owner.id
@@ -306,21 +307,7 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
       );
       return output({ revision, images });
     },
-  );
-
-  server.registerTool(
-    "get_media_links",
-    {
-      description:
-        "Create temporary download URLs (about 15 minutes) for tracks, images, or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. quality original is the uploaded file, encoded is the transcoded download. Keep URLs private.",
-      annotations: read,
-      inputSchema: {
-        ids: z.array(z.string().min(1).max(128)).min(1).max(100),
-        quality: z.enum(["original", "encoded"]).optional(),
-        includeArtwork: z.boolean().optional(),
-      },
-    },
-    async ({ ids, quality = "original", includeArtwork = false }) => {
+    async get_media_links({ ids, quality = "original", includeArtwork = false }) {
       const { entities } = await snapshot();
       const plan = planMediaDownloads(entities, { ids, quality, includeArtwork });
       if (plan.items.length === 0) {
@@ -348,21 +335,7 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
       }
       return output({ links, missing: plan.missing });
     },
-  );
-
-  const artistPair = { sourceArtistId: ArtistIdSchema, targetArtistId: ArtistIdSchema };
-  const mergeKey = (source: string, target: string, revision: number) =>
-    digest(JSON.stringify(["artist.merge", source, target, revision, token]));
-
-  server.registerTool(
-    "preview_artist_merge",
-    {
-      description:
-        "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. Page through changes before confirming.",
-      annotations: read,
-      inputSchema: { ...artistPair, offset: z.int().nonnegative().optional(), limit: pageLimit },
-    },
-    async ({ sourceArtistId, targetArtistId, offset = 0, limit = 25 }) => {
+    async preview_artist_merge({ sourceArtistId, targetArtistId, offset = 0, limit = 25 }) {
       const params = new URLSearchParams({ sourceArtistId, targetArtistId });
       const impact = ArtistMergePreviewSchema.parse(
         await request("/api/manage/library/artist-merge-preview?" + params),
@@ -386,407 +359,141 @@ export function createServer({ origin, token, scopes = new Set(), transport = fe
         counts: { albums: albums.length, tracks: tracks.length, images: images.length },
         changes: changes.slice(offset, offset + limit),
         nextOffset: offset + limit < changes.length ? offset + limit : null,
-        ...(edit ? { previewKey: await mergeKey(sourceArtistId, targetArtistId, revision) } : {}),
+        ...(access.has("edit")
+          ? { previewKey: await mergeKey(sourceArtistId, targetArtistId, revision) }
+          : {}),
       });
     },
-  );
-
-  server.registerTool(
-    "get_playlist",
-    {
-      description: "Read a playlist with its ordered track IDs.",
-      annotations: read,
-      inputSchema: { playlistId: PlaylistIdSchema },
-    },
-    async ({ playlistId }) => {
+    async get_playlist({ playlistId }) {
       const { revision, entities } = await snapshot();
       const playlist = entities.find((e) => e.entityType === "playlist" && e.id === playlistId);
       return playlist ? output({ revision, playlist }) : output({ revision, missing: true }, true);
     },
-  );
 
-  if (playback) {
-    const PlaybackOverviewSchema = z.object({
-      ok: z.literal(true),
-      data: z.object({
-        serverTime: z.int(),
-        devices: z.array(PlaybackDeviceSchema),
-        session: PlaybackSessionSchema,
-      }),
-    });
+    async get_playback() {
+      return output(overview(await request("/api/playback")));
+    },
+    async control_playback({ command, deviceId }) {
+      return control({ type: "command", command, ...(deviceId ? { deviceId } : {}) });
+    },
+    async transfer_playback({ deviceId, play }) {
+      return control({ type: "transfer", deviceId, ...(play === undefined ? {} : { play }) });
+    },
 
-    // A position is anchored to the hub's clock; an agent reads it as of the response.
-    const overview = (body: unknown) => {
-      const { serverTime, devices, session } = PlaybackOverviewSchema.parse(body).data;
-      const state = session.state && {
-        ...session.state,
-        positionMs: playbackPositionMs(session.state, serverTime),
-      };
-      return {
-        devices,
-        activeDeviceId: session.activeDeviceId,
-        lastActiveDeviceId: session.lastActiveDeviceId,
-        state: state && {
-          currentTrackId: state.currentTrackId,
-          queueIds: state.queueIds,
-          playing: state.playing,
-          positionMs: state.positionMs,
-          repeat: state.repeat,
-          shuffled: state.shuffled,
-        },
-      };
-    };
+    async merge_artists({ sourceArtistId, targetArtistId, baseRevision, previewKey }) {
+      if (previewKey !== (await mergeKey(sourceArtistId, targetArtistId, baseRevision))) {
+        return output({ outcome: "preview_required" }, true);
+      }
+      return apply(baseRevision, { type: "artist.merge", sourceArtistId, targetArtistId });
+    },
+    async create_playlist({ baseRevision, ...fields }) {
+      const playlistId = uuidV7();
+      return apply(baseRevision, { ...fields, type: "playlist.create", playlistId }, playlistId);
+    },
+    async update_playlist({ baseRevision, ...fields }) {
+      return apply(baseRevision, { ...fields, type: "playlist.update" });
+    },
+    async add_playlist_tracks({ baseRevision, ...fields }) {
+      return apply(baseRevision, { ...fields, type: "playlist.tracks.add" });
+    },
+    async remove_playlist_entries({ baseRevision, ...fields }) {
+      return apply(baseRevision, { ...fields, type: "playlist.entries.remove" });
+    },
+    async reorder_playlist_entry({ baseRevision, ...fields }) {
+      return apply(baseRevision, { ...fields, type: "playlist.entries.reorder" });
+    },
 
-    async function control(body: unknown) {
-      const response = await transport(new URL("/api/playback/control", url), {
-        method: "POST",
-        redirect: "error",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+    async prepare_image_upload({ owner, name, ...file }) {
+      const { entities, revision } = await snapshot();
+      if (!entities.some((e) => e.entityType === owner.type && e.id === owner.id)) {
+        return output({ missing: true, revision }, true);
+      }
+      const body = CreateUploadRequestSchema.parse({
+        ...file,
+        kind: "image",
+        imageOwner: owner,
+        imageName: name,
+        imageRole: null,
       });
-      const result: unknown = await response.json().catch(() => null);
-      if (response.status === 409) {
-        return output(result, true);
-      }
-      if (!response.ok) {
-        throw new Error("Streamist HTTP " + response.status);
-      }
-      return output(overview(result));
-    }
-
-    server.registerTool(
-      "get_playback",
-      {
-        description:
-          "List the account's connected devices, which one plays, and its queue, track and position.",
-        annotations: read,
-        inputSchema: {},
-      },
-      async () => output(overview(await request("/api/playback"))),
-    );
-
-    server.registerTool(
-      "control_playback",
-      {
-        description:
-          "Control the device that plays: play, pause, seek, skip, play tracks, change the queue, repeat or shuffle. setVolume goes to the device it names. When no device plays, play starts on deviceId, or else on the device that played last.",
-        annotations: { destructiveHint: false, readOnlyHint: false, openWorldHint: false },
-        inputSchema: { command: PlaybackCommandSchema, deviceId: DeviceIdSchema.optional() },
-      },
-      async ({ command, deviceId }) =>
-        control({ type: "command", command, ...(deviceId ? { deviceId } : {}) }),
-    );
-
-    server.registerTool(
-      "transfer_playback",
-      {
-        description:
-          "Move playback to another connected device, keeping the queue and position. play starts or pauses it there.",
-        annotations: { destructiveHint: false, readOnlyHint: false, openWorldHint: false },
-        inputSchema: { deviceId: DeviceIdSchema, play: z.boolean().optional() },
-      },
-      async ({ deviceId, play }) =>
-        control({ type: "transfer", deviceId, ...(play === undefined ? {} : { play }) }),
-    );
-  }
-
-  if (edit) {
-    async function apply(baseRevision: number, command: unknown, createdId?: string) {
-      const session = z
-        .object({
-          ok: z.literal(true),
-          data: z.object({
-            user: z.object({ id: UserIdSchema }),
-            revision: RevisionSchema,
+      return output(data(CreateUploadApiResponseSchema.parse(await request("/api/uploads", body))));
+    },
+    async finish_image_upload({ sourceId, sourceFileId, sha256 }) {
+      const path = "/api/uploads/" + sourceId;
+      const result = data(
+        CompleteUploadResponseSchema.parse(
+          await request(path + "/" + sourceFileId + "/complete", {
+            sourceFileId,
+            sha256,
+            parts: [],
           }),
-        })
-        .parse(await request("/api/session")).data;
-      if (session.revision !== baseRevision) {
-        return output({ outcome: "conflict", revision: session.revision }, true);
+        ),
+      );
+      if (result.outcome === "queued") {
+        return output({ job: result.job });
       }
-      const envelope = LibraryCommandEnvelopeSchema.parse({
-        commandId: uuidV7(),
-        userId: session.user.id,
-        baseRevision,
-        createdAt: new Date().toISOString(),
-        command,
-      });
-      const receipt = z
-        .object({ ok: z.literal(true), data: LibraryCommandReceiptSchema })
-        .parse(await request("/api/manage/library/commands", envelope)).data;
       return output(
-        createdId && receipt.outcome === "applied" ? { ...receipt, createdId } : receipt,
-        receipt.outcome === "conflict" || receipt.outcome === "rejected",
+        data(
+          CommitUploadSourceResponseSchema.parse(
+            await request(path + "/commit", {
+              sourceFileIds: [sourceFileId],
+              transcode: "cloud",
+            }),
+          ),
+        ),
       );
+    },
+
+    async set_image_role({ baseRevision, ...fields }) {
+      return apply(baseRevision, { type: "image.role.replace", ...fields });
+    },
+    async create_artist({ baseRevision, ...fields }) {
+      const artistId = uuidV7();
+      return apply(baseRevision, { ...fields, type: "artist.create", artistId }, artistId);
+    },
+    async create_album({ baseRevision, ...fields }) {
+      const albumId = uuidV7();
+      return apply(baseRevision, { ...fields, type: "album.create", albumId }, albumId);
+    },
+    async update_album({ baseRevision, ...fields }) {
+      return apply(baseRevision, { ...fields, type: "album.update" });
+    },
+    async update_artist({ baseRevision, ...fields }) {
+      return apply(baseRevision, { ...fields, type: "artist.update" });
+    },
+    async update_track({ trackId, baseRevision, patch }) {
+      return apply(baseRevision, { type: "track.update", trackId, patch });
+    },
+    async create_tag({ baseRevision, name }) {
+      const tagId = uuidV7();
+      return apply(baseRevision, { type: "tag.create", tagId, name }, tagId);
+    },
+    async rename_tag({ tagId, baseRevision, name }) {
+      return apply(baseRevision, { type: "tag.update", tagId, patch: { name } });
+    },
+    async delete_tag({ tagId, baseRevision }) {
+      return apply(baseRevision, { type: "tag.delete", tagId });
+    },
+  };
+
+  for (const name of Object.keys(AGENT_TOOLS) as AgentToolName[]) {
+    const tool: AgentTool = AGENT_TOOLS[name];
+    if (!access.has(tool.access)) {
+      continue;
     }
-
+    const annotations = tool.readOnly
+      ? { readOnlyHint: true, openWorldHint: false }
+      : tool.destructive === undefined
+        ? undefined
+        : { destructiveHint: tool.destructive, readOnlyHint: false, openWorldHint: false };
+    const handler = handlers[name] as (input: unknown) => Promise<Output>;
     server.registerTool(
-      "merge_artists",
+      name,
       {
-        description:
-          "Delete the source artist and transfer credits, aliases and images to the target. Confirm the preview with the user first. Preview again on conflict.",
-        annotations: { destructiveHint: true, readOnlyHint: false, openWorldHint: false },
-        inputSchema: {
-          ...artistPair,
-          baseRevision: RevisionSchema,
-          previewKey: z.string().length(43),
-        },
+        description: tool.description,
+        inputSchema: tool.input,
+        ...(annotations && { annotations }),
       },
-      async ({ sourceArtistId, targetArtistId, baseRevision, previewKey }) => {
-        if (previewKey !== (await mergeKey(sourceArtistId, targetArtistId, baseRevision))) {
-          return output({ outcome: "preview_required" }, true);
-        }
-        return apply(baseRevision, { type: "artist.merge", sourceArtistId, targetArtistId });
-      },
-    );
-
-    server.registerTool(
-      "create_playlist",
-      {
-        description: "Create a playlist, optionally with ordered track IDs.",
-        inputSchema: {
-          ...PlaylistCreateCommandSchema.omit({ type: true, playlistId: true }).shape,
-          baseRevision: RevisionSchema,
-        },
-      },
-      async ({ baseRevision, ...fields }) => {
-        const playlistId = uuidV7();
-        return apply(baseRevision, { ...fields, type: "playlist.create", playlistId }, playlistId);
-      },
-    );
-
-    for (const [name, description, schema] of [
-      ["update_playlist", "Edit the playlist title or description.", PlaylistUpdateCommandSchema],
-      [
-        "add_playlist_tracks",
-        "Append tracks to a playlist. A track may appear more than once; each addition is a new entry.",
-        PlaylistTracksAddCommandSchema,
-      ],
-      [
-        "remove_playlist_entries",
-        "Remove entries (by playlist entry ID) from a playlist without deleting music.",
-        PlaylistEntriesRemoveCommandSchema,
-      ],
-      [
-        "reorder_playlist_entry",
-        "Move one entry within a playlist, before or after another entry.",
-        PlaylistEntriesReorderCommandSchema,
-      ],
-    ] as const) {
-      const { type, ...fields } = schema.shape;
-      server.registerTool(
-        name,
-        { description, inputSchema: { ...fields, baseRevision: RevisionSchema } },
-        async ({ baseRevision, ...args }: { baseRevision: number }) =>
-          apply(baseRevision, { ...args, type: type.value }),
-      );
-    }
-
-    if (uploads) {
-      server.registerTool(
-        "prepare_image_upload",
-        {
-          description:
-            "Stage a new image without replacing current artwork. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private. Use a distinct name to find the result.",
-          inputSchema: {
-            owner: ImageOwnerSchema,
-            name: z.string().trim().min(1).max(512),
-            filename: z.string().trim().min(1).max(1024),
-            mediaType: z.enum(imageMediaTypes),
-            byteSize: z
-              .int()
-              .positive()
-              .max(64 * 1024 * 1024 - 1),
-            sha256: Sha256Schema,
-          },
-        },
-        async ({ owner, name, ...file }) => {
-          const { entities, revision } = await snapshot();
-          if (!entities.some((e) => e.entityType === owner.type && e.id === owner.id)) {
-            return output({ missing: true, revision }, true);
-          }
-          const body = CreateUploadRequestSchema.parse({
-            ...file,
-            kind: "image",
-            imageOwner: owner,
-            imageName: name,
-            imageRole: null,
-          });
-          return output(
-            data(CreateUploadApiResponseSchema.parse(await request("/api/uploads", body))),
-          );
-        },
-      );
-
-      server.registerTool(
-        "finish_image_upload",
-        {
-          description:
-            "After PUT, verify the image and queue cloud conversion. Poll get_job, then list_images and set_image_role.",
-          inputSchema: {
-            sourceId: SourceIdSchema,
-            sourceFileId: SourceFileIdSchema,
-            sha256: Sha256Schema,
-          },
-        },
-        async ({ sourceId, sourceFileId, sha256 }) => {
-          const path = "/api/uploads/" + sourceId;
-          const result = data(
-            CompleteUploadResponseSchema.parse(
-              await request(path + "/" + sourceFileId + "/complete", {
-                sourceFileId,
-                sha256,
-                parts: [],
-              }),
-            ),
-          );
-          if (result.outcome === "queued") {
-            return output({ job: result.job });
-          }
-          return output(
-            data(
-              CommitUploadSourceResponseSchema.parse(
-                await request(path + "/commit", {
-                  sourceFileIds: [sourceFileId],
-                  transcode: "cloud",
-                }),
-              ),
-            ),
-          );
-        },
-      );
-    }
-
-    server.registerTool(
-      "set_image_role",
-      {
-        description:
-          "Assign an existing image of this owner as artwork or artist heroBackground. Use null to clear the role. Previous images are retained.",
-        inputSchema: {
-          baseRevision: RevisionSchema,
-          ...ImageRoleReplaceCommandSchema.omit({ type: true }).shape,
-        },
-      },
-      async ({ baseRevision, ...args }) =>
-        apply(baseRevision, { type: "image.role.replace", ...args }),
-    );
-
-    server.registerTool(
-      "create_artist",
-      {
-        description: "Create a new artist with optional aliases.",
-        inputSchema: ArtistCreateCommandSchema.omit({ type: true, artistId: true }).extend({
-          baseRevision: RevisionSchema,
-        }).shape,
-      },
-      async ({ baseRevision, ...fields }) => {
-        const artistId = uuidV7();
-        return apply(baseRevision, { ...fields, type: "artist.create", artistId }, artistId);
-      },
-    );
-
-    server.registerTool(
-      "create_album",
-      {
-        description: "Create a separate edition. Include at least one primary credit.",
-        inputSchema: AlbumCreateCommandSchema.omit({ type: true, albumId: true }).extend({
-          baseRevision: RevisionSchema,
-        }).shape,
-      },
-      async ({ baseRevision, ...fields }) => {
-        const albumId = uuidV7();
-        return apply(baseRevision, { ...fields, type: "album.create", albumId }, albumId);
-      },
-    );
-
-    server.registerTool(
-      "update_album",
-      {
-        description:
-          "Edit a release, including ordered credits, release date, discs and tagIds. tagIds replaces the album's tags, which its tracks inherit.",
-        inputSchema: {
-          albumId: AlbumIdSchema,
-          baseRevision: RevisionSchema,
-          patch: AlbumUpdateCommandSchema.shape.patch.strict(),
-        },
-      },
-      async ({ baseRevision, ...fields }) =>
-        apply(baseRevision, { ...fields, type: "album.update" }),
-    );
-
-    server.registerTool(
-      "update_artist",
-      {
-        description: "Edit an artist and their aliases.",
-        inputSchema: {
-          artistId: ArtistIdSchema,
-          baseRevision: RevisionSchema,
-          patch: ArtistUpdateCommandSchema.shape.patch.strict(),
-        },
-      },
-      async ({ baseRevision, ...fields }) =>
-        apply(baseRevision, { ...fields, type: "artist.update" }),
-    );
-
-    server.registerTool(
-      "update_track",
-      {
-        description:
-          "Patch one track. tagIds replaces the track's own tags; album tags still apply. On conflict, read again and review the changes before retrying.",
-        annotations: {
-          readOnlyHint: false,
-          destructiveHint: true,
-          openWorldHint: false,
-        },
-        inputSchema: {
-          trackId: TrackIdSchema,
-          baseRevision: RevisionSchema,
-          patch: TrackUpdateCommandSchema.shape.patch.strict(),
-        },
-      },
-      async ({ trackId, baseRevision, patch }) => {
-        return apply(baseRevision, { type: "track.update", trackId, patch });
-      },
-    );
-
-    server.registerTool(
-      "create_tag",
-      {
-        description: "Create a tag. Names are unique regardless of case and width.",
-        inputSchema: {
-          name: TagCreateCommandSchema.shape.name,
-          baseRevision: RevisionSchema,
-        },
-      },
-      async ({ baseRevision, name }) => {
-        const tagId = uuidV7();
-        return apply(baseRevision, { type: "tag.create", tagId, name }, tagId);
-      },
-    );
-
-    server.registerTool(
-      "rename_tag",
-      {
-        description: "Rename a tag. Albums, tracks and profile rules keep it.",
-        inputSchema: {
-          tagId: TagIdSchema,
-          baseRevision: RevisionSchema,
-          name: TagUpdateCommandSchema.shape.patch.shape.name,
-        },
-      },
-      async ({ tagId, baseRevision, name }) =>
-        apply(baseRevision, { type: "tag.update", tagId, patch: { name } }),
-    );
-
-    server.registerTool(
-      "delete_tag",
-      {
-        description:
-          "Delete a tag and remove it from every album and track. Confirm with the user first.",
-        annotations: { destructiveHint: true, readOnlyHint: false, openWorldHint: false },
-        inputSchema: { tagId: TagIdSchema, baseRevision: RevisionSchema },
-      },
-      async ({ tagId, baseRevision }) => apply(baseRevision, { type: "tag.delete", tagId }),
+      (input) => handler(input),
     );
   }
   return server;
