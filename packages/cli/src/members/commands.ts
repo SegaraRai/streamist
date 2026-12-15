@@ -1,33 +1,61 @@
 import type { Command } from "@commander-js/extra-typings";
 import pc from "picocolors";
 
+import { confirm } from "../shared/confirm.ts";
 import { contextOf } from "../shared/context.ts";
 
 const date = (value: string) => new Date(value).toLocaleString();
 
+/** Commands for the instance owner; they need the members permissions granted at login. */
 export function registerMembers(program: Command) {
   program
     .command("members")
-    .description("List the instance's members and open invitation links (instance owner only)")
-    .addHelpText(
-      "after",
-      "\nInvitation links are made and revoked in the web or native app, under Instance.",
-    )
+    .description("List the instance's members (instance owner only)")
     .action(async (_options, cmd) => {
       const ctx = contextOf(cmd);
-      const result = await (await ctx.client()).members();
-      ctx.out.data(result, () => {
-        ctx.out.info(pc.bold("Members"));
-        ctx.out.table(result.members, [
+      const members = await (await ctx.client()).members();
+      ctx.out.data({ members }, () => {
+        ctx.out.table(members, [
           { header: "USERNAME", value: (m) => m.username },
           { header: "NAME", value: (m) => m.displayName },
           { header: "JOINED", value: (m) => date(m.createdAt) },
           { header: "LAST ACTIVE", value: (m) => (m.lastActiveAt ? date(m.lastActiveAt) : "") },
           { header: "", value: (m) => (m.owner ? pc.green("owner") : "") },
         ]);
-        ctx.out.info(pc.bold("Invitation links"));
+      });
+    });
+
+  program
+    .command("invite")
+    .description("Make a link that registers one new member (instance owner only)")
+    .argument("[username]", "The username it registers; without one the invitee chooses")
+    .action(async (username, _options, cmd) => {
+      const ctx = contextOf(cmd);
+      const created = await (await ctx.client()).invite(username ?? null);
+      ctx.out.data(created, () => {
+        process.stdout.write(created.url + "\n");
+        ctx.out.info(
+          `Works once, until ${date(created.invitation.expiresAt)}. The link is not shown again.`,
+        );
+        if (created.replaced) {
+          ctx.out.info("The earlier link for this username no longer works.");
+        }
+      });
+    });
+
+  const invitations = program
+    .command("invitations")
+    .description("See and revoke open invitation links (instance owner only)");
+
+  invitations
+    .command("list", { isDefault: true })
+    .description("List open invitation links")
+    .action(async (_options, cmd) => {
+      const ctx = contextOf(cmd);
+      const open = await (await ctx.client()).invitations();
+      ctx.out.data({ invitations: open }, () => {
         ctx.out.table(
-          result.invitations,
+          open,
           [
             { header: "ID", value: (i) => i.id },
             { header: "USERNAME", value: (i) => i.username ?? pc.dim("any") },
@@ -35,6 +63,24 @@ export function registerMembers(program: Command) {
           ],
           "No invitation link is open.",
         );
+      });
+    });
+
+  invitations
+    .command("revoke")
+    .description("Revoke an invitation link at once")
+    .argument("<invitationId>")
+    .option("-y, --yes", "Revoke without asking")
+    .action(async (invitationId, options, cmd) => {
+      const ctx = contextOf(cmd);
+      if (!options.yes && !(await confirm(`Revoke invitation ${invitationId}?`))) {
+        ctx.out.warn("Cancelled");
+        process.exitCode = 1;
+        return;
+      }
+      await (await ctx.client()).revokeInvitation(invitationId);
+      ctx.out.data({ invitationId }, () => {
+        ctx.out.info("Revoked");
       });
     });
 }

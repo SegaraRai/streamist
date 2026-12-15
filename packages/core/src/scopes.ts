@@ -1,31 +1,91 @@
+/** What a scope allows, and who may hold it. */
+interface ScopePolicy<Name extends string> {
+  /** Which accounts hold it: every member, or only the instance owner. */
+  readonly role: "member" | "owner";
+  /**
+   * Whether an OAuth token may carry it. A scope no token carries is held by browser sessions
+   * alone, so no app, CLI or agent can be granted it.
+   */
+  readonly tokens: boolean;
+  /** Scopes that come along with it: no route lets a principal change what it cannot read. */
+  readonly implies: readonly Name[];
+}
+
+function definePolicies<const T extends { [K in keyof T]: ScopePolicy<keyof T & string> }>(
+  policies: T,
+): T {
+  return policies;
+}
+
 /**
- * What a principal may do. A browser session holds every scope; an OAuth token holds the scopes
- * its client asked for and the account holder granted, within what the client may hold. Any
- * principal may read who it signs in as, and only a browser session changes passkeys.
+ * What a principal may do. A browser session holds every scope its account holds; an OAuth token
+ * holds the scopes its client asked for and the account holder granted, within what the account
+ * holds and tokens may carry. Any principal may read who it signs in as.
  *
  * The consent screen lists them in this order: by what they reach, the library first and the
  * instance last, and within each from reading to changing.
  */
-export const SCOPES = [
-  "library:read",
-  "library:write",
-  "uploads",
-  "playback",
-  "account:write",
-  "signins:read",
-  "signins:write",
-  "members:read",
-  "members:write",
-] as const;
+export const SCOPE_POLICIES = definePolicies({
+  "library:read": { role: "member", tokens: true, implies: [] },
+  "library:write": { role: "member", tokens: true, implies: ["library:read"] },
+  uploads: { role: "member", tokens: true, implies: [] },
+  playback: { role: "member", tokens: true, implies: [] },
+  "account:write": { role: "member", tokens: true, implies: [] },
+  "signins:read": { role: "member", tokens: true, implies: [] },
+  "signins:write": { role: "member", tokens: true, implies: ["signins:read"] },
+  // A passkey is how the account signs in: a leaked token that could add one would keep the
+  // account after the token is revoked.
+  "passkeys:write": { role: "member", tokens: false, implies: ["signins:read"] },
+  // The instance's members and the registration links that add them.
+  "members:read": { role: "owner", tokens: true, implies: [] },
+  "members:write": { role: "owner", tokens: true, implies: ["members:read"] },
+});
 
-export type Scope = (typeof SCOPES)[number];
+export type Scope = keyof typeof SCOPE_POLICIES;
+
+/** The scopes an OAuth token may carry. */
+export type TokenScope = {
+  [K in Scope]: (typeof SCOPE_POLICIES)[K]["tokens"] extends true ? K : never;
+}[Scope];
+
+export const SCOPES = Object.keys(SCOPE_POLICIES) as readonly Scope[];
+
+export const TOKEN_SCOPES = SCOPES.filter(
+  (scope): scope is TokenScope => SCOPE_POLICIES[scope].tokens,
+) as readonly TokenScope[];
+
+export function isScope(value: string): value is Scope {
+  return Object.hasOwn(SCOPE_POLICIES, value);
+}
+
+export function isTokenScope(value: string): value is TokenScope {
+  return isScope(value) && SCOPE_POLICIES[value].tokens;
+}
 
 /**
- * Scopes only the instance owner holds: they reach the instance's members and registration
- * links. Another account's browser session lacks them, and its consent screen never offers them.
+ * The most a principal of an account may hold: a browser session holds all of it, and a token
+ * holds what it was granted within it.
  */
-export const OWNER_SCOPES = ["members:read", "members:write"] as const satisfies readonly Scope[];
+export function heldScopes(principal: { owner: boolean; browser: boolean }): ReadonlySet<Scope> {
+  return new Set(
+    SCOPES.filter((scope) => {
+      const policy = SCOPE_POLICIES[scope];
+      return (principal.owner || policy.role !== "owner") && (principal.browser || policy.tokens);
+    }),
+  );
+}
 
-export function isOwnerScope(scope: string): boolean {
-  return (OWNER_SCOPES as readonly string[]).includes(scope);
+/** The scopes with every scope they imply, in the canonical order. */
+export function withImplied<S extends Scope>(scopes: Iterable<S>): S[] {
+  const held = new Set<Scope>();
+  const add = (scope: Scope) => {
+    if (!held.has(scope)) {
+      held.add(scope);
+      SCOPE_POLICIES[scope].implies.forEach(add);
+    }
+  };
+  for (const scope of scopes) {
+    add(scope);
+  }
+  return SCOPES.filter((scope) => held.has(scope)) as S[];
 }

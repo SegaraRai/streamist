@@ -1,16 +1,13 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import type { TokenScope } from "@streamist/core";
 
-/**
- * What each OAuth scope lets an app do, as the consent screen and Settings describe it.
- */
-export const permissions: Record<
-  string,
-  {
-    label: MessageDescriptor;
-    description: MessageDescriptor;
-  }
-> = {
+interface Permission {
+  label: MessageDescriptor;
+  description: MessageDescriptor;
+}
+
+const tokenPermissions: Record<TokenScope, Permission> = {
   "account:write": {
     label: msg`Edit your account details`,
     description: msg`Change your display name and language.`,
@@ -48,3 +45,9 @@ export const permissions: Record<
     description: msg`Import music and images into your library.`,
   },
 };
+
+/**
+ * What each OAuth scope lets an app do, as the consent screen and Settings describe it. Looked up
+ * by what the server answers, which may name a scope this client does not know.
+ */
+export const permissions: Record<string, Permission | undefined> = tokenPermissions;

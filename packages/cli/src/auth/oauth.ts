@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 
+import { TOKEN_SCOPES } from "@streamist/core";
 import { z } from "zod";
 
 const clientId = "streamist-cli";
@@ -104,8 +105,8 @@ export function browserSession(
       redirect_uri: redirect,
       response_type: "code",
       state,
-      scope:
-        "library:read library:write uploads playback account:write signins:read signins:write offline_access",
+      // The account holder picks on the consent page which of these to grant.
+      scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }).toString();

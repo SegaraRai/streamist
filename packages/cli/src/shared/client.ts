@@ -6,6 +6,7 @@ import {
   GetJobResponseSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
+  InvitationCreatedSchema,
   InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
@@ -117,25 +118,40 @@ export class StreamistClient {
     return links;
   }
 
-  /** The instance's members and open invitation links; only its owner may read them. */
+  /** The instance's members; only its owner may read them. */
   async members() {
-    const [members, invitations] = await Promise.all([
-      this.api.json("/api/manage/instance/members"),
-      this.api.json("/api/manage/instance/invitations"),
-    ]);
-    const ok = <T extends z.ZodRawShape>(shape: T) =>
-      z.object({
+    return z
+      .object({
         ok: z.literal(true),
-        data: z.object(shape),
-      });
-    return {
-      members: ok({
-        members: z.array(MemberSummarySchema),
-      }).parse(members).data.members,
-      invitations: ok({
-        invitations: z.array(InvitationSummarySchema),
-      }).parse(invitations).data.invitations,
-    };
+        data: z.object({ members: z.array(MemberSummarySchema) }),
+      })
+      .parse(await this.api.json("/api/manage/instance/members")).data.members;
+  }
+
+  /** The open invitation links, without their URLs; only the instance owner may read them. */
+  async invitations() {
+    return z
+      .object({
+        ok: z.literal(true),
+        data: z.object({ invitations: z.array(InvitationSummarySchema) }),
+      })
+      .parse(await this.api.json("/api/manage/instance/invitations")).data.invitations;
+  }
+
+  /** Makes a link that registers one member; without a username the invitee chooses one. */
+  async invite(username: string | null) {
+    return z.object({ ok: z.literal(true), data: InvitationCreatedSchema }).parse(
+      await this.api.json("/api/manage/instance/invitations", {
+        method: "POST",
+        body: { username },
+      }),
+    ).data;
+  }
+
+  async revokeInvitation(invitationId: string): Promise<void> {
+    await this.api.json("/api/manage/instance/invitations/" + encodeURIComponent(invitationId), {
+      method: "DELETE",
+    });
   }
 
   /** Where the account is signed in: browsers, connected apps and passkeys. */

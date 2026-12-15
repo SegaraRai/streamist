@@ -2,6 +2,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { getInvitations } from "#lib/instance/instance.ts";
   import { getGrants, getSessions } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
@@ -58,9 +59,11 @@
 
   // A sign-in is named by what Settings shows for it, read when the dialog opens.
   let signinName = $state<string | null>(null);
+  let invitationName = $state<string | null>(null);
   $effect(() => {
     const call = shown;
     signinName = null;
+    invitationName = null;
     if (call?.name === "disconnect_app") {
       const id = field("appId");
       void getGrants(app.client)
@@ -81,6 +84,16 @@
           }
         })
         .catch(() => {});
+    } else if (call?.name === "revoke_invitation") {
+      const id = field("invitationId");
+      void getInvitations(app.client)
+        .then((invitations) => {
+          const invitation = invitations.find((entry) => entry.id === id);
+          if (shown === call && invitation) {
+            invitationName = invitation.username ? `@${invitation.username}` : $t`Any username`;
+          }
+        })
+        .catch(() => {});
     }
   });
 
@@ -89,6 +102,8 @@
     delete_tag: $t`Let the agent delete a tag?`,
     disconnect_app: $t`Let the agent disconnect an app?`,
     sign_out_browser: $t`Let the agent sign out a browser?`,
+    create_invitation: $t`Let the agent make an invitation link?`,
+    revoke_invitation: $t`Let the agent revoke an invitation link?`,
   } as Record<string, string>);
 
   const confirmLabels = $derived({
@@ -96,6 +111,8 @@
     delete_tag: $t`Delete`,
     disconnect_app: $t`Disconnect`,
     sign_out_browser: $t`Sign out`,
+    create_invitation: $t`Create link`,
+    revoke_invitation: $t`Revoke`,
   } as Record<string, string>);
 
   function tagName(id: string): string {
@@ -167,6 +184,30 @@
         </span>
         <strong>
           {signinName ?? field("sessionId")}
+        </strong>
+      </section>
+    {:else if shown?.name === "create_invitation"}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`Whoever opens the link can join this Streamist. It works once and expires in 7 days.`}
+      </p>
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {$t`Username`}
+        </span>
+        <strong>
+          {field("username") || $t`Any username`}
+        </strong>
+      </section>
+    {:else if shown?.name === "revoke_invitation"}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`The link stops working at once. Anyone who has it can no longer register.`}
+      </p>
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {$t`Invitation`}
+        </span>
+        <strong>
+          {invitationName ?? field("invitationId")}
         </strong>
       </section>
     {/if}

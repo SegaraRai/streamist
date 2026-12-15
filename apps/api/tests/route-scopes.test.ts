@@ -1,3 +1,4 @@
+import { SCOPES } from "@streamist/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { authenticate, isScopeCheck } from "../src/auth/principal.ts";
@@ -124,8 +125,7 @@ describe("route scopes", () => {
     expect((await session.response).status).not.toBe(403);
 
     // Passkeys sign in to the account: no token changes them, whatever it holds.
-    const every =
-      "library:read library:write uploads playback account:write signins:read signins:write offline_access";
+    const every = [...SCOPES, "offline_access"].join(" ");
     for (const [method, path] of [
       ["PATCH", "/api/manage/account/passkeys/key"],
       ["DELETE", "/api/manage/account/passkeys/key"],
@@ -134,6 +134,7 @@ describe("route scopes", () => {
     ] as const) {
       const response = await request(every, method, path).response;
       expect(response.status, `${method} ${path}`).toBe(403);
+      expect(response.headers.get("www-authenticate")).toBeNull();
     }
     const listing = request("signins:read offline_access", "GET", "/api/manage/account/passkeys");
     expect((await listing.response).status).toBe(200);

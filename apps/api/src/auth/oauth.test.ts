@@ -109,7 +109,7 @@ describe("native OAuth client policy", () => {
     ).toBe(false);
   });
 
-  it("grants each client at most its own scopes", () => {
+  it("adds what each client requires and refuses unknown scopes", () => {
     expect(requestedScope(windows, undefined)).toBe(
       "account:write library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
@@ -240,15 +240,22 @@ describe("MCP permissions", () => {
 describe("member scopes", () => {
   const mcp = client("streamist-mcp-http");
 
-  it("never lets agents or the CLI make invitation links, and drops what they may not hold", () => {
-    expect(mcp.scopes).toContain("members:read");
-    expect(mcp.scopes).not.toContain("members:write");
-    expect(client("streamist-cli").scopes).not.toContain("members:write");
-    expect(client("streamist-windows").scopes).toContain("members:write");
-    expect(requestedScope(mcp, "members:read members:write")).toBe(
-      "library:read members:read offline_access",
-    );
+  it("lets the owner grant them to agents and the CLI, unchecked at first", () => {
+    for (const id of ["streamist-mcp-http", "streamist-cli"] as const) {
+      const requested = requestedScope(client(id), "members:read members:write")!;
+      expect(requested).toBe("library:read members:read members:write offline_access");
+      expect(consentChoices(client(id), requested)).toMatchObject({
+        optional: ["members:read", "members:write"],
+        suggested: [],
+      });
+      expect(consentScope(client(id), requested, ["members:write"])).toBe(requested);
+    }
     expect(requestedScope(mcp, "members:admin")).toBeNull();
+  });
+
+  it("never puts passkeys in a token", () => {
+    expect(requestedScope(mcp, "library:read passkeys:write")).toBe("library:read offline_access");
+    expect(requestedScope(client("streamist-windows"), undefined)).not.toContain("passkeys");
   });
 
   it("shows the members scopes to the instance owner only", () => {

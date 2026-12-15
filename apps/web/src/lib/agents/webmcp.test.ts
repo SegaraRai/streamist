@@ -40,6 +40,7 @@ async function register(options: { canManageLibrary?: boolean; allow?: boolean }
       userId: user,
       newId: () => "01934c3a-0000-7000-8000-000000000003",
       canManageLibrary: options.canManageLibrary ?? true,
+      instanceOwner: true,
       confirm,
       changed,
     },
@@ -51,13 +52,17 @@ async function register(options: { canManageLibrary?: boolean; allow?: boolean }
 }
 
 it("offers what the page's session may do, except uploads an agent cannot send", () => {
-  const tools = webMcpTools(true);
+  const tools = webMcpTools({ canManageLibrary: true, instanceOwner: true });
   expect(tools).toContain("delete_tag");
   expect(tools).toContain("control_playback");
   expect(tools).not.toContain("prepare_image_upload");
   expect(tools).not.toContain("finish_image_upload");
-  expect(webMcpTools(false)).not.toContain("update_track");
-  expect(webMcpTools(false)).toContain("search_library");
+  expect(tools).toContain("create_invitation");
+  const managed = webMcpTools({ canManageLibrary: false, instanceOwner: false });
+  expect(managed).not.toContain("update_track");
+  expect(managed).not.toContain("list_members");
+  expect(managed).not.toContain("create_invitation");
+  expect(managed).toContain("search_library");
 });
 
 it("describes tools with JSON Schema and WebMCP hints", async () => {

@@ -11,9 +11,7 @@ use std::{
 
 use keyring_core::Entry;
 #[cfg(any(target_os = "windows", target_os = "android", test))]
-use oauth2::{
-    AuthUrl, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl, Scope, basic::BasicClient,
-};
+use oauth2::{AuthUrl, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl, basic::BasicClient};
 use reqwest::{Client, StatusCode};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
@@ -31,19 +29,6 @@ pub mod accounts;
 use accounts::{Account, Accounts, account_id};
 
 const KEYRING_USER: &str = "oauth-refresh-token";
-
-/// The app runs the whole Web interface, account settings included, so it asks for every scope.
-/// Passkeys are no scope: the app lists them, and a browser adds, renames or removes them.
-const SCOPES: [&str; 8] = [
-    "library:read",
-    "library:write",
-    "uploads",
-    "playback",
-    "account:write",
-    "signins:read",
-    "signins:write",
-    "offline_access",
-];
 
 /// Request headers a page may send to the API. Credentials, cookies, and hop-by-hop headers are
 /// never forwarded: the host authenticates every request itself.
@@ -666,9 +651,10 @@ impl AuthManager {
         let client = BasicClient::new(ClientId::new(self.profile.client_id().into()))
             .set_auth_uri(auth_url)
             .set_redirect_uri(redirect);
+        // Without a scope the instance grants every scope the app requires, so the app never names
+        // one that an older or newer instance does not know.
         let (url, state) = client
             .authorize_url(CsrfToken::new_random)
-            .add_scopes(SCOPES.iter().map(|scope| Scope::new((*scope).into())))
             .set_pkce_challenge(challenge)
             .url();
         Ok((
@@ -932,7 +918,7 @@ mod tests {
             manager.profile.client_id()
         );
         assert_eq!(parameters.get("redirect_uri").unwrap(), &redirect);
-        assert_eq!(parameters.get("scope").unwrap(), &SCOPES.join(" "));
+        assert!(!parameters.contains_key("scope"));
         assert_eq!(parameters.get("state").unwrap(), &pending.state);
         assert_eq!(pending.redirect_uri, redirect);
         assert_eq!(parameters.get("code_challenge_method").unwrap(), "S256");

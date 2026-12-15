@@ -102,16 +102,18 @@ changes, not because an alternative became popular.
 ## Native apps and authentication
 
 - **A small fixed-profile OAuth server instead of Better Auth.** Streamist has a few fixed
-  first-party public clients, each limited to a fixed set of scopes. Revisit if third-party
-  clients, OIDC federation, or delegated scope administration become requirements.
-- **Passkeys are no OAuth scope.** Only a browser session adds, renames or removes one; a token
-  with `signins:read` sees their names. A passkey is how the account signs in, so a leaked app,
-  CLI or agent token that could add one would keep the account after it is revoked. Sessions and
-  connected apps are scopes (`signins:write`), even for agents: ending one never grants access,
-  and an account holder with several agents wants them to tidy up after themselves.
-- **No token from the CLI or an agent makes invitation links** (`members:write`). A link adds an
-  account that keeps its access after the token is revoked, the same reason passkeys are no
-  scope. Agents may read the members and open links (`members:read`). Removing a member is left
+  first-party public clients and a fixed set of scopes. Revisit if third-party clients, OIDC
+  federation, or delegated scope administration become requirements.
+- **No token carries `passkeys:write`.** Only a browser session adds, renames or removes a
+  passkey; a token with `signins:read` sees their names. A passkey is how the account signs in, so
+  a leaked app, CLI or agent token that could add one would keep the account after it is revoked.
+  Sessions and connected apps (`signins:write`) are open to tokens, even for agents: ending one
+  never grants access, and an account holder with several agents wants them to tidy up after
+  themselves.
+- **The instance owner may let the CLI or an agent invite members** (`members:write`). An account
+  made through a link outlives the token, but it is a separate account that never reaches the
+  owner's library, so the owner decides on the consent page, where it starts unchecked. Scopes
+  have no per-client ceiling: the CLI is run by people and agents alike. Removing a member is left
   for account deletion, which must also remove its library.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.

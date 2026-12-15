@@ -245,7 +245,7 @@ msgstr "アルバム"
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "表示できるトラックがないアルバムとアーティストは自動的に非表示になります。空のプレイリストは、そのプレイリストのルールで表示が許可されていれば表示されます。"
 
-#: src/lib/oauth/permissions.ts:20
+#: src/lib/oauth/permissions.ts:17
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "アルバム、トラック、プレイリスト、タグ、プロフィール、取り込み履歴。"
 
@@ -257,10 +257,12 @@ msgstr "すべてのアイテム"
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:117
+#: src/lib/agents/AgentConfirmDialog.svelte:134
 msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
 msgstr "このページを使っているエージェントが、次の操作の許可を求めています。許可しない限り何も変わりません。"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:93
+#: src/lib/agents/AgentConfirmDialog.svelte:198
 #: src/routes/(app)/instance/+page.svelte:208
 msgid "Any username"
 msgstr "ユーザー名の指定なし"
@@ -369,7 +371,7 @@ msgstr "最高品質"
 msgid "BPM"
 msgstr "BPM"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:166
+#: src/lib/agents/AgentConfirmDialog.svelte:183
 msgid "Browser"
 msgstr "ブラウザ"
 
@@ -399,11 +401,11 @@ msgstr "キャンセル"
 msgid "Cancelled"
 msgstr "キャンセル"
 
-#: src/lib/oauth/permissions.ts:24
+#: src/lib/oauth/permissions.ts:21
 msgid "Change metadata, playlists, and profiles, and delete music."
 msgstr "メタデータ、プレイリスト、プロフィールの変更と、音楽の削除。"
 
-#: src/lib/oauth/permissions.ts:16
+#: src/lib/oauth/permissions.ts:13
 msgid "Change your display name and language."
 msgstr "表示名と言語を変更します。"
 
@@ -548,7 +550,7 @@ msgstr "Streamist に接続"
 msgid "Connected"
 msgstr "接続済み"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:154
+#: src/lib/agents/AgentConfirmDialog.svelte:171
 msgid "Connected app"
 msgstr "接続済みアプリ"
 
@@ -582,7 +584,7 @@ msgstr "ブラウザで続行"
 msgid "Continue with passkey"
 msgstr "パスキーで続行"
 
-#: src/lib/oauth/permissions.ts:27
+#: src/lib/oauth/permissions.ts:24
 msgid "Control playback"
 msgstr "再生の操作"
 
@@ -649,10 +651,11 @@ msgstr "トラックを保存できませんでした"
 msgid "Create"
 msgstr "作成"
 
-#: src/lib/oauth/permissions.ts:44
+#: src/lib/oauth/permissions.ts:41
 msgid "Create and revoke invitation links."
 msgstr "招待リンクを作成・取り消しします。"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:114
 #: src/routes/(app)/instance/+page.svelte:152
 msgid "Create link"
 msgstr "リンクを作成"
@@ -696,7 +699,7 @@ msgstr "データ節約"
 msgid "Default visibility"
 msgstr "既定の表示設定"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:96
+#: src/lib/agents/AgentConfirmDialog.svelte:111
 #: src/lib/library/CollectionActions.svelte:328
 #: src/lib/library/ImageManager.svelte:251
 #: src/lib/library/ImageManager.svelte:277
@@ -756,7 +759,7 @@ msgstr "タグを削除しますか？"
 msgid "Delete track?"
 msgstr "トラックを削除しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:122
+#: src/lib/agents/AgentConfirmDialog.svelte:139
 msgid "Deleted artist"
 msgstr "削除されるアーティスト"
 
@@ -805,7 +808,7 @@ msgstr "{0} の失敗したファイルを破棄"
 msgid "Discard the failed files?"
 msgstr "失敗したファイルを破棄しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:97
+#: src/lib/agents/AgentConfirmDialog.svelte:112
 #: src/routes/(app)/settings/+page.svelte:654
 #: src/routes/(app)/settings/+page.svelte:745
 msgid "Disconnect"
@@ -874,11 +877,11 @@ msgstr "メタデータを編集"
 msgid "Edit playlist"
 msgstr "プレイリストを編集"
 
-#: src/lib/oauth/permissions.ts:15
+#: src/lib/oauth/permissions.ts:12
 msgid "Edit your account details"
 msgstr "アカウント情報の編集"
 
-#: src/lib/oauth/permissions.ts:23
+#: src/lib/oauth/permissions.ts:20
 msgid "Edit your library"
 msgstr "ライブラリの編集"
 
@@ -1038,7 +1041,7 @@ msgstr "インポートジョブ"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/oauth/permissions.ts:48
+#: src/lib/oauth/permissions.ts:45
 msgid "Import music and images into your library."
 msgstr "音楽と画像をライブラリに取り込みます。"
 
@@ -1060,11 +1063,15 @@ msgstr "中断されたアップロード"
 msgid "Invalid management API response"
 msgstr "管理APIから不正な応答を受信しました"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:207
+msgid "Invitation"
+msgstr "招待"
+
 #: src/routes/(app)/instance/+page.svelte:130
 msgid "Invitations"
 msgstr "招待"
 
-#: src/lib/oauth/permissions.ts:43
+#: src/lib/oauth/permissions.ts:40
 msgid "Invite members"
 msgstr "メンバーを招待"
 
@@ -1107,19 +1114,27 @@ msgstr "最終利用 {0}"
 msgid "Last seen {0}"
 msgstr "最終アクセス {0}"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:89
+#: src/lib/agents/AgentConfirmDialog.svelte:102
 msgid "Let the agent delete a tag?"
 msgstr "エージェントにタグの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:90
+#: src/lib/agents/AgentConfirmDialog.svelte:103
 msgid "Let the agent disconnect an app?"
 msgstr "エージェントにアプリの接続を解除させますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:88
+#: src/lib/agents/AgentConfirmDialog.svelte:105
+msgid "Let the agent make an invitation link?"
+msgstr "エージェントに招待リンクの作成を許可しますか？"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:101
 msgid "Let the agent merge artists?"
 msgstr "エージェントにアーティストの統合を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:91
+#: src/lib/agents/AgentConfirmDialog.svelte:106
+msgid "Let the agent revoke an invitation link?"
+msgstr "エージェントに招待リンクの取り消しを許可しますか？"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:104
 msgid "Let the agent sign out a browser?"
 msgstr "エージェントにブラウザをサインアウトさせますか？"
 
@@ -1209,7 +1224,7 @@ msgstr "画像を管理"
 msgid "Manage profiles"
 msgstr "プロファイルを管理"
 
-#: src/lib/oauth/permissions.ts:35
+#: src/lib/oauth/permissions.ts:32
 msgid "Manage where you are signed in"
 msgstr "サインイン先の管理"
 
@@ -1244,7 +1259,7 @@ msgstr "メンバー"
 msgid "Members and invitations"
 msgstr "メンバーと招待"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:95
+#: src/lib/agents/AgentConfirmDialog.svelte:110
 #: src/lib/library/CollectionActions.svelte:303
 #: src/lib/library/CollectionActions.svelte:557
 msgid "Merge"
@@ -1772,11 +1787,11 @@ msgstr "キューと再生履歴"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/lib/oauth/permissions.ts:19
+#: src/lib/oauth/permissions.ts:16
 msgid "Read your library"
 msgstr "ライブラリの閲覧"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:130
+#: src/lib/agents/AgentConfirmDialog.svelte:147
 msgid "Receives its credits, aliases and images"
 msgstr "クレジット・別名・画像の移動先"
 
@@ -1957,6 +1972,7 @@ msgstr "Streamist に戻る"
 msgid "Returns to"
 msgstr "戻り先"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:115
 #: src/routes/(app)/instance/+page.svelte:222
 #: src/routes/(app)/instance/+page.svelte:241
 #: src/routes/(app)/settings/+page.svelte:709
@@ -2016,15 +2032,15 @@ msgstr "検索"
 msgid "Search across locally cached music, even when you are offline."
 msgstr "オフラインでも、端末にキャッシュされた音楽を検索できます。"
 
-#: src/lib/oauth/permissions.ts:39
+#: src/lib/oauth/permissions.ts:36
 msgid "See members"
 msgstr "メンバーを見る"
 
-#: src/lib/oauth/permissions.ts:31
+#: src/lib/oauth/permissions.ts:28
 msgid "See where you are signed in"
 msgstr "サインイン先の確認"
 
-#: src/lib/oauth/permissions.ts:28
+#: src/lib/oauth/permissions.ts:25
 msgid "See which devices are playing and control what they play."
 msgstr "再生中の端末を確認し、再生内容を操作します。"
 
@@ -2104,16 +2120,16 @@ msgstr "アップロードする前にサインインしてください"
 msgid "Sign in to manage offline media"
 msgstr "オフラインメディアを管理するにはサインインしてください"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:98
+#: src/lib/agents/AgentConfirmDialog.svelte:113
 #: src/routes/(app)/settings/+page.svelte:737
 msgid "Sign out"
 msgstr "サインアウト"
 
-#: src/lib/oauth/permissions.ts:36
+#: src/lib/oauth/permissions.ts:33
 msgid "Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed."
 msgstr "ブラウザのサインアウトと、接続済みアプリの名前の変更・接続の解除を行います。パスキーは変更できません。"
 
-#: src/lib/oauth/permissions.ts:32
+#: src/lib/oauth/permissions.ts:29
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "サインイン中のブラウザ、接続済みアプリ、パスキーの名前を確認します。"
 
@@ -2210,7 +2226,7 @@ msgstr "同期に失敗しました"
 msgid "System"
 msgstr "システム"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:142
+#: src/lib/agents/AgentConfirmDialog.svelte:159
 #: src/lib/tags/TagManager.svelte:154
 msgid "Tag"
 msgstr "タグ"
@@ -2259,7 +2275,7 @@ msgstr "このユーザー名はすでに使われています。"
 msgid "The album and the following tracks will be removed from your library."
 msgstr "このアルバムと、次のトラックがライブラリから削除されます。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:150
+#: src/lib/agents/AgentConfirmDialog.svelte:167
 msgid "The app loses access to your account at once. To use it again, connect it again."
 msgstr "アプリはすぐにアカウントへアクセスできなくなります。再び使うには、もう一度接続してください。"
 
@@ -2267,7 +2283,7 @@ msgstr "アプリはすぐにアカウントへアクセスできなくなりま
 msgid "The artist will be removed only when no albums or tracks reference it."
 msgstr "アルバムやトラックから参照されていない場合のみ、アーティストを削除できます。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:162
+#: src/lib/agents/AgentConfirmDialog.svelte:179
 msgid "The browser is signed out at once. Whoever uses it must sign in again with a passkey."
 msgstr "ブラウザはすぐにサインアウトされます。使い続けるにはパスキーで再びサインインする必要があります。"
 
@@ -2300,6 +2316,7 @@ msgstr "招待リンクを作成できませんでした。"
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:203
 #: src/routes/(app)/instance/+page.svelte:257
 msgid "The link stops working at once. Anyone who has it can no longer register."
 msgstr "リンクはすぐに使えなくなり、受け取った人は登録できなくなります。"
@@ -2352,7 +2369,7 @@ msgstr "この保留中アップロードはサーバーにありません。最
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:138
+#: src/lib/agents/AgentConfirmDialog.svelte:155
 #: src/lib/tags/TagManager.svelte:149
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "このタグはすべてのアルバムとトラックから外れます。このタグに対するプロファイルのルールも効かなくなります。"
@@ -2385,7 +2402,7 @@ msgstr "このアプリはこのコンピューターで動いています。い
 msgid "This authorization request has already been completed."
 msgstr "この認可リクエストはすでに処理されています。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:80
+#: src/lib/agents/AgentConfirmDialog.svelte:83
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
 #: src/routes/(app)/settings/+page.svelte:283
@@ -2557,7 +2574,7 @@ msgstr "アップロードに失敗しました"
 msgid "Upload failed ({0})"
 msgstr "アップロードに失敗しました（{0}）"
 
-#: src/lib/oauth/permissions.ts:47
+#: src/lib/oauth/permissions.ts:44
 msgid "Upload files"
 msgstr "ファイルのアップロード"
 
@@ -2577,6 +2594,7 @@ msgstr "アップロード中 · {percent}%"
 msgid "Use your passkey to open your library. No password needed."
 msgstr "パスワードは不要です。パスキーでライブラリを開きます。"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:195
 #: src/platform/web/LoginPage.svelte:60
 #: src/routes/(app)/instance/+page.svelte:141
 #: src/routes/(public)/(web)/register/+page.svelte:101
@@ -2623,13 +2641,17 @@ msgstr "パスキーを待っています…"
 msgid "Welcome back"
 msgstr "おかえりなさい"
 
-#: src/lib/oauth/permissions.ts:40
+#: src/lib/oauth/permissions.ts:37
 msgid "Who uses this Streamist, and its open invitation links."
 msgstr "この Streamist を使っている人と、有効な招待リンク。"
 
 #: src/routes/(app)/instance/+page.svelte:88
 msgid "Who uses this Streamist, and links that invite someone new."
 msgstr "この Streamist を使っている人と、新しい人を招待するリンク。"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:191
+msgid "Whoever opens the link can join this Streamist. It works once and expires in 7 days."
+msgstr "リンクを開いた人は、この Streamist に参加できます。使えるのは 1 回だけで、7 日後に期限が切れます。"
 
 #: src/lib/profiles/ProfileManager.svelte:231
 msgid "Why this album is hidden"

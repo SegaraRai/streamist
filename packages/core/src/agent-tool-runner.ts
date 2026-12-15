@@ -16,6 +16,7 @@ import {
   ArtistMergePreviewSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
+  InvitationCreatedSchema,
   InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
@@ -150,7 +151,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
   }
 
   /** Sends a change to a sign-in; a missing one is reported, not thrown. */
-  async function changeSignin(path: string, method: "PATCH" | "DELETE", body?: unknown) {
+  async function change(path: string, method: "PATCH" | "DELETE", body?: unknown) {
     const response = await runtime.fetch(path, {
       method,
       ...(body
@@ -584,6 +585,36 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       });
     },
 
+    async create_invitation({ username }) {
+      const response = await runtime.fetch("/manage/instance/invitations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username }),
+      });
+      if (response.status === 409) {
+        // Too many open links, or a member already has the username: the code says which.
+        const { error } = z
+          .object({ error: z.object({ code: z.string() }) })
+          .parse(await response.json());
+        return result({ outcome: error.code }, true);
+      }
+      if (!response.ok) {
+        throw new Error("Streamist HTTP " + response.status);
+      }
+      const { data: created } = z
+        .object({ ok: z.literal(true), data: InvitationCreatedSchema })
+        .parse(await response.json());
+      return result({ outcome: "created", ...created });
+    },
+
+    async revoke_invitation({ invitationId }) {
+      const answer = await change(
+        "/manage/instance/invitations/" + encodeURIComponent(invitationId),
+        "DELETE",
+      );
+      return answer.found ? result({ outcome: "revoked" }) : result({ outcome: "not_found" }, true);
+    },
+
     async list_signins() {
       const [sessions, apps, passkeys] = await Promise.all([
         request("/manage/account/sessions"),
@@ -624,21 +655,16 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
     },
 
     async rename_app({ appId, name }) {
-      const answer = await changeSignin(
-        "/manage/account/grants/" + encodeURIComponent(appId),
-        "PATCH",
-        { name },
-      );
+      const answer = await change("/manage/account/grants/" + encodeURIComponent(appId), "PATCH", {
+        name,
+      });
       return answer.found
         ? result({ outcome: "renamed", name })
         : result({ outcome: "not_found" }, true);
     },
 
     async disconnect_app({ appId }) {
-      const answer = await changeSignin(
-        "/manage/account/grants/" + encodeURIComponent(appId),
-        "DELETE",
-      );
+      const answer = await change("/manage/account/grants/" + encodeURIComponent(appId), "DELETE");
       if (!answer.found) {
         return result({ outcome: "not_found" }, true);
       }
@@ -655,7 +681,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
     },
 
     async sign_out_browser({ sessionId }) {
-      const answer = await changeSignin(
+      const answer = await change(
         "/manage/account/sessions/" + encodeURIComponent(sessionId),
         "DELETE",
       );

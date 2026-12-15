@@ -2,7 +2,7 @@ import {
   AGENT_TOOLS,
   agentToolHandlers,
   agentToolsFor,
-  SCOPES,
+  heldScopes,
   type AgentTool,
   type AgentToolName,
   type AgentToolResult,
@@ -43,6 +43,8 @@ export function pageModelContext(): ModelContext | null {
 export interface WebMcpHost extends Pick<AgentToolRuntime, "fetch" | "userId" | "newId"> {
   /** Whether the active profile may change the library; a managed profile only reads it. */
   canManageLibrary: boolean;
+  /** Whether the account owns the instance and so manages its members. */
+  instanceOwner: boolean;
   /** Asks the person in the page to allow a tool that must be confirmed. */
   confirm(name: AgentToolName, input: unknown): Promise<boolean>;
   /** Shows what a tool changed. */
@@ -50,8 +52,11 @@ export interface WebMcpHost extends Pick<AgentToolRuntime, "fetch" | "userId" | 
 }
 
 /** The tools the page offers: what its session may do, less what an agent in a page cannot. */
-export function webMcpTools(canManageLibrary: boolean): AgentToolName[] {
-  return agentToolsFor(new Set(SCOPES)).filter((name) => {
+export function webMcpTools({
+  canManageLibrary,
+  instanceOwner,
+}: Pick<WebMcpHost, "canManageLibrary" | "instanceOwner">): AgentToolName[] {
+  return agentToolsFor(heldScopes({ owner: instanceOwner, browser: true })).filter((name) => {
     const tool: AgentTool = AGENT_TOOLS[name];
     return !tool.remoteOnly && (canManageLibrary || !tool.scopes.includes("library:write"));
   });
@@ -82,12 +87,11 @@ export async function registerWebMcpTools(
     fetch: host.fetch,
     userId: host.userId,
     newId: host.newId,
-    // A browser session holds every scope.
-    scopes: new Set(SCOPES),
+    scopes: heldScopes({ owner: host.instanceOwner, browser: true }),
     previewSecret: randomSecret(),
   });
   await Promise.all(
-    webMcpTools(host.canManageLibrary).map((name) => {
+    webMcpTools(host).map((name) => {
       const tool: AgentTool = AGENT_TOOLS[name];
       const schema = z.object(tool.input);
       const handler = handlers[name] as (input: unknown) => Promise<AgentToolResult>;

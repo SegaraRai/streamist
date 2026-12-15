@@ -64,6 +64,7 @@ const allScopes = [
   "signins:write",
   "uploads",
   "members:read",
+  "members:write",
 ];
 
 /** An authorization request as `GET /oauth/request/:token` answers, for `fixture-*` tokens. */

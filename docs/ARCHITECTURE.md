@@ -48,16 +48,16 @@ There is no dynamic client registration. Codes and tokens are stored as hashes, 
 rotate on every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS
 credential store owns them, and access tokens stay in native memory.
 
-Every authenticated route declares what it needs: a scope (`account:write`, `library:read`,
-`library:write`, `members:read`, `members:write`, `playback`, `signins:read`, `signins:write`, or
-`uploads`), any principal (who it signs in as), or a browser session (adding, renaming and
-removing passkeys). A browser session holds every scope; a token holds what its client may hold
-and the account holder granted. The apps hold every scope, and so may the CLI and agents, except
-`members:write`. The `members` scopes reach the instance's members only for its owner, and the
-consent page offers them to no one else. For the CLI and agents the consent page
-lists each scope the client asked for, and the account holder picks which to grant; reads and
-playback start checked for agents, and library edits and uploads also for the CLI, while the
-profile and sign-ins start unchecked. A test fails when an authenticated route declares nothing.
+Every authenticated route declares what it needs: a scope, or any principal (who it signs in as).
+`SCOPE_POLICIES` in `packages/core/src/scopes.ts` lists the scopes and, for each, whether only the
+instance owner holds it (`members:read`, `members:write`), whether a token may carry it (all but
+`passkeys:write`), and which scopes it brings along. A browser session holds every scope its
+account holds; a token holds what the account holder granted within that. The apps require every
+scope a token may carry. The CLI and agents may hold them too: the consent page lists each scope
+the client asked for, less those the account does not hold, and the account holder picks which to
+grant; reads and playback start checked for agents, and library edits and uploads also for the
+CLI, while the profile, sign-ins and members start unchecked. A test fails when an authenticated
+route declares nothing.
 
 Rate limits protect the instance from a runaway client or a leaked credential. Requests without
 an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted

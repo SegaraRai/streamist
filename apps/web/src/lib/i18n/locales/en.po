@@ -245,7 +245,7 @@ msgstr "Albums"
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 
-#: src/lib/oauth/permissions.ts:20
+#: src/lib/oauth/permissions.ts:17
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 
@@ -257,10 +257,12 @@ msgstr "All items"
 msgid "Already have an account?"
 msgstr "Already have an account?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:117
+#: src/lib/agents/AgentConfirmDialog.svelte:134
 msgid "An agent using this page asks to do this. Nothing changes unless you allow it."
 msgstr "An agent using this page asks to do this. Nothing changes unless you allow it."
 
+#: src/lib/agents/AgentConfirmDialog.svelte:93
+#: src/lib/agents/AgentConfirmDialog.svelte:198
 #: src/routes/(app)/instance/+page.svelte:208
 msgid "Any username"
 msgstr "Any username"
@@ -369,7 +371,7 @@ msgstr "Best quality"
 msgid "BPM"
 msgstr "BPM"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:166
+#: src/lib/agents/AgentConfirmDialog.svelte:183
 msgid "Browser"
 msgstr "Browser"
 
@@ -399,11 +401,11 @@ msgstr "Cancel"
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/lib/oauth/permissions.ts:24
+#: src/lib/oauth/permissions.ts:21
 msgid "Change metadata, playlists, and profiles, and delete music."
 msgstr "Change metadata, playlists, and profiles, and delete music."
 
-#: src/lib/oauth/permissions.ts:16
+#: src/lib/oauth/permissions.ts:13
 msgid "Change your display name and language."
 msgstr "Change your display name and language."
 
@@ -548,7 +550,7 @@ msgstr "Connect Streamist"
 msgid "Connected"
 msgstr "Connected"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:154
+#: src/lib/agents/AgentConfirmDialog.svelte:171
 msgid "Connected app"
 msgstr "Connected app"
 
@@ -582,7 +584,7 @@ msgstr "Continue in browser"
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
-#: src/lib/oauth/permissions.ts:27
+#: src/lib/oauth/permissions.ts:24
 msgid "Control playback"
 msgstr "Control playback"
 
@@ -649,10 +651,11 @@ msgstr "Could not save track"
 msgid "Create"
 msgstr "Create"
 
-#: src/lib/oauth/permissions.ts:44
+#: src/lib/oauth/permissions.ts:41
 msgid "Create and revoke invitation links."
 msgstr "Create and revoke invitation links."
 
+#: src/lib/agents/AgentConfirmDialog.svelte:114
 #: src/routes/(app)/instance/+page.svelte:152
 msgid "Create link"
 msgstr "Create link"
@@ -696,7 +699,7 @@ msgstr "Data saver"
 msgid "Default visibility"
 msgstr "Default visibility"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:96
+#: src/lib/agents/AgentConfirmDialog.svelte:111
 #: src/lib/library/CollectionActions.svelte:328
 #: src/lib/library/ImageManager.svelte:251
 #: src/lib/library/ImageManager.svelte:277
@@ -756,7 +759,7 @@ msgstr "Delete tag?"
 msgid "Delete track?"
 msgstr "Delete track?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:122
+#: src/lib/agents/AgentConfirmDialog.svelte:139
 msgid "Deleted artist"
 msgstr "Deleted artist"
 
@@ -805,7 +808,7 @@ msgstr "Discard the failed files of {0}"
 msgid "Discard the failed files?"
 msgstr "Discard the failed files?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:97
+#: src/lib/agents/AgentConfirmDialog.svelte:112
 #: src/routes/(app)/settings/+page.svelte:654
 #: src/routes/(app)/settings/+page.svelte:745
 msgid "Disconnect"
@@ -874,11 +877,11 @@ msgstr "Edit metadata"
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
-#: src/lib/oauth/permissions.ts:15
+#: src/lib/oauth/permissions.ts:12
 msgid "Edit your account details"
 msgstr "Edit your account details"
 
-#: src/lib/oauth/permissions.ts:23
+#: src/lib/oauth/permissions.ts:20
 msgid "Edit your library"
 msgstr "Edit your library"
 
@@ -1038,7 +1041,7 @@ msgstr "Import jobs"
 msgid "Import music"
 msgstr "Import music"
 
-#: src/lib/oauth/permissions.ts:48
+#: src/lib/oauth/permissions.ts:45
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
@@ -1060,11 +1063,15 @@ msgstr "Interrupted uploads"
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:207
+msgid "Invitation"
+msgstr "Invitation"
+
 #: src/routes/(app)/instance/+page.svelte:130
 msgid "Invitations"
 msgstr "Invitations"
 
-#: src/lib/oauth/permissions.ts:43
+#: src/lib/oauth/permissions.ts:40
 msgid "Invite members"
 msgstr "Invite members"
 
@@ -1107,19 +1114,27 @@ msgstr "last active {0}"
 msgid "Last seen {0}"
 msgstr "Last seen {0}"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:89
+#: src/lib/agents/AgentConfirmDialog.svelte:102
 msgid "Let the agent delete a tag?"
 msgstr "Let the agent delete a tag?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:90
+#: src/lib/agents/AgentConfirmDialog.svelte:103
 msgid "Let the agent disconnect an app?"
 msgstr "Let the agent disconnect an app?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:88
+#: src/lib/agents/AgentConfirmDialog.svelte:105
+msgid "Let the agent make an invitation link?"
+msgstr "Let the agent make an invitation link?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:101
 msgid "Let the agent merge artists?"
 msgstr "Let the agent merge artists?"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:91
+#: src/lib/agents/AgentConfirmDialog.svelte:106
+msgid "Let the agent revoke an invitation link?"
+msgstr "Let the agent revoke an invitation link?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:104
 msgid "Let the agent sign out a browser?"
 msgstr "Let the agent sign out a browser?"
 
@@ -1209,7 +1224,7 @@ msgstr "Manage images"
 msgid "Manage profiles"
 msgstr "Manage profiles"
 
-#: src/lib/oauth/permissions.ts:35
+#: src/lib/oauth/permissions.ts:32
 msgid "Manage where you are signed in"
 msgstr "Manage where you are signed in"
 
@@ -1244,7 +1259,7 @@ msgstr "Members"
 msgid "Members and invitations"
 msgstr "Members and invitations"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:95
+#: src/lib/agents/AgentConfirmDialog.svelte:110
 #: src/lib/library/CollectionActions.svelte:303
 #: src/lib/library/CollectionActions.svelte:557
 msgid "Merge"
@@ -1772,11 +1787,11 @@ msgstr "Queue and playback history"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/lib/oauth/permissions.ts:19
+#: src/lib/oauth/permissions.ts:16
 msgid "Read your library"
 msgstr "Read your library"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:130
+#: src/lib/agents/AgentConfirmDialog.svelte:147
 msgid "Receives its credits, aliases and images"
 msgstr "Receives its credits, aliases and images"
 
@@ -1957,6 +1972,7 @@ msgstr "Return to Streamist"
 msgid "Returns to"
 msgstr "Returns to"
 
+#: src/lib/agents/AgentConfirmDialog.svelte:115
 #: src/routes/(app)/instance/+page.svelte:222
 #: src/routes/(app)/instance/+page.svelte:241
 #: src/routes/(app)/settings/+page.svelte:709
@@ -2016,15 +2032,15 @@ msgstr "Search"
 msgid "Search across locally cached music, even when you are offline."
 msgstr "Search across locally cached music, even when you are offline."
 
-#: src/lib/oauth/permissions.ts:39
+#: src/lib/oauth/permissions.ts:36
 msgid "See members"
 msgstr "See members"
 
-#: src/lib/oauth/permissions.ts:31
+#: src/lib/oauth/permissions.ts:28
 msgid "See where you are signed in"
 msgstr "See where you are signed in"
 
-#: src/lib/oauth/permissions.ts:28
+#: src/lib/oauth/permissions.ts:25
 msgid "See which devices are playing and control what they play."
 msgstr "See which devices are playing and control what they play."
 
@@ -2104,16 +2120,16 @@ msgstr "Sign in before uploading"
 msgid "Sign in to manage offline media"
 msgstr "Sign in to manage offline media"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:98
+#: src/lib/agents/AgentConfirmDialog.svelte:113
 #: src/routes/(app)/settings/+page.svelte:737
 msgid "Sign out"
 msgstr "Sign out"
 
-#: src/lib/oauth/permissions.ts:36
+#: src/lib/oauth/permissions.ts:33
 msgid "Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed."
 msgstr "Sign out browsers, and rename or disconnect connected apps. Passkeys cannot be changed."
 
-#: src/lib/oauth/permissions.ts:32
+#: src/lib/oauth/permissions.ts:29
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
 
@@ -2210,7 +2226,7 @@ msgstr "Sync failed"
 msgid "System"
 msgstr "System"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:142
+#: src/lib/agents/AgentConfirmDialog.svelte:159
 #: src/lib/tags/TagManager.svelte:154
 msgid "Tag"
 msgstr "Tag"
@@ -2259,7 +2275,7 @@ msgstr "That username is already taken."
 msgid "The album and the following tracks will be removed from your library."
 msgstr "The album and the following tracks will be removed from your library."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:150
+#: src/lib/agents/AgentConfirmDialog.svelte:167
 msgid "The app loses access to your account at once. To use it again, connect it again."
 msgstr "The app loses access to your account at once. To use it again, connect it again."
 
@@ -2267,7 +2283,7 @@ msgstr "The app loses access to your account at once. To use it again, connect i
 msgid "The artist will be removed only when no albums or tracks reference it."
 msgstr "The artist will be removed only when no albums or tracks reference it."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:162
+#: src/lib/agents/AgentConfirmDialog.svelte:179
 msgid "The browser is signed out at once. Whoever uses it must sign in again with a passkey."
 msgstr "The browser is signed out at once. Whoever uses it must sign in again with a passkey."
 
@@ -2300,6 +2316,7 @@ msgstr "The invitation link could not be made."
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
+#: src/lib/agents/AgentConfirmDialog.svelte:203
 #: src/routes/(app)/instance/+page.svelte:257
 msgid "The link stops working at once. Anyone who has it can no longer register."
 msgstr "The link stops working at once. Anyone who has it can no longer register."
@@ -2352,7 +2369,7 @@ msgstr "The server no longer has this pending upload. Restart it."
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:138
+#: src/lib/agents/AgentConfirmDialog.svelte:155
 #: src/lib/tags/TagManager.svelte:149
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "The tag will be removed from every album and track. Profile rules for it stop applying."
@@ -2385,7 +2402,7 @@ msgstr "This app runs on your computer. Connect it if you just started it."
 msgid "This authorization request has already been completed."
 msgstr "This authorization request has already been completed."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:80
+#: src/lib/agents/AgentConfirmDialog.svelte:83
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
 #: src/routes/(app)/settings/+page.svelte:283
@@ -2557,7 +2574,7 @@ msgstr "Upload failed"
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 
-#: src/lib/oauth/permissions.ts:47
+#: src/lib/oauth/permissions.ts:44
 msgid "Upload files"
 msgstr "Upload files"
 
@@ -2577,6 +2594,7 @@ msgstr "Uploading · {percent}%"
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
+#: src/lib/agents/AgentConfirmDialog.svelte:195
 #: src/platform/web/LoginPage.svelte:60
 #: src/routes/(app)/instance/+page.svelte:141
 #: src/routes/(public)/(web)/register/+page.svelte:101
@@ -2623,13 +2641,17 @@ msgstr "Waiting for passkey…"
 msgid "Welcome back"
 msgstr "Welcome back"
 
-#: src/lib/oauth/permissions.ts:40
+#: src/lib/oauth/permissions.ts:37
 msgid "Who uses this Streamist, and its open invitation links."
 msgstr "Who uses this Streamist, and its open invitation links."
 
 #: src/routes/(app)/instance/+page.svelte:88
 msgid "Who uses this Streamist, and links that invite someone new."
 msgstr "Who uses this Streamist, and links that invite someone new."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:191
+msgid "Whoever opens the link can join this Streamist. It works once and expires in 7 days."
+msgstr "Whoever opens the link can join this Streamist. It works once and expires in 7 days."
 
 #: src/lib/profiles/ProfileManager.svelte:231
 msgid "Why this album is hidden"

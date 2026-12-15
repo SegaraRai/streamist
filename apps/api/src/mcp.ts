@@ -4,7 +4,7 @@ import {
   AGENT_TOOLS,
   agentToolHandlers,
   agentToolsFor,
-  SCOPES,
+  TOKEN_SCOPES,
   type AgentTool,
   type AgentToolResult,
 } from "@streamist/core";
@@ -133,7 +133,7 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
     context.json({
       resource: new URL("/mcp", context.env.APP_ORIGIN).href,
       authorization_servers: [context.env.APP_ORIGIN],
-      scopes_supported: [...SCOPES, "offline_access"],
+      scopes_supported: [...TOKEN_SCOPES, "offline_access"],
       bearer_methods_supported: ["header"],
     }),
   );

@@ -13,6 +13,7 @@ export function offerAgentTools(app: AppState, confirmations: AgentConfirmations
     const context = pageModelContext();
     const user = app.user;
     const canManageLibrary = app.canManageLibrary;
+    const instanceOwner = app.instanceOwner;
     const controller = new AbortController();
     if (context && user && !fixturesEnabled) {
       registerWebMcpTools(
@@ -23,6 +24,7 @@ export function offerAgentTools(app: AppState, confirmations: AgentConfirmations
           userId: user.id,
           newId: uuidV7,
           canManageLibrary,
+          instanceOwner,
           confirm: (name, input) => confirmations.request(name, input),
           changed: () => app.sync(),
         },

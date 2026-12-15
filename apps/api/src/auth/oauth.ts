@@ -1,4 +1,12 @@
-import { GrantNameSchema, isOwnerScope, LIMITS, SCOPES, type Scope } from "@streamist/core";
+import {
+  GrantNameSchema,
+  heldScopes,
+  isScope,
+  isTokenScope,
+  LIMITS,
+  TOKEN_SCOPES,
+  type TokenScope,
+} from "@streamist/core";
 import { Hono } from "hono";
 
 import type { Env } from "../env.ts";
@@ -30,29 +38,24 @@ export interface NativeClient {
     | "streamist-android-debug";
   name: string;
   platform: "CLI" | "MCP" | "Windows" | "Android";
-  /** The most a token of this client may hold. */
-  scopes: readonly Scope[];
   /** What an authorization request without a scope parameter asks for. */
-  defaultScopes: readonly Scope[];
+  defaultScopes: readonly TokenScope[];
   /**
    * What the client cannot work without. Every request carries these and every grant includes
    * them; the account holder chooses among the other requested scopes, starting from the
    * default ones.
    */
-  requiredScopes: readonly Scope[];
+  requiredScopes: readonly TokenScope[];
 }
 
-// Agents and the CLI may hold every scope but `members:write`: passkeys are no scope, so no token
-// manages them, and a leaked agent token must not mint registration links for strangers. What
-// reaches beyond the library starts unchecked on the consent screen.
-const agentScopes: readonly Scope[] = SCOPES.filter((scope) => scope !== "members:write");
-
+// Every client may hold every scope a token carries; the account holder decides what it gets. For
+// the CLI and agents what reaches beyond the library starts unchecked on the consent screen, and
+// the apps, which are the account holder's own screens, require all of it.
 const clients: readonly NativeClient[] = [
   {
     id: "streamist-mcp-http",
     name: "Streamist MCP",
     platform: "MCP",
-    scopes: agentScopes,
     defaultScopes: ["library:read", "playback"],
     // Nearly every tool reads the library; the rest are what the account holder allows.
     requiredScopes: ["library:read"],
@@ -61,7 +64,6 @@ const clients: readonly NativeClient[] = [
     id: "streamist-cli",
     name: "Streamist CLI",
     platform: "CLI",
-    scopes: agentScopes,
     defaultScopes: ["library:read", "library:write", "playback", "uploads"],
     // Every command reads the library it works on.
     requiredScopes: ["library:read"],
@@ -70,25 +72,22 @@ const clients: readonly NativeClient[] = [
     id: "streamist-windows",
     name: "Streamist for Windows",
     platform: "Windows",
-    scopes: SCOPES,
-    defaultScopes: SCOPES,
-    requiredScopes: SCOPES,
+    defaultScopes: TOKEN_SCOPES,
+    requiredScopes: TOKEN_SCOPES,
   },
   {
     id: "streamist-android",
     name: "Streamist for Android",
     platform: "Android",
-    scopes: SCOPES,
-    defaultScopes: SCOPES,
-    requiredScopes: SCOPES,
+    defaultScopes: TOKEN_SCOPES,
+    requiredScopes: TOKEN_SCOPES,
   },
   {
     id: "streamist-android-debug",
     name: "Streamist for Android Debug",
     platform: "Android",
-    scopes: SCOPES,
-    defaultScopes: SCOPES,
-    requiredScopes: SCOPES,
+    defaultScopes: TOKEN_SCOPES,
+    requiredScopes: TOKEN_SCOPES,
   },
 ];
 
@@ -100,9 +99,8 @@ export interface MetadataClient {
   id: string;
   name: string;
   platform: "MCP";
-  scopes: readonly Scope[];
-  defaultScopes: readonly Scope[];
-  requiredScopes: readonly Scope[];
+  defaultScopes: readonly TokenScope[];
+  requiredScopes: readonly TokenScope[];
   metadata: ClientMetadata;
 }
 
@@ -118,7 +116,6 @@ export function metadataClient(metadata: ClientMetadata): MetadataClient {
     id: metadata.clientId,
     name: metadata.clientName ?? metadataClientHost(metadata.clientId),
     platform: "MCP",
-    scopes: mcp.scopes,
     defaultScopes: mcp.defaultScopes,
     requiredScopes: mcp.requiredScopes,
     metadata,
@@ -217,28 +214,23 @@ export function validRedirectUri(client: OAuthClient, value: string, appOrigin: 
 
 /**
  * The scope an authorization request asks for, with the client's required scopes added, or null
- * when it asks for a scope the client may not hold.
+ * when it asks for an unknown scope.
  */
 export function requestedScope(client: OAuthClient, value: string | undefined): string | null {
-  // A client may ask for every scope the server lists; those it may not hold are dropped, and
-  // only a scope no route knows makes the request invalid.
+  // A scope no token carries is dropped; only a scope no route knows makes the request invalid.
   const asked = (value ?? client.defaultScopes.join(" "))
     .split(/\s+/u)
-    .filter(
-      (scope) =>
-        !(SCOPES as readonly string[]).includes(scope) || client.scopes.includes(scope as Scope),
-    );
-  return normalizedScope([...asked, ...client.requiredScopes].join(" "), client.scopes);
+    .filter((scope) => !isScope(scope) || isTokenScope(scope));
+  return normalizedScope([...asked, ...client.requiredScopes].join(" "));
 }
 
-/** A requested scope without the `members` scopes, for an account that does not own the instance. */
+/** A requested scope without what the account itself does not hold. */
 export function scopeForAccount(scope: string, owner: boolean): string {
-  return owner
-    ? scope
-    : scope
-        .split(" ")
-        .filter((value) => !isOwnerScope(value))
-        .join(" ");
+  const held = heldScopes({ owner, browser: false });
+  return scope
+    .split(" ")
+    .filter((value) => !isScope(value) || held.has(value))
+    .join(" ");
 }
 
 /**
@@ -247,7 +239,7 @@ export function scopeForAccount(scope: string, owner: boolean): string {
  */
 export function consentChoices(client: OAuthClient, requested: string) {
   const requestedSet = new Set(requested.split(" "));
-  const scopes = SCOPES.filter((scope) => requestedSet.has(scope));
+  const scopes = TOKEN_SCOPES.filter((scope) => requestedSet.has(scope));
   const optional = scopes.filter((scope) => !client.requiredScopes.includes(scope));
   return {
     required: scopes.filter((scope) => client.requiredScopes.includes(scope)),
@@ -832,6 +824,6 @@ export function oauthAuthorizationServerMetadata(appOrigin: string): Record<stri
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     client_id_metadata_document_supported: true,
-    scopes_supported: [...SCOPES, "offline_access"],
+    scopes_supported: [...TOKEN_SCOPES, "offline_access"],
   };
 }

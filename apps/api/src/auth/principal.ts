@@ -1,11 +1,11 @@
-import { isOwnerScope, type Scope } from "@streamist/core";
+import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core";
 import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
 import { limitDaily, limitPrincipal } from "../ops/rate-limit.ts";
 import { jsonError, sha256 } from "../utils.ts";
-import { grantedScopes, sessionScopes } from "./scopes.ts";
+import { grantedScopes } from "./scopes.ts";
 
 const SESSION_TOUCH_MILLIS = 15 * 60 * 1_000;
 
@@ -21,7 +21,10 @@ export interface Principal {
 
 export type AppEnv = {
   Bindings: Env;
-  Variables: { operation: OperationContext; principal: Principal };
+  Variables: {
+    operation: OperationContext;
+    principal: Principal;
+  };
 };
 
 interface UserRow {
@@ -132,7 +135,12 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
   const user = await sessionUser(request, env);
   const session = user && (await currentSessionHash(request));
   return user && session
-    ? { user, scopes: sessionScopes(user.owner), clientId: null, credential: `session:${session}` }
+    ? {
+        user,
+        scopes: heldScopes({ owner: user.owner, browser: true }),
+        clientId: null,
+        credential: `session:${session}`,
+      }
     : null;
 }
 
@@ -152,13 +160,20 @@ export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
 
 const scopeChecks = new WeakSet<object>();
 
-/** Refuses the request unless the principal holds the scope. Every authenticated route has one. */
+/**
+ * Refuses the request unless the principal holds the scope. Every authenticated route has one.
+ * The refusal names the scope only when authorizing again could grant it.
+ */
 export function requireScope(scope: Scope) {
   const check = defineMiddleware<AppEnv>(async (context, next) => {
-    if (!context.var.principal.scopes.has(scope)) {
-      // Another account cannot gain the owner's scopes by signing in again.
-      if (isOwnerScope(scope) && !context.var.principal.user.owner) {
+    const { principal } = context.var;
+    if (!principal.scopes.has(scope)) {
+      const policy = SCOPE_POLICIES[scope];
+      if (policy.role === "owner" && !principal.user.owner) {
         return jsonError("Only the instance owner may do this", 403);
+      }
+      if (!policy.tokens) {
+        return jsonError("Do this in a browser signed in to Streamist", 403);
       }
       const response = jsonError(`This route requires the ${scope} scope`, 403);
       response.headers.set(
@@ -180,19 +195,6 @@ export const requireIdentity = defineMiddleware<AppEnv>(async (_context, next) =
   return undefined;
 });
 scopeChecks.add(requireIdentity);
-
-/**
- * Refuses every principal but a browser session. Passkeys sign in to the account, so no app,
- * CLI or agent token may add, rename or remove one.
- */
-export const requireBrowserSession = defineMiddleware<AppEnv>(async (context, next) => {
-  if (context.var.principal.clientId !== null) {
-    return jsonError("Manage passkeys in a browser signed in to Streamist", 403);
-  }
-  await next();
-  return undefined;
-});
-scopeChecks.add(requireBrowserSession);
 
 export function isScopeCheck(handler: unknown): boolean {
   return typeof handler === "function" && scopeChecks.has(handler);

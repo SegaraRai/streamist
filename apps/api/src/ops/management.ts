@@ -23,13 +23,7 @@ import { z } from "zod";
 import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
 import { instance } from "../auth/members.ts";
 import { grantClient, revokeFamily } from "../auth/oauth.ts";
-import {
-  authenticate,
-  currentSessionHash,
-  requireBrowserSession,
-  requireScope,
-  type AppEnv,
-} from "../auth/principal.ts";
+import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 
@@ -339,40 +333,48 @@ management.get("/account/passkeys", requireScope("signins:read"), async (context
   });
 });
 
-management.patch("/account/passkeys/:passkeyId", requireBrowserSession, async (context) => {
-  const user = context.var.principal.user;
-  const parsed = PasskeyRenameRequestSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  const result = await context.env.ACCOUNTS.prepare(
-    "UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?",
-  )
-    .bind(parsed.data.name, context.req.param("passkeyId"), user.id)
-    .run();
-  if (result.meta.changes !== 1) {
-    return context.json({ error: "passkey not found" }, 404);
-  }
-  return context.json({
-    ok: true,
-    data: { id: context.req.param("passkeyId"), ...parsed.data },
-  });
-});
+management.patch(
+  "/account/passkeys/:passkeyId",
+  requireScope("passkeys:write"),
+  async (context) => {
+    const user = context.var.principal.user;
+    const parsed = PasskeyRenameRequestSchema.safeParse(await context.req.json());
+    if (!parsed.success) {
+      return context.json({ error: z.treeifyError(parsed.error) }, 400);
+    }
+    const result = await context.env.ACCOUNTS.prepare(
+      "UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?",
+    )
+      .bind(parsed.data.name, context.req.param("passkeyId"), user.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      return context.json({ error: "passkey not found" }, 404);
+    }
+    return context.json({
+      ok: true,
+      data: { id: context.req.param("passkeyId"), ...parsed.data },
+    });
+  },
+);
 
-management.delete("/account/passkeys/:passkeyId", requireBrowserSession, async (context) => {
-  const user = context.var.principal.user;
-  const result = await context.env.ACCOUNTS.prepare(
-    `DELETE FROM passkeys
+management.delete(
+  "/account/passkeys/:passkeyId",
+  requireScope("passkeys:write"),
+  async (context) => {
+    const user = context.var.principal.user;
+    const result = await context.env.ACCOUNTS.prepare(
+      `DELETE FROM passkeys
       WHERE id = ? AND user_id = ?
         AND (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1`,
-  )
-    .bind(context.req.param("passkeyId"), user.id, user.id)
-    .run();
-  if (result.meta.changes !== 1) {
-    return context.json({ error: "passkey not found or is the final passkey" }, 409);
-  }
-  return context.body(null, 204);
-});
+    )
+      .bind(context.req.param("passkeyId"), user.id, user.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      return context.json({ error: "passkey not found or is the final passkey" }, 409);
+    }
+    return context.body(null, 204);
+  },
+);
 
 management.get("/library/usage", requireScope("library:read"), async (context) => {
   const { data } = await callerLibrary(context).usage();
