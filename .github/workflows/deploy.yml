@@ -64,7 +64,10 @@ jobs:
 
   build:
     needs: test
-    if: vars.STREAMIST_DISTRIBUTION == 'true'
+    # The Release workflow builds the commit that sets a version, signed.
+    if: >-
+      vars.STREAMIST_DISTRIBUTION == 'true' &&
+      !startsWith(github.event.head_commit.message, 'chore(release): v')
     uses: ./.github/workflows/build.yml
     with:
       version: main-${{ github.sha }}

@@ -18,6 +18,12 @@ concurrency:
 
 jobs:
   fingerprints:
+    # The Release workflow calls this one on the version pull request, so the direct run skips it;
+    # every other job needs this one. `github.workflow` is the calling workflow's name.
+    if: >-
+      github.workflow != 'Test' || github.head_ref != 'version/main' ||
+      github.event.pull_request.head.repo.full_name != github.repository ||
+      vars.STREAMIST_DISTRIBUTION != 'true'
     runs-on: ubuntu-latest
     outputs:
       server: ${{ steps.hashes.outputs.server_verification_hash }}

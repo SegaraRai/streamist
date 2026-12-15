@@ -115,7 +115,7 @@ const sourceDefinitions: Record<string, Matcher> = {
   nativeRelease: any(exact(".github/workflows/build.yml", ".github/workflows/release.yml")),
   infrastructure: any(beneath("deploy"), exact(".github/workflows/deploy.yml")),
   tooling: any(
-    beneath("packages/cli", "tools", ".changeset"),
+    beneath("packages/cli", "tools"),
     beneath(".github/actions/component-fingerprints"),
     exact(
       "vite.config.ts",
@@ -125,6 +125,8 @@ const sourceDefinitions: Record<string, Matcher> = {
       "tsconfig.json",
     ),
   ),
+  // Pending changes affect only the repository checks, which the server verification runs.
+  changes: beneath(".changeset"),
   documentation: (path) => /(?:^|\/)README\.md$/u.test(path) || path.startsWith("docs/"),
   metadata: exact(".gitattributes", ".gitignore", "AGENTS.md"),
 };
@@ -157,7 +159,7 @@ const groupDefinitions: Record<string, string[]> = {
   nativeRelease: ["nativeWindows", "nativeAndroid"],
   infrastructure: ["dependencies", "infrastructure", "unclassified"],
   tooling: ["dependencies", "tooling", "unclassified"],
-  serverVerification: ["web", "api", "infrastructure", "tooling"],
+  serverVerification: ["web", "api", "infrastructure", "tooling", "changes"],
   transcoderVerification: ["transcoder", "tooling"],
   nativeFrontendVerification: ["nativeFrontend", "tooling"],
   nativeWindowsVerification: ["nativeWindows", "tooling"],
