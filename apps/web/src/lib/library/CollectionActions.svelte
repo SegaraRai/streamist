@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { page } from "$app/state";
   import { formatReleaseDate, imageFileAccept, releaseDateFromText } from "@streamist/core";
   import type { ArtistMergePreview } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
@@ -23,13 +24,26 @@
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
+  import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
   const client = app.client;
 
-  let { collection }: { collection: Collection } = $props();
+  let {
+    collection,
+    context,
+    contextMenu = false,
+  }: {
+    collection: Collection;
+    /** Tells apart menus of the same collection on one page. */
+    context?: string;
+    /** Opens only at the pointer, from a right click on the collection, without a button. */
+    contextMenu?: boolean;
+  } = $props();
+
+  const instanceId = $derived([context, collection.id].filter(Boolean).join("-"));
 
   let dialog = $state<HTMLDialogElement>();
   let mergeDialog = $state<HTMLDialogElement>();
@@ -196,7 +210,12 @@
   }
   async function confirmDelete() {
     await app.library.deleteCollection(collection.kind as "album" | "artist", collection.id);
-    await goto(client.href(`/${collection.kind}s`), { invalidateAll: true });
+    // Only its own page goes away with it; a list it was deleted from stays.
+    if (page.params.id === collection.id) {
+      await goto(client.href(`/${collection.kind}s`), { invalidateAll: true });
+    } else {
+      await getAppData().refresh();
+    }
   }
   async function artwork(file: File) {
     artworkStatus = msg`Preparing artwork…`;
@@ -216,10 +235,18 @@
   }
 </script>
 
-<ActionMenu id={`collection-actions-${collection.id}`} label={$t`Collection actions`} bordered>
-  {#snippet trigger()}
-    <span {...style("icon-lucide--ellipsis flex-none text-xl")}></span>
-  {/snippet}
+{#snippet ellipsis()}
+  <span {...style("icon-lucide--ellipsis flex-none text-xl")}></span>
+{/snippet}
+
+<ActionMenu
+  id={`collection-actions-${instanceId}`}
+  label={$t`Collection actions`}
+  bordered
+  trigger={contextMenu ? undefined : ellipsis}
+>
+  <CollectionPlaybackItems {collection} menuId={`collection-actions-${instanceId}`} />
+  <div {...style("action-menu-divider")} role="separator"></div>
 
   <button {...style("action-menu-item")} type="button" onclick={edit}>
     <span {...style("icon-lucide--pencil")}></span>
@@ -273,7 +300,7 @@
     }}
   />
   <ActionSubmenu
-    id={`collection-save-${collection.id}`}
+    id={`collection-save-${instanceId}`}
     label={$t`Save files`}
     icon={style("icon-lucide--hard-drive-download")}
     disabled={!collection.trackIds.length}
@@ -300,7 +327,7 @@
     </button>
   </ActionSubmenu>
   <ActionSubmenu
-    id={`collection-merge-${collection.id}`}
+    id={`collection-merge-${instanceId}`}
     label={$t`Merge`}
     icon={style("icon-lucide--merge")}
     disabled={!recentMergeTargets.length && !otherMergeTargets.length}
@@ -336,7 +363,7 @@
   {/if}
 </ActionMenu>
 
-<ModalDialog bind:element={dialog} labelledby={`collection-dialog-title-${collection.id}`}>
+<ModalDialog bind:element={dialog} labelledby={`collection-dialog-title-${instanceId}`}>
   <form
     {...style("modal-form")}
     onsubmit={(event) => {
@@ -344,7 +371,7 @@
       void save();
     }}
   >
-    <h2 id={`collection-dialog-title-${collection.id}`}>
+    <h2 id={`collection-dialog-title-${instanceId}`}>
       {collection.kind === "artist" ? $t`Edit artist` : $t`Edit album`}
     </h2>
     <label {...style("form-field")}>
@@ -364,13 +391,13 @@
         {$t`Release date`}
         <ReleaseDateInput bind:value={releaseDate} />
       </label>
-      <CreditEditor bind:credits id={`album-${collection.id}`} />
+      <CreditEditor bind:credits id={`album-${instanceId}`} />
       {#if invalidCredits && !creditsAreValid(credits)}
         <p {...style("text-danger")} role="alert">
           {$t`Choose an artist for every contributor and credit a primary artist`}
         </p>
       {/if}
-      <TagEditor bind:names={tagNames} id={`album-${collection.id}`} />
+      <TagEditor bind:names={tagNames} id={`album-${instanceId}`} />
     {/if}
     <div {...style("modal-actions")}>
       <button
@@ -389,7 +416,7 @@
   </form>
 </ModalDialog>
 
-<ModalDialog bind:element={mergeDialog} labelledby={`collection-merge-title-${collection.id}`} wide>
+<ModalDialog bind:element={mergeDialog} labelledby={`collection-merge-title-${instanceId}`} wide>
   <form
     {...style("modal-form")}
     onsubmit={(event) => {
@@ -397,7 +424,7 @@
       void confirmMerge();
     }}
   >
-    <h2 id={`collection-merge-title-${collection.id}`}>
+    <h2 id={`collection-merge-title-${instanceId}`}>
       {$t`Merge into`}
     </h2>
     {#if !selectedMergeTarget}
@@ -571,7 +598,7 @@
 
 <DestructiveConfirmDialog
   bind:element={deleteDialog}
-  labelledby={`collection-delete-title-${collection.id}`}
+  labelledby={`collection-delete-title-${instanceId}`}
   title={collection.kind === "album" ? $t`Delete album?` : $t`Delete artist?`}
   onconfirm={confirmDelete}
 >

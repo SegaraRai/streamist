@@ -23,7 +23,8 @@
     /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
     placement?: "below" | "above";
     triggerStyle?: StyleProps;
-    trigger: Snippet;
+    /** Without one, the menu has no button and opens only at the pointer. */
+    trigger?: Snippet;
     children: Snippet;
   } = $props();
 
@@ -84,26 +85,28 @@
   {...style(menu, style.anchorScope([menuButton]), "relative flex-none")}
   data-action-menu
 >
-  <button
-    {...style(
-      menuButton,
-      menuButton.asAnchor(),
-      plain
-        ? "text-muted bg-transparent button-icon-shape actionable:ah:text-ink"
-        : "button-icon data-[bordered=true]:border data-[bordered=true]:border-line data-[bordered=true]:button-size-md",
-      {
-        [menu("has-[>[popover]:popover-open]")]: plain
-          ? "text-ink"
-          : "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]",
-      },
-      style.forward(triggerStyle ?? {}),
-    )}
-    data-bordered={bordered}
-    aria-label={label}
-    popovertarget={id}
-  >
-    {@render trigger()}
-  </button>
+  {#if trigger}
+    <button
+      {...style(
+        menuButton,
+        menuButton.asAnchor(),
+        plain
+          ? "text-muted bg-transparent button-icon-shape actionable:ah:text-ink"
+          : "button-icon data-[bordered=true]:border data-[bordered=true]:border-line data-[bordered=true]:button-size-md",
+        {
+          [menu("has-[>[popover]:popover-open]")]: plain
+            ? "text-ink"
+            : "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]",
+        },
+        style.forward(triggerStyle ?? {}),
+      )}
+      data-bordered={bordered}
+      aria-label={label}
+      popovertarget={id}
+    >
+      {@render trigger()}
+    </button>
+  {/if}
   <div
     bind:this={popover}
     use:closePopoverOnAction

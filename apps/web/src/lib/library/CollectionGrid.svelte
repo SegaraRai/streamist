@@ -1,18 +1,47 @@
 <script lang="ts">
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
 
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { isPointerContextMenu, openActionMenuAt } from "#lib/ui/context-menu.ts";
   import { virtualGridWindowIncludingIndex } from "#lib/ui/virtual-list.ts";
+
+  import CollectionActions from "./CollectionActions.svelte";
+  import PlaylistActions from "./PlaylistActions.svelte";
 
   const app = useApp();
   const client = app.client;
 
-  let { collections }: { collections: Collection[] } = $props();
+  let {
+    collections,
+    context,
+  }: {
+    collections: Collection[];
+    context?: string;
+  } = $props();
+
+  // One menu serves every card: a right click points it at the card it was made on.
+  let menuHost = $state<HTMLElement>();
+  let menuTarget = $state<Collection | null>(null);
+  // The card keeps its hover look while its menu is open, as a row does with its own menu.
+  let menuOpen = $state(false);
+
+  async function openMenu(event: MouseEvent, item: Collection) {
+    if (event.defaultPrevented || !isPointerContextMenu(event)) {
+      return;
+    }
+    event.preventDefault();
+    menuTarget = item;
+    await tick();
+    const menu = menuHost?.querySelector("[data-action-menu]");
+    if (menu) {
+      openActionMenuAt(menu, event);
+    }
+  }
 
   let container = $state<HTMLDivElement>();
   let visibleGrid = $state<HTMLDivElement>();
@@ -131,12 +160,18 @@
         aria-setsize={collections.length}
         data-collection-transition-target={app.collectionViewTransitionTarget ===
           `${item.kind}:${item.id}`}
+        data-menu-open={menuOpen && menuTarget?.id === item.id}
+        oncontextmenu={(event) => {
+          void openMenu(event, item);
+        }}
       >
         <div {...style("relative")}>
           <a
             {...style(
               "block w-full p-0 bg-transparent rounded-artwork transition-[filter] duration-200",
-              { [gridItem("hover")]: "actionable:brightness-110" },
+              {
+                [gridItem("or(hover,data-[menu-open=true])")]: "actionable:brightness-110",
+              },
             )}
             href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
             onclick={() => {
@@ -154,7 +189,11 @@
           <button
             {...style(
               "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-sm:hidden",
-              { [gridItem("hover")]: "actionable:opacity-100 actionable:translate-y-0" },
+              {
+                "focus:": "actionable:opacity-100 actionable:translate-y-0",
+                [gridItem("or(hover,data-[menu-open=true])")]:
+                  "actionable:opacity-100 actionable:translate-y-0",
+              },
             )}
             type="button"
             aria-label={$t`Play ${item.title}`}
@@ -217,4 +256,28 @@
       </article>
     {/each}
   </div>
+</div>
+
+<div
+  bind:this={menuHost}
+  {...style("contents")}
+  ontogglecapture={(event) => {
+    if (event.target instanceof Element && event.target.matches("[data-action-popover]")) {
+      menuOpen = event.newState === "open";
+    }
+  }}
+>
+  {#if menuTarget?.kind === "playlist"}
+    <PlaylistActions
+      collection={menuTarget}
+      context={["grid", context].filter(Boolean).join("-")}
+      contextMenu
+    />
+  {:else if menuTarget}
+    <CollectionActions
+      collection={menuTarget}
+      context={["grid", context].filter(Boolean).join("-")}
+      contextMenu
+    />
+  {/if}
 </div>

@@ -312,10 +312,17 @@ export class LibraryState {
   }
 
   async addTrackToPlaylist(playlistId: string, trackId: string) {
+    await this.addTracksToPlaylist(playlistId, [trackId]);
+  }
+
+  async addTracksToPlaylist(playlistId: string, trackIds: readonly string[]) {
+    if (!trackIds.length) {
+      return;
+    }
     await this.#command({
       type: "playlist.tracks.add",
       playlistId,
-      trackIds: [trackId],
+      trackIds: [...trackIds],
     });
   }
 

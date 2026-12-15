@@ -473,15 +473,35 @@ export class PlayerState {
   }
 
   playNextAfterCurrent(track: Track) {
+    this.enqueue([track], true);
+  }
+
+  /** Adds tracks right after the current one, or at the end of the queue. */
+  enqueue(tracks: readonly Track[], next: boolean) {
+    if (!tracks.length) {
+      return;
+    }
     if (this.hub.target !== "local") {
       this.#remote({
         type: "enqueue",
-        trackIds: [track.id as TrackId],
-        next: true,
+        trackIds: tracks.slice(0, 10_000).map(({ id }) => id as TrackId),
+        next,
       });
       return;
     }
-    this.#enqueueLocal([track], true);
+    this.#enqueueLocal(tracks, next);
+  }
+
+  /** Turns shuffle on and plays the tracks in a new random order. */
+  async playShuffled(tracks: readonly Track[]) {
+    const queue = shuffled(tracks);
+    if (!queue[0]) {
+      return;
+    }
+    if (!this.shuffle) {
+      this.toggleShuffle();
+    }
+    await this.play(queue[0], queue);
   }
 
   async toggle() {

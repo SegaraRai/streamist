@@ -46,6 +46,7 @@
     playlistIndex,
     playlistLength,
     triggerStyle,
+    contextMenu = false,
   }: {
     track: Track;
     context?: string;
@@ -55,6 +56,8 @@
     playlistIndex?: number;
     playlistLength?: number;
     triggerStyle?: StyleProps;
+    /** Opens only at the pointer, from a right click on the track, without a button. */
+    contextMenu?: boolean;
   } = $props();
 
   const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
@@ -231,15 +234,17 @@
   }
 </script>
 
+{#snippet ellipsis()}
+  <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
+{/snippet}
+
 <ActionMenu
   id={`track-actions-${instanceId}`}
   label={$t`Actions for ${track.title}`}
   plain
   {triggerStyle}
+  trigger={contextMenu ? undefined : ellipsis}
 >
-  {#snippet trigger()}
-    <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>
-  {/snippet}
   <button
     {...style("action-menu-item")}
     type="button"
@@ -267,7 +272,9 @@
           }}
         >
           <span {...style("icon-lucide--list-plus")}></span>
-          <span {...style("truncate")}>{playlist.title}</span>
+          <span {...style("truncate")}>
+            {playlist.title}
+          </span>
         </button>
       {/each}
       {#if otherPlaylists.length > 0}

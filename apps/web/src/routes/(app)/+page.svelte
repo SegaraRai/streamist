@@ -7,11 +7,13 @@
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import { recentTrackIds } from "#lib/library/history.ts";
   import { homePageData } from "#lib/library/page-loads.ts";
+  import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Track } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
 
   const app = useApp();
   const client = app.client;
@@ -120,38 +122,49 @@
         })}
       >
         {#each remainingTracks.slice(0, 3) as track, index}
-          <button
+          <div
+            use:actionMenuOnContextMenu
             {...style(
               recentTrack,
-              "flex overflow-hidden py-2 items-center gap-3 text-left actionable:ah:text-accent-text",
+              "flex min-w-0",
               index === 2 && { [home.at("width < 56.3125rem")]: "hidden" },
               index === 1 && { [home.at("width < 24rem")]: "hidden" },
             )}
-            type="button"
-            onclick={() => {
-              app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
-            }}
           >
-            <Artwork
-              id={track.albumId ?? track.id}
-              title={track.album}
-              artwork={track.artwork}
-              size="row"
-            />
-            <span {...style("flex-copy")}>
-              <strong {...style("line-clamp-2 leading-tight")}>
-                {track.title}
-              </strong>
-              <small {...style("truncate text-muted")}>
-                {track.artist}
-              </small>
-            </span>
-            <span
-              {...style("mr-2 flex-none text-muted icon-play-solid", {
-                [recentTrack("or(hover,focus-visible)")]: "text-accent-text",
-              })}
-            ></span>
-          </button>
+            <button
+              {...style(
+                "flex overflow-hidden min-w-0 py-2 flex-1 items-center gap-3 text-left actionable:ah:text-accent-text",
+                { [recentTrack("has-[[data-action-popover]:popover-open]")]: "text-accent-text" },
+              )}
+              type="button"
+              onclick={() => {
+                app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
+              }}
+            >
+              <Artwork
+                id={track.albumId ?? track.id}
+                title={track.album}
+                artwork={track.artwork}
+                size="row"
+              />
+              <span {...style("flex-copy")}>
+                <strong {...style("line-clamp-2 leading-tight")}>
+                  {track.title}
+                </strong>
+                <small {...style("truncate text-muted")}>
+                  {track.artist}
+                </small>
+              </span>
+              <span
+                {...style("mr-2 flex-none text-muted icon-play-solid", {
+                  [recentTrack(
+                    "or(hover,has-[:focus-visible],has-[[data-action-popover]:popover-open])",
+                  )]: "text-accent-text",
+                })}
+              ></span>
+            </button>
+            <TrackActions {track} context="home-recent" contextMenu />
+          </div>
         {/each}
       </section>
     {/if}

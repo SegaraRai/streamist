@@ -29,7 +29,7 @@ export function actionMenuOnContextMenu(node: HTMLElement) {
     if (
       event.defaultPrevented ||
       !(target instanceof Element) ||
-      (event instanceof PointerEvent && event.pointerType === "touch") ||
+      !isPointerContextMenu(event) ||
       target.closest("a[href], input, textarea, select, [popover], dialog")
     ) {
       return;
@@ -39,16 +39,7 @@ export function actionMenuOnContextMenu(node: HTMLElement) {
       return;
     }
     event.preventDefault();
-    const detail: MenuPoint = { x: event.clientX, y: event.clientY };
-    const open = () => {
-      menu.dispatchEvent(new CustomEvent(openEvent, { detail }));
-    };
-    if (event.buttons) {
-      // macOS and Linux send this while the button is down; its release would close the menu again.
-      addEventListener("pointerup", () => setTimeout(open), { once: true });
-    } else {
-      open();
-    }
+    openActionMenuAt(menu, event);
   };
   node.addEventListener("contextmenu", listener);
   return {
@@ -56,4 +47,29 @@ export function actionMenuOnContextMenu(node: HTMLElement) {
       node.removeEventListener("contextmenu", listener);
     },
   };
+}
+
+/** Whether a context menu event may open an action menu: touch keeps its long press for gestures. */
+export function isPointerContextMenu(event: MouseEvent) {
+  return !(event instanceof PointerEvent && event.pointerType === "touch");
+}
+
+/** Opens an action menu at the pointer of a context menu event, once the button is released. */
+export function openActionMenuAt(menu: Element, event: MouseEvent) {
+  const detail: MenuPoint = { x: event.clientX, y: event.clientY };
+  const open = () => {
+    menu.dispatchEvent(new CustomEvent(openEvent, { detail }));
+  };
+  if (event.buttons) {
+    // macOS and Linux send this while the button is down; its release would close the menu again.
+    addEventListener(
+      "pointerup",
+      () => {
+        setTimeout(open);
+      },
+      { once: true },
+    );
+  } else {
+    open();
+  }
 }

@@ -1,0 +1,155 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { t, Trans } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import type { Collection } from "#lib/types.ts";
+  import ActionMenu from "#lib/ui/ActionMenu.svelte";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import ModalDialog from "#lib/ui/ModalDialog.svelte";
+
+  import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
+
+  const app = useApp();
+  const client = app.client;
+
+  let {
+    collection,
+    context,
+    contextMenu = false,
+  }: {
+    collection: Collection;
+    /** Tells apart menus of the same playlist on one page. */
+    context?: string;
+    /** Opens only at the pointer, from a right click on the playlist, without a button. */
+    contextMenu?: boolean;
+  } = $props();
+
+  const instanceId = $derived([context, collection.id].filter(Boolean).join("-"));
+
+  let editDialog = $state<HTMLDialogElement>();
+  let deleteDialog = $state<HTMLDialogElement>();
+  let title = $state("");
+
+  function openEdit() {
+    title = collection.title;
+    editDialog?.showModal();
+  }
+
+  async function save() {
+    await app.library.renamePlaylist(collection.id, title);
+    await getAppData().refresh();
+    editDialog?.close();
+  }
+
+  async function remove() {
+    await app.library.deletePlaylist(collection.id);
+    // Only its own page goes away with it; a list it was deleted from stays.
+    if (page.params.id === collection.id) {
+      await goto(client.href("/playlists"), { invalidateAll: true });
+    } else {
+      await getAppData().refresh();
+    }
+  }
+</script>
+
+{#snippet ellipsis()}
+  <span {...style("icon-lucide--ellipsis flex-none text-xl")}></span>
+{/snippet}
+
+<ActionMenu
+  id={`playlist-actions-${instanceId}`}
+  label={$t`Playlist actions`}
+  bordered
+  trigger={contextMenu ? undefined : ellipsis}
+>
+  <CollectionPlaybackItems {collection} menuId={`playlist-actions-${instanceId}`} />
+  {#if app.canManageLibrary}
+    <div {...style("action-menu-divider")} role="separator"></div>
+    <button {...style("action-menu-item")} type="button" onclick={openEdit}>
+      <span {...style("icon-lucide--pencil")}></span>
+      {$t`Edit`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void goto(client.href(`/playlists/${collection.id}/images`));
+      }}
+    >
+      <span {...style("icon-lucide--images")}></span>
+      {$t`Manage images`}
+    </button>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        void goto(client.href("/profiles"));
+      }}
+    >
+      <span {...style("icon-lucide--users-round")}></span>
+      {$t`Profile visibility`}
+    </button>
+    <div {...style("action-menu-divider")} role="separator"></div>
+    <button
+      {...style("text-danger action-menu-item")}
+      type="button"
+      onclick={() => {
+        deleteDialog?.showModal();
+      }}
+    >
+      <span {...style("icon-lucide--trash-2")}></span>
+      {$t`Delete`}
+    </button>
+  {/if}
+</ActionMenu>
+
+<ModalDialog bind:element={editDialog} labelledby={`edit-playlist-title-${instanceId}`}>
+  <form
+    {...style("modal-form")}
+    onsubmit={(event) => {
+      event.preventDefault();
+      void save();
+    }}
+  >
+    <h2 id={`edit-playlist-title-${instanceId}`}>
+      {$t`Edit playlist`}
+    </h2>
+    <label {...style("form-field")}>
+      {$t`Title`}
+      <input {...style("form-control")} required maxlength="512" bind:value={title} />
+    </label>
+    <div {...style("modal-actions")}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        onclick={() => {
+          editDialog?.close();
+        }}
+      >
+        {$t`Cancel`}
+      </button>
+      <button {...style("button-primary")} type="submit">
+        {$t`Save`}
+      </button>
+    </div>
+  </form>
+</ModalDialog>
+
+<ConfirmDialog
+  bind:element={deleteDialog}
+  labelledby={`delete-playlist-title-${instanceId}`}
+  title={$t`Delete playlist?`}
+  confirmLabel={$t`Delete`}
+  danger
+  onconfirm={remove}
+>
+  {#snippet message()}
+    <Trans>
+      Delete “<strong>{collection.title}</strong>”?
+    </Trans>
+  {/snippet}
+</ConfirmDialog>
