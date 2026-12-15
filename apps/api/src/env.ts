@@ -37,7 +37,7 @@ export interface Env {
   TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
   TRANSFORM_WORKFLOW: TransformWorkflowBinding;
   Transcoder: DurableObjectNamespace<Container>;
-  STAGE: "local" | "staging" | "production";
+  STAGE: "local" | "production";
   RELEASE_ID: string;
   TRANSCODER_RELEASE_ID?: string;
   APP_ORIGIN: string;
