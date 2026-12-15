@@ -1,7 +1,7 @@
 import type { LibraryCommand, LibraryCommandEnvelope, PublicLibraryEntity } from "@streamist/core";
 import { expect, it } from "vite-plus/test";
 
-import { applyPendingCommands, isPendingEntry } from "./pending-commands";
+import { applyPendingCommands, isPendingEntry, readableCommands } from "./pending-commands";
 
 const library = [
   { entityType: "album", id: "al1", title: "Album", description: "Notes", tagIds: ["g1"] },
@@ -85,4 +85,18 @@ it("removes what goes with a deleted album or tag", () => {
 it("leaves the library alone for changes only the server can work out", () => {
   const merged = apply({ type: "album.merge", sourceAlbumId: "al1", targetAlbumId: "al2" });
   expect([...merged.values()]).toEqual(library);
+});
+
+it("leaves out queued changes whose form this version does not know", () => {
+  const id = (n: number) => `019fb612-839d-7704-b54e-e95567e5380${String(n)}`;
+  const queued = (command: object) => ({
+    commandId: id(1),
+    userId: id(2),
+    baseRevision: 1,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    command,
+  });
+  const known = queued({ type: "tag.create", tagId: id(3), name: "BGM" });
+  const old = queued({ type: "playlist.tracks.add", playlistId: id(3), trackId: id(4) });
+  expect(readableCommands([old, known])).toEqual([known]);
 });

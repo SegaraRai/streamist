@@ -1,4 +1,5 @@
 import {
+  LibraryCommandEnvelopeSchema,
   reorder,
   type LibraryCommand,
   type LibraryCommandEnvelope,
@@ -12,6 +13,17 @@ const PENDING_ENTRY = "pending-";
 /** Whether the server has yet to name this playlist entry, so that no change can refer to it. */
 export function isPendingEntry(entryId: string): boolean {
   return entryId.startsWith(PENDING_ENTRY);
+}
+
+/**
+ * The queued changes this version can show. One that an earlier version queued may have another
+ * form; it stays queued, and the server decides about it when it is sent.
+ */
+export function readableCommands(pending: readonly unknown[]): LibraryCommandEnvelope[] {
+  return pending.flatMap((envelope) => {
+    const parsed = LibraryCommandEnvelopeSchema.safeParse(envelope);
+    return parsed.success ? [parsed.data] : [];
+  });
 }
 
 /**

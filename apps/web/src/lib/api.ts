@@ -17,6 +17,7 @@ import {
   TrackDetailsResponseSchema,
   type ArtistMergePreview,
   type CreateMediaArchiveRequest,
+  type LibraryCommandEnvelope,
   type MediaArchiveLink,
   type MediaLink,
   type PublicLibraryEntity,
@@ -432,48 +433,82 @@ export async function queueLibraryCommand(
   }
 }
 
+/**
+ * Sends the queued changes in order, then takes over what changed on the server. A change the
+ * server refuses leaves the queue without holding up the rest; the first refusal is thrown once
+ * the others are sent.
+ */
 export async function flushLibraryCommands(client: ClientContext, userId: string): Promise<number> {
   if (!browser || !navigator.onLine) {
     return 0;
   }
   const db = databaseFor(client, userId);
   let completed = 0;
-  for (const pending of await db.commands.orderBy("createdAt").toArray()) {
-    let candidate = pending;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const receipt = LibraryCommandReceiptSchema.parse(
-        unwrap(
-          (await requestJson(client, "/manage/library/commands", {
-            method: "POST",
-            body: JSON.stringify(candidate),
-          })) as { ok: boolean; data?: unknown; error?: unknown },
-        ),
-      );
-      if (receipt.outcome === "applied" || receipt.outcome === "duplicate") {
-        await db.commands.delete(candidate.commandId);
+  let refused: LocalizedError | null = null;
+  try {
+    for (const pending of await db.commands.orderBy("createdAt").toArray()) {
+      const refusal = await sendLibraryCommand(client, userId, pending);
+      if (refusal) {
+        refused ??= refusal;
+      } else {
         completed++;
-        break;
-      }
-      if (receipt.outcome === "conflict" && attempt === 0) {
-        await loadSnapshot(client, userId);
-        const revision = (await db.state.get("sync"))?.revision ?? receipt.revision;
-        candidate = Object.assign(candidate, { baseRevision: revision });
-        await db.commands.put(candidate);
-        continue;
-      }
-      if (receipt.outcome === "rejected") {
-        // A rejected command is terminal. Keeping it in the outbox poisons
-        // every later sync and makes the same error reappear on every screen.
-        await db.commands.delete(candidate.commandId);
-        throw new LocalizedError(errorCodeMessage(receipt.errorCode));
-      }
-      if (receipt.outcome === "conflict") {
-        throw new LocalizedError(errorCodeMessage(receipt.errorCode));
       }
     }
+    await pullChanges(client, userId);
+  } catch (error) {
+    // The refused change is already gone, so this is the only chance to tell.
+    throw refused ?? error;
   }
-  await pullChanges(client, userId);
+  if (refused) {
+    throw refused;
+  }
   return completed;
+}
+
+/** Sends one queued change and returns why the server refused it, if it did. */
+async function sendLibraryCommand(
+  client: ClientContext,
+  userId: string,
+  pending: LibraryCommandEnvelope,
+): Promise<LocalizedError | null> {
+  const db = databaseFor(client, userId);
+  const candidate = { ...pending };
+  for (let attempt = 0; ; attempt++) {
+    let response: unknown;
+    try {
+      response = await requestJson(client, "/manage/library/commands", {
+        method: "POST",
+        body: JSON.stringify(candidate),
+      });
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 400) {
+        // The server cannot read it, usually because another version of Streamist queued it.
+        // Sending it again cannot help.
+        await db.commands.delete(candidate.commandId);
+        return new LocalizedError(
+          msg`A change made offline could not be saved because Streamist was updated. Make the change again.`,
+        );
+      }
+      throw error;
+    }
+    const receipt = LibraryCommandReceiptSchema.parse(
+      unwrap(response as { ok: boolean; data?: unknown; error?: unknown }),
+    );
+    if (receipt.outcome === "applied" || receipt.outcome === "duplicate") {
+      await db.commands.delete(candidate.commandId);
+      return null;
+    }
+    if (receipt.outcome === "rejected") {
+      await db.commands.delete(candidate.commandId);
+      return new LocalizedError(errorCodeMessage(receipt.errorCode));
+    }
+    if (attempt > 0) {
+      throw new LocalizedError(errorCodeMessage(receipt.errorCode));
+    }
+    await loadSnapshot(client, userId);
+    candidate.baseRevision = (await db.state.get("sync"))?.revision ?? receipt.revision;
+    await db.commands.put(candidate);
+  }
 }
 
 /** A short-lived link to a ZIP archive of tracks and collections, streamed by the server. */

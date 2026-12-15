@@ -106,6 +106,10 @@ msgstr "{overrideCount, plural, other {個別設定：#件}}"
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
+#: src/lib/api.ts:489
+msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
+msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
+
 #: src/routes/(app)/upload/+page.svelte:772
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
@@ -417,7 +421,7 @@ msgstr "アーティストを選択"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
-#: src/lib/library/library-state.svelte.ts:599
+#: src/lib/library/library-state.svelte.ts:603
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
@@ -1047,7 +1051,7 @@ msgstr "画像の操作"
 msgid "Image added"
 msgstr "画像を追加しました"
 
-#: src/lib/library/library-state.svelte.ts:616
+#: src/lib/library/library-state.svelte.ts:620
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -1296,7 +1300,7 @@ msgstr "メディア処理は一時的に利用できません"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
-#: src/lib/library/library-state.svelte.ts:596
+#: src/lib/library/library-state.svelte.ts:600
 #: src/routes/(app)/upload/+page.svelte:479
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
@@ -2395,7 +2399,7 @@ msgstr "このユーザー名で前に作ったリンクは使えなくなりま
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/lib/library/library-state.svelte.ts:628
+#: src/lib/library/library-state.svelte.ts:632
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
@@ -2424,11 +2428,11 @@ msgstr "操作に失敗しました"
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
-#: src/lib/library/library-state.svelte.ts:623
+#: src/lib/library/library-state.svelte.ts:627
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 
-#: src/lib/api.ts:344
+#: src/lib/api.ts:345
 #: src/lib/i18n.ts:86
 #: src/lib/i18n.ts:118
 msgid "The requested item was not found."
@@ -2447,8 +2451,8 @@ msgstr "サーバーがリクエストを完了できませんでした。"
 msgid "The server no longer has this pending upload. Restart it."
 msgstr "この保留中アップロードはサーバーにありません。最初から実行してください。"
 
-#: src/lib/api.ts:67
-#: src/lib/api.ts:365
+#: src/lib/api.ts:68
+#: src/lib/api.ts:366
 #: src/lib/upload/upload.ts:373
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
@@ -2617,7 +2621,7 @@ msgstr "トラック"
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
 
-#: src/lib/library/library-state.svelte.ts:24
+#: src/lib/library/library-state.svelte.ts:28
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 

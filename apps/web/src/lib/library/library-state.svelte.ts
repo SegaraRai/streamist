@@ -7,7 +7,11 @@ import { getJob, queueLibraryCommand, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
-import { applyPendingCommands, isPendingEntry } from "#lib/library/pending-commands.ts";
+import {
+  applyPendingCommands,
+  isPendingEntry,
+  readableCommands,
+} from "#lib/library/pending-commands.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia } from "#lib/offline/media-download.ts";
 import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
@@ -131,7 +135,7 @@ export class LibraryState {
     }
     const entities = applyPendingCommands(
       records.map(({ value }) => value),
-      pending,
+      readableCommands(pending),
     );
     const jobs = this.jobs;
     this.#show(entities);

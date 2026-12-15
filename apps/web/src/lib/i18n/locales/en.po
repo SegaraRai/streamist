@@ -106,6 +106,10 @@ msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
+#: src/lib/api.ts:489
+msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
+msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
+
 #: src/routes/(app)/upload/+page.svelte:772
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
@@ -417,7 +421,7 @@ msgstr "Choose an artist"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "Choose an artist for every contributor and credit a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:599
+#: src/lib/library/library-state.svelte.ts:603
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
@@ -1047,7 +1051,7 @@ msgstr "Image actions"
 msgid "Image added"
 msgstr "Image added"
 
-#: src/lib/library/library-state.svelte.ts:616
+#: src/lib/library/library-state.svelte.ts:620
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -1296,7 +1300,7 @@ msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
-#: src/lib/library/library-state.svelte.ts:596
+#: src/lib/library/library-state.svelte.ts:600
 #: src/routes/(app)/upload/+page.svelte:479
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
@@ -2395,7 +2399,7 @@ msgstr "The earlier link for this username no longer works."
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "The files that could not be imported are deleted from the server. Files already in your library are kept."
 
-#: src/lib/library/library-state.svelte.ts:628
+#: src/lib/library/library-state.svelte.ts:632
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "The image is still being processed. It appears once processing finishes."
 
@@ -2424,11 +2428,11 @@ msgstr "The operation failed"
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
-#: src/lib/library/library-state.svelte.ts:623
+#: src/lib/library/library-state.svelte.ts:627
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 
-#: src/lib/api.ts:344
+#: src/lib/api.ts:345
 #: src/lib/i18n.ts:86
 #: src/lib/i18n.ts:118
 msgid "The requested item was not found."
@@ -2447,8 +2451,8 @@ msgstr "The server could not complete the request."
 msgid "The server no longer has this pending upload. Restart it."
 msgstr "The server no longer has this pending upload. Restart it."
 
-#: src/lib/api.ts:67
-#: src/lib/api.ts:365
+#: src/lib/api.ts:68
+#: src/lib/api.ts:366
 #: src/lib/upload/upload.ts:373
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
@@ -2617,7 +2621,7 @@ msgstr "Tracks"
 msgid "Tracks ({0})"
 msgstr "Tracks ({0})"
 
-#: src/lib/library/library-state.svelte.ts:24
+#: src/lib/library/library-state.svelte.ts:28
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "Tracks added while offline can be moved or removed once you are online again."
 
