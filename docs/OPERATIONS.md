@@ -50,8 +50,8 @@ Import, deletion, and reconciliation commands default to validation or dry-run, 
 destructive command requires an explicit environment, account, and confirmation flag.
 
 The API Worker backs up the account database and every Library Durable Object daily at 03:15
-UTC to immutable generations in `<prefix>-backups`. Retention cleanup is not configured yet;
-Durable Object point-in-time recovery covers the short term.
+UTC to immutable generations in `<prefix>-backups`. An R2 lifecycle rule that `setup.ts` sets
+deletes them after 90 days; Durable Object point-in-time recovery covers the short term.
 
 ## Versions and releases
 

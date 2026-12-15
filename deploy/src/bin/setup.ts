@@ -75,8 +75,29 @@ for (const bucket of [names.media, names.backups]) {
 const abortIncompleteUploads = {
   id: "abort-incomplete-multipart-uploads",
   enabled: true,
-  conditions: { prefix: "" },
-  abortMultipartUploadsTransition: { condition: { type: "Age", maxAge: 7 * 24 * 60 * 60 } },
+  conditions: {
+    prefix: "",
+  },
+  abortMultipartUploadsTransition: {
+    condition: {
+      type: "Age",
+      maxAge: 7 * 24 * 60 * 60,
+    },
+  },
+};
+// Daily backup generations are kept for 90 days.
+const expireBackups = {
+  id: "expire-backups",
+  enabled: true,
+  conditions: {
+    prefix: "backups/",
+  },
+  deleteObjectsTransition: {
+    condition: {
+      type: "Age",
+      maxAge: 90 * 24 * 60 * 60,
+    },
+  },
 };
 for (const bucket of [names.media, names.backups]) {
   step("Set R2 lifecycle rules", () => {
@@ -87,7 +108,11 @@ for (const bucket of [names.media, names.backups]) {
       "replace",
       bucket,
       "--rules",
-      JSON.stringify([abortIncompleteUploads]),
+      JSON.stringify(
+        bucket === names.backups
+          ? [abortIncompleteUploads, expireBackups]
+          : [abortIncompleteUploads],
+      ),
       "--force",
     ]);
   });
