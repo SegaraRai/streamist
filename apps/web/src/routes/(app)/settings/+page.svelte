@@ -508,7 +508,7 @@
             {$t`Offline library`}
           </strong>
           <p {...style("settings-row-description")}>
-            {$t`Metadata is cached automatically. Tracks are downloaded from their action menu.`}
+            {$t`Metadata is cached automatically. Save tracks offline from their action menu.`}
           </p>
         </div>
       </div>
@@ -518,7 +518,7 @@
         </span>
         <div {...style("settings-row-content")}>
           <strong>
-            {$t`Clear downloads`}
+            {$t`Remove offline copies`}
           </strong>
           <p {...style("settings-row-description")}>
             {$t`Remove media cached by Streamist`}
@@ -844,8 +844,8 @@
 <ConfirmDialog
   bind:element={clearDialog}
   labelledby="clear-downloads-title"
-  title={$t`Clear downloads?`}
-  message={$t`Downloaded tracks are removed from this device. They stay in your library.`}
+  title={$t`Remove offline copies?`}
+  message={$t`Tracks saved offline are removed from this device. They stay in your library.`}
   confirmLabel={$t`Clear`}
   danger
   onconfirm={() =>
@@ -856,7 +856,7 @@
         }
         offlineBytes = 0;
       },
-      msg`Offline downloads cleared`,
+      msg`Offline copies removed`,
     )}
 />
 

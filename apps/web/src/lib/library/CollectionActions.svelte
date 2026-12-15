@@ -102,9 +102,9 @@
       const { saved } = await app.library.saveMedia([collection.id], quality, {
         includeArtwork: collection.kind !== "artist",
       });
-      artworkStatus = saved === 0 ? msg`No files are available` : null;
+      artworkStatus = saved === 0 ? msg`No files are available to export` : null;
     } catch (cause) {
-      artworkStatus = errorMessage(cause, msg`Could not save the files`);
+      artworkStatus = errorMessage(cause, msg`Could not export the files`);
     }
   }
 
@@ -301,7 +301,7 @@
   />
   <ActionSubmenu
     id={`collection-save-${instanceId}`}
-    label={$t`Save files`}
+    label={$t`Export files`}
     icon={style("icon-lucide--hard-drive-download")}
     disabled={!collection.trackIds.length}
   >

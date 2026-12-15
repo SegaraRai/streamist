@@ -75,7 +75,7 @@ export async function downloadTrack(
   track: Track,
 ): Promise<void> {
   if (!track.audioUrl) {
-    throw new LocalizedError(msg`This track has no downloadable playback variant`);
+    throw new LocalizedError(msg`This track has no playback version to save offline`);
   }
   const native = nativeOfflineBackend();
   if (native) {
@@ -111,7 +111,7 @@ export async function downloadTrack(
     headers: { range: "bytes=0-" },
   });
   if (!response.ok) {
-    throw new LocalizedError(msg`Download failed (${String(response.status)})`);
+    throw new LocalizedError(msg`Could not save offline (${String(response.status)})`);
   }
   const cloned = response.clone();
   const bytes =

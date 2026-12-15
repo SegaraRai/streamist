@@ -446,14 +446,6 @@ msgstr "Choose…"
 msgid "Clear"
 msgstr "Clear"
 
-#: src/routes/(app)/settings/+page.svelte:521
-msgid "Clear downloads"
-msgstr "Clear downloads"
-
-#: src/routes/(app)/settings/+page.svelte:847
-msgid "Clear downloads?"
-msgstr "Clear downloads?"
-
 #: src/lib/profiles/ProfileManager.svelte:826
 msgid "Clear filters"
 msgstr "Clear filters"
@@ -610,6 +602,15 @@ msgstr "Could not create the link."
 msgid "Could not discard the failed files"
 msgstr "Could not discard the failed files"
 
+#: src/lib/library/ImageManager.svelte:112
+#: src/lib/library/TrackActions.svelte:192
+msgid "Could not export the file"
+msgstr "Could not export the file"
+
+#: src/lib/library/CollectionActions.svelte:107
+msgid "Could not export the files"
+msgstr "Could not export the files"
+
 #: src/lib/library/TrackActions.svelte:117
 msgid "Could not load the comment and lyrics"
 msgstr "Could not load the comment and lyrics"
@@ -639,14 +640,14 @@ msgstr "Could not rename the tag"
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
-#: src/lib/library/ImageManager.svelte:112
-#: src/lib/library/TrackActions.svelte:192
-msgid "Could not save the file"
-msgstr "Could not save the file"
+#: src/lib/library/TrackActions.svelte:178
+msgid "Could not save offline"
+msgstr "Could not save offline"
 
-#: src/lib/library/CollectionActions.svelte:107
-msgid "Could not save the files"
-msgstr "Could not save the files"
+#. placeholder {0}: String(response.status)
+#: src/lib/offline/offline-media.ts:114
+msgid "Could not save offline ({0})"
+msgstr "Could not save offline ({0})"
 
 #: src/lib/library/TrackActions.svelte:155
 #: src/lib/library/TrackActions.svelte:203
@@ -837,23 +838,6 @@ msgstr "Disconnected"
 msgid "Display name"
 msgstr "Display name"
 
-#: src/lib/library/TrackActions.svelte:302
-msgid "Download"
-msgstr "Download"
-
-#. placeholder {0}: String(response.status)
-#: src/lib/offline/offline-media.ts:114
-msgid "Download failed ({0})"
-msgstr "Download failed ({0})"
-
-#: src/lib/library/TrackActions.svelte:549
-msgid "Download original"
-msgstr "Download original"
-
-#: src/routes/(app)/settings/+page.svelte:848
-msgid "Downloaded tracks are removed from this device. They stay in your library."
-msgstr "Downloaded tracks are removed from this device. They stay in your library."
-
 #. placeholder {0}: track.title
 #: src/lib/library/TrackList.svelte:189
 msgid "Drag {0} to reorder"
@@ -935,6 +919,23 @@ msgstr "Error {0}"
 msgid "Expires {0}"
 msgstr "Expires {0}"
 
+#: src/lib/library/ImageManager.svelte:256
+msgid "Export encoded"
+msgstr "Export encoded"
+
+#: src/lib/library/TrackActions.svelte:307
+msgid "Export file"
+msgstr "Export file"
+
+#: src/lib/library/CollectionActions.svelte:304
+msgid "Export files"
+msgstr "Export files"
+
+#: src/lib/library/ImageManager.svelte:246
+#: src/lib/library/TrackActions.svelte:549
+msgid "Export original"
+msgstr "Export original"
+
 #: src/routes/(app)/upload/+page.svelte:112
 msgid "Failed"
 msgstr "Failed"
@@ -964,8 +965,8 @@ msgid "Find music"
 msgstr "Find music"
 
 #: src/lib/library/TrackActions.svelte:569
-msgid "For download"
-msgstr "For download"
+msgid "For export"
+msgstr "For export"
 
 #: src/lib/library/TrackActions.svelte:569
 msgid "For streaming"
@@ -1308,8 +1309,8 @@ msgid "Merge into"
 msgstr "Merge into"
 
 #: src/routes/(app)/settings/+page.svelte:511
-msgid "Metadata is cached automatically. Tracks are downloaded from their action menu."
-msgstr "Metadata is cached automatically. Tracks are downloaded from their action menu."
+msgid "Metadata is cached automatically. Save tracks offline from their action menu."
+msgstr "Metadata is cached automatically. Save tracks offline from their action menu."
 
 #. placeholder {0}: String(part.partNumber)
 #: src/lib/upload/upload.ts:489
@@ -1391,8 +1392,8 @@ msgid "No device is playing."
 msgstr "No device is playing."
 
 #: src/lib/library/CollectionActions.svelte:105
-msgid "No files are available"
-msgstr "No files are available"
+msgid "No files are available to export"
+msgstr "No files are available to export"
 
 #: src/lib/library/ImageManager.svelte:427
 msgid "No images yet"
@@ -1482,13 +1483,9 @@ msgstr "Now Playing overview"
 msgid "Offline"
 msgstr "Offline"
 
-#: src/lib/library/TrackActions.svelte:178
-msgid "Offline download failed"
-msgstr "Offline download failed"
-
 #: src/routes/(app)/settings/+page.svelte:859
-msgid "Offline downloads cleared"
-msgstr "Offline downloads cleared"
+msgid "Offline copies removed"
+msgstr "Offline copies removed"
 
 #: src/routes/(app)/settings/+page.svelte:508
 msgid "Offline library"
@@ -1910,10 +1907,6 @@ msgstr "Remove {0} from credits"
 msgid "Remove {item}"
 msgstr "Remove {item}"
 
-#: src/lib/library/TrackActions.svelte:299
-msgid "Remove download"
-msgstr "Remove download"
-
 #: src/lib/library/TrackActions.svelte:380
 msgid "Remove from this playlist"
 msgstr "Remove from this playlist"
@@ -1921,6 +1914,18 @@ msgstr "Remove from this playlist"
 #: src/routes/(app)/settings/+page.svelte:524
 msgid "Remove media cached by Streamist"
 msgstr "Remove media cached by Streamist"
+
+#: src/routes/(app)/settings/+page.svelte:521
+msgid "Remove offline copies"
+msgstr "Remove offline copies"
+
+#: src/routes/(app)/settings/+page.svelte:847
+msgid "Remove offline copies?"
+msgstr "Remove offline copies?"
+
+#: src/lib/library/TrackActions.svelte:299
+msgid "Remove offline copy"
+msgstr "Remove offline copy"
 
 #: src/lib/tags/TagEditor.svelte:70
 msgid "Remove tag {name}"
@@ -2053,21 +2058,9 @@ msgstr "Save"
 msgid "Save account information"
 msgstr "Save account information"
 
-#: src/lib/library/ImageManager.svelte:256
-msgid "Save encoded"
-msgstr "Save encoded"
-
-#: src/lib/library/TrackActions.svelte:307
-msgid "Save file"
-msgstr "Save file"
-
-#: src/lib/library/CollectionActions.svelte:304
-msgid "Save files"
-msgstr "Save files"
-
-#: src/lib/library/ImageManager.svelte:246
-msgid "Save original"
-msgstr "Save original"
+#: src/lib/library/TrackActions.svelte:302
+msgid "Save offline"
+msgstr "Save offline"
 
 #: src/lib/i18n.test.ts:45
 #: src/lib/profiles/ProfileManager.svelte:574
@@ -2516,8 +2509,8 @@ msgid "This page has expired. Start again from the app."
 msgstr "This page has expired. Start again from the app."
 
 #: src/lib/offline/offline-media.ts:78
-msgid "This track has no downloadable playback variant"
-msgstr "This track has no downloadable playback variant"
+msgid "This track has no playback version to save offline"
+msgstr "This track has no playback version to save offline"
 
 #: src/lib/profiles/ProfileManager.svelte:220
 msgid "This track is hidden because its album is set to hide."
@@ -2588,6 +2581,10 @@ msgstr "Tracks"
 #: src/lib/library/CollectionActions.svelte:626
 msgid "Tracks ({0})"
 msgstr "Tracks ({0})"
+
+#: src/routes/(app)/settings/+page.svelte:848
+msgid "Tracks saved offline are removed from this device. They stay in your library."
+msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
 #: src/routes/(app)/search/+page.svelte:125
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."

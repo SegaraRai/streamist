@@ -446,14 +446,6 @@ msgstr "選択…"
 msgid "Clear"
 msgstr "消去"
 
-#: src/routes/(app)/settings/+page.svelte:521
-msgid "Clear downloads"
-msgstr "ダウンロードを消去"
-
-#: src/routes/(app)/settings/+page.svelte:847
-msgid "Clear downloads?"
-msgstr "ダウンロードを消去しますか？"
-
 #: src/lib/profiles/ProfileManager.svelte:826
 msgid "Clear filters"
 msgstr "絞り込みを解除"
@@ -610,6 +602,15 @@ msgstr "リンクを作成できませんでした。"
 msgid "Could not discard the failed files"
 msgstr "失敗したファイルを破棄できませんでした"
 
+#: src/lib/library/ImageManager.svelte:112
+#: src/lib/library/TrackActions.svelte:192
+msgid "Could not export the file"
+msgstr "ファイルを書き出せませんでした"
+
+#: src/lib/library/CollectionActions.svelte:107
+msgid "Could not export the files"
+msgstr "ファイルを書き出せませんでした"
+
 #: src/lib/library/TrackActions.svelte:117
 msgid "Could not load the comment and lyrics"
 msgstr "コメントと歌詞を読み込めませんでした"
@@ -639,14 +640,14 @@ msgstr "タグの名前を変更できませんでした"
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並び替えられませんでした"
 
-#: src/lib/library/ImageManager.svelte:112
-#: src/lib/library/TrackActions.svelte:192
-msgid "Could not save the file"
-msgstr "ファイルを保存できませんでした"
+#: src/lib/library/TrackActions.svelte:178
+msgid "Could not save offline"
+msgstr "オフラインに保存できませんでした"
 
-#: src/lib/library/CollectionActions.svelte:107
-msgid "Could not save the files"
-msgstr "ファイルを保存できませんでした"
+#. placeholder {0}: String(response.status)
+#: src/lib/offline/offline-media.ts:114
+msgid "Could not save offline ({0})"
+msgstr "オフラインに保存できませんでした（{0}）"
 
 #: src/lib/library/TrackActions.svelte:155
 #: src/lib/library/TrackActions.svelte:203
@@ -837,23 +838,6 @@ msgstr "未接続"
 msgid "Display name"
 msgstr "表示名"
 
-#: src/lib/library/TrackActions.svelte:302
-msgid "Download"
-msgstr "ダウンロード"
-
-#. placeholder {0}: String(response.status)
-#: src/lib/offline/offline-media.ts:114
-msgid "Download failed ({0})"
-msgstr "ダウンロードに失敗しました（{0}）"
-
-#: src/lib/library/TrackActions.svelte:549
-msgid "Download original"
-msgstr "オリジナルをダウンロード"
-
-#: src/routes/(app)/settings/+page.svelte:848
-msgid "Downloaded tracks are removed from this device. They stay in your library."
-msgstr "この端末にダウンロードした曲を消去します。ライブラリからは消えません。"
-
 #. placeholder {0}: track.title
 #: src/lib/library/TrackList.svelte:189
 msgid "Drag {0} to reorder"
@@ -935,6 +919,23 @@ msgstr "エラー {0}"
 msgid "Expires {0}"
 msgstr "期限 {0}"
 
+#: src/lib/library/ImageManager.svelte:256
+msgid "Export encoded"
+msgstr "変換後のファイルを書き出す"
+
+#: src/lib/library/TrackActions.svelte:307
+msgid "Export file"
+msgstr "ファイルを書き出す"
+
+#: src/lib/library/CollectionActions.svelte:304
+msgid "Export files"
+msgstr "ファイルを書き出す"
+
+#: src/lib/library/ImageManager.svelte:246
+#: src/lib/library/TrackActions.svelte:549
+msgid "Export original"
+msgstr "元のファイルを書き出す"
+
 #: src/routes/(app)/upload/+page.svelte:112
 msgid "Failed"
 msgstr "失敗"
@@ -964,8 +965,8 @@ msgid "Find music"
 msgstr "音楽を検索"
 
 #: src/lib/library/TrackActions.svelte:569
-msgid "For download"
-msgstr "ダウンロード用"
+msgid "For export"
+msgstr "書き出し用"
 
 #: src/lib/library/TrackActions.svelte:569
 msgid "For streaming"
@@ -1308,8 +1309,8 @@ msgid "Merge into"
 msgstr "統合先"
 
 #: src/routes/(app)/settings/+page.svelte:511
-msgid "Metadata is cached automatically. Tracks are downloaded from their action menu."
-msgstr "メタデータは自動的にキャッシュされます。トラックは操作メニューからダウンロードできます。"
+msgid "Metadata is cached automatically. Save tracks offline from their action menu."
+msgstr "メタデータは自動的にキャッシュされます。曲は操作メニューからオフラインに保存できます。"
 
 #. placeholder {0}: String(part.partNumber)
 #: src/lib/upload/upload.ts:489
@@ -1391,8 +1392,8 @@ msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
 #: src/lib/library/CollectionActions.svelte:105
-msgid "No files are available"
-msgstr "保存できるファイルがありません"
+msgid "No files are available to export"
+msgstr "書き出せるファイルがありません"
 
 #: src/lib/library/ImageManager.svelte:427
 msgid "No images yet"
@@ -1482,13 +1483,9 @@ msgstr "再生中の概要"
 msgid "Offline"
 msgstr "オフライン"
 
-#: src/lib/library/TrackActions.svelte:178
-msgid "Offline download failed"
-msgstr "オフラインダウンロードに失敗しました"
-
 #: src/routes/(app)/settings/+page.svelte:859
-msgid "Offline downloads cleared"
-msgstr "オフラインダウンロードを消去しました"
+msgid "Offline copies removed"
+msgstr "オフライン保存をすべて削除しました"
 
 #: src/routes/(app)/settings/+page.svelte:508
 msgid "Offline library"
@@ -1496,7 +1493,7 @@ msgstr "オフラインライブラリ"
 
 #: src/routes/(app)/settings/+page.svelte:480
 msgid "Offline tracks"
-msgstr "オフライントラック"
+msgstr "オフライン保存した曲"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:198
 msgid "One person with the link can join this Streamist within 7 days."
@@ -1910,10 +1907,6 @@ msgstr "{0}をクレジットから削除"
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 
-#: src/lib/library/TrackActions.svelte:299
-msgid "Remove download"
-msgstr "ダウンロードを削除"
-
 #: src/lib/library/TrackActions.svelte:380
 msgid "Remove from this playlist"
 msgstr "このプレイリストから削除"
@@ -1921,6 +1914,18 @@ msgstr "このプレイリストから削除"
 #: src/routes/(app)/settings/+page.svelte:524
 msgid "Remove media cached by Streamist"
 msgstr "Streamistがキャッシュしたメディアを削除"
+
+#: src/routes/(app)/settings/+page.svelte:521
+msgid "Remove offline copies"
+msgstr "オフライン保存をすべて削除"
+
+#: src/routes/(app)/settings/+page.svelte:847
+msgid "Remove offline copies?"
+msgstr "オフライン保存をすべて削除しますか？"
+
+#: src/lib/library/TrackActions.svelte:299
+msgid "Remove offline copy"
+msgstr "オフラインから削除"
 
 #: src/lib/tags/TagEditor.svelte:70
 msgid "Remove tag {name}"
@@ -2053,21 +2058,9 @@ msgstr "保存"
 msgid "Save account information"
 msgstr "アカウント情報を保存"
 
-#: src/lib/library/ImageManager.svelte:256
-msgid "Save encoded"
-msgstr "変換後のファイルを保存"
-
-#: src/lib/library/TrackActions.svelte:307
-msgid "Save file"
-msgstr "ファイルを保存"
-
-#: src/lib/library/CollectionActions.svelte:304
-msgid "Save files"
-msgstr "ファイルを保存"
-
-#: src/lib/library/ImageManager.svelte:246
-msgid "Save original"
-msgstr "元のファイルを保存"
+#: src/lib/library/TrackActions.svelte:302
+msgid "Save offline"
+msgstr "オフラインに保存"
 
 #: src/lib/i18n.test.ts:45
 #: src/lib/profiles/ProfileManager.svelte:574
@@ -2516,8 +2509,8 @@ msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
 #: src/lib/offline/offline-media.ts:78
-msgid "This track has no downloadable playback variant"
-msgstr "このトラックにはダウンロード可能な再生版がありません"
+msgid "This track has no playback version to save offline"
+msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
 
 #: src/lib/profiles/ProfileManager.svelte:220
 msgid "This track is hidden because its album is set to hide."
@@ -2588,6 +2581,10 @@ msgstr "トラック"
 #: src/lib/library/CollectionActions.svelte:626
 msgid "Tracks ({0})"
 msgstr "トラック（{0}）"
+
+#: src/routes/(app)/settings/+page.svelte:848
+msgid "Tracks saved offline are removed from this device. They stay in your library."
+msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
 #: src/routes/(app)/search/+page.svelte:125
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."

@@ -175,7 +175,7 @@
       }
       downloaded = !downloaded;
     } catch (cause) {
-      error = errorMessage(cause, msg`Offline download failed`);
+      error = errorMessage(cause, msg`Could not save offline`);
     } finally {
       busy = false;
     }
@@ -189,7 +189,7 @@
         error = msg`This file is not available`;
       }
     } catch (cause) {
-      error = errorMessage(cause, msg`Could not save the file`);
+      error = errorMessage(cause, msg`Could not export the file`);
     }
   }
 
@@ -296,15 +296,15 @@
   >
     {#if downloaded}
       <span {...style("icon-lucide--trash-2")}></span>
-      {$t`Remove download`}
+      {$t`Remove offline copy`}
     {:else}
       <span {...style("icon-lucide--download")}></span>
-      {$t`Download`}
+      {$t`Save offline`}
     {/if}
   </button>
   <ActionSubmenu
     id={`track-save-${instanceId}`}
-    label={$t`Save file`}
+    label={$t`Export file`}
     icon={style("icon-lucide--hard-drive-download")}
     disabled={!track.sourceFile?.downloadPath && !track.variants?.length}
   >
@@ -546,7 +546,7 @@
                   void saveFile("original");
                 }}
               >
-                {$t`Download original`}
+                {$t`Export original`}
               </button>
             {/if}
           {:else}
@@ -566,7 +566,7 @@
               {variant.label}
             </strong>
             <span {...style("badge")}>
-              {variant.purpose === "download" ? $t`For download` : $t`For streaming`}
+              {variant.purpose === "download" ? $t`For export` : $t`For streaming`}
             </span>
           </span>
           <small {...style("flex justify-between gap-2 text-muted")}>

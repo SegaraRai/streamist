@@ -109,7 +109,7 @@
       const { saved } = await app.library.saveMedia([imageId], quality);
       status = saved === 0 ? msg`This file is not available` : null;
     } catch (error) {
-      status = errorMessage(error, msg`Could not save the file`);
+      status = errorMessage(error, msg`Could not export the file`);
     }
   }
 
@@ -243,7 +243,7 @@
       }}
     >
       <span {...style("icon-lucide--download")}></span>
-      {$t`Save original`}
+      {$t`Export original`}
     </button>
     <button
       {...style("action-menu-item")}
@@ -253,7 +253,7 @@
       }}
     >
       <span {...style("icon-lucide--file-down")}></span>
-      {$t`Save encoded`}
+      {$t`Export encoded`}
     </button>
     <div {...style("action-menu-divider")}></div>
     <button
