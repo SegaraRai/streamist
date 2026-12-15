@@ -18,6 +18,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 import { getAppData } from "#lib/library/app-data.remote.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
+import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { PlayerState } from "#lib/playback/player-state.svelte.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
@@ -48,12 +49,13 @@ function jobView(job: JobRecord): Job {
  * The signed-in app of one scope. The root layout creates it for the page's client context and
  * passes it down with `useApp()`; it never changes account or profile in place.
  *
- * It holds the session, profiles and sync; the library and the player live in `library` and
- * `player`.
+ * It holds the session, profiles and sync; the library, the music saved offline and the
+ * player live in `library`, `offline` and `player`.
  */
 export class AppState {
   readonly client: ClientContext;
   readonly library: LibraryState = new LibraryState(this);
+  readonly offline: OfflineState = new OfflineState(this);
   readonly player: PlayerState = new PlayerState(this);
 
   user = $state<User | null>(null);
@@ -165,6 +167,8 @@ export class AppState {
       this.profiles = profileData.profiles;
       this.activeProfileId = profileData.activeProfileId;
       this.client.chooseProfile(profileData.activeProfileId);
+      // Before the player, which plays the saved file of the track it restores.
+      await this.offline.start(session.user.id);
       void this.refreshMediaReadiness();
       if (!this.#readinessTimer) {
         this.#readinessTimer = setInterval(() => void this.refreshMediaReadiness(), 15_000);
@@ -223,6 +227,9 @@ export class AppState {
       this.online = false;
     }
     await this.library.reload();
+    if (this.online) {
+      await this.offline.update();
+    }
     await this.refreshJobs();
   }
 
@@ -328,6 +335,7 @@ export class AppState {
 
   clearSession() {
     this.player.clear();
+    this.offline.stop();
     this.user = null;
     this.instanceOwner = false;
   }

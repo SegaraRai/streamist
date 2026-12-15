@@ -11,11 +11,7 @@
     type CreditDraft,
   } from "#lib/library/credits.ts";
   import { formatDuration } from "#lib/library/duration.ts";
-  import {
-    downloadTrack,
-    readOfflineTrackIds,
-    removeTrackDownload,
-  } from "#lib/offline/offline-media.ts";
+  import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import type { Track } from "#lib/types.ts";
@@ -64,7 +60,6 @@
   let detail = $state<HTMLDialogElement>();
   let playlistDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
-  let downloaded = $state(false);
   let busy = $state(false);
   let error = $state<UiMessage | null>(null);
   let title = $state("");
@@ -153,31 +148,6 @@
       detail?.close();
     } catch (cause) {
       error = errorMessage(cause, msg`Could not save track`);
-    }
-  }
-
-  $effect(() => {
-    downloaded = app.user ? readOfflineTrackIds(client, app.user.id).includes(track.id) : false;
-  });
-
-  async function toggleDownload() {
-    busy = true;
-    error = null;
-    const locale = app.user?.locale;
-    try {
-      if (!app.user) {
-        throw new LocalizedError(msg`Sign in to manage offline media`);
-      }
-      if (downloaded) {
-        await removeTrackDownload(client, app.user.id, track);
-      } else {
-        await downloadTrack(client, app.user.id, track);
-      }
-      downloaded = !downloaded;
-    } catch (cause) {
-      error = errorMessage(cause, msg`Could not save offline`);
-    } finally {
-      busy = false;
     }
   }
 
@@ -286,22 +256,7 @@
       {/if}
     </ActionSubmenu>
   {/if}
-  <button
-    {...style("action-menu-item")}
-    type="button"
-    disabled={busy || !track.audioUrl}
-    onclick={() => {
-      void toggleDownload();
-    }}
-  >
-    {#if downloaded}
-      <span {...style("icon-lucide--trash-2")}></span>
-      {$t`Remove offline copy`}
-    {:else}
-      <span {...style("icon-lucide--download")}></span>
-      {$t`Save offline`}
-    {/if}
-  </button>
+  <OfflineMenuItems tracks={[track]} />
   <ActionSubmenu
     id={`track-save-${instanceId}`}
     label={$t`Export file`}

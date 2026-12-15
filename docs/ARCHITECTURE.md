@@ -86,6 +86,12 @@ the command queue and are applied over the Dexie copy for display only. The shel
 release, and the one before it stays until the new one is complete. Saved media is served only to
 pages whose profile may read it, by an allow-list the page sends and the worker stores.
 
+Saving offline goes through one boundary, `OfflineStore`, which each platform implements
+(`#platform/offline-store`). The store owns the files, the record of them, the order of downloads
+and the space they take; pages only ask and show what it reports. In the browser the record is in
+Dexie and the files are in Cache Storage, both per profile. A track is recorded as waiting before
+its files are fetched, so that an interrupted download goes on later.
+
 Exported files leave through links that carry their own authorization, so a download manager
 can open them: single files as signed R2 URLs, and collections as `/api/media/archives/{token}`.
 That link lasts 15 minutes and only a hash of its token is stored. Opening it reads the library

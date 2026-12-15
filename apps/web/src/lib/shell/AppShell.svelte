@@ -587,6 +587,19 @@
           </span>
         </span>
       {/if}
+      {#if app.offline.progress}
+        <a
+          {...style(
+            "inline-flex flex-none items-center gap-1.5 text-muted text-xs tabular-nums actionable:ah:text-accent-text",
+          )}
+          href={client.href("/settings#offline")}
+          aria-label={$t`Saving offline: ${app.offline.progress.done} of ${app.offline.progress.total}`}
+        >
+          <span {...style("icon-lucide--download text-sm")} aria-hidden="true"></span>
+          <span {...style("max-sm:hidden")}>{$t`Saving offline`}</span>
+          {app.offline.progress.done}/{app.offline.progress.total}
+        </a>
+      {/if}
       {#if app.canManageLibrary}
         <a
           {...style(

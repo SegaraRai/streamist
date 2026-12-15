@@ -6,6 +6,7 @@
 
   import { formatDuration } from "#lib/library/duration.ts";
   import { playlistDropPosition, type PlaylistDropEdge } from "#lib/library/playlist-order.ts";
+  import OfflineMark from "#lib/offline/OfflineMark.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import type { Track } from "#lib/types.ts";
@@ -248,6 +249,7 @@
             {track.title}
           </button>
           <div {...style("flex min-w-0 items-center gap-2")}>
+            <OfflineMark trackId={track.id} />
             {#if track.primaryArtistId}
               <a
                 {...style("truncate text-xs link-muted")}

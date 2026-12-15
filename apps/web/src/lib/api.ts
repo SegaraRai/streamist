@@ -27,7 +27,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts";
 import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
-import { clearDownloads } from "#lib/offline/offline-media.ts";
+import { purgeOfflineFiles } from "#platform/offline-store";
 
 export const fixturesEnabled = dev && import.meta.env.VITE_USE_FIXTURES === "true";
 
@@ -256,11 +256,11 @@ export async function logout(client: ClientContext, userId: string): Promise<voi
   // Native downloads are files of the account's session, which signing out removes.
   const native = client.scope.account !== null;
   if (native) {
-    await clearDownloads(client, userId);
+    await purgeOfflineFiles(client, userId);
   }
   await requestJson(client, "/auth/logout", { method: "POST" });
   if (!native) {
-    await clearDownloads(client, userId);
+    await purgeOfflineFiles(client, userId);
   }
   await purgeUserDatabase(client, userId);
   localStorage.removeItem(`streamist-device:${scoped}`);

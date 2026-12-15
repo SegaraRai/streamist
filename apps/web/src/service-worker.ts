@@ -137,14 +137,45 @@ async function mediaAccess(clientId: string): Promise<Set<string> | undefined> {
   return urls;
 }
 
+/** How long a page that has just opened may take to send its allow-list. */
+const accessTimeout = 5_000;
+const accessWaiters = new Map<string, Set<() => void>>();
+
+async function awaitMediaAccess(clientId: string): Promise<Set<string> | undefined> {
+  await new Promise<void>((resolve) => {
+    const waiters = accessWaiters.get(clientId) ?? new Set();
+    accessWaiters.set(clientId, waiters.add(resolve));
+    setTimeout(resolve, accessTimeout);
+  });
+  return mediaUrlsByClient.get(clientId);
+}
+
 async function mediaResponse(event: FetchEvent, url: URL): Promise<Response> {
+  const savedResponse = async (allowedUrls: Set<string> | undefined) => {
+    const saved = allowedUrls?.has(url.pathname)
+      ? await caches.match(event.request, { ignoreVary: true })
+      : undefined;
+    return saved && rangeResponse(event.request.headers.get("range"), saved);
+  };
   const allowedUrls = await mediaAccess(event.clientId);
-  // Without an allow-list for this exact browsing context, let the API authorize the request
-  // instead of trusting a cache populated by another profile.
-  const saved = allowedUrls?.has(url.pathname)
-    ? await caches.match(event.request, { ignoreVary: true })
-    : undefined;
-  return saved ? rangeResponse(event.request.headers.get("range"), saved) : fetch(event.request);
+  const saved = await savedResponse(allowedUrls);
+  if (saved) {
+    return saved;
+  }
+  try {
+    // Without an allow-list for this exact browsing context, let the API authorize the request
+    // instead of trusting a cache populated by another profile.
+    return await fetch(event.request);
+  } catch (error) {
+    // Offline, a page shows its first artwork before it has sent its list.
+    const late = allowedUrls
+      ? undefined
+      : await savedResponse(await awaitMediaAccess(event.clientId));
+    if (late) {
+      return late;
+    }
+    throw error;
+  }
 }
 
 worker.addEventListener("install", () => {
@@ -200,6 +231,10 @@ worker.addEventListener("message", (event) => {
         (value): value is string => typeof value === "string" && value.startsWith("/media/"),
       );
       mediaUrlsByClient.set(source.id, new Set(urls));
+      for (const resolve of accessWaiters.get(source.id) ?? []) {
+        resolve();
+      }
+      accessWaiters.delete(source.id);
       event.waitUntil(storeMediaAccess(source.id, urls));
     }
   }

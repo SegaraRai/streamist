@@ -13,6 +13,10 @@
       "native": "./src/platform/native/client.ts",
       "default": "./src/platform/web/client.ts"
     },
+    "#platform/offline-store": {
+      "native": "./src/platform/native/offline-store.ts",
+      "default": "./src/platform/web/offline-store.ts"
+    },
     "#platform/scope": {
       "native": "./src/platform/native/scope.ts",
       "default": "./src/platform/web/scope.ts"

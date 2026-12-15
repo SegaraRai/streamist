@@ -34,6 +34,13 @@
   // The colors stand in only until the image is there: left behind it, they would show around its
   // edges as a border.
   let loadedSrc = $state<string | null>(null);
+  // Offline, artwork that is not saved cannot load; the placeholder is better than a broken image.
+  let failedSrc = $state<string | null>(null);
+  $effect(() => {
+    if (app.online) {
+      failedSrc = null;
+    }
+  });
   const backdrop = $derived(
     artwork?.palette && loadedSrc !== artwork.src ? paletteBackdrop(artwork.palette) : "none",
   );
@@ -46,7 +53,11 @@
         loadedSrc = current;
       }
     };
+    const fail = () => {
+      failedSrc = current;
+    };
     node.addEventListener("load", check);
+    node.addEventListener("error", fail);
     check();
     return {
       update(next: string) {
@@ -54,6 +65,7 @@
       },
       destroy() {
         node.removeEventListener("load", check);
+        node.removeEventListener("error", fail);
       },
     };
   }
@@ -91,7 +103,7 @@
   data-size={size}
   aria-label={$t`${title} artwork`}
 >
-  {#if artwork}
+  {#if artwork && failedSrc !== artwork.src}
     <img
       use:whenLoaded={artwork.src}
       {...style("object-cover size-full")}

@@ -10,7 +10,6 @@ export * from "./playback";
 export * from "./playback-presentation";
 export * from "./api-transport";
 export * from "./media";
-export * from "./offline";
 
 export type EntityKind = "album" | "artist" | "playlist";
 

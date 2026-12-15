@@ -1,5 +1,4 @@
 import { installMediaUrlResolver } from "@streamist/client/media";
-import { installNativeOfflineBackend, type NativeOfflineDownload } from "@streamist/client/offline";
 import { invoke } from "@tauri-apps/api/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -26,19 +25,6 @@ export function installPlatform(client: ClientContext): void {
   installMediaUrlResolver((source, purpose) =>
     resolveNativeMediaUrl(source, purpose, client.scope.prefix),
   );
-  installNativeOfflineBackend({
-    download: (scope, userId, trackId, sourceUrl) =>
-      invoke<NativeOfflineDownload>("native_media_download", {
-        account: scope.account,
-        profile: scope.profile ?? "owner",
-        userId,
-        trackId,
-        sourceUrl,
-      }),
-    remove: (scope, userId, trackId) =>
-      invoke("native_media_remove", { account: scope.account, userId, trackId }),
-    clear: (scope, userId) => invoke("native_media_clear", { account: scope.account, userId }),
-  });
 }
 
 export type Account = {

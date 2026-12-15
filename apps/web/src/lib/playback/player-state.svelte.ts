@@ -24,7 +24,7 @@ import type { UiMessage } from "#lib/i18n.ts";
 import { rememberTrack } from "#lib/library/history.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
-import { offlineTrackUrl } from "#lib/offline/offline-media.ts";
+import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
 import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
@@ -48,6 +48,7 @@ export interface PlayerHost {
   readonly client: ClientContext;
   readonly user: User | null;
   readonly library: LibraryState;
+  readonly offline: OfflineState;
   error: UiMessage | null;
 }
 
@@ -592,8 +593,7 @@ export class PlayerState {
   }
 
   #offlineUrl(track: Track): string | undefined {
-    const user = this.#host.user;
-    return user ? offlineTrackUrl(this.#host.client, user.id, track.id) : undefined;
+    return this.#host.offline.urlFor(track.id);
   }
 
   #media(track: Track) {

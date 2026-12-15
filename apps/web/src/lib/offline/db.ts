@@ -10,6 +10,8 @@ import Dexie, { type EntityTable } from "dexie";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 
+import type { OfflineRecord } from "./offline-records";
+
 export interface SyncState {
   key: "sync";
   userId: string;
@@ -59,6 +61,7 @@ export class UserDatabase extends Dexie {
   player!: EntityTable<PlayerState, "key">;
   uploads!: EntityTable<UploadIntent, "id">;
   commands!: EntityTable<LibraryCommandEnvelope, "commandId">;
+  offline!: EntityTable<OfflineRecord, "id">;
 
   constructor(userId: string) {
     super(`streamist-${userId}`);
@@ -93,6 +96,9 @@ export class UserDatabase extends Dexie {
       outbox: null,
       receipts: null,
       events: null,
+    });
+    this.version(5).stores({
+      offline: "&id",
     });
   }
 }

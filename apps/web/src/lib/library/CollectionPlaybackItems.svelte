@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
+  import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
@@ -102,4 +103,8 @@
       </button>
     {/each}
   </ActionSubmenu>
+{/if}
+{#if app.offline.savesCollections}
+  <div {...style("action-menu-divider")} role="separator"></div>
+  <OfflineMenuItems {tracks} />
 {/if}

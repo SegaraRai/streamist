@@ -10,11 +10,7 @@
   import { applyLocale, storedLocale } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import { permissions } from "#lib/oauth/permissions.ts";
-  import {
-    clearDownloads,
-    offlineStorageUsage,
-    readOfflineTrackIds,
-  } from "#lib/offline/offline-media.ts";
+  import { formatBytes } from "#lib/offline/offline-space.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { formatDay, formatMoment } from "#lib/settings/dates.ts";
   import RenameForm from "#lib/settings/RenameForm.svelte";
@@ -78,7 +74,6 @@
   let renamingId = $state<string | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
   let selectedGrant = $state<AccountGrant>();
-  let offlineBytes = $state(0);
   // The name arrives once the page connects; an edit replaces it until it is saved.
   let editedDeviceName = $state<string | null>(null);
   const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
@@ -131,12 +126,7 @@
     return { update };
   }
 
-  const bytes = (value: number) =>
-    new Intl.NumberFormat(app.user?.locale, {
-      style: "unit",
-      unit: "megabyte",
-      maximumFractionDigits: 1,
-    }).format(value / 1_000_000);
+  const bytes = (value: number) => formatBytes(value, app.user?.locale);
 
   $effect(() => {
     if (app.activeProfile?.kind === "managed") {
@@ -149,9 +139,6 @@
       void loadAccountData(false);
     }
     locale = app.user?.locale ?? locale;
-    if (app.user) {
-      void offlineStorageUsage(client, app.user.id).then((value) => (offlineBytes = value));
-    }
     theme = storedTheme();
     accentColor = storedAccentColor() ?? untrack(effectiveDefaultAccent);
   });
@@ -207,6 +194,7 @@
   }
   async function signOut() {
     if (app.user) {
+      app.offline.stop();
       await logout(client, app.user.id);
     }
     app.clearSession();
@@ -472,7 +460,7 @@
             {$t`Cached on device`}
           </span>
           <strong {...style("text-xl")}>
-            {bytes(offlineBytes)}
+            {bytes(app.offline.bytes)}
           </strong>
         </div>
         <div {...style("grid gap-1.5 max-sm:hidden")}>
@@ -480,7 +468,7 @@
             {$t`Offline tracks`}
           </span>
           <strong {...style("text-xl")}>
-            {app.formatCount(app.user ? readOfflineTrackIds(client, app.user.id).length : 0)}
+            {app.formatCount(app.offline.count)}
           </strong>
         </div>
       </div>
@@ -508,10 +496,37 @@
             {$t`Offline library`}
           </strong>
           <p {...style("settings-row-description")}>
-            {$t`Metadata is cached automatically. Save tracks offline from their action menu.`}
+            {$t`Your library is kept on this device. Save music offline from its action menu.`}
           </p>
         </div>
       </div>
+      {#if app.offline.progress}
+        {@const { done, total } = app.offline.progress}
+        <div {...style("settings-row")}>
+          <span {...style("settings-icon")}>
+            <span {...style("icon-lucide--download")}></span>
+          </span>
+          <div {...style("settings-row-content")}>
+            <strong>
+              {$t`Saving offline`}
+            </strong>
+            <p {...style("tabular-nums settings-row-description")}>
+              {app.online
+                ? $t`${app.formatCount(done)} of ${app.formatCount(total)} tracks saved`
+                : $t`${app.formatCount(done)} of ${app.formatCount(total)} tracks saved. The rest follow when you are online.`}
+            </p>
+          </div>
+          <button
+            {...style("button-secondary button-fit")}
+            type="button"
+            onclick={() => {
+              void app.offline.cancel();
+            }}
+          >
+            {$t`Stop`}
+          </button>
+        </div>
+      {/if}
       <div {...style("settings-row")}>
         <span {...style("settings-icon")}>
           <span {...style("icon-lucide--database")}></span>
@@ -848,16 +863,9 @@
   message={$t`Tracks saved offline are removed from this device. They stay in your library.`}
   confirmLabel={$t`Clear`}
   danger
-  onconfirm={() =>
-    run(
-      async () => {
-        if (app.user) {
-          await clearDownloads(client, app.user.id);
-        }
-        offlineBytes = 0;
-      },
-      msg`Offline copies removed`,
-    )}
+  onconfirm={async () => {
+    await run(() => app.offline.clear(), msg`Offline copies removed`);
+  }}
 />
 
 <ConfirmDialog

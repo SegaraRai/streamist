@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/routes/(app)/settings/+page.svelte:915
+#: src/routes/(app)/settings/+page.svelte:923
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "「<0>{0}</0>」からアカウントを使えなくなります。あとでもう一度連携できます。"
 
 #. placeholder {0}: browserName(selectedSession)
-#: src/routes/(app)/settings/+page.svelte:885
+#: src/routes/(app)/settings/+page.svelte:893
 msgid "“<0>{0}</0>” has to sign in again with a passkey."
 msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度サインインします。"
 
@@ -73,6 +73,18 @@ msgstr "非表示：{0}件"
 msgid "{0} of {1} processed"
 msgstr "{1}件中{0}件処理済み"
 
+#. placeholder {0}: app.formatCount(done)
+#. placeholder {1}: app.formatCount(total)
+#: src/routes/(app)/settings/+page.svelte:515
+msgid "{0} of {1} tracks saved"
+msgstr "{1}曲中{0}曲を保存しました"
+
+#. placeholder {0}: app.formatCount(done)
+#. placeholder {1}: app.formatCount(total)
+#: src/routes/(app)/settings/+page.svelte:516
+msgid "{0} of {1} tracks saved. The rest follow when you are online."
+msgstr "{1}曲中{0}曲を保存しました。残りはオンラインに戻ると保存します。"
+
 #. placeholder {0}: app.formatCount(visibleCount)
 #: src/lib/profiles/ProfileManager.svelte:655
 msgid "{0} visible"
@@ -90,7 +102,7 @@ msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップ�
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, other {個別設定：#件}}"
 
-#: src/lib/ui/Artwork.svelte:92
+#: src/lib/ui/Artwork.svelte:104
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
@@ -114,8 +126,8 @@ msgstr "同じ名前のタグがすでにあります"
 msgid "About this track"
 msgstr "この曲について"
 
-#: src/routes/(app)/settings/+page.svelte:416
-#: src/routes/(app)/settings/+page.svelte:427
+#: src/routes/(app)/settings/+page.svelte:404
+#: src/routes/(app)/settings/+page.svelte:415
 msgid "Accent color"
 msgstr "アクセントカラー"
 
@@ -123,17 +135,17 @@ msgstr "アクセントカラー"
 msgid "Account"
 msgstr "アカウント"
 
-#: src/routes/(app)/settings/+page.svelte:196
+#: src/routes/(app)/settings/+page.svelte:183
 msgid "Account information refreshed"
 msgstr "アカウント情報を更新しました"
 
-#: src/routes/(app)/settings/+page.svelte:230
+#: src/routes/(app)/settings/+page.svelte:218
 msgid "Account updated"
 msgstr "アカウント情報を更新しました"
 
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/TrackActions.svelte:243
+#: src/lib/library/TrackActions.svelte:213
 #: src/lib/playback/PlaybackQueue.svelte:106
 msgid "Actions for {0}"
 msgstr "{0} の操作"
@@ -150,7 +162,7 @@ msgstr "参加者を追加"
 msgid "Add image"
 msgstr "画像を追加"
 
-#: src/routes/(app)/settings/+page.svelte:574
+#: src/routes/(app)/settings/+page.svelte:589
 msgid "Add passkey"
 msgstr "パスキーを追加"
 
@@ -158,13 +170,13 @@ msgstr "パスキーを追加"
 msgid "Add tag"
 msgstr "タグを追加"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:86
-#: src/lib/library/TrackActions.svelte:261
-#: src/lib/library/TrackActions.svelte:610
+#: src/lib/library/CollectionPlaybackItems.svelte:87
+#: src/lib/library/TrackActions.svelte:231
+#: src/lib/library/TrackActions.svelte:565
 msgid "Add to playlist"
 msgstr "プレイリストに追加"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:81
+#: src/lib/library/CollectionPlaybackItems.svelte:82
 msgid "Add to queue"
 msgstr "キューに追加"
 
@@ -172,12 +184,12 @@ msgstr "キューに追加"
 msgid "Add to your library"
 msgstr "ライブラリに追加"
 
-#: src/routes/(app)/settings/+page.svelte:558
+#: src/routes/(app)/settings/+page.svelte:573
 msgid "Add, rename, and delete passkeys from the Streamist website in your system browser."
 msgstr "パスキーの追加、名前の変更、削除は、システムのブラウザでStreamistのWebサイトから行ってください。"
 
 #. placeholder {0}: formatDay(passkey.createdAt, app.user?.locale)
-#: src/routes/(app)/settings/+page.svelte:619
+#: src/routes/(app)/settings/+page.svelte:634
 msgid "Added {0}"
 msgstr "追加 {0}"
 
@@ -202,9 +214,9 @@ msgstr "影響を受けるトラック（{0}）"
 
 #: src/lib/library/CollectionActions.svelte:424
 #: src/lib/library/CollectionActions.svelte:609
-#: src/lib/library/TrackActions.svelte:429
-#: src/lib/library/TrackActions.svelte:510
-#: src/lib/library/TrackActions.svelte:658
+#: src/lib/library/TrackActions.svelte:384
+#: src/lib/library/TrackActions.svelte:465
+#: src/lib/library/TrackActions.svelte:613
 #: src/routes/(app)/albums/[id]/+page.svelte:30
 #: src/routes/(app)/albums/[id]/+page.svelte:36
 msgid "Album"
@@ -246,19 +258,19 @@ msgstr "すでにアカウントをお持ちですか？"
 msgid "An agent on this page wants to do the following."
 msgstr "このページのエージェントが、次の操作をしようとしています。"
 
-#: src/routes/(app)/settings/+page.svelte:909
+#: src/routes/(app)/settings/+page.svelte:917
 msgid "App disconnected"
 msgstr "連携を解除しました"
 
-#: src/routes/(app)/settings/+page.svelte:677
+#: src/routes/(app)/settings/+page.svelte:692
 msgid "App name"
 msgstr "アプリの名前"
 
-#: src/routes/(app)/settings/+page.svelte:688
+#: src/routes/(app)/settings/+page.svelte:703
 msgid "App renamed"
 msgstr "アプリの名前を変更しました"
 
-#: src/routes/(app)/settings/+page.svelte:656
+#: src/routes/(app)/settings/+page.svelte:671
 msgid "Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically."
 msgstr "あなたのアカウントを使えるアプリやエージェントです。30日間使わないと自動で解除されます。"
 
@@ -269,7 +281,7 @@ msgstr "編曲"
 #: src/lib/library/CollectionActions.svelte:424
 #: src/lib/library/CollectionActions.svelte:609
 #: src/lib/library/CreditEditor.svelte:71
-#: src/lib/library/TrackActions.svelte:502
+#: src/lib/library/TrackActions.svelte:457
 #: src/lib/upload/CueEncodingDialog.svelte:109
 #: src/routes/(app)/artists/[id]/+page.svelte:21
 #: src/routes/(app)/artists/[id]/+page.svelte:27
@@ -312,7 +324,7 @@ msgstr "音声、アートワーク、CUE、LOG、ノート"
 msgid "Authentication failed"
 msgstr "認証に失敗しました"
 
-#: src/routes/(app)/settings/+page.svelte:451
+#: src/routes/(app)/settings/+page.svelte:439
 msgid "Auto"
 msgstr "自動"
 
@@ -321,15 +333,15 @@ msgid "Availability"
 msgstr "利用状況"
 
 #. placeholder {0}: app.formatCount(track.variants?.length ?? 0)
-#: src/lib/library/TrackActions.svelte:559
+#: src/lib/library/TrackActions.svelte:514
 msgid "Available versions ({0})"
 msgstr "利用可能なバージョン（{0}）"
 
-#: src/routes/(app)/settings/+page.svelte:453
+#: src/routes/(app)/settings/+page.svelte:441
 msgid "Best quality"
 msgstr "最高品質"
 
-#: src/lib/library/TrackActions.svelte:470
+#: src/lib/library/TrackActions.svelte:425
 msgid "BPM"
 msgstr "BPM"
 
@@ -337,23 +349,23 @@ msgstr "BPM"
 msgid "Browser"
 msgstr "ブラウザ"
 
-#: src/routes/(app)/settings/+page.svelte:879
+#: src/routes/(app)/settings/+page.svelte:887
 msgid "Browser signed out"
 msgstr "ブラウザをサインアウトしました"
 
-#: src/routes/(app)/settings/+page.svelte:769
+#: src/routes/(app)/settings/+page.svelte:784
 msgid "Browsers signed in to your account."
 msgstr "あなたのアカウントでサインインしているブラウザです。"
 
 #: src/lib/playback/PlaybackContextSections.svelte:58
-#: src/routes/(app)/settings/+page.svelte:472
+#: src/routes/(app)/settings/+page.svelte:460
 msgid "Cached on device"
 msgstr "端末内キャッシュ"
 
 #: src/lib/library/CollectionActions.svelte:402
 #: src/lib/library/CollectionActions.svelte:582
 #: src/lib/library/PlaylistActions.svelte:167
-#: src/lib/library/TrackActions.svelte:640
+#: src/lib/library/TrackActions.svelte:595
 #: src/lib/settings/RenameForm.svelte:69
 #: src/lib/ui/ConfirmDialog.svelte:64
 #: src/lib/ui/DestructiveConfirmDialog.svelte:56
@@ -383,7 +395,7 @@ msgstr "ファイルを確認中"
 msgid "Checking file… {percent}%"
 msgstr "ファイルを確認中… {percent}%"
 
-#: src/lib/library/TrackActions.svelte:613
+#: src/lib/library/TrackActions.svelte:568
 msgid "Choose a playlist for this track."
 msgstr "このトラックを追加するプレイリストを選択してください。"
 
@@ -401,7 +413,7 @@ msgid "Choose an artist"
 msgstr "アーティストを選択"
 
 #: src/lib/library/CollectionActions.svelte:389
-#: src/lib/library/TrackActions.svelte:137
+#: src/lib/library/TrackActions.svelte:132
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
@@ -417,11 +429,11 @@ msgstr "ファイルを選択"
 msgid "Choose folder"
 msgstr "フォルダーを選択"
 
-#: src/routes/(app)/settings/+page.svelte:395
+#: src/routes/(app)/settings/+page.svelte:383
 msgid "Choose how Streamist looks on this device."
 msgstr "この端末でのStreamistの表示を選びます。"
 
-#: src/routes/(app)/settings/+page.svelte:441
+#: src/routes/(app)/settings/+page.svelte:429
 msgid "Choose the default stream for playback on this device."
 msgstr "この端末で再生に使用する音質を選びます。"
 
@@ -441,8 +453,8 @@ msgstr "各プロファイルに表示するアルバム、プレイリスト、
 msgid "Choose…"
 msgstr "選択…"
 
-#: src/routes/(app)/settings/+page.svelte:534
-#: src/routes/(app)/settings/+page.svelte:849
+#: src/routes/(app)/settings/+page.svelte:549
+#: src/routes/(app)/settings/+page.svelte:864
 msgid "Clear"
 msgstr "消去"
 
@@ -454,11 +466,11 @@ msgstr "絞り込みを解除"
 msgid "Clear history"
 msgstr "履歴を消去"
 
-#: src/lib/library/TrackActions.svelte:596
+#: src/lib/library/TrackActions.svelte:551
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:76
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:117
-#: src/lib/shell/AppShell.svelte:644
-#: src/routes/(app)/settings/+page.svelte:273
+#: src/lib/shell/AppShell.svelte:657
+#: src/routes/(app)/settings/+page.svelte:261
 #: src/routes/(app)/upload/+page.svelte:801
 msgid "Close"
 msgstr "閉じる"
@@ -484,7 +496,7 @@ msgstr "コレクション操作"
 msgid "Collections"
 msgstr "コレクション"
 
-#: src/lib/library/TrackActions.svelte:481
+#: src/lib/library/TrackActions.svelte:436
 msgid "Comment"
 msgstr "コメント"
 
@@ -522,7 +534,7 @@ msgstr "連携する"
 msgid "Connect Streamist"
 msgstr "Streamist に接続"
 
-#: src/routes/(app)/settings/+page.svelte:94
+#: src/routes/(app)/settings/+page.svelte:89
 msgid "Connected"
 msgstr "接続済み"
 
@@ -530,7 +542,7 @@ msgstr "接続済み"
 msgid "Connected app"
 msgstr "連携中のアプリ"
 
-#: src/routes/(app)/settings/+page.svelte:655
+#: src/routes/(app)/settings/+page.svelte:670
 msgid "Connected apps"
 msgstr "連携中のアプリ"
 
@@ -538,7 +550,7 @@ msgstr "連携中のアプリ"
 msgid "Connecting to your other devices…"
 msgstr "ほかの端末に接続中…"
 
-#: src/routes/(app)/settings/+page.svelte:96
+#: src/routes/(app)/settings/+page.svelte:91
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:309
 msgid "Connecting…"
 msgstr "接続しています…"
@@ -580,9 +592,13 @@ msgstr "以前のアップロードを中止できませんでした"
 msgid "Could not abort the server upload"
 msgstr "サーバー上のアップロードを中止できませんでした"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:32
+#: src/lib/library/CollectionPlaybackItems.svelte:33
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
+
+#: src/lib/offline/offline-state.svelte.ts:128
+msgid "Could not change the music saved offline"
+msgstr "オフライン保存を変更できませんでした"
 
 #: src/routes/(public)/(web)/register/+page.svelte:42
 msgid "Could not check the link"
@@ -603,7 +619,7 @@ msgid "Could not discard the failed files"
 msgstr "失敗したファイルを破棄できませんでした"
 
 #: src/lib/library/ImageManager.svelte:110
-#: src/lib/library/TrackActions.svelte:192
+#: src/lib/library/TrackActions.svelte:162
 msgid "Could not export the file"
 msgstr "ファイルを書き出せませんでした"
 
@@ -612,7 +628,7 @@ msgstr "ファイルを書き出せませんでした"
 msgid "Could not export the files"
 msgstr "ファイルを書き出せませんでした"
 
-#: src/lib/library/TrackActions.svelte:117
+#: src/lib/library/TrackActions.svelte:112
 msgid "Could not load the comment and lyrics"
 msgstr "コメントと歌詞を読み込めませんでした"
 
@@ -620,7 +636,7 @@ msgstr "コメントと歌詞を読み込めませんでした"
 msgid "Could not load the merge preview. Check your connection and try again."
 msgstr "統合内容を取得できませんでした。接続を確認して再試行してください。"
 
-#: src/routes/(app)/settings/+page.svelte:239
+#: src/routes/(app)/settings/+page.svelte:227
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
@@ -636,22 +652,18 @@ msgstr "ライブラリを更新できませんでした。"
 msgid "Could not rename the tag"
 msgstr "タグの名前を変更できませんでした"
 
-#: src/lib/library/TrackActions.svelte:230
-#: src/lib/library/TrackList.svelte:115
+#: src/lib/library/TrackActions.svelte:200
+#: src/lib/library/TrackList.svelte:116
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並び替えられませんでした"
 
-#: src/lib/library/TrackActions.svelte:178
+#: src/platform/native/offline-store.ts:111
+#: src/platform/web/offline-store.ts:214
 msgid "Could not save offline"
 msgstr "オフラインに保存できませんでした"
 
-#. placeholder {0}: String(response.status)
-#: src/lib/offline/offline-media.ts:114
-msgid "Could not save offline ({0})"
-msgstr "オフラインに保存できませんでした（{0}）"
-
-#: src/lib/library/TrackActions.svelte:155
-#: src/lib/library/TrackActions.svelte:203
+#: src/lib/library/TrackActions.svelte:150
+#: src/lib/library/TrackActions.svelte:173
 msgid "Could not save track"
 msgstr "トラックを保存できませんでした"
 
@@ -696,11 +708,11 @@ msgstr "この曲のクレジット情報はありません。"
 msgid "CUE references an unselected file: {0}"
 msgstr "CUEが参照するファイルが選択されていません：{0}"
 
-#: src/routes/(app)/settings/+page.svelte:410
+#: src/routes/(app)/settings/+page.svelte:398
 msgid "Dark"
 msgstr "ダーク"
 
-#: src/routes/(app)/settings/+page.svelte:452
+#: src/routes/(app)/settings/+page.svelte:440
 msgid "Data saver"
 msgstr "データ節約"
 
@@ -715,15 +727,15 @@ msgstr "既定の表示設定"
 #: src/lib/library/PlaylistActions.svelte:139
 #: src/lib/library/PlaylistActions.svelte:180
 #: src/lib/ui/DestructiveConfirmDialog.svelte:59
-#: src/routes/(app)/settings/+page.svelte:640
-#: src/routes/(app)/settings/+page.svelte:927
+#: src/routes/(app)/settings/+page.svelte:655
+#: src/routes/(app)/settings/+page.svelte:935
 msgid "Delete"
 msgstr "削除"
 
 #. placeholder {0}: collection.title
 #. placeholder {0}: selectedPasskey.name
 #: src/lib/library/PlaylistActions.svelte:185
-#: src/routes/(app)/settings/+page.svelte:945
+#: src/routes/(app)/settings/+page.svelte:953
 msgid "Delete “<0>{0}</0>”?"
 msgstr "「<0>{0}</0>」を削除しますか？"
 
@@ -740,7 +752,7 @@ msgstr "アルバムを削除しますか？"
 msgid "Delete artist?"
 msgstr "アーティストを削除しますか？"
 
-#: src/lib/library/TrackActions.svelte:387
+#: src/lib/library/TrackActions.svelte:342
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
@@ -748,7 +760,7 @@ msgstr "ライブラリから削除"
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
-#: src/routes/(app)/settings/+page.svelte:926
+#: src/routes/(app)/settings/+page.svelte:934
 msgid "Delete passkey?"
 msgstr "パスキーを削除しますか？"
 
@@ -764,7 +776,7 @@ msgstr "プロファイルを削除"
 msgid "Delete tag?"
 msgstr "タグを削除しますか？"
 
-#: src/lib/library/TrackActions.svelte:649
+#: src/lib/library/TrackActions.svelte:604
 msgid "Delete track?"
 msgstr "トラックを削除しますか？"
 
@@ -776,16 +788,16 @@ msgstr "削除されるアーティスト"
 msgid "Description"
 msgstr "説明"
 
-#: src/lib/library/TrackActions.svelte:337
+#: src/lib/library/TrackActions.svelte:292
 #: src/routes/(app)/upload/+page.svelte:1052
 msgid "Details"
 msgstr "詳細"
 
-#: src/lib/library/TrackActions.svelte:337
+#: src/lib/library/TrackActions.svelte:292
 msgid "Details and edit"
 msgstr "詳細と編集"
 
-#: src/routes/(app)/settings/+page.svelte:359
+#: src/routes/(app)/settings/+page.svelte:347
 msgid "Device name"
 msgstr "端末名"
 
@@ -803,7 +815,7 @@ msgstr "シャッフルを解除"
 msgid "Disc {0}"
 msgstr "ディスク {0}"
 
-#: src/lib/library/TrackActions.svelte:437
+#: src/lib/library/TrackActions.svelte:392
 msgid "Disc number"
 msgstr "ディスク番号"
 
@@ -822,29 +834,29 @@ msgid "Discard the failed files?"
 msgstr "失敗したファイルを破棄しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:119
-#: src/routes/(app)/settings/+page.svelte:749
-#: src/routes/(app)/settings/+page.svelte:896
+#: src/routes/(app)/settings/+page.svelte:764
+#: src/routes/(app)/settings/+page.svelte:904
 msgid "Disconnect"
 msgstr "連携を解除"
 
-#: src/routes/(app)/settings/+page.svelte:895
+#: src/routes/(app)/settings/+page.svelte:903
 msgid "Disconnect this app?"
 msgstr "アプリの連携を解除しますか？"
 
-#: src/routes/(app)/settings/+page.svelte:97
+#: src/routes/(app)/settings/+page.svelte:92
 msgid "Disconnected"
 msgstr "未接続"
 
-#: src/routes/(app)/settings/+page.svelte:303
+#: src/routes/(app)/settings/+page.svelte:291
 msgid "Display name"
 msgstr "表示名"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:189
+#: src/lib/library/TrackList.svelte:190
 msgid "Drag {0} to reorder"
 msgstr "{0}をドラッグして並び替え"
 
-#: src/lib/library/TrackList.svelte:130
+#: src/lib/library/TrackList.svelte:131
 msgid "Drag tracks to reorder them. The action menu provides keyboard controls."
 msgstr "トラックをドラッグして並び替えできます。キーボードではアクションメニューを使用してください。"
 
@@ -852,7 +864,7 @@ msgstr "トラックをドラッグして並び替えできます。キーボー
 msgid "Drop your music here"
 msgstr "音楽をここにドロップ"
 
-#: src/lib/library/TrackActions.svelte:518
+#: src/lib/library/TrackActions.svelte:473
 msgid "Duration"
 msgstr "再生時間"
 
@@ -899,7 +911,7 @@ msgstr "シャッフルを有効化"
 
 #: src/lib/library/CollectionActions.svelte:318
 #: src/lib/library/PlaylistActions.svelte:101
-#: src/lib/library/TrackActions.svelte:331
+#: src/lib/library/TrackActions.svelte:286
 msgid "Encoded"
 msgstr "変換済み"
 
@@ -925,7 +937,7 @@ msgstr "期限 {0}"
 msgid "Export encoded"
 msgstr "変換後のファイルを書き出す"
 
-#: src/lib/library/TrackActions.svelte:307
+#: src/lib/library/TrackActions.svelte:262
 msgid "Export file"
 msgstr "ファイルを書き出す"
 
@@ -935,7 +947,7 @@ msgid "Export files"
 msgstr "ファイルを書き出す"
 
 #: src/lib/library/ImageManager.svelte:240
-#: src/lib/library/TrackActions.svelte:549
+#: src/lib/library/TrackActions.svelte:504
 msgid "Export original"
 msgstr "元のファイルを書き出す"
 
@@ -967,11 +979,11 @@ msgstr "何でも検索"
 msgid "Find music"
 msgstr "音楽を検索"
 
-#: src/lib/library/TrackActions.svelte:569
+#: src/lib/library/TrackActions.svelte:524
 msgid "For export"
 msgstr "書き出し用"
 
-#: src/lib/library/TrackActions.svelte:569
+#: src/lib/library/TrackActions.svelte:524
 msgid "For streaming"
 msgstr "ストリーミング用"
 
@@ -980,7 +992,7 @@ msgstr "ストリーミング用"
 msgid "From the album: <0>{0}</0>"
 msgstr "アルバムから継承したタグ：<0>{0}</0>"
 
-#: src/lib/library/TrackActions.svelte:466
+#: src/lib/library/TrackActions.svelte:421
 msgid "Genre"
 msgstr "ジャンル"
 
@@ -992,7 +1004,7 @@ msgstr "準備しています…"
 msgid "Grid"
 msgstr "グリッド"
 
-#: src/routes/(app)/settings/+page.svelte:544
+#: src/routes/(app)/settings/+page.svelte:559
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
@@ -1078,7 +1090,7 @@ msgstr "取り込みを完了できませんでした"
 msgid "Import jobs"
 msgstr "取り込みの状況"
 
-#: src/lib/shell/AppShell.svelte:598
+#: src/lib/shell/AppShell.svelte:611
 #: src/routes/(app)/+page.svelte:218
 #: src/routes/(app)/albums/+page.svelte:39
 #: src/routes/(app)/artists/+page.svelte:31
@@ -1143,7 +1155,7 @@ msgstr "この Streamist に参加"
 msgid "Joined {0}"
 msgstr "参加 {0}"
 
-#: src/routes/(app)/settings/+page.svelte:313
+#: src/routes/(app)/settings/+page.svelte:301
 msgid "Language"
 msgstr "言語"
 
@@ -1155,8 +1167,8 @@ msgstr "大規模ライブラリ"
 #. placeholder {0}: formatMoment(grant.lastUsedAt, app.user?.locale)
 #. placeholder {0}: formatMoment(session.lastSeenAt, app.user?.locale)
 #: src/routes/(app)/instance/+page.svelte:132
-#: src/routes/(app)/settings/+page.svelte:727
-#: src/routes/(app)/settings/+page.svelte:795
+#: src/routes/(app)/settings/+page.svelte:742
+#: src/routes/(app)/settings/+page.svelte:810
 msgid "Last active {0}"
 msgstr "最終利用 {0}"
 
@@ -1196,7 +1208,7 @@ msgstr "ライブラリ"
 msgid "Library tools"
 msgstr "ライブラリツール"
 
-#: src/routes/(app)/settings/+page.svelte:409
+#: src/routes/(app)/settings/+page.svelte:397
 msgid "Light"
 msgstr "ライト"
 
@@ -1220,12 +1232,12 @@ msgstr "ライブラリを読み込んでいます"
 
 #: src/lib/library/CollectionActions.svelte:476
 #: src/routes/(app)/instance/+page.svelte:108
-#: src/routes/(app)/settings/+page.svelte:239
+#: src/routes/(app)/settings/+page.svelte:227
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:330
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: src/routes/(app)/settings/+page.svelte:308
+#: src/routes/(app)/settings/+page.svelte:296
 msgid "Local preview"
 msgstr "ローカルプレビュー"
 
@@ -1233,7 +1245,7 @@ msgstr "ローカルプレビュー"
 msgid "Lyricist"
 msgstr "作詞"
 
-#: src/lib/library/TrackActions.svelte:490
+#: src/lib/library/TrackActions.svelte:445
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:192
 #: src/lib/playback/MobileNowPlaying.svelte:442
 #: src/lib/playback/MobileNowPlaying.svelte:454
@@ -1298,7 +1310,7 @@ msgstr "メディア処理の状態を確認できませんでした。"
 msgid "Members"
 msgstr "メンバー"
 
-#: src/routes/(app)/settings/+page.svelte:332
+#: src/routes/(app)/settings/+page.svelte:320
 msgid "Members and invitations"
 msgstr "メンバーと招待"
 
@@ -1311,10 +1323,6 @@ msgstr "統合"
 #: src/lib/library/CollectionActions.svelte:420
 msgid "Merge into"
 msgstr "統合先"
-
-#: src/routes/(app)/settings/+page.svelte:511
-msgid "Metadata is cached automatically. Save tracks offline from their action menu."
-msgstr "メタデータは自動的にキャッシュされます。曲は操作メニューからオフラインに保存できます。"
 
 #. placeholder {0}: String(part.partNumber)
 #: src/lib/upload/upload.ts:489
@@ -1332,22 +1340,22 @@ msgstr "パート{0}の署名URLがありません"
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEが参照する「{0}」の候補が複数あります：{1}"
 
-#: src/lib/library/TrackActions.svelte:370
+#: src/lib/library/TrackActions.svelte:325
 #: src/lib/playback/PlaybackQueue.svelte:142
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
-#: src/lib/library/TrackActions.svelte:356
+#: src/lib/library/TrackActions.svelte:311
 #: src/lib/playback/PlaybackQueue.svelte:131
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:113
+#: src/lib/library/TrackList.svelte:114
 msgid "Moved {0}"
 msgstr "{0}を移動しました"
 
-#: src/routes/(app)/settings/+page.svelte:583
+#: src/routes/(app)/settings/+page.svelte:598
 msgid "Multi-device passkey"
 msgstr "複数の端末で使えるパスキー"
 
@@ -1383,11 +1391,11 @@ msgstr "次へ"
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
 
-#: src/routes/(app)/settings/+page.svelte:812
+#: src/routes/(app)/settings/+page.svelte:827
 msgid "No browsers are signed in."
 msgstr "サインイン中のブラウザはありません。"
 
-#: src/routes/(app)/settings/+page.svelte:757
+#: src/routes/(app)/settings/+page.svelte:772
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
@@ -1440,12 +1448,11 @@ msgstr "ほかの端末に接続していません。"
 msgid "Not enough browser storage to persist this upload for resume"
 msgstr "再開用アップロードを保存する端末容量が不足しています"
 
-#: src/lib/offline/offline-media.ts:97
-#: src/lib/offline/offline-media.ts:139
-msgid "Not enough offline storage is available"
-msgstr "オフライン保存容量が不足しています"
+#: src/lib/offline/offline-space.ts:20
+msgid "Not enough space to save offline: {neededSize} needed, {freeSize} available"
+msgstr "オフライン保存の空き容量が足りません。必要な容量は{neededSize}、空きは{freeSize}です"
 
-#: src/routes/(app)/settings/+page.svelte:467
+#: src/routes/(app)/settings/+page.svelte:455
 msgid "Not loaded"
 msgstr "未読み込み"
 
@@ -1479,19 +1486,19 @@ msgid "Now Playing overview"
 msgstr "再生中の概要"
 
 #: src/lib/shell/AppShell.svelte:586
-#: src/routes/(app)/settings/+page.svelte:500
+#: src/routes/(app)/settings/+page.svelte:488
 msgid "Offline"
 msgstr "オフライン"
 
-#: src/routes/(app)/settings/+page.svelte:859
+#: src/routes/(app)/settings/+page.svelte:867
 msgid "Offline copies removed"
 msgstr "オフライン保存をすべて削除しました"
 
-#: src/routes/(app)/settings/+page.svelte:508
+#: src/routes/(app)/settings/+page.svelte:496
 msgid "Offline library"
 msgstr "オフラインライブラリ"
 
-#: src/routes/(app)/settings/+page.svelte:480
+#: src/routes/(app)/settings/+page.svelte:468
 msgid "Offline tracks"
 msgstr "オフライン保存した曲"
 
@@ -1530,7 +1537,7 @@ msgstr "この画面は、連携したいアプリから開いてください。
 
 #: src/lib/library/CollectionActions.svelte:308
 #: src/lib/library/PlaylistActions.svelte:91
-#: src/lib/library/TrackActions.svelte:320
+#: src/lib/library/TrackActions.svelte:275
 msgid "Original"
 msgstr "オリジナル"
 
@@ -1538,11 +1545,11 @@ msgstr "オリジナル"
 msgid "Original file required to continue"
 msgstr "続行するには元のファイルが必要です"
 
-#: src/lib/library/TrackActions.svelte:553
+#: src/lib/library/TrackActions.svelte:508
 msgid "Original file unavailable"
 msgstr "元ファイルを利用できません"
 
-#: src/routes/(app)/settings/+page.svelte:464
+#: src/routes/(app)/settings/+page.svelte:452
 msgid "Original media"
 msgstr "オリジナルメディア"
 
@@ -1558,7 +1565,7 @@ msgstr "その他のアルバム"
 msgid "Other artists"
 msgstr "その他のアーティスト"
 
-#: src/lib/library/TrackActions.svelte:284
+#: src/lib/library/TrackActions.svelte:254
 msgid "Other playlists"
 msgstr "その他のプレイリスト"
 
@@ -1582,27 +1589,27 @@ msgstr "所有者プロファイル"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/settings/+page.svelte:586
+#: src/routes/(app)/settings/+page.svelte:601
 msgid "Passkey"
 msgstr "パスキー"
 
-#: src/routes/(app)/settings/+page.svelte:570
+#: src/routes/(app)/settings/+page.svelte:585
 msgid "Passkey added"
 msgstr "パスキーを追加しました"
 
-#: src/routes/(app)/settings/+page.svelte:939
+#: src/routes/(app)/settings/+page.svelte:947
 msgid "Passkey deleted"
 msgstr "パスキーを削除しました"
 
-#: src/routes/(app)/settings/+page.svelte:594
+#: src/routes/(app)/settings/+page.svelte:609
 msgid "Passkey name"
 msgstr "パスキー名"
 
-#: src/routes/(app)/settings/+page.svelte:603
+#: src/routes/(app)/settings/+page.svelte:618
 msgid "Passkey renamed"
 msgstr "パスキー名を変更しました"
 
-#: src/routes/(app)/settings/+page.svelte:552
+#: src/routes/(app)/settings/+page.svelte:567
 msgid "Passkeys"
 msgstr "パスキー"
 
@@ -1615,7 +1622,7 @@ msgid "Pause"
 msgstr "一時停止"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:205
+#: src/lib/library/TrackList.svelte:206
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
@@ -1627,15 +1634,15 @@ msgstr "一時停止"
 msgid "Performer"
 msgstr "演奏"
 
-#: src/routes/(app)/settings/+page.svelte:716
+#: src/routes/(app)/settings/+page.svelte:731
 msgid "Permissions"
 msgstr "許可した操作"
 
-#: src/routes/(app)/settings/+page.svelte:419
+#: src/routes/(app)/settings/+page.svelte:407
 msgid "Personalize controls and highlights on this device."
 msgstr "この端末でのボタンや強調表示の色を変更します。"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:48
+#: src/lib/library/CollectionPlaybackItems.svelte:49
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
 #: src/lib/playback/Player.svelte:347
@@ -1649,7 +1656,7 @@ msgstr "再生"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:199
-#: src/lib/library/TrackList.svelte:206
+#: src/lib/library/TrackList.svelte:207
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
 msgstr "{0}を再生"
@@ -1658,8 +1665,8 @@ msgstr "{0}を再生"
 msgid "Play all"
 msgstr "すべて再生"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:70
-#: src/lib/library/TrackActions.svelte:256
+#: src/lib/library/CollectionPlaybackItems.svelte:71
+#: src/lib/library/TrackActions.svelte:226
 #: src/lib/playback/PlaybackQueue.svelte:120
 msgid "Play next"
 msgstr "次に再生"
@@ -1686,7 +1693,7 @@ msgstr "再生履歴"
 msgid "Playback position"
 msgstr "再生位置"
 
-#: src/routes/(app)/settings/+page.svelte:438
+#: src/routes/(app)/settings/+page.svelte:426
 msgid "Playback quality"
 msgstr "再生品質"
 
@@ -1738,7 +1745,7 @@ msgstr "お待ちください…"
 msgid "Popular in your library"
 msgstr "ライブラリ内の人気曲"
 
-#: src/routes/(app)/settings/+page.svelte:346
+#: src/routes/(app)/settings/+page.svelte:334
 msgid "Preferences stored only in this browser on this device."
 msgstr "このブラウザ、この端末だけに保存される設定です。"
 
@@ -1811,7 +1818,7 @@ msgstr "プロファイル名"
 
 #: src/lib/library/CollectionActions.svelte:266
 #: src/lib/library/PlaylistActions.svelte:128
-#: src/lib/library/TrackActions.svelte:342
+#: src/lib/library/TrackActions.svelte:297
 msgid "Profile visibility"
 msgstr "プロファイルの表示設定"
 
@@ -1832,7 +1839,7 @@ msgstr "公開元"
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:251
 #: src/lib/playback/MobileNowPlaying.svelte:558
 #: src/lib/playback/Player.svelte:420
-#: src/lib/shell/AppShell.svelte:604
+#: src/lib/shell/AppShell.svelte:617
 msgid "Queue"
 msgstr "キュー"
 
@@ -1870,7 +1877,7 @@ msgstr "最近追加"
 msgid "Referenced tracks ({0})"
 msgstr "参照されているトラック（{0}）"
 
-#: src/routes/(app)/settings/+page.svelte:495
+#: src/routes/(app)/settings/+page.svelte:483
 msgid "Refresh usage"
 msgstr "使用量を更新"
 
@@ -1890,7 +1897,7 @@ msgstr "登録に失敗しました"
 msgid "Release date"
 msgstr "リリース日"
 
-#: src/lib/library/TrackActions.svelte:457
+#: src/lib/library/TrackActions.svelte:412
 msgid "Release date, if not the album's"
 msgstr "リリース日（アルバムと異なる場合）"
 
@@ -1912,23 +1919,23 @@ msgstr "{0}をクレジットから削除"
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 
-#: src/lib/library/TrackActions.svelte:380
+#: src/lib/library/TrackActions.svelte:335
 msgid "Remove from this playlist"
 msgstr "このプレイリストから削除"
 
-#: src/routes/(app)/settings/+page.svelte:524
+#: src/routes/(app)/settings/+page.svelte:539
 msgid "Remove media cached by Streamist"
 msgstr "Streamistがキャッシュしたメディアを削除"
 
-#: src/routes/(app)/settings/+page.svelte:521
+#: src/routes/(app)/settings/+page.svelte:536
 msgid "Remove offline copies"
 msgstr "オフライン保存をすべて削除"
 
-#: src/routes/(app)/settings/+page.svelte:847
+#: src/routes/(app)/settings/+page.svelte:862
 msgid "Remove offline copies?"
 msgstr "オフライン保存をすべて削除しますか？"
 
-#: src/lib/library/TrackActions.svelte:299
+#: src/lib/offline/OfflineMenuItems.svelte:59
 msgid "Remove offline copy"
 msgstr "オフラインから削除"
 
@@ -1936,9 +1943,9 @@ msgstr "オフラインから削除"
 msgid "Remove tag {name}"
 msgstr "タグ {name} を外す"
 
-#: src/routes/(app)/settings/+page.svelte:387
-#: src/routes/(app)/settings/+page.svelte:630
-#: src/routes/(app)/settings/+page.svelte:738
+#: src/routes/(app)/settings/+page.svelte:375
+#: src/routes/(app)/settings/+page.svelte:645
+#: src/routes/(app)/settings/+page.svelte:753
 msgid "Rename"
 msgstr "名前を変更"
 
@@ -1983,7 +1990,7 @@ msgstr "再生パネルの幅を変更"
 msgid "Restart"
 msgstr "最初から"
 
-#: src/routes/(app)/settings/+page.svelte:431
+#: src/routes/(app)/settings/+page.svelte:419
 msgid "Restore default"
 msgstr "既定に戻す"
 
@@ -2054,16 +2061,16 @@ msgstr "役割の表記"
 
 #: src/lib/library/CollectionActions.svelte:405
 #: src/lib/library/PlaylistActions.svelte:170
-#: src/lib/library/TrackActions.svelte:600
+#: src/lib/library/TrackActions.svelte:555
 #: src/lib/settings/RenameForm.svelte:66
 msgid "Save"
 msgstr "保存"
 
-#: src/routes/(app)/settings/+page.svelte:320
+#: src/routes/(app)/settings/+page.svelte:308
 msgid "Save account information"
 msgstr "アカウント情報を保存"
 
-#: src/lib/library/TrackActions.svelte:302
+#: src/lib/offline/OfflineMenuItems.svelte:36
 msgid "Save offline"
 msgstr "オフラインに保存"
 
@@ -2072,9 +2079,25 @@ msgstr "オフラインに保存"
 msgid "Save visibility"
 msgstr "表示設定を保存"
 
+#: src/lib/offline/OfflineMark.svelte:16
+#: src/lib/offline/OfflineMark.svelte:17
+msgid "Saved offline"
+msgstr "オフライン保存済み"
+
 #: src/lib/upload/upload.ts:393
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
+
+#: src/lib/shell/AppShell.svelte:599
+#: src/routes/(app)/settings/+page.svelte:511
+msgid "Saving offline"
+msgstr "オフラインに保存中"
+
+#. placeholder {0}: app.offline.progress.done
+#. placeholder {1}: app.offline.progress.total
+#: src/lib/shell/AppShell.svelte:596
+msgid "Saving offline: {0} of {1}"
+msgstr "オフラインに保存中: {1}曲中{0}曲"
 
 #: src/lib/shell/AppShell.svelte:135
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
@@ -2100,7 +2123,7 @@ msgid "See which devices are playing and control what they play."
 msgstr "再生中の端末の確認と、再生の操作。"
 
 #: src/routes/(app)/instance/+page.svelte:90
-#: src/routes/(app)/settings/+page.svelte:335
+#: src/routes/(app)/settings/+page.svelte:323
 msgid "See who uses this Streamist and invite someone new."
 msgstr "この Streamist のメンバーを確認したり、新しい人を招待したりできます。"
 
@@ -2139,8 +2162,8 @@ msgstr "サーバーの URL"
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
 #: src/lib/shell/AppShell.svelte:460
-#: src/routes/(app)/settings/+page.svelte:243
-#: src/routes/(app)/settings/+page.svelte:247
+#: src/routes/(app)/settings/+page.svelte:231
+#: src/routes/(app)/settings/+page.svelte:235
 msgid "Settings"
 msgstr "設定"
 
@@ -2160,7 +2183,7 @@ msgstr "ライブラリ全体を表示"
 msgid "Shuffle"
 msgstr "シャッフル"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:59
+#: src/lib/library/CollectionPlaybackItems.svelte:60
 msgid "Shuffle play"
 msgstr "シャッフル再生"
 
@@ -2172,18 +2195,14 @@ msgstr "サインイン"
 msgid "Sign in before uploading"
 msgstr "アップロードする前にサインインしてください"
 
-#: src/lib/library/TrackActions.svelte:169
-msgid "Sign in to manage offline media"
-msgstr "オフラインメディアを管理するにはサインインしてください"
-
-#: src/routes/(app)/settings/+page.svelte:553
+#: src/routes/(app)/settings/+page.svelte:568
 msgid "Sign in with these instead of a password."
 msgstr "パスワードの代わりに、サインインに使います。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:120
-#: src/routes/(app)/settings/+page.svelte:806
-#: src/routes/(app)/settings/+page.svelte:840
-#: src/routes/(app)/settings/+page.svelte:867
+#: src/routes/(app)/settings/+page.svelte:821
+#: src/routes/(app)/settings/+page.svelte:855
+#: src/routes/(app)/settings/+page.svelte:875
 msgid "Sign out"
 msgstr "サインアウト"
 
@@ -2191,11 +2210,11 @@ msgstr "サインアウト"
 msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
 msgstr "ブラウザのサインアウトと、連携中のアプリの名前の変更や解除。パスキーは変更できません。"
 
-#: src/routes/(app)/settings/+page.svelte:866
+#: src/routes/(app)/settings/+page.svelte:874
 msgid "Sign out this browser?"
 msgstr "このブラウザをサインアウトしますか？"
 
-#: src/routes/(app)/settings/+page.svelte:768
+#: src/routes/(app)/settings/+page.svelte:783
 msgid "Signed-in browsers"
 msgstr "サインイン中のブラウザ"
 
@@ -2203,7 +2222,7 @@ msgstr "サインイン中のブラウザ"
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "サインイン中のブラウザ、連携中のアプリ、パスキーの名前。"
 
-#: src/routes/(app)/settings/+page.svelte:585
+#: src/routes/(app)/settings/+page.svelte:600
 msgid "Single-device passkey"
 msgstr "単一の端末でのみ使えるパスキー"
 
@@ -2220,6 +2239,10 @@ msgstr "特別な時間のための小さなコレクション。"
 msgid "Some submitted information is invalid."
 msgstr "入力内容に誤りがあります。"
 
+#: src/platform/web/offline-store.ts:256
+msgid "Some tracks could not be saved offline because their files are not available"
+msgstr "ファイルがないため、一部の曲をオフラインに保存できませんでした"
+
 #: src/routes/(app)/upload/+page.svelte:789
 #: src/routes/+error.svelte:21
 msgid "Something went wrong"
@@ -2235,12 +2258,12 @@ msgid "Sort name: <0>{0}</0>"
 msgstr "並べ替え用の名前：<0>{0}</0>"
 
 #: src/lib/library/CollectionActions.svelte:374
-#: src/lib/library/TrackActions.svelte:422
+#: src/lib/library/TrackActions.svelte:377
 msgid "Sort title"
 msgstr "並べ替え用タイトル"
 
 #: src/lib/library/CollectionActions.svelte:446
-#: src/lib/library/TrackActions.svelte:526
+#: src/lib/library/TrackActions.svelte:481
 #: src/lib/playback/PlaybackContextSections.svelte:47
 msgid "Source"
 msgstr "ソース"
@@ -2249,11 +2272,19 @@ msgstr "ソース"
 msgid "Standard library"
 msgstr "標準ライブラリ"
 
+#: src/routes/(app)/settings/+page.svelte:526
+msgid "Stop"
+msgstr "中止"
+
+#: src/lib/offline/OfflineMenuItems.svelte:48
+msgid "Stop saving offline"
+msgstr "オフライン保存を中止"
+
 #: src/lib/library/ImageManager.svelte:226
 msgid "Stop using"
 msgstr "使用をやめる"
 
-#: src/routes/(app)/settings/+page.svelte:459
+#: src/routes/(app)/settings/+page.svelte:447
 msgid "Storage & usage"
 msgstr "ストレージと使用量"
 
@@ -2261,7 +2292,7 @@ msgstr "ストレージと使用量"
 msgid "Streaming"
 msgstr "ストリーミング"
 
-#: src/routes/(app)/settings/+page.svelte:288
+#: src/routes/(app)/settings/+page.svelte:276
 msgid "Streamist user"
 msgstr "Streamistユーザー"
 
@@ -2273,7 +2304,7 @@ msgstr "ストリングス、ボーカルなど"
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "補足ファイルは1 MB以下にしてください"
 
-#: src/routes/(app)/settings/+page.svelte:829
+#: src/routes/(app)/settings/+page.svelte:844
 msgid "Switch or add account"
 msgstr "アカウントの切り替え・追加"
 
@@ -2287,12 +2318,12 @@ msgid "Switch profile"
 msgstr "プロファイルを切り替え"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:262
+#: src/lib/state.svelte.ts:269
 #: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
-#: src/routes/(app)/settings/+page.svelte:408
+#: src/routes/(app)/settings/+page.svelte:396
 msgid "System"
 msgstr "システム"
 
@@ -2313,7 +2344,7 @@ msgstr "タグのルールは、トラック自身のタグとアルバムのタ
 #: src/lib/profiles/ProfileManager.svelte:273
 #: src/lib/tags/TagChips.svelte:28
 #: src/lib/tags/TagEditor.svelte:45
-#: src/routes/(app)/settings/+page.svelte:543
+#: src/routes/(app)/settings/+page.svelte:558
 msgid "Tags"
 msgstr "タグ"
 
@@ -2384,9 +2415,9 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
 #: src/routes/(app)/instance/+page.svelte:41
-#: src/routes/(app)/settings/+page.svelte:177
-#: src/routes/(app)/settings/+page.svelte:202
-#: src/routes/(app)/settings/+page.svelte:232
+#: src/routes/(app)/settings/+page.svelte:164
+#: src/routes/(app)/settings/+page.svelte:189
+#: src/routes/(app)/settings/+page.svelte:220
 msgid "The operation failed"
 msgstr "操作に失敗しました"
 
@@ -2432,7 +2463,7 @@ msgstr "このタグはすべてのアルバムとトラックから外れます
 msgid "The voices and makers behind your collection."
 msgstr "コレクションを彩る歌声と制作者。"
 
-#: src/routes/(app)/settings/+page.svelte:393
+#: src/routes/(app)/settings/+page.svelte:381
 msgid "Theme"
 msgstr "テーマ"
 
@@ -2450,7 +2481,7 @@ msgstr "表示されるトラックがないため、このアルバムは非表
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "表示されるように設定されたトラックを含むため、このアルバムも表示されます。"
 
-#: src/routes/(app)/settings/+page.svelte:701
+#: src/routes/(app)/settings/+page.svelte:716
 msgid "This app"
 msgstr "このアプリ"
 
@@ -2473,17 +2504,21 @@ msgstr "このブラウザで使い続けるには、パスキーでもう一度
 #: src/lib/agents/AgentConfirmDialog.svelte:85
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
-#: src/routes/(app)/settings/+page.svelte:345
-#: src/routes/(app)/settings/+page.svelte:790
+#: src/routes/(app)/settings/+page.svelte:333
+#: src/routes/(app)/settings/+page.svelte:805
 msgid "This device"
 msgstr "この端末"
+
+#: src/platform/web/offline-store.ts:213
+msgid "This device is out of storage, so the remaining tracks were not saved offline"
+msgstr "端末の空き容量がなくなったため、残りの曲はオフラインに保存されませんでした"
 
 #: src/lib/upload/CueEncodingDialog.svelte:133
 msgid "This encoding does not read the file as a CUE sheet."
 msgstr "この文字コードでは CUE シートとして読み込めません。"
 
 #: src/lib/library/ImageManager.svelte:108
-#: src/lib/library/TrackActions.svelte:189
+#: src/lib/library/TrackActions.svelte:159
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
 
@@ -2513,7 +2548,7 @@ msgstr "元のコレクションの内容を統合先へ移し、元のコレク
 msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
-#: src/lib/offline/offline-media.ts:78
+#: src/lib/offline/offline-state.svelte.ts:97
 msgid "This track has no playback version to save offline"
 msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
 
@@ -2533,13 +2568,13 @@ msgstr "アルバムが表示されるように設定されているため、こ
 msgid "This track is shown because one of its tags is set to show."
 msgstr "表示に設定されたタグが付いているため、このトラックは表示されます。"
 
-#: src/lib/library/TrackActions.svelte:654
+#: src/lib/library/TrackActions.svelte:609
 msgid "This track will be removed from your library and from every playlist."
 msgstr "このトラックはライブラリとすべてのプレイリストから削除されます。"
 
 #: src/lib/library/CollectionActions.svelte:370
 #: src/lib/library/PlaylistActions.svelte:156
-#: src/lib/library/TrackActions.svelte:418
+#: src/lib/library/TrackActions.svelte:373
 #: src/lib/upload/CueEncodingDialog.svelte:101
 #: src/routes/(app)/playlists/+page.svelte:57
 msgid "Title"
@@ -2549,7 +2584,7 @@ msgstr "タイトル"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "この Streamist に参加するには、受け取った招待リンクを開いてください。<0>GitHub の Streamist</0> から自分用に立てることもできます。"
 
-#: src/lib/shell/AppShell.svelte:626
+#: src/lib/shell/AppShell.svelte:639
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -2557,8 +2592,8 @@ msgstr "リクエストが集中しています。少し待ってから再試行
 msgid "Too many requests. Try again shortly."
 msgstr "リクエストが多すぎます。しばらくしてから再試行してください。"
 
-#: src/lib/library/TrackActions.svelte:408
-#: src/lib/library/TrackActions.svelte:666
+#: src/lib/library/TrackActions.svelte:363
+#: src/lib/library/TrackActions.svelte:621
 msgid "Track"
 msgstr "トラック"
 
@@ -2566,11 +2601,7 @@ msgstr "トラック"
 msgid "Track details"
 msgstr "曲の詳細"
 
-#: src/lib/offline/offline-media.ts:122
-msgid "Track is larger than the offline storage budget"
-msgstr "トラックがオフライン保存上限を超えています"
-
-#: src/lib/library/TrackActions.svelte:447
+#: src/lib/library/TrackActions.svelte:402
 msgid "Track number"
 msgstr "トラック番号"
 
@@ -2591,7 +2622,7 @@ msgstr "トラック（{0}）"
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
-#: src/routes/(app)/settings/+page.svelte:848
+#: src/routes/(app)/settings/+page.svelte:863
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
@@ -2610,14 +2641,14 @@ msgstr "再試行"
 msgid "Unable to load jobs"
 msgstr "ジョブを読み込めませんでした"
 
-#: src/lib/state.svelte.ts:184
-#: src/lib/state.svelte.ts:198
+#: src/lib/state.svelte.ts:188
+#: src/lib/state.svelte.ts:202
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:88
-#: src/routes/(app)/settings/+page.svelte:206
+#: src/routes/(app)/settings/+page.svelte:193
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
@@ -2731,6 +2762,11 @@ msgstr "ブラウザでの操作を待っています…"
 msgid "Waiting for passkey…"
 msgstr "パスキーを待っています…"
 
+#: src/lib/offline/OfflineMark.svelte:23
+#: src/lib/offline/OfflineMark.svelte:24
+msgid "Waiting to be saved offline"
+msgstr "オフライン保存待ち"
+
 #: src/platform/web/LoginPage.svelte:54
 msgid "Welcome back"
 msgstr "おかえりなさい"
@@ -2774,11 +2810,11 @@ msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
 #: src/routes/(app)/profiles/+page.svelte:25
-#: src/routes/(app)/settings/+page.svelte:248
+#: src/routes/(app)/settings/+page.svelte:236
 msgid "Your account"
 msgstr "あなたのアカウント"
 
-#: src/routes/(app)/settings/+page.svelte:249
+#: src/routes/(app)/settings/+page.svelte:237
 msgid "Your account, this device, and offline storage."
 msgstr "アカウント、この端末、オフライン保存の設定です。"
 
@@ -2798,6 +2834,10 @@ msgstr "ライブラリが更新されました。統合内容をもう一度確
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 
+#: src/routes/(app)/settings/+page.svelte:499
+msgid "Your library is kept on this device. Save music offline from its action menu."
+msgstr "ライブラリの情報はこの端末に保存されます。音楽は操作メニューからオフラインに保存できます。"
+
 #: src/routes/(app)/+page.svelte:211
 #: src/routes/(app)/albums/+page.svelte:33
 #: src/routes/(app)/artists/+page.svelte:29
@@ -2809,7 +2849,7 @@ msgstr "最初のトラックを追加できます。"
 msgid "Your music. Still yours."
 msgstr "あなたの音楽は、あなたのもの。"
 
-#: src/routes/(app)/settings/+page.svelte:362
+#: src/routes/(app)/settings/+page.svelte:350
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "ほかの端末にはこの名前で表示され、この端末で再生したり、再生中に操作したりできます。"
 
