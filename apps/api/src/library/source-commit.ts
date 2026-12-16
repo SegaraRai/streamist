@@ -14,6 +14,7 @@ import {
   type TransformCommand,
 } from "@streamist/core";
 
+import { numberAudioFiles } from "../uploads/file-numbers.ts";
 import { sameDestination } from "../uploads/ingest-plan.ts";
 import { planImageVariants, planUploadTracks } from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
@@ -235,7 +236,9 @@ export function commitSource(
     executor: commit.executor,
   });
 
-  for (const plan of audioPlans) {
+  const fileNumbers = numberAudioFiles(audioPlans.map(({ file }) => file.filename));
+  for (const [fileIndex, plan] of audioPlans.entries()) {
+    const fileNumber = plan.cueFile ? undefined : fileNumbers[fileIndex];
     const itemId = uuidV7();
     const audioVariants = plan.tracks.flatMap(({ variants }) => variants);
     const embeddedArtworkId = uuidV7();
@@ -260,8 +263,8 @@ export function commitSource(
             plan.cue?.title ??
             plan.file.filename.replace(/\.[^.]+$/u, ""),
           artistNames: [plannedTrack.artistName],
-          trackNumber: plannedTrack.track.number,
-          discNumber: 1,
+          trackNumber: fileNumber?.trackNumber ?? plannedTrack.track.number,
+          discNumber: fileNumber?.discNumber ?? 1,
           durationMs: plannedTrack.durationMs,
           artifactIds: plannedTrack.artifactIds,
           genre:

@@ -1,6 +1,8 @@
 import {
+  ArtistCreditsSchema,
   ArtistIdSchema,
   EntitySchema,
+  OfflineMutationEnvelopeSchema,
   TransformCommandSchema,
   ingestContributors,
   mediaTypeForFormat,
@@ -10,10 +12,13 @@ import {
   type Entity,
   type ImagePalette,
   type RawSourceTag,
+  type Track,
   type TransformCommand,
   type TransformResult,
 } from "@streamist/core";
 
+import { uuidV7 } from "../utils.ts";
+import { albumFromTags } from "./album-tags.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
 import { resolveLibraryArtistNames } from "./artist-names.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
@@ -21,6 +26,8 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
 import { recomputeJob } from "./jobs.ts";
 import { entityExists } from "./snapshot.ts";
+import { currentRevision } from "./store.ts";
+import { applyMutationInTransaction } from "./sync.ts";
 import type { EntityRow } from "./types.ts";
 
 /** Drops repeats: names that differ only in width or case are one artist. */
@@ -85,11 +92,16 @@ export async function reconcileIngestIntegrity(
       command: string;
     }>(
       `SELECT a.object_key, a.item_id, ji.status AS item_status,
-              j.job_id, j.status AS job_status, j.command
+              j.job_id, j.status AS job_status, jc.command
          FROM artifacts a
          JOIN job_items ji ON ji.item_id = a.item_id
+         JOIN job_commands jc ON jc.item_id = a.item_id
          JOIN jobs j ON j.job_id = ji.job_id
         WHERE a.status = 'ready' AND a.object_key IS NOT NULL
+          -- A copy of an image at a size it already has is deleted on purpose.
+          AND a.object_key NOT IN (
+            SELECT object_key FROM deletion_outbox WHERE reason = 'duplicate_variant'
+          )
         ORDER BY a.updated_at DESC
         LIMIT 501`,
     ),
@@ -165,10 +177,15 @@ export async function reconcileIngestIntegrity(
 
   let terminalJobsMissingEntities = 0;
   const terminalRows = [
-    ...lib.sql.exec<{ status: string; command: string }>(
-      `SELECT status, command FROM jobs
-        WHERE status IN ('succeeded', 'partially_succeeded')
-        ORDER BY updated_at DESC
+    ...lib.sql.exec<{ command: string; ready_artifacts: string }>(
+      `SELECT jc.command,
+              (SELECT json_group_array(a.artifact_id) FROM artifacts a
+                WHERE a.item_id = ji.item_id AND a.status = 'ready') AS ready_artifacts
+         FROM job_items ji
+         JOIN job_commands jc ON jc.item_id = ji.item_id
+         JOIN jobs j ON j.job_id = ji.job_id
+        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
+        ORDER BY j.updated_at DESC, ji.item_id
         LIMIT 501`,
     ),
   ];
@@ -181,14 +198,18 @@ export async function reconcileIngestIntegrity(
       continue;
     }
     const command = parsed.data;
+    // A file without artwork has no image, and an image has no variant for sizes it repeats.
+    const readyArtifacts = new Set(JSON.parse(row.ready_artifacts) as string[]);
+    const ready = command.artifacts.filter(({ artifactId }) => readyArtifacts.has(artifactId));
     const expected = [
       ...(command.ingestPlan ? [`album:${command.ingestPlan.album.id}`] : []),
       ...(command.ingestPlan?.tracks.map((track) => `track:${track.id}`) ?? []),
-      ...(command.imageIngestPlan ? [`image:${command.imageIngestPlan.imageId}`] : []),
-      ...command.artifacts.map(
-        (artifact) =>
-          `${artifact.spec.kind === "audio" ? "audioVariant" : "imageVariant"}:${artifact.variantId}`,
-      ),
+      ...(command.imageIngestPlan && ready.some(({ spec }) => spec.kind === "image")
+        ? [`image:${command.imageIngestPlan.imageId}`]
+        : []),
+      ...ready
+        .filter(({ spec }) => spec.kind === "audio")
+        .map(({ variantId }) => `audioVariant:${variantId}`),
     ];
     if (expected.some((key) => !knownEntityIds.has(key))) {
       terminalJobsMissingEntities += 1;
@@ -368,6 +389,87 @@ export function recordSourceDigests(
     new Date().toISOString(),
   );
 }
+
+/**
+ * Deletes the artists an import credited on its album until its other files said otherwise, unless
+ * something credits them now or anyone added to them.
+ */
+function deleteUnusedArtists(
+  lib: LibraryDurableObject,
+  command: TransformCommand,
+  artistIds: readonly string[],
+): void {
+  for (const artistId of artistIds) {
+    const unused = [
+      ...lib.sql.exec(
+        `SELECT 1 FROM entities AS artist
+          WHERE artist.entity_type = 'artist' AND artist.entity_id = ? AND artist.deleted = 0
+            AND coalesce(json_extract(artist.payload, '$.description'), '') = ''
+            AND json_extract(artist.payload, '$.sortName') IS NULL
+            AND coalesce(json_array_length(artist.payload, '$.aliases'), 0) = 0
+            AND NOT EXISTS (
+              SELECT 1 FROM entities AS owner, json_each(owner.payload, '$.credits') AS credit
+               WHERE owner.entity_type IN ('album', 'track') AND owner.deleted = 0
+                 AND json_extract(credit.value, '$.artistId') = artist.entity_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM images JOIN entities AS image
+                ON image.entity_type = 'image' AND image.entity_id = images.image_id
+               WHERE images.owner_type = 'artist' AND images.owner_id = artist.entity_id
+                 AND image.deleted = 0
+            )`,
+        artistId,
+      ),
+    ][0];
+    if (unused) {
+      applyMutationInTransaction(
+        lib,
+        OfflineMutationEnvelopeSchema.parse({
+          mutationId: uuidV7(),
+          deviceId: command.itemId,
+          userId: command.userId,
+          baseRevision: currentRevision(lib),
+          createdAt: new Date().toISOString(),
+          operation: { type: "delete", entityType: "artist", entityId: artistId },
+        }),
+        command.userId,
+      );
+    }
+  }
+}
+
+/** The tracks an import has already added to its album. */
+function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: string) {
+  return [
+    ...lib.sql.exec<EntityRow>(
+      `SELECT track.entity_type, track.entity_id, track.payload, track.revision, track.updated_at
+         FROM entities AS track
+         JOIN source_files AS source_file
+           ON source_file.source_file_id = json_extract(track.payload, '$.sourceFileId')
+        WHERE track.entity_type = 'track' AND track.deleted = 0
+          AND json_extract(track.payload, '$.albumId') = ?
+          AND source_file.source_id = ?`,
+      albumId,
+      sourceId,
+    ),
+  ].flatMap((row) => {
+    const entity = projectEntity(lib, row);
+    return entity.entityType === "track" ? [entity satisfies Track] : [];
+  });
+}
+
+/** The credits earlier files of an import gave the album; a name no artist has matches nothing. */
+function knownCredits(lib: LibraryDurableObject, artistNames: readonly string[]) {
+  return uniqueCredits(
+    [...resolveLibraryArtistNames(lib, artistNames).values()].map((artistId) => ({
+      artistId,
+      role: "primary",
+    })),
+  );
+}
+
+const creditKey = (credits: readonly { artistId: string; role: string }[]) =>
+  JSON.stringify(credits.map(({ artistId, role }) => [artistId, role]));
 
 export function materializeIngest(
   lib: LibraryDurableObject,
@@ -601,7 +703,6 @@ export function materializeIngest(
     const trackArtists = sourceMetadata.artists ?? (artist ? [artist] : []);
     const albumArtists = sourceMetadata.albumArtists ?? (albumArtist ? [albumArtist] : []);
     const trackArtistNames = trackArtists.length ? trackArtists : albumArtists;
-    const albumArtistNames = albumArtists.length ? albumArtists : trackArtists;
     const contributors = ingestContributors({
       songwriter: sourceMetadata.songwriters ?? songwriter,
       composer: sourceMetadata.composers ?? composer,
@@ -611,11 +712,6 @@ export function materializeIngest(
     bpm = sourceMetadata.bpm ?? null;
     ingestPlan = {
       ...ingestPlan,
-      album: {
-        ...ingestPlan.album,
-        title: sourceMetadata.album ?? ingestPlan.album.title,
-        artistNames: albumArtistNames.length ? albumArtistNames : ingestPlan.album.artistNames,
-      },
       tracks: [
         {
           ...plannedTrack,
@@ -632,10 +728,41 @@ export function materializeIngest(
       ],
     };
   }
+  const existingAlbumRow = [
+    ...lib.sql.exec<EntityRow>(
+      `SELECT entity_type, entity_id, payload, revision, updated_at
+         FROM entities WHERE entity_type = 'album' AND entity_id = ? AND deleted = 0`,
+      ingestPlan.album.id,
+    ),
+  ][0];
+  if (!existingAlbumRow && ingestPlan.targetAlbumId) {
+    throw new Error("Target album no longer exists");
+  }
+  // The files of an import finish in any order, so each one settles the album again from the tags
+  // of all that did. An album chosen for the import, or named by a CUE sheet, is left as it is.
+  const tagged =
+    ingestPlan.useSourceMetadata && !ingestPlan.targetAlbumId && sourceId && plannedTrack
+      ? {
+          siblings: importedTracks(lib, sourceId, ingestPlan.album.id),
+          track: {
+            id: plannedTrack.id,
+            discNumber: ingestPlan.discNumber ?? ingestPlan.tracks[0]!.discNumber,
+            trackNumber: ingestPlan.tracks[0]!.trackNumber,
+            sourceTags: sourceMetadata ? sourceTags : null,
+          },
+        }
+      : null;
+  const before = tagged ? albumFromTags(tagged.siblings, ingestPlan.album) : null;
+  const after = tagged
+    ? albumFromTags(
+        [...tagged.siblings.filter(({ id }) => id !== tagged.track.id), tagged.track],
+        ingestPlan.album,
+      )
+    : null;
   // Names become artists here, inside the import's transaction: an artist made by an earlier
   // ingest or by hand is found, and one name never becomes two artists.
   const artistIds = resolveLibraryArtistNames(lib, [
-    ...ingestPlan.album.artistNames,
+    ...(after?.artistNames ?? (existingAlbumRow ? [] : ingestPlan.album.artistNames)),
     ...ingestPlan.tracks.flatMap((track) => [
       ...track.artistNames,
       ...track.contributors.map(({ name }) => name),
@@ -661,29 +788,20 @@ export function materializeIngest(
       updatedAt: now,
     })),
   );
-  const existingAlbumRow = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE entity_type = 'album' AND entity_id = ? AND deleted = 0`,
-      ingestPlan.album.id,
-    ),
-  ][0];
-  if (!existingAlbumRow && ingestPlan.targetAlbumId) {
-    throw new Error("Target album no longer exists");
-  }
   const discNumber = ingestPlan.discNumber ?? ingestPlan.tracks[0]?.discNumber ?? 1;
   // An album takes the first date its sources give; a track keeps its own only when it differs.
   const sourceReleaseDate =
-    ingestPlan.tracks.find((track) => track.releaseDate)?.releaseDate ?? null;
+    after?.releaseDate ?? ingestPlan.tracks.find((track) => track.releaseDate)?.releaseDate ?? null;
   let albumReleaseDate = sourceReleaseDate;
+  let replacedArtistIds: string[] = [];
+  const primaryCredits = (names: readonly string[]) =>
+    uniqueCredits(names.map((name) => ({ artistId: artistId(name), role: "primary" })));
   if (!existingAlbumRow) {
-    const { artistNames, ...album } = ingestPlan.album;
     entities.push({
       entityType: "album",
-      ...album,
-      credits: uniqueCredits(
-        artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
-      ),
+      id: ingestPlan.album.id,
+      title: after?.title ?? ingestPlan.album.title,
+      credits: primaryCredits(after?.artistNames ?? ingestPlan.album.artistNames),
       discs: withDiscCatalog([], discNumber, ingestPlan.discCatalog),
       releaseDate: albumReleaseDate,
       userId: command.userId,
@@ -698,8 +816,51 @@ export function materializeIngest(
     if (album.entityType === "album") {
       const discs = withDiscCatalog(album.discs, discNumber, ingestPlan.discCatalog);
       albumReleaseDate = album.releaseDate ?? sourceReleaseDate;
-      if (discs !== album.discs || albumReleaseDate !== album.releaseDate) {
-        entities.push({ ...album, discs, releaseDate: albumReleaseDate, updatedAt: now });
+      let { title, credits } = album;
+      if (before && after && tagged) {
+        // Only what the tags said so far is replaced; anything else was edited since.
+        if (title === before.title) {
+          title = after.title;
+        }
+        const settled = primaryCredits(after.artistNames);
+        if (
+          creditKey(credits) === creditKey(knownCredits(lib, before.artistNames)) &&
+          creditKey(credits) !== creditKey(settled)
+        ) {
+          replacedArtistIds = credits.map((credit) => credit.artistId);
+          credits = ArtistCreditsSchema.parse(settled);
+        }
+        if (album.releaseDate && sameReleaseDate(album.releaseDate, before.releaseDate)) {
+          albumReleaseDate = after.releaseDate ?? album.releaseDate;
+        }
+        if (album.releaseDate && !sameReleaseDate(album.releaseDate, albumReleaseDate)) {
+          // A track holds its date only where it differs from the album's.
+          for (const track of tagged.siblings) {
+            const releaseDate = track.releaseDate ?? album.releaseDate;
+            if (track.sourceTags?.releaseDate && track.id !== tagged.track.id) {
+              entities.push({
+                ...track,
+                releaseDate: sameReleaseDate(releaseDate, albumReleaseDate) ? null : releaseDate,
+                updatedAt: now,
+              });
+            }
+          }
+        }
+      }
+      if (
+        discs !== album.discs ||
+        title !== album.title ||
+        credits !== album.credits ||
+        albumReleaseDate !== album.releaseDate
+      ) {
+        entities.push({
+          ...album,
+          title,
+          credits,
+          discs,
+          releaseDate: albumReleaseDate,
+          updatedAt: now,
+        });
       }
     }
   }
@@ -784,4 +945,5 @@ export function materializeIngest(
     storeTrackAnalysis(lib, track.id, analysis);
   }
   materializeEntities(lib, command, entities, now);
+  deleteUnusedArtists(lib, command, replacedArtistIds);
 }

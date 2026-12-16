@@ -1,0 +1,230 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { type Entity, type TransformResult, type TransformCommand } from "@streamist/core";
+import { expect, it, vi } from "vite-plus/test";
+
+import { activeEntities, materializeEntities } from "../src/library/entities.ts";
+import { materializeIngest, reconcileIngestIntegrity } from "../src/library/ingest.ts";
+import type { LibraryCaller } from "../src/library/types.ts";
+import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    readonly ctx: DurableObjectState;
+    readonly env: unknown;
+    constructor(ctx: DurableObjectState, env: unknown) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  },
+}));
+
+type Tags = NonNullable<TransformResult["sourceMetadata"]>;
+
+const sha256 = "a".repeat(64);
+const palette = {
+  algorithm: "oklab-kmeans-v1" as const,
+  dominant: "#223344",
+  accent: "#88ccaa",
+  swatches: [
+    {
+      hex: "#88ccaa",
+      population: 1,
+      x: 0.5,
+      y: 0.5,
+      lightness: 0.7,
+      chroma: 0.1,
+      hue: 160,
+    },
+  ],
+};
+
+/** Commits the files as one import; `finish` then delivers what transcoding one of them gave. */
+async function importFiles(...filenames: string[]) {
+  const { db, library } = await openLibrary();
+  const userId = randomUUIDv7();
+  const sourceId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const files = filenames.map((filename) => {
+    const sourceFileId = randomUUIDv7();
+    return {
+      sourceFileId,
+      objectKey: `users/${userId}/sources/${sourceId}/${sourceFileId}`,
+      filename,
+      kind: filename.endsWith(".jpg") ? ("image" as const) : ("audio" as const),
+      sha256: null,
+      cueBinding: null,
+      imageOwner: null,
+    };
+  });
+  for (const { sourceFileId, objectKey, filename, kind } of files) {
+    data(
+      library.storeUploadedFile(caller, {
+        sourceId,
+        sourceFileId,
+        kind,
+        filename,
+        mediaType: kind === "image" ? "image/jpeg" : "audio/flac",
+        byteSize: 4,
+        sha256: null,
+        crc32: null,
+        objectKey,
+        cueBinding: null,
+      }),
+    );
+  }
+  const { queue } = data(
+    library.commitSource(caller, { sourceId, executor: "cloud", files, cueSheets: [] }),
+  );
+  const command = (filename: string): TransformCommand =>
+    queue.find(
+      ({ sourceFileId }) =>
+        sourceFileId === files.find((file) => file.filename === filename)?.sourceFileId,
+    )!;
+  const finish = (filename: string, tags?: Tags) => {
+    const { itemId, artifacts } = command(filename);
+    const audio = artifacts.some(({ spec }) => spec.kind === "audio");
+    const results = artifacts.map(({ artifactId, destinationObjectKey, spec }) => {
+      const ready = {
+        outcome: "ready" as const,
+        artifactId,
+        objectKey: destinationObjectKey,
+        byteSize: 1,
+        sha256,
+        crc32: 0,
+      };
+      if (spec.kind === "audio") {
+        return { ...ready, durationMs: 1_000, analysis: audioAnalysis() };
+      }
+      // The image is 500 px wide, so the widest sizes repeat it; the audio has no artwork.
+      const width = Math.min(500, spec.width);
+      return audio
+        ? { outcome: "discarded" as const, artifactId }
+        : { ...ready, width, height: width, palette };
+    });
+    library.ctx.storage.transactionSync(() => {
+      materializeIngest(library, command(filename), results, tags);
+      for (const { outcome, artifactId, ...rest } of results) {
+        db.prepare("UPDATE artifacts SET status = ?, object_key = ? WHERE artifact_id = ?").run(
+          outcome,
+          "objectKey" in rest ? rest.objectKey : null,
+          artifactId,
+        );
+      }
+      db.prepare("UPDATE job_items SET status = 'succeeded' WHERE item_id = ?").run(itemId);
+      db.exec("UPDATE jobs SET status = 'succeeded'");
+    });
+  };
+  const entities = () => activeEntities(library);
+  const find = <T extends Entity["entityType"]>(type: T) =>
+    entities().filter(
+      (entity): entity is Extract<Entity, { entityType: T }> => entity.entityType === type,
+    );
+  const put = (entity: Entity) =>
+    library.ctx.storage.transactionSync(() =>
+      materializeEntities(library, queue[0]!, [entity], new Date().toISOString()),
+    );
+  const summary = () => {
+    const names = new Map(find("artist").map(({ id, name }) => [id as string, name]));
+    const [album] = find("album");
+    return {
+      title: album?.title,
+      artists: album?.credits.map(({ artistId }) => names.get(artistId)),
+      date: album?.releaseDate?.value.slice(0, 4),
+      tracks: find("track")
+        .map(({ trackNumber, releaseDate }) => [
+          trackNumber,
+          releaseDate?.value.slice(0, 4) ?? null,
+        ])
+        .toSorted(([left], [right]) => Number(left) - Number(right)),
+      known: [...names.values()].toSorted(),
+    };
+  };
+  return { library, finish, find, put, summary, entities };
+}
+
+const year = (value: string) => ({ value: `${value}-01-01`, precision: "year" as const });
+
+it("names the album by its tags even when the artwork finishes first", async () => {
+  const tags = { title: "One", artist: "Band", albumArtist: "Band", album: "Album" };
+  const expected = { title: "Album", artists: ["Band"], known: ["Band"] };
+  for (const order of [
+    ["01.flac", "cover.jpg"],
+    ["cover.jpg", "01.flac"],
+  ]) {
+    const { finish, summary } = await importFiles("01.flac", "cover.jpg");
+    for (const filename of order) {
+      finish(filename, filename === "01.flac" ? tags : undefined);
+    }
+    expect(summary()).toMatchObject(expected);
+  }
+});
+
+it("settles the same album whichever track finishes first", async () => {
+  const tags: Record<string, Tags> = {
+    "a.flac": { artist: "One", album: "Songs", trackNumber: 1, releaseDate: year("2001") },
+    "b.flac": { artist: "Two", album: "Songs", trackNumber: 2, releaseDate: year("2002") },
+    "c.flac": { artist: "Three", album: "Songs", trackNumber: 3, releaseDate: year("2001") },
+  };
+  for (const order of [
+    ["a.flac", "b.flac", "c.flac"],
+    ["c.flac", "b.flac", "a.flac"],
+    ["b.flac", "a.flac", "c.flac"],
+  ]) {
+    const { finish, summary } = await importFiles(...Object.keys(tags));
+    for (const filename of order) {
+      finish(filename, tags[filename]);
+    }
+    expect(summary()).toEqual({
+      title: "Songs",
+      artists: ["Various Artists"],
+      date: "2001",
+      tracks: [
+        [1, null],
+        [2, "2002"],
+        [3, null],
+      ],
+      known: ["One", "Three", "Two", "Various Artists"],
+    });
+  }
+});
+
+it("removes the artist an album was filed under only until its other files finished", async () => {
+  const { finish, summary } = await importFiles("a.flac", "b.flac", "c.flac");
+  finish("a.flac", { artist: "One", trackNumber: 1 });
+  finish("b.flac", { artist: "Two", trackNumber: 2 });
+  expect(summary().artists).toEqual(["Various Artists"]);
+  finish("c.flac", { artist: "Three", albumArtist: "Label", trackNumber: 3 });
+  expect(summary()).toMatchObject({ artists: ["Label"], known: ["Label", "One", "Three", "Two"] });
+});
+
+it("leaves an album title edited during the import as it is", async () => {
+  const { finish, find, put, summary } = await importFiles("a.flac", "b.flac");
+  finish("a.flac", { artist: "One", album: "Songs", trackNumber: 1 });
+  put({ ...find("album")[0]!, title: "Mine" });
+  finish("b.flac", { artist: "One", album: "Songs", trackNumber: 2 });
+  expect(summary()).toMatchObject({ title: "Mine", artists: ["One"] });
+});
+
+it("numbers untagged tracks by their filenames", async () => {
+  const { finish, summary } = await importFiles("02 b.flac", "01 a.flac");
+  finish("02 b.flac", {});
+  finish("01 a.flac", {});
+  expect(summary().tracks.map(([number]) => number)).toEqual([1, 2]);
+});
+
+it("finds nothing missing after an import without embedded artwork", async () => {
+  const { library, finish, entities } = await importFiles("01.flac", "cover.jpg");
+  finish("01.flac", { title: "One" });
+  finish("cover.jpg");
+  const send = vi.fn();
+  Object.assign(library, {
+    env: { MEDIA: { head: async () => ({}) }, TRANSFORM_QUEUE: { send } },
+  });
+  expect(await reconcileIngestIntegrity(library, true, entities())).toMatchObject({
+    terminalJobsMissingEntities: 0,
+    unreferencedArtifactObjects: 0,
+    requeuedJobs: 0,
+  });
+  expect(send).not.toHaveBeenCalled();
+});
