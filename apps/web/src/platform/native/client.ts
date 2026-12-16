@@ -94,6 +94,62 @@ export async function resetMediaFolder(): Promise<void> {
   await moveMedia("offline_folder_reset");
 }
 
+/** Whether the host has a transcoder, which only the Windows app ships. */
+export async function canConvertLocally(): Promise<boolean> {
+  return invoke<boolean>("conversion_available").catch(() => false);
+}
+
+const PIECE_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Gives the host the original it will convert, which the page has and the host cannot read. It is
+ * sent in pieces, as the host takes each one whole.
+ */
+export async function handOverOriginal(
+  client: ClientContext,
+  sourceFileId: string,
+  file: Blob,
+): Promise<void> {
+  let offset = 0;
+  do {
+    const piece = await file.slice(offset, offset + PIECE_BYTES).arrayBuffer();
+    await invoke("conversion_receive", piece, {
+      headers: {
+        "x-account": client.scope.account ?? "",
+        "x-file": sourceFileId,
+        "x-offset": String(offset),
+        "x-size": String(file.size),
+      },
+    });
+    offset += piece.byteLength;
+  } while (offset < file.size);
+}
+
+/** Lets the host convert an import committed for local transcoding. */
+export async function convertLocally(
+  client: ClientContext,
+  jobId: string,
+  sourceFileIds: readonly string[],
+): Promise<void> {
+  await invoke("conversion_start", {
+    account: client.scope.account,
+    job: jobId,
+    files: sourceFileIds,
+  });
+}
+
+export interface CloseQuestion {
+  title: string;
+  message: string;
+  close: string;
+  stay: string;
+}
+
+/** Makes the window ask before it closes, or nothing again. Android has no window to close. */
+export async function askBeforeClosing(question: CloseQuestion | null): Promise<void> {
+  await invoke("close_guard", { question }).catch(() => {});
+}
+
 export async function switchAccount(): Promise<void> {
   await invoke("playback_clear");
   window.location.assign("/login");

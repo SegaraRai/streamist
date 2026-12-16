@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AlbumSchema, ArtistSchema, PlaylistSchema, TrackSchema, UserSchema } from "./entities.ts";
 import { JobItemStatusSchema, PublicJobDetailSchema, PublicJobSummarySchema } from "./jobs.ts";
+import { LIMITS } from "./limits.ts";
 import {
   CheckpointUploadPartsRequestSchema,
   CompleteUploadRequestSchema,
@@ -28,8 +29,15 @@ export const PageInfoSchema = z.object({
   hasMore: z.boolean(),
 });
 
-const success = <T extends z.ZodType>(data: T) => z.object({ ok: z.literal(true), data });
-const failure = z.object({ ok: z.literal(false), error: ApiErrorSchema });
+const success = <T extends z.ZodType>(data: T) =>
+  z.object({
+    ok: z.literal(true),
+    data,
+  });
+const failure = z.object({
+  ok: z.literal(false),
+  error: ApiErrorSchema,
+});
 export const apiResult = <T extends z.ZodType>(data: T) =>
   z.discriminatedUnion("ok", [success(data), failure]);
 
@@ -163,7 +171,13 @@ export const LocalTransformResultRequestSchema = LocalTransformLeaseSchema.exten
   result: z.looseObject({
     job_id: z.string().min(1),
     status: z.literal("completed"),
-    outputs: z.array(z.looseObject({ name: z.string().min(1) })).max(256),
+    outputs: z
+      .array(
+        z.looseObject({
+          name: z.string().min(1),
+        }),
+      )
+      .max(LIMITS.transformOutputs),
   }),
 });
 export const LocalTransformFailureRequestSchema = LocalTransformLeaseSchema.extend({
@@ -186,7 +200,10 @@ export const SystemReadinessResponseSchema = apiResult(
   }),
 );
 export const ListJobsResponseSchema = apiResult(
-  z.object({ jobs: z.array(PublicJobSummarySchema), page: PageInfoSchema }),
+  z.object({
+    jobs: z.array(PublicJobSummarySchema),
+    page: PageInfoSchema,
+  }),
 );
 export const GetJobResponseSchema = apiResult(PublicJobDetailSchema);
 /**
@@ -194,18 +211,32 @@ export const GetJobResponseSchema = apiResult(PublicJobDetailSchema);
  * API route because it contains storage and workflow implementation details.
  */
 export const ListPendingUploadsResponseSchema = apiResult(
-  z.object({ uploads: z.array(PendingUploadSchema) }),
+  z.object({
+    uploads: z.array(PendingUploadSchema),
+  }),
 );
 export const GetPendingUploadResponseSchema = apiResult(PendingUploadSchema);
 export const CheckpointUploadPartsResponseSchema = apiResult(
-  z.object({ checkpointedParts: z.array(UploadCheckpointPartSchema) }),
+  z.object({
+    checkpointedParts: z.array(UploadCheckpointPartSchema),
+  }),
 );
-export const AbortUploadResponseSchema = apiResult(z.object({ aborted: z.literal(true) }));
+export const AbortUploadResponseSchema = apiResult(
+  z.object({
+    aborted: z.literal(true),
+  }),
+);
 
 export const ApiSchemas = {
-  getSession: { response: GetSessionResponseSchema },
-  snapshot: { response: LibrarySnapshotResponseSchema },
-  trackDetails: { response: TrackDetailsResponseSchema },
+  getSession: {
+    response: GetSessionResponseSchema,
+  },
+  snapshot: {
+    response: LibrarySnapshotResponseSchema,
+  },
+  trackDetails: {
+    response: TrackDetailsResponseSchema,
+  },
   pullChanges: {
     request: PullChangesRequestSchema,
     response: PullChangesResponseSchema,
@@ -219,13 +250,19 @@ export const ApiSchemas = {
     request: SignUploadPartsRequestSchema,
     response: SignUploadPartsResponseSchema,
   },
-  listPendingUploads: { response: ListPendingUploadsResponseSchema },
-  getPendingUpload: { response: GetPendingUploadResponseSchema },
+  listPendingUploads: {
+    response: ListPendingUploadsResponseSchema,
+  },
+  getPendingUpload: {
+    response: GetPendingUploadResponseSchema,
+  },
   checkpointUploadParts: {
     request: CheckpointUploadPartsRequestSchema,
     response: CheckpointUploadPartsResponseSchema,
   },
-  abortUpload: { response: AbortUploadResponseSchema },
+  abortUpload: {
+    response: AbortUploadResponseSchema,
+  },
   completeUpload: {
     request: CompleteUploadRequestSchema,
     response: CompleteUploadResponseSchema,
@@ -234,9 +271,15 @@ export const ApiSchemas = {
     request: CommitUploadSourceRequestSchema,
     response: CommitUploadSourceResponseSchema,
   },
-  systemReadiness: { response: SystemReadinessResponseSchema },
-  listJobs: { response: ListJobsResponseSchema },
-  getJob: { response: GetJobResponseSchema },
+  systemReadiness: {
+    response: SystemReadinessResponseSchema,
+  },
+  listJobs: {
+    response: ListJobsResponseSchema,
+  },
+  getJob: {
+    response: GetJobResponseSchema,
+  },
 } as const;
 
 /** A `/media/{source|audio|image}/{id}` path, or the same path on an absolute URL. */
@@ -277,7 +320,9 @@ export const MediaLinkSchema = z.object({
 });
 
 export const CreateMediaLinksResponseSchema = apiResult(
-  z.object({ links: z.array(MediaLinkSchema) }),
+  z.object({
+    links: z.array(MediaLinkSchema),
+  }),
 );
 
 export const MediaQualitySchema = z.enum(["original", "encoded"]);

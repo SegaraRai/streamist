@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { rm } from "node:fs/promises";
+import { copyFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -65,6 +65,41 @@ if (process.env.STREAMIST_NATIVE_WEB_PREBUILT === "true") {
       },
     }),
   );
+}
+
+// The Windows release ships the transcoder next to the app, which converts imports with it. Other
+// builds do without: a development build uses the one in target/release, if it was built.
+if (process.platform === "win32" && profile === "production" && command[0] === "build") {
+  const directory = join(appRoot, "src-tauri", "binaries");
+  await mkdir(directory, { recursive: true });
+  await copyFile(
+    process.env.STREAMIST_TRANSCODER ?? buildTranscoder(),
+    join(directory, "streamist-transcoder-x86_64-pc-windows-msvc.exe"),
+  );
+  configs.push(
+    JSON.stringify({
+      bundle: {
+        externalBin: ["binaries/streamist-transcoder"],
+      },
+    }),
+  );
+}
+
+/** Builds the transcoder as the CLI ships it, and returns its path. */
+function buildTranscoder(): string {
+  const root = join(appRoot, "..", "..");
+  const build = spawnSync(
+    "cargo",
+    ["build", "--release", "--locked", "-p", "streamist-transcoder", "--no-default-features"],
+    {
+      cwd: root,
+      stdio: "inherit",
+    },
+  );
+  if (build.status !== 0) {
+    throw build.error ?? new Error("Could not build the transcoder");
+  }
+  return join(root, "target", "release", "streamist-transcoder.exe");
 }
 
 const executable = join(appRoot, "node_modules/@tauri-apps/cli/tauri.js");

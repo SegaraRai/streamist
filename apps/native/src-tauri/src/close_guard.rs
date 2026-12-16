@@ -1,0 +1,80 @@
+//! Asks before the window closes while a page is uploading, which closing would break off. A
+//! browser asks by itself when a page wants it to; a window has to do it here.
+
+use std::sync::{
+    Mutex,
+    atomic::{AtomicBool, Ordering},
+};
+
+use serde::Deserialize;
+use tauri::{Manager, State, WebviewWindow, Window, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+/// The question in the page's language.
+#[derive(Clone, Deserialize)]
+pub struct Question {
+    title: String,
+    message: String,
+    close: String,
+    stay: String,
+}
+
+#[derive(Default)]
+pub struct CloseGuard {
+    question: Mutex<Option<Question>>,
+    asking: AtomicBool,
+}
+
+impl CloseGuard {
+    pub fn set(&self, question: Option<Question>) {
+        *self.question.lock().expect("no holder panics") = question;
+    }
+}
+
+/// Makes the window ask `question` before it closes, or nothing again.
+#[tauri::command]
+pub fn close_guard(guard: State<'_, CloseGuard>, question: Option<Question>) {
+    guard.set(question);
+}
+
+pub fn on_window_event(window: &Window, event: &WindowEvent) {
+    let WindowEvent::CloseRequested { api, .. } = event else {
+        return;
+    };
+    let guard = window.state::<CloseGuard>();
+    let Some(question) = guard.question.lock().expect("no holder panics").clone() else {
+        return;
+    };
+    api.prevent_close();
+    if guard.asking.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let window = window.clone();
+    window
+        .dialog()
+        .message(question.message)
+        .title(question.title)
+        .kind(MessageDialogKind::Warning)
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            question.close,
+            question.stay,
+        ))
+        .parent(&window)
+        .show({
+            let window = window.clone();
+            move |close| {
+                window
+                    .state::<CloseGuard>()
+                    .asking
+                    .store(false, Ordering::SeqCst);
+                if close && let Err(error) = window.destroy() {
+                    eprintln!("could not close the window: {error}");
+                }
+            }
+        });
+}
+
+/// Another document has nothing of what the one before it was doing.
+pub fn on_page_load(window: &WebviewWindow) {
+    window.state::<CloseGuard>().set(None);
+}

@@ -451,6 +451,28 @@
           <option value="high">{$t`Best quality`}</option>
         </select>
       </label>
+      {#if app.imports.canConvertLocally}
+        <label {...style("settings-preference")}>
+          <span {...style("settings-preference-copy")}>
+            <strong>
+              {$t`Where to convert imports`}
+            </strong>
+            <small {...style("settings-preference-description")}>
+              {$t`This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and goes on the next time you open it.`}
+            </small>
+          </span>
+          <select
+            {...style("settings-preference-control")}
+            value={app.imports.place}
+            onchange={(event) => {
+              app.imports.place = event.currentTarget.value === "local" ? "local" : "cloud";
+            }}
+          >
+            <option value="cloud">{$t`Server`}</option>
+            <option value="local">{$t`This computer`}</option>
+          </select>
+        </label>
+      {/if}
       <div {...style("settings-preference")}>
         <label {...style("settings-preference-copy")} for="keyboard-shortcuts">
           <strong>

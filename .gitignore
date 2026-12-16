@@ -23,6 +23,7 @@ result
 apps/native/.signing
 apps/native/src-tauri/gen/android*
 apps/native/src-tauri/gen/schemas
+apps/native/src-tauri/binaries
 crates/tauri-plugin-streamist-playback/android/.tauri
 crates/tauri-plugin-streamist-playback/android/.gradle
 crates/tauri-plugin-streamist-playback/android/build

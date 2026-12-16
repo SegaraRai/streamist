@@ -41,7 +41,6 @@
   } from "#lib/upload/upload-history.ts";
   import {
     abortUpload,
-    commitUploadSource,
     createUploadSourceId,
     listPendingUploads,
     uploadFile,
@@ -70,6 +69,8 @@
   let reconciledUserId = $state<string | null>(null);
   let mediaTransformAvailable = $state(fixturesEnabled);
   let readinessMessage = $state<UiMessage | null>(null);
+  // Converting on this computer needs nothing of the server's.
+  const canImport = $derived(mediaTransformAvailable || app.imports.convertsLocally);
 
   let reconcilingBundles = false;
   const controllers = new Map<string, AbortController>();
@@ -155,7 +156,7 @@
         }
         mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
         readinessMessage = readiness.capabilities.mediaTransform.message;
-        if (mediaTransformAvailable) {
+        if (canImport) {
           void reconcileStagedBundles();
         }
       } catch {
@@ -257,7 +258,7 @@
   }
 
   async function reconcileStagedBundles() {
-    if (!app.user || reconcilingBundles || !mediaTransformAvailable) {
+    if (!app.user || reconcilingBundles || !canImport) {
       return;
     }
     reconcilingBundles = true;
@@ -285,8 +286,7 @@
         ) {
           continue;
         }
-        await commitUploadSource(
-          client,
+        await app.imports.commit(
           sourceId,
           group.map((intent) => intent.sourceFileId!),
         );
@@ -372,6 +372,9 @@
           },
         },
       );
+      if (intent.kind === "audio" || intent.kind === "image") {
+        await app.imports.handOver(result.sourceFileId, file);
+      }
       await db.uploads.update(intent.id, {
         ...completedUploadHistoryUpdate(intent.total),
         sourceId: result.sourceId,
@@ -475,7 +478,7 @@
 
   async function accept(files: FileList | File[]) {
     selectionError = null;
-    if (!mediaTransformAvailable) {
+    if (!canImport) {
       selectionError = readinessMessage ?? msg`Media processing is temporarily unavailable.`;
       return;
     }
@@ -588,8 +591,7 @@
           }
           completed.push(result);
         }
-        await commitUploadSource(
-          client,
+        await app.imports.commit(
           plan.sourceId,
           completed.map(({ sourceFileId }) => sourceFileId),
         );
@@ -622,8 +624,7 @@
         }
         completed.push(result);
       }
-      await commitUploadSource(
-        client,
+      await app.imports.commit(
         ordinarySourceId!,
         completed.map(({ sourceFileId }) => sourceFileId),
       );
@@ -694,6 +695,7 @@
     retrying[jobId] = true;
     try {
       await retryJob(client, jobId);
+      await app.imports.resume(jobId);
       delete failures[filename];
       await app.refreshJobs();
       if (jobDetails[jobId]) {
@@ -763,8 +765,14 @@
     title={$t`Import music`}
     description={$t`Select files together or choose a folder to import each album directory separately.`}
   />
-  <UploadDropZone bind:dragging disabled={!mediaTransformAvailable} onfiles={accept} />
-  {#if !mediaTransformAvailable}
+  <UploadDropZone
+    bind:dragging
+    disabled={!canImport}
+    onfiles={(files) => {
+      app.imports.uploading(() => accept(files));
+    }}
+  />
+  {#if !canImport}
     <div
       {...style("mt-4 p-4 text-muted bg-raised rounded-xl border border-line select-text")}
       role="status"
@@ -887,7 +895,7 @@
                   type="button"
                   aria-label={$t`Resume ${intent.filename}`}
                   onclick={() => {
-                    void runIntent(intent);
+                    void app.imports.uploading(() => runIntent(intent));
                   }}
                 >
                   <span {...style("icon-lucide--play text-lg")}></span>
@@ -899,7 +907,7 @@
                 aria-label={$t`Restart ${intent.filename}`}
                 disabled={active}
                 onclick={() => {
-                  void runIntent(intent, true);
+                  void app.imports.uploading(() => runIntent(intent, true));
                 }}
               >
                 <span {...style("icon-lucide--rotate-ccw text-lg")}></span>

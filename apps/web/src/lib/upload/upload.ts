@@ -99,7 +99,9 @@ export async function listPendingUploads(client: ClientContext) {
 export async function abortUpload(client: ClientContext, sourceFileId: string): Promise<void> {
   unwrap(
     AbortUploadResponseSchema.parse(
-      await requestJson(client, `/uploads/${sourceFileId}`, { method: "DELETE" }),
+      await requestJson(client, `/uploads/${sourceFileId}`, {
+        method: "DELETE",
+      }),
     ),
   );
 }
@@ -108,7 +110,11 @@ export async function commitUploadSource(
   client: ClientContext,
   sourceId: string,
   sourceFileIds: string[],
-  destination: { targetAlbumId?: string; discNumber?: number } = {},
+  options: {
+    targetAlbumId?: string;
+    discNumber?: number;
+    transcode?: "cloud" | "local";
+  } = {},
 ): Promise<PublicJobSummary> {
   return unwrap(
     CommitUploadSourceResponseSchema.parse(
@@ -116,7 +122,7 @@ export async function commitUploadSource(
         method: "POST",
         body: JSON.stringify({
           sourceFileIds,
-          ...destination,
+          ...options,
         }),
       }),
     ),
@@ -382,18 +388,34 @@ export async function uploadFile(
   signal?: AbortSignal,
   options: UploadFileOptions = {},
 ): Promise<UploadFileResult> {
-  onProgress({ phase: "hashing", loaded: 0, total: file.size });
+  onProgress({
+    phase: "hashing",
+    loaded: 0,
+    total: file.size,
+  });
   const hash = await sha256Blob(
     file,
-    (loaded) => onProgress({ phase: "hashing", loaded, total: file.size }),
+    (loaded) =>
+      onProgress({
+        phase: "hashing",
+        loaded,
+        total: file.size,
+      }),
     signal,
   );
-  let checkpoint: UploadCheckpoint = options.resume ?? { sha256: hash, completedParts: [] };
+  let checkpoint: UploadCheckpoint = options.resume ?? {
+    sha256: hash,
+    completedParts: [],
+  };
   if (checkpoint.sha256 !== hash) {
     throw new LocalizedError(msg`Saved upload checksum no longer matches`);
   }
   await options.onCheckpoint?.(checkpoint);
-  onProgress({ phase: "hashing", loaded: file.size, total: file.size });
+  onProgress({
+    phase: "hashing",
+    loaded: file.size,
+    total: file.size,
+  });
   throwIfAborted(signal);
   const format = uploadFormat(file);
   let created =
@@ -422,7 +444,10 @@ export async function uploadFile(
   if (checkpoint.created && checkpoint.created.mode !== "existing") {
     created = await refreshPendingUpload(client, checkpoint.created);
   }
-  checkpoint = { ...checkpoint, created };
+  checkpoint = {
+    ...checkpoint,
+    created,
+  };
   await options.onCheckpoint?.(checkpoint);
 
   const completedParts = checkpoint.completedParts.map((part) => ({
@@ -442,7 +467,11 @@ export async function uploadFile(
       file,
       (loaded) => {
         lastReported = Math.max(lastReported, loaded);
-        onProgress({ phase: "uploading", loaded: lastReported, total: file.size });
+        onProgress({
+          phase: "uploading",
+          loaded: lastReported,
+          total: file.size,
+        });
       },
       signal,
     );
@@ -464,7 +493,10 @@ export async function uploadFile(
             body: JSON.stringify({
               sourceFileId: created.sourceFileId,
               uploadId: created.uploadId,
-              parts: batch.map(({ partNumber, byteSize }) => ({ partNumber, byteSize })),
+              parts: batch.map(({ partNumber, byteSize }) => ({
+                partNumber,
+                byteSize,
+              })),
             }),
           }),
         ),
@@ -503,18 +535,28 @@ export async function uploadFile(
           await requestJson(client, `/uploads/${created.sourceFileId}/parts`, {
             method: "PUT",
             signal,
-            body: JSON.stringify({ uploadId: created.uploadId, parts: uploadedParts }),
+            body: JSON.stringify({
+              uploadId: created.uploadId,
+              parts: uploadedParts,
+            }),
           }),
         ),
       );
       completedParts.splice(0, completedParts.length, ...serverCheckpoint.checkpointedParts);
-      checkpoint = { ...checkpoint, completedParts: [...completedParts] };
+      checkpoint = {
+        ...checkpoint,
+        completedParts: [...completedParts],
+      };
       await options.onCheckpoint?.(checkpoint);
     }
   }
 
   throwIfAborted(signal);
-  onProgress({ phase: "completing", loaded: file.size, total: file.size });
+  onProgress({
+    phase: "completing",
+    loaded: file.size,
+    total: file.size,
+  });
   const completed = unwrap(
     CompleteUploadResponseSchema.parse(
       await requestJson(client, `/uploads/${created.sourceId}/${created.sourceFileId}/complete`, {
@@ -523,7 +565,10 @@ export async function uploadFile(
         body: JSON.stringify({
           sourceFileId: created.sourceFileId,
           uploadId: created.mode === "multipart" ? created.uploadId : undefined,
-          parts: completedParts.map(({ partNumber, etag }) => ({ partNumber, etag })),
+          parts: completedParts.map(({ partNumber, etag }) => ({
+            partNumber,
+            etag,
+          })),
           sha256: hash,
         }),
       }),

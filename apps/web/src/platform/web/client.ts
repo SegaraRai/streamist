@@ -37,6 +37,38 @@ export async function resetMediaFolder(): Promise<void> {
   // Native only.
 }
 
+/** Only the native host has a transcoder. */
+export async function canConvertLocally(): Promise<boolean> {
+  return false;
+}
+
+export async function handOverOriginal(
+  _client: ClientContext,
+  _sourceFileId: string,
+  _file: Blob,
+): Promise<void> {
+  // Native only.
+}
+
+export async function convertLocally(
+  _client: ClientContext,
+  _jobId: string,
+  _sourceFileIds: readonly string[],
+): Promise<void> {
+  // Native only.
+}
+
+export interface CloseQuestion {
+  title: string;
+  message: string;
+  close: string;
+  stay: string;
+}
+
+export async function askBeforeClosing(_question: CloseQuestion | null): Promise<void> {
+  // The browser asks by itself, in its own words, once the page handles `beforeunload`.
+}
+
 export async function switchAccount(): Promise<void> {
   // Native only: the browser origin owns the account.
 }

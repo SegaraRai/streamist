@@ -1,4 +1,8 @@
 mod auth;
+#[cfg(target_os = "windows")]
+mod close_guard;
+#[cfg(target_os = "windows")]
+mod conversion;
 mod media;
 mod offline;
 mod playback;
@@ -26,7 +30,10 @@ pub fn run() {
         }))
     };
     #[cfg(target_os = "windows")]
-    let builder = builder.plugin(tauri_plugin_dialog::init());
+    let builder = builder
+        .plugin(tauri_plugin_dialog::init())
+        .manage(close_guard::CloseGuard::default())
+        .on_window_event(close_guard::on_window_event);
     builder
         .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
@@ -41,6 +48,11 @@ pub fn run() {
                 .map_err(|error| format!("native authentication is unavailable: {error}"))?;
             let offline = offline::start(app.handle(), &app.path().app_data_dir()?, auth.clone())
                 .map_err(|error| format!("offline storage is unavailable: {error}"))?;
+            #[cfg(target_os = "windows")]
+            app.manage(
+                conversion::start(&app.path().app_data_dir()?, auth.clone())
+                    .map_err(|error| format!("conversion storage is unavailable: {error}"))?,
+            );
             // The pages are rendered in this process before the window asks for the first one.
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
             let webview =
@@ -76,6 +88,12 @@ pub fn run() {
                     }
                     NewWindowResponse::Deny
                 })
+                .on_page_load(|_window, _page| {
+                    #[cfg(target_os = "windows")]
+                    if _page.event() == tauri::webview::PageLoadEvent::Started {
+                        close_guard::on_page_load(&_window);
+                    }
+                })
                 .build()?;
             playback::install_windows_taskbar_controls(app.handle())?;
             playback::install_windows_media_controls(app.handle())?;
@@ -102,6 +120,14 @@ pub fn run() {
             auth::native_auth_login,
             auth::native_auth_complete_redirect,
             auth::native_auth_logout,
+            #[cfg(target_os = "windows")]
+            close_guard::close_guard,
+            #[cfg(target_os = "windows")]
+            conversion::conversion_available,
+            #[cfg(target_os = "windows")]
+            conversion::conversion_receive,
+            #[cfg(target_os = "windows")]
+            conversion::conversion_start,
             offline::offline_folder,
             #[cfg(target_os = "windows")]
             offline::offline_folder_choose,

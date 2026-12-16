@@ -29,3 +29,21 @@ export function storeShortcutsEnabled(
 ) {
   storage.setItem(shortcutsKey, enabled ? "on" : "off");
 }
+
+/** Where this device has its imports converted. */
+export type ConversionPlace = "cloud" | "local";
+
+const conversionKey = "streamist:device:conversion";
+
+export function storedConversionPlace(
+  storage: Pick<Storage, "getItem"> = localStorage,
+): ConversionPlace {
+  return storage.getItem(conversionKey) === "local" ? "local" : "cloud";
+}
+
+export function storeConversionPlace(
+  place: ConversionPlace,
+  storage: Pick<Storage, "setItem"> = localStorage,
+) {
+  storage.setItem(conversionKey, place);
+}

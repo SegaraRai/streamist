@@ -36,6 +36,8 @@ changes, not because an alternative became popular.
 - **Local transcoding never falls back to the cloud.** A source committed with
   `transcode: "local"` is claimed and encoded by the importing machine with the same binary and
   the same result checks. It exists so large imports can avoid Containers entirely.
+  The Windows app runs the same binary as a separate process, since uploads are untrusted, and
+  keeps the originals the page uploads, so that converting them downloads nothing.
 - **Container shape.** One vCPU, 3 GiB, and 6 GB disk is the smallest shape Cloudflare will
   schedule for the worst inputs (a 100-megapixel image uses about 1.5 GiB; a 2 GiB WAV needs
   about 2.6 GB of disk). Audio is limited to four hours per job so it fits the 900-second

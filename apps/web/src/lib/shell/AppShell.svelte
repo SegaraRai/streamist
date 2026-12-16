@@ -19,7 +19,7 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
   import Wordmark from "#lib/ui/Wordmark.svelte";
-  import { usesServiceWorker } from "#platform/client";
+  import { askBeforeClosing, usesServiceWorker } from "#platform/client";
 
   import {
     drawerGesture,
@@ -281,6 +281,30 @@
       stopShellPrecache();
       mobileQuery.removeEventListener("change", updateMobileViewport);
       playbackOverlayQuery.removeEventListener("change", updatePlaybackSidebarOverlay);
+    };
+  });
+  // Closing the page breaks off uploads and loses the files that wait for theirs.
+  $effect(() => {
+    const uploading = app.imports.isUploading;
+    void askBeforeClosing(
+      uploading
+        ? {
+            title: $t`Music is still being uploaded`,
+            message: $t`If you close Streamist now, the upload stops and files that are still waiting are not imported.`,
+            close: $t`Close anyway`,
+            stay: $t`Keep uploading`,
+          }
+        : null,
+    );
+    if (!uploading) {
+      return;
+    }
+    const ask = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => {
+      window.removeEventListener("beforeunload", ask);
     };
   });
   $effect(() => {
