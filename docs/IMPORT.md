@@ -79,7 +79,7 @@ entity. Each list holds at most 500 items. A batch:
 | `track`        | Needs an audio analysis: in `trackAnalyses` of the same batch, unless the library already has one for the track. `releaseDate` only when it differs from the album's. |
 | `source`       | One per import or per folder; `kind` may be `migration`.                                                                                                              |
 | `sourceFile`   | The original file. A track cut from a CUE sheet names its audio file, which names the sheet in `cueSheetFileId`.                                                      |
-| `audioVariant` | The encoded audio clients play: Ogg Opus, `stream` at about 128 kb/s and `download` at about 192 kb/s.                                                                |
+| `audioVariant` | The encoded audio clients play: WebM Opus, `stream` at about 96 kb/s and `download` at about 192 kb/s.                                                                |
 | `image`        | Needs its palette; `role: "artwork"` makes it the cover.                                                                                                              |
 | `imageVariant` | AVIF renditions of an image; clients choose by width.                                                                                                                 |
 | `playlist`     | Entries name tracks; a track may appear more than once.                                                                                                               |
