@@ -62,6 +62,11 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
+#. placeholder {0}: job.otherFiles
+#: src/routes/(app)/upload/+page.svelte:1014
+msgid "{0, plural, one {and # more file} other {and # more files}}"
+msgstr "{0, plural, other {ほか#件}}"
+
 #. placeholder {0}: app.formatCount(hiddenCount)
 #: src/lib/profiles/ProfileManager.svelte:659
 msgid "{0} hidden"
@@ -69,7 +74,7 @@ msgstr "非表示：{0}件"
 
 #. placeholder {0}: app.formatCount(jobDetails[job.id]?.progress.processed ?? 0)
 #. placeholder {1}: app.formatCount(jobDetails[job.id]?.progress.total ?? 0)
-#: src/routes/(app)/upload/+page.svelte:1093
+#: src/routes/(app)/upload/+page.svelte:1098
 msgid "{0} of {1} processed"
 msgstr "{1}件中{0}件処理済み"
 
@@ -798,7 +803,7 @@ msgid "Description"
 msgstr "説明"
 
 #: src/lib/library/TrackActions.svelte:292
-#: src/routes/(app)/upload/+page.svelte:1052
+#: src/routes/(app)/upload/+page.svelte:1057
 msgid "Details"
 msgstr "詳細"
 
@@ -829,16 +834,16 @@ msgid "Disc number"
 msgstr "ディスク番号"
 
 #: src/routes/(app)/upload/+page.svelte:951
-#: src/routes/(app)/upload/+page.svelte:1162
+#: src/routes/(app)/upload/+page.svelte:1167
 msgid "Discard"
 msgstr "破棄"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:1072
+#: src/routes/(app)/upload/+page.svelte:1077
 msgid "Discard the failed files of {0}"
 msgstr "{0} の失敗したファイルを破棄"
 
-#: src/routes/(app)/upload/+page.svelte:1160
+#: src/routes/(app)/upload/+page.svelte:1165
 msgid "Discard the failed files?"
 msgstr "失敗したファイルを破棄しますか？"
 
@@ -1035,7 +1040,7 @@ msgstr "非表示"
 msgid "Hide"
 msgstr "非表示"
 
-#: src/routes/(app)/upload/+page.svelte:1052
+#: src/routes/(app)/upload/+page.svelte:1057
 msgid "Hide details"
 msgstr "詳細を隠す"
 
@@ -1230,7 +1235,7 @@ msgstr "リスト"
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
-#: src/routes/(app)/upload/+page.svelte:1137
+#: src/routes/(app)/upload/+page.svelte:1142
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
@@ -1798,7 +1803,7 @@ msgstr "メインナビゲーション"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
-#: src/routes/(app)/upload/+page.svelte:1090
+#: src/routes/(app)/upload/+page.svelte:1095
 msgid "Processed files"
 msgstr "処理対象ファイル"
 
@@ -1809,7 +1814,7 @@ msgstr "処理中"
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
 #: src/routes/(app)/upload/+page.svelte:842
-#: src/routes/(app)/upload/+page.svelte:1026
+#: src/routes/(app)/upload/+page.svelte:1031
 msgid "Processing {0}"
 msgstr "{0} の処理状況"
 
@@ -2021,7 +2026,7 @@ msgid "Resume listening"
 msgstr "再生を再開"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:1058
+#: src/routes/(app)/upload/+page.svelte:1063
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
@@ -2336,7 +2341,7 @@ msgid "Switch profile"
 msgstr "プロファイルを切り替え"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:277
+#: src/lib/state.svelte.ts:280
 #: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "同期に失敗しました"
@@ -2410,7 +2415,7 @@ msgstr "この CUE シートは文字コードによって読み方が変わり�
 msgid "The earlier link for this username no longer works."
 msgstr "このユーザー名で前に作ったリンクは使えなくなりました。"
 
-#: src/routes/(app)/upload/+page.svelte:1161
+#: src/routes/(app)/upload/+page.svelte:1166
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
@@ -2660,8 +2665,8 @@ msgstr "再試行"
 msgid "Unable to load jobs"
 msgstr "ジョブを読み込めませんでした"
 
-#: src/lib/state.svelte.ts:196
-#: src/lib/state.svelte.ts:210
+#: src/lib/state.svelte.ts:199
+#: src/lib/state.svelte.ts:213
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"

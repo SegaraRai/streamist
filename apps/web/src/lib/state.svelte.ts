@@ -23,6 +23,7 @@ import { PlayerState } from "#lib/playback/player-state.svelte.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import type { Job } from "#lib/types.ts";
+import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { openProfile } from "#platform/client";
 
 type JobRecord = Awaited<ReturnType<typeof getJobs>>["jobs"][number];
@@ -30,7 +31,9 @@ type JobRecord = Awaited<ReturnType<typeof getJobs>>["jobs"][number];
 function jobView(job: JobRecord): Job {
   return {
     id: String(job.id),
-    filename: job.label,
+    // Older servers send only the label, in English.
+    filename: job.firstFilename ?? job.label,
+    otherFiles: job.firstFilename ? Math.max(0, (job.fileCount ?? 1) - 1) : 0,
     state:
       job.status === "queued"
         ? "queued"
@@ -294,10 +297,9 @@ export class AppState {
     const library = this.library;
     const previous = new Map(library.jobs.map((job) => [job.id, job.state]));
     const jobs = result.jobs.map(jobView);
-    const refreshedIds = new Set(jobs.map(({ id }) => id));
-    const older = library.jobs.filter(({ id }) => !refreshedIds.has(id));
-    library.jobs = [...jobs, ...older];
-    if (older.length === 0) {
+    const merged = mergeJobPage(library.jobs, jobs, result.page.hasMore);
+    library.jobs = merged;
+    if (merged.length === jobs.length) {
       this.jobsNextCursor = result.page.nextCursor;
       this.jobsHaveMore = result.page.hasMore;
     }
@@ -309,7 +311,7 @@ export class AppState {
     if (completed) {
       await pullChanges(this.client, this.user.id);
       await library.reload();
-      library.jobs = [...jobs, ...older];
+      library.jobs = merged;
     }
   }
 

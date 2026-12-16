@@ -119,3 +119,20 @@ export class JobRefreshLoop {
     this.#timer = null;
   }
 }
+
+/**
+ * The job list once its newest page is loaded again. Jobs loaded past that page stay; a job that
+ * would be on it but is not, such as a discarded one, is gone.
+ */
+export function mergeJobPage<T extends { id: string }>(
+  shown: readonly T[],
+  newest: readonly T[],
+  hasMore: boolean,
+): T[] {
+  if (!hasMore) {
+    return [...newest];
+  }
+  const ids = new Set(newest.map(({ id }) => id));
+  const boundary = shown.findIndex(({ id }) => id === newest.at(-1)?.id);
+  return [...newest, ...shown.slice(boundary + 1).filter(({ id }) => !ids.has(id))];
+}

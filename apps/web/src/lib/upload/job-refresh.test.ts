@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { JobRefreshLoop } from "./job-refresh";
+import { JobRefreshLoop, mergeJobPage } from "./job-refresh";
 
 describe("JobRefreshLoop", () => {
   it("refreshes active jobs frequently and idle jobs less often", async () => {
@@ -93,5 +93,15 @@ describe("JobRefreshLoop", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+});
+
+describe("mergeJobPage", () => {
+  const jobs = (...ids: string[]) => ids.map((id) => ({ id }));
+  it("drops jobs that left the newest page and keeps the pages loaded after it", () => {
+    expect(mergeJobPage(jobs("c", "b", "a"), jobs("d", "c"), false)).toEqual(jobs("d", "c"));
+    expect(mergeJobPage(jobs("c", "gone", "b", "a"), jobs("d", "c", "b"), true)).toEqual(
+      jobs("d", "c", "b", "a"),
+    );
   });
 });

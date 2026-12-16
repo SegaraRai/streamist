@@ -124,6 +124,8 @@ export interface Collection {
 export interface Job {
   id: string;
   filename: string;
+  /** Files of the job besides `filename`. */
+  otherFiles?: number;
   state: "queued" | "processing" | "ready" | "failed";
   progress: number;
   createdAt: string;

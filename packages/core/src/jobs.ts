@@ -63,6 +63,8 @@ export const JobItemSchema = z.object({
   id: JobItemIdSchema,
   jobId: JobIdSchema,
   sourceFileId: SourceFileIdSchema,
+  /** The uploaded file's name, kept for when the file is gone. */
+  filename: z.string().trim().min(1).max(1024).optional(),
   status: JobItemStatusSchema,
   attempt: z.int().nonnegative(),
   artifactIds: z.array(ArtifactIdSchema),
@@ -93,6 +95,9 @@ export const JobProgressSchema = z.object({
 export const PublicJobSummarySchema = z.object({
   id: JobIdSchema,
   label: z.string().trim().min(1).max(1100),
+  /** What the label is made of, for clients that word it in their own language. */
+  firstFilename: z.string().trim().min(1).max(1024).nullable().optional(),
+  fileCount: z.int().nonnegative().optional(),
   kind: JobSchema.shape.kind,
   status: JobStatusSchema,
   progress: JobProgressSchema,

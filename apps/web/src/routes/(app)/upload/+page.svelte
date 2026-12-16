@@ -1009,6 +1009,11 @@
           <div {...style("upload-item-copy")}>
             <strong>
               {job.filename}
+              {#if job.otherFiles}
+                <span {...style("font-normal text-muted")}>
+                  {$plural(job.otherFiles, { one: "and # more file", other: "and # more files" })}
+                </span>
+              {/if}
             </strong>
             {#if jobDate}
               <span {...style("upload-item-meta")}>

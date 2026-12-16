@@ -62,6 +62,11 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
+#. placeholder {0}: job.otherFiles
+#: src/routes/(app)/upload/+page.svelte:1014
+msgid "{0, plural, one {and # more file} other {and # more files}}"
+msgstr "{0, plural, one {and # more file} other {and # more files}}"
+
 #. placeholder {0}: app.formatCount(hiddenCount)
 #: src/lib/profiles/ProfileManager.svelte:659
 msgid "{0} hidden"
@@ -69,7 +74,7 @@ msgstr "{0} hidden"
 
 #. placeholder {0}: app.formatCount(jobDetails[job.id]?.progress.processed ?? 0)
 #. placeholder {1}: app.formatCount(jobDetails[job.id]?.progress.total ?? 0)
-#: src/routes/(app)/upload/+page.svelte:1093
+#: src/routes/(app)/upload/+page.svelte:1098
 msgid "{0} of {1} processed"
 msgstr "{0} of {1} processed"
 
@@ -798,7 +803,7 @@ msgid "Description"
 msgstr "Description"
 
 #: src/lib/library/TrackActions.svelte:292
-#: src/routes/(app)/upload/+page.svelte:1052
+#: src/routes/(app)/upload/+page.svelte:1057
 msgid "Details"
 msgstr "Details"
 
@@ -829,16 +834,16 @@ msgid "Disc number"
 msgstr "Disc number"
 
 #: src/routes/(app)/upload/+page.svelte:951
-#: src/routes/(app)/upload/+page.svelte:1162
+#: src/routes/(app)/upload/+page.svelte:1167
 msgid "Discard"
 msgstr "Discard"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:1072
+#: src/routes/(app)/upload/+page.svelte:1077
 msgid "Discard the failed files of {0}"
 msgstr "Discard the failed files of {0}"
 
-#: src/routes/(app)/upload/+page.svelte:1160
+#: src/routes/(app)/upload/+page.svelte:1165
 msgid "Discard the failed files?"
 msgstr "Discard the failed files?"
 
@@ -1035,7 +1040,7 @@ msgstr "Hidden"
 msgid "Hide"
 msgstr "Hide"
 
-#: src/routes/(app)/upload/+page.svelte:1052
+#: src/routes/(app)/upload/+page.svelte:1057
 msgid "Hide details"
 msgstr "Hide details"
 
@@ -1230,7 +1235,7 @@ msgstr "List"
 msgid "Listening activity"
 msgstr "Listening activity"
 
-#: src/routes/(app)/upload/+page.svelte:1137
+#: src/routes/(app)/upload/+page.svelte:1142
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
@@ -1798,7 +1803,7 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/routes/(app)/upload/+page.svelte:1090
+#: src/routes/(app)/upload/+page.svelte:1095
 msgid "Processed files"
 msgstr "Processed files"
 
@@ -1809,7 +1814,7 @@ msgstr "Processing"
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
 #: src/routes/(app)/upload/+page.svelte:842
-#: src/routes/(app)/upload/+page.svelte:1026
+#: src/routes/(app)/upload/+page.svelte:1031
 msgid "Processing {0}"
 msgstr "Processing {0}"
 
@@ -2021,7 +2026,7 @@ msgid "Resume listening"
 msgstr "Resume listening"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:1058
+#: src/routes/(app)/upload/+page.svelte:1063
 msgid "Retry {0}"
 msgstr "Retry {0}"
 
@@ -2336,7 +2341,7 @@ msgid "Switch profile"
 msgstr "Switch profile"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:277
+#: src/lib/state.svelte.ts:280
 #: src/routes/(app)/upload/+page.svelte:387
 msgid "Sync failed"
 msgstr "Sync failed"
@@ -2410,7 +2415,7 @@ msgstr "The CUE sheet reads differently in several encodings. Choose the one who
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
-#: src/routes/(app)/upload/+page.svelte:1161
+#: src/routes/(app)/upload/+page.svelte:1166
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "The files that could not be imported are deleted from the server. Files already in your library are kept."
 
@@ -2660,8 +2665,8 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/state.svelte.ts:196
-#: src/lib/state.svelte.ts:210
+#: src/lib/state.svelte.ts:199
+#: src/lib/state.svelte.ts:213
 #: src/routes/(app)/search/+page.svelte:95
 msgid "Unable to load library"
 msgstr "Unable to load library"
