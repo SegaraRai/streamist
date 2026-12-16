@@ -151,7 +151,7 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
   }
 
   /** Sends a change to a sign-in; a missing one is reported, not thrown. */
-  async function change(path: string, method: "PATCH" | "DELETE", body?: unknown) {
+  async function change(path: string, method: "PATCH" | "DELETE" | "POST", body?: unknown) {
     const response = await runtime.fetch(path, {
       method,
       ...(body
@@ -216,6 +216,11 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
     async remove_job({ jobId }) {
       const answer = await change("/library/jobs/" + jobId, "DELETE");
       return answer.found ? result({ outcome: "removed" }) : result({ outcome: "not_found" }, true);
+    },
+
+    async transcode_job_in_cloud({ jobId }) {
+      const answer = await change("/library/jobs/" + jobId + "/cloud", "POST");
+      return answer.found ? result({ outcome: "queued" }) : result({ outcome: "not_found" }, true);
     },
 
     async search_library({ query, kind, offset = 0, limit = 30 }) {

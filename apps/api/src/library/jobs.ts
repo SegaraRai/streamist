@@ -147,6 +147,18 @@ export function jobFiles(
   return files;
 }
 
+/** Who transcodes a job. Its items share one transcoder; a job without commands needs none. */
+function jobExecutor(lib: LibraryDurableObject, jobId: string): "cloud" | "local" {
+  const local = [
+    ...lib.sql.exec(
+      `SELECT 1 FROM job_commands
+        WHERE job_id = ? AND json_extract(command, '$.executor') = 'local' LIMIT 1`,
+      jobId,
+    ),
+  ];
+  return local.length ? "local" : "cloud";
+}
+
 export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly unknown[]) {
   const parsedFiles = PublicJobDetailSchema.shape.files.parse(files);
   const completed = parsedFiles.filter((file) =>
@@ -167,6 +179,7 @@ export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly u
     fileCount: filenames.length,
     kind: job.kind,
     status: job.status,
+    executor: jobExecutor(lib, job.id),
     progress: {
       processed: completed,
       total,
@@ -468,73 +481,102 @@ export function retryJob(lib: LibraryDurableObject, jobId: string) {
   if (!["failed", "partially_succeeded"].includes(job.status)) {
     return fail(409, "Only failed jobs can be retried");
   }
-  const now = Date.now();
   lib.ctx.storage.transactionSync(() => {
-    lib.sql.exec(
-      `UPDATE job_items
-          SET status = 'pending',
-              payload = json_set(
-                payload, '$.status', 'pending', '$.error', json('null'),
-                '$.updatedAt', ?
-              ),
-              lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
-        WHERE job_id = ? AND status = 'failed'`,
-      new Date(now).toISOString(),
-      now,
-      jobId,
-    );
-    lib.sql.exec(
-      `UPDATE artifacts
-          SET status = 'planned', object_key = NULL, checksum = NULL,
-              payload = json_set(
-                payload, '$.status', 'planned', '$.objectKey', json('null'),
-                '$.error', json('null'), '$.updatedAt', ?
-              ),
-              updated_at = ?
-        WHERE item_id IN (
-          SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'
-        )`,
-      new Date(now).toISOString(),
-      now,
-      jobId,
-    );
-    recomputeJob(lib, jobId);
+    restartItems(lib, jobId, ["failed"]);
   });
-  return ok({
-    commands: [
-      ...lib.sql.exec<{ command: string }>(
-        `SELECT commands.command
-             FROM job_commands commands
-             JOIN job_items items ON items.item_id = commands.item_id
-            WHERE commands.job_id = ? AND items.status = 'pending'
-            ORDER BY commands.item_id`,
-        jobId,
-      ),
-    ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
-  });
+  return ok({ commands: pendingCommands(lib, jobId) });
 }
 
 /**
- * Gives up the items of a failed job that did not succeed: they leave the job, and their uploaded
- * files are deleted unless a track or image uses them. A job left with no item is removed.
- * Returns the source files deleted, for the upload records to follow.
+ * Hands what remains of a job for local transcoding to the server, with the commands to send to
+ * it. The computer that had begun on an item loses its claim, so its late result is refused.
  */
-function discardFailedItems(lib: LibraryDurableObject, jobId: string) {
+export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
   const job = [
-    ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
+    ...lib.sql.exec<{ status: string }>(
+      "SELECT status FROM jobs WHERE job_id = ? AND hidden_at IS NULL",
+      jobId,
+    ),
   ][0];
   if (!job) {
     return fail(404, "Transform job was not found");
   }
-  if (!["failed", "partially_succeeded"].includes(job.status)) {
-    return fail(409, "Only failed jobs can be discarded");
+  if (jobExecutor(lib, jobId) !== "local") {
+    return fail(409, "The server already transcodes this job");
   }
+  if (["succeeded", "cancelled"].includes(job.status)) {
+    return fail(409, "The job is finished");
+  }
+  lib.ctx.storage.transactionSync(() => {
+    lib.sql.exec(
+      "UPDATE job_commands SET command = json_set(command, '$.executor', 'cloud') WHERE job_id = ?",
+      jobId,
+    );
+    restartItems(lib, jobId, ["pending", "running", "failed"]);
+  });
+  return ok({ commands: pendingCommands(lib, jobId) });
+}
+
+/** Returns the items in `statuses` to pending, without what earlier attempts left. */
+function restartItems(lib: LibraryDurableObject, jobId: string, statuses: readonly string[]) {
+  const now = Date.now();
+  lib.sql.exec(
+    `UPDATE job_items
+        SET status = 'pending',
+            payload = json_set(
+              payload, '$.status', 'pending', '$.error', json('null'),
+              '$.updatedAt', ?
+            ),
+            lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
+      WHERE job_id = ? AND status IN (${statuses.map(() => "?").join(", ")})`,
+    new Date(now).toISOString(),
+    now,
+    jobId,
+    ...statuses,
+  );
+  lib.sql.exec(
+    `UPDATE artifacts
+        SET status = 'planned', object_key = NULL, checksum = NULL,
+            payload = json_set(
+              payload, '$.status', 'planned', '$.objectKey', json('null'),
+              '$.error', json('null'), '$.updatedAt', ?
+            ),
+            updated_at = ?
+      WHERE item_id IN (
+        SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'
+      )`,
+    new Date(now).toISOString(),
+    now,
+    jobId,
+  );
+  recomputeJob(lib, jobId);
+}
+
+function pendingCommands(lib: LibraryDurableObject, jobId: string): TransformCommand[] {
+  return [
+    ...lib.sql.exec<{ command: string }>(
+      `SELECT commands.command
+           FROM job_commands commands
+           JOIN job_items items ON items.item_id = commands.item_id
+          WHERE commands.job_id = ? AND items.status = 'pending'
+          ORDER BY commands.item_id`,
+      jobId,
+    ),
+  ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
+}
+
+/**
+ * Gives up the items of a job that did not succeed: they leave the job, and their uploaded
+ * files are deleted unless a track or image uses them. A job left with no item is removed.
+ * Returns the source files deleted, for the upload records to follow.
+ */
+function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
   const items = [
     ...lib.sql.exec<{ item_id: string; command: string }>(
       `SELECT items.item_id, commands.command
          FROM job_items items
          JOIN job_commands commands ON commands.item_id = items.item_id
-        WHERE items.job_id = ? AND items.status IN ('failed', 'cancelled')`,
+        WHERE items.job_id = ? AND items.status NOT IN ('succeeded', 'skipped')`,
       jobId,
     ),
   ];
@@ -580,12 +622,12 @@ function discardFailedItems(lib: LibraryDurableObject, jobId: string) {
     applySourceFileDeletes(lib, deletes, "discarded_job");
     deleted = deletes.map(({ entityId }) => entityId);
   });
-  return ok({ removed, deletedSourceFileIds: deleted });
+  return { removed, deletedSourceFileIds: deleted };
 }
 
 /**
- * Removes a finished job from the import history. Its failed files are deleted; what it
- * imported stays in the library.
+ * Removes a job from the import history that is finished, or that waits for the computer which
+ * imported it. Files it did not import are deleted; what it imported stays in the library.
  */
 export function removeJob(lib: LibraryDurableObject, jobId: string) {
   const job = [
@@ -597,17 +639,15 @@ export function removeJob(lib: LibraryDurableObject, jobId: string) {
   if (!job) {
     return fail(404, "Transform job was not found");
   }
-  if (["queued", "running"].includes(job.status)) {
-    return fail(409, "Only finished jobs can be removed");
+  const unfinished = ["queued", "running"].includes(job.status);
+  if (unfinished && jobExecutor(lib, jobId) !== "local") {
+    return fail(409, "The server still works on this job");
   }
   let deletedSourceFileIds: string[] = [];
-  if (["failed", "partially_succeeded"].includes(job.status)) {
-    const discarded = discardFailedItems(lib, jobId);
-    if (!discarded.ok) {
-      return discarded;
-    }
-    deletedSourceFileIds = discarded.data.deletedSourceFileIds;
-    if (discarded.data.removed) {
+  if (unfinished || ["failed", "partially_succeeded"].includes(job.status)) {
+    const discarded = discardUnfinishedItems(lib, jobId);
+    deletedSourceFileIds = discarded.deletedSourceFileIds;
+    if (discarded.removed) {
       return ok({ removed: true, deletedSourceFileIds });
     }
   }

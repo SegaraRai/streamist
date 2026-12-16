@@ -96,9 +96,20 @@ export function registerJobs(program: Command) {
       ctx.out.data(result);
     });
   job
+    .command("cloud")
+    .description("Let the server transcode a job that waits for local transcoding")
+    .argument("<jobId>")
+    .action(async (jobId, _options, command) => {
+      const ctx = contextOf(command);
+      await (await ctx.client()).transcodeJobInCloud(jobId);
+      ctx.out.data({ queued: true }, () => ctx.out.success(`The server transcodes ${jobId}`));
+    });
+  job
     .command("remove")
     .alias("rm")
-    .description("Remove a finished job from the history; the files that failed are deleted")
+    .description(
+      "Remove a finished job, or one that waits for local transcoding; the files it did not import are deleted",
+    )
     .argument("<jobId>")
     .action(async (jobId, _options, command) => {
       const ctx = contextOf(command);

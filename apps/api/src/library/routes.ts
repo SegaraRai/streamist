@@ -2,6 +2,7 @@ import { TransformQueueMessageSchema, encodeBase64UrlJson } from "@streamist/cor
 import { Hono, type Context } from "hono";
 
 import { authenticate, requireIdentity, requireScope, type AppEnv } from "../auth/principal.ts";
+import type { Env } from "../env.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller } from "./caller.ts";
@@ -119,22 +120,39 @@ library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context
   if (!result.ok) {
     return failureResponse(result);
   }
-  const retried = result.data.commands.map((command) => TransformQueueMessageSchema.parse(command));
-  if (retried.length === 0) {
-    return jsonError("Retry produced no transform commands", 409);
-  }
-  // Local items return to pending for the client-side transcoder; never fall back to Containers.
-  const commands = retried.filter((command) => command.executor === "cloud");
-  for (let offset = 0; offset < commands.length; offset += 100) {
-    await context.env.TRANSFORM_QUEUE.sendBatch(
-      commands.slice(offset, offset + 100).map((command) => ({ body: command })),
-    );
-  }
-  return context.json({ ok: true });
+  return queueCommands(context.env, result.data.commands, "Retry produced no transform commands");
 });
 
-// Removes a finished job from the import history, deleting its failed files and keeping what it
-// imported.
+// Lets the server transcode what a computer was to, for example one that is no longer used.
+library.post("/jobs/:jobId/cloud", requireScope("library:write"), async (context) => {
+  const unavailable = await requireMediaTransform(context.env);
+  if (unavailable) {
+    return unavailable;
+  }
+  const result = await callerLibrary(context).moveJobToCloud(context.req.param("jobId"));
+  if (!result.ok) {
+    return failureResponse(result);
+  }
+  return queueCommands(context.env, result.data.commands, "Nothing of the job remains");
+});
+
+async function queueCommands(env: Env, items: readonly unknown[], none: string): Promise<Response> {
+  const commands = items.map((command) => TransformQueueMessageSchema.parse(command));
+  if (commands.length === 0) {
+    return jsonError(none, 409);
+  }
+  // Local items wait for the client-side transcoder; they never fall back to Containers.
+  const queued = commands.filter((command) => command.executor === "cloud");
+  for (let offset = 0; offset < queued.length; offset += 100) {
+    await env.TRANSFORM_QUEUE.sendBatch(
+      queued.slice(offset, offset + 100).map((command) => ({ body: command })),
+    );
+  }
+  return Response.json({ ok: true });
+}
+
+// Removes a job from the import history that is finished or waits for a computer, deleting the
+// files it did not import and keeping what it imported.
 library.delete("/jobs/:jobId", requireScope("library:write"), async (context) => {
   const result = await callerLibrary(context).removeJob(context.req.param("jobId"));
   if (!result.ok) {

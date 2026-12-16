@@ -33,7 +33,13 @@ const palette: ImagePalette = {
  * Uploads one audio file with a log beside it and commits the source. With `ingest`, the
  * transcoder returns the track and its embedded artwork.
  */
-async function importAlbum({ ingest }: { ingest: boolean }) {
+async function importAlbum({
+  ingest,
+  executor = "cloud",
+}: {
+  ingest: boolean;
+  executor?: "cloud" | "local";
+}) {
   const { db, library } = await openLibrary();
   const userId = randomUUIDv7();
   const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
@@ -62,7 +68,7 @@ async function importAlbum({ ingest }: { ingest: boolean }) {
   const { job } = data(
     library.commitSource(caller, {
       sourceId,
-      executor: "cloud",
+      executor,
       files: [audio, log].map((file) => ({
         ...file,
         sha256: "a".repeat(64),
@@ -220,6 +226,54 @@ it("refuses to remove a job that has not finished", async () => {
   try {
     expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 409 });
     expect(data(library.jobs({})).jobs).toHaveLength(1);
+  } finally {
+    db.close();
+  }
+});
+
+it("hands a job that waits for a computer to the server, which then owns it", async () => {
+  const { db, library, caller, job } = await importAlbum({ ingest: false, executor: "local" });
+  try {
+    expect(data(library.job(caller, job.id))).toMatchObject({ executor: "local" });
+    const [item] = data(library.jobItems(job.id)).items;
+    const itemId = item!.command.itemId;
+    const claim = data(library.claimJobItem(job.id, { itemId, owner: "local:gone" }));
+
+    const moved = data(library.moveJobToCloud(job.id));
+    expect(moved.commands).toMatchObject([{ itemId, executor: "cloud" }]);
+    expect(data(library.job(caller, job.id))).toMatchObject({
+      executor: "cloud",
+      status: "queued",
+    });
+    // The computer comes back late: it neither finishes nor fails what the server now does.
+    expect(
+      library.failJobItem(job.id, {
+        itemId,
+        owner: "local:gone",
+        fence: claim.fence,
+        retryable: false,
+        error: { code: "local_transform_failed", message: "late", retryable: false },
+      }),
+    ).toMatchObject({ ok: false, status: 409 });
+    expect(data(library.claimJobItem(job.id, { itemId, owner: "workflow" }))).toMatchObject({
+      claimed: true,
+    });
+    expect(library.moveJobToCloud(job.id)).toMatchObject({ ok: false, status: 409 });
+  } finally {
+    db.close();
+  }
+});
+
+it("removes a job that waits for a computer, with its files", async () => {
+  const { db, library, job, audio, log } = await importAlbum({ ingest: false, executor: "local" });
+  try {
+    expect(data(library.removeJob(job.id))).toEqual({
+      removed: true,
+      deletedSourceFileIds: expect.arrayContaining([audio.sourceFileId, log.sourceFileId]),
+    });
+    expect(liveSourceFiles(db)).toEqual([]);
+    expect(data(library.jobItems(job.id)).items).toEqual([]);
+    expect(library.moveJobToCloud(job.id)).toMatchObject({ ok: false, status: 404 });
   } finally {
     db.close();
   }

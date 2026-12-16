@@ -26,6 +26,7 @@ import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
 import type { Job } from "#lib/types.ts";
 import { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
+import { UploadQueue } from "#lib/upload/upload-queue.svelte.ts";
 import { openProfile } from "#platform/client";
 
 type JobRecord = Awaited<ReturnType<typeof getJobs>>["jobs"][number];
@@ -35,6 +36,7 @@ function jobView(job: JobRecord): Job {
     id: String(job.id),
     // Older servers send only the label, in English.
     filename: job.firstFilename ?? job.label,
+    convertsLocally: job.executor === "local",
     otherFiles: job.firstFilename ? Math.max(0, (job.fileCount ?? 1) - 1) : 0,
     status: job.status,
     progress: job.progress.percent,
@@ -57,6 +59,7 @@ export class AppState {
   readonly player: PlayerState = new PlayerState(this);
   readonly shortcuts: ShortcutState = new ShortcutState();
   readonly imports: ImportState;
+  readonly uploads: UploadQueue = new UploadQueue(this);
 
   user = $state<User | null>(null);
   /** Whether the signed-in account owns the instance and so manages its members. */
@@ -177,6 +180,11 @@ export class AppState {
         await this.offline.start(session.user.id);
       }
       void this.refreshMediaReadiness();
+      if (this.canManageLibrary) {
+        this.uploads.start().catch((error: unknown) => {
+          console.error("Earlier uploads are unavailable", error);
+        });
+      }
       if (!this.#readinessTimer) {
         this.#readinessTimer = setInterval(() => void this.refreshMediaReadiness(), 15_000);
       }
@@ -331,6 +339,7 @@ export class AppState {
     try {
       const readiness = await getSystemReadiness(this.client);
       this.mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
+      void this.uploads.commitUploaded();
       if (!this.online && navigator.onLine) {
         // The server answers again, which the browser's own event does not tell.
         await this.#trySync();

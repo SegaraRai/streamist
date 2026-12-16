@@ -102,6 +102,11 @@ export const PublicJobSummarySchema = z.object({
   fileCount: z.int().nonnegative().optional(),
   kind: JobSchema.shape.kind,
   status: JobStatusSchema,
+  /**
+   * Who transcodes its files: the server, or the computer that imported them. Older servers do not
+   * say.
+   */
+  executor: z.enum(["cloud", "local"]).optional(),
   progress: JobProgressSchema,
   requestedAt: TimestampSchema,
   startedAt: TimestampSchema.nullable(),

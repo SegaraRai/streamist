@@ -21,9 +21,10 @@ import {
   createJob,
   failJobItem,
   getJob,
-  removeJob,
   jobItems,
   listJobs,
+  moveJobToCloud,
+  removeJob,
   retryJob,
   type JobItemClaim,
   type JobItemCompletion,
@@ -242,6 +243,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   jobItems(jobId: string) {
     return jobItems(this, jobId);
+  }
+
+  moveJobToCloud(jobId: string) {
+    return moveJobToCloud(this, jobId);
   }
 
   retryJob(jobId: string) {

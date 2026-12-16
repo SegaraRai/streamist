@@ -6,10 +6,8 @@
     detectCueSheetEncoding,
     parseCueSheet,
     resolveCueReference,
-    uploadFormat,
     uploadKind,
     validateCueSheet,
-    type CueAudioBinding,
     type CueSheetDecoding,
     type CueTextEncoding,
   } from "@streamist/core";
@@ -18,17 +16,17 @@
   import { onMount } from "svelte";
 
   import {
+    convertJobInCloud,
     fixturesEnabled,
     getJob,
     getSystemReadiness,
     removeJob,
     retryJob,
-    uuidV7,
   } from "#lib/api.ts";
   import { errorCodeMessage, errorMessage, LocalizedError, type UiMessage } from "#lib/i18n.ts";
-  import { databaseFor, type UploadIntent } from "#lib/offline/db.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import type { Job } from "#lib/types.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
   import CueEncodingDialog from "#lib/upload/CueEncodingDialog.svelte";
@@ -37,48 +35,39 @@
   import {
     completedUploadHistoryUpdate,
     hiddenCompletedUploadCount,
+    hiddenWaitingUploadCount,
     visibleUploadIntents,
   } from "#lib/upload/upload-history.ts";
-  import {
-    abortUpload,
-    createUploadSourceId,
-    listPendingUploads,
-    uploadFile,
-    type UploadCheckpoint,
-    type UploadFileResult,
-    type UploadProgress,
-  } from "#lib/upload/upload.ts";
+  import type { PlannedFile, PlannedImport } from "#lib/upload/upload-plan.ts";
+  import { createUploadSourceId } from "#lib/upload/upload.ts";
   import UploadDropZone from "#lib/upload/UploadDropZone.svelte";
 
   const app = useApp();
   const client = app.client;
 
   let dragging = $state(false);
-  let progress = $state<Record<string, UploadProgress>>({});
-  let failures = $state<Record<string, UiMessage>>({});
+  const uploads = app.uploads;
+  const progress = $derived(uploads.progress);
+  const failures = $derived(uploads.failures);
   let retrying = $state<Record<string, boolean>>({});
   let selectionError = $state<UiMessage | null>(null);
   let showAllCompletedUploads = $state(false);
-  let intents = $state<UploadIntent[]>([]);
+  const intents = $derived(uploads.intents);
   const displayedIntents = $derived(visibleUploadIntents(intents, showAllCompletedUploads));
   const hiddenCompletedUploads = $derived(hiddenCompletedUploadCount(intents));
-  let serverPending = $state<Awaited<ReturnType<typeof listPendingUploads>>>([]);
+  const hiddenWaitingUploads = $derived(hiddenWaitingUploadCount(intents));
   let jobDetails = $state<Record<string, Awaited<ReturnType<typeof getJob>> | undefined>>({});
   let loadingJobDetails = $state<Record<string, boolean>>({});
   let loadingMoreJobs = $state(false);
-  let reconciledUserId = $state<string | null>(null);
   let mediaTransformAvailable = $state(fixturesEnabled);
   let readinessMessage = $state<UiMessage | null>(null);
   // Converting on this computer needs nothing of the server's.
   const canImport = $derived(mediaTransformAvailable || app.imports.convertsLocally);
 
-  let reconcilingBundles = false;
-  const controllers = new Map<string, AbortController>();
-
   onMount(() => {
     if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
       void import("#fixtures").then(({ fixtureUploadIntents }) => {
-        intents = fixtureUploadIntents;
+        uploads.intents = fixtureUploadIntents;
       });
     }
   });
@@ -114,33 +103,23 @@
     }
   }
 
-  type UploadKind = UploadIntent["kind"];
+  /** What a job waits for, where that is not the server. */
+  function jobStatusLabel(job: Job): string {
+    if (job.convertsLocally && job.status === "queued") {
+      return $t`Waiting for its computer`;
+    }
+    if (job.convertsLocally && job.status === "running") {
+      return $t`Converting on a computer`;
+    }
+    return statusLabel(job.status);
+  }
+
+  const isUnfinished = (job: Job) => job.status === "queued" || job.status === "running";
 
   function formatJobDate(value: string): string | null {
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? null : date.toLocaleString(app.user?.locale);
   }
-
-  function cloneCheckpoint(
-    checkpoint: UploadCheckpoint | null | undefined,
-  ): UploadCheckpoint | undefined {
-    return checkpoint ? JSON.parse(JSON.stringify(checkpoint)) : undefined;
-  }
-
-  async function refreshIntents() {
-    if (app.user) {
-      intents = (
-        await databaseFor(client, app.user.id).uploads.orderBy("createdAt").toArray()
-      ).toReversed();
-    }
-  }
-
-  $effect(() => {
-    if (app.user && reconciledUserId !== app.user.id) {
-      reconciledUserId = app.user.id;
-      void reconcilePending();
-    }
-  });
 
   $effect(() => {
     if (!app.user || fixturesEnabled) {
@@ -156,9 +135,6 @@
         }
         mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
         readinessMessage = readiness.capabilities.mediaTransform.message;
-        if (canImport) {
-          void reconcileStagedBundles();
-        }
       } catch {
         if (!stopped) {
           mediaTransformAvailable = false;
@@ -207,309 +183,37 @@
     };
   });
 
-  async function reconcilePending() {
-    if (!app.user) {
-      return;
-    }
-    const db = databaseFor(client, app.user.id);
-    // Completed entries are metadata-only history. Also release Blobs retained
-    // by clients that completed uploads before this cleanup existed.
-    await db.uploads.where("status").equals("completed").modify({
-      file: null,
-      checkpoint: null,
-    });
-    const [local, pending] = await Promise.all([
-      db.uploads
-        .orderBy("createdAt")
-        .toArray()
-        .then((items) => items.toReversed()),
-      listPendingUploads(client),
-    ]);
-    const localSourceFiles = new Set<string>();
-    for (const intent of local) {
-      const created = intent.checkpoint?.created;
-      if (!created || created.mode === "existing") {
-        continue;
-      }
-      localSourceFiles.add(created.sourceFileId);
-      const remote = pending.find(({ sourceFileId }) => sourceFileId === created.sourceFileId);
-      if (!remote) {
-        if (intent.status !== "completed") {
-          await db.uploads.update(intent.id, {
-            status: "failed",
-            error: msg`The server no longer has this pending upload. Restart it.`,
-            checkpoint: null,
-          });
-        }
-        continue;
-      }
-      if (created.mode === "multipart" && remote.mode === "multipart") {
-        await db.uploads.update(intent.id, {
-          checkpoint: {
-            ...cloneCheckpoint(intent.checkpoint)!,
-            completedParts: remote.checkpointedParts,
-          },
-          loaded: remote.checkpointedParts.reduce((sum, part) => sum + part.byteSize, 0),
-        });
-      }
-    }
-    serverPending = pending.filter(({ sourceFileId }) => !localSourceFiles.has(sourceFileId));
-    await refreshIntents();
-  }
-
-  async function reconcileStagedBundles() {
-    if (!app.user || reconcilingBundles || !canImport) {
-      return;
-    }
-    reconcilingBundles = true;
-    try {
-      const db = databaseFor(client, app.user.id);
-      const all = await db.uploads.toArray();
-      const sourceIds = new Set(
-        all
-          .filter(
-            (intent) =>
-              intent.status === "completed" &&
-              !intent.bundleCommitted &&
-              intent.sourceId &&
-              intent.sourceFileId,
-          )
-          .map((intent) => intent.sourceId!),
-      );
-      let committedAny = false;
-      for (const sourceId of sourceIds) {
-        const group = all.filter((intent) => intent.sourceId === sourceId);
-        if (
-          group.length === 0 ||
-          group.some((intent) => intent.status !== "completed" || !intent.sourceFileId) ||
-          !group.some((intent) => intent.kind === "audio")
-        ) {
-          continue;
-        }
-        await app.imports.commit(
-          sourceId,
-          group.map((intent) => intent.sourceFileId!),
-        );
-        await db.uploads
-          .where("id")
-          .anyOf(group.map(({ id }) => id))
-          .modify({
-            bundleCommitted: true,
-          });
-        committedAny = true;
-      }
-      if (committedAny) {
-        await Promise.all([app.sync(), app.refreshJobs()]);
-        await refreshIntents();
-      }
-    } catch (error) {
-      selectionError = errorMessage(error, msg`Import commit failed`);
-    } finally {
-      reconcilingBundles = false;
-    }
-  }
-
-  async function abortCheckpoint(intent: UploadIntent) {
-    const created = intent.checkpoint?.created;
-    if (created && created.mode !== "existing") {
-      await abortUpload(client, created.sourceFileId);
-    }
-  }
-
-  async function runIntent(
-    intent: UploadIntent,
-    restart = false,
-  ): Promise<UploadFileResult | null> {
-    if (!app.user || controllers.has(intent.id)) {
-      return null;
-    }
-    const localFile = intent.file;
-    if (!localFile) {
-      await databaseFor(client, app.user.id).uploads.update(intent.id, {
-        status: "failed",
-        error: msg`The local file is no longer available. Remove this entry and select the file again.`,
-        checkpoint: null,
-      });
-      await refreshIntents();
-      return null;
-    }
-    if (restart) {
-      try {
-        await abortCheckpoint(intent);
-      } catch (error) {
-        failures[intent.filename] = errorMessage(error, msg`Could not abort the previous upload`);
-        return null;
-      }
-    }
-    const controller = new AbortController();
-    controllers.set(intent.id, controller);
-    const db = databaseFor(client, app.user.id);
-    await db.uploads.update(intent.id, {
-      status: "uploading",
-      error: null,
-      ...(restart ? { checkpoint: null } : {}),
-    });
-    await refreshIntents();
-    let result: UploadFileResult | null = null;
-    try {
-      const file = new File([localFile], intent.filename, { type: intent.mediaType });
-      result = await uploadFile(
-        client,
-        file,
-        async (next) => {
-          progress[intent.id] = next;
-          await db.uploads.update(intent.id, { loaded: next.loaded, total: next.total });
-        },
-        controller.signal,
-        {
-          sourceId: intent.sourceId ?? undefined,
-          kind: intent.kind,
-          cueBinding: intent.cueBinding ?? undefined,
-          textEncoding: intent.textEncoding ?? undefined,
-          resume: restart ? undefined : cloneCheckpoint(intent.checkpoint),
-          onCheckpoint: async (checkpoint) => {
-            await db.uploads.update(intent.id, { checkpoint: cloneCheckpoint(checkpoint) });
-          },
-        },
-      );
-      if (intent.kind === "audio" || intent.kind === "image") {
-        await app.imports.handOver(result.sourceFileId, file);
-      }
-      await db.uploads.update(intent.id, {
-        ...completedUploadHistoryUpdate(intent.total),
-        sourceId: result.sourceId,
-        sourceFileId: result.sourceFileId,
-        bundleCommitted: false,
-      });
-      delete progress[intent.id];
-      try {
-        await app.sync();
-      } catch (error) {
-        // The object and upload record are already complete. A library refresh
-        // failure must not downgrade the upload or require the released Blob.
-        failures[intent.filename] = errorMessage(error, msg`Sync failed`);
-      }
-    } catch (error) {
-      const paused = controller.signal.aborted;
-      await db.uploads.update(intent.id, {
-        status: paused ? "paused" : "failed",
-        error: paused ? null : errorMessage(error, msg`Upload failed`),
-      });
-    } finally {
-      delete progress[intent.id];
-      controllers.delete(intent.id);
-      await refreshIntents();
-    }
-    return result;
-  }
-
-  async function enqueue(
-    file: File,
-    sourceId?: string,
-    kind?: UploadKind,
-    cueBinding?: CueAudioBinding,
-    textEncoding?: CueTextEncoding,
-  ): Promise<UploadFileResult | null> {
-    const locale = app.user?.locale;
-    if (!app.user) {
-      throw new LocalizedError(msg`Sign in before uploading`);
-    }
-    const estimate = await navigator.storage?.estimate();
-    const remaining = Math.max(0, (estimate?.quota ?? 0) - (estimate?.usage ?? 0));
-    if (estimate?.quota && file.size > remaining * 0.8) {
-      throw new LocalizedError(msg`Not enough browser storage to persist this upload for resume`);
-    }
-    if ((kind ?? uploadKind(file)) === "supplemental" && file.size > 1024 * 1024) {
-      throw new LocalizedError(msg`Supplemental files must be 1 MB or smaller`);
-    }
-    const intent: UploadIntent = {
-      id: uuidV7(),
-      filename: file.name,
-      mediaType: uploadFormat(file).mediaType,
-      file,
-      status: "queued",
-      loaded: 0,
-      total: file.size,
-      error: null,
-      sourceId: sourceId ?? null,
-      sourceFileId: null,
-      bundleCommitted: false,
-      kind: kind ?? uploadKind(file),
-      cueBinding: cueBinding ?? null,
-      textEncoding: textEncoding ?? null,
-      checkpoint: null,
-      createdAt: new Date().toISOString(),
-    };
-    await databaseFor(client, app.user.id).uploads.put(intent);
-    await refreshIntents();
-    return runIntent(intent);
-  }
-
-  async function cancelIntent(id: string) {
-    controllers.get(id)?.abort();
-    if (app.user) {
-      await databaseFor(client, app.user.id).uploads.update(id, { status: "paused" });
-      await refreshIntents();
-    }
-  }
-
-  async function removeIntent(id: string) {
-    if (!app.user) {
-      return;
-    }
-    controllers.get(id)?.abort();
-    const intent = await databaseFor(client, app.user.id).uploads.get(id);
-    if (intent && intent.status !== "completed") {
-      try {
-        await abortCheckpoint(intent);
-      } catch (error) {
-        failures[intent.filename] = errorMessage(error, msg`Could not abort the server upload`);
-        return;
-      }
-    }
-    await databaseFor(client, app.user.id).uploads.delete(id);
-    await refreshIntents();
-  }
-
-  async function removeServerPending(sourceFileId: string) {
-    await abortUpload(client, sourceFileId);
-    serverPending = serverPending.filter((upload) => upload.sourceFileId !== sourceFileId);
-  }
-
   async function accept(files: FileList | File[]) {
     selectionError = null;
     if (!canImport) {
       selectionError = readinessMessage ?? msg`Media processing is temporarily unavailable.`;
       return;
     }
+    const planned: PlannedImport[] = [];
     try {
       const groups = groupUploadSelection([...files]);
       if (!groups.length) {
         throw new LocalizedError(msg`Select at least one audio file with artwork and notes.`);
       }
       for (const group of groups) {
-        await processSelection(group);
+        try {
+          planned.push(...(await planSelection(group)));
+        } catch (error) {
+          // The other folders do not depend on this one.
+          selectionError = errorMessage(error, msg`Upload failed`);
+        }
       }
+      await uploads.add(planned);
     } catch (error) {
       selectionError = errorMessage(error, msg`Upload failed`);
     }
   }
 
-  async function processSelection(files: FileList | File[]) {
-    const pending = [...files];
-    const cuePlans: Array<{
-      cueFile: File;
-      textEncoding: CueTextEncoding;
-      sourceId: string;
-      companionFiles: File[];
-      audioFiles: Array<{
-        file: File;
-        cueFileIndex: number;
-        cueFileName: string;
-      }>;
-    }> = [];
+  /** Splits files that were chosen together into imports: one for each CUE sheet, and the rest. */
+  async function planSelection(files: readonly File[]): Promise<PlannedImport[]> {
+    const imports: PlannedImport[] = [];
     const claimed = new Set<File>();
-    for (const cueFile of pending.filter((file) => uploadKind(file) === "cueSheet")) {
+    for (const cueFile of files.filter((file) => uploadKind(file) === "cueSheet")) {
       const bytes = await cueFile.arrayBuffer();
       const decoding = detectCueSheetEncoding(bytes);
       const textEncoding = decoding.confident
@@ -520,17 +224,12 @@
       }
       const cue = parseCueSheet(decodeCueSheet(bytes, textEncoding));
       validateCueSheet(cue);
-      const sourceId = createUploadSourceId();
-      const audioFiles: Array<{
-        file: File;
-        cueFileIndex: number;
-        cueFileName: string;
-      }> = [];
       claimed.add(cueFile);
+      const audio: PlannedFile[] = [];
       for (const [cueFileIndex, section] of cue.files.entries()) {
         const resolution = resolveCueReference(
           section.filename,
-          pending.filter((file) => !claimed.has(file)),
+          files.filter((file) => !claimed.has(file)),
         );
         if (resolution.status === "missing") {
           throw new LocalizedError(msg`CUE references an unselected file: ${section.filename}`);
@@ -540,100 +239,66 @@
             msg`More than one selected file could replace the CUE reference “${section.filename}”: ${resolution.candidates.map((file) => file.name).join(", ")}`,
           );
         }
-        const audio = resolution.file;
-        audioFiles.push({ file: audio, cueFileIndex, cueFileName: section.filename });
-        claimed.add(audio);
+        audio.push({
+          file: resolution.file,
+          kind: "audio",
+          cueReference: {
+            cueFileIndex,
+            cueFileName: section.filename,
+          },
+        });
+        claimed.add(resolution.file);
       }
-      cuePlans.push({ cueFile, textEncoding, sourceId, companionFiles: [], audioFiles });
+      imports.push({
+        sourceId: createUploadSourceId(),
+        files: [
+          {
+            file: cueFile,
+            kind: "cueSheet",
+            textEncoding,
+          },
+          ...audio,
+        ],
+      });
     }
-    let ordinaryFiles = pending.filter((file) => !claimed.has(file));
-    if (cuePlans.length === 1) {
-      const companions = ordinaryFiles.filter((file) => uploadKind(file) !== "audio");
-      cuePlans[0]!.companionFiles.push(...companions);
-      ordinaryFiles = ordinaryFiles.filter((file) => !companions.includes(file));
+    const rest: PlannedFile[] = files
+      .filter((file) => !claimed.has(file))
+      .map((file) => ({
+        file,
+        kind: uploadKind(file),
+      }));
+    const [only] = imports;
+    if (only && imports.length === 1) {
+      // What lies beside a single CUE sheet belongs to it, and goes between it and its audio.
+      const companions = rest.filter(({ kind }) => kind !== "audio");
+      only.files.splice(1, 0, ...companions.toSorted(byPriority));
+      rest.splice(0, rest.length, ...rest.filter(({ kind }) => kind === "audio"));
     }
-    claimed.clear();
-    pending.length = 0;
-
-    for (const plan of cuePlans) {
-      try {
-        const completed: UploadFileResult[] = [];
-        const cueUpload = await enqueue(
-          plan.cueFile,
-          plan.sourceId,
-          "cueSheet",
-          undefined,
-          plan.textEncoding,
-        );
-        if (!cueUpload) {
-          throw new LocalizedError(msg`Upload did not complete`);
-        }
-        completed.push(cueUpload);
-        const companions = plan.companionFiles.toSorted(
-          (left, right) =>
-            Number(uploadKind(right) === "image") - Number(uploadKind(left) === "image"),
-        );
-        for (const companion of companions) {
-          const result = await enqueue(companion, plan.sourceId, uploadKind(companion));
-          if (!result) {
-            throw new LocalizedError(msg`Upload did not complete`);
-          }
-          completed.push(result);
-        }
-        for (const audio of plan.audioFiles) {
-          const result = await enqueue(audio.file, plan.sourceId, "audio", {
-            cueSheetSourceFileId: cueUpload.sourceFileId,
-            cueFileIndex: audio.cueFileIndex,
-            cueFileName: audio.cueFileName,
-          });
-          if (!result) {
-            throw new LocalizedError(msg`Upload did not complete`);
-          }
-          completed.push(result);
-        }
-        await app.imports.commit(
-          plan.sourceId,
-          completed.map(({ sourceFileId }) => sourceFileId),
-        );
-        await databaseFor(client, app.user!.id)
-          .uploads.filter((intent) => intent.sourceId === plan.sourceId)
-          .modify({ bundleCommitted: true });
-        await Promise.all([app.sync(), app.refreshJobs()]);
-      } catch (error) {
-        failures[plan.cueFile.name] = errorMessage(error, msg`Upload failed`);
+    for (const { file, kind } of [...imports.flatMap((planned) => planned.files), ...rest]) {
+      if (kind === "supplemental" && file.size > 1024 * 1024) {
+        throw new LocalizedError(msg`Supplemental files must be 1 MB or smaller`);
       }
     }
-    const ordinarySourceId = ordinaryFiles.length > 0 ? createUploadSourceId() : undefined;
-    const priority: Record<UploadKind, number> = {
-      image: 0,
-      supplemental: 1,
-      cueSheet: 2,
-      audio: 3,
-    };
-    if (ordinaryFiles.length > 0) {
-      if (!ordinaryFiles.some((file) => uploadKind(file) === "audio")) {
+    if (rest.length) {
+      if (!rest.some(({ kind }) => kind === "audio")) {
         throw new LocalizedError(msg`Select at least one audio file with artwork and notes.`);
       }
-      const completed: UploadFileResult[] = [];
-      for (const file of ordinaryFiles.toSorted(
-        (left, right) => priority[uploadKind(left)] - priority[uploadKind(right)],
-      )) {
-        const result = await enqueue(file, ordinarySourceId, uploadKind(file));
-        if (!result) {
-          throw new LocalizedError(msg`Upload did not complete`);
-        }
-        completed.push(result);
-      }
-      await app.imports.commit(
-        ordinarySourceId!,
-        completed.map(({ sourceFileId }) => sourceFileId),
-      );
-      await databaseFor(client, app.user!.id)
-        .uploads.filter((intent) => intent.sourceId === ordinarySourceId)
-        .modify({ bundleCommitted: true });
-      await Promise.all([app.sync(), app.refreshJobs()]);
+      imports.push({
+        sourceId: createUploadSourceId(),
+        files: rest.toSorted(byPriority),
+      });
     }
+    return imports;
   }
+
+  const priority: Record<PlannedFile["kind"], number> = {
+    image: 0,
+    supplemental: 1,
+    cueSheet: 2,
+    audio: 3,
+  };
+  const byPriority = (left: PlannedFile, right: PlannedFile) =>
+    priority[left.kind] - priority[right.kind];
 
   let cueEncodingDialog = $state<HTMLDialogElement>();
   let cueEncodingRequest = $state<{
@@ -660,10 +325,22 @@
 
   let removeDialog = $state<HTMLDialogElement>();
   let pendingRemoveId = $state<string | null>(null);
+  const removesUnfinished = $derived(
+    app.library.jobs.some((job) => job.id === pendingRemoveId && isUnfinished(job)),
+  );
+  let cloudDialog = $state<HTMLDialogElement>();
+  let pendingCloudId = $state<string | null>(null);
 
-  /** Removes a finished job from the history; a job with failed files asks first. */
-  function askToRemove(job: (typeof app.library.jobs)[number]) {
-    if (job.status === "failed" || job.status === "partially_succeeded") {
+  async function convertInCloud() {
+    if (pendingCloudId) {
+      await convertJobInCloud(client, pendingCloudId);
+      await app.refreshJobs();
+    }
+  }
+
+  /** Removes a job from the history; one with files that were not imported asks first. */
+  function askToRemove(job: Job) {
+    if (isUnfinished(job) || job.status === "failed" || job.status === "partially_succeeded") {
       pendingRemoveId = job.id;
       removeDialog?.showModal();
     } else {
@@ -765,13 +442,7 @@
     title={$t`Import music`}
     description={$t`Select files together or choose a folder to import each album directory separately.`}
   />
-  <UploadDropZone
-    bind:dragging
-    disabled={!canImport}
-    onfiles={(files) => {
-      app.imports.uploading(() => accept(files));
-    }}
-  />
+  <UploadDropZone bind:dragging disabled={!canImport} onfiles={accept} />
   {#if !canImport}
     <div
       {...style("mt-4 p-4 text-muted bg-raised rounded-xl border border-line select-text")}
@@ -830,7 +501,7 @@
       </header>
       <div {...style("border-line border-t")} aria-live="polite">
         {#each displayedIntents as intent}
-          {@const active = ["hashing", "uploading", "completing"].includes(intent.status)}
+          {@const active = intent.status === "uploading" || intent.status === "queued"}
           {@const percent = Math.round(
             ((progress[intent.id]?.loaded ?? intent.loaded) / Math.max(1, intent.total)) * 100,
           )}
@@ -882,9 +553,9 @@
                   {...style("button-icon")}
                   type="button"
                   aria-label={$t`Pause ${intent.filename}`}
-                  disabled={intent.status !== "uploading"}
+                  disabled={intent.status !== "uploading" && intent.status !== "queued"}
                   onclick={() => {
-                    void cancelIntent(intent.id);
+                    void uploads.pause(intent.id);
                   }}
                 >
                   <span {...style("icon-lucide--pause text-lg")}></span>
@@ -895,7 +566,7 @@
                   type="button"
                   aria-label={$t`Resume ${intent.filename}`}
                   onclick={() => {
-                    void app.imports.uploading(() => runIntent(intent));
+                    void uploads.resume(intent.id);
                   }}
                 >
                   <span {...style("icon-lucide--play text-lg")}></span>
@@ -907,7 +578,7 @@
                 aria-label={$t`Restart ${intent.filename}`}
                 disabled={active}
                 onclick={() => {
-                  void app.imports.uploading(() => runIntent(intent, true));
+                  void uploads.restart(intent.id);
                 }}
               >
                 <span {...style("icon-lucide--rotate-ccw text-lg")}></span>
@@ -917,9 +588,9 @@
               {...style("button-icon")}
               type="button"
               aria-label={$t`Remove ${intent.filename}`}
-              disabled={active}
+              disabled={!uploads.isRemovable(intent)}
               onclick={() => {
-                void removeIntent(intent.id);
+                void uploads.remove(intent.id);
               }}
             >
               <span {...style("icon-lucide--trash-2 text-lg")}></span>
@@ -927,6 +598,14 @@
           </article>
         {/each}
       </div>
+      {#if hiddenWaitingUploads > 0}
+        <p {...style("mt-5 text-muted")}>
+          {$plural(hiddenWaitingUploads, {
+            one: "# more file is waiting",
+            other: "# more files are waiting",
+          })}
+        </p>
+      {/if}
       {#if hiddenCompletedUploads > 0 || showAllCompletedUploads}
         <button
           {...style("mt-5 button-secondary")}
@@ -946,7 +625,7 @@
       {/if}
     </section>
   {/if}
-  {#if serverPending.length}
+  {#if uploads.elsewhere.length}
     <section {...style("mt-15")}>
       <header {...style("upload-section-header")}>
         <h2>
@@ -957,7 +636,7 @@
         {$t`Select the original files again to continue, or discard these items.`}
       </p>
       <div {...style("border-line border-t")}>
-        {#each serverPending as pending}
+        {#each uploads.elsewhere as pending}
           <article {...style("upload-item-row")}>
             <span {...style("upload-kind-icon")}>
               <span {...style("icon-lucide--file-audio text-lg")}></span>
@@ -975,7 +654,7 @@
               type="button"
               aria-label={$t`Discard ${pending.filename}`}
               onclick={() => {
-                void removeServerPending(pending.sourceFileId);
+                void uploads.discardElsewhere(pending.sourceFileId);
               }}
             >
               <span {...style("icon-lucide--trash-2 text-lg")}></span>
@@ -1083,7 +762,7 @@
             )}
             data-status={job.status}
           >
-            {statusLabel(job.status)}
+            {jobStatusLabel(job)}
           </span>
           <!-- Fixed places, as in the upload queue: Remove never moves under the pointer. -->
           {#if job.status === "failed" || job.status === "partially_succeeded"}
@@ -1101,6 +780,19 @@
                 aria-busy={retrying[job.id]}
               ></span>
             </button>
+          {:else if job.convertsLocally && isUnfinished(job)}
+            <button
+              {...style("button-icon")}
+              type="button"
+              aria-label={$t`Convert ${job.filename} on the server`}
+              title={$t`Convert on the server`}
+              onclick={() => {
+                pendingCloudId = job.id;
+                cloudDialog?.showModal();
+              }}
+            >
+              <span {...style("icon-lucide--cloud-upload text-lg")}></span>
+            </button>
           {:else}
             <span {...style("size-9 flex-none")}></span>
           {/if}
@@ -1108,7 +800,7 @@
             {...style("button-icon")}
             type="button"
             aria-label={$t`Remove ${job.filename} from the history`}
-            disabled={retrying[job.id] || job.status === "queued" || job.status === "running"}
+            disabled={retrying[job.id] || (isUnfinished(job) && !job.convertsLocally)}
             onclick={() => {
               askToRemove(job);
             }}
@@ -1217,8 +909,19 @@
   bind:element={removeDialog}
   labelledby="remove-job-title"
   title={$t`Remove this import from the history?`}
-  message={$t`The files that could not be imported are deleted from the server. Files already in your library are kept.`}
+  message={removesUnfinished
+    ? $t`The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept.`
+    : $t`The files that could not be imported are deleted from the server. Files already in your library are kept.`}
   confirmLabel={$t`Remove`}
   danger
   onconfirm={() => remove()}
+/>
+
+<ConfirmDialog
+  bind:element={cloudDialog}
+  labelledby="cloud-job-title"
+  title={$t`Convert this import on the server?`}
+  message={$t`The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours.`}
+  confirmLabel={$t`Convert on the server`}
+  onconfirm={convertInCloud}
 />

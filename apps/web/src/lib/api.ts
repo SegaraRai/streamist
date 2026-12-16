@@ -302,10 +302,19 @@ export async function retryJob(client: ClientContext, jobId: string): Promise<vo
   ) {
     return;
   }
-  await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, { method: "POST" });
+  await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: "POST",
+  });
 }
 
-/** Removes a finished job from the import history, deleting the files that failed. */
+/** Lets the server convert an import that waits for the computer which made it. */
+export async function convertJobInCloud(client: ClientContext, jobId: string): Promise<void> {
+  await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/cloud`, {
+    method: "POST",
+  });
+}
+
+/** Removes a job from the import history, deleting the files it did not import. */
 export async function removeJob(client: ClientContext, jobId: string): Promise<void> {
   if (fixturesEnabled && (await import("#fixtures")).fixtureJobDetails[jobId]) {
     return;

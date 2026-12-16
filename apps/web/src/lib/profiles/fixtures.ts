@@ -370,6 +370,14 @@ const baseFixtureLibrary: LibrarySnapshot = {
       createdAt: "5 min ago",
     },
     {
+      id: "019fb700-0000-7000-8000-000000000007",
+      filename: "live-recording.wav",
+      status: "queued",
+      convertsLocally: true,
+      progress: 0,
+      createdAt: "8 min ago",
+    },
+    {
       id: "019fb700-0000-7000-8000-000000000005",
       filename: "disc.flac",
       otherFiles: 2,

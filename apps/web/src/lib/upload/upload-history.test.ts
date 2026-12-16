@@ -5,6 +5,7 @@ import {
   completedUploadHistoryUpdate,
   DEFAULT_COMPLETED_UPLOAD_HISTORY_LIMIT,
   hiddenCompletedUploadCount,
+  hiddenWaitingUploadCount,
   visibleUploadIntents,
 } from "./upload-history";
 
@@ -38,18 +39,30 @@ describe("upload history visibility", () => {
 
   it("always shows actionable entries and only recent completed history by default", () => {
     expect(visibleUploadIntents(intents, false).map(({ id }) => id)).toEqual([
-      "0",
-      "1",
-      "2",
-      "3",
+      "5",
       "4",
+      "3",
+      "2",
+      "0",
     ]);
     expect(hiddenCompletedUploadCount(intents)).toBe(1);
     expect(DEFAULT_COMPLETED_UPLOAD_HISTORY_LIMIT).toBe(3);
   });
 
   it("shows all metadata-only history on request", () => {
-    expect(visibleUploadIntents(intents, true)).toEqual(intents);
+    expect(visibleUploadIntents(intents, true)).toEqual(intents.toReversed());
+  });
+
+  it("lists only the next of many waiting files", () => {
+    const waiting = Array.from({ length: 12 }, (_, order) => ({
+      ...intent("0", "queued"),
+      id: String(order),
+      order,
+    }));
+    expect(visibleUploadIntents(waiting, false).map(({ id }) => id)).toEqual(
+      waiting.slice(0, 10).map(({ id }) => id),
+    );
+    expect(hiddenWaitingUploadCount(waiting)).toBe(2);
   });
 
   it("releases the local Blob and resumable checkpoint on completion", () => {

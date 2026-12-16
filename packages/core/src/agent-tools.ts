@@ -91,7 +91,16 @@ export const AGENT_TOOLS = {
     scopes: ["library:write"],
     effect: "destructive",
     description:
-      "Remove a finished job from the import history. What it imported stays; the files that failed to import are deleted.",
+      "Remove a job from the import history that is finished, or that waits for local transcoding (executor local). What it imported stays; the files it did not import are deleted.",
+    input: {
+      jobId: JobIdSchema,
+    },
+  }),
+  transcode_job_in_cloud: tool({
+    scopes: ["library:write"],
+    effect: "additive",
+    description:
+      "Let the server transcode what remains of a job that waits for local transcoding (executor local), for example when the computer that imported it is gone.",
     input: {
       jobId: JobIdSchema,
     },

@@ -96,7 +96,14 @@ export class StreamistClient {
     return data(GetJobResponseSchema.parse(await this.api.json("/api/library/jobs/" + jobId)));
   }
 
-  /** Removes a finished job from the import history, deleting the files that failed. */
+  /** Lets the server transcode what remains of a job that waits for local transcoding. */
+  async transcodeJobInCloud(jobId: string): Promise<void> {
+    await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId) + "/cloud", {
+      method: "POST",
+    });
+  }
+
+  /** Removes a finished or locally waiting job from the history, with files it did not import. */
   async removeJob(jobId: string): Promise<void> {
     await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId), {
       method: "DELETE",

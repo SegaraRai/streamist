@@ -129,6 +129,8 @@ export interface Job {
   otherFiles?: number;
   /** The job's status as the server reports it. */
   status: JobStatus;
+  /** Whether the computer that imported it converts it, rather than the server. */
+  convertsLocally?: boolean;
   progress: number;
   createdAt: string;
   detail?: string;

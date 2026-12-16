@@ -290,7 +290,9 @@
       uploading
         ? {
             title: $t`Music is still being uploaded`,
-            message: $t`If you close Streamist now, the upload stops and files that are still waiting are not imported.`,
+            message: app.uploads.isStoring
+              ? $t`Streamist is still taking in the files you chose. If you close it now, some of them are not imported.`
+              : $t`If you close Streamist now, the upload stops. It goes on the next time you open Streamist.`,
             close: $t`Close anyway`,
             stay: $t`Keep uploading`,
           }

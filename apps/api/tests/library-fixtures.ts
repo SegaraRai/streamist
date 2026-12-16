@@ -51,11 +51,14 @@ export async function openLibrary() {
       },
       sql: {
         exec(sql: string, ...args: SQLInputValue[]) {
-          if (!args.length && !/^\s*(SELECT|WITH|PRAGMA)/iu.test(sql)) {
+          const reads = /^\s*(SELECT|WITH|PRAGMA)/iu.test(sql);
+          if (!args.length && !reads) {
             db.exec(sql);
             return [];
           }
-          return db.prepare(sql).all(...args);
+          const rows = db.prepare(sql).all(...args);
+          const rowsWritten = reads ? 0 : Number(db.prepare("SELECT changes() AS n").get()!.n);
+          return Object.assign(rows, { rowsWritten });
         },
       },
     },
