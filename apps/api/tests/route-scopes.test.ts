@@ -79,6 +79,29 @@ describe("route scopes", () => {
     };
   };
 
+  it("removes an import that left no file to delete, which needs no upload record changed", async () => {
+    const removal = request("library:write offline_access", "DELETE", "/api/library/jobs/j");
+    // The library answers over RPC with a plain result.
+    removal.library.mockImplementation(
+      async () =>
+        ({
+          ok: true,
+          data: {
+            removed: true,
+            deletedSourceFileIds: [],
+          },
+        }) as unknown as Response,
+    );
+    const response = await removal.response;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      ok: true,
+      data: {
+        removed: true,
+      },
+    });
+  });
+
   it("lets a token reach only the routes its scopes allow", async () => {
     const read = "library:read signins:read offline_access";
     const reading = request(read, "GET", "/api/library/snapshot");

@@ -159,16 +159,19 @@ library.delete("/jobs/:jobId", requireScope("library:write"), async (context) =>
     return failureResponse(result);
   }
   const { deletedSourceFileIds, removed } = result.data;
-  // The files are gone, so the uploads can no longer be committed again.
+  // The files are gone, so the uploads can no longer be committed again. D1 refuses an empty
+  // batch, which a job that imported everything leaves.
   const now = Date.now();
-  await context.env.ACCOUNTS.batch(
-    deletedSourceFileIds.map((sourceFileId) =>
-      context.env.ACCOUNTS.prepare(
-        `UPDATE uploads SET status = 'aborted', aborted_at = ?, last_activity_at = ?
-          WHERE source_file_id = ? AND user_id = ?`,
-      ).bind(now, now, sourceFileId, context.var.principal.user.id),
-    ),
-  );
+  if (deletedSourceFileIds.length > 0) {
+    await context.env.ACCOUNTS.batch(
+      deletedSourceFileIds.map((sourceFileId) =>
+        context.env.ACCOUNTS.prepare(
+          `UPDATE uploads SET status = 'aborted', aborted_at = ?, last_activity_at = ?
+            WHERE source_file_id = ? AND user_id = ?`,
+        ).bind(now, now, sourceFileId, context.var.principal.user.id),
+      ),
+    );
+  }
   return context.json({
     ok: true,
     data: {
