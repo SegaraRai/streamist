@@ -8,7 +8,6 @@ import { app } from "../src/index.ts";
 // Only the routes are under test; the runtime classes they import are never constructed.
 vi.mock("cloudflare:workers", () => ({ DurableObject: Object, WorkflowEntrypoint: Object }));
 vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
-vi.mock("@cloudflare/containers", () => ({ Container: Object, getContainer: vi.fn() }));
 
 type Route = (typeof app.routes)[number];
 

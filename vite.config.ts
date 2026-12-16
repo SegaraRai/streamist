@@ -253,6 +253,7 @@ export default defineConfig({
           "@streamist/tool-release#test",
           "@streamist/tool-ci#test",
           "@streamist/tool-contracts#test",
+          "@streamist/deploy#test",
           "test:transcoder-rust",
           "test:native-rust",
         ],
@@ -383,7 +384,7 @@ export default defineConfig({
       },
       "verify:infrastructure": {
         command: "",
-        dependsOn: ["format:check", "@streamist/deploy#check"],
+        dependsOn: ["format:check", "@streamist/deploy#check", "@streamist/deploy#test"],
       },
       "verify:dependencies": {
         command: "vp pm audit -- --audit-level high",

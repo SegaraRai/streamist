@@ -86,15 +86,15 @@ source files.
 | `STREAMIST_PREFIX`                 | no       | Prefix of every resource name (default `streamist`). Use different ones for several instances. |
 | `STREAMIST_LOCATION`               | no       | D1 and R2 location hint (default `apac`).                                                      |
 | `STREAMIST_MIGRATION_IMPORT_TOKEN` | no       | Enables the library import endpoint ([docs/IMPORT.md](../docs/IMPORT.md)).                     |
-| `STREAMIST_TRANSCODER_IMAGE`       | no       | `build` to build the transcoder from its Dockerfile (needs Docker) instead of pulling it.      |
+| `STREAMIST_TRANSCODER_IMAGE`       | no       | `build` to build the transcoder from its Dockerfile (needs Docker) instead of copying it.      |
 
 Resources are named `<prefix>-accounts`, `<prefix>-media`, `<prefix>-backups`,
-`<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder`, `<prefix>-api`, and
-`<prefix>-web`. Deployments create what is missing and never delete anything; deleting an
+`<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder-v2`, `<prefix>-api`, and
+`<prefix>-web`, and the transcoder image is `<prefix>-transcoder`. Deployments create what is missing and never delete anything; deleting an
 instance is a manual operation.
 
-The transcoder image is pulled from Docker Hub (`segarai/streamist-transcoder`), tagged with the
-content hash of its sources. If a fork changes the transcoder, no image matches and the
+The transcoder image is copied from Docker Hub (`segarai/streamist-transcoder`), tagged with the
+content hash of its sources, to the account's Cloudflare registry. If a fork changes the transcoder, no image matches and the
 deployment builds it from the Dockerfile, which needs Docker and the codec sources
 (`git submodule update --init --depth 1`).
 

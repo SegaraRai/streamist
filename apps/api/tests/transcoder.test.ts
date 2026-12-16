@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import type { Env } from "../src/env.ts";
+import {
+  CONTAINERS_PER_ACCOUNT,
+  TranscoderContainer,
+  postTranscoderJob,
+} from "../src/jobs/transcoder.ts";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    readonly ctx: DurableObjectState;
+    readonly env: unknown;
+    constructor(ctx: DurableObjectState, env: unknown) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  },
+}));
+
+beforeEach(() => {
+  vi.stubGlobal("scheduler", { wait: async () => {} });
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+/** A Container that answers health checks at the `healthyAfter`th and holds jobs until `finish`. */
+function fakeContainer(options: { running?: string; healthyAfter?: number } = {}) {
+  const jobs: Array<(response: Response) => void> = [];
+  let image = options.running ?? null;
+  let probes = 0;
+  const started: string[] = [];
+  const container = {
+    get running() {
+      return image !== null;
+    },
+    images: { transcoder: "new" },
+    inspect: async () =>
+      image === null
+        ? null
+        : {
+            image,
+            labels: {},
+          },
+    start: (startup: { image: string }) => {
+      if (image !== null) {
+        throw new Error("already running");
+      }
+      image = startup.image;
+      started.push(image);
+    },
+    destroy: vi.fn(async () => {
+      image = null;
+    }),
+    setInactivityTimeout: vi.fn(async () => {}),
+    getTcpPort: () => ({
+      fetch: async (input: string | Request) => {
+        if (typeof input === "string") {
+          probes += 1;
+          if (probes < (options.healthyAfter ?? 1)) {
+            throw new Error("connection refused");
+          }
+          return new Response("ok");
+        }
+        return input.method === "GET"
+          ? new Response("ok")
+          : new Promise<Response>((resolve) => jobs.push(resolve));
+      },
+    }),
+  };
+  const transcoder = new TranscoderContainer(
+    {
+      container,
+      blockConcurrencyWhile: async (action: () => Promise<void>) => action(),
+    } as unknown as DurableObjectState,
+    {} as Env,
+  );
+  return {
+    container,
+    started,
+    jobs,
+    post: () =>
+      transcoder.fetch(
+        new Request("http://container/v1/jobs", {
+          method: "POST",
+        }),
+      ),
+    health: () => transcoder.fetch(new Request("http://container/healthz")),
+  };
+}
+
+it("starts the Container once for requests that arrive together, and waits until it is healthy", async () => {
+  const { started, container, health } = fakeContainer({ healthyAfter: 3 });
+  const responses = await Promise.all([health(), health()]);
+  expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+  expect(started).toEqual(["new"]);
+  expect(container.setInactivityTimeout).toHaveBeenCalled();
+});
+
+it("refuses a second job while one is running, and takes another afterwards", async () => {
+  const { jobs, post, health } = fakeContainer();
+  const first = post();
+  expect((await post()).status).toBe(429);
+  expect((await health()).status).toBe(200);
+  await vi.waitFor(() => expect(jobs).toHaveLength(1));
+  jobs[0]!(new Response("done"));
+  expect((await first).status).toBe(200);
+  const next = post();
+  await vi.waitFor(() => expect(jobs).toHaveLength(2));
+  jobs[1]!(new Response("done"));
+  expect((await next).status).toBe(200);
+});
+
+it("replaces a Container of an earlier image, but keeps one of the current image", async () => {
+  const stale = fakeContainer({ running: "old" });
+  await stale.health();
+  expect(stale.container.destroy).toHaveBeenCalledOnce();
+  expect(stale.started).toEqual(["new"]);
+
+  const current = fakeContainer({ running: "new" });
+  await current.health();
+  expect(current.container.destroy).not.toHaveBeenCalled();
+  expect(current.started).toEqual([]);
+});
+
+it("sends a job to the account's first free Container", async () => {
+  const asked: string[] = [];
+  const env = (free: number) =>
+    ({
+      TRANSCODERS: {
+        getByName: (name: string) => ({
+          fetch: async () => {
+            asked.push(name);
+            return new Response(null, {
+              status: name === `user/${String(free)}` ? 200 : 429,
+            });
+          },
+        }),
+      },
+    }) as unknown as Env;
+  expect((await postTranscoderJob(env(1), "user", "{}"))?.status).toBe(200);
+  expect(asked).toEqual(["user/0", "user/1"]);
+  expect(await postTranscoderJob(env(-1), "user", "{}")).toBeNull();
+  expect(asked).toHaveLength(2 + CONTAINERS_PER_ACCOUNT);
+});

@@ -3,7 +3,8 @@
 
 /**
  * Docker Hub repository where this repository publishes the transcoder image, tagged with the
- * transcoder's content hash. Cloudflare Containers pulls public Docker Hub images directly.
+ * transcoder's content hash. Deployments copy it to the account's own registry, the only one
+ * Containers start from.
  */
 export const TRANSCODER_IMAGE_REPOSITORY = "segarai/streamist-transcoder";
 
@@ -82,7 +83,11 @@ export function resourceNames(prefix: string) {
     transformQueue: `${prefix}-transform`,
     transformDeadLetterQueue: `${prefix}-transform-dlq`,
     transformWorkflow: `${prefix}-transform`,
-    transcoder: `${prefix}-transcoder`,
+    transcoder: `${prefix}-transcoder-v2`,
+    /** The repository of the transcoder image in the account's Cloudflare registry. */
+    transcoderImage: `${prefix}-transcoder`,
+    /** The application Cloudflare scheduled itself, which `transcoder` replaced. */
+    retiredTranscoder: `${prefix}-transcoder`,
     api: `${prefix}-api`,
     web: `${prefix}-web`,
   };

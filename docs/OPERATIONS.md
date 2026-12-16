@@ -4,8 +4,9 @@
 
 `main` is the only long-lived branch. Deployment is `vp run @streamist/deploy#deploy`
 everywhere: the Deploy workflow runs it for every push to `main`, and self-hosters may run it from
-a computer. It runs `deploy/src/bin/setup.ts`, deploys the API Worker with the transcoder Container, waits for the
-Container rollout, deploys the web Worker, and smoke-tests the hostname. Only after the
+a computer. It copies the transcoder image to the account's Cloudflare registry, runs
+`deploy/src/bin/setup.ts`, deploys the API Worker with the transcoder Container, deploys the web
+Worker, and smoke-tests the hostname. Only after the
 authenticated `/internal/transcoder/healthz` passes is media processing marked ready for the new
 API release; API and web health alone do not prove that transcoding can start. Instance
 settings, secrets, and token permissions are in [deploy/README.md](../deploy/README.md).
@@ -20,7 +21,7 @@ distribution jobs:
 
 Upstream sets both. The transcoder image is tagged with the transcoder's content hash and
 pushed once per hash to `segarai/streamist-transcoder`, which must stay public so that
-Cloudflare can pull it.
+deployments can copy it.
 
 Workflow logs of a public fork are public, so CI never prints the owner setup link; the agent or
 person who deployed issues it with `vp run @streamist/deploy#setup-link`.
@@ -40,6 +41,13 @@ Rate limiting namespaces have numeric IDs derived from `STREAMIST_PREFIX` (see
 
 Containers must keep at least 3 GiB of memory per vCPU and at most 2 GB of disk per GiB of
 memory, or Cloudflare accepts the configuration but never schedules it.
+
+`TranscoderContainer` starts and stops its Containers itself (the `durable-object` scheduling
+policy), so a deployment does not replace running ones: each is replaced before its next job.
+Instances deployed from v0.2.1 or earlier also have an unused application named `<prefix>-transcoder`,
+which Cloudflare scheduled. A deployment prints the command that deletes it; keep it until imports
+work, because a rollback to an earlier revision uses it again. The empty `Transcoder` class stays in
+the Worker, as removing it deletes the namespace that application refers to.
 
 Do not add a separate API hostname: `/api/*` and the other API paths are routed to the API
 Worker on the public hostname already.

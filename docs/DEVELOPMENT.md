@@ -23,6 +23,8 @@ vp run @streamist/api#dev
 vp run @streamist/web#dev
 ```
 
+`cf dev` cannot run Containers on Windows: start the API in WSL to transcode locally.
+
 To create the first local account, issue a setup link and open it:
 
 ```powershell

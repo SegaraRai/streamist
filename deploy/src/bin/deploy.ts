@@ -18,8 +18,11 @@ import { verifyWebRelease } from "@streamist/tool-ci/web-release";
 
 import { cf, items, loadLocalEnv, ROOT } from "../cf.ts";
 import { instance, resourceNames, TRANSCODER_IMAGE_REPOSITORY } from "../instance.ts";
+import { copyImage, dockerHub, taggedDigest } from "../registry.ts";
 
 loadLocalEnv();
+
+const CLOUDFLARE_REGISTRY = "registry.cloudflare.com";
 
 const site = instance();
 if (!site.hostname) {
@@ -104,39 +107,74 @@ async function setupLink(): Promise<string | null> {
   return ((await response.json()) as { url: string }).url;
 }
 
-/** The published image for these transcoder sources, or undefined to build from the Dockerfile. */
+/**
+ * The image to start, in the account's own registry: a copy of the one published for these
+ * transcoder sources, or undefined to build it from the Dockerfile.
+ */
 async function transcoderImage(hash: string): Promise<string | undefined> {
   const override = process.env.STREAMIST_TRANSCODER_IMAGE?.trim();
-  if (override) {
+  if (override === "build" || override?.startsWith(`${CLOUDFLARE_REGISTRY}/`)) {
     return override === "build" ? undefined : override;
   }
-  const [namespace, repository] = TRANSCODER_IMAGE_REPOSITORY.split("/");
-  const response = await fetch(
-    `https://hub.docker.com/v2/namespaces/${namespace}/repositories/${repository}/tags/${hash}`,
-  ).catch(() => null);
-  return response?.ok ? `docker.io/${TRANSCODER_IMAGE_REPOSITORY}:${hash}` : undefined;
+  const [, sourceName, tag] =
+    /^(?:docker\.io\/)?([^/:@]+\/[^/:@]+):([\w.-]+)$/u.exec(
+      override ?? `${TRANSCODER_IMAGE_REPOSITORY}:${hash}`,
+    ) ?? [];
+  if (!sourceName || !tag) {
+    throw new Error("STREAMIST_TRANSCODER_IMAGE must be `build` or a tagged Docker Hub image");
+  }
+  const account = required("CLOUDFLARE_ACCOUNT_ID");
+  const credentials = cf([
+    "containers",
+    "registries",
+    "credentials",
+    "generate",
+    CLOUDFLARE_REGISTRY,
+    "--body",
+    JSON.stringify({
+      expiration_minutes: 15,
+      permissions: ["pull", "push"],
+    }),
+  ]) as { username?: string; password?: string } | undefined;
+  if (!credentials?.password) {
+    throw new Error("Cloudflare returned no registry credentials");
+  }
+  const basic = `${credentials.username ?? "v1"}:${credentials.password}`;
+  const target = {
+    origin: `https://${CLOUDFLARE_REGISTRY}`,
+    name: `${account}/${names.transcoderImage}`,
+    authorization: `Basic ${Buffer.from(basic).toString("base64")}`,
+  };
+  // Content hashes never move, so an image copied once is never asked of Docker Hub again.
+  let digest = override ? null : await taggedDigest(target, tag);
+  if (!digest) {
+    const source = await dockerHub(sourceName);
+    if (!(await taggedDigest(source, tag))) {
+      if (override) {
+        throw new Error(`${override} was not found on Docker Hub`);
+      }
+      return undefined;
+    }
+    console.info("Copying the transcoder image to the account's registry");
+    digest = await copyImage(source, tag, target, tag);
+  }
+  return `${CLOUDFLARE_REGISTRY}/${target.name}@${digest}`;
 }
 
-/** Waits until the transcoder application has no rollout in progress. */
-async function waitForRollout(): Promise<void> {
-  const application = items(cf(["containers", "applications", "list"])).find(
-    (entry) => entry.name === names.transcoder,
+/**
+ * Tells how to remove the application that an instance deployed before `names.transcoder` existed
+ * still has. Nothing uses it, and a deployment never deletes anything.
+ */
+function reportRetiredTranscoder(): void {
+  const retired = items(cf(["containers", "applications", "list"])).find(
+    (entry) => entry.name === names.retiredTranscoder,
   );
-  if (typeof application?.id !== "string") {
-    throw new Error("The transcoder Container application was not found");
+  if (typeof retired?.id === "string") {
+    console.info(
+      `The Container application ${names.retiredTranscoder} is no longer used. Once imports work, ` +
+        `delete it with: vp exec cf containers applications delete ${retired.id}`,
+    );
   }
-  const deadline = Date.now() + 15 * 60_000;
-  while (Date.now() < deadline) {
-    const current = cf(["containers", "applications", "get", application.id]) as Record<
-      string,
-      unknown
-    >;
-    if (!current.active_rollout_id && !current.activeRolloutId) {
-      return;
-    }
-    await sleep(10_000);
-  }
-  throw new Error("Timed out waiting for the transcoder rollout");
 }
 
 async function deploy(): Promise<void> {
@@ -151,7 +189,7 @@ async function deploy(): Promise<void> {
   const apiRelease = hash("api");
   const image = await transcoderImage(hash("transcoder"));
   console.info(
-    image ? `Transcoder image: ${image}` : "Transcoder image: built from the Dockerfile",
+    image ? "Transcoder image: published" : "Transcoder image: built from the Dockerfile",
   );
 
   run(process.execPath, [join(import.meta.dirname, "setup.ts")]);
@@ -185,9 +223,6 @@ async function deploy(): Promise<void> {
   }
 
   try {
-    console.info("Waiting for the transcoder rollout");
-    await waitForRollout();
-
     console.info("Deploying the web Worker");
     const web = join(ROOT, "apps/web");
     cf(["deploy"], { cwd: web, inherit: true, env: { STREAMIST_WEB_RELEASE_ID: hash("web") } });
@@ -199,18 +234,22 @@ async function deploy(): Promise<void> {
     }
     // New assets can take a moment to reach every edge after the Worker version goes live.
     await retry(6, 10_000, () => verifyWebRelease(`${origin}/`));
-    await retry(6, 10_000, () =>
+    // This starts a Container of the new image, which Cloudflare may still be preparing.
+    await retry(12, 10_000, () =>
       expectOk("/internal/transcoder/healthz", { headers: authorization }),
     );
 
     await setReadiness(apiRelease, "ready");
   } catch (error) {
-    await setReadiness(apiRelease, "degraded", "Container rollout or smoke test failed").catch(
-      () => undefined,
-    );
+    await setReadiness(apiRelease, "degraded", "Smoke test failed").catch(() => undefined);
     throw error;
   }
   console.info(`Deployed ${origin}`);
+  try {
+    reportRetiredTranscoder();
+  } catch {
+    // The deployment is done; the next one tells it.
+  }
 }
 
 const command = process.argv[2];

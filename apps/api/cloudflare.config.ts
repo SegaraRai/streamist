@@ -56,26 +56,19 @@ export function apiWorker() {
 
   const transcoder = defineContainer({
     name: names.transcoder,
-    // The deploy script points this at the image this repository publishes for the same
-    // transcoder sources, so deployments need no Docker; otherwise it is built here.
-    image: transcoderImage
-      ? { reference: transcoderImage }
-      : { dockerfile: "../../crates/transcoder/Dockerfile", buildContext: "../.." },
-    // Custom instances need at least 3 GiB per vCPU and at most 2 GB of disk per GiB of memory:
-    // this is the smallest valid 1-vCPU shape for the 6 GB scratch disk.
-    instanceType: {
-      vcpu: 1,
-      memoryMib: 3072,
-      diskMb: 6000,
+    // The Durable Object starts, sizes and stops each Container (src/jobs/transcoder.ts).
+    schedulingPolicy: "durable-object",
+    images: {
+      // The deploy script points this at its copy of the image this repository publishes for the
+      // same transcoder sources, so deployments need no Docker; otherwise it is built here.
+      transcoder: transcoderImage
+        ? { reference: transcoderImage }
+        : { dockerfile: "../../crates/transcoder/Dockerfile", buildContext: "../.." },
     },
-    maxInstances: 10,
     observability: {
       logs: {
         enabled: true,
       },
-    },
-    rollout: {
-      stepPercentage: 25,
     },
   });
 
@@ -120,7 +113,8 @@ export function apiWorker() {
       exports: {
         LibraryDurableObject: exports.durableObject({ storage: "sqlite" }),
         PlaybackDurableObject: exports.durableObject({ storage: "sqlite" }),
-        Transcoder: exports.durableObject({ storage: "sqlite", container: transcoder }),
+        Transcoder: exports.durableObject({ storage: "sqlite" }),
+        TranscoderContainer: exports.durableObject({ storage: "sqlite", container: transcoder }),
         TransformWorkflow: exports.workflow({ name: names.transformWorkflow }),
       },
       env: {
@@ -136,7 +130,10 @@ export function apiWorker() {
           worker: names.api,
           exportName: "PlaybackDurableObject",
         }),
-        Transcoder: bindings.durableObject({ worker: names.api, exportName: "Transcoder" }),
+        TRANSCODERS: bindings.durableObject({
+          worker: names.api,
+          exportName: "TranscoderContainer",
+        }),
         TRANSFORM_QUEUE: bindings.queue({ name: names.transformQueue }),
         TRANSFORM_WORKFLOW: bindings.workflow({
           name: names.transformWorkflow,

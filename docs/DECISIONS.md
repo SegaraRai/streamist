@@ -40,11 +40,17 @@ changes, not because an alternative became popular.
   schedule for the worst inputs (a 100-megapixel image uses about 1.5 GiB; a 2 GiB WAV needs
   about 2.6 GB of disk). Audio is limited to four hours per job so it fits the 900-second
   timeout; longer sources belong to local transcoding.
-- **Instances pull a prebuilt transcoder image.** Upstream publishes the image to Docker Hub,
-  the only public registry Cloudflare Containers pulls from directly, tagged with the content
-  hash of the transcoder sources. A deployment whose sources hash to a published tag needs no
-  Docker or Rust build; a fork that changes the transcoder builds its own. Cloudflare does not
-  cache Docker Hub pulls, so watch for Docker Hub rate limits.
+- **Instances copy a prebuilt transcoder image.** Upstream publishes the image to Docker Hub,
+  tagged with the content hash of the transcoder sources. Containers that a Durable Object manages
+  start only from the account's own Cloudflare registry, so a deployment copies the image there
+  once per hash, over the registry HTTP API instead of with Docker. A deployment whose sources hash
+  to a published tag therefore needs no Docker or Rust build; a fork that changes the transcoder
+  builds its own.
+- **Several Containers per account, one job each.** Cloudflare sets no instance limit for Containers
+  that a Durable Object manages, so `CONTAINERS_PER_ACCOUNT` is the limit. Accounts do not share
+  Containers, because uploads are untrusted and a job holds signed URLs to its account's files. A
+  workflow that finds them all busy sleeps and asks again instead of failing, since an import can
+  send thousands of files at once.
 
 ## Self-hosting
 

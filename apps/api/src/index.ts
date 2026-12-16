@@ -25,7 +25,7 @@ import { playback } from "./playback/routes.ts";
 import { uploads } from "./uploads/uploads.ts";
 import { jsonError } from "./utils.ts";
 
-export { Transcoder } from "./jobs/transcoder.ts";
+export { Transcoder, TranscoderContainer } from "./jobs/transcoder.ts";
 export { TransformWorkflow } from "./jobs/workflow.ts";
 export { LibraryDurableObject } from "./library/durable-object.ts";
 export { PlaybackDurableObject } from "./playback/durable-object.ts";

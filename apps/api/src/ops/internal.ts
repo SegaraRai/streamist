@@ -1,4 +1,3 @@
-import { getContainer } from "@cloudflare/containers";
 import { Hono } from "hono";
 import { defineMiddleware } from "hono/handler";
 
@@ -50,7 +49,7 @@ const deployment = requireSecret("BOOTSTRAP_TOKEN");
 
 internal.get("/transcoder/healthz", deployment, async (context) => {
   try {
-    const container = getContainer(context.env.Transcoder, "deployment-health-check");
+    const container = context.env.TRANSCODERS.getByName("deployment-health-check");
     const response = await container.fetch("http://container/healthz");
     if (!response.ok) {
       console.error(

@@ -25,7 +25,6 @@ vi.mock("cloudflare:workers", () => ({
   WorkflowEntrypoint: Object,
 }));
 vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
-vi.mock("@cloudflare/containers", () => ({ Container: Object, getContainer: vi.fn() }));
 
 const encoder = new TextEncoder();
 const palette: ImagePalette = {

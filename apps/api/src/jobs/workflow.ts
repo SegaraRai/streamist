@@ -1,4 +1,3 @@
-import { getContainer } from "@cloudflare/containers";
 import {
   TransformCommandSchema,
   TransformResultSchema,
@@ -14,6 +13,7 @@ import { signR2Object } from "../media/storage.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { mediaTransformReadiness } from "../ops/readiness.ts";
+import { postTranscoderJob } from "./transcoder.ts";
 import {
   mapContainerResult,
   mapContainerSource,
@@ -22,6 +22,9 @@ import {
   verifyContainerObjects,
   type ContainerResult,
 } from "./transform-contract.ts";
+
+/** About a day, asking for a free Container once a minute. */
+const MAX_TRANSFORM_ATTEMPTS = 1_440;
 
 export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand> {
   override async run(
@@ -94,44 +97,62 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
     );
 
     try {
-      const result = await step.do(
-        "transform source",
-        {
-          retries: { limit: 3, delay: "10 seconds", backoff: "exponential" },
-          timeout: "20 minutes",
-        },
-        async () => {
-          // Sign inside the retryable step so credentials are neither persisted as
-          // Workflow step output nor reused after they expire.
-          const inputUrl = await signR2Object(this.env, command.sourceObjectKey, "GET", {
-            expiresSeconds: 3_600,
-          });
-          const outputUrls = new Map(
-            await Promise.all(
-              command.artifacts.map(
-                async (artifact) =>
-                  [
-                    artifact.artifactId,
-                    await signR2Object(this.env, artifact.destinationObjectKey, "PUT", {
-                      expiresSeconds: 3_600,
-                    }),
-                  ] as const,
+      const transform = (attempt: number) =>
+        step.do(
+          `transform source ${String(attempt)}`,
+          {
+            retries: {
+              limit: 3,
+              delay: "10 seconds",
+              backoff: "exponential",
+            },
+            timeout: "20 minutes",
+          },
+          async () => {
+            // Sign inside the retryable step so credentials are neither persisted as
+            // Workflow step output nor reused after they expire.
+            const inputUrl = await signR2Object(this.env, command.sourceObjectKey, "GET", {
+              expiresSeconds: 3_600,
+            });
+            const outputUrls = new Map(
+              await Promise.all(
+                command.artifacts.map(
+                  async (artifact) =>
+                    [
+                      artifact.artifactId,
+                      await signR2Object(this.env, artifact.destinationObjectKey, "PUT", {
+                        expiresSeconds: 3_600,
+                      }),
+                    ] as const,
+                ),
               ),
-            ),
-          );
-          const containerRequest = toContainerBatchRequest(command, inputUrl, outputUrls);
-          const container = getContainer(this.env.Transcoder, command.userId);
-          const response = await container.fetch("http://container/v1/jobs", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify(containerRequest),
-          });
-          if (!response.ok) {
-            throw new Error(`transcoder returned ${response.status}: ${await response.text()}`);
-          }
-          return response.json<ContainerResult>();
-        },
-      );
+            );
+            const containerRequest = toContainerBatchRequest(command, inputUrl, outputUrls);
+            const response = await postTranscoderJob(
+              this.env,
+              command.userId,
+              JSON.stringify(containerRequest),
+            );
+            if (!response) {
+              return null;
+            }
+            if (!response.ok) {
+              throw new Error(`transcoder returned ${response.status}: ${await response.text()}`);
+            }
+            return response.json<ContainerResult>();
+          },
+        );
+      // Waiting for a free Container is not a failure, so it uses up none of the retries: a large
+      // import sends far more files at once than there are Containers.
+      let result = await transform(1);
+      for (let attempt = 2; !result && attempt <= MAX_TRANSFORM_ATTEMPTS; attempt += 1) {
+        const seconds = Math.min(15 * (attempt - 1), 60);
+        await step.sleep(`wait for a transcoder ${String(attempt)}`, seconds * 1_000);
+        result = await transform(attempt);
+      }
+      if (!result) {
+        throw new Error("the transcoders remained busy for 24 hours");
+      }
       const artifacts = mapContainerResult(command, result);
       await step.do("verify transformed objects", async () => {
         const objectSizes = new Map(

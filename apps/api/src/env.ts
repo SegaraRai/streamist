@@ -1,6 +1,6 @@
-import type { Container } from "@cloudflare/containers";
 import type { TransformCommand } from "@streamist/core";
 
+import type { TranscoderContainer } from "./jobs/transcoder.ts";
 import type { LibraryDurableObject } from "./library/durable-object.ts";
 import type { PlaybackDurableObject } from "./playback/durable-object.ts";
 
@@ -38,7 +38,7 @@ export interface Env {
   PLAYBACK: DurableObjectNamespace<PlaybackDurableObject>;
   TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
   TRANSFORM_WORKFLOW: TransformWorkflowBinding;
-  Transcoder: DurableObjectNamespace<Container>;
+  TRANSCODERS: DurableObjectNamespace<TranscoderContainer>;
   STAGE: "local" | "production";
   RELEASE_ID: string;
   TRANSCODER_RELEASE_ID?: string;

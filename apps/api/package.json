@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@cloudflare/containers": "catalog:",
     "@modelcontextprotocol/sdk": "catalog:",
     "@simplewebauthn/server": "catalog:",
     "@streamist/core": "workspace:*",

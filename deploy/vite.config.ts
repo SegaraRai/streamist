@@ -1,11 +1,20 @@
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
+  test: {
+    include: ["src/**/*.test.ts"],
+  },
   run: {
     tasks: {
       check: {
         command: "vp exec tsc --noEmit",
         cache: false,
+      },
+      test: {
+        command: "vp test run",
+        cache: {
+          input: [{ auto: true }, "!node_modules/**"],
+        },
       },
       setup: {
         command: "node src/bin/setup.ts",
