@@ -100,7 +100,7 @@
 </script>
 
 <div
-  {...style("min-h-svh font-sans text-ink text-sm antialiased bg-canvas")}
+  {...style("min-h-svh font-sans text-sm text-ink antialiased bg-canvas")}
   data-playback-view-transition-target={app.player.viewTransitionTarget}
   data-collection-view-transition-target={app.collectionViewTransitionTarget}
 >

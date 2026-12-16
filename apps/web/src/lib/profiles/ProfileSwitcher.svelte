@@ -43,7 +43,7 @@
       />
       <span {...style("grid min-w-0 flex-1 gap-0.5")}>
         <strong {...style("truncate")}>{active.name}</strong>
-        <span {...style("truncate text-muted text-xs")}>
+        <span {...style("truncate text-xs text-muted")}>
           {active.kind === "owner" ? $t`Owner profile` : $t`Managed profile`}
         </span>
       </span>

@@ -11,14 +11,14 @@
 
 {#if app.offline.isSaved(trackId)}
   <span
-    {...style("icon-lucide--circle-arrow-down flex-none text-accent-text text-xs")}
+    {...style("icon-lucide--circle-arrow-down flex-none text-xs text-accent-text")}
     role="img"
     aria-label={$t`Saved offline`}
     title={$t`Saved offline`}
   ></span>
 {:else if app.offline.isWaiting(trackId)}
   <span
-    {...style("icon-lucide--circle-dashed flex-none text-muted text-xs")}
+    {...style("icon-lucide--circle-dashed flex-none text-xs text-muted")}
     role="img"
     aria-label={$t`Waiting to be saved offline`}
     title={$t`Waiting to be saved offline`}

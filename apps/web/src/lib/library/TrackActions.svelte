@@ -485,7 +485,7 @@
             <span {...style("block wrap-break-word")}>
               {track.sourceFile.filename}
             </span>
-            <span {...style("flex flex-wrap gap-x-4 text-muted text-sm")}>
+            <span {...style("flex flex-wrap gap-x-4 text-sm text-muted")}>
               <span>
                 {track.sourceFile.mediaType}
               </span>
@@ -620,7 +620,7 @@
       <h3 {...style("text-sm font-semibold")}>
         {$t`Track`}
       </h3>
-      <p {...style("text-muted text-sm")}>
+      <p {...style("text-sm text-muted")}>
         {track.title}
       </p>
     </section>

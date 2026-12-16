@@ -459,7 +459,7 @@
         </article>
       </div>
       {#if mergeError}
-        <p role="alert" {...style("text-danger text-sm")}>
+        <p role="alert" {...style("text-sm text-danger")}>
           {typeof mergeError === "string" ? mergeError : $t(mergeError)}
         </p>
         <button
@@ -491,7 +491,7 @@
           {/if}
           {#if preview.removedArtist.description || preview.removedArtist.sortName}
             <section {...style("action-details-card")}>
-              <h3 {...style("text-danger text-sm font-semibold")}>
+              <h3 {...style("text-sm text-danger font-semibold")}>
                 {$t`Not carried over`}
               </h3>
               {#if preview.removedArtist.sortName}
@@ -513,7 +513,7 @@
               <h3 {...style("text-sm font-semibold")}>
                 {$t`Images (${app.formatCount(preview.images.length)})`}
               </h3>
-              <ul {...style("overflow-auto max-h-32 text-muted text-sm")}>
+              <ul {...style("overflow-auto max-h-32 text-sm text-muted")}>
                 {#each preview.images as image (image.id)}
                   <li>
                     {image.name}
@@ -535,17 +535,17 @@
             {$t`Affected albums`}
           </h3>
           {#if collection.kind === "album"}
-            <p {...style("text-muted text-sm")}>
+            <p {...style("text-sm text-muted")}>
               {collection.title} → {selectedMergeTarget.title}
             </p>
           {:else if preview?.albums.length}
-            <ul {...style("grid gap-1 text-muted text-sm")}>
+            <ul {...style("grid gap-1 text-sm text-muted")}>
               {#each preview.albums as album (album.id)}
                 <li>{album.title}</li>
               {/each}
             </ul>
           {:else}
-            <p {...style("text-muted text-sm")}>
+            <p {...style("text-sm text-muted")}>
               {$t`No albums are affected.`}
             </p>
           {/if}
@@ -555,7 +555,7 @@
             {$t`Affected tracks (${app.formatCount(mergeTracks.length)})`}
           </h3>
           {#if mergeTracks.length > 0}
-            <ul {...style("overflow-auto max-h-56 text-muted text-sm")}>
+            <ul {...style("overflow-auto max-h-56 text-sm text-muted")}>
               {#each mergeTracks as track}
                 <li {...style("py-1.5 border-line border-b last:border-b-0")}>
                   {track.title}
@@ -563,7 +563,7 @@
               {/each}
             </ul>
           {:else}
-            <p {...style("text-muted text-sm")}>
+            <p {...style("text-sm text-muted")}>
               {$t`No tracks are affected.`}
             </p>
           {/if}
@@ -619,7 +619,7 @@
           : $t`Referenced tracks (${app.formatCount(affectedTracks.length)})`}
       </h3>
       {#if affectedTracks.length > 0}
-        <ul {...style("overflow-auto max-h-56 text-muted text-sm")}>
+        <ul {...style("overflow-auto max-h-56 text-sm text-muted")}>
           {#each affectedTracks as track}
             <li {...style("py-1.5 border-line border-b last:border-b-0")}>
               {track.title}
@@ -627,7 +627,7 @@
           {/each}
         </ul>
       {:else}
-        <p {...style("text-muted text-sm")}>
+        <p {...style("text-sm text-muted")}>
           {$t`No tracks are affected.`}
         </p>
       {/if}

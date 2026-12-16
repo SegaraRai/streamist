@@ -45,7 +45,7 @@
     {$t`Tags`}
   </legend>
   {#if inherited.length}
-    <p {...style("text-muted text-sm")}>
+    <p {...style("text-sm text-muted")}>
       <Trans>
         From the album: <strong>{inherited.join(", ")}</strong>
       </Trans>

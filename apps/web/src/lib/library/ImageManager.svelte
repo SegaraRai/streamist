@@ -355,7 +355,7 @@
             {#if image.role}
               <span
                 {...style(
-                  "absolute top-2 left-2 px-2 py-0.5 text-ink text-xs font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
+                  "absolute top-2 left-2 px-2 py-0.5 text-xs text-ink font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
                 )}
               >
                 {roleLabel(image.role)}
@@ -365,7 +365,7 @@
           <div {...style("flex min-w-0 items-start gap-1")}>
             <div {...style("grid min-w-0 flex-1 gap-0.5")}>
               {@render nameField(image, true)}
-              <span {...style("px-2 text-muted text-xs tabular-nums")}>
+              <span {...style("px-2 text-xs text-muted tabular-nums")}>
                 {image.width} × {image.height}
               </span>
             </div>
@@ -401,7 +401,7 @@
               <option value="heroBackground">{$t`Header background`}</option>
             {/if}
           </select>
-          <span {...style("text-right text-muted text-xs tabular-nums max-md:hidden")}>
+          <span {...style("text-right text-xs text-muted tabular-nums max-md:hidden")}>
             {image.width} × {image.height}
           </span>
           <div {...style("max-md:col-start-3 max-md:row-start-1")}>

@@ -74,7 +74,7 @@
         </PlaybackTrackRow>
       </div>
     {:else}
-      <p {...style("p-4 text-muted text-sm")}>{$t`No playback history yet.`}</p>
+      <p {...style("p-4 text-sm text-muted")}>{$t`No playback history yet.`}</p>
     {/each}
   </div>
 </section>

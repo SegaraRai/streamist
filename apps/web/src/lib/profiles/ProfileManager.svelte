@@ -500,7 +500,7 @@
           id={`visibility-reason-${subject.type}-${subject.id}`}
           role="tooltip"
           {...style(
-            "absolute top-full left-1/2 z-30 mt-1.5 w-max max-w-[min(16rem,calc(100vw-2rem))] px-2.5 py-2 text-ink text-xs leading-relaxed font-medium bg-raised rounded-md border border-line opacity-0 shadow-lg -translate-x-1/2 transition-opacity pointer-events-none",
+            "absolute top-full left-1/2 z-30 mt-1.5 w-max max-w-[min(16rem,calc(100vw-2rem))] px-2.5 py-2 text-xs text-ink leading-relaxed font-medium bg-raised rounded-md border border-line opacity-0 shadow-lg -translate-x-1/2 transition-opacity pointer-events-none",
             { [reasonRoot("or(focus-within,hover)")]: "opacity-100" },
           )}
         >
@@ -854,10 +854,10 @@
           </div>
         {/if}
 
-        <p {...style("text-muted text-sm")}>
+        <p {...style("text-sm text-muted")}>
           {$t`Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them.`}
         </p>
-        <p {...style("text-muted text-sm")}>
+        <p {...style("text-sm text-muted")}>
           {$t`Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one.`}
         </p>
       </section>

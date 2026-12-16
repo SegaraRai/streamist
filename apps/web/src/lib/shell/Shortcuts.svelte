@@ -257,7 +257,7 @@
     </header>
     {#each groups as group}
       <section>
-        <h3 {...style("mb-1 text-muted text-sm font-semibold")}>
+        <h3 {...style("mb-1 text-sm text-muted font-semibold")}>
           {group.title}
         </h3>
         <dl>

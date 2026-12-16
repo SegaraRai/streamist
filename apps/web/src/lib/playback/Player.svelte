@@ -263,7 +263,7 @@
               </strong>
               <span
                 {...style(
-                  "truncate text-muted text-xs",
+                  "truncate text-xs text-muted",
                   current && { "playback-player:": playbackTransition.for("text-artist") },
                 )}
               >
@@ -271,7 +271,7 @@
               </span>
               {#if current}
                 <span
-                  {...style("absolute truncate text-muted text-xs", {
+                  {...style("absolute truncate text-xs text-muted", {
                     "playback-player:": playbackTransition.for("text-album"),
                   })}><!-- Intentionally empty. Only for view transition. --></span
                 >

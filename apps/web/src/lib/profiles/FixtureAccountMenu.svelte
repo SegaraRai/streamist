@@ -80,7 +80,7 @@
       <strong {...style("truncate")}>
         {accountName}
       </strong>
-      <span {...style("flex gap-3 text-muted text-xs")}>
+      <span {...style("flex gap-3 text-xs text-muted")}>
         {#each profileSummary(activeFixtureProfile) as part}
           <span {...style("truncate")}>{part}</span>
         {/each}
@@ -121,7 +121,7 @@
           <span {...style("icon-lucide--check row-span-2 text-accent-text")} aria-hidden="true"
           ></span>
         {/if}
-        <span {...style("flex col-start-2 gap-3 text-muted text-xs")}>
+        <span {...style("flex col-start-2 gap-3 text-xs text-muted")}>
           {#each profileSummary(profile) as part}
             <span>{part}</span>
           {/each}
@@ -129,7 +129,7 @@
       </button>
     {/each}
     <!-- A development tool: scenario names stay in English. -->
-    <p {...style("px-3 pt-2 pb-1 text-muted text-xs border-line border-t")}>Preview scenarios</p>
+    <p {...style("px-3 pt-2 pb-1 text-xs text-muted border-line border-t")}>Preview scenarios</p>
     {#each previewScenarios as scenario (scenario.id)}
       <!-- A full load, so the app starts over in the scenario. -->
       <a

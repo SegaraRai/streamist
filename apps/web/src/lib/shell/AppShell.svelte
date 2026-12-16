@@ -618,7 +618,7 @@
            page's title shows here or not. Search lives in the bottom navigation on small screens. -->
       <div {...style("flex-1")}></div>
       {#if !app.online}
-        <span {...style("inline-flex flex-none items-center gap-1.5 text-muted text-xs")}>
+        <span {...style("inline-flex flex-none items-center gap-1.5 text-xs text-muted")}>
           <span {...style("icon-lucide--cloud-off text-sm")}></span>
           <span {...style("max-sm:sr-only")}>
             {$t`Offline`}
@@ -628,7 +628,7 @@
       {#if app.offline.progress}
         <a
           {...style(
-            "inline-flex flex-none items-center gap-1.5 text-muted text-xs tabular-nums actionable:ah:text-accent-text",
+            "inline-flex flex-none items-center gap-1.5 text-xs text-muted tabular-nums actionable:ah:text-accent-text",
           )}
           href={client.href("/settings#offline")}
           aria-label={$t`Saving offline: ${app.offline.progress.done} of ${app.offline.progress.total}`}
@@ -641,7 +641,7 @@
       {#if app.canManageLibrary}
         <a
           {...style(
-            "inline-flex items-center gap-2 text-ink text-sm font-semibold rounded-ui-sm max-sm:hidden actionable:ah:text-accent-text",
+            "inline-flex items-center gap-2 text-sm text-ink font-semibold rounded-ui-sm max-sm:hidden actionable:ah:text-accent-text",
           )}
           href={client.href("/upload")}
         >

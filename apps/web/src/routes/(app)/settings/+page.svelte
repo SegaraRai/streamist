@@ -359,7 +359,7 @@
           <small {...style("settings-preference-description")}>
             {$t`Your other devices list this one by this name, and can play on it or control it while it plays.`}
           </small>
-          <small {...style("text-muted text-xs")}>
+          <small {...style("text-xs text-muted")}>
             {playbackStatus}
           </small>
         </label>
@@ -510,7 +510,7 @@
     <div {...style("space-y-4 px-1 py-5 settings-card")}>
       <div {...style("grid grid-cols-3 gap-4 max-sm:grid-cols-2")}>
         <div {...style("grid gap-1.5")}>
-          <span {...style("text-muted text-xs")}>
+          <span {...style("text-xs text-muted")}>
             {$t`Original media`}
           </span>
           <strong {...style("text-xl")}>
@@ -518,7 +518,7 @@
           </strong>
         </div>
         <div {...style("grid gap-1.5")}>
-          <span {...style("text-muted text-xs")}>
+          <span {...style("text-xs text-muted")}>
             {$t`Cached on device`}
           </span>
           <strong {...style("text-xl")}>
@@ -526,7 +526,7 @@
           </strong>
         </div>
         <div {...style("grid gap-1.5 max-sm:hidden")}>
-          <span {...style("text-muted text-xs")}>
+          <span {...style("text-xs text-muted")}>
             {$t`Offline tracks`}
           </span>
           <strong {...style("text-xl")}>
@@ -632,7 +632,7 @@
   >
     {#snippet actions()}
       {#if nativeClient}
-        <p {...style("max-w-xs text-muted text-sm")}>
+        <p {...style("max-w-xs text-sm text-muted")}>
           {$t`Add, rename, and delete passkeys from the Streamist website in your system browser.`}
         </p>
       {:else}

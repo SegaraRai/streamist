@@ -73,7 +73,7 @@
       {/if}
     </p>
     {#if error}
-      <p role="alert" {...style("text-danger text-sm")}>
+      <p role="alert" {...style("text-sm text-danger")}>
         {typeof error === "string" ? error : $t(error)}
       </p>
     {/if}

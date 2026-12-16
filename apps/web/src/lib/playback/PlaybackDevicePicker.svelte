@@ -27,7 +27,7 @@
     ></span>
   {/snippet}
   <div {...style("grid w-72 gap-1")}>
-    <p {...style("px-2 pt-1 pb-2 text-muted text-xs font-bold tracking-widest uppercase")}>
+    <p {...style("px-2 pt-1 pb-2 text-xs text-muted font-bold tracking-widest uppercase")}>
       {$t`Play on`}
     </p>
     <button
@@ -49,7 +49,7 @@
         <span {...style("truncate font-medium")}>
           {$t`This device`}
         </span>
-        <span {...style("truncate text-muted text-xs")}>
+        <span {...style("truncate text-xs text-muted")}>
           {app.player.hub.target === "tab"
             ? $t`Playing in another tab on this device`
             : app.player.deviceName}
@@ -93,13 +93,13 @@
       </button>
     {/each}
     {#if app.player.hub.connection !== "connected"}
-      <p {...style("px-2 py-1 text-muted text-xs")}>
+      <p {...style("px-2 py-1 text-xs text-muted")}>
         {app.player.hub.connection === "connecting"
           ? $t`Connecting to your other devices…`
           : $t`Not connected to your other devices.`}
       </p>
     {:else if others.length === 0}
-      <p {...style("px-2 py-1 text-muted text-xs")}>
+      <p {...style("px-2 py-1 text-xs text-muted")}>
         {$t`Open Streamist on another device to play there or control it from here.`}
       </p>
     {/if}

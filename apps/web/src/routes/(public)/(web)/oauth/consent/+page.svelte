@@ -161,13 +161,13 @@
     <span {...style("flex flex-wrap items-baseline gap-x-2 text-sm font-medium")}>
       {permission ? $t(permission.label) : scope}
       {#if badge}
-        <span {...style("font-normal text-muted text-xs")}>
+        <span {...style("font-normal text-xs text-muted")}>
           {badge}
         </span>
       {/if}
     </span>
     {#if permission}
-      <span {...style("text-muted text-xs/5")}>
+      <span {...style("text-xs/5 text-muted")}>
         {$t(permission.description)}
       </span>
     {/if}
@@ -182,7 +182,7 @@
     )}
   >
     <div {...style("flex items-center justify-between gap-4")}>
-      <p {...style("text-accent-text text-xs font-bold tracking-widest uppercase")}>
+      <p {...style("text-xs text-accent-text font-bold tracking-widest uppercase")}>
         {$t`Connect an app`}
       </p>
       <Wordmark />
@@ -228,7 +228,7 @@
             {details.redirect.host}
           </dd>
         </dl>
-        <p {...style("mt-2 text-muted text-sm")}>
+        <p {...style("mt-2 text-sm text-muted")}>
           {#if details.redirect.local}
             {$t`This app runs on your computer. Connect it if you just started it.`}
           {:else}
@@ -236,7 +236,7 @@
           {/if}
         </p>
       {/if}
-      <p {...style("mt-4 text-muted text-sm")}>
+      <p {...style("mt-4 text-sm text-muted")}>
         {details.optional.length > 0
           ? $t`Choose what this app can do. You can disconnect it in Settings at any time.`
           : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
@@ -278,7 +278,7 @@
           placeholder={details.client.name}
           bind:value={name}
         />
-        <small {...style("font-normal text-muted text-xs")}>
+        <small {...style("font-normal text-xs text-muted")}>
           {$t`Helps you recognize it in Settings, for example “Work PC”.`}
         </small>
       </label>

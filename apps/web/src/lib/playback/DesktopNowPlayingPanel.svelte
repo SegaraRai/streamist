@@ -108,7 +108,7 @@
       },
     )}
   >
-    <strong {...style("block truncate text-accent-text text-sm")}>
+    <strong {...style("block truncate text-sm text-accent-text")}>
       {currentView && playback.current ? $t`Playing now` : $t`Listening activity`}
     </strong>
     <button
@@ -180,7 +180,7 @@
           </span>
         </a>
       {:else}
-        <span {...style("block truncate mt-1 text-muted text-sm")}>
+        <span {...style("block truncate mt-1 text-sm text-muted")}>
           <span {...style({ "playback-sidebar:": playbackTransition.for("text-album") })}>
             {playback.current.album}
           </span>
@@ -240,7 +240,7 @@
       >
         <button
           {...style(
-            "min-h-11 px-3 text-muted text-sm font-semibold border-transparent border-b-2 aria-selected:text-ink aria-selected:border-accent",
+            "min-h-11 px-3 text-sm text-muted font-semibold border-transparent border-b-2 aria-selected:text-ink aria-selected:border-accent",
           )}
           type="button"
           role="tab"
@@ -253,7 +253,7 @@
         </button>
         <button
           {...style(
-            "min-h-11 px-3 text-muted text-sm font-semibold border-transparent border-b-2 aria-selected:text-ink aria-selected:border-accent",
+            "min-h-11 px-3 text-sm text-muted font-semibold border-transparent border-b-2 aria-selected:text-ink aria-selected:border-accent",
           )}
           type="button"
           role="tab"

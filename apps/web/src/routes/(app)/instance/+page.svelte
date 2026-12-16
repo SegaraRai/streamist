@@ -167,7 +167,7 @@
           {$t`Create link`}
         </button>
         {#if createError}
-          <p {...style("text-danger text-sm sm:col-span-2")} role="alert">
+          <p {...style("text-sm text-danger sm:col-span-2")} role="alert">
             {$t(createError)}
           </p>
         {/if}
@@ -207,7 +207,7 @@
               {copied ? $t`Copied` : $t`Copy`}
             </button>
           </div>
-          <p {...style("text-muted text-xs")}>
+          <p {...style("text-xs text-muted")}>
             {$t`Copy it now. The link is not shown again.`}
           </p>
         </div>

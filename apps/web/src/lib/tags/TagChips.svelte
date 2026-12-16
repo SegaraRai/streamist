@@ -31,7 +31,7 @@
       <li {...style("min-w-0")}>
         <a
           {...style(
-            "block truncate max-w-48 px-2.5 py-0.5 text-muted text-xs bg-raised rounded-full border border-line",
+            "block truncate max-w-48 px-2.5 py-0.5 text-xs text-muted bg-raised rounded-full border border-line",
             "actionable:afvh:text-ink actionable:afvh:border-accent",
             { "data-[compact=true]:": "px-1.5 py-0 text-[0.68rem] -outline-offset-2" },
           )}

@@ -67,7 +67,7 @@
   <span {...style("grid size-12 flex-none place-items-center text-accent-text")}>
     <span {...style("icon-lucide--cloud-upload text-2xl")}></span>
   </span>
-  <strong {...style("text-ink text-lg")}>
+  <strong {...style("text-lg text-ink")}>
     {$t`Drop your music here`}
   </strong>
   <div {...style("flex flex-wrap justify-center gap-2")}>

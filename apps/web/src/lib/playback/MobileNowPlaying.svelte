@@ -325,7 +325,7 @@
                   </span>
                 </a>
               {:else}
-                <span {...style("truncate mt-1 text-muted text-sm")}>
+                <span {...style("truncate mt-1 text-sm text-muted")}>
                   <span
                     {...style(
                       current && { "playback-active:": playbackTransition.for("text-album") },

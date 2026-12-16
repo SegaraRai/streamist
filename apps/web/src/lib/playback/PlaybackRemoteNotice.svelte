@@ -12,7 +12,7 @@
 {#if app.player.hub.target === "tab"}
   <span
     {...style(
-      "flex min-w-0 items-center gap-1 text-accent-text text-xs",
+      "flex min-w-0 items-center gap-1 text-xs text-accent-text",
       style.forward({ class: className, style: inline }),
     )}
   >
@@ -24,7 +24,7 @@
 {:else if app.player.hub.remoteDevice}
   <span
     {...style(
-      "flex min-w-0 items-center gap-1 text-accent-text text-xs",
+      "flex min-w-0 items-center gap-1 text-xs text-accent-text",
       style.forward({ class: className, style: inline }),
     )}
   >

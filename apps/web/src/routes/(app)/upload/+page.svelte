@@ -858,7 +858,7 @@
                 {#if job.status !== "succeeded" || file.status !== "succeeded"}
                   <span
                     {...style(
-                      "flex-none text-muted text-xs",
+                      "flex-none text-xs text-muted",
                       "data-[status=failed]:text-danger data-[status=pending]:text-pending data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
                     )}
                     data-status={file.status}

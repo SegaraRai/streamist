@@ -80,7 +80,7 @@
   >
     <span {...style(style.forward(icon))}></span>
     <span {...style("truncate min-w-0 flex-1")}>{label}</span>
-    <span {...style("icon-lucide--chevron-right text-muted text-sm")}></span>
+    <span {...style("icon-lucide--chevron-right text-sm text-muted")}></span>
   </button>
   <div
     bind:this={popover}

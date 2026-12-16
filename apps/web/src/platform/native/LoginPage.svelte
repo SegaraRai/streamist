@@ -134,7 +134,7 @@
         <strong {...style("truncate")}>
           {account.displayName}
         </strong>
-        <span {...style("flex min-w-0 justify-between gap-4 text-muted text-sm")}>
+        <span {...style("flex min-w-0 justify-between gap-4 text-sm text-muted")}>
           <span {...style("truncate")}>
             @{account.username}
           </span>

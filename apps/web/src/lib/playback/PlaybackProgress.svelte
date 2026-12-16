@@ -40,7 +40,7 @@
   )}
 >
   {#if showTimes && layout === "inline"}
-    <div {...style("flex items-center gap-2 text-muted text-xs tabular-nums")}>
+    <div {...style("flex items-center gap-2 text-xs text-muted tabular-nums")}>
       <span
         {...style("text-right", {
           "playback-progress-named:": playbackTransition.for("progress-position"),
@@ -75,7 +75,7 @@
     />
   {/if}
   {#if showTimes && layout === "stacked"}
-    <div {...style("flex mt-1 justify-between text-muted text-xs tabular-nums")}>
+    <div {...style("flex mt-1 justify-between text-xs text-muted tabular-nums")}>
       <span {...style({ "playback-progress-named:": playbackTransition.for("progress-position") })}>
         {formatDuration(displayedValue)}
       </span>

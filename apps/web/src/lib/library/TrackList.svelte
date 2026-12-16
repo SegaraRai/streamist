@@ -281,7 +281,7 @@
                 {track.artist}
               </a>
             {:else}
-              <span {...style("truncate text-muted text-xs")}>{track.artist}</span>
+              <span {...style("truncate text-xs text-muted")}>{track.artist}</span>
             {/if}
             <TagChips tags={track.tags ?? []} compact />
           </div>
@@ -301,7 +301,7 @@
           </span>
         {/if}
         <span
-          {...style("flex-none text-muted text-xs whitespace-nowrap tabular-nums max-sm:hidden")}
+          {...style("flex-none text-xs text-muted whitespace-nowrap tabular-nums max-sm:hidden")}
         >
           {formatDuration(track.duration)}
         </span>
