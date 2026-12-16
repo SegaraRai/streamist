@@ -13,7 +13,9 @@ export const LIMITS = {
   /** Images of one album; booklets scan many pages. */
   albumImages: 200,
   /** Pictures imported from one audio file's tags; more are left out and reported. */
-  embeddedPictures: 16,
+  embeddedPictures: 48,
+  /** Outputs of one transcoder request, which the transcoder refuses beyond. */
+  transformOutputs: 512,
   /** Images of one artist, track or playlist. */
   otherImages: 100,
   /** Entries of one playlist, and tracks of one play queue. */

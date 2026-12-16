@@ -15,7 +15,7 @@ const MAX_IMAGE_OUTPUTS: usize = 16;
 const MAX_IMAGE_WIDTH: u16 = 16_384;
 
 /// Embedded pictures one request may ask for.
-pub(crate) const MAX_PICTURES: u8 = 16;
+pub(crate) const MAX_PICTURES: u8 = 48;
 
 // libopus documents 500..=512000 bits/s, and requests use whole kbps.
 const MAX_OPUS_KBPS: u16 = 512;

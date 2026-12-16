@@ -280,7 +280,14 @@ export function commitSource(
       },
       // Only room: the outputs of a picture are recorded once the file turns out to hold it.
       embeddedPictures: {
-        limit: LIMITS.embeddedPictures,
+        // A CUE sheet of many tracks leaves less room in the transcoder's request.
+        limit: Math.min(
+          LIMITS.embeddedPictures,
+          Math.floor(
+            (LIMITS.transformOutputs - audioVariants.length) /
+              (1 + DEFAULT_IMAGE_PRESET.widths.length),
+          ),
+        ),
         format: DEFAULT_IMAGE_PRESET.format,
         quality: DEFAULT_IMAGE_PRESET.quality,
         widths: [...DEFAULT_IMAGE_PRESET.widths],

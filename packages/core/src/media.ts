@@ -388,7 +388,7 @@ export const TransformCommandSchema = z.object({
    */
   embeddedPictures: z
     .object({
-      limit: z.int().positive().max(LIMITS.embeddedPictures),
+      limit: z.int().nonnegative().max(LIMITS.embeddedPictures),
       format: ImageTransformSpecSchema.shape.format,
       quality: z.int().min(1).max(100),
       widths: z.array(z.int().positive().max(16_384)).min(1).max(8),

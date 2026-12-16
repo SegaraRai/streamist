@@ -343,8 +343,10 @@ it("records the outputs of the pictures a file holds, and nothing for the room i
   const { db, library, command, find } = await importFiles("01.flac");
   const planned = command("01.flac");
   const stored = (sql: string) => db.prepare(sql).get() as Record<string, number>;
-  // The command holds room for 16 pictures, but no outputs for them.
+  // The command holds room for 48 pictures, but no outputs for them; all fit in one request.
   expect(planned.artifacts).toHaveLength(2);
+  expect(planned.embeddedPictures?.limit).toBe(48);
+  expect(plannedArtifacts(planned)).toHaveLength(2 + 48 * 6);
   expect(stored("SELECT length(command) AS bytes FROM job_commands").bytes).toBeLessThan(3_000);
   expect(stored("SELECT COUNT(*) AS rows FROM artifacts").rows).toBe(2);
 
