@@ -3,6 +3,9 @@ import { z } from "zod";
 import { LIMITS } from "./limits.ts";
 import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
 
+/** A device's volume until someone sets it: full, since the device has a volume of its own. */
+export const DEFAULT_VOLUME = 1;
+
 /*
  * Playback control across an account's devices. Every open client connects to the account's
  * playback hub; one connection plays and the others are remotes. Remotes send commands, the hub
@@ -14,6 +17,7 @@ export const PlaybackQualitySchema = z.enum(["auto", "low", "high"]);
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
 const VolumeSchema = z.number().min(0).max(1);
+
 const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
 
 /** What every device shares: the queue and where it is. Quality and volume stay per device. */

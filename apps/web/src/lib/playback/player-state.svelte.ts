@@ -9,6 +9,7 @@ import {
   type PlaybackSourceContext,
 } from "@streamist/client/playback-presentation";
 import {
+  DEFAULT_VOLUME,
   playbackPositionMs,
   type DeviceId,
   type PlaybackCommand,
@@ -89,7 +90,7 @@ export class PlayerState {
   selectedVariantId = $state<string | null>(null);
   deviceName = $state("");
   position = $state(0);
-  volume = $state(0.72);
+  volume = $state(DEFAULT_VOLUME);
 
   readonly hub: PlaybackHub = new PlaybackHub({
     device: () => ({
@@ -132,7 +133,7 @@ export class PlayerState {
   readonly #host: PlayerHost;
   #audio: PlaybackBackend | null = null;
   #lastPersist = 0;
-  #localVolume = 0.72;
+  #localVolume = DEFAULT_VOLUME;
   #applyingRemotePlayback = false;
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #volumeReportTimer: ReturnType<typeof setTimeout> | null = null;

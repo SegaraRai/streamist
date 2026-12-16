@@ -45,7 +45,7 @@ class SeekArgs {
 
 @InvokeArg
 class VolumeArgs {
-    var volume: Double = 0.72
+    var volume: Double = 1.0
 }
 
 @InvokeArg

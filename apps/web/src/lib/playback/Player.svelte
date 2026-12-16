@@ -1,6 +1,7 @@
 <script lang="ts">
   import { pushState } from "$app/navigation";
   import { page } from "$app/state";
+  import { DEFAULT_VOLUME } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
@@ -73,7 +74,7 @@
     },
   };
 
-  let lastAudibleVolume = $state(playback.volume > 0 ? playback.volume : 0.72);
+  let lastAudibleVolume = $state(playback.volume > 0 ? playback.volume : DEFAULT_VOLUME);
 
   $effect(() => {
     if (playback.volume > 0) {
@@ -87,7 +88,7 @@
       playback.setVolume(0);
       return;
     }
-    playback.setVolume(lastAudibleVolume || 0.72);
+    playback.setVolume(lastAudibleVolume || DEFAULT_VOLUME);
   }
 
   function adjustVolumeWithWheel(event: WheelEvent) {

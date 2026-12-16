@@ -818,7 +818,7 @@ msgid "Devices"
 msgstr "端末"
 
 #: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:324
+#: src/lib/playback/Player.svelte:325
 msgid "Disable shuffle"
 msgstr "シャッフルを解除"
 
@@ -908,7 +908,7 @@ msgid "Empty library"
 msgstr "空のライブラリ"
 
 #: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:324
+#: src/lib/playback/Player.svelte:325
 msgid "Enable shuffle"
 msgstr "シャッフルを有効化"
 
@@ -1371,7 +1371,7 @@ msgstr "複数の端末で使えるパスキー"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "オフラインに保存した曲と、まだ送信していない変更はこの端末から削除されます。ライブラリはサーバーに残ります。"
 
-#: src/lib/playback/Player.svelte:437
+#: src/lib/playback/Player.svelte:438
 msgid "Mute"
 msgstr "ミュート"
 
@@ -1396,7 +1396,7 @@ msgstr "新しいプロファイル"
 
 #: src/lib/playback/MobileNowPlaying.svelte:404
 #: src/lib/playback/MobileNowPlaying.svelte:543
-#: src/lib/playback/Player.svelte:357
+#: src/lib/playback/Player.svelte:358
 msgid "Next"
 msgstr "次へ"
 
@@ -1412,7 +1412,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:854
+#: src/lib/playback/player-state.svelte.ts:855
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -1494,7 +1494,7 @@ msgid "Nothing playing"
 msgstr "再生中の曲はありません"
 
 #: src/lib/playback/MobileNowPlaying.svelte:191
-#: src/lib/playback/Player.svelte:409
+#: src/lib/playback/Player.svelte:410
 msgid "Now Playing"
 msgstr "再生中"
 
@@ -1536,7 +1536,7 @@ msgid "Open navigation"
 msgstr "ナビゲーションを開く"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:131
-#: src/lib/playback/Player.svelte:254
+#: src/lib/playback/Player.svelte:255
 msgid "Open Now Playing"
 msgstr "再生中画面を開く"
 
@@ -1636,7 +1636,7 @@ msgstr "パスキー"
 
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:347
+#: src/lib/playback/Player.svelte:348
 #: src/routes/(app)/+page.svelte:108
 msgid "Pause"
 msgstr "一時停止"
@@ -1667,7 +1667,7 @@ msgstr "この端末でのボタンや強調表示の色を変更します。"
 #: src/lib/library/CollectionPlaybackItems.svelte:49
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:347
+#: src/lib/playback/Player.svelte:348
 #: src/routes/(app)/+page.svelte:111
 #: src/routes/(app)/albums/[id]/+page.svelte:60
 #: src/routes/(app)/artists/[id]/+page.svelte:45
@@ -1791,7 +1791,7 @@ msgstr "プレビュー用ライブラリ"
 
 #: src/lib/playback/MobileNowPlaying.svelte:379
 #: src/lib/playback/MobileNowPlaying.svelte:518
-#: src/lib/playback/Player.svelte:334
+#: src/lib/playback/Player.svelte:335
 msgid "Previous"
 msgstr "前へ"
 
@@ -1856,7 +1856,7 @@ msgstr "公開元"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:251
 #: src/lib/playback/MobileNowPlaying.svelte:558
-#: src/lib/playback/Player.svelte:420
+#: src/lib/playback/Player.svelte:421
 #: src/lib/shell/AppShell.svelte:617
 msgid "Queue"
 msgstr "キュー"
@@ -1986,17 +1986,17 @@ msgid "Rename {0}"
 msgstr "{0} の名前を変更"
 
 #: src/lib/playback/MobileNowPlaying.svelte:422
-#: src/lib/playback/Player.svelte:379
+#: src/lib/playback/Player.svelte:380
 msgid "Repeat all tracks"
 msgstr "全曲リピート"
 
 #: src/lib/playback/MobileNowPlaying.svelte:419
-#: src/lib/playback/Player.svelte:376
+#: src/lib/playback/Player.svelte:377
 msgid "Repeat off"
 msgstr "リピートオフ"
 
 #: src/lib/playback/MobileNowPlaying.svelte:421
-#: src/lib/playback/Player.svelte:378
+#: src/lib/playback/Player.svelte:379
 msgid "Repeat one track"
 msgstr "1曲リピート"
 
@@ -2464,7 +2464,7 @@ msgstr "ローカルファイルを利用できません。この項目を削除
 msgid "The operation failed"
 msgstr "操作に失敗しました"
 
-#: src/lib/playback/player-state.svelte.ts:852
+#: src/lib/playback/player-state.svelte.ts:853
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -2694,7 +2694,7 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
-#: src/lib/playback/Player.svelte:437
+#: src/lib/playback/Player.svelte:438
 msgid "Unmute"
 msgstr "ミュート解除"
 
@@ -2788,7 +2788,7 @@ msgstr "表示状態"
 msgid "Visible"
 msgstr "表示"
 
-#: src/lib/playback/Player.svelte:455
+#: src/lib/playback/Player.svelte:456
 msgid "Volume"
 msgstr "音量"
 

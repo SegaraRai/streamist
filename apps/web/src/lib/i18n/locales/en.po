@@ -818,7 +818,7 @@ msgid "Devices"
 msgstr "Devices"
 
 #: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:324
+#: src/lib/playback/Player.svelte:325
 msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
@@ -908,7 +908,7 @@ msgid "Empty library"
 msgstr "Empty library"
 
 #: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:324
+#: src/lib/playback/Player.svelte:325
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
@@ -1371,7 +1371,7 @@ msgstr "Multi-device passkey"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 
-#: src/lib/playback/Player.svelte:437
+#: src/lib/playback/Player.svelte:438
 msgid "Mute"
 msgstr "Mute"
 
@@ -1396,7 +1396,7 @@ msgstr "New profile"
 
 #: src/lib/playback/MobileNowPlaying.svelte:404
 #: src/lib/playback/MobileNowPlaying.svelte:543
-#: src/lib/playback/Player.svelte:357
+#: src/lib/playback/Player.svelte:358
 msgid "Next"
 msgstr "Next"
 
@@ -1412,7 +1412,7 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/playback/player-state.svelte.ts:854
+#: src/lib/playback/player-state.svelte.ts:855
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -1494,7 +1494,7 @@ msgid "Nothing playing"
 msgstr "Nothing playing"
 
 #: src/lib/playback/MobileNowPlaying.svelte:191
-#: src/lib/playback/Player.svelte:409
+#: src/lib/playback/Player.svelte:410
 msgid "Now Playing"
 msgstr "Now Playing"
 
@@ -1536,7 +1536,7 @@ msgid "Open navigation"
 msgstr "Open navigation"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:131
-#: src/lib/playback/Player.svelte:254
+#: src/lib/playback/Player.svelte:255
 msgid "Open Now Playing"
 msgstr "Open Now Playing"
 
@@ -1636,7 +1636,7 @@ msgstr "Passkeys"
 
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:347
+#: src/lib/playback/Player.svelte:348
 #: src/routes/(app)/+page.svelte:108
 msgid "Pause"
 msgstr "Pause"
@@ -1667,7 +1667,7 @@ msgstr "Personalize controls and highlights on this device."
 #: src/lib/library/CollectionPlaybackItems.svelte:49
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:347
+#: src/lib/playback/Player.svelte:348
 #: src/routes/(app)/+page.svelte:111
 #: src/routes/(app)/albums/[id]/+page.svelte:60
 #: src/routes/(app)/artists/[id]/+page.svelte:45
@@ -1791,7 +1791,7 @@ msgstr "Preview libraries"
 
 #: src/lib/playback/MobileNowPlaying.svelte:379
 #: src/lib/playback/MobileNowPlaying.svelte:518
-#: src/lib/playback/Player.svelte:334
+#: src/lib/playback/Player.svelte:335
 msgid "Previous"
 msgstr "Previous"
 
@@ -1856,7 +1856,7 @@ msgstr "Published by"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:251
 #: src/lib/playback/MobileNowPlaying.svelte:558
-#: src/lib/playback/Player.svelte:420
+#: src/lib/playback/Player.svelte:421
 #: src/lib/shell/AppShell.svelte:617
 msgid "Queue"
 msgstr "Queue"
@@ -1986,17 +1986,17 @@ msgid "Rename {0}"
 msgstr "Rename {0}"
 
 #: src/lib/playback/MobileNowPlaying.svelte:422
-#: src/lib/playback/Player.svelte:379
+#: src/lib/playback/Player.svelte:380
 msgid "Repeat all tracks"
 msgstr "Repeat all tracks"
 
 #: src/lib/playback/MobileNowPlaying.svelte:419
-#: src/lib/playback/Player.svelte:376
+#: src/lib/playback/Player.svelte:377
 msgid "Repeat off"
 msgstr "Repeat off"
 
 #: src/lib/playback/MobileNowPlaying.svelte:421
-#: src/lib/playback/Player.svelte:378
+#: src/lib/playback/Player.svelte:379
 msgid "Repeat one track"
 msgstr "Repeat one track"
 
@@ -2464,7 +2464,7 @@ msgstr "The local file is no longer available. Remove this entry and select the 
 msgid "The operation failed"
 msgstr "The operation failed"
 
-#: src/lib/playback/player-state.svelte.ts:852
+#: src/lib/playback/player-state.svelte.ts:853
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -2694,7 +2694,7 @@ msgstr "Unable to load library"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/lib/playback/Player.svelte:437
+#: src/lib/playback/Player.svelte:438
 msgid "Unmute"
 msgstr "Unmute"
 
@@ -2788,7 +2788,7 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/playback/Player.svelte:455
+#: src/lib/playback/Player.svelte:456
 msgid "Volume"
 msgstr "Volume"
 

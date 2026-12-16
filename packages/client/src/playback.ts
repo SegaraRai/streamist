@@ -1,3 +1,4 @@
+import { DEFAULT_VOLUME } from "@streamist/core";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
@@ -151,7 +152,7 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
     source: null,
     positionSeconds: 0,
     durationSeconds: 0,
-    volume: 0.72,
+    volume: DEFAULT_VOLUME,
     playing: false,
   };
   #unlisten: UnlistenFn[] = [];
