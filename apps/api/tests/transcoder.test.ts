@@ -5,6 +5,7 @@ import {
   CONTAINERS_PER_ACCOUNT,
   TranscoderContainer,
   postTranscoderJob,
+  transcoderWaitSeconds,
 } from "../src/jobs/transcoder.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -146,4 +147,8 @@ it("sends a job to the account's first free Container", async () => {
   expect(asked).toEqual(["user/0", "user/1"]);
   expect(await postTranscoderJob(env(-1), "user", "{}")).toBeNull();
   expect(asked).toHaveLength(2 + CONTAINERS_PER_ACCOUNT);
+});
+
+it("asks for a free Container often at first, and then once a minute", () => {
+  expect([1, 30, 31, 1_439].map(transcoderWaitSeconds)).toEqual([10, 10, 60, 60]);
 });

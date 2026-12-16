@@ -13,7 +13,7 @@ import { signR2Object } from "../media/storage.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { mediaTransformReadiness } from "../ops/readiness.ts";
-import { postTranscoderJob } from "./transcoder.ts";
+import { postTranscoderJob, transcoderWaitSeconds } from "./transcoder.ts";
 import {
   mapContainerResult,
   mapContainerSource,
@@ -146,8 +146,10 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
       // import sends far more files at once than there are Containers.
       let result = await transform(1);
       for (let attempt = 2; !result && attempt <= MAX_TRANSFORM_ATTEMPTS; attempt += 1) {
-        const seconds = Math.min(15 * (attempt - 1), 60);
-        await step.sleep(`wait for a transcoder ${String(attempt)}`, seconds * 1_000);
+        await step.sleep(
+          `wait for a transcoder ${String(attempt)}`,
+          transcoderWaitSeconds(attempt - 1) * 1_000,
+        );
         result = await transform(attempt);
       }
       if (!result) {

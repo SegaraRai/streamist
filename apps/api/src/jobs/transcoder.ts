@@ -176,6 +176,15 @@ export async function postTranscoderJob(
 }
 
 /**
+ * How long to wait before asking for a free Container again, after asking `asked` times. Most files
+ * take some ten seconds, so a Container must not stay free much longer than that; only the files of
+ * a large import ask for over five minutes, and enough of them do to fill one at a longer interval.
+ */
+export function transcoderWaitSeconds(asked: number): number {
+  return asked <= 30 ? 10 : 60;
+}
+
+/**
  * The class of the Container application that Cloudflare scheduled itself, replaced by
  * {@link TranscoderContainer}. It stores nothing and serves nothing, but removing it from an
  * instance would delete its namespace, which that instance's old application still refers to.
