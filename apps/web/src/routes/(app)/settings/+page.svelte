@@ -33,6 +33,7 @@
     type AccountUsage,
   } from "#lib/settings/settings.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
+  import { getSignins } from "#lib/settings/signins.remote.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagManager from "#lib/tags/TagManager.svelte";
@@ -64,12 +65,14 @@
   );
   let message = $state<{ text: MessageDescriptor; failed: boolean } | null>(null);
   let accountDataFailed = $state(false);
-  let sessions = $state<AccountSession[] | null>(null);
+  // Rendered with the page; the page reads them again once it runs.
+  const signins = $derived(await getSignins());
+  let sessions = $state<AccountSession[] | null>(untrack(() => signins?.sessions ?? null));
   let usage = $state<AccountUsage | null>(null);
   let deleteDialog = $state<HTMLDialogElement>();
   let selectedPasskey = $state<AccountPasskey>();
-  let passkeys = $state<AccountPasskey[] | null>(null);
-  let grants = $state<AccountGrant[] | null>(null);
+  let passkeys = $state<AccountPasskey[] | null>(untrack(() => signins?.passkeys ?? null));
+  let grants = $state<AccountGrant[] | null>(untrack(() => signins?.grants ?? null));
   let clearDialog = $state<HTMLDialogElement>();
   let signOutDialog = $state<HTMLDialogElement>();
   let signOutBrowserDialog = $state<HTMLDialogElement>();

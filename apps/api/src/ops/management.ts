@@ -24,6 +24,7 @@ import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grant
 import { instance } from "../auth/members.ts";
 import { grantClient, revokeFamily } from "../auth/oauth.ts";
 import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
+import { currentSessionFirst } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 
@@ -192,7 +193,8 @@ management.get("/account/sessions", requireScope("signins:read"), async (context
       expires_at: number;
       user_agent: string | null;
     }>();
-  const sessions = rows.results.map((row) =>
+  // The browser asking comes first, then the others by when they were last used.
+  const sessions = rows.results.toSorted(currentSessionFirst(currentHash)).map((row) =>
     SessionSummarySchema.parse({
       id: row.id,
       createdAt: new Date(row.created_at).toISOString(),

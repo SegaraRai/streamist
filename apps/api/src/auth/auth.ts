@@ -459,6 +459,13 @@ auth.post("/logout", async (context) => {
 async function createSession(context: AuthContext, userId: string): Promise<Response> {
   const token = randomToken();
   const now = Date.now();
+  // A browser that signs in again replaces its session rather than adding one.
+  const previous = readCookie(context.req.raw, "streamist_session");
+  if (previous) {
+    await context.env.ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash = ?")
+      .bind(await sha256(previous))
+      .run();
+  }
   await context.env.ACCOUNTS.prepare(
     `INSERT INTO sessions
       (id, token_hash, user_id, expires_at, created_at, last_seen_at, user_agent)
