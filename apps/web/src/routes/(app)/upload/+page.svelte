@@ -1010,7 +1010,7 @@
         <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
         <article
           {...style(
-            "upload-item-row cursor-pointer",
+            "cursor-pointer upload-item-row",
             !!jobDetails[job.id] && "border-b-transparent",
           )}
           onclick={(event) => {
@@ -1129,7 +1129,7 @@
         {#if jobDetails[job.id]}
           {@const detail = jobDetails[job.id]!}
           <ul
-            {...style("grid -mt-4 py-2 pl-14 pr-3 border-line border-b select-text max-sm:pl-0")}
+            {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b select-text max-sm:pl-0")}
             id={`job-details-${job.id}`}
             aria-label={$t`Files of ${job.filename}`}
           >
