@@ -383,23 +383,16 @@ export const TransformCommandSchema = z.object({
     })
     .optional(),
   /**
-   * Images of the pictures an audio file embeds, one for each picture it may hold. The picture
-   * becomes a source file of its own, derived from the audio file.
+   * Room for the pictures an audio file embeds, and how they are rendered. Each one the file has
+   * becomes an image, stored as a source file of its own; see `embeddedPicturePlan`.
    */
-  pictureIngestPlans: z
-    .array(
-      z.object({
-        picture: z
-          .int()
-          .nonnegative()
-          .max(LIMITS.embeddedPictures - 1),
-        imageId: ImageIdSchema,
-        sourceFileId: SourceFileIdSchema,
-        /** The stored picture first, then its renditions. */
-        artifactIds: z.array(ArtifactIdSchema).min(2),
-      }),
-    )
-    .max(LIMITS.embeddedPictures)
+  embeddedPictures: z
+    .object({
+      limit: z.int().positive().max(LIMITS.embeddedPictures),
+      format: ImageTransformSpecSchema.shape.format,
+      quality: z.int().min(1).max(100),
+      widths: z.array(z.int().positive().max(16_384)).min(1).max(8),
+    })
     .optional(),
   imageIngestPlan: z
     .object({

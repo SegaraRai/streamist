@@ -8,6 +8,7 @@ export * from "./credits.ts";
 export * from "./cue-encoding.ts";
 export * from "./cue-selection.ts";
 export * from "./cue.ts";
+export * from "./embedded-pictures.ts";
 export * from "./entities.ts";
 export * from "./jobs.ts";
 export * from "./library-import.ts";

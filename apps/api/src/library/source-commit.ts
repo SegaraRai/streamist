@@ -1,5 +1,7 @@
 import {
+  DEFAULT_IMAGE_PRESET,
   JobSchema,
+  LIMITS,
   PublicJobSummarySchema,
   TransformCommandSchema,
   cueFileForBinding,
@@ -16,11 +18,7 @@ import {
 
 import { numberAudioFiles } from "../uploads/file-numbers.ts";
 import { sameDestination } from "../uploads/ingest-plan.ts";
-import {
-  planEmbeddedPictures,
-  planImageVariants,
-  planUploadTracks,
-} from "../uploads/transform-variants.ts";
+import { planImageVariants, planUploadTracks } from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { createJob, jobFiles, publicJob } from "./jobs.ts";
@@ -246,11 +244,9 @@ export function commitSource(
     const fileNumber = plan.cueFile ? undefined : fileNumbers[fileIndex];
     const itemId = uuidV7();
     const audioVariants = plan.tracks.flatMap(({ variants }) => variants);
-    const pictures = planEmbeddedPictures(userId, commit.sourceId);
-    const variants = [...audioVariants, ...pictures.flatMap((slot) => slot.artifacts)];
     const command = TransformCommandSchema.parse({
       ...commandBase(itemId, plan.file),
-      artifacts: variants,
+      artifacts: audioVariants,
       ingestPlan: {
         useSourceMetadata: !plan.cueFile,
         ...destination,
@@ -282,10 +278,16 @@ export function commitSource(
           postgapFrames: plannedTrack.track.postgapFrames,
         })),
       },
-      pictureIngestPlans: pictures.map(({ plan: picture }) => picture),
+      // Only room: the outputs of a picture are recorded once the file turns out to hold it.
+      embeddedPictures: {
+        limit: LIMITS.embeddedPictures,
+        format: DEFAULT_IMAGE_PRESET.format,
+        quality: DEFAULT_IMAGE_PRESET.quality,
+        widths: [...DEFAULT_IMAGE_PRESET.widths],
+      },
     });
     commands.push(command);
-    addItem(itemId, plan.file, variants);
+    addItem(itemId, plan.file, audioVariants);
   }
 
   for (const file of imageFiles) {

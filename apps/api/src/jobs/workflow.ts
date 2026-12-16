@@ -3,6 +3,7 @@ import {
   TransformResultSchema,
   type TransformCommand,
   type TransformResult,
+  plannedArtifacts,
 } from "@streamist/core";
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from "cloudflare:workers";
 import { NonRetryableError } from "cloudflare:workflows";
@@ -15,6 +16,7 @@ import { structuredLog } from "../ops/observability.ts";
 import { mediaTransformReadiness } from "../ops/readiness.ts";
 import { postTranscoderJob, transcoderWaitSeconds } from "./transcoder.ts";
 import {
+  producedArtifacts,
   mapContainerResult,
   mapContainerPictures,
   mapContainerSource,
@@ -117,7 +119,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
             });
             const outputUrls = new Map(
               await Promise.all(
-                command.artifacts.map(
+                plannedArtifacts(command).map(
                   async (artifact) =>
                     [
                       artifact.artifactId,
@@ -160,7 +162,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
       await step.do("verify transformed objects", async () => {
         const objectSizes = new Map(
           await Promise.all(
-            command.artifacts.map(async (artifact) => {
+            producedArtifacts(command, result).map(async (artifact) => {
               const object = await this.env.MEDIA.head(artifact.destinationObjectKey);
               return [artifact.artifactId, object?.size ?? null] as const;
             }),

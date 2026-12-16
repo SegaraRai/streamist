@@ -1,8 +1,9 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import {
-  crc32,
   CreateMediaArchiveResponseSchema,
+  crc32,
+  plannedArtifacts,
   type ImagePalette,
   type MediaArchiveLink,
 } from "@streamist/core";
@@ -103,7 +104,7 @@ async function importAlbum() {
   );
   const command = data(library.jobItems(job.id)).items[0]!.command;
   // The file embeds one picture: the outputs of the others are discarded.
-  const artifacts = command.artifacts.map((artifact) => {
+  const artifacts = plannedArtifacts(command).map((artifact) => {
     if (artifact.spec.kind !== "audio" && artifact.spec.picture > 0) {
       return {
         outcome: "discarded" as const,

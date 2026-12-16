@@ -2,6 +2,7 @@ import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 import type { ImagePalette, SourceFileKind } from "@streamist/core";
+import { plannedArtifacts } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import { materializeIngest } from "../src/library/ingest.ts";
@@ -75,7 +76,7 @@ async function importAlbum({ ingest }: { ingest: boolean }) {
     const [item] = data(library.jobItems(job.id)).items;
     const command = item!.command;
     // The file embeds one picture: the outputs of the others are discarded.
-    const artifacts = command.artifacts.map((artifact) =>
+    const artifacts = plannedArtifacts(command).map((artifact) =>
       artifact.spec.kind !== "audio" && artifact.spec.picture > 0
         ? { outcome: "discarded" as const, artifactId: artifact.artifactId }
         : {

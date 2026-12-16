@@ -3,6 +3,7 @@ import {
   LocalTransformResultRequestSchema,
   TransformResultSchema,
   type TransformCommand,
+  plannedArtifacts,
 } from "@streamist/core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -12,6 +13,7 @@ import type { Env, SessionUser } from "../env.ts";
 import { createR2Signer } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import {
+  producedArtifacts,
   mapContainerResult,
   mapContainerPictures,
   mapContainerSource,
@@ -106,7 +108,7 @@ localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
   const sign = createR2Signer(context.env);
   const outputUrls = new Map(
     await Promise.all(
-      command.artifacts.map(
+      plannedArtifacts(command).map(
         async (artifact) =>
           [
             artifact.artifactId,
@@ -156,7 +158,7 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
     const artifacts = mapContainerResult(command, result);
     const objectSizes = new Map(
       await Promise.all(
-        command.artifacts.map(async (artifact) => {
+        producedArtifacts(command, result).map(async (artifact) => {
           const object = await context.env.MEDIA.head(artifact.destinationObjectKey);
           return [artifact.artifactId, object?.size ?? null] as const;
         }),

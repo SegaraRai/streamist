@@ -4,6 +4,7 @@ import {
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
   mediaTypeForFormat,
+  plannedArtifacts,
   releaseDateFromText,
   type AudioAnalysis,
   type ImagePalette,
@@ -262,7 +263,7 @@ export function toContainerBatchRequest(
     },
     operation: {
       type: "batch",
-      outputs: command.artifacts.map((artifact) => {
+      outputs: plannedArtifacts(command).map((artifact) => {
         const outputUrl = outputUrls.get(artifact.artifactId);
         if (!outputUrl) {
           throw new Error(`Missing output URL for ${artifact.artifactId}`);
@@ -326,8 +327,9 @@ export function mapContainerResult(
   if (result.job_id !== expectedJobId || result.status !== "completed") {
     throw new Error("Transcoder result identity or status did not match the request");
   }
+  const planned = plannedArtifacts(command);
   const discarded = new Set(result.discarded_outputs ?? []);
-  if (result.outputs.length + discarded.size !== command.artifacts.length) {
+  if (result.outputs.length + discarded.size !== planned.length) {
     throw new Error("Transcoder result output count did not match planned artifacts");
   }
 
@@ -359,18 +361,27 @@ export function mapContainerResult(
     throw new Error("Transcoder returned duplicate output identities");
   }
 
-  return command.artifacts.map((artifact) => {
+  // Room for a picture the file does not hold leaves no trace.
+  const pictureIds = new Set(
+    planned.slice(command.artifacts.length).map(({ artifactId }) => artifactId as string),
+  );
+  return planned.flatMap((artifact): TransformResult["artifacts"] => {
     const output = outputs.get(artifact.artifactId);
+    if (!output && pictureIds.has(artifact.artifactId) && discarded.has(artifact.artifactId)) {
+      return [];
+    }
     if (!output && discarded.has(artifact.artifactId)) {
       if (!artifact.optional) {
         throw new Error(`Required transcoder output was discarded: ${artifact.artifactId}`);
       }
-      return {
-        outcome: "discarded" as const,
-        artifactId: artifact.artifactId,
-        code: "optional_source_missing",
-        message: "The file embeds no such picture",
-      };
+      return [
+        {
+          outcome: "discarded" as const,
+          artifactId: artifact.artifactId,
+          code: "optional_source_missing",
+          message: "The file embeds no such picture",
+        },
+      ];
     }
     if (!output) {
       throw new Error(`Missing transcoder output ${artifact.artifactId}`);
@@ -397,21 +408,23 @@ export function mapContainerResult(
         throw new Error(`Invalid transcoder audio analysis for ${artifact.artifactId}`);
       }
     }
-    return {
-      outcome: "ready",
-      artifactId: artifact.artifactId,
-      objectKey: artifact.destinationObjectKey,
-      byteSize: output.bytes,
-      sha256: output.sha256,
-      crc32: output.crc32,
-      ...(output.duration_ms === undefined ? {} : { durationMs: output.duration_ms }),
-      ...(output.width === undefined ? {} : { width: output.width }),
-      ...(output.height === undefined ? {} : { height: output.height }),
-      ...(output.palette === undefined
-        ? {}
-        : { palette: ImagePaletteSchema.parse(output.palette) }),
-      ...(analysis === undefined ? {} : { analysis }),
-    };
+    return [
+      {
+        outcome: "ready" as const,
+        artifactId: artifact.artifactId,
+        objectKey: artifact.destinationObjectKey,
+        byteSize: output.bytes,
+        sha256: output.sha256,
+        crc32: output.crc32,
+        ...(output.duration_ms === undefined ? {} : { durationMs: output.duration_ms }),
+        ...(output.width === undefined ? {} : { width: output.width }),
+        ...(output.height === undefined ? {} : { height: output.height }),
+        ...(output.palette === undefined
+          ? {}
+          : { palette: ImagePaletteSchema.parse(output.palette) }),
+        ...(analysis === undefined ? {} : { analysis }),
+      },
+    ];
   });
 }
 
@@ -440,13 +453,24 @@ export function mapContainerPictures(
   };
 }
 
+/** The outputs to check in storage: those planned, and those of the pictures the file held. */
+export function producedArtifacts(
+  command: TransformCommand,
+  result: ContainerResult,
+): TransformCommand["artifacts"] {
+  const produced = new Set(result.outputs.map(({ name }) => name));
+  return plannedArtifacts(command).filter(
+    (artifact, index) => index < command.artifacts.length || produced.has(artifact.artifactId),
+  );
+}
+
 export function verifyContainerObjects(
   command: TransformCommand,
   result: ContainerResult,
   objectSizes: ReadonlyMap<string, number | null>,
 ): void {
   const outputs = new Map(result.outputs.map((output) => [output.name, output]));
-  for (const artifact of command.artifacts) {
+  for (const artifact of producedArtifacts(command, result)) {
     const output = outputs.get(artifact.artifactId);
     if (output) {
       if (objectSizes.get(artifact.artifactId) !== output.bytes) {

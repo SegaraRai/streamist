@@ -1,6 +1,13 @@
 import { createHash, randomUUIDv7 } from "node:crypto";
 
-import { type Entity, type TransformResult, type TransformCommand } from "@streamist/core";
+import {
+  TransformResultSchema,
+  embeddedPicturePlan,
+  type Entity,
+  type TransformCommand,
+  type TransformResult,
+  plannedArtifacts,
+} from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import { activeEntities, materializeEntities } from "../src/library/entities.ts";
@@ -88,7 +95,8 @@ async function importFiles(...filenames: string[]) {
     )!;
   /** `pictures` names the picture an image file holds, or those an audio file embeds. */
   const finish = (filename: string, tags?: Tags, ...pictures: string[]) => {
-    const { itemId, artifacts } = command(filename);
+    const { itemId } = command(filename);
+    const artifacts = plannedArtifacts(command(filename));
     const audio = artifacts.some(({ spec }) => spec.kind === "audio");
     const results = artifacts.map(({ artifactId, destinationObjectKey, spec }) => {
       const ready = {
@@ -184,7 +192,7 @@ async function importFiles(...filenames: string[]) {
       known: [...names.values()].toSorted(),
     };
   };
-  return { library, finish, find, put, summary, entities };
+  return { db, library, command, finish, find, put, summary, entities };
 }
 
 const year = (value: string) => ({ value: `${value}-01-01`, precision: "year" as const });
@@ -329,4 +337,69 @@ it("imports every picture a file embeds as an image with its own original", asyn
     expect(sources.get(sourceFileId)).toMatchObject({ kind: "image", mediaType: "image/png" });
     expect(sources.get(sourceFileId)?.filename).toMatch(/^0[12] (front|back) cover\.png$/u);
   }
+});
+
+it("records the outputs of the pictures a file holds, and nothing for the room it leaves", async () => {
+  const { db, library, command, find } = await importFiles("01.flac");
+  const planned = command("01.flac");
+  const stored = (sql: string) => db.prepare(sql).get() as Record<string, number>;
+  // The command holds room for 16 pictures, but no outputs for them.
+  expect(planned.artifacts).toHaveLength(2);
+  expect(stored("SELECT length(command) AS bytes FROM job_commands").bytes).toBeLessThan(3_000);
+  expect(stored("SELECT COUNT(*) AS rows FROM artifacts").rows).toBe(2);
+
+  const claim = data(
+    library.claimJobItem(planned.jobId, {
+      itemId: planned.itemId,
+      owner: "test",
+      leaseMillis: 60_000,
+    }),
+  );
+  const ready = (artifact: TransformCommand["artifacts"][number], extra: object) => ({
+    outcome: "ready" as const,
+    artifactId: artifact.artifactId,
+    objectKey: artifact.destinationObjectKey,
+    byteSize: 1,
+    sha256,
+    crc32: 0,
+    ...extra,
+  });
+  const front = embeddedPicturePlan(planned, 0)!;
+  data(
+    library.completeJobItem(planned.jobId, {
+      itemId: planned.itemId,
+      owner: "test",
+      fence: claim.fence,
+      result: TransformResultSchema.parse({
+        schemaVersion: 1,
+        idempotencyKey: planned.idempotencyKey,
+        jobId: planned.jobId,
+        itemId: planned.itemId,
+        sourceMetadata: { album: "Album" },
+        source: { byteSize: 1, sha256, crc32: 0 },
+        pictures: [{ picture: 0, sha256: digest("front"), mediaType: "image/jpeg", kind: null }],
+        artifacts: [
+          ...planned.artifacts.map((artifact) =>
+            ready(artifact, { durationMs: 1_000, analysis: audioAnalysis() }),
+          ),
+          ready(front.original, {}),
+          ...front.renditions.map((artifact) =>
+            ready(artifact, { width: 64, height: 64, palette }),
+          ),
+        ],
+      }),
+    }),
+  );
+  // One picture: its original and its five renditions are recorded.
+  expect(stored("SELECT COUNT(*) AS rows FROM artifacts").rows).toBe(8);
+  const [image] = find("image");
+  expect(image).toMatchObject({ id: front.imageId, role: "artwork", name: "01 picture 1" });
+  expect(find("sourceFile").find(({ id }) => id === front.sourceFileId)).toMatchObject({
+    filename: "01 picture 1.jpg",
+    mediaType: "image/jpeg",
+    parentSourceFileId: planned.sourceFileId,
+  });
+  // The same command always names the same picture.
+  expect(embeddedPicturePlan(planned, 0)).toEqual(front);
+  expect(embeddedPicturePlan(planned, 1)?.imageId).not.toBe(front.imageId);
 });

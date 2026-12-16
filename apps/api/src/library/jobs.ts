@@ -5,6 +5,7 @@ import {
   PublicJobDetailSchema,
   PublicJobSummarySchema,
   TransformCommandSchema,
+  plannedArtifacts,
   type Artifact,
   type Job,
   type JobItem,
@@ -679,13 +680,6 @@ export function completeJobItem(
       ),
     ].map(({ artifact_id }) => artifact_id),
   );
-  if (
-    !body.result.artifacts ||
-    body.result.artifacts.length !== artifactIds.size ||
-    body.result.artifacts.some((artifact) => !artifactIds.has(artifact.artifactId))
-  ) {
-    return fail(400, "Transform result does not match planned artifacts");
-  }
   const jobRow = [
     ...lib.sql.exec<{ command: string }>(
       "SELECT command FROM job_commands WHERE job_id = ? AND item_id = ?",
@@ -697,7 +691,28 @@ export function completeJobItem(
     return fail(404, "Transform job was not found");
   }
   const command = TransformCommandSchema.parse(JSON.parse(jobRow.command));
-  const allReady = allPlannedArtifactsReady(command.artifacts, body.result.artifacts);
+  // Besides what was planned, a result holds the outputs of the pictures the file embeds.
+  const planned = new Map(
+    plannedArtifacts(command).map((artifact) => [artifact.artifactId as string, artifact]),
+  );
+  const resultIds = new Set<string>(body.result.artifacts?.map(({ artifactId }) => artifactId));
+  const pictureOutputs = (body.result.artifacts ?? []).filter(
+    ({ artifactId }) => !artifactIds.has(artifactId),
+  );
+  if (
+    !body.result.artifacts ||
+    resultIds.size !== body.result.artifacts.length ||
+    [...artifactIds].some((artifactId) => !resultIds.has(artifactId)) ||
+    pictureOutputs.some(
+      ({ artifactId, outcome }) => outcome !== "ready" || !planned.has(artifactId),
+    )
+  ) {
+    return fail(400, "Transform result does not match planned artifacts");
+  }
+  const allReady = allPlannedArtifactsReady(
+    body.result.artifacts.map(({ artifactId }) => planned.get(artifactId)!),
+    body.result.artifacts,
+  );
   const itemStatus = allReady ? "succeeded" : "failed";
   // Failed and discarded artifacts carry no object; only their outcome is stored.
   const artifacts: CompletedArtifact[] = body.result.artifacts.map((artifact) =>
@@ -708,6 +723,30 @@ export function completeJobItem(
   try {
     lib.ctx.storage.transactionSync(() => {
       if (allReady) {
+        // Only now is there a record of the pictures, so room the file did not use costs nothing.
+        for (const { artifactId } of pictureOutputs) {
+          const spec = planned.get(artifactId)!.spec;
+          lib.sql.exec(
+            `INSERT INTO artifacts(artifact_id, item_id, payload, status, updated_at)
+             VALUES (?, ?, ?, 'planned', ?)
+             ON CONFLICT(artifact_id) DO NOTHING`,
+            artifactId,
+            body.itemId,
+            JSON.stringify(
+              ArtifactSchema.parse({
+                id: artifactId,
+                itemId: body.itemId,
+                kind: spec.kind,
+                status: "planned",
+                objectKey: null,
+                error: null,
+                revision: 0,
+                updatedAt: new Date().toISOString(),
+              }),
+            ),
+            Date.now(),
+          );
+        }
         materializeIngest(
           lib,
           command,

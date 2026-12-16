@@ -4,9 +4,12 @@ import {
   EntitySchema,
   OfflineMutationEnvelopeSchema,
   TransformCommandSchema,
+  embeddedPicturePlan,
+  embeddedPicturePlans,
   imageLimit,
   ingestContributors,
   mediaTypeForFormat,
+  plannedArtifacts,
   sameReleaseDate,
   uploadMediaType,
   type Album,
@@ -135,7 +138,9 @@ export async function reconcileIngestIntegrity(
       unreferencedArtifactObjects += 1;
       const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
       const planned = parsed.success
-        ? parsed.data.artifacts.find((artifact) => artifact.destinationObjectKey === row.object_key)
+        ? plannedArtifacts(parsed.data).find(
+            (artifact) => artifact.destinationObjectKey === row.object_key,
+          )
         : undefined;
       if (row.item_status === "failed" || row.job_status === "failed") {
         deletionKeys.push(row.object_key);
@@ -215,8 +220,12 @@ export async function reconcileIngestIntegrity(
       ...(command.imageIngestPlan && ready.some(({ spec }) => spec.kind === "image")
         ? [`image:${command.imageIngestPlan.imageId}`]
         : []),
-      ...(command.pictureIngestPlans ?? [])
-        .filter((plan) => plan.artifactIds.some((artifactId) => readyArtifacts.has(artifactId)))
+      ...embeddedPicturePlans(command)
+        .filter((plan) =>
+          [plan.original, ...plan.renditions].some(({ artifactId }) =>
+            readyArtifacts.has(artifactId),
+          ),
+        )
         .map((plan) => `image:${plan.imageId}`),
       ...ready
         .filter(({ spec }) => spec.kind === "audio")
@@ -817,7 +826,9 @@ export function materializeIngest(
       )
       .map((artifact) => [artifact.artifactId, artifact]),
   );
-  const specs = new Map(command.artifacts.map((artifact) => [artifact.artifactId, artifact]));
+  const specs = new Map(
+    plannedArtifacts(command).map((artifact) => [artifact.artifactId, artifact]),
+  );
   const entities: unknown[] = [];
   if (command.imageIngestPlan) {
     const ownerPlan = command.imageIngestPlan;
@@ -910,14 +921,17 @@ export function materializeIngest(
       }
     }
   }
-  if (command.ingestPlan && command.pictureIngestPlans) {
+  if (command.ingestPlan && command.embeddedPictures) {
     const stem = (
       sourceFile?.entityType === "sourceFile" ? sourceFile.filename : "Artwork"
     ).replace(/\.[^.]+$/u, "");
-    for (const plan of command.pictureIngestPlans) {
-      const picture = pictures?.find((candidate) => candidate.picture === plan.picture);
-      const [originalId, ...renditionIds] = plan.artifactIds;
-      const original = ready.get(originalId!);
+    for (const picture of pictures ?? []) {
+      const plan = embeddedPicturePlan(command, picture.picture);
+      if (!plan) {
+        continue;
+      }
+      const original = ready.get(plan.original.artifactId);
+      const renditionIds = plan.renditions.map(({ artifactId }) => artifactId);
       const renditions = renditionIds.flatMap((artifactId) => {
         const result = ready.get(artifactId);
         const planned = specs.get(artifactId);
@@ -925,7 +939,7 @@ export function materializeIngest(
           ? [{ planned, result: { ...result, width: result.width, height: result.height } }]
           : [];
       });
-      if (!picture || !original || renditions.length !== renditionIds.length) {
+      if (!original || renditions.length !== renditionIds.length) {
         // The file embeds no such picture, or one that cannot be shown.
         discardObjects(
           lib,

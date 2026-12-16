@@ -1,7 +1,6 @@
 import {
   DEFAULT_AUDIO_PRESETS,
   DEFAULT_IMAGE_PRESET,
-  LIMITS,
   extensionForFormat,
   planCueFileTrackRanges,
   type CueFile,
@@ -74,7 +73,6 @@ export function planImageVariants(
   userId: string,
   imageId: string,
   source: "input" | "embedded_artwork",
-  picture = 0,
 ) {
   const { widths, ...preset } = DEFAULT_IMAGE_PRESET;
   return widths.map((width) => ({
@@ -85,40 +83,9 @@ export function planImageVariants(
     spec: {
       ...preset,
       source,
-      picture,
+      picture: 0,
       width,
       height: width,
     },
   }));
-}
-
-/**
- * Room for the pictures an audio file may embed: each is stored as an original of its own, beside
- * its audio file, and rendered like an uploaded image. A file holds fewer, so most are discarded.
- */
-export function planEmbeddedPictures(userId: string, sourceId: string) {
-  return Array.from({ length: LIMITS.embeddedPictures }, (_, picture) => {
-    const imageId = uuidV7();
-    const sourceFileId = uuidV7();
-    const original = {
-      artifactId: uuidV7(),
-      variantId: uuidV7(),
-      destinationObjectKey: `users/${userId}/sources/${sourceId}/${sourceFileId}`,
-      optional: true,
-      spec: {
-        kind: "picture" as const,
-        picture,
-      },
-    };
-    const renditions = planImageVariants(userId, imageId, "embedded_artwork", picture);
-    return {
-      plan: {
-        picture,
-        imageId,
-        sourceFileId,
-        artifactIds: [original, ...renditions].map(({ artifactId }) => artifactId),
-      },
-      artifacts: [original, ...renditions],
-    };
-  });
 }

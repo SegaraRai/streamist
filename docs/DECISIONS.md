@@ -101,8 +101,10 @@ changes, not because an alternative became popular.
   stored as the tags hold it, as a source file derived from the audio file, so it can be
   downloaded and rendered again without the audio, and an import keeps one image of a picture
   however many files or folders carry it. Commands are planned before the file is read, so each
-  audio file gets room for `LIMITS.embeddedPictures` (16) pictures; unused room is discarded and
-  more pictures are reported, not imported.
+  audio file gets room for `LIMITS.embeddedPictures` (16) pictures, which more are reported
+  beyond. The room is only a number: the IDs and object keys of a picture's outputs are derived
+  from the job item, and records exist only for pictures a file holds, because storing every
+  unused output would make the records of 100,000 tracks reach the 10 GB a library may hold.
 - **Albums hold the release date; a track holds one only when it differs**, as a compilation's
   tracks do. Keeping it on every track would make correcting an album's year an edit of each
   track, and leave no single date when tracks disagree. Precision comes from how the date was
