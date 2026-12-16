@@ -116,16 +116,24 @@ export function searchLibrary(
   });
 }
 
-/** Track IDs of an album, or every track crediting an artist. */
+/** The tracks of an album, or an artist's by album, in disc and track order. */
 export function collectionTrackIds(
   entities: readonly PublicLibraryEntity[],
   kind: "album" | "artist",
   id: string,
 ): string[] {
-  return entities.flatMap((entity) =>
-    entity.entityType === "track" &&
-    (kind === "album" ? entity.albumId === id : entity.credits.some((c) => c.artistId === id))
-      ? [entity.id]
-      : [],
-  );
+  return entities
+    .flatMap((entity) =>
+      entity.entityType === "track" &&
+      (kind === "album" ? entity.albumId === id : entity.credits.some((c) => c.artistId === id))
+        ? [entity]
+        : [],
+    )
+    .toSorted(
+      (left, right) =>
+        (kind === "artist" ? left.albumId.localeCompare(right.albumId) : 0) ||
+        left.discNumber - right.discNumber ||
+        left.trackNumber - right.trackNumber,
+    )
+    .map(({ id: trackId }) => trackId);
 }

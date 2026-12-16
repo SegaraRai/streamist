@@ -40,6 +40,13 @@ function uniqueCredits<T extends { artistId: string; role: string }>(credits: re
   );
 }
 
+/**
+ * Outputs an import deletes on purpose: copies of an image at a size it already has, and images
+ * the album already has. Their jobs succeeded without them.
+ */
+const DISCARDED_ON_PURPOSE = `SELECT object_key FROM deletion_outbox
+  WHERE reason IN ('duplicate_variant', 'duplicate_image')`;
+
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
   apply: boolean,
@@ -98,10 +105,7 @@ export async function reconcileIngestIntegrity(
          JOIN job_commands jc ON jc.item_id = a.item_id
          JOIN jobs j ON j.job_id = ji.job_id
         WHERE a.status = 'ready' AND a.object_key IS NOT NULL
-          -- A copy of an image at a size it already has is deleted on purpose.
-          AND a.object_key NOT IN (
-            SELECT object_key FROM deletion_outbox WHERE reason = 'duplicate_variant'
-          )
+          AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})
         ORDER BY a.updated_at DESC
         LIMIT 501`,
     ),
@@ -180,7 +184,8 @@ export async function reconcileIngestIntegrity(
     ...lib.sql.exec<{ command: string; ready_artifacts: string }>(
       `SELECT jc.command,
               (SELECT json_group_array(a.artifact_id) FROM artifacts a
-                WHERE a.item_id = ji.item_id AND a.status = 'ready') AS ready_artifacts
+                WHERE a.item_id = ji.item_id AND a.status = 'ready'
+                  AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})) AS ready_artifacts
          FROM job_items ji
          JOIN job_commands jc ON jc.item_id = ji.item_id
          JOIN jobs j ON j.job_id = ji.job_id
@@ -438,6 +443,72 @@ function deleteUnusedArtists(
   }
 }
 
+type ImageOwner = {
+  type: "album" | "artist" | "playlist";
+  id: string;
+};
+
+function imageEntity(lib: LibraryDurableObject, row: EntityRow | undefined) {
+  const entity = row ? projectEntity(lib, row) : null;
+  return entity?.entityType === "image" ? entity : null;
+}
+
+/** Another image of the owner that has a variant with this content. */
+function imageWithVariant(
+  lib: LibraryDurableObject,
+  owner: ImageOwner,
+  imageId: string,
+  sha256: string,
+) {
+  return imageEntity(
+    lib,
+    [
+      ...lib.sql.exec<EntityRow>(
+        `SELECT entity.entity_type, entity.entity_id, entity.payload,
+                entity.revision, entity.updated_at
+           FROM images AS image
+           JOIN entities AS entity
+             ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
+           JOIN image_variants AS variant ON variant.image_id = image.image_id
+           JOIN entities AS variant_entity
+             ON variant_entity.entity_type = 'imageVariant'
+            AND variant_entity.entity_id = variant.variant_id
+           JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
+          WHERE image.owner_type = ? AND image.owner_id = ? AND image.image_id != ?
+            AND entity.deleted = 0 AND variant_entity.deleted = 0 AND blob.sha256 = ?
+          ORDER BY image.image_id
+          LIMIT 1`,
+        owner.type,
+        owner.id,
+        imageId,
+        sha256,
+      ),
+    ][0],
+  );
+}
+
+/** Another image of the owner that has the role. */
+function roleHolder(lib: LibraryDurableObject, owner: ImageOwner, role: string, imageId: string) {
+  return imageEntity(
+    lib,
+    [
+      ...lib.sql.exec<EntityRow>(
+        `SELECT entity.entity_type, entity.entity_id, entity.payload,
+                entity.revision, entity.updated_at
+           FROM images AS image
+           JOIN entities AS entity
+             ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
+          WHERE image.owner_type = ? AND image.owner_id = ? AND image.role = ?
+            AND image.image_id != ? AND entity.deleted = 0`,
+        owner.type,
+        owner.id,
+        role,
+        imageId,
+      ),
+    ][0],
+  );
+}
+
 /** The tracks an import has already added to its album. */
 function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: string) {
   return [
@@ -582,40 +653,6 @@ export function materializeIngest(
       if (!dimensions.palette) {
         throw new Error("Image transform result is missing its palette");
       }
-      if (ownerPlan.role !== null) {
-        const existingRoleRow = [
-          ...lib.sql.exec<EntityRow>(
-            `SELECT entity.entity_type, entity.entity_id, entity.payload,
-                    entity.revision, entity.updated_at
-               FROM images AS image
-               JOIN entities AS entity
-                 ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-              WHERE image.owner_type = ? AND image.owner_id = ? AND image.role = ?
-                AND entity.deleted = 0`,
-            imageOwner.type,
-            imageOwner.id,
-            ownerPlan.role,
-          ),
-        ][0];
-        if (existingRoleRow && existingRoleRow.entity_id !== ownerPlan.imageId) {
-          entities.push({ ...projectEntity(lib, existingRoleRow), role: null });
-        }
-      }
-      entities.push({
-        entityType: "image",
-        id: ownerPlan.imageId,
-        name: ownerPlan.name,
-        owner: imageOwner,
-        role: ownerPlan.role,
-        sourceFileId: command.sourceFileId,
-        width: dimensions.width,
-        height: dimensions.height,
-        palette: dimensions.palette,
-        userId: command.userId,
-        revision: 0,
-        createdAt: now,
-        updatedAt: now,
-      });
       // A source narrower than a planned width renders at its own width for each wider one; only
       // the widest plan of each size is kept, and the copies are deleted.
       const plannedWidth = ({ planned }: (typeof imageArtifacts)[number]) =>
@@ -629,41 +666,86 @@ export function materializeIngest(
         }
       }
       const kept = new Set(keptBySize.values());
-      const copies = imageArtifacts.filter((artifact) => !kept.has(artifact));
-      for (const { result } of copies) {
+      const widest = [...kept].reduce((left, right) =>
+        plannedWidth(right) > plannedWidth(left) ? right : left,
+      );
+      const embedded = plannedImageArtifacts.some(
+        ({ spec }) => spec.kind === "image" && spec.source === "embedded_artwork",
+      );
+      // An import carries the same picture in every file that embeds it, and often beside them;
+      // the album keeps one. The encoder is deterministic, so the same picture gives the same file.
+      const same = command.ingestPlan
+        ? imageWithVariant(lib, imageOwner, ownerPlan.imageId, widest.result.sha256)
+        : null;
+      const holder =
+        ownerPlan.role === null
+          ? null
+          : roleHolder(lib, imageOwner, ownerPlan.role, ownerPlan.imageId);
+      // Artwork embedded in a file never displaces other artwork, so a folder image wins whichever
+      // finishes first.
+      const role = embedded && holder ? null : ownerPlan.role;
+      if (role !== null && holder && holder.id !== same?.id) {
+        entities.push({ ...holder, role: null });
+      }
+      const discarded = same
+        ? imageArtifacts
+        : imageArtifacts.filter((artifact) => !kept.has(artifact));
+      for (const { result } of discarded) {
         lib.sql.exec(
           `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-           VALUES (?, 'duplicate_variant', 0, ?)
+           VALUES (?, ?, 0, ?)
            ON CONFLICT(object_key) DO NOTHING`,
           result.objectKey,
+          same ? "duplicate_image" : "duplicate_variant",
           Date.now(),
         );
       }
-      if (copies.length > 0) {
+      if (discarded.length > 0) {
         wakeDeletionConsumer(lib);
       }
-      for (const { planned, result } of imageArtifacts.filter((artifact) => kept.has(artifact))) {
-        if (planned.spec.kind !== "image") {
-          continue;
+      if (same) {
+        if (role !== null && same.role !== role) {
+          entities.push({ ...same, role, updatedAt: now });
         }
+      } else {
         entities.push({
-          entityType: "imageVariant",
-          id: planned.variantId,
+          entityType: "image",
+          id: ownerPlan.imageId,
+          name: ownerPlan.name,
+          owner: imageOwner,
+          role,
+          sourceFileId: command.sourceFileId,
+          width: dimensions.width,
+          height: dimensions.height,
+          palette: dimensions.palette,
           userId: command.userId,
-          imageId: ownerPlan.imageId,
-          purpose: planned.spec.width <= 480 ? "thumbnail" : "artwork",
-          format: planned.spec.format,
-          mediaType: mediaTypeForFormat(planned.spec.format),
-          objectKey: result.objectKey,
-          byteSize: result.byteSize,
-          sha256: result.sha256,
-          crc32: result.crc32,
-          width: result.width,
-          height: result.height,
           revision: 0,
           createdAt: now,
           updatedAt: now,
         });
+        for (const { planned, result } of kept) {
+          if (planned.spec.kind !== "image") {
+            continue;
+          }
+          entities.push({
+            entityType: "imageVariant",
+            id: planned.variantId,
+            userId: command.userId,
+            imageId: ownerPlan.imageId,
+            purpose: planned.spec.width <= 480 ? "thumbnail" : "artwork",
+            format: planned.spec.format,
+            mediaType: mediaTypeForFormat(planned.spec.format),
+            objectKey: result.objectKey,
+            byteSize: result.byteSize,
+            sha256: result.sha256,
+            crc32: result.crc32,
+            width: result.width,
+            height: result.height,
+            revision: 0,
+            createdAt: now,
+            updatedAt: now,
+          });
+        }
       }
     }
     const ownerIsIngestAlbum =

@@ -204,6 +204,7 @@ export function commitSource(
       id: itemId,
       jobId,
       sourceFileId: file.sourceFileId,
+      filename: file.filename,
       status: "pending",
       attempt: 0,
       artifactIds: variants.map(({ artifactId }) => artifactId),

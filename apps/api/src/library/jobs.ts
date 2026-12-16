@@ -75,7 +75,7 @@ export function jobFiles(
       row.source_id !== null &&
       row.filename !== null &&
       row.kind !== null;
-    const filename = hasSource ? row.filename! : "Unknown file";
+    const filename = hasSource ? row.filename! : (item.filename ?? "Unknown file");
     const kind = hasSource ? row.kind! : "audio";
     if (hasSource) {
       const sourceIds = sourceIdsByJob.get(row.job_id) ?? new Set<string>();
@@ -161,6 +161,8 @@ export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly u
   return PublicJobDetailSchema.parse({
     id: job.id,
     label,
+    firstFilename: filenames[0] ?? null,
+    fileCount: filenames.length,
     kind: job.kind,
     status: job.status,
     progress: {

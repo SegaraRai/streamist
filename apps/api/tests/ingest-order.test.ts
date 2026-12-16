@@ -1,4 +1,4 @@
-import { randomUUIDv7 } from "node:crypto";
+import { createHash, randomUUIDv7 } from "node:crypto";
 
 import { type Entity, type TransformResult, type TransformCommand } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
@@ -81,7 +81,8 @@ async function importFiles(...filenames: string[]) {
       ({ sourceFileId }) =>
         sourceFileId === files.find((file) => file.filename === filename)?.sourceFileId,
     )!;
-  const finish = (filename: string, tags?: Tags) => {
+  /** `picture` names the picture an image file holds or an audio file embeds. */
+  const finish = (filename: string, tags?: Tags, picture?: string) => {
     const { itemId, artifacts } = command(filename);
     const audio = artifacts.some(({ spec }) => spec.kind === "audio");
     const results = artifacts.map(({ artifactId, destinationObjectKey, spec }) => {
@@ -96,11 +97,20 @@ async function importFiles(...filenames: string[]) {
       if (spec.kind === "audio") {
         return { ...ready, durationMs: 1_000, analysis: audioAnalysis() };
       }
-      // The image is 500 px wide, so the widest sizes repeat it; the audio has no artwork.
+      // The image is 500 px wide, so the widest sizes repeat it.
       const width = Math.min(500, spec.width);
-      return audio
+      const content = picture ?? (audio ? null : filename);
+      return content === null
         ? { outcome: "discarded" as const, artifactId }
-        : { ...ready, width, height: width, palette };
+        : {
+            ...ready,
+            sha256: createHash("sha256")
+              .update(`${content}@${String(width)}`)
+              .digest("hex"),
+            width,
+            height: width,
+            palette,
+          };
     });
     library.ctx.storage.transactionSync(() => {
       materializeIngest(library, command(filename), results, tags);
@@ -227,4 +237,38 @@ it("finds nothing missing after an import without embedded artwork", async () =>
     requeuedJobs: 0,
   });
   expect(send).not.toHaveBeenCalled();
+});
+
+it("keeps one image of a picture that several files embed and the folder holds", async () => {
+  for (const order of [
+    ["01.flac", "02.flac", "cover.jpg"],
+    ["cover.jpg", "02.flac", "01.flac"],
+  ]) {
+    const { finish, find } = await importFiles("01.flac", "02.flac", "cover.jpg");
+    for (const filename of order) {
+      finish(filename, { album: "Album", trackNumber: filename === "01.flac" ? 1 : 2 }, "front");
+    }
+    const images = find("image");
+    expect(images.map(({ role }) => role)).toEqual(["artwork"]);
+    expect(find("imageVariant").every(({ imageId }) => imageId === images[0]!.id)).toBe(true);
+  }
+});
+
+it("makes the folder image the artwork whether it finishes before or after embedded art", async () => {
+  for (const order of [
+    ["01.flac", "cover.jpg"],
+    ["cover.jpg", "01.flac"],
+  ]) {
+    const { finish, find } = await importFiles("01.flac", "cover.jpg");
+    for (const filename of order) {
+      finish(filename, { album: "Album" }, filename === "01.flac" ? "embedded" : "folder");
+    }
+    const roles = find("image")
+      .map(({ name, role }) => [name, role])
+      .toSorted(([left], [right]) => String(left).localeCompare(String(right)));
+    expect(roles).toEqual([
+      ["01 artwork", null],
+      ["cover.jpg", "artwork"],
+    ]);
+  }
 });

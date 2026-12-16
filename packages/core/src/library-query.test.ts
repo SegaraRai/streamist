@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   PublicLibraryEntitySchema,
+  collectionTrackIds,
   parseLibraryQuery,
   searchLibrary,
   type PublicLibraryEntity,
@@ -110,5 +111,28 @@ describe("searchLibrary", () => {
   it("excludes tagged tracks and keeps free text matching", () => {
     expect(titles('song -tag:"off vocal"')).toEqual(["Song"]);
     expect(titles("tag:missing")).toEqual([]);
+  });
+});
+
+describe("collectionTrackIds", () => {
+  const ordered = (key: string, albumId: string, discNumber: number, trackNumber: number) =>
+    ({
+      entityType: "track",
+      id: key,
+      albumId,
+      discNumber,
+      trackNumber,
+      credits: [{ artistId: "ar" }],
+    }) as never;
+
+  it("lists tracks in disc and track order", () => {
+    const shuffled = [
+      ordered("c", "b", 2, 1),
+      ordered("a", "a", 1, 2),
+      ordered("b", "b", 1, 9),
+      ordered("d", "a", 1, 1),
+    ];
+    expect(collectionTrackIds(shuffled, "album", "b")).toEqual(["b", "c"]);
+    expect(collectionTrackIds(shuffled, "artist", "ar")).toEqual(["d", "a", "b", "c"]);
   });
 });
