@@ -10,6 +10,35 @@ import {
 import type { Collection, LibrarySnapshot, TagView, Track } from "#lib/types.ts";
 
 import { displayCredits } from "./credits";
+import { compareNames } from "./name-order";
+
+/** Pages rendered on the server keep their order once the browser takes over. */
+function byName<T extends { id: string }>(name: (item: T) => string) {
+  return (left: T, right: T) =>
+    compareNames(name(left), name(right)) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
+}
+
+/**
+ * Albums newest first, as their list says; artists by sort name and playlists by title. The order
+ * depends only on the collections, so a page rendered on the server keeps it in the browser.
+ */
+export function orderCollections(collections: readonly Collection[]): Collection[] {
+  const tie = (left: Collection, right: Collection) =>
+    left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+  const rank = { album: 0, artist: 1, playlist: 2 } as Record<string, number>;
+  return collections.toSorted((left, right) => {
+    if (left.kind !== right.kind) {
+      return (rank[left.kind] ?? 3) - (rank[right.kind] ?? 3);
+    }
+    if (left.kind === "album") {
+      const [a, b] = [left.createdAt ?? "", right.createdAt ?? ""];
+      return a < b ? 1 : a > b ? -1 : -tie(left, right);
+    }
+    const name = (collection: Collection) =>
+      collection.kind === "artist" ? (collection.sortName ?? collection.title) : collection.title;
+    return compareNames(name(left), name(right)) || tie(left, right);
+  });
+}
 
 function isType<T extends PublicLibraryEntity["entityType"]>(
   entity: PublicLibraryEntity,
@@ -25,16 +54,16 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
     .filter((entity) => isType(entity, "track"))
     .toSorted(
       (left, right) =>
-        left.albumId.localeCompare(right.albumId) ||
+        (left.albumId < right.albumId ? -1 : left.albumId > right.albumId ? 1 : 0) ||
         left.discNumber - right.discNumber ||
         left.trackNumber - right.trackNumber ||
-        left.title.localeCompare(right.title),
+        compareNames(left.title, right.title),
     );
   const playlists = entities.filter((entity) => isType(entity, "playlist"));
   const tags = entities
     .filter((entity) => isType(entity, "tag"))
     .map((tag) => ({ id: tag.id, name: tag.name }))
-    .toSorted((left, right) => left.name.localeCompare(right.name));
+    .toSorted(byName((tag) => tag.name));
   const tagMap = new Map<string, TagView>(tags.map((tag) => [tag.id, tag]));
   const tagViews = (ids: readonly string[] | undefined) =>
     (ids ?? []).flatMap((id) => tagMap.get(id) ?? []);
@@ -156,7 +185,13 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       entries: playlist.entries.map(({ id, trackId }) => ({ id, trackId })),
     })),
   ];
-  return { tracks, collections, tags, jobs: [], updatedAt: new Date().toISOString() };
+  return {
+    tracks,
+    collections: orderCollections(collections),
+    tags,
+    jobs: [],
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 function publicArtwork(

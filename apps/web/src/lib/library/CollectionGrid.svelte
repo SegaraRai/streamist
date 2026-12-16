@@ -147,9 +147,8 @@
     bind:this={visibleGrid}
     {...style(
       "grid grid-cols-[repeat(auto-fill,minmax(min(10rem,45%),1fr))] gap-x-collection-gap gap-y-6 translate-y-(--vv-offset)",
-      "data-[count=4]:grid-cols-[repeat(auto-fit,minmax(min(10rem,45%),1fr))] max-sm:grid-cols-2",
+      "max-sm:grid-cols-2",
     )}
-    data-count={collections.length}
   >
     {#each visible as entry (entry.item.id)}
       {@const item = entry.item}

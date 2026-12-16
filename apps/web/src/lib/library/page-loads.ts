@@ -4,7 +4,7 @@ import { fixtureLibraryFor } from "#fixtures";
 import type { LibrarySnapshot } from "#lib/types.ts";
 
 import { collectionDetail, collectionsOf, imagesFor } from "./library-query";
-import { viewLibrary } from "./library-view";
+import { orderCollections, viewLibrary } from "./library-view";
 import type { LayoutRouteData } from "./route-data";
 
 // Page data is a pure projection of the app data query. The projection is memoized by the
@@ -19,7 +19,13 @@ export function libraryOf(data: LayoutRouteData): LibrarySnapshot {
   }
   const library =
     import.meta.env.DEV && data.fixtureProfile
-      ? fixtureLibraryFor(data.fixtureProfile)
+      ? (() => {
+          const fixture = fixtureLibraryFor(data.fixtureProfile);
+          return {
+            ...fixture,
+            collections: orderCollections(fixture.collections),
+          };
+        })()
       : viewLibrary(entities);
   projectedLibraries.set(entities, library);
   return library;
