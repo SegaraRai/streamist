@@ -24,3 +24,9 @@ export function notEnoughStorage(needed: number, free: number): LocalizedError {
     msg`Not enough space to save offline: ${neededSize} needed, ${freeSize} available`,
   );
 }
+
+export function folderUnavailable(): LocalizedError {
+  return new LocalizedError(
+    msg`The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings.`,
+  );
+}

@@ -377,6 +377,14 @@ impl Database {
             .optional()
     }
 
+    /// Every profile with tracks to save.
+    pub fn profiles(&self) -> Result<Vec<(String, String)>> {
+        self.lock()
+            .prepare_cached("SELECT DISTINCT account, profile FROM track")?
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect()
+    }
+
     pub fn files(&self) -> Result<Vec<(String, String)>> {
         self.lock()
             .prepare("SELECT account, path FROM file")?

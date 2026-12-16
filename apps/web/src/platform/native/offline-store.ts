@@ -2,7 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { deviceFull, filesMissing, notEnoughStorage } from "#lib/offline/offline-space.ts";
+import {
+  deviceFull,
+  filesMissing,
+  folderUnavailable,
+  notEnoughStorage,
+} from "#lib/offline/offline-space.ts";
 import type {
   CreateOfflineStore,
   OfflineSnapshot,
@@ -20,10 +25,13 @@ interface HostEvent {
   reason: "full" | "missing" | null;
 }
 
-type HostError = { kind: "full"; needed: number; free: number } | { kind: "failed" };
+type HostError =
+  | { kind: "full"; needed: number; free: number }
+  | { kind: "unavailable" }
+  | { kind: "failed" };
 
-const isFull = (error: unknown): error is Extract<HostError, { kind: "full" }> =>
-  typeof error === "object" && error !== null && "kind" in error && error.kind === "full";
+const isHostError = (error: unknown): error is HostError =>
+  typeof error === "object" && error !== null && "kind" in error;
 
 /** The track with paths, which name the same files whatever the page loads them through. */
 const hostTrack = ({ id, url, bytes, images }: OfflineTrack) => ({
@@ -76,7 +84,13 @@ class NativeOfflineStore implements OfflineStore {
     try {
       await this.#invoke("offline_save", { tracks: tracks.map(hostTrack) });
     } catch (error) {
-      throw isFull(error) ? notEnoughStorage(error.needed, error.free) : error;
+      if (isHostError(error) && error.kind === "full") {
+        throw notEnoughStorage(error.needed, error.free);
+      }
+      if (isHostError(error) && error.kind === "unavailable") {
+        throw folderUnavailable();
+      }
+      throw error;
     }
   }
 

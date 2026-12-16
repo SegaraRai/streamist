@@ -25,6 +25,8 @@ pub fn run() {
             }
         }))
     };
+    #[cfg(target_os = "windows")]
+    let builder = builder.plugin(tauri_plugin_dialog::init());
     builder
         .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
@@ -100,6 +102,11 @@ pub fn run() {
             auth::native_auth_login,
             auth::native_auth_complete_redirect,
             auth::native_auth_logout,
+            offline::offline_folder,
+            #[cfg(target_os = "windows")]
+            offline::offline_folder_choose,
+            #[cfg(target_os = "windows")]
+            offline::offline_folder_reset,
             offline::offline_snapshot,
             offline::offline_save,
             offline::offline_remove,

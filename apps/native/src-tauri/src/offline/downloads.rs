@@ -85,6 +85,11 @@ impl<S: Source> Offline<S> {
         }
     }
 
+    /// Whether all files are about to move, which the downloads make way for.
+    fn is_moving(&self) -> bool {
+        self.folder.moving.lock().expect("no move panics").is_some()
+    }
+
     pub async fn run(self) {
         let mut failures = 0;
         loop {
@@ -109,9 +114,15 @@ impl<S: Source> Offline<S> {
     /// Downloads every waiting track and then missing artwork. It tells whether some remain
     /// because their server could not be asked.
     pub(super) async fn pass(&self) -> Result<bool, OfflineError> {
+        let _writing = self.writing.lock().await;
+        if !self.reach()? {
+            return Ok(true);
+        }
         let mut skipped = HashSet::new();
         let mut incomplete = HashSet::new();
-        while let Some(track) = self.database.next_waiting(&skipped)? {
+        while !self.is_moving()
+            && let Some(track) = self.database.next_waiting(&skipped)?
+        {
             let stop = Arc::new(Notify::new());
             *self.current.lock().expect("no download panics") = Some(Download {
                 account: track.account.clone(),
@@ -157,7 +168,8 @@ impl<S: Source> Offline<S> {
             (self.tell)(&account, &profile, Notice::Missing);
         }
         for (account, profile, path) in self.database.missing_images()? {
-            if !skipped.contains(&account)
+            if !self.is_moving()
+                && !skipped.contains(&account)
                 && let Err(DownloadError::Interrupted) =
                     self.download_file(&account, &profile, &path).await
             {
@@ -212,7 +224,7 @@ impl<S: Source> Offline<S> {
             .and_then(|value| value.to_str().ok())
             .unwrap_or("application/octet-stream")
             .to_owned();
-        tokio::fs::create_dir_all(self.directory.join(account))
+        tokio::fs::create_dir_all(self.folder.path().join(account))
             .await
             .map_err(|error| write_error(&error))?;
         let unfinished = file.with_added_extension("download");

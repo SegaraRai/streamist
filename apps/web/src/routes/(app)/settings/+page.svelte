@@ -5,11 +5,13 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
+  import ConnectAgent from "#lib/agents/ConnectAgent.svelte";
   import { logout } from "#lib/api.ts";
   import { addPasskey } from "#lib/auth.ts";
   import { applyLocale, storedLocale } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import { permissions } from "#lib/oauth/permissions.ts";
+  import MediaFolderRow from "#lib/offline/MediaFolderRow.svelte";
   import { formatBytes } from "#lib/offline/offline-space.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { formatDay, formatMoment } from "#lib/settings/dates.ts";
@@ -538,6 +540,7 @@
           </p>
         </div>
       </div>
+      <MediaFolderRow />
       {#if app.offline.progress}
         {@const { done, total } = app.offline.progress}
         <div {...style("settings-row")}>
@@ -701,6 +704,14 @@
         {@render listPlaceholder()}
       {/if}
     </div>
+  </SettingsSection>
+
+  <SettingsSection
+    id="agents"
+    title={$t`AI agents`}
+    description={$t`Let an agent of your choice work with your library. When it connects, your browser asks what it may do.`}
+  >
+    <ConnectAgent />
   </SettingsSection>
 
   <SettingsSection

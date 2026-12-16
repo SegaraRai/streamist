@@ -1,4 +1,5 @@
 import type { ClientContext } from "#lib/client-context.svelte.ts";
+import type { MediaFolder } from "#lib/offline/media-folder.ts";
 
 /** The client the page runs in. */
 export const platform: "web" | "native" = "web";
@@ -16,6 +17,24 @@ export async function openProfile(
   _profile: string | null,
 ): Promise<string> {
   return "/";
+}
+
+/** The origin of the server the page's account belongs to. */
+export async function instanceOrigin(_client: ClientContext): Promise<string | null> {
+  return location.origin;
+}
+
+/** Null where the app cannot choose a folder: the browser decides where it keeps files. */
+export async function mediaFolder(): Promise<MediaFolder | null> {
+  return null;
+}
+
+export async function chooseMediaFolder(_title: string): Promise<boolean> {
+  return false;
+}
+
+export async function resetMediaFolder(): Promise<void> {
+  // Native only.
 }
 
 export async function switchAccount(): Promise<void> {

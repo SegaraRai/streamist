@@ -1,15 +1,19 @@
 //! The music saved on this device, which the host owns: it keeps the record of it in SQLite and
-//! its files in the app's data directory, and downloads what waits whether or not a page shows
-//! it. Pages choose tracks and show what the host reports.
+//! its files in the app's data directory or a folder the user chose, and downloads what waits
+//! whether or not a page shows it. Pages choose tracks and show what the host reports.
 
 mod database;
 mod downloads;
+mod folder;
 mod library;
 
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +27,7 @@ use crate::auth::{
 };
 use database::Database;
 use downloads::{Download, Source};
+use folder::{Folder, Progress};
 
 /// Left free on the device.
 const RESERVED_BYTES: u64 = 500_000_000;
@@ -55,6 +60,10 @@ pub struct Snapshot {
 pub enum OfflineError {
     #[error("{needed} bytes are needed and {free} are free")]
     Full { needed: u64, free: u64 },
+    #[error("the folder holds something else")]
+    InUse,
+    #[error("the folder of the saved music cannot be reached")]
+    Unavailable,
     #[error("{message}")]
     Failed { message: String },
 }
@@ -125,7 +134,11 @@ type Tell = Box<dyn Fn(&str, &str, Notice) + Send + Sync>;
 
 pub struct Inner<S> {
     pub database: Database,
-    directory: PathBuf,
+    folder: Folder,
+    /// Whether the folder could be reached when that last mattered.
+    reachable: AtomicBool,
+    /// Held by whatever writes files: the downloads, or a move of them all.
+    writing: tokio::sync::Mutex<()>,
     source: S,
     tell: Tell,
     wake: Notify,
@@ -157,19 +170,94 @@ impl<S: Source> Offline<S> {
         source: S,
         tell: impl Fn(&str, &str, Notice) + Send + Sync + 'static,
     ) -> Result<Self, OfflineError> {
-        let directory = data.join("offline");
-        std::fs::create_dir_all(&directory)?;
+        std::fs::create_dir_all(data)?;
         let offline = Self(Arc::new(Inner {
             database: Database::open(&data.join("offline.db"))?,
-            directory,
+            folder: Folder::open(data)?,
+            reachable: AtomicBool::new(false),
+            writing: tokio::sync::Mutex::default(),
             source,
             tell: Box::new(tell),
             wake: Notify::new(),
             current: Mutex::default(),
             files: Mutex::default(),
         }));
-        offline.reconcile()?;
+        offline.folder.clear_left();
+        offline.reach()?;
         Ok(offline)
+    }
+
+    /// Whether the files can be reached. Once they can be again, the record is checked and the
+    /// pages learn of it. Until then the record stays as it is.
+    fn reach(&self) -> Result<bool, OfflineError> {
+        let available = self.folder.is_available();
+        if self.reachable.swap(available, Ordering::SeqCst) != available {
+            if available {
+                self.reconcile()?;
+            }
+            self.tell_all()?;
+        }
+        Ok(available)
+    }
+
+    fn tell_all(&self) -> Result<(), OfflineError> {
+        for (account, profile) in self.database.profiles()? {
+            (self.tell)(&account, &profile, Notice::Changed);
+        }
+        Ok(())
+    }
+
+    /// Moves the files to a folder inside `parent`, or back to the data directory without one.
+    /// The old place stays in use until the new one has everything.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    pub async fn move_to(&self, parent: Option<PathBuf>) -> Result<(), OfflineError> {
+        {
+            let mut moving = self.folder.moving.lock().expect("no move panics");
+            if moving.is_some() {
+                return Err(OfflineError::failed("The files are already being moved"));
+            }
+            *moving = Some(Progress::default());
+        }
+        self.stop(|_| true);
+        let _writing = self.writing.lock().await;
+        let offline = self.clone();
+        let result =
+            tauri::async_runtime::spawn_blocking(move || offline.relocate(parent.as_deref()))
+                .await
+                .map_err(OfflineError::failed)
+                .flatten();
+        *self.folder.moving.lock().expect("no move panics") = None;
+        self.wake.notify_one();
+        result
+    }
+
+    fn relocate(&self, parent: Option<&Path>) -> Result<(), OfflineError> {
+        let target = self.folder.prepare(parent)?;
+        if target == self.folder.path() {
+            return Ok(());
+        }
+        // Files that cannot be reached are given up, and fetched again into the new folder.
+        if self.folder.is_available() {
+            let files: Vec<_> = self
+                .database
+                .files()?
+                .iter()
+                .filter_map(|(account, path)| Some(Path::new(account).join(file_name(path)?)))
+                .collect();
+            if let Err(error) = self.folder.copy(&files, &target) {
+                self.folder.clear(&target);
+                return Err(error);
+            }
+        }
+        {
+            let _files = self.files.lock().expect("no removal panics");
+            self.folder.switch(&target)?;
+        }
+        self.reachable.store(true, Ordering::SeqCst);
+        self.reconcile()?;
+        self.tell_all()?;
+        self.folder.clear_left();
+        Ok(())
     }
 
     /// Makes the record and the files agree, which an app that was killed leaves apart.
@@ -184,10 +272,12 @@ impl<S: Source> Offline<S> {
             }
         }
         self.database.queue_lost()?;
-        for account in std::fs::read_dir(&self.directory)? {
+        for account in std::fs::read_dir(self.folder.path())? {
             for entry in std::fs::read_dir(account?.path()).into_iter().flatten() {
                 let entry = entry?.path();
-                if known.contains(&entry) {
+                // In a folder the user can see, only what is surely the app's own goes.
+                let own = !self.folder.is_chosen() || entry.is_file() && folder::is_media(&entry);
+                if known.contains(&entry) || !own {
                     continue;
                 }
                 // Unfinished downloads, and what releases without the database left here.
@@ -206,11 +296,14 @@ impl<S: Source> Offline<S> {
 
     /// Where the file of a media path is stored.
     fn path(&self, account: &str, path: &str) -> Option<PathBuf> {
-        Some(self.directory.join(account).join(file_name(path)?))
+        Some(self.folder.path().join(account).join(file_name(path)?))
     }
 
     /// The stored file of a media path and its content type.
     pub fn file(&self, account: &str, path: &str) -> Option<(PathBuf, String)> {
+        if !self.reachable.load(Ordering::SeqCst) {
+            return None;
+        }
         let content_type = self.database.file(account, path).ok()??;
         Some((self.path(account, path)?, content_type))
     }
@@ -229,7 +322,11 @@ impl<S: Source> Offline<S> {
             .is_some_and(|expected| file == expected)
     }
 
+    /// What a profile has saved, or nothing while the files cannot be reached.
     pub fn snapshot(&self, account: &str, profile: &str) -> Result<Snapshot, OfflineError> {
+        if !self.reachable.load(Ordering::SeqCst) {
+            return Ok(Snapshot::default());
+        }
         Ok(self.database.snapshot(account, profile, |path| {
             self.path(account, path)
                 .and_then(|file| Url::from_file_path(file).ok())
@@ -294,6 +391,9 @@ impl<S: Source> Offline<S> {
     }
 
     fn remove_unneeded(&self) -> Result<(), OfflineError> {
+        if !self.folder.is_available() {
+            return Ok(());
+        }
         let _files = self.files.lock().expect("no removal panics");
         for (account, path) in self.database.unneeded_files()? {
             let Some(file) = self.path(&account, &path) else {
@@ -364,6 +464,62 @@ async fn run<T: Send + 'static>(
         .map_err(OfflineError::failed)?
 }
 
+/// Where the music saved on this device is, as the settings show it.
+#[derive(Debug, Serialize)]
+pub struct FolderState {
+    path: PathBuf,
+    /// Whether the user chose it.
+    chosen: bool,
+    available: bool,
+    moving: Option<Progress>,
+}
+
+/// Nothing where the system does not let an app keep its files in any folder.
+#[tauri::command]
+pub async fn offline_folder(offline: State<'_, Offline>) -> Result<Option<FolderState>, ()> {
+    let folder = &offline.folder;
+    Ok(cfg!(target_os = "windows").then(|| FolderState {
+        path: folder.path(),
+        chosen: folder.is_chosen(),
+        available: folder.is_available(),
+        moving: *folder.moving.lock().expect("no move panics"),
+    }))
+}
+
+/// Asks for a folder and moves the saved music into it. It tells whether one was picked.
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn offline_folder_choose(
+    window: tauri::WebviewWindow,
+    offline: State<'_, Offline>,
+    title: String,
+) -> Result<bool, OfflineError> {
+    use tauri_plugin_dialog::DialogExt;
+
+    let (picked, folder) = tokio::sync::oneshot::channel();
+    window
+        .dialog()
+        .file()
+        .set_parent(&window)
+        .set_title(title)
+        .pick_folder(move |folder| {
+            let _ = picked.send(folder);
+        });
+    let Some(folder) = folder.await.map_err(OfflineError::failed)? else {
+        return Ok(false);
+    };
+    let folder = folder.into_path().map_err(OfflineError::failed)?;
+    offline.move_to(Some(folder)).await?;
+    Ok(true)
+}
+
+/// Moves the saved music back to where it is without a choice.
+#[cfg(target_os = "windows")]
+#[tauri::command]
+pub async fn offline_folder_reset(offline: State<'_, Offline>) -> Result<(), OfflineError> {
+    offline.move_to(None).await
+}
+
 #[tauri::command]
 pub async fn offline_snapshot(
     offline: State<'_, Offline>,
@@ -388,7 +544,10 @@ pub async fn offline_save(
         account,
         profile,
         |offline, account, profile| {
-            let free = fs4::available_space(&offline.directory)?;
+            if !offline.reach()? {
+                return Err(OfflineError::Unavailable);
+            }
+            let free = fs4::available_space(offline.folder.path())?;
             offline.save(account, profile, tracks, free)
         },
     )
@@ -619,6 +778,100 @@ mod tests {
             std::fs::remove_file(directory.join("f1.media")).unwrap();
             let restarted = Device::open(&device.data, &device.server, &device.notices);
             assert_eq!(restarted.snapshot("a", "owner").unwrap().waiting, ["1"]);
+        });
+    }
+
+    #[test]
+    fn moves_the_files_to_a_chosen_folder_and_back() {
+        tauri::async_runtime::block_on(async {
+            let device = Device::new();
+            let offline = &device.offline;
+            let tracks = vec![track("1", "f1"), track("2", "f2")];
+            offline.save("a", "owner", tracks, FREE).unwrap();
+            offline.pass().await.unwrap();
+
+            let music = device.data.join("music");
+            std::fs::create_dir_all(music.join("a")).unwrap();
+            std::fs::write(music.join("a/own.media"), "the user's").unwrap();
+            offline.move_to(Some(music.clone())).await.unwrap();
+            let chosen = music.join("Streamist Offline");
+            assert_eq!(offline.folder.path(), chosen);
+            assert_eq!(device.files(), NOTHING);
+            let saved = offline.snapshot("a", "owner").unwrap().saved;
+            assert_eq!(saved.len(), 2);
+            let file = Url::parse(&saved[0].url).unwrap().to_file_path().unwrap();
+            assert!(file.starts_with(&chosen));
+            assert_eq!(std::fs::read_to_string(file).unwrap(), "one");
+            assert!(offline.owns("a", &saved[0].url));
+
+            // It is still there after a restart, which removes nothing that is not the app's.
+            std::fs::create_dir(chosen.join("a/mine")).unwrap();
+            std::fs::write(chosen.join("a/note.txt"), "the user's").unwrap();
+            std::fs::write(chosen.join("a/f9.media"), "left over").unwrap();
+            let offline = Device::open(&device.data, &device.server, &device.notices);
+            assert_eq!(offline.snapshot("a", "owner").unwrap().saved.len(), 2);
+            assert!(!chosen.join("a/f9.media").exists());
+
+            offline.move_to(None).await.unwrap();
+            assert_eq!(device.files(), ["cover.image", "f1.media", "f2.media"]);
+            assert_eq!(offline.snapshot("a", "owner").unwrap().saved.len(), 2);
+            assert!(!chosen.join("a/f1.media").exists());
+            assert!(chosen.join("a/mine").is_dir());
+            assert!(chosen.join("a/note.txt").is_file());
+            assert!(music.join("a/own.media").is_file());
+        });
+    }
+
+    #[test]
+    fn refuses_a_folder_that_holds_something_else() {
+        tauri::async_runtime::block_on(async {
+            let device = Device::new();
+            let offline = &device.offline;
+            let music = device.data.join("music");
+            let taken = music.join("Streamist Offline");
+            std::fs::create_dir_all(&taken).unwrap();
+            // Another installation's folder has a marker too, with its own name in it.
+            std::fs::write(taken.join(".streamist"), "elsewhere").unwrap();
+            let refused = offline.move_to(Some(music)).await;
+            assert!(matches!(refused, Err(OfflineError::InUse)));
+            assert!(!offline.folder.is_chosen());
+            assert!(offline.folder.moving.lock().unwrap().is_none());
+        });
+    }
+
+    #[test]
+    fn waits_for_a_chosen_folder_whose_drive_is_missing() {
+        tauri::async_runtime::block_on(async {
+            let device = Device::new();
+            let drive = device.data.join("drive");
+            let unplugged = device.data.join("unplugged");
+            std::fs::create_dir(&drive).unwrap();
+            let offline = &device.offline;
+            offline
+                .save("a", "owner", vec![track("1", "f1")], FREE)
+                .unwrap();
+            offline.pass().await.unwrap();
+            offline.move_to(Some(drive.clone())).await.unwrap();
+
+            std::fs::rename(&drive, &unplugged).unwrap();
+            let offline = Device::open(&device.data, &device.server, &device.notices);
+            // Nothing is offered or downloaded, and nothing is forgotten.
+            assert!(offline.snapshot("a", "owner").unwrap().saved.is_empty());
+            assert!(offline.file("a", "/media/image/cover").is_none());
+            assert!(offline.pass().await.unwrap());
+            assert!(!drive.exists());
+
+            std::fs::rename(&unplugged, &drive).unwrap();
+            assert!(!offline.pass().await.unwrap());
+            assert_eq!(offline.snapshot("a", "owner").unwrap().saved.len(), 1);
+
+            // Moving on without the drive downloads the music again.
+            std::fs::rename(&drive, &unplugged).unwrap();
+            let offline = Device::open(&device.data, &device.server, &device.notices);
+            offline.move_to(None).await.unwrap();
+            assert_eq!(offline.snapshot("a", "owner").unwrap().waiting, ["1"]);
+            offline.pass().await.unwrap();
+            assert_eq!(device.files(), ["cover.image", "f1.media"]);
         });
     }
 
