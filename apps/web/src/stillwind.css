@@ -530,8 +530,11 @@
   @apply border-line bg-raised text-muted inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-normal;
 }
 
+/* Centred on a row of one or two lines, and on the first two lines of a taller one: the box is
+   as tall as the content of the lowest row. */
 @utility settings-icon {
-  @apply text-muted grid size-7 flex-none place-items-center text-lg;
+  @apply text-muted grid w-7 flex-none place-items-center self-start text-lg;
+  height: calc(4.6rem - 1.5rem);
 }
 
 @utility settings-preference {
@@ -744,6 +747,8 @@
 
 @utility app-sidebar {
   @variant max-shell {
+    /* The navigation bar, and the player above it, cover the bottom of the screen. */
+    padding-bottom: calc(var(--mobile-sidebar-bottom-safe-area) + 1.25rem);
     transform: translate3d(calc((var(--sidebar-progress, 0) - 1) * 100%), 0, 0);
     transition: transform var(--sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1);
     will-change: transform;

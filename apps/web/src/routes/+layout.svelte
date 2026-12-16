@@ -17,6 +17,7 @@
   import { isPlaybackViewTransitionRunning } from "#lib/playback/playback-view-transition.ts";
   import { AppState, setAppState } from "#lib/state.svelte.ts";
   import { applyTheme, storedTheme } from "#lib/theme/theme.ts";
+  import Tooltips from "#lib/ui/Tooltips.svelte";
   import { installPlatform } from "#platform/client";
 
   // The document belongs to the scope its URL names: native pages name an account and profile,
@@ -105,4 +106,5 @@
   data-collection-view-transition-target={app.collectionViewTransitionTarget}
 >
   {@render children()}
+  <Tooltips />
 </div>

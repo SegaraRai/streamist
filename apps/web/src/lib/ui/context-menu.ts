@@ -2,6 +2,8 @@
 export interface MenuPoint {
   x: number;
   y: number;
+  /** The control the menu belongs to, which takes the focus back when it closes. */
+  source?: HTMLElement;
 }
 
 const openEvent = "actionmenuopen";
@@ -52,6 +54,13 @@ export function actionMenuOnContextMenu(node: HTMLElement) {
 /** Whether a context menu event may open an action menu: touch keeps its long press for gestures. */
 export function isPointerContextMenu(event: MouseEvent) {
   return !(event instanceof PointerEvent && event.pointerType === "touch");
+}
+
+/** Opens an action menu below a control, as a menu button does. */
+export function openActionMenuFrom(menu: Element, source: HTMLElement) {
+  const { left, bottom } = source.getBoundingClientRect();
+  const detail: MenuPoint = { x: left, y: bottom + 4, source };
+  menu.dispatchEvent(new CustomEvent(openEvent, { detail }));
 }
 
 /** Opens an action menu at the pointer of a context menu event, once the button is released. */

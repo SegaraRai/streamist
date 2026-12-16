@@ -785,7 +785,6 @@
               {...style("button-icon")}
               type="button"
               aria-label={$t`Convert ${job.filename} on the server`}
-              title={$t`Convert on the server`}
               onclick={() => {
                 pendingCloudId = job.id;
                 cloudDialog?.showModal();

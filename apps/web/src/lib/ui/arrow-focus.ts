@@ -106,7 +106,9 @@ function placeIn(item: Element, control: Element): Place {
 /** Focuses the control of an item nearest to where another item had it. */
 function focusAt(item: Element, wanted: Place, options?: FocusOptions) {
   let best: { control: HTMLElement; distance: number } | undefined;
-  for (const control of item.querySelectorAll<HTMLElement>("a[href], button:enabled")) {
+  for (const control of item.querySelectorAll<HTMLElement>(
+    ':is(a[href],button:enabled):not([tabindex="-1"])',
+  )) {
     if (control.closest("[popover]") || !control.getClientRects().length) {
       continue;
     }

@@ -40,7 +40,7 @@ msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, other {#件}}"
 
 #. placeholder {0}: file.skippedPictures
-#: src/routes/(app)/upload/+page.svelte:845
+#: src/routes/(app)/upload/+page.svelte:844
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
 
@@ -58,7 +58,7 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 #. placeholder {0}: allItems.length
 #. placeholder {0}: collection.trackIds.length
 #. placeholder {0}: count.tracks
-#: src/lib/library/CollectionGrid.svelte:256
+#: src/lib/library/CollectionGrid.svelte:292
 #: src/lib/playback/PlaybackQueue.svelte:74
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:105
@@ -155,8 +155,10 @@ msgstr "アカウント情報を更新しました"
 msgid "Account updated"
 msgstr "アカウント情報を更新しました"
 
+#. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
+#: src/lib/library/CollectionGrid.svelte:274
 #: src/lib/library/TrackActions.svelte:213
 #: src/lib/playback/PlaybackQueue.svelte:111
 msgid "Actions for {0}"
@@ -181,10 +183,6 @@ msgstr "パスキーを追加"
 #: src/lib/tags/TagEditor.svelte:103
 msgid "Add tag"
 msgstr "タグを追加"
-
-#: src/lib/agents/ConnectAgent.svelte:63
-msgid "Add this address to your agent as a remote MCP server. The agent can then search and organize your library and control playback."
-msgstr "このアドレスを、リモートMCPサーバーとしてエージェントに追加してください。ライブラリの検索や整理、再生の操作を任せられます。"
 
 #: src/lib/library/CollectionPlaybackItems.svelte:87
 #: src/lib/library/TrackActions.svelte:231
@@ -534,7 +532,7 @@ msgstr "コレクション操作"
 msgid "Collections"
 msgstr "コレクション"
 
-#: src/lib/agents/ConnectAgent.svelte:76
+#: src/lib/agents/ConnectAgent.svelte:79
 msgid "Command line"
 msgstr "コマンドライン"
 
@@ -562,6 +560,10 @@ msgstr "接続"
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:211
 msgid "Connect <0>{0}</0>?"
 msgstr "<0>{0}</0> と連携しますか？"
+
+#: src/routes/(app)/settings/+page.svelte:734
+msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
+msgstr "好きなAIエージェントをつないで、ライブラリの検索や整理を任せられます。つなぐときに、許可する操作を選べます。"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:156
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:186
@@ -623,12 +625,11 @@ msgstr "この端末で、キーひとつで再生を操作したりページを
 msgid "Convert {0} on the server"
 msgstr "{0} をサーバーで変換"
 
-#: src/routes/(app)/upload/+page.svelte:788
-#: src/routes/(app)/upload/+page.svelte:925
+#: src/routes/(app)/upload/+page.svelte:924
 msgid "Convert on the server"
 msgstr "サーバーで変換"
 
-#: src/routes/(app)/upload/+page.svelte:923
+#: src/routes/(app)/upload/+page.svelte:922
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
@@ -636,12 +637,12 @@ msgstr "サーバーで変換しますか？"
 msgid "Converting on a computer"
 msgstr "パソコンで変換中"
 
-#: src/lib/agents/ConnectAgent.svelte:43
+#: src/lib/agents/ConnectAgent.svelte:46
 #: src/routes/(app)/instance/+page.svelte:207
 msgid "Copied"
 msgstr "コピーしました"
 
-#: src/lib/agents/ConnectAgent.svelte:43
+#: src/lib/agents/ConnectAgent.svelte:46
 #: src/routes/(app)/instance/+page.svelte:207
 msgid "Copy"
 msgstr "コピー"
@@ -1029,7 +1030,7 @@ msgid "File"
 msgstr "ファイル"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:834
+#: src/routes/(app)/upload/+page.svelte:833
 msgid "Files of {0}"
 msgstr "{0} のファイル"
 
@@ -1053,9 +1054,13 @@ msgstr "最初・最後の項目へ"
 msgid "Folder for saved music"
 msgstr "保存した音楽のフォルダー"
 
-#: src/lib/agents/ConnectAgent.svelte:79
-msgid "For an agent that runs commands, or for yourself. It also imports and downloads music files. Install it, then sign in."
-msgstr "コマンドを実行できるエージェントや、自分で操作したいときに使います。音楽ファイルの追加とダウンロードもできます。インストールしてからサインインしてください。"
+#: src/lib/agents/ConnectAgent.svelte:66
+msgid "For agents that connect to remote MCP servers. Add this URL to the agent."
+msgstr "リモートMCPサーバーにつながるエージェント向けです。このURLをエージェントに登録してください。"
+
+#: src/lib/agents/ConnectAgent.svelte:82
+msgid "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
+msgstr "パソコンでコマンドを実行するエージェントや、スクリプト向けです。音楽ファイルの取り込みとダウンロードもできます。"
 
 #: src/lib/library/TrackActions.svelte:524
 msgid "For export"
@@ -1108,7 +1113,7 @@ msgstr "非表示"
 msgid "Hide"
 msgstr "非表示"
 
-#: src/routes/(app)/upload/+page.svelte:814
+#: src/routes/(app)/upload/+page.svelte:813
 msgid "Hide details"
 msgstr "詳細を隠す"
 
@@ -1190,9 +1195,13 @@ msgstr "音楽を追加"
 msgid "Import music and images into your library."
 msgstr "音楽と画像のライブラリへの追加。"
 
-#: src/routes/(app)/upload/+page.svelte:875
+#: src/routes/(app)/upload/+page.svelte:874
 msgid "Imports you start appear here."
 msgstr "取り込みを始めると、ここに表示されます。"
+
+#: src/lib/agents/ConnectAgent.svelte:84
+msgid "Install it"
+msgstr "インストール"
 
 #: src/lib/shell/AppShell.svelte:507
 #: src/routes/(app)/instance/+page.svelte:84
@@ -1275,10 +1284,6 @@ msgstr "最終利用 {0}"
 msgid "Leave empty to let them choose"
 msgstr "空欄なら本人が決めます"
 
-#: src/routes/(app)/settings/+page.svelte:734
-msgid "Let an agent of your choice work with your library. When it connects, your browser asks what it may do."
-msgstr "好きなエージェントにライブラリの操作を任せられます。接続するときに、許可する内容をブラウザで確認します。"
-
 #: src/lib/agents/AgentConfirmDialog.svelte:112
 msgid "Let the agent create an invitation?"
 msgstr "エージェントに招待の作成を許可しますか？"
@@ -1328,7 +1333,7 @@ msgstr "再生アクティビティ"
 msgid "Lists and menus"
 msgstr "リストとメニュー"
 
-#: src/routes/(app)/upload/+page.svelte:888
+#: src/routes/(app)/upload/+page.svelte:887
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
@@ -1390,7 +1395,7 @@ msgstr "サインイン状況の管理"
 msgid "Managed profile"
 msgstr "管理対象プロファイル"
 
-#: src/lib/agents/ConnectAgent.svelte:60
+#: src/lib/agents/ConnectAgent.svelte:63
 msgid "MCP server"
 msgstr "MCPサーバー"
 
@@ -1804,7 +1809,7 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:222
+#: src/lib/library/CollectionGrid.svelte:237
 #: src/lib/library/TrackList.svelte:230
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
@@ -2063,7 +2068,7 @@ msgid "Remixer"
 msgstr "リミックス"
 
 #: src/lib/playback/PlaybackQueue.svelte:157
-#: src/routes/(app)/upload/+page.svelte:915
+#: src/routes/(app)/upload/+page.svelte:914
 msgid "Remove"
 msgstr "削除"
 
@@ -2078,7 +2083,7 @@ msgid "Remove {0} from credits"
 msgstr "{0}をクレジットから削除"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:802
+#: src/routes/(app)/upload/+page.svelte:801
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
@@ -2110,7 +2115,7 @@ msgstr "オフラインから削除"
 msgid "Remove tag {name}"
 msgstr "タグ {name} を外す"
 
-#: src/routes/(app)/upload/+page.svelte:911
+#: src/routes/(app)/upload/+page.svelte:910
 msgid "Remove this import from the history?"
 msgstr "この取り込みを履歴から削除しますか？"
 
@@ -2258,7 +2263,6 @@ msgid "Save visibility"
 msgstr "表示設定を保存"
 
 #: src/lib/offline/OfflineMark.svelte:16
-#: src/lib/offline/OfflineMark.svelte:17
 msgid "Saved offline"
 msgstr "オフライン保存済み"
 
@@ -2354,7 +2358,7 @@ msgstr "設定"
 msgid "Show"
 msgstr "表示"
 
-#: src/routes/(app)/upload/+page.svelte:814
+#: src/routes/(app)/upload/+page.svelte:813
 msgid "Show details"
 msgstr "詳細を表示"
 
@@ -2600,7 +2604,7 @@ msgstr "この CUE シートは文字コードによって読み方が変わり�
 msgid "The earlier link for this username no longer works."
 msgstr "このユーザー名で前に作ったリンクは使えなくなりました。"
 
-#: src/routes/(app)/upload/+page.svelte:914
+#: src/routes/(app)/upload/+page.svelte:913
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
@@ -2616,7 +2620,7 @@ msgstr "保存した音楽のフォルダーが見つかりません。ドライ
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
-#: src/routes/(app)/upload/+page.svelte:913
+#: src/routes/(app)/upload/+page.svelte:912
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
 
@@ -2671,7 +2675,7 @@ msgstr "サーバーがリクエストを完了できませんでした。"
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/routes/(app)/upload/+page.svelte:924
+#: src/routes/(app)/upload/+page.svelte:923
 msgid "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、変換するはずだったパソコンでの処理は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
@@ -2687,6 +2691,10 @@ msgstr "コレクションを彩る歌声と制作者。"
 #: src/routes/(app)/settings/+page.svelte:391
 msgid "Theme"
 msgstr "テーマ"
+
+#: src/lib/agents/ConnectAgent.svelte:86
+msgid "Then sign in"
+msgstr "サインイン"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:100
 #: src/lib/agents/AgentConfirmDialog.svelte:205
@@ -3000,8 +3008,7 @@ msgstr "パソコンでの変換待ち"
 msgid "Waiting for passkey…"
 msgstr "パスキーを待っています…"
 
-#: src/lib/offline/OfflineMark.svelte:23
-#: src/lib/offline/OfflineMark.svelte:24
+#: src/lib/offline/OfflineMark.svelte:22
 msgid "Waiting to be saved offline"
 msgstr "オフライン保存待ち"
 

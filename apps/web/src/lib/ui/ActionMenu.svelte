@@ -54,14 +54,14 @@
     };
   });
 
-  async function openAt({ x, y }: MenuPoint) {
+  async function openAt({ x, y, source }: MenuPoint) {
     if (!popover) {
       return;
     }
     popover.hidePopover();
     point = { x, y };
     await tick();
-    popover.showPopover();
+    popover.showPopover(source ? { source } : undefined);
     const margin = 8;
     const { width, height } = popover.getBoundingClientRect();
     // Flips to the other side of the pointer rather than sliding, so that a corner stays on it.

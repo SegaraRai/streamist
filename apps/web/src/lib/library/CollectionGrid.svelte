@@ -8,7 +8,11 @@
   import type { Collection } from "#lib/types.ts";
   import { arrowItem, arrowTarget, focusVirtualItem } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
-  import { isPointerContextMenu, openActionMenuAt } from "#lib/ui/context-menu.ts";
+  import {
+    isPointerContextMenu,
+    openActionMenuAt,
+    openActionMenuFrom,
+  } from "#lib/ui/context-menu.ts";
   import { virtualGridWindowIncludingIndex } from "#lib/ui/virtual-list.ts";
 
   import CollectionActions from "./CollectionActions.svelte";
@@ -36,11 +40,22 @@
       return;
     }
     event.preventDefault();
+    // The menu key and Shift+F10 open the menu at the card's button instead of the pointer.
+    const button =
+      event.button === 2
+        ? null
+        : (event.currentTarget as Element).querySelector<HTMLElement>("[data-card-menu]");
+    await showMenu(item, (menu) =>
+      button ? openActionMenuFrom(menu, button) : openActionMenuAt(menu, event),
+    );
+  }
+
+  async function showMenu(item: Collection, open: (menu: Element) => void) {
     menuTarget = item;
     await tick();
     const menu = menuHost?.querySelector("[data-action-menu]");
     if (menu) {
-      openActionMenuAt(menu, event);
+      open(menu);
     }
   }
 
@@ -231,21 +246,42 @@
           </button>
         </div>
         <div {...style("grid h-20 w-full pt-3 content-start gap-1 text-left")}>
-          <a
-            {...style("w-fit max-w-full text-left bg-transparent")}
-            href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
-            onclick={() => {
-              prepareTransition(item);
-            }}
-          >
-            <strong
-              {...style("line-clamp-2 leading-snug", {
-                "collection-target:": collectionTransition.for("title"),
-              })}
+          <div {...style("flex min-w-0 items-start gap-1")}>
+            <!-- The artwork above links to the same page, and is the one Tab stops at. -->
+            <a
+              {...style("w-fit max-w-full flex-1 text-left bg-transparent")}
+              href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
+              tabindex="-1"
+              onclick={() => {
+                prepareTransition(item);
+              }}
             >
-              {item.title}
-            </strong>
-          </a>
+              <strong
+                {...style("line-clamp-2 leading-snug", {
+                  "collection-target:": collectionTransition.for("title"),
+                })}
+              >
+                {item.title}
+              </strong>
+            </a>
+            <button
+              {...style(
+                "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
+                "focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+                { [gridItem("or(hover,data-[menu-open=true])")]: "opacity-100" },
+              )}
+              type="button"
+              aria-label={$t`Actions for ${item.title}`}
+              aria-haspopup="menu"
+              data-card-menu
+              onclick={(event) => {
+                const button = event.currentTarget;
+                void showMenu(item, (menu) => openActionMenuFrom(menu, button));
+              }}
+            >
+              <span {...style("icon-lucide--ellipsis text-lg")}></span>
+            </button>
+          </div>
           <span
             {...style("flex min-w-0 justify-between gap-3 text-xs", {
               "collection-target:": collectionTransition.for("subtitle"),

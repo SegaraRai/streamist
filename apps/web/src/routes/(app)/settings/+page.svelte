@@ -731,7 +731,7 @@
   <SettingsSection
     id="agents"
     title={$t`AI agents`}
-    description={$t`Let an agent of your choice work with your library. When it connects, your browser asks what it may do.`}
+    description={$t`Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects.`}
   >
     <ConnectAgent />
   </SettingsSection>
