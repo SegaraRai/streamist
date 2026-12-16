@@ -239,6 +239,11 @@ impl Accounts {
         })
     }
 
+    /// The origin of the server `account` belongs to.
+    pub fn origin(&self, account: &str) -> Result<url::Origin, AuthError> {
+        Ok(self.session(account)?.profile.origin())
+    }
+
     /// The path the window opens at launch.
     pub fn start_path(&self) -> String {
         self.read()

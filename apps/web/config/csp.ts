@@ -16,7 +16,8 @@ const svelteEventReplay: CspSource[] = [
 export function streamistCspDirectives(target: "web" | "native"): CspDirectives {
   if (target === "native") {
     // The Tauri window loads pages from the app's own URI scheme. Tauri IPC and the
-    // privileged image protocol are the only other origins the page may reach.
+    // privileged image protocol are the only other origins the page may reach, besides the
+    // account's server: the host adds its WebSocket origin to connect-src (web.rs).
     return {
       "default-src": ["self"],
       "base-uri": ["none"],
