@@ -14,6 +14,7 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
+import { artistsLeftUnused } from "./artist-cleanup.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
@@ -79,6 +80,7 @@ export function executeLibraryCommand(
         commitCommandPlan(lib, envelope, [
           ...plan.writes,
           ...sourceFilesLeftUnused(lib, plan.writes),
+          ...artistsLeftUnused(lib, plan.writes),
         ]),
       ),
     );

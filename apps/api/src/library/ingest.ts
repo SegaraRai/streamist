@@ -25,6 +25,7 @@ import {
 import { uuidV7 } from "../utils.ts";
 import { albumFromTags } from "./album-tags.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
+import { unusedArtistIds } from "./artist-cleanup.ts";
 import { resolveLibraryArtistNames } from "./artist-names.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
@@ -419,42 +420,23 @@ function deleteUnusedArtists(
   command: TransformCommand,
   artistIds: readonly string[],
 ): void {
-  for (const artistId of artistIds) {
-    const unused = [
-      ...lib.sql.exec(
-        `SELECT 1 FROM entities AS artist
-          WHERE artist.entity_type = 'artist' AND artist.entity_id = ? AND artist.deleted = 0
-            AND coalesce(json_extract(artist.payload, '$.description'), '') = ''
-            AND json_extract(artist.payload, '$.sortName') IS NULL
-            AND coalesce(json_array_length(artist.payload, '$.aliases'), 0) = 0
-            AND NOT EXISTS (
-              SELECT 1 FROM entities AS owner, json_each(owner.payload, '$.credits') AS credit
-               WHERE owner.entity_type IN ('album', 'track') AND owner.deleted = 0
-                 AND json_extract(credit.value, '$.artistId') = artist.entity_id
-            )
-            AND NOT EXISTS (
-              SELECT 1 FROM images JOIN entities AS image
-                ON image.entity_type = 'image' AND image.entity_id = images.image_id
-               WHERE images.owner_type = 'artist' AND images.owner_id = artist.entity_id
-                 AND image.deleted = 0
-            )`,
-        artistId,
-      ),
-    ][0];
-    if (unused) {
-      applyMutationInTransaction(
-        lib,
-        OfflineMutationEnvelopeSchema.parse({
-          mutationId: uuidV7(),
-          deviceId: command.itemId,
-          userId: command.userId,
-          baseRevision: currentRevision(lib),
-          createdAt: new Date().toISOString(),
-          operation: { type: "delete", entityType: "artist", entityId: artistId },
-        }),
-        command.userId,
-      );
-    }
+  for (const artistId of unusedArtistIds(lib, artistIds)) {
+    applyMutationInTransaction(
+      lib,
+      OfflineMutationEnvelopeSchema.parse({
+        mutationId: uuidV7(),
+        deviceId: command.itemId,
+        userId: command.userId,
+        baseRevision: currentRevision(lib),
+        createdAt: new Date().toISOString(),
+        operation: {
+          type: "delete",
+          entityType: "artist",
+          entityId: artistId,
+        },
+      }),
+      command.userId,
+    );
   }
 }
 

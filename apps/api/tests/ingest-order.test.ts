@@ -405,3 +405,49 @@ it("records the outputs of the pictures a file holds, and nothing for the room i
   expect(embeddedPicturePlan(planned, 0)).toEqual(front);
   expect(embeddedPicturePlan(planned, 1)?.imageId).not.toBe(front.imageId);
 });
+
+it("deletes the artists only a deleted album credited, unless someone described them", async () => {
+  const one = await importFiles("01.flac", "02.flac");
+  one.finish("01.flac", { album: "Album", artist: "Solo", albumArtist: "Band", trackNumber: 1 });
+  one.finish("02.flac", { album: "Album", artist: "Guest", albumArtist: "Band", trackNumber: 2 });
+  const named = (name: string) => one.find("artist").find((artist) => artist.name === name)!;
+  // Someone described the guest; another album credits the solo artist.
+  one.put({
+    ...named("Guest"),
+    description: "Plays the cello.",
+  });
+  const album = one.find("album")[0]!;
+  one.put({
+    ...album,
+    id: randomUUIDv7() as typeof album.id,
+    title: "Elsewhere",
+    credits: [{ ...album.credits[0]!, artistId: named("Solo").id }],
+  });
+  const { userId } = one.command("01.flac");
+  data(
+    one.library.execute(
+      {
+        userId,
+        ownerName: "Owner",
+        profileId: null,
+        mediaOrigin: null,
+      },
+      {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: one.library.revision(),
+        createdAt: new Date().toISOString(),
+        command: {
+          type: "album.delete",
+          albumId: album.id,
+        },
+      },
+    ),
+  );
+  expect(
+    one
+      .find("artist")
+      .map(({ name }) => name)
+      .toSorted(),
+  ).toEqual(["Guest", "Solo"]);
+});
