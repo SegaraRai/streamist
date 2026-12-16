@@ -2,14 +2,15 @@ import type {
   AudioVariant,
   CreditRole,
   ImagePalette,
+  JobStatus,
   ReleaseDate,
   SourceFileKind,
 } from "@streamist/core";
 
-export * from "./playback";
-export * from "./playback-presentation";
 export * from "./api-transport";
 export * from "./media";
+export * from "./playback";
+export * from "./playback-presentation";
 
 export type EntityKind = "album" | "artist" | "playlist";
 
@@ -126,7 +127,8 @@ export interface Job {
   filename: string;
   /** Files of the job besides `filename`. */
   otherFiles?: number;
-  state: "queued" | "processing" | "ready" | "failed";
+  /** The job's status as the server reports it. */
+  status: JobStatus;
   progress: number;
   createdAt: string;
   detail?: string;

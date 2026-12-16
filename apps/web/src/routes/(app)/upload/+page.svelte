@@ -96,13 +96,13 @@
         return $t`Paused`;
       case "pending":
         return $t`Waiting`;
-      case "processing":
       case "running":
         return $t`Processing`;
       case "completed":
-      case "ready":
       case "succeeded":
         return $t`Completed`;
+      case "partially_succeeded":
+        return $t`Partly completed`;
       case "skipped":
         return $t`Skipped`;
       case "cancelled":
@@ -187,7 +187,7 @@
         await refreshOpenJobDetails();
         return {
           active: app.library.jobs.some(
-            ({ state }) => state === "queued" || state === "processing",
+            ({ status }) => status === "queued" || status === "running",
           ),
         };
       },
@@ -813,6 +813,7 @@
       </header>
       <div {...style("border-line border-t")} aria-live="polite">
         {#each displayedIntents as intent}
+          {@const active = ["hashing", "uploading", "completing"].includes(intent.status)}
           {@const percent = Math.round(
             ((progress[intent.id]?.loaded ?? intent.loaded) / Math.max(1, intent.total)) * 100,
           )}
@@ -853,47 +854,59 @@
                 </small>
               {/if}
             </div>
-            {#if intent.status === "uploading"}
+            <!-- Each button keeps its place whatever the upload does, so a double click on
+                 Pause lands on Resume and never on Remove. -->
+            {#if intent.status === "completed"}
+              <span {...style("size-9 flex-none")}></span>
+              <span {...style("size-9 flex-none")}></span>
+            {:else}
+              {#if active}
+                <button
+                  {...style("button-icon")}
+                  type="button"
+                  aria-label={$t`Pause ${intent.filename}`}
+                  disabled={intent.status !== "uploading"}
+                  onclick={() => {
+                    void cancelIntent(intent.id);
+                  }}
+                >
+                  <span {...style("icon-lucide--pause text-lg")}></span>
+                </button>
+              {:else}
+                <button
+                  {...style("button-icon")}
+                  type="button"
+                  aria-label={$t`Resume ${intent.filename}`}
+                  onclick={() => {
+                    void runIntent(intent);
+                  }}
+                >
+                  <span {...style("icon-lucide--play text-lg")}></span>
+                </button>
+              {/if}
               <button
-                {...style("button-secondary")}
+                {...style("button-icon")}
                 type="button"
-                onclick={() => {
-                  void cancelIntent(intent.id);
-                }}
-              >
-                {$t`Pause`}
-              </button>
-            {:else if intent.status === "paused" || intent.status === "failed" || intent.status === "queued"}
-              <button
-                {...style("button-secondary")}
-                type="button"
-                onclick={() => {
-                  void runIntent(intent);
-                }}
-              >
-                {$t`Resume`}
-              </button>
-              <button
-                {...style("button-secondary")}
-                type="button"
+                aria-label={$t`Restart ${intent.filename}`}
+                disabled={active}
                 onclick={() => {
                   void runIntent(intent, true);
                 }}
               >
-                {$t`Restart`}
+                <span {...style("icon-lucide--rotate-ccw text-lg")}></span>
               </button>
             {/if}
-            {#if intent.status !== "uploading"}
-              <button
-                {...style("button-danger button-fit")}
-                type="button"
-                onclick={() => {
-                  void removeIntent(intent.id);
-                }}
-              >
-                {$t`Remove`}
-              </button>
-            {/if}
+            <button
+              {...style("button-icon")}
+              type="button"
+              aria-label={$t`Remove ${intent.filename}`}
+              disabled={active}
+              onclick={() => {
+                void removeIntent(intent.id);
+              }}
+            >
+              <span {...style("icon-lucide--trash-2 text-lg")}></span>
+            </button>
           </article>
         {/each}
       </div>
@@ -941,13 +954,14 @@
               </span>
             </div>
             <button
-              {...style("button-danger button-fit")}
+              {...style("button-icon")}
               type="button"
+              aria-label={$t`Discard ${pending.filename}`}
               onclick={() => {
                 void removeServerPending(pending.sourceFileId);
               }}
             >
-              {$t`Discard`}
+              <span {...style("icon-lucide--trash-2 text-lg")}></span>
             </button>
           </article>
         {/each}
@@ -982,26 +996,41 @@
     <div {...style("border-line border-t")} aria-live="polite">
       {#each app.library.jobs as job}
         {@const jobDate = formatJobDate(job.createdAt)}
-        <article {...style("upload-item-row")}>
+        <!-- The row opens and closes its details for a pointer; the chevron does it for the
+             keyboard. Its text and buttons keep their own clicks, so text can be selected. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <article
+          {...style(
+            "upload-item-row cursor-pointer",
+            !!jobDetails[job.id] && "border-b-transparent",
+          )}
+          onclick={(event) => {
+            if ((event.target as Element).closest("button, [data-row-text]")) {
+              return;
+            }
+            void toggleJobDetails(job.id);
+          }}
+        >
           <span
             {...style(
               "grid size-10 flex-none place-items-center text-pending bg-raised rounded-full",
-              "data-[status=failed]:text-danger data-[status=ready]:text-accent-text",
+              "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=succeeded]:text-accent-text",
             )}
-            data-status={job.state}
+            data-status={job.status}
           >
-            {#if job.state === "processing"}
+            {#if job.status === "running"}
               <span {...style("icon-lucide--loader-circle text-xl animate-spin")}></span>
-            {:else if job.state === "ready"}
+            {:else if job.status === "succeeded"}
               <span {...style("icon-lucide--check text-xl")}></span>
-            {:else if job.state === "failed"}
+            {:else if job.status === "failed" || job.status === "partially_succeeded"}
               <span {...style("icon-lucide--circle-alert text-xl")}></span>
             {:else}
               <span {...style("icon-lucide--file-audio text-xl")}></span>
             {/if}
           </span>
-          <div {...style("select-text upload-item-copy")}>
-            <strong>
+          <!-- Only the words keep their clicks; the space around them opens the row too. -->
+          <div {...style("justify-items-start upload-item-copy")}>
+            <strong {...style("cursor-auto select-text")} data-row-text>
               {job.filename}
               {#if job.otherFiles}
                 <span {...style("font-normal text-muted")}>
@@ -1010,11 +1039,11 @@
               {/if}
             </strong>
             {#if jobDate}
-              <span {...style("upload-item-meta")}>
+              <span {...style("cursor-auto select-text upload-item-meta")} data-row-text>
                 {jobDate}
               </span>
             {/if}
-            {#if job.state === "processing"}
+            {#if job.status === "running"}
               <div
                 {...style("overflow-hidden h-0.75 w-full max-w-72 bg-raised rounded", {
                   "before:":
@@ -1030,27 +1059,16 @@
             {/if}
           </div>
           <span
+            data-row-text
             {...style(
-              "flex-none text-muted max-sm:hidden",
-              "data-[status=completed]:text-accent-text data-[status=failed]:text-danger data-[status=processing]:text-pending data-[status=ready]:text-accent-text data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
+              "flex-none text-muted cursor-auto select-text max-sm:hidden",
+              "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
             )}
-            data-status={job.state}
+            data-status={job.status}
           >
-            {statusLabel(job.state)}
+            {statusLabel(job.status)}
           </span>
-          <button
-            {...style("button-secondary")}
-            type="button"
-            disabled={loadingJobDetails[job.id]}
-            aria-expanded={Boolean(jobDetails[job.id])}
-            aria-controls={`job-details-${job.id}`}
-            onclick={() => {
-              void toggleJobDetails(job.id);
-            }}
-          >
-            {jobDetails[job.id] ? $t`Hide details` : $t`Details`}
-          </button>
-          {#if job.state === "failed"}
+          {#if job.status === "failed" || job.status === "partially_succeeded"}
             <button
               {...style("button-icon")}
               type="button"
@@ -1078,19 +1096,39 @@
               <span {...style("icon-lucide--trash-2 text-lg")}></span>
             </button>
           {/if}
+          <button
+            {...style("button-icon")}
+            type="button"
+            disabled={loadingJobDetails[job.id]}
+            aria-label={jobDetails[job.id] ? $t`Hide details` : $t`Show details`}
+            aria-expanded={Boolean(jobDetails[job.id])}
+            aria-controls={`job-details-${job.id}`}
+            onclick={() => {
+              void toggleJobDetails(job.id);
+            }}
+          >
+            <span
+              {...style(
+                "icon-lucide--chevron-down text-lg transition-transform data-[open=true]:rotate-180",
+              )}
+              data-open={Boolean(jobDetails[job.id])}
+            ></span>
+          </button>
         </article>
         {#if jobDetails[job.id]}
           {@const detail = jobDetails[job.id]!}
           <ul
-            {...style("grid py-2 pl-14 border-line border-b select-text max-sm:pl-0")}
+            {...style("grid -mt-4 py-2 pl-14 pr-3 border-line border-b select-text max-sm:pl-0")}
             id={`job-details-${job.id}`}
             aria-label={$t`Files of ${job.filename}`}
           >
             {#each detail.files as file}
-              <li {...style("flex py-1.5 items-center gap-3 text-sm")}>
+              <li {...style("flex min-h-12 py-1.5 items-center gap-3 text-sm")}>
                 <FileKindIcon kind={file.kind} />
                 <div {...style("grid min-w-0 flex-1")}>
-                  <span {...style("truncate")}>{file.filename}</span>
+                  <span {...style("truncate")}>
+                    {file.filename}
+                  </span>
                   {#if file.skippedPictures}
                     <small {...style("text-muted")}>
                       {$plural(file.skippedPictures, {
@@ -1106,11 +1144,11 @@
                   {/if}
                 </div>
                 <!-- Only what still differs from the job is said. -->
-                {#if file.status !== "succeeded"}
+                {#if job.status !== "succeeded" || file.status !== "succeeded"}
                   <span
                     {...style(
                       "flex-none text-muted text-xs",
-                      "data-[status=failed]:text-danger data-[status=pending]:text-pending data-[status=running]:text-pending",
+                      "data-[status=failed]:text-danger data-[status=pending]:text-pending data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
                     )}
                     data-status={file.status}
                   >

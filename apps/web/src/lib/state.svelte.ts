@@ -34,14 +34,7 @@ function jobView(job: JobRecord): Job {
     // Older servers send only the label, in English.
     filename: job.firstFilename ?? job.label,
     otherFiles: job.firstFilename ? Math.max(0, (job.fileCount ?? 1) - 1) : 0,
-    state:
-      job.status === "queued"
-        ? "queued"
-        : job.status === "running"
-          ? "processing"
-          : job.status === "succeeded"
-            ? "ready"
-            : "failed",
+    status: job.status,
     progress: job.progress.percent,
     createdAt: new Date(job.requestedAt).toLocaleString(),
     detail: job.status.replaceAll("_", " "),
@@ -295,7 +288,7 @@ export class AppState {
       throw error;
     }
     const library = this.library;
-    const previous = new Map(library.jobs.map((job) => [job.id, job.state]));
+    const previous = new Map(library.jobs.map((job) => [job.id, job.status]));
     const jobs = result.jobs.map(jobView);
     const merged = mergeJobPage(library.jobs, jobs, result.page.hasMore);
     library.jobs = merged;
@@ -305,8 +298,8 @@ export class AppState {
     }
     const completed = jobs.some(
       (job) =>
-        ["queued", "processing"].includes(previous.get(job.id) ?? "") &&
-        ["ready", "failed"].includes(job.state),
+        ["queued", "running"].includes(previous.get(job.id) ?? "") &&
+        !["queued", "running"].includes(job.status),
     );
     if (completed) {
       await pullChanges(this.client, this.user.id);
