@@ -57,11 +57,12 @@
 
 <svelte:window
   onkeydown={(event) => {
-    // Escape closes Now Playing first when it lies over the panel.
+    // Escape closes what lies over the panel first: Now Playing, a dialog, or a menu.
     if (
       event.key === "Escape" &&
       playback.mode === "desktop-panel" &&
-      !page.state.nowPlayingSheet
+      !page.state.nowPlayingSheet &&
+      !document.querySelector("dialog:modal, :popover-open")
     ) {
       close();
     }
@@ -82,7 +83,7 @@
   bind:this={panel}
   {...style(
     sidebarPanel,
-    "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l playback-sidebar ambient-panel",
+    "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel",
     { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
     style.forward({
       style: playback.current ? trackAmbienceStyle(playback.current) : undefined,

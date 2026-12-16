@@ -10,6 +10,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import type { Track } from "#lib/types.ts";
+  import { arrowItem, arrowTarget, focusVirtualItem } from "#lib/ui/arrow-focus.ts";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
 
@@ -53,15 +54,36 @@
     }),
   );
 
+  function measure() {
+    if (!list) {
+      return;
+    }
+    const bounds = list.getBoundingClientRect();
+    scrollTop = Math.max(0, -bounds.top);
+    viewportHeight = globalThis.innerHeight;
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    const row = arrowItem(event, "[role=row]");
+    if (!row || !list) {
+      return;
+    }
+    const index = arrowTarget(event.key, Number(row.ariaRowIndex) - 1, {
+      count: tracks.length,
+      page: Math.max(1, Math.floor(viewportHeight / rowHeight) - 4),
+    });
+    if (index !== undefined) {
+      focusVirtualItem(event, row, {
+        list,
+        offset: index * rowHeight,
+        size: rowHeight,
+        measure,
+        find: () => list?.querySelector(`[aria-rowindex="${index + 1}"]`) ?? null,
+      });
+    }
+  }
+
   onMount(() => {
-    const measure = () => {
-      if (!list) {
-        return;
-      }
-      const bounds = list.getBoundingClientRect();
-      scrollTop = Math.max(0, -bounds.top);
-      viewportHeight = globalThis.innerHeight;
-    };
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
     globalThis.addEventListener("scroll", measure, { passive: true });
@@ -139,6 +161,7 @@
   {...style("relative overflow-visible")}
   role="table"
   aria-rowcount={tracks.length}
+  onkeydown={keyDown}
 >
   <div
     {...style("relative h-(--vv-total) min-h-px", {
@@ -154,7 +177,7 @@
         {...style(
           trackRow,
           "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
-          "hover:bg-hover has-[[data-action-popover]:popover-open]:z-40 has-[[data-action-popover]:popover-open]:bg-selected data-[album=false]:grid-cols-[2rem_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[dragged=true]:opacity-40 data-[reorderable=true]:grid-cols-[1.6rem_2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+          "or(hover,has-[:focus-visible]):bg-hover has-[[data-action-popover]:popover-open]:z-40 has-[[data-action-popover]:popover-open]:bg-selected data-[album=false]:grid-cols-[2rem_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[dragged=true]:opacity-40 data-[reorderable=true]:grid-cols-[1.6rem_2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
           "max-sm:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[album=false]:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_1.8rem_2.8rem_minmax(0,1fr)_2.5rem]",
           {
             "or(before,after):":

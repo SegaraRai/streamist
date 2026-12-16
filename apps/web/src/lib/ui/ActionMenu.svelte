@@ -3,7 +3,7 @@
   import { tick, type Snippet } from "svelte";
 
   import { onActionMenuOpen, type MenuPoint } from "#lib/ui/context-menu.ts";
-  import { closePopoverOnAction } from "#lib/ui/popover.ts";
+  import { menuPopover } from "#lib/ui/popover.ts";
 
   let {
     id,
@@ -109,7 +109,7 @@
   {/if}
   <div
     bind:this={popover}
-    use:closePopoverOnAction
+    use:menuPopover
     {...style(
       menuButton.positionAnchor(),
       "fixed inset-auto z-30 grid overflow-y-auto overscroll-contain my-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",

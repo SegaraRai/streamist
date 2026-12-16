@@ -43,6 +43,7 @@
   } from "./panel-size";
   import ResizeHandle from "./ResizeHandle.svelte";
   import { scrollLock } from "./scroll-lock";
+  import Shortcuts from "./Shortcuts.svelte";
 
   const app = useApp();
   const client = app.client;
@@ -80,6 +81,7 @@
   let mobileViewport = $state(false);
   let playbackSidebarOverlay = $state(false);
   let sidebar = $state<HTMLElement>();
+  let main = $state<HTMLElement>();
   let sidebarWidth = $state(
     initialPanelSize("sidebarWidth", defaultSidebarWidth, minimumSidebarWidth, maximumSidebarWidth),
   );
@@ -387,6 +389,16 @@
   data-has-player={Boolean(app.player.current)}
 >
   <button
+    {...style("fixed top-3 left-3 z-80 shadow-soft button-secondary not-focus-visible:sr-only")}
+    type="button"
+    hidden={playbackRoute}
+    onclick={() => {
+      main?.focus();
+    }}
+  >
+    {$t`Skip to content`}
+  </button>
+  <button
     {...style(
       "fixed inset-0 z-60 hidden bg-black/55 backdrop-blur-xs app-sidebar-scrim max-shell:block",
     )}
@@ -494,7 +506,7 @@
   {#if !playbackRoute}
     <ResizeHandle
       {...style(
-        "fixed inset-y-0 left-[calc(var(--sidebar-width)-.25rem)] z-50 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors shell:block actionable:afvh:before:bg-accent",
+        "fixed inset-y-0 left-[calc(var(--sidebar-width)-.25rem)] z-50 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors focus-visible:before:w-0.5 shell:block actionable:afvh:before:bg-accent",
       )}
       value={sidebarWidth}
       min={minimumSidebarWidth}
@@ -505,7 +517,7 @@
     {#if app.player.current && app.player.queueOpen}
       <ResizeHandle
         {...style(
-          "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors shell:block actionable:afvh:before:bg-accent",
+          "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors focus-visible:before:w-0.5 shell:block actionable:afvh:before:bg-accent",
         )}
         value={playbackSidebarWidth}
         min={minimumPlaybackSidebarWidth}
@@ -603,7 +615,7 @@
       {#if app.canManageLibrary}
         <a
           {...style(
-            "inline-flex items-center gap-2 text-ink text-sm font-semibold max-sm:hidden actionable:ah:text-accent-text",
+            "inline-flex items-center gap-2 text-ink text-sm font-semibold rounded-ui-sm max-sm:hidden actionable:ah:text-accent-text",
           )}
           href={client.href("/upload")}
         >
@@ -663,7 +675,7 @@
         </button>
       </div>
     {/if}
-    <main aria-busy={navigating !== null}>
+    <main bind:this={main} aria-busy={navigating !== null} tabindex="-1">
       {@render children()}
     </main>
   </section>
@@ -671,5 +683,6 @@
     <Player />
     <MobilePrimaryNavigation />
   {/if}
+  <Shortcuts panelCoversPage={playbackSidebarOverlay} />
   <AgentConfirmDialog confirmations={agentConfirmations} />
 </div>

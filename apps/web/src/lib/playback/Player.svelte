@@ -1,7 +1,6 @@
 <script lang="ts">
   import { pushState } from "$app/navigation";
   import { page } from "$app/state";
-  import { DEFAULT_VOLUME } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
@@ -73,23 +72,6 @@
       void settleSheet("closed");
     },
   };
-
-  let lastAudibleVolume = $state(playback.volume > 0 ? playback.volume : DEFAULT_VOLUME);
-
-  $effect(() => {
-    if (playback.volume > 0) {
-      lastAudibleVolume = playback.volume;
-    }
-  });
-
-  function toggleMute() {
-    if (playback.volume > 0) {
-      lastAudibleVolume = playback.volume;
-      playback.setVolume(0);
-      return;
-    }
-    playback.setVolume(lastAudibleVolume || DEFAULT_VOLUME);
-  }
 
   function adjustVolumeWithWheel(event: WheelEvent) {
     event.preventDefault();
@@ -191,15 +173,6 @@
     }
     sheetOffset = null;
     sheetSettling = false;
-  }
-
-  function togglePanel(view: "now-playing" | "queue") {
-    if (playback.mode === "desktop-panel" && app.player.panelView === view) {
-      playback.transition({ type: "collapse" });
-      return;
-    }
-    app.player.panelView = view;
-    playback.transition({ type: "show", mode: "desktop-panel" });
   }
 
   const playerBar = style.ref("player");
@@ -410,7 +383,7 @@
         aria-label={$t`Now Playing`}
         aria-expanded={playback.mode === "desktop-panel" && app.player.panelView === "now-playing"}
         onclick={() => {
-          togglePanel("now-playing");
+          app.player.togglePanel("now-playing");
         }}
       >
         <span {...style("icon-lucide--panel-right-open text-xl")}></span>
@@ -421,7 +394,7 @@
         aria-label={$t`Queue`}
         aria-expanded={playback.mode === "desktop-panel" && app.player.panelView !== "now-playing"}
         onclick={() => {
-          togglePanel("queue");
+          app.player.togglePanel("queue");
         }}
       >
         <span {...style("icon-lucide--list-music text-xl")}></span>
@@ -438,7 +411,7 @@
           aria-label={playback.volume === 0 ? $t`Unmute` : $t`Mute`}
           aria-pressed={playback.volume === 0}
           onclick={() => {
-            toggleMute();
+            app.player.toggleMute();
           }}
         >
           <span

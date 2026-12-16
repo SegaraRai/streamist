@@ -4,7 +4,7 @@
 
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
-  import { closePopoverOnAction } from "#lib/ui/popover.ts";
+  import { menuPopover } from "#lib/ui/popover.ts";
 
   const app = useApp();
   const client = app.client;
@@ -50,7 +50,7 @@
       <span {...style("icon-lucide--chevrons-up-down text-muted")}></span>
     </button>
     <div
-      use:closePopoverOnAction
+      use:menuPopover
       {...style(
         trigger.positionAnchor(),
         "fixed inset-auto z-80 grid my-2 w-[anchor-size(width)] p-1.5 gap-1 bg-raised rounded-xl border border-line shadow-2xl",
@@ -71,7 +71,10 @@
           <Avatar
             {...style("size-6")}
             id={profile.kind === "owner" ? (app.user?.id ?? profile.id) : profile.id}
-          /><span {...style("truncate min-w-0 flex-1")}>{profile.name}</span>
+          />
+          <span {...style("truncate min-w-0 flex-1")}>
+            {profile.name}
+          </span>
           {#if active.id === profile.id}
             <span {...style("icon-lucide--check text-accent-text")}></span>
           {/if}

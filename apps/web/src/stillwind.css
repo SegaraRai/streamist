@@ -156,6 +156,9 @@
   html {
     background-color: var(--canvas);
     scrollbar-gutter: stable;
+    /* What focus or a link scrolls to must not end up under the header or the player. */
+    scroll-padding-block: calc(var(--app-header-height) + 0.5rem)
+      calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.5rem);
   }
 
   /* The page behind an open dialog stays where it is. */
@@ -173,6 +176,23 @@
   dialog,
   button {
     user-select: none;
+  }
+
+  /* One focus ring for everything, so that no control has to ask for it. Any accent color may be
+     chosen; the one for text is kept readable against the page. */
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  /* A field's ring takes the place of its border. */
+  :is(input, select, textarea):focus-visible {
+    outline-offset: -1px;
+  }
+
+  /* Takes focus only from scripts, which then show where they went by other means. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
   }
 
   /* What someone may want to copy into a search or a bug report. */
@@ -357,28 +377,21 @@
   border-radius: var(--button-radius, 0.3rem);
 }
 
-@utility button-focus-ring {
-  @variant focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
 @utility button-primary {
-  @apply button-shape button-focus-ring bg-accent text-accent-ink actionable:ah:brightness-110;
+  @apply button-shape bg-accent text-accent-ink actionable:ah:brightness-110;
 }
 
 @utility button-secondary {
-  @apply button-shape button-focus-ring border-line bg-raised actionable:ah:bg-hover border;
+  @apply button-shape border-line bg-raised actionable:ah:bg-hover border;
 }
 
 @utility button-danger {
-  @apply button-shape button-focus-ring border-danger/20 bg-danger/6 text-danger actionable:ah:bg-danger/12 border;
+  @apply button-shape border-danger/20 bg-danger/6 text-danger actionable:ah:bg-danger/12 border;
 }
 
 /* The shape of a round icon button, for callers that choose its colors. */
 @utility button-icon-shape {
-  @apply button-focus-ring inline-grid flex-none place-items-center rounded-full p-0 not-motion-reduce:transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+  @apply inline-grid flex-none place-items-center rounded-full p-0 not-motion-reduce:transition-colors disabled:cursor-not-allowed disabled:opacity-40;
   width: var(--button-size, 2.25rem);
   height: var(--button-size, 2.25rem);
 }
@@ -389,14 +402,14 @@
 }
 
 @utility button-playback {
-  @apply button-focus-ring bg-ink text-canvas actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
+  @apply bg-ink text-canvas actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
   width: var(--button-size, 2.25rem);
   height: var(--button-size, 2.25rem);
 }
 
 /* The play button that appears over artwork follows the user's accent color. */
 @utility button-playback-accent {
-  @apply button-focus-ring bg-accent text-accent-ink actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
+  @apply bg-accent text-accent-ink actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
   width: var(--button-size, 2.25rem);
   height: var(--button-size, 2.25rem);
 }
@@ -464,7 +477,7 @@
 }
 
 @utility settings-section {
-  @apply my-10 scroll-mt-20 select-text;
+  @apply my-10 select-text;
 }
 
 @utility settings-section-title {
@@ -566,7 +579,7 @@
 }
 
 @utility sidebar-nav-link {
-  @apply text-muted actionable:afvh:text-ink aria-[current=page]:text-ink flex min-h-11 items-center gap-3.5 px-3 font-medium transition-colors aria-[current=page]:font-bold motion-reduce:transition-none;
+  @apply rounded-ui-sm text-muted actionable:afvh:text-ink aria-[current=page]:text-ink flex min-h-11 items-center gap-3.5 px-3 font-medium transition-colors aria-[current=page]:font-bold motion-reduce:transition-none;
 
   &[aria-current="page"] > :first-child {
     color: var(--accent-text);
@@ -583,7 +596,7 @@
 }
 
 @utility login-control {
-  @apply rounded-ui-sm border-line bg-surface focus:border-accent/50 h-11 w-full border px-3 outline-none;
+  @apply rounded-ui-sm border-line bg-surface h-11 w-full border px-3;
 }
 
 /* Keeps a menu on screen next to its button; a corner of the screen needs both flips at once. */

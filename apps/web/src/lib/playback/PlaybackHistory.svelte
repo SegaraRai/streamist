@@ -5,6 +5,7 @@
   import { recentTrackIds } from "#lib/library/history.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
   import { virtualScrollViewport } from "#lib/ui/virtual-scroll.ts";
 
@@ -52,6 +53,7 @@
 
   <div
     use:virtualScrollViewport={virtualOptions}
+    use:arrowKeysBetween={"[role=listitem]"}
     {...style("relative h-(--vv-total)", {
       "--vv-total": `${Math.max(rowHeight, tracks.length * rowHeight)}px`,
     })}

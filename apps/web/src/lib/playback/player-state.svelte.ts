@@ -134,6 +134,8 @@ export class PlayerState {
   #audio: PlaybackBackend | null = null;
   #lastPersist = 0;
   #localVolume = DEFAULT_VOLUME;
+  /** What unmuting goes back to. */
+  #audibleVolume = DEFAULT_VOLUME;
   #applyingRemotePlayback = false;
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #volumeReportTimer: ReturnType<typeof setTimeout> | null = null;
@@ -535,6 +537,9 @@ export class PlayerState {
   }
 
   setVolume(value: number) {
+    if (this.volume > 0) {
+      this.#audibleVolume = this.volume;
+    }
     const remote = this.hub.remoteDevice;
     if (remote) {
       this.volume = value;
@@ -542,6 +547,20 @@ export class PlayerState {
       return;
     }
     this.#setLocalVolume(value);
+  }
+
+  toggleMute() {
+    this.setVolume(this.volume > 0 ? 0 : this.#audibleVolume);
+  }
+
+  /** Shows a view of the playback panel, or closes the panel where it already shows it. */
+  togglePanel(view: "now-playing" | "queue") {
+    if (this.queueOpen && this.panelView === view) {
+      this.queueOpen = false;
+      return;
+    }
+    this.panelView = view;
+    this.queueOpen = true;
   }
 
   /**

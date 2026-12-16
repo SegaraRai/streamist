@@ -88,7 +88,7 @@
               {track.artist}
               <span {...style("mx-2 text-white/55")}>/</span>
               <a
-                {...style("hover:underline")}
+                {...style("-outline-offset-2 hover:underline")}
                 href={client.href(
                   track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/tracks",
                 )}

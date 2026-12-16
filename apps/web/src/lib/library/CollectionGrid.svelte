@@ -6,6 +6,7 @@
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
+  import { arrowItem, arrowTarget, focusVirtualItem } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { isPointerContextMenu, openActionMenuAt } from "#lib/ui/context-menu.ts";
   import { virtualGridWindowIncludingIndex } from "#lib/ui/virtual-list.ts";
@@ -74,38 +75,59 @@
   const rowCount = $derived(Math.ceil(collections.length / Math.max(1, columns)));
   const totalHeight = $derived(Math.max(0, rowCount * rowHeight - rowGap));
 
+  function measureNow() {
+    if (!container) {
+      return;
+    }
+    const bounds = container.getBoundingClientRect();
+    scrollTop = Math.max(0, -bounds.top);
+    viewportHeight = globalThis.innerHeight;
+    if (!visibleGrid) {
+      return;
+    }
+    const styles = getComputedStyle(visibleGrid);
+    const measuredColumns = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
+    if (measuredColumns > 0) {
+      columns = measuredColumns;
+    }
+    const measuredGap = Number.parseFloat(styles.rowGap);
+    if (Number.isFinite(measuredGap)) {
+      rowGap = measuredGap;
+    }
+    const cards = visibleGrid.querySelectorAll<HTMLElement>(":scope > article");
+    const first = cards[0]?.getBoundingClientRect();
+    if (!first?.height) {
+      return;
+    }
+    const nextRow = Array.from(cards)
+      .slice(1)
+      .map((card) => card.getBoundingClientRect())
+      .find((card) => card.top > first.top + 1);
+    rowHeight = nextRow ? nextRow.top - first.top : first.height + rowGap;
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    const card = arrowItem(event, "article");
+    if (!card || !container) {
+      return;
+    }
+    const index = arrowTarget(event.key, Number(card.ariaPosInSet) - 1, {
+      count: collections.length,
+      columns,
+    });
+    if (index !== undefined) {
+      focusVirtualItem(event, card, {
+        list: container,
+        offset: Math.floor(index / columns) * rowHeight,
+        size: rowHeight - rowGap,
+        measure: measureNow,
+        find: () => visibleGrid?.querySelector(`[aria-posinset="${index + 1}"]`) ?? null,
+      });
+    }
+  }
+
   onMount(() => {
     let frame = 0;
-    const measureNow = () => {
-      if (!container) {
-        return;
-      }
-      const bounds = container.getBoundingClientRect();
-      scrollTop = Math.max(0, -bounds.top);
-      viewportHeight = globalThis.innerHeight;
-      if (!visibleGrid) {
-        return;
-      }
-      const styles = getComputedStyle(visibleGrid);
-      const measuredColumns = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
-      if (measuredColumns > 0) {
-        columns = measuredColumns;
-      }
-      const measuredGap = Number.parseFloat(styles.rowGap);
-      if (Number.isFinite(measuredGap)) {
-        rowGap = measuredGap;
-      }
-      const cards = visibleGrid.querySelectorAll<HTMLElement>(":scope > article");
-      const first = cards[0]?.getBoundingClientRect();
-      if (!first?.height) {
-        return;
-      }
-      const nextRow = Array.from(cards)
-        .slice(1)
-        .map((card) => card.getBoundingClientRect())
-        .find((card) => card.top > first.top + 1);
-      rowHeight = nextRow ? nextRow.top - first.top : first.height + rowGap;
-    };
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(measureNow);
@@ -142,6 +164,7 @@
     "--vv-offset": `${window.startRow * rowHeight}px`,
   })}
   role="list"
+  onkeydown={keyDown}
 >
   <div
     bind:this={visibleGrid}
@@ -173,6 +196,7 @@
               },
             )}
             href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
+            aria-label={item.title}
             onclick={() => {
               prepareTransition(item);
             }}
@@ -189,7 +213,7 @@
             {...style(
               "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-sm:hidden",
               {
-                "focus:": "actionable:opacity-100 actionable:translate-y-0",
+                "focus-visible:": "actionable:opacity-100 actionable:translate-y-0",
                 [gridItem("or(hover,data-[menu-open=true])")]:
                   "actionable:opacity-100 actionable:translate-y-0",
               },

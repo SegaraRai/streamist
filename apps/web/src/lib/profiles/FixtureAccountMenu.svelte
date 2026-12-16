@@ -16,7 +16,7 @@
   } from "#lib/profiles/fixtures.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
-  import { closePopoverOnAction } from "#lib/ui/popover.ts";
+  import { menuPopover } from "#lib/ui/popover.ts";
 
   const app = useApp();
   const client = app.client;
@@ -90,7 +90,7 @@
     ></span>
   </button>
   <div
-    use:closePopoverOnAction
+    use:menuPopover
     {...style(
       trigger.positionAnchor(),
       "fixed inset-auto z-80 grid my-2 w-[anchor-size(width)] min-w-[min(17rem,90vw)] p-1.5 gap-1 bg-raised border border-line shadow-2xl",

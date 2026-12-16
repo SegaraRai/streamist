@@ -33,7 +33,7 @@
           {...style(
             "block truncate max-w-48 px-2.5 py-0.5 text-muted text-xs bg-raised rounded-full border border-line",
             "actionable:afvh:text-ink actionable:afvh:border-accent",
-            { "data-[compact=true]:": "px-1.5 py-0 text-[0.68rem]" },
+            { "data-[compact=true]:": "px-1.5 py-0 text-[0.68rem] -outline-offset-2" },
           )}
           data-compact={compact}
           href={client.href(searchPath(tagQuery(tag.name)))}

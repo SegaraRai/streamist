@@ -1,0 +1,290 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { tick } from "svelte";
+
+  import { useApp } from "#lib/state.svelte.ts";
+  import ModalDialog from "#lib/ui/ModalDialog.svelte";
+
+  import { shortcutFor, type Shortcut } from "./shortcuts.ts";
+
+  const SEEK_SECONDS = 5;
+  const VOLUME_STEP = 0.05;
+
+  let {
+    panelCoversPage,
+  }: {
+    /** Whether the playback panel lies over the page rather than beside it. */
+    panelCoversPage: boolean;
+  } = $props();
+
+  const app = useApp();
+  const client = app.client;
+  const playback = app.player.presentation;
+
+  let dialog = $state<HTMLDialogElement>();
+
+  // The control a pointer gave the focus to. Space then still plays and pauses, where it would
+  // press a control that was reached from the keyboard.
+  let pointerFocus: EventTarget | null = null;
+
+  $effect(() => {
+    if (app.shortcuts.listOpen) {
+      dialog?.showModal();
+    }
+  });
+
+  $effect(() => {
+    const element = dialog;
+    const closed = () => {
+      app.shortcuts.listOpen = false;
+    };
+    element?.addEventListener("close", closed);
+    return () => {
+      element?.removeEventListener("close", closed);
+    };
+  });
+
+  function keyDown(event: KeyboardEvent) {
+    const { target } = event;
+    const shortcut = shortcutFor(event);
+    if (
+      !shortcut ||
+      !app.shortcuts.enabled ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      (target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches("input, select, textarea"))) ||
+      (event.key === " " &&
+        target !== pointerFocus &&
+        target instanceof Element &&
+        target.matches("button, summary, [role=button]")) ||
+      document.querySelector("dialog:modal, :popover-open")
+    ) {
+      return;
+    }
+    if (run(shortcut)) {
+      event.preventDefault();
+    }
+  }
+
+  /** Runs a shortcut, unless there is nothing here for it to act on. */
+  function run(shortcut: Shortcut): boolean {
+    if (shortcut === "help") {
+      app.shortcuts.listOpen = true;
+      return true;
+    }
+    if (shortcut === "search") {
+      void openSearch();
+      return true;
+    }
+    if (!playback.current) {
+      return false;
+    }
+    switch (shortcut) {
+      case "toggle-playback":
+        void playback.toggle();
+        break;
+      case "previous":
+        void playback.playPrevious();
+        break;
+      case "next":
+        void playback.playNext();
+        break;
+      case "seek-back":
+        seekBy(-SEEK_SECONDS);
+        break;
+      case "seek-forward":
+        seekBy(SEEK_SECONDS);
+        break;
+      case "volume-up":
+        changeVolume(VOLUME_STEP);
+        break;
+      case "volume-down":
+        changeVolume(-VOLUME_STEP);
+        break;
+      case "toggle-mute":
+        app.player.toggleMute();
+        break;
+      case "toggle-shuffle":
+        playback.toggleShuffle();
+        break;
+      case "cycle-repeat":
+        playback.cycleRepeat();
+        break;
+      case "now-playing":
+      case "queue":
+        // Now Playing itself covers the panel.
+        if (client.route(page.url.pathname) === "/now-playing" || page.state.nowPlayingSheet) {
+          return false;
+        }
+        app.player.togglePanel(shortcut);
+        break;
+    }
+    return true;
+  }
+
+  function seekBy(seconds: number) {
+    playback.seek(
+      Math.min(playback.durationSeconds, Math.max(0, playback.positionSeconds + seconds)),
+    );
+  }
+
+  function changeVolume(change: number) {
+    // Whole hundredths, so that the steps end at exactly nothing and full.
+    const volume = Math.round((playback.volume + change) * 100) / 100;
+    playback.setVolume(Math.min(1, Math.max(0, volume)));
+  }
+
+  async function openSearch() {
+    if (panelCoversPage && app.player.queueOpen) {
+      app.player.queueOpen = false;
+      // Closing hands the focus back to where it was, which must not come after the search field.
+      await tick();
+    }
+    if (client.route(page.url.pathname) !== "/search") {
+      await goto(client.href("/search"));
+    }
+    document.querySelector<HTMLInputElement>("[data-search-input]")?.focus();
+  }
+
+  const groups = $derived([
+    {
+      title: $t`Playback`,
+      entries: [
+        {
+          keys: [[$t`Space`]],
+          label: $t`Play or pause`,
+        },
+        {
+          keys: [["P"], ["N"]],
+          label: $t`Previous or next track`,
+        },
+        {
+          keys: [
+            ["Shift", "←"],
+            ["Shift", "→"],
+          ],
+          label: $t`Back or forward 5 seconds`,
+        },
+        {
+          keys: [
+            ["Shift", "↑"],
+            ["Shift", "↓"],
+          ],
+          label: $t`Volume up or down`,
+        },
+        {
+          keys: [["M"]],
+          label: $t`Mute`,
+        },
+        {
+          keys: [["S"]],
+          label: $t`Shuffle`,
+        },
+        {
+          keys: [["R"]],
+          label: $t`Repeat`,
+        },
+      ],
+    },
+    {
+      title: $t`View`,
+      entries: [
+        {
+          keys: [["/"]],
+          label: $t`Search`,
+        },
+        {
+          keys: [["I"]],
+          label: $t`Now Playing`,
+        },
+        {
+          keys: [["Q"]],
+          label: $t`Queue`,
+        },
+        {
+          keys: [["?"]],
+          label: $t`Show this list`,
+        },
+      ],
+    },
+    {
+      title: $t`Lists and menus`,
+      entries: [
+        {
+          keys: [["↑"], ["↓"], ["←"], ["→"]],
+          label: $t`Move between items`,
+        },
+        {
+          keys: [["Home"], ["End"]],
+          label: $t`First or last item`,
+        },
+        {
+          keys: [["Esc"]],
+          label: $t`Close`,
+        },
+      ],
+    },
+  ]);
+</script>
+
+<svelte:window
+  onkeydown={keyDown}
+  onfocusin={({ target }) => {
+    pointerFocus = target instanceof Element && !target.matches(":focus-visible") ? target : null;
+  }}
+/>
+
+<ModalDialog bind:element={dialog} labelledby="shortcuts-title">
+  <div {...style("modal-form")}>
+    <header {...style("items-center modal-header")}>
+      <h2 id="shortcuts-title">
+        {$t`Keyboard shortcuts`}
+      </h2>
+      <button
+        {...style("button-icon")}
+        type="button"
+        aria-label={$t`Close`}
+        onclick={() => {
+          dialog?.close();
+        }}
+      >
+        <span {...style("icon-lucide--x")}></span>
+      </button>
+    </header>
+    {#each groups as group}
+      <section>
+        <h3 {...style("mb-1 text-muted text-sm font-semibold")}>
+          {group.title}
+        </h3>
+        <dl>
+          {#each group.entries as entry}
+            <div {...style("flex min-h-9 items-center justify-between gap-4")}>
+              <dt>
+                {entry.label}
+              </dt>
+              <dd {...style("flex m-0 flex-none items-center gap-2")}>
+                {#each entry.keys as keys}
+                  <span {...style("flex items-center gap-1")}>
+                    {#each keys as key}
+                      <kbd
+                        {...style(
+                          "min-w-6 px-1.5 py-0.5 text-center text-xs bg-raised rounded-ui-sm border border-line",
+                        )}
+                      >
+                        {key}
+                      </kbd>
+                    {/each}
+                  </span>
+                {/each}
+              </dd>
+            </div>
+          {/each}
+        </dl>
+      </section>
+    {/each}
+  </div>
+</ModalDialog>

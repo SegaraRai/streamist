@@ -125,7 +125,10 @@
   <span
     {...style(
       "absolute left-(--value) size-3 bg-accent rounded-full ring-2 ring-canvas -translate-x-1/2 scale-0 transition-transform",
-      { [slider("or(hover,focus)")]: "scale-100" },
+      {
+        [slider("or(hover,focus)")]: "scale-100",
+        [slider("focus-visible")]: "outline-2 outline-accent-text outline-offset-2",
+      },
     )}
   ></span>
 </div>

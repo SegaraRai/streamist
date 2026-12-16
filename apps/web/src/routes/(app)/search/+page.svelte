@@ -77,6 +77,7 @@
     <span {...style("icon-lucide--search text-xl")}></span>
     <input
       {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
+      data-search-input
       disabled={app.library.status !== "ready"}
       placeholder={$t`Artists, albums, tracks, or playlists`}
       bind:value={query}

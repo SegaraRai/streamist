@@ -4,6 +4,7 @@
 
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
+  import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
   import { virtualScrollViewport } from "#lib/ui/virtual-scroll.ts";
 
@@ -30,7 +31,10 @@
     viewportHeight = measurement.viewportHeight;
   }
 
-  const virtualOptions = $derived({ root: scrollRoot, onMeasure: handleMeasurement });
+  const virtualOptions = $derived({
+    root: scrollRoot,
+    onMeasure: handleMeasurement,
+  });
   const allItems = $derived(
     playback.queue
       .map((track, queueIndex) => ({ track, queueIndex }))
@@ -72,6 +76,7 @@
   </header>
 
   <div
+    use:arrowKeysBetween={"[role=listitem]"}
     use:virtualScrollViewport={virtualOptions}
     {...style("relative", {
       [queueRoot("data-[mode=player]")]: "overflow-y-auto min-h-0 flex-1",

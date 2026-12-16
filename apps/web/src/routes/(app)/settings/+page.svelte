@@ -318,7 +318,7 @@
     {#if app.instanceOwner}
       <a
         {...style(
-          "flex p-5 items-center gap-3 border-line border-t select-none hover:bg-current/5 focus-visible:bg-current/5",
+          "flex p-5 items-center gap-3 border-line border-t select-none hover:bg-current/5",
         )}
         href={client.href("/instance")}
       >
@@ -449,6 +449,36 @@
           <option value="high">{$t`Best quality`}</option>
         </select>
       </label>
+      <div {...style("settings-preference")}>
+        <label {...style("settings-preference-copy")} for="keyboard-shortcuts">
+          <strong>
+            {$t`Keyboard shortcuts`}
+          </strong>
+          <small {...style("settings-preference-description")}>
+            {$t`Control playback and open pages with single keys on this device.`}
+          </small>
+        </label>
+        <button
+          {...style("button-secondary")}
+          type="button"
+          onclick={() => {
+            app.shortcuts.listOpen = true;
+          }}
+        >
+          {$t`View list`}
+        </button>
+        <select
+          {...style("settings-preference-control")}
+          id="keyboard-shortcuts"
+          value={app.shortcuts.enabled ? "on" : "off"}
+          onchange={(event) => {
+            app.shortcuts.enabled = event.currentTarget.value === "on";
+          }}
+        >
+          <option value="on">{$t`On`}</option>
+          <option value="off">{$t`Off`}</option>
+        </select>
+      </div>
     </div>
   </SettingsSection>
 

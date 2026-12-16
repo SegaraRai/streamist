@@ -22,6 +22,7 @@ import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { PlayerState } from "#lib/playback/player-state.svelte.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
+import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
 import type { Job } from "#lib/types.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { openProfile } from "#platform/client";
@@ -53,6 +54,7 @@ export class AppState {
   readonly library: LibraryState = new LibraryState(this);
   readonly offline: OfflineState = new OfflineState(this);
   readonly player: PlayerState = new PlayerState(this);
+  readonly shortcuts: ShortcutState = new ShortcutState();
 
   user = $state<User | null>(null);
   /** Whether the signed-in account owns the instance and so manages its members. */

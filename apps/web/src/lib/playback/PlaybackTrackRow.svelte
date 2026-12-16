@@ -24,7 +24,7 @@
   use:actionMenuOnContextMenu
   {...style(
     trackRow,
-    "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b hover:bg-hover has-[[data-action-popover]:popover-open]:bg-selected",
+    "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b or(hover,has-[:focus-visible]):bg-hover has-[[data-action-popover]:popover-open]:bg-selected",
   )}
 >
   <button
@@ -52,8 +52,12 @@
     </span>
   </button>
   <div {...style("min-w-0 flex-1")}>
-    <strong {...style("line-clamp-2 text-sm leading-tight")}>{track.title}</strong>
-    <small {...style("block truncate text-muted")}>{track.artist}</small>
+    <strong {...style("line-clamp-2 text-sm leading-tight")}>
+      {track.title}
+    </strong>
+    <small {...style("block truncate text-muted")}>
+      {track.artist}
+    </small>
   </div>
   {@render actions()}
 </div>
