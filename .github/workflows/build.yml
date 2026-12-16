@@ -176,7 +176,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  native-web:
+    uses: ./.github/workflows/native-web.yml
+
   native-windows:
+    needs: native-web
     runs-on: windows-latest
     env:
       VERSION: ${{ inputs.version }}
@@ -196,7 +200,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: . -> target
+          # The jobs of the same name in test.yml would otherwise save their debug build first
+          # under the same key, and this build would never find its dependencies.
+          key: release
           cache-on-failure: true
+      - uses: $/.github/actions/native-web
+        with:
+          hash: ${{ needs.native-web.outputs.hash }}
       - name: Build the Windows release
         working-directory: apps/native
         run: vp run tauri:production build --bundles nsis
@@ -220,6 +230,7 @@ jobs:
   # Only a signed build enters the release environment, which holds the signing key. An unsigned
   # build is for inspection and cannot be installed over a released app.
   native-android:
+    needs: native-web
     runs-on: ubuntu-latest
     environment: ${{ inputs.signed && 'release' || '' }}
     env:
@@ -262,6 +273,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2.9.3
         with:
           workspaces: . -> target
+          # The jobs of the same name in test.yml would otherwise save their debug build first
+          # under the same key, and this build would never find its dependencies.
+          key: release
           cache-on-failure: true
       - name: Restore the Android release signing key
         if: inputs.signed
@@ -272,6 +286,9 @@ jobs:
           vp node -e 'require("node:fs").writeFileSync(process.argv[1], Buffer.from(process.env.STREAMIST_ANDROID_KEYSTORE_B64, "base64"))' \
             apps/native/.signing/streamist-release.p12
           echo "STREAMIST_ANDROID_KEYSTORE_PATH=$GITHUB_WORKSPACE/apps/native/.signing/streamist-release.p12" >> "$GITHUB_ENV"
+      - uses: $/.github/actions/native-web
+        with:
+          hash: ${{ needs.native-web.outputs.hash }}
       - name: Build the Android release
         working-directory: apps/native
         run: |

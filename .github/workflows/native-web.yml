@@ -1,0 +1,57 @@
+name: Native web build
+
+# Builds the web application for the native apps once. It is the same for every platform, and
+# the build takes minutes, longest on Windows. The result is a cache entry keyed by its content
+# hash, which the jobs of Test and Build restore with .github/actions/native-web.
+on:
+  workflow_call:
+    outputs:
+      hash:
+        description: Content hash of the build, for .github/actions/native-web
+        value: ${{ jobs.build.outputs.hash }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      hash: ${{ steps.hashes.outputs.native_web_hash }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - id: hashes
+        uses: $/.github/actions/component-fingerprints
+      # The path list is part of the cache entry's identity: keep it equal to the one in
+      # .github/actions/native-web.
+      - id: built
+        uses: actions/cache/restore@v6.1.0
+        with:
+          path: |
+            apps/web/dist/native/fetchlet.json
+            apps/web/dist/native/server.js
+            apps/web/dist/native/assets.flpk
+          key: native-web-${{ steps.hashes.outputs.native_web_hash }}
+          enableCrossOsArchive: true
+          lookup-only: true
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: voidzero-dev/setup-vp@v1.22.1
+        with:
+          cache: true
+          run-install: |
+            - args: [--frozen-lockfile]
+      - if: steps.built.outputs.cache-hit != 'true'
+        name: Build the web application for the native apps
+        run: vp run @streamist/web#build:native
+        env:
+          # component-fingerprints sets the release ID of the Worker build.
+          STREAMIST_WEB_RELEASE_ID: ""
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6.1.0
+        with:
+          path: |
+            apps/web/dist/native/fetchlet.json
+            apps/web/dist/native/server.js
+            apps/web/dist/native/assets.flpk
+          key: native-web-${{ steps.hashes.outputs.native_web_hash }}
+          enableCrossOsArchive: true

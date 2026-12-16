@@ -1,0 +1,27 @@
+name: Restore the native web build
+description: >-
+  Restore what the Native web build workflow built and tell apps/native/scripts/native-profile.ts
+  to use it. Without the cache entry, the job builds the web application itself.
+
+inputs:
+  hash:
+    description: The hash output of the Native web build workflow
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # The path list is part of the cache entry's identity: keep it equal to the one in
+    # .github/workflows/native-web.yml.
+    - id: web
+      uses: actions/cache/restore@v6.1.0
+      with:
+        path: |
+          apps/web/dist/native/fetchlet.json
+          apps/web/dist/native/server.js
+          apps/web/dist/native/assets.flpk
+        key: native-web-${{ inputs.hash }}
+        enableCrossOsArchive: true
+    - if: steps.web.outputs.cache-hit == 'true'
+      shell: bash
+      run: echo "STREAMIST_NATIVE_WEB_PREBUILT=true" >> "$GITHUB_ENV"

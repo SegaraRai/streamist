@@ -77,7 +77,7 @@ const sourceDefinitions: Record<string, Matcher> = {
     exact("Cargo.toml", "Cargo.lock", ".dockerignore", "rust-toolchain.toml"),
   ),
   nativeFrontend: except(
-    beneath("apps/native"),
+    any(beneath("apps/native"), exact(".github/workflows/native-web.yml")),
     any(
       beneath("apps/native/src-tauri"),
       exact(

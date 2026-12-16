@@ -10,6 +10,8 @@ outputs:
     value: ${{ steps.fingerprints.outputs.transcoder_hash }}
   native_release_hash:
     value: ${{ steps.fingerprints.outputs.native_release_hash }}
+  native_web_hash:
+    value: ${{ steps.fingerprints.outputs.native_frontend_hash }}
   native_frontend_hash:
     value: ${{ steps.fingerprints.outputs.native_frontend_verification_hash }}
   native_windows_hash:

@@ -5,5 +5,6 @@
 !crates/**
 !apps/native/src-tauri/Cargo.toml
 **/target/
+**/.git
 **/.env*
 **/.signing/

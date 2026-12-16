@@ -55,13 +55,29 @@ if (isDev && !command.includes("--features")) {
   command.push("--features", "dev");
 }
 
+// CI builds the web application once for every platform (.github/workflows/native-web.yml).
+const configs = [config];
+if (process.env.STREAMIST_NATIVE_WEB_PREBUILT === "true") {
+  configs.push(
+    JSON.stringify({
+      build: {
+        beforeBuildCommand: null,
+      },
+    }),
+  );
+}
+
 const executable = join(appRoot, "node_modules/@tauri-apps/cli/tauri.js");
 process.env.STREAMIST_NATIVE_PROFILE = profile;
-const result = spawnSync(process.execPath, [executable, ...command, "--config", config], {
-  cwd: join(appRoot, "src-tauri"),
-  env: process.env,
-  stdio: "inherit",
-});
+const result = spawnSync(
+  process.execPath,
+  [executable, ...command, ...configs.flatMap((value) => ["--config", value])],
+  {
+    cwd: join(appRoot, "src-tauri"),
+    env: process.env,
+    stdio: "inherit",
+  },
+);
 
 if (result.error) {
   throw result.error;
