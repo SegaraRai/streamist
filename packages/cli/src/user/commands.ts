@@ -1,0 +1,25 @@
+import type { Command } from "@commander-js/extra-typings";
+
+import { contextOf } from "../shared/context.ts";
+
+export function registerUser(program: Command) {
+  const user = program.command("user").description("The signed-in user's name and language");
+  user
+    .command("update")
+    .description("Change the display name or the language (such as en or ja-JP)")
+    .option("--name <displayName>")
+    .option("--locale <locale>")
+    .action(async (options, command) => {
+      const ctx = contextOf(command);
+      if (!options.name && !options.locale) {
+        throw new Error("Give --name, --locale or both.");
+      }
+      const updated = await (
+        await ctx.client()
+      ).updateUser({
+        ...(options.name ? { displayName: options.name } : {}),
+        ...(options.locale ? { locale: options.locale } : {}),
+      });
+      ctx.out.data(updated, () => ctx.out.success(`${updated.displayName} (${updated.locale})`));
+    });
+}

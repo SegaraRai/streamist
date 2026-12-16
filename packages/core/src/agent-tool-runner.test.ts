@@ -68,3 +68,126 @@ it("revokes an invitation link, or says it is gone", async () => {
     isError: true,
   });
 });
+
+it("deletes an album through a library command against the revision the agent read", async () => {
+  const { tools, requests } = handlers(() =>
+    Response.json({
+      ok: true,
+      data: {
+        revision: 7,
+        commandId: "01934c3a-0000-7000-8000-000000000003",
+        outcome: "applied",
+        eventIds: [],
+        errorCode: null,
+      },
+    }),
+  );
+  const albumId = "01934c3a-0000-7000-8000-000000000009";
+  expect(await tools.delete_album({ albumId: albumId as never, baseRevision: 7 })).toMatchObject({
+    isError: false,
+  });
+  expect(requests[1]).toMatchObject({
+    path: "/manage/library/commands",
+    body: {
+      baseRevision: 7,
+      command: {
+        type: "album.delete",
+        albumId,
+      },
+    },
+  });
+});
+
+it("imports music in three steps: stage, finish, commit", async () => {
+  const sourceId = "01934c3a-0000-7000-8000-00000000000a";
+  const sourceFileId = "01934c3a-0000-7000-8000-00000000000b";
+  const answers = [
+    {
+      mode: "single",
+      sourceId,
+      sourceFileId,
+      uploadUrl: "https://r2.example/u",
+      expiresAt: "2026-01-01T00:00:00.000Z",
+    },
+    { outcome: "stored" },
+    {
+      job: {
+        id: "01934c3a-0000-7000-8000-00000000000c",
+        label: "a.flac",
+        kind: "ingest",
+        status: "queued",
+        progress: {
+          processed: 0,
+          total: 1,
+          percent: 0,
+        },
+        requestedAt: "2026-01-01T00:00:00.000Z",
+        startedAt: null,
+        finishedAt: null,
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ];
+  const { tools, requests } = handlers(() =>
+    Response.json({
+      ok: true,
+      data: answers.shift(),
+    }),
+  );
+  await tools.prepare_import_upload({
+    filename: "a.flac",
+    mediaType: "audio/flac",
+    byteSize: 4,
+    kind: "audio",
+  });
+  await tools.finish_import_upload({
+    sourceId: sourceId as never,
+    sourceFileId: sourceFileId as never,
+  });
+  expect(
+    await tools.commit_import({
+      sourceId: sourceId as never,
+      sourceFileIds: [sourceFileId as never],
+    }),
+  ).toMatchObject({
+    value: {
+      job: {
+        status: "queued",
+      },
+    },
+    isError: false,
+  });
+  expect(requests.map(({ path }) => path)).toEqual([
+    "/uploads",
+    `/uploads/${sourceId}/${sourceFileId}/complete`,
+    `/uploads/${sourceId}/commit`,
+  ]);
+  expect(requests[2]?.body).toEqual({
+    sourceFileIds: [sourceFileId],
+    transcode: "cloud",
+  });
+});
+
+it("says when a profile is gone", async () => {
+  const { tools, requests } = handlers(() =>
+    Response.json(
+      {
+        error: "",
+      },
+      {
+        status: 404,
+      },
+    ),
+  );
+  expect(await tools.delete_profile({ profileId: "01934c3a-0000-7000-8000-00000000000d" })).toEqual(
+    {
+      value: {
+        outcome: "not_found",
+      },
+      isError: true,
+    },
+  );
+  expect(requests[0]).toMatchObject({
+    method: "DELETE",
+  });
+});

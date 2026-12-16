@@ -95,7 +95,7 @@ export function createApi(origin: URL, accessToken: () => Promise<string>): Api 
       if (!response.ok) {
         throw new HttpError(response.status, path, await response.text());
       }
-      return response.json();
+      return response.status === 204 ? null : response.json();
     },
     async put(url, body) {
       for (let attempt = 1; ; attempt += 1) {

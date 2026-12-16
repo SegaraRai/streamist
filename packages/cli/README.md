@@ -61,7 +61,20 @@ streamist image role album ALBUM_ID artwork IMAGE_ID
 streamist job list
 ```
 
-`--set key=text` sets a string and `--set key:=json` a number, `null`, array or object. Edits apply
+```powershell
+streamist album delete ALBUM_ID
+streamist album merge SOURCE_ID TARGET_ID
+streamist image move IMAGE_ID album ALBUM_ID --role artwork
+streamist tag create "Live"
+streamist job retry JOB_ID
+streamist profile create Kids --default hidden
+streamist profile rules set PROFILE_ID --include album:ALBUM_ID --exclude tag:TAG_ID
+streamist library check
+streamist user update --locale ja-JP
+```
+
+`delete`, `merge` and `library repair` ask first; pass `--yes` in scripts. `profile rules set`
+replaces every rule of the profile. `--set key=text` sets a string and `--set key:=json` a number, `null`, array or object. Edits apply
 to the current library revision; pass `--base-revision N` to fail instead when the library changed
 after you read it. `artist merge` shows a preview and asks before deleting the source artist; use
 `--yes` in scripts.

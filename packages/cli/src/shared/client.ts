@@ -11,11 +11,17 @@ import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibrarySnapshotResponseSchema,
+  LibraryUsageSchema,
   ListJobsResponseSchema,
   MemberSummarySchema,
+  ObjectReconciliationReportSchema,
   PasskeySummarySchema,
   PlaybackDeviceSchema,
   PlaybackSessionSchema,
+  ProfileSchema,
+  ProfileVisibilityRuleSchema,
+  ProfilesResponseSchema,
+  RepairReportSchema,
   RevisionSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
@@ -23,6 +29,7 @@ import {
   type LibraryCommand,
   type MediaLink,
   type PlaybackControlRequest,
+  type ProfileVisibilityRule,
   type PublicLibraryEntity,
 } from "@streamist/core";
 import { z } from "zod";
@@ -39,10 +46,19 @@ function data<T>(result: { ok: true; data: T } | { ok: false; error: { message?:
 const SessionSchema = z.object({
   ok: z.literal(true),
   data: z.object({
-    user: z.object({ id: UserIdSchema }),
+    user: z.object({
+      id: UserIdSchema,
+    }),
     revision: RevisionSchema,
   }),
 });
+
+/** A successful answer with this data. */
+const success = <T extends z.ZodType>(schema: T) =>
+  z.object({
+    ok: z.literal(true),
+    data: schema,
+  });
 
 export type Snapshot = { revision: number; entities: PublicLibraryEntity[] };
 
@@ -94,6 +110,94 @@ export class StreamistClient {
 
   async job(jobId: string) {
     return data(GetJobResponseSchema.parse(await this.api.json("/api/library/jobs/" + jobId)));
+  }
+
+  async retryJob(jobId: string): Promise<void> {
+    await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId) + "/retry", {
+      method: "POST",
+    });
+  }
+
+  async usage() {
+    return success(LibraryUsageSchema).parse(await this.api.json("/api/manage/library/usage")).data;
+  }
+
+  async checkLibrary() {
+    return success(RepairReportSchema).parse(await this.api.json("/api/manage/library/repair"))
+      .data;
+  }
+
+  async repairLibrary() {
+    return success(RepairReportSchema).parse(
+      await this.api.json("/api/manage/library/repair", {
+        method: "POST",
+      }),
+    ).data;
+  }
+
+  async reconcileDeletions() {
+    return success(ObjectReconciliationReportSchema).parse(
+      await this.api.json("/api/manage/library/reconcile/deletions", {
+        method: "POST",
+      }),
+    ).data;
+  }
+
+  async profiles() {
+    return success(ProfilesResponseSchema).parse(await this.api.json("/api/manage/profiles")).data
+      .profiles;
+  }
+
+  async createProfile(body: { name: string; defaultVisibility: "visible" | "hidden" }) {
+    return success(ProfileSchema).parse(
+      await this.api.json("/api/manage/profiles", {
+        body,
+      }),
+    ).data;
+  }
+
+  async updateProfile(
+    profileId: string,
+    body: { name?: string; defaultVisibility?: "visible" | "hidden" },
+  ) {
+    return success(ProfileSchema).parse(
+      await this.api.json("/api/manage/profiles/" + encodeURIComponent(profileId), {
+        method: "PATCH",
+        body,
+      }),
+    ).data;
+  }
+
+  async deleteProfile(profileId: string): Promise<void> {
+    await this.api.json("/api/manage/profiles/" + encodeURIComponent(profileId), {
+      method: "DELETE",
+    });
+  }
+
+  async profileRules(profileId: string): Promise<ProfileVisibilityRule[]> {
+    return success(z.object({ rules: z.array(ProfileVisibilityRuleSchema) })).parse(
+      await this.api.json("/api/manage/profiles/" + encodeURIComponent(profileId) + "/rules"),
+    ).data.rules;
+  }
+
+  async setProfileRules(profileId: string, rules: unknown[]) {
+    return success(z.object({ profile: ProfileSchema })).parse(
+      await this.api.json("/api/manage/profiles/" + encodeURIComponent(profileId) + "/rules", {
+        method: "PUT",
+        body: {
+          rules,
+        },
+      }),
+    ).data.profile;
+  }
+
+  async updateUser(body: { displayName?: string; locale?: string }) {
+    return success(z.object({ displayName: z.string(), locale: z.string() })).parse(
+      await this.api.json("/api/manage/account", {
+        method: "PATCH",
+        body,
+      }),
+    ).data;
   }
 
   /** Lets the server transcode what remains of a job that waits for local transcoding. */

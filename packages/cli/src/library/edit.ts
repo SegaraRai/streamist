@@ -1,8 +1,9 @@
-import { Option } from "@commander-js/extra-typings";
+import { Option, type Command } from "@commander-js/extra-typings";
 import { LibraryCommandSchema } from "@streamist/core";
 import pc from "picocolors";
 
-import type { Context } from "../shared/context.ts";
+import { confirm } from "../shared/confirm.ts";
+import { contextOf, type Context } from "../shared/context.ts";
 import { collectSet, nonNegativeInt, parseJsonObject } from "../shared/options.ts";
 
 /** --base-revision: fail on concurrent edits, as MCP edits do. Defaults to the current revision. */
@@ -55,4 +56,39 @@ export async function applyCommand(
   if (!ok) {
     process.exitCode = 1;
   }
+}
+
+/**
+ * Adds `delete` to a command group: it names what goes, asks unless --yes, and applies the command
+ * against the revision it read.
+ */
+export function deleteCommand(
+  group: Command,
+  {
+    what,
+    describe,
+    command,
+  }: {
+    what: string;
+    /** The name of what goes, or an error when there is none. */
+    describe: (ctx: Context, id: string) => Promise<string>;
+    command: (id: string) => unknown;
+  },
+) {
+  group
+    .command("delete")
+    .description(`Delete a ${what}`)
+    .argument("<id>")
+    .option("-y, --yes", "Delete without asking")
+    .addOption(revisionOption())
+    .action(async (id, options, cmd) => {
+      const ctx = contextOf(cmd);
+      const name = await describe(ctx, id);
+      if (!options.yes && !(await confirm(`Delete ${what} ${pc.bold(name)}?`))) {
+        ctx.out.warn("Cancelled");
+        process.exitCode = 1;
+        return;
+      }
+      await applyCommand(ctx, command(id), options.baseRevision);
+    });
 }

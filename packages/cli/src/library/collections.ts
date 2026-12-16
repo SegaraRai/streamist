@@ -2,7 +2,7 @@ import { randomUUIDv7 } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 
-import { Argument, type Command } from "@commander-js/extra-typings";
+import { Argument, Option, type Command } from "@commander-js/extra-typings";
 import {
   CommitUploadSourceResponseSchema,
   CompleteUploadResponseSchema,
@@ -16,7 +16,7 @@ import pc from "picocolors";
 import { contextOf } from "../shared/context.ts";
 import { buildPatch } from "../shared/options.ts";
 import { sha256File } from "../upload/upload.ts";
-import { applyCommand, patchOption, revisionOption, setOption } from "./edit.ts";
+import { applyCommand, deleteCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 
 const OWNER_TYPES = ["album", "artist", "playlist"] as const;
 
@@ -160,6 +160,14 @@ function registerPlaylists(program: Command) {
         options.baseRevision,
       );
     });
+  deleteCommand(playlist, {
+    what: "playlist (its tracks stay)",
+    describe: async (ctx, id) => (await (await ctx.client()).entity("playlist", id)).title,
+    command: (playlistId) => ({
+      type: "playlist.delete",
+      playlistId,
+    }),
+  });
 }
 
 function registerImages(program: Command) {
@@ -236,7 +244,11 @@ function registerImages(program: Command) {
       const path = `/api/uploads/${sourceId}`;
       const completed = CompleteUploadResponseSchema.parse(
         await client.api.json(`${path}/${sourceFileId}/complete`, {
-          body: { sourceFileId, sha256, parts: [] },
+          body: {
+            sourceFileId,
+            sha256,
+            parts: [],
+          },
         }),
       );
       if (!completed.ok) {
@@ -248,7 +260,10 @@ function registerImages(program: Command) {
       } else {
         const committed = CommitUploadSourceResponseSchema.parse(
           await client.api.json(`${path}/commit`, {
-            body: { sourceFileIds: [sourceFileId], transcode: "cloud" },
+            body: {
+              sourceFileIds: [sourceFileId],
+              transcode: "cloud",
+            },
           }),
         );
         if (!committed.ok) {
@@ -278,4 +293,56 @@ function registerImages(program: Command) {
         options.baseRevision,
       );
     });
+  image
+    .command("rename")
+    .description("Rename an image")
+    .argument("<imageId>")
+    .argument("<name>")
+    .addOption(revisionOption())
+    .action(async (imageId, name, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "image.update",
+          imageId,
+          patch: {
+            name,
+          },
+        },
+        options.baseRevision,
+      );
+    });
+  image
+    .command("move")
+    .description("Move an image to another album, artist or playlist")
+    .argument("<imageId>")
+    .addArgument(ownerType())
+    .argument("<ownerId>")
+    .addOption(
+      new Option("--role <role>", "Its role there").choices(["artwork", "heroBackground"] as const),
+    )
+    .addOption(revisionOption())
+    .action(async (imageId, type, id, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "image.move",
+          imageId,
+          owner: {
+            type,
+            id,
+          },
+          ...(options.role ? { role: options.role } : {}),
+        },
+        options.baseRevision,
+      );
+    });
+  deleteCommand(image, {
+    what: "image with its file",
+    describe: async (ctx, id) => (await (await ctx.client()).entity("image", id)).name,
+    command: (imageId) => ({
+      type: "image.delete",
+      imageId,
+    }),
+  });
 }

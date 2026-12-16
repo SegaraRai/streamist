@@ -9,10 +9,14 @@ import { HttpError } from "../auth/session.ts";
 import { registerCollections } from "../library/collections.ts";
 import { registerLibrary } from "../library/commands.ts";
 import { registerDownload } from "../library/download.ts";
+import { registerMaintenance } from "../library/maintenance.ts";
+import { registerTags } from "../library/tags.ts";
 import { registerMembers } from "../members/commands.ts";
 import { registerPlayback } from "../playback/commands.ts";
+import { registerProfiles } from "../profiles/commands.ts";
 import { registerSignins } from "../signins/commands.ts";
 import { registerJobs, registerUpload } from "../upload/commands.ts";
+import { registerUser } from "../user/commands.ts";
 
 const program = new Command()
   .name("streamist")
@@ -30,6 +34,7 @@ Run streamist <command> --help for details.`,
 
 program.commandsGroup("Accounts:");
 registerAuth(program);
+registerUser(program);
 registerSignins(program);
 registerMembers(program);
 program.commandsGroup("Import and download:");
@@ -39,6 +44,9 @@ registerDownload(program);
 program.commandsGroup("Library:");
 registerLibrary(program);
 registerCollections(program);
+registerTags(program);
+registerProfiles(program);
+registerMaintenance(program);
 program.commandsGroup("Playback:");
 registerPlayback(program);
 

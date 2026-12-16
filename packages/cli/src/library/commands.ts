@@ -15,7 +15,7 @@ import { confirm } from "../shared/confirm.ts";
 import { contextOf } from "../shared/context.ts";
 import { formatBytes, formatDuration } from "../shared/format.ts";
 import { buildPatch, nonNegativeInt, positiveInt } from "../shared/options.ts";
-import { applyCommand, patchOption, revisionOption, setOption } from "./edit.ts";
+import { applyCommand, deleteCommand, patchOption, revisionOption, setOption } from "./edit.ts";
 
 export function registerLibrary(program: Command) {
   program
@@ -37,16 +37,25 @@ export function registerLibrary(program: Command) {
       const { entities, revision } = await (await ctx.client()).snapshot();
       const results = searchLibrary(entities, words.join(" "), options.kind);
       const page = results.slice(options.offset, options.offset + options.limit);
-      ctx.out.data({ revision, total: results.length, results: page }, () => {
-        ctx.out.table(page, [
-          { header: "KIND", value: (r) => r.kind },
-          { header: "ID", value: (r) => r.id },
-          { header: "TITLE", value: (r) => r.title },
-        ]);
-        if (results.length > page.length) {
-          ctx.out.info(pc.dim(`${String(page.length)} of ${String(results.length)}; use --offset`));
-        }
-      });
+      ctx.out.data(
+        {
+          revision,
+          total: results.length,
+          results: page,
+        },
+        () => {
+          ctx.out.table(page, [
+            { header: "KIND", value: (r) => r.kind },
+            { header: "ID", value: (r) => r.id },
+            { header: "TITLE", value: (r) => r.title },
+          ]);
+          if (results.length > page.length) {
+            ctx.out.info(
+              pc.dim(`${String(page.length)} of ${String(results.length)}; use --offset`),
+            );
+          }
+        },
+      );
     });
 
   registerTracks(program);
@@ -67,7 +76,13 @@ function registerTracks(program: Command) {
         entities.flatMap((e) => (e.entityType === "track" ? [[e.id, e] as const] : [])),
       );
       const names = artistNames(entities);
-      const found = ids.map((id) => tracks.get(id) ?? { id, missing: true as const });
+      const found = ids.map(
+        (id) =>
+          tracks.get(id) ?? {
+            id,
+            missing: true as const,
+          },
+      );
       ctx.out.data({ revision, tracks: found }, () => {
         for (const entry of found) {
           if ("missing" in entry) {
@@ -108,10 +123,22 @@ function registerTracks(program: Command) {
     .action(async (trackId, options, command) => {
       await applyCommand(
         contextOf(command),
-        { type: "track.update", trackId, patch: buildPatch(options) },
+        {
+          type: "track.update",
+          trackId,
+          patch: buildPatch(options),
+        },
         options.baseRevision,
       );
     });
+  deleteCommand(track, {
+    what: "track with its files",
+    describe: async (ctx, id) => (await (await ctx.client()).entity("track", id)).title,
+    command: (trackId) => ({
+      type: "track.delete",
+      trackId,
+    }),
+  });
 }
 
 function registerAlbums(program: Command) {
@@ -184,7 +211,11 @@ function registerAlbums(program: Command) {
       const albumId = randomUUIDv7();
       await applyCommand(
         contextOf(command),
-        { ...buildPatch(options), type: "album.create", albumId },
+        {
+          ...buildPatch(options),
+          type: "album.create",
+          albumId,
+        },
         options.baseRevision,
         albumId,
       );
@@ -199,7 +230,57 @@ function registerAlbums(program: Command) {
     .action(async (albumId, options, command) => {
       await applyCommand(
         contextOf(command),
-        { type: "album.update", albumId, patch: buildPatch(options) },
+        {
+          type: "album.update",
+          albumId,
+          patch: buildPatch(options),
+        },
+        options.baseRevision,
+      );
+    });
+  deleteCommand(album, {
+    what: "album with its tracks, images and files",
+    describe: async (ctx, id) => (await (await ctx.client()).entity("album", id)).title,
+    command: (albumId) => ({
+      type: "album.delete",
+      albumId,
+    }),
+  });
+  album
+    .command("merge")
+    .description("Move the tracks and images of <source> to <target> and delete <source>")
+    .argument("<sourceAlbumId>")
+    .argument("<targetAlbumId>")
+    .option("-y, --yes", "Merge without asking")
+    .addOption(revisionOption())
+    .action(async (sourceAlbumId, targetAlbumId, options, command) => {
+      const ctx = contextOf(command);
+      const client = await ctx.client();
+      const [source, target] = await Promise.all([
+        client.entity("album", sourceAlbumId),
+        client.entity("album", targetAlbumId),
+      ]);
+      const { entities } = await client.snapshot();
+      const tracks = entities.filter(
+        (e) => e.entityType === "track" && e.albumId === sourceAlbumId,
+      ).length;
+      if (
+        !options.yes &&
+        !(await confirm(
+          `Move ${String(tracks)} tracks of ${pc.bold(source.title)} to ${pc.bold(target.title)} and delete ${source.title}?`,
+        ))
+      ) {
+        ctx.out.warn("Cancelled");
+        process.exitCode = 1;
+        return;
+      }
+      await applyCommand(
+        ctx,
+        {
+          type: "album.merge",
+          sourceAlbumId,
+          targetAlbumId,
+        },
         options.baseRevision,
       );
     });
@@ -215,15 +296,20 @@ function registerArtists(program: Command) {
       const ctx = contextOf(command);
       const { entities, revision } = await (await ctx.client()).snapshot();
       const artists = entities.filter((e) => e.entityType === "artist");
-      ctx.out.data({ revision, artists }, () =>
-        ctx.out.table(
-          artists.toSorted((a, b) => a.name.localeCompare(b.name)),
-          [
-            { header: "ID", value: (a) => a.id },
-            { header: "NAME", value: (a) => a.name },
-            { header: "ALIASES", value: (a) => (a.aliases ?? []).join(", ") },
-          ],
-        ),
+      ctx.out.data(
+        {
+          revision,
+          artists,
+        },
+        () =>
+          ctx.out.table(
+            artists.toSorted((a, b) => a.name.localeCompare(b.name)),
+            [
+              { header: "ID", value: (a) => a.id },
+              { header: "NAME", value: (a) => a.name },
+              { header: "ALIASES", value: (a) => (a.aliases ?? []).join(", ") },
+            ],
+          ),
       );
     });
   artist
@@ -236,13 +322,19 @@ function registerArtists(program: Command) {
       const collection = await client.entity("artist", artistId);
       const { entities, revision } = await client.snapshot();
       const trackIds = collectionTrackIds(entities, "artist", artistId);
-      ctx.out.data({ revision, collection, trackIds }, () =>
-        ctx.out.fields([
-          ["name", pc.bold(collection.name)],
-          ["id", collection.id],
-          ["aliases", (collection.aliases ?? []).join(", ") || undefined],
-          ["tracks", String(trackIds.length)],
-        ]),
+      ctx.out.data(
+        {
+          revision,
+          collection,
+          trackIds,
+        },
+        () =>
+          ctx.out.fields([
+            ["name", pc.bold(collection.name)],
+            ["id", collection.id],
+            ["aliases", (collection.aliases ?? []).join(", ") || undefined],
+            ["tracks", String(trackIds.length)],
+          ]),
       );
     });
   artist
@@ -255,7 +347,11 @@ function registerArtists(program: Command) {
       const artistId = randomUUIDv7();
       await applyCommand(
         contextOf(command),
-        { ...buildPatch(options), type: "artist.create", artistId },
+        {
+          ...buildPatch(options),
+          type: "artist.create",
+          artistId,
+        },
         options.baseRevision,
         artistId,
       );
@@ -270,10 +366,22 @@ function registerArtists(program: Command) {
     .action(async (artistId, options, command) => {
       await applyCommand(
         contextOf(command),
-        { type: "artist.update", artistId, patch: buildPatch(options) },
+        {
+          type: "artist.update",
+          artistId,
+          patch: buildPatch(options),
+        },
         options.baseRevision,
       );
     });
+  deleteCommand(artist, {
+    what: "artist that nothing credits",
+    describe: async (ctx, id) => (await (await ctx.client()).entity("artist", id)).name,
+    command: (artistId) => ({
+      type: "artist.delete",
+      artistId,
+    }),
+  });
   artist
     .command("merge")
     .description("Delete <source> and move its credits, aliases and images to <target>")
@@ -291,7 +399,10 @@ function registerArtists(program: Command) {
         images: preview.images.length,
       };
       if (options.dryRun || ctx.out.json) {
-        ctx.out.data({ ...preview, counts });
+        ctx.out.data({
+          ...preview,
+          counts,
+        });
       }
       if (!ctx.out.json) {
         ctx.out.info(
@@ -310,7 +421,11 @@ function registerArtists(program: Command) {
       }
       await applyCommand(
         ctx,
-        { type: "artist.merge", sourceArtistId, targetArtistId },
+        {
+          type: "artist.merge",
+          sourceArtistId,
+          targetArtistId,
+        },
         preview.revision,
       );
     });

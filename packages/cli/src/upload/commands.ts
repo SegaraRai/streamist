@@ -96,6 +96,15 @@ export function registerJobs(program: Command) {
       ctx.out.data(result);
     });
   job
+    .command("retry")
+    .description("Try the files of a failed job again")
+    .argument("<jobId>")
+    .action(async (jobId, _options, command) => {
+      const ctx = contextOf(command);
+      await (await ctx.client()).retryJob(jobId);
+      ctx.out.data({ queued: true }, () => ctx.out.success(`Retrying ${jobId}`));
+    });
+  job
     .command("cloud")
     .description("Let the server transcode a job that waits for local transcoding")
     .argument("<jobId>")

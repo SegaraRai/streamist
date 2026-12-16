@@ -1,13 +1,17 @@
 import { z } from "zod";
 
-import { ImageOwnerSchema } from "./entities.ts";
+import { CueTextEncodingSchema } from "./cue-encoding.ts";
+import { ImageOwnerSchema, SourceFileKindSchema } from "./entities.ts";
 import {
+  AccountUpdateRequestSchema,
   AlbumCreateCommandSchema,
   AlbumUpdateCommandSchema,
   ArtistCreateCommandSchema,
   ArtistUpdateCommandSchema,
   GrantNameSchema,
+  ImageMoveCommandSchema,
   ImageRoleReplaceCommandSchema,
+  ImageUpdateCommandSchema,
   PlaylistCreateCommandSchema,
   PlaylistEntriesRemoveCommandSchema,
   PlaylistEntriesReorderCommandSchema,
@@ -17,11 +21,13 @@ import {
   TagUpdateCommandSchema,
   TrackUpdateCommandSchema,
 } from "./management.ts";
+import { CueAudioBindingSchema } from "./media.ts";
 import { PlaybackCommandSchema } from "./playback.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
   DeviceIdSchema,
+  ImageIdSchema,
   JobIdSchema,
   PlaylistIdSchema,
   RevisionSchema,
@@ -31,6 +37,12 @@ import {
   TagIdSchema,
   TrackIdSchema,
 } from "./primitives.ts";
+import {
+  LibraryProfileCreateRequestSchema,
+  LibraryProfileRulesReplaceRequestSchema,
+  LibraryProfileUpdateRequestSchema,
+  ProfileIdSchema,
+} from "./profiles.ts";
 import type { Scope } from "./scopes.ts";
 import { imageMediaTypes } from "./upload-formats.ts";
 
@@ -101,6 +113,15 @@ export const AGENT_TOOLS = {
     effect: "additive",
     description:
       "Let the server transcode what remains of a job that waits for local transcoding (executor local), for example when the computer that imported it is gone.",
+    input: {
+      jobId: JobIdSchema,
+    },
+  }),
+  retry_job: tool({
+    scopes: ["library:write"],
+    effect: "additive",
+    description:
+      "Try the files of a failed or partly failed job again. A job for local transcoding waits for its computer again; transcode_job_in_cloud hands it to the server instead.",
     input: {
       jobId: JobIdSchema,
     },
@@ -266,6 +287,52 @@ export const AGENT_TOOLS = {
       baseRevision: RevisionSchema,
     },
   }),
+  prepare_import_upload: tool({
+    scopes: ["uploads"],
+    effect: "additive",
+    remoteOnly: true,
+    description:
+      "Stage one file of a music import: audio, a CUE sheet, artwork or notes (kind supplemental, at most 1 MB). Files of one import share a sourceId: omit it for the first file and pass the answer's sourceId for the rest. Upload a CUE sheet first and give each of its audio files a cueBinding naming its sourceFileId. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_import_upload. Files of 64 MiB or more need the CLI (streamist upload). Keep the URL private.",
+    input: {
+      sourceId: SourceIdSchema.optional(),
+      filename: z.string().trim().min(1).max(1024),
+      mediaType: z.string().trim().min(1).max(255),
+      byteSize: z
+        .int()
+        .positive()
+        .max(64 * 1024 * 1024 - 1),
+      kind: SourceFileKindSchema,
+      cueBinding: CueAudioBindingSchema.optional(),
+      textEncoding: CueTextEncodingSchema.optional(),
+      /** Optional: the server measures the file itself, and checks it against this when given. */
+      sha256: Sha256Schema.optional(),
+    },
+  }),
+  finish_import_upload: tool({
+    scopes: ["uploads"],
+    effect: "additive",
+    remoteOnly: true,
+    description:
+      "After PUT, verify one file of a music import. Once every file is finished, call commit_import.",
+    input: {
+      sourceId: SourceIdSchema,
+      sourceFileId: SourceFileIdSchema,
+      sha256: Sha256Schema.optional(),
+    },
+  }),
+  commit_import: tool({
+    scopes: ["uploads"],
+    effect: "additive",
+    remoteOnly: true,
+    description:
+      "Import the finished files of one sourceId together; the server transcodes them. Pass targetAlbumId (and discNumber) to add the tracks to an existing album. Poll get_job.",
+    input: {
+      sourceId: SourceIdSchema,
+      sourceFileIds: z.array(SourceFileIdSchema).min(1).max(256),
+      targetAlbumId: AlbumIdSchema.optional(),
+      discNumber: z.int().positive().optional(),
+    },
+  }),
   prepare_image_upload: tool({
     scopes: ["library:read", "uploads"],
     effect: "additive",
@@ -305,6 +372,37 @@ export const AGENT_TOOLS = {
     input: {
       baseRevision: RevisionSchema,
       ...ImageRoleReplaceCommandSchema.omit({ type: true }).shape,
+    },
+  }),
+  update_image: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    description:
+      "Rename an image, or give it a role (artwork, artist heroBackground) or null for none. Another image with that role keeps its file but loses the role.",
+    input: {
+      imageId: ImageIdSchema,
+      baseRevision: RevisionSchema,
+      patch: ImageUpdateCommandSchema.shape.patch,
+    },
+  }),
+  move_image: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    description:
+      "Move an image to another album, artist or playlist, optionally with a role there.",
+    input: {
+      ...commandFields(ImageMoveCommandSchema.shape),
+      baseRevision: RevisionSchema,
+    },
+  }),
+  delete_image: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description: "Delete an image and its file. Confirm with the user first.",
+    input: {
+      imageId: ImageIdSchema,
+      baseRevision: RevisionSchema,
     },
   }),
   create_artist: tool({
@@ -355,6 +453,62 @@ export const AGENT_TOOLS = {
       patch: TrackUpdateCommandSchema.shape.patch.strict(),
     },
   }),
+  merge_albums: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Move the tracks and images of the source album to the target and delete the source. Compare both with get_collection and confirm with the user first.",
+    input: {
+      sourceAlbumId: AlbumIdSchema,
+      targetAlbumId: AlbumIdSchema,
+      baseRevision: RevisionSchema,
+    },
+  }),
+  delete_album: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Delete an album with its tracks, images and their files. Artists that nothing credits any more are deleted too, unless they have a description. Confirm with the user first.",
+    input: {
+      albumId: AlbumIdSchema,
+      baseRevision: RevisionSchema,
+    },
+  }),
+  delete_artist: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Delete an artist that no album or track credits, with its images. Merge or edit credits first otherwise. Confirm with the user first.",
+    input: {
+      artistId: ArtistIdSchema,
+      baseRevision: RevisionSchema,
+    },
+  }),
+  delete_track: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Delete a track and its files, and remove it from every playlist. Confirm with the user first.",
+    input: {
+      trackId: TrackIdSchema,
+      baseRevision: RevisionSchema,
+    },
+  }),
+  delete_playlist: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Delete a playlist and its images. Its tracks stay in the library. Confirm with the user first.",
+    input: {
+      playlistId: PlaylistIdSchema,
+      baseRevision: RevisionSchema,
+    },
+  }),
   create_tag: tool({
     scopes: ["library:read", "library:write"],
     effect: "additive",
@@ -381,6 +535,85 @@ export const AGENT_TOOLS = {
       tagId: TagIdSchema,
       baseRevision: RevisionSchema,
     },
+  }),
+  list_profiles: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "List the profiles of the library: the owner profile, which sees everything, and managed ones that see a part, each with what it shows by default.",
+    input: {},
+  }),
+  get_profile_rules: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Read a managed profile's rules: albums, tracks, playlists and tags it includes or excludes against its default. A track's own rule wins over its album's, and an exclusion over an inclusion.",
+    input: { profileId: ProfileIdSchema },
+  }),
+  create_profile: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
+    description:
+      "Create a managed profile, which sees only part of the library: everything but what its rules exclude (defaultVisibility visible), or only what they include (hidden).",
+    input: LibraryProfileCreateRequestSchema.shape,
+  }),
+  update_profile: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    description: "Rename a managed profile or change what it shows by default.",
+    input: {
+      profileId: ProfileIdSchema,
+      patch: LibraryProfileUpdateRequestSchema,
+    },
+  }),
+  set_profile_rules: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    description:
+      "Replace every rule of a managed profile. Read them with get_profile_rules and send them back changed.",
+    input: {
+      profileId: ProfileIdSchema,
+      ...LibraryProfileRulesReplaceRequestSchema.shape,
+    },
+  }),
+  delete_profile: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Delete a managed profile and its rules. The library is not changed. Confirm with the user first.",
+    input: {
+      profileId: ProfileIdSchema,
+    },
+  }),
+  get_library_usage: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Count the library's entities, the bytes of original and transcoded files, jobs by status, and files waiting to be deleted.",
+    input: {},
+  }),
+  check_library: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Look for inconsistencies, such as playlist entries or images whose track or owner is gone, and stored files that are missing or unused. Changes nothing; repair_library fixes what it finds.",
+    input: {},
+  }),
+  repair_library: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    confirm: true,
+    description:
+      "Fix what check_library finds: remove dangling references, queue unused files for deletion and requeue stuck jobs. Confirm with the user first.",
+    input: {},
+  }),
+  update_account: tool({
+    scopes: ["account:write"],
+    effect: "destructive",
+    description:
+      "Change the account's display name, or its language (locale, such as en or ja-JP).",
+    input: AccountUpdateRequestSchema.shape,
   }),
   list_signins: tool({
     scopes: ["signins:read"],

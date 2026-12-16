@@ -20,8 +20,11 @@ import {
   InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
+  LibraryUsageSchema,
   MemberSummarySchema,
+  ObjectReconciliationReportSchema,
   PasskeySummarySchema,
+  RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
 } from "./management.ts";
@@ -29,6 +32,7 @@ import { planMediaDownloads } from "./media-download.ts";
 import { CreateUploadRequestSchema } from "./media.ts";
 import { PlaybackDeviceSchema, playbackPositionMs, PlaybackSessionSchema } from "./playback.ts";
 import { RevisionSchema } from "./primitives.ts";
+import { ProfileSchema, ProfilesResponseSchema, ProfileVisibilityRuleSchema } from "./profiles.ts";
 
 /** What a surface gives the tools: its way to the HTTP API and who calls. */
 export interface AgentToolRuntime {
@@ -151,7 +155,11 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
   }
 
   /** Sends a change to a sign-in; a missing one is reported, not thrown. */
-  async function change(path: string, method: "PATCH" | "DELETE" | "POST", body?: unknown) {
+  async function change(
+    path: string,
+    method: "GET" | "PATCH" | "PUT" | "DELETE" | "POST",
+    body?: unknown,
+  ) {
     const response = await runtime.fetch(path, {
       method,
       ...(body
@@ -174,8 +182,19 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
     }
     return {
       found: true as const,
-      body: (await response.json()) as unknown,
+      body: response.status === 204 ? null : ((await response.json()) as unknown),
     };
+  }
+
+  /** The data of a profile answer, which the library's result wraps. */
+  function profileAnswer<T extends z.ZodType>(body: unknown, schema: T): z.output<T> {
+    const parsed = z
+      .object({
+        ok: z.literal(true),
+        data: schema,
+      })
+      .parse(body);
+    return (parsed as { data: z.output<T> }).data;
   }
 
   async function apply(baseRevision: number, command: unknown, createdId?: string) {
@@ -220,6 +239,11 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
 
     async transcode_job_in_cloud({ jobId }) {
       const answer = await change("/library/jobs/" + jobId + "/cloud", "POST");
+      return answer.found ? result({ outcome: "queued" }) : result({ outcome: "not_found" }, true);
+    },
+
+    async retry_job({ jobId }) {
+      const answer = await change("/library/jobs/" + jobId + "/retry", "POST");
       return answer.found ? result({ outcome: "queued" }) : result({ outcome: "not_found" }, true);
     },
 
@@ -451,6 +475,38 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       });
     },
 
+    async prepare_import_upload(file) {
+      const body = CreateUploadRequestSchema.parse(file);
+      return result(data(CreateUploadApiResponseSchema.parse(await request("/uploads", body))));
+    },
+
+    async finish_import_upload({ sourceId, sourceFileId, sha256 }) {
+      return result(
+        data(
+          CompleteUploadResponseSchema.parse(
+            await request("/uploads/" + sourceId + "/" + sourceFileId + "/complete", {
+              sourceFileId,
+              sha256,
+              parts: [],
+            }),
+          ),
+        ),
+      );
+    },
+
+    async commit_import({ sourceId, ...commit }) {
+      return result(
+        data(
+          CommitUploadSourceResponseSchema.parse(
+            await request("/uploads/" + sourceId + "/commit", {
+              ...commit,
+              transcode: "cloud",
+            }),
+          ),
+        ),
+      );
+    },
+
     async prepare_image_upload({ owner, name, ...file }) {
       const { entities, revision } = await snapshot();
       if (!entities.some((e) => e.entityType === owner.type && e.id === owner.id)) {
@@ -496,6 +552,27 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       return apply(baseRevision, {
         type: "image.role.replace",
         ...fields,
+      });
+    },
+
+    async update_image({ baseRevision, ...fields }) {
+      return apply(baseRevision, {
+        ...fields,
+        type: "image.update",
+      });
+    },
+
+    async move_image({ baseRevision, ...fields }) {
+      return apply(baseRevision, {
+        ...fields,
+        type: "image.move",
+      });
+    },
+
+    async delete_image({ baseRevision, imageId }) {
+      return apply(baseRevision, {
+        type: "image.delete",
+        imageId,
       });
     },
 
@@ -547,6 +624,41 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       });
     },
 
+    async merge_albums({ baseRevision, ...fields }) {
+      return apply(baseRevision, {
+        ...fields,
+        type: "album.merge",
+      });
+    },
+
+    async delete_album({ baseRevision, albumId }) {
+      return apply(baseRevision, {
+        type: "album.delete",
+        albumId,
+      });
+    },
+
+    async delete_artist({ baseRevision, artistId }) {
+      return apply(baseRevision, {
+        type: "artist.delete",
+        artistId,
+      });
+    },
+
+    async delete_track({ baseRevision, trackId }) {
+      return apply(baseRevision, {
+        type: "track.delete",
+        trackId,
+      });
+    },
+
+    async delete_playlist({ baseRevision, playlistId }) {
+      return apply(baseRevision, {
+        type: "playlist.delete",
+        playlistId,
+      });
+    },
+
     async create_tag({ baseRevision, name }) {
       const tagId = runtime.newId();
       return apply(
@@ -564,7 +676,9 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       return apply(baseRevision, {
         type: "tag.update",
         tagId,
-        patch: { name },
+        patch: {
+          name,
+        },
       });
     },
 
@@ -606,7 +720,12 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
         const { error } = z
           .object({ error: z.object({ code: z.string() }) })
           .parse(await response.json());
-        return result({ outcome: error.code }, true);
+        return result(
+          {
+            outcome: error.code,
+          },
+          true,
+        );
       }
       if (!response.ok) {
         throw new Error("Streamist HTTP " + response.status);
@@ -614,7 +733,10 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       const { data: created } = z
         .object({ ok: z.literal(true), data: InvitationCreatedSchema })
         .parse(await response.json());
-      return result({ outcome: "created", ...created });
+      return result({
+        outcome: "created",
+        ...created,
+      });
     },
 
     async revoke_invitation({ invitationId }) {
@@ -623,6 +745,123 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
         "DELETE",
       );
       return answer.found ? result({ outcome: "revoked" }) : result({ outcome: "not_found" }, true);
+    },
+
+    async list_profiles() {
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: ProfilesResponseSchema,
+          })
+          .parse(await request("/manage/profiles")).data.profiles,
+      );
+    },
+
+    async get_profile_rules({ profileId }) {
+      const answer = await change("/manage/profiles/" + profileId + "/rules", "GET");
+      return answer.found
+        ? result(
+            profileAnswer(
+              answer.body,
+              z.object({
+                rules: z.array(ProfileVisibilityRuleSchema),
+              }),
+            ),
+          )
+        : result(
+            {
+              outcome: "not_found",
+            },
+            true,
+          );
+    },
+
+    async create_profile(profile) {
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: ProfileSchema,
+          })
+          .parse(await request("/manage/profiles", profile)).data,
+      );
+    },
+
+    async update_profile({ profileId, patch }) {
+      const answer = await change("/manage/profiles/" + profileId, "PATCH", patch);
+      return answer.found
+        ? result(profileAnswer(answer.body, ProfileSchema))
+        : result({ outcome: "not_found" }, true);
+    },
+
+    async set_profile_rules({ profileId, rules }) {
+      const answer = await change("/manage/profiles/" + profileId + "/rules", "PUT", { rules });
+      return answer.found
+        ? result(profileAnswer(answer.body, z.object({ profile: ProfileSchema })))
+        : result({ outcome: "not_found" }, true);
+    },
+
+    async delete_profile({ profileId }) {
+      const answer = await change("/manage/profiles/" + profileId, "DELETE");
+      return answer.found ? result({ outcome: "deleted" }) : result({ outcome: "not_found" }, true);
+    },
+
+    async get_library_usage() {
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: LibraryUsageSchema,
+          })
+          .parse(await request("/manage/library/usage")).data,
+      );
+    },
+
+    async check_library() {
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: RepairReportSchema,
+          })
+          .parse(await request("/manage/library/repair")).data,
+      );
+    },
+
+    async repair_library() {
+      const repaired = z
+        .object({
+          ok: z.literal(true),
+          data: RepairReportSchema,
+        })
+        .parse(await request("/manage/library/repair", {})).data;
+      // What the repair queued for deletion goes now rather than in the next scheduled pass.
+      const deleted = z
+        .object({
+          ok: z.literal(true),
+          data: ObjectReconciliationReportSchema,
+        })
+        .parse(await request("/manage/library/reconcile/deletions", {})).data;
+      return result({
+        ...repaired,
+        deletions: deleted,
+      });
+    },
+
+    async update_account(patch) {
+      const answer = await change("/manage/account", "PATCH", patch);
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: z.object({
+              displayName: z.string(),
+              locale: z.string(),
+            }),
+          })
+          .parse(answer.body).data,
+      );
     },
 
     async list_signins() {

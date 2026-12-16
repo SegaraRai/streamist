@@ -51,12 +51,62 @@
     return typeof value === "string" ? value : "";
   }
 
-  function artistName(id: string): string {
+  function collectionName(kind: "album" | "artist" | "playlist", id: string): string {
     return (
-      app.library.collections.find((entry) => entry.kind === "artist" && entry.id === id)?.title ??
-      id
+      app.library.collections.find((entry) => entry.kind === kind && entry.id === id)?.title ?? id
     );
   }
+
+  const artistName = (id: string) => collectionName("artist", id);
+
+  /** What a deletion removes, named as the library shows it. */
+  const deletions = $derived.by(() => {
+    const call = shown;
+    switch (call?.name) {
+      case "delete_album":
+        return {
+          eyebrow: $t`Album`,
+          name: collectionName("album", field("albumId")),
+          note: $t`Its tracks, images and files are deleted too.`,
+        };
+      case "delete_artist":
+        return {
+          eyebrow: $t`Artist`,
+          name: artistName(field("artistId")),
+          note: null,
+        };
+      case "delete_track":
+        return {
+          eyebrow: $t`Track`,
+          name:
+            app.library.tracks.find((track) => track.id === field("trackId"))?.title ??
+            field("trackId"),
+          note: $t`Its files are deleted, and it leaves every playlist.`,
+        };
+      case "delete_playlist":
+        return {
+          eyebrow: $t`Playlist`,
+          name: collectionName("playlist", field("playlistId")),
+          note: $t`Its tracks stay in the library.`,
+        };
+      case "delete_image":
+        return {
+          eyebrow: $t`Image`,
+          name: field("imageId"),
+          note: null,
+        };
+      case "delete_profile":
+        return {
+          eyebrow: $t`Profile`,
+          name:
+            app.profiles.find((profile) => profile.id === field("profileId"))?.name ??
+            field("profileId"),
+          note: $t`Its rules are deleted. The library is not changed.`,
+        };
+      default:
+        return null;
+    }
+  });
 
   // A sign-in is named by what Settings shows for it, read when the dialog opens.
   let signinName = $state<string | null>(null);
@@ -107,6 +157,14 @@
   const titles = $derived({
     merge_artists: $t`Let the agent merge artists?`,
     delete_tag: $t`Let the agent delete a tag?`,
+    merge_albums: $t`Let the agent merge albums?`,
+    delete_album: $t`Let the agent delete an album?`,
+    delete_artist: $t`Let the agent delete an artist?`,
+    delete_track: $t`Let the agent delete a track?`,
+    delete_playlist: $t`Let the agent delete a playlist?`,
+    delete_image: $t`Let the agent delete an image?`,
+    delete_profile: $t`Let the agent delete a profile?`,
+    repair_library: $t`Let the agent repair the library?`,
     disconnect_app: $t`Let the agent disconnect an app?`,
     sign_out_browser: $t`Let the agent sign out a browser?`,
     create_invitation: $t`Let the agent create an invitation?`,
@@ -116,6 +174,14 @@
   const confirmLabels = $derived({
     merge_artists: $t`Merge`,
     delete_tag: $t`Delete`,
+    merge_albums: $t`Merge`,
+    delete_album: $t`Delete`,
+    delete_artist: $t`Delete`,
+    delete_track: $t`Delete`,
+    delete_playlist: $t`Delete`,
+    delete_image: $t`Delete`,
+    delete_profile: $t`Delete`,
+    repair_library: $t`Repair`,
     disconnect_app: $t`Disconnect`,
     sign_out_browser: $t`Sign out`,
     create_invitation: $t`Create link`,
@@ -157,6 +223,41 @@
           {artistName(field("targetArtistId"))}
         </strong>
       </section>
+    {:else if deletions}
+      {#if deletions.note}
+        <p {...style("text-muted leading-relaxed")}>
+          {deletions.note}
+        </p>
+      {/if}
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {deletions.eyebrow}
+        </span>
+        <strong>
+          {deletions.name}
+        </strong>
+      </section>
+    {:else if shown?.name === "merge_albums"}
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {$t`Deleted album`}
+        </span>
+        <strong>
+          {collectionName("album", field("sourceAlbumId"))}
+        </strong>
+      </section>
+      <section {...style("action-details-card")}>
+        <span {...style("section-eyebrow")}>
+          {$t`Receives its tracks and images`}
+        </span>
+        <strong>
+          {collectionName("album", field("targetAlbumId"))}
+        </strong>
+      </section>
+    {:else if shown?.name === "repair_library"}
+      <p {...style("text-muted leading-relaxed")}>
+        {$t`References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again.`}
+      </p>
     {:else if shown?.name === "delete_tag"}
       <p {...style("text-muted leading-relaxed")}>
         {$t`The tag will be removed from every album and track. Profile rules for it stop applying.`}
