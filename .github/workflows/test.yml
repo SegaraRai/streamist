@@ -100,6 +100,10 @@ jobs:
           workspaces: . -> target
           cache-on-failure: true
       - if: steps.verified.outputs.cache-hit != 'true'
+        uses: $/.github/actions/codec-cache
+        with:
+          name: test
+      - if: steps.verified.outputs.cache-hit != 'true'
         name: Verify the transcoder and media crates
         run: vp run verify:transcoder
       - if: steps.verified.outputs.cache-hit != 'true'

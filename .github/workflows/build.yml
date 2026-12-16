@@ -70,6 +70,9 @@ jobs:
           workspaces: . -> target
           key: cli-${{ matrix.target }}
           cache-on-failure: true
+      - uses: $/.github/actions/codec-cache
+        with:
+          name: cli-${{ matrix.target }}
       # NASM lets libaom use its SIMD paths; without it AVIF encoding is several times slower.
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends nasm

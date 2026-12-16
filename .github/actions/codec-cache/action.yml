@@ -1,0 +1,26 @@
+name: Cache the C codecs
+description: >-
+  Keep the archives that crates/media-sys/build.rs leaves in target/codecs. Use it after
+  Swatinem/rust-cache: that action empties the directory when it saves, and later steps save first.
+
+inputs:
+  name:
+    description: Separates jobs whose runner, compiler or tools differ
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - id: sources
+      shell: bash
+      run: |
+        hash="$({ git ls-files --stage crates/media-sys/vendor; git hash-object crates/media-sys/build.rs; } | git hash-object --stdin)"
+        echo "hash=$hash" >> "$GITHUB_OUTPUT"
+        echo "image=$ImageVersion" >> "$GITHUB_OUTPUT"
+    # build.rs checks the compiler itself, so archives from an older runner image are safe to
+    # restore. The image is in the key so that a new compiler's archives get saved.
+    - uses: actions/cache@v6.1.0
+      with:
+        path: target/codecs
+        key: codecs-${{ inputs.name }}-${{ steps.sources.outputs.hash }}-${{ steps.sources.outputs.image }}
+        restore-keys: codecs-${{ inputs.name }}-${{ steps.sources.outputs.hash }}-

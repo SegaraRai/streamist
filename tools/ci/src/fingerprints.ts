@@ -116,7 +116,7 @@ const sourceDefinitions: Record<string, Matcher> = {
   infrastructure: any(beneath("deploy"), exact(".github/workflows/deploy.yml")),
   tooling: any(
     beneath("packages/cli", "tools"),
-    beneath(".github/actions/component-fingerprints"),
+    beneath(".github/actions"),
     exact(
       "vite.config.ts",
       ".github/workflows/test.yml",

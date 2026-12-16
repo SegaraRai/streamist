@@ -21,3 +21,7 @@ uploads.
 
 libaom uses NASM for its SIMD paths when it is on `PATH` and falls back to portable C otherwise.
 libheif is built without plugin loading and with only the libde265 and libaom codecs.
+
+The finished archives are kept in `target/codecs/<key>` and reused by every Cargo command and
+profile. The key covers the sources, `build.rs`, the target, the C and C++ compilers and NASM, so a
+change to any of them builds the libraries again.

@@ -1,11 +1,135 @@
 //! Builds the vendored codec libraries: Git submodules pinned to release tags (see VENDOR.md).
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
 /// The `vendor/opus` release tag. libopus reads its version from `git describe`, which finds no
 /// tags in a shallow submodule, so it is passed in instead; keep it in step with VENDOR.md.
 const OPUS_VERSION: &str = "1.6.1";
 
+/// The archives are the same for every Cargo command and profile, but Cargo runs this script once
+/// for each of check, clippy and test, and again whenever a file time changes, as in every fresh
+/// checkout. So finished archives are kept in `target/codecs/<key>`, where the key covers
+/// everything that goes into them, and CI caches that directory.
 fn main() {
-    println!("cargo:rerun-if-changed=vendor");
+    watch_sources();
+    let out = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR"));
+    let archives = out.join("archives");
+    let _ = std::fs::remove_dir_all(&archives);
+    let shared = Path::new("../../target/codecs").join(cache_key());
+    if copy_archives(&shared, &archives).is_err() {
+        let built = build_codecs();
+        for directory in &built {
+            copy_archives(directory, &archives).expect("copy the codec archives");
+        }
+        if let Err(error) = share(&archives, &shared) {
+            println!("cargo:warning=could not keep the built codecs for reuse: {error}");
+        }
+    }
+    link(&archives);
+}
+
+/// Watches the sources without `.git`, which any Git command in a submodule touches.
+fn watch_sources() {
+    println!("cargo:rerun-if-changed=build.rs");
+    for library in sorted_entries(Path::new("vendor")) {
+        for path in sorted_entries(&library) {
+            println!("cargo:rerun-if-changed={}", path.display());
+        }
+    }
+}
+
+/// The entries of a directory in a stable order, without Git's own files.
+fn sorted_entries(directory: &Path) -> Vec<PathBuf> {
+    let mut paths: Vec<_> = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("read {}: {error}", directory.display()))
+        .map(|entry| entry.expect("directory entry").path())
+        .filter(|path| path.file_name().is_some_and(|name| name != ".git"))
+        .collect();
+    paths.sort();
+    paths
+}
+
+/// Hashes the sources, this script, the target and the tools. The sources count by content, so
+/// local edits are noticed and file times do not matter.
+fn cache_key() -> String {
+    fn hash_tree(path: &Path, hasher: &mut DefaultHasher) {
+        path.to_string_lossy().replace('\\', "/").hash(hasher);
+        if path.is_dir() {
+            for entry in sorted_entries(path) {
+                hash_tree(&entry, hasher);
+            }
+        } else if let Ok(contents) = std::fs::read(path) {
+            contents.hash(hasher);
+        }
+    }
+    fn hash_tool(path: &Path, version_flag: &str, hasher: &mut DefaultHasher) {
+        path.hash(hasher);
+        if let Ok(output) = Command::new(path).arg(version_flag).output() {
+            output.stdout.hash(hasher);
+        }
+    }
+
+    let mut hasher = DefaultHasher::new();
+    hash_tree(Path::new("vendor"), &mut hasher);
+    include_str!("build.rs").hash(&mut hasher);
+    for name in ["TARGET", "CARGO_CFG_TARGET_FEATURE"] {
+        std::env::var(name).ok().hash(&mut hasher);
+    }
+    for cpp in [false, true] {
+        // The profile must not matter, so the flags that follow it are fixed.
+        let compiler = cc::Build::new()
+            .cpp(cpp)
+            .opt_level(2)
+            .debug(false)
+            .get_compiler();
+        // MSVC has no version flag, but its path contains the version.
+        hash_tool(compiler.path(), "--version", &mut hasher);
+        compiler.args().hash(&mut hasher);
+    }
+    if let Some(nasm) = which("nasm") {
+        hash_tool(Path::new(&nasm), "-v", &mut hasher);
+    }
+    format!("{:016x}", hasher.finish())
+}
+
+/// Copies the static libraries of a directory; fails if there are none.
+fn copy_archives(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    let mut copied = false;
+    for entry in std::fs::read_dir(from)? {
+        let path = entry?.path();
+        if path
+            .extension()
+            .is_some_and(|extension| extension == "a" || extension == "lib")
+        {
+            std::fs::copy(&path, to.join(path.file_name().expect("file name")))?;
+            copied = true;
+        }
+    }
+    if copied {
+        Ok(())
+    } else {
+        Err(std::io::ErrorKind::NotFound.into())
+    }
+}
+
+/// Publishes the archives with a rename, so a concurrent build never sees a partial directory.
+fn share(archives: &Path, shared: &Path) -> std::io::Result<()> {
+    let partial = shared.with_extension(format!("partial-{}", std::process::id()));
+    let result = copy_archives(archives, &partial).and_then(|()| std::fs::rename(&partial, shared));
+    if result.is_err() {
+        let _ = std::fs::remove_dir_all(&partial);
+        if shared.is_dir() {
+            return Ok(()); // Another build was faster.
+        }
+    }
+    result
+}
+
+/// Builds every library and returns the directories that hold the archives.
+fn build_codecs() -> Vec<PathBuf> {
     let opus = cmake::Config::new("vendor/opus")
         .define("CMAKE_DISABLE_FIND_PACKAGE_Git", "TRUE")
         .define("OPUS_PACKAGE_VERSION", OPUS_VERSION)
@@ -39,6 +163,8 @@ fn main() {
         .include("vendor/wavpack/include")
         .define("ENABLE_DSD", None)
         .warnings(false)
+        .cargo_metadata(false)
+        .debug(false)
         .opt_level(2);
     for entry in std::fs::read_dir("vendor/wavpack/src").expect("wavpack sources") {
         let path = entry.expect("wavpack source").path();
@@ -46,12 +172,20 @@ fn main() {
             wavpack.file(path);
         }
     }
-    wavpack.compile("wavpack");
+    let wavpack_out = PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("wavpack");
+    wavpack.out_dir(&wavpack_out).compile("wavpack");
     let (aom, de265, heif) = build_heif();
-    for root in [&opus, &soxr, &aom, &de265, &heif] {
-        println!("cargo:rustc-link-search=native={}/lib", root.display());
-        println!("cargo:rustc-link-search=native={}/lib64", root.display());
-    }
+    [opus, soxr, aom, de265, heif]
+        .iter()
+        .flat_map(|root| [root.join("lib"), root.join("lib64")])
+        .filter(|directory| directory.is_dir())
+        .chain([wavpack_out])
+        .collect()
+}
+
+fn link(archives: &Path) {
+    println!("cargo:rustc-link-search=native={}", archives.display());
+    println!("cargo:rustc-link-lib=static=wavpack");
     println!("cargo:rustc-link-lib=static=opus");
     println!("cargo:rustc-link-lib=static=soxr");
     println!("cargo:rustc-link-lib=static=heif");
@@ -79,7 +213,7 @@ fn main() {
 /// libaom (AV1 encode and decode), libde265 (HEVC decode) and libheif on top of both, matching
 /// the encoder the container's libvips used. Without NASM, libaom falls back to its portable C
 /// paths, which encode several times slower.
-fn build_heif() -> (std::path::PathBuf, std::path::PathBuf, std::path::PathBuf) {
+fn build_heif() -> (PathBuf, PathBuf, PathBuf) {
     let nasm = which("nasm");
     if nasm.is_none() {
         println!("cargo:warning=nasm not found; building libaom without SIMD (slow AVIF encoding)");
