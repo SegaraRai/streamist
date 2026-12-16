@@ -24,10 +24,7 @@ it("creates a library once, at the version of the first release", () => {
     migrate(lib);
     db.exec("UPDATE library_state SET revision = 7");
     migrate(lib);
-    expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([
-      { version: 16 },
-      { version: 17 },
-    ]);
+    expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([{ version: 16 }]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {
     db.close();

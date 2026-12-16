@@ -436,6 +436,7 @@ async fn image_batch_renders_avif_variants_and_discards_missing_artwork() {
         width,
         quality: 80,
         source,
+        picture: 0,
         optional,
         output: server.output(name),
     };
@@ -478,49 +479,120 @@ async fn image_batch_renders_avif_variants_and_discards_missing_artwork() {
     }
 }
 
-/// An ID3v2.3 tag holding `picture` as the front cover, before a stand-in for audio.
-fn tagged_with_picture(picture: &[u8]) -> Vec<u8> {
-    let mut apic = b"\0image/png\0\x03\0".to_vec();
-    apic.extend(picture);
-    let mut frame = b"APIC".to_vec();
-    frame.extend((apic.len() as u32).to_be_bytes());
-    frame.extend([0, 0]);
-    frame.extend(apic);
-    let size = frame.len() as u32;
+/// An ID3v2.3 tag holding `pictures` of the given ID3 picture types, before a stand-in for audio.
+fn tagged_with_pictures(pictures: &[(u8, &[u8])]) -> Vec<u8> {
+    let mut frames = Vec::new();
+    for (index, (kind, picture)) in pictures.iter().enumerate() {
+        // Each picture needs a description of its own.
+        let mut apic = format!("\0image/png\0{}{index}\0", char::from(*kind)).into_bytes();
+        apic.extend(*picture);
+        frames.extend(b"APIC");
+        frames.extend((apic.len() as u32).to_be_bytes());
+        frames.extend([0, 0]);
+        frames.extend(apic);
+    }
+    let size = frames.len() as u32;
     let mut tag = b"ID3\x03\0\0".to_vec();
     tag.extend(
         (0..4)
             .rev()
             .map(|shift| ((size >> (7 * shift)) & 0x7f) as u8),
     );
-    tag.extend(frame);
+    tag.extend(frames);
     tag.extend(b"TTA1");
     tag
 }
 
 #[tokio::test]
-async fn reports_the_digest_of_the_embedded_picture() {
+async fn renders_and_stores_each_embedded_picture() {
     use sha2::{Digest, Sha256};
-    let picture = png(64, 32);
-    let server = Server::start(tagged_with_picture(&picture)).await;
+    let (front, back, leaflet) = (png(64, 32), png(32, 64), png(16, 16));
+    // The back cover comes first and the front cover is stored twice; a leaflet goes unasked.
+    let server = Server::start(tagged_with_pictures(&[
+        (4, &back),
+        (3, &front),
+        (3, &front),
+        (5, &leaflet),
+    ]))
+    .await;
     let executor = Executor::new(config()).unwrap();
-    let outputs = vec![BatchOutput::Image {
-        name: "art".into(),
+    let image = |picture: u8| BatchOutput::Image {
+        name: format!("image-{picture}"),
         width: 80,
         quality: 80,
         source: ImageSource::EmbeddedArtwork,
+        picture,
         optional: true,
-        output: server.output("art"),
-    }];
+        output: server.output(&format!("image-{picture}")),
+    };
+    let original = |picture: u8| BatchOutput::Picture {
+        name: format!("original-{picture}"),
+        picture,
+        output: server.output(&format!("original-{picture}")),
+    };
+    let outputs = vec![image(0), original(0), image(1), original(1)];
     let result = executor
-        .execute(server.request("art", Operation::Batch { outputs }))
+        .execute(server.request("pictures", Operation::Batch { outputs }))
         .await
         .unwrap();
-    assert_eq!(result.outputs.len(), 1);
+    let digest = |bytes: &[u8]| crate::http_io::hex_digest(&Sha256::digest(bytes));
+    let described: Vec<_> = result
+        .embedded_pictures
+        .iter()
+        .map(|picture| {
+            (
+                picture.picture,
+                picture.sha256.clone(),
+                picture.kind.as_deref(),
+            )
+        })
+        .collect();
     assert_eq!(
-        result.embedded_artwork_sha256.as_deref(),
-        Some(crate::http_io::hex_digest(&Sha256::digest(&picture)).as_str())
+        described,
+        [
+            (0, digest(&front), Some("front_cover")),
+            (1, digest(&back), Some("back_cover")),
+        ]
     );
+    assert_eq!(result.skipped_pictures, 1);
+    assert_eq!(server.storage.upload("original-0").1, front);
+    assert_eq!(server.storage.upload("original-1").1, back);
+    let original = result
+        .outputs
+        .iter()
+        .find(|output| output.name == "original-0")
+        .unwrap();
+    assert_eq!(original.content_type, "image/png");
+    assert!(result.discarded_outputs.is_empty());
+}
+
+#[tokio::test]
+async fn discards_the_outputs_of_a_missing_picture() {
+    let server = Server::start(tagged_with_pictures(&[(3, &png(8, 8))])).await;
+    let executor = Executor::new(config()).unwrap();
+    let outputs = vec![
+        BatchOutput::Image {
+            name: "image-3".into(),
+            width: 80,
+            quality: 80,
+            source: ImageSource::EmbeddedArtwork,
+            picture: 3,
+            optional: true,
+            output: server.output("image-3"),
+        },
+        BatchOutput::Picture {
+            name: "original-3".into(),
+            picture: 3,
+            output: server.output("original-3"),
+        },
+    ];
+    let result = executor
+        .execute(server.request("missing", Operation::Batch { outputs }))
+        .await
+        .unwrap();
+    assert!(result.outputs.is_empty());
+    assert_eq!(result.discarded_outputs, ["image-3", "original-3"]);
+    assert!(result.embedded_pictures.is_empty());
 }
 
 #[tokio::test]

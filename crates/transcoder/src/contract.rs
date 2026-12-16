@@ -74,8 +74,17 @@ pub enum BatchOutput {
         quality: u8,
         #[serde(default)]
         source: ImageSource,
+        /// Which embedded picture an `embedded_artwork` output renders, counting from 0.
+        #[serde(default)]
+        picture: u8,
         #[serde(default)]
         optional: bool,
+        output: OutputObject,
+    },
+    /// An embedded picture as the file stores it. Discarded when the file has no such picture.
+    Picture {
+        name: String,
+        picture: u8,
         output: OutputObject,
     },
 }
@@ -131,10 +140,25 @@ pub struct JobResult {
     pub discarded_outputs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_metadata: Option<SourceMetadata>,
-    /// SHA-256 of the embedded picture the image outputs were rendered from, as it is stored in
-    /// the tags, so that the same picture can be recognised in other files.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub embedded_artwork_sha256: Option<String>,
+    /// The embedded pictures that outputs were made from.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub embedded_pictures: Vec<EmbeddedPicture>,
+    /// Pictures the file embeds beyond the last one the request asked for.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub skipped_pictures: u32,
+}
+
+fn is_zero(value: &u32) -> bool {
+    *value == 0
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct EmbeddedPicture {
+    pub picture: u8,
+    /// SHA-256 of the picture as the file stores it.
+    pub sha256: String,
+    pub media_type: Option<String>,
+    pub kind: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

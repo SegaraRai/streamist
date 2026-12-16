@@ -11,6 +11,7 @@ import {
   SourceFileKindSchema,
   SourceTagsSchema,
 } from "./entities.ts";
+import { LIMITS } from "./limits.ts";
 import {
   AlbumIdSchema,
   ArtifactIdSchema,
@@ -219,6 +220,12 @@ export const ImageTransformSpecSchema = z.object({
   kind: z.literal("image"),
   format: z.enum(["avif", "webp", "jpeg", "png"]),
   source: z.enum(["input", "embedded_artwork"]).default("input"),
+  /** The embedded picture an `embedded_artwork` output renders, counting from 0. */
+  picture: z
+    .int()
+    .nonnegative()
+    .max(LIMITS.embeddedPictures - 1)
+    .default(0),
   fit: z.enum(["contain", "cover", "inside"]).default("inside"),
   width: z.int().positive().max(16_384),
   height: z.int().positive().max(16_384),
@@ -249,9 +256,19 @@ export const DEFAULT_IMAGE_PRESET = {
   widths: [80, 160, 480, 1_280, 4_200],
 } as const;
 
+/** An embedded picture, stored as the audio file holds it. */
+export const PictureTransformSpecSchema = z.object({
+  kind: z.literal("picture"),
+  picture: z
+    .int()
+    .nonnegative()
+    .max(LIMITS.embeddedPictures - 1),
+});
+
 export const TransformSpecSchema = z.discriminatedUnion("kind", [
   AudioTransformSpecSchema,
   ImageTransformSpecSchema,
+  PictureTransformSpecSchema,
 ]);
 
 const IngestArtistNameSchema = z.string().trim().min(1).max(512);
@@ -365,6 +382,25 @@ export const TransformCommandSchema = z.object({
       ),
     })
     .optional(),
+  /**
+   * Images of the pictures an audio file embeds, one for each picture it may hold. The picture
+   * becomes a source file of its own, derived from the audio file.
+   */
+  pictureIngestPlans: z
+    .array(
+      z.object({
+        picture: z
+          .int()
+          .nonnegative()
+          .max(LIMITS.embeddedPictures - 1),
+        imageId: ImageIdSchema,
+        sourceFileId: SourceFileIdSchema,
+        /** The stored picture first, then its renditions. */
+        artifactIds: z.array(ArtifactIdSchema).min(2),
+      }),
+    )
+    .max(LIMITS.embeddedPictures)
+    .optional(),
   imageIngestPlan: z
     .object({
       imageId: ImageIdSchema,
@@ -395,9 +431,24 @@ export const TransformResultSchema = z.object({
     byteSize: ByteSizeSchema,
     sha256: Sha256Schema,
     crc32: Crc32Schema,
-    /** The embedded picture the image outputs came from, as stored in the file's tags. */
-    artworkSha256: Sha256Schema.optional(),
   }),
+  /** The embedded pictures outputs were made from. */
+  pictures: z
+    .array(
+      z.object({
+        picture: z
+          .int()
+          .nonnegative()
+          .max(LIMITS.embeddedPictures - 1),
+        sha256: Sha256Schema,
+        mediaType: z.string().trim().min(1).max(255),
+        kind: z.string().trim().min(1).max(64).nullable(),
+      }),
+    )
+    .max(LIMITS.embeddedPictures)
+    .optional(),
+  /** Pictures the file embeds beyond those it was planned for. */
+  skippedPictures: z.int().nonnegative().optional(),
   artifacts: z.array(
     z.discriminatedUnion("outcome", [
       z.object({

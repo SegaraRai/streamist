@@ -6,7 +6,9 @@ export const FLAC_MEDIA_TYPE = "audio/flac; codecs=flac";
 
 export type EncodedAudioFormat = "opus" | "aac" | "flac";
 
-type EncodedFormat = EncodedAudioFormat | TransformCommand["artifacts"][number]["spec"]["format"];
+type EncodedFormat =
+  | EncodedAudioFormat
+  | Extract<TransformCommand["artifacts"][number]["spec"], { format: string }>["format"];
 
 const encodedFormats = {
   opus: {

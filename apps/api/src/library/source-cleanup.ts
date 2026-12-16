@@ -27,8 +27,8 @@ function liveSourceFile(lib: LibraryDurableObject, sourceFileId: string) {
 }
 
 /**
- * Whether a track or an uploaded image still uses a source file. Artwork embedded in an audio
- * file does not: it is a rendition of the audio's tags, not an original of its own.
+ * Whether a track or an image still uses a source file. A picture embedded in an audio file is a
+ * source file of its own, derived from the audio file, so its image never keeps the audio file.
  */
 function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boolean {
   const tracks = lib.sql.exec<{ id: string }>(
@@ -71,8 +71,14 @@ export function unusedSourceFileDeletes(
   }
   for (const sourceId of sources) {
     const files = [
-      ...lib.sql.exec<{ source_file_id: string; kind: string; blob_object_key: string | null }>(
-        `SELECT source.source_file_id, source.kind, source.blob_object_key
+      ...lib.sql.exec<{
+        source_file_id: string;
+        kind: string;
+        blob_object_key: string | null;
+        parent_source_file_id: string | null;
+      }>(
+        `SELECT source.source_file_id, source.kind, source.blob_object_key,
+                source.parent_source_file_id
            FROM source_files AS source
            JOIN entities AS entity ON entity.entity_type = 'sourceFile'
              AND entity.entity_id = source.source_file_id AND entity.deleted = 0
@@ -80,9 +86,12 @@ export function unusedSourceFileDeletes(
         sourceId,
       ),
     ];
-    const media = files.filter(({ kind }) => kind === "audio" || kind === "image");
+    // The CUE sheets and notes of a source go with its uploaded audio and images. Pictures
+    // embedded in its audio files stay while their images do.
+    const uploaded = files.filter(({ parent_source_file_id }) => parent_source_file_id === null);
+    const media = uploaded.filter(({ kind }) => kind === "audio" || kind === "image");
     if (media.every(({ source_file_id }) => deleted.has(source_file_id))) {
-      for (const file of files) {
+      for (const file of uploaded) {
         deleted.set(file.source_file_id, file.blob_object_key);
       }
     }

@@ -21,7 +21,7 @@ fn main() {
         ),
         Err(error) => println!("decoder: {error}"),
     }
-    if let Some(artwork) = tags.artwork {
+    if let Some(artwork) = tags.pictures.into_iter().next() {
         println!(
             "artwork {} bytes {:?}",
             artwork.data.len(),

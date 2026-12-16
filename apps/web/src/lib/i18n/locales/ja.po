@@ -39,6 +39,11 @@ msgstr "{0, plural, other {#枚のアルバム}}"
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, other {#件}}"
 
+#. placeholder {0}: file.skippedPictures
+#: src/routes/(app)/upload/+page.svelte:1113
+msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
+msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
+
 #. placeholder {0}: data.total
 #: src/routes/(app)/tracks/+page.svelte:24
 msgid "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
@@ -834,7 +839,7 @@ msgid "Disc number"
 msgstr "ディスク番号"
 
 #: src/routes/(app)/upload/+page.svelte:951
-#: src/routes/(app)/upload/+page.svelte:1167
+#: src/routes/(app)/upload/+page.svelte:1175
 msgid "Discard"
 msgstr "破棄"
 
@@ -843,7 +848,7 @@ msgstr "破棄"
 msgid "Discard the failed files of {0}"
 msgstr "{0} の失敗したファイルを破棄"
 
-#: src/routes/(app)/upload/+page.svelte:1165
+#: src/routes/(app)/upload/+page.svelte:1173
 msgid "Discard the failed files?"
 msgstr "失敗したファイルを破棄しますか？"
 
@@ -1235,7 +1240,7 @@ msgstr "リスト"
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
-#: src/routes/(app)/upload/+page.svelte:1142
+#: src/routes/(app)/upload/+page.svelte:1150
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
@@ -2415,7 +2420,7 @@ msgstr "この CUE シートは文字コードによって読み方が変わり�
 msgid "The earlier link for this username no longer works."
 msgstr "このユーザー名で前に作ったリンクは使えなくなりました。"
 
-#: src/routes/(app)/upload/+page.svelte:1166
+#: src/routes/(app)/upload/+page.svelte:1174
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 

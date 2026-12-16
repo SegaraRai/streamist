@@ -14,6 +14,9 @@ use crate::{
 const MAX_IMAGE_OUTPUTS: usize = 16;
 const MAX_IMAGE_WIDTH: u16 = 16_384;
 
+/// Embedded pictures one request may ask for.
+pub(crate) const MAX_PICTURES: u8 = 16;
+
 // libopus documents 500..=512000 bits/s, and requests use whole kbps.
 const MAX_OPUS_KBPS: u16 = 512;
 
@@ -130,6 +133,7 @@ fn validate_batch_outputs(
                 width,
                 quality,
                 source,
+                picture,
                 optional,
                 output,
             } => {
@@ -140,6 +144,20 @@ fn validate_batch_outputs(
                         "only embedded artwork image outputs may be optional".into(),
                     ));
                 }
+                if *source == ImageSource::Input && *picture != 0 {
+                    return Err(AppError::Invalid(
+                        "only embedded artwork image outputs name a picture".into(),
+                    ));
+                }
+                validate_picture(*picture)?;
+                (name, output)
+            }
+            BatchOutput::Picture {
+                name,
+                picture,
+                output,
+            } => {
+                validate_picture(*picture)?;
                 (name, output)
             }
         };
@@ -152,6 +170,16 @@ fn validate_batch_outputs(
             ));
         }
         validate_output(destination, allow_http_localhost)?;
+    }
+    Ok(())
+}
+
+fn validate_picture(picture: u8) -> Result<(), AppError> {
+    if picture >= MAX_PICTURES {
+        return Err(AppError::Invalid(format!(
+            "picture must be 0-{}",
+            MAX_PICTURES - 1
+        )));
     }
     Ok(())
 }
@@ -380,6 +408,7 @@ mod tests {
                 width: 960,
                 quality: 85,
                 source: ImageSource::Input,
+                picture: 0,
                 optional: false,
                 output: output("cover.avif"),
             },
@@ -406,6 +435,7 @@ mod tests {
                 width: 480,
                 quality: 85,
                 source: ImageSource::Input,
+                picture: 0,
                 optional: false,
                 output: output("two.avif"),
             },

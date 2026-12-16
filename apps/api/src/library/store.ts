@@ -1,24 +1,8 @@
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { LIBRARY_SCHEMA } from "./schema.ts";
 
-/** The schema version `LIBRARY_SCHEMA` creates. */
+/** The schema version `LIBRARY_SCHEMA` creates. The next migration is 17. */
 const BASE_VERSION = 16;
-
-/** Changes since the first release, in order; a library runs those it has not. */
-const MIGRATIONS: ReadonlyArray<{ version: number; sql: string }> = [
-  {
-    version: 17,
-    // The digest of the file or embedded picture an image was rendered from, which tells the same
-    // picture apart from a different one when an import carries it more than once.
-    sql: `
-      CREATE TABLE image_sources (
-        image_id TEXT PRIMARY KEY NOT NULL,
-        sha256 TEXT NOT NULL CHECK (length(sha256) = 64)
-      );
-      CREATE INDEX image_sources_sha256 ON image_sources(sha256);
-    `,
-  },
-];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
   lib.sql.exec(`
@@ -43,13 +27,6 @@ export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
     throw new Error(
       `This library has schema version ${String(version)}, which predates the first release of Streamist`,
     );
-  }
-  for (const migration of MIGRATIONS.filter((entry) => entry.version > (version ?? BASE_VERSION))) {
-    lib.sql.exec(`
-      ${migration.sql}
-      INSERT INTO schema_migrations(version, applied_at)
-      VALUES (${String(migration.version)}, unixepoch('subsec') * 1000);
-    `);
   }
 }
 

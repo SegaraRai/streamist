@@ -4,7 +4,11 @@ import { type Entity, type TransformResult, type TransformCommand } from "@strea
 import { expect, it, vi } from "vite-plus/test";
 
 import { activeEntities, materializeEntities } from "../src/library/entities.ts";
-import { materializeIngest, reconcileIngestIntegrity } from "../src/library/ingest.ts";
+import {
+  materializeIngest,
+  reconcileIngestIntegrity,
+  recordSourceDigests,
+} from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
 
@@ -22,6 +26,7 @@ vi.mock("cloudflare:workers", () => ({
 type Tags = NonNullable<TransformResult["sourceMetadata"]>;
 
 const sha256 = "a".repeat(64);
+const digest = (text: string) => createHash("sha256").update(text).digest("hex");
 const palette = {
   algorithm: "oklab-kmeans-v1" as const,
   dominant: "#223344",
@@ -81,8 +86,8 @@ async function importFiles(...filenames: string[]) {
       ({ sourceFileId }) =>
         sourceFileId === files.find((file) => file.filename === filename)?.sourceFileId,
     )!;
-  /** `picture` names the picture an image file holds or an audio file embeds. */
-  const finish = (filename: string, tags?: Tags, picture?: string) => {
+  /** `pictures` names the picture an image file holds, or those an audio file embeds. */
+  const finish = (filename: string, tags?: Tags, ...pictures: string[]) => {
     const { itemId, artifacts } = command(filename);
     const audio = artifacts.some(({ spec }) => spec.kind === "audio");
     const results = artifacts.map(({ artifactId, destinationObjectKey, spec }) => {
@@ -97,30 +102,52 @@ async function importFiles(...filenames: string[]) {
       if (spec.kind === "audio") {
         return { ...ready, durationMs: 1_000, analysis: audioAnalysis() };
       }
+      const content = audio ? pictures[spec.picture] : (pictures[0] ?? filename);
+      if (content === undefined) {
+        return {
+          outcome: "discarded" as const,
+          artifactId,
+        };
+      }
+      if (spec.kind === "picture") {
+        return {
+          ...ready,
+          sha256: digest(content),
+        };
+      }
       // The image is 500 px wide, so the widest sizes repeat it.
       const width = Math.min(500, spec.width);
-      const content = picture ?? (audio ? null : filename);
-      return content === null
-        ? { outcome: "discarded" as const, artifactId }
-        : {
-            ...ready,
-            sha256: createHash("sha256")
-              .update(`${content}@${String(width)}`)
-              .digest("hex"),
-            width,
-            height: width,
-            palette,
-          };
+      return {
+        ...ready,
+        sha256: digest(`${content}@${String(width)}`),
+        width,
+        height: width,
+        palette,
+      };
     });
+    // An image file is its picture.
+    const source = {
+      byteSize: 1,
+      crc32: 0,
+      sha256: digest(audio ? filename : (pictures[0] ?? filename)),
+    };
     library.ctx.storage.transactionSync(() => {
-      const digest = (text: string) => createHash("sha256").update(text).digest("hex");
-      materializeIngest(library, command(filename), results, tags, {
-        byteSize: 1,
-        crc32: 0,
-        // An image file is its picture; an audio file embeds one.
-        sha256: digest(audio || !picture ? filename : picture),
-        ...(audio && picture ? { artworkSha256: digest(picture) } : {}),
-      });
+      materializeIngest(
+        library,
+        command(filename),
+        results,
+        tags,
+        source,
+        audio
+          ? pictures.map((content, picture) => ({
+              picture,
+              sha256: digest(content),
+              mediaType: "image/png",
+              kind: picture === 0 ? "front_cover" : "back_cover",
+            }))
+          : undefined,
+      );
+      recordSourceDigests(library, command(filename), source);
       for (const { outcome, artifactId, ...rest } of results) {
         db.prepare("UPDATE artifacts SET status = ?, object_key = ? WHERE artifact_id = ?").run(
           outcome,
@@ -274,8 +301,32 @@ it("makes the folder image the artwork whether it finishes before or after embed
       .map(({ name, role }) => [name, role])
       .toSorted(([left], [right]) => String(left).localeCompare(String(right)));
     expect(roles).toEqual([
-      ["01 artwork", null],
+      ["01 front cover", null],
       ["cover.jpg", "artwork"],
     ]);
+  }
+});
+
+it("imports every picture a file embeds as an image with its own original", async () => {
+  const { finish, find } = await importFiles("01.flac", "02.flac");
+  finish("01.flac", { album: "Album", trackNumber: 1 }, "front", "back");
+  finish("02.flac", { album: "Album", trackNumber: 2 }, "front", "booklet");
+  const images = find("image").map(({ name, role, sourceFileId }) => ({
+    name,
+    role,
+    sourceFileId,
+  }));
+  const named = images
+    .map(({ name, role }) => [name, role])
+    .toSorted(([left], [right]) => String(left).localeCompare(String(right)));
+  expect(named).toEqual([
+    ["01 back cover", null],
+    ["01 front cover", "artwork"],
+    ["02 back cover", null],
+  ]);
+  const sources = new Map(find("sourceFile").map((file) => [file.id as string, file]));
+  for (const { sourceFileId } of images) {
+    expect(sources.get(sourceFileId)).toMatchObject({ kind: "image", mediaType: "image/png" });
+    expect(sources.get(sourceFileId)?.filename).toMatch(/^0[12] (front|back) cover\.png$/u);
   }
 });

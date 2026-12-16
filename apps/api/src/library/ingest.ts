@@ -4,9 +4,11 @@ import {
   EntitySchema,
   OfflineMutationEnvelopeSchema,
   TransformCommandSchema,
+  imageLimit,
   ingestContributors,
   mediaTypeForFormat,
   sameReleaseDate,
+  uploadMediaType,
   type Album,
   type AudioAnalysis,
   type Entity,
@@ -41,11 +43,12 @@ function uniqueCredits<T extends { artistId: string; role: string }>(credits: re
 }
 
 /**
- * Outputs an import deletes on purpose: copies of an image at a size it already has, and images
- * the album already has. Their jobs succeeded without them.
+ * Outputs an import deletes on purpose: copies of an image at a size it already has, pictures the
+ * album already has or has no room for, and pictures that cannot be shown. Their jobs succeeded
+ * without them.
  */
 const DISCARDED_ON_PURPOSE = `SELECT object_key FROM deletion_outbox
-  WHERE reason IN ('duplicate_variant', 'duplicate_image')`;
+  WHERE reason IN ('duplicate_variant', 'duplicate_image', 'image_limit', 'unusable_picture')`;
 
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
@@ -212,6 +215,9 @@ export async function reconcileIngestIntegrity(
       ...(command.imageIngestPlan && ready.some(({ spec }) => spec.kind === "image")
         ? [`image:${command.imageIngestPlan.imageId}`]
         : []),
+      ...(command.pictureIngestPlans ?? [])
+        .filter((plan) => plan.artifactIds.some((artifactId) => readyArtifacts.has(artifactId)))
+        .map((plan) => `image:${plan.imageId}`),
       ...ready
         .filter(({ spec }) => spec.kind === "audio")
         .map(({ variantId }) => `audioVariant:${variantId}`),
@@ -453,8 +459,8 @@ function imageEntity(lib: LibraryDurableObject, row: EntityRow | undefined) {
   return entity?.entityType === "image" ? entity : null;
 }
 
-/** Another image of the owner rendered from the same picture. */
-function imageWithSource(
+/** Another image of the owner whose original is the same picture. */
+function imageWithPicture(
   lib: LibraryDurableObject,
   owner: ImageOwner,
   imageId: string,
@@ -466,21 +472,252 @@ function imageWithSource(
       ...lib.sql.exec<EntityRow>(
         `SELECT entity.entity_type, entity.entity_id, entity.payload,
                 entity.revision, entity.updated_at
-           FROM image_sources AS source
-           JOIN images AS image ON image.image_id = source.image_id
+           FROM images AS image
            JOIN entities AS entity
              ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-          WHERE source.sha256 = ? AND image.owner_type = ? AND image.owner_id = ?
-            AND image.image_id != ? AND entity.deleted = 0
+           JOIN source_files AS source
+             ON source.source_file_id = image.source_file_id AND source.kind = 'image'
+           JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
+          WHERE image.owner_type = ? AND image.owner_id = ? AND image.image_id != ?
+            AND entity.deleted = 0 AND blob.sha256 = ?
           ORDER BY image.image_id
           LIMIT 1`,
-        sha256,
         owner.type,
         owner.id,
         imageId,
+        sha256,
       ),
     ][0],
   );
+}
+
+function discardObjects(lib: LibraryDurableObject, objectKeys: readonly string[], reason: string) {
+  for (const objectKey of objectKeys) {
+    lib.sql.exec(
+      `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
+       VALUES (?, ?, 0, ?)
+       ON CONFLICT(object_key) DO NOTHING`,
+      objectKey,
+      reason,
+      Date.now(),
+    );
+  }
+  if (objectKeys.length > 0) {
+    wakeDeletionConsumer(lib);
+  }
+}
+
+/** Extensions of the picture types an embedded picture is stored as; others are untyped. */
+const PICTURE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/bmp": "bmp",
+  "image/tiff": "tif",
+  "image/avif": "avif",
+  "image/heic": "heic",
+  "image/heif": "heif",
+  "image/jxl": "jxl",
+};
+
+/** What a picture is called beside its audio file's name, such as "front cover". */
+function pictureLabel(kind: string | null, picture: number): string {
+  const names: Record<string, string> = {
+    media: "disc",
+    leaflet: "leaflet page",
+  };
+  return kind && kind !== "other"
+    ? (names[kind] ?? kind.replaceAll("_", " "))
+    : `picture ${String(picture + 1)}`;
+}
+
+type Rendition = {
+  planned: TransformCommand["artifacts"][number];
+  result: {
+    objectKey: string;
+    byteSize: number;
+    sha256: string;
+    crc32: number;
+    width: number;
+    height: number;
+    palette?: ImagePalette | undefined;
+  };
+};
+
+/**
+ * Adds an image with its renditions, unless the owner has one of the same picture already or no
+ * room for more. Artwork embedded in a file never displaces other artwork, so a folder image wins
+ * whichever finishes first. An embedded picture is stored as a source file of its own.
+ */
+function addImage(
+  lib: LibraryDurableObject,
+  command: TransformCommand,
+  entities: unknown[],
+  now: string,
+  image: {
+    owner: ImageOwner;
+    imageId: string;
+    name: string;
+    role: "artwork" | "heroBackground" | null;
+    embedded: boolean;
+    sourceFileId: string;
+    /** The picture as uploaded or embedded, to find the same one among the owner's images. */
+    pictureSha256: string | undefined;
+    renditions: readonly Rendition[];
+    original: {
+      objectKey: string;
+      byteSize: number;
+      sha256: string;
+      crc32: number;
+      filename: string;
+      mediaType: string;
+      sourceId: string;
+      parentSourceFileId: string;
+    } | null;
+  },
+): void {
+  const { owner, renditions, original } = image;
+  const dimensions = renditions
+    .map(({ result }) => result)
+    .reduce((largest, result) =>
+      result.width * result.height > largest.width * largest.height ? result : largest,
+    );
+  if (!dimensions.palette) {
+    throw new Error("Image transform result is missing its palette");
+  }
+  // A source narrower than a planned width renders at its own width for each wider one; only the
+  // widest plan of each size is kept, and the copies are deleted.
+  const plannedWidth = ({ planned }: Rendition) =>
+    planned.spec.kind === "image" ? planned.spec.width : 0;
+  const keptBySize = new Map<string, Rendition>();
+  for (const rendition of renditions) {
+    const size = `${String(rendition.result.width)}x${String(rendition.result.height)}`;
+    const kept = keptBySize.get(size);
+    if (!kept || plannedWidth(rendition) > plannedWidth(kept)) {
+      keptBySize.set(size, rendition);
+    }
+  }
+  const kept = new Set(keptBySize.values());
+  const allObjects = [
+    ...(original ? [original.objectKey] : []),
+    ...renditions.map(({ result }) => result.objectKey),
+  ];
+  // An import carries the same picture in every file that embeds it, and often beside them; the
+  // owner keeps one.
+  const same = image.pictureSha256
+    ? imageWithPicture(lib, owner, image.imageId, image.pictureSha256)
+    : null;
+  const full =
+    !same && image.embedded && imageCount(lib, owner, entities) >= imageLimit(owner.type);
+  const holder = image.role === null ? null : roleHolder(lib, owner, image.role, image.imageId);
+  const role = image.embedded && holder ? null : image.role;
+  if (full) {
+    discardObjects(lib, allObjects, "image_limit");
+    return;
+  }
+  if (role !== null && holder && holder.id !== same?.id) {
+    entities.push({
+      ...holder,
+      role: null,
+    });
+  }
+  if (same) {
+    discardObjects(lib, allObjects, "duplicate_image");
+    if (role !== null && same.role !== role) {
+      entities.push({
+        ...same,
+        role,
+        updatedAt: now,
+      });
+    }
+    return;
+  }
+  discardObjects(
+    lib,
+    renditions.filter((rendition) => !kept.has(rendition)).map(({ result }) => result.objectKey),
+    "duplicate_variant",
+  );
+  if (original) {
+    entities.push({
+      entityType: "sourceFile",
+      id: image.sourceFileId,
+      sourceId: original.sourceId,
+      userId: command.userId,
+      kind: "image",
+      filename: original.filename,
+      mediaType: original.mediaType,
+      byteSize: original.byteSize,
+      sha256: original.sha256,
+      crc32: original.crc32,
+      objectKey: original.objectKey,
+      parentSourceFileId: original.parentSourceFileId,
+      revision: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+  entities.push({
+    entityType: "image",
+    id: image.imageId,
+    name: image.name,
+    owner,
+    role,
+    sourceFileId: image.sourceFileId,
+    width: dimensions.width,
+    height: dimensions.height,
+    palette: dimensions.palette,
+    userId: command.userId,
+    revision: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+  for (const { planned, result } of kept) {
+    if (planned.spec.kind !== "image") {
+      continue;
+    }
+    entities.push({
+      entityType: "imageVariant",
+      id: planned.variantId,
+      userId: command.userId,
+      imageId: image.imageId,
+      purpose: planned.spec.width <= 480 ? "thumbnail" : "artwork",
+      format: planned.spec.format,
+      mediaType: mediaTypeForFormat(planned.spec.format),
+      objectKey: result.objectKey,
+      byteSize: result.byteSize,
+      sha256: result.sha256,
+      crc32: result.crc32,
+      width: result.width,
+      height: result.height,
+      revision: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+}
+
+/** The owner's images, with those this import is adding. */
+function imageCount(lib: LibraryDurableObject, owner: ImageOwner, entities: readonly unknown[]) {
+  const stored =
+    [
+      ...lib.sql.exec<{ count: number }>(
+        `SELECT COUNT(*) AS count
+         FROM images AS image
+         JOIN entities AS entity
+           ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
+        WHERE image.owner_type = ? AND image.owner_id = ? AND entity.deleted = 0`,
+        owner.type,
+        owner.id,
+      ),
+    ][0]?.count ?? 0;
+  const adding = entities.filter(
+    (entity) =>
+      (entity as { entityType?: string; createdAt?: string; revision?: number }).entityType ===
+        "image" && (entity as { revision?: number }).revision === 0,
+  ).length;
+  return stored + adding;
 }
 
 /** Another image of the owner that has the role. */
@@ -544,6 +781,7 @@ export function materializeIngest(
   artifacts: readonly CompletedArtifact[],
   sourceMetadata?: TransformResult["sourceMetadata"],
   source?: TransformResult["source"],
+  pictures?: TransformResult["pictures"],
 ): void {
   if (!command.ingestPlan && !command.imageIngestPlan) {
     return;
@@ -642,116 +880,18 @@ export function materializeIngest(
       if (!imageOwner) {
         throw new Error("Image owner was not found");
       }
-      const dimensions = imageArtifacts
-        .map(({ result }) => result)
-        .reduce((largest, result) =>
-          result.width * result.height > largest.width * largest.height ? result : largest,
-        );
-      if (!dimensions.palette) {
-        throw new Error("Image transform result is missing its palette");
-      }
-      // A source narrower than a planned width renders at its own width for each wider one; only
-      // the widest plan of each size is kept, and the copies are deleted.
-      const plannedWidth = ({ planned }: (typeof imageArtifacts)[number]) =>
-        planned.spec.kind === "image" ? planned.spec.width : 0;
-      const keptBySize = new Map<string, (typeof imageArtifacts)[number]>();
-      for (const artifact of imageArtifacts) {
-        const size = `${String(artifact.result.width)}x${String(artifact.result.height)}`;
-        const kept = keptBySize.get(size);
-        if (!kept || plannedWidth(artifact) > plannedWidth(kept)) {
-          keptBySize.set(size, artifact);
-        }
-      }
-      const kept = new Set(keptBySize.values());
-      const embedded = plannedImageArtifacts.some(
-        ({ spec }) => spec.kind === "image" && spec.source === "embedded_artwork",
-      );
-      // The picture as the upload holds it: a whole image file, or the bytes a file's tags embed.
-      const pictureSha256 = embedded ? source?.artworkSha256 : source?.sha256;
-      // An import carries the same picture in every file that embeds it, and often beside them;
-      // the album keeps one.
-      const same =
-        command.ingestPlan && pictureSha256
-          ? imageWithSource(lib, imageOwner, ownerPlan.imageId, pictureSha256)
-          : null;
-      const holder =
-        ownerPlan.role === null
-          ? null
-          : roleHolder(lib, imageOwner, ownerPlan.role, ownerPlan.imageId);
-      // Artwork embedded in a file never displaces other artwork, so a folder image wins whichever
-      // finishes first.
-      const role = embedded && holder ? null : ownerPlan.role;
-      if (role !== null && holder && holder.id !== same?.id) {
-        entities.push({ ...holder, role: null });
-      }
-      const discarded = same
-        ? imageArtifacts
-        : imageArtifacts.filter((artifact) => !kept.has(artifact));
-      for (const { result } of discarded) {
-        lib.sql.exec(
-          `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-           VALUES (?, ?, 0, ?)
-           ON CONFLICT(object_key) DO NOTHING`,
-          result.objectKey,
-          same ? "duplicate_image" : "duplicate_variant",
-          Date.now(),
-        );
-      }
-      if (discarded.length > 0) {
-        wakeDeletionConsumer(lib);
-      }
-      if (same) {
-        if (role !== null && same.role !== role) {
-          entities.push({ ...same, role, updatedAt: now });
-        }
-      } else {
-        if (pictureSha256) {
-          lib.sql.exec(
-            `INSERT INTO image_sources(image_id, sha256) VALUES (?, ?)
-             ON CONFLICT(image_id) DO UPDATE SET sha256 = excluded.sha256`,
-            ownerPlan.imageId,
-            pictureSha256,
-          );
-        }
-        entities.push({
-          entityType: "image",
-          id: ownerPlan.imageId,
-          name: ownerPlan.name,
-          owner: imageOwner,
-          role,
-          sourceFileId: command.sourceFileId,
-          width: dimensions.width,
-          height: dimensions.height,
-          palette: dimensions.palette,
-          userId: command.userId,
-          revision: 0,
-          createdAt: now,
-          updatedAt: now,
-        });
-        for (const { planned, result } of kept) {
-          if (planned.spec.kind !== "image") {
-            continue;
-          }
-          entities.push({
-            entityType: "imageVariant",
-            id: planned.variantId,
-            userId: command.userId,
-            imageId: ownerPlan.imageId,
-            purpose: planned.spec.width <= 480 ? "thumbnail" : "artwork",
-            format: planned.spec.format,
-            mediaType: mediaTypeForFormat(planned.spec.format),
-            objectKey: result.objectKey,
-            byteSize: result.byteSize,
-            sha256: result.sha256,
-            crc32: result.crc32,
-            width: result.width,
-            height: result.height,
-            revision: 0,
-            createdAt: now,
-            updatedAt: now,
-          });
-        }
-      }
+      addImage(lib, command, entities, now, {
+        owner: imageOwner,
+        imageId: ownerPlan.imageId,
+        name: ownerPlan.name,
+        role: ownerPlan.role,
+        embedded: false,
+        sourceFileId: command.sourceFileId,
+        // An uploaded image is its own picture.
+        pictureSha256: command.ingestPlan ? source?.sha256 : undefined,
+        renditions: imageArtifacts,
+        original: null,
+      });
     }
     const ownerIsIngestAlbum =
       imageOwner?.type === "album" && imageOwner.id === command.ingestPlan?.album.id;
@@ -768,6 +908,55 @@ export function materializeIngest(
       if (!ownerRow) {
         throw new Error("Image owner was not found");
       }
+    }
+  }
+  if (command.ingestPlan && command.pictureIngestPlans) {
+    const stem = (
+      sourceFile?.entityType === "sourceFile" ? sourceFile.filename : "Artwork"
+    ).replace(/\.[^.]+$/u, "");
+    for (const plan of command.pictureIngestPlans) {
+      const picture = pictures?.find((candidate) => candidate.picture === plan.picture);
+      const [originalId, ...renditionIds] = plan.artifactIds;
+      const original = ready.get(originalId!);
+      const renditions = renditionIds.flatMap((artifactId) => {
+        const result = ready.get(artifactId);
+        const planned = specs.get(artifactId);
+        return result && planned && result.width && result.height
+          ? [{ planned, result: { ...result, width: result.width, height: result.height } }]
+          : [];
+      });
+      if (!picture || !original || renditions.length !== renditionIds.length) {
+        // The file embeds no such picture, or one that cannot be shown.
+        discardObjects(
+          lib,
+          [original, ...renditions.map(({ result }) => result)].flatMap((result) =>
+            result ? [result.objectKey] : [],
+          ),
+          "unusable_picture",
+        );
+        continue;
+      }
+      const label = pictureLabel(picture.kind, plan.picture);
+      const extension = PICTURE_EXTENSIONS[picture.mediaType.toLowerCase()] ?? "bin";
+      const filename = `${stem} ${label}.${extension}`;
+      addImage(lib, command, entities, now, {
+        owner: { type: "album", id: command.ingestPlan.album.id },
+        imageId: plan.imageId,
+        name: `${stem} ${label}`,
+        // The first picture is the front cover when the file marks one.
+        role: plan.picture === 0 ? "artwork" : null,
+        embedded: true,
+        sourceFileId: plan.sourceFileId,
+        pictureSha256: picture.sha256,
+        renditions,
+        original: {
+          ...original,
+          filename,
+          mediaType: uploadMediaType("image", filename, picture.mediaType),
+          sourceId: sourceId!,
+          parentSourceFileId: command.sourceFileId,
+        },
+      });
     }
   }
   if (!command.ingestPlan) {

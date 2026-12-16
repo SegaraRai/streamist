@@ -92,6 +92,7 @@ export function jobFiles(
       status: item.status,
       attempt: item.attempt,
       failure: item.error ? { code: item.error.code, retryable: item.error.retryable } : null,
+      ...(item.skippedPictures ? { skippedPictures: item.skippedPictures } : {}),
       updatedAt: item.updatedAt,
     });
     files.set(row.job_id, list);
@@ -111,7 +112,7 @@ export function jobFiles(
            FROM source_files AS source
            JOIN entities AS entity
              ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
-          WHERE entity.deleted = 0
+          WHERE entity.deleted = 0 AND source.parent_source_file_id IS NULL
             AND source.source_id IN (${sourceIds.map(() => "?").join(", ")})
           ORDER BY entity.updated_at, source.source_file_id`,
         ...sourceIds,
@@ -707,7 +708,14 @@ export function completeJobItem(
   try {
     lib.ctx.storage.transactionSync(() => {
       if (allReady) {
-        materializeIngest(lib, command, artifacts, body.result.sourceMetadata, body.result.source);
+        materializeIngest(
+          lib,
+          command,
+          artifacts,
+          body.result.sourceMetadata,
+          body.result.source,
+          body.result.pictures,
+        );
         storeSourceFileTags(lib, command.sourceFileId, body.result.rawSourceTags);
         recordSourceDigests(lib, command, body.result.source);
       }
@@ -749,6 +757,15 @@ export function completeJobItem(
         body.owner,
         body.fence,
       );
+      if (body.result.skippedPictures) {
+        lib.sql.exec(
+          `UPDATE job_items SET payload = json_set(payload, '$.skippedPictures', ?)
+            WHERE job_id = ? AND item_id = ?`,
+          body.result.skippedPictures,
+          jobId,
+          body.itemId,
+        );
+      }
       recomputeJob(lib, jobId);
     });
   } catch (error) {

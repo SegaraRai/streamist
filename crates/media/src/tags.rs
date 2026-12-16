@@ -23,14 +23,17 @@ const MAX_VALUE_BYTES: usize = 64 * 1024;
 /// Total raw tag text kept per file, in bytes: results pass through stores limited to 1 MiB.
 const MAX_RAW_BYTES: usize = 256 * 1024;
 
-pub struct Artwork {
+pub struct Picture {
     pub data: Vec<u8>,
     pub media_type: Option<String>,
+    /// What it shows, such as `front_cover`, when the tags say.
+    pub kind: Option<&'static str>,
 }
 
 pub struct SourceTags {
     pub metadata: SourceMetadata,
-    pub artwork: Option<Artwork>,
+    /// Every distinct embedded picture, front covers first and the rest as the file stores them.
+    pub pictures: Vec<Picture>,
 }
 
 /// Read tags and the preferred embedded picture. Unreadable metadata yields empty tags rather
@@ -76,7 +79,7 @@ fn from_revisions(revisions: &[MetadataRevision]) -> SourceTags {
             raw_tags: raw_tags.tags,
             ..fields.finish()
         },
-        artwork: preferred_artwork(&visuals),
+        pictures: pictures(&visuals),
     }
 }
 
@@ -472,16 +475,51 @@ fn truncate(value: &str, max_bytes: usize) -> &str {
     &value[..value.floor_char_boundary(max_bytes)]
 }
 
-/// The front cover if one is marked, otherwise the first picture.
-fn preferred_artwork(visuals: &[&Visual]) -> Option<Artwork> {
-    let visual = visuals
+/// The distinct pictures, front covers first; a file often stores one twice, in two tag formats.
+fn pictures(visuals: &[&Visual]) -> Vec<Picture> {
+    let front = |visual: &&&Visual| visual.usage == Some(StandardVisualKey::FrontCover);
+    let ordered = visuals
         .iter()
-        .find(|visual| visual.usage == Some(StandardVisualKey::FrontCover))
-        .or_else(|| visuals.first())?;
-    (!visual.data.is_empty()).then(|| Artwork {
-        data: visual.data.to_vec(),
-        media_type: visual.media_type.clone(),
-    })
+        .filter(front)
+        .chain(visuals.iter().filter(|visual| !front(visual)));
+    let mut pictures: Vec<Picture> = Vec::new();
+    for visual in ordered {
+        if visual.data.is_empty() || pictures.iter().any(|known| *known.data == *visual.data) {
+            continue;
+        }
+        pictures.push(Picture {
+            data: visual.data.to_vec(),
+            media_type: visual.media_type.clone(),
+            kind: visual.usage.map(picture_kind),
+        });
+    }
+    pictures
+}
+
+/// What a picture shows, as the ID3v2 and FLAC picture types name it.
+fn picture_kind(key: StandardVisualKey) -> &'static str {
+    match key {
+        StandardVisualKey::FileIcon => "file_icon",
+        StandardVisualKey::OtherIcon => "other_icon",
+        StandardVisualKey::FrontCover => "front_cover",
+        StandardVisualKey::BackCover => "back_cover",
+        StandardVisualKey::Leaflet => "leaflet",
+        StandardVisualKey::Media => "media",
+        StandardVisualKey::LeadArtistPerformerSoloist => "lead_artist",
+        StandardVisualKey::ArtistPerformer => "artist",
+        StandardVisualKey::Conductor => "conductor",
+        StandardVisualKey::BandOrchestra => "band",
+        StandardVisualKey::Composer => "composer",
+        StandardVisualKey::Lyricist => "lyricist",
+        StandardVisualKey::RecordingLocation => "recording_location",
+        StandardVisualKey::RecordingSession => "recording_session",
+        StandardVisualKey::Performance => "performance",
+        StandardVisualKey::ScreenCapture => "screen_capture",
+        StandardVisualKey::Illustration => "illustration",
+        StandardVisualKey::BandArtistLogo => "band_logo",
+        StandardVisualKey::PublisherStudioLogo => "publisher_logo",
+        _ => "other",
+    }
 }
 
 #[cfg(test)]

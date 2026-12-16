@@ -51,7 +51,7 @@ const errorDetails = z.object({
 export const ArtifactSchema = z.object({
   id: ArtifactIdSchema,
   itemId: JobItemIdSchema,
-  kind: z.enum(["audio", "image", "metadata"]),
+  kind: z.enum(["audio", "image", "picture", "metadata"]),
   status: ArtifactStatusSchema,
   objectKey: z.string().min(1).max(2048).nullable(),
   error: errorDetails.nullable(),
@@ -65,6 +65,8 @@ export const JobItemSchema = z.object({
   sourceFileId: SourceFileIdSchema,
   /** The uploaded file's name, kept for when the file is gone. */
   filename: z.string().trim().min(1).max(1024).optional(),
+  /** Pictures the file embeds beyond those an import takes. */
+  skippedPictures: z.int().positive().optional(),
   status: JobItemStatusSchema,
   attempt: z.int().nonnegative(),
   artifactIds: z.array(ArtifactIdSchema),
@@ -118,6 +120,8 @@ export const PublicJobFileSchema = z.object({
       retryable: z.boolean(),
     })
     .nullable(),
+  /** Pictures the file embeds beyond those an import takes. */
+  skippedPictures: z.int().positive().optional(),
   updatedAt: TimestampSchema,
 });
 

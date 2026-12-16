@@ -39,8 +39,8 @@ use tracing::{info, warn};
 use crate::{
     config::Config,
     contract::{
-        AudioCodec, BatchOutput, ImageSource, InputResult, JobRequest, JobResult, JobStatus,
-        Operation, OutputObject, OutputResult,
+        AudioCodec, BatchOutput, EmbeddedPicture, ImageSource, InputResult, JobRequest, JobResult,
+        JobStatus, Operation, OutputObject, OutputResult,
     },
     error::AppError,
     http_io,
@@ -280,7 +280,7 @@ impl Executor {
                 }
                 results.insert(target.position, uploaded);
             }
-        } else if !plan.embedded_images.is_empty() {
+        } else if !plan.embedded_images.is_empty() || !plan.pictures.is_empty() {
             let input = input.clone();
             source_tags = Some(blocking(move || Ok(tags::read(&input))).await?);
         }
@@ -301,40 +301,53 @@ impl Executor {
         }
 
         let mut discarded_outputs = Vec::new();
-        let mut embedded_artwork_sha256 = None;
-        if !plan.embedded_images.is_empty() {
-            let artwork = source_tags
+        let mut embedded_pictures = Vec::new();
+        let mut skipped_pictures = 0;
+        let requested: Vec<u8> = {
+            let mut indexes: Vec<u8> = plan
+                .embedded_images
+                .iter()
+                .map(|target| target.picture)
+                .chain(plan.pictures.iter().map(|target| target.picture))
+                .collect();
+            indexes.sort_unstable();
+            indexes.dedup();
+            indexes
+        };
+        if let Some(&last) = requested.last() {
+            let pictures = source_tags
                 .as_ref()
-                .and_then(|tags| tags.artwork.as_ref())
-                .map(|artwork| artwork.data.clone());
-            let decoded = match artwork {
-                Some(bytes) => match blocking(move || {
-                    image::decode(&bytes).map(|raster| (raster, sha256_hex(&bytes)))
-                })
-                .await
-                {
-                    Ok(decoded) => Some(decoded),
-                    Err(error) => {
-                        warn!(job_id = %request.job_id, %error, "embedded artwork is unreadable");
-                        None
+                .map(|tags| tags.pictures.as_slice())
+                .unwrap_or_default();
+            skipped_pictures = pictures.len().saturating_sub(usize::from(last) + 1) as u32;
+            for index in requested {
+                let images: Vec<_> = plan
+                    .embedded_images
+                    .iter()
+                    .filter(|target| target.picture == index)
+                    .cloned()
+                    .collect();
+                let originals: Vec<_> = plan
+                    .pictures
+                    .iter()
+                    .filter(|target| target.picture == index)
+                    .collect();
+                let picture = pictures.get(usize::from(index));
+                let decoded = match picture {
+                    Some(picture) => {
+                        let bytes = picture.data.clone();
+                        match blocking(move || image::decode(&bytes)).await {
+                            Ok(raster) => Some(raster),
+                            Err(error) => {
+                                warn!(job_id = %request.job_id, picture = index, %error, "embedded picture is unreadable");
+                                None
+                            }
+                        }
                     }
-                },
-                None => None,
-            };
-            match decoded {
-                Some((decoded, digest)) => {
-                    embedded_artwork_sha256 = Some(digest);
-                    self.render_images(
-                        decoded,
-                        &plan.embedded_images,
-                        temp.path(),
-                        &cancel.0,
-                        &mut results,
-                    )
-                    .await?;
-                }
-                None => {
-                    for target in &plan.embedded_images {
+                    None => None,
+                };
+                let (Some(picture), Some(decoded)) = (picture, decoded) else {
+                    for target in &images {
                         if !target.optional {
                             return Err(AppError::Invalid(
                                 "input has no supported embedded artwork".into(),
@@ -342,7 +355,37 @@ impl Executor {
                         }
                         discarded_outputs.push(target.name.clone());
                     }
+                    discarded_outputs.extend(originals.iter().map(|target| target.name.clone()));
+                    continue;
+                };
+                if !images.is_empty() {
+                    self.render_images(decoded, &images, temp.path(), &cancel.0, &mut results)
+                        .await?;
                 }
+                let media_type = picture
+                    .media_type
+                    .as_deref()
+                    .filter(|media_type| is_image_media_type(media_type))
+                    .unwrap_or("application/octet-stream");
+                for target in originals {
+                    let path = temp
+                        .path()
+                        .join(format!("output-{}.picture", target.position));
+                    tokio::fs::write(&path, &picture.data)
+                        .await
+                        .map_err(|error| AppError::Internal(error.to_string()))?;
+                    let uploaded = self
+                        .upload_output(&target.name, &path, target.output, media_type, None)
+                        .await?;
+                    remove(&path).await?;
+                    results.insert(target.position, uploaded);
+                }
+                embedded_pictures.push(EmbeddedPicture {
+                    picture: index,
+                    sha256: sha256_hex(&picture.data),
+                    media_type: Some(media_type.to_owned()),
+                    kind: picture.kind.map(str::to_owned),
+                });
             }
         }
 
@@ -363,7 +406,8 @@ impl Executor {
             outputs,
             discarded_outputs,
             source_metadata: source_tags.map(|tags| tags.metadata),
-            embedded_artwork_sha256,
+            embedded_pictures,
+            skipped_pictures,
         })
     }
 
@@ -577,12 +621,23 @@ struct AudioTarget<'a> {
     path: PathBuf,
 }
 
+#[derive(Clone)]
 struct ImageTarget<'a> {
     position: usize,
     name: String,
     width: u16,
     quality: u8,
+    /// The embedded picture it renders; 0 for the input itself.
+    picture: u8,
     optional: bool,
+    output: &'a OutputObject,
+}
+
+/// An embedded picture to upload as the file stores it.
+struct PictureTarget<'a> {
+    position: usize,
+    name: String,
+    picture: u8,
     output: &'a OutputObject,
 }
 
@@ -594,6 +649,7 @@ struct Plan<'a> {
     audio: Vec<AudioTarget<'a>>,
     input_images: Vec<ImageTarget<'a>>,
     embedded_images: Vec<ImageTarget<'a>>,
+    pictures: Vec<PictureTarget<'a>>,
 }
 
 impl<'a> Plan<'a> {
@@ -604,6 +660,7 @@ impl<'a> Plan<'a> {
             audio: Vec::new(),
             input_images: Vec::new(),
             embedded_images: Vec::new(),
+            pictures: Vec::new(),
         };
         let add_audio = |plan: &mut Self,
                          name: String,
@@ -667,6 +724,7 @@ impl<'a> Plan<'a> {
                             width,
                             quality,
                             source,
+                            picture,
                             optional,
                             output,
                         } => {
@@ -675,6 +733,7 @@ impl<'a> Plan<'a> {
                                 name: name.clone(),
                                 width: *width,
                                 quality: *quality,
+                                picture: *picture,
                                 optional: *optional,
                                 output,
                             };
@@ -683,6 +742,19 @@ impl<'a> Plan<'a> {
                                 ImageSource::Input => plan.input_images.push(target),
                                 ImageSource::EmbeddedArtwork => plan.embedded_images.push(target),
                             }
+                        }
+                        BatchOutput::Picture {
+                            name,
+                            picture,
+                            output,
+                        } => {
+                            plan.pictures.push(PictureTarget {
+                                position: plan.outputs,
+                                name: name.clone(),
+                                picture: *picture,
+                                output,
+                            });
+                            plan.outputs += 1;
                         }
                     }
                 }
@@ -706,6 +778,7 @@ impl<'a> Plan<'a> {
                         name: spec.name.clone(),
                         width: spec.width,
                         quality: *quality,
+                        picture: 0,
                         optional: false,
                         output: &spec.output,
                     });
@@ -746,7 +819,9 @@ fn fingerprint(request: &JobRequest) -> Result<u64, AppError> {
         Operation::Batch { outputs } => {
             for output in outputs {
                 let destination = match output {
-                    BatchOutput::Audio { output, .. } | BatchOutput::Image { output, .. } => output,
+                    BatchOutput::Audio { output, .. }
+                    | BatchOutput::Image { output, .. }
+                    | BatchOutput::Picture { output, .. } => output,
                 };
                 strip_url_credentials(&mut destination.url);
             }
@@ -781,4 +856,15 @@ mod tests;
 fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     crate::http_io::hex_digest(&Sha256::digest(bytes))
+}
+
+/// Whether a picture's declared type can name a stored image. Anything else is stored untyped.
+fn is_image_media_type(media_type: &str) -> bool {
+    media_type.len() <= 64
+        && media_type.strip_prefix("image/").is_some_and(|subtype| {
+            !subtype.is_empty()
+                && subtype
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || b"+-.".contains(&byte))
+        })
 }

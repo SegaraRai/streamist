@@ -16,7 +16,11 @@ import {
 
 import { numberAudioFiles } from "../uploads/file-numbers.ts";
 import { sameDestination } from "../uploads/ingest-plan.ts";
-import { planImageVariants, planUploadTracks } from "../uploads/transform-variants.ts";
+import {
+  planEmbeddedPictures,
+  planImageVariants,
+  planUploadTracks,
+} from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { createJob, jobFiles, publicJob } from "./jobs.ts";
@@ -198,7 +202,7 @@ export function commitSource(
   const addItem = (
     itemId: string,
     file: CommittedFile,
-    variants: ReadonlyArray<{ artifactId: string; spec: { kind: "audio" | "image" } }>,
+    variants: ReadonlyArray<{ artifactId: string; spec: { kind: "audio" | "image" | "picture" } }>,
   ) => {
     items.push({
       id: itemId,
@@ -242,13 +246,8 @@ export function commitSource(
     const fileNumber = plan.cueFile ? undefined : fileNumbers[fileIndex];
     const itemId = uuidV7();
     const audioVariants = plan.tracks.flatMap(({ variants }) => variants);
-    const embeddedArtworkId = uuidV7();
-    const embeddedArtworkVariants = planImageVariants(
-      userId,
-      embeddedArtworkId,
-      "embedded_artwork",
-    );
-    const variants = [...audioVariants, ...embeddedArtworkVariants];
+    const pictures = planEmbeddedPictures(userId, commit.sourceId);
+    const variants = [...audioVariants, ...pictures.flatMap((slot) => slot.artifacts)];
     const command = TransformCommandSchema.parse({
       ...commandBase(itemId, plan.file),
       artifacts: variants,
@@ -283,13 +282,7 @@ export function commitSource(
           postgapFrames: plannedTrack.track.postgapFrames,
         })),
       },
-      imageIngestPlan: {
-        imageId: embeddedArtworkId,
-        artifactIds: embeddedArtworkVariants.map(({ artifactId }) => artifactId),
-        owner: { type: "album", id: album.id },
-        name: `${album.title} artwork`,
-        role: "artwork",
-      },
+      pictureIngestPlans: pictures.map(({ plan: picture }) => picture),
     });
     commands.push(command);
     addItem(itemId, plan.file, variants);

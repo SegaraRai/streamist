@@ -1108,6 +1108,14 @@
                   <FileKindIcon kind={file.kind} />
                   <div {...style("flex-copy")}>
                     <strong {...style("line-clamp-2 leading-tight")}>{file.filename}</strong>
+                    {#if file.skippedPictures}
+                      <small {...style("text-muted")}>
+                        {$plural(file.skippedPictures, {
+                          one: "# more embedded picture was not imported",
+                          other: "# more embedded pictures were not imported",
+                        })}
+                      </small>
+                    {/if}
                     {#if file.failure}
                       <small {...style("text-danger select-text")}>
                         {$t(errorCodeMessage(file.failure.code))}

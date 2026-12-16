@@ -13,6 +13,7 @@ import { createR2Signer } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import {
   mapContainerResult,
+  mapContainerPictures,
   mapContainerSource,
   mapContainerSourceMetadata,
   toContainerBatchRequest,
@@ -170,6 +171,7 @@ localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
       sourceMetadata: mapContainerSourceMetadata(result),
       rawSourceTags: result.source_metadata?.raw_tags,
       source: mapContainerSource(result),
+      ...mapContainerPictures(result),
       artifacts,
     });
   } catch (error) {

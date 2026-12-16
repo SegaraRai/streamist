@@ -74,18 +74,29 @@ async function importAlbum({ ingest }: { ingest: boolean }) {
   if (ingest) {
     const [item] = data(library.jobItems(job.id)).items;
     const command = item!.command;
-    const artifacts = command.artifacts.map((artifact) => ({
-      outcome: "ready" as const,
-      artifactId: artifact.artifactId,
-      objectKey: artifact.destinationObjectKey,
-      byteSize: 1,
-      sha256: "b".repeat(64),
-      crc32: 0,
-      ...(artifact.spec.kind === "audio"
-        ? { durationMs: 1_000, analysis: audioAnalysis() }
-        : { width: Math.min(artifact.spec.width, 600), height: 600, palette }),
-    }));
-    library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
+    // The file embeds one picture: the outputs of the others are discarded.
+    const artifacts = command.artifacts.map((artifact) =>
+      artifact.spec.kind !== "audio" && artifact.spec.picture > 0
+        ? { outcome: "discarded" as const, artifactId: artifact.artifactId }
+        : {
+            outcome: "ready" as const,
+            artifactId: artifact.artifactId,
+            objectKey: artifact.destinationObjectKey,
+            byteSize: 1,
+            sha256: "b".repeat(64),
+            crc32: 0,
+            ...(artifact.spec.kind === "audio"
+              ? { durationMs: 1_000, analysis: audioAnalysis() }
+              : artifact.spec.kind === "image"
+                ? { width: Math.min(artifact.spec.width, 600), height: 600, palette }
+                : {}),
+          },
+    );
+    library.ctx.storage.transactionSync(() =>
+      materializeIngest(library, command, artifacts, undefined, undefined, [
+        { picture: 0, sha256: "c".repeat(64), mediaType: "image/png", kind: "front_cover" },
+      ]),
+    );
   }
   return { db, library, caller, userId, sourceId, job, audio, log };
 }
@@ -117,6 +128,8 @@ it("deletes a track's original and the files beside it with the track", async ()
   try {
     // The album keeps its embedded artwork, which does not keep the audio file.
     expect(entityId(db, "image")).toBeTruthy();
+    const uploaded = new Set<unknown>([audio.sourceFileId, log.sourceFileId]);
+    const picture = liveSourceFiles(db).find((id) => !uploaded.has(id));
     data(
       library.execute(caller, {
         commandId: randomUUIDv7(),
@@ -126,7 +139,7 @@ it("deletes a track's original and the files beside it with the track", async ()
         command: { type: "track.delete", trackId: entityId(db, "track") },
       }),
     );
-    expect(liveSourceFiles(db)).toEqual([]);
+    expect(liveSourceFiles(db)).toEqual([picture]);
     expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
     expect(entityId(db, "image")).toBeTruthy();
   } finally {
@@ -134,11 +147,11 @@ it("deletes a track's original and the files beside it with the track", async ()
   }
 });
 
-it("offers no original for artwork embedded in an audio file", async () => {
+it("offers the picture embedded in an audio file as the original of its image", async () => {
   const { db, library } = await importAlbum({ ingest: true });
   try {
     const image = publicLibraryEntities(library).find((entity) => entity.entityType === "image");
-    expect(image).toMatchObject({ entityType: "image", downloadPath: null });
+    expect(image).toMatchObject({ entityType: "image", downloadPath: expect.any(String) });
     const track = publicLibraryEntities(library).find((entity) => entity.entityType === "track");
     expect(track).toMatchObject({ sourceFile: { downloadPath: expect.any(String) } });
   } finally {

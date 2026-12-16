@@ -46,7 +46,7 @@ Cloudflare Containers向けの、署名URLを介してメディアを変換す�
 }
 ```
 
-`batch` は1入力を一度だけdownloadし、最大512個の音声・画像outputを生成します。画像outputの`source`は`input`または`embedded_artwork`です。後者はタグに埋め込まれた画像（front cover優先）を一度だけdecodeし、存在しないかdecodeできない場合は`optional: true`のoutputを`discarded_outputs`として返します。`expected_sha256` は任意指定の64桁hex SHA-256です。指定時はダウンロード中に計算したdigestと照合し、不一致なら変換もuploadも行いません。完了レスポンスおよびcallbackの各 `outputs[]` は `name`, `bytes`, `content_type`, `sha256` を含み、画像では `width`, `height` も返します。音声入力ではタグを正規化した`source_metadata`も返します。その`raw_tags`は、正規化の対象外のものも含む全テキストタグです（1値64 KiB、合計256 KiBまで）。Workflow側は出力をR2 HEADと照合します。署名URLのquery/fragmentはidempotency fingerprintから除外されるため、retry時に署名が更新されても同じjobとして扱われます。URLのqueryを含む署名情報はログへ出力しません。
+`batch` は1入力を一度だけdownloadし、最大512個の音声・画像outputを生成します。画像outputの`source`は`input`または`embedded_artwork`です。後者はタグに埋め込まれた画像のうち`picture`番目（0から。front coverを先頭に、同じ画像の重複を除いた順）をdecodeします。`picture` outputは、その画像をタグに入っていたバイト列のまま保存します。画像が存在しないかdecodeできない場合は、その番号のoutputを`discarded_outputs`として返します。使った画像は`embedded_pictures`（番号、SHA-256、media type、種類）で、要求した番号より後ろにある画像の数は`skipped_pictures`で返します。`expected_sha256` は任意指定の64桁hex SHA-256です。指定時はダウンロード中に計算したdigestと照合し、不一致なら変換もuploadも行いません。完了レスポンスおよびcallbackの各 `outputs[]` は `name`, `bytes`, `content_type`, `sha256` を含み、画像では `width`, `height` も返します。音声入力ではタグを正規化した`source_metadata`も返します。その`raw_tags`は、正規化の対象外のものも含む全テキストタグです（1値64 KiB、合計256 KiBまで）。Workflow側は出力をR2 HEADと照合します。署名URLのquery/fragmentはidempotency fingerprintから除外されるため、retry時に署名が更新されても同じjobとして扱われます。URLのqueryを含む署名情報はログへ出力しません。
 
 ```json
 {

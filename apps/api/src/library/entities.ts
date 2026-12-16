@@ -458,7 +458,6 @@ export function deleteStoredEntity(
 ): void {
   if (entityType === "image") {
     lib.sql.exec("DELETE FROM images WHERE image_id = ?", entityId);
-    lib.sql.exec("DELETE FROM image_sources WHERE image_id = ?", entityId);
   }
   if (entityType === "sourceFile") {
     lib.sql.exec("DELETE FROM source_file_tags WHERE source_file_id = ?", entityId);

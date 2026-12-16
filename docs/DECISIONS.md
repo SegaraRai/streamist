@@ -97,6 +97,12 @@ changes, not because an alternative became popular.
 - **Images belong to exactly one owner and have no order.** Album, artist, and playlist images
   carry at most one display role each (`artwork`, `heroBackground`). There is no shared image
   set; add one only if cross-owner sharing becomes a requirement.
+- **Embedded pictures become originals of their own.** Each picture an audio file embeds is
+  stored as the tags hold it, as a source file derived from the audio file, so it can be
+  downloaded and rendered again without the audio, and an import keeps one image of a picture
+  however many files or folders carry it. Commands are planned before the file is read, so each
+  audio file gets room for `LIMITS.embeddedPictures` (16) pictures; unused room is discarded and
+  more pictures are reported, not imported.
 - **Albums hold the release date; a track holds one only when it differs**, as a compilation's
   tracks do. Keeping it on every track would make correcting an album's year an edit of each
   track, and leave no single date when tracks disagree. Precision comes from how the date was

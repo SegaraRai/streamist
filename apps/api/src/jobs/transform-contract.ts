@@ -39,8 +39,16 @@ type ContainerBatchOutput =
       width: number;
       quality: number;
       source: "input" | "embedded_artwork";
+      picture: number;
       optional: boolean;
       output: ContainerDestination;
+    }
+  | {
+      type: "picture";
+      name: string;
+      picture: number;
+      /** The transcoder stores the picture with the type its tags declare. */
+      output: { url: string };
     };
 
 export interface ContainerBatchRequest {
@@ -77,7 +85,13 @@ export interface ContainerResult {
     analysis?: ContainerAudioAnalysis;
   }[];
   discarded_outputs?: string[];
-  embedded_artwork_sha256?: string;
+  embedded_pictures?: {
+    picture: number;
+    sha256: string;
+    media_type?: string | null;
+    kind?: string | null;
+  }[];
+  skipped_pictures?: number;
   source_metadata?: {
     title?: string;
     album?: string;
@@ -275,6 +289,14 @@ export function toContainerBatchRequest(
             },
           };
         }
+        if (artifact.spec.kind === "picture") {
+          return {
+            type: "picture",
+            name: artifact.artifactId,
+            picture: artifact.spec.picture,
+            output: { url: outputUrl },
+          };
+        }
         if (artifact.spec.format !== "avif") {
           throw new Error("Only AVIF image outputs are enabled");
         }
@@ -284,6 +306,7 @@ export function toContainerBatchRequest(
           width: artifact.spec.width,
           quality: artifact.spec.quality ?? DEFAULT_IMAGE_PRESET.quality,
           source: artifact.spec.source,
+          picture: artifact.spec.picture,
           optional: artifact.optional,
           output: {
             url: outputUrl,
@@ -346,13 +369,17 @@ export function mapContainerResult(
         outcome: "discarded" as const,
         artifactId: artifact.artifactId,
         code: "optional_source_missing",
-        message: "Optional embedded artwork was not present",
+        message: "The file embeds no such picture",
       };
     }
     if (!output) {
       throw new Error(`Missing transcoder output ${artifact.artifactId}`);
     }
-    const expectedContentType = mediaTypeForFormat(artifact.spec.format);
+    // A picture keeps the type its tags declare.
+    const expectedContentType =
+      artifact.spec.kind === "picture"
+        ? output.content_type
+        : mediaTypeForFormat(artifact.spec.format);
     if (output.content_type !== expectedContentType) {
       throw new Error(`Unexpected media type for ${artifact.artifactId}`);
     }
@@ -394,7 +421,22 @@ export function mapContainerSource(result: ContainerResult): TransformResult["so
     byteSize: result.input.bytes,
     sha256: result.input.sha256,
     crc32: result.input.crc32,
-    ...(result.embedded_artwork_sha256 ? { artworkSha256: result.embedded_artwork_sha256 } : {}),
+  };
+}
+
+/** The embedded pictures a result made outputs from, and how many more the file holds. */
+export function mapContainerPictures(
+  result: ContainerResult,
+): Pick<TransformResult, "pictures" | "skippedPictures"> {
+  const pictures = (result.embedded_pictures ?? []).map((picture) => ({
+    picture: picture.picture,
+    sha256: picture.sha256.toLowerCase(),
+    mediaType: picture.media_type?.trim() || "application/octet-stream",
+    kind: picture.kind?.trim() || null,
+  }));
+  return {
+    ...(pictures.length ? { pictures } : {}),
+    ...(result.skipped_pictures ? { skippedPictures: result.skipped_pictures } : {}),
   };
 }
 

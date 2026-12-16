@@ -16,6 +16,7 @@ import { mediaTransformReadiness } from "../ops/readiness.ts";
 import { postTranscoderJob, transcoderWaitSeconds } from "./transcoder.ts";
 import {
   mapContainerResult,
+  mapContainerPictures,
   mapContainerSource,
   mapContainerSourceMetadata,
   toContainerBatchRequest,
@@ -175,6 +176,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         sourceMetadata: mapContainerSourceMetadata(result),
         rawSourceTags: result.source_metadata?.raw_tags,
         source: mapContainerSource(result),
+        ...mapContainerPictures(result),
         artifacts,
       });
       await step.do("persist result", async () => {

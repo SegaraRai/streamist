@@ -12,6 +12,8 @@ export const LIMITS = {
   pendingUploads: 1_000,
   /** Images of one album; booklets scan many pages. */
   albumImages: 200,
+  /** Pictures imported from one audio file's tags; more are left out and reported. */
+  embeddedPictures: 16,
   /** Images of one artist, track or playlist. */
   otherImages: 100,
   /** Entries of one playlist, and tracks of one play queue. */

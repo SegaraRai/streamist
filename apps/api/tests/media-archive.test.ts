@@ -102,7 +102,14 @@ async function importAlbum() {
     }),
   );
   const command = data(library.jobItems(job.id)).items[0]!.command;
+  // The file embeds one picture: the outputs of the others are discarded.
   const artifacts = command.artifacts.map((artifact) => {
+    if (artifact.spec.kind !== "audio" && artifact.spec.picture > 0) {
+      return {
+        outcome: "discarded" as const,
+        artifactId: artifact.artifactId,
+      };
+    }
     const bytes = encoder.encode(`${artifact.spec.kind} ${artifact.artifactId}`);
     objects.set(artifact.destinationObjectKey, bytes);
     return {
@@ -114,10 +121,21 @@ async function importAlbum() {
       crc32: crc32(bytes),
       ...(artifact.spec.kind === "audio"
         ? { durationMs: 1_000, analysis: audioAnalysis() }
-        : { width: Math.min(artifact.spec.width, 600), height: 600, palette }),
+        : artifact.spec.kind === "image"
+          ? { width: Math.min(artifact.spec.width, 600), height: 600, palette }
+          : {}),
     };
   });
-  library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
+  library.ctx.storage.transactionSync(() =>
+    materializeIngest(library, command, artifacts, undefined, undefined, [
+      {
+        picture: 0,
+        sha256: "c".repeat(64),
+        mediaType: "image/png",
+        kind: "front_cover",
+      },
+    ]),
+  );
   const albumId = db
     .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = 'album' AND deleted = 0")
     .get()?.id as string;
