@@ -5,7 +5,9 @@
 pub mod analysis;
 mod ape;
 mod decode;
+mod mp4;
 mod opus;
+mod opus_input;
 mod resample;
 mod tak;
 mod tta;

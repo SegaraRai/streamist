@@ -8,8 +8,8 @@ no plan, and no storage quota beyond what your Cloudflare account allows.
 
 ## Features
 
-- Lossless and lossy sources: FLAC, WAV, AIFF, ALAC, AAC, MP3, Vorbis, Monkey's Audio, TAK,
-  TTA, and WavPack, with CUE sheets for single-file albums. Tracks are transcoded to Opus for
+- Lossless and lossy sources: FLAC, WAV, AIFF, ALAC, AAC, MP3, Vorbis, Opus, Monkey's Audio,
+  TAK, TTA, and WavPack, with CUE sheets for single-file albums. Tracks are transcoded to Opus for
   streaming; the originals stay downloadable.
 - Albums with multiple discs and editions, artist credits and aliases, playlists, tags, and
   artwork in most image formats, including HEIC, AVIF, and JPEG XL.

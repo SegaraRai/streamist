@@ -6,12 +6,20 @@ use std::{
 
 use symphonia::core::{
     audio::{Channels, Position},
-    codecs::{CodecParameters, audio::AudioDecoderOptions},
+    codecs::{
+        CodecParameters,
+        audio::{AudioDecoderOptions, well_known::CODEC_ID_OPUS},
+    },
     errors::Error as SymphoniaError,
     formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType, probe::Hint},
     io::MediaSourceStream,
     meta::MetadataOptions,
-    units::Timestamp,
+    units::{Duration, TimeBase, Timestamp},
+};
+
+use super::{
+    mp4::{self, Gapless},
+    opus_input::OpusDecoder,
 };
 
 /// Raw decoded audio in the source channel layout.
@@ -39,6 +47,7 @@ pub enum Container {
     Tta,
     WavPack,
     /// Anything symphonia demuxes: FLAC, WAV, AIFF, CAF, MP4/ALAC/AAC, MP3, Ogg, Matroska.
+    /// Opus in them is decoded by libopus.
     Other,
 }
 
@@ -179,16 +188,30 @@ impl Decoder {
     }
 }
 
+enum Codec {
+    Symphonia(Box<dyn symphonia::core::codecs::audio::AudioDecoder>),
+    Opus(OpusDecoder),
+}
+
+/// How far before a seek target decoding starts, in samples: lossy frames overlap, so the first
+/// frame after a seek lacks what the one before it would add.
+const PREROLL: u64 = 4_096;
+
 struct SymphoniaSource {
     format: Box<dyn FormatReader>,
-    decoder: Box<dyn symphonia::core::codecs::audio::AudioDecoder>,
+    codec: Codec,
     track_id: u32,
     sample_rate: u32,
     channels: Channels,
     total_samples: Option<u64>,
+    /// The length of the whole file, for containers that do not time their tracks.
+    media_samples: Option<u64>,
     /// Packet timestamps count samples, so positions survive seeking.
     sample_timestamps: bool,
+    /// Decoded samples so far, including those before the recording.
     position: u64,
+    /// Decoded samples before the recording, added by the encoder.
+    delay: u64,
 }
 
 impl SymphoniaSource {
@@ -196,7 +219,7 @@ impl SymphoniaSource {
         let file = File::open(path).map_err(|error| format!("cannot open input: {error}"))?;
         let stream = MediaSourceStream::new(Box::new(file), Default::default());
         let hint = Hint::new();
-        let format = symphonia::default::get_probe()
+        let mut format = symphonia::default::get_probe()
             .probe(
                 &hint,
                 stream,
@@ -220,28 +243,73 @@ impl SymphoniaSource {
         let params = params.clone();
         let sample_rate = params.sample_rate.ok_or("unknown sample rate")?;
         let total_samples = match (track.duration, track.time_base) {
-            (Some(duration), Some(base)) => Some(
-                (u128::from(duration.get())
-                    * u128::from(base.numer.get())
-                    * u128::from(sample_rate)
-                    / u128::from(base.denom.get())) as u64,
-            ),
+            (Some(duration), Some(base)) => Some(in_samples(duration, base, sample_rate)),
             _ => track.num_frames,
         };
+        // Matroska times only the whole file, rounded: enough for limits, not to cut the end by.
+        let media = format.media_info();
+        let media_samples = media
+            .time_base
+            .zip(media.duration)
+            .map(|(base, duration)| in_samples(duration, base, sample_rate));
+        if params.codec == CODEC_ID_OPUS {
+            let ogg = format.format_info().short_name == "ogg";
+            let decoder = OpusDecoder::new(params.extra_data.as_deref().unwrap_or_default())?;
+            return Ok(Self {
+                format,
+                track_id,
+                sample_rate: super::opus::SAMPLE_RATE,
+                channels: decoder.channels.clone(),
+                // Ogg counts the samples before the recording in its length, and Matroska does not.
+                total_samples: if ogg {
+                    total_samples.map(|total| total.saturating_sub(decoder.pre_skip))
+                } else {
+                    total_samples
+                },
+                media_samples,
+                // Timestamps count the delay in some containers and not in others, so positions
+                // come from the samples, and a range is reached by decoding up to it.
+                sample_timestamps: false,
+                position: 0,
+                delay: decoder.pre_skip,
+                codec: Codec::Opus(decoder),
+            });
+        }
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(&params, &AudioDecoderOptions::default())
             .map_err(|error| format!("unsupported audio codec: {error}"))?;
+        let gapless = mp4::edit_list(path, track_id, sample_rate, total_samples)
+            .filter(|gapless| gapless.delay > 0)
+            .or_else(|| itunes_gapless(format.as_mut()));
         Ok(Self {
             format,
-            decoder,
+            codec: Codec::Symphonia(decoder),
             track_id,
             sample_rate,
             channels: params.channels.clone().ok_or("unknown channel layout")?,
-            total_samples,
+            total_samples: gapless.map_or(total_samples, |gapless| Some(gapless.samples)),
+            media_samples,
             sample_timestamps,
             position: 0,
+            delay: gapless.map_or(0, |gapless| gapless.delay),
         })
     }
+}
+
+fn in_samples(duration: Duration, base: TimeBase, sample_rate: u32) -> u64 {
+    (u128::from(duration.get()) * u128::from(base.numer.get()) * u128::from(sample_rate)
+        / u128::from(base.denom.get())) as u64
+}
+
+fn itunes_gapless(format: &mut dyn FormatReader) -> Option<Gapless> {
+    format
+        .metadata()
+        .current()?
+        .media
+        .tags
+        .iter()
+        .find(|tag| tag.raw.key.ends_with("iTunSMPB"))
+        .and_then(|tag| mp4::parse_itunsmpb(&tag.raw.value.to_string()))
 }
 
 impl Source for SymphoniaSource {
@@ -250,14 +318,15 @@ impl Source for SymphoniaSource {
     }
 
     fn total_samples(&self) -> Option<u64> {
-        self.total_samples
+        self.total_samples.or(self.media_samples)
     }
 
     fn seek(&mut self, sample: u64) -> bool {
         if !self.sample_timestamps {
             return false;
         }
-        let Ok(ts) = i64::try_from(sample) else {
+        let target = (sample + self.delay).saturating_sub(PREROLL);
+        let Ok(ts) = i64::try_from(target) else {
             return false;
         };
         if self
@@ -273,7 +342,9 @@ impl Source for SymphoniaSource {
         {
             return false;
         }
-        self.decoder.reset();
+        if let Codec::Symphonia(decoder) = &mut self.codec {
+            decoder.reset();
+        }
         true
     }
 
@@ -290,24 +361,39 @@ impl Source for SymphoniaSource {
             if packet.track_id != self.track_id {
                 continue;
             }
-            let buffer = match self.decoder.decode(&packet) {
-                Ok(buffer) => buffer,
-                Err(SymphoniaError::DecodeError(error)) => {
-                    return Err(format!("corrupt audio: {error}"));
-                }
-                Err(error) => return Err(format!("cannot decode audio: {error}")),
-            };
-            if buffer.frames() == 0 {
-                continue;
+            out.clear();
+            match &mut self.codec {
+                Codec::Symphonia(decoder) => match decoder.decode(&packet) {
+                    Ok(buffer) => buffer.copy_to_vec_interleaved(out),
+                    Err(SymphoniaError::DecodeError(error)) => {
+                        return Err(format!("corrupt audio: {error}"));
+                    }
+                    Err(error) => return Err(format!("cannot decode audio: {error}")),
+                },
+                Codec::Opus(decoder) => decoder.decode(&packet.data, out)?,
             }
+            let channels = self.channels.count();
             let start = if self.sample_timestamps {
                 u64::try_from(packet.pts.get()).unwrap_or(0)
             } else {
                 self.position
             };
-            self.position = start + buffer.frames() as u64;
-            out.clear();
-            buffer.copy_to_vec_interleaved(out);
+            self.position = start + (out.len() / channels) as u64;
+            // Keep only the recording: the encoder added samples before it, and after it to fill
+            // its last packet.
+            if self.delay > 0 {
+                let end = self
+                    .total_samples
+                    .map_or(u64::MAX, |total| self.delay.saturating_add(total));
+                let kept = end.saturating_sub(start).min((out.len() / channels) as u64);
+                out.truncate(kept as usize * channels);
+                let before = self.delay.saturating_sub(start) as usize * channels;
+                out.drain(..before.min(out.len()));
+            }
+            if out.is_empty() {
+                continue;
+            }
+            let start = start.max(self.delay) - self.delay;
             return Ok(Some(start));
         }
     }
@@ -438,6 +524,99 @@ fn stereo_matrix(channels: &Channels) -> Vec<[f32; 2]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    use super::super::{opus::Encoder, webm};
+
+    /// One second of a tone as Opus packets, with the encoder delay.
+    fn opus_second() -> (usize, Vec<Vec<u8>>) {
+        let mut encoder = Encoder::new(96).unwrap();
+        let samples: Vec<f32> = (0..48_000)
+            .flat_map(|n| [(n as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.5; 2])
+            .collect();
+        let mut packets = Vec::new();
+        encoder.push(&samples, &mut packets).unwrap();
+        let delay = encoder.lookahead();
+        encoder.finish(&mut packets).unwrap();
+        (delay, packets)
+    }
+
+    fn ogg_page(sequence: u32, flags: u8, granule: u64, packet: &[u8]) -> Vec<u8> {
+        let mut page = b"OggS\0".to_vec();
+        page.push(flags);
+        page.extend(granule.to_le_bytes());
+        page.extend(1u32.to_le_bytes());
+        page.extend(sequence.to_le_bytes());
+        page.extend([0; 4]);
+        page.push((packet.len() / 255 + 1) as u8);
+        page.extend(std::iter::repeat_n(255, packet.len() / 255));
+        page.push((packet.len() % 255) as u8);
+        page.extend(packet);
+        let crc = page.iter().fold(0u32, |crc, byte| {
+            (0..8).fold(crc ^ (u32::from(*byte) << 24), |crc, _| {
+                (crc << 1) ^ if crc >> 31 == 1 { 0x04c1_1db7 } else { 0 }
+            })
+        });
+        page[22..26].copy_from_slice(&crc.to_le_bytes());
+        page
+    }
+
+    fn ogg(delay: usize, packets: &[Vec<u8>]) -> Vec<u8> {
+        let mut head = b"OpusHead\x01\x02".to_vec();
+        head.extend((delay as u16).to_le_bytes());
+        head.extend(48_000u32.to_le_bytes());
+        head.extend([0; 3]);
+        let mut out = ogg_page(0, 2, 0, &head);
+        out.extend(ogg_page(1, 0, 0, b"OpusTags\0\0\0\0\0\0\0\0"));
+        for (index, packet) in packets.iter().enumerate() {
+            let last = index + 1 == packets.len();
+            let end = (delay + 48_000) as u64;
+            let granule = ((index + 1) * 960) as u64;
+            out.extend(ogg_page(
+                index as u32 + 2,
+                if last { 4 } else { 0 },
+                if last { end } else { granule },
+                packet,
+            ));
+        }
+        out
+    }
+
+    fn decoded_frames(name: &str, bytes: &[u8]) -> (u64, usize) {
+        let path = std::env::temp_dir().join(format!("streamist-{}-{name}", std::process::id()));
+        std::fs::write(&path, bytes).unwrap();
+        let mut decoder = Decoder::open(&path).unwrap();
+        let duration = decoder.duration_ms().unwrap();
+        let mut samples = Vec::new();
+        let mut expected = 0;
+        while let Some(start) = decoder.next_chunk(&mut samples).unwrap() {
+            assert_eq!(start, expected);
+            expected = (samples.len() / 2) as u64;
+        }
+        drop(decoder);
+        std::fs::remove_file(&path).unwrap();
+        // The tone starts at once: what prepares the decoder is gone.
+        assert!(samples[..200].iter().any(|sample| sample.abs() > 0.3));
+        (duration, samples.len() / 2)
+    }
+
+    #[test]
+    fn decodes_the_recording_of_an_ogg_opus_file() {
+        let (delay, packets) = opus_second();
+        assert_eq!(
+            decoded_frames("input.opus", &ogg(delay, &packets)),
+            (1_000, 48_000)
+        );
+    }
+
+    #[test]
+    fn decodes_webm_opus_up_to_its_last_packet() {
+        let (delay, packets) = opus_second();
+        let mut bytes = Vec::new();
+        webm::mux_to(&mut bytes, &packets, delay, 48_000).unwrap();
+        let (duration, frames) = decoded_frames("input.webm", &bytes);
+        assert!((1_000..=1_020).contains(&duration), "{duration}");
+        assert!((48_000..48_960).contains(&frames), "{frames}");
+    }
 
     #[test]
     fn downmix_keeps_stereo_and_normalises_surround() {

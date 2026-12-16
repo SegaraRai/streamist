@@ -4,8 +4,14 @@
 use std::ffi::{c_char, c_double, c_int, c_uint, c_ulong, c_void};
 
 pub type opus_int32 = i32;
+
 #[repr(C)]
 pub struct OpusEncoder {
+    _private: [u8; 0],
+}
+
+#[repr(C)]
+pub struct OpusMSDecoder {
     _private: [u8; 0],
 }
 
@@ -16,6 +22,7 @@ pub const OPUS_SET_VBR_REQUEST: c_int = 4006;
 pub const OPUS_SET_COMPLEXITY_REQUEST: c_int = 4010;
 pub const OPUS_SET_VBR_CONSTRAINT_REQUEST: c_int = 4020;
 pub const OPUS_GET_LOOKAHEAD_REQUEST: c_int = 4027;
+pub const OPUS_SET_GAIN_REQUEST: c_int = 4034;
 pub const OPUS_SET_EXPERT_FRAME_DURATION_REQUEST: c_int = 4040;
 pub const OPUS_FRAMESIZE_20_MS: c_int = 5004;
 
@@ -36,6 +43,24 @@ unsafe extern "C" {
         max_data_bytes: opus_int32,
     ) -> opus_int32;
     pub fn opus_encoder_destroy(st: *mut OpusEncoder);
+    pub fn opus_multistream_decoder_create(
+        fs: opus_int32,
+        channels: c_int,
+        streams: c_int,
+        coupled_streams: c_int,
+        mapping: *const u8,
+        error: *mut c_int,
+    ) -> *mut OpusMSDecoder;
+    pub fn opus_multistream_decoder_ctl(st: *mut OpusMSDecoder, request: c_int, ...) -> c_int;
+    pub fn opus_multistream_decode_float(
+        st: *mut OpusMSDecoder,
+        data: *const u8,
+        len: opus_int32,
+        pcm: *mut f32,
+        frame_size: c_int,
+        decode_fec: c_int,
+    ) -> c_int;
+    pub fn opus_multistream_decoder_destroy(st: *mut OpusMSDecoder);
 }
 
 pub type soxr_t = *mut c_void;

@@ -67,7 +67,7 @@ Cloudflare Containers向けの、署名URLを介してメディアを変換す�
 
 画像の指定幅は 1〜16,384 px、AVIF 品質は 1〜100 です。`image` 操作は異なる幅を最大16件指定できます。入力はJPEG, PNG, WebP, TIFF, BMP, GIF, ICO, TGA, QOI, PNM（`image` crate）、HEIF/HEIC/AVIF（libheif + libde265 + libaom）、JPEG XL（jxl-oxide）です。形式はファイル名ではなく内容で判定します。orientationを適用し、ICCをlcms2でsRGBへ変換したあと、16-bit linear lightでLanczos3縮小（premultiplied alpha、拡大なし）し、libaomでAVIF（既定の品質80、speed 6）を生成します。メタデータは出力しません。
 
-音声は Opus のみを生成し、1〜512 kbps の整数で指定できます。unconstrained VBR、`application=audio`、20 ms frame、complexity 10を明示します。入力はFLAC, WAV, AIFF, CAF, ALAC/AAC (MP4), MP3, Vorbis, Matroska（symphonia）、APE（ape-decoder）、TAK, TTA（`crates/tak`, `crates/tta`）、WavPack（libwavpack）です。
+音声は Opus のみを生成し、1〜512 kbps の整数で指定できます。unconstrained VBR、`application=audio`、20 ms frame、complexity 10を明示します。入力はFLAC, WAV, AIFF, CAF, ALAC/AAC (MP4), MP3, Vorbis, Matroska（symphonia。中のOpusはlibopusで復号）、APE（ape-decoder）、TAK, TTA（`crates/tak`, `crates/tta`）、WavPack（libwavpack）です。
 
 ステレオへdownmixし、libsoxrで48 kHzへ変換します。同じ範囲の複数の bitrateは1回のdecodeを共有し、範囲ごとのjobは並列に実行します（既定はコア数の半分）。WebMはcuesを先頭に置き、固定のmuxing app `streamist` 以外のメタデータ・時刻・乱数UIDを含まないため、同じ入力からは同じバイト列になります。`cue_split` は、検証済みのミリ秒単位の開始・終了位置とトラック別PUT URLを受け取ります。
 
