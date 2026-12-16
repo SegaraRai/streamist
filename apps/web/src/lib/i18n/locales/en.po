@@ -368,11 +368,11 @@ msgstr "Cached on device"
 
 #: src/lib/library/CollectionActions.svelte:402
 #: src/lib/library/CollectionActions.svelte:582
-#: src/lib/library/PlaylistActions.svelte:167
+#: src/lib/library/PlaylistActions.svelte:164
 #: src/lib/library/TrackActions.svelte:595
 #: src/lib/settings/RenameForm.svelte:69
-#: src/lib/ui/ConfirmDialog.svelte:64
-#: src/lib/ui/DestructiveConfirmDialog.svelte:56
+#: src/lib/ui/ConfirmDialog.svelte:87
+#: src/lib/ui/DestructiveConfirmDialog.svelte:79
 #: src/lib/upload/CueEncodingDialog.svelte:138
 #: src/routes/(app)/playlists/+page.svelte:62
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:299
@@ -608,6 +608,12 @@ msgstr "Could not change the music saved offline"
 msgid "Could not check the link"
 msgstr "Could not check the link"
 
+#: src/lib/library/delete-and-leave.ts:27
+#: src/lib/ui/ConfirmDialog.svelte:50
+#: src/lib/ui/DestructiveConfirmDialog.svelte:48
+msgid "Could not complete this action."
+msgstr "Could not complete this action."
+
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:81
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:115
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:150
@@ -627,8 +633,8 @@ msgstr "Could not discard the failed files"
 msgid "Could not export the file"
 msgstr "Could not export the file"
 
-#: src/lib/library/CollectionActions.svelte:103
-#: src/lib/library/PlaylistActions.svelte:52
+#: src/lib/library/CollectionActions.svelte:104
+#: src/lib/library/PlaylistActions.svelte:53
 msgid "Could not export the files"
 msgstr "Could not export the files"
 
@@ -636,7 +642,7 @@ msgstr "Could not export the files"
 msgid "Could not load the comment and lyrics"
 msgstr "Could not load the comment and lyrics"
 
-#: src/lib/library/CollectionActions.svelte:156
+#: src/lib/library/CollectionActions.svelte:157
 msgid "Could not load the merge preview. Check your connection and try again."
 msgstr "Could not load the merge preview. Check your connection and try again."
 
@@ -644,11 +650,11 @@ msgstr "Could not load the merge preview. Check your connection and try again."
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
-#: src/lib/library/CollectionActions.svelte:196
+#: src/lib/library/CollectionActions.svelte:197
 msgid "Could not merge."
 msgstr "Could not merge."
 
-#: src/lib/library/CollectionActions.svelte:189
+#: src/lib/library/CollectionActions.svelte:190
 msgid "Could not refresh the library."
 msgstr "Could not refresh the library."
 
@@ -727,9 +733,9 @@ msgstr "Default visibility"
 #: src/lib/library/CollectionActions.svelte:349
 #: src/lib/library/ImageManager.svelte:262
 #: src/lib/library/ImageManager.svelte:432
-#: src/lib/library/PlaylistActions.svelte:139
-#: src/lib/library/PlaylistActions.svelte:180
-#: src/lib/ui/DestructiveConfirmDialog.svelte:59
+#: src/lib/library/PlaylistActions.svelte:136
+#: src/lib/library/PlaylistActions.svelte:177
+#: src/lib/ui/DestructiveConfirmDialog.svelte:82
 #: src/routes/(app)/settings/+page.svelte:664
 #: src/routes/(app)/settings/+page.svelte:957
 msgid "Delete"
@@ -737,7 +743,7 @@ msgstr "Delete"
 
 #. placeholder {0}: collection.title
 #. placeholder {0}: selectedPasskey.name
-#: src/lib/library/PlaylistActions.svelte:185
+#: src/lib/library/PlaylistActions.svelte:182
 #: src/routes/(app)/settings/+page.svelte:975
 msgid "Delete “<0>{0}</0>”?"
 msgstr "Delete “<0>{0}</0>”?"
@@ -767,7 +773,7 @@ msgstr "Delete image?"
 msgid "Delete passkey?"
 msgstr "Delete passkey?"
 
-#: src/lib/library/PlaylistActions.svelte:179
+#: src/lib/library/PlaylistActions.svelte:176
 msgid "Delete playlist?"
 msgstr "Delete playlist?"
 
@@ -875,7 +881,7 @@ msgstr "Duration"
 msgid "Each link lets one person join within 7 days."
 msgstr "Each link lets one person join within 7 days."
 
-#: src/lib/library/PlaylistActions.svelte:108
+#: src/lib/library/PlaylistActions.svelte:105
 msgid "Edit"
 msgstr "Edit"
 
@@ -891,7 +897,7 @@ msgstr "Edit artist"
 msgid "Edit metadata"
 msgstr "Edit metadata"
 
-#: src/lib/library/PlaylistActions.svelte:153
+#: src/lib/library/PlaylistActions.svelte:150
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
@@ -913,7 +919,7 @@ msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
 #: src/lib/library/CollectionActions.svelte:318
-#: src/lib/library/PlaylistActions.svelte:101
+#: src/lib/library/PlaylistActions.svelte:98
 #: src/lib/library/TrackActions.svelte:286
 msgid "Encoded"
 msgstr "Encoded"
@@ -945,7 +951,7 @@ msgid "Export file"
 msgstr "Export file"
 
 #: src/lib/library/CollectionActions.svelte:296
-#: src/lib/library/PlaylistActions.svelte:79
+#: src/lib/library/PlaylistActions.svelte:76
 msgid "Export files"
 msgstr "Export files"
 
@@ -1274,7 +1280,7 @@ msgid "Make sure this is the app you want to connect."
 msgstr "Make sure this is the app you want to connect."
 
 #: src/lib/library/CollectionActions.svelte:255
-#: src/lib/library/PlaylistActions.svelte:118
+#: src/lib/library/PlaylistActions.svelte:115
 msgid "Manage images"
 msgstr "Manage images"
 
@@ -1543,7 +1549,7 @@ msgid "Open this page from the app you want to connect."
 msgstr "Open this page from the app you want to connect."
 
 #: src/lib/library/CollectionActions.svelte:308
-#: src/lib/library/PlaylistActions.svelte:91
+#: src/lib/library/PlaylistActions.svelte:88
 #: src/lib/library/TrackActions.svelte:275
 msgid "Original"
 msgstr "Original"
@@ -1728,7 +1734,7 @@ msgstr "Playing on <0>{0}</0>"
 msgid "Playlist"
 msgstr "Playlist"
 
-#: src/lib/library/PlaylistActions.svelte:71
+#: src/lib/library/PlaylistActions.svelte:68
 msgid "Playlist actions"
 msgstr "Playlist actions"
 
@@ -1824,7 +1830,7 @@ msgid "Profile name"
 msgstr "Profile name"
 
 #: src/lib/library/CollectionActions.svelte:266
-#: src/lib/library/PlaylistActions.svelte:128
+#: src/lib/library/PlaylistActions.svelte:125
 #: src/lib/library/TrackActions.svelte:297
 msgid "Profile visibility"
 msgstr "Profile visibility"
@@ -2067,7 +2073,7 @@ msgid "Role label"
 msgstr "Role label"
 
 #: src/lib/library/CollectionActions.svelte:405
-#: src/lib/library/PlaylistActions.svelte:170
+#: src/lib/library/PlaylistActions.svelte:167
 #: src/lib/library/TrackActions.svelte:555
 #: src/lib/settings/RenameForm.svelte:66
 msgid "Save"
@@ -2586,7 +2592,7 @@ msgid "This track will be removed from your library and from every playlist."
 msgstr "This track will be removed from your library and from every playlist."
 
 #: src/lib/library/CollectionActions.svelte:370
-#: src/lib/library/PlaylistActions.svelte:156
+#: src/lib/library/PlaylistActions.svelte:153
 #: src/lib/library/TrackActions.svelte:373
 #: src/lib/upload/CueEncodingDialog.svelte:101
 #: src/routes/(app)/playlists/+page.svelte:57
@@ -2839,7 +2845,7 @@ msgstr "Your account, this device, and offline storage."
 msgid "Your library"
 msgstr "Your library"
 
-#: src/lib/library/CollectionActions.svelte:183
+#: src/lib/library/CollectionActions.svelte:184
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "Your library changed. Review the updated preview before merging."
 

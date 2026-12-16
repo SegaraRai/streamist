@@ -437,15 +437,22 @@ describe("library management contracts", () => {
     );
   });
 
-  it("prevents deletion of referenced albums", () => {
-    expect(() =>
-      planLibraryCommand(
-        [artistA, album, track],
-        { type: "album.delete", albumId: album.id },
-        userId,
-        timestamp,
-      ),
-    ).toThrow(new LibraryCommandPlanError("album_not_empty"));
+  it("deletes an album with its tracks, but no other album's", () => {
+    const other = entity({ ...album, id: id("81") });
+    const kept = entity({ ...track, id: id("82"), albumId: other.id });
+    const { writes } = planLibraryCommand(
+      [artistA, album, track, other, kept],
+      { type: "album.delete", albumId: album.id },
+      userId,
+      timestamp,
+    );
+    expect(writes).toHaveLength(2);
+    expect(writes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ type: "delete", entityType: "album", entityId: album.id }),
+        expect.objectContaining({ type: "delete", entityType: "track", entityId: track.id }),
+      ]),
+    );
   });
 
   it("clears artwork without exposing image identifiers to the client command", () => {

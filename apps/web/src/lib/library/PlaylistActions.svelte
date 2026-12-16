@@ -13,6 +13,7 @@
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
 
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
+  import { deleteAndLeave } from "./delete-and-leave.ts";
 
   const app = useApp();
   const client = app.client;
@@ -54,11 +55,7 @@
   }
 
   async function remove() {
-    await app.library.deletePlaylist(collection.id);
-    // Only its own page goes away with it; a list it was deleted from stays.
-    if (page.params.id === collection.id) {
-      await goto(client.href("/playlists"));
-    }
+    await deleteAndLeave(app, collection.id, "/playlists", (id) => app.library.deletePlaylist(id));
   }
 </script>
 

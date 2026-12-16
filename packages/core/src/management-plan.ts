@@ -127,6 +127,7 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
     case "album.delete":
       keys.push({ entityType: "album", entityId: command.albumId });
       scanTypes.add("track");
+      scanTypes.add("playlist");
       scanTypes.add("image");
       scanTypes.add("audioVariant");
       scanTypes.add("imageVariant");
@@ -298,6 +299,26 @@ export function planLibraryCommand(
           ? entity.objectKey
           : null,
     });
+  };
+
+  const removeTracks = (trackIds: ReadonlySet<string>): void => {
+    for (const entity of Array.from(entities.values())) {
+      if (
+        entity.entityType === "playlist" &&
+        entity.entries.some(({ trackId }) => trackIds.has(trackId))
+      ) {
+        put({
+          ...entity,
+          entries: entity.entries.filter(({ trackId }) => !trackIds.has(trackId)),
+        });
+      }
+      if (
+        (entity.entityType === "audioVariant" && trackIds.has(entity.trackId)) ||
+        (entity.entityType === "track" && trackIds.has(entity.id))
+      ) {
+        remove(entity);
+      }
+    }
   };
 
   const newEntries = (trackIds: readonly TrackId[]) => {
@@ -493,19 +514,7 @@ export function planLibraryCommand(
       break;
     }
     case "track.delete": {
-      const track = get("track", command.trackId);
-      for (const entity of entities.values()) {
-        if (
-          entity.entityType === "playlist" &&
-          entity.entries.some(({ trackId }) => trackId === track.id)
-        ) {
-          put({ ...entity, entries: entity.entries.filter(({ trackId }) => trackId !== track.id) });
-        }
-        if (entity.entityType === "audioVariant" && entity.trackId === track.id) {
-          remove(entity);
-        }
-      }
-      remove(track);
+      removeTracks(new Set([get("track", command.trackId).id]));
       break;
     }
     case "album.update": {
@@ -519,14 +528,17 @@ export function planLibraryCommand(
     }
     case "album.delete": {
       const album = get("album", command.albumId);
-      if (
-        [...entities.values()].some(
-          (entity) => entity.entityType === "track" && entity.albumId === album.id,
-        )
-      ) {
-        throw new LibraryCommandPlanError("album_not_empty");
-      }
-      removeOwnedImages({ type: "album", id: album.id });
+      removeTracks(
+        new Set(
+          [...entities.values()].flatMap((entity) =>
+            entity.entityType === "track" && entity.albumId === album.id ? [entity.id] : [],
+          ),
+        ),
+      );
+      removeOwnedImages({
+        type: "album",
+        id: album.id,
+      });
       remove(album);
       break;
     }

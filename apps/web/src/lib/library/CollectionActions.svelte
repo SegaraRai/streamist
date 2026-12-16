@@ -25,6 +25,7 @@
 
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
+  import { deleteAndLeave } from "./delete-and-leave.ts";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -204,11 +205,10 @@
     deleteDialog?.showModal();
   }
   async function confirmDelete() {
-    await app.library.deleteCollection(collection.kind as "album" | "artist", collection.id);
-    // Only its own page goes away with it; a list it was deleted from stays.
-    if (page.params.id === collection.id) {
-      await goto(client.href(`/${collection.kind}s`));
-    }
+    const kind = collection.kind as "album" | "artist";
+    await deleteAndLeave(app, collection.id, kind === "album" ? "/albums" : "/artists", (id) =>
+      app.library.deleteCollection(kind, id),
+    );
   }
   async function artwork(file: File) {
     artworkStatus = msg`Preparing artwork…`;

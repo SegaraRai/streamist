@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { t } from "lingui-for-svelte/macro";
+  import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";
+
+  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 
   import ModalDialog from "./ModalDialog.svelte";
 
@@ -24,12 +26,28 @@
   } = $props();
 
   let pending = $state(false);
+  let error = $state<UiMessage>();
+
+  // Opening the dialog again starts afresh.
+  $effect(() => {
+    const dialog = element;
+    const clear = () => {
+      error = undefined;
+    };
+    dialog?.addEventListener("close", clear);
+    return () => {
+      dialog?.removeEventListener("close", clear);
+    };
+  });
 
   async function confirmAction() {
     pending = true;
+    error = undefined;
     try {
       await onconfirm();
       element?.close();
+    } catch (reason) {
+      error = errorMessage(reason, msg`Could not complete this action.`);
     } finally {
       pending = false;
     }
@@ -54,6 +72,11 @@
         {@render message()}
       {/if}
     </p>
+    {#if error}
+      <p role="alert" {...style("text-danger text-sm")}>
+        {typeof error === "string" ? error : $t(error)}
+      </p>
+    {/if}
     <div {...style("modal-actions")}>
       <button
         {...style("button-secondary")}

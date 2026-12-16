@@ -76,8 +76,9 @@ changes, not because an alternative became popular.
   hibernation discards it.
 - **Signed URL lifetimes overlap.** R2 URLs live six hours and signed snapshots are reused for
   four, so any URL handed out has at least two hours left.
-- **Media bytes are never stored in KV.** Audio is served by a cacheable redirect to a
-  presigned R2 URL so range requests bypass the Worker; Cache Storage is the only offline media
+- **Media bytes are never stored in KV.** The Worker reads them from R2, including
+  byte ranges, and serves them from the app's origin; presigned R2 URLs are only for downloads and
+  transcoding. Cache Storage is the only offline media
   cache in the browser.
 
 ## Library model
