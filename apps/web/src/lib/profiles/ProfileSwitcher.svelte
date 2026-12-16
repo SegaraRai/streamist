@@ -53,7 +53,7 @@
       use:closePopoverOnAction
       {...style(
         trigger.positionAnchor(),
-        "fixed inset-auto z-80 grid my-2 w-(--anchor-width) p-1.5 gap-1 bg-raised rounded-xl border border-line shadow-2xl [--anchor-width:anchor-size(width)]",
+        "fixed inset-auto z-80 grid my-2 w-[anchor-size(width)] p-1.5 gap-1 bg-raised rounded-xl border border-line shadow-2xl",
         "[position-area:block-start_span-inline-end] [position-try-fallbacks:flip-block,flip-inline] not-[:popover-open]:hidden backdrop:bg-transparent",
       )}
       id={menuId}

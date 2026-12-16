@@ -585,13 +585,12 @@
   @apply rounded-ui-sm border-line bg-surface focus:border-accent/50 h-11 w-full border px-3 outline-none;
 }
 
-/*
- * Keeps a menu on screen next to its button; a corner of the screen needs both flips at once.
- * The value goes through a variable because Stillwind's lint rejects a pair of flips.
- */
+/* Keeps a menu on screen next to its button; a corner of the screen needs both flips at once. */
 @utility action-menu-flip {
-  --action-menu-flip: flip-inline, flip-block, flip-block flip-inline;
-  position-try-fallbacks: var(--action-menu-flip);
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
 }
 
 @utility action-menu-item {

@@ -49,19 +49,6 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
-      {
-        // Stillwind loads its stylesheet in each environment's buildStart through that
-        // environment's resolver, which waits for the initial dependency scan, and the scan waits
-        // for buildStart: development SSR never answers. The server environments skip the initial
-        // scan and still optimize dependencies when they are first imported.
-        name: "streamist:skip-server-dependency-scan",
-        enforce: "post",
-        configEnvironment(name, options) {
-          if (name !== "client") {
-            options.optimizeDeps = { ...options.optimizeDeps, entries: [] };
-          }
-        },
-      },
       // Compiles style() calls before Svelte compiles the templates.
       stillwind(),
       streamistThemePrelude(),
