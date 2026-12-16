@@ -13,6 +13,13 @@ const svelteEventReplay: CspSource[] = [
   "sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I=",
 ];
 
+/**
+ * What an import needs: files are uploaded straight to the instance's bucket, whose account no
+ * build knows, and hashed with WebAssembly before.
+ */
+const uploadTarget = "https://*.r2.cloudflarestorage.com";
+const uploadHashing = "wasm-unsafe-eval";
+
 export function streamistCspDirectives(target: "web" | "native"): CspDirectives {
   if (target === "native") {
     // The Tauri window loads pages from the app's own URI scheme. Tauri IPC and the
@@ -22,7 +29,7 @@ export function streamistCspDirectives(target: "web" | "native"): CspDirectives 
       "default-src": ["self"],
       "base-uri": ["none"],
       "child-src": ["none"],
-      "connect-src": ["self", "ipc:", "http://ipc.localhost"],
+      "connect-src": ["self", "ipc:", "http://ipc.localhost", uploadTarget],
       "font-src": ["self", "data:", "blob:"],
       "form-action": ["self"],
       "frame-ancestors": ["none"],
@@ -31,7 +38,7 @@ export function streamistCspDirectives(target: "web" | "native"): CspDirectives 
       "manifest-src": ["self"],
       "media-src": ["self", "data:", "blob:"],
       "object-src": ["none"],
-      "script-src": ["self", ...svelteEventReplay],
+      "script-src": ["self", uploadHashing, ...svelteEventReplay],
       "style-src": ["self", "unsafe-inline"],
       "worker-src": ["self"],
     };
@@ -40,7 +47,12 @@ export function streamistCspDirectives(target: "web" | "native"): CspDirectives 
     "default-src": ["self"],
     "base-uri": ["self"],
     "child-src": ["self"],
-    "connect-src": ["self", "https://cloudflareinsights.com", "https://challenges.cloudflare.com"],
+    "connect-src": [
+      "self",
+      uploadTarget,
+      "https://cloudflareinsights.com",
+      "https://challenges.cloudflare.com",
+    ],
     "font-src": ["self", "data:", "blob:"],
     "form-action": ["self"],
     "frame-ancestors": ["none"],
@@ -52,6 +64,7 @@ export function streamistCspDirectives(target: "web" | "native"): CspDirectives 
     "object-src": ["none"],
     "script-src": [
       "self",
+      uploadHashing,
       ...svelteEventReplay,
       "https://static.cloudflareinsights.com",
       "https://challenges.cloudflare.com",

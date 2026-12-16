@@ -129,7 +129,8 @@ step("Set media CORS rules", () => {
       {
         id: "browser-media-access",
         allowed: {
-          origins: [`https://${site.hostname}`],
+          // The second is where the pages of the native apps live, on every device.
+          origins: [`https://${site.hostname}`, "http://streamist.localhost"],
           methods: ["GET", "HEAD", "PUT"],
           headers: ["cache-control", "content-type", "range", "x-amz-*"],
         },

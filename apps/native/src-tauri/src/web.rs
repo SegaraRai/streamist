@@ -632,6 +632,8 @@ mod tests {
                         .split_whitespace()
                         .skip(2)
                         .all(|source| source == "'unsafe-hashes'"
+                            // Imports hash their files with WebAssembly, which is not script.
+                            || source == "'wasm-unsafe-eval'"
                             || source.starts_with("'sha256-")),
                     "{path}: {script}"
                 );
