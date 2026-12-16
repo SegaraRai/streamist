@@ -121,6 +121,10 @@ function parseRem(argument: string | undefined, line: number): CueRem {
   };
 }
 
+/**
+ * Reads a CUE sheet. Commands outside the standard, such as COMPOSER or a comment, are skipped:
+ * rippers and players add their own, and none of them says where a track is.
+ */
 export function parseCueSheet(input: string): CueSheet {
   const sheet: CueSheet = {
     catalog: null,
@@ -135,7 +139,7 @@ export function parseCueSheet(input: string): CueSheet {
   let currentTrack: CueTrack | null = null;
   const text = input.startsWith("\uFEFF") ? input.slice(1) : input;
 
-  for (const [index, originalLine] of text.split(/\r?\n/u).entries()) {
+  for (const [index, originalLine] of text.split(/\r\n|\r|\n/u).entries()) {
     const lineNumber = index + 1;
     const line = originalLine.trim();
     if (!line) {
@@ -203,6 +207,17 @@ export function parseCueSheet(input: string): CueSheet {
       }
       case "INDEX": {
         if (!currentTrack) {
+          // EAC's sheets for gaps appended to the previous track name a track, and its INDEX 00,
+          // under the file that ends with its gap, and give INDEX 01 under the file that holds it.
+          const previous = sheet.files.at(-2)?.tracks;
+          const unfinished = previous?.at(-1);
+          if (unfinished && !unfinished.indexes.some((entry) => entry.number === 1)) {
+            previous?.pop();
+            currentTrack = { ...unfinished, indexes: [] };
+            currentFile?.tracks.push(currentTrack);
+          }
+        }
+        if (!currentTrack) {
           throw new CueSheetParseError("INDEX requires a preceding TRACK", lineNumber);
         }
         const indexMatch = argument?.match(/^(\d{1,2})\s+(.+)$/u);
@@ -247,6 +262,9 @@ export function parseCueSheet(input: string): CueSheet {
       case "PERFORMER":
       case "SONGWRITER":
       case "TITLE": {
+        if (!argument) {
+          break;
+        }
         const parsed = value(argument, command, lineNumber);
         const target = currentTrack ?? sheet;
         if (command === "PERFORMER") {
@@ -264,7 +282,7 @@ export function parseCueSheet(input: string): CueSheet {
         break;
       }
       default:
-        throw new CueSheetParseError(`unknown command ${command}`, lineNumber);
+        break;
     }
   }
   return sheet;
@@ -274,8 +292,6 @@ export interface ValidateCueSheetOptions {
   allowMultipleFiles?: boolean;
   audioOnly?: boolean;
 }
-
-const standardFileTypes = new Set(["AIFF", "BINARY", "MOTOROLA", "MP3", "WAVE"]);
 
 export function validateCueSheet(sheet: CueSheet, options: ValidateCueSheetOptions = {}): void {
   const { allowMultipleFiles = true, audioOnly = true } = options;
@@ -294,9 +310,6 @@ export function validateCueSheet(sheet: CueSheet, options: ValidateCueSheetOptio
       throw new CueSheetValidationError(`duplicate FILE ${file.filename}`);
     }
     filenames.add(normalizedFilename);
-    if (!standardFileTypes.has(file.type)) {
-      throw new CueSheetValidationError(`unsupported FILE type ${file.type}`);
-    }
     if (file.tracks.length === 0) {
       throw new CueSheetValidationError(`FILE ${file.filename} has no TRACK`);
     }
@@ -345,6 +358,11 @@ export function cueFramesToMilliseconds(frames: number): number {
   return Math.round((frames * 1000) / CUE_FRAMES_PER_SECOND);
 }
 
+/**
+ * Where each track of a file starts and ends, so that together they cover all of it: a gap belongs
+ * to the track before it, and what precedes the file's first INDEX 01, such as a hidden track, to
+ * the first track.
+ */
 export function planCueFileTrackRanges(file: CueFile): Array<{
   track: CueTrack;
   startFrame: number;
@@ -353,13 +371,13 @@ export function planCueFileTrackRanges(file: CueFile): Array<{
   appendSilenceFrames: number;
 }> {
   return file.tracks.map((track, index, tracks) => {
-    const startFrame = track.indexes.find(({ number }) => number === 1)?.frames;
-    if (startFrame === undefined) {
+    const index01 = track.indexes.find(({ number }) => number === 1)?.frames;
+    if (index01 === undefined) {
       throw new CueSheetValidationError(`TRACK ${track.number} has no INDEX 01`);
     }
     return {
       track,
-      startFrame,
+      startFrame: index === 0 ? 0 : index01,
       endFrame: tracks[index + 1]?.indexes.find(({ number }) => number === 1)?.frames ?? null,
       prependSilenceFrames: index === 0 ? (track.pregapFrames ?? 0) : 0,
       appendSilenceFrames: (track.postgapFrames ?? 0) + (tracks[index + 1]?.pregapFrames ?? 0),

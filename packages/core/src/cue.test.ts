@@ -98,6 +98,49 @@ TRACK 02 AUDIO
       new CueSheetParseError("INDEX requires a preceding TRACK", 2),
     );
   });
+
+  it("skips commands outside the standard and commands without a value", () => {
+    const cue = parseCueSheet(
+      [
+        "; made by hand",
+        'TITLE "Album"',
+        'FILE "album.flac" FLAC',
+        "  TRACK 01 AUDIO",
+        '    COMPOSER "Somebody"',
+        "    PERFORMER",
+        "    INDEX 01 00:00:00",
+      ].join("\r"),
+    );
+    expect(() => validateCueSheet(cue)).not.toThrow();
+    expect(cue).toMatchObject({ title: "Album", files: [{ type: "FLAC" }] });
+    expect(required(required(cue.files[0]).tracks[0]).performer).toBeNull();
+  });
+
+  it("puts a track whose gap ends the previous file in the file that holds it", () => {
+    const cue = parseCueSheet(`FILE "1.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 00:00:00
+TRACK 02 AUDIO
+  TITLE "Two"
+  INDEX 00 03:00:00
+FILE "2.wav" WAVE
+  INDEX 01 00:00:00
+TRACK 03 AUDIO
+  INDEX 00 04:00:00
+FILE "3.wav" WAVE
+  INDEX 01 00:00:00`);
+    expect(() => validateCueSheet(cue)).not.toThrow();
+    expect(
+      cue.files.map((file) =>
+        planCueFileTrackRanges(file).map(({ track, startFrame, endFrame }) => [
+          track.number,
+          track.title,
+          startFrame,
+          endFrame,
+        ]),
+      ),
+    ).toEqual([[[1, null, 0, null]], [[2, "Two", 0, null]], [[3, null, 0, null]]]);
+  });
 });
 
 describe("CUE validation", () => {
@@ -167,7 +210,7 @@ TRACK 03 AUDIO
     validateCueSheet(cue);
     expect(planCueFileTrackRanges(cue.files[0]!)).toMatchObject([
       {
-        startFrame: 1,
+        startFrame: 0,
         endFrame: 4_500,
         prependSilenceFrames: 10,
         appendSilenceFrames: 25,
@@ -180,7 +223,7 @@ TRACK 03 AUDIO
       },
     ]);
     expect(planCueFileTrackRanges(cue.files[1]!)[0]).toMatchObject({
-      startFrame: 2,
+      startFrame: 0,
       endFrame: null,
     });
   });
