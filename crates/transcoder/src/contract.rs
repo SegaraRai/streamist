@@ -131,6 +131,10 @@ pub struct JobResult {
     pub discarded_outputs: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source_metadata: Option<SourceMetadata>,
+    /// SHA-256 of the embedded picture the image outputs were rendered from, as it is stored in
+    /// the tags, so that the same picture can be recognised in other files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedded_artwork_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

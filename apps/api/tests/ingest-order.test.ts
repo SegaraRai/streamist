@@ -113,7 +113,14 @@ async function importFiles(...filenames: string[]) {
           };
     });
     library.ctx.storage.transactionSync(() => {
-      materializeIngest(library, command(filename), results, tags);
+      const digest = (text: string) => createHash("sha256").update(text).digest("hex");
+      materializeIngest(library, command(filename), results, tags, {
+        byteSize: 1,
+        crc32: 0,
+        // An image file is its picture; an audio file embeds one.
+        sha256: digest(audio || !picture ? filename : picture),
+        ...(audio && picture ? { artworkSha256: digest(picture) } : {}),
+      });
       for (const { outcome, artifactId, ...rest } of results) {
         db.prepare("UPDATE artifacts SET status = ?, object_key = ? WHERE artifact_id = ?").run(
           outcome,

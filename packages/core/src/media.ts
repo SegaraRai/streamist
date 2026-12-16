@@ -395,6 +395,8 @@ export const TransformResultSchema = z.object({
     byteSize: ByteSizeSchema,
     sha256: Sha256Schema,
     crc32: Crc32Schema,
+    /** The embedded picture the image outputs came from, as stored in the file's tags. */
+    artworkSha256: Sha256Schema.optional(),
   }),
   artifacts: z.array(
     z.discriminatedUnion("outcome", [

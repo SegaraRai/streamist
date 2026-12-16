@@ -453,8 +453,8 @@ function imageEntity(lib: LibraryDurableObject, row: EntityRow | undefined) {
   return entity?.entityType === "image" ? entity : null;
 }
 
-/** Another image of the owner that has a variant with this content. */
-function imageWithVariant(
+/** Another image of the owner rendered from the same picture. */
+function imageWithSource(
   lib: LibraryDurableObject,
   owner: ImageOwner,
   imageId: string,
@@ -466,22 +466,18 @@ function imageWithVariant(
       ...lib.sql.exec<EntityRow>(
         `SELECT entity.entity_type, entity.entity_id, entity.payload,
                 entity.revision, entity.updated_at
-           FROM images AS image
+           FROM image_sources AS source
+           JOIN images AS image ON image.image_id = source.image_id
            JOIN entities AS entity
              ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-           JOIN image_variants AS variant ON variant.image_id = image.image_id
-           JOIN entities AS variant_entity
-             ON variant_entity.entity_type = 'imageVariant'
-            AND variant_entity.entity_id = variant.variant_id
-           JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-          WHERE image.owner_type = ? AND image.owner_id = ? AND image.image_id != ?
-            AND entity.deleted = 0 AND variant_entity.deleted = 0 AND blob.sha256 = ?
+          WHERE source.sha256 = ? AND image.owner_type = ? AND image.owner_id = ?
+            AND image.image_id != ? AND entity.deleted = 0
           ORDER BY image.image_id
           LIMIT 1`,
+        sha256,
         owner.type,
         owner.id,
         imageId,
-        sha256,
       ),
     ][0],
   );
@@ -547,6 +543,7 @@ export function materializeIngest(
   command: TransformCommand,
   artifacts: readonly CompletedArtifact[],
   sourceMetadata?: TransformResult["sourceMetadata"],
+  source?: TransformResult["source"],
 ): void {
   if (!command.ingestPlan && !command.imageIngestPlan) {
     return;
@@ -666,17 +663,17 @@ export function materializeIngest(
         }
       }
       const kept = new Set(keptBySize.values());
-      const widest = [...kept].reduce((left, right) =>
-        plannedWidth(right) > plannedWidth(left) ? right : left,
-      );
       const embedded = plannedImageArtifacts.some(
         ({ spec }) => spec.kind === "image" && spec.source === "embedded_artwork",
       );
+      // The picture as the upload holds it: a whole image file, or the bytes a file's tags embed.
+      const pictureSha256 = embedded ? source?.artworkSha256 : source?.sha256;
       // An import carries the same picture in every file that embeds it, and often beside them;
-      // the album keeps one. The encoder is deterministic, so the same picture gives the same file.
-      const same = command.ingestPlan
-        ? imageWithVariant(lib, imageOwner, ownerPlan.imageId, widest.result.sha256)
-        : null;
+      // the album keeps one.
+      const same =
+        command.ingestPlan && pictureSha256
+          ? imageWithSource(lib, imageOwner, ownerPlan.imageId, pictureSha256)
+          : null;
       const holder =
         ownerPlan.role === null
           ? null
@@ -708,6 +705,14 @@ export function materializeIngest(
           entities.push({ ...same, role, updatedAt: now });
         }
       } else {
+        if (pictureSha256) {
+          lib.sql.exec(
+            `INSERT INTO image_sources(image_id, sha256) VALUES (?, ?)
+             ON CONFLICT(image_id) DO UPDATE SET sha256 = excluded.sha256`,
+            ownerPlan.imageId,
+            pictureSha256,
+          );
+        }
         entities.push({
           entityType: "image",
           id: ownerPlan.imageId,

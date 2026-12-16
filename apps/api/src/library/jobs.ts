@@ -707,7 +707,7 @@ export function completeJobItem(
   try {
     lib.ctx.storage.transactionSync(() => {
       if (allReady) {
-        materializeIngest(lib, command, artifacts, body.result.sourceMetadata);
+        materializeIngest(lib, command, artifacts, body.result.sourceMetadata, body.result.source);
         storeSourceFileTags(lib, command.sourceFileId, body.result.rawSourceTags);
         recordSourceDigests(lib, command, body.result.source);
       }

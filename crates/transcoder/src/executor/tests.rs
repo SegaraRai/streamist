@@ -478,6 +478,51 @@ async fn image_batch_renders_avif_variants_and_discards_missing_artwork() {
     }
 }
 
+/// An ID3v2.3 tag holding `picture` as the front cover, before a stand-in for audio.
+fn tagged_with_picture(picture: &[u8]) -> Vec<u8> {
+    let mut apic = b"\0image/png\0\x03\0".to_vec();
+    apic.extend(picture);
+    let mut frame = b"APIC".to_vec();
+    frame.extend((apic.len() as u32).to_be_bytes());
+    frame.extend([0, 0]);
+    frame.extend(apic);
+    let size = frame.len() as u32;
+    let mut tag = b"ID3\x03\0\0".to_vec();
+    tag.extend(
+        (0..4)
+            .rev()
+            .map(|shift| ((size >> (7 * shift)) & 0x7f) as u8),
+    );
+    tag.extend(frame);
+    tag.extend(b"TTA1");
+    tag
+}
+
+#[tokio::test]
+async fn reports_the_digest_of_the_embedded_picture() {
+    use sha2::{Digest, Sha256};
+    let picture = png(64, 32);
+    let server = Server::start(tagged_with_picture(&picture)).await;
+    let executor = Executor::new(config()).unwrap();
+    let outputs = vec![BatchOutput::Image {
+        name: "art".into(),
+        width: 80,
+        quality: 80,
+        source: ImageSource::EmbeddedArtwork,
+        optional: true,
+        output: server.output("art"),
+    }];
+    let result = executor
+        .execute(server.request("art", Operation::Batch { outputs }))
+        .await
+        .unwrap();
+    assert_eq!(result.outputs.len(), 1);
+    assert_eq!(
+        result.embedded_artwork_sha256.as_deref(),
+        Some(crate::http_io::hex_digest(&Sha256::digest(&picture)).as_str())
+    );
+}
+
 #[tokio::test]
 async fn reports_digests_of_the_input_and_outputs() {
     let input = png(1000, 500);

@@ -301,14 +301,19 @@ impl Executor {
         }
 
         let mut discarded_outputs = Vec::new();
+        let mut embedded_artwork_sha256 = None;
         if !plan.embedded_images.is_empty() {
             let artwork = source_tags
                 .as_ref()
                 .and_then(|tags| tags.artwork.as_ref())
                 .map(|artwork| artwork.data.clone());
             let decoded = match artwork {
-                Some(bytes) => match blocking(move || image::decode(&bytes)).await {
-                    Ok(raster) => Some(raster),
+                Some(bytes) => match blocking(move || {
+                    image::decode(&bytes).map(|raster| (raster, sha256_hex(&bytes)))
+                })
+                .await
+                {
+                    Ok(decoded) => Some(decoded),
                     Err(error) => {
                         warn!(job_id = %request.job_id, %error, "embedded artwork is unreadable");
                         None
@@ -317,7 +322,8 @@ impl Executor {
                 None => None,
             };
             match decoded {
-                Some(decoded) => {
+                Some((decoded, digest)) => {
+                    embedded_artwork_sha256 = Some(digest);
                     self.render_images(
                         decoded,
                         &plan.embedded_images,
@@ -357,6 +363,7 @@ impl Executor {
             outputs,
             discarded_outputs,
             source_metadata: source_tags.map(|tags| tags.metadata),
+            embedded_artwork_sha256,
         })
     }
 
@@ -770,3 +777,8 @@ fn strip_url_credentials(url: &mut url::Url) {
 // The tests serve media over a local axum server, which only the server feature links.
 #[cfg(all(test, feature = "server"))]
 mod tests;
+
+fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    crate::http_io::hex_digest(&Sha256::digest(bytes))
+}

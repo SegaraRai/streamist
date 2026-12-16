@@ -77,6 +77,7 @@ export interface ContainerResult {
     analysis?: ContainerAudioAnalysis;
   }[];
   discarded_outputs?: string[];
+  embedded_artwork_sha256?: string;
   source_metadata?: {
     title?: string;
     album?: string;
@@ -393,6 +394,7 @@ export function mapContainerSource(result: ContainerResult): TransformResult["so
     byteSize: result.input.bytes,
     sha256: result.input.sha256,
     crc32: result.input.crc32,
+    ...(result.embedded_artwork_sha256 ? { artworkSha256: result.embedded_artwork_sha256 } : {}),
   };
 }
 
