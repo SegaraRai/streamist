@@ -70,6 +70,7 @@
   let grants = $state<AccountGrant[] | null>(null);
   let clearDialog = $state<HTMLDialogElement>();
   let signOutDialog = $state<HTMLDialogElement>();
+  let signOutBrowserDialog = $state<HTMLDialogElement>();
   let selectedSession = $state<AccountSession>();
   let renamingId = $state<string | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
@@ -193,9 +194,15 @@
     return userAgent ? defaultPlaybackDeviceName("web", userAgent) : $t`Unknown browser`;
   }
   async function signOut() {
-    if (app.user) {
-      app.offline.stop();
-      await logout(client, app.user.id);
+    message = null;
+    try {
+      if (app.user) {
+        app.offline.stop();
+        await logout(client, app.user.id);
+      }
+    } catch {
+      message = { text: msg`The operation failed`, failed: true };
+      return;
     }
     app.clearSession();
     if (nativeClient) {
@@ -817,7 +824,7 @@
                 type="button"
                 onclick={() => {
                   selectedSession = session;
-                  signOutDialog?.showModal();
+                  signOutBrowserDialog?.showModal();
                 }}
               >
                 {$t`Sign out`}
@@ -835,27 +842,30 @@
     </div>
   </SettingsSection>
 
-  {#if nativeClient}
+  <div {...style("flex flex-wrap items-center gap-3")}>
+    {#if nativeClient}
+      <button
+        {...style("button-secondary button-fit")}
+        type="button"
+        onclick={() => {
+          void switchAccount();
+        }}
+      >
+        <span {...style("icon-lucide--users text-lg")}></span>
+        {$t`Switch or add account`}
+      </button>
+    {/if}
     <button
-      {...style("button-secondary button-fit")}
+      {...style("button-danger button-fit")}
       type="button"
       onclick={() => {
-        void switchAccount();
+        signOutDialog?.showModal();
       }}
     >
-      {$t`Switch or add account`}
+      <span {...style("icon-lucide--log-out text-lg")}></span>
+      {$t`Sign out`}
     </button>
-  {/if}
-  <button
-    {...style("button-danger button-fit")}
-    type="button"
-    onclick={() => {
-      void signOut();
-    }}
-  >
-    <span {...style("icon-lucide--log-out text-lg")}></span>
-    {$t`Sign out`}
-  </button>
+  </div>
 </div>
 
 <ConfirmDialog
@@ -872,6 +882,16 @@
 
 <ConfirmDialog
   bind:element={signOutDialog}
+  labelledby="sign-out-title"
+  title={$t`Sign out of Streamist?`}
+  message={$t`Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server.`}
+  confirmLabel={$t`Sign out`}
+  danger
+  onconfirm={signOut}
+/>
+
+<ConfirmDialog
+  bind:element={signOutBrowserDialog}
   labelledby="sign-out-browser-title"
   title={$t`Sign out this browser?`}
   confirmLabel={$t`Sign out`}
