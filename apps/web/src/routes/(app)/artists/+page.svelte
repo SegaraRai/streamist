@@ -16,12 +16,8 @@
 
 <svelte:head><title>{$t`Artists`} · Streamist</title></svelte:head>
 
-<div {...style("page-container")}>
-  <PageIntro
-    title={$t`Artists`}
-    eyebrow={$t`Your library`}
-    description={$t`The voices and makers behind your collection.`}
-  />
+<div {...style("page-container page-container-wide")}>
+  <PageIntro title={$t`Artists`} description={$t`The voices and makers behind your collection.`} />
   {#if artists.length}
     <CollectionGrid collections={artists} />
   {:else}

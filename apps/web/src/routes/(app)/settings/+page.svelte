@@ -240,7 +240,6 @@
 <div {...style("page-container page-container-narrow")}>
   <PageIntro
     title={$t`Settings`}
-    eyebrow={$t`Your account`}
     description={$t`Your account, this device, and offline storage.`}
   />
 

@@ -17,10 +17,9 @@
 
 <svelte:head><title>{$t`Tracks`} · Streamist</title></svelte:head>
 
-<div {...style("page-container")}>
+<div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Tracks`}
-    eyebrow={$t`Your library`}
     description={$plural(data.total, {
       one: "# song ready to play.",
       other: "# songs ready to play.",

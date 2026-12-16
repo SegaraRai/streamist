@@ -34,6 +34,7 @@
   --breakpoint-wide-shell: 90rem;
   --breakpoint-context-split: 45rem;
   --container-page: 94rem;
+  --container-page-wide: 160rem;
   --spacing-page-gutter: clamp(1.2rem, 4vw, 4.5rem);
   --spacing-collection-gap: clamp(0.9rem, 2vw, 1.5rem);
   --spacing-hero-gap: clamp(1.5rem, 4vw, 3rem);
@@ -667,6 +668,11 @@
 
 @utility page-container-narrow {
   --page-max-width: var(--container-5xl);
+}
+
+/* Library lists and search fill wide screens with more of the library. */
+@utility page-container-wide {
+  --page-max-width: var(--container-page-wide);
 }
 
 @utility section-eyebrow {

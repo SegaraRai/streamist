@@ -86,7 +86,6 @@
 <div {...style("page-container page-container-narrow")}>
   <PageIntro
     title={$t`Instance`}
-    eyebrow={$t`Your Streamist`}
     description={$t`See who uses this Streamist and invite someone new.`}
   />
 
@@ -221,9 +220,13 @@
               <span {...style("icon-lucide--link")}></span>
             </span>
             <div {...style("settings-row-content")}>
-              <strong>
-                {invitation.username ? `@${invitation.username}` : $t`They choose a username`}
-              </strong>
+              {#if invitation.username}
+                <strong>@{invitation.username}</strong>
+              {:else}
+                <span {...style("text-muted")}>
+                  {$t`Any username`}
+                </span>
+              {/if}
             </div>
             <div {...style("settings-row-aside")}>
               <span>{$t`Expires ${date(invitation.expiresAt)}`}</span>

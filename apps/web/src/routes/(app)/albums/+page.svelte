@@ -16,10 +16,9 @@
 
 <svelte:head><title>{$t`Albums`} · Streamist</title></svelte:head>
 
-<div {...style("page-container")}>
+<div {...style("page-container page-container-wide")}>
   <PageIntro
     title={$t`Albums`}
-    eyebrow={$t`Your library`}
     description={$plural(data.total, {
       one: "# album, ordered by most recently added.",
       other: "# albums, ordered by most recently added.",

@@ -41,6 +41,8 @@
   }
 
   let selectedId = $state<string | null>(null);
+  // The owner's profile is listed with the others but has nothing to set: it shows everything.
+  let ownerShown = $state(false);
   let name = $state("");
   let defaultVisibility = $state<"visible" | "hidden">("hidden");
   let rules = $state<Record<string, RuleEffect>>({});
@@ -516,12 +518,27 @@
     </p>
   {/if}
   <div {...style("flex flex-wrap gap-2")}>
+    {#if app.ownerProfile}
+      <button
+        {...style("button-secondary")}
+        type="button"
+        aria-pressed={ownerShown}
+        onclick={() => {
+          ownerShown = true;
+          selectedId = null;
+        }}
+      >
+        <Avatar {...style("size-6")} id={app.ownerProfile.id} />
+        {app.ownerProfile.name}
+      </button>
+    {/if}
     {#each managed as profile}
       <button
         {...style("button-secondary")}
         type="button"
-        aria-pressed={selectedId === profile.id}
+        aria-pressed={!ownerShown && selectedId === profile.id}
         onclick={() => {
+          ownerShown = false;
           void edit(profile);
         }}
       >
@@ -533,6 +550,7 @@
       {...style("button-secondary")}
       type="button"
       onclick={() => {
+        ownerShown = false;
         selectedId = null;
         name = "";
         defaultVisibility = "hidden";
@@ -547,294 +565,302 @@
     </button>
   </div>
 
-  <div {...style("grid px-1 py-5 gap-5 settings-card")}>
-    <div {...style("grid gap-4 sm:grid-cols-2")}>
-      <label {...style("form-field")}>
-        {$t`Profile name`}
-        <input {...style("form-control")} maxlength="80" bind:value={name} />
-      </label>
-      <label {...style("form-field")}>
-        {$t`Default visibility`}
-        <select {...style("form-control")} bind:value={defaultVisibility}>
-          <option value="visible">{$t`Show the whole library`}</option>
-          <option value="hidden">{$t`Show selected music only`}</option>
-        </select>
-      </label>
-    </div>
-    {#if selected}
-      <div {...style("flex flex-wrap gap-2")}>
+  {#if ownerShown}
+    <p {...style("px-1 py-5 text-muted settings-card")}>
+      {$t`Your own profile always shows the whole library. Create a profile to show part of it.`}
+    </p>
+  {:else}
+    <div {...style("grid px-1 py-5 gap-5 settings-card")}>
+      <div {...style("grid gap-4 sm:grid-cols-2")}>
+        <label {...style("form-field")}>
+          {$t`Profile name`}
+          <input {...style("form-control")} maxlength="80" bind:value={name} />
+        </label>
+        <label {...style("form-field")}>
+          {$t`Default visibility`}
+          <select {...style("form-control")} bind:value={defaultVisibility}>
+            <option value="visible">{$t`Show the whole library`}</option>
+            <option value="hidden">{$t`Show selected music only`}</option>
+          </select>
+        </label>
+      </div>
+      {#if selected}
+        <div {...style("flex flex-wrap gap-2")}>
+          <button
+            {...style("button-primary")}
+            type="button"
+            disabled={busy || !name.trim()}
+            onclick={() => {
+              void save();
+            }}
+          >
+            {$t`Save visibility`}
+          </button>
+          <button
+            {...style("button-danger")}
+            type="button"
+            disabled={busy}
+            onclick={() => {
+              void remove();
+            }}
+          >
+            {$t`Delete profile`}
+          </button>
+        </div>
+      {:else}
         <button
-          {...style("button-primary")}
+          {...style("button-primary button-fit")}
           type="button"
           disabled={busy || !name.trim()}
           onclick={() => {
-            void save();
+            void createProfile();
           }}
         >
-          {$t`Save visibility`}
+          {$t`Create profile`}
         </button>
-        <button
-          {...style("button-danger")}
-          type="button"
-          disabled={busy}
-          onclick={() => {
-            void remove();
-          }}
-        >
-          {$t`Delete profile`}
-        </button>
-      </div>
-    {:else}
-      <button
-        {...style("button-primary button-fit")}
-        type="button"
-        disabled={busy || !name.trim()}
-        onclick={() => {
-          void createProfile();
-        }}
-      >
-        {$t`Create profile`}
-      </button>
-    {/if}
-  </div>
-
-  {#if selected}
-    <section {...style("grid gap-4")} aria-label={$t`Item visibility`}>
-      <div
-        {...style("flex overflow-x-auto gap-1 border-line border-b")}
-        role="tablist"
-        aria-label={$t`Item type`}
-      >
-        {#each ["album", "track", "playlist", "tag"] as type}
-          <button
-            {...style(
-              "inline-flex min-h-11 px-3 flex-none items-center gap-2 text-muted font-semibold border-accent border-b-2 transition-colors not-aria-selected:border-transparent hover:text-ink aria-selected:text-ink",
-            )}
-            type="button"
-            role="tab"
-            aria-selected={activeType === type}
-            onclick={() => selectType(type as SubjectType)}
-          >
-            {typeLabel(type as SubjectType)}
-            <span {...style("px-2 py-0.5 text-xs bg-raised rounded-full")}>
-              {app.formatCount(typeCounts[type as SubjectType])}
-            </span>
-          </button>
-        {/each}
-      </div>
-
-      {#if subjectsForType.length}
-        <div {...style("grid gap-3 sm:grid-cols-[minmax(15rem,1fr)_auto] sm:items-end")}>
-          <label {...style("form-field")}>
-            {$t`Find music`}
-            <input
-              bind:value={query}
-              {...style("form-control")}
-              type="search"
-              placeholder={$t`Album, playlist, or track`}
-            />
-          </label>
-          <label {...style("form-field")}>
-            {$t`Visibility status`}
-            <select {...style("form-control")} bind:value={visibilityFilter}>
-              <option value="all">{$t`All items`}</option>
-              <option value="visible">{$t`Visible`}</option>
-              <option value="hidden">{$t`Hidden`}</option>
-              <option value="override">{$t`Overrides only`}</option>
-            </select>
-          </label>
-        </div>
       {/if}
+    </div>
 
-      <div {...style("flex flex-wrap items-center gap-x-4 gap-y-2 text-sm")}>
-        <strong {...style("inline-block min-w-20")}>
-          {$plural(subjects.length, { one: "# item", other: "# items" })}
-        </strong>
-        <span {...style("inline-flex items-center gap-1.5")}>
-          <span {...style("size-2 bg-accent rounded-full")}></span>
-          {$t`${app.formatCount(visibleCount)} visible`}
-        </span>
-        <span {...style("inline-flex items-center gap-1.5 text-muted")}>
-          <span {...style("size-2 bg-subtle rounded-full")}></span>
-          {$t`${app.formatCount(hiddenCount)} hidden`}
-        </span>
-        <span {...style("inline-block text-muted")}>
-          {$plural(overrideCount, { one: "# override", other: "# overrides" })}
-        </span>
-      </div>
-
-      {#if !subjectsForType.length}
-        <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
-          <div {...style("grid justify-items-center gap-2")}>
-            <span {...style("icon-lucide--package-open text-2xl text-muted")}></span>
-            <strong>
-              {$t`No items to manage`}
-            </strong>
-          </div>
-        </div>
-      {:else if subjects.length}
-        {@const viewType = activeType === "track" || activeType === "tag" ? "list" : "grid"}
+    {#if selected}
+      <section {...style("grid gap-4")} aria-label={$t`Item visibility`}>
         <div
-          bind:this={container}
-          {...style("relative h-(--vv-total) min-h-px", {
-            "--vv-total": `${totalHeight}px`,
-            "--vv-offset": `${window.startRow * rowHeight}px`,
-          })}
-          role="tabpanel"
+          {...style("flex overflow-x-auto gap-1 border-line border-b")}
+          role="tablist"
+          aria-label={$t`Item type`}
         >
+          {#each ["album", "track", "playlist", "tag"] as type}
+            <button
+              {...style(
+                "inline-flex min-h-11 px-3 flex-none items-center gap-2 text-muted font-semibold border-accent border-b-2 transition-colors not-aria-selected:border-transparent hover:text-ink aria-selected:text-ink",
+              )}
+              type="button"
+              role="tab"
+              aria-selected={activeType === type}
+              onclick={() => selectType(type as SubjectType)}
+            >
+              {typeLabel(type as SubjectType)}
+              <span {...style("px-2 py-0.5 text-xs bg-raised rounded-full")}>
+                {app.formatCount(typeCounts[type as SubjectType])}
+              </span>
+            </button>
+          {/each}
+        </div>
+
+        {#if subjectsForType.length}
+          <div {...style("grid gap-3 sm:grid-cols-[minmax(15rem,1fr)_auto] sm:items-end")}>
+            <label {...style("form-field")}>
+              {$t`Find music`}
+              <input
+                bind:value={query}
+                {...style("form-control")}
+                type="search"
+                placeholder={$t`Album, playlist, or track`}
+              />
+            </label>
+            <label {...style("form-field")}>
+              {$t`Visibility status`}
+              <select {...style("form-control")} bind:value={visibilityFilter}>
+                <option value="all">{$t`All items`}</option>
+                <option value="visible">{$t`Visible`}</option>
+                <option value="hidden">{$t`Hidden`}</option>
+                <option value="override">{$t`Overrides only`}</option>
+              </select>
+            </label>
+          </div>
+        {/if}
+
+        <div {...style("flex flex-wrap items-center gap-x-4 gap-y-2 text-sm")}>
+          <strong {...style("inline-block min-w-20")}>
+            {$plural(subjects.length, { one: "# item", other: "# items" })}
+          </strong>
+          <span {...style("inline-flex items-center gap-1.5")}>
+            <span {...style("size-2 bg-accent rounded-full")}></span>
+            {$t`${app.formatCount(visibleCount)} visible`}
+          </span>
+          <span {...style("inline-flex items-center gap-1.5 text-muted")}>
+            <span {...style("size-2 bg-subtle rounded-full")}></span>
+            {$t`${app.formatCount(hiddenCount)} hidden`}
+          </span>
+          <span {...style("inline-block text-muted")}>
+            {$plural(overrideCount, { one: "# override", other: "# overrides" })}
+          </span>
+        </div>
+
+        {#if !subjectsForType.length}
+          <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
+            <div {...style("grid justify-items-center gap-2")}>
+              <span {...style("icon-lucide--package-open text-2xl text-muted")}></span>
+              <strong>
+                {$t`No items to manage`}
+              </strong>
+            </div>
+          </div>
+        {:else if subjects.length}
+          {@const viewType = activeType === "track" || activeType === "tag" ? "list" : "grid"}
           <div
-            bind:this={visibleItems}
-            {...style(
-              "grid translate-y-(--vv-offset)",
-              {
-                list: "grid-cols-1 gap-0",
-                grid: "grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] gap-x-4 gap-y-8 max-sm:grid-cols-2",
-              }[viewType],
-            )}
-            role="list"
+            bind:this={container}
+            {...style("relative h-(--vv-total) min-h-px", {
+              "--vv-total": `${totalHeight}px`,
+              "--vv-offset": `${window.startRow * rowHeight}px`,
+            })}
+            role="tabpanel"
           >
-            {#each windowedSubjects as entry (subjectKey(entry.subject))}
-              {@const subject = entry.subject}
-              {@const effect = ruleFor(subject)}
-              {@const visible = isSubjectVisible(subject)}
-              {@const reason = visibilityReason(subject)}
-              {#if viewType === "list"}
-                <article
-                  {...style(
-                    visibilityItem,
-                    "grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_minmax(13rem,18rem)] items-center gap-3 max-sm:grid-cols-[3.5rem_minmax(0,1fr)]",
-                  )}
-                  role="listitem"
-                  aria-posinset={entry.index + 1}
-                  aria-setsize={subjects.length}
-                  data-visible={visible}
-                >
-                  <div
-                    {...style("overflow-hidden", {
-                      [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                    })}
+            <div
+              bind:this={visibleItems}
+              {...style(
+                "grid translate-y-(--vv-offset)",
+                {
+                  list: "grid-cols-1 gap-0",
+                  grid: "grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] gap-x-4 gap-y-8 max-sm:grid-cols-2",
+                }[viewType],
+              )}
+              role="list"
+            >
+              {#each windowedSubjects as entry (subjectKey(entry.subject))}
+                {@const subject = entry.subject}
+                {@const effect = ruleFor(subject)}
+                {@const visible = isSubjectVisible(subject)}
+                {@const reason = visibilityReason(subject)}
+                {#if viewType === "list"}
+                  <article
+                    {...style(
+                      visibilityItem,
+                      "grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_minmax(13rem,18rem)] items-center gap-3 max-sm:grid-cols-[3.5rem_minmax(0,1fr)]",
+                    )}
+                    role="listitem"
+                    aria-posinset={entry.index + 1}
+                    aria-setsize={subjects.length}
+                    data-visible={visible}
                   >
-                    {#if subject.type === "tag"}
-                      <span
-                        {...style(
-                          "grid size-14 place-items-center text-muted bg-raised rounded-ui-sm",
-                        )}
-                      >
-                        <span {...style("icon-lucide--tag text-xl")} aria-hidden="true"></span>
-                      </span>
-                    {:else}
-                      <Artwork
-                        id={subject.id}
-                        title={subject.label}
-                        artwork={subject.artwork}
-                        kind="album"
-                        size="row"
-                      />
-                    {/if}
-                  </div>
-                  <div {...style("min-w-0")}>
-                    <div {...style("flex min-w-0 items-start gap-3")}>
-                      <strong
-                        {...style("line-clamp-2 min-w-0 leading-tight select-text", {
+                    <div
+                      {...style("overflow-hidden", {
+                        [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                      })}
+                    >
+                      {#if subject.type === "tag"}
+                        <span
+                          {...style(
+                            "grid size-14 place-items-center text-muted bg-raised rounded-ui-sm",
+                          )}
+                        >
+                          <span {...style("icon-lucide--tag text-xl")} aria-hidden="true"></span>
+                        </span>
+                      {:else}
+                        <Artwork
+                          id={subject.id}
+                          title={subject.label}
+                          artwork={subject.artwork}
+                          kind="album"
+                          size="row"
+                        />
+                      {/if}
+                    </div>
+                    <div {...style("min-w-0")}>
+                      <div {...style("flex min-w-0 items-start gap-3")}>
+                        <strong
+                          {...style("line-clamp-2 min-w-0 leading-tight select-text", {
+                            [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                          })}
+                          title={subject.label}
+                        >
+                          {subject.label}
+                        </strong>
+                        {@render visibilityTag(subject, visible, "ghost", "xs", "inline", reason)}
+                      </div>
+                      <small
+                        {...style("flex min-w-0 gap-4 text-muted select-text", {
                           [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
                         })}
-                        title={subject.label}
-                      >
-                        {subject.label}
-                      </strong>
-                      {@render visibilityTag(subject, visible, "ghost", "xs", "inline", reason)}
-                    </div>
-                    <small
-                      {...style("flex min-w-0 gap-4 text-muted select-text", {
-                        [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                      })}
-                    >
-                      {#each subject.details as detail}
-                        <span {...style("truncate min-w-0")} title={detail}>
-                          {detail}
-                        </span>
-                      {/each}
-                    </small>
-                  </div>
-                  <div {...style("max-sm:col-span-full")}>
-                    {@render visibilityControl(subject, effect)}
-                  </div>
-                </article>
-              {:else}
-                <article
-                  {...style(visibilityItem, "flex min-w-0 flex-col")}
-                  role="listitem"
-                  aria-posinset={entry.index + 1}
-                  aria-setsize={subjects.length}
-                  data-visible={visible}
-                >
-                  <div {...style("relative")}>
-                    <div
-                      {...style({ [visibilityItem("data-[visible=false]")]: "brightness-[0.45]" })}
-                    >
-                      <Artwork
-                        id={subject.id}
-                        title={subject.label}
-                        artwork={subject.artwork}
-                        kind={subject.type === "playlist" ? "playlist" : "album"}
-                      />
-                    </div>
-                    {@render visibilityTag(subject, visible, "solid", "s", "overlay", reason)}
-                  </div>
-                  <div {...style("flex pt-2 flex-1 flex-col gap-3")}>
-                    <div
-                      {...style("min-w-0", {
-                        [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
-                      })}
-                    >
-                      <strong
-                        {...style("line-clamp-2 leading-tight select-text")}
-                        title={subject.label}
-                      >
-                        {subject.label}
-                      </strong>
-                      <small
-                        {...style("flex min-w-0 justify-between gap-3 text-muted select-text")}
                       >
                         {#each subject.details as detail}
-                          <span
-                            {...style("truncate min-w-0 last:max-w-full last:flex-none")}
-                            title={detail}
-                          >
+                          <span {...style("truncate min-w-0")} title={detail}>
                             {detail}
                           </span>
                         {/each}
                       </small>
                     </div>
-                    <div {...style("mt-auto")}>
+                    <div {...style("max-sm:col-span-full")}>
                       {@render visibilityControl(subject, effect)}
                     </div>
-                  </div>
-                </article>
-              {/if}
-            {/each}
+                  </article>
+                {:else}
+                  <article
+                    {...style(visibilityItem, "flex min-w-0 flex-col")}
+                    role="listitem"
+                    aria-posinset={entry.index + 1}
+                    aria-setsize={subjects.length}
+                    data-visible={visible}
+                  >
+                    <div {...style("relative")}>
+                      <div
+                        {...style({
+                          [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                        })}
+                      >
+                        <Artwork
+                          id={subject.id}
+                          title={subject.label}
+                          artwork={subject.artwork}
+                          kind={subject.type === "playlist" ? "playlist" : "album"}
+                        />
+                      </div>
+                      {@render visibilityTag(subject, visible, "solid", "s", "overlay", reason)}
+                    </div>
+                    <div {...style("flex pt-2 flex-1 flex-col gap-3")}>
+                      <div
+                        {...style("min-w-0", {
+                          [visibilityItem("data-[visible=false]")]: "brightness-[0.45]",
+                        })}
+                      >
+                        <strong
+                          {...style("line-clamp-2 leading-tight select-text")}
+                          title={subject.label}
+                        >
+                          {subject.label}
+                        </strong>
+                        <small
+                          {...style("flex min-w-0 justify-between gap-3 text-muted select-text")}
+                        >
+                          {#each subject.details as detail}
+                            <span
+                              {...style("truncate min-w-0 last:max-w-full last:flex-none")}
+                              title={detail}
+                            >
+                              {detail}
+                            </span>
+                          {/each}
+                        </small>
+                      </div>
+                      <div {...style("mt-auto")}>
+                        {@render visibilityControl(subject, effect)}
+                      </div>
+                    </div>
+                  </article>
+                {/if}
+              {/each}
+            </div>
           </div>
-        </div>
-      {:else}
-        <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
-          <div {...style("grid justify-items-center gap-2")}>
-            <span {...style("icon-lucide--search-x text-2xl text-muted")}></span>
-            <strong>
-              {$t`No items match these filters`}
-            </strong>
-            <button {...style("button-secondary")} type="button" onclick={resetFilters}>
-              {$t`Clear filters`}
-            </button>
+        {:else}
+          <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
+            <div {...style("grid justify-items-center gap-2")}>
+              <span {...style("icon-lucide--search-x text-2xl text-muted")}></span>
+              <strong>
+                {$t`No items match these filters`}
+              </strong>
+              <button {...style("button-secondary")} type="button" onclick={resetFilters}>
+                {$t`Clear filters`}
+              </button>
+            </div>
           </div>
-        </div>
-      {/if}
+        {/if}
 
-      <p {...style("text-muted text-sm")}>
-        {$t`Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them.`}
-      </p>
-      <p {...style("text-muted text-sm")}>
-        {$t`Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one.`}
-      </p>
-    </section>
+        <p {...style("text-muted text-sm")}>
+          {$t`Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them.`}
+        </p>
+        <p {...style("text-muted text-sm")}>
+          {$t`Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one.`}
+        </p>
+      </section>
+    {/if}
   {/if}
 </div>

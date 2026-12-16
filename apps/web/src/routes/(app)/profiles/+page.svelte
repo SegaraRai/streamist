@@ -22,7 +22,6 @@
 <div {...style("page-container")}>
   <PageIntro
     title={$t`Profiles`}
-    eyebrow={$t`Your account`}
     description={$t`Choose which albums, playlists, and tracks each profile can see.`}
   />
 

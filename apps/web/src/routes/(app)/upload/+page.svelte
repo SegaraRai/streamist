@@ -752,7 +752,6 @@
 <div {...style("page-container")}>
   <PageIntro
     title={$t`Import music`}
-    eyebrow={$t`Add to your library`}
     description={$t`Select files together or choose a folder to import each album directory separately.`}
   />
   <UploadDropZone bind:dragging disabled={!mediaTransformAvailable} onfiles={accept} />
@@ -821,7 +820,7 @@
             <span {...style("upload-kind-icon")}>
               <FileKindIcon kind={intent.kind} />
             </span>
-            <div {...style("upload-item-copy")}>
+            <div {...style("select-text upload-item-copy")}>
               <strong>
                 {intent.filename}
               </strong>
@@ -900,7 +899,7 @@
       </div>
       {#if hiddenCompletedUploads > 0 || showAllCompletedUploads}
         <button
-          {...style("button-secondary")}
+          {...style("mt-5 button-secondary")}
           type="button"
           aria-expanded={showAllCompletedUploads}
           onclick={() => {
@@ -976,14 +975,9 @@
   {/if}
   <section {...style("mt-15")}>
     <header {...style("upload-section-header")}>
-      <div>
-        <span {...style("section-eyebrow")}>
-          {$t`Recent activity`}
-        </span>
-        <h2>
-          {$t`Import jobs`}
-        </h2>
-      </div>
+      <h2>
+        {$t`Import jobs`}
+      </h2>
     </header>
     <div {...style("border-line border-t")} aria-live="polite">
       {#each app.library.jobs as job}
@@ -1006,7 +1000,7 @@
               <span {...style("icon-lucide--file-audio text-xl")}></span>
             {/if}
           </span>
-          <div {...style("upload-item-copy")}>
+          <div {...style("select-text upload-item-copy")}>
             <strong>
               {job.filename}
               {#if job.otherFiles}
@@ -1086,56 +1080,51 @@
           {/if}
         </article>
         {#if jobDetails[job.id]}
-          <article
-            {...style("grid min-h-0 p-4 col-span-full gap-3 bg-raised border-b")}
+          {@const detail = jobDetails[job.id]!}
+          <ul
+            {...style("grid py-2 pl-14 border-line border-b select-text max-sm:pl-0")}
             id={`job-details-${job.id}`}
+            aria-label={$t`Files of ${job.filename}`}
           >
-            <header {...style("flex items-center justify-between gap-3")}>
-              <strong>
-                {$t`Processed files`}
-              </strong>
-              <span {...style("text-[0.82rem] text-muted")}>
-                {$t`${app.formatCount(jobDetails[job.id]?.progress.processed ?? 0)} of ${app.formatCount(jobDetails[job.id]?.progress.total ?? 0)} processed`}
-              </span>
-            </header>
-            <div {...style("grid gap-2")}>
-              {#each jobDetails[job.id]?.files ?? [] as file}
-                <div
-                  {...style(
-                    "flex px-3 py-3 items-center justify-between gap-3 bg-surface rounded-xl border border-line",
-                  )}
-                >
-                  <FileKindIcon kind={file.kind} />
-                  <div {...style("flex-copy")}>
-                    <strong {...style("line-clamp-2 leading-tight")}>{file.filename}</strong>
-                    {#if file.skippedPictures}
-                      <small {...style("text-muted")}>
-                        {$plural(file.skippedPictures, {
-                          one: "# more embedded picture was not imported",
-                          other: "# more embedded pictures were not imported",
-                        })}
-                      </small>
-                    {/if}
-                    {#if file.failure}
-                      <small {...style("text-danger select-text")}>
-                        {$t(errorCodeMessage(file.failure.code))}
-                      </small>
-                    {/if}
-                  </div>
+            {#each detail.files as file}
+              <li {...style("flex py-1.5 items-center gap-3 text-sm")}>
+                <FileKindIcon kind={file.kind} />
+                <div {...style("grid min-w-0 flex-1")}>
+                  <span {...style("truncate")}>{file.filename}</span>
+                  {#if file.skippedPictures}
+                    <small {...style("text-muted")}>
+                      {$plural(file.skippedPictures, {
+                        one: "# more embedded picture was not imported",
+                        other: "# more embedded pictures were not imported",
+                      })}
+                    </small>
+                  {/if}
+                  {#if file.failure}
+                    <small {...style("text-danger")}>
+                      {$t(errorCodeMessage(file.failure.code))}
+                    </small>
+                  {/if}
+                </div>
+                <!-- Only what still differs from the job is said. -->
+                {#if file.status !== "succeeded"}
                   <span
                     {...style(
-                      "flex-none text-muted max-sm:hidden",
-                      "data-[status=completed]:text-accent-text data-[status=failed]:text-danger data-[status=processing]:text-pending data-[status=ready]:text-accent-text data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
+                      "flex-none text-muted text-xs",
+                      "data-[status=failed]:text-danger data-[status=pending]:text-pending data-[status=running]:text-pending",
                     )}
                     data-status={file.status}
                   >
                     {statusLabel(file.status)}
                   </span>
-                </div>
-              {/each}
-            </div>
-          </article>
+                {/if}
+              </li>
+            {/each}
+          </ul>
         {/if}
+      {:else}
+        <p {...style("py-6 text-muted")}>
+          {$t`Imports you start appear here.`}
+        </p>
       {/each}
     </div>
     {#if app.jobsHaveMore}

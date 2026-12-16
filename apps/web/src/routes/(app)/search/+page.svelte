@@ -71,8 +71,8 @@
 
 <svelte:head><title>{$t`Search`} · Streamist</title></svelte:head>
 
-<div {...style("page-container")}>
-  <PageIntro title={$t`Search`} eyebrow={$t`Find anything`} />
+<div {...style("page-container page-container-wide")}>
+  <PageIntro title={$t`Search`} />
   <label {...style("flex items-center gap-3 border-line border-b-2 focus-within:border-accent")}>
     <span {...style("icon-lucide--search text-xl")}></span>
     <input

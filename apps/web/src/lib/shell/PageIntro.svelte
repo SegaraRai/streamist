@@ -9,7 +9,8 @@
   type Props = Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
     StyleProps & {
       title: string;
-      eyebrow: string;
+      /** What kind of page this is, shown above the title once it scrolls away. */
+      eyebrow?: string;
       description?: string;
       artwork?: PageHeaderArtwork;
       actions?: Snippet;
@@ -39,7 +40,9 @@
   )}
 >
   <div {...style("min-w-0")}>
-    <span {...style("sr-only")}>{eyebrow}</span>
+    {#if eyebrow}
+      <span {...style("sr-only")}>{eyebrow}</span>
+    {/if}
     <h1 {...style("display-title")}>{title}</h1>
     {#if description}
       <p {...style("page-lead")}>{description}</p>

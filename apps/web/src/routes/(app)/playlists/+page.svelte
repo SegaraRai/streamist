@@ -28,12 +28,8 @@
 
 <svelte:head><title>{$t`Playlists`} · Streamist</title></svelte:head>
 
-<div {...style("page-container")}>
-  <PageIntro
-    title={$t`Playlists`}
-    eyebrow={$t`Made by you`}
-    description={$t`Small collections for particular moments.`}
-  >
+<div {...style("page-container page-container-wide")}>
+  <PageIntro title={$t`Playlists`} description={$t`Small collections for particular moments.`}>
     {#snippet actions()}
       <button {...style("button-secondary")} type="button" onclick={() => dialog?.showModal()}>
         <span {...style("icon-lucide--plus")}></span>
@@ -41,7 +37,17 @@
       </button>
     {/snippet}
   </PageIntro>
-  <CollectionGrid collections={playlists} />
+  {#if playlists.length}
+    <CollectionGrid collections={playlists} />
+  {:else}
+    <section {...style("empty-state")}>
+      <h2>{$t`No playlists yet.`}</h2>
+      <p>{$t`Gather tracks for a moment, a mood, or a trip.`}</p>
+      <button {...style("button-primary")} type="button" onclick={() => dialog?.showModal()}>
+        {$t`New playlist`}
+      </button>
+    </section>
+  {/if}
 </div>
 
 <ModalDialog bind:element={dialog} labelledby="new-playlist-title">
