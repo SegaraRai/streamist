@@ -133,8 +133,10 @@ library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context
   return context.json({ ok: true });
 });
 
+// Removes a finished job from the import history, deleting its failed files and keeping what it
+// imported.
 library.delete("/jobs/:jobId", requireScope("library:write"), async (context) => {
-  const result = await callerLibrary(context).discardJob(context.req.param("jobId"));
+  const result = await callerLibrary(context).removeJob(context.req.param("jobId"));
   if (!result.ok) {
     return failureResponse(result);
   }

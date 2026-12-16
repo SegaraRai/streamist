@@ -95,4 +95,14 @@ export function registerJobs(program: Command) {
       const result = await (await ctx.client()).job(jobId);
       ctx.out.data(result);
     });
+  job
+    .command("remove")
+    .alias("rm")
+    .description("Remove a finished job from the history; the files that failed are deleted")
+    .argument("<jobId>")
+    .action(async (jobId, _options, command) => {
+      const ctx = contextOf(command);
+      await (await ctx.client()).removeJob(jobId);
+      ctx.out.data({ removed: true }, () => ctx.out.success(`Removed ${jobId}`));
+    });
 }

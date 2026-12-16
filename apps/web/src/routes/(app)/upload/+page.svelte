@@ -18,10 +18,10 @@
   import { onMount } from "svelte";
 
   import {
-    discardJob,
     fixturesEnabled,
     getJob,
     getSystemReadiness,
+    removeJob,
     retryJob,
     uuidV7,
   } from "#lib/api.ts";
@@ -657,26 +657,35 @@
     }
   });
 
-  let discardDialog = $state<HTMLDialogElement>();
-  let pendingDiscardId = $state<string | null>(null);
+  let removeDialog = $state<HTMLDialogElement>();
+  let pendingRemoveId = $state<string | null>(null);
 
-  async function discard() {
-    const jobId = pendingDiscardId;
+  /** Removes a finished job from the history; a job with failed files asks first. */
+  function askToRemove(job: (typeof app.library.jobs)[number]) {
+    if (job.status === "failed" || job.status === "partially_succeeded") {
+      pendingRemoveId = job.id;
+      removeDialog?.showModal();
+    } else {
+      void remove(job.id);
+    }
+  }
+
+  async function remove(jobId: string | null = pendingRemoveId) {
+    pendingRemoveId = null;
     if (!jobId) {
       return;
     }
     const filename = app.library.jobs.find((job) => job.id === jobId)?.filename ?? "";
     retrying[jobId] = true;
     try {
-      await discardJob(client, jobId);
+      await removeJob(client, jobId);
       delete failures[filename];
       delete jobDetails[jobId];
       await app.refreshJobs();
     } catch (error) {
-      failures[filename] = errorMessage(error, msg`Could not discard the failed files`);
+      failures[filename] = errorMessage(error, msg`Could not remove the import`);
     } finally {
       retrying[jobId] = false;
-      pendingDiscardId = null;
     }
   }
 
@@ -1068,6 +1077,7 @@
           >
             {statusLabel(job.status)}
           </span>
+          <!-- Fixed places, as in the upload queue: Remove never moves under the pointer. -->
           {#if job.status === "failed" || job.status === "partially_succeeded"}
             <button
               {...style("button-icon")}
@@ -1083,19 +1093,20 @@
                 aria-busy={retrying[job.id]}
               ></span>
             </button>
-            <button
-              {...style("button-icon")}
-              type="button"
-              aria-label={$t`Discard the failed files of ${job.filename}`}
-              disabled={retrying[job.id]}
-              onclick={() => {
-                pendingDiscardId = job.id;
-                discardDialog?.showModal();
-              }}
-            >
-              <span {...style("icon-lucide--trash-2 text-lg")}></span>
-            </button>
+          {:else}
+            <span {...style("size-9 flex-none")}></span>
           {/if}
+          <button
+            {...style("button-icon")}
+            type="button"
+            aria-label={$t`Remove ${job.filename} from the history`}
+            disabled={retrying[job.id] || job.status === "queued" || job.status === "running"}
+            onclick={() => {
+              askToRemove(job);
+            }}
+          >
+            <span {...style("icon-lucide--trash-2 text-lg")}></span>
+          </button>
           <button
             {...style("button-icon")}
             type="button"
@@ -1195,11 +1206,11 @@
 {/if}
 
 <ConfirmDialog
-  bind:element={discardDialog}
-  labelledby="discard-job-title"
-  title={$t`Discard the failed files?`}
+  bind:element={removeDialog}
+  labelledby="remove-job-title"
+  title={$t`Remove this import from the history?`}
   message={$t`The files that could not be imported are deleted from the server. Files already in your library are kept.`}
-  confirmLabel={$t`Discard`}
+  confirmLabel={$t`Remove`}
   danger
-  onconfirm={discard}
+  onconfirm={() => remove()}
 />

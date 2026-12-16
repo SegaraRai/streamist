@@ -19,9 +19,9 @@ import {
   claimJobItem,
   completeJobItem,
   createJob,
-  discardJob,
   failJobItem,
   getJob,
+  removeJob,
   jobItems,
   listJobs,
   retryJob,
@@ -248,8 +248,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return retryJob(this, jobId);
   }
 
-  discardJob(jobId: string) {
-    return discardJob(this, jobId);
+  removeJob(jobId: string) {
+    return removeJob(this, jobId);
   }
 
   claimJobItem(jobId: string, claim: JobItemClaim) {

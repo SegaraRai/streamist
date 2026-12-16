@@ -213,6 +213,11 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       return result(data(GetJobResponseSchema.parse(await request("/library/jobs/" + jobId))));
     },
 
+    async remove_job({ jobId }) {
+      const answer = await change("/library/jobs/" + jobId, "DELETE");
+      return answer.found ? result({ outcome: "removed" }) : result({ outcome: "not_found" }, true);
+    },
+
     async search_library({ query, kind, offset = 0, limit = 30 }) {
       const { entities, revision } = await snapshot();
       const results = searchLibrary(entities, query, kind);

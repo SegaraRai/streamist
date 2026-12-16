@@ -87,6 +87,15 @@ export const AGENT_TOOLS = {
       jobId: JobIdSchema,
     },
   }),
+  remove_job: tool({
+    scopes: ["library:write"],
+    effect: "destructive",
+    description:
+      "Remove a finished job from the import history. What it imported stays; the files that failed to import are deleted.",
+    input: {
+      jobId: JobIdSchema,
+    },
+  }),
   search_library: tool({
     scopes: ["library:read"],
     effect: "read",

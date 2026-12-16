@@ -1,8 +1,18 @@
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { LIBRARY_SCHEMA } from "./schema.ts";
 
-/** The schema version `LIBRARY_SCHEMA` creates. The next migration is 17. */
+/** The schema version `LIBRARY_SCHEMA` creates. */
 const BASE_VERSION = 16;
+
+/** Changes to the library database after the first release, applied in order. */
+const MIGRATIONS: readonly { version: number; sql: string }[] = [
+  {
+    // A job removed from the import history keeps its row: a later commit of the same source
+    // must still find it, or the source would be imported again or its files discarded.
+    version: 17,
+    sql: "ALTER TABLE jobs ADD COLUMN hidden_at INTEGER",
+  },
+];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
   lib.sql.exec(`
@@ -27,6 +37,15 @@ export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
     throw new Error(
       `This library has schema version ${String(version)}, which predates the first release of Streamist`,
     );
+  }
+  for (const migration of MIGRATIONS) {
+    if (migration.version > (version ?? BASE_VERSION)) {
+      lib.sql.exec(`
+        ${migration.sql};
+        INSERT INTO schema_migrations(version, applied_at)
+        VALUES (${String(migration.version)}, unixepoch('subsec') * 1000);
+      `);
+    }
   }
 }
 

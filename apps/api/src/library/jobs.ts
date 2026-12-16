@@ -229,7 +229,7 @@ export function listJobs(
     ? [
         ...lib.sql.exec<{ payload: string; status: string; created_at: number; job_id: string }>(
           `SELECT payload, status, created_at, job_id FROM jobs
-            WHERE created_at < ? OR (created_at = ? AND job_id < ?)
+            WHERE hidden_at IS NULL AND (created_at < ? OR (created_at = ? AND job_id < ?))
             ORDER BY created_at DESC, job_id DESC LIMIT ?`,
           cursor[0],
           cursor[0],
@@ -239,7 +239,8 @@ export function listJobs(
       ]
     : [
         ...lib.sql.exec<{ payload: string; status: string; created_at: number; job_id: string }>(
-          "SELECT payload, status, created_at, job_id FROM jobs ORDER BY created_at DESC, job_id DESC LIMIT ?",
+          `SELECT payload, status, created_at, job_id FROM jobs WHERE hidden_at IS NULL
+            ORDER BY created_at DESC, job_id DESC LIMIT ?`,
           requestedLimit + 1,
         ),
       ];
@@ -272,7 +273,7 @@ export function listJobs(
 export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: string) {
   const row = [
     ...lib.sql.exec<{ payload: string; status: string }>(
-      "SELECT payload, status FROM jobs WHERE job_id = ?",
+      "SELECT payload, status FROM jobs WHERE job_id = ? AND hidden_at IS NULL",
       jobId,
     ),
   ][0];
@@ -518,7 +519,7 @@ export function retryJob(lib: LibraryDurableObject, jobId: string) {
  * files are deleted unless a track or image uses them. A job left with no item is removed.
  * Returns the source files deleted, for the upload records to follow.
  */
-export function discardJob(lib: LibraryDurableObject, jobId: string) {
+function discardFailedItems(lib: LibraryDurableObject, jobId: string) {
   const job = [
     ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
   ][0];
@@ -580,6 +581,38 @@ export function discardJob(lib: LibraryDurableObject, jobId: string) {
     deleted = deletes.map(({ entityId }) => entityId);
   });
   return ok({ removed, deletedSourceFileIds: deleted });
+}
+
+/**
+ * Removes a finished job from the import history. Its failed files are deleted; what it
+ * imported stays in the library.
+ */
+export function removeJob(lib: LibraryDurableObject, jobId: string) {
+  const job = [
+    ...lib.sql.exec<{ status: string }>(
+      "SELECT status FROM jobs WHERE job_id = ? AND hidden_at IS NULL",
+      jobId,
+    ),
+  ][0];
+  if (!job) {
+    return fail(404, "Transform job was not found");
+  }
+  if (["queued", "running"].includes(job.status)) {
+    return fail(409, "Only finished jobs can be removed");
+  }
+  let deletedSourceFileIds: string[] = [];
+  if (["failed", "partially_succeeded"].includes(job.status)) {
+    const discarded = discardFailedItems(lib, jobId);
+    if (!discarded.ok) {
+      return discarded;
+    }
+    deletedSourceFileIds = discarded.data.deletedSourceFileIds;
+    if (discarded.data.removed) {
+      return ok({ removed: true, deletedSourceFileIds });
+    }
+  }
+  lib.sql.exec("UPDATE jobs SET hidden_at = ? WHERE job_id = ?", Date.now(), jobId);
+  return ok({ removed: true, deletedSourceFileIds });
 }
 
 export interface JobItemClaim {

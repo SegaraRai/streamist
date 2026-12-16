@@ -18,14 +18,33 @@ function library() {
   return { db, lib };
 }
 
-it("creates a library once, at the version of the first release", () => {
+it("creates a library once, at the first release and with every later migration", () => {
   const { db, lib } = library();
   try {
     migrate(lib);
     db.exec("UPDATE library_state SET revision = 7");
     migrate(lib);
-    expect(db.prepare("SELECT version FROM schema_migrations").all()).toEqual([{ version: 16 }]);
+    expect(db.prepare("SELECT version FROM schema_migrations ORDER BY version").all()).toEqual([
+      { version: 16 },
+      { version: 17 },
+    ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
+  } finally {
+    db.close();
+  }
+});
+
+it("lets a library of the first release hide jobs from the import history", () => {
+  const { db, lib } = library();
+  try {
+    migrate(lib);
+    db.exec(
+      "ALTER TABLE jobs DROP COLUMN hidden_at; DELETE FROM schema_migrations WHERE version = 17",
+    );
+    migrate(lib);
+    expect(
+      db.prepare("SELECT name FROM pragma_table_info('jobs') WHERE name = 'hidden_at'").all(),
+    ).toEqual([{ name: "hidden_at" }]);
   } finally {
     db.close();
   }

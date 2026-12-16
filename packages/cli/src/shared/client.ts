@@ -96,6 +96,13 @@ export class StreamistClient {
     return data(GetJobResponseSchema.parse(await this.api.json("/api/library/jobs/" + jobId)));
   }
 
+  /** Removes a finished job from the import history, deleting the files that failed. */
+  async removeJob(jobId: string): Promise<void> {
+    await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId), {
+      method: "DELETE",
+    });
+  }
+
   async mergePreview(sourceArtistId: string, targetArtistId: string) {
     const params = new URLSearchParams({ sourceArtistId, targetArtistId });
     return ArtistMergePreviewSchema.parse(

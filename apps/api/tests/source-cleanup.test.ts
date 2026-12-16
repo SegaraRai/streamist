@@ -160,28 +160,66 @@ it("offers the picture embedded in an audio file as the original of its image", 
   }
 });
 
-it("discards the files of a failed import", async () => {
+it("removes a failed import with its files", async () => {
   const { db, library, job, audio, log } = await importAlbum({ ingest: false });
   try {
     db.prepare("UPDATE job_items SET status = 'failed' WHERE job_id = ?").run(job.id);
     library.ctx.storage.transactionSync(() => recomputeJob(library, job.id));
-    expect(data(library.discardJob(job.id))).toEqual({
+    expect(data(library.removeJob(job.id))).toEqual({
       removed: true,
       deletedSourceFileIds: expect.arrayContaining([audio.sourceFileId, log.sourceFileId]),
     });
     expect(liveSourceFiles(db)).toEqual([]);
     expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
-    expect(library.discardJob(job.id)).toMatchObject({ ok: false, status: 404 });
+    expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 404 });
   } finally {
     db.close();
   }
 });
 
-it("refuses to discard a job that has not failed", async () => {
+it("removes a finished job from the history and keeps what it imported", async () => {
+  const { db, library, caller, userId, sourceId, job, audio, log } = await importAlbum({
+    ingest: false,
+  });
+  try {
+    db.prepare("UPDATE job_items SET status = 'succeeded' WHERE job_id = ?").run(job.id);
+    library.ctx.storage.transactionSync(() => recomputeJob(library, job.id));
+    expect(data(library.removeJob(job.id))).toEqual({ removed: true, deletedSourceFileIds: [] });
+    expect(data(library.jobs({})).jobs).toEqual([]);
+    expect(library.job(caller, job.id)).toMatchObject({ ok: false, status: 404 });
+    expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 404 });
+    expect(liveSourceFiles(db)).toHaveLength(2);
+    // A later commit of the same source still finds the job, so nothing is imported or
+    // discarded again.
+    expect(library.discardUncommittedSource(userId, sourceId)).toEqual({
+      committed: true,
+      discarded: 0,
+    });
+    expect(
+      data(
+        library.commitSource(caller, {
+          sourceId,
+          executor: "cloud",
+          files: [audio, log].map((file) => ({
+            ...file,
+            sha256: "a".repeat(64),
+            cueBinding: null,
+            imageOwner: null,
+          })),
+          cueSheets: [],
+        }),
+      ),
+    ).toMatchObject({ created: false });
+  } finally {
+    db.close();
+  }
+});
+
+it("refuses to remove a job that has not finished", async () => {
   const { db, library, job } = await importAlbum({ ingest: false });
   try {
-    expect(library.discardJob(job.id)).toMatchObject({ ok: false, status: 409 });
-    expect(liveSourceFiles(db)).toHaveLength(2);
+    expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 409 });
+    expect(data(library.jobs({})).jobs).toHaveLength(1);
   } finally {
     db.close();
   }

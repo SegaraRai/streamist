@@ -305,15 +305,14 @@ export async function retryJob(client: ClientContext, jobId: string): Promise<vo
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, { method: "POST" });
 }
 
-/**
- * Gives up the files of a failed job that did not import. Files a track or image uses are kept;
- * the job disappears once nothing of it is left.
- */
-export async function discardJob(client: ClientContext, jobId: string): Promise<void> {
+/** Removes a finished job from the import history, deleting the files that failed. */
+export async function removeJob(client: ClientContext, jobId: string): Promise<void> {
   if (fixturesEnabled && (await import("#fixtures")).fixtureJobDetails[jobId]) {
     return;
   }
-  await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" });
+  await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}`, {
+    method: "DELETE",
+  });
 }
 
 /** The long text of a track that the library snapshot leaves out. */
