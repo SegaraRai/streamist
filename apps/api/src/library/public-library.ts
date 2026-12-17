@@ -3,6 +3,7 @@ import {
   TrackDetailsSchema,
   UNKNOWN_MEDIA_TYPE,
   isUploadMediaType,
+  mediaTypeForAudioVariant,
   type Entity,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -16,43 +17,143 @@ import {
   trackAnalysisSummaries,
 } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { libraryEntity, projectEntity, storedImages } from "./entities.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
 import { fail, ok } from "./result.ts";
-import { snapshotEntities } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
-import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
+import type {
+  AudioVariantRow,
+  EntityRow,
+  ImageVariantRow,
+  LibraryCaller,
+  PublicSnapshotCache,
+  SourceFileRow,
+} from "./types.ts";
 
-/** The library as clients read it, and as it is stored, kept until the next revision. */
+type PublicImage = Extract<Entity, { entityType: "image" }>;
+
+/**
+ * The library as clients read it, kept until the next revision. A Durable Object has 128 MB, and
+ * the files and variants of a large library are most of its entities, so the stored entities are
+ * never all in memory: `libraryEntity` and SQL read those a request needs.
+ */
 export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshotCache {
   const revision = currentRevision(lib);
   if (lib.publicSnapshotCache?.revision === revision) {
     return lib.publicSnapshotCache;
   }
-  const stored = snapshotEntities(lib);
+  // Let go of the old library before the new one is built.
+  lib.publicSnapshotCache = null;
   lib.publicSnapshotCache = {
     revision,
-    stored,
-    entities: publicLibraryEntities(lib, stored),
+    entities: publicLibraryEntities(lib),
   };
   return lib.publicSnapshotCache;
 }
 
-function publicLibraryEntities(
-  lib: LibraryDurableObject,
-  entities: readonly Entity[],
-): PublicLibraryEntity[] {
-  const variantsByTrack = Map.groupBy(
-    entities
-      .filter((entity) => entity.entityType === "audioVariant")
-      .toSorted((a, b) => a.purpose.localeCompare(b.purpose) || a.id.localeCompare(b.id)),
-    (variant) => variant.trackId,
-  );
-  const sourceFiles = new Map(
-    entities
-      .filter((entity) => entity.entityType === "sourceFile")
-      .map((sourceFile) => [sourceFile.id, sourceFile]),
-  );
+const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
+
+/** What clients learn of each track's encoded files. */
+function publicAudioVariants(lib: LibraryDurableObject) {
+  const byTrack = new Map<string, PublicTrack["variants"]>();
+  for (const row of lib.sql.exec<AudioVariantRow & { updated_at: number }>(
+    `SELECT variant.variant_id, variant.track_id, variant.purpose, variant.format,
+            variant.duration_ms, variant.blob_object_key AS object_key, blob.media_type,
+            blob.byte_size, variant.created_at, entity.updated_at
+       FROM audio_variants AS variant
+       JOIN entities AS entity
+         ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
+       JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
+      WHERE entity.deleted = 0
+      ORDER BY variant.track_id, variant.purpose, variant.variant_id`,
+  )) {
+    const variants = byTrack.get(row.track_id) ?? [];
+    variants.push({
+      purpose: row.purpose,
+      format: row.format,
+      mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
+      byteSize: row.byte_size,
+      durationMs: row.duration_ms,
+      createdAt: row.created_at,
+      updatedAt: isoTime(row.updated_at),
+      path: `/media/audio/${row.variant_id}`,
+    });
+    byTrack.set(row.track_id, variants);
+  }
+  return byTrack;
+}
+
+type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
+
+/** What clients learn of the files that tracks and images come from. */
+function publicSourceFiles(lib: LibraryDurableObject) {
+  const byId = new Map<string, NonNullable<PublicTrack["sourceFile"]>>();
+  for (const row of lib.sql.exec<SourceFileRow & { updated_at: number }>(
+    `SELECT source.source_file_id, source.kind, source.filename,
+            source.blob_object_key AS object_key,
+            COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
+            COALESCE(blob.byte_size, 0) AS byte_size, source.created_at, entity.updated_at
+       FROM source_files AS source
+       JOIN entities AS entity
+         ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
+       LEFT JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
+      WHERE entity.deleted = 0`,
+  )) {
+    byId.set(row.source_file_id, {
+      filename: row.filename,
+      kind: row.kind,
+      mediaType: row.media_type,
+      byteSize: row.byte_size,
+      downloadPath: row.object_key ? `/media/source/${row.source_file_id}` : null,
+      createdAt: row.created_at,
+      updatedAt: isoTime(row.updated_at),
+    });
+  }
+  return byId;
+}
+
+interface ImageSize {
+  id: string;
+  purpose: "thumbnail" | "artwork";
+  width: number;
+  height: number;
+}
+
+/** The renditions of each image, smallest first. */
+function imageSizes(lib: LibraryDurableObject) {
+  const byImage = new Map<string, ImageSize[]>();
+  for (const row of lib.sql.exec<ImageVariantRow>(
+    `SELECT variant.variant_id, variant.image_id, variant.purpose, variant.width, variant.height
+       FROM image_variants AS variant
+       JOIN entities AS entity
+         ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
+      WHERE entity.deleted = 0
+      ORDER BY variant.image_id, variant.width, entity.revision, variant.variant_id`,
+  )) {
+    const size: ImageSize = {
+      id: row.variant_id,
+      purpose: row.purpose,
+      width: row.width,
+      height: row.height,
+    };
+    const sizes = byImage.get(row.image_id) ?? [];
+    const previous = sizes.at(-1);
+    // Images ingested before duplicate sizes were dropped may hold several variants of one
+    // width; a source set lists each width once, preferring the artwork variant.
+    if (previous?.width !== size.width) {
+      sizes.push(size);
+    } else if (previous.purpose !== "artwork" && size.purpose === "artwork") {
+      sizes[sizes.length - 1] = size;
+    }
+    byImage.set(row.image_id, sizes);
+  }
+  return byImage;
+}
+
+function publicLibraryEntities(lib: LibraryDurableObject): PublicLibraryEntity[] {
+  const variantsByTrack = publicAudioVariants(lib);
+  const sourceFiles = publicSourceFiles(lib);
   // Album analysis is derived lazily. Every write that marks an album also bumps the
   // revision, so a snapshot cached for a revision never holds a stale album.
   refreshAlbumAnalyses(lib);
@@ -65,38 +166,16 @@ function publicLibraryEntities(
     }
     return analysis;
   };
-  const images = new Map<string, Extract<Entity, { entityType: "image" }>>(
-    entities.filter((entity) => entity.entityType === "image").map((image) => [image.id, image]),
-  );
-  const variantsByImage = new Map<string, Array<Extract<Entity, { entityType: "imageVariant" }>>>();
-  for (const variant of entities.filter((entity) => entity.entityType === "imageVariant")) {
-    const candidates = variantsByImage.get(variant.imageId) ?? [];
-    candidates.push(variant);
-    variantsByImage.set(variant.imageId, candidates);
-  }
-  for (const [imageId, candidates] of variantsByImage) {
-    // Images ingested before duplicate sizes were dropped may hold several variants of one
-    // width; a source set lists each width once, preferring the artwork variant.
-    const byWidth = new Map<number, (typeof candidates)[number]>();
-    for (const variant of candidates) {
-      const kept = byWidth.get(variant.width);
-      if (!kept || (kept.purpose !== "artwork" && variant.purpose === "artwork")) {
-        byWidth.set(variant.width, variant);
-      }
-    }
-    variantsByImage.set(
-      imageId,
-      [...byWidth.values()].toSorted((left, right) => left.width - right.width),
-    );
-  }
-  const imagesByOwnerRole = new Map<string, Extract<Entity, { entityType: "image" }>>();
+  const sizesByImage = imageSizes(lib);
+  const images = storedImages(lib);
+  const imagesByOwnerRole = new Map<string, PublicImage>();
   for (const image of images.values()) {
     if (image.role) {
       imagesByOwnerRole.set(`${image.owner.type}:${image.owner.id}:${image.role}`, image);
     }
   }
-  const imageArtwork = (image: Extract<Entity, { entityType: "image" }>) => {
-    const candidates = variantsByImage.get(image.id) ?? [];
+  const imageArtwork = (image: PublicImage) => {
+    const candidates = sizesByImage.get(image.id) ?? [];
     const preferred =
       candidates.find((variant) => variant.purpose === "artwork") ?? candidates.at(-1);
     if (!preferred) {
@@ -126,7 +205,7 @@ function publicLibraryEntities(
     }
     return imageArtwork(image);
   };
-  return entities.flatMap((entity) => {
+  const publicEntities = (entity: Entity): PublicLibraryEntity[] => {
     if (entity.entityType === "artist") {
       const { userId: _userId, ...value } = entity;
       return [
@@ -174,28 +253,9 @@ function publicLibraryEntities(
       return [
         PublicLibraryEntitySchema.parse({
           ...value,
-          sourceFile: source
-            ? {
-                filename: source.filename,
-                kind: source.kind,
-                mediaType: source.mediaType,
-                byteSize: source.byteSize,
-                downloadPath: source.objectKey ? `/media/source/${source.id}` : null,
-                createdAt: source.createdAt,
-                updatedAt: source.updatedAt,
-              }
-            : null,
+          sourceFile: source ?? null,
           analysis: trackAnalysis(entity.id),
-          variants: (variantsByTrack.get(entity.id) ?? []).map((variant) => ({
-            purpose: variant.purpose,
-            format: variant.format,
-            mediaType: variant.mediaType,
-            byteSize: variant.byteSize,
-            durationMs: variant.durationMs,
-            createdAt: variant.createdAt,
-            updatedAt: variant.updatedAt,
-            path: `/media/audio/${variant.id}`,
-          })),
+          variants: variantsByTrack.get(entity.id) ?? [],
         }),
       ];
     }
@@ -215,13 +275,27 @@ function publicLibraryEntities(
           ...value,
           preview,
           // Embedded artwork has no original of its own: its source is the audio file.
-          downloadPath:
-            source?.objectKey && source.kind === "image" ? `/media/source/${source.id}` : null,
+          downloadPath: source?.kind === "image" ? source.downloadPath : null,
         }),
       ];
     }
     return [];
-  });
+  };
+  const entities: PublicLibraryEntity[] = [];
+  for (const row of lib.sql.exec<EntityRow>(
+    `SELECT entity_type, entity_id, payload, revision, updated_at
+       FROM entities
+      WHERE deleted = 0
+        AND entity_type IN ('album', 'artist', 'image', 'playlist', 'tag', 'track')
+      ORDER BY revision, entity_id`,
+  )) {
+    const entity =
+      row.entity_type === "image" ? images.get(row.entity_id) : projectEntity(lib, row);
+    if (entity) {
+      entities.push(...publicEntities(entity));
+    }
+  }
+  return entities;
 }
 
 /** Serves `/media/{source|audio|image|variant}/{id}` as the caller's profile may see it. */
@@ -317,9 +391,7 @@ export async function servePublicMedia(
 
 /** Reads the text of a track that the snapshot leaves out. */
 export function readTrackDetails(lib: LibraryDurableObject, trackId: string) {
-  const track = publicLibrarySnapshot(lib).stored.find(
-    (entity) => entity.entityType === "track" && entity.id === trackId,
-  );
+  const track = libraryEntity(lib, "track", trackId);
   if (track?.entityType !== "track") {
     return fail(404, "Track not found");
   }

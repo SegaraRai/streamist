@@ -49,6 +49,14 @@ export function entitiesByKeys(
   ].map((row) => projectEntity(lib, row));
 }
 
+export function libraryEntity(
+  lib: LibraryDurableObject,
+  entityType: Entity["entityType"],
+  entityId: string,
+): Entity | undefined {
+  return entitiesByKeys(lib, [{ entityType, entityId }])[0];
+}
+
 export function entitiesByTypes(
   lib: LibraryDurableObject,
   types: readonly Entity["entityType"][],
@@ -179,6 +187,53 @@ export function imageVariantEntity(
   });
 }
 
+/** The images of the library, or the one `imageId` names, whose owner still exists. */
+export function storedImages(
+  lib: LibraryDurableObject,
+  imageId?: string,
+): Map<string, Extract<Entity, { entityType: "image" }>> {
+  const images = new Map<string, Extract<Entity, { entityType: "image" }>>();
+  for (const image of lib.sql.exec<ImageRow & { revision: number; updated_at: number }>(
+    `SELECT image.image_id, image.owner_type, image.owner_id,
+            json_extract(owner.payload, '$.userId') AS user_id,
+            image.name, image.role, image.source_file_id, image.width, image.height,
+            image.palette_algorithm, image.dominant_color, image.accent_color,
+            image.palette_swatches_json, image.created_at, entity.revision, entity.updated_at
+       FROM images AS image
+       JOIN entities AS owner
+         ON owner.entity_type = image.owner_type AND owner.entity_id = image.owner_id
+       JOIN entities AS entity
+         ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
+      WHERE entity.deleted = 0 ${imageId === undefined ? "" : "AND image.image_id = ?"}`,
+    ...(imageId === undefined ? [] : [imageId]),
+  )) {
+    const entity = EntitySchema.parse({
+      entityType: "image",
+      id: image.image_id,
+      userId: image.user_id,
+      name: image.name,
+      owner: { type: image.owner_type, id: image.owner_id },
+      role: image.role,
+      sourceFileId: image.source_file_id,
+      width: image.width,
+      height: image.height,
+      palette: {
+        algorithm: image.palette_algorithm,
+        dominant: image.dominant_color,
+        accent: image.accent_color,
+        swatches: JSON.parse(image.palette_swatches_json),
+      },
+      revision: image.revision,
+      createdAt: image.created_at,
+      updatedAt: new Date(image.updated_at).toISOString(),
+    });
+    if (entity.entityType === "image") {
+      images.set(entity.id, entity);
+    }
+  }
+  return images;
+}
+
 export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity {
   if (row.entity_type === "sourceFile") {
     const sourceFile = [
@@ -217,43 +272,11 @@ export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity
     return imageVariantEntity(lib, variant, row);
   }
   if (row.entity_type === "image") {
-    const image = [
-      ...lib.sql.exec<ImageRow>(
-        `SELECT image.image_id, image.owner_type, image.owner_id,
-                json_extract(owner.payload, '$.userId') AS user_id,
-                image.name, image.role, image.source_file_id, image.width, image.height,
-                image.palette_algorithm, image.dominant_color, image.accent_color,
-                image.palette_swatches_json, image.created_at
-           FROM images AS image
-           JOIN entities AS owner
-             ON owner.entity_type = image.owner_type AND owner.entity_id = image.owner_id
-          WHERE image.image_id = ?`,
-        row.entity_id,
-      ),
-    ][0];
+    const image = storedImages(lib, row.entity_id).get(row.entity_id);
     if (!image) {
       throw new Error(`Missing typed image row: ${row.entity_id}`);
     }
-    return EntitySchema.parse({
-      entityType: "image",
-      id: image.image_id,
-      userId: image.user_id,
-      name: image.name,
-      owner: { type: image.owner_type, id: image.owner_id },
-      role: image.role,
-      sourceFileId: image.source_file_id,
-      width: image.width,
-      height: image.height,
-      palette: {
-        algorithm: image.palette_algorithm,
-        dominant: image.dominant_color,
-        accent: image.accent_color,
-        swatches: JSON.parse(image.palette_swatches_json),
-      },
-      revision: row.revision,
-      createdAt: image.created_at,
-      updatedAt: new Date(row.updated_at).toISOString(),
-    });
+    return image;
   }
   if (row.payload === null) {
     throw new Error(`Missing entity payload: ${row.entity_type}`);

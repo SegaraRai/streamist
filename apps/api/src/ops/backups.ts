@@ -184,29 +184,38 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
   const users = await env.ACCOUNTS.prepare(
     "SELECT id, durable_object_name FROM users ORDER BY id",
   ).all<{ id: string; durable_object_name: string }>();
+  const failures: string[] = [];
   for (const user of users.results) {
-    const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
-    if (!response.ok) {
-      throw new Error(`library backup failed for ${user.id}: ${response.status}`);
-    }
-    const body = await response.arrayBuffer();
-    const backup: BackupObject = { body, sha256: await sha256Hex(body), size: body.byteLength };
-    const key = `${root}/users/${user.id}/library/${generation}.json`;
-    await writeBackupObject(env.BACKUPS, key, backup);
-    objects.push({ scope: "user", userId: user.id, key, sha256: backup.sha256, size: backup.size });
-    await writeBackupManifest(
-      env.BACKUPS,
-      `${root}/users/${user.id}/manifests/${generation}.json`,
-      {
-        kind: "streamist.user-backup-manifest",
-        schemaVersion: 1,
-        stage: env.STAGE,
+    try {
+      const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
+      const body = await response.arrayBuffer();
+      const backup: BackupObject = { body, sha256: await sha256Hex(body), size: body.byteLength };
+      const key = `${root}/users/${user.id}/library/${generation}.json.gz`;
+      await writeBackupObject(env.BACKUPS, key, backup, "application/gzip");
+      objects.push({
+        scope: "user",
         userId: user.id,
-        createdAt,
-        generation,
-        objects: [{ key, sha256: backup.sha256, size: backup.size }],
-      },
-    );
+        key,
+        sha256: backup.sha256,
+        size: backup.size,
+      });
+      await writeBackupManifest(
+        env.BACKUPS,
+        `${root}/users/${user.id}/manifests/${generation}.json`,
+        {
+          kind: "streamist.user-backup-manifest",
+          schemaVersion: 1,
+          stage: env.STAGE,
+          userId: user.id,
+          createdAt,
+          generation,
+          objects: [{ key, sha256: backup.sha256, size: backup.size }],
+        },
+      );
+    } catch (error) {
+      // The other libraries are still backed up.
+      failures.push(`${user.id}: ${String(error)}`);
+    }
   }
 
   await writeBackupManifest(env.BACKUPS, `${root}/global/manifests/${generation}.json`, {
@@ -216,5 +225,9 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
     createdAt,
     generation,
     objects,
+    failures,
   });
+  if (failures.length > 0) {
+    throw new Error(`Library backups failed: ${failures.join("; ")}`);
+  }
 }

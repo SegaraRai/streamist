@@ -1,6 +1,7 @@
 import { EntitySchema, type Entity, type PlannedEntityWrite } from "@streamist/core";
 
 import { encodeBackupRow } from "../ops/backups.ts";
+import { GzipText } from "../ops/gzip-text.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
@@ -8,7 +9,14 @@ import { reconcileIngestIntegrity } from "./ingest.ts";
 import { ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
+/**
+ * Everything the library's database holds, as gzipped JSON. A Durable Object has 128 MB, less than
+ * a large library takes as JSON, so each row is written out and compressed as it is read. All of
+ * it happens in one turn, in which no change can come between two tables.
+ */
 export async function backup(lib: LibraryDurableObject): Promise<Response> {
+  const pitrBookmark = await lib.ctx.storage.getCurrentBookmark();
+  const gzip = new GzipText();
   const schema = [
     ...lib.sql.exec<{
       type: string;
@@ -22,29 +30,31 @@ export async function backup(lib: LibraryDurableObject): Promise<Response> {
         ORDER BY type, name`,
     ),
   ];
-  const tables = schema
-    .filter((entry) => entry.type === "table")
-    .map((table) => ({
-      name: table.name,
-      sql: table.sql,
-      rows: [
-        ...lib.sql.exec<{ [key: string]: SqlStorageValue }>(
-          `SELECT * FROM "${table.name.replaceAll('"', '""')}"`,
-        ),
-      ].map(encodeBackupRow),
-    }));
-  return Response.json({
-    ok: true,
-    data: {
-      kind: "streamist.library-backup",
-      schemaVersion: 1,
-      createdAt: new Date().toISOString(),
-      revision: currentRevision(lib),
-      pitrBookmark: await lib.ctx.storage.getCurrentBookmark(),
-      schema,
-      tables,
-    },
+  const head = JSON.stringify({
+    kind: "streamist.library-backup",
+    schemaVersion: 1,
+    createdAt: new Date().toISOString(),
+    revision: currentRevision(lib),
+    pitrBookmark,
+    schema,
   });
+  gzip.write(`${head.slice(0, -1)},"tables":[`);
+  for (const [index, table] of schema.filter((entry) => entry.type === "table").entries()) {
+    const { name, sql } = table;
+    gzip.write(
+      `${index > 0 ? "," : ""}{"name":${JSON.stringify(name)},"sql":${JSON.stringify(sql)},"rows":[`,
+    );
+    let first = true;
+    for (const row of lib.sql.exec<{ [key: string]: SqlStorageValue }>(
+      `SELECT * FROM "${name.replaceAll('"', '""')}"`,
+    )) {
+      gzip.write(`${first ? "" : ","}\n${JSON.stringify(encodeBackupRow(row))}`);
+      first = false;
+    }
+    gzip.write("]}");
+  }
+  gzip.write("]}\n");
+  return new Response(gzip.finish());
 }
 
 export function usage(lib: LibraryDurableObject) {

@@ -1,33 +1,22 @@
-import { EntitySchema, type Entity, type PublicLibraryEntity } from "@streamist/core";
+import type { PublicLibraryEntity } from "@streamist/core";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
-import {
-  audioVariantEntity,
-  audioVariantSelect,
-  imageVariantEntity,
-  imageVariantSelect,
-  sourceFileEntity,
-  sourceFileSelect,
-} from "./entities.ts";
-import { nativeMediaEntities, nativeMediaResponse } from "./media.ts";
-import { sortByOrder } from "./ordering.ts";
+import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
 import {
   KV_VALUE_SAFE_BYTES,
   SNAPSHOT_CACHE_TTL_SECONDS,
   SNAPSHOT_CACHE_VERSION,
-  type AudioVariantRow,
-  type EntityRow,
-  type ImageRow,
-  type ImageVariantRow,
   type LibraryCaller,
   type SnapshotLoadResult,
-  type SnapshotOrderedRelationRow,
-  type SnapshotOrderGroupRow,
-  type SourceFileRow,
-  type StoredSnapshotEnvelope,
+  type SnapshotParts,
 } from "./types.ts";
+
+/** A part is sent, and rewritten for a native app, on its own, so it stays small. */
+const PART_CHARACTERS = 512 * 1024;
+
+const NEWLINE = "\n".charCodeAt(0);
 
 export function currentSnapshotState(lib: LibraryDurableObject): {
   revision: number;
@@ -39,6 +28,135 @@ export function currentSnapshotState(lib: LibraryDurableObject): {
     ),
   ][0];
   return { revision: row?.revision ?? 0, updatedAt: row?.updated_at ?? 0 };
+}
+
+export async function serveSnapshot(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+): Promise<Response> {
+  const startedAt = performance.now();
+  const { userId } = caller;
+  const profile = requestedProfile(lib, caller);
+  const state = currentSnapshotState(lib);
+  const revision = state.revision;
+  const respond = (parts: SnapshotParts, source: string) =>
+    new Response(partsBody(parts, nativeMediaOrigin(caller)), {
+      headers: {
+        "cache-control": "private, no-store",
+        "content-type": "application/json; charset=utf-8",
+        "server-timing": `snapshot;dur=${(performance.now() - startedAt).toFixed(1)}`,
+        "x-streamist-snapshot-cache": source,
+        "x-streamist-revision": String(revision),
+        "x-streamist-profile-id": profile.id,
+      },
+    });
+  if (profile.kind === "managed") {
+    return respond(snapshotParts(revision, projectedLibrary(lib, profile)), "profile");
+  }
+  const key = `user:${userId}:library-snapshot:v${SNAPSHOT_CACHE_VERSION}:${revision}-${state.updatedAt}`;
+  if (lib.deliveredSnapshotCache?.key === key) {
+    return respond(lib.deliveredSnapshotCache.parts, "memory");
+  }
+  const inFlight =
+    lib.deliveredSnapshotInFlight?.key === key
+      ? lib.deliveredSnapshotInFlight.value
+      : loadDeliveredSnapshot(lib, key, revision);
+  lib.deliveredSnapshotInFlight = { key, value: inFlight };
+  try {
+    const loaded = await inFlight;
+    return respond(loaded.parts, loaded.source);
+  } finally {
+    if (lib.deliveredSnapshotInFlight?.value === inFlight) {
+      lib.deliveredSnapshotInFlight = null;
+    }
+  }
+}
+
+async function loadDeliveredSnapshot(
+  lib: LibraryDurableObject,
+  key: string,
+  revision: number,
+): Promise<SnapshotLoadResult> {
+  // The old revision's is of no use any more, and two would not fit beside each other.
+  lib.deliveredSnapshotCache = null;
+  const delivered = await lib.env.LIBRARY_CACHE.get(key, {
+    type: "arrayBuffer",
+    cacheTtl: 300,
+  });
+  if (delivered) {
+    const parts = splitParts(new Uint8Array(delivered));
+    lib.deliveredSnapshotCache = { key, parts };
+    return { parts, source: "kv" };
+  }
+  const parts = snapshotParts(revision, publicLibrarySnapshot(lib).entities);
+  lib.deliveredSnapshotCache = { key, parts };
+  const bytes = parts.reduce((total, part) => total + part.byteLength, 0);
+  if (bytes <= KV_VALUE_SAFE_BYTES) {
+    lib.ctx.waitUntil(
+      lib.env.LIBRARY_CACHE.put(key, joinParts(parts, bytes), {
+        expirationTtl: SNAPSHOT_CACHE_TTL_SECONDS,
+      }),
+    );
+  }
+  return { parts, source: "origin" };
+}
+
+/** The library as JSON, one entity a line, without ever holding all of it as one string. */
+function snapshotParts(revision: number, entities: readonly PublicLibraryEntity[]): SnapshotParts {
+  const encoder = new TextEncoder();
+  const parts: Uint8Array[] = [];
+  let text = `{"ok":true,"data":{"revision":${String(revision)},"entities":[\n`;
+  for (const [index, entity] of entities.entries()) {
+    text += `${JSON.stringify(entity)}${index < entities.length - 1 ? "," : ""}\n`;
+    if (text.length >= PART_CHARACTERS) {
+      parts.push(encoder.encode(text));
+      text = "";
+    }
+  }
+  parts.push(encoder.encode(`${text}]}}`));
+  return parts;
+}
+
+/** Parts of a stored library, split at line ends as `snapshotParts` makes them. */
+function splitParts(bytes: Uint8Array): SnapshotParts {
+  const parts: Uint8Array[] = [];
+  for (let start = 0; start < bytes.length;) {
+    const newline = bytes.indexOf(NEWLINE, Math.min(start + PART_CHARACTERS, bytes.length));
+    const end = newline < 0 ? bytes.length : newline + 1;
+    parts.push(bytes.subarray(start, end));
+    start = end;
+  }
+  return parts;
+}
+
+function joinParts(parts: SnapshotParts, byteLength: number): ArrayBuffer {
+  const joined = new Uint8Array(byteLength);
+  let offset = 0;
+  for (const part of parts) {
+    joined.set(part, offset);
+    offset += part.byteLength;
+  }
+  return joined.buffer;
+}
+
+/** Sends the parts one by one, with media paths made absolute for a native app. */
+function partsBody(parts: SnapshotParts, origin: string | null): ReadableStream<Uint8Array> {
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  let next = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      const part = parts[next++];
+      if (!part) {
+        controller.close();
+        return;
+      }
+      // The cache keeps the part, so what is sent is a copy.
+      controller.enqueue(
+        origin ? encoder.encode(nativeMediaJson(decoder.decode(part), origin)) : part.slice(),
+      );
+    },
+  });
 }
 
 export function entityExists(
@@ -57,263 +175,4 @@ export function entityExists(
       ),
     ][0]?.present === 1
   );
-}
-
-export async function serveSnapshot(
-  lib: LibraryDurableObject,
-  caller: LibraryCaller,
-): Promise<Response> {
-  const startedAt = performance.now();
-  const { userId } = caller;
-  const profile = requestedProfile(lib, caller);
-  const state = currentSnapshotState(lib);
-  const revision = state.revision;
-  if (profile.kind === "managed") {
-    const entities = nativeMediaEntities(projectedLibrary(lib, profile), caller);
-    return snapshotResponse(
-      lib,
-      JSON.stringify({ ok: true, data: { revision, entities } }),
-      "profile",
-      revision,
-      startedAt,
-      profile.id,
-    );
-  }
-  const prefix = `user:${userId}:library-snapshot:v${SNAPSHOT_CACHE_VERSION}`;
-  const generation = `${revision}-${state.updatedAt}`;
-  const deliveryKey = `${prefix}:delivery:${generation}`;
-  if (lib.deliveredSnapshotCache?.key === deliveryKey) {
-    return snapshotResponse(
-      lib,
-      nativeMediaResponse(lib.deliveredSnapshotCache.response, caller),
-      "memory",
-      revision,
-      startedAt,
-      profile.id,
-    );
-  }
-
-  const inFlight =
-    lib.deliveredSnapshotInFlight?.key === deliveryKey
-      ? lib.deliveredSnapshotInFlight.value
-      : loadDeliveredSnapshot(lib, prefix, deliveryKey, generation, revision);
-  lib.deliveredSnapshotInFlight = { key: deliveryKey, value: inFlight };
-  try {
-    const loaded = await inFlight;
-    return snapshotResponse(
-      lib,
-      nativeMediaResponse(loaded.response, caller),
-      loaded.source,
-      revision,
-      startedAt,
-      profile.id,
-    );
-  } finally {
-    if (lib.deliveredSnapshotInFlight?.value === inFlight) {
-      lib.deliveredSnapshotInFlight = null;
-    }
-  }
-}
-
-export async function loadDeliveredSnapshot(
-  lib: LibraryDurableObject,
-  prefix: string,
-  deliveryKey: string,
-  generation: string,
-  revision: number,
-): Promise<SnapshotLoadResult> {
-  const delivered = await lib.env.LIBRARY_CACHE.get(deliveryKey, {
-    type: "text",
-    cacheTtl: 300,
-  });
-  if (delivered) {
-    lib.deliveredSnapshotCache = { key: deliveryKey, response: delivered };
-    return { response: delivered, source: "kv-raw" };
-  }
-
-  const storedKey = `${prefix}:raw:${generation}`;
-  const stored = await lib.env.LIBRARY_CACHE.get<StoredSnapshotEnvelope>(storedKey, {
-    type: "json",
-    cacheTtl: 300,
-  });
-  let entities: PublicLibraryEntity[];
-  let source: "kv-raw" | "origin";
-  if (stored) {
-    const parsed = JSON.parse(stored.response) as {
-      data?: { entities?: PublicLibraryEntity[] };
-    };
-    entities = parsed.data?.entities ?? [];
-    source = "kv-raw";
-  } else {
-    const snapshot = publicLibrarySnapshot(lib);
-    entities = snapshot.entities;
-    source = "origin";
-    const response = JSON.stringify({ ok: true, data: { revision, entities } });
-    const envelope = JSON.stringify({ response });
-    if (new TextEncoder().encode(envelope).byteLength <= KV_VALUE_SAFE_BYTES) {
-      lib.ctx.waitUntil(
-        lib.env.LIBRARY_CACHE.put(storedKey, envelope, {
-          expirationTtl: SNAPSHOT_CACHE_TTL_SECONDS,
-        }),
-      );
-    }
-  }
-
-  const response = JSON.stringify({ ok: true, data: { revision, entities } });
-  lib.deliveredSnapshotCache = { key: deliveryKey, response };
-  if (new TextEncoder().encode(response).byteLength <= KV_VALUE_SAFE_BYTES) {
-    lib.ctx.waitUntil(
-      lib.env.LIBRARY_CACHE.put(deliveryKey, response, {
-        expirationTtl: SNAPSHOT_CACHE_TTL_SECONDS,
-      }),
-    );
-  }
-  return { response, source };
-}
-
-export function snapshotResponse(
-  lib: LibraryDurableObject,
-  body: string,
-  source: string,
-  revision: number,
-  startedAt: number,
-  profileId: string,
-): Response {
-  return new Response(body, {
-    headers: {
-      "cache-control": "private, no-store",
-      "content-type": "application/json; charset=utf-8",
-      "server-timing": `snapshot;dur=${(performance.now() - startedAt).toFixed(1)}`,
-      "x-streamist-snapshot-cache": source,
-      "x-streamist-revision": String(revision),
-      "x-streamist-profile-id": profileId,
-    },
-  });
-}
-
-export function snapshotEntities(lib: LibraryDurableObject): Entity[] {
-  const rows = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-       FROM entities WHERE deleted = 0 ORDER BY revision, entity_id`,
-    ),
-  ];
-  const images = new Map(
-    [
-      ...lib.sql.exec<ImageRow>(
-        `SELECT image.image_id, image.owner_type, image.owner_id,
-                json_extract(owner.payload, '$.userId') AS user_id,
-                image.name, image.role, image.source_file_id, image.width, image.height,
-                image.palette_algorithm, image.dominant_color, image.accent_color,
-                image.palette_swatches_json, image.created_at
-           FROM images AS image
-           JOIN entities AS owner
-             ON owner.entity_type = image.owner_type AND owner.entity_id = image.owner_id
-          JOIN entities AS image_entity
-            ON image_entity.entity_type = 'image' AND image_entity.entity_id = image.image_id
-          WHERE image_entity.deleted = 0 AND owner.deleted = 0`,
-      ),
-    ].map((image) => [image.image_id, image] as const),
-  );
-  const sourceFiles = new Map(
-    [...lib.sql.exec<SourceFileRow>(sourceFileSelect(lib, "AND entity.deleted = 0"))].map(
-      (sourceFile) => [sourceFile.source_file_id, sourceFile] as const,
-    ),
-  );
-  const audioVariants = new Map(
-    [...lib.sql.exec<AudioVariantRow>(audioVariantSelect(lib, "AND entity.deleted = 0"))].map(
-      (variant) => [variant.variant_id, variant] as const,
-    ),
-  );
-  const imageVariants = new Map(
-    [...lib.sql.exec<ImageVariantRow>(imageVariantSelect(lib, "AND entity.deleted = 0"))].map(
-      (variant) => [variant.variant_id, variant] as const,
-    ),
-  );
-  const orderGroups = new Set(
-    [
-      ...lib.sql.exec<SnapshotOrderGroupRow>(
-        `SELECT owner_type, owner_id, field FROM ordered_relation_groups
-          WHERE field = 'entries'`,
-      ),
-    ].map((row) => `${row.owner_type}:${row.owner_id}:${row.field}`),
-  );
-  const orderedIds = new Map<string, string[]>();
-  for (const row of lib.sql.exec<SnapshotOrderedRelationRow>(
-    `SELECT owner_type, owner_id, field, item_id, position FROM ordered_relations
-      WHERE field = 'entries' ORDER BY owner_type, owner_id, field, position`,
-  )) {
-    const key = `${row.owner_type}:${row.owner_id}:${row.field}`;
-    const ids = orderedIds.get(key) ?? [];
-    ids.push(row.item_id);
-    orderedIds.set(key, ids);
-  }
-
-  return rows.map((row) => {
-    if (row.entity_type === "sourceFile") {
-      const sourceFile = sourceFiles.get(row.entity_id);
-      if (!sourceFile) {
-        throw new Error(`Missing typed source file row: ${row.entity_id}`);
-      }
-      return sourceFileEntity(lib, sourceFile, row);
-    }
-    if (row.entity_type === "audioVariant") {
-      const variant = audioVariants.get(row.entity_id);
-      if (!variant) {
-        throw new Error(`Missing typed audio variant row: ${row.entity_id}`);
-      }
-      return audioVariantEntity(lib, variant, row);
-    }
-    if (row.entity_type === "imageVariant") {
-      const variant = imageVariants.get(row.entity_id);
-      if (!variant) {
-        throw new Error(`Missing typed image variant row: ${row.entity_id}`);
-      }
-      return imageVariantEntity(lib, variant, row);
-    }
-    if (row.entity_type === "image") {
-      const image = images.get(row.entity_id);
-      if (!image) {
-        throw new Error(`Missing typed image row: ${row.entity_id}`);
-      }
-      return EntitySchema.parse({
-        entityType: "image",
-        id: image.image_id,
-        userId: image.user_id,
-        name: image.name,
-        owner: { type: image.owner_type, id: image.owner_id },
-        role: image.role,
-        sourceFileId: image.source_file_id,
-        width: image.width,
-        height: image.height,
-        palette: {
-          algorithm: image.palette_algorithm,
-          dominant: image.dominant_color,
-          accent: image.accent_color,
-          swatches: JSON.parse(image.palette_swatches_json),
-        },
-        revision: row.revision,
-        createdAt: image.created_at,
-        updatedAt: new Date(row.updated_at).toISOString(),
-      });
-    }
-    if (row.payload === null) {
-      throw new Error(`Missing entity payload: ${row.entity_type}`);
-    }
-    const parsed = EntitySchema.parse({
-      ...(JSON.parse(row.payload) as object),
-      revision: row.revision,
-      updatedAt: new Date(row.updated_at).toISOString(),
-    });
-    if (parsed.entityType !== "playlist") {
-      return parsed;
-    }
-    const orderKey = `${parsed.entityType}:${parsed.id}:entries`;
-    return orderGroups.has(orderKey)
-      ? {
-          ...parsed,
-          entries: sortByOrder(parsed.entries, orderedIds.get(orderKey) ?? []),
-        }
-      : parsed;
-  });
 }

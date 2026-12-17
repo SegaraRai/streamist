@@ -1,4 +1,4 @@
-import type { SourceFileKind, Entity, PublicLibraryEntity } from "@streamist/core";
+import type { SourceFileKind, PublicLibraryEntity } from "@streamist/core";
 
 export interface EntityRow {
   [key: string]: SqlStorageValue;
@@ -113,25 +113,23 @@ export interface SnapshotOrderGroupRow {
 
 export interface PublicSnapshotCache {
   revision: number;
-  stored: Entity[];
   entities: PublicLibraryEntity[];
 }
 
-export interface StoredSnapshotEnvelope {
-  response: string;
-}
+/** The library's JSON in UTF-8, as parts that each end between two entities. */
+export type SnapshotParts = readonly Uint8Array[];
 
 export interface DeliveredSnapshotCache {
   key: string;
-  response: string;
+  parts: SnapshotParts;
 }
 
 export interface SnapshotLoadResult {
-  response: string;
-  source: "kv-raw" | "origin";
+  parts: SnapshotParts;
+  source: "kv" | "origin";
 }
 
-export const SNAPSHOT_CACHE_VERSION = 8;
+export const SNAPSHOT_CACHE_VERSION = 9;
 export const SNAPSHOT_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
 export const KV_VALUE_SAFE_BYTES = 24_000_000;
 

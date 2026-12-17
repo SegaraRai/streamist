@@ -5,7 +5,6 @@ import {
   isUploadMediaType,
   PublicLibraryEntitySchema,
   UNKNOWN_MEDIA_TYPE,
-  type Entity,
   type Profile,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -20,13 +19,12 @@ import { publicLibrarySnapshot } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
 
-export function nativeMediaResponse(body: string, caller: LibraryCaller): string {
-  const origin = nativeMediaOrigin(caller);
-  if (!origin) {
-    return body;
-  }
-  const parsed: unknown = JSON.parse(body);
-  return JSON.stringify(replaceMediaOrigin(parsed, origin));
+/**
+ * A part of the library's JSON with the media paths a native app needs, made absolute. A path is
+ * a whole string that starts with `/media/`, and JSON escapes any quote inside another string.
+ */
+export function nativeMediaJson(json: string, origin: string): string {
+  return json.replaceAll(/(?<!\\)"\/media\//gu, `"${origin}/media/`);
 }
 
 export function nativeMediaEntities(
@@ -81,8 +79,8 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
     return fail(400, "Invalid media link request");
   }
   const profile = requestedProfile(lib, caller);
-  const entities = new Map<string, Entity>(
-    publicLibrarySnapshot(lib).stored.map((entity) => [entity.id, entity]),
+  const entities = new Map<string, PublicLibraryEntity>(
+    publicLibrarySnapshot(lib).entities.map((entity) => [entity.id, entity]),
   );
   const links = [];
   for (const path of parsed.data.paths) {
@@ -112,7 +110,7 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
 /** The stored object behind `/media/{resource}/{id}`, named as a download of it is. */
 function storedMediaObject(
   lib: LibraryDurableObject,
-  entities: ReadonlyMap<string, Entity>,
+  entities: ReadonlyMap<string, PublicLibraryEntity>,
   resource: string,
   id: string,
 ) {
@@ -210,8 +208,8 @@ export function resolveMediaArchive(
   if (!parsed.success) {
     return fail(400, "Invalid media archive request");
   }
-  const stored = new Map<string, Entity>(
-    publicLibrarySnapshot(lib).stored.map((entity) => [entity.id, entity]),
+  const entities = new Map<string, PublicLibraryEntity>(
+    publicLibrarySnapshot(lib).entities.map((entity) => [entity.id, entity]),
   );
   const plan = planArchive(
     projectedLibrary(lib, requestedProfile(lib, caller)),
@@ -219,7 +217,7 @@ export function resolveMediaArchive(
     parsed.data.quality,
     (path) => {
       const [, , resource = "", id = ""] = path.split("/");
-      const row = storedMediaObject(lib, stored, resource, id);
+      const row = storedMediaObject(lib, entities, resource, id);
       return row
         ? {
             objectKey: row.object_key,
@@ -273,23 +271,25 @@ export function profileCanAccessMedia(
     return Boolean(imageId && visibleImageIds.has(imageId));
   }
   if (resource === "source") {
-    const entities = publicLibrarySnapshot(lib).stored;
+    const tracks = lib.sql.exec<{ id: string }>(
+      `SELECT entity_id AS id FROM entities
+        WHERE entity_type = 'track' AND deleted = 0
+          AND json_extract(payload, '$.sourceFileId') = ?`,
+      mediaId,
+    );
+    if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
+      return true;
+    }
     // Artwork embedded in an audio file names that file as its source; seeing the artwork
     // does not open the audio, which only its tracks do.
-    const uploadedImage = entities.some(
-      (entity) =>
-        entity.entityType === "sourceFile" && entity.id === mediaId && entity.kind === "image",
+    const images = lib.sql.exec<{ id: string }>(
+      `SELECT image.image_id AS id
+         FROM images AS image
+         JOIN source_files AS source ON source.source_file_id = image.source_file_id
+        WHERE image.source_file_id = ? AND source.kind = 'image'`,
+      mediaId,
     );
-    return entities.some(
-      (entity) =>
-        (entity.entityType === "track" &&
-          entity.sourceFileId === mediaId &&
-          visibleTrackIds.has(entity.id)) ||
-        (uploadedImage &&
-          entity.entityType === "image" &&
-          entity.sourceFileId === mediaId &&
-          visibleImageIds.has(entity.id)),
-    );
+    return [...images].some(({ id }) => visibleImageIds.has(id));
   }
   const trackId = audioTrack(mediaId);
   if (trackId) {

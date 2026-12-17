@@ -108,14 +108,12 @@ export function pullChanges(
     { entityType: "album" | "artist" | "image" | "playlist" | "tag" | "track"; id: string }
   >();
   const publicTypes = new Set(["album", "artist", "image", "playlist", "tag", "track"]);
-  const imageOwner = new Map(
-    snapshot.stored
-      .filter(
-        (entity): entity is Extract<Entity, { entityType: "image" }> =>
-          entity.entityType === "image",
-      )
-      .map((image) => [image.id, image.owner] as const),
-  );
+  const imagesOf = (column: "image_id" | "source_file_id", id: string) => [
+    ...lib.sql.exec<{ id: string; owner_type: string; owner_id: string }>(
+      `SELECT image_id AS id, owner_type, owner_id FROM images WHERE ${column} = ?`,
+      id,
+    ),
+  ];
   const publicByKey = new Map<string, PublicLibraryEntity>(
     snapshot.entities.map((entity) => [`${entity.entityType}:${entity.id}`, entity] as const),
   );
@@ -165,20 +163,22 @@ export function pullChanges(
       }
       if (dependency.entityType === "imageVariant") {
         addPublic("image", dependency.imageId);
-        const owner = imageOwner.get(dependency.imageId);
-        if (owner) {
-          addPublic(owner.type, owner.id);
+        for (const image of imagesOf("image_id", dependency.imageId)) {
+          addPublic(image.owner_type, image.owner_id);
         }
       }
       if (dependency.entityType === "sourceFile") {
-        for (const entity of snapshot.stored) {
-          if (entity.entityType === "track" && entity.sourceFileId === dependency.id) {
-            addPublic("track", entity.id);
-          }
-          if (entity.entityType === "image" && entity.sourceFileId === dependency.id) {
-            addPublic("image", entity.id);
-            addPublic(entity.owner.type, entity.owner.id);
-          }
+        for (const track of lib.sql.exec<{ id: string }>(
+          `SELECT entity_id AS id FROM entities
+            WHERE entity_type = 'track' AND deleted = 0
+              AND json_extract(payload, '$.sourceFileId') = ?`,
+          dependency.id,
+        )) {
+          addPublic("track", track.id);
+        }
+        for (const image of imagesOf("source_file_id", dependency.id)) {
+          addPublic("image", image.id);
+          addPublic(image.owner_type, image.owner_id);
         }
       }
     }

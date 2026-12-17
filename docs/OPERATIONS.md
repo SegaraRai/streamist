@@ -58,15 +58,17 @@ Import, deletion, and reconciliation commands default to validation or dry-run, 
 destructive command requires an explicit environment, account, and confirmation flag.
 
 The API Worker backs up the account database and every Library Durable Object daily at 03:15
-UTC to immutable generations in `<prefix>-backups`. An R2 lifecycle rule that `setup.ts` sets
-deletes them after 90 days; Durable Object point-in-time recovery covers the short term.
+UTC to immutable generations in `<prefix>-backups`. A library is one gzipped JSON file with the
+schema and every row. An R2 lifecycle rule that `setup.ts` sets deletes them after 90 days;
+Durable Object point-in-time recovery covers the short term.
 
 ## Versions and releases
 
 The server, the native apps, the CLI, and the private shared packages (`@streamist/core`,
 `@streamist/client`) share one version: `versioning.fixed` in `pnpm-workspace.yaml` lists them all.
-Record each user-observable change with `vp exec pnpm change`. `vp run @streamist/tool-release#version sync` copies the version to
-`tauri.conf.json`, `Cargo.toml`, and `Cargo.lock`; `vp run check` verifies that they agree.
+Record each user-observable change with `vp exec pnpm change`.
+`vp run @streamist/tool-release#version sync` copies the version to `tauri.conf.json`, `Cargo.toml`,
+and `Cargo.lock`; `vp run check` verifies that they agree.
 Never edit a version by hand or push a `v*` tag.
 
 1. A push to `main` with change intents updates the version pull request (`version/main`).
