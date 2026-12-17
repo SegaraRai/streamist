@@ -19,6 +19,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 import { getAppData } from "#lib/library/app-data.remote.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
+import type { ProfilesData } from "#lib/library/route-data.ts";
 import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { PlayerState } from "#lib/playback/player-state.svelte.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
@@ -41,7 +42,8 @@ function jobView(job: JobRecord): Job {
     otherFiles: job.firstFilename ? Math.max(0, (job.fileCount ?? 1) - 1) : 0,
     status: job.status,
     progress: job.progress.percent,
-    createdAt: new Date(job.requestedAt).toLocaleString(),
+    // Formatted where it is shown, in the viewer's time zone.
+    createdAt: job.requestedAt,
     detail: job.status.replaceAll("_", " "),
   };
 }
@@ -82,6 +84,9 @@ export class AppState {
   #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
   /** Open screens that show whether the server converts media, such as the import screen. */
   #readinessWatchers = $state(0);
+  /** Whether the readiness or the jobs were read on this page, which a seed must not replace. */
+  #readinessKnown = false;
+  #jobsLoaded = false;
   #visible = $state(true);
   /** The highest library revision heard of and not yet pulled; Infinity when unknown. */
   #libraryNotice: number | null = null;
@@ -122,10 +127,18 @@ export class AppState {
     return this.#countFormat.format(value);
   }
 
-  seedSession(session: Session | null) {
-    if (browser && session && !this.user) {
+  /**
+   * Takes the session and profiles that the server read with the page, so that its first render,
+   * on the server too, shows the account as the hydrated page will.
+   */
+  seedSession(session: Session | null, profiles: ProfilesData | null = null) {
+    if (session && !this.user) {
       this.user = session.user;
       this.instanceOwner = session.instanceOwner;
+    }
+    if (profiles && this.profiles.length === 0) {
+      this.profiles = profiles.profiles;
+      this.activeProfileId = profiles.activeProfileId;
     }
   }
 
@@ -167,6 +180,10 @@ export class AppState {
     window.addEventListener("offline", () => {
       this.online = false;
     });
+    // The server renders dates in this time zone, so that they read as they will once hydrated.
+    document.cookie = `streamist_tz=${encodeURIComponent(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    )}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
     this.#visible = document.visibilityState === "visible";
     document.addEventListener("visibilitychange", () => {
       this.#visible = document.visibilityState === "visible";
@@ -344,6 +361,7 @@ export class AppState {
     const jobs = result.jobs.map(jobView);
     const merged = mergeJobPage(library.jobs, jobs, result.page.hasMore);
     library.jobs = merged;
+    this.#jobsLoaded = true;
     if (merged.length === jobs.length) {
       this.jobsNextCursor = result.page.nextCursor;
       this.jobsHaveMore = result.page.hasMore;
@@ -379,6 +397,7 @@ export class AppState {
       const readiness = await getSystemReadiness(this.client);
       this.mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
       this.mediaTransformMessage = readiness.capabilities.mediaTransform.message;
+      this.#readinessKnown = true;
       void this.uploads.commitUploaded();
       if (!this.online && navigator.onLine) {
         // The server answers again, which the browser's own event does not tell.
@@ -424,6 +443,30 @@ export class AppState {
       } catch {
         // The next notice, reconnection or sync pulls it.
       }
+    }
+  }
+
+  /**
+   * Shows the imports and readiness that the server read for the first render, unless this page
+   * has read its own since.
+   */
+  seedImports(
+    overview: {
+      jobs: Awaited<ReturnType<typeof getJobs>>;
+      mediaTransform: { available: boolean; message: string | null };
+    } | null,
+  ): void {
+    if (!overview) {
+      return;
+    }
+    if (!this.#jobsLoaded) {
+      this.library.jobs = overview.jobs.jobs.map(jobView);
+      this.jobsNextCursor = overview.jobs.page.nextCursor;
+      this.jobsHaveMore = overview.jobs.page.hasMore;
+    }
+    if (!this.#readinessKnown) {
+      this.mediaTransformAvailable = overview.mediaTransform.available;
+      this.mediaTransformMessage = overview.mediaTransform.message;
     }
   }
 

@@ -24,6 +24,11 @@ export async function instanceOrigin(_client: ClientContext): Promise<string | n
   return location.origin;
 }
 
+/** The instance's address as a first render, on the server too, knows it: the page's own. */
+export function renderedInstanceOrigin(url: { origin: string }): string | null {
+  return url.origin;
+}
+
 /** Null where the app cannot choose a folder: the browser decides where it keeps files. */
 export async function mediaFolder(): Promise<MediaFolder | null> {
   return null;

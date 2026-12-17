@@ -42,6 +42,12 @@
   // Only signed-in pages share the app data query; public and error pages have no session.
   const data = $derived(page.route.id?.startsWith("/(app)") ? await getAppData() : null);
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? "en")));
+  // The first render, on the server too, already knows the account and its profiles.
+  untrack(() => {
+    if (data && !data.fixtureProfile) {
+      app.seedSession(data.session, data.profiles);
+    }
+  });
 
   onMount(() => {
     const systemScheme = matchMedia("(prefers-color-scheme: light)");
@@ -91,7 +97,7 @@
 
   $effect(() => {
     if (browser && data && !data.fixtureProfile) {
-      app.seedSession(data.session);
+      app.seedSession(data.session, data.profiles);
     }
     const locale = app.user?.locale ?? data?.session?.user.locale ?? storedLocale();
     layoutI18n.activate(localeFrom(locale));

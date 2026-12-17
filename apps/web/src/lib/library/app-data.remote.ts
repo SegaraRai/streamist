@@ -2,6 +2,7 @@ import { getRequestEvent, query } from "$app/server";
 import { redirect } from "@sveltejs/kit";
 
 import { bootstrapFor } from "#lib/server/bootstrap.ts";
+import { browserTimeZone } from "#lib/server/time-zone.ts";
 
 import { layoutRouteData, type LayoutRouteData } from "./route-data";
 
@@ -15,5 +16,8 @@ export const getAppData = query(async (): Promise<LayoutRouteData> => {
   if (!bootstrap) {
     redirect(303, "/login");
   }
-  return layoutRouteData(bootstrap);
+  return layoutRouteData({
+    ...bootstrap,
+    timeZone: browserTimeZone(event),
+  });
 });

@@ -13,16 +13,19 @@
   } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import { convertJobInCloud, fixturesEnabled, getJob, removeJob, retryJob } from "#lib/api.ts";
-  import { errorCodeMessage, errorMessage, LocalizedError, type UiMessage } from "#lib/i18n.ts";
+  import { LocalizedError, errorCodeMessage, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import { dateDisplay, formatMoment } from "#lib/settings/dates.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Job } from "#lib/types.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
   import CueEncodingDialog from "#lib/upload/CueEncodingDialog.svelte";
+  import { getImportOverview } from "#lib/upload/imports.remote.ts";
   import { JobRefreshLoop } from "#lib/upload/job-refresh.ts";
   import { groupUploadSelection } from "#lib/upload/upload-groups.ts";
   import {
@@ -52,6 +55,12 @@
   let jobDetails = $state<Record<string, Awaited<ReturnType<typeof getJob>> | undefined>>({});
   let loadingJobDetails = $state<Record<string, boolean>>({});
   let loadingMoreJobs = $state(false);
+  // The first render shows the imports and readiness that the server read with the page.
+  const overview = $derived(await getImportOverview());
+  const dates = $derived(dateDisplay(app.user?.locale, (await getAppData()).timeZone));
+  untrack(() => {
+    app.seedImports(overview);
+  });
   const mediaTransformAvailable = $derived(app.mediaTransformAvailable);
   const readinessMessage = $derived(app.mediaTransformMessage);
   // Converting on this computer needs nothing of the server's.
@@ -111,7 +120,7 @@
 
   function formatJobDate(value: string): string | null {
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date.toLocaleString(app.user?.locale);
+    return Number.isNaN(date.getTime()) ? null : formatMoment(value, dates);
   }
 
   $effect(() => {

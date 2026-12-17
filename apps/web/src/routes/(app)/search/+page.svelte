@@ -4,6 +4,7 @@
   import { t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import { creditSearchText } from "#lib/library/credits.ts";
   import {
@@ -13,12 +14,22 @@
     searchHistory,
   } from "#lib/library/history.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
+  import { libraryOf } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
   const client = app.client;
+
+  const data = $derived(await getAppData());
+
+  // Until the app has loaded its own library, search the snapshot the server rendered with, so
+  // that the first render can search already, on the server too.
+  const library = $derived(
+    app.library.status === "ready" || !data.librarySnapshot ? app.library : libraryOf(data),
+  );
+  const libraryReady = $derived(app.library.status === "ready" || Boolean(data.librarySnapshot));
 
   let query = $state(page.url.searchParams.get("q") ?? "");
   let history = $state<string[]>([]);
@@ -36,7 +47,7 @@
     new Set(groups.flatMap((tags) => (tags ?? []).map((tag) => tagNameKey(tag.name))));
   const tracks = $derived(
     active
-      ? app.library.tracks.filter(
+      ? library.tracks.filter(
           (track) =>
             (!filtered || matchesTagFilters(parsed, tagKeys(track.tags, track.albumTags))) &&
             `${track.title} ${track.artist} ${track.album} ${creditSearchText(track.credits)}`
@@ -47,7 +58,7 @@
   );
   const collections = $derived(
     active
-      ? app.library.collections.filter(
+      ? library.collections.filter(
           (item) =>
             (!filtered ||
               (item.kind === "album" && matchesTagFilters(parsed, tagKeys(item.tags)))) &&
@@ -78,7 +89,7 @@
     <input
       {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
       data-search-input
-      disabled={app.library.status !== "ready"}
+      disabled={!libraryReady}
       placeholder={$t`Artists, albums, tracks, or playlists`}
       bind:value={query}
       onkeydown={(event) => {
@@ -88,7 +99,7 @@
       }}
     />
   </label>
-  {#if app.library.status === "loading" || app.library.status === "idle"}
+  {#if !libraryReady && (app.library.status === "loading" || app.library.status === "idle")}
     <LibraryLoading />
   {:else if app.library.status === "error"}
     <div {...style("empty-state")}>

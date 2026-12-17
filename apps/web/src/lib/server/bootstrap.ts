@@ -2,12 +2,13 @@ import { dev } from "$app/env";
 import {
   GetSessionResponseSchema,
   LibrarySnapshotResponseSchema,
+  ProfilesResponseSchema,
   UserIdSchema,
   decodeBase64UrlJson,
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
-import type { LibrarySnapshotData, SessionData } from "#lib/library/route-data.ts";
+import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/library/route-data.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import { scopeFromPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
@@ -15,6 +16,7 @@ import { proxyApiRequest } from "#platform/server";
 export type Bootstrap = {
   session: NonNullable<SessionData>;
   librarySnapshot: LibrarySnapshotData | null;
+  profiles: ProfilesData | null;
   fixtureProfile: FixtureProfileId | null;
 };
 
@@ -49,6 +51,7 @@ async function fixtureBootstrap(event: RequestEvent): Promise<Bootstrap> {
       entities: fixtureImageEntities(fixtureLibraryFor(fixtureProfile)),
       revision: 0,
     },
+    profiles: null,
     fixtureProfile,
   };
 }
@@ -63,10 +66,17 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
   if (!scope) {
     return null;
   }
-  const request = new Request(new URL(`${scope.prefix}/api/bootstrap`, pageUrl), {
-    headers: event.request.headers,
-  });
-  const response = await proxyApiRequest(request, new URL(request.url));
+  const api = (path: string) => {
+    const request = new Request(new URL(`${scope.prefix}/api${path}`, pageUrl), {
+      headers: event.request.headers,
+    });
+    return proxyApiRequest(request, new URL(request.url));
+  };
+  // The profiles are read alongside, so that the first render already shows the profile switcher.
+  const [response, profilesResponse] = await Promise.all([
+    api("/bootstrap"),
+    api("/manage/profiles").catch(() => null),
+  ]);
   if (response.status === 401) {
     return null;
   }
@@ -89,9 +99,19 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
           ...snapshot.data,
           profileId: response.headers.get("x-streamist-profile-id"),
         },
+        profiles: await profilesFrom(profilesResponse),
         fixtureProfile: null,
       }
     : null;
+}
+
+async function profilesFrom(response: Response | null): Promise<ProfilesData | null> {
+  if (!response?.ok) {
+    return null;
+  }
+  const body = (await response.json().catch(() => null)) as { data?: unknown } | null;
+  const parsed = ProfilesResponseSchema.safeParse(body?.data);
+  return parsed.success ? parsed.data : null;
 }
 
 /**

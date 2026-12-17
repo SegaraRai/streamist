@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
-  import { instanceOrigin } from "#platform/client";
+  import { instanceOrigin, renderedInstanceOrigin } from "#platform/client";
 
   const app = useApp();
 
-  let origin = $state<string | null>(null);
+  let origin = $state<string | null>(untrack(() => renderedInstanceOrigin(page.url)));
   let copied = $state<string | null>(null);
 
   onMount(() => {

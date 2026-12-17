@@ -59,6 +59,11 @@ export async function instanceOrigin(client: ClientContext): Promise<string | nu
   return signedIn.find(({ id }) => id === client.scope.account)?.origin ?? null;
 }
 
+/** Unknown to a first render: the app's pages are served from its own origin, not the server's. */
+export function renderedInstanceOrigin(_url: { origin: string }): string | null {
+  return null;
+}
+
 /** Null where the system does not let the app keep its files in a folder of the user's choice. */
 export async function mediaFolder(): Promise<MediaFolder | null> {
   return invoke<MediaFolder | null>("offline_folder");

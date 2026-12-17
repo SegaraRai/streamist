@@ -14,7 +14,7 @@
   import MediaFolderRow from "#lib/offline/MediaFolderRow.svelte";
   import { formatBytes } from "#lib/offline/offline-space.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
-  import { formatDay, formatMoment } from "#lib/settings/dates.ts";
+  import { dateDisplay, formatDay, formatMoment } from "#lib/settings/dates.ts";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import {
     getGrants,
@@ -57,6 +57,7 @@
   const nativeClient = platform === "native";
 
   const data = $derived(await getAppData());
+  const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
   const viewer = $derived(app.user ?? data.session?.user ?? null);
 
   let displayName = $state(untrack(() => data.session?.user.displayName ?? ""));
@@ -68,7 +69,7 @@
   // Rendered with the page; the page reads them again once it runs.
   const signins = $derived(await getSignins());
   let sessions = $state<AccountSession[] | null>(untrack(() => signins?.sessions ?? null));
-  let usage = $state<AccountUsage | null>(null);
+  let usage = $state<AccountUsage | null>(untrack(() => signins?.usage ?? null));
   let deleteDialog = $state<HTMLDialogElement>();
   let selectedPasskey = $state<AccountPasskey>();
   let passkeys = $state<AccountPasskey[] | null>(untrack(() => signins?.passkeys ?? null));
@@ -697,7 +698,7 @@
                 </p>
               </div>
               <div {...style("settings-row-aside")}>
-                {$t`Added ${formatDay(passkey.createdAt, app.user?.locale)}`}
+                {$t`Added ${formatDay(passkey.createdAt, dates)}`}
               </div>
               {#if !nativeClient}
                 <div {...style("settings-row-actions")}>
@@ -813,7 +814,7 @@
               </div>
               {#if !grant.current}
                 <div {...style("settings-row-aside")}>
-                  {$t`Last active ${formatMoment(grant.lastUsedAt, app.user?.locale)}`}
+                  {$t`Last active ${formatMoment(grant.lastUsedAt, dates)}`}
                 </div>
               {/if}
               <div {...style("settings-row-actions")}>
@@ -881,7 +882,7 @@
               </span>
             </div>
             <div {...style("settings-row-aside")}>
-              {$t`Last active ${formatMoment(session.lastSeenAt, app.user?.locale)}`}
+              {$t`Last active ${formatMoment(session.lastSeenAt, dates)}`}
             </div>
             {#if !session.current}
               <button

@@ -1,4 +1,4 @@
-import type { PublicLibraryEntity, Session, User } from "@streamist/core";
+import type { Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
 
 import type { Collection, Track } from "#lib/types.ts";
 
@@ -24,13 +24,24 @@ export type LayoutRouteData = {
     username: string;
   }[];
   librarySnapshot: LibrarySnapshotData | null;
+  /** The account's profiles and the one the page views, when the server could read them. */
+  profiles: ProfilesData | null;
+  /** The browser's time zone as its cookie names it, for dates the server renders. */
+  timeZone: string;
   renderedAt: string;
+};
+
+export type ProfilesData = {
+  profiles: Profile[];
+  activeProfileId: string;
 };
 
 export function layoutRouteData(input: {
   session: SessionData;
   fixtureProfile?: LayoutRouteData["fixtureProfile"];
   librarySnapshot: LayoutRouteData["librarySnapshot"];
+  profiles?: ProfilesData | null;
+  timeZone?: string;
 }): LayoutRouteData {
   const activeAccount = input.session
     ? {
@@ -45,6 +56,8 @@ export function layoutRouteData(input: {
     activeAccount,
     accounts: activeAccount ? [activeAccount] : [],
     librarySnapshot: input.librarySnapshot,
+    profiles: input.profiles ?? null,
+    timeZone: input.timeZone ?? "UTC",
     renderedAt: new Date().toISOString(),
   };
 }

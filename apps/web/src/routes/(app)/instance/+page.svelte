@@ -2,6 +2,7 @@
   import type { MessageDescriptor } from "@lingui/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { untrack } from "svelte";
 
   import { LocalizedError } from "#lib/i18n.ts";
   import {
@@ -13,7 +14,9 @@
     type Invitation,
     type Member,
   } from "#lib/instance/instance.ts";
-  import { formatDay, formatMoment } from "#lib/settings/dates.ts";
+  import { getMembersOverview } from "#lib/instance/members.remote.ts";
+  import { getAppData } from "#lib/library/app-data.remote.ts";
+  import { dateDisplay, formatDay, formatMoment } from "#lib/settings/dates.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -23,8 +26,10 @@
   const app = useApp();
   const client = app.client;
 
-  let members = $state<Member[] | null>(null);
-  let invitations = $state<Invitation[] | null>(null);
+  // The first render lists what the server read with the page.
+  const overview = $derived(await getMembersOverview());
+  let members = $state<Member[] | null>(untrack(() => overview?.members ?? null));
+  let invitations = $state<Invitation[] | null>(untrack(() => overview?.invitations ?? null));
   let loadError = $state<MessageDescriptor | null>(null);
   let username = $state("");
   let creating = $state(false);
@@ -33,10 +38,12 @@
   let copied = $state(false);
   let revokeDialog = $state<HTMLDialogElement>();
   let selected = $state<Invitation>();
-  let loadedFor = $state<string | null>(null);
+  let loadedFor = $state<string | null>(untrack(() => (overview ? (app.user?.id ?? null) : null)));
 
-  const date = (value: string) => formatMoment(value, app.user?.locale);
-  const day = (value: string) => formatDay(value, app.user?.locale);
+  const data = $derived(await getAppData());
+  const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
+  const date = (value: string) => formatMoment(value, dates);
+  const day = (value: string) => formatDay(value, dates);
   const describe = (error: unknown) =>
     error instanceof LocalizedError ? error.descriptor : msg`The operation failed`;
 
