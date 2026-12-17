@@ -27,8 +27,8 @@ jxl-oxide = { version = "0.12.6", default-features = false, features = ["lcms2"]
 # Static, so binaries do not depend on the build machine having Little CMS installed.
 lcms2 = { version = "6.3.0", features = ["static"] }
 # CMYK JPEG pixels, which the `image` crate only hands out converted to RGB.
-zune-core = "0.5.4"
-zune-jpeg = "0.5.15"
+zune-core = "0.5.5"
+zune-jpeg = "0.5.17"
 ape-decoder = "0.3.2"
 streamist-tak = { path = "../tak" }
 streamist-tta = { path = "../tta" }
@@ -53,4 +53,4 @@ symphonia-metadata = "0.6.1"
 [dev-dependencies]
 jpeg-encoder = "0.7.1"
 lcms2-sys = "4.2.0"
-zune-jpegxl = "0.5.3"
+zune-jpegxl = "0.5.4"
