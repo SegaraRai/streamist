@@ -56,6 +56,8 @@
 
   const nativeClient = platform === "native";
 
+  const bytes = (value: number) => formatBytes(value, app.user?.locale);
+
   const data = $derived(await getAppData());
   const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
   const viewer = $derived(app.user ?? data.session?.user ?? null);
@@ -75,6 +77,34 @@
   let passkeys = $state<AccountPasskey[] | null>(untrack(() => signins?.passkeys ?? null));
   let grants = $state<AccountGrant[] | null>(untrack(() => signins?.grants ?? null));
   let clearDialog = $state<HTMLDialogElement>();
+  /**
+   * What this browser may still store, as it estimates it; the apps keep music in a folder whose
+   * free space the page does not read, so they show none.
+   */
+  let deviceFree = $state<number | null>(null);
+  $effect(() => {
+    // Saving or removing music changes it.
+    void app.offline.bytes;
+    if (platform !== "web" || !("storage" in navigator) || !navigator.storage.estimate) {
+      return;
+    }
+    navigator.storage.estimate().then(
+      ({ quota, usage: used }) => {
+        deviceFree = quota === undefined ? null : Math.max(0, quota - (used ?? 0));
+      },
+      () => {
+        deviceFree = null;
+      },
+    );
+  });
+  const libraryMetrics = $derived([
+    { label: $t`Originals`, value: usage ? bytes(usage.sourceBytes) : null },
+    { label: $t`Converted`, value: usage ? bytes(usage.variantBytes) : null },
+    { label: $t`Albums`, value: usage ? app.formatCount(usage.entities.album ?? 0) : null },
+    { label: $t`Tracks`, value: usage ? app.formatCount(usage.entities.track ?? 0) : null },
+    { label: $t`Artists`, value: usage ? app.formatCount(usage.entities.artist ?? 0) : null },
+    { label: $t`Playlists`, value: usage ? app.formatCount(usage.entities.playlist ?? 0) : null },
+  ]);
   let signOutDialog = $state<HTMLDialogElement>();
   let signOutBrowserDialog = $state<HTMLDialogElement>();
   let selectedSession = $state<AccountSession>();
@@ -132,8 +162,6 @@
     update(value);
     return { update };
   }
-
-  const bytes = (value: number) => formatBytes(value, app.user?.locale);
 
   $effect(() => {
     if (app.activeProfile?.kind === "managed") {
@@ -556,53 +584,59 @@
     </div>
   </SettingsSection>
 
-  <SettingsSection id="storage-usage" title={$t`Storage & usage`}>
-    <div {...style("space-y-4 px-1 py-5 settings-card")}>
-      <div {...style("grid grid-cols-3 gap-4 max-sm:grid-cols-2")}>
+  <SettingsSection
+    id="library"
+    title={$t`Library`}
+    description={$t`What your library holds on the server.`}
+  >
+    <dl {...style("grid px-1 py-5 grid-cols-3 gap-4 settings-card max-sm:grid-cols-2")}>
+      {#each libraryMetrics as metric (metric.label)}
         <div {...style("grid gap-1.5")}>
-          <span {...style("text-xs text-muted")}>
-            {$t`Original media`}
-          </span>
-          <strong {...style("text-xl")}>
-            {usage ? bytes(usage.sourceBytes) : $t`Not loaded`}
-          </strong>
+          <dt {...style("text-xs text-muted")}>
+            {metric.label}
+          </dt>
+          <dd {...style("text-xl font-bold tabular-nums")}>
+            {metric.value ?? $t`Not loaded`}
+          </dd>
         </div>
-        <div {...style("grid gap-1.5")}>
-          <span {...style("text-xs text-muted")}>
-            {$t`Cached on device`}
-          </span>
-          <strong {...style("text-xl")}>
-            {bytes(app.offline.bytes)}
-          </strong>
-        </div>
-        <div {...style("grid gap-1.5 max-sm:hidden")}>
-          <span {...style("text-xs text-muted")}>
-            {$t`Offline tracks`}
-          </span>
-          <strong {...style("text-xl")}>
-            {app.formatCount(app.offline.count)}
-          </strong>
-        </div>
-      </div>
-    </div>
+      {/each}
+    </dl>
   </SettingsSection>
 
-  <SettingsSection id="offline" title={$t`Offline`}>
+  <SettingsSection
+    id="offline"
+    title={$t`Offline & storage`}
+    description={$t`Your library is always kept on this device. Save music offline from its action menu.`}
+  >
     <div {...style("settings-list")}>
       <div {...style("settings-row")}>
         <span {...style("settings-icon")}>
-          <span {...style("icon-lucide--monitor-down")}></span>
+          <span {...style("icon-lucide--hard-drive")}></span>
         </span>
         <div {...style("settings-row-content")}>
           <strong>
-            {$t`Offline library`}
+            {$t`This device`}
           </strong>
-          <p {...style("settings-row-description")}>
-            {$t`Your library is kept on this device. Save music offline from its action menu.`}
+          <p {...style("tabular-nums settings-row-description")}>
+            {deviceFree === null
+              ? $t`${app.formatCount(app.offline.count)} tracks saved offline · ${bytes(app.offline.bytes)}`
+              : $t`${app.formatCount(app.offline.count)} tracks saved offline · ${bytes(app.offline.bytes)} · ${bytes(deviceFree)} free`}
           </p>
+          {#if deviceFree !== null}
+            <!-- The share of what this device could still hold that saved music takes. -->
+            <div
+              {...style("overflow-hidden mt-2 h-1.5 max-w-sm bg-line rounded-full")}
+              aria-hidden="true"
+            >
+              <div
+                {...style("h-full w-(--share) bg-accent rounded-full", {
+                  "--share": `${Math.min(100, (app.offline.bytes / Math.max(1, app.offline.bytes + deviceFree)) * 100)}%`,
+                })}
+              ></div>
+            </div>
+          {/if}
         </div>
       </div>
-      <MediaFolderRow />
       {#if app.offline.progress}
         {@const { done, total } = app.offline.progress}
         <div {...style("settings-row")}>
@@ -630,26 +664,28 @@
           </button>
         </div>
       {/if}
+      <MediaFolderRow />
       <div {...style("settings-row")}>
         <span {...style("settings-icon")}>
-          <span {...style("icon-lucide--database")}></span>
+          <span {...style("icon-lucide--trash-2")}></span>
         </span>
         <div {...style("settings-row-content")}>
           <strong>
-            {$t`Remove offline copies`}
+            {$t`Remove all offline copies`}
           </strong>
           <p {...style("settings-row-description")}>
-            {$t`Remove media cached by Streamist`}
+            {$t`Frees ${bytes(app.offline.bytes)}. Your library stays on this device.`}
           </p>
         </div>
         <button
           {...style("button-danger button-fit")}
           type="button"
+          disabled={app.offline.count === 0 && app.offline.bytes === 0}
           onclick={() => {
             clearDialog?.showModal();
           }}
         >
-          {$t`Clear`}
+          {$t`Remove`}
         </button>
       </div>
     </div>
