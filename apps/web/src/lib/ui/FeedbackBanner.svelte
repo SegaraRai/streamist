@@ -2,9 +2,9 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
+  import { usePageFeedback } from "./feedback.svelte.ts";
 
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
 
   // A success says its part and goes; a failure stays until it is read.
   $effect(() => {

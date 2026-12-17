@@ -14,6 +14,7 @@ import {
   LibrarySnapshotResponseSchema,
   LibraryUsageSchema,
   ListJobsResponseSchema,
+  MediaArchiveLinkSchema,
   MemberSummarySchema,
   ObjectReconciliationReportSchema,
   PasskeySummarySchema,
@@ -139,6 +140,17 @@ export class StreamistClient {
   async trash() {
     return success(TrashListSchema).parse(await this.api.json("/api/manage/library/trash")).data
       .entries;
+  }
+
+  async trashOriginals(trashId: string) {
+    return success(MediaArchiveLinkSchema).parse(
+      await this.api.json(
+        "/api/manage/library/trash/" + encodeURIComponent(trashId) + "/originals",
+        {
+          method: "POST",
+        },
+      ),
+    ).data;
   }
 
   async restoreTrash(trashId: string) {

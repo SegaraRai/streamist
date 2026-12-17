@@ -5,24 +5,36 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
-  import { formatBytes } from "#lib/offline/offline-space.ts";
-  import { formatDay, type DateDisplay } from "#lib/settings/dates.ts";
-  import { SettingsFeedback, setSettingsFeedback } from "#lib/settings/feedback.svelte.ts";
-  import ListPlaceholder from "#lib/settings/ListPlaceholder.svelte";
-  import SettingsFeedbackBanner from "#lib/settings/SettingsFeedbackBanner.svelte";
+  import { formatMoment, type DateDisplay } from "#lib/dates.ts";
+  import { formatBytes } from "#lib/format.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
-  import { getTrash, purgeTrash, restoreTrash } from "./trash.ts";
+  import { downloadTrashOriginals, getTrash, purgeTrash, restoreTrash } from "./trash.ts";
+
+  type Order = "newest" | "purgeSoonest" | "largest" | "name";
 
   let { dates }: { dates: DateDisplay } = $props();
+
+  const DAY = 24 * 60 * 60_000;
+  /** A deletion this close to its purge is shown as urgent. */
+  const URGENT_DAYS = 3;
+
+  const now = Date.now();
+
+  /** Whole days left before the purge, counting a part of a day as a day. */
+  const daysLeft = (entry: TrashEntry) =>
+    Math.max(0, Math.ceil((Date.parse(entry.purgeAt) - now) / DAY));
 
   const app = useApp();
   const client = app.client;
   // Restoring and purging say how they went at the top of the page, as settings do.
-  const feedback = setSettingsFeedback(new SettingsFeedback());
+  const feedback = setPageFeedback(new PageFeedback());
   // A token cannot purge, and the app signs in with one: the website purges.
   const nativeClient = platform === "native";
 
@@ -31,6 +43,23 @@
   let purgeDialog = $state<HTMLDialogElement>();
   /** The entry to purge, or null for the whole trash. */
   let purging = $state<TrashEntry | null>(null);
+
+  let order = $state<Order>("newest");
+  const sorted = $derived(
+    entries &&
+      entries.toSorted((left, right) => {
+        switch (order) {
+          case "purgeSoonest":
+            return left.purgeAt.localeCompare(right.purgeAt);
+          case "largest":
+            return right.byteSize - left.byteSize;
+          case "name":
+            return left.name.localeCompare(right.name, app.user?.locale);
+          default:
+            return right.deletedAt.localeCompare(left.deletedAt);
+        }
+      }),
+  );
 
   async function load() {
     try {
@@ -108,6 +137,15 @@
     await load();
   }
 
+  async function download(entry: TrashEntry) {
+    feedback.clear();
+    try {
+      await downloadTrashOriginals(client, entry.id);
+    } catch {
+      feedback.fail(msg`“${entry.name}” has no originals to download.`);
+    }
+  }
+
   async function purge() {
     const entry = purging;
     const done: MessageDescriptor = entry
@@ -144,13 +182,27 @@
     {/if}
   {/snippet}
 </PageIntro>
-<SettingsFeedbackBanner />
-<section {...style("settings-section")}>
-  <div {...style("settings-list")}>
+<FeedbackBanner />
+{#if entries && entries.length > 1}
+  <div {...style("flex mb-3 justify-end select-text")}>
+    <label {...style("flex items-center gap-2 text-sm text-muted whitespace-nowrap")}>
+      {$t`Sort by`}
+      <select {...style("w-auto form-control")} bind:value={order}>
+        <option value="newest">{$t`Deleted most recently`}</option>
+        <option value="purgeSoonest">{$t`Deleted for good soonest`}</option>
+        <option value="largest">{$t`Largest`}</option>
+        <option value="name">{$t`By name`}</option>
+      </select>
+    </label>
+  </div>
+{/if}
+<section {...style("mb-10 select-text")}>
+  <div {...style("item-list")}>
     {#if entries}
-      {#each entries as entry (entry.id)}
-        <div {...style("settings-row")}>
-          <span {...style("settings-icon")}>
+      {#each sorted ?? [] as entry (entry.id)}
+        {@const days = daysLeft(entry)}
+        <div {...style("item-row")}>
+          <span {...style("item-row-icon")}>
             <span
               {...style(
                 {
@@ -164,41 +216,61 @@
               )}
             ></span>
           </span>
-          <div {...style("settings-row-content")}>
+          <div {...style("item-row-content")}>
             <strong>
               {entry.name || kindLabel(entry.kind)}
             </strong>
-            <p {...style("settings-row-description")}>
+            <p {...style("item-row-description")}>
               {details(entry)}
             </p>
           </div>
-          <div {...style("settings-row-aside")}>
-            {$t`Deleted for good on ${formatDay(entry.purgeAt, dates)}`}
-          </div>
-          <div {...style("settings-row-actions")}>
-            <button
-              {...style("button-secondary")}
-              type="button"
-              onclick={() => void restore(entry)}
+          <div {...style("item-row-aside")}>
+            <span
+              {...style(days <= URGENT_DAYS && "text-danger font-semibold")}
+              data-tooltip={$t`Deleted for good on ${formatMoment(entry.purgeAt, dates)}`}
             >
-              {$t`Restore`}
-            </button>
-            {#if !nativeClient}
-              <button
-                {...style("button-danger button-fit")}
-                type="button"
-                onclick={() => {
-                  purging = entry;
-                  purgeDialog?.showModal();
-                }}
-              >
-                {$t`Delete now`}
-              </button>
-            {/if}
+              {days === 0
+                ? $t`Deleted for good today`
+                : $plural(days, { one: "# day left", other: "# days left" })}
+            </span>
           </div>
+          <button
+            {...style("button-icon")}
+            type="button"
+            aria-label={$t`Restore ${entry.name}`}
+            onclick={() => void restore(entry)}
+          >
+            <span {...style("icon-lucide--undo-2")}></span>
+          </button>
+          {#if entry.kind === "track" || entry.kind === "album" || entry.kind === "image"}
+            <button
+              {...style("button-icon")}
+              type="button"
+              aria-label={$t`Download the originals of ${entry.name}`}
+              onclick={() => void download(entry)}
+            >
+              <span {...style("icon-lucide--download")}></span>
+            </button>
+          {:else}
+            <!-- Keeps the other actions in line with the rows that have a download. -->
+            <span {...style("button-icon-shape")} aria-hidden="true"></span>
+          {/if}
+          {#if !nativeClient}
+            <button
+              {...style("text-danger button-icon")}
+              type="button"
+              aria-label={$t`Delete ${entry.name} now`}
+              onclick={() => {
+                purging = entry;
+                purgeDialog?.showModal();
+              }}
+            >
+              <span {...style("icon-lucide--trash-2")}></span>
+            </button>
+          {/if}
         </div>
       {:else}
-        <p {...style("settings-empty")}>
+        <p {...style("item-list-empty")}>
           {$t`The trash is empty.`}
         </p>
       {/each}

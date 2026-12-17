@@ -8,6 +8,7 @@ import {
   type TrashEntry,
 } from "@streamist/core";
 
+import { safeName, type ArchiveFile, type ArchivePlan } from "../media/archive-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { entitiesByKeys, persistEntity } from "./entities.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
@@ -654,5 +655,83 @@ export function restoreTrash(
   return ok({
     revision,
     restored: restoring.length,
+  });
+}
+
+/**
+ * The originals a deletion in the trash still holds, laid out as an archive: the files that were
+ * uploaded, not the pictures taken out of them nor the converted copies. It lets what cannot be
+ * restored, such as a track whose album was purged, still be rescued. `missing` names the files
+ * whose CRC-32 was never recorded.
+ */
+export function trashOriginals(
+  lib: LibraryDurableObject,
+  trashId: string,
+): LibraryResult<ArchivePlan> {
+  const row = [
+    ...lib.sql.exec<{ name: string; kind: string; snapshot: string }>(
+      "SELECT name, kind, snapshot FROM trash WHERE trash_id = ? AND purge_at > ?",
+      trashId,
+      Date.now(),
+    ),
+  ][0];
+  if (!row) {
+    return fail(404, "Trash entry not found");
+  }
+  const held = new Set(
+    [
+      ...lib.sql.exec<{ object_key: string }>(
+        "SELECT object_key FROM trash_objects WHERE trash_id = ?",
+        trashId,
+      ),
+    ].map(({ object_key }) => object_key),
+  );
+  const snapshot = JSON.parse(row.snapshot) as TrashSnapshot;
+  const files: ArchiveFile[] = [];
+  const missing: string[] = [];
+  const used = new Set<string>();
+  for (const entity of snapshot.entities) {
+    if (
+      entity.entityType !== "sourceFile" ||
+      entity.parentSourceFileId !== null ||
+      !entity.objectKey ||
+      !held.has(entity.objectKey)
+    ) {
+      continue;
+    }
+    const blob = [
+      ...lib.sql.exec<{ byte_size: number; crc32: number | null }>(
+        "SELECT byte_size, crc32 FROM media_blobs WHERE object_key = ?",
+        entity.objectKey,
+      ),
+    ][0];
+    const crc32 = entity.crc32 ?? blob?.crc32 ?? null;
+    if (!blob || crc32 === null) {
+      missing.push(entity.filename);
+      continue;
+    }
+    const base = safeName(entity.filename);
+    const dot = base.lastIndexOf(".");
+    const [stem, extension] = dot > 0 ? [base.slice(0, dot), base.slice(dot)] : [base, ""];
+    let name = base;
+    for (let copy = 2; used.has(name.toLowerCase()); copy += 1) {
+      name = `${stem} (${String(copy)})${extension}`;
+    }
+    used.add(name.toLowerCase());
+    files.push({
+      name,
+      objectKey: entity.objectKey,
+      size: blob.byte_size,
+      crc32,
+      modifiedAt: new Date(entity.createdAt),
+    });
+  }
+  if (files.length === 0) {
+    return fail(404, "There are no originals to download");
+  }
+  return ok({
+    filename: `${safeName(row.name || row.kind)}.zip`,
+    files,
+    missing,
   });
 }

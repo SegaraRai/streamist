@@ -9,6 +9,7 @@ import {
   GetJobResponseSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
+  MediaArchiveLinkSchema,
   TrackDetailsResponseSchema,
 } from "./api.ts";
 import { collectionTrackIds, searchLibrary } from "./library-query.ts";
@@ -856,6 +857,34 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
             data: TrashListSchema,
           })
           .parse(await request("/manage/library/trash")).data,
+      );
+    },
+
+    async get_trash_originals({ trashId }) {
+      const response = await runtime.fetch(
+        `/manage/library/trash/${encodeURIComponent(trashId)}/originals`,
+        { method: "POST" },
+      );
+      if (response.status === 404) {
+        const { error } = z
+          .object({
+            error: z.object({
+              message: z.string(),
+            }),
+          })
+          .parse(await response.json());
+        return result(error, true);
+      }
+      if (!response.ok) {
+        throw new Error("Streamist HTTP " + response.status);
+      }
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: MediaArchiveLinkSchema,
+          })
+          .parse(await response.json()).data,
       );
     },
 

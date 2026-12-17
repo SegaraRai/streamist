@@ -7,9 +7,9 @@
   import { onMount, untrack } from "svelte";
 
   import { fixturesEnabled } from "#lib/api.ts";
+  import { dateDisplay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
-  import { dateDisplay } from "#lib/settings/dates.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import CueEncodingDialog from "#lib/upload/CueEncodingDialog.svelte";

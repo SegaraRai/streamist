@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
+  import { dateDisplay, formatDay, formatMoment } from "#lib/dates.ts";
   import { LocalizedError } from "#lib/i18n.ts";
   import {
     createInvitation,
@@ -16,7 +17,6 @@
   } from "#lib/instance/instance.ts";
   import { getMembersOverview } from "#lib/instance/members.remote.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
-  import { dateDisplay, formatDay, formatMoment } from "#lib/settings/dates.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -108,16 +108,16 @@
     {/if}
 
     <SettingsSection id="members" title={$t`Members`}>
-      <div {...style("settings-list")}>
+      <div {...style("item-list")}>
         {#if !members && !loadError}
-          <p {...style("settings-empty")}>
+          <p {...style("item-list-empty")}>
             {$t`Loading…`}
           </p>
         {/if}
         {#each members ?? [] as member (member.id)}
-          <div {...style("settings-row")}>
+          <div {...style("item-row")}>
             <Avatar {...style("size-10 flex-none")} id={member.id} />
-            <div {...style("settings-row-content")}>
+            <div {...style("item-row-content")}>
               <span {...style("flex flex-wrap items-center gap-2")}>
                 <strong>
                   {member.displayName}
@@ -128,11 +128,11 @@
                   </span>
                 {/if}
               </span>
-              <p {...style("settings-row-description")}>
+              <p {...style("item-row-description")}>
                 @{member.username}
               </p>
             </div>
-            <div {...style("settings-row-aside max-sm:pl-13.5")}>
+            <div {...style("item-row-aside max-sm:pl-13.5")}>
               {#if member.lastActiveAt}
                 <span>
                   {$t`Last active ${date(member.lastActiveAt)}`}
@@ -220,13 +220,13 @@
         </div>
       {/if}
 
-      <div {...style("settings-list")}>
+      <div {...style("item-list")}>
         {#each invitations ?? [] as invitation (invitation.id)}
-          <div {...style("settings-row")}>
-            <span {...style("settings-icon")}>
+          <div {...style("item-row")}>
+            <span {...style("item-row-icon")}>
               <span {...style("icon-lucide--link")}></span>
             </span>
-            <div {...style("settings-row-content")}>
+            <div {...style("item-row-content")}>
               {#if invitation.username}
                 <strong>@{invitation.username}</strong>
               {:else}
@@ -235,7 +235,7 @@
                 </span>
               {/if}
             </div>
-            <div {...style("settings-row-aside")}>
+            <div {...style("item-row-aside")}>
               <span>{$t`Expires ${date(invitation.expiresAt)}`}</span>
               <span>{$t`Created ${day(invitation.createdAt)}`}</span>
             </div>
@@ -252,7 +252,7 @@
           </div>
         {:else}
           {#if invitations}
-            <p {...style("settings-empty")}>
+            <p {...style("item-list-empty")}>
               {$t`No open invitations.`}
             </p>
           {/if}

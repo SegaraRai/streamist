@@ -32,7 +32,7 @@
 </script>
 
 <form
-  {...style("flex min-w-0 flex-1 flex-wrap gap-2")}
+  {...style("flex min-w-0 flex-1 items-center gap-2")}
   onsubmit={async (event) => {
     event.preventDefault();
     const name = draft.trim();
@@ -62,10 +62,10 @@
       }
     }}
   />
-  <button {...style("button-primary button-fit")} type="submit" disabled={saving}>
-    {$t`Save`}
+  <button {...style("button-icon")} type="submit" aria-label={$t`Save`} disabled={saving}>
+    <span {...style("icon-lucide--check")}></span>
   </button>
-  <button {...style("button-secondary button-fit")} type="button" onclick={oncancel}>
-    {$t`Cancel`}
+  <button {...style("button-icon")} type="button" aria-label={$t`Cancel`} onclick={oncancel}>
+    <span {...style("icon-lucide--x")}></span>
   </button>
 </form>

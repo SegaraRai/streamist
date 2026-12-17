@@ -3,8 +3,8 @@
   import { style } from "stillwind/svelte";
 
   import { convertJobInCloud, getJob, removeJob, retryJob } from "#lib/api.ts";
+  import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { errorCodeMessage, errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { formatMoment, type DateDisplay } from "#lib/settings/dates.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Job } from "#lib/types.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";

@@ -49,17 +49,17 @@
 </script>
 
 {#if app.library.tags.length === 0}
-  <div {...style("settings-list")}>
-    <p {...style("settings-empty")}>
+  <div {...style("item-list")}>
+    <p {...style("item-list-empty")}>
       {$t`No tags yet. Add them from the edit dialog of an album or track.`}
     </p>
   </div>
 {:else}
-  <div {...style("settings-list")}>
+  <div {...style("item-list")}>
     {#each app.library.tags as tag (tag.id)}
       {@const count = usage.get(tag.id) ?? { albums: 0, tracks: 0 }}
-      <div {...style("settings-row")}>
-        <span {...style("settings-icon")}>
+      <div {...style("item-row")}>
+        <span {...style("item-row-icon")}>
           <span {...style("icon-lucide--tag")}></span>
         </span>
         {#if editingId === tag.id}
@@ -73,12 +73,12 @@
             }}
           />
         {:else}
-          <div {...style("settings-row-content")}>
+          <div {...style("item-row-content")}>
             <a {...style("font-bold")} href={client.href(searchPath(tagQuery(tag.name)))}>
               {tag.name}
             </a>
           </div>
-          <div {...style("settings-row-aside")}>
+          <div {...style("item-row-aside")}>
             {#if count.albums}
               <span>{$plural(count.albums, { one: "# album", other: "# albums" })}</span>
             {/if}

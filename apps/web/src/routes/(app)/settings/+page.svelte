@@ -6,12 +6,11 @@
 
   import AboutSection from "#lib/about/AboutSection.svelte";
   import ConnectAgent from "#lib/agents/ConnectAgent.svelte";
+  import { dateDisplay } from "#lib/dates.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import AccountSection from "#lib/settings/AccountSection.svelte";
   import ConnectedAppsSection from "#lib/settings/ConnectedAppsSection.svelte";
-  import { dateDisplay } from "#lib/settings/dates.ts";
   import DeviceSection from "#lib/settings/DeviceSection.svelte";
-  import { SettingsFeedback, setSettingsFeedback } from "#lib/settings/feedback.svelte.ts";
   import LibrarySection from "#lib/settings/LibrarySection.svelte";
   import OfflineSection from "#lib/settings/OfflineSection.svelte";
   import PasskeysSection from "#lib/settings/PasskeysSection.svelte";
@@ -25,7 +24,6 @@
     type AccountSession,
     type AccountUsage,
   } from "#lib/settings/settings.ts";
-  import SettingsFeedbackBanner from "#lib/settings/SettingsFeedbackBanner.svelte";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import { getSignins } from "#lib/settings/signins.remote.ts";
   import SigninsSection from "#lib/settings/SigninsSection.svelte";
@@ -33,10 +31,12 @@
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagManager from "#lib/tags/TagManager.svelte";
+  import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
 
   const app = useApp();
   const client = app.client;
-  const feedback = setSettingsFeedback(new SettingsFeedback());
+  const feedback = setPageFeedback(new PageFeedback());
 
   const data = $derived(await getAppData());
   const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
@@ -112,7 +112,7 @@
     title={$t`Settings`}
     description={$t`Your account, this device, and offline storage.`}
   />
-  <SettingsFeedbackBanner />
+  <FeedbackBanner />
   <AccountSection session={data.session} />
   <DeviceSection />
   <LibrarySection {usage} />

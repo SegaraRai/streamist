@@ -1,4 +1,5 @@
 import {
+  MediaArchiveLinkSchema,
   TRASH_RESTORE_REQUIRES,
   TrashListSchema,
   TrashPurgeResultSchema,
@@ -9,6 +10,7 @@ import { z } from "zod";
 
 import { ApiRequestError, fixturesEnabled, requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
+import { startDownload } from "#lib/download.ts";
 import { apiErrorMessage } from "#lib/i18n.ts";
 
 const success = <T extends z.ZodType>(schema: T) =>
@@ -86,4 +88,24 @@ export async function purgeTrash(client: ClientContext, trashId?: string): Promi
   return success(TrashPurgeResultSchema).parse(
     await requestJson(client, path, { method: "DELETE" }),
   ).data.purged;
+}
+
+/**
+ * Downloads a ZIP of the originals a deletion still holds, streamed by the server straight to the
+ * browser's download manager. Returns how many files it holds.
+ */
+export async function downloadTrashOriginals(
+  client: ClientContext,
+  trashId: string,
+): Promise<number> {
+  if (fixturesEnabled) {
+    return 1;
+  }
+  const link = success(MediaArchiveLinkSchema).parse(
+    await requestJson(client, `/manage/library/trash/${encodeURIComponent(trashId)}/originals`, {
+      method: "POST",
+    }),
+  ).data;
+  startDownload(link.url, link.filename);
+  return link.fileCount;
 }

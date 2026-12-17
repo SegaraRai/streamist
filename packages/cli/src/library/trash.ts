@@ -1,3 +1,5 @@
+import { resolve } from "node:path";
+
 import type { Command } from "@commander-js/extra-typings";
 import { TRASH_RESTORE_REQUIRES } from "@streamist/core";
 import pc from "picocolors";
@@ -6,6 +8,7 @@ import { z } from "zod";
 import { HttpError } from "../auth/session.ts";
 import { contextOf } from "../shared/context.ts";
 import { formatBytes } from "../shared/format.ts";
+import { fetchTo, safeName } from "./download.ts";
 
 const RefusalSchema = z.object({
   error: z.object({
@@ -17,7 +20,7 @@ const RefusalSchema = z.object({
 export function registerTrash(program: Command) {
   const trash = program
     .command("trash")
-    .description("List and restore deletions; the web app alone purges them early");
+    .description("List, restore and download deletions; the web app alone purges them early");
   trash
     .command("list")
     .alias("ls")
@@ -71,5 +74,27 @@ export function registerTrash(program: Command) {
         );
         process.exitCode = 1;
       }
+    });
+  trash
+    .command("download")
+    .description(
+      "Download a ZIP of the originals a deletion still holds, to rescue what cannot be restored",
+    )
+    .argument("<id>", "The deletion's ID from trash list")
+    .option("-o, --output <dir>", "Directory to save the ZIP in", ".")
+    .action(async (id, options, command) => {
+      const ctx = contextOf(command);
+      const link = await (await ctx.client()).trashOriginals(id);
+      const destination = resolve(options.output, safeName(link.filename));
+      await fetchTo(link.url, destination, link.byteSize);
+      ctx.out.data({ path: destination, ...link, url: undefined }, () => {
+        ctx.out.success(
+          `Saved ${String(link.fileCount)} originals to ${destination}` +
+            pc.dim(` (${formatBytes(link.byteSize)})`),
+        );
+        if (link.missing.length > 0) {
+          ctx.out.warn(`Left out, with no checksum recorded: ${link.missing.join(", ")}`);
+        }
+      });
     });
 }

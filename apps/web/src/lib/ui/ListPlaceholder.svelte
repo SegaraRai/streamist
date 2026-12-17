@@ -6,6 +6,6 @@
   let { failed }: { failed: boolean } = $props();
 </script>
 
-<p {...style("settings-empty")}>
+<p {...style("item-list-empty")}>
   {failed ? $t`Could not load this list.` : $t`Loading…`}
 </p>

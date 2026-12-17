@@ -1,5 +1,5 @@
 import { CreateMediaArchiveRequestSchema, CreateMediaLinksRequestSchema } from "@streamist/core";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
@@ -8,7 +8,7 @@ import type { LibraryCaller } from "../library/types.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
-import type { ArchiveFile } from "./archive-plan.ts";
+import type { ArchiveFile, ArchivePlan } from "./archive-plan.ts";
 import { attachmentDisposition, createR2Signer } from "./storage.ts";
 import { createZip, type ZipEntry } from "./zip.ts";
 
@@ -105,36 +105,58 @@ media.post(
     if (!planned.ok) {
       return failureResponse(planned);
     }
-    const token = randomToken();
-    const now = Date.now();
-    const expiresAt = now + ARCHIVE_LINK_SECONDS * 1000;
-    await context.env.ACCOUNTS.prepare(
-      `INSERT INTO media_archive_links(token_hash, user_id, profile_id, request, created_at, expires_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        await sha256(token),
-        caller.userId,
-        caller.profileId,
-        JSON.stringify(parsed.data),
-        now,
-        expiresAt,
-      )
-      .run();
-    const { files, filename, missing } = planned.data;
-    return context.json({
-      ok: true as const,
-      data: {
-        url: new URL(`/api/media/archives/${token}`, context.req.url).href,
-        filename,
-        byteSize: createZip(archiveEntries(context.env.MEDIA, files)).size,
-        fileCount: files.length,
-        missing,
-        expiresAt: new Date(expiresAt).toISOString(),
-      },
-    });
+    return archiveLink(context, caller, parsed.data, planned.data);
   },
 );
+
+/** What an archive link was made for: library media, or the originals a deletion in the trash holds. */
+type ArchiveRequest =
+  | {
+      ids: string[];
+      quality: string;
+    }
+  | {
+      trashId: string;
+    };
+
+/**
+ * Stores a link to an archive, keeping only a hash of its token, and answers with it. The link
+ * lays out the archive again when it is opened, so it serves what is there by then.
+ */
+export async function archiveLink(
+  context: Context<AppEnv>,
+  caller: LibraryCaller,
+  request: ArchiveRequest,
+  { files, filename, missing }: ArchivePlan,
+): Promise<Response> {
+  const token = randomToken();
+  const now = Date.now();
+  const expiresAt = now + ARCHIVE_LINK_SECONDS * 1000;
+  await context.env.ACCOUNTS.prepare(
+    `INSERT INTO media_archive_links(token_hash, user_id, profile_id, request, created_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      await sha256(token),
+      caller.userId,
+      caller.profileId,
+      JSON.stringify(request),
+      now,
+      expiresAt,
+    )
+    .run();
+  return context.json({
+    ok: true as const,
+    data: {
+      url: new URL(`/api/media/archives/${token}`, context.req.url).href,
+      filename,
+      byteSize: createZip(archiveEntries(context.env.MEDIA, files)).size,
+      fileCount: files.length,
+      missing,
+      expiresAt: new Date(expiresAt).toISOString(),
+    },
+  });
+}
 
 /**
  * Streams an archive a link was made for. The library is read again, so the archive holds what
@@ -169,10 +191,13 @@ media.get("/api/media/archives/:token", async (context) => {
     profileId: link.profile_id,
     mediaOrigin: null,
   };
-  const planned = await context.env.LIBRARIES.getByName(link.durable_object_name).mediaArchive(
-    caller,
-    JSON.parse(link.request) as unknown,
-  );
+  const request = JSON.parse(link.request) as ArchiveRequest;
+  const library = context.env.LIBRARIES.getByName(link.durable_object_name);
+  // Originals in the trash are served only while it still holds them: a purge ends the link.
+  const planned =
+    "trashId" in request
+      ? await library.trashOriginals(caller, request.trashId)
+      : await library.mediaArchive(caller, request);
   if (!planned.ok) {
     return failureResponse(planned);
   }

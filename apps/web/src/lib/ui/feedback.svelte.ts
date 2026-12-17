@@ -2,13 +2,13 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { getContext, setContext } from "svelte";
 
-const KEY = Symbol("settings-feedback");
+const KEY = Symbol("page-feedback");
 
 /**
- * What the settings page tells after an action: one message at a time, shown at the top of the
- * page. A success goes on its own after a while; a failure stays until it is read.
+ * What a page tells after an action, such as settings or the trash: one message at a time, shown
+ * at the top of the page. A success goes on its own after a while; a failure stays until it is read.
  */
-export class SettingsFeedback {
+export class PageFeedback {
   message = $state<{
     text: MessageDescriptor;
     failed: boolean;
@@ -44,10 +44,10 @@ export class SettingsFeedback {
   }
 }
 
-export function setSettingsFeedback(feedback: SettingsFeedback): SettingsFeedback {
+export function setPageFeedback(feedback: PageFeedback): PageFeedback {
   return setContext(KEY, feedback);
 }
 
-export function useSettingsFeedback(): SettingsFeedback {
-  return getContext<SettingsFeedback>(KEY);
+export function usePageFeedback(): PageFeedback {
+  return getContext<PageFeedback>(KEY);
 }

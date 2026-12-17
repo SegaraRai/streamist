@@ -3,13 +3,13 @@
   import { style } from "stillwind/svelte";
 
   import { addPasskey } from "#lib/auth.ts";
+  import { formatDay, type DateDisplay } from "#lib/dates.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
-  import { formatDay, type DateDisplay } from "./dates.ts";
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
-  import ListPlaceholder from "./ListPlaceholder.svelte";
   import RenameForm from "./RenameForm.svelte";
   import { deletePasskey, getPasskeys, renamePasskey, type AccountPasskey } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
@@ -27,7 +27,7 @@
 
   const app = useApp();
   const client = app.client;
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
   const nativeClient = platform === "native";
 
   let renamingId = $state<string | null>(null);
@@ -63,7 +63,7 @@
       </button>
     {/if}
   {/snippet}
-  <div {...style("settings-list")}>
+  <div {...style("item-list")}>
     {#if passkeys}
       {#each passkeys as passkey}
         {@const device =
@@ -72,8 +72,8 @@
             : passkey.deviceType === "singleDevice"
               ? $t`Single-device passkey`
               : $t`Passkey`}
-        <div {...style("settings-row")}>
-          <span {...style("settings-icon")}>
+        <div {...style("item-row")}>
+          <span {...style("item-row-icon")}>
             <span {...style("icon-lucide--key-round")}></span>
           </span>
           {#if renamingId === passkey.id}
@@ -95,37 +95,39 @@
               }}
             />
           {:else}
-            <div {...style("settings-row-content")}>
+            <div {...style("item-row-content")}>
               <strong>
                 {passkey.name}
               </strong>
-              <p {...style("settings-row-description")}>
+              <p {...style("item-row-description")}>
                 {device}
               </p>
             </div>
-            <div {...style("settings-row-aside")}>
+            <div {...style("item-row-aside")}>
               {$t`Added ${formatDay(passkey.createdAt, dates)}`}
             </div>
             {#if !nativeClient}
-              <div {...style("settings-row-actions")}>
+              <div {...style("item-row-actions")}>
                 <button
-                  {...style("button-secondary")}
+                  {...style("button-icon")}
                   type="button"
+                  aria-label={$t`Rename ${passkey.name}`}
                   onclick={() => {
                     renamingId = passkey.id;
                   }}
                 >
-                  {$t`Rename`}
+                  <span {...style("icon-lucide--pencil")}></span>
                 </button>
                 <button
-                  {...style("button-danger button-fit")}
+                  {...style("text-danger button-icon")}
                   type="button"
+                  aria-label={$t`Delete ${passkey.name}`}
                   onclick={() => {
                     selectedPasskey = passkey;
                     deleteDialog?.showModal();
                   }}
                 >
-                  {$t`Delete`}
+                  <span {...style("icon-lucide--trash-2")}></span>
                 </button>
               </div>
             {/if}

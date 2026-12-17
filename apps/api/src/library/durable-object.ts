@@ -48,7 +48,7 @@ import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pruneSyncHistory, pullChanges, pushMutations } from "./sync.ts";
-import { listTrash, purgeTrash, restoreTrash } from "./trash.ts";
+import { listTrash, purgeTrash, restoreTrash, trashOriginals } from "./trash.ts";
 import type {
   DeliveredSnapshotCache,
   LibraryCaller,
@@ -207,6 +207,13 @@ export class LibraryDurableObject extends DurableObject<Env> {
   restoreTrash(caller: LibraryCaller, trashId: string) {
     return this.#ownerView(caller)
       ? restoreTrash(this, trashId)
+      : fail(403, "Trash is the owner's");
+  }
+
+  /** The originals a deletion in the trash holds, as an archive to download. */
+  trashOriginals(caller: LibraryCaller, trashId: string) {
+    return this.#ownerView(caller)
+      ? trashOriginals(this, trashId)
       : fail(403, "Trash is the owner's");
   }
 

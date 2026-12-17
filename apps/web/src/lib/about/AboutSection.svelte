@@ -14,8 +14,8 @@
 </script>
 
 <SettingsSection id="about" title={$t`About Streamist`}>
-  <div {...style("settings-list")}>
-    <div {...style("justify-between settings-row")}>
+  <div {...style("item-list")}>
+    <div {...style("justify-between item-row")}>
       <strong>{$t`Version`}</strong>
       <span {...style("text-right text-muted tabular-nums select-text")}>
         {#if serverVersion && serverVersion !== appVersion}
@@ -25,14 +25,16 @@
         {/if}
       </span>
     </div>
-    <a {...style("settings-row hover:bg-current/5")} href={client.href("/settings/licenses")}>
-      <span {...style("settings-row-content")}>
+    <a {...style("item-row hover:bg-current/5")} href={client.href("/settings/licenses")}>
+      <span {...style("item-row-content")}>
         <strong>{$t`Licenses`}</strong>
-        <span {...style("block settings-row-description")}>
+        <span {...style("block item-row-description")}>
           {$t`Streamist is open source, and so are the libraries it is built with.`}
         </span>
       </span>
-      <span {...style("icon-lucide--chevron-right flex-none text-muted")}></span>
+      <span {...style("text-muted button-icon-shape")}>
+        <span {...style("icon-lucide--chevron-right")}></span>
+      </span>
     </a>
   </div>
 </SettingsSection>

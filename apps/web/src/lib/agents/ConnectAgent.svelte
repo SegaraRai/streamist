@@ -54,16 +54,16 @@
   </div>
 {/snippet}
 
-<div {...style("settings-list")}>
-  <div {...style("settings-row")}>
-    <span {...style("settings-icon")}>
+<div {...style("item-list")}>
+  <div {...style("item-row")}>
+    <span {...style("item-row-icon")}>
       <span {...style("icon-lucide--server")}></span>
     </span>
-    <div {...style("settings-row-content")}>
+    <div {...style("item-row-content")}>
       <strong>
         {$t`MCP server`}
       </strong>
-      <p {...style("settings-row-description")}>
+      <p {...style("item-row-description")}>
         {$t`For agents that connect to remote MCP servers. Add this URL to the agent.`}
       </p>
       {#if origin}
@@ -71,15 +71,15 @@
       {/if}
     </div>
   </div>
-  <div {...style("settings-row")}>
-    <span {...style("settings-icon")}>
+  <div {...style("item-row")}>
+    <span {...style("item-row-icon")}>
       <span {...style("icon-lucide--terminal")}></span>
     </span>
-    <div {...style("settings-row-content")}>
+    <div {...style("item-row-content")}>
       <strong>
         {$t`Command line`}
       </strong>
-      <p {...style("settings-row-description")}>
+      <p {...style("item-row-description")}>
         {$t`For agents that run commands on your computer, and for scripts. It also imports and downloads music files.`}
       </p>
       {@render copyable("npm install -g @streamist/cli", $t`Install it`)}

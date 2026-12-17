@@ -6,13 +6,12 @@
   import { logout } from "#lib/api.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { platform, switchAccount } from "#platform/client";
-
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
 
   const app = useApp();
   const client = app.client;
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
   const nativeClient = platform === "native";
 
   let signOutDialog = $state<HTMLDialogElement>();

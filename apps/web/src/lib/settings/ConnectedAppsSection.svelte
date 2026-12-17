@@ -2,13 +2,13 @@
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
 
-  import { formatMoment, type DateDisplay } from "./dates.ts";
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
   import GrantPermissions from "./GrantPermissions.svelte";
-  import ListPlaceholder from "./ListPlaceholder.svelte";
   import RenameForm from "./RenameForm.svelte";
   import { getGrants, renameGrant, revokeGrant, type AccountGrant } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
@@ -26,7 +26,7 @@
 
   const app = useApp();
   const client = app.client;
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
 
   let renamingId = $state<string | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
@@ -38,11 +38,11 @@
   title={$t`Connected apps`}
   description={$t`Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically.`}
 >
-  <div {...style("settings-list")}>
+  <div {...style("item-list")}>
     {#if grants}
       {#each grants as grant (grant.id)}
-        <div {...style("settings-row")}>
-          <span {...style("settings-icon")}>
+        <div {...style("item-row")}>
+          <span {...style("item-row-icon")}>
             <span
               {...style(
                 {
@@ -75,7 +75,7 @@
               }}
             />
           {:else}
-            <div {...style("settings-row-content")}>
+            <div {...style("item-row-content")}>
               <span {...style("flex flex-wrap items-baseline gap-x-2 gap-y-1")}>
                 <strong>
                   {grant.name ?? grant.client.name}
@@ -101,37 +101,41 @@
               </div>
             </div>
             {#if !grant.current}
-              <div {...style("settings-row-aside")}>
+              <div {...style("item-row-aside")}>
                 {$t`Last active ${formatMoment(grant.lastUsedAt, dates)}`}
               </div>
             {/if}
-            <div {...style("settings-row-actions")}>
+            <div {...style("item-row-actions")}>
               <button
-                {...style("button-secondary")}
+                {...style("button-icon")}
                 type="button"
+                aria-label={$t`Rename ${grant.name ?? grant.client.name}`}
                 onclick={() => {
                   renamingId = grant.id;
                 }}
               >
-                {$t`Rename`}
+                <span {...style("icon-lucide--pencil")}></span>
               </button>
               {#if !grant.current}
                 <button
-                  {...style("button-danger button-fit")}
+                  {...style("text-danger button-icon")}
                   type="button"
+                  aria-label={$t`Disconnect ${grant.name ?? grant.client.name}`}
                   onclick={() => {
                     selectedGrant = grant;
                     revokeGrantDialog?.showModal();
                   }}
                 >
-                  {$t`Disconnect`}
+                  <span {...style("icon-lucide--unplug")}></span>
                 </button>
+              {:else}
+                <span {...style("button-icon-shape")} aria-hidden="true"></span>
               {/if}
             </div>
           {/if}
         </div>
       {:else}
-        <p {...style("settings-empty")}>
+        <p {...style("item-list-empty")}>
           {$t`No connected apps.`}
         </p>
       {/each}

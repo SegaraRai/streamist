@@ -2,17 +2,17 @@
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { formatBytes } from "#lib/format.ts";
   import MediaFolderRow from "#lib/offline/MediaFolderRow.svelte";
-  import { formatBytes } from "#lib/offline/offline-space.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import { platform } from "#platform/client";
 
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   const app = useApp();
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
   const bytes = (value: number) => formatBytes(value, app.user?.locale);
 
   let clearDialog = $state<HTMLDialogElement>();
@@ -43,16 +43,16 @@
   title={$t`Offline & storage`}
   description={$t`Your library is always kept on this device. Save music offline from its action menu.`}
 >
-  <div {...style("settings-list")}>
-    <div {...style("settings-row")}>
-      <span {...style("settings-icon")}>
+  <div {...style("item-list")}>
+    <div {...style("item-row")}>
+      <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--hard-drive")}></span>
       </span>
-      <div {...style("settings-row-content")}>
+      <div {...style("item-row-content")}>
         <strong>
           {$t`This device`}
         </strong>
-        <p {...style("tabular-nums settings-row-description")}>
+        <p {...style("tabular-nums item-row-description")}>
           {deviceFree === null
             ? $t`${app.formatCount(app.offline.count)} tracks saved offline · ${bytes(app.offline.bytes)}`
             : $t`${app.formatCount(app.offline.count)} tracks saved offline · ${bytes(app.offline.bytes)} · ${bytes(deviceFree)} free`}
@@ -74,53 +74,55 @@
     </div>
     {#if app.offline.progress}
       {@const { done, total } = app.offline.progress}
-      <div {...style("settings-row")}>
-        <span {...style("settings-icon")}>
+      <div {...style("item-row")}>
+        <span {...style("item-row-icon")}>
           <span {...style("icon-lucide--download")}></span>
         </span>
-        <div {...style("settings-row-content")}>
+        <div {...style("item-row-content")}>
           <strong>
             {$t`Saving offline`}
           </strong>
-          <p {...style("tabular-nums settings-row-description")}>
+          <p {...style("tabular-nums item-row-description")}>
             {app.online
               ? $t`${app.formatCount(done)} of ${app.formatCount(total)} tracks saved`
               : $t`${app.formatCount(done)} of ${app.formatCount(total)} tracks saved. The rest follow when you are online.`}
           </p>
         </div>
         <button
-          {...style("button-secondary button-fit")}
+          {...style("button-icon")}
           type="button"
+          aria-label={$t`Stop saving offline`}
           onclick={() => {
             void app.offline.cancel();
           }}
         >
-          {$t`Stop`}
+          <span {...style("icon-lucide--circle-stop")}></span>
         </button>
       </div>
     {/if}
     <MediaFolderRow />
-    <div {...style("settings-row")}>
-      <span {...style("settings-icon")}>
+    <div {...style("item-row")}>
+      <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--trash-2")}></span>
       </span>
-      <div {...style("settings-row-content")}>
+      <div {...style("item-row-content")}>
         <strong>
           {$t`Remove all offline copies`}
         </strong>
-        <p {...style("settings-row-description")}>
+        <p {...style("item-row-description")}>
           {$t`Frees ${bytes(app.offline.bytes)}. Your library stays on this device.`}
         </p>
       </div>
       <button
-        {...style("button-danger button-fit")}
+        {...style("text-danger button-icon")}
         type="button"
+        aria-label={$t`Remove all offline copies`}
         disabled={app.offline.count === 0 && app.offline.bytes === 0}
         onclick={() => {
           clearDialog?.showModal();
         }}
       >
-        {$t`Remove`}
+        <span {...style("icon-lucide--trash-2")}></span>
       </button>
     </div>
   </div>

@@ -30,6 +30,8 @@ import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../
 import { currentSessionFirst } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
+import { archiveLink } from "../media/routes.ts";
+import { limitSigning } from "./rate-limit.ts";
 
 export const management = new Hono<AppEnv>();
 
@@ -176,6 +178,21 @@ management.post(
     return result.ok
       ? context.json({ ok: true, data: TrashRestoreResultSchema.parse(result.data) })
       : failureResponse(result);
+  },
+);
+
+/** A short-lived link to a ZIP of the originals a deletion in the trash still holds. */
+management.post(
+  "/library/trash/:trashId/originals",
+  requireScope("library:read"),
+  limitSigning,
+  async (context) => {
+    const caller = libraryCaller(context);
+    const trashId = context.req.param("trashId");
+    const planned = await callerLibrary(context).trashOriginals(caller, trashId);
+    return planned.ok
+      ? archiveLink(context, caller, { trashId }, planned.data)
+      : failureResponse(planned);
   },
 );
 

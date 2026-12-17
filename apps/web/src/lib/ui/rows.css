@@ -1,0 +1,38 @@
+/* Lists of rows, each an item with its icon, name, details and actions. */
+
+@utility item-list {
+  @apply border-line overflow-hidden border-y;
+}
+
+@utility item-row {
+  @apply border-line flex min-h-[4.6rem] w-full items-center gap-x-3.5 gap-y-1.5 border-b bg-transparent px-1 py-3 text-left last:border-b-0 max-sm:flex-wrap;
+}
+
+@utility item-row-content {
+  @apply min-w-0 flex-1;
+}
+
+@utility item-row-description {
+  @apply text-muted mt-1;
+}
+
+/* What a item-row says besides its name: beside it, or below it on a narrow screen. */
+@utility item-row-aside {
+  @apply text-muted flex flex-none flex-col items-end gap-0.5 text-sm tabular-nums max-sm:order-last max-sm:basis-full max-sm:items-start max-sm:pl-10.5;
+}
+
+/* Several buttons of one row, which take a line of their own on a narrow screen. */
+@utility item-row-actions {
+  @apply flex flex-none gap-2 max-sm:order-last max-sm:mt-1 max-sm:basis-full max-sm:pl-10.5;
+}
+
+@utility item-list-empty {
+  @apply text-muted px-1 py-5;
+}
+
+/* Centred on a item-row of one or two lines, and on the first two lines of a taller one: the box is
+   as tall as the content of the lowest row. */
+@utility item-row-icon {
+  @apply text-muted grid w-7 flex-none place-items-center self-start text-lg;
+  height: calc(4.6rem - 1.5rem);
+}

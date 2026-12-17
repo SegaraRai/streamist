@@ -2,6 +2,7 @@ import { planMediaDownloads, type MediaQuality, type PublicLibraryEntity } from 
 
 import { createMediaArchive, createMediaLinks } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
+import { startDownload } from "#lib/download.ts";
 
 /** Saves the original or encoded file of a track or an image through a temporary signed URL. */
 export async function saveMedia(
@@ -55,15 +56,4 @@ export async function exportArchive(
     files: archive.fileCount,
     missing: archive.missing,
   };
-}
-
-function startDownload(url: string, filename: string) {
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.rel = "noopener";
-  anchor.style.display = "none";
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
 }

@@ -61,7 +61,8 @@ export function targetPath(
   return join(safeName(artistName), safeName(album.title), filename);
 }
 
-async function fetchTo(url: string, destination: string, expected: number | null) {
+/** Downloads a URL to a file through a partial file, checking its size when it is known. */
+export async function fetchTo(url: string, destination: string, expected: number | null) {
   const response = await fetch(url, {
     redirect: "follow",
   });

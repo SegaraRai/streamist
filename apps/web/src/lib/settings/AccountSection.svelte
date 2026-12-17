@@ -7,8 +7,8 @@
   import type { SessionData } from "#lib/library/route-data.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
+  import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
 
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
   import { updateAccount } from "./settings.ts";
 
   /** The session the page rendered with, until the app knows the account. */
@@ -16,7 +16,7 @@
 
   const app = useApp();
   const client = app.client;
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
 
   const viewer = $derived(app.user ?? session?.user ?? null);
   const accountId = $derived(
@@ -69,7 +69,7 @@
       <h2>
         {viewer?.displayName ?? $t`Streamist user`}
       </h2>
-      <p {...style("settings-row-description")}>
+      <p {...style("item-row-description")}>
         @{viewer?.username}
       </p>
     </div>
@@ -113,11 +113,13 @@
         <strong>
           {$t`Members and invitations`}
         </strong>
-        <span {...style("block settings-row-description")}>
+        <span {...style("block item-row-description")}>
           {$t`See who uses this Streamist and invite someone new.`}
         </span>
       </span>
-      <span {...style("icon-lucide--chevron-right flex-none text-muted")}></span>
+      <span {...style("text-muted button-icon-shape")}>
+        <span {...style("icon-lucide--chevron-right")}></span>
+      </span>
     </a>
   {/if}
 </section>

@@ -616,6 +616,15 @@ export const AGENT_TOOLS = {
       "Deletions that can still be restored, newest first, with what each removed and when it is purged for good.",
     input: {},
   }),
+  get_trash_originals: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Create a temporary download URL (about 15 minutes) for a ZIP of the uploaded originals a deletion in list_trash still holds, such as when it cannot be restored. GET it without Authorization; it downloads as an attachment and stops working once the deletion is purged. Keep the URL private.",
+    input: {
+      trashId: z.string().min(1),
+    },
+  }),
   restore_trash: tool({
     scopes: ["library:read", "library:write"],
     effect: "additive",

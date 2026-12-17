@@ -3,7 +3,7 @@
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { formatBytes } from "#lib/offline/offline-space.ts";
+  import { formatBytes } from "#lib/format.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   import type { AccountUsage } from "./settings.ts";
@@ -44,14 +44,14 @@
       </div>
     {/each}
   </dl>
-  <div {...style("settings-list")}>
-    <a {...style("settings-row hover:bg-current/5")} href={app.client.href("/trash")}>
-      <span {...style("settings-icon")}>
+  <div {...style("item-list")}>
+    <a {...style("item-row hover:bg-current/5")} href={app.client.href("/trash")}>
+      <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--trash-2")}></span>
       </span>
-      <span {...style("settings-row-content")}>
+      <span {...style("item-row-content")}>
         <strong>{$t`Trash`}</strong>
-        <span {...style("block settings-row-description")}>
+        <span {...style("block item-row-description")}>
           {usage
             ? usage.trash.entries === 0
               ? $t`Empty`
@@ -62,7 +62,9 @@
             : $t`What you delete stays there for ${TRASH_RETENTION_DAYS} days.`}
         </span>
       </span>
-      <span {...style("icon-lucide--chevron-right flex-none text-muted")}></span>
+      <span {...style("text-muted button-icon-shape")}>
+        <span {...style("icon-lucide--chevron-right")}></span>
+      </span>
     </a>
   </div>
 </SettingsSection>

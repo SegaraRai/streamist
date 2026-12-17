@@ -141,6 +141,10 @@ changes, not because an alternative became popular.
   then delete only what can still be brought back. The trash records what a deletion removed
   rather than marking entities as trashed, so no reader of the library has to skip them, and a
   restore is synced as ordinary puts. Merges and the system's own clean-up stay immediate.
+- **The trash's originals download through the Worker, not presigned R2 links.** The archive
+  link checks on every request that the trash still holds the files, so purging a deletion ends
+  its links at once; a presigned link would outlive the purge, and the purge would have to wait
+  for it.
 - **The instance owner may let the CLI or an agent invite members** (`members:write`). An account
   made through a link outlives the token, but it is a separate account that never reaches the
   owner's library, so the owner decides on the consent page, where it starts unchecked. Scopes

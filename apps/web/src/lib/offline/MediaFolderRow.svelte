@@ -3,12 +3,12 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
+  import { formatBytes } from "#lib/format.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { chooseMediaFolder, mediaFolder, resetMediaFolder } from "#platform/client";
 
   import type { MediaFolder } from "./media-folder.ts";
-  import { formatBytes } from "./offline-space.ts";
 
   const app = useApp();
 
@@ -58,19 +58,19 @@
 </script>
 
 {#if folder}
-  <div {...style("settings-row")}>
-    <span {...style("settings-icon")}>
+  <div {...style("item-row")}>
+    <span {...style("item-row-icon")}>
       <span {...style("icon-lucide--folder")}></span>
     </span>
-    <div {...style("settings-row-content")}>
+    <div {...style("item-row-content")}>
       <strong>
         {$t`Folder for saved music`}
       </strong>
-      <p {...style("break-all select-text settings-row-description")}>
+      <p {...style("break-all select-text item-row-description")}>
         {folder.path}
       </p>
       {#if folder.moving}
-        <p {...style("tabular-nums settings-row-description")} role="status">
+        <p {...style("tabular-nums item-row-description")} role="status">
           {folder.moving.total
             ? $t`Moving: ${bytes(folder.moving.done)} of ${bytes(folder.moving.total)}`
             : $t`Moving…`}
@@ -86,28 +86,30 @@
         </p>
       {/if}
     </div>
-    <div {...style("settings-row-actions")}>
+    <div {...style("item-row-actions")}>
       {#if folder.chosen}
         <button
-          {...style("button-secondary")}
+          {...style("button-icon")}
           type="button"
+          aria-label={$t`Use the default folder`}
           disabled={busy}
           onclick={() => {
             void change(resetMediaFolder);
           }}
         >
-          {$t`Restore default`}
+          <span {...style("icon-lucide--rotate-ccw")}></span>
         </button>
       {/if}
       <button
-        {...style("button-secondary")}
+        {...style("button-icon")}
         type="button"
+        aria-label={$t`Choose another folder`}
         disabled={busy}
         onclick={() => {
           void change(() => chooseMediaFolder($t`Choose where to keep saved music`));
         }}
       >
-        {$t`Change`}
+        <span {...style("icon-lucide--folder-open")}></span>
       </button>
     </div>
   </div>

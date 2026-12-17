@@ -3,8 +3,8 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { dateDisplay } from "#lib/dates.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
-  import { dateDisplay } from "#lib/settings/dates.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TrashPage from "#lib/trash/TrashPage.svelte";
 

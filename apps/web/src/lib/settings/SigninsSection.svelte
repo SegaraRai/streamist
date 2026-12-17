@@ -2,13 +2,13 @@
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
 
-  import { formatMoment, type DateDisplay } from "./dates.ts";
-  import { useSettingsFeedback } from "./feedback.svelte.ts";
-  import ListPlaceholder from "./ListPlaceholder.svelte";
   import { revokeSession, type AccountSession } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
@@ -25,7 +25,7 @@
 
   const app = useApp();
   const client = app.client;
-  const feedback = useSettingsFeedback();
+  const feedback = usePageFeedback();
 
   let signOutBrowserDialog = $state<HTMLDialogElement>();
   let selectedSession = $state<AccountSession>();
@@ -40,11 +40,11 @@
   title={$t`Signed-in browsers`}
   description={$t`Browsers signed in to your account.`}
 >
-  <div {...style("settings-list")}>
+  <div {...style("item-list")}>
     {#if sessions}
       {#each sessions as session}
-        <div {...style("settings-row")}>
-          <span {...style("settings-icon")}>
+        <div {...style("item-row")}>
+          <span {...style("item-row-icon")}>
             <span
               {...style(
                 /Android|iPhone|iPad/u.test(session.userAgent ?? "")
@@ -53,7 +53,7 @@
               )}
             ></span>
           </span>
-          <div {...style("settings-row-content")}>
+          <div {...style("item-row-content")}>
             <span {...style("flex flex-wrap items-center gap-2")}>
               <strong title={session.userAgent}>
                 {browserName(session)}
@@ -65,24 +65,28 @@
               {/if}
             </span>
           </div>
-          <div {...style("settings-row-aside")}>
+          <div {...style("item-row-aside")}>
             {$t`Last active ${formatMoment(session.lastSeenAt, dates)}`}
           </div>
           {#if !session.current}
             <button
-              {...style("button-danger button-fit")}
+              {...style("text-danger button-icon")}
               type="button"
+              aria-label={$t`Sign out ${browserName(session)}`}
               onclick={() => {
                 selectedSession = session;
                 signOutBrowserDialog?.showModal();
               }}
             >
-              {$t`Sign out`}
+              <span {...style("icon-lucide--log-out")}></span>
             </button>
+          {:else}
+            <!-- This browser signs out below; its row keeps the others' columns. -->
+            <span {...style("button-icon-shape")} aria-hidden="true"></span>
           {/if}
         </div>
       {:else}
-        <p {...style("settings-empty")}>
+        <p {...style("item-list-empty")}>
           {$t`No browsers are signed in.`}
         </p>
       {/each}

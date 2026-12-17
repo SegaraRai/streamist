@@ -152,7 +152,9 @@ const entityId = (db: DatabaseSync, entityType: string) =>
     .get(entityType)?.id as string;
 
 it("deletes a track's original and the files beside it with the track, once the trash is purged", async () => {
-  const { db, library, caller, userId, audio, log } = await importAlbum({ ingest: true });
+  const { db, library, caller, userId, audio, log } = await importAlbum({
+    ingest: true,
+  });
   try {
     // The album keeps its embedded artwork, which does not keep the audio file.
     expect(entityId(db, "image")).toBeTruthy();
@@ -178,8 +180,53 @@ it("deletes a track's original and the files beside it with the track, once the 
   }
 });
 
+it("lays out the originals of a deleted track from the trash, without its embedded picture", async () => {
+  const { db, library, caller, userId, audio, log } = await importAlbum({
+    ingest: true,
+  });
+  try {
+    const trashId = randomUUIDv7();
+    data(
+      library.execute(caller, {
+        commandId: trashId,
+        userId,
+        baseRevision: library.revision(),
+        createdAt: new Date().toISOString(),
+        command: {
+          type: "track.delete",
+          trackId: entityId(db, "track"),
+        },
+      }),
+    );
+    const plan = data(library.trashOriginals(caller, trashId));
+    expect(
+      plan.files
+        .map(({ name, objectKey }) => ({
+          name,
+          objectKey,
+        }))
+        .toSorted((a, b) => a.name.localeCompare(b.name)),
+    ).toEqual([
+      { name: "rip.log", objectKey: log.objectKey },
+      { name: "take.flac", objectKey: audio.objectKey },
+    ]);
+    expect(plan.missing).toEqual([]);
+    expect(plan.filename).toMatch(/\.zip$/u);
+
+    data(await library.purgeTrash(caller, trashId));
+    expect(library.trashOriginals(caller, trashId)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+  } finally {
+    db.close();
+  }
+});
+
 it("offers the picture embedded in an audio file as the original of its image", async () => {
-  const { db, library } = await importAlbum({ ingest: true });
+  const { db, library } = await importAlbum({
+    ingest: true,
+  });
   try {
     const image = publicLibrarySnapshot(library).entities.find(
       (entity) => entity.entityType === "image",
@@ -199,7 +246,9 @@ it("offers the picture embedded in an audio file as the original of its image", 
 });
 
 it("removes a failed import with its files", async () => {
-  const { db, library, job, audio, log } = await importAlbum({ ingest: false });
+  const { db, library, job, audio, log } = await importAlbum({
+    ingest: false,
+  });
   try {
     db.prepare("UPDATE job_items SET status = 'failed' WHERE job_id = ?").run(job.id);
     library.ctx.storage.transactionSync(() => recomputeJob(library, job.id));
