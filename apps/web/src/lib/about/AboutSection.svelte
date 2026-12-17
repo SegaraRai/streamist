@@ -17,7 +17,7 @@
   <div {...style("item-list")}>
     <div {...style("justify-between item-row")}>
       <strong>{$t`Version`}</strong>
-      <span {...style("text-right text-muted tabular-nums select-text")}>
+      <span {...style("pr-3 text-right text-muted tabular-nums select-text")}>
         {#if serverVersion && serverVersion !== appVersion}
           {$t`This app ${appVersion} · Server ${serverVersion}`}
         {:else}
