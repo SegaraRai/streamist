@@ -5,6 +5,7 @@ import { GzipText } from "../ops/gzip-text.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
+import { outdatedImages, queueImageRefreshes } from "./image-refresh.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
 import { ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
@@ -296,6 +297,9 @@ export async function repair(lib: LibraryDurableObject, apply: boolean) {
     }
   }
   const integrity = await reconcileIngestIntegrity(lib, apply, entities);
+  // Images rendered before the sizes changed are rendered again from their originals.
+  const outdated = outdatedImages(lib);
+  const queuedImageRefreshes = apply ? await queueImageRefreshes(lib, outdated) : 0;
   return ok({
     revision: currentRevision(lib),
     danglingPlaylistEntries,
@@ -306,5 +310,7 @@ export async function repair(lib: LibraryDurableObject, apply: boolean) {
     applied: apply,
     eventIds,
     ...integrity,
+    outdatedImages: outdated.length,
+    queuedImageRefreshes,
   });
 }

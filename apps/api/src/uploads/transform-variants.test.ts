@@ -46,7 +46,9 @@ describe("upload transform presets", () => {
   it("keeps embedded artwork optional and standalone images required", () => {
     for (const source of ["input", "embedded_artwork"] as const) {
       const variants = planImageVariants("user", "cover", source);
-      expect(variants.map(({ spec }) => spec.width)).toEqual([80, 160, 480, 1280, 4200]);
+      expect(variants.map(({ spec }) => spec.width)).toEqual([
+        80, 160, 320, 640, 960, 1600, 2560, 4096,
+      ]);
       for (const { spec, optional, destinationObjectKey } of variants) {
         expect(TransformSpecSchema.parse(spec)).toEqual(spec);
         expect(spec).toMatchObject({

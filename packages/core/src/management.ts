@@ -434,6 +434,10 @@ export const RepairReportSchema = z.object({
   unreferencedArtifactObjects: z.int().nonnegative(),
   requeuedJobs: z.int().nonnegative(),
   queuedArtifactDeletions: z.int().nonnegative(),
+  /** Images rendered at sizes other than the current ones; older servers do not report them. */
+  outdatedImages: z.int().nonnegative().default(0),
+  /** Of those, the images queued to be rendered again. */
+  queuedImageRefreshes: z.int().nonnegative().default(0),
   objectScanTruncated: z.boolean(),
   applied: z.boolean(),
   eventIds: z.array(z.string().min(1)),

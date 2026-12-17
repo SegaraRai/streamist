@@ -73,19 +73,27 @@ export function planImageVariants(
   userId: string,
   imageId: string,
   source: "input" | "embedded_artwork",
+  options: {
+    /** A refresh names each object after its variant, apart from the ones it replaces. */
+    refresh?: boolean;
+  } = {},
 ) {
   const { widths, ...preset } = DEFAULT_IMAGE_PRESET;
-  return widths.map((width) => ({
-    artifactId: uuidV7(),
-    variantId: uuidV7(),
-    destinationObjectKey: `users/${userId}/images/${imageId}/${String(width)}.${extensionForFormat(preset.format)}`,
-    optional: source === "embedded_artwork",
-    spec: {
-      ...preset,
-      source,
-      picture: 0,
-      width,
-      height: width,
-    },
-  }));
+  return widths.map((width) => {
+    const variantId = uuidV7();
+    const name = options.refresh ? `${String(width)}-${variantId}` : String(width);
+    return {
+      artifactId: uuidV7(),
+      variantId,
+      destinationObjectKey: `users/${userId}/images/${imageId}/${name}.${extensionForFormat(preset.format)}`,
+      optional: source === "embedded_artwork",
+      spec: {
+        ...preset,
+        source,
+        picture: 0,
+        width,
+        height: width,
+      },
+    };
+  });
 }

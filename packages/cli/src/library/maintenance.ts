@@ -81,7 +81,9 @@ export function registerMaintenance(program: Command) {
     });
   library
     .command("repair")
-    .description("Fix what check finds, and delete the files that nothing uses")
+    .description(
+      "Fix what check finds, render images of old sizes again, and delete the files that nothing uses",
+    )
     .option("-y, --yes", "Repair without asking")
     .action(async (options, command) => {
       const ctx = contextOf(command);

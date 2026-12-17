@@ -253,8 +253,18 @@ export const DEFAULT_IMAGE_PRESET = {
   format: "avif",
   fit: "inside",
   quality: 80,
-  widths: [80, 160, 480, 1_280, 4_200],
+  widths: [80, 160, 320, 640, 960, 1_600, 2_560, 4_096],
 } as const;
+
+/**
+ * The widths an image `sourceWidth` wide is rendered at: each preset width, never enlarged, once.
+ * An image whose variants have other widths was rendered by an older preset.
+ */
+export function imageRenditionWidths(sourceWidth: number): number[] {
+  return [
+    ...new Set(DEFAULT_IMAGE_PRESET.widths.map((width) => Math.min(width, sourceWidth))),
+  ].toSorted((left, right) => left - right);
+}
 
 /** An embedded picture, stored as the audio file holds it. */
 export const PictureTransformSpecSchema = z.object({
@@ -401,6 +411,12 @@ export const TransformCommandSchema = z.object({
       owner: ImageOwnerSchema.optional(),
       name: z.string().trim().min(1).max(512),
       role: ImageRoleSchema.nullable().default(null),
+    })
+    .optional(),
+  /** Renders an image the library has again from its original; the new variants replace its old ones. */
+  imageRefreshPlan: z
+    .object({
+      imageId: ImageIdSchema,
     })
     .optional(),
 });

@@ -30,6 +30,7 @@ import { resolveLibraryArtistNames } from "./artist-names.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
+import { refreshImage } from "./image-refresh.ts";
 import { recomputeJob } from "./jobs.ts";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
@@ -48,11 +49,13 @@ function uniqueCredits<T extends { artistId: string; role: string }>(credits: re
 
 /**
  * Outputs an import deletes on purpose: copies of an image at a size it already has, pictures the
- * album already has or has no room for, and pictures that cannot be shown. Their jobs succeeded
- * without them.
+ * album already has or has no room for, pictures that cannot be shown, and variants a refresh
+ * replaced. Their jobs succeeded without them.
  */
 const DISCARDED_ON_PURPOSE = `SELECT object_key FROM deletion_outbox
-  WHERE reason IN ('duplicate_variant', 'duplicate_image', 'image_limit', 'unusable_picture')`;
+  WHERE reason IN (
+    'duplicate_variant', 'duplicate_image', 'image_limit', 'unusable_picture', 'replaced_variant'
+  )`;
 
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
@@ -482,7 +485,11 @@ function imageWithPicture(
   );
 }
 
-function discardObjects(lib: LibraryDurableObject, objectKeys: readonly string[], reason: string) {
+export function discardObjects(
+  lib: LibraryDurableObject,
+  objectKeys: readonly string[],
+  reason: string,
+): void {
   for (const objectKey of objectKeys) {
     lib.sql.exec(
       `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
@@ -774,6 +781,10 @@ export function materializeIngest(
   source?: TransformResult["source"],
   pictures?: TransformResult["pictures"],
 ): void {
+  if (command.imageRefreshPlan) {
+    refreshImage(lib, command, artifacts, new Date().toISOString());
+    return;
+  }
   if (!command.ingestPlan && !command.imageIngestPlan) {
     return;
   }

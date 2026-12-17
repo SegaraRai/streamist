@@ -617,7 +617,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Look for inconsistencies, such as playlist entries or images whose track or owner is gone, and stored files that are missing or unused. Changes nothing; repair_library fixes what it finds.",
+      "Look for inconsistencies, such as playlist entries or images whose track or owner is gone, stored files that are missing or unused, and images rendered at sizes Streamist no longer makes. Changes nothing; repair_library fixes what it finds.",
     input: {},
   }),
   repair_library: tool({
@@ -625,7 +625,7 @@ export const AGENT_TOOLS = {
     effect: "destructive",
     confirm: true,
     description:
-      "Fix what check_library finds: remove dangling references, queue unused files for deletion and requeue stuck jobs. Confirm with the user first.",
+      "Fix what check_library finds: remove dangling references, queue unused files for deletion, requeue stuck jobs and render images of old sizes again from their originals. Confirm with the user first.",
     input: {},
   }),
   update_account: tool({

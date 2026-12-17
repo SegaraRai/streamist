@@ -1,6 +1,7 @@
 import { createHash, randomUUIDv7 } from "node:crypto";
 
 import {
+  DEFAULT_IMAGE_PRESET,
   TransformResultSchema,
   embeddedPicturePlan,
   type Entity,
@@ -346,7 +347,9 @@ it("records the outputs of the pictures a file holds, and nothing for the room i
   // The command holds room for 48 pictures, but no outputs for them; all fit in one request.
   expect(planned.artifacts).toHaveLength(2);
   expect(planned.embeddedPictures?.limit).toBe(48);
-  expect(plannedArtifacts(planned)).toHaveLength(2 + 48 * 6);
+  // Each picture has room for its original and a rendition at each width.
+  const perPicture = 1 + DEFAULT_IMAGE_PRESET.widths.length;
+  expect(plannedArtifacts(planned)).toHaveLength(2 + 48 * perPicture);
   expect(stored("SELECT length(command) AS bytes FROM job_commands").bytes).toBeLessThan(3_000);
   expect(stored("SELECT COUNT(*) AS rows FROM artifacts").rows).toBe(2);
 
@@ -392,8 +395,8 @@ it("records the outputs of the pictures a file holds, and nothing for the room i
       }),
     }),
   );
-  // One picture: its original and its five renditions are recorded.
-  expect(stored("SELECT COUNT(*) AS rows FROM artifacts").rows).toBe(8);
+  // One picture: its original and its renditions are recorded.
+  expect(stored("SELECT COUNT(*) AS rows FROM artifacts").rows).toBe(2 + perPicture);
   const [image] = find("image");
   expect(image).toMatchObject({ id: front.imageId, role: "artwork", name: "01 picture 1" });
   expect(find("sourceFile").find(({ id }) => id === front.sourceFileId)).toMatchObject({

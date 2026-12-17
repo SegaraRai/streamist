@@ -1,9 +1,10 @@
 import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { ImagePalette } from "@streamist/core";
+import type { ImagePalette, TransformCommand } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { Env } from "../src/env.ts";
 import { materializeIngest } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
@@ -11,8 +12,10 @@ import { data, openLibrary } from "./library-fixtures.ts";
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
     readonly ctx: DurableObjectState;
-    constructor(ctx: DurableObjectState) {
+    readonly env: Env;
+    constructor(ctx: DurableObjectState, env: Env) {
       this.ctx = ctx;
+      this.env = env;
     }
   },
 }));
@@ -38,8 +41,16 @@ const palette: ImagePalette = {
  * Uploads an image of `width` × `height` for an artist and ingests it as the transcoder would
  * render it: each planned width fitted to the source, never enlarged.
  */
-async function ingestArtistImage(width: number, height: number) {
-  const { db, library } = await openLibrary();
+async function ingestArtistImage(
+  width: number,
+  height: number,
+  options: {
+    /** Render at these widths instead of the current ones, as an older server did. */
+    widths?: readonly number[];
+    env?: Partial<Env>;
+  } = {},
+) {
+  const { db, library } = await openLibrary(options.env ? { env: options.env } : {});
   const userId = randomUUIDv7();
   const caller: LibraryCaller = {
     userId,
@@ -102,8 +113,42 @@ async function ingestArtistImage(width: number, height: number) {
     }),
   );
   const [item] = data(library.jobItems(job.id)).items;
-  const command = item!.command;
-  const artifacts = command.artifacts.map((artifact) => {
+  let command = item!.command;
+  if (options.widths) {
+    const { widths } = options;
+    command = {
+      ...command,
+      artifacts: command.artifacts.slice(0, widths.length).map((artifact, index) => ({
+        ...artifact,
+        destinationObjectKey: artifact.destinationObjectKey.replace(
+          /\d+\.avif$/u,
+          `${String(widths[index])}.avif`,
+        ),
+        spec: {
+          ...artifact.spec,
+          width: widths[index]!,
+          height: widths[index]!,
+        },
+      })) as typeof command.artifacts,
+    };
+  }
+  const artifacts = render(command, width, height);
+  library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
+  return {
+    db,
+    library,
+    caller,
+    userId,
+    artistId,
+    sourceFileId,
+    objectKey,
+    artifacts,
+  };
+}
+
+/** What the transcoder makes of a source `width` × `height`: each width fitted, never enlarged. */
+function render(command: TransformCommand, width: number, height: number) {
+  return command.artifacts.map((artifact) => {
     const planned = artifact.spec.kind === "image" ? artifact.spec.width : 0;
     const fitted = Math.min(planned, width);
     return {
@@ -118,14 +163,12 @@ async function ingestArtistImage(width: number, height: number) {
       palette,
     };
   });
-  library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
-  return { db, library, caller, userId, artistId, sourceFileId, objectKey, artifacts };
 }
 
 function imageVariants(db: DatabaseSync) {
   return db
     .prepare(
-      `SELECT variant.width, variant.purpose
+      `SELECT variant.width, variant.purpose, variant.blob_object_key AS objectKey
          FROM image_variants AS variant
          JOIN entities AS entity
            ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
@@ -145,15 +188,18 @@ function queuedDeletions(db: DatabaseSync) {
 it("keeps one variant of each size when the source is narrower than the planned widths", async () => {
   const { db, artifacts } = await ingestArtistImage(600, 300);
   try {
-    expect(imageVariants(db)).toEqual([
+    expect(imageVariants(db).map(({ width, purpose }) => ({ width, purpose }))).toEqual([
       { width: 80, purpose: "thumbnail" },
       { width: 160, purpose: "thumbnail" },
-      { width: 480, purpose: "thumbnail" },
+      { width: 320, purpose: "thumbnail" },
       { width: 600, purpose: "artwork" },
     ]);
-    // The 1,280-wide plan rendered the same 600 × 300 as the 4,200-wide one, which is kept.
-    const copy = artifacts.find(({ objectKey }) => objectKey.endsWith("/1280.avif"));
-    expect(queuedDeletions(db)).toEqual([copy!.objectKey]);
+    // The plans from 640 to 2,560 wide rendered the same 600 × 300 as the 4,096-wide one, which
+    // is kept.
+    const copies = [640, 960, 1600, 2560].map((width) =>
+      artifacts.find(({ objectKey }) => objectKey.endsWith(`/${String(width)}.avif`))!,
+    );
+    expect(queuedDeletions(db)).toEqual(copies.map(({ objectKey }) => objectKey).toSorted());
   } finally {
     db.close();
   }
@@ -162,7 +208,9 @@ it("keeps one variant of each size when the source is narrower than the planned 
 it("keeps every variant of a source wider than all planned widths", async () => {
   const { db } = await ingestArtistImage(5_000, 5_000);
   try {
-    expect(imageVariants(db).map(({ width }) => width)).toEqual([80, 160, 480, 1_280, 4_200]);
+    expect(imageVariants(db).map(({ width }) => width)).toEqual([
+      80, 160, 320, 640, 960, 1_600, 2_560, 4_096,
+    ]);
     expect(queuedDeletions(db)).toEqual([]);
   } finally {
     db.close();
@@ -194,6 +242,122 @@ it("deletes an uploaded original with its image", async () => {
     ).toBe(1);
     expect(queuedDeletions(db)).toContain(objectKey);
     expect(imageVariants(db)).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+/** A library whose queue and storage the repair can use, recording what it queues. */
+function refreshEnv() {
+  const queued: TransformCommand[] = [];
+  const env = {
+    MEDIA: { head: async () => ({}) },
+    TRANSFORM_QUEUE: {
+      send: async (body: TransformCommand) => {
+        queued.push(body);
+      },
+      sendBatch: async (messages: { body: TransformCommand }[]) => {
+        queued.push(...messages.map(({ body }) => body));
+      },
+    },
+  } as unknown as Partial<Env>;
+  return { env, queued };
+}
+
+const OLD_WIDTHS = [80, 160, 480, 1_280, 4_200];
+
+it("renders an image of the old sizes again and replaces its variants", async () => {
+  const { env, queued } = refreshEnv();
+  const { db, library, artifacts } = await ingestArtistImage(5_000, 2_500, {
+    widths: OLD_WIDTHS,
+    env,
+  });
+  try {
+    const before = imageVariants(db);
+    expect(before.map(({ width }) => width)).toEqual(OLD_WIDTHS);
+    expect(data(await library.repair(false))).toMatchObject({
+      outdatedImages: 1,
+      queuedImageRefreshes: 0,
+    });
+    expect(data(await library.repair(true))).toMatchObject({
+      outdatedImages: 1,
+      queuedImageRefreshes: 1,
+    });
+    // A refresh that is waiting is not queued twice.
+    expect(data(await library.repair(true))).toMatchObject({
+      queuedImageRefreshes: 0,
+    });
+    expect(queued).toHaveLength(1);
+    const command = queued[0]!;
+    // Each new object is named after its variant, apart from the old one of the same width.
+    expect(command.artifacts.map(({ destinationObjectKey }) => destinationObjectKey)).not.toContain(
+      artifacts[0]!.objectKey,
+    );
+
+    library.ctx.storage.transactionSync(() =>
+      materializeIngest(library, command, render(command, 4_200, 2_100)),
+    );
+    const after = imageVariants(db);
+    expect(after.map(({ width }) => width)).toEqual([80, 160, 320, 640, 960, 1_600, 2_560, 4_096]);
+    for (const { objectKey } of before) {
+      expect(queuedDeletions(db)).toContain(objectKey);
+    }
+    const image = db
+      .prepare(
+        "SELECT width, height FROM images JOIN entities ON entity_id = image_id WHERE deleted = 0",
+      )
+      .get();
+    expect(image).toEqual({ width: 4_096, height: 2_048 });
+    expect(data(await library.repair(false))).toMatchObject({
+      outdatedImages: 0,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+it("leaves an image that already has the current sizes alone", async () => {
+  const { env, queued } = refreshEnv();
+  const { db, library } = await ingestArtistImage(600, 300, { env });
+  try {
+    expect(data(await library.repair(true))).toMatchObject({
+      outdatedImages: 0,
+      queuedImageRefreshes: 0,
+    });
+    expect(queued).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+it("deletes what was rendered for an image deleted before its refresh ended", async () => {
+  const { env, queued } = refreshEnv();
+  const { db, library, caller, userId } = await ingestArtistImage(600, 300, {
+    widths: OLD_WIDTHS,
+    env,
+  });
+  try {
+    data(await library.repair(true));
+    const command = queued[0]!;
+    data(
+      library.execute(caller, {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: library.revision(),
+        createdAt: new Date().toISOString(),
+        command: {
+          type: "image.delete",
+          imageId: command.imageRefreshPlan!.imageId,
+        },
+      }),
+    );
+    library.ctx.storage.transactionSync(() =>
+      materializeIngest(library, command, render(command, 600, 300)),
+    );
+    expect(imageVariants(db)).toEqual([]);
+    for (const { destinationObjectKey } of command.artifacts) {
+      expect(queuedDeletions(db)).toContain(destinationObjectKey);
+    }
   } finally {
     db.close();
   }
