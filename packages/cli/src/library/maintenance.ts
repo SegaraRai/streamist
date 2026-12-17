@@ -1,4 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
+import { librarySqlSchemaDescription } from "@streamist/core";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
@@ -29,6 +30,37 @@ export function registerMaintenance(program: Command) {
             String(count),
           ]),
         ]);
+      });
+    });
+  library
+    .command("query")
+    .description(
+      "Run one read-only SQL SELECT over the library; - reads it from standard input. See the tables with --schema",
+    )
+    .argument("[sql]", "The query, or - for standard input")
+    .option("--schema", "Print the tables and views a query reads")
+    .action(async (sql, options, command) => {
+      const ctx = contextOf(command);
+      if (options.schema || !sql) {
+        process.stdout.write(librarySqlSchemaDescription() + "\n");
+        return;
+      }
+      const text = sql === "-" ? await readStdin() : sql;
+      const answer = await (await ctx.client()).queryLibrary(text);
+      ctx.out.data(answer, () => {
+        ctx.out.table(
+          answer.rows,
+          answer.columns.map((header, index) => ({
+            header,
+            value: (row) => row[index],
+          })),
+          "No rows.",
+        );
+        if (answer.truncated) {
+          ctx.out.warn(
+            `Only the first ${String(answer.rows.length)} rows are shown; narrow the query or add LIMIT.`,
+          );
+        }
       });
     });
   const report = (label: string, values: Record<string, unknown>) =>
@@ -69,4 +101,12 @@ export function registerMaintenance(program: Command) {
         );
       });
     });
+}
+
+async function readStdin(): Promise<string> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of process.stdin) {
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }

@@ -2,6 +2,7 @@ import type { TransformCommand } from "@streamist/core";
 
 import type { TranscoderContainer } from "./jobs/transcoder.ts";
 import type { LibraryDurableObject } from "./library/durable-object.ts";
+import type { LibraryQuerySandbox } from "./library/query-sandbox.ts";
 import type { PlaybackDurableObject } from "./playback/durable-object.ts";
 
 export interface SessionUser {
@@ -36,6 +37,7 @@ export interface Env {
   LIBRARY_CACHE: KVNamespace;
   LIBRARIES: DurableObjectNamespace<LibraryDurableObject>;
   PLAYBACK: DurableObjectNamespace<PlaybackDurableObject>;
+  LIBRARY_QUERIES: DurableObjectNamespace<LibraryQuerySandbox>;
   TRANSFORM_QUEUE: Queue<TransformQueueMessage>;
   TRANSFORM_WORKFLOW: TransformWorkflowBinding;
   TRANSCODERS: DurableObjectNamespace<TranscoderContainer>;

@@ -10,6 +10,7 @@ import {
   InvitationSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
+  LibraryQueryResultSchema,
   LibrarySnapshotResponseSchema,
   LibraryUsageSchema,
   ListJobsResponseSchema,
@@ -116,6 +117,17 @@ export class StreamistClient {
     await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId) + "/retry", {
       method: "POST",
     });
+  }
+
+  async queryLibrary(sql: string) {
+    return success(LibraryQueryResultSchema).parse(
+      await this.api.json("/api/library/query", {
+        method: "POST",
+        body: {
+          sql,
+        },
+      }),
+    ).data;
   }
 
   async usage() {

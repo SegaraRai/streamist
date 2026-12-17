@@ -1,4 +1,8 @@
-import { TransformQueueMessageSchema, encodeBase64UrlJson } from "@streamist/core";
+import {
+  LibraryQueryRequestSchema,
+  TransformQueueMessageSchema,
+  encodeBase64UrlJson,
+} from "@streamist/core";
 import { Hono, type Context } from "hono";
 
 import { authenticate, requireIdentity, requireScope, type AppEnv } from "../auth/principal.ts";
@@ -80,6 +84,40 @@ library.get("/revision", requireScope("library:read"), async (context) =>
     },
   }),
 );
+
+/**
+ * Runs one read-only SQL query over the caller's view of the library, in a copy kept for that
+ * profile apart from the library itself.
+ */
+library.post("/query", requireScope("library:read"), async (context) => {
+  const parsed = LibraryQueryRequestSchema.safeParse(await context.req.json().catch(() => null));
+  if (!parsed.success) {
+    return jsonError('Send the query as {"sql": "SELECT …"}', 400, "invalid_query");
+  }
+  const caller = libraryCaller(context);
+  const libraryName = context.var.principal.user.durableObjectName;
+  try {
+    return resultResponse(
+      await context.env.LIBRARY_QUERIES.getByName(
+        `${libraryName}/${caller.profileId ?? "owner"}`,
+      ).query({
+        library: libraryName,
+        caller,
+        sql: parsed.data.sql,
+      }),
+    );
+  } catch (error) {
+    // The only time limit on a query is the Durable Object's CPU limit, which resets it.
+    if (error instanceof Error && /cpu|exceeded/iu.test(error.message)) {
+      return jsonError(
+        "The query took too long. Narrow it with WHERE or LIMIT, or avoid joining large tables without a condition.",
+        422,
+        "query_timeout",
+      );
+    }
+    throw error;
+  }
+});
 
 library.get("/jobs", requireScope("library:read"), async (context) =>
   resultResponse(

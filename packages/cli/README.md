@@ -73,6 +73,13 @@ streamist library check
 streamist user update --locale ja-JP
 ```
 
+`library query` runs one read-only SQL `SELECT` over what the library shows, such as the albums of
+each year; `library query --schema` lists the tables:
+
+```powershell
+streamist library query "SELECT release_year, count(*) AS albums FROM albums GROUP BY 1 ORDER BY 1"
+```
+
 `delete`, `merge` and `library repair` ask first; pass `--yes` in scripts. `profile rules set`
 replaces every rule of the profile. `--set key=text` sets a string and `--set key:=json` a number, `null`, array or object. Edits apply
 to the current library revision; pass `--base-revision N` to fail instead when the library changed

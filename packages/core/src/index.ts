@@ -13,6 +13,7 @@ export * from "./entities.ts";
 export * from "./jobs.ts";
 export * from "./library-import.ts";
 export * from "./library-query.ts";
+export * from "./library-sql.ts";
 export * from "./limits.ts";
 export * from "./management-plan.ts";
 export * from "./management.ts";
