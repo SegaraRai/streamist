@@ -28,6 +28,11 @@ export interface PlaybackConnectHandlers {
   onActivate(session: PlaybackSession, command: PlaybackCommand | null): void;
   onDeactivate(): void;
   onCommand(command: PlaybackCommand): void;
+  /**
+   * The library changed and is now at `revision`. Null after a reconnection: it may have changed
+   * while the page heard nothing.
+   */
+  onLibrary(revision: number | null): void;
 }
 
 /** What the app needs from its link to the account's playback hub. */
@@ -70,6 +75,8 @@ export class PlaybackConnect implements PlaybackLink {
     }
   >();
   #closed = false;
+  /** Whether a connection has been welcomed before: the next welcome is a reconnection. */
+  #welcomed = false;
   readonly #onOnline = () => this.#reconnectSoon();
   readonly #onVisible = () => {
     if (document.visibilityState === "visible") {
@@ -226,8 +233,15 @@ export class PlaybackConnect implements PlaybackLink {
         this.#handlers.onConnection("connected");
         this.#handlers.onDevices(message.devices);
         this.#handlers.onSession(message.session);
+        if (this.#welcomed) {
+          this.#handlers.onLibrary(null);
+        }
+        this.#welcomed = true;
         return;
       }
+      case "library":
+        this.#handlers.onLibrary(message.revision);
+        return;
       case "devices":
         this.#handlers.onDevices(message.devices);
         return;

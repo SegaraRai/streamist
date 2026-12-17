@@ -15,14 +15,7 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
-  import {
-    convertJobInCloud,
-    fixturesEnabled,
-    getJob,
-    getSystemReadiness,
-    removeJob,
-    retryJob,
-  } from "#lib/api.ts";
+  import { convertJobInCloud, fixturesEnabled, getJob, removeJob, retryJob } from "#lib/api.ts";
   import { errorCodeMessage, errorMessage, LocalizedError, type UiMessage } from "#lib/i18n.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -59,8 +52,8 @@
   let jobDetails = $state<Record<string, Awaited<ReturnType<typeof getJob>> | undefined>>({});
   let loadingJobDetails = $state<Record<string, boolean>>({});
   let loadingMoreJobs = $state(false);
-  let mediaTransformAvailable = $state(fixturesEnabled);
-  let readinessMessage = $state<UiMessage | null>(null);
+  const mediaTransformAvailable = $derived(app.mediaTransformAvailable);
+  const readinessMessage = $derived(app.mediaTransformMessage);
   // Converting on this computer needs nothing of the server's.
   const canImport = $derived(mediaTransformAvailable || app.imports.convertsLocally);
 
@@ -125,33 +118,7 @@
     if (!app.user || fixturesEnabled) {
       return;
     }
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = async () => {
-      try {
-        const readiness = await getSystemReadiness(client);
-        if (stopped) {
-          return;
-        }
-        mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
-        readinessMessage = readiness.capabilities.mediaTransform.message;
-      } catch {
-        if (!stopped) {
-          mediaTransformAvailable = false;
-          readinessMessage = msg`Media processing status could not be confirmed.`;
-        }
-      }
-      if (!stopped) {
-        timer = setTimeout(refresh, mediaTransformAvailable ? 30_000 : 5_000);
-      }
-    };
-    void refresh();
-    return () => {
-      stopped = true;
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
+    return app.watchReadiness();
   });
 
   $effect(() => {

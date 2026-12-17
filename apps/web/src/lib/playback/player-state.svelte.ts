@@ -51,6 +51,8 @@ export interface PlayerHost {
   readonly library: LibraryState;
   readonly offline: OfflineState;
   error: UiMessage | null;
+  /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
+  libraryChanged(revision: number | null): void;
 }
 
 function shuffled<T>(values: readonly T[]): T[] {
@@ -108,6 +110,9 @@ export class PlayerState {
       }
     },
     onCommand: (command) => void this.#runCommand(command),
+    onLibrary: (revision) => {
+      this.#host.libraryChanged(revision);
+    },
   });
 
   readonly presentation = createPlaybackPresentationModel<Track>({

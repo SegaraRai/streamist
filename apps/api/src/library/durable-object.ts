@@ -55,6 +55,9 @@ import type {
 } from "./types.ts";
 import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
 
+/** How long changes gather before the open pages hear of them. */
+const ANNOUNCE_DELAY_MILLIS = 200;
+
 export class LibraryDurableObject extends DurableObject<Env> {
   // The domain modules receive this object; expose the storage and bindings to them.
   declare public readonly ctx: DurableObjectState<{}>;
@@ -69,6 +72,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     value: Promise<SnapshotLoadResult>;
   } | null = null;
 
+  #announcing = false;
+
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
 
@@ -82,6 +87,26 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   override async alarm(): Promise<void> {
     await processDeletionOutbox(this);
+  }
+
+  /**
+   * Tells the account's open pages, through its playback hub, that the library changed, so that
+   * they pull the change. One notice covers the changes of a moment.
+   */
+  announceChange(): void {
+    const name = this.ctx.id.name;
+    if (this.#announcing || !name) {
+      return;
+    }
+    this.#announcing = true;
+    setTimeout(() => {
+      this.#announcing = false;
+      this.env.PLAYBACK.getByName(name)
+        .libraryChanged(currentRevision(this))
+        .catch((error: unknown) => {
+          console.warn("Could not announce a library change", error);
+        });
+    }, ANNOUNCE_DELAY_MILLIS);
   }
 
   // Library reads, as the caller's profile sees them. The snapshot and media stay Responses:

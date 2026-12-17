@@ -200,6 +200,11 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("command"),
     command: PlaybackCommandSchema,
   }),
+  /** The account's library changed and is now at this revision: pull the changes. */
+  z.object({
+    type: z.literal("library"),
+    revision: z.int().nonnegative(),
+  }),
   z.object({
     type: z.literal("result"),
     commandId: CommandIdSchema,

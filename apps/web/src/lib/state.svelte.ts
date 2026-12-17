@@ -13,6 +13,7 @@ import {
   loadSnapshot,
   pullChanges,
   rememberSession,
+  savedLibraryRevision,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -73,11 +74,31 @@ export class AppState {
   fixtureProfile = $state<FixtureProfileId>("standard");
   online = $state(true);
   mediaTransformAvailable = $state(fixturesEnabled);
+  /** Why the server cannot convert media now, when it says. */
+  mediaTransformMessage = $state<UiMessage | null>(null);
   collectionViewTransitionTarget = $state<string | null>(null);
 
-  #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
   #initialising: Promise<void> | null = null;
-  #readinessTimer: ReturnType<typeof setInterval> | null = null;
+  #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
+  /** Open screens that show whether the server converts media, such as the import screen. */
+  #readinessWatchers = $state(0);
+  #visible = $state(true);
+  /** The highest library revision heard of and not yet pulled; Infinity when unknown. */
+  #libraryNotice: number | null = null;
+  #libraryPull: Promise<void> | null = null;
+
+  /**
+   * Whether the server's readiness is worth asking for again and again. Otherwise it is asked at
+   * start, when the page comes back and before media is uploaded.
+   */
+  get #readinessPolling(): boolean {
+    return (
+      !this.mediaTransformAvailable ||
+      !this.online ||
+      this.uploads.awaitingCommit ||
+      this.#readinessWatchers > 0
+    );
+  }
 
   constructor(client: ClientContext) {
     this.client = client;
@@ -146,6 +167,27 @@ export class AppState {
     window.addEventListener("offline", () => {
       this.online = false;
     });
+    this.#visible = document.visibilityState === "visible";
+    document.addEventListener("visibilitychange", () => {
+      this.#visible = document.visibilityState === "visible";
+      if (this.#visible && this.user) {
+        void this.refreshMediaReadiness();
+      }
+    });
+    $effect.root(() => {
+      $effect(() => {
+        const timer =
+          this.user && !fixturesEnabled && this.#visible && this.#readinessPolling
+            ? setInterval(
+                () => void this.refreshMediaReadiness(),
+                this.mediaTransformAvailable ? 15_000 : 5_000,
+              )
+            : undefined;
+        return () => {
+          clearInterval(timer);
+        };
+      });
+    });
     try {
       if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
         const { fixtureStorageKey, fixtureImageEntities, fixtureLibraryFor, isFixtureProfileId } =
@@ -184,9 +226,6 @@ export class AppState {
         this.uploads.start().catch((error: unknown) => {
           console.error("Earlier uploads are unavailable", error);
         });
-      }
-      if (!this.#readinessTimer) {
-        this.#readinessTimer = setInterval(() => void this.refreshMediaReadiness(), 15_000);
       }
       if (
         initialLibrary &&
@@ -339,6 +378,7 @@ export class AppState {
     try {
       const readiness = await getSystemReadiness(this.client);
       this.mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
+      this.mediaTransformMessage = readiness.capabilities.mediaTransform.message;
       void this.uploads.commitUploaded();
       if (!this.online && navigator.onLine) {
         // The server answers again, which the browser's own event does not tell.
@@ -346,8 +386,54 @@ export class AppState {
       }
     } catch {
       this.mediaTransformAvailable = false;
+      this.mediaTransformMessage = msg`Media processing status could not be confirmed.`;
     }
     return this.mediaTransformAvailable;
+  }
+
+  /**
+   * Pulls a change that another device or page made. A notice of a revision this page already
+   * has, such as of its own change, needs nothing.
+   */
+  libraryChanged(revision: number | null): void {
+    this.#libraryNotice = Math.max(this.#libraryNotice ?? -1, revision ?? Infinity);
+    if (!this.#libraryPull) {
+      this.#libraryPull = this.#pullNoticed().finally(() => {
+        this.#libraryPull = null;
+      });
+    }
+  }
+
+  async #pullNoticed(): Promise<void> {
+    while (this.#libraryNotice !== null) {
+      const revision = this.#libraryNotice;
+      this.#libraryNotice = null;
+      const user = this.user;
+      if (!user || fixturesEnabled || !this.loaded) {
+        return;
+      }
+      try {
+        if (revision <= (await savedLibraryRevision(this.client, user.id))) {
+          continue;
+        }
+        if (await pullChanges(this.client, user.id)) {
+          await this.library.reload();
+          await this.offline.update();
+          await this.refreshJobs();
+        }
+      } catch {
+        // The next notice, reconnection or sync pulls it.
+      }
+    }
+  }
+
+  /** Keeps the readiness current while a screen shows it. Returns the function that stops. */
+  watchReadiness(): () => void {
+    this.#readinessWatchers += 1;
+    void this.refreshMediaReadiness();
+    return () => {
+      this.#readinessWatchers -= 1;
+    };
   }
 
   clearSession() {

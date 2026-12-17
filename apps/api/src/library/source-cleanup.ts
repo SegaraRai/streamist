@@ -3,7 +3,7 @@ import type { PlannedEntityWrite } from "@streamist/core";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity } from "./entities.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, setLibraryRevision } from "./store.ts";
 
 export type SourceFileDelete = Extract<PlannedEntityWrite, { type: "delete" }>;
 
@@ -195,11 +195,7 @@ export function applySourceFileDeletes(
       );
     }
   }
-  lib.sql.exec(
-    "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
-    revision,
-    Date.now(),
-  );
+  setLibraryRevision(lib, revision, Date.now());
   if (deletes.some(({ objectKey }) => objectKey)) {
     wakeDeletionConsumer(lib);
   }

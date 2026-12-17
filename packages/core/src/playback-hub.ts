@@ -311,6 +311,13 @@ export class PlaybackHub {
     return next;
   }
 
+  /** Every connected page hears that the library reached `revision`. */
+  libraryChanged(revision: number): void {
+    for (const connection of this.#identified()) {
+      connection.send({ type: "library", revision });
+    }
+  }
+
   #broadcastDevices(except?: HubConnection): void {
     const devices = this.devices();
     for (const connection of this.#identified()) {

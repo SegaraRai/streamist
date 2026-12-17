@@ -15,7 +15,7 @@ import { persistEntity } from "./entities.ts";
 import { storeSourceFileTags } from "./ingest.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, setLibraryRevision } from "./store.ts";
 
 type Key = `${string}:${string}`;
 
@@ -304,11 +304,7 @@ export async function importLibraryBatch(
       for (const { sourceFileId, tags } of batch.sourceFileTags) {
         storeSourceFileTags(lib, sourceFileId, tags);
       }
-      lib.sql.exec(
-        "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
-        revision,
-        now,
-      );
+      setLibraryRevision(lib, revision, now);
       lib.sql.exec(
         `INSERT INTO migration_batches
           (batch_id, start_revision, end_revision, entity_count, applied_at)

@@ -123,6 +123,11 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     return this.#hub.overview();
   }
 
+  /** The library is now at `revision`: the connected pages pull what changed. */
+  libraryChanged(revision: number): void {
+    this.#hub.libraryChanged(revision);
+  }
+
   /** Runs a command or transfer for a client without a connection. */
   control(request: PlaybackControlRequest): { error: PlaybackCommandError | null } {
     return { error: this.#hub.control(request) };

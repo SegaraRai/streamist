@@ -24,10 +24,18 @@ export function data<R extends { ok: true; data: unknown } | LibraryFailure>(
   return (result as Extract<R, { ok: true }>).data;
 }
 
-export async function openLibrary() {
+export async function openLibrary(
+  options: {
+    env?: Partial<Env>;
+    name?: string;
+  } = {},
+) {
   const db = new DatabaseSync(":memory:");
   let ready: Promise<void> | undefined;
   const state = {
+    id: {
+      name: options.name,
+    },
     blockConcurrencyWhile(init: () => Promise<void>) {
       ready = init();
       return ready;
@@ -63,7 +71,7 @@ export async function openLibrary() {
       },
     },
   } as unknown as DurableObjectState;
-  const library = new LibraryDurableObject(state, {} as Env);
+  const library = new LibraryDurableObject(state, (options.env ?? {}) as Env);
   await ready;
   return { db, library };
 }

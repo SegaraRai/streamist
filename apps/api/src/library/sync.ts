@@ -27,7 +27,7 @@ import { applyReorder } from "./ordering.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, setLibraryRevision } from "./store.ts";
 import type {
   AudioVariantRow,
   EntityRow,
@@ -388,11 +388,7 @@ export function applyMutationInTransaction(
       normalizedOperation = applyReorder(lib, normalizedOperation, nextRevision);
     }
 
-    lib.sql.exec(
-      "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
-      nextRevision,
-      Date.now(),
-    );
+    setLibraryRevision(lib, nextRevision, Date.now());
     lib.sql.exec(
       `INSERT INTO sync_events
         (revision, event_id, mutation_id, operation, occurred_at)

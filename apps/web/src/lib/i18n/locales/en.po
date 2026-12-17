@@ -40,7 +40,7 @@ msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
 #. placeholder {0}: file.skippedPictures
-#: src/routes/(app)/upload/+page.svelte:844
+#: src/routes/(app)/upload/+page.svelte:811
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 
@@ -68,7 +68,7 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: job.otherFiles
-#: src/routes/(app)/upload/+page.svelte:733
+#: src/routes/(app)/upload/+page.svelte:700
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, one {and # more file} other {and # more files}}"
 
@@ -98,11 +98,11 @@ msgstr "{0} visible"
 msgid "{collections, plural, one {# collection} other {# collections}}"
 msgstr "{collections, plural, one {# collection} other {# collections}}"
 
-#: src/routes/(app)/upload/+page.svelte:620
+#: src/routes/(app)/upload/+page.svelte:587
 msgid "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
 msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
 
-#: src/routes/(app)/upload/+page.svelte:603
+#: src/routes/(app)/upload/+page.svelte:570
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
@@ -114,11 +114,11 @@ msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:497
+#: src/lib/api.ts:503
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
-#: src/routes/(app)/upload/+page.svelte:459
+#: src/routes/(app)/upload/+page.svelte:426
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
@@ -399,7 +399,7 @@ msgstr "Cached on device"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/routes/(app)/upload/+page.svelte:99
+#: src/routes/(app)/upload/+page.svelte:92
 msgid "Cancelled"
 msgstr "Cancelled"
 
@@ -415,7 +415,7 @@ msgstr "Change metadata, playlists, and profiles, and delete music."
 msgid "Change your display name and language."
 msgstr "Change your display name and language."
 
-#: src/routes/(app)/upload/+page.svelte:80
+#: src/routes/(app)/upload/+page.svelte:73
 msgid "Checking file"
 msgstr "Checking file"
 
@@ -505,7 +505,7 @@ msgstr "Clear history"
 #: src/lib/shell/Shortcuts.svelte:227
 #: src/lib/shell/Shortcuts.svelte:250
 #: src/routes/(app)/settings/+page.svelte:272
-#: src/routes/(app)/upload/+page.svelte:488
+#: src/routes/(app)/upload/+page.svelte:455
 msgid "Close"
 msgstr "Close"
 
@@ -542,7 +542,7 @@ msgstr "Command line"
 msgid "Comment"
 msgstr "Comment"
 
-#: src/routes/(app)/upload/+page.svelte:93
+#: src/routes/(app)/upload/+page.svelte:86
 msgid "Completed"
 msgstr "Completed"
 
@@ -623,19 +623,19 @@ msgid "Control playback and open pages with single keys on this device."
 msgstr "Control playback and open pages with single keys on this device."
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:787
+#: src/routes/(app)/upload/+page.svelte:754
 msgid "Convert {0} on the server"
 msgstr "Convert {0} on the server"
 
-#: src/routes/(app)/upload/+page.svelte:924
+#: src/routes/(app)/upload/+page.svelte:891
 msgid "Convert on the server"
 msgstr "Convert on the server"
 
-#: src/routes/(app)/upload/+page.svelte:922
+#: src/routes/(app)/upload/+page.svelte:889
 msgid "Convert this import on the server?"
 msgstr "Convert this import on the server?"
 
-#: src/routes/(app)/upload/+page.svelte:112
+#: src/routes/(app)/upload/+page.svelte:105
 msgid "Converting on a computer"
 msgstr "Converting on a computer"
 
@@ -653,11 +653,11 @@ msgstr "Copy"
 msgid "Copy it now. The link is not shown again."
 msgstr "Copy it now. The link is not shown again."
 
-#: src/lib/upload/upload-queue.svelte.ts:335
+#: src/lib/upload/upload-queue.svelte.ts:340
 msgid "Could not abort the previous upload"
 msgstr "Could not abort the previous upload"
 
-#: src/lib/upload/upload-queue.svelte.ts:366
+#: src/lib/upload/upload-queue.svelte.ts:371
 msgid "Could not abort the server upload"
 msgstr "Could not abort the server upload"
 
@@ -723,7 +723,7 @@ msgstr "Could not move the saved music"
 msgid "Could not refresh the library."
 msgstr "Could not refresh the library."
 
-#: src/routes/(app)/upload/+page.svelte:364
+#: src/routes/(app)/upload/+page.svelte:331
 msgid "Could not remove the import"
 msgstr "Could not remove the import"
 
@@ -782,7 +782,7 @@ msgid "Credits are not available for this track."
 msgstr "Credits are not available for this track."
 
 #. placeholder {0}: section.filename
-#: src/routes/(app)/upload/+page.svelte:235
+#: src/routes/(app)/upload/+page.svelte:202
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
@@ -907,7 +907,7 @@ msgid "Disc number"
 msgstr "Disc number"
 
 #. placeholder {0}: pending.filename
-#: src/routes/(app)/upload/+page.svelte:655
+#: src/routes/(app)/upload/+page.svelte:622
 msgid "Discard {0}"
 msgstr "Discard {0}"
 
@@ -1029,7 +1029,7 @@ msgstr "Export files"
 msgid "Export original"
 msgstr "Export original"
 
-#: src/routes/(app)/upload/+page.svelte:102
+#: src/routes/(app)/upload/+page.svelte:95
 msgid "Failed"
 msgstr "Failed"
 
@@ -1042,11 +1042,11 @@ msgid "File"
 msgstr "File"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:833
+#: src/routes/(app)/upload/+page.svelte:800
 msgid "Files of {0}"
 msgstr "Files of {0}"
 
-#: src/routes/(app)/upload/+page.svelte:84
+#: src/routes/(app)/upload/+page.svelte:77
 msgid "Finalizing"
 msgstr "Finalizing"
 
@@ -1125,11 +1125,11 @@ msgstr "Hidden"
 msgid "Hide"
 msgstr "Hide"
 
-#: src/routes/(app)/upload/+page.svelte:813
+#: src/routes/(app)/upload/+page.svelte:780
 msgid "Hide details"
 msgstr "Hide details"
 
-#: src/routes/(app)/upload/+page.svelte:619
+#: src/routes/(app)/upload/+page.svelte:586
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
@@ -1184,16 +1184,16 @@ msgstr "Import"
 msgid "Import audio files or a CUE sheet to get started."
 msgstr "Import audio files or a CUE sheet to get started."
 
-#: src/routes/(app)/upload/+page.svelte:223
+#: src/routes/(app)/upload/+page.svelte:190
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
-#: src/lib/upload/upload-queue.svelte.ts:297
+#: src/lib/upload/upload-queue.svelte.ts:302
 msgid "Import commit failed"
 msgstr "Import commit failed"
 
-#: src/routes/(app)/upload/+page.svelte:676
-#: src/routes/(app)/upload/+page.svelte:689
+#: src/routes/(app)/upload/+page.svelte:643
+#: src/routes/(app)/upload/+page.svelte:656
 msgid "Import jobs"
 msgstr "Import jobs"
 
@@ -1202,8 +1202,8 @@ msgstr "Import jobs"
 #: src/routes/(app)/albums/+page.svelte:38
 #: src/routes/(app)/artists/+page.svelte:27
 #: src/routes/(app)/tracks/+page.svelte:73
-#: src/routes/(app)/upload/+page.svelte:438
-#: src/routes/(app)/upload/+page.svelte:442
+#: src/routes/(app)/upload/+page.svelte:405
+#: src/routes/(app)/upload/+page.svelte:409
 msgid "Import music"
 msgstr "Import music"
 
@@ -1211,7 +1211,7 @@ msgstr "Import music"
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
-#: src/routes/(app)/upload/+page.svelte:874
+#: src/routes/(app)/upload/+page.svelte:841
 msgid "Imports you start appear here."
 msgstr "Imports you start appear here."
 
@@ -1229,7 +1229,7 @@ msgstr "Instance"
 msgid "Instrumental, BGM, ASMR…"
 msgstr "Instrumental, BGM, ASMR…"
 
-#: src/routes/(app)/upload/+page.svelte:632
+#: src/routes/(app)/upload/+page.svelte:599
 msgid "Interrupted uploads"
 msgstr "Interrupted uploads"
 
@@ -1397,7 +1397,7 @@ msgstr "Listening activity"
 msgid "Lists and menus"
 msgstr "Lists and menus"
 
-#: src/routes/(app)/upload/+page.svelte:887
+#: src/routes/(app)/upload/+page.svelte:854
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
@@ -1467,18 +1467,18 @@ msgstr "MCP server"
 msgid "Media processing failed."
 msgstr "Media processing failed."
 
-#: src/routes/(app)/upload/+page.svelte:452
+#: src/routes/(app)/upload/+page.svelte:419
 msgid "Media processing is temporarily unavailable"
 msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
 #: src/lib/library/library-state.svelte.ts:602
-#: src/routes/(app)/upload/+page.svelte:189
+#: src/routes/(app)/upload/+page.svelte:156
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/routes/(app)/upload/+page.svelte:141
+#: src/lib/state.svelte.ts:389
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -1513,7 +1513,7 @@ msgstr "Missing signed URL for part {0}"
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map(file => file.name).join(", ")
-#: src/routes/(app)/upload/+page.svelte:239
+#: src/routes/(app)/upload/+page.svelte:206
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
@@ -1600,7 +1600,7 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/playback/player-state.svelte.ts:876
+#: src/lib/playback/player-state.svelte.ts:881
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -1755,7 +1755,7 @@ msgstr "Open this page from the app you want to connect."
 msgid "Original"
 msgstr "Original"
 
-#: src/routes/(app)/upload/+page.svelte:649
+#: src/routes/(app)/upload/+page.svelte:616
 msgid "Original file required to continue"
 msgstr "Original file required to continue"
 
@@ -1803,7 +1803,7 @@ msgstr "Owner profile"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/upload/+page.svelte:95
+#: src/routes/(app)/upload/+page.svelte:88
 msgid "Partly completed"
 msgstr "Partly completed"
 
@@ -1841,11 +1841,11 @@ msgstr "Pause"
 #. placeholder {0}: intent.filename
 #. placeholder {0}: track.title
 #: src/lib/library/TrackList.svelte:229
-#: src/routes/(app)/upload/+page.svelte:555
+#: src/routes/(app)/upload/+page.svelte:522
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/routes/(app)/upload/+page.svelte:86
+#: src/routes/(app)/upload/+page.svelte:79
 msgid "Paused"
 msgstr "Paused"
 
@@ -2017,14 +2017,14 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/routes/(app)/upload/+page.svelte:90
+#: src/routes/(app)/upload/+page.svelte:83
 msgid "Processing"
 msgstr "Processing"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:530
-#: src/routes/(app)/upload/+page.svelte:750
+#: src/routes/(app)/upload/+page.svelte:497
+#: src/routes/(app)/upload/+page.svelte:717
 msgid "Processing {0}"
 msgstr "Processing {0}"
 
@@ -2080,7 +2080,7 @@ msgstr "Queue"
 msgid "Queue and playback history"
 msgstr "Queue and playback history"
 
-#: src/routes/(app)/upload/+page.svelte:78
+#: src/routes/(app)/upload/+page.svelte:71
 msgid "Queued"
 msgstr "Queued"
 
@@ -2146,12 +2146,12 @@ msgid "Remixer"
 msgstr "Remixer"
 
 #: src/lib/playback/PlaybackQueue.svelte:157
-#: src/routes/(app)/upload/+page.svelte:914
+#: src/routes/(app)/upload/+page.svelte:881
 msgid "Remove"
 msgstr "Remove"
 
 #. placeholder {0}: intent.filename
-#: src/routes/(app)/upload/+page.svelte:590
+#: src/routes/(app)/upload/+page.svelte:557
 msgid "Remove {0}"
 msgstr "Remove {0}"
 
@@ -2161,7 +2161,7 @@ msgid "Remove {0} from credits"
 msgstr "Remove {0} from credits"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:801
+#: src/routes/(app)/upload/+page.svelte:768
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
@@ -2193,7 +2193,7 @@ msgstr "Remove offline copy"
 msgid "Remove tag {name}"
 msgstr "Remove tag {name}"
 
-#: src/routes/(app)/upload/+page.svelte:910
+#: src/routes/(app)/upload/+page.svelte:877
 msgid "Remove this import from the history?"
 msgstr "Remove this import from the history?"
 
@@ -2249,7 +2249,7 @@ msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
 #. placeholder {0}: intent.filename
-#: src/routes/(app)/upload/+page.svelte:578
+#: src/routes/(app)/upload/+page.svelte:545
 msgid "Restart {0}"
 msgstr "Restart {0}"
 
@@ -2264,7 +2264,7 @@ msgid "Results for “<0>{query}</0>” ({0})"
 msgstr "Results for “<0>{query}</0>” ({0})"
 
 #. placeholder {0}: intent.filename
-#: src/routes/(app)/upload/+page.svelte:567
+#: src/routes/(app)/upload/+page.svelte:534
 msgid "Resume {0}"
 msgstr "Resume {0}"
 
@@ -2273,11 +2273,11 @@ msgid "Resume listening"
 msgstr "Resume listening"
 
 #. placeholder {0}: job.filename
-#: src/routes/(app)/upload/+page.svelte:772
+#: src/routes/(app)/upload/+page.svelte:739
 msgid "Retry {0}"
 msgstr "Retry {0}"
 
-#: src/routes/(app)/upload/+page.svelte:382
+#: src/routes/(app)/upload/+page.svelte:349
 msgid "Retry failed"
 msgstr "Retry failed"
 
@@ -2392,20 +2392,20 @@ msgstr "See which devices are playing and control what they play."
 msgid "See who uses this Streamist and invite someone new."
 msgstr "See who uses this Streamist and invite someone new."
 
-#: src/routes/(app)/upload/+page.svelte:196
-#: src/routes/(app)/upload/+page.svelte:284
+#: src/routes/(app)/upload/+page.svelte:163
+#: src/routes/(app)/upload/+page.svelte:251
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
 
-#: src/routes/(app)/upload/+page.svelte:443
+#: src/routes/(app)/upload/+page.svelte:410
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "Select files together or choose a folder to import each album directory separately."
 
-#: src/routes/(app)/upload/+page.svelte:482
+#: src/routes/(app)/upload/+page.svelte:449
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "Select the CUE sheet and every audio file it references in the same file picker."
 
-#: src/routes/(app)/upload/+page.svelte:636
+#: src/routes/(app)/upload/+page.svelte:603
 msgid "Select the original files again to continue, or discard these items."
 msgstr "Select the original files again to continue, or discard these items."
 
@@ -2440,7 +2440,7 @@ msgstr "Settings"
 msgid "Show"
 msgstr "Show"
 
-#: src/routes/(app)/upload/+page.svelte:813
+#: src/routes/(app)/upload/+page.svelte:780
 msgid "Show details"
 msgstr "Show details"
 
@@ -2513,7 +2513,7 @@ msgstr "Single-device passkey"
 msgid "Skip to content"
 msgstr "Skip to content"
 
-#: src/routes/(app)/upload/+page.svelte:97
+#: src/routes/(app)/upload/+page.svelte:90
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -2530,7 +2530,7 @@ msgstr "Some submitted information is invalid."
 msgid "Some tracks could not be saved offline because their files are not available"
 msgstr "Some tracks could not be saved offline because their files are not available"
 
-#: src/routes/(app)/upload/+page.svelte:476
+#: src/routes/(app)/upload/+page.svelte:443
 #: src/routes/+error.svelte:21
 msgid "Something went wrong"
 msgstr "Something went wrong"
@@ -2595,7 +2595,7 @@ msgstr "Streamist user"
 msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
-#: src/routes/(app)/upload/+page.svelte:279
+#: src/routes/(app)/upload/+page.svelte:246
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "Supplemental files must be 1 MB or smaller"
 
@@ -2613,7 +2613,7 @@ msgid "Switch profile"
 msgstr "Switch profile"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:286
+#: src/lib/state.svelte.ts:325
 msgid "Sync failed"
 msgstr "Sync failed"
 
@@ -2686,7 +2686,7 @@ msgstr "The CUE sheet reads differently in several encodings. Choose the one who
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
-#: src/routes/(app)/upload/+page.svelte:913
+#: src/routes/(app)/upload/+page.svelte:880
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "The files that could not be imported are deleted from the server. Files already in your library are kept."
 
@@ -2702,7 +2702,7 @@ msgstr "The folder for saved music cannot be reached. Connect its drive, or choo
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "The image is still being processed. It appears once processing finishes."
 
-#: src/routes/(app)/upload/+page.svelte:912
+#: src/routes/(app)/upload/+page.svelte:879
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 
@@ -2728,7 +2728,7 @@ msgstr "The local file is no longer available. Remove this entry and select the 
 msgid "The operation failed"
 msgstr "The operation failed"
 
-#: src/lib/playback/player-state.svelte.ts:874
+#: src/lib/playback/player-state.svelte.ts:879
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -2736,7 +2736,7 @@ msgstr "The playing device could not be reached."
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 
-#: src/lib/api.ts:353
+#: src/lib/api.ts:359
 #: src/lib/i18n.ts:86
 #: src/lib/i18n.ts:118
 msgid "The requested item was not found."
@@ -2752,12 +2752,12 @@ msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
 #: src/lib/api.ts:68
-#: src/lib/api.ts:374
+#: src/lib/api.ts:380
 #: src/lib/upload/upload.ts:379
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/routes/(app)/upload/+page.svelte:923
+#: src/routes/(app)/upload/+page.svelte:890
 msgid "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
 msgstr "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
 
@@ -2959,13 +2959,13 @@ msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgid "Try again"
 msgstr "Try again"
 
-#: src/routes/(app)/upload/+page.svelte:415
-#: src/routes/(app)/upload/+page.svelte:426
+#: src/routes/(app)/upload/+page.svelte:382
+#: src/routes/(app)/upload/+page.svelte:393
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/state.svelte.ts:205
-#: src/lib/state.svelte.ts:219
+#: src/lib/state.svelte.ts:244
+#: src/lib/state.svelte.ts:258
 #: src/routes/(app)/search/+page.svelte:96
 msgid "Unable to load library"
 msgstr "Unable to load library"
@@ -2993,8 +2993,8 @@ msgstr "Upload artwork"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:238
-#: src/routes/(app)/upload/+page.svelte:203
-#: src/routes/(app)/upload/+page.svelte:208
+#: src/routes/(app)/upload/+page.svelte:170
+#: src/routes/(app)/upload/+page.svelte:175
 msgid "Upload failed"
 msgstr "Upload failed"
 
@@ -3007,11 +3007,11 @@ msgstr "Upload failed ({0})"
 msgid "Upload files"
 msgstr "Upload files"
 
-#: src/routes/(app)/upload/+page.svelte:499
+#: src/routes/(app)/upload/+page.svelte:466
 msgid "Upload queue"
 msgstr "Upload queue"
 
-#: src/routes/(app)/upload/+page.svelte:82
+#: src/routes/(app)/upload/+page.svelte:75
 msgid "Uploading"
 msgstr "Uploading"
 
@@ -3075,7 +3075,7 @@ msgstr "Volume"
 msgid "Volume up or down"
 msgstr "Volume up or down"
 
-#: src/routes/(app)/upload/+page.svelte:88
+#: src/routes/(app)/upload/+page.svelte:81
 msgid "Waiting"
 msgstr "Waiting"
 
@@ -3083,7 +3083,7 @@ msgstr "Waiting"
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
-#: src/routes/(app)/upload/+page.svelte:109
+#: src/routes/(app)/upload/+page.svelte:102
 msgid "Waiting for its computer"
 msgstr "Waiting for its computer"
 

@@ -23,6 +23,7 @@ it("previews artist merges without database writes and commits only at the revie
   try {
     let ready: Promise<void> | undefined;
     const state = {
+      id: {},
       blockConcurrencyWhile(init: () => Promise<void>) {
         ready = init();
         return ready;

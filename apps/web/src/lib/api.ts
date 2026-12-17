@@ -196,14 +196,15 @@ export async function cacheLibrarySnapshot(
   });
 }
 
-export async function pullChanges(client: ClientContext, userId: string): Promise<"updated"> {
+/** Brings the library saved on this device up to the server's. Tells whether anything changed. */
+export async function pullChanges(client: ClientContext, userId: string): Promise<boolean> {
   const db = databaseFor(client, userId);
   const revision = (await db.state.get("sync"))?.revision ?? 0;
   const data = unwrap(
     PullChangesResponseSchema.parse(await requestJson(client, `/library/sync?after=${revision}`)),
   );
   if (!data.changed) {
-    return "updated";
+    return false;
   }
   await db.transaction("rw", db.entities, db.state, async () => {
     if (data.mode === "snapshot") {
@@ -227,7 +228,12 @@ export async function pullChanges(client: ClientContext, userId: string): Promis
       updatedAt: new Date().toISOString(),
     });
   });
-  return "updated";
+  return true;
+}
+
+/** The library revision saved on this device. */
+export async function savedLibraryRevision(client: ClientContext, userId: string): Promise<number> {
+  return (await databaseFor(client, userId).state.get("sync"))?.revision ?? 0;
 }
 
 export function uuidV7(): string {

@@ -21,7 +21,7 @@ import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } fr
 import { applyReorder } from "./ordering.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, setLibraryRevision } from "./store.ts";
 import type { LibraryCaller, ReceiptRow } from "./types.ts";
 
 export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCommand): Entity[] {
@@ -235,11 +235,7 @@ export function commitCommandPlan(
         occurredAt,
       );
     }
-    lib.sql.exec(
-      "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
-      revision,
-      Date.now(),
-    );
+    setLibraryRevision(lib, revision, Date.now());
     const receipt = {
       commandId: envelope.commandId,
       outcome: "applied",

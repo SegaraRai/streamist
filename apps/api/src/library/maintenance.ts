@@ -6,7 +6,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
 import { ok } from "./result.ts";
-import { currentRevision } from "./store.ts";
+import { currentRevision, setLibraryRevision } from "./store.ts";
 
 export async function backup(lib: LibraryDurableObject): Promise<Response> {
   const schema = [
@@ -285,11 +285,7 @@ export async function repair(lib: LibraryDurableObject, apply: boolean) {
           throw new Error("Repair plans cannot contain reorder operations");
         }
       }
-      lib.sql.exec(
-        "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
-        revision,
-        Date.now(),
-      );
+      setLibraryRevision(lib, revision, Date.now());
     });
     if (deletions.some((write) => write.type === "delete" && Boolean(write.objectKey))) {
       wakeDeletionConsumer(lib);

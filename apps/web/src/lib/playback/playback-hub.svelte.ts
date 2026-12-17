@@ -21,7 +21,7 @@ export type PlaybackTarget = "local" | "tab" | "remote";
 /** What the page's player does when the hub speaks to it. */
 export type PlaybackHubEvents = Pick<
   PlaybackConnectHandlers,
-  "device" | "onActivate" | "onDeactivate" | "onCommand"
+  "device" | "onActivate" | "onDeactivate" | "onCommand" | "onLibrary"
 > & {
   /** The connection, the devices or the session changed: the target may have moved. */
   onChange(): void;
@@ -104,6 +104,7 @@ export class PlaybackHub {
       onActivate: (session, command) => events.onActivate(session, command),
       onDeactivate: () => events.onDeactivate(),
       onCommand: (command) => events.onCommand(command),
+      onLibrary: (revision) => events.onLibrary(revision),
     });
     this.#link = link;
     link.start();

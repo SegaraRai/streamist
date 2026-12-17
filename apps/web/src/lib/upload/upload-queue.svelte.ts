@@ -268,6 +268,11 @@ export class UploadQueue {
     }
   }
 
+  /** Whether an import is uploaded whole and waits to become a job. */
+  get awaitingCommit(): boolean {
+    return uploadedImports(this.intents).length > 0;
+  }
+
   /** Turns every import that is uploaded whole into a job, once it can be converted. */
   commitUploaded(): Promise<void> {
     return uploadedImports(this.intents).length ? this.#commits.run() : this.#commits.current;

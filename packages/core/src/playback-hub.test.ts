@@ -261,3 +261,19 @@ describe("playback hub", () => {
     expect(player.last("activate")).toBeDefined();
   });
 });
+
+describe("library changes", () => {
+  it("tells every connected device the library's revision", () => {
+    const deskPage = connect("desk", desk);
+    const phonePage = connect("phone", phone);
+    const stranger = new FakeConnection("stranger");
+    connections.push(stranger);
+
+    hub.libraryChanged(42);
+
+    expect(deskPage.last("library")).toEqual({ type: "library", revision: 42 });
+    expect(phonePage.last("library")).toEqual({ type: "library", revision: 42 });
+    // A connection that has not said hello is no page yet.
+    expect(stranger.sent).toEqual([]);
+  });
+});

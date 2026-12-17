@@ -59,6 +59,16 @@ export function currentRevision(lib: LibraryDurableObject): number {
   );
 }
 
+/** Records the library's new revision; the account's open pages hear of it. */
+export function setLibraryRevision(lib: LibraryDurableObject, revision: number, now = Date.now()) {
+  lib.sql.exec(
+    "UPDATE library_state SET revision = ?, updated_at = ? WHERE singleton = 1",
+    revision,
+    now,
+  );
+  lib.announceChange();
+}
+
 export function bumpLibraryRevision(lib: LibraryDurableObject, now = Date.now()): void {
   lib.sql.exec(
     "UPDATE library_state SET revision = revision + 1, updated_at = ? WHERE singleton = 1",
@@ -66,4 +76,5 @@ export function bumpLibraryRevision(lib: LibraryDurableObject, now = Date.now())
   );
   lib.publicSnapshotCache = null;
   lib.deliveredSnapshotCache = null;
+  lib.announceChange();
 }
