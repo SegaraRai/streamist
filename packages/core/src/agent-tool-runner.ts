@@ -12,7 +12,7 @@ import {
   TrackDetailsResponseSchema,
 } from "./api.ts";
 import { collectionTrackIds, searchLibrary } from "./library-query.ts";
-import { LibraryQueryResponseSchema } from "./library-sql.ts";
+import { LibraryQueryResponseSchema, librarySqlSchemaInfo } from "./library-sql.ts";
 import {
   ArtistMergePreviewSchema,
   GrantRevokeResultSchema,
@@ -255,6 +255,12 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
         revision,
         total: results.length,
         results: results.slice(offset, offset + limit),
+      });
+    },
+
+    async get_library_schema() {
+      return result({
+        tables: librarySqlSchemaInfo(),
       });
     },
 

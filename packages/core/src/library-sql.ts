@@ -236,6 +236,37 @@ export function librarySqlSchema(): string[] {
   ];
 }
 
+/** The names of the tables and views a query reads. */
+export function librarySqlTableNames(): string[] {
+  return librarySqlSchemaInfo().map(({ name }) => name);
+}
+
+/** The tables and views a query reads, with each column's type and meaning. */
+export function librarySqlSchemaInfo(): {
+  name: string;
+  kind: "table" | "view";
+  columns: { name: string; type: SqlType; description?: string }[];
+}[] {
+  const columns = (list: readonly SqlColumn[]) =>
+    list.map((column) => ({
+      name: column.name,
+      type: column.type,
+      ...(column.doc && { description: column.doc }),
+    }));
+  return [
+    ...LIBRARY_SQL_TABLES.filter((table) => !("internal" in table)).map((table) => ({
+      name: table.name,
+      kind: "table" as const,
+      columns: columns(table.columns),
+    })),
+    ...LIBRARY_SQL_VIEWS.map((view) => ({
+      name: view.name,
+      kind: "view" as const,
+      columns: columns(view.columns),
+    })),
+  ];
+}
+
 /** The tables and views a query reads, described for whoever writes it. */
 export function librarySqlSchemaDescription(): string {
   const describe = (name: string, columns: readonly SqlColumn[]) =>

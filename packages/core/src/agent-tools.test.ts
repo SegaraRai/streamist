@@ -8,6 +8,9 @@ it("names and describes every tool in a form both MCP and WebMCP accept", () => 
   for (const [name, tool] of Object.entries(AGENT_TOOLS)) {
     expect(name).toMatch(/^[a-z][a-z0-9_]{0,127}$/u);
     expect(tool.description.trim()).not.toBe("");
+    // Some clients cut longer descriptions, and every one is read on each session: detail that
+    // does not fit belongs in a tool's answer, as get_library_schema holds query_library's tables.
+    expect(tool.description.length, name).toBeLessThanOrEqual(1024);
     expect(tool.scopes.length).toBeGreaterThan(0);
   }
 });
