@@ -11,6 +11,9 @@ vp run check
 vp run test
 ```
 
+After changing a dependency, rewrite the license lists that ship with each program
+(`vp run @streamist/tool-release#licenses write`); `vp run check` fails while one is out of date.
+
 Run the API and the web app in two terminals. `cf dev` keeps local D1, R2, KV, Queues,
 Workflows, and Durable Objects under `apps/api/.cloudflare/state`; put local secrets such as
 `BOOTSTRAP_TOKEN` in an ignored `.env` next to `apps/api/cloudflare.config.ts`.

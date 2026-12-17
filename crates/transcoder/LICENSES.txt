@@ -1,7 +1,7 @@
 Licenses of the Streamist transcoder (streamist-transcoder)
 
-The transcoder is part of Streamist, which is under the MIT License below. The program also
-contains the components listed after it, each under its own license.
+Streamist is under the MIT License below. The program also contains the components listed after
+it, each under its own license.
 
 Some of them are under the GNU Lesser General Public License and are linked statically. You may
 replace them: the complete source of this program, theirs included, and the instructions to

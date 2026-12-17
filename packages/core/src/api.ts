@@ -46,6 +46,8 @@ export const SessionSchema = z.object({
   revision: RevisionSchema,
   /** Whether the account owns the instance: it alone manages members and registration links. */
   instanceOwner: z.boolean().default(false),
+  /** The version the server runs, which an installed app may be older or newer than. */
+  serverVersion: z.string().optional(),
 });
 
 export type Session = z.infer<typeof SessionSchema>;

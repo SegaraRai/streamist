@@ -10,6 +10,9 @@ import { notEnoughStorage } from "#lib/offline/offline-space.ts";
 import { installContextMenuFilter } from "./context-menu.ts";
 import { resolveNativeMediaUrl } from "./media-url";
 
+/** The licenses of the libraries in this client. */
+export { default as licensesUrl } from "#lib/about/licenses-native.txt?url";
+
 /** The client the page runs in. */
 export const platform: "web" | "native" = "native";
 

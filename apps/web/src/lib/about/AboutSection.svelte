@@ -1,0 +1,38 @@
+<script lang="ts">
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { useClient } from "#lib/client-context.svelte.ts";
+  import SettingsSection from "#lib/settings/SettingsSection.svelte";
+
+  import { appVersion } from "./version.ts";
+
+  /** The server's version, which differs from an installed app's until both are updated. */
+  let { serverVersion }: { serverVersion?: string } = $props();
+
+  const client = useClient();
+</script>
+
+<SettingsSection id="about" title={$t`About Streamist`}>
+  <div {...style("settings-list")}>
+    <div {...style("justify-between settings-row")}>
+      <strong>{$t`Version`}</strong>
+      <span {...style("text-right text-muted tabular-nums select-text")}>
+        {#if serverVersion && serverVersion !== appVersion}
+          {$t`This app ${appVersion} · Server ${serverVersion}`}
+        {:else}
+          {appVersion}
+        {/if}
+      </span>
+    </div>
+    <a {...style("settings-row hover:bg-current/5")} href={client.href("/settings/licenses")}>
+      <span {...style("settings-row-content")}>
+        <strong>{$t`Licenses`}</strong>
+        <span {...style("block settings-row-description")}>
+          {$t`Streamist is open source, and so are the libraries it is built with.`}
+        </span>
+      </span>
+      <span {...style("icon-lucide--chevron-right flex-none text-muted")}></span>
+    </a>
+  </div>
+</SettingsSection>

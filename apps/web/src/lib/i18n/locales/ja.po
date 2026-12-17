@@ -152,6 +152,10 @@ msgstr "聴くものすべてに、静かな居場所を。"
 msgid "A tag with this name already exists"
 msgstr "同じ名前のタグがすでにあります"
 
+#: src/lib/about/AboutSection.svelte:16
+msgid "About Streamist"
+msgstr "Streamistについて"
+
 #: src/lib/playback/PlaybackContextSections.svelte:29
 msgid "About this track"
 msgstr "この曲について"
@@ -237,7 +241,7 @@ msgstr "影響を受けるアルバム"
 msgid "Affected tracks ({0})"
 msgstr "影響を受けるトラック（{0}）"
 
-#: src/routes/(app)/settings/+page.svelte:131
+#: src/routes/(app)/settings/+page.svelte:132
 msgid "AI agents"
 msgstr "AIエージェント"
 
@@ -578,7 +582,7 @@ msgstr "接続"
 msgid "Connect <0>{0}</0>?"
 msgstr "<0>{0}</0> と連携しますか？"
 
-#: src/routes/(app)/settings/+page.svelte:132
+#: src/routes/(app)/settings/+page.svelte:133
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "好きなAIエージェントをつないで、ライブラリの検索や整理を任せられます。つなぐときに、許可する操作を選べます。"
 
@@ -739,6 +743,7 @@ msgid "Could not load the merge preview. Check your connection and try again."
 msgstr "統合内容を取得できませんでした。接続を確認して再試行してください。"
 
 #: src/lib/settings/ListPlaceholder.svelte:10
+#: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
@@ -1154,7 +1159,7 @@ msgstr "前のページに戻る"
 msgid "Grid"
 msgstr "グリッド"
 
-#: src/routes/(app)/settings/+page.svelte:123
+#: src/routes/(app)/settings/+page.svelte:124
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
@@ -1437,6 +1442,12 @@ msgstr "ライブラリ"
 msgid "Library tools"
 msgstr "ライブラリツール"
 
+#: src/lib/about/AboutSection.svelte:30
+#: src/routes/(app)/settings/licenses/+page.svelte:25
+#: src/routes/(app)/settings/licenses/+page.svelte:29
+msgid "Licenses"
+msgstr "ライセンス"
+
 #: src/lib/settings/DeviceSection.svelte:145
 msgid "Light"
 msgstr "ライト"
@@ -1466,6 +1477,7 @@ msgstr "ライブラリを読み込んでいます"
 #: src/lib/library/CollectionActions.svelte:476
 #: src/lib/settings/ListPlaceholder.svelte:10
 #: src/routes/(app)/instance/+page.svelte:114
+#: src/routes/(app)/settings/licenses/+page.svelte:41
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:330
 msgid "Loading…"
 msgstr "読み込み中…"
@@ -2497,8 +2509,9 @@ msgstr "サーバーの URL"
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
 #: src/lib/shell/AppShell.svelte:498
-#: src/routes/(app)/settings/+page.svelte:107
-#: src/routes/(app)/settings/+page.svelte:111
+#: src/routes/(app)/settings/+page.svelte:108
+#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/licenses/+page.svelte:30
 msgid "Settings"
 msgstr "設定"
 
@@ -2649,6 +2662,11 @@ msgstr "使用をやめる"
 msgid "Streaming"
 msgstr "ストリーミング"
 
+#: src/lib/about/AboutSection.svelte:32
+#: src/routes/(app)/settings/licenses/+page.svelte:31
+msgid "Streamist is open source, and so are the libraries it is built with."
+msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスもここで確認できます。"
+
 #: src/lib/shell/AppShell.svelte:294
 msgid "Streamist is still taking in the files you chose. If you close it now, some of them are not imported."
 msgstr "選んだファイルを読み込んでいます。いま閉じると、一部のファイルは追加されません。"
@@ -2704,7 +2722,7 @@ msgstr "タグのルールは、トラック自身のタグとアルバムのタ
 #: src/lib/profiles/ProfileManager.svelte:277
 #: src/lib/tags/TagChips.svelte:28
 #: src/lib/tags/TagEditor.svelte:45
-#: src/routes/(app)/settings/+page.svelte:122
+#: src/routes/(app)/settings/+page.svelte:123
 msgid "Tags"
 msgstr "タグ"
 
@@ -2756,7 +2774,7 @@ msgstr "このユーザー名で前に作ったリンクは使えなくなりま
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/platform/native/client.ts:88
+#: src/platform/native/client.ts:91
 msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
 msgstr "選んだ場所の「Streamist Offline」フォルダーには、すでに別のものが入っています。別の場所を選んでください。"
 
@@ -2864,6 +2882,10 @@ msgstr "表示されるように設定されたトラックを含むため、こ
 #: src/lib/settings/ConnectedAppsSection.svelte:95
 msgid "This app"
 msgstr "このアプリ"
+
+#: src/lib/about/AboutSection.svelte:22
+msgid "This app {appVersion} · Server {serverVersion}"
+msgstr "このアプリ {appVersion} · サーバー {serverVersion}"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:314
 msgid "This app can't be connected"
@@ -3117,6 +3139,10 @@ msgstr "パスワードは不要です。パスキーでライブラリを開き
 msgid "Username"
 msgstr "ユーザー名"
 
+#: src/lib/about/AboutSection.svelte:19
+msgid "Version"
+msgstr "バージョン"
+
 #: src/lib/library/ImageManager.svelte:284
 #: src/lib/shell/Shortcuts.svelte:194
 msgid "View"
@@ -3229,7 +3255,7 @@ msgstr "このページは開けません"
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
-#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/+page.svelte:113
 msgid "Your account, this device, and offline storage."
 msgstr "アカウント、この端末、オフライン保存の設定です。"
 

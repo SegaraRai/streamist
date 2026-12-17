@@ -13,6 +13,7 @@
   },
   "files": [
     "dist",
+    "LICENSES.txt",
     "README.md",
     "CHANGELOG.md"
   ],

@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
+  import AboutSection from "#lib/about/AboutSection.svelte";
   import ConnectAgent from "#lib/agents/ConnectAgent.svelte";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import AccountSection from "#lib/settings/AccountSection.svelte";
@@ -135,5 +136,6 @@
   </SettingsSection>
   <ConnectedAppsSection bind:grants {dates} failed={accountDataFailed} />
   <SigninsSection bind:sessions {dates} failed={accountDataFailed} />
+  <AboutSection serverVersion={data.session?.serverVersion} />
   <SignOutActions />
 </div>

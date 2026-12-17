@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
-// Writes crates/transcoder/LICENSES.txt, which ships with every copy of the transcoder: the
-// licenses of Streamist, of the C libraries under crates/media-sys/vendor, and of every crate the
-// binary links on any platform. Needs the codec submodules.
+// Writes the license files that ship with Streamist, each with the license of Streamist and of
+// every library in that program (`FILES` below): the transcoder, the web app, the native apps and
+// the CLI. The transcoder's needs the codec submodules.
 //
-//   vp run @streamist/tool-release#licenses write  after a dependency or a vendored library changed
-//   vp run @streamist/tool-release#licenses check  fails if the file is out of date
+//   vp run @streamist/tool-release#licenses write          after a dependency changed
+//   vp run @streamist/tool-release#licenses check [NAME…]  fails if a file is out of date
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 interface Package {
@@ -44,14 +44,9 @@ interface Component {
 }
 
 const ROOT = resolve(import.meta.dirname, "../../../..");
-const OUTPUT = join(ROOT, "crates/transcoder/LICENSES.txt");
 const VENDOR = join(ROOT, "crates/media-sys/vendor");
-const TARGETS = [
-  "x86_64-pc-windows-msvc",
-  "x86_64-unknown-linux-gnu",
-  "aarch64-unknown-linux-gnu",
-  "aarch64-apple-darwin",
-];
+/** Texts that the packages themselves leave out, from their repositories. */
+const TEXTS = join(import.meta.dirname, "../../licenses");
 const RULE = "=".repeat(80);
 const LICENSE_FILE = /^(?:licen[cs]e|copying|copyright|notice|unlicense)/iu;
 
@@ -61,13 +56,21 @@ const read = (path: string): string =>
     .replace(/[ \t]+$/gmu, "")
     .trim();
 
-/** Crates published without their license text, and where the same text is. */
+/** Packages published without their license text, and another one or a file of `TEXTS` with it. */
 const MISSING_TEXTS: Record<string, string> = {
-  // Published from the same repository.
   "alloc-stdlib": "alloc-no-stdlib",
+  "rquickjs-core": "rquickjs",
+  selectors: "cssparser",
+  "webview2-com": "webview2-rs.txt",
+  "webview2-com-macros": "webview2-rs.txt",
+  "webview2-com-sys": "webview2-rs.txt",
+  "@iconify-json/lucide": "lucide.txt",
 };
 
-const vendored: Component[] = [
+/** A crate with the unmodified Apache License, for those that offer it without a copy. */
+const APACHE = "sync_wrapper";
+
+const vendored = (): Component[] => [
   {
     name: "libopus",
     license: "BSD-3-Clause",
@@ -126,22 +129,26 @@ function leadingComments(path: string): string {
 
 /** The license files of a crate, including those of the sources it bundles. */
 function licenseFiles(directory: string): string[] {
-  return readdirSync(directory, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && LICENSE_FILE.test(entry.name))
-    .filter((entry) => !/\.(?:rs|c|h|py|go|toml|json)$/u.test(entry.name))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .toSorted();
+  return (
+    readdirSync(directory, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile() && LICENSE_FILE.test(entry.name))
+      .filter((entry) => !/\.(?:rs|c|h|py|go|toml|json)$/u.test(entry.name))
+      // Forward slashes, so that the order is the same on every system.
+      .map((entry) => join(entry.parentPath, entry.name).replaceAll("\\", "/"))
+      .toSorted()
+  );
 }
 
-/** The texts to ship. Where a crate offers MIT as one choice, that is the one taken. */
-function cratesTexts(crate: Package): string[] {
-  const files = licenseFiles(dirname(crate.manifest_path));
-  const choice = !/\bAND\b/u.test(crate.license ?? "") && /\bOR\b|\//u.test(crate.license ?? "");
-  const mit = files.filter((path) => /mit[^/\\]*$/iu.test(path));
+/** The texts to ship. Where a package offers MIT as one choice, that is the one taken. */
+function packageTexts(directory: string, license: string | null): string[] {
+  const files = licenseFiles(directory);
+  const choice = !/\bAND\b/u.test(license ?? "") && /\bOR\b|\//u.test(license ?? "");
+  const mit = files.filter((path) => /mit[^/]*$/iu.test(path));
   return (choice && mit.length > 0 ? mit : files).map(read).filter(Boolean);
 }
 
-function crates(): Component[] {
+/** The crates that `root` links on any of `targets`. */
+function crates(root: string, targets: string[]): Component[] {
   const metadata = JSON.parse(
     execFileSync(
       "cargo",
@@ -149,7 +156,7 @@ function crates(): Component[] {
         "metadata",
         "--format-version=1",
         "--locked",
-        ...TARGETS.map((target) => `--filter-platform=${target}`),
+        ...targets.map((target) => `--filter-platform=${target}`),
       ],
       { cwd: ROOT, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
     ),
@@ -169,20 +176,30 @@ function crates(): Component[] {
       }
     }
   };
-  const transcoder = metadata.packages.find(({ name }) => name === "streamist-transcoder");
-  if (!transcoder) {
-    throw new Error("The workspace has no streamist-transcoder");
+  const program = metadata.packages.find(({ name }) => name === root);
+  if (!program) {
+    throw new Error(`The workspace has no ${root}`);
   }
-  visit(transcoder.id);
+  visit(program.id);
 
   const external = [...linked]
     .map((id) => packages.get(id))
     .filter((crate) => crate !== undefined)
     .filter(({ source }) => source !== null);
+  const textsOf = (crate: Package) => packageTexts(dirname(crate.manifest_path), crate.license);
+  const named = (wanted: string) => {
+    const crate = external.find(({ name }) => name === wanted);
+    return crate ? textsOf(crate) : [];
+  };
   return external
     .map((crate) => {
-      const from = external.find(({ name }) => name === MISSING_TEXTS[crate.name]) ?? crate;
-      const texts = cratesTexts(from);
+      const substitute = MISSING_TEXTS[crate.name];
+      const texts = [
+        () => textsOf(crate),
+        () => (substitute?.endsWith(".txt") ? [read(join(TEXTS, substitute))] : []),
+        () => (substitute ? named(substitute) : []),
+        () => (/\bApache-2\.0\b/u.test(crate.license ?? "") ? named(APACHE) : []),
+      ].reduce<string[]>((found, next) => (found.length > 0 ? found : next()), []);
       if (!crate.license || texts.length === 0) {
         throw new Error(`${crate.name} ${crate.version} has no license text; see MISSING_TEXTS`);
       }
@@ -196,14 +213,84 @@ function crates(): Component[] {
     .toSorted((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
 }
 
-function render(): string {
-  const ported: Component = {
-    name: "streamist-tak and streamist-tta",
-    license: "LGPL-2.1-or-later",
-    url: "https://github.com/SegaraRai/streamist (crates/tak and crates/tta), ported from FFmpeg",
-    texts: [read(join(ROOT, "crates/tak/COPYING"))],
-  };
-  const components = [ported, ...vendored, ...crates()];
+interface NpmManifest {
+  version: string;
+  license: string;
+  homepage?: string;
+  repository?: string | { url: string };
+}
+
+/**
+ * npm packages that end up in a program, as `owner` (a workspace package) installs them. One that
+ * only another of them depends on is found beside that one, where pnpm links it.
+ */
+function npmPackages(owner: string, names: string[]): Component[] {
+  const installed = names
+    .map((name) => join(ROOT, owner, "node_modules", name))
+    .filter((path) => existsSync(path))
+    .map((path) => realpathSync(path));
+  return names
+    .map((name) => {
+      const directory = [
+        join(ROOT, owner, "node_modules"),
+        ...installed.map((path) => path.slice(0, path.lastIndexOf("node_modules") + 12)),
+      ]
+        .map((modules) => join(modules, name))
+        .find((path) => existsSync(path));
+      if (!directory) {
+        throw new Error(`${owner} does not install ${name}`);
+      }
+      const manifest = JSON.parse(
+        readFileSync(join(directory, "package.json"), "utf8"),
+      ) as NpmManifest;
+      const substitute = MISSING_TEXTS[name];
+      const texts = substitute
+        ? [read(join(TEXTS, substitute))]
+        : packageTexts(directory, manifest.license);
+      if (texts.length === 0) {
+        throw new Error(`${name} has no license text; see MISSING_TEXTS`);
+      }
+      const { repository } = manifest;
+      return {
+        name: `${name} ${manifest.version}`,
+        license: manifest.license,
+        url: (
+          (typeof repository === "string" ? repository : repository?.url) ??
+          manifest.homepage ??
+          `https://www.npmjs.com/package/${name}`
+        )
+          .replace(/^git\+/u, "")
+          .replace(/^(?=[\w-]+\/[\w-]+$)/u, "https://github.com/"),
+        texts,
+      };
+    })
+    .toSorted((left, right) => (left.name < right.name ? -1 : 1));
+}
+
+/** The libraries of the Android app that Gradle adds. All of them are under the Apache License. */
+function androidLibraries(apache: string): Component[] {
+  return [
+    [
+      "AndroidX (Core, AppCompat, WebKit, Browser, Lifecycle and Media3)",
+      "https://github.com/androidx",
+    ],
+    [
+      "Material Components for Android",
+      "https://github.com/material-components/material-components-android",
+    ],
+    ["Kotlin and kotlinx.coroutines", "https://github.com/JetBrains/kotlin"],
+    ["OkHttp and Okio", "https://github.com/square/okhttp"],
+    ["Guava", "https://github.com/google/guava"],
+    ["Jackson", "https://github.com/FasterXML/jackson"],
+  ].map(([name, url]) => ({
+    name: name!,
+    license: "Apache-2.0",
+    url: url!,
+    texts: [apache],
+  }));
+}
+
+function render(program: string, notes: string[], components: Component[]): string {
   // Many components share a text word for word, so each text is printed once.
   const texts = new Map<string, { text: string; names: string[] }>();
   for (const { name, texts: own } of components) {
@@ -217,15 +304,11 @@ function render(): string {
     }
   }
   return `${[
-    "Licenses of the Streamist transcoder (streamist-transcoder)",
+    `Licenses of ${program}`,
     "",
-    "The transcoder is part of Streamist, which is under the MIT License below. The program also",
-    "contains the components listed after it, each under its own license.",
-    "",
-    "Some of them are under the GNU Lesser General Public License and are linked statically. You may",
-    "replace them: the complete source of this program, theirs included, and the instructions to",
-    "build it are at https://github.com/SegaraRai/streamist under the tag of its version. You may",
-    "modify the program for your own use and reverse engineer it to debug such changes.",
+    "Streamist is under the MIT License below. The program also contains the components listed after",
+    "it, each under its own license.",
+    ...notes.flatMap((note) => ["", note]),
     "",
     RULE,
     "",
@@ -247,15 +330,115 @@ function render(): string {
   ].join("\n")}\n`;
 }
 
-const command = process.argv[2];
-if (command === "write") {
-  writeFileSync(OUTPUT, render());
-} else if (command === "check") {
-  if (readFileSync(OUTPUT, "utf8").replaceAll("\r\n", "\n") !== render()) {
+const webPackages = JSON.parse(
+  readFileSync(join(ROOT, "apps/web/config/bundled-packages.json"), "utf8"),
+) as { code: string[]; assets: string[]; native: string[] };
+
+const FILES: Record<string, { path: string; contents: () => string }> = {
+  transcoder: {
+    path: "crates/transcoder/LICENSES.txt",
+    contents: () =>
+      render(
+        "the Streamist transcoder (streamist-transcoder)",
+        [
+          `Some of them are under the GNU Lesser General Public License and are linked statically. You may
+replace them: the complete source of this program, theirs included, and the instructions to
+build it are at https://github.com/SegaraRai/streamist under the tag of its version. You may
+modify the program for your own use and reverse engineer it to debug such changes.`,
+        ],
+        [
+          {
+            name: "streamist-tak and streamist-tta",
+            license: "LGPL-2.1-or-later",
+            url: "https://github.com/SegaraRai/streamist (crates/tak and crates/tta), ported from FFmpeg",
+            texts: [read(join(ROOT, "crates/tak/COPYING"))],
+          },
+          ...vendored(),
+          ...crates("streamist-transcoder", [
+            "x86_64-pc-windows-msvc",
+            "x86_64-unknown-linux-gnu",
+            "aarch64-unknown-linux-gnu",
+            "aarch64-apple-darwin",
+          ]),
+        ],
+      ),
+  },
+  web: {
+    path: "apps/web/src/lib/about/licenses-web.txt",
+    contents: () =>
+      render(
+        "the Streamist web app",
+        [],
+        npmPackages("apps/web", [...webPackages.code, ...webPackages.assets]),
+      ),
+  },
+  native: {
+    path: "apps/web/src/lib/about/licenses-native.txt",
+    contents: () => {
+      const rust = crates("streamist-native", ["x86_64-pc-windows-msvc", "aarch64-linux-android"]);
+      const apache = rust.find(({ name }) => name.startsWith(`${APACHE} `))?.texts[0];
+      if (!apache) {
+        throw new Error(`No Apache License: streamist-native no longer links ${APACHE}`);
+      }
+      return render(
+        "the Streamist app for Windows and Android",
+        [
+          `On Windows, the program that converts music comes with a list of its own: LICENSES.txt in the
+folder of the app.`,
+        ],
+        [
+          ...npmPackages("apps/web", [
+            ...webPackages.code,
+            ...webPackages.assets,
+            ...webPackages.native,
+          ]),
+          ...androidLibraries(apache),
+          {
+            name: "Microsoft Edge WebView2 SDK",
+            license: "BSD-3-Clause",
+            url: "https://www.nuget.org/packages/Microsoft.Web.WebView2",
+            texts: [read(join(TEXTS, "webview2-sdk.txt"))],
+          },
+          ...rust,
+        ],
+      );
+    },
+  },
+  cli: {
+    path: "packages/cli/LICENSES.txt",
+    contents: () =>
+      render(
+        "the Streamist CLI",
+        [
+          `The standalone archive also contains Node.js and the program that converts music, which come
+with lists of their own.`,
+        ],
+        npmPackages("packages/cli", [
+          "@commander-js/extra-typings",
+          "@napi-rs/keyring",
+          "commander",
+          "picocolors",
+          "zod",
+        ]),
+      ),
+  },
+};
+
+const [command, ...names] = process.argv.slice(2);
+if (command !== "write" && command !== "check") {
+  throw new Error("Pass write or check");
+}
+for (const name of names.length > 0 ? names : Object.keys(FILES)) {
+  const file = FILES[name];
+  if (!file) {
+    throw new Error(`Unknown license file: ${name}`);
+  }
+  const path = join(ROOT, file.path);
+  if (command === "write") {
+    writeFileSync(path, file.contents());
+  } else if (readFileSync(path, "utf8").replaceAll("\r\n", "\n") !== file.contents()) {
     throw new Error(
-      "crates/transcoder/LICENSES.txt is out of date: run `vp run @streamist/tool-release#licenses write`",
+      `${file.path} is out of date: run \`vp run @streamist/tool-release#licenses write\``,
     );
   }
-} else {
-  throw new Error("Pass write or check");
 }

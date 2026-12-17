@@ -105,6 +105,7 @@ export default defineConfig({
         dependsOn: [
           "check:routes",
           "check:release",
+          "check:licenses",
           "@streamist/client#check",
           "@streamist/core#check",
           "@streamist/api#check",
@@ -136,9 +137,39 @@ export default defineConfig({
         command: "",
         dependsOn: ["@streamist/web#check:routes"],
       },
-      // The licenses that ship with the transcoder follow Cargo.lock and the vendored libraries.
+      // The licenses that ship with each program follow the lockfiles and the vendored libraries.
       "check:licenses": {
-        command: "node tools/release/src/bin/licenses.ts check",
+        command: "node tools/release/src/bin/licenses.ts check web cli",
+        cache: {
+          input: [
+            "LICENSE",
+            "pnpm-lock.yaml",
+            "apps/web/config/bundled-packages.json",
+            "apps/web/src/lib/about/licenses-web.txt",
+            "packages/cli/LICENSES.txt",
+            "tools/release/licenses/**",
+            "tools/release/src/bin/licenses.ts",
+          ],
+        },
+      },
+      "check:licenses-native": {
+        command: "node tools/release/src/bin/licenses.ts check native",
+        cache: {
+          input: [
+            "Cargo.toml",
+            "Cargo.lock",
+            "LICENSE",
+            "pnpm-lock.yaml",
+            "apps/native/src-tauri/Cargo.toml",
+            "apps/web/config/bundled-packages.json",
+            "apps/web/src/lib/about/licenses-native.txt",
+            "tools/release/licenses/**",
+            "tools/release/src/bin/licenses.ts",
+          ],
+        },
+      },
+      "check:licenses-transcoder": {
+        command: "node tools/release/src/bin/licenses.ts check transcoder",
         cache: {
           input: [
             "Cargo.toml",
@@ -153,7 +184,7 @@ export default defineConfig({
         },
       },
       "check:rust": {
-        dependsOn: ["check:licenses"],
+        dependsOn: ["check:licenses-transcoder"],
         command:
           "cargo check --workspace --exclude streamist-native --exclude tauri-plugin-streamist-playback --all-targets",
         cache: {
@@ -172,7 +203,7 @@ export default defineConfig({
       "check:native-rust": {
         // The Tauri host embeds the web build for the fetchlet runtime.
         command: "cargo check --manifest-path apps/native/src-tauri/Cargo.toml --all-targets",
-        dependsOn: ["@streamist/web#build:native"],
+        dependsOn: ["@streamist/web#build:native", "check:licenses-native"],
         cache: {
           input: [
             "rust-toolchain.toml",
@@ -384,6 +415,7 @@ export default defineConfig({
         command: "",
         dependsOn: [
           "format:check",
+          "check:licenses",
           "@streamist/cli#build",
           "@streamist/cli#check",
           "@streamist/cli#lint",

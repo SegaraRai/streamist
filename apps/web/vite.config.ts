@@ -6,8 +6,10 @@ import linguiForSvelte from "lingui-for-svelte/unplugin/vite";
 import linguiMacro from "unplugin-lingui-macro/vite";
 import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite-plus";
 
+import { checkBundledPackages } from "./config/bundled-packages.ts";
 import { streamistCspDirectives } from "./config/csp.ts";
 import { streamistThemePrelude } from "./config/theme-prelude.ts";
+import packageJson from "./package.json" with { type: "json" };
 
 // One SvelteKit application serves both clients. `vp build` produces the Cloudflare Worker;
 // `vp build --mode native` produces the fetchlet artifact that the Tauri host runs in-process.
@@ -32,14 +34,16 @@ export default defineConfig(({ mode }) => {
   const releaseId = process.env.STREAMIST_WEB_RELEASE_ID?.trim() || "local";
 
   return {
-    define:
-      target === "native"
+    define: {
+      "import.meta.env.VITE_APP_VERSION": JSON.stringify(packageJson.version),
+      // Native packages are distributable applications. Preview fixtures must never be enabled in
+      // them, including debug packages built by CI.
+      ...(target === "native"
         ? {
-            // Native packages are distributable applications. Preview fixtures must never be
-            // enabled in them, including debug packages built by CI.
             "import.meta.env.VITE_USE_FIXTURES": JSON.stringify("false"),
           }
-        : {},
+        : {}),
+    },
     resolve: {
       conditions: [...conditions, ...defaultClientConditions],
     },
@@ -49,6 +53,7 @@ export default defineConfig(({ mode }) => {
       },
     },
     plugins: [
+      checkBundledPackages(),
       // Compiles style() calls before Svelte compiles the templates.
       stillwind(),
       streamistThemePrelude(),

@@ -1,7 +1,7 @@
 // Builds the standalone CLI: a Node.js single executable application from the bundle that
-// `vp pack` writes to dist-standalone/, with the native keyring module, the transcoder and its
-// licenses next to it. The CLI finds both through src/shared/standalone.ts. Run it on the
-// platform it builds for, after `vp run @streamist/cli#build`:
+// `vp pack` writes to dist-standalone/, with the native keyring module, the transcoder and the
+// licenses of them all next to it. The CLI finds both through src/shared/standalone.ts. Run it
+// on the platform it builds for, after `vp run @streamist/cli#build`:
 //
 //   vp run @streamist/cli#build:standalone --transcoder <path> --out <directory>
 
@@ -66,8 +66,15 @@ copyFileSync(
   join(out, KEYRING_FILENAME),
 );
 copyFileSync(values.transcoder, join(out, basename(values.transcoder)));
+
+const repository = resolve(root, "../..");
+// pnpm installs the Node.js that package.json names, which runs this script, with its license.
+const nodeLicense = join(repository, "node_modules/node/LICENSE");
+copyFileSync(join(repository, "LICENSE"), join(out, "LICENSE"));
+copyFileSync(join(root, "LICENSES.txt"), join(out, "LICENSES.txt"));
 copyFileSync(
-  join(root, "..", "..", "crates", "transcoder", "LICENSES.txt"),
-  join(out, "LICENSES.txt"),
+  join(repository, "crates/transcoder/LICENSES.txt"),
+  join(out, "LICENSES-transcoder.txt"),
 );
+copyFileSync(nodeLicense, join(out, "LICENSES-nodejs.txt"));
 console.info(`Built the standalone CLI for ${target} in ${out}`);

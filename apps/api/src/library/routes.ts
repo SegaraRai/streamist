@@ -5,6 +5,7 @@ import {
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
 
+import packageJson from "../../package.json" with { type: "json" };
 import { authenticate, requireIdentity, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -27,6 +28,7 @@ function sessionData(context: Context<AppEnv>, revision: number) {
     },
     revision,
     instanceOwner: user.owner,
+    serverVersion: packageJson.version,
   };
 }
 

@@ -1,0 +1,24 @@
+{
+  "code": [
+    "@lingui-for/framework-core",
+    "@lingui/core",
+    "@simplewebauthn/browser",
+    "@sveltejs/kit",
+    "@tauri-apps/api",
+    "clsx",
+    "cookie",
+    "devalue",
+    "dexie",
+    "hash-wasm",
+    "lingui-for-svelte",
+    "stillwind",
+    "svelte",
+    "zod"
+  ],
+  "assets": [
+    "@fontsource-variable/inter",
+    "@fontsource-variable/noto-sans",
+    "@iconify-json/lucide"
+  ],
+  "native": ["fetchlet"]
+}

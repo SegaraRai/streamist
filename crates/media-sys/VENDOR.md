@@ -17,7 +17,7 @@ To update one, check out the new release tag in its submodule
 (`git -C vendor/aom fetch --depth 1 origin tag v3.16.0 && git -C vendor/aom checkout v3.16.0`),
 update the table, the expected versions in `tests/link.rs` (and `OPUS_VERSION` in `build.rs` for
 libopus), run `cargo test --workspace`, and rewrite the licenses that ship with the transcoder
-(`vp run @streamist/tool-release#licenses write`, also after `Cargo.lock` changes). Keep them on
+(`vp run @streamist/tool-release#licenses write`, also after a dependency changes). Keep them on
 current releases: they decode untrusted uploads.
 
 libaom uses NASM for its SIMD paths when it is on `PATH` and falls back to portable C otherwise.
