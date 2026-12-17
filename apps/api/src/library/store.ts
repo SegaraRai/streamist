@@ -12,6 +12,31 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
     version: 17,
     sql: "ALTER TABLE jobs ADD COLUMN hidden_at INTEGER",
   },
+  {
+    // What a delete command removed stays restorable until `purge_at`, and its objects stay in
+    // the bucket until then.
+    version: 18,
+    sql: `
+      CREATE TABLE trash (
+        trash_id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL,
+        subject_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        track_count INTEGER NOT NULL,
+        image_count INTEGER NOT NULL,
+        byte_size INTEGER NOT NULL,
+        deleted_at INTEGER NOT NULL,
+        purge_at INTEGER NOT NULL,
+        snapshot TEXT NOT NULL CHECK (json_valid(snapshot))
+      );
+      CREATE INDEX trash_purge ON trash(purge_at);
+      CREATE TABLE trash_objects (
+        trash_id TEXT NOT NULL,
+        object_key TEXT NOT NULL,
+        PRIMARY KEY(trash_id, object_key)
+      );
+      CREATE INDEX trash_objects_key ON trash_objects(object_key)`,
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {

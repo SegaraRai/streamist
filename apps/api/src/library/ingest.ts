@@ -116,6 +116,7 @@ export async function reconcileIngestIntegrity(
          JOIN jobs j ON j.job_id = ji.job_id
         WHERE a.status = 'ready' AND a.object_key IS NOT NULL
           AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})
+          AND a.object_key NOT IN (SELECT object_key FROM trash_objects)
         ORDER BY a.updated_at DESC
         LIMIT 501`,
     ),

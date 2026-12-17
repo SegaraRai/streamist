@@ -28,6 +28,8 @@ import {
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
+  TrashListSchema,
+  TrashRestoreResultSchema,
 } from "./management.ts";
 import { planMediaDownloads } from "./media-download.ts";
 import { CreateUploadRequestSchema } from "./media.ts";
@@ -844,6 +846,49 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
     async delete_profile({ profileId }) {
       const answer = await change("/manage/profiles/" + profileId, "DELETE");
       return answer.found ? result({ outcome: "deleted" }) : result({ outcome: "not_found" }, true);
+    },
+
+    async list_trash() {
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: TrashListSchema,
+          })
+          .parse(await request("/manage/library/trash")).data,
+      );
+    },
+
+    async restore_trash({ trashId }) {
+      const response = await runtime.fetch(
+        `/manage/library/trash/${encodeURIComponent(trashId)}/restore`,
+        {
+          method: "POST",
+        },
+      );
+      if (response.status === 404 || response.status === 409) {
+        const { error } = z
+          .object({
+            error: z.object({
+              message: z.string(),
+              code: z.string().optional(),
+              requires: z.array(z.string()).optional(),
+            }),
+          })
+          .parse(await response.json());
+        return result(error, true);
+      }
+      if (!response.ok) {
+        throw new Error("Streamist HTTP " + response.status);
+      }
+      return result(
+        z
+          .object({
+            ok: z.literal(true),
+            data: TrashRestoreResultSchema,
+          })
+          .parse(await response.json()).data,
+      );
     },
 
     async get_library_usage() {

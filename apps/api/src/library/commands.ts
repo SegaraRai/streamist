@@ -22,6 +22,7 @@ import { applyReorder } from "./ordering.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
+import { isTrashedCommand, recordTrash } from "./trash.ts";
 import type { LibraryCaller, ReceiptRow } from "./types.ts";
 
 export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCommand): Entity[] {
@@ -150,7 +151,12 @@ export function commitCommandPlan(
   let revision = currentRevision(lib);
   const eventIds: string[] = [];
   const occurredAt = new Date().toISOString();
+  // A deletion goes to the trash: its objects stay until the trash purges it.
+  const trashed = isTrashedCommand(envelope.command);
   lib.ctx.storage.transactionSync(() => {
+    if (isTrashedCommand(envelope.command)) {
+      recordTrash(lib, envelope.commandId, envelope.command, writes);
+    }
     if (envelope.command.type === "album.merge") {
       keepMergedAlbumRules(lib, envelope.command.sourceAlbumId, envelope.command.targetAlbumId);
     }
@@ -209,7 +215,7 @@ export function commitCommandPlan(
           operation.entityType,
           operation.entityId,
         );
-        if (write.type === "delete" && write.objectKey) {
+        if (write.type === "delete" && write.objectKey && !trashed) {
           lib.sql.exec(
             `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
              VALUES (?, 'entity_deleted', 0, ?)
@@ -250,7 +256,7 @@ export function commitCommandPlan(
       Date.now(),
     );
   });
-  if (writes.some((write) => write.type === "delete" && Boolean(write.objectKey))) {
+  if (trashed || writes.some((write) => write.type === "delete" && Boolean(write.objectKey))) {
     wakeDeletionConsumer(lib);
   }
   return {

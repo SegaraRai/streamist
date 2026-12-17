@@ -3,10 +3,12 @@ import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 import { heldScopes, SCOPES, TOKEN_SCOPES, withImplied, type TokenScope } from "./scopes.ts";
 
 describe("scope policies", () => {
-  it("keeps passkeys out of every token", () => {
+  it("keeps passkeys and purging the trash out of every token", () => {
     expect(TOKEN_SCOPES).not.toContain("passkeys:write");
-    expect(TOKEN_SCOPES).toHaveLength(SCOPES.length - 1);
+    expect(TOKEN_SCOPES).not.toContain("library:purge");
+    expect(TOKEN_SCOPES).toHaveLength(SCOPES.length - 2);
     expectTypeOf<"passkeys:write">().not.toExtend<TokenScope>();
+    expectTypeOf<"library:purge">().not.toExtend<TokenScope>();
   });
 
   it("gives the owner's scopes to the owner only, and the rest to browsers only", () => {
@@ -26,5 +28,10 @@ describe("scope policies", () => {
       "members:write",
     ]);
     expect(withImplied(["passkeys:write"])).toEqual(["signins:read", "passkeys:write"]);
+    expect(withImplied(["library:purge"])).toEqual([
+      "library:read",
+      "library:write",
+      "library:purge",
+    ]);
   });
 });

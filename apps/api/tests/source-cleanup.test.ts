@@ -151,7 +151,7 @@ const entityId = (db: DatabaseSync, entityType: string) =>
     .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = ? AND deleted = 0")
     .get(entityType)?.id as string;
 
-it("deletes a track's original and the files beside it with the track", async () => {
+it("deletes a track's original and the files beside it with the track, once the trash is purged", async () => {
   const { db, library, caller, userId, audio, log } = await importAlbum({ ingest: true });
   try {
     // The album keeps its embedded artwork, which does not keep the audio file.
@@ -168,8 +168,11 @@ it("deletes a track's original and the files beside it with the track", async ()
       }),
     );
     expect(liveSourceFiles(db)).toEqual([picture]);
-    expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
     expect(entityId(db, "image")).toBeTruthy();
+    // The trash keeps the files until it is purged.
+    expect(queuedDeletions(db)).not.toContain(audio.objectKey);
+    expect(data(await library.purgeTrash(caller, null))).toEqual({ purged: 1 });
+    expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
   } finally {
     db.close();
   }

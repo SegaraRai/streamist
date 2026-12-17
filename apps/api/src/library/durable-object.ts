@@ -48,6 +48,7 @@ import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision, migrate } from "./store.ts";
 import { pruneSyncHistory, pullChanges, pushMutations } from "./sync.ts";
+import { listTrash, purgeTrash, restoreTrash } from "./trash.ts";
 import type {
   DeliveredSnapshotCache,
   LibraryCaller,
@@ -196,6 +197,34 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return pushMutations(this, caller, request);
   }
 
+  // The trash. Only the owner's own view lists it: a managed profile must not see what is hidden
+  // from it by way of what was deleted.
+
+  trash(caller: LibraryCaller) {
+    return this.#ownerView(caller) ? listTrash(this) : fail(403, "Trash is the owner's");
+  }
+
+  restoreTrash(caller: LibraryCaller, trashId: string) {
+    return this.#ownerView(caller)
+      ? restoreTrash(this, trashId)
+      : fail(403, "Trash is the owner's");
+  }
+
+  /** Purges one deletion, or every one with no id. Nothing brings it back after this. */
+  async purgeTrash(caller: LibraryCaller, trashId: string | null) {
+    if (!this.#ownerView(caller)) {
+      return fail(403, "Trash is the owner's");
+    }
+    const purged = purgeTrash(this, trashId === null ? { all: true } : { ids: [trashId] });
+    if (trashId !== null && purged === 0) {
+      return fail(404, "Trash entry not found");
+    }
+    await scheduleDeletionAlarm(this);
+    return ok({
+      purged,
+    });
+  }
+
   // Profiles.
 
   profiles(caller: LibraryCaller) {
@@ -313,6 +342,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
   /** Applies one batch of an import, at most once per `batchId`. */
   importLibraryBatch(request: { batchId: string; userId: string; batch: unknown }) {
     return importLibraryBatch(this, request);
+  }
+
+  #ownerView(caller: LibraryCaller): boolean {
+    return requestedProfile(this, caller).kind === "owner";
   }
 
   #visibleTrack(caller: LibraryCaller, trackId: string): boolean {

@@ -1,0 +1,230 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { LibraryCommandReceiptSchema, TRASH_RESTORE_REQUIRES } from "@streamist/core";
+import { expect, it, vi } from "vite-plus/test";
+
+import { activeEntities } from "../src/library/entities.ts";
+import { purgeTrash } from "../src/library/trash.ts";
+import type { LibraryCaller } from "../src/library/types.ts";
+import { createTrack, data, openLibrary } from "./library-fixtures.ts";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    readonly ctx: DurableObjectState;
+    constructor(ctx: DurableObjectState) {
+      this.ctx = ctx;
+    }
+  },
+}));
+
+/** A library with an album of three tracks, a playlist of them and a tag on the first. */
+async function openTrashLibrary() {
+  const opened = await openLibrary();
+  const { library } = opened;
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = {
+    userId,
+    ownerName: "Owner",
+    profileId: null,
+    mediaOrigin: null,
+  };
+  let revision = 0;
+  const apply = (command: unknown) => {
+    const commandId = randomUUIDv7();
+    const receipt = LibraryCommandReceiptSchema.parse(
+      data(
+        library.execute(caller, {
+          commandId,
+          userId,
+          baseRevision: revision,
+          createdAt: new Date().toISOString(),
+          command,
+        }),
+      ),
+    );
+    expect(receipt).toMatchObject({
+      outcome: "applied",
+    });
+    revision = receipt.revision;
+    return commandId;
+  };
+  const artistId = randomUUIDv7();
+  const albumId = randomUUIDv7();
+  const tagId = randomUUIDv7();
+  const playlistId = randomUUIDv7();
+  const tracks = [randomUUIDv7(), randomUUIDv7(), randomUUIDv7()] as const;
+  apply({ type: "artist.create", artistId, name: "Artist" });
+  apply({ type: "tag.create", tagId, name: "Favourite" });
+  apply({
+    type: "album.create",
+    albumId,
+    title: "Album",
+    credits: [{ artistId, role: "primary" }],
+  });
+  for (const [index, id] of tracks.entries()) {
+    revision = createTrack(library, {
+      userId,
+      revision,
+      track: { id, albumId, artistId, ...(index === 0 ? { tagIds: [tagId] } : {}) },
+    });
+  }
+  apply({ type: "playlist.create", playlistId, title: "Mix", trackIds: [...tracks] });
+  const live = () => activeEntities(library);
+  const find = (entityType: string, id: string) =>
+    live().find((entity) => entity.entityType === entityType && entity.id === id);
+  const playlistTracks = () => {
+    const playlist = find("playlist", playlistId);
+    return playlist?.entityType === "playlist" ? playlist.entries.map((e) => e.trackId) : [];
+  };
+  const restore = (trashId: string) => {
+    const result = library.restoreTrash(caller, trashId);
+    if (result.ok) {
+      revision = result.data.revision;
+    }
+    return result;
+  };
+  return {
+    ...opened,
+    caller,
+    apply,
+    restore,
+    find,
+    playlistTracks,
+    ids: { artistId, albumId, tagId, playlistId, tracks },
+  };
+}
+
+it("puts a deleted track back where it was in its playlists", async () => {
+  const { db, library, caller, apply, restore, find, playlistTracks, ids } =
+    await openTrashLibrary();
+  try {
+    const trashId = apply({
+      type: "track.delete",
+      trackId: ids.tracks[1],
+    });
+    expect(find("track", ids.tracks[1])).toBeUndefined();
+    expect(playlistTracks()).toEqual([ids.tracks[0], ids.tracks[2]]);
+    expect(data(library.trash(caller)).entries).toEqual([
+      expect.objectContaining({
+        id: trashId,
+        kind: "track",
+        name: ids.tracks[1],
+        trackCount: 1,
+      }),
+    ]);
+
+    expect(restore(trashId)).toMatchObject({
+      ok: true,
+      data: {
+        restored: 1,
+      },
+    });
+    expect(find("track", ids.tracks[1])).toBeDefined();
+    expect(playlistTracks()).toEqual([...ids.tracks]);
+    expect(data(library.trash(caller)).entries).toEqual([]);
+    expect(restore(trashId)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+it("restores a track only after the album deleted after it", async () => {
+  const { db, apply, restore, find, playlistTracks, ids } = await openTrashLibrary();
+  try {
+    const trackDeletion = apply({ type: "track.delete", trackId: ids.tracks[0] });
+    const albumDeletion = apply({ type: "album.delete", albumId: ids.albumId });
+    expect(find("album", ids.albumId)).toBeUndefined();
+    expect(playlistTracks()).toEqual([]);
+
+    expect(restore(trackDeletion)).toMatchObject({
+      ok: false,
+      status: 409,
+      code: TRASH_RESTORE_REQUIRES,
+      requires: [albumDeletion],
+    });
+    expect(restore(albumDeletion)).toMatchObject({ ok: true });
+    expect(playlistTracks()).toEqual([ids.tracks[1], ids.tracks[2]]);
+    expect(restore(trackDeletion)).toMatchObject({ ok: true });
+    expect(playlistTracks()).toEqual([...ids.tracks]);
+    // The track keeps its tag.
+    expect(find("track", ids.tracks[0])).toMatchObject({ tagIds: [ids.tagId] });
+  } finally {
+    db.close();
+  }
+});
+
+it("puts a deleted tag back on what carried it", async () => {
+  const { db, apply, restore, find, ids } = await openTrashLibrary();
+  try {
+    const trashId = apply({
+      type: "tag.delete",
+      tagId: ids.tagId,
+    });
+    expect(find("track", ids.tracks[0])).toMatchObject({ tagIds: [] });
+    expect(restore(trashId)).toMatchObject({ ok: true });
+    expect(find("tag", ids.tagId)).toBeDefined();
+    expect(find("track", ids.tracks[0])).toMatchObject({ tagIds: [ids.tagId] });
+  } finally {
+    db.close();
+  }
+});
+
+it("restores a playlist without the tracks deleted since", async () => {
+  const { db, apply, restore, playlistTracks, ids } = await openTrashLibrary();
+  try {
+    const trashId = apply({
+      type: "playlist.delete",
+      playlistId: ids.playlistId,
+    });
+    apply({
+      type: "track.delete",
+      trackId: ids.tracks[2],
+    });
+    expect(restore(trashId)).toMatchObject({ ok: true });
+    expect(playlistTracks()).toEqual([ids.tracks[0], ids.tracks[1]]);
+  } finally {
+    db.close();
+  }
+});
+
+it("cannot restore a deletion once it is purged", async () => {
+  const { db, library, caller, apply, restore, ids } = await openTrashLibrary();
+  try {
+    const kept = apply({
+      type: "track.delete",
+      trackId: ids.tracks[0],
+    });
+    const due = apply({
+      type: "track.delete",
+      trackId: ids.tracks[1],
+    });
+    db.prepare("UPDATE trash SET purge_at = ? WHERE trash_id = ?").run(Date.now() - 1, due);
+    expect(data(library.trash(caller)).entries.map(({ id }) => id)).toEqual([kept]);
+    expect(restore(due)).toMatchObject({ ok: false, status: 404 });
+    expect(purgeTrash(library, { dueBy: Date.now() })).toBe(1);
+
+    expect(await library.purgeTrash(caller, kept)).toMatchObject({ ok: true, data: { purged: 1 } });
+    expect(restore(kept)).toMatchObject({ ok: false, status: 404 });
+    expect(await library.purgeTrash(caller, kept)).toMatchObject({ ok: false, status: 404 });
+  } finally {
+    db.close();
+  }
+});
+
+it("keeps the trash from a managed profile", async () => {
+  const { db, library, caller, apply, ids } = await openTrashLibrary();
+  try {
+    apply({ type: "track.delete", trackId: ids.tracks[0] });
+    const profile = data(
+      library.createProfile(caller, { name: "Kids", defaultVisibility: "hidden" }),
+    );
+    const managed = { ...caller, profileId: profile.id };
+    expect(library.trash(managed)).toMatchObject({ ok: false, status: 403 });
+    expect(await library.purgeTrash(managed, null)).toMatchObject({ ok: false, status: 403 });
+  } finally {
+    db.close();
+  }
+});

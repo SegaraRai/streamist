@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { TAG_NAME_MAX_LENGTH, tagNameKey } from "@streamist/core";
+  import { TAG_NAME_MAX_LENGTH, TRASH_RETENTION_DAYS, tagNameKey } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -132,7 +132,7 @@
 >
   {#snippet children()}
     <p {...style("text-muted leading-relaxed")}>
-      {$t`The tag will be removed from every album and track. Profile rules for it stop applying.`}
+      {$t`The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for ${TRASH_RETENTION_DAYS} days.`}
     </p>
     {#if pendingDelete}
       <section {...style("action-details-card")}>

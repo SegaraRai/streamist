@@ -9,6 +9,7 @@ import { outdatedImages, queueImageRefreshes } from "./image-refresh.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
 import { ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
+import { trashUsage } from "./trash.ts";
 
 /**
  * Everything the library's database holds, as gzipped JSON. A Durable Object has 128 MB, less than
@@ -145,6 +146,7 @@ export function usage(lib: LibraryDurableObject) {
       protected: deletionRows?.protected ?? 0,
     },
     jobs,
+    trash: trashUsage(lib),
   });
 }
 

@@ -17,6 +17,8 @@ export interface LibraryFailure {
   details?: ValidationDetails;
   /** Names a refusal a client acts on, such as `limit_exceeded`. */
   code?: string;
+  /** For `restore_requires`: the deletions in the trash to restore first. */
+  requires?: string[];
 }
 
 /** What a library method returns: its data, or why it refused. RPC carries both as plain values. */
@@ -55,6 +57,7 @@ export function failureResponse(failure: LibraryFailure): Response {
         status: failure.status,
         ...(failure.details === undefined ? {} : { details: failure.details }),
         ...(failure.code === undefined ? {} : { code: failure.code }),
+        ...(failure.requires === undefined ? {} : { requires: failure.requires }),
       },
     },
     { status: failure.status },

@@ -491,6 +491,14 @@
         </a>
         <a
           {...style("sidebar-nav-link")}
+          aria-current={currentRoute.startsWith("/trash") ? "page" : undefined}
+          href={client.href("/trash")}
+        >
+          <span {...style("icon-lucide--trash-2 flex-none text-[19px]")}></span>
+          <span>{$t`Trash`}</span>
+        </a>
+        <a
+          {...style("sidebar-nav-link")}
           aria-current={currentRoute.startsWith("/settings") ? "page" : undefined}
           href={client.href("/settings")}
         >

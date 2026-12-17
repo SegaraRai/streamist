@@ -28,6 +28,9 @@ function definePolicies<const T extends { [K in keyof T]: ScopePolicy<keyof T & 
 export const SCOPE_POLICIES = definePolicies({
   "library:read": { role: "member", tokens: true, implies: [] },
   "library:write": { role: "member", tokens: true, implies: ["library:read"] },
+  // Deletions go to the trash, where `library:write` can restore them. Purging it is final, so a
+  // leaked token or a mistaken agent can only delete what can still be brought back.
+  "library:purge": { role: "member", tokens: false, implies: ["library:write"] },
   uploads: { role: "member", tokens: true, implies: [] },
   playback: { role: "member", tokens: true, implies: [] },
   "account:write": { role: "member", tokens: true, implies: [] },

@@ -26,6 +26,8 @@ import {
   RevisionSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
+  TrashListSchema,
+  TrashRestoreResultSchema,
   UserIdSchema,
   type LibraryCommand,
   type MediaLink,
@@ -132,6 +134,19 @@ export class StreamistClient {
 
   async usage() {
     return success(LibraryUsageSchema).parse(await this.api.json("/api/manage/library/usage")).data;
+  }
+
+  async trash() {
+    return success(TrashListSchema).parse(await this.api.json("/api/manage/library/trash")).data
+      .entries;
+  }
+
+  async restoreTrash(trashId: string) {
+    return success(TrashRestoreResultSchema).parse(
+      await this.api.json("/api/manage/library/trash/" + encodeURIComponent(trashId) + "/restore", {
+        method: "POST",
+      }),
+    ).data;
   }
 
   async checkLibrary() {

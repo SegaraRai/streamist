@@ -54,13 +54,13 @@ credential store owns them, and access tokens stay in native memory.
 Every authenticated route declares what it needs: a scope, or any principal (who it signs in as).
 `SCOPE_POLICIES` in `packages/core/src/scopes.ts` lists the scopes and, for each, whether only the
 instance owner holds it (`members:read`, `members:write`), whether a token may carry it (all but
-`passkeys:write`), and which scopes it brings along. A browser session holds every scope its
-account holds; a token holds what the account holder granted within that. The apps require every
-scope a token may carry. The CLI and agents may hold them too: the consent page lists each scope
-the client asked for, less those the account does not hold, and the account holder picks which to
-grant; reads and playback start checked for agents, and library edits and uploads also for the
-CLI, while the profile, sign-ins and members start unchecked. A test fails when an authenticated
-route declares nothing.
+`passkeys:write` and `library:purge`), and which scopes it brings along. A browser session holds
+every scope its account holds; a token holds what the account holder granted within that. The apps
+require every scope a token may carry. The CLI and agents may hold them too: the consent page lists
+each scope the client asked for, less those the account does not hold, and the account holder picks
+which to grant; reads and playback start checked for agents, and library edits and uploads also for
+the CLI, while the profile, sign-ins and members start unchecked. A test fails when an
+authenticated route declares nothing.
 
 Rate limits protect the instance from a runaway client or a leaked credential. Requests without
 an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted
@@ -161,7 +161,8 @@ any site. The CLI and MCP read and control playback over plain HTTP.
 3. Mutations and transform results are idempotent by stable operation key.
 4. Job state is derived from terminal item and artifact counts.
 5. Object deletion is recorded durably before it happens and retried until reconciled or
-   dead-lettered.
+   dead-lettered. What a delete command removes stays in the trash, objects included, for
+   `TRASH_RETENTION_DAYS` before its objects are queued; until then it can be restored.
 6. Upload completion is verified against R2 metadata, never a client callback.
 7. Durable Object state, not Workflow history, is the system of record.
 8. Cross-entity edits and ingest publication commit in one Durable Object SQLite transaction.

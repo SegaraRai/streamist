@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t } from "lingui-for-svelte/macro";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core";
+  import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { formatBytes } from "#lib/offline/offline-space.ts";
@@ -13,6 +14,7 @@
 
   const app = useApp();
   const bytes = (value: number) => formatBytes(value, app.user?.locale);
+  const trashSize = $derived(usage ? bytes(usage.trash.bytes) : "");
   const count = (type: string) => app.formatCount(usage?.entities[type] ?? 0);
 
   const metrics = $derived([
@@ -42,4 +44,25 @@
       </div>
     {/each}
   </dl>
+  <div {...style("settings-list")}>
+    <a {...style("settings-row hover:bg-current/5")} href={app.client.href("/trash")}>
+      <span {...style("settings-icon")}>
+        <span {...style("icon-lucide--trash-2")}></span>
+      </span>
+      <span {...style("settings-row-content")}>
+        <strong>{$t`Trash`}</strong>
+        <span {...style("block settings-row-description")}>
+          {usage
+            ? usage.trash.entries === 0
+              ? $t`Empty`
+              : $plural(usage.trash.entries, {
+                  one: `# deletion · ${trashSize}`,
+                  other: `# deletions · ${trashSize}`,
+                })
+            : $t`What you delete stays there for ${TRASH_RETENTION_DAYS} days.`}
+        </span>
+      </span>
+      <span {...style("icon-lucide--chevron-right flex-none text-muted")}></span>
+    </a>
+  </div>
 </SettingsSection>

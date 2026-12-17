@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { TRASH_RETENTION_DAYS } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -180,7 +181,8 @@
 >
   {#snippet message()}
     <Trans>
-      Delete “<strong>{collection.title}</strong>”?
+      “<strong>{collection.title}</strong>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS}
+      days.
     </Trans>
   {/snippet}
 </ConfirmDialog>

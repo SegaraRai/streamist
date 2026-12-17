@@ -25,6 +25,7 @@ import {
   TagCreateCommandSchema,
   TagUpdateCommandSchema,
   TrackUpdateCommandSchema,
+  TRASH_RETENTION_DAYS,
 } from "./management.ts";
 import { CueAudioBindingSchema } from "./media.ts";
 import { PlaybackCommandSchema } from "./playback.ts";
@@ -78,7 +79,14 @@ function commandFields<Shape extends { type: z.ZodType }>(shape: Shape): Omit<Sh
 }
 
 const pageLimit = z.int().min(1).max(100).optional();
-const artistPair = { sourceArtistId: ArtistIdSchema, targetArtistId: ArtistIdSchema };
+
+const artistPair = {
+  sourceArtistId: ArtistIdSchema,
+  targetArtistId: ArtistIdSchema,
+};
+
+/** What the delete tools tell of the trash. */
+const IN_THE_TRASH = `It stays in the trash for ${String(TRASH_RETENTION_DAYS)} days, where restore_trash brings it back.`;
 
 /**
  * The tools that agents use on a library, shared by the MCP endpoint and WebMCP in the web app so
@@ -419,7 +427,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description: "Delete an image and its file. Confirm with the user first.",
+    description: `Delete an image and its file. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       imageId: ImageIdSchema,
       baseRevision: RevisionSchema,
@@ -489,8 +497,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description:
-      "Delete an album with its tracks, images and their files. Artists that nothing credits any more are deleted too, unless they have a description. Confirm with the user first.",
+    description: `Delete an album with its tracks, images and their files. Artists that nothing credits any more are deleted too, unless they have a description. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       albumId: AlbumIdSchema,
       baseRevision: RevisionSchema,
@@ -500,8 +507,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description:
-      "Delete an artist that no album or track credits, with its images. Merge or edit credits first otherwise. Confirm with the user first.",
+    description: `Delete an artist that no album or track credits, with its images. Merge or edit credits first otherwise. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       artistId: ArtistIdSchema,
       baseRevision: RevisionSchema,
@@ -511,8 +517,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description:
-      "Delete a track and its files, and remove it from every playlist. Confirm with the user first.",
+    description: `Delete a track and its files, and remove it from every playlist. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       trackId: TrackIdSchema,
       baseRevision: RevisionSchema,
@@ -522,8 +527,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description:
-      "Delete a playlist and its images. Its tracks stay in the library. Confirm with the user first.",
+    description: `Delete a playlist and its images. Its tracks stay in the library. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       playlistId: PlaylistIdSchema,
       baseRevision: RevisionSchema,
@@ -549,8 +553,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     confirm: true,
-    description:
-      "Delete a tag and remove it from every album and track. Confirm with the user first.",
+    description: `Delete a tag and remove it from every album and track. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       tagId: TagIdSchema,
       baseRevision: RevisionSchema,
@@ -606,11 +609,27 @@ export const AGENT_TOOLS = {
       profileId: ProfileIdSchema,
     },
   }),
+  list_trash: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Deletions that can still be restored, newest first, with what each removed and when it is purged for good.",
+    input: {},
+  }),
+  restore_trash: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "additive",
+    description:
+      "Restore a deletion from list_trash. If what it belonged to was deleted too, such as a track's album, the answer names the deletions to restore first.",
+    input: {
+      trashId: z.string().min(1),
+    },
+  }),
   get_library_usage: tool({
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Count the library's entities, the bytes of original and transcoded files, jobs by status, and files waiting to be deleted.",
+      "Count the library's entities, the bytes of original and transcoded files, jobs by status, what the trash keeps, and files waiting to be deleted.",
     input: {},
   }),
   check_library: tool({

@@ -217,7 +217,7 @@ it("keeps every variant of a source wider than all planned widths", async () => 
   }
 });
 
-it("deletes an uploaded original with its image", async () => {
+it("deletes an uploaded original with its image, restorably until the trash is purged", async () => {
   const { db, library, caller, userId, sourceFileId, objectKey } = await ingestArtistImage(
     600,
     300,
@@ -226,20 +226,38 @@ it("deletes an uploaded original with its image", async () => {
     const imageId = db
       .prepare("SELECT entity_id AS id FROM entities WHERE entity_type = 'image'")
       .get()?.id as string;
-    data(
-      library.execute(caller, {
-        commandId: randomUUIDv7(),
-        userId,
-        baseRevision: library.revision(),
-        createdAt: new Date().toISOString(),
-        command: { type: "image.delete", imageId },
-      }),
-    );
-    expect(
+    const deleteImage = () => {
+      const commandId = randomUUIDv7();
+      data(
+        library.execute(caller, {
+          commandId,
+          userId,
+          baseRevision: library.revision(),
+          createdAt: new Date().toISOString(),
+          command: { type: "image.delete", imageId },
+        }),
+      );
+      return commandId;
+    };
+    const sourceDeleted = () =>
       db
         .prepare("SELECT deleted FROM entities WHERE entity_type = 'sourceFile' AND entity_id = ?")
-        .get(sourceFileId)?.deleted,
-    ).toBe(1);
+        .get(sourceFileId)?.deleted;
+    const variants = imageVariants(db);
+    const trashId = deleteImage();
+    expect(sourceDeleted()).toBe(1);
+    expect(imageVariants(db)).toEqual([]);
+    expect(queuedDeletions(db)).not.toContain(objectKey);
+
+    data(library.restoreTrash(caller, trashId));
+    expect(sourceDeleted()).toBe(0);
+    expect(imageVariants(db)).toEqual(variants);
+    expect(
+      db.prepare("SELECT 1 AS present FROM images WHERE image_id = ?").get(imageId),
+    ).toBeDefined();
+
+    deleteImage();
+    data(await library.purgeTrash(caller, null));
     expect(queuedDeletions(db)).toContain(objectKey);
     expect(imageVariants(db)).toEqual([]);
   } finally {

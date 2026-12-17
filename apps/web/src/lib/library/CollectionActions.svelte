@@ -1,7 +1,12 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { formatReleaseDate, imageFileAccept, releaseDateFromText } from "@streamist/core";
+  import {
+    TRASH_RETENTION_DAYS,
+    formatReleaseDate,
+    imageFileAccept,
+    releaseDateFromText,
+  } from "@streamist/core";
   import type { ArtistMergePreview } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -597,11 +602,11 @@
   {#snippet children()}
     {#if collection.kind === "album"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`The album and the following tracks will be removed from your library.`}
+        {$t`The album and the following tracks will be moved to the trash, where you can restore them for ${TRASH_RETENTION_DAYS} days.`}
       </p>
     {:else}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`The artist will be removed only when no albums or tracks reference it.`}
+        {$t`The artist will be moved to the trash, where you can restore it for ${TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it.`}
       </p>
     {/if}
     <section {...style("action-details-card")}>

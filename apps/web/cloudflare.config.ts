@@ -29,6 +29,7 @@ export default defineConfig(() => {
           "/search*",
           "/profiles*",
           "/settings*",
+          "/trash*",
           "/instance*",
           "/oauth/consent*",
           "/.well-known/streamist-release",

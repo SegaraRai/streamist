@@ -133,6 +133,14 @@ changes, not because an alternative became popular.
   Sessions and connected apps (`signins:write`) are open to tokens, even for agents: ending one
   never grants access, and an account holder with several agents wants them to tidy up after
   themselves.
+- **Deletions go to a trash instead of behind a `library:delete` scope.** A scope would not tell
+  an agent's mistake from an intended deletion, and merges lose as much as deletes do; what
+  cannot be lost is the originals. So every delete command keeps what it removed, files included,
+  for 30 days, and `library:write` restores it. Only purging early is final, and no token carries
+  `library:purge`, for the same reason as `passkeys:write`: a leaked token or a mistaken agent can
+  then delete only what can still be brought back. The trash records what a deletion removed
+  rather than marking entities as trashed, so no reader of the library has to skip them, and a
+  restore is synced as ordinary puts. Merges and the system's own clean-up stay immediate.
 - **The instance owner may let the CLI or an agent invite members** (`members:write`). An account
   made through a link outlives the token, but it is a separate account that never reaches the
   owner's library, so the owner decides on the consent page, where it starts unchecked. Scopes

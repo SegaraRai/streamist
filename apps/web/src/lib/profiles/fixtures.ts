@@ -1,8 +1,10 @@
 import {
   LIMITS,
   PublicJobDetailSchema,
+  TRASH_RETENTION_DAYS,
   type PublicJobDetail,
   type PublicLibraryEntity,
+  type TrashEntry,
 } from "@streamist/core";
 
 import type { UploadIntent } from "#lib/offline/db.ts";
@@ -1128,3 +1130,61 @@ export const fixtureUploadIntents: UploadIntent[] = [
 ];
 
 export const fixtureStorageKey = "streamist:fixture-profile";
+
+const fixtureDay = 24 * 60 * 60_000;
+const fixtureDeletedAgo = (days: number) => {
+  const deletedAt = Date.now() - days * fixtureDay;
+  return {
+    deletedAt: new Date(deletedAt).toISOString(),
+    purgeAt: new Date(deletedAt + TRASH_RETENTION_DAYS * fixtureDay).toISOString(),
+  };
+};
+
+/** The trash of the fixture library: one deletion of each kind, of different ages. */
+export const fixtureTrash: TrashEntry[] = [
+  {
+    id: "trash-track",
+    kind: "track",
+    name: "Glass Weather",
+    trackCount: 1,
+    imageCount: 0,
+    byteSize: 48_200_000,
+    ...fixtureDeletedAgo(0.1),
+  },
+  {
+    id: "trash-album",
+    kind: "album",
+    name: "Low Tide Sessions",
+    trackCount: 11,
+    imageCount: 2,
+    byteSize: 612_000_000,
+    ...fixtureDeletedAgo(2),
+  },
+  {
+    id: "trash-playlist",
+    kind: "playlist",
+    name: "Late Drive",
+    trackCount: 0,
+    imageCount: 1,
+    byteSize: 840_000,
+    ...fixtureDeletedAgo(9),
+  },
+  {
+    id: "trash-image",
+    kind: "image",
+    name: "back-cover.jpg",
+    trackCount: 0,
+    imageCount: 1,
+    byteSize: 2_300_000,
+    ...fixtureDeletedAgo(17),
+  },
+  {
+    id: "trash-tag",
+    kind: "tag",
+    name: "Rainy day",
+    trackCount: 0,
+    imageCount: 0,
+    byteSize: 0,
+    ...fixtureDeletedAgo(27),
+  },
+];

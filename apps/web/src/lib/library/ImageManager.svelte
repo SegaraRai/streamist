@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { imageFileAccept, imageLimit } from "@streamist/core";
+  import { TRASH_RETENTION_DAYS, imageFileAccept, imageLimit } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -428,7 +428,7 @@
   bind:element={deleteDialog}
   labelledby="delete-image-title"
   title={$t`Delete image?`}
-  message={$t`This image and its generated variants will be deleted.`}
+  message={$t`This image and its generated variants will be moved to the trash, where you can restore them for ${TRASH_RETENTION_DAYS} days.`}
   confirmLabel={$t`Delete`}
   danger
   onconfirm={confirmDelete}

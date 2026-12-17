@@ -16,6 +16,9 @@ import {
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
+  TrashListSchema,
+  TrashPurgeResultSchema,
+  TrashRestoreResultSchema,
 } from "@streamist/core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -153,6 +156,44 @@ management.post("/library/commands", requireScope("library:write"), async (conte
     ok: true,
     data: LibraryCommandReceiptSchema.parse(result.data),
   });
+});
+
+management.get("/library/trash", requireScope("library:read"), async (context) => {
+  const result = await callerLibrary(context).trash(libraryCaller(context));
+  return result.ok
+    ? context.json({ ok: true, data: TrashListSchema.parse(result.data) })
+    : failureResponse(result);
+});
+
+management.post(
+  "/library/trash/:trashId/restore",
+  requireScope("library:write"),
+  async (context) => {
+    const result = await callerLibrary(context).restoreTrash(
+      libraryCaller(context),
+      context.req.param("trashId"),
+    );
+    return result.ok
+      ? context.json({ ok: true, data: TrashRestoreResultSchema.parse(result.data) })
+      : failureResponse(result);
+  },
+);
+
+management.delete("/library/trash/:trashId", requireScope("library:purge"), async (context) => {
+  const result = await callerLibrary(context).purgeTrash(
+    libraryCaller(context),
+    context.req.param("trashId"),
+  );
+  return result.ok
+    ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
+    : failureResponse(result);
+});
+
+management.delete("/library/trash", requireScope("library:purge"), async (context) => {
+  const result = await callerLibrary(context).purgeTrash(libraryCaller(context), null);
+  return result.ok
+    ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
+    : failureResponse(result);
 });
 
 management.patch("/account", requireScope("account:write"), async (context) => {

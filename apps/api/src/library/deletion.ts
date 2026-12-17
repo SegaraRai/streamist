@@ -6,6 +6,7 @@ import {
 } from "../ops/deletion-outbox.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { ok } from "./result.ts";
+import { nextTrashPurge, objectIsInTrash, purgeTrash } from "./trash.ts";
 
 export async function reconcileObjectDeletions(lib: LibraryDurableObject) {
   const data = await processDeletionOutbox(lib);
@@ -13,6 +14,9 @@ export async function reconcileObjectDeletions(lib: LibraryDurableObject) {
 }
 
 export function objectIsReferenced(lib: LibraryDurableObject, objectKey: string): boolean {
+  if (objectIsInTrash(lib, objectKey)) {
+    return true;
+  }
   // CROSS JOIN keeps the blob's lookup first; SQLite would otherwise scan the whole library.
   return Boolean(
     [
@@ -110,6 +114,13 @@ export async function scheduleDeletionAlarm(lib: LibraryDurableObject): Promise<
     nextAttemptAt: row.next_attempt_at,
     leaseExpiresAt: row.lease_expires_at,
   }));
+  const purge = nextTrashPurge(lib);
+  if (purge !== null) {
+    rows.push({
+      nextAttemptAt: purge,
+      leaseExpiresAt: null,
+    });
+  }
   const alarm = nextDeletionAlarm(rows, now);
   if (alarm === null) {
     await lib.ctx.storage.deleteAlarm();
@@ -130,6 +141,9 @@ export async function processDeletionOutbox(lib: LibraryDurableObject): Promise<
   remaining: number;
 }> {
   const now = Date.now();
+  purgeTrash(lib, {
+    dueBy: now,
+  });
   const owner = crypto.randomUUID();
   const pending = claimDeletionBatch(lib, now, owner);
   let deleted = 0;

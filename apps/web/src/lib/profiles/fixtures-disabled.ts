@@ -1,4 +1,4 @@
-import type { PublicJobDetail, PublicLibraryEntity } from "@streamist/core";
+import type { PublicJobDetail, PublicLibraryEntity, TrashEntry } from "@streamist/core";
 
 import type { LibrarySnapshot } from "#lib/types.ts";
 
@@ -12,6 +12,7 @@ export const fixtureJobDetails: Record<string, PublicJobDetail> = {};
 export const fixtureTrackText: Record<string, { comment: string | null; lyrics: string | null }> =
   {};
 export const fixtureUploadIntents = [];
+export const fixtureTrash: TrashEntry[] = [];
 export const isFixtureProfileId = (value: string | null): value is FixtureProfileId =>
   value === "standard" || value === "empty" || value === "large";
 export const fixtureImageEntities = (_library: LibrarySnapshot): PublicLibraryEntity[] => [];

@@ -1,5 +1,5 @@
 import { Option, type Command } from "@commander-js/extra-typings";
-import { LibraryCommandSchema } from "@streamist/core";
+import { LibraryCommandSchema, TRASH_RETENTION_DAYS } from "@streamist/core";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
@@ -56,6 +56,10 @@ export async function applyCommand(
   if (!ok) {
     process.exitCode = 1;
   }
+  return {
+    ok,
+    commandId: "commandId" in receipt ? receipt.commandId : null,
+  };
 }
 
 /**
@@ -89,6 +93,13 @@ export function deleteCommand(
         process.exitCode = 1;
         return;
       }
-      await applyCommand(ctx, command(id), options.baseRevision);
+      const applied = await applyCommand(ctx, command(id), options.baseRevision);
+      if (applied.ok && applied.commandId && !ctx.out.json) {
+        ctx.out.info(
+          pc.dim(
+            `In the trash for ${String(TRASH_RETENTION_DAYS)} days: streamist trash restore ${applied.commandId}`,
+          ),
+        );
+      }
     });
 }

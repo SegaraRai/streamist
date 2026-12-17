@@ -1,5 +1,10 @@
 <script lang="ts">
-  import { formatReleaseDate, releaseDateFromText, sameReleaseDate } from "@streamist/core";
+  import {
+    TRASH_RETENTION_DAYS,
+    formatReleaseDate,
+    releaseDateFromText,
+    sameReleaseDate,
+  } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick } from "svelte";
@@ -647,7 +652,7 @@
   >
     {#snippet children()}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`This track will be removed from your library and from every playlist.`}
+        {$t`This track will be removed from your library and from every playlist, and moved to the trash, where you can restore it for ${TRASH_RETENTION_DAYS} days.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("section-eyebrow")}>
