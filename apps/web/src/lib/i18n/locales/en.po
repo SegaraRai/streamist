@@ -768,7 +768,7 @@ msgid "Could not rename the tag"
 msgstr "Could not rename the tag"
 
 #: src/lib/library/TrackActions.svelte:230
-#: src/lib/library/TrackList.svelte:139
+#: src/lib/library/TrackList.svelte:148
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
@@ -966,11 +966,11 @@ msgid "Display name"
 msgstr "Display name"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:214
+#: src/lib/library/TrackList.svelte:227
 msgid "Drag {0} to reorder"
 msgstr "Drag {0} to reorder"
 
-#: src/lib/library/TrackList.svelte:154
+#: src/lib/library/TrackList.svelte:163
 msgid "Drag tracks to reorder them. The action menu provides keyboard controls."
 msgstr "Drag tracks to reorder them. The action menu provides keyboard controls."
 
@@ -1606,7 +1606,7 @@ msgid "Move track up"
 msgstr "Move track up"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:137
+#: src/lib/library/TrackList.svelte:146
 msgid "Moved {0}"
 msgstr "Moved {0}"
 
@@ -1909,7 +1909,7 @@ msgstr "Pause"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:230
+#: src/lib/library/TrackList.svelte:186
 #: src/lib/upload/UploadQueueSection.svelte:86
 msgid "Pause {0}"
 msgstr "Pause {0}"
@@ -1945,7 +1945,7 @@ msgstr "Play"
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:253
-#: src/lib/library/TrackList.svelte:231
+#: src/lib/library/TrackList.svelte:186
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
 msgstr "Play {0}"

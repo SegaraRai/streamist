@@ -37,6 +37,15 @@
   } = $props();
 
   const rowHeight = 68;
+  // An album numbers its tracks, and a playlist the places its owner gave them; elsewhere the
+  // order is the app's own, and the artwork plays the track instead.
+  const numbered = $derived(!showAlbum || Boolean(playlistId));
+  const numberOf = (track: Track, index: number) =>
+    playlistId ? index + 1 : track.trackNumber || index + 1;
+  // Wide enough for the longest number, so that none wraps.
+  const numberColumn = $derived(
+    `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track.trackNumber ?? 0))).length)}ch + 0.75rem)`,
+  );
   let list = $state<HTMLDivElement>();
   // Until the browser measures it, a tall screen, so that the server fills any.
   let viewportHeight = $state(2160);
@@ -173,19 +182,22 @@
       {@const track = item.track}
       {@const index = item.index}
       {@const rowId = item.rowId}
+      {@const playing = app.player.current?.id === track.id && app.player.playing}
+      {@const playLabel = playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`}
       <div
         use:actionMenuOnContextMenu
         {...style(
           trackRow,
-          "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
-          "or(hover,has-[:focus-visible]):bg-hover has-[[data-action-popover]:popover-open]:z-40 has-[[data-action-popover]:popover-open]:bg-selected data-[album=false]:grid-cols-[2rem_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[dragged=true]:opacity-40 data-[reorderable=true]:grid-cols-[1.6rem_2rem_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
-          "max-sm:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[album=false]:grid-cols-[1.8rem_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_1.8rem_2.8rem_minmax(0,1fr)_2.5rem]",
+          "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
+          "or(hover,has-[:focus-visible]):bg-hover has-[[data-action-popover]:popover-open]:z-40 has-[[data-action-popover]:popover-open]:bg-selected data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40 data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
+          "max-sm:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
           {
             "or(before,after):":
               "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
             "data-[drop=before]:before:": "-top-px bg-accent",
             "data-[drop=after]:after:": "-bottom-px bg-accent",
             "--vv-item-offset": `${index * rowHeight}px`,
+            "--number-column": numberColumn,
           },
         )}
         role="row"
@@ -193,6 +205,7 @@
         aria-rowindex={index + 1}
         data-current={app.player.current?.id === track.id}
         data-album={showAlbum}
+        data-numbered={numbered}
         data-dragged={draggedRowId === rowId}
         data-drop={dropTargetId === rowId ? dropEdge : undefined}
         data-reorderable={Boolean(playlistId)}
@@ -223,45 +236,97 @@
             <span {...style("icon-lucide--grip-vertical")} aria-hidden="true"></span>
           </button>
         {/if}
-        <button
-          {...style("grid size-8 flex-none place-items-center text-muted bg-transparent")}
-          type="button"
-          aria-label={app.player.current?.id === track.id && app.player.playing
-            ? $t`Pause ${track.title}`
-            : $t`Play ${track.title}`}
-          onclick={() => {
-            void app.player.toggleTrack(track, tracks);
-          }}
-        >
-          <!-- Only an album's tracks have a number that means something; elsewhere the button shows. -->
-          {#if !showAlbum}
-            <span
-              {...style("transition-opacity [grid-area:1/1]", {
-                [trackRow("or(focus-within,hover)")]: "opacity-0",
-              })}
-            >
-              {track.trackNumber || index + 1}
-            </span>
-          {/if}
-          <span
+        {#if numbered}
+          <button
             {...style(
-              "inline-block opacity-0 transition-opacity [grid-area:1/1]",
-              app.player.current?.id === track.id && app.player.playing
-                ? "icon-pause-solid"
-                : "icon-play-solid",
-              { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+              "grid h-8 w-full flex-none place-items-center text-muted tabular-nums bg-transparent",
             )}
-          ></span>
-        </button>
-        <Artwork
-          id={track.albumId ?? track.id}
-          title={track.album}
-          artwork={track.artwork}
-          size="row"
-        />
+            type="button"
+            aria-label={playLabel}
+            onclick={() => {
+              void app.player.toggleTrack(track, tracks);
+            }}
+          >
+            <!-- The track that plays shows so in place of its number. -->
+            {#if playing}
+              <span
+                {...style(
+                  "icon-lucide--audio-lines text-lg text-accent-text transition-opacity [grid-area:1/1]",
+                  { [trackRow("or(focus-within,hover)")]: "opacity-0" },
+                )}
+                aria-hidden="true"
+              ></span>
+            {:else}
+              <span
+                {...style("transition-opacity [grid-area:1/1]", {
+                  [trackRow("or(focus-within,hover)")]: "opacity-0",
+                  [trackRow("data-[current=true]")]: "text-accent-text",
+                })}
+              >
+                {numberOf(track, index)}
+              </span>
+            {/if}
+            <span
+              {...style(
+                "inline-block opacity-0 transition-opacity [grid-area:1/1]",
+                playing ? "icon-pause-solid" : "icon-play-solid",
+                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+              )}
+            ></span>
+          </button>
+          <Artwork
+            id={track.albumId ?? track.id}
+            title={track.album}
+            artwork={track.artwork}
+            size="row"
+          />
+        {:else}
+          <button
+            {...style("relative grid p-0 place-items-center bg-transparent rounded-artwork")}
+            type="button"
+            aria-label={playLabel}
+            onclick={() => {
+              void app.player.toggleTrack(track, tracks);
+            }}
+          >
+            <Artwork
+              id={track.albumId ?? track.id}
+              title={track.album}
+              artwork={track.artwork}
+              size="row"
+            />
+            <!-- Over the artwork: play on hover, and what plays now. -->
+            <span
+              {...style(
+                "absolute inset-0 grid place-items-center text-white bg-black/50 rounded-artwork transition-opacity",
+                playing ? "opacity-100" : "opacity-0",
+                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+              )}
+              aria-hidden="true"
+            >
+              <span
+                {...style(
+                  "inline-block opacity-0 transition-opacity [grid-area:1/1]",
+                  playing ? "icon-pause-solid" : "icon-play-solid",
+                  { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+                )}
+              ></span>
+              {#if playing}
+                <span
+                  {...style("icon-lucide--audio-lines text-lg transition-opacity [grid-area:1/1]", {
+                    [trackRow("or(focus-within,hover)")]: "opacity-0",
+                  })}
+                ></span>
+              {/if}
+            </span>
+          </button>
+        {/if}
         <div {...style("grid min-w-0 gap-0.5 text-left bg-transparent")}>
           <button
-            {...style("line-clamp-2 p-0 text-left text-ink leading-tight font-bold bg-transparent")}
+            {...style(
+              "line-clamp-2 p-0 text-left text-ink leading-tight font-bold bg-transparent",
+              { [trackRow("data-[current=true]")]: "text-accent-text" },
+            )}
             type="button"
             onclick={() => {
               void app.player.toggleTrack(track, tracks);
