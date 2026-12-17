@@ -19,6 +19,7 @@ import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
 import { applyReorder } from "./ordering.ts";
+import { requestedProfile } from "./profiles.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
@@ -48,6 +49,10 @@ export function executeLibraryCommand(
   if (envelope.userId !== userId) {
     return fail(403, "Library owner mismatch");
   }
+  // A managed profile only views the library: what it hides must not be changed through it.
+  if (requestedProfile(lib, caller).kind !== "owner") {
+    return fail(403, "A managed profile cannot change the library");
+  }
   const prior = [
     ...lib.sql.exec<ReceiptRow>(
       "SELECT receipt FROM mutation_receipts WHERE mutation_id = ?",
@@ -56,7 +61,12 @@ export function executeLibraryCommand(
   ][0];
   if (prior) {
     const receipt = JSON.parse(prior.receipt) as Record<string, unknown>;
-    return ok(LibraryCommandReceiptSchema.parse({ ...receipt, outcome: "duplicate" }));
+    return ok(
+      LibraryCommandReceiptSchema.parse({
+        ...receipt,
+        outcome: "duplicate",
+      }),
+    );
   }
   const revision = currentRevision(lib);
   if (envelope.baseRevision !== revision) {

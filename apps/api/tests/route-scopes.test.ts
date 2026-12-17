@@ -22,6 +22,8 @@ function covers(middleware: Route, route: Route): boolean {
   return middleware.path === route.path;
 }
 
+const PROFILE_ID = "019b2b6c-0000-7000-8000-000000000000";
+
 describe("route scopes", () => {
   it("declares a scope on every authenticated route", () => {
     const authentications = app.routes.filter(({ handler }) => handler === authenticate);
@@ -36,7 +38,13 @@ describe("route scopes", () => {
   });
 
   const token = "a".repeat(43);
-  const request = (scope: string, method: string, path: string, owner = true) => {
+  const request = (
+    scope: string,
+    method: string,
+    path: string,
+    owner = true,
+    headers: Record<string, string> = {},
+  ) => {
     const library = vi.fn(async () => Response.json({ ok: true, data: { revision: 3 } }));
     const env = {
       APP_ORIGIN: "https://streamist.example",
@@ -71,7 +79,11 @@ describe("route scopes", () => {
         "https://streamist.example" + path,
         {
           method,
-          headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            ...headers,
+          },
           ...(method === "GET" ? {} : { body: "{}" }),
         },
         env,
@@ -166,6 +178,45 @@ describe("route scopes", () => {
     expect((await revision.response).status).toBe(200);
     const unread = request("signins:read offline_access", "GET", "/api/library/revision");
     expect((await unread.response).status).toBe(403);
+  });
+
+  it("refuses every change made through a managed profile, and lets it read", async () => {
+    const every = [...SCOPES, "offline_access"].join(" ");
+    const managed = { "x-streamist-profile": PROFILE_ID };
+    for (const [method, path] of [
+      ["POST", "/api/manage/library/commands"],
+      ["POST", "/api/manage/profiles"],
+      ["PUT", "/api/manage/profiles/p/rules"],
+      ["PATCH", "/api/manage/profiles/p"],
+      ["DELETE", "/api/manage/profiles/p"],
+      ["POST", "/api/manage/library/trash/t/restore"],
+      ["POST", "/api/manage/library/repair"],
+      ["POST", "/api/manage/library/reconcile/deletions"],
+      ["POST", "/api/library/jobs/j/retry"],
+      ["POST", "/api/library/jobs/j/cloud"],
+      ["DELETE", "/api/library/jobs/j"],
+      ["POST", "/api/uploads"],
+      ["GET", "/api/uploads"],
+    ] as const) {
+      const denied = request(every, method, path, true, managed);
+      // The library says the profile is a managed one.
+      denied.library.mockImplementation(async () => false as unknown as Response);
+      const response = await denied.response;
+      expect(response.status, `${method} ${path}`).toBe(403);
+      expect(denied.library, `${method} ${path}`).toHaveBeenCalledOnce();
+    }
+    const reading = request(every, "GET", "/api/library/snapshot", true, managed);
+    expect((await reading.response).status).toBe(200);
+    // Without a profile the owner views the library, and no one is asked.
+    const owner = request(every, "POST", "/api/manage/library/repair");
+    expect((await owner.response).status).not.toBe(403);
+    // A page of the owner's view keeps it, whatever profile another tab put in the cookie.
+    const pinned = request(every, "POST", "/api/uploads/s/f/complete", true, {
+      "x-streamist-profile": "owner",
+      cookie: `streamist_profile=${PROFILE_ID}`,
+    });
+    pinned.library.mockImplementation(async () => false as unknown as Response);
+    expect((await pinned.response).status).not.toBe(403);
   });
 
   it("refuses an unknown or malformed bearer token instead of falling back to a cookie", async () => {

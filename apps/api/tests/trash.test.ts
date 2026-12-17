@@ -223,6 +223,18 @@ it("keeps the trash from a managed profile", async () => {
     );
     const managed = { ...caller, profileId: profile.id };
     expect(library.trash(managed)).toMatchObject({ ok: false, status: 403 });
+    expect(
+      library.execute(managed, {
+        commandId: randomUUIDv7(),
+        userId: caller.userId,
+        baseRevision: library.revision(),
+        createdAt: new Date().toISOString(),
+        command: {
+          type: "track.delete",
+          trackId: ids.tracks[1],
+        },
+      }),
+    ).toMatchObject({ ok: false, status: 403 });
     expect(await library.purgeTrash(managed, null)).toMatchObject({ ok: false, status: 403 });
   } finally {
     db.close();

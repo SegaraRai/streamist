@@ -11,7 +11,7 @@ import { authenticate, requireIdentity, requireScope, type AppEnv } from "../aut
 import type { Env } from "../env.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
-import { callerLibrary, libraryCaller } from "./caller.ts";
+import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
 import { failureResponse, resultResponse } from "./result.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
@@ -156,30 +156,40 @@ library.get("/jobs/:jobId", requireScope("library:read"), async (context) =>
   ),
 );
 
-library.post("/jobs/:jobId/retry", requireScope("library:write"), async (context) => {
-  const unavailable = await requireMediaTransform(context.env);
-  if (unavailable) {
-    return unavailable;
-  }
-  const result = await callerLibrary(context).retryJob(context.req.param("jobId"));
-  if (!result.ok) {
-    return failureResponse(result);
-  }
-  return queueCommands(context.env, result.data.commands, "Retry produced no transform commands");
-});
+library.post(
+  "/jobs/:jobId/retry",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const unavailable = await requireMediaTransform(context.env);
+    if (unavailable) {
+      return unavailable;
+    }
+    const result = await callerLibrary(context).retryJob(context.req.param("jobId"));
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return queueCommands(context.env, result.data.commands, "Retry produced no transform commands");
+  },
+);
 
 // Lets the server transcode what a computer was to, for example one that is no longer used.
-library.post("/jobs/:jobId/cloud", requireScope("library:write"), async (context) => {
-  const unavailable = await requireMediaTransform(context.env);
-  if (unavailable) {
-    return unavailable;
-  }
-  const result = await callerLibrary(context).moveJobToCloud(context.req.param("jobId"));
-  if (!result.ok) {
-    return failureResponse(result);
-  }
-  return queueCommands(context.env, result.data.commands, "Nothing of the job remains");
-});
+library.post(
+  "/jobs/:jobId/cloud",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const unavailable = await requireMediaTransform(context.env);
+    if (unavailable) {
+      return unavailable;
+    }
+    const result = await callerLibrary(context).moveJobToCloud(context.req.param("jobId"));
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return queueCommands(context.env, result.data.commands, "Nothing of the job remains");
+  },
+);
 
 async function queueCommands(env: Env, items: readonly unknown[], none: string): Promise<Response> {
   const commands = items.map((command) => TransformQueueMessageSchema.parse(command));
@@ -198,7 +208,7 @@ async function queueCommands(env: Env, items: readonly unknown[], none: string):
 
 // Removes a job from the import history that is finished or waits for a computer, deleting the
 // files it did not import and keeping what it imported.
-library.delete("/jobs/:jobId", requireScope("library:write"), async (context) => {
+library.delete("/jobs/:jobId", requireScope("library:write"), requireOwnerView, async (context) => {
   const result = await callerLibrary(context).removeJob(context.req.param("jobId"));
   if (!result.ok) {
     return failureResponse(result);

@@ -5,6 +5,7 @@
   import { useClient } from "#lib/client-context.svelte.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
+  import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionListPageData } from "#lib/library/page-loads.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -24,10 +25,6 @@
   {:else if data.pending}
     <LibraryLoading />
   {:else}
-    <section {...style("empty-state")}>
-      <h2>{$t`Your library is ready for its first track.`}</h2>
-      <p>{$t`Import audio files or a CUE sheet to get started.`}</p>
-      <a {...style("button-primary")} href={client.href("/upload")}>{$t`Import music`}</a>
-    </section>
+    <EmptyLibrary />
   {/if}
 </div>

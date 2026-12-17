@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
+  import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { tracksPageData } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -65,16 +66,6 @@
   {:else if data.pending}
     <LibraryLoading />
   {:else}
-    <section {...style("empty-state")}>
-      <h2>
-        {$t`Your library is ready for its first track.`}
-      </h2>
-      <p>
-        {$t`Import audio files or a CUE sheet to get started.`}
-      </p>
-      <a {...style("button-primary")} href={client.href("/upload")}>
-        {$t`Import music`}
-      </a>
-    </section>
+    <EmptyLibrary />
   {/if}
 </div>

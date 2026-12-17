@@ -50,6 +50,16 @@ describe("scoped API transport", () => {
     expect(new Headers(init?.headers).get("x-streamist-profile")).toBe(profileId);
   });
 
+  it("names the owner's view too, so another tab's profile cookie does not apply", async () => {
+    const fetch = stubFetch();
+    await createApiTransport(browserScope, () => null).request("/uploads", {
+      method: "POST",
+    });
+
+    const [, init] = fetch.mock.calls[0] ?? [];
+    expect(new Headers(init?.headers).get("x-streamist-profile")).toBe("owner");
+  });
+
   it("answers native requests for the scope in their path, not a selected profile", async () => {
     const fetch = stubFetch();
     const a = createApiTransport(nativeScope("a".repeat(64), null), () => "ignored");

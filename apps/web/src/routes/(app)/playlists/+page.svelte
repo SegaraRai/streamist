@@ -32,10 +32,18 @@
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Playlists`} description={$t`Small collections for particular moments.`}>
     {#snippet actions()}
-      <button {...style("button-secondary")} type="button" onclick={() => dialog?.showModal()}>
-        <span {...style("icon-lucide--plus")}></span>
-        {$t`New playlist`}
-      </button>
+      {#if app.canManageLibrary}
+        <button
+          {...style("button-secondary")}
+          type="button"
+          onclick={() => {
+            dialog?.showModal();
+          }}
+        >
+          <span {...style("icon-lucide--plus")}></span>
+          {$t`New playlist`}
+        </button>
+      {/if}
     {/snippet}
   </PageIntro>
   {#if playlists.length}
@@ -45,10 +53,18 @@
   {:else}
     <section {...style("empty-state")}>
       <h2>{$t`No playlists yet.`}</h2>
-      <p>{$t`Gather tracks for a moment, a mood, or a trip.`}</p>
-      <button {...style("button-primary")} type="button" onclick={() => dialog?.showModal()}>
-        {$t`New playlist`}
-      </button>
+      {#if app.canManageLibrary}
+        <p>{$t`Gather tracks for a moment, a mood, or a trip.`}</p>
+        <button
+          {...style("button-primary")}
+          type="button"
+          onclick={() => {
+            dialog?.showModal();
+          }}
+        >
+          {$t`New playlist`}
+        </button>
+      {/if}
     </section>
   {/if}
 </div>
@@ -61,16 +77,20 @@
       void create();
     }}
   >
-    <h2 id="new-playlist-title">{$t`New playlist`}</h2>
+    <h2 id="new-playlist-title">
+      {$t`New playlist`}
+    </h2>
     <label {...style("form-field")}>
       {$t`Title`}
       <input {...style("form-control")} required maxlength="512" bind:value={title} />
     </label>
     <div {...style("modal-actions")}>
-      <button {...style("button-secondary")} type="button" onclick={() => dialog?.close()}
-        >{$t`Cancel`}</button
-      >
-      <button {...style("button-primary")} type="submit">{$t`Create`}</button>
+      <button {...style("button-secondary")} type="button" onclick={() => dialog?.close()}>
+        {$t`Cancel`}
+      </button>
+      <button {...style("button-primary")} type="submit">
+        {$t`Create`}
+      </button>
     </div>
   </form>
 </ModalDialog>

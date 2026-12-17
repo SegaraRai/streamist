@@ -57,6 +57,9 @@ function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<
   });
 }
 
+/** The profile header of a browser page that views the library as its owner. */
+export const OWNER_PROFILE_HEADER = "owner";
+
 /**
  * Sends requests to the API of `scope`. Browsers authenticate with the session cookie and send the
  * selected profile as a header; in the native app the host behind the app's URI scheme attaches
@@ -73,9 +76,10 @@ export function createApiTransport(
     scope,
     async request(path, init = {}) {
       const headers = new Headers(init.headers);
-      const profile = scope.profile === undefined ? selectedProfile() : null;
-      if (profile) {
-        headers.set("x-streamist-profile", profile);
+      // A browser page names its own profile, the owner's too: the profile cookie is shared by
+      // every tab, and a switch in one must not move another's requests, such as its uploads.
+      if (scope.profile === undefined) {
+        headers.set("x-streamist-profile", selectedProfile() ?? OWNER_PROFILE_HEADER);
       }
       for (let attempt = 0; ; attempt += 1) {
         const response = await fetch(`${scope.prefix}/api${path}`, {

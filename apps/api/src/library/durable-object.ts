@@ -351,6 +351,11 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return importLibraryBatch(this, request);
   }
 
+  /** Whether the caller views the library as its owner, not through a managed profile. */
+  isOwnerView(caller: LibraryCaller): boolean {
+    return this.#ownerView(caller);
+  }
+
   #ownerView(caller: LibraryCaller): boolean {
     return requestedProfile(this, caller).kind === "owner";
   }

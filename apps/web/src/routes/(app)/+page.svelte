@@ -5,6 +5,7 @@
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
+  import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import { recentTrackIds } from "#lib/library/history.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { homePageData } from "#lib/library/page-loads.ts";
@@ -204,23 +205,6 @@
       <TrackList tracks={data.tracks} compact />
     </section>
   {:else}
-    <section
-      {...style(
-        "grid min-h-[55svh] place-content-center justify-items-center gap-3 text-center text-muted",
-      )}
-    >
-      <span {...style("icon-hero icon-lucide--disc-3 mb-3 text-accent-text")}></span>
-      <h2>
-        {$t`Your library is ready for its first track.`}
-      </h2>
-      <p>
-        {$t`Import audio files or a CUE sheet to get started.`}
-      </p>
-      {#if app.canManageLibrary}
-        <a {...style("mt-3 button-primary")} href={client.href("/upload")}>
-          {$t`Import music`}
-        </a>
-      {/if}
-    </section>
+    <EmptyLibrary hero />
   {/if}
 </div>

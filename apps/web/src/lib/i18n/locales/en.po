@@ -44,7 +44,7 @@ msgid "“<0>{0}</0>” will be moved to the trash, where you can restore it for
 msgstr "“<0>{0}</0>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/albums/+page.svelte:23
+#: src/routes/(app)/albums/+page.svelte:24
 msgid "{0, plural, one {# album, ordered by most recently added.} other {# albums, ordered by most recently added.}}"
 msgstr "{0, plural, one {# album, ordered by most recently added.} other {# albums, ordered by most recently added.}}"
 
@@ -70,7 +70,7 @@ msgid "{0, plural, one {# more embedded picture was not imported} other {# more 
 msgstr "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/tracks/+page.svelte:24
+#: src/routes/(app)/tracks/+page.svelte:25
 msgid "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
 msgstr "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
 
@@ -298,8 +298,8 @@ msgstr "Album, playlist, or track"
 #: src/lib/profiles/ProfileManager.svelte:271
 #: src/lib/settings/LibrarySection.svelte:23
 #: src/lib/shell/AppShell.svelte:138
-#: src/routes/(app)/albums/+page.svelte:18
-#: src/routes/(app)/albums/+page.svelte:22
+#: src/routes/(app)/albums/+page.svelte:19
+#: src/routes/(app)/albums/+page.svelte:23
 msgid "Albums"
 msgstr "Albums"
 
@@ -366,8 +366,8 @@ msgstr "Artist not found"
 
 #: src/lib/settings/LibrarySection.svelte:25
 #: src/lib/shell/AppShell.svelte:139
-#: src/routes/(app)/artists/+page.svelte:18
-#: src/routes/(app)/artists/+page.svelte:21
+#: src/routes/(app)/artists/+page.svelte:19
+#: src/routes/(app)/artists/+page.svelte:22
 msgid "Artists"
 msgstr "Artists"
 
@@ -449,7 +449,7 @@ msgstr "Cached on device"
 #: src/lib/ui/ConfirmDialog.svelte:87
 #: src/lib/ui/DestructiveConfirmDialog.svelte:79
 #: src/lib/upload/CueEncodingDialog.svelte:138
-#: src/routes/(app)/playlists/+page.svelte:71
+#: src/routes/(app)/playlists/+page.svelte:89
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:299
 msgid "Cancel"
 msgstr "Cancel"
@@ -816,7 +816,7 @@ msgstr "Could not save offline"
 msgid "Could not save track"
 msgstr "Could not save track"
 
-#: src/routes/(app)/playlists/+page.svelte:73
+#: src/routes/(app)/playlists/+page.svelte:92
 msgid "Create"
 msgstr "Create"
 
@@ -1242,7 +1242,7 @@ msgstr "From the album: <0>{0}</0>"
 msgid "Full access"
 msgstr "Full access"
 
-#: src/routes/(app)/playlists/+page.svelte:48
+#: src/routes/(app)/playlists/+page.svelte:57
 msgid "Gather tracks for a moment, a mood, or a trip."
 msgstr "Gather tracks for a moment, a mood, or a trip."
 
@@ -1294,7 +1294,7 @@ msgstr "Hide older completed uploads"
 
 #: src/lib/shell/AppShell.svelte:136
 #: src/lib/shell/MobilePrimaryNavigation.svelte:12
-#: src/routes/(app)/+page.svelte:58
+#: src/routes/(app)/+page.svelte:59
 msgid "Home"
 msgstr "Home"
 
@@ -1341,10 +1341,7 @@ msgstr "Images ({0})"
 msgid "Import"
 msgstr "Import"
 
-#: src/routes/(app)/+page.svelte:217
-#: src/routes/(app)/albums/+page.svelte:38
-#: src/routes/(app)/artists/+page.svelte:29
-#: src/routes/(app)/tracks/+page.svelte:73
+#: src/lib/library/EmptyLibrary.svelte:29
 msgid "Import audio files or a CUE sheet to get started."
 msgstr "Import audio files or a CUE sheet to get started."
 
@@ -1361,11 +1358,8 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
+#: src/lib/library/EmptyLibrary.svelte:35
 #: src/lib/shell/AppShell.svelte:659
-#: src/routes/(app)/+page.svelte:221
-#: src/routes/(app)/albums/+page.svelte:41
-#: src/routes/(app)/artists/+page.svelte:30
-#: src/routes/(app)/tracks/+page.svelte:76
 #: src/routes/(app)/upload/+page.svelte:114
 #: src/routes/(app)/upload/+page.svelte:118
 msgid "Import music"
@@ -1736,6 +1730,10 @@ msgstr "Moving…"
 msgid "Multi-device passkey"
 msgstr "Multi-device passkey"
 
+#: src/lib/library/EmptyLibrary.svelte:42
+msgid "Music appears here once the library's owner shares it with this profile."
+msgstr "Music appears here once the library's owner shares it with this profile."
+
 #: src/lib/shell/AppShell.svelte:292
 msgid "Music is still being uploaded"
 msgstr "Music is still being uploaded"
@@ -1758,9 +1756,9 @@ msgstr "Name"
 msgid "New aliases"
 msgstr "New aliases"
 
-#: src/routes/(app)/playlists/+page.svelte:37
-#: src/routes/(app)/playlists/+page.svelte:50
-#: src/routes/(app)/playlists/+page.svelte:64
+#: src/routes/(app)/playlists/+page.svelte:44
+#: src/routes/(app)/playlists/+page.svelte:65
+#: src/routes/(app)/playlists/+page.svelte:81
 msgid "New playlist"
 msgstr "New playlist"
 
@@ -1810,7 +1808,7 @@ msgstr "No open invitations."
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
-#: src/routes/(app)/playlists/+page.svelte:47
+#: src/routes/(app)/playlists/+page.svelte:55
 msgid "No playlists yet."
 msgstr "No playlists yet."
 
@@ -1866,6 +1864,10 @@ msgstr "Nothing is queued."
 #: src/lib/playback/MobileNowPlaying.svelte:566
 msgid "Nothing playing"
 msgstr "Nothing playing"
+
+#: src/lib/library/EmptyLibrary.svelte:39
+msgid "Nothing to play here yet."
+msgstr "Nothing to play here yet."
 
 #: src/lib/playback/MobileNowPlaying.svelte:191
 #: src/lib/playback/Player.svelte:383
@@ -2015,7 +2017,7 @@ msgstr "Passkeys"
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
 #: src/lib/playback/Player.svelte:321
-#: src/routes/(app)/+page.svelte:111
+#: src/routes/(app)/+page.svelte:112
 msgid "Pause"
 msgstr "Pause"
 
@@ -2047,7 +2049,7 @@ msgstr "Personalize controls and highlights on this device."
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
 #: src/lib/playback/Player.svelte:321
-#: src/routes/(app)/+page.svelte:114
+#: src/routes/(app)/+page.svelte:115
 #: src/routes/(app)/albums/[id]/+page.svelte:61
 #: src/routes/(app)/artists/[id]/+page.svelte:46
 #: src/routes/(app)/playlists/[id]/+page.svelte:44
@@ -2062,7 +2064,7 @@ msgstr "Play"
 msgid "Play {0}"
 msgstr "Play {0}"
 
-#: src/routes/(app)/tracks/+page.svelte:59
+#: src/routes/(app)/tracks/+page.svelte:60
 msgid "Play all"
 msgstr "Play all"
 
@@ -2297,7 +2299,7 @@ msgstr "Recent activity"
 msgid "Recent searches"
 msgstr "Recent searches"
 
-#: src/routes/(app)/+page.svelte:178
+#: src/routes/(app)/+page.svelte:179
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -2471,7 +2473,7 @@ msgstr "Results for “<0>{query}</0>” ({0})"
 msgid "Resume {0}"
 msgstr "Resume {0}"
 
-#: src/routes/(app)/+page.svelte:113
+#: src/routes/(app)/+page.svelte:114
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -2666,7 +2668,7 @@ msgid "Show this list"
 msgstr "Show this list"
 
 #: src/lib/shell/Shortcuts.svelte:185
-#: src/routes/(app)/tracks/+page.svelte:45
+#: src/routes/(app)/tracks/+page.svelte:46
 msgid "Shuffle"
 msgstr "Shuffle"
 
@@ -2997,7 +2999,7 @@ msgstr "The tag will be removed from every album and track. Profile rules for it
 msgid "The trash is empty."
 msgstr "The trash is empty."
 
-#: src/routes/(app)/artists/+page.svelte:21
+#: src/routes/(app)/artists/+page.svelte:22
 msgid "The voices and makers behind your collection."
 msgstr "The voices and makers behind your collection."
 
@@ -3138,7 +3140,7 @@ msgstr "This track will be removed from your library and from every playlist, an
 #: src/lib/library/PlaylistActions.svelte:154
 #: src/lib/library/TrackActions.svelte:409
 #: src/lib/upload/CueEncodingDialog.svelte:101
-#: src/routes/(app)/playlists/+page.svelte:66
+#: src/routes/(app)/playlists/+page.svelte:84
 msgid "Title"
 msgstr "Title"
 
@@ -3177,8 +3179,8 @@ msgstr "Track number"
 #: src/lib/settings/LibrarySection.svelte:24
 #: src/lib/shell/AppShell.svelte:140
 #: src/routes/(app)/search/+page.svelte:132
-#: src/routes/(app)/tracks/+page.svelte:19
-#: src/routes/(app)/tracks/+page.svelte:23
+#: src/routes/(app)/tracks/+page.svelte:20
+#: src/routes/(app)/tracks/+page.svelte:24
 msgid "Tracks"
 msgstr "Tracks"
 
@@ -3307,8 +3309,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:184
-#: src/routes/(app)/+page.svelte:200
+#: src/routes/(app)/+page.svelte:185
+#: src/routes/(app)/+page.svelte:201
 msgid "View all"
 msgstr "View all"
 
@@ -3448,10 +3450,7 @@ msgstr "Your library is always kept on this device. Save music offline from its 
 msgid "Your library is close at hand."
 msgstr "Your library is close at hand."
 
-#: src/routes/(app)/+page.svelte:214
-#: src/routes/(app)/albums/+page.svelte:35
-#: src/routes/(app)/artists/+page.svelte:28
-#: src/routes/(app)/tracks/+page.svelte:70
+#: src/lib/library/EmptyLibrary.svelte:26
 msgid "Your library is ready for its first track."
 msgstr "Your library is ready for its first track."
 
@@ -3473,6 +3472,6 @@ msgstr "Your own profile always shows the whole library. Create a profile to sho
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:194
+#: src/routes/(app)/+page.svelte:195
 msgid "Your tracks"
 msgstr "Your tracks"

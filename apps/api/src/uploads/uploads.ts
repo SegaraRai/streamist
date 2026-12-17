@@ -22,7 +22,7 @@ import { z } from "zod";
 
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
-import { ownerCaller } from "../library/caller.ts";
+import { ownerCaller, requireOwnerView } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
@@ -268,7 +268,7 @@ async function discardUncommittedUploads(
 
 export const uploads = new Hono<AppEnv>();
 
-uploads.use("*", authenticate, requireScope("uploads"));
+uploads.use("*", authenticate, requireScope("uploads"), requireOwnerView);
 
 uploads.get("/", async (context) => {
   const user = context.var.principal.user;

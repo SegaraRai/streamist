@@ -28,7 +28,7 @@ import { instance } from "../auth/members.ts";
 import { grantClient, revokeFamily } from "../auth/oauth.ts";
 import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
 import { currentSessionFirst } from "../auth/session-order.ts";
-import { callerLibrary, libraryCaller } from "../library/caller.ts";
+import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 import { archiveLink } from "../media/routes.ts";
 import { limitSigning } from "./rate-limit.ts";
@@ -43,7 +43,7 @@ management.get("/profiles", requireScope("library:read"), async (context) =>
   resultResponse(await callerLibrary(context).profiles(libraryCaller(context))),
 );
 
-management.post("/profiles", requireScope("library:write"), async (context) => {
+management.post("/profiles", requireScope("library:write"), requireOwnerView, async (context) => {
   const parsed = LibraryProfileCreateRequestSchema.safeParse(await context.req.json());
   if (!parsed.success) {
     return context.json({ error: z.treeifyError(parsed.error) }, 400);
@@ -93,44 +93,59 @@ management.get("/profiles/:profileId/rules", requireScope("library:read"), async
   );
 });
 
-management.put("/profiles/:profileId/rules", requireScope("library:write"), async (context) => {
-  const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
-  const body = LibraryProfileRulesReplaceRequestSchema.safeParse(await context.req.json());
-  if (!profileId.success || !body.success) {
-    return context.json({ error: "Invalid rules" }, 400);
-  }
-  return resultResponse(
-    await callerLibrary(context).changeProfile(profileId.data, {
-      type: "replaceRules",
-      body: body.data,
-    }),
-  );
-});
+management.put(
+  "/profiles/:profileId/rules",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
+    const body = LibraryProfileRulesReplaceRequestSchema.safeParse(await context.req.json());
+    if (!profileId.success || !body.success) {
+      return context.json({ error: "Invalid rules" }, 400);
+    }
+    return resultResponse(
+      await callerLibrary(context).changeProfile(profileId.data, {
+        type: "replaceRules",
+        body: body.data,
+      }),
+    );
+  },
+);
 
-management.patch("/profiles/:profileId", requireScope("library:write"), async (context) => {
-  const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
-  const body = LibraryProfileUpdateRequestSchema.safeParse(await context.req.json());
-  if (!profileId.success || !body.success) {
-    return context.json({ error: "Invalid profile" }, 400);
-  }
-  return resultResponse(
-    await callerLibrary(context).changeProfile(profileId.data, {
-      type: "update",
-      body: body.data,
-    }),
-  );
-});
+management.patch(
+  "/profiles/:profileId",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
+    const body = LibraryProfileUpdateRequestSchema.safeParse(await context.req.json());
+    if (!profileId.success || !body.success) {
+      return context.json({ error: "Invalid profile" }, 400);
+    }
+    return resultResponse(
+      await callerLibrary(context).changeProfile(profileId.data, {
+        type: "update",
+        body: body.data,
+      }),
+    );
+  },
+);
 
-management.delete("/profiles/:profileId", requireScope("library:write"), async (context) => {
-  const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
-  if (!profileId.success) {
-    return context.json({ error: "Invalid profile" }, 400);
-  }
-  const result = await callerLibrary(context).changeProfile(profileId.data, {
-    type: "delete",
-  });
-  return result.ok ? context.body(null, 204) : failureResponse(result);
-});
+management.delete(
+  "/profiles/:profileId",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
+    if (!profileId.success) {
+      return context.json({ error: "Invalid profile" }, 400);
+    }
+    const result = await callerLibrary(context).changeProfile(profileId.data, {
+      type: "delete",
+    });
+    return result.ok ? context.body(null, 204) : failureResponse(result);
+  },
+);
 
 management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {
   const result = await callerLibrary(context).previewArtistMerge(
@@ -141,24 +156,29 @@ management.get("/library/artist-merge-preview", requireScope("library:read"), as
   return result.ok ? context.json(result.data) : failureResponse(result);
 });
 
-management.post("/library/commands", requireScope("library:write"), async (context) => {
-  const user = context.var.principal.user;
-  const parsed = LibraryCommandEnvelopeSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  if (parsed.data.userId !== user.id) {
-    return context.json({ error: "owner mismatch" }, 403);
-  }
-  const result = await callerLibrary(context).execute(libraryCaller(context), parsed.data);
-  if (!result.ok) {
-    return failureResponse(result);
-  }
-  return context.json({
-    ok: true,
-    data: LibraryCommandReceiptSchema.parse(result.data),
-  });
-});
+management.post(
+  "/library/commands",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const user = context.var.principal.user;
+    const parsed = LibraryCommandEnvelopeSchema.safeParse(await context.req.json());
+    if (!parsed.success) {
+      return context.json({ error: z.treeifyError(parsed.error) }, 400);
+    }
+    if (parsed.data.userId !== user.id) {
+      return context.json({ error: "owner mismatch" }, 403);
+    }
+    const result = await callerLibrary(context).execute(libraryCaller(context), parsed.data);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json({
+      ok: true,
+      data: LibraryCommandReceiptSchema.parse(result.data),
+    });
+  },
+);
 
 management.get("/library/trash", requireScope("library:read"), async (context) => {
   const result = await callerLibrary(context).trash(libraryCaller(context));
@@ -170,6 +190,7 @@ management.get("/library/trash", requireScope("library:read"), async (context) =
 management.post(
   "/library/trash/:trashId/restore",
   requireScope("library:write"),
+  requireOwnerView,
   async (context) => {
     const result = await callerLibrary(context).restoreTrash(
       libraryCaller(context),
@@ -196,22 +217,32 @@ management.post(
   },
 );
 
-management.delete("/library/trash/:trashId", requireScope("library:purge"), async (context) => {
-  const result = await callerLibrary(context).purgeTrash(
-    libraryCaller(context),
-    context.req.param("trashId"),
-  );
-  return result.ok
-    ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
-    : failureResponse(result);
-});
+management.delete(
+  "/library/trash/:trashId",
+  requireScope("library:purge"),
+  requireOwnerView,
+  async (context) => {
+    const result = await callerLibrary(context).purgeTrash(
+      libraryCaller(context),
+      context.req.param("trashId"),
+    );
+    return result.ok
+      ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
+      : failureResponse(result);
+  },
+);
 
-management.delete("/library/trash", requireScope("library:purge"), async (context) => {
-  const result = await callerLibrary(context).purgeTrash(libraryCaller(context), null);
-  return result.ok
-    ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
-    : failureResponse(result);
-});
+management.delete(
+  "/library/trash",
+  requireScope("library:purge"),
+  requireOwnerView,
+  async (context) => {
+    const result = await callerLibrary(context).purgeTrash(libraryCaller(context), null);
+    return result.ok
+      ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
+      : failureResponse(result);
+  },
+);
 
 management.patch("/account", requireScope("account:write"), async (context) => {
   const user = context.var.principal.user;
@@ -452,18 +483,28 @@ management.get("/library/repair", requireScope("library:read"), async (context) 
   });
 });
 
-management.post("/library/repair", requireScope("library:write"), async (context) => {
-  const { data } = await callerLibrary(context).repair(true);
-  return context.json({
-    ok: true,
-    data: RepairReportSchema.parse(data),
-  });
-});
+management.post(
+  "/library/repair",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const { data } = await callerLibrary(context).repair(true);
+    return context.json({
+      ok: true,
+      data: RepairReportSchema.parse(data),
+    });
+  },
+);
 
-management.post("/library/reconcile/deletions", requireScope("library:write"), async (context) => {
-  const { data } = await callerLibrary(context).reconcileDeletions();
-  return context.json({
-    ok: true,
-    data: ObjectReconciliationReportSchema.parse(data),
-  });
-});
+management.post(
+  "/library/reconcile/deletions",
+  requireScope("library:write"),
+  requireOwnerView,
+  async (context) => {
+    const { data } = await callerLibrary(context).reconcileDeletions();
+    return context.json({
+      ok: true,
+      data: ObjectReconciliationReportSchema.parse(data),
+    });
+  },
+);
