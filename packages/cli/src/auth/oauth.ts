@@ -27,7 +27,10 @@ export function browserSession(
     const response = await transport(new URL("/oauth/token", origin), {
       method: "POST",
       redirect: "error",
-      body: new URLSearchParams({ client_id: clientId, ...fields }),
+      body: new URLSearchParams({
+        client_id: clientId,
+        ...fields,
+      }),
     });
     if (!response.ok) {
       throw new Error("Authorization failed. Sign in again.");
@@ -37,7 +40,10 @@ export function browserSession(
       throw new Error("Invalid OAuth response");
     }
     await save?.(parsed.data.refresh_token);
-    return { ...parsed.data, expiresAt: Date.now() + parsed.data.expires_in * 1000 };
+    return {
+      ...parsed.data,
+      expiresAt: Date.now() + parsed.data.expires_in * 1000,
+    };
   }
   const isPending = () => pending !== undefined;
   async function start() {
@@ -114,7 +120,10 @@ export function browserSession(
   }
   return {
     async resume(refreshToken: string) {
-      pair = await exchange({ grant_type: "refresh_token", refresh_token: refreshToken });
+      pair = await exchange({
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+      });
     },
     async authorize() {
       const state = await this.login();
@@ -131,20 +140,28 @@ export function browserSession(
     },
     async login() {
       if (pair) {
-        return { connected: true };
+        return {
+          connected: true,
+        };
       }
       pending ??= start().catch((error: unknown) => {
         pending = undefined;
         throw error;
       });
-      return { connected: false, authorizationUrl: await pending };
+      return {
+        connected: false,
+        authorizationUrl: await pending,
+      };
     },
     async access() {
       if (!pair) {
         throw new Error("Call login and authorize in the local browser first.");
       }
       if (Date.now() >= pair.expiresAt - 30_000) {
-        refreshing ??= exchange({ grant_type: "refresh_token", refresh_token: pair.refresh_token })
+        refreshing ??= exchange({
+          grant_type: "refresh_token",
+          refresh_token: pair.refresh_token,
+        })
           .then(
             (tokens) => {
               pair = tokens;

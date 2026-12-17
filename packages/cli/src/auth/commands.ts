@@ -57,7 +57,9 @@ export function registerAuth(program: Command) {
       const pair = await browserSession(server, fetch).authorize();
       const response = await fetch(new URL("/api/session", server), {
         redirect: "error",
-        headers: { authorization: "Bearer " + pair.access_token },
+        headers: {
+          authorization: "Bearer " + pair.access_token,
+        },
       });
       if (!response.ok) {
         throw new Error("Could not read account identity");
@@ -71,7 +73,12 @@ export function registerAuth(program: Command) {
       if (previous && previous.userId !== userId) {
         throw new Error("This name belongs to a different user. Choose another --account name.");
       }
-      const entry = { name: key, origin: server.origin, userId, displayName };
+      const entry = {
+        name: key,
+        origin: server.origin,
+        userId,
+        displayName,
+      };
       await (await credential(entry)).setPassword(pair.refresh_token);
       data.accounts = [...data.accounts.filter((a) => a.name !== key), entry];
       await saveAccounts(data);
@@ -97,7 +104,10 @@ export function registerAuth(program: Command) {
       const data = await readAccounts();
       const current = data.selected ?? "default";
       ctx.out.data(
-        data.accounts.map((entry) => ({ ...entry, selected: entry.name === current })),
+        data.accounts.map((entry) => ({
+          ...entry,
+          selected: entry.name === current,
+        })),
         () =>
           ctx.out.table(
             data.accounts,

@@ -232,11 +232,17 @@ export async function fetchClientMetadata(
     response = await fetcher(clientId, {
       method: "GET",
       redirect: "manual",
-      headers: { accept: "application/json" },
+      headers: {
+        accept: "application/json",
+      },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MILLIS),
     });
   } catch {
-    return { ok: false, error: "The document could not be fetched", transient: true };
+    return {
+      ok: false,
+      error: "The document could not be fetched",
+      transient: true,
+    };
   }
   if (response.status !== 200) {
     await response.body?.cancel();
@@ -250,16 +256,28 @@ export async function fetchClientMetadata(
   try {
     text = await readLimited(response);
   } catch {
-    return { ok: false, error: "The document could not be read", transient: true };
+    return {
+      ok: false,
+      error: "The document could not be read",
+      transient: true,
+    };
   }
   if (text === null) {
-    return { ok: false, error: "The document is larger than 5 KB", transient: false };
+    return {
+      ok: false,
+      error: "The document is larger than 5 KB",
+      transient: false,
+    };
   }
   let document: unknown;
   try {
     document = JSON.parse(text);
   } catch {
-    return { ok: false, error: "The document is not JSON", transient: false };
+    return {
+      ok: false,
+      error: "The document is not JSON",
+      transient: false,
+    };
   }
   const result = parseClientMetadata(clientId, document);
   return result.ok
@@ -323,7 +341,10 @@ export async function resolveClientMetadata(
     .bind(clientId)
     .first<StoredMetadataRow>();
   if (kept && kept.expires_at > now) {
-    return { ok: true, metadata: storedMetadata(kept) };
+    return {
+      ok: true,
+      metadata: storedMetadata(kept),
+    };
   }
   const fetched = await fetchClientMetadata(clientId, fetcher);
   if (fetched.ok) {
@@ -337,13 +358,23 @@ export async function resolveClientMetadata(
         now + (fetched.maxAgeSeconds ?? DEFAULT_CACHE_SECONDS) * 1_000,
       )
       .run();
-    return { ok: true, metadata };
+    return {
+      ok: true,
+      metadata,
+    };
   }
   if (fetched.transient && kept) {
-    return { ok: true, metadata: storedMetadata(kept) };
+    return {
+      ok: true,
+      metadata: storedMetadata(kept),
+    };
   }
   if (!fetched.transient && kept) {
     await env.ACCOUNTS.prepare(forgetClientMetadata).bind(clientId).run();
   }
-  return { ok: false, error: fetched.error, transient: fetched.transient };
+  return {
+    ok: false,
+    error: fetched.error,
+    transient: fetched.transient,
+  };
 }

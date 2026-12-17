@@ -62,7 +62,9 @@ export function targetPath(
 }
 
 async function fetchTo(url: string, destination: string, expected: number | null) {
-  const response = await fetch(url, { redirect: "follow" });
+  const response = await fetch(url, {
+    redirect: "follow",
+  });
   if (!response.ok || !response.body) {
     throw new Error(`Download failed with HTTP ${String(response.status)}`);
   }

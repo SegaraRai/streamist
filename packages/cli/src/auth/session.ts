@@ -24,7 +24,10 @@ export class HttpError extends Error {
 }
 
 /** Signs in with the named account, the selected one, or STREAMIST_ORIGIN/STREAMIST_ACCESS_TOKEN. */
-export async function connect(name: string | undefined): Promise<{ origin: URL; api: Api }> {
+export async function connect(name: string | undefined): Promise<{
+  origin: URL;
+  api: Api;
+}> {
   const { origin, accessToken } = await credentials(name);
   return {
     origin,
@@ -102,11 +105,15 @@ export function createApi(origin: URL, accessToken: () => Promise<string>): Api 
         const response = await fetch(url, {
           method: "PUT",
           redirect: "error",
-          headers: { "cache-control": "private, max-age=14400, immutable" },
+          headers: {
+            "cache-control": "private, max-age=14400, immutable",
+          },
           body,
         });
         if (response.ok) {
-          return { etag: response.headers.get("etag")?.replace(/^"|"$/gu, "") ?? "" };
+          return {
+            etag: response.headers.get("etag")?.replace(/^"|"$/gu, "") ?? "",
+          };
         }
         if (attempt >= 3 || (response.status < 500 && response.status !== 429)) {
           throw new Error(`Upload failed with HTTP ${String(response.status)}`);
