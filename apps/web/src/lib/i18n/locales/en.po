@@ -595,6 +595,10 @@ msgstr "Connect app"
 msgid "Connect Streamist"
 msgstr "Connect Streamist"
 
+#: src/routes/+error.svelte:71
+msgid "Connect to the internet and try again. Music saved offline still plays."
+msgstr "Connect to the internet and try again. Music saved offline still plays."
+
 #: src/lib/settings/DeviceSection.svelte:30
 msgid "Connected"
 msgstr "Connected"
@@ -1031,9 +1035,14 @@ msgid "Enter the code from the link you received."
 msgstr "Enter the code from the link you received."
 
 #. placeholder {0}: String(page.status)
-#: src/routes/+error.svelte:18
+#: src/routes/+error.svelte:106
 msgid "Error {0}"
 msgstr "Error {0}"
+
+#. placeholder {0}: String(page.status)
+#: src/routes/+error.svelte:106
+msgid "Error {0} · {detail}"
+msgstr "Error {0} · {detail}"
 
 #. placeholder {0}: date(invitation.expiresAt)
 #: src/routes/(app)/instance/+page.svelte:239
@@ -1136,6 +1145,10 @@ msgstr "Genre"
 #: src/lib/library/LibraryLoading.svelte:20
 msgid "Getting everything ready…"
 msgstr "Getting everything ready…"
+
+#: src/routes/+error.svelte:95
+msgid "Go back"
+msgstr "Go back"
 
 #: src/lib/library/ImageManager.svelte:289
 msgid "Grid"
@@ -1843,7 +1856,7 @@ msgstr "Owner"
 msgid "Owner profile"
 msgstr "Owner profile"
 
-#: src/routes/+error.svelte:21
+#: src/routes/+error.svelte:61
 msgid "Page not found"
 msgstr "Page not found"
 
@@ -2329,7 +2342,7 @@ msgstr "Retry {0}"
 msgid "Retry failed"
 msgstr "Retry failed"
 
-#: src/routes/+error.svelte:30
+#: src/routes/+error.svelte:101
 msgid "Return home"
 msgstr "Return home"
 
@@ -2588,7 +2601,7 @@ msgid "Some tracks could not be saved offline because their files are not availa
 msgstr "Some tracks could not be saved offline because their files are not available"
 
 #: src/routes/(app)/upload/+page.svelte:152
-#: src/routes/+error.svelte:21
+#: src/routes/+error.svelte:64
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
@@ -2764,6 +2777,10 @@ msgstr "The import stops, and the files that are not imported yet are deleted fr
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
+#: src/routes/+error.svelte:69
+msgid "The link may be wrong, or what it showed was deleted."
+msgstr "The link may be wrong, or what it showed was deleted."
+
 #: src/lib/agents/AgentConfirmDialog.svelte:311
 #: src/routes/(app)/instance/+page.svelte:288
 msgid "The link stops working, and no one can join with it."
@@ -2777,6 +2794,10 @@ msgstr "The local file is no longer available. Remove this entry and select the 
 #: src/routes/(app)/instance/+page.svelte:48
 msgid "The operation failed"
 msgstr "The operation failed"
+
+#: src/routes/+error.svelte:72
+msgid "The page could not be loaded. Try again in a moment."
+msgstr "The page could not be loaded. Try again in a moment."
 
 #: src/lib/playback/player-state.svelte.ts:882
 msgid "The playing device could not be reached."
@@ -2793,7 +2814,6 @@ msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
 #: src/routes/(app)/search/+page.svelte:110
-#: src/routes/+error.svelte:24
 msgid "The requested page could not be loaded."
 msgstr "The requested page could not be loaded."
 
@@ -2921,6 +2941,10 @@ msgstr "This operation moves the source collection's content into the target and
 msgid "This page has expired. Start again from the app."
 msgstr "This page has expired. Start again from the app."
 
+#: src/routes/+error.svelte:70
+msgid "This profile or account does not have access to it."
+msgstr "This profile or account does not have access to it."
+
 #: src/lib/offline/offline-state.svelte.ts:93
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
@@ -3007,7 +3031,7 @@ msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
 #: src/lib/library/CollectionActions.svelte:472
 #: src/routes/(public)/(web)/offline/+page.svelte:58
-#: src/routes/+error.svelte:28
+#: src/routes/+error.svelte:85
 msgid "Try again"
 msgstr "Try again"
 
@@ -3192,8 +3216,13 @@ msgid "You already have {0} open invitations. Revoke one to create another."
 msgstr "You already have {0} open invitations. Revoke one to create another."
 
 #: src/routes/(public)/(web)/offline/+page.svelte:48
+#: src/routes/+error.svelte:63
 msgid "You are offline"
 msgstr "You are offline"
+
+#: src/routes/+error.svelte:62
+msgid "You cannot open this page"
+msgstr "You cannot open this page"
 
 #: src/lib/i18n.ts:83
 #: src/lib/i18n.ts:115

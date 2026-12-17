@@ -595,6 +595,10 @@ msgstr "連携する"
 msgid "Connect Streamist"
 msgstr "Streamist に接続"
 
+#: src/routes/+error.svelte:71
+msgid "Connect to the internet and try again. Music saved offline still plays."
+msgstr "インターネットにつないで、もう一度お試しください。オフライン保存した音楽は再生できます。"
+
 #: src/lib/settings/DeviceSection.svelte:30
 msgid "Connected"
 msgstr "接続済み"
@@ -1031,9 +1035,14 @@ msgid "Enter the code from the link you received."
 msgstr "受け取ったリンクに含まれるコードを入力してください。"
 
 #. placeholder {0}: String(page.status)
-#: src/routes/+error.svelte:18
+#: src/routes/+error.svelte:106
 msgid "Error {0}"
 msgstr "エラー {0}"
+
+#. placeholder {0}: String(page.status)
+#: src/routes/+error.svelte:106
+msgid "Error {0} · {detail}"
+msgstr "エラー {0} · {detail}"
 
 #. placeholder {0}: date(invitation.expiresAt)
 #: src/routes/(app)/instance/+page.svelte:239
@@ -1136,6 +1145,10 @@ msgstr "ジャンル"
 #: src/lib/library/LibraryLoading.svelte:20
 msgid "Getting everything ready…"
 msgstr "準備しています…"
+
+#: src/routes/+error.svelte:95
+msgid "Go back"
+msgstr "前のページに戻る"
 
 #: src/lib/library/ImageManager.svelte:289
 msgid "Grid"
@@ -1843,7 +1856,7 @@ msgstr "オーナー"
 msgid "Owner profile"
 msgstr "所有者プロファイル"
 
-#: src/routes/+error.svelte:21
+#: src/routes/+error.svelte:61
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
@@ -2329,7 +2342,7 @@ msgstr "{0}を再試行"
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
-#: src/routes/+error.svelte:30
+#: src/routes/+error.svelte:101
 msgid "Return home"
 msgstr "ホームへ戻る"
 
@@ -2588,7 +2601,7 @@ msgid "Some tracks could not be saved offline because their files are not availa
 msgstr "ファイルがないため、一部の曲をオフラインに保存できませんでした"
 
 #: src/routes/(app)/upload/+page.svelte:152
-#: src/routes/+error.svelte:21
+#: src/routes/+error.svelte:64
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
@@ -2764,6 +2777,10 @@ msgstr "取り込みをやめ、まだ取り込んでいないファイルをサ
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
+#: src/routes/+error.svelte:69
+msgid "The link may be wrong, or what it showed was deleted."
+msgstr "リンクが間違っているか、表示していたものが削除された可能性があります。"
+
 #: src/lib/agents/AgentConfirmDialog.svelte:311
 #: src/routes/(app)/instance/+page.svelte:288
 msgid "The link stops working, and no one can join with it."
@@ -2777,6 +2794,10 @@ msgstr "ローカルファイルを利用できません。この項目を削除
 #: src/routes/(app)/instance/+page.svelte:48
 msgid "The operation failed"
 msgstr "操作に失敗しました"
+
+#: src/routes/+error.svelte:72
+msgid "The page could not be loaded. Try again in a moment."
+msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
 #: src/lib/playback/player-state.svelte.ts:882
 msgid "The playing device could not be reached."
@@ -2793,7 +2814,6 @@ msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
 
 #: src/routes/(app)/search/+page.svelte:110
-#: src/routes/+error.svelte:24
 msgid "The requested page could not be loaded."
 msgstr "要求されたページを読み込めませんでした。"
 
@@ -2921,6 +2941,10 @@ msgstr "元のコレクションの内容を統合先へ移し、元のコレク
 msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
+#: src/routes/+error.svelte:70
+msgid "This profile or account does not have access to it."
+msgstr "このプロファイルまたはアカウントでは開けません。"
+
 #: src/lib/offline/offline-state.svelte.ts:93
 msgid "This track has no playback version to save offline"
 msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
@@ -3007,7 +3031,7 @@ msgstr "タイトル、アーティスト、アルバム名、または tag:BGM 
 
 #: src/lib/library/CollectionActions.svelte:472
 #: src/routes/(public)/(web)/offline/+page.svelte:58
-#: src/routes/+error.svelte:28
+#: src/routes/+error.svelte:85
 msgid "Try again"
 msgstr "再試行"
 
@@ -3192,8 +3216,13 @@ msgid "You already have {0} open invitations. Revoke one to create another."
 msgstr "有効な招待がすでに {0} 件あります。新しく作るには、どれかを取り消してください。"
 
 #: src/routes/(public)/(web)/offline/+page.svelte:48
+#: src/routes/+error.svelte:63
 msgid "You are offline"
 msgstr "オフラインです"
+
+#: src/routes/+error.svelte:62
+msgid "You cannot open this page"
+msgstr "このページは開けません"
 
 #: src/lib/i18n.ts:83
 #: src/lib/i18n.ts:115
