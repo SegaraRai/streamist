@@ -13,24 +13,25 @@ export async function reconcileObjectDeletions(lib: LibraryDurableObject) {
 }
 
 export function objectIsReferenced(lib: LibraryDurableObject, objectKey: string): boolean {
+  // CROSS JOIN keeps the blob's lookup first; SQLite would otherwise scan the whole library.
   return Boolean(
     [
       ...lib.sql.exec<{ present: number }>(
         `SELECT 1 AS present
            FROM source_files AS source
-           JOIN entities AS entity ON entity.entity_type = 'sourceFile'
+           CROSS JOIN entities AS entity ON entity.entity_type = 'sourceFile'
              AND entity.entity_id = source.source_file_id
           WHERE source.blob_object_key = ? AND entity.deleted = 0
          UNION ALL
          SELECT 1 AS present
            FROM audio_variants AS variant
-           JOIN entities AS entity ON entity.entity_type = 'audioVariant'
+           CROSS JOIN entities AS entity ON entity.entity_type = 'audioVariant'
              AND entity.entity_id = variant.variant_id
           WHERE variant.blob_object_key = ? AND entity.deleted = 0
          UNION ALL
          SELECT 1 AS present
            FROM image_variants AS variant
-           JOIN entities AS entity ON entity.entity_type = 'imageVariant'
+           CROSS JOIN entities AS entity ON entity.entity_type = 'imageVariant'
              AND entity.entity_id = variant.variant_id
           WHERE variant.blob_object_key = ? AND entity.deleted = 0
          LIMIT 1`,

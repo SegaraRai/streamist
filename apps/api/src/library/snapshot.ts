@@ -6,7 +6,6 @@ import {
   audioVariantSelect,
   imageVariantEntity,
   imageVariantSelect,
-  projectEntity,
   sourceFileEntity,
   sourceFileSelect,
 } from "./entities.ts";
@@ -190,15 +189,6 @@ export function snapshotResponse(
       "x-streamist-profile-id": profileId,
     },
   });
-}
-
-export function storedEntities(lib: LibraryDurableObject): Entity[] {
-  return [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-       FROM entities WHERE deleted = 0 ORDER BY revision, entity_id`,
-    ),
-  ].map((row) => projectEntity(lib, row));
 }
 
 export function snapshotEntities(lib: LibraryDurableObject): Entity[] {

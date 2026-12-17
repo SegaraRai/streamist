@@ -7,7 +7,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { materializeIngest } from "../src/library/ingest.ts";
 import { recomputeJob } from "../src/library/jobs.ts";
-import { publicLibraryEntities } from "../src/library/public-library.ts";
+import { publicLibrarySnapshot } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
 
@@ -25,7 +25,15 @@ const palette: ImagePalette = {
   dominant: "#223344",
   accent: "#88ccaa",
   swatches: [
-    { hex: "#88ccaa", population: 1, x: 0.5, y: 0.5, lightness: 0.7, chroma: 0.1, hue: 160 },
+    {
+      hex: "#88ccaa",
+      population: 1,
+      x: 0.5,
+      y: 0.5,
+      lightness: 0.7,
+      chroma: 0.1,
+      hue: 160,
+    },
   ],
 };
 
@@ -42,7 +50,12 @@ async function importAlbum({
 }) {
   const { db, library } = await openLibrary();
   const userId = randomUUIDv7();
-  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const caller: LibraryCaller = {
+    userId,
+    ownerName: "Owner",
+    profileId: null,
+    mediaOrigin: null,
+  };
   const sourceId = randomUUIDv7();
   const store = (kind: SourceFileKind, filename: string) => {
     const sourceFileId = randomUUIDv7();
@@ -84,7 +97,10 @@ async function importAlbum({
     // The file embeds one picture: the outputs of the others are discarded.
     const artifacts = plannedArtifacts(command).map((artifact) =>
       artifact.spec.kind !== "audio" && artifact.spec.picture > 0
-        ? { outcome: "discarded" as const, artifactId: artifact.artifactId }
+        ? {
+            outcome: "discarded" as const,
+            artifactId: artifact.artifactId,
+          }
         : {
             outcome: "ready" as const,
             artifactId: artifact.artifactId,
@@ -101,7 +117,12 @@ async function importAlbum({
     );
     library.ctx.storage.transactionSync(() =>
       materializeIngest(library, command, artifacts, undefined, undefined, [
-        { picture: 0, sha256: "c".repeat(64), mediaType: "image/png", kind: "front_cover" },
+        {
+          picture: 0,
+          sha256: "c".repeat(64),
+          mediaType: "image/png",
+          kind: "front_cover",
+        },
       ]),
     );
   }
@@ -157,10 +178,18 @@ it("deletes a track's original and the files beside it with the track", async ()
 it("offers the picture embedded in an audio file as the original of its image", async () => {
   const { db, library } = await importAlbum({ ingest: true });
   try {
-    const image = publicLibraryEntities(library).find((entity) => entity.entityType === "image");
+    const image = publicLibrarySnapshot(library).entities.find(
+      (entity) => entity.entityType === "image",
+    );
     expect(image).toMatchObject({ entityType: "image", downloadPath: expect.any(String) });
-    const track = publicLibraryEntities(library).find((entity) => entity.entityType === "track");
-    expect(track).toMatchObject({ sourceFile: { downloadPath: expect.any(String) } });
+    const track = publicLibrarySnapshot(library).entities.find(
+      (entity) => entity.entityType === "track",
+    );
+    expect(track).toMatchObject({
+      sourceFile: {
+        downloadPath: expect.any(String),
+      },
+    });
   } finally {
     db.close();
   }
@@ -177,7 +206,10 @@ it("removes a failed import with its files", async () => {
     });
     expect(liveSourceFiles(db)).toEqual([]);
     expect(queuedDeletions(db)).toEqual(expect.arrayContaining([audio.objectKey, log.objectKey]));
-    expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 404 });
+    expect(library.removeJob(job.id)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
   } finally {
     db.close();
   }
@@ -190,10 +222,19 @@ it("removes a finished job from the history and keeps what it imported", async (
   try {
     db.prepare("UPDATE job_items SET status = 'succeeded' WHERE job_id = ?").run(job.id);
     library.ctx.storage.transactionSync(() => recomputeJob(library, job.id));
-    expect(data(library.removeJob(job.id))).toEqual({ removed: true, deletedSourceFileIds: [] });
+    expect(data(library.removeJob(job.id))).toEqual({
+      removed: true,
+      deletedSourceFileIds: [],
+    });
     expect(data(library.jobs({})).jobs).toEqual([]);
-    expect(library.job(caller, job.id)).toMatchObject({ ok: false, status: 404 });
-    expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 404 });
+    expect(library.job(caller, job.id)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
+    expect(library.removeJob(job.id)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
     expect(liveSourceFiles(db)).toHaveLength(2);
     // A later commit of the same source still finds the job, so nothing is imported or
     // discarded again.
@@ -215,14 +256,18 @@ it("removes a finished job from the history and keeps what it imported", async (
           cueSheets: [],
         }),
       ),
-    ).toMatchObject({ created: false });
+    ).toMatchObject({
+      created: false,
+    });
   } finally {
     db.close();
   }
 });
 
 it("refuses to remove a job that has not finished", async () => {
-  const { db, library, job } = await importAlbum({ ingest: false });
+  const { db, library, job } = await importAlbum({
+    ingest: false,
+  });
   try {
     expect(library.removeJob(job.id)).toMatchObject({ ok: false, status: 409 });
     expect(data(library.jobs({})).jobs).toHaveLength(1);
@@ -232,15 +277,30 @@ it("refuses to remove a job that has not finished", async () => {
 });
 
 it("hands a job that waits for a computer to the server, which then owns it", async () => {
-  const { db, library, caller, job } = await importAlbum({ ingest: false, executor: "local" });
+  const { db, library, caller, job } = await importAlbum({
+    ingest: false,
+    executor: "local",
+  });
   try {
-    expect(data(library.job(caller, job.id))).toMatchObject({ executor: "local" });
+    expect(data(library.job(caller, job.id))).toMatchObject({
+      executor: "local",
+    });
     const [item] = data(library.jobItems(job.id)).items;
     const itemId = item!.command.itemId;
-    const claim = data(library.claimJobItem(job.id, { itemId, owner: "local:gone" }));
+    const claim = data(
+      library.claimJobItem(job.id, {
+        itemId,
+        owner: "local:gone",
+      }),
+    );
 
     const moved = data(library.moveJobToCloud(job.id));
-    expect(moved.commands).toMatchObject([{ itemId, executor: "cloud" }]);
+    expect(moved.commands).toMatchObject([
+      {
+        itemId,
+        executor: "cloud",
+      },
+    ]);
     expect(data(library.job(caller, job.id))).toMatchObject({
       executor: "cloud",
       status: "queued",
@@ -252,20 +312,37 @@ it("hands a job that waits for a computer to the server, which then owns it", as
         owner: "local:gone",
         fence: claim.fence,
         retryable: false,
-        error: { code: "local_transform_failed", message: "late", retryable: false },
+        error: {
+          code: "local_transform_failed",
+          message: "late",
+          retryable: false,
+        },
       }),
     ).toMatchObject({ ok: false, status: 409 });
-    expect(data(library.claimJobItem(job.id, { itemId, owner: "workflow" }))).toMatchObject({
+    expect(
+      data(
+        library.claimJobItem(job.id, {
+          itemId,
+          owner: "workflow",
+        }),
+      ),
+    ).toMatchObject({
       claimed: true,
     });
-    expect(library.moveJobToCloud(job.id)).toMatchObject({ ok: false, status: 409 });
+    expect(library.moveJobToCloud(job.id)).toMatchObject({
+      ok: false,
+      status: 409,
+    });
   } finally {
     db.close();
   }
 });
 
 it("removes a job that waits for a computer, with its files", async () => {
-  const { db, library, job, audio, log } = await importAlbum({ ingest: false, executor: "local" });
+  const { db, library, job, audio, log } = await importAlbum({
+    ingest: false,
+    executor: "local",
+  });
   try {
     expect(data(library.removeJob(job.id))).toEqual({
       removed: true,
@@ -273,14 +350,19 @@ it("removes a job that waits for a computer, with its files", async () => {
     });
     expect(liveSourceFiles(db)).toEqual([]);
     expect(data(library.jobItems(job.id)).items).toEqual([]);
-    expect(library.moveJobToCloud(job.id)).toMatchObject({ ok: false, status: 404 });
+    expect(library.moveJobToCloud(job.id)).toMatchObject({
+      ok: false,
+      status: 404,
+    });
   } finally {
     db.close();
   }
 });
 
 it("discards an upload that was never committed, and keeps a committed one", async () => {
-  const committed = await importAlbum({ ingest: false });
+  const committed = await importAlbum({
+    ingest: false,
+  });
   try {
     expect(
       committed.library.discardUncommittedSource(committed.userId, committed.sourceId),

@@ -13,7 +13,7 @@ import {
 import { z } from "zod";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { publicLibraryEntities } from "./public-library.ts";
+import { publicLibrarySnapshot } from "./public-library.ts";
 import { fail, limitExceeded, ok } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { bumpLibraryRevision } from "./store.ts";
@@ -269,7 +269,7 @@ export function projectedLibrary(
   lib: LibraryDurableObject,
   profile: Profile,
 ): PublicLibraryEntity[] {
-  const entities = publicLibraryEntities(lib);
+  const { entities } = publicLibrarySnapshot(lib);
   if (profile.kind === "owner") {
     return entities;
   }

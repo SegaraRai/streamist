@@ -59,41 +59,35 @@ export function usage(lib: LibraryDurableObject) {
   )) {
     entityCounts[row.entity_type] = row.count;
   }
-  const sourceBytes =
+  // A blob counts once, however many files share it. The inner queries list the blobs in use in one
+  // pass: asking for each blob whether something uses it would take SQLite a scan of the library
+  // per blob.
+  const storedBytes = (inUse: string) =>
     [
       ...lib.sql.exec<{ bytes: number }>(
-        `SELECT COALESCE(SUM(blob.byte_size), 0) AS bytes
-           FROM media_blobs AS blob
-          WHERE EXISTS (
-            SELECT 1
-              FROM source_files AS source
-              JOIN entities AS entity
-                ON entity.entity_type = 'sourceFile'
-               AND entity.entity_id = source.source_file_id
-             WHERE source.blob_object_key = blob.object_key AND entity.deleted = 0
-          )`,
+        `SELECT COALESCE(SUM(byte_size), 0) AS bytes FROM media_blobs WHERE object_key IN (${inUse})`,
       ),
     ][0]?.bytes ?? 0;
-  const variantBytes =
-    [
-      ...lib.sql.exec<{ bytes: number }>(
-        `SELECT COALESCE(SUM(blob.byte_size), 0) AS bytes
-           FROM media_blobs AS blob
-          WHERE EXISTS (
-            SELECT 1
-              FROM audio_variants AS variant
-              JOIN entities AS entity ON entity.entity_type = 'audioVariant'
-                AND entity.entity_id = variant.variant_id
-             WHERE variant.blob_object_key = blob.object_key AND entity.deleted = 0
-          ) OR EXISTS (
-            SELECT 1
-              FROM image_variants AS variant
-              JOIN entities AS entity ON entity.entity_type = 'imageVariant'
-                AND entity.entity_id = variant.variant_id
-             WHERE variant.blob_object_key = blob.object_key AND entity.deleted = 0
-          )`,
-      ),
-    ][0]?.bytes ?? 0;
+  const sourceBytes = storedBytes(
+    `SELECT source.blob_object_key
+       FROM source_files AS source
+       JOIN entities AS entity ON entity.entity_type = 'sourceFile'
+         AND entity.entity_id = source.source_file_id
+      WHERE entity.deleted = 0`,
+  );
+  const variantBytes = storedBytes(
+    `SELECT variant.blob_object_key
+       FROM audio_variants AS variant
+       JOIN entities AS entity ON entity.entity_type = 'audioVariant'
+         AND entity.entity_id = variant.variant_id
+      WHERE entity.deleted = 0
+     UNION ALL
+     SELECT variant.blob_object_key
+       FROM image_variants AS variant
+       JOIN entities AS entity ON entity.entity_type = 'imageVariant'
+         AND entity.entity_id = variant.variant_id
+      WHERE entity.deleted = 0`,
+  );
   const jobs = Object.fromEntries(
     [
       ...lib.sql.exec<{ status: string; count: number }>(

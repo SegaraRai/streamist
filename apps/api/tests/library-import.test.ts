@@ -246,6 +246,9 @@ it("imports a whole library in any order and keeps its dates", async () => {
     });
     expect(db.prepare("SELECT tags FROM source_file_tags").all()).toHaveLength(1);
 
+    // Three originals of 10 bytes, and the converted track and cover.
+    expect(data(lib.usage())).toMatchObject({ sourceBytes: 30, variantBytes: 50 });
+
     // The library's own check finds nothing to repair, and its report parses.
     expect(RepairReportSchema.parse(data(await lib.repair(false)))).toMatchObject({
       danglingPlaylistEntries: 0,

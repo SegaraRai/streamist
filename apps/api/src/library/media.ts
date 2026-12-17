@@ -16,8 +16,8 @@ import { structuredLog } from "../ops/observability.ts";
 import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
+import { publicLibrarySnapshot } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
-import { storedEntities } from "./snapshot.ts";
 import type { LibraryCaller } from "./types.ts";
 
 export function nativeMediaResponse(body: string, caller: LibraryCaller): string {
@@ -82,7 +82,7 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
   }
   const profile = requestedProfile(lib, caller);
   const entities = new Map<string, Entity>(
-    storedEntities(lib).map((entity) => [entity.id, entity]),
+    publicLibrarySnapshot(lib).stored.map((entity) => [entity.id, entity]),
   );
   const links = [];
   for (const path of parsed.data.paths) {
@@ -210,7 +210,9 @@ export function resolveMediaArchive(
   if (!parsed.success) {
     return fail(400, "Invalid media archive request");
   }
-  const stored = new Map<string, Entity>(storedEntities(lib).map((entity) => [entity.id, entity]));
+  const stored = new Map<string, Entity>(
+    publicLibrarySnapshot(lib).stored.map((entity) => [entity.id, entity]),
+  );
   const plan = planArchive(
     projectedLibrary(lib, requestedProfile(lib, caller)),
     parsed.data.ids,
@@ -271,7 +273,7 @@ export function profileCanAccessMedia(
     return Boolean(imageId && visibleImageIds.has(imageId));
   }
   if (resource === "source") {
-    const entities = storedEntities(lib);
+    const entities = publicLibrarySnapshot(lib).stored;
     // Artwork embedded in an audio file names that file as its source; seeing the artwork
     // does not open the audio, which only its tracks do.
     const uploadedImage = entities.some(

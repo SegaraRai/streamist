@@ -19,10 +19,11 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
 import { fail, ok } from "./result.ts";
-import { snapshotEntities, storedEntities } from "./snapshot.ts";
+import { snapshotEntities } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import type { LibraryCaller, PublicSnapshotCache } from "./types.ts";
 
+/** The library as clients read it, and as it is stored, kept until the next revision. */
 export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshotCache {
   const revision = currentRevision(lib);
   if (lib.publicSnapshotCache?.revision === revision) {
@@ -37,9 +38,9 @@ export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshot
   return lib.publicSnapshotCache;
 }
 
-export function publicLibraryEntities(
+function publicLibraryEntities(
   lib: LibraryDurableObject,
-  entities: Entity[] = storedEntities(lib),
+  entities: readonly Entity[],
 ): PublicLibraryEntity[] {
   const variantsByTrack = Map.groupBy(
     entities
@@ -113,7 +114,10 @@ export function publicLibraryEntities(
     };
   };
   const artwork = (
-    owner: { type: "album" | "artist" | "playlist"; id: string },
+    owner: {
+      type: "album" | "artist" | "playlist";
+      id: string;
+    },
     role: "artwork" | "heroBackground" = "artwork",
   ) => {
     const image = imagesByOwnerRole.get(`${owner.type}:${owner.id}:${role}`);
@@ -128,8 +132,17 @@ export function publicLibraryEntities(
       return [
         PublicLibraryEntitySchema.parse({
           ...value,
-          artwork: artwork({ type: "artist", id: entity.id }),
-          heroBackground: artwork({ type: "artist", id: entity.id }, "heroBackground"),
+          artwork: artwork({
+            type: "artist",
+            id: entity.id,
+          }),
+          heroBackground: artwork(
+            {
+              type: "artist",
+              id: entity.id,
+            },
+            "heroBackground",
+          ),
         }),
       ];
     }
@@ -138,7 +151,10 @@ export function publicLibraryEntities(
       return [
         PublicLibraryEntitySchema.parse({
           ...value,
-          artwork: artwork({ type: entity.entityType, id: entity.id }),
+          artwork: artwork({
+            type: entity.entityType,
+            id: entity.id,
+          }),
           ...(entity.entityType === "album"
             ? { analysis: albumAnalyses.get(entity.id) ?? EMPTY_ALBUM_ANALYSIS }
             : {}),
