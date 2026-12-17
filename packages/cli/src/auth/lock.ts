@@ -1,0 +1,54 @@
+import { randomUUID } from "node:crypto";
+import { mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { dirname } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+/**
+ * Runs `task` while this process holds the lock file at `path`, so that processes sharing it take
+ * turns. A lock left behind by a process that died is taken over once it is `staleMs` old; tasks
+ * must finish well within that.
+ */
+export async function withFileLock<T>(
+  path: string,
+  task: () => Promise<T>,
+  { staleMs = 60_000, timeoutMs = 90_000 } = {},
+): Promise<T> {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      await (await open(path, "wx", 0o600)).close();
+      break;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+        throw error;
+      }
+    }
+    const since = await stat(path).then(
+      (info) => Date.now() - info.mtimeMs,
+      () => 0,
+    );
+    if (since > staleMs) {
+      // Renaming first lets only one waiter take the abandoned file away.
+      const abandoned = path + "." + randomUUID() + ".stale";
+      if (
+        await rename(path, abandoned).then(
+          () => true,
+          () => false,
+        )
+      ) {
+        await rm(abandoned, { force: true });
+      }
+      continue;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error("Another streamist process is still signing in. Try again.");
+    }
+    await sleep(25 + Math.random() * 75);
+  }
+  try {
+    return await task();
+  } finally {
+    await rm(path, { force: true });
+  }
+}

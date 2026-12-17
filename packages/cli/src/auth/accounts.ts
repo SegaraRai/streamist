@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { z } from "zod";
 
 import { STANDALONE_KEYRING_FILENAME, standaloneDirectory } from "../shared/standalone.ts";
+import { withFileLock } from "./lock.ts";
+import type { TokenStore } from "./oauth.ts";
 
 export function serverOrigin(value: string) {
   const url = new URL(value);
@@ -39,7 +41,7 @@ export type Accounts = z.infer<typeof schema>;
 
 export type Account = Accounts["accounts"][number];
 
-const directory = join(
+export const directory = join(
   process.env.APPDATA || process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
   "streamist",
 );
@@ -92,9 +94,43 @@ async function keyring(): Promise<Keyring> {
   return import("@napi-rs/keyring");
 }
 
-export async function credential(entry: Account) {
+const accessSchema = z.object({
+  token: z.string(),
+  expiresAt: z.number(),
+});
+
+/**
+ * The account's tokens in the system keyring. Processes take turns on a lock file in the config
+ * directory, because the server rotates refresh tokens and revokes a sign-in whose old one is
+ * used again.
+ */
+export async function accountTokens(entry: Account, dir = directory) {
   const { AsyncEntry } = await keyring();
-  return new AsyncEntry("app.streamist.cli", credentialKey(entry));
+  const key = credentialKey(entry);
+  const refresh = new AsyncEntry("app.streamist.cli", key);
+  const access = new AsyncEntry("app.streamist.cli", key + ".access");
+  return {
+    exclusive: (task) => withFileLock(join(dir, "locks", key + ".lock"), task),
+    async refreshToken() {
+      return (await refresh.getPassword()) ?? undefined;
+    },
+    async access() {
+      const parsed = accessSchema.safeParse(
+        JSON.parse((await access.getPassword().catch(() => undefined)) ?? "null"),
+      );
+      return parsed.success ? parsed.data : undefined;
+    },
+    async save(refreshToken, current) {
+      await refresh.setPassword(refreshToken);
+      await access.setPassword(JSON.stringify(current));
+    },
+    async clear() {
+      await access.deleteCredential().catch(() => false);
+      await refresh.deleteCredential();
+    },
+  } satisfies TokenStore & {
+    clear(): Promise<void>;
+  };
 }
 
 export function environmentTarget(name: string | undefined, env: NodeJS.ProcessEnv) {
@@ -105,6 +141,9 @@ export function environmentTarget(name: string | undefined, env: NodeJS.ProcessE
     throw new Error("STREAMIST_ACCESS_TOKEN requires STREAMIST_ORIGIN");
   }
   return env.STREAMIST_ORIGIN
-    ? { origin: serverOrigin(env.STREAMIST_ORIGIN), token: env.STREAMIST_ACCESS_TOKEN }
+    ? {
+        origin: serverOrigin(env.STREAMIST_ORIGIN),
+        token: env.STREAMIST_ACCESS_TOKEN,
+      }
     : undefined;
 }

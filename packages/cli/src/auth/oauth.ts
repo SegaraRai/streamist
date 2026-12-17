@@ -15,18 +15,40 @@ const pairSchema = z.object({
 
 type Pair = z.infer<typeof pairSchema> & { expiresAt: number };
 
-export function browserSession(
-  origin: URL,
-  transport: typeof fetch,
-  save?: (value: string) => Promise<void>,
-) {
+/** An access token counts as expired this long before it does, so a request never races it. */
+const EXPIRY_MARGIN_MS = 30_000;
+
+export interface StoredAccess {
+  token: string;
+  expiresAt: number;
+}
+
+/**
+ * Where a saved account keeps its tokens, shared by every streamist process that uses it.
+ *
+ * The server rotates refresh tokens and revokes the whole sign-in when one is used twice, so a
+ * refresh token is read and replaced only inside `exclusive`, which other processes wait for.
+ */
+export interface TokenStore {
+  exclusive<T>(task: () => Promise<T>): Promise<T>;
+  refreshToken(): Promise<string | undefined>;
+  access(): Promise<StoredAccess | undefined>;
+  save(refreshToken: string, access: StoredAccess): Promise<void>;
+}
+
+const fresh = (expiresAt: number) => Date.now() < expiresAt - EXPIRY_MARGIN_MS;
+
+export function browserSession(origin: URL, transport: typeof fetch, store?: TokenStore) {
   let pair: Pair | undefined;
   let pending: Promise<string> | undefined;
-  let refreshing: Promise<Pair> | undefined;
+  let browserRefreshing: Promise<Pair> | undefined;
+  let refreshing: Promise<StoredAccess> | undefined;
   async function exchange(fields: Record<string, string>) {
     const response = await transport(new URL("/oauth/token", origin), {
       method: "POST",
       redirect: "error",
+      // Bounded well below the lock's stale age, so a refresh never outlives the lock it holds.
+      signal: AbortSignal.timeout(20_000),
       body: new URLSearchParams({
         client_id: clientId,
         ...fields,
@@ -39,7 +61,6 @@ export function browserSession(
     if (!parsed.success) {
       throw new Error("Invalid OAuth response");
     }
-    await save?.(parsed.data.refresh_token);
     return {
       ...parsed.data,
       expiresAt: Date.now() + parsed.data.expires_in * 1000,
@@ -118,12 +139,37 @@ export function browserSession(
     }).toString();
     return link.href;
   }
-  return {
-    async resume(refreshToken: string) {
-      pair = await exchange({
+  /** The stored access token while it lasts, else one from the latest stored refresh token. */
+  function renew(saved: TokenStore) {
+    return saved.exclusive(async (): Promise<StoredAccess> => {
+      const cached = await saved.access();
+      if (cached && fresh(cached.expiresAt)) {
+        return cached;
+      }
+      const refreshToken = await saved.refreshToken();
+      if (!refreshToken) {
+        throw new Error("Signed out. Sign in again.");
+      }
+      const tokens = await exchange({
         grant_type: "refresh_token",
         refresh_token: refreshToken,
       });
+      const access = {
+        token: tokens.access_token,
+        expiresAt: tokens.expiresAt,
+      };
+      await saved.save(tokens.refresh_token, access);
+      return access;
+    });
+  }
+  let stored: StoredAccess | undefined;
+  return {
+    /** Signs in with the tokens in the store, refreshing them only when no process has. */
+    async resume() {
+      if (!store) {
+        throw new Error("Nothing to resume without a token store.");
+      }
+      stored = await renew(store);
     },
     async authorize() {
       const state = await this.login();
@@ -154,11 +200,31 @@ export function browserSession(
       };
     },
     async access() {
+      if (store && stored) {
+        if (!fresh(stored.expiresAt)) {
+          refreshing ??= renew(store)
+            .then(
+              (access) => {
+                stored = access;
+                return access;
+              },
+              () => {
+                stored = undefined;
+                throw new Error("Session expired. Sign in again.");
+              },
+            )
+            .finally(() => {
+              refreshing = undefined;
+            });
+          return (await refreshing).token;
+        }
+        return stored.token;
+      }
       if (!pair) {
         throw new Error("Call login and authorize in the local browser first.");
       }
-      if (Date.now() >= pair.expiresAt - 30_000) {
-        refreshing ??= exchange({
+      if (!fresh(pair.expiresAt)) {
+        browserRefreshing ??= exchange({
           grant_type: "refresh_token",
           refresh_token: pair.refresh_token,
         })
@@ -173,9 +239,9 @@ export function browserSession(
             },
           )
           .finally(() => {
-            refreshing = undefined;
+            browserRefreshing = undefined;
           });
-        return (await refreshing).access_token;
+        return (await browserRefreshing).access_token;
       }
       return pair.access_token;
     },

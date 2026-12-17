@@ -5,7 +5,7 @@ import { z } from "zod";
 import { contextOf } from "../shared/context.ts";
 import {
   accountName,
-  credential,
+  accountTokens,
   readAccounts,
   saveAccounts,
   selected,
@@ -15,29 +15,31 @@ import {
 import { browserSession } from "./oauth.ts";
 
 async function revoke(entry: Account) {
-  const store = await credential(entry);
-  const refresh = await store.getPassword();
-  if (!refresh) {
-    return;
-  }
-  try {
-    const res = await fetch(new URL("/oauth/revoke", serverOrigin(entry.origin)), {
-      method: "POST",
-      redirect: "error",
-      signal: AbortSignal.timeout(5000),
-      body: new URLSearchParams({
-        client_id: "streamist-cli",
-        token: refresh,
-        token_type_hint: "refresh_token",
-      }),
-    });
-    if (!res.ok) {
-      throw new Error();
+  const tokens = await accountTokens(entry);
+  await tokens.exclusive(async () => {
+    const refresh = await tokens.refreshToken();
+    if (!refresh) {
+      return;
     }
-  } catch {
-    console.error("Could not revoke the session on the server.");
-  }
-  await store.deleteCredential();
+    try {
+      const res = await fetch(new URL("/oauth/revoke", serverOrigin(entry.origin)), {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.timeout(5000),
+        body: new URLSearchParams({
+          client_id: "streamist-cli",
+          token: refresh,
+          token_type_hint: "refresh_token",
+        }),
+      });
+      if (!res.ok) {
+        throw new Error();
+      }
+    } catch {
+      console.error("Could not revoke the session on the server.");
+    }
+    await tokens.clear();
+  });
 }
 
 export function registerAuth(program: Command) {
@@ -79,7 +81,13 @@ export function registerAuth(program: Command) {
         userId,
         displayName,
       };
-      await (await credential(entry)).setPassword(pair.refresh_token);
+      const tokens = await accountTokens(entry);
+      await tokens.exclusive(() =>
+        tokens.save(pair.refresh_token, {
+          token: pair.access_token,
+          expiresAt: pair.expiresAt,
+        }),
+      );
       data.accounts = [...data.accounts.filter((a) => a.name !== key), entry];
       await saveAccounts(data);
       ctx.out.data(entry, () => ctx.out.success(`${key}: ${displayName} on ${server.origin}`));

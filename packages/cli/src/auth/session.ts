@@ -1,6 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { credential, environmentTarget, readAccounts, selected, serverOrigin } from "./accounts.ts";
+import {
+  accountTokens,
+  environmentTarget,
+  readAccounts,
+  selected,
+  serverOrigin,
+} from "./accounts.ts";
 import { browserSession } from "./oauth.ts";
 
 /** How commands reach the API: JSON requests, and uploads to presigned URLs. */
@@ -55,13 +61,12 @@ async function credentials(name: string | undefined) {
   }
   const entry = selected(await readAccounts(), name);
   const server = serverOrigin(entry.origin);
-  const store = await credential(entry);
-  const refresh = await store.getPassword();
-  if (!refresh) {
+  const tokens = await accountTokens(entry);
+  if (!(await tokens.refreshToken())) {
     throw new Error("Signed out. Run streamist login " + entry.origin + " --account " + entry.name);
   }
-  const session = browserSession(server, fetch, (value) => store.setPassword(value));
-  await session.resume(refresh);
+  const session = browserSession(server, fetch, tokens);
+  await session.resume();
   return {
     origin: server,
     accessToken: () => session.access(),
