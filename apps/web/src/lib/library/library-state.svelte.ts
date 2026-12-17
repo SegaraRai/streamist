@@ -139,9 +139,7 @@ export class LibraryState {
       records.map(({ value }) => value),
       readableCommands(pending),
     );
-    const jobs = this.jobs;
     this.#show(entities);
-    this.jobs = jobs;
     this.#shown = shown;
     this.#host.publishLibrary({
       entities,
@@ -151,7 +149,11 @@ export class LibraryState {
 
   #show(entities: PublicLibraryEntity[]): void {
     this.#entities = entities;
-    this.snapshot = viewLibrary(entities);
+    // The jobs are no entities: they stay as last read, as the server rendered them too.
+    this.snapshot = {
+      ...viewLibrary(entities),
+      jobs: this.jobs,
+    };
     this.status = "ready";
     this.#publishProfileMediaAccess();
   }

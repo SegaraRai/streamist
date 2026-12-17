@@ -445,7 +445,7 @@ msgstr "Choose an artist"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "Choose an artist for every contributor and credit a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:605
+#: src/lib/library/library-state.svelte.ts:607
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
@@ -1155,7 +1155,7 @@ msgstr "Image actions"
 msgid "Image added"
 msgstr "Image added"
 
-#: src/lib/library/library-state.svelte.ts:625
+#: src/lib/library/library-state.svelte.ts:627
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -1473,7 +1473,7 @@ msgstr "Media processing is temporarily unavailable"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
-#: src/lib/library/library-state.svelte.ts:602
+#: src/lib/library/library-state.svelte.ts:604
 #: src/routes/(app)/upload/+page.svelte:165
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
@@ -2698,7 +2698,7 @@ msgstr "The folder “Streamist Offline” there already holds something else. C
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 
-#: src/lib/library/library-state.svelte.ts:637
+#: src/lib/library/library-state.svelte.ts:639
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "The image is still being processed. It appears once processing finishes."
 
@@ -2732,7 +2732,7 @@ msgstr "The operation failed"
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
-#: src/lib/library/library-state.svelte.ts:632
+#: src/lib/library/library-state.svelte.ts:634
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 
