@@ -1,4 +1,4 @@
-import { browser, dev } from "$app/env";
+import { browser, dev, version } from "$app/env";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
@@ -135,9 +135,24 @@ function entityKey(entity: PublicLibraryEntity): string {
   return `${entity.entityType}:${entity.id}`;
 }
 
+/**
+ * Whether the library saved on this device still only needs the changes since: this release saved
+ * it, and the profile has shown the same part of the library ever since.
+ */
+export async function savedLibraryIsCurrent(
+  client: ClientContext,
+  userId: string,
+  policyRevision: number,
+): Promise<boolean> {
+  const state = await databaseFor(client, userId).state.get("sync");
+  return state?.release === version && state.policyRevision === policyRevision;
+}
+
+/** Reads the whole library, and keeps it on this device. */
 export async function loadSnapshot(
   client: ClientContext,
   userId: string,
+  policyRevision: number | null,
 ): Promise<{
   entities: PublicLibraryEntity[];
   revision: number;
@@ -146,10 +161,11 @@ export async function loadSnapshot(
   const db = databaseFor(client, userId);
   try {
     const parsed = LibrarySnapshotResponseSchema.parse(
-      await requestJson(client, "/library/snapshot"),
+      // As the pages ask for it, so that the native host keeps its own copy too.
+      await requestJson(client, "/bootstrap"),
     );
     const snapshot = unwrap(parsed);
-    await cacheLibrarySnapshot(client, userId, snapshot);
+    await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
     return { ...snapshot, source: "network" };
   } catch (error) {
     // Only an actual connectivity failure may fall back to cached user data.
@@ -174,6 +190,7 @@ export async function cacheLibrarySnapshot(
   client: ClientContext,
   userId: string,
   snapshot: { entities: PublicLibraryEntity[]; revision: number },
+  policyRevision: number | null,
 ): Promise<void> {
   const db = databaseFor(client, userId);
   await db.transaction("rw", db.entities, db.state, async () => {
@@ -192,6 +209,8 @@ export async function cacheLibrarySnapshot(
       userId,
       revision: snapshot.revision,
       updatedAt: new Date().toISOString(),
+      release: version,
+      policyRevision,
     });
   });
 }
@@ -222,6 +241,7 @@ export async function pullChanges(client: ClientContext, userId: string): Promis
       })),
     );
     await db.state.put({
+      ...(await db.state.get("sync")),
       key: "sync",
       userId,
       revision: data.revision,
@@ -519,7 +539,7 @@ async function sendLibraryCommand(
     if (attempt > 0) {
       throw new LocalizedError(errorCodeMessage(receipt.errorCode));
     }
-    await loadSnapshot(client, userId);
+    await pullChanges(client, userId);
     candidate.baseRevision = (await db.state.get("sync"))?.revision ?? receipt.revision;
     await db.commands.put(candidate);
   }

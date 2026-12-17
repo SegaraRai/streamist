@@ -8,7 +8,7 @@ export function compareNames(left: string, right: string): number {
   const b = nameKey(right);
   const length = Math.min(a.length, b.length);
   for (let index = 0; index < length; index++) {
-    const [x, y] = [a[index], b[index]];
+    const [x, y] = [a[index]!, b[index]!];
     const order =
       typeof x === "number" && typeof y === "number"
         ? x - y

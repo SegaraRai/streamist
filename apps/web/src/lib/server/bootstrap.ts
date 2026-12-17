@@ -8,9 +8,10 @@ import {
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
+import { viewOfPage } from "#lib/library/page-view.ts";
 import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/library/route-data.ts";
 import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
-import { scopeFromPath } from "#platform/scope";
+import { scopeFromPath, unscopedPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
 
 export type Bootstrap = {
@@ -74,7 +75,8 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
   };
   // The profiles are read alongside, so that the first render already shows the profile switcher.
   const [response, profilesResponse] = await Promise.all([
-    api("/bootstrap"),
+    // A large library answers with what this page shows; the browser reads the rest.
+    api(`/bootstrap?view=${viewOfPage(unscopedPath(pageUrl.pathname) ?? pageUrl.pathname)}`),
     api("/manage/profiles").catch(() => null),
   ]);
   if (response.status === 401) {

@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { tracksPageData } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
@@ -29,7 +30,7 @@
       <button
         {...style("button-secondary")}
         type="button"
-        disabled={!tracks.length}
+        disabled={!tracks.length || !data.complete}
         onclick={() => {
           if (!app.player.shuffle) {
             app.player.toggleShuffle();
@@ -46,7 +47,7 @@
       <button
         {...style("button-primary")}
         type="button"
-        disabled={!tracks.length}
+        disabled={!tracks.length || !data.complete}
         onclick={() => {
           const first = tracks[0];
           if (first) {
@@ -61,6 +62,8 @@
   </PageIntro>
   {#if tracks.length}
     <TrackList {tracks} />
+  {:else if data.pending}
+    <LibraryLoading />
   {:else}
     <section {...style("empty-state")}>
       <h2>

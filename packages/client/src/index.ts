@@ -95,6 +95,8 @@ export interface Track {
 }
 
 export interface Collection {
+  /** How many tracks it has, where `trackIds` does not list them all. */
+  trackCount?: number | undefined;
   aliases?: string[] | undefined;
   id: string;
   kind: EntityKind;

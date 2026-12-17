@@ -1,9 +1,9 @@
-import type { PublicLibraryEntity } from "@streamist/core";
+import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
-import { publicLibrarySnapshot } from "./public-library.ts";
+import { partOfLibrary, publicLibraryPart, publicLibrarySnapshot } from "./public-library.ts";
 import {
   KV_VALUE_SAFE_BYTES,
   SNAPSHOT_CACHE_TTL_SECONDS,
@@ -15,6 +15,9 @@ import {
 
 /** A part is sent, and rewritten for a native app, on its own, so it stays small. */
 const PART_CHARACTERS = 512 * 1024;
+
+/** A library of fewer entities is always sent whole: little more than one page of a larger one. */
+const WHOLE_LIBRARY_ENTITIES = 300;
 
 const NEWLINE = "\n".charCodeAt(0);
 
@@ -30,9 +33,14 @@ export function currentSnapshotState(lib: LibraryDurableObject): {
   return { revision: row?.revision ?? 0, updatedAt: row?.updated_at ?? 0 };
 }
 
+/**
+ * The library as JSON. For a page that renders on the server, `view` names what it shows, and a
+ * large library is then answered with that part alone.
+ */
 export async function serveSnapshot(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
+  view?: LibraryView,
 ): Promise<Response> {
   const startedAt = performance.now();
   const { userId } = caller;
@@ -51,7 +59,16 @@ export async function serveSnapshot(
       },
     });
   if (profile.kind === "managed") {
-    return respond(snapshotParts(revision, projectedLibrary(lib, profile)), "profile");
+    const entities = projectedLibrary(lib, profile);
+    if (view && entities.length > WHOLE_LIBRARY_ENTITIES) {
+      const shown = partOfLibrary(entities, view);
+      return respond(snapshotParts(revision, shown.entities, shown.part), "part");
+    }
+    return respond(snapshotParts(revision, entities), "profile");
+  }
+  if (view && isLarge(lib)) {
+    const shown = publicLibraryPart(lib, view);
+    return respond(snapshotParts(revision, shown.entities, shown.part), "part");
   }
   const key = `user:${userId}:library-snapshot:v${SNAPSHOT_CACHE_VERSION}:${revision}-${state.updatedAt}`;
   if (lib.deliveredSnapshotCache?.key === key) {
@@ -101,8 +118,26 @@ async function loadDeliveredSnapshot(
   return { parts, source: "origin" };
 }
 
+function isLarge(lib: LibraryDurableObject): boolean {
+  const [{ count }] = [
+    ...lib.sql.exec<{ count: number }>(
+      `SELECT COUNT(*) AS count FROM (
+         SELECT 1 FROM entities
+          WHERE deleted = 0
+            AND entity_type IN ('album', 'artist', 'image', 'playlist', 'tag', 'track')
+          LIMIT ?)`,
+      WHOLE_LIBRARY_ENTITIES + 1,
+    ),
+  ] as [{ count: number }];
+  return count > WHOLE_LIBRARY_ENTITIES;
+}
+
 /** The library as JSON, one entity a line, without ever holding all of it as one string. */
-function snapshotParts(revision: number, entities: readonly PublicLibraryEntity[]): SnapshotParts {
+function snapshotParts(
+  revision: number,
+  entities: readonly PublicLibraryEntity[],
+  part?: LibraryPart,
+): SnapshotParts {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
   let text = `{"ok":true,"data":{"revision":${String(revision)},"entities":[\n`;
@@ -113,7 +148,7 @@ function snapshotParts(revision: number, entities: readonly PublicLibraryEntity[
       text = "";
     }
   }
-  parts.push(encoder.encode(`${text}]}}`));
+  parts.push(encoder.encode(`${text}]${part ? `,"part":${JSON.stringify(part)}` : ""}}}`));
   return parts;
 }
 

@@ -5,6 +5,7 @@
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import PlaylistActions from "#lib/library/PlaylistActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -26,12 +27,13 @@
     <CollectionHero
       {collection}
       eyebrow={$t`Playlist`}
-      subtitle={$plural(collection.trackIds.length, { one: "# track", other: "# tracks" })}
+      subtitle={$plural(data.total, { one: "# track", other: "# tracks" })}
     >
       {#snippet actions()}
         <button
           {...style("button-primary")}
           type="button"
+          disabled={!data.complete}
           onclick={() => {
             if (tracks[0]) {
               app.player.play(tracks[0], tracks);
@@ -46,6 +48,8 @@
     </CollectionHero>
     <TrackList {tracks} {entryIds} playlistId={collection.id} />
   </div>
+{:else if data.pending}
+  <LibraryLoading />
 {:else}
   <div {...style("page-container empty-state")}>
     <h1 {...style("not-found-title")}>

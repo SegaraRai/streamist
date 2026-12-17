@@ -141,7 +141,7 @@ async fn forward_api(
 
     if parts.method == http::Method::GET && host.is_unreachable(&account) {
         let message = "the server could not be reached a moment ago";
-        return offline_answer(host.offline, account, profile, &path, message).await;
+        return offline_answer(host.offline, account, profile, &path_and_query, message).await;
     }
     let answer = scope
         .api_response(
@@ -155,15 +155,25 @@ async fn forward_api(
     match answer {
         Ok((status, headers, body)) => {
             let body = if status.is_success() && parts.method == http::Method::GET {
-                keep_library(
-                    host.offline,
-                    account,
-                    profile,
+                let (body, kept) = keep_library(
+                    host.offline.clone(),
+                    account.clone(),
+                    profile.clone(),
                     path_and_query,
                     &headers,
                     body,
                 )
-                .await
+                .await;
+                if !kept {
+                    // The page has the rest of the library and only asks for changes.
+                    tauri::async_runtime::spawn(read_library(
+                        host.offline,
+                        scope,
+                        account,
+                        profile,
+                    ));
+                }
+                body
             } else {
                 body
             };
@@ -193,7 +203,14 @@ async fn forward_api(
         }
         Err(AuthError::InvalidResponse(message)) => api_error(StatusCode::BAD_REQUEST, &message),
         Err(error) => {
-            offline_answer(host.offline, account, profile, &path, &error.to_string()).await
+            offline_answer(
+                host.offline,
+                account,
+                profile,
+                &path_and_query,
+                &error.to_string(),
+            )
+            .await
         }
     }
 }
@@ -203,11 +220,13 @@ async fn offline_answer(
     offline: Offline,
     account: String,
     profile: String,
-    path: &str,
+    path_and_query: &str,
     message: &str,
 ) -> Response {
-    let saved = if path == "bootstrap" {
-        saved_library(offline, account, profile).await
+    let saved = if path_and_query == LIBRARY_PATH {
+        saved_library(offline, account, profile, false).await
+    } else if path_and_query.starts_with(PAGE_LIBRARY_PREFIX) {
+        saved_library(offline, account, profile, true).await
     } else {
         None
     };
@@ -220,9 +239,38 @@ async fn offline_answer(
 
 const SESSION_HEADER: &str = "x-streamist-session";
 const PROFILE_HEADER: &str = "x-streamist-profile-id";
+/// The whole library, and as much of it as one page shows.
+const LIBRARY_PATH: &str = "/api/bootstrap";
+const PAGE_LIBRARY_PREFIX: &str = "/api/bootstrap?";
 const SYNC_PREFIX: &str = "/api/library/sync?after=";
 
-/// Keeps the library an answer brings, for a start without a connection, and returns the answer.
+/// Reads the whole library once more, to keep it.
+async fn read_library(offline: Offline, scope: Scope, account: String, profile: String) {
+    let answer = scope
+        .api_response(
+            &http::Method::GET,
+            LIBRARY_PATH,
+            &http::HeaderMap::new(),
+            Vec::new(),
+        )
+        .await;
+    if let Ok((status, headers, body)) = answer
+        && status.is_success()
+    {
+        keep_library(
+            offline,
+            account,
+            profile,
+            LIBRARY_PATH.to_owned(),
+            &headers,
+            body,
+        )
+        .await;
+    }
+}
+
+/// Keeps the library an answer brings, for a start without a connection. Returns the answer, and
+/// false if it has changes to a library that is not the one kept.
 async fn keep_library(
     offline: Offline,
     account: String,
@@ -230,7 +278,7 @@ async fn keep_library(
     path_and_query: String,
     headers: &http::HeaderMap,
     body: Vec<u8>,
-) -> Vec<u8> {
+) -> (Vec<u8>, bool) {
     let header = |name| {
         headers
             .get(name)
@@ -242,9 +290,9 @@ async fn keep_library(
     let after = path_and_query
         .strip_prefix(SYNC_PREFIX)
         .and_then(|after| after.parse::<i64>().ok());
-    let bootstrap = session.filter(|_| path_and_query == "/api/bootstrap");
+    let bootstrap = session.filter(|_| path_and_query == LIBRARY_PATH);
     if bootstrap.is_none() && after.is_none() {
-        return body;
+        return (body, true);
     }
     // Finished before the page sees the answer, so that its next one finds this one applied.
     let body = Bytes::from(body);
@@ -252,27 +300,35 @@ async fn keep_library(
     let kept = tauri::async_runtime::spawn_blocking(move || {
         let database = &offline.database;
         match (bootstrap, after) {
-            (Some(session), _) => database.save_bootstrap(
-                &account,
-                &profile,
-                &session,
-                profile_id.as_deref(),
-                &answer,
-            ),
+            (Some(session), _) => database
+                .save_bootstrap(&account, &profile, &session, profile_id.as_deref(), &answer)
+                .map(|()| true),
             (None, Some(after)) => database.save_changes(&account, &profile, after, &answer),
-            (None, None) => Ok(()),
+            (None, None) => Ok(true),
         }
     })
     .await;
-    if let Ok(Err(error)) = kept {
-        eprintln!("could not keep the library for offline use: {error}");
-    }
-    body.into()
+    let kept = match kept {
+        Ok(Ok(kept)) => kept,
+        Ok(Err(error)) => {
+            eprintln!("could not keep the library for offline use: {error}");
+            true
+        }
+        Err(_) => true,
+    };
+    (body.into(), kept)
 }
 
-async fn saved_library(offline: Offline, account: String, profile: String) -> Option<Response> {
+async fn saved_library(
+    offline: Offline,
+    account: String,
+    profile: String,
+    rendering: bool,
+) -> Option<Response> {
     let saved = tauri::async_runtime::spawn_blocking(move || {
-        offline.database.saved_bootstrap(&account, &profile)
+        offline
+            .database
+            .saved_bootstrap(&account, &profile, rendering)
     })
     .await
     .ok()?

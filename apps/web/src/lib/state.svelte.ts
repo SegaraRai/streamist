@@ -1,6 +1,6 @@
 import { browser, dev } from "$app/env";
 import { msg } from "@lingui/core/macro";
-import type { Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
+import type { LibraryPart, Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
 import { getContext, setContext, untrack } from "svelte";
 
 import {
@@ -13,6 +13,7 @@ import {
   loadSnapshot,
   pullChanges,
   rememberSession,
+  savedLibraryIsCurrent,
   savedLibraryRevision,
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -149,6 +150,7 @@ export class AppState {
       entities: PublicLibraryEntity[];
       revision: number;
       profileId?: string | null;
+      part?: LibraryPart;
     } | null = null,
   ): Promise<void> {
     return (this.#initialising ??= this.#start(session, fixtureProfile, initialLibrary));
@@ -161,6 +163,7 @@ export class AppState {
       entities: PublicLibraryEntity[];
       revision: number;
       profileId?: string | null;
+      part?: LibraryPart;
     } | null,
   ) {
     if (!browser) {
@@ -244,14 +247,16 @@ export class AppState {
           console.error("Earlier uploads are unavailable", error);
         });
       }
+      const policyRevision = this.activeProfile?.policyRevision ?? null;
       if (
         initialLibrary &&
+        !initialLibrary.part &&
         (!initialLibrary.profileId || initialLibrary.profileId === this.activeProfileId)
       ) {
         library.load(initialLibrary.entities, "network");
         await player.restore();
         void player.connect();
-        void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary)
+        void cacheLibrarySnapshot(this.client, session.user.id, initialLibrary, policyRevision)
           .then(async () => {
             // Changes that are still to be sent show at once, however long the server takes.
             await library.reload();
@@ -262,8 +267,23 @@ export class AppState {
           });
         return;
       }
-      const result = await loadSnapshot(this.client, session.user.id);
-      library.load(result.entities, result.source);
+      // The page came with what it shows of a large library. The rest is on this device already,
+      // and the changes since follow, or it is read whole.
+      if (
+        policyRevision !== null &&
+        (await savedLibraryIsCurrent(this.client, session.user.id, policyRevision))
+      ) {
+        // Not the older library first, where the page already shows what changed since.
+        const saved = await savedLibraryRevision(this.client, session.user.id);
+        if (saved < (initialLibrary?.revision ?? 0)) {
+          await pullChanges(this.client, session.user.id);
+        }
+        await library.reload();
+      } else {
+        const result = await loadSnapshot(this.client, session.user.id, policyRevision);
+        library.load(result.entities, result.source);
+        this.publishLibrary(result);
+      }
       await player.restore();
       void player.connect();
       void this.#trySync();

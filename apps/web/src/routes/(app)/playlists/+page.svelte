@@ -4,6 +4,7 @@
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionListPageData } from "#lib/library/page-loads.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -39,6 +40,8 @@
   </PageIntro>
   {#if playlists.length}
     <CollectionGrid collections={playlists} />
+  {:else if data.pending}
+    <LibraryLoading />
   {:else}
     <section {...style("empty-state")}>
       <h2>{$t`No playlists yet.`}</h2>

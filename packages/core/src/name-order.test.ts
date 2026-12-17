@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { compareNames } from "./name-order";
+import { compareNames } from "./name-order.ts";
 
 it("orders names regardless of width, case and kana, with numbers by value", () => {
   const names = ["Track 10", "track 9", "ｚｅｂｒａ", "Abba", "ばんど", "バンダ", "Track 9b"];

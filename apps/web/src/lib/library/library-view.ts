@@ -1,8 +1,9 @@
 import { resolveMediaUrl } from "@streamist/client/media";
 import {
+  compareNames,
   isStreamingMediaType,
-  releaseYear,
   primaryArtistId,
+  releaseYear,
   type PublicLibraryEntity,
   type PublicLibraryTrack,
 } from "@streamist/core";
@@ -10,7 +11,6 @@ import {
 import type { Collection, LibrarySnapshot, TagView, Track } from "#lib/types.ts";
 
 import { displayCredits } from "./credits";
-import { compareNames } from "./name-order";
 
 /** Pages rendered on the server keep their order once the browser takes over. */
 function byName<T extends { id: string }>(name: (item: T) => string) {

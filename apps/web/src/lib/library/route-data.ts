@@ -1,4 +1,4 @@
-import type { Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
+import type { LibraryPart, Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
 
 import type { Collection, Track } from "#lib/types.ts";
 
@@ -8,6 +8,8 @@ export type LibrarySnapshotData = {
   entities: PublicLibraryEntity[];
   revision: number;
   profileId?: string | null;
+  /** Present when a large library came with only what the page the server rendered shows. */
+  part?: LibraryPart;
 };
 
 export type LayoutRouteData = {

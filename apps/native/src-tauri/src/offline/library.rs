@@ -50,6 +50,13 @@ impl Entity {
     }
 }
 
+/// A saved library of more entities is not handed to a page that renders on the server.
+const WHOLE_LIBRARY_ENTITIES: i64 = 300;
+
+/// What the API adds to an answer with only a part of the library: here, none of it.
+const NO_PART: &str =
+    r#"{"view":"none","counts":{"album":0,"artist":0,"playlist":0,"track":0},"trackCounts":{}}"#;
+
 /// A saved answer of `GET /api/bootstrap`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SavedBootstrap {
@@ -106,19 +113,17 @@ impl Database {
         Ok(transaction.commit()?)
     }
 
-    /// Applies the answer of `GET /api/library/sync?after={after}`. Changes that do not follow
-    /// the saved revision are left out; the next bootstrap brings them.
+    /// Applies the answer of `GET /api/library/sync?after={after}`, and tells whether the saved
+    /// library is as new as that answer now. Changes that do not follow the saved revision are
+    /// left out: the library must then be read whole.
     pub fn save_changes(
         &self,
         account: &str,
         profile: &str,
         after: i64,
         body: &[u8],
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let Answer { data } = serde_json::from_slice::<Answer<Changes>>(body)?;
-        if !data.changed {
-            return Ok(());
-        }
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         let revision: Option<i64> = transaction
@@ -128,9 +133,12 @@ impl Database {
                 |row| row.get(0),
             )
             .optional()?;
-        let whole = data.mode == "snapshot";
+        let whole = data.changed && data.mode == "snapshot";
         if revision.is_none_or(|revision| !whole && revision != after) {
-            return Ok(());
+            return Ok(false);
+        }
+        if !data.changed {
+            return Ok(true);
         }
         if whole {
             clear(&transaction, account, profile)?;
@@ -146,10 +154,18 @@ impl Database {
             "UPDATE library SET revision = ?3 WHERE account = ?1 AND profile = ?2",
             params![account, profile, data.revision],
         )?;
-        Ok(transaction.commit()?)
+        transaction.commit()?;
+        Ok(true)
     }
 
-    pub fn saved_bootstrap(&self, account: &str, profile: &str) -> Result<Option<SavedBootstrap>> {
+    /// The saved library as `GET /api/bootstrap` answers it. While a page renders, which the API
+    /// would answer with what that page shows, a large one is left out: the page reads it itself.
+    pub fn saved_bootstrap(
+        &self,
+        account: &str,
+        profile: &str,
+        rendering: bool,
+    ) -> Result<Option<SavedBootstrap>> {
         let connection = self.lock();
         let Some((revision, session, profile_id)) = connection
             .query_row(
@@ -162,6 +178,22 @@ impl Database {
         else {
             return Ok(None);
         };
+        if rendering {
+            let count: i64 = connection.query_row(
+                "SELECT COUNT(*) FROM entity WHERE account = ?1 AND profile = ?2",
+                [account, profile],
+                |row| row.get(0),
+            )?;
+            if count > WHOLE_LIBRARY_ENTITIES {
+                return Ok(Some(SavedBootstrap {
+                    session,
+                    profile_id,
+                    body: format!(
+                        r#"{{"ok":true,"data":{{"revision":{revision},"entities":[],"part":{NO_PART}}}}}"#
+                    ),
+                }));
+            }
+        }
         let mut statement = connection.prepare_cached(
             "SELECT value FROM entity WHERE account = ?1 AND profile = ?2 ORDER BY key",
         )?;
@@ -202,7 +234,13 @@ mod tests {
             .unwrap();
     }
 
-    fn changes(database: &Database, after: i64, mode: &str, entities: &[Value], deleted: &[&str]) {
+    fn changes(
+        database: &Database,
+        after: i64,
+        mode: &str,
+        entities: &[Value],
+        deleted: &[&str],
+    ) -> bool {
         let deleted: Vec<_> = deleted
             .iter()
             .map(|id| json!({ "entityType": "track", "id": id }))
@@ -213,11 +251,14 @@ mod tests {
         } });
         database
             .save_changes("a", "owner", after, body.to_string().as_bytes())
-            .unwrap();
+            .unwrap()
     }
 
     fn saved(database: &Database, profile: &str) -> Value {
-        let saved = database.saved_bootstrap("a", profile).unwrap().unwrap();
+        let saved = database
+            .saved_bootstrap("a", profile, false)
+            .unwrap()
+            .unwrap();
         assert_eq!(saved.session, "session");
         assert_eq!(saved.profile_id.as_deref(), Some("p"));
         serde_json::from_str::<Value>(&saved.body).unwrap()["data"].clone()
@@ -226,10 +267,16 @@ mod tests {
     #[test]
     fn keeps_the_library_in_step_with_the_answers_that_pass() {
         let database = Database::in_memory();
-        assert_eq!(database.saved_bootstrap("a", "owner").unwrap(), None);
+        assert_eq!(database.saved_bootstrap("a", "owner", false).unwrap(), None);
         // Changes to a library that was never read say nothing about the rest of it.
-        changes(&database, 4, "snapshot", &[entity("1", "One")], &[]);
-        assert_eq!(database.saved_bootstrap("a", "owner").unwrap(), None);
+        assert!(!changes(
+            &database,
+            4,
+            "snapshot",
+            &[entity("1", "One")],
+            &[]
+        ));
+        assert_eq!(database.saved_bootstrap("a", "owner", false).unwrap(), None);
 
         bootstrap(
             &database,
@@ -238,25 +285,54 @@ mod tests {
             &[entity("1", "One"), entity("2", "Two")],
         );
         bootstrap(&database, "kids", 5, &[entity("1", "One")]);
-        changes(
+        assert!(changes(
             &database,
             5,
             "delta",
             &[entity("1", "Uno"), entity("3", "Three")],
             &["2"],
-        );
+        ));
         let current =
             json!({ "revision": 6, "entities": [entity("1", "Uno"), entity("3", "Three")] });
         assert_eq!(saved(&database, "owner"), current);
         assert_eq!(saved(&database, "kids")["revision"], 5);
 
         // A gap cannot be filled from a delta, but a whole library replaces whatever is there.
-        changes(&database, 8, "delta", &[entity("4", "Four")], &[]);
+        assert!(!changes(&database, 8, "delta", &[entity("4", "Four")], &[]));
         assert_eq!(saved(&database, "owner"), current);
-        changes(&database, 8, "snapshot", &[entity("4", "Four")], &[]);
+        assert!(changes(
+            &database,
+            8,
+            "snapshot",
+            &[entity("4", "Four")],
+            &[]
+        ));
         assert_eq!(
             saved(&database, "owner"),
             json!({ "revision": 9, "entities": [entity("4", "Four")] })
         );
+    }
+
+    #[test]
+    fn leaves_a_large_library_out_of_a_rendered_page() {
+        let database = Database::in_memory();
+        let entities: Vec<_> = (0..301)
+            .map(|id| entity(&id.to_string(), "Track"))
+            .collect();
+        bootstrap(&database, "owner", 5, &entities[..300]);
+        let answer = |rendering| {
+            let saved = database
+                .saved_bootstrap("a", "owner", rendering)
+                .unwrap()
+                .unwrap();
+            serde_json::from_str::<Value>(&saved.body).unwrap()["data"].clone()
+        };
+        assert_eq!(answer(true), answer(false));
+
+        bootstrap(&database, "owner", 6, &entities);
+        assert_eq!(answer(false)["entities"].as_array().unwrap().len(), 301);
+        assert_eq!(answer(true)["entities"], json!([]));
+        assert_eq!(answer(true)["part"]["view"], "none");
+        assert_eq!(answer(true)["revision"], 6);
     }
 }

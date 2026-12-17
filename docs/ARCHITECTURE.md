@@ -82,6 +82,13 @@ Media URLs are canonical on every platform. Browsers authorize them with the ses
 native code attaches a short-lived access token, so credentials never appear in markup or
 JavaScript-visible URLs.
 
+A page renders on the server from `/api/bootstrap?view=…`, which names what the page shows. A small
+library is answered whole; of a large one, the library Durable Object selects only those entities
+from its database (`library-part.ts` in `packages/core`), so neither the Workers' 128 MB nor the
+page grows with the library. The browser opens the whole library from its own copy in Dexie and
+asks for the changes since. It reads everything again when another release saved that copy or the
+profile's rules changed, since neither makes a new revision.
+
 Offline, the Web service worker answers every navigation with one stored page, `/offline`. It
 gives the library in Dexie to the query all pages read, and then opens the page that was asked
 for; library pages themselves are never cached, so none can show an older library. Edits wait in
@@ -98,7 +105,8 @@ its files are fetched, so that an interrupted download goes on later.
 In the native apps the Tauri host owns all of it (`src/offline`): the record is in SQLite
 (`offline.db`), the files are beside it in the app's data directory, one folder per account shared
 by its profiles, and the host downloads whatever page the window shows. It also keeps each
-profile's library, taken from the bootstrap and sync answers it forwards. When the server cannot
+profile's library, taken from the bootstrap and sync answers it forwards, and reads it whole itself
+when it misses some changes. When the server cannot
 be reached, the host answers the bootstrap from that copy, so pages render as usual, and marks
 every answer of its own with `x-streamist-offline`; the API transport turns a marked answer into
 the `TypeError` that a failed `fetch` gives in the browser, so both share the offline logic above.

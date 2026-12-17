@@ -5,6 +5,7 @@
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import ImageManager from "#lib/library/ImageManager.svelte";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionImagesPageData } from "#lib/library/page-loads.ts";
 
   const data = $derived(
@@ -20,6 +21,8 @@
     backHref={`/artists/${encodeURIComponent(collection.id)}`}
     initialImages={data.images}
   />
+{:else if data.pending}
+  <LibraryLoading />
 {:else}
   <p {...style("p-8 text-center text-muted")}>{$t`Artist not found`}</p>
 {/if}

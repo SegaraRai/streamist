@@ -289,7 +289,10 @@
           >
             {#if item.kind !== "album"}
               <span {...style("text-muted")}>
-                {$plural(item.trackIds.length, { one: "# track", other: "# tracks" })}
+                {$plural(item.trackCount ?? item.trackIds.length, {
+                  one: "# track",
+                  other: "# tracks",
+                })}
               </span>
             {:else}
               {#if item.primaryArtistId}

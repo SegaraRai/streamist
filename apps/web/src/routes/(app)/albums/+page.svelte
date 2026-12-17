@@ -5,6 +5,7 @@
   import { useClient } from "#lib/client-context.svelte.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionListPageData } from "#lib/library/page-loads.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
 
@@ -26,6 +27,8 @@
   />
   {#if albums.length}
     <CollectionGrid collections={albums} />
+  {:else if data.pending}
+    <LibraryLoading />
   {:else}
     <section {...style("empty-state")}>
       <h2>

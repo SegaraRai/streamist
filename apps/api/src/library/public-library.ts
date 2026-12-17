@@ -4,7 +4,12 @@ import {
   UNKNOWN_MEDIA_TYPE,
   isUploadMediaType,
   mediaTypeForAudioVariant,
+  selectLibraryPart,
   type Entity,
+  type LibraryIndex,
+  type LibraryPart,
+  type LibrarySelection,
+  type LibraryView,
   type PublicLibraryEntity,
 } from "@streamist/core";
 
@@ -55,7 +60,7 @@ export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshot
 const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 
 /** What clients learn of each track's encoded files. */
-function publicAudioVariants(lib: LibraryDurableObject) {
+function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   const byTrack = new Map<string, PublicTrack["variants"]>();
   for (const row of lib.sql.exec<AudioVariantRow & { updated_at: number }>(
     `SELECT variant.variant_id, variant.track_id, variant.purpose, variant.format,
@@ -65,8 +70,9 @@ function publicAudioVariants(lib: LibraryDurableObject) {
        JOIN entities AS entity
          ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
        JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-      WHERE entity.deleted = 0
+      WHERE entity.deleted = 0 ${only.where("variant.track_id")}
       ORDER BY variant.track_id, variant.purpose, variant.variant_id`,
+    ...only.bindings,
   )) {
     const variants = byTrack.get(row.track_id) ?? [];
     variants.push({
@@ -87,7 +93,7 @@ function publicAudioVariants(lib: LibraryDurableObject) {
 type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
 
 /** What clients learn of the files that tracks and images come from. */
-function publicSourceFiles(lib: LibraryDurableObject) {
+function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
   const byId = new Map<string, NonNullable<PublicTrack["sourceFile"]>>();
   for (const row of lib.sql.exec<SourceFileRow & { updated_at: number }>(
     `SELECT source.source_file_id, source.kind, source.filename,
@@ -98,7 +104,14 @@ function publicSourceFiles(lib: LibraryDurableObject) {
        JOIN entities AS entity
          ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
        LEFT JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
-      WHERE entity.deleted = 0`,
+      WHERE entity.deleted = 0 ${only.where(
+        `source.source_file_id`,
+        `SELECT json_extract(payload, '$.sourceFileId') FROM entities
+          WHERE entity_type = 'track' AND entity_id IN (SELECT value FROM json_each(?1))
+         UNION ALL
+         SELECT source_file_id FROM images WHERE owner_id IN (SELECT value FROM json_each(?1))`,
+      )}`,
+    ...only.bindings,
   )) {
     byId.set(row.source_file_id, {
       filename: row.filename,
@@ -121,15 +134,19 @@ interface ImageSize {
 }
 
 /** The renditions of each image, smallest first. */
-function imageSizes(lib: LibraryDurableObject) {
+function imageSizes(lib: LibraryDurableObject, only: Only) {
   const byImage = new Map<string, ImageSize[]>();
   for (const row of lib.sql.exec<ImageVariantRow>(
     `SELECT variant.variant_id, variant.image_id, variant.purpose, variant.width, variant.height
        FROM image_variants AS variant
        JOIN entities AS entity
          ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
-      WHERE entity.deleted = 0
+      WHERE entity.deleted = 0 ${only.where(
+        "variant.image_id",
+        "SELECT image_id FROM images WHERE owner_id IN (SELECT value FROM json_each(?1))",
+      )}
       ORDER BY variant.image_id, variant.width, entity.revision, variant.variant_id`,
+    ...only.bindings,
   )) {
     const size: ImageSize = {
       id: row.variant_id,
@@ -151,9 +168,104 @@ function imageSizes(lib: LibraryDurableObject) {
   return byImage;
 }
 
-function publicLibraryEntities(lib: LibraryDurableObject): PublicLibraryEntity[] {
-  const variantsByTrack = publicAudioVariants(lib);
-  const sourceFiles = publicSourceFiles(lib);
+/** Limits a query to the entities of a selection, whose IDs it binds as JSON; or to nothing. */
+interface Only {
+  where(column: string, ids?: string): string;
+  bindings: string[];
+}
+
+const EVERYTHING: Only = { where: () => "", bindings: [] };
+
+const onlyOf = ({ ids }: LibrarySelection): Only => ({
+  where: (column, selected = "SELECT value FROM json_each(?1)") => `AND ${column} IN (${selected})`,
+  bindings: [JSON.stringify([...ids])],
+});
+
+/** What decides which entities a view shows, read without building any of them. */
+function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
+  const entities = { album: [], artist: [], playlist: [], track: [] } as Record<string, unknown[]>;
+  for (const row of lib.sql.exec<EntityRow>(
+    `SELECT entity_type, entity_id, payload, revision, updated_at
+       FROM entities
+      WHERE deleted = 0 AND entity_type IN ('album', 'artist', 'playlist', 'track')`,
+  )) {
+    entities[row.entity_type]!.push(
+      // The order of a playlist is kept apart from it.
+      row.entity_type === "playlist" ? projectEntity(lib, row) : indexed(row.payload!),
+    );
+  }
+  return {
+    albums: entities.album,
+    artists: entities.artist,
+    playlists: entities.playlist,
+    tracks: entities.track,
+  } as unknown as LibraryIndex;
+}
+
+/** Keeps what the index needs of an entity, so that its texts can be let go. */
+function indexed(payload: string) {
+  const value = JSON.parse(payload) as Record<string, unknown>;
+  return {
+    id: value.id,
+    name: value.name,
+    sortName: value.sortName,
+    title: value.title,
+    createdAt: value.createdAt,
+    albumId: value.albumId,
+    discNumber: value.discNumber,
+    trackNumber: value.trackNumber,
+    credits: value.credits ?? [],
+    tagIds: value.tagIds ?? [],
+  };
+}
+
+/**
+ * What one view of the owner's library shows. It is read from the database, not taken from the
+ * whole library, which takes far longer to build when the object has just started.
+ */
+export function publicLibraryPart(
+  lib: LibraryDurableObject,
+  view: LibraryView,
+): { entities: PublicLibraryEntity[]; part: LibraryPart } {
+  const { part, selection } = selectLibraryPart(libraryIndex(lib), view);
+  return {
+    entities: selection.ids.size > 0 ? publicLibraryEntities(lib, selection) : [],
+    part,
+  };
+}
+
+/** What one view shows of a library that a profile has already been applied to. */
+export function partOfLibrary(
+  entities: readonly PublicLibraryEntity[],
+  view: LibraryView,
+): { entities: PublicLibraryEntity[]; part: LibraryPart } {
+  const { part, selection } = selectLibraryPart(
+    {
+      albums: entities.filter((entity) => entity.entityType === "album"),
+      artists: entities.filter((entity) => entity.entityType === "artist"),
+      playlists: entities.filter((entity) => entity.entityType === "playlist"),
+      tracks: entities.filter((entity) => entity.entityType === "track"),
+    },
+    view,
+  );
+  return {
+    entities: entities.filter((entity) =>
+      entity.entityType === "image"
+        ? entity.owner.id === selection.imageOwnerId
+        : selection.ids.has(entity.id),
+    ),
+    part,
+  };
+}
+
+/** The library as clients read it, or only the entities of `selection`. */
+function publicLibraryEntities(
+  lib: LibraryDurableObject,
+  selection?: LibrarySelection,
+): PublicLibraryEntity[] {
+  const only = selection ? onlyOf(selection) : EVERYTHING;
+  const variantsByTrack = publicAudioVariants(lib, only);
+  const sourceFiles = publicSourceFiles(lib, only);
   // Album analysis is derived lazily. Every write that marks an album also bumps the
   // revision, so a snapshot cached for a revision never holds a stale album.
   refreshAlbumAnalyses(lib);
@@ -166,8 +278,8 @@ function publicLibraryEntities(lib: LibraryDurableObject): PublicLibraryEntity[]
     }
     return analysis;
   };
-  const sizesByImage = imageSizes(lib);
-  const images = storedImages(lib);
+  const sizesByImage = imageSizes(lib, only);
+  const images = storedImages(lib, selection && { ownerIds: [...selection.ids] });
   const imagesByOwnerRole = new Map<string, PublicImage>();
   for (const image of images.values()) {
     if (image.role) {
@@ -282,12 +394,21 @@ function publicLibraryEntities(lib: LibraryDurableObject): PublicLibraryEntity[]
     return [];
   };
   const entities: PublicLibraryEntity[] = [];
+  if (selection) {
+    for (const image of images.values()) {
+      if (image.owner.id === selection.imageOwnerId) {
+        entities.push(...publicEntities(image));
+      }
+    }
+  }
   for (const row of lib.sql.exec<EntityRow>(
     `SELECT entity_type, entity_id, payload, revision, updated_at
        FROM entities
       WHERE deleted = 0
         AND entity_type IN ('album', 'artist', 'image', 'playlist', 'tag', 'track')
+        ${only.where("entity_id")}
       ORDER BY revision, entity_id`,
+    ...only.bindings,
   )) {
     const entity =
       row.entity_type === "image" ? images.get(row.entity_id) : projectEntity(lib, row);

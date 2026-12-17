@@ -5,6 +5,7 @@
   import { useClient } from "#lib/client-context.svelte.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionListPageData } from "#lib/library/page-loads.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
 
@@ -20,6 +21,8 @@
   <PageIntro title={$t`Artists`} description={$t`The voices and makers behind your collection.`} />
   {#if artists.length}
     <CollectionGrid collections={artists} />
+  {:else if data.pending}
+    <LibraryLoading />
   {:else}
     <section {...style("empty-state")}>
       <h2>{$t`Your library is ready for its first track.`}</h2>

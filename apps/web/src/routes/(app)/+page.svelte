@@ -6,6 +6,7 @@
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import { recentTrackIds } from "#lib/library/history.ts";
+  import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -57,7 +58,9 @@
 <svelte:head><title>{$t`Home`} · Streamist</title></svelte:head>
 
 <div {...style(home, home.asContainer("inline-size"), "page-container")}>
-  {#if data.counts.tracks}
+  {#if data.pending}
+    <LibraryLoading />
+  {:else if data.counts.tracks}
     {#if resumeTrack}
       {@const track = resumeTrack}
       <PageHeaderSource title={track.title} eyebrow={track.artist} {...style("mb-4")}>

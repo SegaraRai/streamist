@@ -3,6 +3,7 @@ import {
   LibraryCommandPlanError,
   UserIdSchema,
   previewArtistMerge,
+  type LibraryView,
 } from "@streamist/core";
 import { DurableObject } from "cloudflare:workers";
 
@@ -116,8 +117,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return currentRevision(this);
   }
 
-  snapshot(caller: LibraryCaller): Promise<Response> {
-    return serveSnapshot(this, caller);
+  snapshot(caller: LibraryCaller, view?: LibraryView): Promise<Response> {
+    return serveSnapshot(this, caller, view);
   }
 
   sync(caller: LibraryCaller, cursor: { after?: string | undefined; limit?: string | undefined }) {

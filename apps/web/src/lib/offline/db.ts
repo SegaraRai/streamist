@@ -17,6 +17,10 @@ export interface SyncState {
   userId: string;
   revision: number;
   updatedAt: string;
+  /** The release that saved the library whole, as entities may gain fields in a later one. */
+  release?: string;
+  /** The profile's policy when it was saved, whose changes bring no new revision. */
+  policyRevision?: number | null;
 }
 
 export interface StoredEntity {

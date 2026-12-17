@@ -187,10 +187,10 @@ export function imageVariantEntity(
   });
 }
 
-/** The images of the library, or the one `imageId` names, whose owner still exists. */
+/** The images of the library, or only one of them, or those of some owners. */
 export function storedImages(
   lib: LibraryDurableObject,
-  imageId?: string,
+  only?: { imageId: string } | { ownerIds: readonly string[] },
 ): Map<string, Extract<Entity, { entityType: "image" }>> {
   const images = new Map<string, Extract<Entity, { entityType: "image" }>>();
   for (const image of lib.sql.exec<ImageRow & { revision: number; updated_at: number }>(
@@ -204,8 +204,14 @@ export function storedImages(
          ON owner.entity_type = image.owner_type AND owner.entity_id = image.owner_id
        JOIN entities AS entity
          ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-      WHERE entity.deleted = 0 ${imageId === undefined ? "" : "AND image.image_id = ?"}`,
-    ...(imageId === undefined ? [] : [imageId]),
+      WHERE entity.deleted = 0 ${
+        !only
+          ? ""
+          : "imageId" in only
+            ? "AND image.image_id = ?"
+            : "AND image.owner_id IN (SELECT value FROM json_each(?))"
+      }`,
+    ...(!only ? [] : ["imageId" in only ? only.imageId : JSON.stringify(only.ownerIds)]),
   )) {
     const entity = EntitySchema.parse({
       entityType: "image",
@@ -272,7 +278,9 @@ export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity
     return imageVariantEntity(lib, variant, row);
   }
   if (row.entity_type === "image") {
-    const image = storedImages(lib, row.entity_id).get(row.entity_id);
+    const image = storedImages(lib, {
+      imageId: row.entity_id,
+    }).get(row.entity_id);
     if (!image) {
       throw new Error(`Missing typed image row: ${row.entity_id}`);
     }

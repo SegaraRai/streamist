@@ -24,12 +24,15 @@
 
   const data = $derived(await getAppData());
 
+  // A large library does not come with the page: searching it waits for the app's own.
+  const rendered = $derived(Boolean(data.librarySnapshot && !data.librarySnapshot.part));
+
   // Until the app has loaded its own library, search the snapshot the server rendered with, so
   // that the first render can search already, on the server too.
   const library = $derived(
-    app.library.status === "ready" || !data.librarySnapshot ? app.library : libraryOf(data),
+    app.library.status === "ready" || !rendered ? app.library : libraryOf(data),
   );
-  const libraryReady = $derived(app.library.status === "ready" || Boolean(data.librarySnapshot));
+  const libraryReady = $derived(app.library.status === "ready" || rendered);
 
   let query = $state(page.url.searchParams.get("q") ?? "");
   let history = $state<string[]>([]);

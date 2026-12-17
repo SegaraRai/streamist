@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AlbumSchema, ArtistSchema, PlaylistSchema, TrackSchema, UserSchema } from "./entities.ts";
 import { JobItemStatusSchema, PublicJobDetailSchema, PublicJobSummarySchema } from "./jobs.ts";
+import { LibraryPartSchema } from "./library-part.ts";
 import { LIMITS } from "./limits.ts";
 import {
   CheckpointUploadPartsRequestSchema,
@@ -58,6 +59,8 @@ export const LibrarySnapshotResponseSchema = apiResult(
   z.object({
     revision: RevisionSchema,
     entities: z.array(PublicLibraryEntitySchema),
+    /** Present when the entities are only those that one view shows. */
+    part: LibraryPartSchema.optional(),
   }),
 );
 

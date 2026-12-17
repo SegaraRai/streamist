@@ -1,5 +1,6 @@
 import {
   LibraryQueryRequestSchema,
+  LibraryViewSchema,
   TransformQueueMessageSchema,
   encodeBase64UrlJson,
 } from "@streamist/core";
@@ -42,7 +43,11 @@ session.get("/session", authenticate, requireIdentity, async (context) => {
 
 session.get("/bootstrap", authenticate, requireScope("library:read"), async (context) => {
   const startedAt = performance.now();
-  const snapshotResponse = await callerLibrary(context).snapshot(libraryCaller(context));
+  const view = LibraryViewSchema.optional().safeParse(context.req.query("view"));
+  if (!view.success) {
+    return jsonError("Invalid view", 400);
+  }
+  const snapshotResponse = await callerLibrary(context).snapshot(libraryCaller(context), view.data);
   if (!snapshotResponse.ok) {
     return snapshotResponse;
   }
