@@ -42,6 +42,8 @@
   --spacing-now-playing-stage: clamp(2.5rem, 8vh, 7rem);
   --spacing-login-hero: clamp(2rem, 5vw, 5rem);
   --color-pending: #e9c46a;
+  /* Some of an app's permissions: a fixed hue, since the accent is the person's to choose. */
+  --color-scoped: #7aa7f7;
   --color-login-canvas: #151514;
   --color-login-bar: #377df5;
   --shadow-floating-control: 0 8px 20px rgb(0 0 0 / 0.35);

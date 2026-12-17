@@ -10,11 +10,11 @@
   import { addPasskey } from "#lib/auth.ts";
   import { applyLocale, storedLocale } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
-  import { permissions } from "#lib/oauth/permissions.ts";
   import MediaFolderRow from "#lib/offline/MediaFolderRow.svelte";
   import { formatBytes } from "#lib/offline/offline-space.ts";
   import { defaultPlaybackDeviceName } from "#lib/playback/device.ts";
   import { dateDisplay, formatDay, formatMoment } from "#lib/settings/dates.ts";
+  import GrantPermissions from "#lib/settings/GrantPermissions.svelte";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import {
     getGrants,
@@ -819,34 +819,29 @@
               />
             {:else}
               <div {...style("settings-row-content")}>
-                <span {...style("flex flex-wrap items-center gap-2")}>
+                <span {...style("flex flex-wrap items-baseline gap-x-2 gap-y-1")}>
                   <strong>
                     {grant.name ?? grant.client.name}
                   </strong>
+                  {#if grant.name}
+                    <span {...style("text-sm text-muted")}>
+                      {grant.client.name}
+                    </span>
+                  {/if}
+                  {#if grant.client.host}
+                    <span {...style("text-sm text-muted")}>
+                      {grant.client.host}
+                    </span>
+                  {/if}
                   {#if grant.current}
-                    <span {...style("badge")}>{$t`This app`}</span>
+                    <span {...style("badge")}>
+                      {$t`This app`}
+                    </span>
                   {/if}
                 </span>
-                {#if grant.name || grant.client.host}
-                  <p {...style("flex flex-wrap gap-x-3 settings-row-description")}>
-                    {#if grant.name}
-                      <span>{grant.client.name}</span>
-                    {/if}
-                    {#if grant.client.host}
-                      <span>{grant.client.host}</span>
-                    {/if}
-                  </p>
-                {/if}
-                <ul
-                  {...style("flex mt-2 flex-wrap gap-1.5 list-none")}
-                  aria-label={$t`Permissions`}
-                >
-                  {#each grant.scopes as scope}
-                    <li {...style("badge")}>
-                      {permissions[scope] ? $t(permissions[scope].label) : scope}
-                    </li>
-                  {/each}
-                </ul>
+                <div {...style("mt-1.5")}>
+                  <GrantPermissions id={`grant-permissions-${grant.id}`} scopes={grant.scopes} />
+                </div>
               </div>
               {#if !grant.current}
                 <div {...style("settings-row-aside")}>

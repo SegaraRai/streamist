@@ -51,3 +51,77 @@ const tokenPermissions: Record<TokenScope, Permission> = {
  * by what the server answers, which may name a scope this client does not know.
  */
 export const permissions: Record<string, Permission | undefined> = tokenPermissions;
+
+/** One part of the account an app reaches, with what it may do there. */
+export interface GrantArea {
+  id: "library" | "playback" | "members" | "signins" | "account";
+  label: MessageDescriptor;
+  abilities: MessageDescriptor[];
+}
+
+const AREAS: readonly {
+  id: GrantArea["id"];
+  label: MessageDescriptor;
+  abilities: readonly [string, MessageDescriptor][];
+}[] = [
+  {
+    id: "library",
+    label: msg`Library`,
+    abilities: [
+      ["library:read", msg`Read`],
+      ["library:write", msg`Edit`],
+      ["uploads", msg`Upload`],
+    ],
+  },
+  {
+    id: "playback",
+    label: msg`Playback`,
+    abilities: [["playback", msg`Control`]],
+  },
+  {
+    id: "members",
+    label: msg`Members`,
+    abilities: [
+      ["members:read", msg`See`],
+      ["members:write", msg`Invite`],
+    ],
+  },
+  {
+    id: "signins",
+    label: msg`Sign-ins`,
+    abilities: [
+      ["signins:read", msg`See`],
+      ["signins:write", msg`Manage`],
+    ],
+  },
+  {
+    id: "account",
+    label: msg`Account`,
+    abilities: [["account:write", msg`Edit`]],
+  },
+];
+
+const READ_SCOPES = new Set(["library:read", "members:read", "signins:read"]);
+
+/** The parts of the account that `scopes` reach, in a fixed order; unknown scopes are left out. */
+export function grantAreas(scopes: readonly string[]): GrantArea[] {
+  const held = new Set(scopes);
+  return AREAS.flatMap(({ abilities, ...area }) => {
+    const granted = abilities.filter(([scope]) => held.has(scope)).map(([, label]) => label);
+    return granted.length ? [{ ...area, abilities: granted }] : [];
+  });
+}
+
+/**
+ * How far `scopes` reach, in a word: every permission, reading only, or some. `known` is the
+ * permissions this client knows; a scope it does not know makes the grant partial at most.
+ */
+export function grantLevel(
+  scopes: readonly string[],
+  known: readonly string[] = Object.keys(tokenPermissions),
+): "full" | "read" | "partial" {
+  if (known.every((scope) => scopes.includes(scope))) {
+    return "full";
+  }
+  return scopes.length > 0 && scopes.every((scope) => READ_SCOPES.has(scope)) ? "read" : "partial";
+}
