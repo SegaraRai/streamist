@@ -29,8 +29,11 @@ export const LibraryPartSchema = z.object({
 
 export type LibraryPart = z.infer<typeof LibraryPartSchema>;
 
-/** Items of a list that a part holds: more than a tall screen shows at first. */
-export const PART_LIST_LENGTH = 60;
+/**
+ * Items of a list that a part holds, and that a grid draws before it knows its size: eight rows of
+ * a large screen's twelve columns, and whole rows of two, three, four, six and eight.
+ */
+export const PART_LIST_LENGTH = 96;
 
 /** Tracks of one collection that a part holds at most. */
 export const PART_COLLECTION_TRACKS = 300;

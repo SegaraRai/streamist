@@ -38,7 +38,8 @@
 
   const rowHeight = 68;
   let list = $state<HTMLDivElement>();
-  let viewportHeight = $state(768);
+  // Until the browser measures it, a tall screen, so that the server fills any.
+  let viewportHeight = $state(2160);
   let scrollTop = $state(0);
   let draggedRowId = $state<string | null>(null);
   let dropTargetId = $state<string | null>(null);

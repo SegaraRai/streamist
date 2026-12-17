@@ -63,7 +63,7 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:292
+#: src/lib/library/CollectionGrid.svelte:308
 #: src/lib/playback/PlaybackQueue.svelte:74
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
@@ -177,7 +177,7 @@ msgstr "Account updated"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:274
+#: src/lib/library/CollectionGrid.svelte:290
 #: src/lib/library/TrackActions.svelte:213
 #: src/lib/playback/PlaybackQueue.svelte:111
 msgid "Actions for {0}"
@@ -768,7 +768,7 @@ msgid "Could not rename the tag"
 msgstr "Could not rename the tag"
 
 #: src/lib/library/TrackActions.svelte:200
-#: src/lib/library/TrackList.svelte:138
+#: src/lib/library/TrackList.svelte:139
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
@@ -966,11 +966,11 @@ msgid "Display name"
 msgstr "Display name"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:213
+#: src/lib/library/TrackList.svelte:214
 msgid "Drag {0} to reorder"
 msgstr "Drag {0} to reorder"
 
-#: src/lib/library/TrackList.svelte:153
+#: src/lib/library/TrackList.svelte:154
 msgid "Drag tracks to reorder them. The action menu provides keyboard controls."
 msgstr "Drag tracks to reorder them. The action menu provides keyboard controls."
 
@@ -1606,7 +1606,7 @@ msgid "Move track up"
 msgstr "Move track up"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:136
+#: src/lib/library/TrackList.svelte:137
 msgid "Moved {0}"
 msgstr "Moved {0}"
 
@@ -1909,7 +1909,7 @@ msgstr "Pause"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:229
+#: src/lib/library/TrackList.svelte:230
 #: src/lib/upload/UploadQueueSection.svelte:86
 msgid "Pause {0}"
 msgstr "Pause {0}"
@@ -1944,8 +1944,8 @@ msgstr "Play"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:237
-#: src/lib/library/TrackList.svelte:230
+#: src/lib/library/CollectionGrid.svelte:253
+#: src/lib/library/TrackList.svelte:231
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
 msgstr "Play {0}"

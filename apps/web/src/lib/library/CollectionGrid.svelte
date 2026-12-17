@@ -1,4 +1,10 @@
+<script lang="ts" module>
+  /** The columns a grid last had in this browser, from which the next one starts. */
+  let lastColumns: number | null = null;
+</script>
+
 <script lang="ts">
+  import { PART_LIST_LENGTH } from "@streamist/core";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, tick } from "svelte";
@@ -61,7 +67,9 @@
 
   let container = $state<HTMLDivElement>();
   let visibleGrid = $state<HTMLDivElement>();
-  let columns = $state(1);
+  /** Null until the browser has measured the grid, which the server cannot. */
+  let measuredColumns = $state(lastColumns);
+  const columns = $derived(measuredColumns ?? 1);
   let rowHeight = $state(240);
   let rowGap = $state(24);
   let scrollTop = $state(0);
@@ -72,14 +80,21 @@
     ),
   );
   const window = $derived(
-    virtualGridWindowIncludingIndex(
-      collections.length,
-      columns,
-      scrollTop,
-      viewportHeight,
-      rowHeight,
-      transitionIndex,
-    ),
+    measuredColumns === null && transitionIndex < PART_LIST_LENGTH
+      ? // However many columns there are, the screen is filled.
+        {
+          start: 0,
+          end: PART_LIST_LENGTH,
+          startRow: 0,
+        }
+      : virtualGridWindowIncludingIndex(
+          collections.length,
+          columns,
+          scrollTop,
+          viewportHeight,
+          rowHeight,
+          transitionIndex,
+        ),
   );
   const visible = $derived(
     collections.slice(window.start, window.end).map((item, offset) => ({
@@ -101,9 +116,9 @@
       return;
     }
     const styles = getComputedStyle(visibleGrid);
-    const measuredColumns = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
-    if (measuredColumns > 0) {
-      columns = measuredColumns;
+    const columnCount = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
+    if (columnCount > 0) {
+      measuredColumns = lastColumns = columnCount;
     }
     const measuredGap = Number.parseFloat(styles.rowGap);
     if (Number.isFinite(measuredGap)) {
@@ -175,7 +190,8 @@
 <div
   bind:this={container}
   {...style("relative h-(--vv-total) min-h-px", {
-    "--vv-total": `${totalHeight}px`,
+    // Until it is measured, the grid is as high as the cards it draws.
+    "--vv-total": measuredColumns === null ? "auto" : `${totalHeight}px`,
     "--vv-offset": `${window.startRow * rowHeight}px`,
   })}
   role="list"
