@@ -233,28 +233,25 @@
             void app.player.toggleTrack(track, tracks);
           }}
         >
-          <span
-            {...style("transition-opacity [grid-area:1/1]", {
-              [trackRow("or(focus-within,hover)")]: "opacity-0",
-            })}
-          >
-            {index + 1}
-          </span>
-          {#if app.player.current?.id === track.id && app.player.playing}
+          <!-- Only an album's tracks have a number that means something; elsewhere the button shows. -->
+          {#if !showAlbum}
             <span
-              {...style(
-                "inline-block opacity-0 transition-opacity [grid-area:1/1] icon-pause-solid",
-                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
-              )}
-            ></span>
-          {:else}
-            <span
-              {...style(
-                "inline-block opacity-0 transition-opacity [grid-area:1/1] icon-play-solid",
-                { [trackRow("or(focus-within,hover)")]: "opacity-100" },
-              )}
-            ></span>
+              {...style("transition-opacity [grid-area:1/1]", {
+                [trackRow("or(focus-within,hover)")]: "opacity-0",
+              })}
+            >
+              {track.trackNumber || index + 1}
+            </span>
           {/if}
+          <span
+            {...style(
+              "inline-block opacity-0 transition-opacity [grid-area:1/1]",
+              app.player.current?.id === track.id && app.player.playing
+                ? "icon-pause-solid"
+                : "icon-play-solid",
+              { [trackRow("or(focus-within,hover)")]: "opacity-100" },
+            )}
+          ></span>
         </button>
         <Artwork
           id={track.albumId ?? track.id}
