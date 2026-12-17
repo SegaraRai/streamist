@@ -6,6 +6,8 @@
   import Avatar from "#lib/ui/Avatar.svelte";
   import { menuPopover } from "#lib/ui/popover.ts";
 
+  import { profileAvatarId } from "./avatar.ts";
+
   const app = useApp();
   const client = app.client;
 
@@ -37,10 +39,7 @@
       aria-label={$t`Switch profile`}
       popovertarget={menuId}
     >
-      <Avatar
-        {...style("size-8")}
-        id={active.kind === "owner" ? (app.user?.id ?? active.id) : active.id}
-      />
+      <Avatar {...style("size-8")} id={profileAvatarId(active, app.user?.id)} />
       <span {...style("grid min-w-0 flex-1 gap-0.5")}>
         <strong {...style("truncate")}>{active.name}</strong>
         <span {...style("truncate text-xs text-muted")}>
@@ -68,10 +67,7 @@
           aria-pressed={active.id === profile.id}
           onclick={() => void select(profile.id)}
         >
-          <Avatar
-            {...style("size-6")}
-            id={profile.kind === "owner" ? (app.user?.id ?? profile.id) : profile.id}
-          />
+          <Avatar {...style("size-6")} id={profileAvatarId(profile, app.user?.id)} />
           <span {...style("truncate min-w-0 flex-1")}>
             {profile.name}
           </span>

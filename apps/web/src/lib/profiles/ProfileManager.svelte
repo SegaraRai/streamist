@@ -18,6 +18,8 @@
   import Avatar from "#lib/ui/Avatar.svelte";
   import { virtualGridWindow } from "#lib/ui/virtual-list.ts";
 
+  import { profileAvatarId } from "./avatar.ts";
+
   const app = useApp();
   const client = app.client;
 
@@ -528,7 +530,7 @@
           selectedId = null;
         }}
       >
-        <Avatar {...style("size-6")} id={app.ownerProfile.id} />
+        <Avatar {...style("size-6")} id={profileAvatarId(app.ownerProfile, app.user?.id)} />
         {app.ownerProfile.name}
       </button>
     {/if}

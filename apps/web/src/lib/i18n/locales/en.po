@@ -29,13 +29,13 @@ msgid "{0, plural, one {# album, ordered by most recently added.} other {# album
 msgstr "{0, plural, one {# album, ordered by most recently added.} other {# albums, ordered by most recently added.}}"
 
 #. placeholder {0}: count.albums
-#: src/lib/profiles/ProfileManager.svelte:104
+#: src/lib/profiles/ProfileManager.svelte:106
 #: src/lib/tags/TagManager.svelte:83
 msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, one {# album} other {# albums}}"
 
 #. placeholder {0}: subjects.length
-#: src/lib/profiles/ProfileManager.svelte:674
+#: src/lib/profiles/ProfileManager.svelte:676
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
@@ -61,7 +61,7 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 #: src/lib/library/CollectionGrid.svelte:292
 #: src/lib/playback/PlaybackQueue.svelte:74
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
-#: src/lib/profiles/ProfileManager.svelte:105
+#: src/lib/profiles/ProfileManager.svelte:107
 #: src/lib/tags/TagManager.svelte:86
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
 msgid "{0, plural, one {# track} other {# tracks}}"
@@ -73,7 +73,7 @@ msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, one {and # more file} other {and # more files}}"
 
 #. placeholder {0}: app.formatCount(hiddenCount)
-#: src/lib/profiles/ProfileManager.svelte:682
+#: src/lib/profiles/ProfileManager.svelte:684
 msgid "{0} hidden"
 msgstr "{0} hidden"
 
@@ -90,7 +90,7 @@ msgid "{0} of {1} tracks saved. The rest follow when you are online."
 msgstr "{0} of {1} tracks saved. The rest follow when you are online."
 
 #. placeholder {0}: app.formatCount(visibleCount)
-#: src/lib/profiles/ProfileManager.svelte:678
+#: src/lib/profiles/ProfileManager.svelte:680
 msgid "{0} visible"
 msgstr "{0} visible"
 
@@ -106,7 +106,7 @@ msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} oth
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
-#: src/lib/profiles/ProfileManager.svelte:685
+#: src/lib/profiles/ProfileManager.svelte:687
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
 
@@ -242,18 +242,18 @@ msgstr "Album"
 msgid "Album not found"
 msgstr "Album not found"
 
-#: src/lib/profiles/ProfileManager.svelte:657
+#: src/lib/profiles/ProfileManager.svelte:659
 msgid "Album, playlist, or track"
 msgstr "Album, playlist, or track"
 
-#: src/lib/profiles/ProfileManager.svelte:269
+#: src/lib/profiles/ProfileManager.svelte:271
 #: src/lib/shell/AppShell.svelte:138
 #: src/routes/(app)/albums/+page.svelte:17
 #: src/routes/(app)/albums/+page.svelte:21
 msgid "Albums"
 msgstr "Albums"
 
-#: src/lib/profiles/ProfileManager.svelte:858
+#: src/lib/profiles/ProfileManager.svelte:860
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 
@@ -261,7 +261,7 @@ msgstr "Albums and artists with no visible tracks are hidden automatically. Empt
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "Albums, tracks, playlists, tags, profiles, and import history."
 
-#: src/lib/profiles/ProfileManager.svelte:663
+#: src/lib/profiles/ProfileManager.svelte:665
 msgid "All items"
 msgstr "All items"
 
@@ -490,7 +490,7 @@ msgstr "Choose…"
 msgid "Clear"
 msgstr "Clear"
 
-#: src/lib/profiles/ProfileManager.svelte:851
+#: src/lib/profiles/ProfileManager.svelte:853
 msgid "Clear filters"
 msgstr "Clear filters"
 
@@ -758,7 +758,7 @@ msgstr "Create and revoke invitation links."
 msgid "Create link"
 msgstr "Create link"
 
-#: src/lib/profiles/ProfileManager.svelte:619
+#: src/lib/profiles/ProfileManager.svelte:621
 msgid "Create profile"
 msgstr "Create profile"
 
@@ -794,7 +794,7 @@ msgstr "Dark"
 msgid "Data saver"
 msgstr "Data saver"
 
-#: src/lib/profiles/ProfileManager.svelte:580
+#: src/lib/profiles/ProfileManager.svelte:582
 msgid "Default visibility"
 msgstr "Default visibility"
 
@@ -852,7 +852,7 @@ msgstr "Delete passkey?"
 msgid "Delete playlist?"
 msgstr "Delete playlist?"
 
-#: src/lib/profiles/ProfileManager.svelte:607
+#: src/lib/profiles/ProfileManager.svelte:609
 msgid "Delete profile"
 msgstr "Delete profile"
 
@@ -1054,7 +1054,7 @@ msgstr "Finalizing"
 msgid "Finalizing… {percent}%"
 msgstr "Finalizing… {percent}%"
 
-#: src/lib/profiles/ProfileManager.svelte:652
+#: src/lib/profiles/ProfileManager.svelte:654
 msgid "Find music"
 msgstr "Find music"
 
@@ -1116,12 +1116,12 @@ msgstr "Header background"
 msgid "Helps you recognize it in Settings, for example “Work PC”."
 msgstr "Helps you recognize it in Settings, for example “Work PC”."
 
-#: src/lib/profiles/ProfileManager.svelte:485
-#: src/lib/profiles/ProfileManager.svelte:665
+#: src/lib/profiles/ProfileManager.svelte:487
+#: src/lib/profiles/ProfileManager.svelte:667
 msgid "Hidden"
 msgstr "Hidden"
 
-#: src/lib/profiles/ProfileManager.svelte:443
+#: src/lib/profiles/ProfileManager.svelte:445
 msgid "Hide"
 msgstr "Hide"
 
@@ -1249,11 +1249,11 @@ msgstr "Invitations"
 msgid "Invite members"
 msgstr "Invite members"
 
-#: src/lib/profiles/ProfileManager.svelte:629
+#: src/lib/profiles/ProfileManager.svelte:631
 msgid "Item type"
 msgstr "Item type"
 
-#: src/lib/profiles/ProfileManager.svelte:625
+#: src/lib/profiles/ProfileManager.svelte:627
 msgid "Item visibility"
 msgstr "Item visibility"
 
@@ -1447,7 +1447,7 @@ msgstr "Make sure this is the app you want to connect."
 msgid "Manage images"
 msgstr "Manage images"
 
-#: src/lib/profiles/ProfileSwitcher.svelte:90
+#: src/lib/profiles/ProfileSwitcher.svelte:86
 msgid "Manage profiles"
 msgstr "Manage profiles"
 
@@ -1455,7 +1455,7 @@ msgstr "Manage profiles"
 msgid "Manage sign-ins"
 msgstr "Manage sign-ins"
 
-#: src/lib/profiles/ProfileSwitcher.svelte:47
+#: src/lib/profiles/ProfileSwitcher.svelte:46
 msgid "Managed profile"
 msgstr "Managed profile"
 
@@ -1578,7 +1578,7 @@ msgstr "New aliases"
 msgid "New playlist"
 msgstr "New playlist"
 
-#: src/lib/profiles/ProfileManager.svelte:564
+#: src/lib/profiles/ProfileManager.svelte:566
 msgid "New profile"
 msgstr "New profile"
 
@@ -1608,11 +1608,11 @@ msgstr "No device is playing."
 msgid "No images yet"
 msgstr "No images yet"
 
-#: src/lib/profiles/ProfileManager.svelte:848
+#: src/lib/profiles/ProfileManager.svelte:850
 msgid "No items match these filters"
 msgstr "No items match these filters"
 
-#: src/lib/profiles/ProfileManager.svelte:694
+#: src/lib/profiles/ProfileManager.svelte:696
 msgid "No items to manage"
 msgstr "No items to manage"
 
@@ -1787,7 +1787,7 @@ msgstr "Other playlists"
 msgid "Output device"
 msgstr "Output device"
 
-#: src/lib/profiles/ProfileManager.svelte:666
+#: src/lib/profiles/ProfileManager.svelte:668
 msgid "Overrides only"
 msgstr "Overrides only"
 
@@ -1795,7 +1795,7 @@ msgstr "Overrides only"
 msgid "Owner"
 msgstr "Owner"
 
-#: src/lib/profiles/ProfileSwitcher.svelte:47
+#: src/lib/profiles/ProfileSwitcher.svelte:46
 msgid "Owner profile"
 msgstr "Owner profile"
 
@@ -1943,7 +1943,7 @@ msgid "Playing on <0>{0}</0>"
 msgstr "Playing on <0>{0}</0>"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:88
-#: src/lib/profiles/ProfileManager.svelte:82
+#: src/lib/profiles/ProfileManager.svelte:84
 #: src/routes/(app)/playlists/[id]/+page.svelte:22
 #: src/routes/(app)/playlists/[id]/+page.svelte:28
 msgid "Playlist"
@@ -1958,7 +1958,7 @@ msgstr "Playlist actions"
 msgid "Playlist not found"
 msgstr "Playlist not found"
 
-#: src/lib/profiles/ProfileManager.svelte:272
+#: src/lib/profiles/ProfileManager.svelte:274
 #: src/lib/shell/AppShell.svelte:141
 #: src/routes/(app)/playlists/+page.svelte:29
 #: src/routes/(app)/playlists/+page.svelte:32
@@ -2036,15 +2036,15 @@ msgstr "Producer"
 msgid "Profile"
 msgstr "Profile"
 
-#: src/lib/profiles/ProfileManager.svelte:358
+#: src/lib/profiles/ProfileManager.svelte:360
 msgid "Profile created"
 msgstr "Profile created"
 
-#: src/lib/profiles/ProfileManager.svelte:409
+#: src/lib/profiles/ProfileManager.svelte:411
 msgid "Profile deleted"
 msgstr "Profile deleted"
 
-#: src/lib/profiles/ProfileManager.svelte:576
+#: src/lib/profiles/ProfileManager.svelte:578
 msgid "Profile name"
 msgstr "Profile name"
 
@@ -2054,7 +2054,7 @@ msgstr "Profile name"
 msgid "Profile visibility"
 msgstr "Profile visibility"
 
-#: src/lib/profiles/ProfileManager.svelte:390
+#: src/lib/profiles/ProfileManager.svelte:392
 msgid "Profile visibility saved"
 msgstr "Profile visibility saved"
 
@@ -2340,7 +2340,7 @@ msgid "Save offline"
 msgstr "Save offline"
 
 #: src/lib/i18n.test.ts:45
-#: src/lib/profiles/ProfileManager.svelte:597
+#: src/lib/profiles/ProfileManager.svelte:599
 msgid "Save visibility"
 msgstr "Save visibility"
 
@@ -2436,7 +2436,7 @@ msgstr "Server URL"
 msgid "Settings"
 msgstr "Settings"
 
-#: src/lib/profiles/ProfileManager.svelte:433
+#: src/lib/profiles/ProfileManager.svelte:435
 msgid "Show"
 msgstr "Show"
 
@@ -2444,11 +2444,11 @@ msgstr "Show"
 msgid "Show details"
 msgstr "Show details"
 
-#: src/lib/profiles/ProfileManager.svelte:583
+#: src/lib/profiles/ProfileManager.svelte:585
 msgid "Show selected music only"
 msgstr "Show selected music only"
 
-#: src/lib/profiles/ProfileManager.svelte:582
+#: src/lib/profiles/ProfileManager.svelte:584
 msgid "Show the whole library"
 msgstr "Show the whole library"
 
@@ -2608,7 +2608,7 @@ msgid "Switch preview library"
 msgstr "Switch preview library"
 
 #: src/lib/i18n.test.ts:44
-#: src/lib/profiles/ProfileSwitcher.svelte:37
+#: src/lib/profiles/ProfileSwitcher.svelte:39
 msgid "Switch profile"
 msgstr "Switch profile"
 
@@ -2631,11 +2631,11 @@ msgstr "Tag"
 msgid "Tag name"
 msgstr "Tag name"
 
-#: src/lib/profiles/ProfileManager.svelte:861
+#: src/lib/profiles/ProfileManager.svelte:863
 msgid "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 msgstr "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 
-#: src/lib/profiles/ProfileManager.svelte:275
+#: src/lib/profiles/ProfileManager.svelte:277
 #: src/lib/tags/TagChips.svelte:28
 #: src/lib/tags/TagEditor.svelte:45
 #: src/routes/(app)/settings/+page.svelte:624
@@ -2783,11 +2783,11 @@ msgstr "Then sign in"
 msgid "They choose a username"
 msgstr "They choose a username"
 
-#: src/lib/profiles/ProfileManager.svelte:232
+#: src/lib/profiles/ProfileManager.svelte:234
 msgid "This album is hidden because none of its tracks are shown."
 msgstr "This album is hidden because none of its tracks are shown."
 
-#: src/lib/profiles/ProfileManager.svelte:229
+#: src/lib/profiles/ProfileManager.svelte:231
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
@@ -2874,19 +2874,19 @@ msgstr "This page has expired. Start again from the app."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
-#: src/lib/profiles/ProfileManager.svelte:222
+#: src/lib/profiles/ProfileManager.svelte:224
 msgid "This track is hidden because its album is set to hide."
 msgstr "This track is hidden because its album is set to hide."
 
-#: src/lib/profiles/ProfileManager.svelte:226
+#: src/lib/profiles/ProfileManager.svelte:228
 msgid "This track is hidden because one of its tags is set to hide."
 msgstr "This track is hidden because one of its tags is set to hide."
 
-#: src/lib/profiles/ProfileManager.svelte:220
+#: src/lib/profiles/ProfileManager.svelte:222
 msgid "This track is shown because its album is set to show."
 msgstr "This track is shown because its album is set to show."
 
-#: src/lib/profiles/ProfileManager.svelte:224
+#: src/lib/profiles/ProfileManager.svelte:226
 msgid "This track is shown because one of its tags is set to show."
 msgstr "This track is shown because one of its tags is set to show."
 
@@ -2928,7 +2928,7 @@ msgstr "Track details"
 msgid "Track number"
 msgstr "Track number"
 
-#: src/lib/profiles/ProfileManager.svelte:277
+#: src/lib/profiles/ProfileManager.svelte:279
 #: src/lib/shell/AppShell.svelte:140
 #: src/routes/(app)/search/+page.svelte:118
 #: src/routes/(app)/tracks/+page.svelte:18
@@ -3053,17 +3053,17 @@ msgid "View list"
 msgstr "View list"
 
 #. placeholder {0}: subject.label
-#: src/lib/profiles/ProfileManager.svelte:421
 #: src/lib/profiles/ProfileManager.svelte:423
+#: src/lib/profiles/ProfileManager.svelte:425
 msgid "Visibility for {0}"
 msgstr "Visibility for {0}"
 
-#: src/lib/profiles/ProfileManager.svelte:661
+#: src/lib/profiles/ProfileManager.svelte:663
 msgid "Visibility status"
 msgstr "Visibility status"
 
-#: src/lib/profiles/ProfileManager.svelte:485
-#: src/lib/profiles/ProfileManager.svelte:664
+#: src/lib/profiles/ProfileManager.svelte:487
+#: src/lib/profiles/ProfileManager.svelte:666
 msgid "Visible"
 msgstr "Visible"
 
@@ -3107,19 +3107,19 @@ msgstr "Where to convert imports"
 msgid "Who uses this Streamist, and its open invitations."
 msgstr "Who uses this Streamist, and its open invitations."
 
-#: src/lib/profiles/ProfileManager.svelte:242
+#: src/lib/profiles/ProfileManager.svelte:244
 msgid "Why this album is hidden"
 msgstr "Why this album is hidden"
 
-#: src/lib/profiles/ProfileManager.svelte:242
+#: src/lib/profiles/ProfileManager.svelte:244
 msgid "Why this album is shown"
 msgstr "Why this album is shown"
 
-#: src/lib/profiles/ProfileManager.svelte:240
+#: src/lib/profiles/ProfileManager.svelte:242
 msgid "Why this track is hidden"
 msgstr "Why this track is hidden"
 
-#: src/lib/profiles/ProfileManager.svelte:240
+#: src/lib/profiles/ProfileManager.svelte:242
 msgid "Why this track is shown"
 msgstr "Why this track is shown"
 
@@ -3177,7 +3177,7 @@ msgstr "Your music. Still yours."
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "Your other devices list this one by this name, and can play on it or control it while it plays."
 
-#: src/lib/profiles/ProfileManager.svelte:570
+#: src/lib/profiles/ProfileManager.svelte:572
 msgid "Your own profile always shows the whole library. Create a profile to show part of it."
 msgstr "Your own profile always shows the whole library. Create a profile to show part of it."
 

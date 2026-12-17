@@ -1,7 +1,7 @@
 import { browser, dev } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
-import { getContext, setContext } from "svelte";
+import { getContext, setContext, untrack } from "svelte";
 
 import {
   cacheLibrarySnapshot,
@@ -429,10 +429,16 @@ export class AppState {
 
   /** Keeps the readiness current while a screen shows it. Returns the function that stops. */
   watchReadiness(): () => void {
-    this.#readinessWatchers += 1;
-    void this.refreshMediaReadiness();
+    // Called from a screen's effect: reading the count or the readiness here must not make that
+    // effect depend on them, or each refresh would start it again.
+    untrack(() => {
+      this.#readinessWatchers += 1;
+      void this.refreshMediaReadiness();
+    });
     return () => {
-      this.#readinessWatchers -= 1;
+      untrack(() => {
+        this.#readinessWatchers -= 1;
+      });
     };
   }
 
