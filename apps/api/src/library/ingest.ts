@@ -22,6 +22,7 @@ import {
   type TransformResult,
 } from "@streamist/core";
 
+import { sendTransforms } from "../jobs/queue-send.ts";
 import { uuidV7 } from "../utils.ts";
 import { albumFromTags } from "./album-tags.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
@@ -305,9 +306,7 @@ export async function reconcileIngestIntegrity(
         queuedArtifactDeletions += 1;
       }
     });
-    for (const command of commandsToRequeue.values()) {
-      await lib.env.TRANSFORM_QUEUE.send(command);
-    }
+    await sendTransforms(lib.env, [...commandsToRequeue.values()]);
     if (deletionKeys.length > 0) {
       wakeDeletionConsumer(lib);
     }

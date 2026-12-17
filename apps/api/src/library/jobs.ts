@@ -36,7 +36,7 @@ export function jobFiles(
   if (jobIds?.length === 0) {
     return new Map();
   }
-  const where = jobIds ? `WHERE i.job_id IN (${jobIds.map(() => "?").join(", ")})` : "";
+  const where = jobIds ? "WHERE i.job_id IN (SELECT value FROM json_each(?))" : "";
   const rows = [
     ...lib.sql.exec<{
       job_id: string;
@@ -59,7 +59,7 @@ export function jobFiles(
            ON source.source_file_id = source_entity.entity_id
          ${where}
         ORDER BY i.job_id, i.item_id`,
-      ...(jobIds ?? []),
+      ...(jobIds ? [JSON.stringify(jobIds)] : []),
     ),
   ];
   const files = new Map<string, unknown[]>();
@@ -114,9 +114,9 @@ export function jobFiles(
            JOIN entities AS entity
              ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
           WHERE entity.deleted = 0 AND source.parent_source_file_id IS NULL
-            AND source.source_id IN (${sourceIds.map(() => "?").join(", ")})
+            AND source.source_id IN (SELECT value FROM json_each(?))
           ORDER BY entity.updated_at, source.source_file_id`,
-        ...sourceIds,
+        JSON.stringify(sourceIds),
       ),
     ];
     for (const [jobId, jobSourceIds] of sourceIdsByJob) {

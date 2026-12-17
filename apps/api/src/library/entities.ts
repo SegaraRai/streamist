@@ -38,13 +38,15 @@ export function entitiesByKeys(
   if (keys.length === 0) {
     return [];
   }
-  const clauses = keys.map(() => "(entity_type = ? AND entity_id = ?)").join(" OR ");
-  const bindings = keys.flatMap(({ entityType, entityId }) => [entityType, entityId]);
   return [
     ...lib.sql.exec<EntityRow>(
       `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE deleted = 0 AND (${clauses})`,
-      ...bindings,
+         FROM entities
+        WHERE deleted = 0 AND (entity_type, entity_id) IN (
+          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)
+        )`,
+      // One binding however many keys there are: a Durable Object's query takes at most 100.
+      JSON.stringify(keys.map(({ entityType, entityId }) => [entityType, entityId])),
     ),
   ].map((row) => projectEntity(lib, row));
 }

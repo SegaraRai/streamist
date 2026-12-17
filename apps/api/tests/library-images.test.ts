@@ -334,6 +334,68 @@ it("renders an image of the old sizes again and replaces its variants", async ()
   }
 });
 
+it("sends a refresh again that never reached the queue", async () => {
+  const { env, queued } = refreshEnv();
+  const { db, library } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
+  try {
+    vi.spyOn(env.TRANSFORM_QUEUE!, "sendBatch").mockRejectedValueOnce(
+      new Error("Queue sendBatch failed: Payload Too Large"),
+    );
+    await expect(library.repair(true)).rejects.toThrow("Payload Too Large");
+    db.prepare("UPDATE job_items SET updated_at = ? WHERE status = 'pending'").run(
+      Date.now() - 2 * 60 * 60 * 1000,
+    );
+    expect(data(await library.repair(true))).toMatchObject({
+      outdatedImages: 1,
+      queuedImageRefreshes: 1,
+    });
+    expect(queued).toHaveLength(1);
+  } finally {
+    db.close();
+  }
+});
+
+it("lists a repair of more files than a query takes parameters", async () => {
+  const { env, queued } = refreshEnv();
+  const { db, library, caller } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
+  try {
+    data(await library.repair(true));
+    const [item] = db
+      .prepare("SELECT payload FROM job_items WHERE job_id = ?")
+      .all(queued[0]!.jobId) as { payload: string }[];
+    for (let index = 0; index < 120; index += 1) {
+      const sourceId = randomUUIDv7();
+      const sourceFileId = randomUUIDv7();
+      data(
+        library.storeUploadedFile(caller, {
+          sourceId,
+          sourceFileId,
+          kind: "image",
+          filename: `${String(index)}.png`,
+          mediaType: "image/png",
+          byteSize: 4,
+          sha256: "b".repeat(64),
+          crc32: 0,
+          objectKey: `sources/${sourceFileId}`,
+          cueBinding: null,
+        }),
+      );
+      const id = randomUUIDv7();
+      db.prepare(
+        "INSERT INTO job_items(item_id, job_id, payload, status, updated_at) VALUES (?, ?, ?, 'pending', 0)",
+      ).run(
+        id,
+        queued[0]!.jobId,
+        JSON.stringify({ ...(JSON.parse(item!.payload) as object), id, sourceFileId }),
+      );
+    }
+    const { jobs } = data(library.jobs({}));
+    expect(jobs.find(({ id }) => id === queued[0]!.jobId)?.fileCount).toBe(121);
+  } finally {
+    db.close();
+  }
+});
+
 it("leaves an image that already has the current sizes alone", async () => {
   const { env, queued } = refreshEnv();
   const { db, library } = await ingestArtistImage(600, 300, { env });

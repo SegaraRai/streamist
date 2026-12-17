@@ -9,6 +9,7 @@ import { Hono, type Context } from "hono";
 import packageJson from "../../package.json" with { type: "json" };
 import { authenticate, requireIdentity, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
+import { sendTransforms } from "../jobs/queue-send.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
@@ -198,11 +199,7 @@ async function queueCommands(env: Env, items: readonly unknown[], none: string):
   }
   // Local items wait for the client-side transcoder; they never fall back to Containers.
   const queued = commands.filter((command) => command.executor === "cloud");
-  for (let offset = 0; offset < queued.length; offset += 100) {
-    await env.TRANSFORM_QUEUE.sendBatch(
-      queued.slice(offset, offset + 100).map((command) => ({ body: command })),
-    );
-  }
+  await sendTransforms(env, queued);
   return Response.json({ ok: true });
 }
 

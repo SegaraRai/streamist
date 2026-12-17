@@ -17,8 +17,8 @@ vi.mock("cloudflare:workers", () => ({
   },
 }));
 
-/** A library with an album of three tracks, a playlist of them and a tag on the first. */
-async function openTrashLibrary() {
+/** A library with an album of `trackCount` tracks, a playlist of them and a tag on the first. */
+async function openTrashLibrary(trackCount = 3) {
   const opened = await openLibrary();
   const { library } = opened;
   const userId = randomUUIDv7();
@@ -52,7 +52,12 @@ async function openTrashLibrary() {
   const albumId = randomUUIDv7();
   const tagId = randomUUIDv7();
   const playlistId = randomUUIDv7();
-  const tracks = [randomUUIDv7(), randomUUIDv7(), randomUUIDv7()] as const;
+  const tracks = Array.from({ length: trackCount }, () => randomUUIDv7()) as [
+    string,
+    string,
+    string,
+    ...string[],
+  ];
   apply({ type: "artist.create", artistId, name: "Artist" });
   apply({ type: "tag.create", tagId, name: "Favourite" });
   apply({
@@ -236,6 +241,23 @@ it("keeps the trash from a managed profile", async () => {
       }),
     ).toMatchObject({ ok: false, status: 403 });
     expect(await library.purgeTrash(managed, null)).toMatchObject({ ok: false, status: 403 });
+  } finally {
+    db.close();
+  }
+});
+
+it("deletes and restores an album with more tracks than a query takes parameters", async () => {
+  const { db, apply, restore, find, playlistTracks, ids } = await openTrashLibrary(120);
+  try {
+    const trashId = apply({
+      type: "album.delete",
+      albumId: ids.albumId,
+    });
+    expect(find("track", ids.tracks[119]!)).toBeUndefined();
+    expect(playlistTracks()).toEqual([]);
+    data(restore(trashId));
+    expect(find("track", ids.tracks[119]!)).toBeDefined();
+    expect(playlistTracks()).toEqual(ids.tracks);
   } finally {
     db.close();
   }

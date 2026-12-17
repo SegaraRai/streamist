@@ -6,6 +6,7 @@ import {
   type TransformCommand,
 } from "@streamist/core";
 
+import { sendTransforms } from "../jobs/queue-send.ts";
 import { planImageVariants } from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
@@ -18,6 +19,8 @@ import type { EntityRow } from "./types.ts";
 
 /** Images queued by one repair; a later repair queues the rest. */
 const REFRESHES_PER_REPAIR = 500;
+/** A refresh nothing has started for this long may have lost its message. */
+const STALLED_AFTER_MS = 60 * 60 * 1000;
 
 interface OutdatedImage {
   imageId: string;
@@ -92,6 +95,27 @@ export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
 }
 
 /**
+ * Sends the refreshes again that have waited for long: their message may never have reached the
+ * queue. One that still waits there only runs once, because an item is claimed before it runs.
+ */
+async function resendStalledRefreshes(lib: LibraryDurableObject): Promise<number> {
+  const commands = [
+    ...lib.sql.exec<{ command: string }>(
+      `SELECT command.command
+         FROM job_commands AS command
+         JOIN job_items AS item ON item.item_id = command.item_id
+        WHERE item.status = 'pending' AND item.updated_at < ?
+          AND json_extract(command.command, '$.imageRefreshPlan.imageId') IS NOT NULL
+        ORDER BY command.item_id LIMIT ?`,
+      Date.now() - STALLED_AFTER_MS,
+      REFRESHES_PER_REPAIR,
+    ),
+  ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
+  await sendTransforms(lib.env, commands);
+  return commands.length;
+}
+
+/**
  * Queues the outdated images that are not queued yet to be rendered again from their originals, in
  * one job the server's transcoder runs. Returns how many it queued.
  */
@@ -100,8 +124,9 @@ export async function queueImageRefreshes(
   images: readonly OutdatedImage[],
 ): Promise<number> {
   const waiting = images.filter(({ queued }) => !queued).slice(0, REFRESHES_PER_REPAIR);
+  const resent = await resendStalledRefreshes(lib);
   if (waiting.length === 0) {
-    return 0;
+    return resent;
   }
   const jobId = uuidV7();
   const now = new Date().toISOString();
@@ -175,14 +200,8 @@ export async function queueImageRefreshes(
   if (!created.ok) {
     throw new Error(`Image refresh job was not created: ${created.message}`);
   }
-  for (let offset = 0; offset < commands.length; offset += 100) {
-    await lib.env.TRANSFORM_QUEUE.sendBatch(
-      commands.slice(offset, offset + 100).map((body) => ({
-        body,
-      })),
-    );
-  }
-  return waiting.length;
+  await sendTransforms(lib.env, commands);
+  return resent + waiting.length;
 }
 
 /**

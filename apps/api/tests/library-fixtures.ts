@@ -59,6 +59,10 @@ export async function openLibrary(
       },
       sql: {
         exec(sql: string, ...args: SQLInputValue[]) {
+          // Node's SQLite takes thousands, so a query that grows with the library passes here only.
+          if (args.length > 100) {
+            throw new Error("too many SQL variables: a Durable Object takes at most 100");
+          }
           const reads = /^\s*(SELECT|WITH|PRAGMA)/iu.test(sql);
           if (!args.length && !reads) {
             db.exec(sql);

@@ -22,6 +22,7 @@ import { z } from "zod";
 
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
+import { sendTransforms } from "../jobs/queue-send.ts";
 import { ownerCaller, requireOwnerView } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
@@ -825,11 +826,7 @@ uploads.post("/:sourceId/commit", async (context) => {
   )
     .bind(Date.now(), user.id, sourceId)
     .run();
-  for (let offset = 0; offset < queue.length; offset += 100) {
-    await context.env.TRANSFORM_QUEUE.sendBatch(
-      queue.slice(offset, offset + 100).map((body) => ({ body })),
-    );
-  }
+  await sendTransforms(context.env, queue);
   if (created) {
     console.info(
       structuredLog("info", "upload.bundle_committed", {
