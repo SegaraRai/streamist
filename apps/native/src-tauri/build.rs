@@ -7,8 +7,12 @@ fn main() {
         let source = format!("icons/taskbar/{name}.svg");
         println!("cargo:rerun-if-changed={source}");
         let svg = std::fs::read(&source).expect("taskbar SVG must be readable");
-        let tree = resvg::usvg::Tree::from_data(&svg, &resvg::usvg::Options::default())
-            .expect("taskbar SVG must be valid");
+        let tree = resvg::usvg::Tree::from_data(
+            &svg,
+            &resvg::usvg::Options::default(),
+            &resvg::usvg::Resolvers::default(),
+        )
+        .expect("taskbar SVG must be valid");
         let mut icon = ico::IconDir::new(ico::ResourceType::Icon);
         for size in TASKBAR_ICON_SIZES {
             let mut pixmap = resvg::tiny_skia::Pixmap::new(size, size)
