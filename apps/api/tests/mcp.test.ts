@@ -25,7 +25,7 @@ async function connect(edit = false) {
     transport: async (input, init) => {
       const url = new Request(input).url;
       calls.push(url);
-      expect(init?.redirect).toBe("error");
+      expect(init?.redirect).toBe("manual");
       expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + options.token);
       function ok(data: unknown) {
         return Response.json({ ok: true, data });

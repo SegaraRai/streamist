@@ -68,8 +68,13 @@ export function createServer({
     fetch: (path, init) =>
       transport(new URL("/api" + path, url), {
         ...init,
-        redirect: "error",
-        headers: { ...(init.headers as Record<string, string>), Authorization: "Bearer " + token },
+        // Workers refuse "error" without a compatibility flag. A redirect is never an answer
+        // here: its 3xx response is not ok, so the tool reports it as a failure.
+        redirect: "manual",
+        headers: {
+          ...(init.headers as Record<string, string>),
+          Authorization: "Bearer " + token,
+        },
       }),
     userId,
     scopes,
