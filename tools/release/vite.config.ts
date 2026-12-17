@@ -17,6 +17,11 @@ export default defineConfig({
         command: "vp test",
         cache: { input: cacheInput },
       },
+      // Pass write or check.
+      licenses: {
+        command: "node src/bin/licenses.ts",
+        cache: false,
+      },
       // Pass sync, check or print.
       version: {
         command: "node src/bin/version.ts",

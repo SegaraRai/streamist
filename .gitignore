@@ -63,3 +63,4 @@ tmp/
 # Transcoder binaries are copied into the CLI platform packages only by the Release workflow.
 packages/cli-native/*/streamist-transcoder
 packages/cli-native/*/streamist-transcoder.exe
+packages/cli-native/*/LICENSES.txt

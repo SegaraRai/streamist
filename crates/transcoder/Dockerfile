@@ -41,6 +41,7 @@ RUN cargo build --locked --release -p streamist-transcoder
 # package manager. Built on the same Debian release as the builder above.
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS runtime
 COPY --from=rust-builder /build/target/release/streamist-transcoder /usr/local/bin/streamist-transcoder
+COPY crates/transcoder/LICENSES.txt /usr/share/doc/streamist-transcoder/LICENSES.txt
 ENV BIND_ADDR=0.0.0.0:8080 \
     RUST_LOG=streamist_transcoder=info,tower_http=info
 EXPOSE 8080

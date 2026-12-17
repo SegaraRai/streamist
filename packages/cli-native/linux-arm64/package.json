@@ -2,7 +2,7 @@
   "name": "@streamist/cli-linux-arm64",
   "version": "0.2.1",
   "description": "Streamist transcoder for linux-arm64",
-  "license": "MIT",
+  "license": "MIT AND LGPL-2.1-or-later AND LGPL-3.0-or-later AND MPL-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SegaraRai/streamist.git",
@@ -10,6 +10,7 @@
   },
   "files": [
     "streamist-transcoder",
+    "LICENSES.txt",
     "README.md"
   ],
   "os": [

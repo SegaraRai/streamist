@@ -2,7 +2,7 @@
   "name": "@streamist/cli-win32-x64",
   "version": "0.2.1",
   "description": "Streamist transcoder for win32-x64",
-  "license": "MIT",
+  "license": "MIT AND LGPL-2.1-or-later AND LGPL-3.0-or-later AND MPL-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/SegaraRai/streamist.git",
@@ -10,6 +10,7 @@
   },
   "files": [
     "streamist-transcoder.exe",
+    "LICENSES.txt",
     "README.md"
   ],
   "os": [

@@ -80,6 +80,7 @@ if (process.platform === "win32" && profile === "production" && command[0] === "
     JSON.stringify({
       bundle: {
         externalBin: ["binaries/streamist-transcoder"],
+        resources: { "../../../crates/transcoder/LICENSES.txt": "LICENSES.txt" },
       },
     }),
   );

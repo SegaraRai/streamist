@@ -136,7 +136,24 @@ export default defineConfig({
         command: "",
         dependsOn: ["@streamist/web#check:routes"],
       },
+      // The licenses that ship with the transcoder follow Cargo.lock and the vendored libraries.
+      "check:licenses": {
+        command: "node tools/release/src/bin/licenses.ts check",
+        cache: {
+          input: [
+            "Cargo.toml",
+            "Cargo.lock",
+            "LICENSE",
+            "crates/*/Cargo.toml",
+            "crates/tak/COPYING",
+            "crates/transcoder/LICENSES.txt",
+            "crates/media-sys/VENDOR.md",
+            "tools/release/src/bin/licenses.ts",
+          ],
+        },
+      },
       "check:rust": {
+        dependsOn: ["check:licenses"],
         command:
           "cargo check --workspace --exclude streamist-native --exclude tauri-plugin-streamist-playback --all-targets",
         cache: {

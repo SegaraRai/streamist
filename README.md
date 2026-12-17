@@ -76,3 +76,10 @@ You can see every connected agent in Settings and disconnect it there.
 - [What Streamist is and is not](docs/CONCEPT.md)
 - [Developing Streamist](docs/DEVELOPMENT.md), its [architecture](docs/ARCHITECTURE.md) and
   [decisions](docs/DECISIONS.md)
+
+## License
+
+Streamist is available under the [MIT License](LICENSE). The TAK and TTA decoders in `crates/tak` and
+`crates/tta`, ported from FFmpeg, are under the LGPL 2.1 or later. The converter that ships with the
+apps, the command line and the server also contains other open-source libraries; their licenses come
+with it and are in [LICENSES.txt](crates/transcoder/LICENSES.txt).

@@ -1,7 +1,7 @@
 // Builds the standalone CLI: a Node.js single executable application from the bundle that
-// `vp pack` writes to dist-standalone/, with the native keyring module and the transcoder next to
-// it. The CLI finds both through src/shared/standalone.ts. Run it on the platform it builds for, after
-// `vp run @streamist/cli#build`:
+// `vp pack` writes to dist-standalone/, with the native keyring module, the transcoder and its
+// licenses next to it. The CLI finds both through src/shared/standalone.ts. Run it on the
+// platform it builds for, after `vp run @streamist/cli#build`:
 //
 //   vp run @streamist/cli#build:standalone --transcoder <path> --out <directory>
 
@@ -66,4 +66,8 @@ copyFileSync(
   join(out, KEYRING_FILENAME),
 );
 copyFileSync(values.transcoder, join(out, basename(values.transcoder)));
+copyFileSync(
+  join(root, "..", "..", "crates", "transcoder", "LICENSES.txt"),
+  join(out, "LICENSES.txt"),
+);
 console.info(`Built the standalone CLI for ${target} in ${out}`);

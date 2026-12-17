@@ -128,7 +128,7 @@ const sourceDefinitions: Record<string, Matcher> = {
   // Pending changes affect only the repository checks, which the server verification runs.
   changes: beneath(".changeset"),
   documentation: (path) => /(?:^|\/)README\.md$/u.test(path) || path.startsWith("docs/"),
-  metadata: exact(".gitattributes", ".gitignore", "AGENTS.md"),
+  metadata: exact(".gitattributes", ".gitignore", "AGENTS.md", "LICENSE"),
 };
 
 interface SourceFingerprint {

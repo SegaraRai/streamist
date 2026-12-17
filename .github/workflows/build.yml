@@ -145,7 +145,7 @@ jobs:
         run: |
           for directory in "$BINARIES"/transcoder-*; do
             target="${directory##*/transcoder-}"
-            cp "$directory"/* "packages/cli-native/$target/"
+            cp "$directory"/* crates/transcoder/LICENSES.txt "packages/cli-native/$target/"
             chmod +x "packages/cli-native/$target"/streamist-transcoder*
           done
           mkdir -p "$RUNNER_TEMP/tarballs"
@@ -159,6 +159,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/install" && cd "$RUNNER_TEMP/install"
           tar -xzf "$RUNNER_TEMP"/tarballs/streamist-cli-linux-x64-*.tgz
           { ./package/streamist-transcoder || true; } 2>&1 | grep -q "streamist-transcoder local INPUT"
+          test -s package/LICENSES.txt
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: streamist-cli-npm
@@ -168,7 +169,7 @@ jobs:
       # The files that pnpm stage publish packs besides the tracked ones. Release extracts them
       # into its checkout, so it stages exactly what this job packed.
       - name: Archive the generated package files
-        run: tar -czf "$RUNNER_TEMP/cli-npm-files.tar.gz" packages/cli/dist packages/cli-native/*/streamist-transcoder*
+        run: tar -czf "$RUNNER_TEMP/cli-npm-files.tar.gz" packages/cli/dist packages/cli-native/*/streamist-transcoder* packages/cli-native/*/LICENSES.txt
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: streamist-cli-npm-files
@@ -228,6 +229,7 @@ jobs:
           Copy-Item $installers[0].FullName (Join-Path $output "Streamist-$env:VERSION-windows-x64-setup.exe")
           $files = "Streamist.exe", "streamist-transcoder.exe" |
             ForEach-Object { (Get-Item "target/release/$_").FullName }
+          $files += (Get-Item "crates/transcoder/LICENSES.txt").FullName
           Compress-Archive -LiteralPath $files `
             -DestinationPath (Join-Path $output "Streamist-$env:VERSION-windows-x64-portable.zip")
       - uses: actions/upload-artifact@v7.0.2
