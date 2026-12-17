@@ -829,6 +829,25 @@
   }
 }
 
+/** The playback panel's resize handle: it moves out and in with the panel. */
+@utility playback-sidebar-handle {
+  visibility: hidden;
+  transform: translate3d(var(--queue-drawer-width), 0, 0);
+  transition:
+    transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear var(--playback-sidebar-settle-duration, 220ms);
+
+  &[data-open="true"] {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
 @utility playback-sidebar-scrim {
   visibility: hidden;
   opacity: var(--playback-sidebar-progress, 0);

@@ -11,6 +11,7 @@
     direction: resizeDirection = 1,
     label,
     onvalue,
+    open,
     class: className,
     style: inline,
   }: StyleProps & {
@@ -21,6 +22,8 @@
     direction?: 1 | -1;
     label: string;
     onvalue: (value: number, commit: boolean) => void;
+    /** Whether the panel it resizes is open, for a handle that moves with its panel. */
+    open?: boolean;
   } = $props();
 
   let element = $state<HTMLButtonElement>();
@@ -85,6 +88,7 @@
   )}
   type="button"
   aria-label={`${label}: ${value}px`}
+  data-open={open}
   onpointerdown={pointerDown}
   onpointermove={pointerMove}
   onpointerup={finish}

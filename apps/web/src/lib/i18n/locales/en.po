@@ -501,7 +501,7 @@ msgstr "Clear history"
 #: src/lib/library/TrackActions.svelte:551
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:77
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:695
+#: src/lib/shell/AppShell.svelte:697
 #: src/lib/shell/Shortcuts.svelte:227
 #: src/lib/shell/Shortcuts.svelte:250
 #: src/routes/(app)/settings/+page.svelte:272
@@ -1197,7 +1197,7 @@ msgstr "Import commit failed"
 msgid "Import jobs"
 msgstr "Import jobs"
 
-#: src/lib/shell/AppShell.svelte:649
+#: src/lib/shell/AppShell.svelte:651
 #: src/routes/(app)/+page.svelte:218
 #: src/routes/(app)/albums/+page.svelte:38
 #: src/routes/(app)/artists/+page.svelte:27
@@ -1695,7 +1695,7 @@ msgstr "Now Playing overview"
 msgid "Off"
 msgstr "Off"
 
-#: src/lib/shell/AppShell.svelte:624
+#: src/lib/shell/AppShell.svelte:626
 #: src/routes/(app)/settings/+page.svelte:553
 msgid "Offline"
 msgstr "Offline"
@@ -1728,7 +1728,7 @@ msgstr "Only the owner of this Streamist can use this page."
 msgid "Open full player"
 msgstr "Open full player"
 
-#: src/lib/shell/AppShell.svelte:578
+#: src/lib/shell/AppShell.svelte:580
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -2071,7 +2071,7 @@ msgstr "Published by"
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:252
 #: src/lib/playback/MobileNowPlaying.svelte:558
 #: src/lib/playback/Player.svelte:394
-#: src/lib/shell/AppShell.svelte:655
+#: src/lib/shell/AppShell.svelte:657
 #: src/lib/shell/Shortcuts.svelte:206
 msgid "Queue"
 msgstr "Queue"
@@ -2244,7 +2244,7 @@ msgstr "Required"
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:552
+#: src/lib/shell/AppShell.svelte:554
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
@@ -2352,14 +2352,14 @@ msgstr "Saved offline"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/shell/AppShell.svelte:637
+#: src/lib/shell/AppShell.svelte:639
 #: src/routes/(app)/settings/+page.svelte:577
 msgid "Saving offline"
 msgstr "Saving offline"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:634
+#: src/lib/shell/AppShell.svelte:636
 msgid "Saving offline: {0} of {1}"
 msgstr "Saving offline: {0} of {1}"
 
@@ -2906,7 +2906,7 @@ msgstr "Title"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:677
+#: src/lib/shell/AppShell.svelte:679
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 

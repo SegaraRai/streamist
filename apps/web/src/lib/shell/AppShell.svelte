@@ -540,11 +540,13 @@
       label={$t`Resize navigation`}
       onvalue={updateSidebarWidth}
     />
-    {#if app.player.current && app.player.queueOpen}
+    {#if app.player.current}
+      <!-- It slides with the panel instead of appearing at the panel's open edge at once. -->
       <ResizeHandle
         {...style(
-          "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden w-2 outline-none cursor-col-resize before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors focus-visible:before:w-0.5 shell:block actionable:afvh:before:bg-accent",
+          "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden w-2 outline-none cursor-col-resize playback-sidebar-handle before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors focus-visible:before:w-0.5 shell:block actionable:afvh:before:bg-accent",
         )}
+        open={app.player.queueOpen}
         value={playbackSidebarWidth}
         min={minimumPlaybackSidebarWidth}
         max={maximumPlaybackSidebarWidth}
