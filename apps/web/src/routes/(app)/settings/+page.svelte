@@ -143,7 +143,7 @@
       loadedAccountUserId = app.user.id;
       displayName = app.user.displayName;
       locale = app.user.locale;
-      void loadAccountData(false);
+      void loadAccountData();
     }
     locale = app.user?.locale ?? locale;
     theme = storedTheme();
@@ -166,39 +166,69 @@
     message = null;
     try {
       await action();
-      message = { text: success, failed: false };
+      message = {
+        text: success,
+        failed: false,
+      };
     } catch {
-      message = { text: msg`The operation failed`, failed: true };
+      message = {
+        text: msg`The operation failed`,
+        failed: true,
+      };
     }
   }
-  async function loadAccountData(announce = true) {
-    const load = async () => {
-      accountDataFailed = false;
-      try {
-        [sessions, usage, passkeys, grants] = await Promise.all([
-          getSessions(client),
-          getUsage(client),
-          getPasskeys(client),
-          getGrants(client),
-        ]);
-      } catch (error) {
-        accountDataFailed = true;
-        throw error;
-      }
-    };
-    if (announce) {
-      await run(load, msg`Account information refreshed`);
+
+  async function loadAccountData() {
+    accountDataFailed = false;
+    try {
+      [sessions, usage, passkeys, grants] = await Promise.all([
+        getSessions(client),
+        getUsage(client),
+        getPasskeys(client),
+        getGrants(client),
+      ]);
+    } catch {
+      accountDataFailed = true;
+      message = {
+        text: msg`The operation failed`,
+        failed: true,
+      };
+    }
+  }
+
+  // What the library stores changes with it, here or on another device: read it again then.
+  // Changes in a burst, such as an import, are read once they settle.
+  let usageShownFor: unknown = null;
+  $effect(() => {
+    const shown = app.library.snapshot;
+    if (app.library.status !== "ready") {
       return;
     }
-    try {
-      await load();
-    } catch {
-      message = { text: msg`The operation failed`, failed: true };
+    if (usageShownFor === null || usageShownFor === shown) {
+      // The library the page opened with: its usage came with the page.
+      usageShownFor = shown;
+      return;
     }
-  }
+    usageShownFor = shown;
+    const timer = setTimeout(() => {
+      getUsage(client).then(
+        (value) => {
+          usage = value;
+        },
+        () => {
+          // The next change reads it again.
+        },
+      );
+    }, 1000);
+    return () => {
+      clearTimeout(timer);
+    };
+  });
+
   function browserName({ userAgent }: AccountSession): string {
     return userAgent ? defaultPlaybackDeviceName("web", userAgent) : $t`Unknown browser`;
   }
+
   async function signOut() {
     message = null;
     try {
@@ -207,7 +237,10 @@
         await logout(client, app.user.id);
       }
     } catch {
-      message = { text: msg`The operation failed`, failed: true };
+      message = {
+        text: msg`The operation failed`,
+        failed: true,
+      };
       return;
     }
     app.clearSession();
@@ -222,15 +255,28 @@
     message = null;
     try {
       if (app.library.source !== "fixture") {
-        await updateAccount(client, { displayName, locale });
+        await updateAccount(client, {
+          displayName,
+          locale,
+        });
       }
       if (app.user) {
-        app.user = { ...app.user, displayName, locale };
+        app.user = {
+          ...app.user,
+          displayName,
+          locale,
+        };
       }
       applyLocale(locale);
-      message = { text: msg`Account updated`, failed: false };
+      message = {
+        text: msg`Account updated`,
+        failed: false,
+      };
     } catch {
-      message = { text: msg`The operation failed`, failed: true };
+      message = {
+        text: msg`The operation failed`,
+        failed: true,
+      };
     }
   }
 </script>
@@ -538,16 +584,6 @@
           </strong>
         </div>
       </div>
-      <button
-        {...style("button-secondary")}
-        type="button"
-        onclick={() => {
-          void loadAccountData();
-        }}
-      >
-        <span {...style("icon-lucide--refresh-cw")}></span>
-        {$t`Refresh usage`}
-      </button>
     </div>
   </SettingsSection>
 
