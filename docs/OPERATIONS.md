@@ -90,9 +90,8 @@ components that already passed.
 The `release` environment holds the Android signing key (`STREAMIST_ANDROID_KEYSTORE_B64`,
 `STREAMIST_ANDROID_KEYSTORE_PASSWORD`, `STREAMIST_ANDROID_KEY_ALIAS`,
 `STREAMIST_ANDROID_KEY_PASSWORD`). Generate it under the ignored `apps/native/.signing` and back
-it up in a password manager as well. Rotating it requires publishing both fingerprints in
-`STREAMIST_ANDROID_CERT_SHA256` during the transition; never replace the key of an installed
-package without an uninstall boundary.
+it up in a password manager as well. Never replace the key of an installed package without an
+uninstall boundary.
 
 The Deploy workflow publishes the transcoder image from the `docker-release` environment, with
 variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` (a Docker Hub access token with

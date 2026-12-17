@@ -32,8 +32,8 @@ export async function platformResponse(_event: RequestEvent): Promise<Response |
   return null;
 }
 
-// Registration, browser OAuth consent and the Android App Link return page belong to the Web
-// origin only: they live in the (web) route group.
+// Registration and browser OAuth consent belong to the Web origin only: they live in the (web)
+// route group.
 const WEB_ONLY_ROUTE_PREFIX = "/(public)/(web)/";
 
 export function isRouteAvailable(routeId: string | null): boolean {

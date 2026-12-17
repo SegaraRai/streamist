@@ -15,7 +15,6 @@ const API_PATHS = new Set([
   "/mcp",
   "/.well-known/oauth-protected-resource/mcp",
   "/.well-known/oauth-authorization-server",
-  "/.well-known/assetlinks.json",
   "/healthz",
   "/oauth/authorize",
   "/oauth/token",

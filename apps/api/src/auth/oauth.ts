@@ -183,7 +183,7 @@ export function grantClient(
   };
 }
 
-export function validRedirectUri(client: OAuthClient, value: string, appOrigin: string): boolean {
+export function validRedirectUri(client: OAuthClient, value: string): boolean {
   if ("metadata" in client) {
     return redirectAllowed(client.metadata, value);
   }
@@ -193,11 +193,9 @@ export function validRedirectUri(client: OAuthClient, value: string, appOrigin: 
   } catch {
     return false;
   }
+  // A custom scheme, not an App Link: a released app cannot claim the host of every instance.
   if (client.id === "streamist-android") {
-    return (
-      redirect.href === new URL("/oauth/native/android/callback", appOrigin).href ||
-      redirect.href === "app.streamist.player:/oauth/callback"
-    );
+    return redirect.href === "app.streamist.player:/oauth/callback";
   }
   if (client.id === "streamist-android-debug") {
     return redirect.href === "app.streamist.player.debug:/oauth/callback";
@@ -456,7 +454,7 @@ oauth.get("/authorize", limitOAuth, async (context) => {
   }
   const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
-  if (!validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
+  if (!validRedirectUri(client, redirectUri)) {
     return oauthError("invalid_request", "Unknown client or redirect URI");
   }
   if (
@@ -706,7 +704,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       !verifier ||
       !/^[A-Za-z0-9._~-]{43,128}$/u.test(verifier) ||
       !redirectUri ||
-      !validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)
+      !validRedirectUri(client, redirectUri)
     ) {
       return oauthError("invalid_request", "Code, verifier, and redirect URI are required");
     }

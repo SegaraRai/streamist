@@ -16,7 +16,6 @@ const remoteFunctionPath = "/_app/remote/x";
 
 const defaultWebOnlyRoutes = new Map([
   ["/oauth/consent", "public"],
-  ["/oauth/native/android/callback", "public"],
   ["/register", "public"],
   ["/offline", "public"],
 ]);

@@ -122,6 +122,11 @@ changes, not because an alternative became popular.
 - **A small fixed-profile OAuth server instead of Better Auth.** Streamist has a few fixed
   first-party public clients and a fixed set of scopes. Revisit if third-party clients, OIDC
   federation, or delegated scope administration become requirements.
+- **The Android app returns from sign-in through its custom scheme, not an App Link.** An App
+  Link needs its host in the app's manifest when the app is built, so a released app could verify
+  only one instance, while any self-hosted instance must work with it. The scheme is safe with
+  PKCE, and the debug build uses a scheme of its own. Revisit if Android offers verified links for
+  hosts chosen after install.
 - **No token carries `passkeys:write`.** Only a browser session adds, renames or removes a
   passkey; a token with `signins:read` sees their names. A passkey is how the account signs in, so
   a leaked app, CLI or agent token that could add one would keep the account after it is revoked.

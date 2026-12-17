@@ -18,10 +18,6 @@ export interface Instance {
   prefix: string;
   /** Location hint for D1 and R2. */
   location: string;
-  /** Android package allowed to use the instance's app links. */
-  androidPackage: string;
-  /** SHA-256 fingerprints of the Android signing certificates, comma-separated. */
-  androidCertSha256: string;
 }
 
 const PREFIX = /^[a-z][a-z0-9-]{0,30}[a-z0-9]$/u;
@@ -48,8 +44,6 @@ export function instance(): Instance {
     hostname,
     prefix,
     location: value("STREAMIST_LOCATION") ?? "apac",
-    androidPackage: value("STREAMIST_ANDROID_PACKAGE") ?? "app.streamist.player",
-    androidCertSha256: value("STREAMIST_ANDROID_CERT_SHA256") ?? "",
   };
 }
 

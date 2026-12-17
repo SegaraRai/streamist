@@ -47,8 +47,6 @@ export interface Env {
   APP_ORIGIN: string;
   DEVELOPMENT_ORIGIN?: string;
   RP_ID: string;
-  ANDROID_CERT_SHA256?: string;
-  ANDROID_PACKAGE_NAME: string;
   BOOTSTRAP_TOKEN?: string;
   MIGRATION_IMPORT_TOKEN?: string;
   R2_ACCOUNT_ID?: string;

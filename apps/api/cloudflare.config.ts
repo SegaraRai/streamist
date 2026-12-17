@@ -28,7 +28,6 @@ const API_PATHS = [
   "/mcp",
   "/.well-known/oauth-protected-resource/mcp",
   "/.well-known/oauth-authorization-server*",
-  "/.well-known/assetlinks.json*",
   "/healthz*",
   "/internal/*",
 ];
@@ -152,8 +151,6 @@ export function apiWorker() {
         ),
         APP_ORIGIN: bindings.text(origin),
         RP_ID: bindings.text(site.hostname ?? "localhost"),
-        ANDROID_CERT_SHA256: bindings.text(site.androidCertSha256),
-        ANDROID_PACKAGE_NAME: bindings.text(site.androidPackage),
         R2_BUCKET_NAME: bindings.text(names.media),
         R2_ACCOUNT_ID: bindings.secret(),
         R2_ACCESS_KEY_ID: bindings.secret(),

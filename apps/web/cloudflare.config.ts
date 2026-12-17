@@ -31,7 +31,6 @@ export default defineConfig(() => {
           "/settings*",
           "/instance*",
           "/oauth/consent*",
-          "/oauth/native/*",
           "/.well-known/streamist-release",
           // Browsers call remote functions here on client-side navigation.
           "/_app/remote/*",

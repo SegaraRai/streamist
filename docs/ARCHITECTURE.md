@@ -38,7 +38,7 @@ serves SSR and local development, not the public API.
 
 Browsers use an HttpOnly passkey session cookie. The native apps, the CLI, and MCP clients are
 fixed first-party public OAuth clients using Authorization Code with PKCE S256 in the system
-browser, returning through a loopback listener or, on Android, a verified App Link. Other MCP
+browser, returning through a loopback listener or, on Android, the app's custom scheme. Other MCP
 clients name themselves by the HTTPS URL of a Client ID Metadata Document: the server fetches it
 (no redirects, at most 5 KB, never from an IP address or local name), keeps the validated name and
 redirect URIs in D1 for as long as its `Cache-Control` says within five minutes and a day, and
