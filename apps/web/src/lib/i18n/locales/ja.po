@@ -2690,7 +2690,7 @@ msgstr "このユーザー名で前に作ったリンクは使えなくなりま
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/platform/native/client.ts:86
+#: src/platform/native/client.ts:88
 msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
 msgstr "選んだ場所の「Streamist Offline」フォルダーには、すでに別のものが入っています。別の場所を選んでください。"
 

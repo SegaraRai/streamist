@@ -7,6 +7,7 @@ import { LocalizedError } from "#lib/i18n.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
 import { notEnoughStorage } from "#lib/offline/offline-space.ts";
 
+import { installContextMenuFilter } from "./context-menu.ts";
 import { resolveNativeMediaUrl } from "./media-url";
 
 /** The client the page runs in. */
@@ -26,6 +27,7 @@ export function installPlatform(client: ClientContext): void {
     return;
   }
   installed = true;
+  installContextMenuFilter();
   installMediaUrlResolver((source, purpose) =>
     resolveNativeMediaUrl(source, purpose, client.scope.prefix),
   );
