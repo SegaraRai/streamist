@@ -2800,7 +2800,7 @@ msgstr "ストリーミング"
 #: src/lib/about/AboutSection.svelte:32
 #: src/routes/(app)/settings/licenses/+page.svelte:31
 msgid "Streamist is open source, and so are the libraries it is built with."
-msgstr "Streamist はオープンソースです。使用しているライブラリのライセンスもここで確認できます。"
+msgstr "Streamist はオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 
 #: src/lib/shell/AppShell.svelte:294
 msgid "Streamist is still taking in the files you chose. If you close it now, some of them are not imported."
@@ -2853,7 +2853,7 @@ msgstr "タグ名"
 
 #: src/lib/profiles/ProfileManager.svelte:863
 msgid "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
-msgstr "タグのルールは、トラック自身のタグとアルバムのタグを通じてトラックに効きます。トラックとアルバムのルールが優先され、表示と非表示のタグが両方当たるときは非表示になります。"
+msgstr "タグのルールは、トラック自身のタグとアルバムのタグを通じてトラックに適用されます。トラックとアルバムのルールはタグのルールよりも優先されます。表示と非表示のタグ両方が設定されている場合は非表示になります。"
 
 #: src/lib/profiles/ProfileManager.svelte:277
 #: src/lib/tags/TagChips.svelte:28
