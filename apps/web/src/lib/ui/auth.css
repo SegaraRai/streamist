@@ -1,0 +1,14 @@
+/* The sign-in and registration screens. */
+
+/* Gaps between the bars of the sign-in illustration scale with its width. */
+@utility login-bar-track {
+  gap: 1%;
+}
+
+@utility login-field {
+  @apply text-muted mt-4 grid w-full gap-1.5 text-left text-xs;
+}
+
+@utility login-control {
+  @apply rounded-ui-sm border-line bg-surface h-11 w-full border px-3;
+}

@@ -1,0 +1,49 @@
+/* The page itself: its width, headings and empty states. */
+
+@utility page-container {
+  @apply mx-auto w-full px-page-gutter py-7 max-sm:px-3.25 max-sm:py-4;
+  max-width: var(--page-max-width, var(--container-page));
+}
+
+@utility page-container-narrow {
+  --page-max-width: var(--container-5xl);
+}
+
+/* Library lists and search fill wide screens with more of the library. */
+@utility page-container-wide {
+  --page-max-width: var(--container-page-wide);
+}
+
+@utility section-eyebrow {
+  @apply text-accent-text mb-3 inline-block text-[0.68rem] font-bold tracking-[0.16em] uppercase;
+}
+
+@utility display-title {
+  @apply font-semibold tracking-[-0.055em] text-[clamp(2rem,4vw,3.5rem)]/[1.12];
+}
+
+@utility page-lead {
+  @apply text-muted mt-2 text-sm;
+}
+
+@utility empty-state {
+  @apply text-muted grid min-h-72 place-content-center gap-3 text-center;
+}
+
+@utility flex-copy {
+  @apply grid min-w-0 flex-1 gap-0.5;
+}
+
+@utility section-heading-row {
+  @apply mb-5 flex items-end justify-between gap-4;
+
+  & h2 {
+    font-size: clamp(1.15rem, 2vw, 1.55rem);
+    font-weight: 650;
+    letter-spacing: -0.035em;
+  }
+}
+
+@utility not-found-title {
+  @apply text-ink text-4xl font-semibold tracking-tight;
+}

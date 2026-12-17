@@ -1,0 +1,223 @@
+/* The application shell: navigation, header, player bar and the playback panel. */
+
+@utility sidebar-nav-link {
+  @apply rounded-ui-sm text-muted actionable:afvh:text-ink aria-[current=page]:text-ink flex min-h-11 items-center gap-3.5 px-3 font-medium transition-colors aria-[current=page]:font-bold motion-reduce:transition-none;
+
+  &[aria-current="page"] > :first-child {
+    color: var(--accent-text);
+  }
+}
+
+@utility app-sidebar {
+  @variant max-shell {
+    /* The navigation bar, and the player above it, cover the bottom of the screen. */
+    padding-bottom: calc(var(--mobile-sidebar-bottom-safe-area) + 1.25rem);
+    transform: translate3d(calc((var(--sidebar-progress, 0) - 1) * 100%), 0, 0);
+    transition: transform var(--sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1);
+    will-change: transform;
+
+    &[data-dragging="true"] {
+      transition: none;
+    }
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
+@utility app-sidebar-scrim {
+  visibility: hidden;
+  opacity: var(--sidebar-progress, 0);
+  pointer-events: none;
+  transition:
+    opacity var(--sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear var(--sidebar-settle-duration, 220ms);
+
+  &[data-active="true"] {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  @variant max-shell {
+    &[data-dragging="true"] {
+      transition: none;
+    }
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
+@utility playback-sidebar {
+  bottom: calc(var(--player-bar-height) + var(--safe-area-bottom));
+  transform: translate3d(calc((1 - var(--playback-sidebar-progress, 0)) * 100%), 0, 0);
+  transition: transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1);
+  will-change: transform;
+
+  &[data-has-player="false"] {
+    bottom: 0;
+  }
+
+  @variant shell {
+    transform: translate3d(100%, 0, 0);
+
+    &[data-open="true"] {
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @variant motion-safe {
+    transition:
+      transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+      var(--ambient-transition);
+  }
+
+  [data-playback-sidebar-dragging="true"] & {
+    transition: none;
+  }
+
+  @variant max-shell {
+    bottom: var(--mobile-playback-controls-safe-area);
+
+    &[data-has-player="false"] {
+      bottom: var(--mobile-primary-nav-safe-area);
+    }
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
+/** The playback panel's resize handle: it moves out and in with the panel. */
+@utility playback-sidebar-handle {
+  visibility: hidden;
+  transform: translate3d(var(--queue-drawer-width), 0, 0);
+  transition:
+    transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear var(--playback-sidebar-settle-duration, 220ms);
+
+  &[data-open="true"] {
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
+@utility playback-sidebar-scrim {
+  visibility: hidden;
+  opacity: var(--playback-sidebar-progress, 0);
+  pointer-events: none;
+  transition:
+    opacity var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+    visibility 0s linear var(--playback-sidebar-settle-duration, 220ms);
+
+  [data-playback-sidebar-active="true"] & {
+    visibility: visible;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  [data-playback-sidebar-dragging="true"] & {
+    transition: none;
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
+@utility app-header {
+  isolation: isolate;
+  padding-top: var(--safe-area-top);
+
+  &::before,
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    content: "";
+    pointer-events: none;
+  }
+
+  /*
+   * The blur grows rather than fades in: a half transparent blur leaves what is behind it sharp,
+   * and the logo unreadable over artwork.
+   */
+  &::before {
+    --header-ground: color-mix(
+      in oklab,
+      var(--topbar) calc(var(--header-cover, 0) * 100%),
+      transparent
+    );
+    background: var(--header-ground);
+    backdrop-filter: blur(calc(var(--header-cover, 0) * 24px));
+  }
+
+  /* The ground of `ambient-hero`, so that the two read as one surface while the hero passes. */
+  &[data-glow="artwork"]::before {
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(
+          in oklab,
+          var(--visual-dominant) calc(var(--ambient-ground) * var(--header-cover, 0)),
+          transparent
+        ),
+        transparent var(--hero-glow-inline-fade)
+      ),
+      var(--header-ground);
+  }
+
+  &::after {
+    background: radial-gradient(
+      ellipse var(--page-header-glow-inline-radius) var(--page-header-glow-block-radius) at
+        clamp(9rem, 24vw, 22rem) 50%,
+      color-mix(in oklab, var(--accent) 24%, transparent),
+      transparent 78%
+    );
+    opacity: 0;
+  }
+
+  &[data-glow="plain"]::after {
+    opacity: 1;
+  }
+
+  @variant motion-safe {
+    &::after {
+      transition: opacity 180ms ease;
+    }
+  }
+}
+
+@utility queue-drawer {
+  padding-top: calc(1.25rem + var(--safe-area-top));
+  padding-right: calc(1.25rem + var(--safe-area-right));
+  padding-bottom: calc(1.25rem + var(--safe-area-bottom));
+}
+
+@utility player-bar {
+  min-height: calc(var(--player-bar-height) + var(--safe-area-bottom));
+
+  @media (hover: none) and (pointer: coarse) {
+    touch-action: none;
+  }
+
+  @variant max-shell {
+    min-height: var(--player-bar-height);
+  }
+}
+
+@utility mobile-primary-nav {
+  min-height: calc(var(--mobile-primary-nav-height) + var(--safe-area-bottom));
+  padding-right: var(--safe-area-right);
+  padding-bottom: var(--safe-area-bottom);
+  padding-left: var(--safe-area-left);
+}

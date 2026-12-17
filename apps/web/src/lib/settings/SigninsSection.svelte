@@ -59,7 +59,7 @@
                 {browserName(session)}
               </strong>
               {#if session.current}
-                <span {...style("badge")}>
+                <span {...style("chip")}>
                   {$t`This device`}
                 </span>
               {/if}

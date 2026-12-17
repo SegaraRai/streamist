@@ -1,0 +1,106 @@
+/* The home screen. */
+
+@utility home-feature {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: clamp(18rem, 35cqi, 27rem);
+  padding: clamp(1.5rem, 4.6cqi, 4rem);
+  color: white;
+  background: #14161c;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      #101115 0%,
+      #101115 24%,
+      rgb(16 17 21 / 0.82) 36%,
+      rgb(16 17 21 / 0.48) 57%,
+      transparent 75%
+    );
+  }
+}
+
+@utility home-feature-compact {
+  min-height: clamp(21rem, 98cqi, 29rem);
+  align-items: end;
+  padding: 1.35rem;
+
+  &::before {
+    background: linear-gradient(0deg, #0e1016 0%, rgb(14 16 22 / 0.74) 28%, transparent 78%);
+  }
+}
+
+@utility home-cover {
+  position: absolute;
+  inset: 0 0 0 24%;
+  z-index: -2;
+  display: grid;
+  align-content: center;
+
+  & > * {
+    transform: translateY(-8%);
+  }
+}
+
+@utility home-cover-compact {
+  inset: 0;
+  align-content: start;
+
+  & > * {
+    transform: none;
+  }
+}
+
+@utility home-copy {
+  width: 59%;
+  pointer-events: none;
+
+  & :is(button, a) {
+    pointer-events: auto;
+  }
+}
+
+@utility home-copy-compact {
+  width: 100%;
+}
+
+@utility home-title {
+  font-size: clamp(2rem, 6cqi, 5.5rem);
+  font-weight: 660;
+  line-height: 1.08;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+@utility home-title-compact {
+  font-size: clamp(2rem, 9cqi, 3.25rem);
+}
+
+@utility home-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-top: 1.6rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  padding: 0.68rem 1.25rem;
+  border-radius: 0.25rem;
+  font-weight: 650;
+
+  &:hover {
+    background: color-mix(in oklab, var(--accent) 85%, white);
+  }
+}
+
+@utility home-play-compact {
+  margin-top: 1rem;
+}

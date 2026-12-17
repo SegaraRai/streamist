@@ -641,7 +641,7 @@
               onclick={() => selectType(type as SubjectType)}
             >
               {typeLabel(type as SubjectType)}
-              <span {...style("px-2 py-0.5 text-xs bg-raised rounded-full")}>
+              <span {...style("chip")}>
                 {app.formatCount(typeCounts[type as SubjectType])}
               </span>
             </button>

@@ -188,8 +188,8 @@
       >
         <span
           {...style(
-            "grid size-10 flex-none place-items-center text-pending bg-raised rounded-full",
-            "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=succeeded]:text-accent-text",
+            "grid size-10 flex-none place-items-center text-warning bg-raised rounded-full",
+            "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=succeeded]:text-success",
           )}
           data-status={job.status}
         >
@@ -236,7 +236,7 @@
           data-row-text
           {...style(
             "flex-none text-muted cursor-auto select-text max-sm:hidden",
-            "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
+            "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=running]:text-warning data-[status=succeeded]:text-success",
           )}
           data-status={job.status}
         >
@@ -336,7 +336,7 @@
                 <span
                   {...style(
                     "flex-none text-xs text-muted",
-                    "data-[status=failed]:text-danger data-[status=pending]:text-pending data-[status=running]:text-pending data-[status=succeeded]:text-accent-text",
+                    "data-[status=failed]:text-danger data-[status=pending]:text-warning data-[status=running]:text-warning data-[status=succeeded]:text-success",
                   )}
                   data-status={file.status}
                 >

@@ -520,7 +520,7 @@
             <strong>
               {variant.label}
             </strong>
-            <span {...style("badge")}>
+            <span {...style("chip")}>
               {variant.purpose === "download" ? $t`For export` : $t`For streaming`}
             </span>
           </span>

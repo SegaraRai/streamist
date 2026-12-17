@@ -31,7 +31,7 @@
       {...style(
         feedback.message.failed
           ? "icon-lucide--circle-alert flex-none"
-          : "icon-lucide--check flex-none text-accent-text",
+          : "icon-lucide--check flex-none text-success",
       )}
     ></span>
     <span {...style("min-w-0 flex-1 select-text")}>

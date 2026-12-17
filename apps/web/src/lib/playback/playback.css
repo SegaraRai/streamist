@@ -1,0 +1,245 @@
+/* Now Playing and the ambient colors taken from the artwork. */
+
+@property --visual-dominant {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-swatch-1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-swatch-2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --visual-swatch-1-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --visual-swatch-1-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --visual-swatch-2-x {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@property --visual-swatch-2-y {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
+
+@utility now-playing-panel {
+  padding-top: calc(1.25rem + var(--safe-area-top));
+  padding-bottom: calc(1.25rem + var(--safe-area-bottom));
+}
+
+@utility now-playing-panel-top {
+  padding-top: calc(1.25rem + var(--safe-area-top));
+}
+
+@utility now-playing-panel-bottom {
+  padding-bottom: calc(1.25rem + var(--safe-area-bottom));
+}
+
+@utility now-playing-panel-inset {
+  padding-right: calc(1.25rem + var(--safe-area-right));
+  padding-left: 1.25rem;
+}
+
+@utility now-playing-safe {
+  --now-playing-action-clearance: calc(4.75rem + var(--safe-area-top));
+
+  overscroll-behavior-y: contain;
+}
+
+@utility now-playing-actions {
+  top: calc(1rem + var(--safe-area-top));
+  padding-right: max(1rem, var(--safe-area-right));
+  padding-left: max(1rem, var(--safe-area-left));
+}
+
+@utility now-playing-section {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100svh;
+  min-height: 100svh;
+  padding-top: calc(var(--now-playing-action-clearance) + clamp(1rem, 3vh, 2rem));
+  padding-right: max(1rem, var(--safe-area-right));
+  padding-bottom: max(clamp(1rem, 3vh, 2rem), var(--safe-area-bottom));
+  padding-left: max(1rem, var(--safe-area-left));
+}
+
+@utility now-playing-lyrics {
+  @apply now-playing-section;
+  padding-top: calc(4rem + var(--safe-area-top));
+}
+
+@utility now-playing-primary-meta {
+  @media (max-width: 640px) and (max-height: 700px) {
+    margin-top: 0.75rem;
+  }
+}
+
+@utility now-playing-primary-progress {
+  @media (max-width: 640px) and (max-height: 700px) {
+    margin-top: 0.75rem;
+  }
+}
+
+@utility now-playing-primary-controls {
+  @media (max-width: 640px) and (max-height: 700px) {
+    margin-top: 0.25rem;
+  }
+}
+
+@utility now-playing-primary-next {
+  @media (max-width: 640px) and (max-height: 700px) {
+    margin-top: 0.25rem;
+  }
+}
+
+@utility ambient-stage {
+  background-image:
+    radial-gradient(
+      circle at 78% 22%,
+      color-mix(in oklab, var(--visual-accent) 20%, transparent),
+      transparent 34rem
+    ),
+    radial-gradient(
+      circle at var(--visual-swatch-1-x) var(--visual-swatch-1-y),
+      color-mix(in oklab, var(--visual-swatch-1) 22%, transparent),
+      transparent 42rem
+    ),
+    radial-gradient(
+      circle at var(--visual-swatch-2-x) var(--visual-swatch-2-y),
+      color-mix(in oklab, var(--visual-swatch-2) 13%, transparent),
+      transparent 34rem
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--visual-dominant) 15%, var(--canvas)) 0%,
+      var(--canvas) 72%
+    );
+
+  @variant motion-safe {
+    &:not([data-following="true"]) {
+      transition: var(--ambient-transition);
+    }
+  }
+}
+
+@utility ambient-hero {
+  position: relative;
+  isolation: isolate;
+
+  &::before,
+  &[data-hero-background="true"]::after {
+    position: absolute;
+    inset-block: -8rem -7rem;
+    inset-inline: calc((100vw - var(--sidebar-width) - 100%) / -2);
+    pointer-events: none;
+    content: "";
+    filter: saturate(1.08);
+  }
+
+  &::before {
+    z-index: -1;
+    background:
+      radial-gradient(
+        ellipse var(--hero-glow-inline-radius) var(--hero-glow-block-radius) at 20% 40%,
+        color-mix(in oklab, var(--visual-accent) 10%, transparent),
+        transparent 78%
+      ),
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--visual-dominant) var(--ambient-ground), transparent),
+        transparent var(--hero-glow-inline-fade)
+      );
+    mask-image: linear-gradient(to bottom, black 0 68%, transparent 100%);
+  }
+
+  &[data-hero-background="true"]::after {
+    z-index: -2;
+    background-image: var(--hero-background-image);
+    background-position: center 34%;
+    background-size: cover;
+    opacity: 0.3;
+    mask-image: linear-gradient(to bottom, black 0 64%, transparent 100%);
+  }
+
+  @variant max-shell {
+    &::before,
+    &[data-hero-background="true"]::after {
+      inset-inline: calc((100vw - 100%) / -2);
+    }
+  }
+
+  @variant wide-shell {
+    [data-queue-open="true"] &::before,
+    [data-queue-open="true"] &[data-hero-background="true"]::after {
+      inset-inline: calc((100vw - var(--sidebar-width) - var(--queue-drawer-width) - 100%) / -2);
+    }
+  }
+
+  @variant motion-safe {
+    transition: var(--ambient-transition);
+  }
+}
+
+@utility ambient-panel {
+  &[data-ambient="true"] {
+    background:
+      radial-gradient(
+        circle at 58% 12rem,
+        color-mix(in oklab, var(--visual-accent) 18%, transparent),
+        transparent 75%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--visual-dominant) 32%, var(--surface)),
+        color-mix(in oklab, var(--visual-dominant) 12%, var(--surface)) 70%,
+        var(--surface)
+      );
+  }
+}
+
+@utility ambient-player {
+  background:
+    radial-gradient(
+      ellipse 34rem 9rem at clamp(8rem, 24%, 24rem) 100%,
+      color-mix(in oklab, var(--visual-accent) 16%, transparent),
+      transparent 76%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--visual-dominant) calc(var(--ambient-ground) / 2), transparent),
+      color-mix(in oklab, var(--visual-dominant) calc(var(--ambient-ground) / 6), transparent)
+    ),
+    var(--topbar);
+
+  @variant motion-safe {
+    &:not([data-following="true"]) {
+      transition: var(--ambient-transition);
+    }
+  }
+}

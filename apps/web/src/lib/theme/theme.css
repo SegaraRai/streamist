@@ -1,0 +1,322 @@
+/* The theme: tokens, the colors of the dark and light themes, and the base styles. */
+
+@theme inline {
+  --font-sans: var(--app-font-sans);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-sidebar: var(--sidebar);
+  --color-topbar: var(--topbar);
+  --radius-ui-sm: 0.25rem;
+  --radius-ui-md: 0.375rem;
+  --radius-ui-lg: 0.5rem;
+  --radius-artwork: 0.18rem;
+  --radius-album: var(--radius-artwork);
+  --radius-playlist: var(--radius-artwork);
+  --radius-artist: calc(infinity * 1px);
+  --radius-account: calc(infinity * 1px);
+  --shadow-soft: var(--shadow-soft);
+  --breakpoint-shell: 56.3125rem;
+  --breakpoint-wide-shell: 90rem;
+  --breakpoint-context-split: 45rem;
+  --container-page: 94rem;
+  --container-page-wide: 160rem;
+  --spacing-page-gutter: clamp(1.2rem, 4vw, 4.5rem);
+  --spacing-collection-gap: clamp(0.9rem, 2vw, 1.5rem);
+  --spacing-hero-gap: clamp(1.5rem, 4vw, 3rem);
+  --spacing-context-section: clamp(1rem, 2.5vw, 1.75rem);
+  --spacing-now-playing-stage: clamp(2.5rem, 8vh, 7rem);
+  --spacing-login-hero: clamp(2rem, 5vw, 5rem);
+  --color-login-canvas: #151514;
+  --color-login-bar: #377df5;
+  --shadow-floating-control: 0 8px 20px rgb(0 0 0 / 0.35);
+  --icon-size-hero: 4rem;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+
+    --is-theme-light: initial;
+    --is-theme-dark: ;
+
+    --app-font-sans: "Inter", "Noto Sans", sans-serif;
+
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-right: env(safe-area-inset-right, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-left: env(safe-area-inset-left, 0px);
+
+    --player-bar-height: 4.75rem;
+    --mobile-primary-nav-height: 4rem;
+    --mobile-primary-nav-safe-area: calc(
+      var(--mobile-primary-nav-height) + var(--safe-area-bottom)
+    );
+    --mobile-playback-controls-safe-area: calc(
+      var(--mobile-primary-nav-safe-area) + var(--player-bar-height)
+    );
+    --mobile-sidebar-bottom-safe-area: var(--mobile-primary-nav-safe-area);
+    --player-bottom-offset: 0px;
+    --app-header-height: 4.5rem;
+    --sidebar-desktop-width: 232px;
+    --playback-sidebar-desktop-width: 400px;
+    --page-header-glow-inline-radius: clamp(30rem, 48vw, 46rem);
+    --page-header-glow-block-radius: 8rem;
+    --hero-glow-inline-radius: clamp(34rem, 58vw, 58rem);
+    --hero-glow-block-radius: clamp(22rem, 42vw, 38rem);
+    --hero-glow-inline-fade: 88%;
+    --ambient-transition:
+      --visual-dominant 420ms ease, --visual-accent 420ms ease, --visual-swatch-1 420ms ease,
+      --visual-swatch-1-x 420ms ease, --visual-swatch-1-y 420ms ease, --visual-swatch-2 420ms ease,
+      --visual-swatch-2-x 420ms ease, --visual-swatch-2-y 420ms ease;
+
+    --scrollbar-size: 0.875rem;
+    --scrollbar-thumb: color-mix(in oklab, var(--muted) 72%, var(--surface));
+    --scrollbar-thumb-hover: color-mix(in oklab, var(--accent) 78%, var(--ink));
+    --scrollbar-thumb-active: var(--accent);
+  }
+
+  :root,
+  :where([data-theme="dark"]) {
+    color-scheme: dark;
+
+    --is-theme-light: ;
+    --is-theme-dark: initial;
+
+    --ink: #f3f5f7;
+    --muted: #a2abba;
+    --subtle: #59616d;
+    --canvas: #101010;
+    --surface: #181818;
+    --raised: #222221;
+    --hover: #2a2928;
+    --selected: #373635;
+    --line: rgb(255 255 255 / 0.075);
+    --accent: #377df5;
+    --accent-ink: #07111f;
+    --accent-text: #377df5;
+    --danger: #fa8d8d;
+    --success: #6fcf97;
+    --warning: #e9c46a;
+    --info: #7aa7f7;
+    --sidebar: #151514;
+    --topbar: rgb(16 16 16 / 0.84);
+    --ambient-ground: 42%;
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a1a1a1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --shadow-soft: 0 20px 50px rgb(0 0 0 / 0.24);
+    --shadow-artwork: 0 1px 3px rgb(0 0 0 / 0.24), 0 6px 20px -12px rgb(0 0 0 / 0.62);
+    --shadow-artwork-stage: 0 2px 8px rgb(0 0 0 / 0.24), 0 10px 36px -20px rgb(0 0 0 / 0.68);
+  }
+
+  :root[data-theme="light"],
+  :where([data-theme="light"]) {
+    color-scheme: light;
+
+    --is-theme-light: initial;
+    --is-theme-dark: ;
+
+    --ink: #181d25;
+    --muted: #606978;
+    --subtle: #7b8591;
+    --canvas: #f7f8fa;
+    --surface: #fff;
+    --raised: #eceff3;
+    --hover: #e5e9ef;
+    --selected: #d5dce6;
+    --line: rgb(20 30 45 / 0.12);
+    --accent: #2c71e8;
+    --accent-ink: #fff;
+    --accent-text: #2c71e8;
+    --danger: #b4232b;
+    --success: #1d7f46;
+    --warning: #8a5d00;
+    --info: #2a5fc4;
+    --sidebar: #fff;
+    --topbar: rgb(247 248 250 / 0.88);
+    --ambient-ground: 24%;
+    --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23666b73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    --shadow-soft: 0 20px 50px rgb(40 50 65 / 0.13);
+    --shadow-artwork: 0 1px 3px rgb(40 50 65 / 0.12), 0 6px 20px -12px rgb(40 50 65 / 0.32);
+    --shadow-artwork-stage: 0 2px 8px rgb(40 50 65 / 0.14), 0 10px 36px -20px rgb(40 50 65 / 0.38);
+  }
+
+  :root:lang(ja) {
+    --app-font-sans: "Gen Interface", "Noto Sans", sans-serif;
+  }
+
+  html {
+    background-color: var(--canvas);
+    scrollbar-gutter: stable;
+    /* What focus or a link scrolls to must not end up under the header or the player. */
+    scroll-padding-block: calc(var(--app-header-height) + 0.5rem)
+      calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.5rem);
+  }
+
+  /* The page behind an open dialog stays where it is. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
+  body {
+    overflow-wrap: anywhere;
+    word-break: normal;
+    line-break: strict;
+  }
+
+  body,
+  dialog,
+  button {
+    user-select: none;
+  }
+
+  /* One focus ring for everything, so that no control has to ask for it. Any accent color may be
+     chosen; the one for text is kept readable against the page. */
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  /* A field's ring takes the place of its border. */
+  :is(input, select, textarea):focus-visible {
+    outline-offset: -1px;
+  }
+
+  /* Takes focus only from scripts, which then show where they went by other means. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
+  /* What someone may want to copy into a search or a bug report. */
+  input,
+  textarea,
+  [role="alert"],
+  [role="status"] {
+    user-select: text;
+  }
+
+  /* theme view transition */
+
+  :root[data-theme-transitioning],
+  :root[data-theme-transitioning] *,
+  :root[data-theme-transitioning] *::before,
+  :root[data-theme-transitioning] *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+  }
+
+  :root[data-theme-transitioning] * {
+    view-transition-name: none !important;
+  }
+
+  :root[data-theme-transitioning]::view-transition-group(root) {
+    animation: none;
+  }
+
+  :root[data-theme-transitioning]::view-transition-old(root) {
+    animation: streamist-theme-old 220ms ease both;
+  }
+
+  :root[data-theme-transitioning]::view-transition-new(root) {
+    animation: streamist-theme-new 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes streamist-theme-old {
+    to {
+      opacity: 0.94;
+    }
+  }
+
+  @keyframes streamist-theme-new {
+    from {
+      clip-path: polygon(-160% 0, -20% 0, -40% 100%, -180% 100%);
+      filter: invert(0.4);
+    }
+
+    to {
+      clip-path: polygon(-20% 0, 120% 0, 100% 100%, -40% 100%);
+      filter: invert(0);
+    }
+  }
+
+  /* scrollbar styling */
+
+  * {
+    scrollbar-width: auto;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  @supports selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: auto;
+    }
+  }
+
+  *::-webkit-scrollbar {
+    width: var(--scrollbar-size);
+    height: var(--scrollbar-size);
+  }
+
+  *::-webkit-scrollbar-track,
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border: 0.1875rem solid transparent;
+    border-radius: 999px;
+    background: var(--scrollbar-thumb) padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--scrollbar-thumb-hover);
+  }
+
+  *::-webkit-scrollbar-thumb:active {
+    background-color: var(--scrollbar-thumb-active);
+  }
+
+  @media (forced-colors: active) {
+    * {
+      scrollbar-color: auto;
+    }
+
+    *::-webkit-scrollbar-thumb {
+      border-color: transparent;
+      background: CanvasText padding-box;
+    }
+  }
+}
+
+@layer base {
+  @media (width <= 900px) {
+    :root {
+      --player-bottom-offset: var(--mobile-primary-nav-safe-area);
+    }
+
+    [data-has-player="true"] {
+      --mobile-sidebar-bottom-safe-area: var(--mobile-playback-controls-safe-area);
+    }
+  }
+
+  @media (width < 640px) {
+    :root {
+      --app-header-height: 3.75rem;
+      --player-bar-height: 4.7rem;
+    }
+  }
+}

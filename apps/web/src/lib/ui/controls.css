@@ -1,0 +1,214 @@
+/* Controls shared by every screen: buttons, form fields, chips, menus and dialogs. */
+
+@utility button-shape {
+  @apply inline-flex flex-none items-center justify-center font-semibold select-none not-motion-reduce:transition-[color,background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-40;
+  width: var(--button-width, auto);
+  min-height: var(--button-size, 2.5rem);
+  gap: var(--button-gap, 0.5rem);
+  padding-inline: var(--button-padding-inline, 1rem);
+  border-radius: var(--button-radius, 0.3rem);
+}
+
+@utility button-primary {
+  @apply button-shape bg-accent text-accent-ink actionable:ah:brightness-110;
+}
+
+@utility button-secondary {
+  @apply button-shape border-line bg-raised actionable:ah:bg-hover border;
+}
+
+@utility button-danger {
+  @apply button-shape border-danger/20 bg-danger/6 text-danger actionable:ah:bg-danger/12 border;
+}
+
+/* The shape of a round icon button, for callers that choose its colors. */
+@utility button-icon-shape {
+  @apply inline-grid flex-none place-items-center rounded-full p-0 not-motion-reduce:transition-colors disabled:cursor-not-allowed disabled:opacity-40;
+  width: var(--button-size, 2.25rem);
+  height: var(--button-size, 2.25rem);
+}
+
+/* Pressed and expanded buttons keep the color their caller gives them while hovered. */
+@utility button-icon {
+  @apply button-icon-shape text-muted actionable:ah:bg-hover actionable:ah:not-aria-pressed:not-aria-expanded:text-ink bg-transparent;
+}
+
+@utility button-playback {
+  @apply bg-ink text-canvas actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
+  width: var(--button-size, 2.25rem);
+  height: var(--button-size, 2.25rem);
+}
+
+/* The play button that appears over artwork follows the user's accent color. */
+@utility button-playback-accent {
+  @apply bg-accent text-accent-ink actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
+  width: var(--button-size, 2.25rem);
+  height: var(--button-size, 2.25rem);
+}
+
+@utility link {
+  @apply actionable:afvh:underline space-x-[0.25em] underline-offset-[0.2em];
+}
+
+@utility link-muted {
+  @apply text-muted actionable:afvh:text-ink actionable:afvh:underline space-x-[0.25em] underline-offset-[0.2em] not-motion-reduce:transition-colors;
+}
+
+@utility modal-form {
+  @apply grid gap-4 p-[clamp(1.2rem,3vw,2rem)] max-sm:p-4;
+}
+
+@utility modal-header {
+  @apply border-line flex items-start justify-between gap-4 border-b pb-4;
+}
+
+@utility form-field {
+  @apply text-muted grid min-w-0 gap-1.5;
+}
+
+/* The browser's own arrow sits against the edge; this one keeps the same inset as the text. */
+@utility select-chevron {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: var(--select-chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem;
+}
+
+@utility form-control {
+  @apply rounded-ui-sm border-line bg-raised min-h-10 w-full min-w-0 border px-3 py-2;
+
+  &:is(textarea) {
+    @apply min-h-24 resize-y;
+  }
+
+  &:is(select):not([multiple], [size]) {
+    @apply select-none select-chevron;
+  }
+}
+
+@utility modal-actions {
+  @apply border-line mt-2 flex flex-wrap justify-end gap-2.5 border-t pt-4;
+}
+
+@utility definition-list {
+  @apply rounded-ui-md border-line mt-2 grid border select-text;
+}
+
+@utility definition-row {
+  @apply border-line grid grid-cols-[8rem_1fr] gap-4 border-b px-3.5 py-3 last:border-b-0 max-sm:grid-cols-1 max-sm:gap-1;
+}
+
+@utility definition-term {
+  @apply text-muted;
+}
+
+@utility definition-value {
+  @apply m-0;
+}
+
+@utility action-details-card {
+  @apply rounded-ui-md border-line bg-raised grid gap-2 border p-3;
+}
+
+/* A short label in a pill. Alone it is neutral; a status utility beside it colors it. */
+@utility chip {
+  @apply border-line bg-raised text-muted inline-flex w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-normal;
+}
+
+@utility chip-success {
+  @apply text-success bg-success/12 border-success/35;
+}
+
+@utility chip-warning {
+  @apply text-warning bg-warning/12 border-warning/35;
+}
+
+@utility chip-info {
+  @apply text-info bg-info/12 border-info/35;
+}
+
+@utility chip-danger {
+  @apply text-danger bg-danger/12 border-danger/35;
+}
+
+/* Keeps a menu on screen next to its button; a corner of the screen needs both flips at once. */
+@utility action-menu-flip {
+  position-try-fallbacks:
+    flip-inline,
+    flip-block,
+    flip-block flip-inline;
+}
+
+@utility action-menu-item {
+  @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40;
+}
+
+@utility action-menu-divider {
+  @apply border-line my-1 border-t;
+}
+
+@utility icon-solid {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  background-color: currentColor;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-size: contain;
+}
+
+@utility icon-play-solid {
+  @apply icon-solid;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 4.25v15.5L19.5 12z'/%3E%3C/svg%3E");
+}
+
+@utility icon-pause-solid {
+  @apply icon-solid;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.75 4.5h3.5v15h-3.5zm7 0h3.5v15h-3.5z'/%3E%3C/svg%3E");
+}
+
+@utility button-size-sm {
+  --button-size: 2.25rem;
+  --button-padding-inline: 0.75rem;
+}
+
+@utility button-size-md {
+  --button-size: 2.5rem;
+  --button-padding-inline: 1rem;
+}
+
+@utility button-size-lg {
+  --button-size: 2.75rem;
+  --button-padding-inline: 1.25rem;
+}
+
+@utility button-size-xl {
+  --button-size: 3rem;
+  --button-padding-inline: 1.375rem;
+}
+
+@utility button-size-2xl {
+  --button-size: 4rem;
+  --button-padding-inline: 1.5rem;
+}
+
+@utility button-fit {
+  --button-width: fit-content;
+}
+
+@utility button-full {
+  --button-width: 100%;
+}
+
+@utility button-square {
+  --button-width: var(--button-size, 2.5rem);
+  --button-padding-inline: 0rem;
+}
+
+/*
+ * Colors taken from artwork. Registered, because only a typed property can fade from one value to
+ * another; a gradient itself cannot.
+ */

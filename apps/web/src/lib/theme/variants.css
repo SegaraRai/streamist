@@ -1,0 +1,69 @@
+/* The variants that the app adds to stillwind's own. */
+
+@custom-variant ah {
+  &:active {
+    @slot;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+@custom-variant afvh {
+  &:active,
+  &:focus-visible {
+    @slot;
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+@custom-variant actionable {
+  &:is(button:enabled, a:any-link, summary, [role="button"]:not([aria-disabled="true"])) {
+    @slot;
+  }
+}
+
+@custom-variant playback-sidebar {
+  &:where([data-playback-view-transition-target="sidebar"] *) {
+    @slot;
+  }
+}
+
+@custom-variant playback-player {
+  &:where([data-playback-view-transition-target="player"] *) {
+    @slot;
+  }
+}
+
+@custom-variant playback-active {
+  &:where([data-playback-transition-active="true"] *) {
+    @slot;
+  }
+}
+
+/* Names the parts of a progress bar: always in the player bar, and on the other surfaces
+   only while a playback transition runs. */
+@custom-variant playback-progress-named {
+  &:where(
+    [data-progress-transition="player"],
+    [data-progress-transition="player"] *,
+    [data-playback-transition-active="true"] [data-progress-transition="active"],
+    [data-playback-transition-active="true"] [data-progress-transition="active"] *
+  ) {
+    @slot;
+  }
+}
+
+@custom-variant collection-target {
+  &:where([data-collection-transition-target="true"] *) {
+    @slot;
+  }
+}

@@ -18,7 +18,7 @@
 </script>
 
 <!--
-  How far an app reaches, in a word and a color: amber for every permission, blue for some,
+  How far an app reaches, in a word and a color: the warning color for every permission, the info color for some,
   gray for reading only. The areas it reaches open over the page, so that rows keep their height.
 -->
 <div {...style(style.anchorScope([chip]), "relative w-fit")}>
@@ -26,11 +26,11 @@
     {...style(
       chip,
       chip.asAnchor(),
-      "inline-flex w-fit px-2 py-0.5 items-center gap-1 text-xs rounded-full border transition-colors",
+      "transition-colors cursor-pointer chip hover:brightness-125",
       {
-        full: "text-pending bg-pending/12 border-pending/35 hover:bg-pending/20",
-        partial: "text-scoped bg-scoped/12 border-scoped/35 hover:bg-scoped/20",
-        read: "text-muted bg-raised border-line hover:text-ink",
+        full: "chip-warning",
+        partial: "chip-info",
+        read: "hover:text-ink",
       }[level],
     )}
     type="button"

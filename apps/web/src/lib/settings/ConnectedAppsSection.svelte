@@ -91,7 +91,7 @@
                   </span>
                 {/if}
                 {#if grant.current}
-                  <span {...style("badge")}>
+                  <span {...style("chip")}>
                     {$t`This app`}
                   </span>
                 {/if}

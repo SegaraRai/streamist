@@ -123,7 +123,7 @@
                   {member.displayName}
                 </strong>
                 {#if member.owner}
-                  <span {...style("badge")}>
+                  <span {...style("chip")}>
                     {$t`Owner`}
                   </span>
                 {/if}

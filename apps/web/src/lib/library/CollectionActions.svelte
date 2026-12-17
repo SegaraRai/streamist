@@ -484,7 +484,7 @@
               </h3>
               <ul {...style("flex flex-wrap gap-1.5 list-none")}>
                 {#each addedAliases as alias}
-                  <li {...style("badge")}>{alias}</li>
+                  <li {...style("chip")}>{alias}</li>
                 {/each}
               </ul>
             </section>
