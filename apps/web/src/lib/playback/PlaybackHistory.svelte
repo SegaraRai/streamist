@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { onMount } from "svelte";
 
   import { recentTrackIds } from "#lib/library/history.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
@@ -28,8 +29,13 @@
   }
 
   const virtualOptions = $derived({ root: scrollRoot, onMeasure: handleMeasurement });
+  // The history lives in this browser's storage: the server, and so the first render, has none.
+  let mounted = $state(false);
+  onMount(() => {
+    mounted = true;
+  });
   const tracks = $derived.by(() => {
-    const ids = app.user ? recentTrackIds(client, app.user.id) : [];
+    const ids = mounted && app.user ? recentTrackIds(client, app.user.id) : [];
     const currentId = playback.current?.id;
     const orderedIds = currentId ? [currentId, ...ids.filter((id) => id !== currentId)] : ids;
     const byId = new Map(app.library.tracks.map((track) => [track.id, track]));

@@ -1620,7 +1620,7 @@ msgstr "No items to manage"
 msgid "No open invitations."
 msgstr "No open invitations."
 
-#: src/lib/playback/PlaybackHistory.svelte:77
+#: src/lib/playback/PlaybackHistory.svelte:83
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
@@ -1911,7 +1911,7 @@ msgid "Playback controls"
 msgstr "Playback controls"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:265
-#: src/lib/playback/PlaybackHistory.svelte:49
+#: src/lib/playback/PlaybackHistory.svelte:55
 msgid "Playback history"
 msgstr "Playback history"
 
@@ -2096,7 +2096,7 @@ msgstr "Receives its credits, aliases and images"
 msgid "Receives its tracks and images"
 msgstr "Receives its tracks and images"
 
-#: src/lib/playback/PlaybackHistory.svelte:51
+#: src/lib/playback/PlaybackHistory.svelte:57
 msgid "Recent activity"
 msgstr "Recent activity"
 

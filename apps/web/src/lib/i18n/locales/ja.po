@@ -1620,7 +1620,7 @@ msgstr "アイテムはありません"
 msgid "No open invitations."
 msgstr "有効な招待はありません。"
 
-#: src/lib/playback/PlaybackHistory.svelte:77
+#: src/lib/playback/PlaybackHistory.svelte:83
 msgid "No playback history yet."
 msgstr "再生履歴はまだありません。"
 
@@ -1911,7 +1911,7 @@ msgid "Playback controls"
 msgstr "再生コントロール"
 
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:265
-#: src/lib/playback/PlaybackHistory.svelte:49
+#: src/lib/playback/PlaybackHistory.svelte:55
 msgid "Playback history"
 msgstr "再生履歴"
 
@@ -2096,7 +2096,7 @@ msgstr "クレジット・別名・画像の移動先"
 msgid "Receives its tracks and images"
 msgstr "曲と画像を受け取るアルバム"
 
-#: src/lib/playback/PlaybackHistory.svelte:51
+#: src/lib/playback/PlaybackHistory.svelte:57
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
