@@ -1,5 +1,7 @@
 import type { DeviceId, PlaybackDeviceKind, PlaybackState, TrackId } from "@streamist/core";
 
+import type { PreviewAccount } from "./account.ts";
+
 /** A device a scenario connects to the preview hub besides this page. */
 export interface PreviewDevice {
   deviceId: DeviceId;
@@ -28,6 +30,8 @@ export interface PreviewScenario {
   devices: readonly PreviewDevice[];
   /** What plays when the scenario starts, from the fixture library's track IDs. */
   playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
+  /** How full the account's lists in Settings are; typical when left out. */
+  account?: PreviewAccount;
 }
 
 const livingRoom: PreviewDevice = {
@@ -113,6 +117,24 @@ export const previewScenarios: readonly PreviewScenario[] = [
     href: "/tracks",
     online: false,
     devices: [],
+  },
+  {
+    id: "settings-busy",
+    title: "Settings: many sign-ins",
+    description: "Six browsers, five connected apps and three passkeys, one with a long name.",
+    href: "/settings#signins",
+    online: true,
+    devices: [],
+    account: "busy",
+  },
+  {
+    id: "settings-empty",
+    title: "Settings: a new account",
+    description: "Only this browser, with no connected app, passkey or deletion.",
+    href: "/settings#signins",
+    online: true,
+    devices: [],
+    account: "empty",
   },
   {
     id: "consent-mcp",

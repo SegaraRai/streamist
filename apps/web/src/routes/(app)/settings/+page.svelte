@@ -6,6 +6,7 @@
 
   import AboutSection from "#lib/about/AboutSection.svelte";
   import ConnectAgent from "#lib/agents/ConnectAgent.svelte";
+  import { fixturesEnabled } from "#lib/api.ts";
   import { dateDisplay } from "#lib/dates.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import AccountSection from "#lib/settings/AccountSection.svelte";
@@ -54,8 +55,10 @@
     if (app.activeProfile?.kind === "managed") {
       void goto(client.href("/"));
     }
-    if (app.user && loadedFor !== app.user.id) {
-      loadedFor = app.user.id;
+    // A fixture build has no signed-in user; its lists come from the preview scenario.
+    const account = app.user?.id ?? (fixturesEnabled ? "fixture" : null);
+    if (account && loadedFor !== account) {
+      loadedFor = account;
       void loadAccountData();
     }
   });

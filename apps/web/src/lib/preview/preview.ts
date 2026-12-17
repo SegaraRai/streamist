@@ -2,6 +2,7 @@ import { TOKEN_SCOPES, type TrackId } from "@streamist/core";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 
+import { fixtureAccount, type FixtureAccount } from "./account.ts";
 import { FixturePlaybackLink } from "./fixture-playback.ts";
 import {
   defaultPreviewScenarioId,
@@ -17,6 +18,11 @@ import {
  */
 
 export { previewScenarios };
+
+/** The account's lists in Settings for the current scenario. */
+export function fixtureAccountLists(): FixtureAccount {
+  return fixtureAccount(currentPreviewScenario().account ?? "typical");
+}
 
 const SCENARIO_KEY = "streamist:preview-scenario";
 const SCENARIO_PARAM = "preview";

@@ -19,9 +19,9 @@ const success = <T extends z.ZodType>(schema: T) =>
     data: schema,
   });
 
-/** The trash of a fixture build: what the fixture account menu's library had deleted. */
+/** The trash of a fixture build, for the current preview scenario. */
 async function fixtureTrash(): Promise<TrashEntry[]> {
-  return (await import("#fixtures")).fixtureTrash;
+  return (await import("#preview")).fixtureAccountLists().trash;
 }
 
 export async function getTrash(client: ClientContext): Promise<TrashEntry[]> {

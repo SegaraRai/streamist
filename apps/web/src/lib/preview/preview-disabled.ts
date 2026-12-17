@@ -2,6 +2,7 @@ import type { TrackId } from "@streamist/core";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 
+import type { FixtureAccount } from "./account.ts";
 import type { FixtureAuthorizationRequest, PreviewScenario } from "./scenarios.ts";
 
 const unavailable = (): never => {
@@ -16,5 +17,6 @@ export const fixturePlaybackLink = (
   _handlers: PlaybackConnectHandlers,
   _trackIds: readonly TrackId[],
 ): PlaybackLink => unavailable();
+export const fixtureAccountLists = (): FixtureAccount => unavailable();
 export const fixtureAuthorizationRequest = (_token: string): FixtureAuthorizationRequest | null =>
   null;

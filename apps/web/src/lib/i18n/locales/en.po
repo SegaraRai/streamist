@@ -270,7 +270,7 @@ msgstr "Affected albums"
 msgid "Affected tracks ({0})"
 msgstr "Affected tracks ({0})"
 
-#: src/routes/(app)/settings/+page.svelte:132
+#: src/routes/(app)/settings/+page.svelte:135
 msgid "AI agents"
 msgstr "AI agents"
 
@@ -617,7 +617,7 @@ msgstr "Connect"
 msgid "Connect <0>{0}</0>?"
 msgstr "Connect <0>{0}</0>?"
 
-#: src/routes/(app)/settings/+page.svelte:133
+#: src/routes/(app)/settings/+page.svelte:136
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 
@@ -1262,7 +1262,7 @@ msgstr "Go back"
 msgid "Grid"
 msgstr "Grid"
 
-#: src/routes/(app)/settings/+page.svelte:124
+#: src/routes/(app)/settings/+page.svelte:127
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
@@ -2639,8 +2639,8 @@ msgstr "Server URL"
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
 #: src/lib/shell/AppShell.svelte:506
-#: src/routes/(app)/settings/+page.svelte:108
-#: src/routes/(app)/settings/+page.svelte:112
+#: src/routes/(app)/settings/+page.svelte:111
+#: src/routes/(app)/settings/+page.svelte:115
 #: src/routes/(app)/settings/licenses/+page.svelte:30
 msgid "Settings"
 msgstr "Settings"
@@ -2858,7 +2858,7 @@ msgstr "Tag rules apply to tracks through their own tags and their album's tags.
 #: src/lib/profiles/ProfileManager.svelte:277
 #: src/lib/tags/TagChips.svelte:28
 #: src/lib/tags/TagEditor.svelte:45
-#: src/routes/(app)/settings/+page.svelte:123
+#: src/routes/(app)/settings/+page.svelte:126
 msgid "Tags"
 msgstr "Tags"
 
@@ -3427,7 +3427,7 @@ msgstr "You cannot open this page"
 msgid "You do not have permission to do that."
 msgstr "You do not have permission to do that."
 
-#: src/routes/(app)/settings/+page.svelte:113
+#: src/routes/(app)/settings/+page.svelte:116
 msgid "Your account, this device, and offline storage."
 msgstr "Your account, this device, and offline storage."
 
