@@ -108,10 +108,10 @@
     --accent: #377df5;
     --accent-ink: #07111f;
     --accent-text: #377df5;
-    --danger: #fa8d8d;
-    --success: #6fcf97;
-    --warning: #e9c46a;
-    --info: #7aa7f7;
+    --danger: #ff8c5a;
+    --success: #3cc7a4;
+    --warning: #f0c34a;
+    --info: #a5a3f7;
     --sidebar: #151514;
     --topbar: rgb(16 16 16 / 0.84);
     --ambient-ground: 42%;
@@ -140,10 +140,10 @@
     --accent: #2c71e8;
     --accent-ink: #fff;
     --accent-text: #2c71e8;
-    --danger: #b4232b;
-    --success: #1d7f46;
+    --danger: #c2410c;
+    --success: #00785a;
     --warning: #8a5d00;
-    --info: #2a5fc4;
+    --info: #5146c4;
     --sidebar: #fff;
     --topbar: rgb(247 248 250 / 0.88);
     --ambient-ground: 24%;

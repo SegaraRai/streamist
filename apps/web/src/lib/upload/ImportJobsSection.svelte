@@ -3,7 +3,7 @@
   import { style } from "stillwind/svelte";
 
   import { convertJobInCloud, getJob, removeJob, retryJob } from "#lib/api.ts";
-  import { errorCodeMessage, errorMessage } from "#lib/i18n.ts";
+  import { errorCodeMessage, errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { formatMoment, type DateDisplay } from "#lib/settings/dates.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Job } from "#lib/types.ts";
@@ -22,6 +22,8 @@
   let retrying = $state<Record<string, boolean>>({});
   let jobDetails = $state<Record<string, Awaited<ReturnType<typeof getJob>> | undefined>>({});
   let loadingJobDetails = $state<Record<string, boolean>>({});
+  /** Why a job's details could not be read, shown under its row. */
+  let detailErrors = $state<Record<string, UiMessage>>({});
   let loadingMoreJobs = $state(false);
 
   let removeDialog = $state<HTMLDialogElement>();
@@ -134,8 +136,9 @@
   }
 
   async function toggleJobDetails(jobId: string) {
-    if (jobDetails[jobId]) {
+    if (jobDetails[jobId] || detailErrors[jobId]) {
       delete jobDetails[jobId];
+      delete detailErrors[jobId];
       return;
     }
     loadingJobDetails[jobId] = true;
@@ -145,8 +148,7 @@
         jobDetails[jobId] = detail;
       }
     } catch (error) {
-      const filename = app.library.jobs.find((job) => job.id === jobId)?.filename ?? "";
-      failures[filename] = errorMessage(error, msg`Unable to load jobs`);
+      detailErrors[jobId] = errorMessage(error, msg`Could not load the details of this import.`);
     } finally {
       delete loadingJobDetails[jobId];
     }
@@ -178,7 +180,10 @@
            keyboard. Its text and buttons keep their own clicks, so text can be selected. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <article
-        {...style("cursor-pointer upload-item-row", !!jobDetails[job.id] && "border-b-transparent")}
+        {...style(
+          "cursor-pointer upload-item-row",
+          (!!jobDetails[job.id] || !!detailErrors[job.id]) && "border-b-transparent",
+        )}
         onclick={(event) => {
           if ((event.target as Element).closest("button, [data-row-text]")) {
             return;
@@ -288,8 +293,10 @@
           {...style("button-icon")}
           type="button"
           disabled={loadingJobDetails[job.id]}
-          aria-label={jobDetails[job.id] ? $t`Hide details` : $t`Show details`}
-          aria-expanded={Boolean(jobDetails[job.id])}
+          aria-label={jobDetails[job.id] || detailErrors[job.id]
+            ? $t`Hide details`
+            : $t`Show details`}
+          aria-expanded={Boolean(jobDetails[job.id] || detailErrors[job.id])}
           aria-controls={`job-details-${job.id}`}
           onclick={() => {
             void toggleJobDetails(job.id);
@@ -299,11 +306,20 @@
             {...style(
               "icon-lucide--chevron-down text-lg transition-transform data-[open=true]:rotate-180",
             )}
-            data-open={Boolean(jobDetails[job.id])}
+            data-open={Boolean(jobDetails[job.id] || detailErrors[job.id])}
           ></span>
         </button>
       </article>
-      {#if jobDetails[job.id]}
+      {#if detailErrors[job.id]}
+        {@const detailError = detailErrors[job.id]!}
+        <p
+          {...style("-mt-4 py-3 pr-3 pl-14 text-sm text-danger border-line border-b max-sm:pl-0")}
+          id={`job-details-${job.id}`}
+          role="alert"
+        >
+          {typeof detailError === "string" ? detailError : $t(detailError)}
+        </p>
+      {:else if jobDetails[job.id]}
         {@const detail = jobDetails[job.id]!}
         <ul
           {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b select-text max-sm:pl-0")}

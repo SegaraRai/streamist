@@ -1030,6 +1030,29 @@ export const fixtureJobDetails: Record<string, PublicJobDetail> = {
       },
     ],
   }),
+  // Waits for the computer that imported it to convert it.
+  "019fb700-0000-7000-8000-000000000007": fixtureJob({
+    id: "019fb700-0000-7000-8000-000000000007",
+    label: "live-recording.wav",
+    kind: "ingest",
+    executor: "local",
+    status: "queued",
+    progress: { processed: 0, total: 1, percent: 0 },
+    requestedAt: "2026-07-31T06:47:00.000Z",
+    startedAt: null,
+    finishedAt: null,
+    updatedAt: "2026-07-31T06:47:00.000Z",
+    files: [
+      {
+        filename: "live-recording.wav",
+        kind: "audio",
+        status: "pending",
+        attempt: 0,
+        failure: null,
+        updatedAt: "2026-07-31T06:47:00.000Z",
+      },
+    ],
+  }),
   "019fb700-0000-7000-8000-000000000003": fixtureJob({
     id: "019fb700-0000-7000-8000-000000000003",
     label: "untitled-demo.wav",
