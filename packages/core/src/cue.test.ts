@@ -116,6 +116,26 @@ TRACK 02 AUDIO
     expect(required(required(cue.files[0]).tracks[0]).performer).toBeNull();
   });
 
+  it("treats an empty quoted PERFORMER, SONGWRITER or TITLE as missing", () => {
+    const cue = parseCueSheet(
+      [
+        'PERFORMER "Album Artist"',
+        'FILE "album.wav" WAVE',
+        "  TRACK 01 AUDIO",
+        '    TITLE ""',
+        '    PERFORMER ""',
+        '    SONGWRITER "  "',
+        "    INDEX 01 00:00:00",
+      ].join("\r\n"),
+    );
+    expect(required(required(cue.files[0]).tracks[0])).toMatchObject({
+      title: null,
+      performer: null,
+      songwriter: null,
+    });
+    expect(cue.performer).toBe("Album Artist");
+  });
+
   it("puts a track whose gap ends the previous file in the file that holds it", () => {
     const cue = parseCueSheet(`FILE "1.wav" WAVE
 TRACK 01 AUDIO

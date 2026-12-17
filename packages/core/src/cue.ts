@@ -265,7 +265,11 @@ export function parseCueSheet(input: string): CueSheet {
         if (!argument) {
           break;
         }
-        const parsed = value(argument, command, lineNumber);
+        // Rippers write `PERFORMER ""` for a track without one; an empty value is no value.
+        const parsed = value(argument, command, lineNumber).trim();
+        if (!parsed) {
+          break;
+        }
         const target = currentTrack ?? sheet;
         if (command === "PERFORMER") {
           target.performer = parsed;
