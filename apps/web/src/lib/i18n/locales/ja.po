@@ -1657,7 +1657,7 @@ msgstr "メディア処理は一時的に利用できません"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:428
+#: src/lib/state.svelte.ts:447
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -2834,7 +2834,7 @@ msgid "Switch profile"
 msgstr "プロファイルを切り替え"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:362
+#: src/lib/state.svelte.ts:375
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -3218,8 +3218,8 @@ msgstr "再試行"
 msgid "Unable to load jobs"
 msgstr "ジョブを読み込めませんでした"
 
-#: src/lib/state.svelte.ts:266
-#: src/lib/state.svelte.ts:295
+#: src/lib/state.svelte.ts:279
+#: src/lib/state.svelte.ts:308
 #: src/routes/(app)/search/+page.svelte:110
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"

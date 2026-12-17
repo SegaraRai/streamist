@@ -4,6 +4,7 @@ export interface JobRefreshResult {
 
 export interface JobRefreshLoopOptions {
   activeIntervalMs?: number;
+  maxActiveIntervalMs?: number;
   idleIntervalMs?: number;
   maxRetryIntervalMs?: number;
   isPaused?: () => boolean;
@@ -14,12 +15,13 @@ export interface JobRefreshLoopOptions {
 /**
  * Keeps job state fresh without overlapping requests.
  *
- * Active jobs are refreshed frequently, while an idle or background page backs
- * off. `wake` is intended for visibility, connectivity, and locally-triggered
+ * Active jobs are refreshed frequently at first and less often the longer they
+ * run, while an idle or background page backs off. `wake` is intended for visibility, connectivity, and locally-triggered
  * job changes so the UI does not wait for the next scheduled refresh.
  */
 export class JobRefreshLoop {
   readonly #activeIntervalMs: number;
+  readonly #maxActiveIntervalMs: number;
   readonly #idleIntervalMs: number;
   readonly #maxRetryIntervalMs: number;
   readonly #setTimer: NonNullable<JobRefreshLoopOptions["setTimer"]>;
@@ -31,10 +33,13 @@ export class JobRefreshLoop {
   #refreshing = false;
   #refreshRequested = false;
   #failures = 0;
+  /** Refreshes in a row that found active jobs. */
+  #activeRefreshes = 0;
 
   constructor(refresh: () => Promise<JobRefreshResult>, options: JobRefreshLoopOptions = {}) {
     this.#refresh = refresh;
     this.#activeIntervalMs = options.activeIntervalMs ?? 2_000;
+    this.#maxActiveIntervalMs = options.maxActiveIntervalMs ?? 10_000;
     this.#idleIntervalMs = options.idleIntervalMs ?? 30_000;
     this.#maxRetryIntervalMs = options.maxRetryIntervalMs ?? 60_000;
     this.#isPaused = options.isPaused ?? (() => false);
@@ -62,6 +67,7 @@ export class JobRefreshLoop {
       return;
     }
     this.#cancelTimer();
+    this.#activeRefreshes = 0;
     if (this.#refreshing) {
       this.#refreshRequested = true;
       return;
@@ -82,7 +88,13 @@ export class JobRefreshLoop {
     try {
       const result = await this.#refresh();
       this.#failures = 0;
-      nextDelay = result.active ? this.#activeIntervalMs : this.#idleIntervalMs;
+      nextDelay = result.active
+        ? Math.min(
+            this.#maxActiveIntervalMs,
+            this.#activeIntervalMs * 1.25 ** Math.min(this.#activeRefreshes, 16),
+          )
+        : this.#idleIntervalMs;
+      this.#activeRefreshes = result.active ? this.#activeRefreshes + 1 : 0;
     } catch {
       this.#failures += 1;
       nextDelay = Math.min(

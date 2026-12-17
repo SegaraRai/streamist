@@ -18,7 +18,9 @@ export const RATE_LIMITS = {
 } as const;
 
 /**
- * Requests one account may make in a UTC day, counted in its library. Normal use stays far
- * below; past it, a runaway client or leaked credential is refused until the next day.
+ * Requests one account may make in a UTC day, counted in its library. Past it, a runaway
+ * client or leaked credential is refused until the next day, and with it the whole account, its
+ * playback too. So it is far above a day of importing with several pages open, which takes tens of
+ * thousands.
  */
-export const DAILY_REQUESTS = 50_000;
+export const DAILY_REQUESTS = 500_000;

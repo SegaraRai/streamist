@@ -24,6 +24,23 @@ describe("JobRefreshLoop", () => {
     vi.useRealTimers();
   });
 
+  it("refreshes jobs that run for long less often", async () => {
+    vi.useFakeTimers();
+    const refresh = vi.fn().mockResolvedValue({ active: true });
+    const loop = new JobRefreshLoop(refresh);
+
+    loop.start();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(refresh.mock.calls.length).toBeGreaterThanOrEqual(4);
+    await vi.advanceTimersByTimeAsync(60_000);
+    refresh.mockClear();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(refresh).toHaveBeenCalledTimes(6);
+
+    loop.stop();
+    vi.useRealTimers();
+  });
+
   it("never overlaps requests and coalesces wake-ups into one immediate refresh", async () => {
     vi.useFakeTimers();
     let resolveFirst: ((value: { active: boolean }) => void) | undefined;

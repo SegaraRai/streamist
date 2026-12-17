@@ -4,6 +4,7 @@ import type { LibraryPart, Profile, PublicLibraryEntity, Session, User } from "@
 import { getContext, setContext, untrack } from "svelte";
 
 import {
+  ApiRequestError,
   cacheLibrarySnapshot,
   fixturesEnabled,
   flushLibraryCommands,
@@ -49,6 +50,10 @@ function jobView(job: JobRecord): Job {
   };
 }
 
+/** The wait after a noticed change is pulled, doubled while more keep coming. */
+const NOTICE_PAUSE_MS = 2_000;
+const MAX_NOTICE_PAUSE_MS = 30_000;
+
 /**
  * The signed-in app of one scope. The root layout creates it for the page's client context and
  * passes it down with `useApp()`; it never changes account or profile in place.
@@ -87,6 +92,8 @@ export class AppState {
   #readinessWatchers = $state(0);
   /** Whether the readiness or the jobs were read on this page, which a seed must not replace. */
   #readinessKnown = false;
+  /** Readiness requests in a row that failed, which space out the next ones. */
+  #readinessFailures = $state(0);
   #jobsLoaded = false;
   #visible = $state(true);
   /** The highest library revision heard of and not yet pulled; Infinity when unknown. */
@@ -103,6 +110,15 @@ export class AppState {
       !this.online ||
       this.uploads.awaitingCommit ||
       this.#readinessWatchers > 0
+    );
+  }
+
+  /** Often while something waits for the server to convert media, and less often when it fails. */
+  get #readinessInterval(): number {
+    const waiting = !this.mediaTransformAvailable || !this.online || this.uploads.awaitingCommit;
+    return Math.max(
+      waiting ? 15_000 : 60_000,
+      Math.min(15_000 * 2 ** this.#readinessFailures, 300_000),
     );
   }
 
@@ -198,10 +214,7 @@ export class AppState {
       $effect(() => {
         const timer =
           this.user && !fixturesEnabled && this.#visible && this.#readinessPolling
-            ? setInterval(
-                () => void this.refreshMediaReadiness(),
-                this.mediaTransformAvailable ? 15_000 : 5_000,
-              )
+            ? setInterval(() => void this.refreshMediaReadiness(), this.#readinessInterval)
             : undefined;
         return () => {
           clearInterval(timer);
@@ -418,12 +431,18 @@ export class AppState {
       this.mediaTransformAvailable = readiness.capabilities.mediaTransform.available;
       this.mediaTransformMessage = readiness.capabilities.mediaTransform.message;
       this.#readinessKnown = true;
+      this.#readinessFailures = 0;
       void this.uploads.commitUploaded();
       if (!this.online && navigator.onLine) {
         // The server answers again, which the browser's own event does not tell.
         await this.#trySync();
       }
-    } catch {
+    } catch (error) {
+      this.#readinessFailures += 1;
+      if (error instanceof ApiRequestError && error.status === 429) {
+        // The server refused to answer, which says nothing about the conversion.
+        return this.mediaTransformAvailable;
+      }
       this.mediaTransformAvailable = false;
       this.mediaTransformMessage = msg`Media processing status could not be confirmed.`;
     }
@@ -432,7 +451,8 @@ export class AppState {
 
   /**
    * Pulls a change that another device or page made. A notice of a revision this page already
-   * has, such as of its own change, needs nothing.
+   * has, such as of its own change, needs nothing. Notices that keep coming, as an import on
+   * another device sends them, are pulled together, less and less often.
    */
   libraryChanged(revision: number | null): void {
     this.#libraryNotice = Math.max(this.#libraryNotice ?? -1, revision ?? Infinity);
@@ -444,6 +464,7 @@ export class AppState {
   }
 
   async #pullNoticed(): Promise<void> {
+    let pause = NOTICE_PAUSE_MS;
     while (this.#libraryNotice !== null) {
       const revision = this.#libraryNotice;
       this.#libraryNotice = null;
@@ -463,6 +484,9 @@ export class AppState {
       } catch {
         // The next notice, reconnection or sync pulls it.
       }
+      const milliseconds = pause;
+      await new Promise((resolve) => setTimeout(resolve, milliseconds));
+      pause = Math.min(pause * 2, MAX_NOTICE_PAUSE_MS);
     }
   }
 

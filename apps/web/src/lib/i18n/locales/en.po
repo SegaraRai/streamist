@@ -1657,7 +1657,7 @@ msgstr "Media processing is temporarily unavailable"
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:428
+#: src/lib/state.svelte.ts:447
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -2834,7 +2834,7 @@ msgid "Switch profile"
 msgstr "Switch profile"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:362
+#: src/lib/state.svelte.ts:375
 msgid "Sync failed"
 msgstr "Sync failed"
 
@@ -3218,8 +3218,8 @@ msgstr "Try again"
 msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
-#: src/lib/state.svelte.ts:266
-#: src/lib/state.svelte.ts:295
+#: src/lib/state.svelte.ts:279
+#: src/lib/state.svelte.ts:308
 #: src/routes/(app)/search/+page.svelte:110
 msgid "Unable to load library"
 msgstr "Unable to load library"
