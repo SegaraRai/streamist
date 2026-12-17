@@ -1,0 +1,51 @@
+<script lang="ts">
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { useSettingsFeedback } from "./feedback.svelte.ts";
+
+  const feedback = useSettingsFeedback();
+
+  // A success says its part and goes; a failure stays until it is read.
+  $effect(() => {
+    if (feedback.message && !feedback.message.failed) {
+      const timer = setTimeout(() => {
+        feedback.clear();
+      }, 5000);
+      return () => {
+        clearTimeout(timer);
+      };
+    }
+  });
+</script>
+
+{#if feedback.message}
+  <div
+    {...style(
+      "sticky top-20 z-20 flex mb-4 px-4 py-3 items-center gap-3 bg-raised rounded-ui-sm border border-line shadow-2xl data-[failed=true]:text-danger max-sm:top-17",
+    )}
+    data-failed={feedback.message.failed}
+    role="status"
+  >
+    <span
+      {...style(
+        feedback.message.failed
+          ? "icon-lucide--circle-alert flex-none"
+          : "icon-lucide--check flex-none text-accent-text",
+      )}
+    ></span>
+    <span {...style("min-w-0 flex-1 select-text")}>
+      {$t(feedback.message.text)}
+    </span>
+    <button
+      {...style("flex-none button-icon")}
+      type="button"
+      aria-label={$t`Close`}
+      onclick={() => {
+        feedback.clear();
+      }}
+    >
+      <span {...style("icon-lucide--x")}></span>
+    </button>
+  </div>
+{/if}
