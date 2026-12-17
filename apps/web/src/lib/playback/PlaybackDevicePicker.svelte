@@ -36,7 +36,7 @@
         "aria-current:text-accent-text",
       )}
       type="button"
-      aria-current={app.player.hub.target === "local" ? "true" : undefined}
+      aria-current={app.player.hub.target === "remote" ? undefined : "true"}
       onclick={() => {
         const self = app.player.hub.deviceId;
         if (self) {

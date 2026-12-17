@@ -1600,7 +1600,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:874
+#: src/lib/playback/player-state.svelte.ts:876
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -2728,7 +2728,7 @@ msgstr "ローカルファイルを利用できません。この項目を削除
 msgid "The operation failed"
 msgstr "操作に失敗しました"
 
-#: src/lib/playback/player-state.svelte.ts:872
+#: src/lib/playback/player-state.svelte.ts:874
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 

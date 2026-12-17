@@ -9,6 +9,8 @@ export type PlaybackEventName =
   | "ended"
   | "play"
   | "pause"
+  /** The media could not be played; playback stopped. */
+  | "error"
   | "nexttrack"
   | "previoustrack";
 
@@ -87,7 +89,7 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     super();
 
     this.#audio.preload = "metadata";
-    for (const event of ["timeupdate", "ended", "play", "pause"] as const) {
+    for (const event of ["timeupdate", "ended", "play", "pause", "error"] as const) {
       this.#audio.addEventListener(event, () => this.emit(event));
     }
   }
@@ -162,6 +164,13 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
     this.#unlisten = await Promise.all([
       listen<PlaybackSnapshot>("playback://state", ({ payload }) => {
         this.#acceptSnapshot(payload);
+      }),
+      listen("playback://error", () => {
+        this.#snapshot = {
+          ...this.#snapshot,
+          playing: false,
+        };
+        this.emit("error");
       }),
       listen("playback://next", () => this.emit("nexttrack")),
       listen("playback://previous", () => this.emit("previoustrack")),

@@ -198,13 +198,15 @@ export class PlayerState {
         this.#broadcast();
       }
     });
-    audio.addEventListener("pause", () => {
+    const stopped = () => {
       if (this.hub.target === "local") {
         this.playing = false;
         void this.#persist();
         this.#broadcast();
       }
-    });
+    };
+    audio.addEventListener("pause", stopped);
+    audio.addEventListener("error", stopped);
   }
 
   /** Brings back the queue, track and position this page last had, then marks the player ready. */
@@ -1001,7 +1003,11 @@ export class PlayerState {
           await this.#audio.seek(this.position);
         }
         if (state.playing) {
-          await this.#audio.play();
+          // A browser may refuse to start without a gesture here: the other devices must then
+          // see this one paused, not playing on from where it took over.
+          await this.#audio.play().catch(() => {
+            this.playing = false;
+          });
         } else {
           await this.#audio.pause();
         }

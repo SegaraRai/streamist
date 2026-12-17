@@ -7,10 +7,10 @@ use std::{
 
 use tauri::async_runtime;
 use windows::{
-    Foundation::IClosable_Impl,
+    Foundation::{IClosable, IClosable_Impl},
     Storage::Streams::{
-        IBuffer, IInputStream_Impl, IOutputStream_Impl, IRandomAccessStream,
-        IRandomAccessStream_Impl, InputStreamOptions,
+        IBuffer, IInputStream, IInputStream_Impl, IOutputStream, IOutputStream_Impl,
+        IRandomAccessStream, IRandomAccessStream_Impl, InputStreamOptions,
     },
     Win32::System::WinRT::IBufferByteAccess,
     core::{ComObject, Error, HRESULT, Interface, Ref, Result, implement},
@@ -29,7 +29,7 @@ struct StreamState {
     position: Mutex<u64>,
 }
 
-#[implement(IRandomAccessStream)]
+#[implement(IRandomAccessStream, IInputStream, IOutputStream, IClosable)]
 pub struct AuthenticatedMediaStream {
     state: Arc<StreamState>,
 }
@@ -150,7 +150,7 @@ impl IRandomAccessStream_Impl for AuthenticatedMediaStream_Impl {
         AuthenticatedMediaStream::unsupported()
     }
 
-    fn GetInputStreamAt(&self, position: u64) -> Result<windows::Storage::Streams::IInputStream> {
+    fn GetInputStreamAt(&self, position: u64) -> Result<IInputStream> {
         let stream = AuthenticatedMediaStream::at(&self.state, position);
         stream.cast()
     }

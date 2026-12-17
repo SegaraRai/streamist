@@ -54,6 +54,14 @@ impl PlatformPlayer {
             }))
             .map_err(native_error)?;
         self._command_manager = Some((manager, next_token, previous_token));
+        // A source the player cannot open never starts: the page must stop showing it as playing.
+        let failed_app = app.clone();
+        self.player
+            .MediaFailed(&TypedEventHandler::new(move |_, _| {
+                let _ = failed_app.emit("playback://error", ());
+                Ok(())
+            }))
+            .map_err(native_error)?;
         Ok(())
     }
 

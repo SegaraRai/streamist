@@ -1600,7 +1600,7 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/playback/player-state.svelte.ts:874
+#: src/lib/playback/player-state.svelte.ts:876
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -2728,7 +2728,7 @@ msgstr "The local file is no longer available. Remove this entry and select the 
 msgid "The operation failed"
 msgstr "The operation failed"
 
-#: src/lib/playback/player-state.svelte.ts:872
+#: src/lib/playback/player-state.svelte.ts:874
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
