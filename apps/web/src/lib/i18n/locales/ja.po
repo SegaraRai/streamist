@@ -1369,7 +1369,7 @@ msgstr "最終利用 {0}"
 
 #: src/routes/(app)/instance/+page.svelte:168
 msgid "Leave empty to let them choose"
-msgstr "空欄なら本人が決めます"
+msgstr "本人に設定してもらう場合は空欄にします"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:170
 msgid "Let the agent create an invitation?"
