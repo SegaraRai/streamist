@@ -697,10 +697,13 @@ export class PlayerState {
     const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
     const nextIndex = currentIndex + 1;
     if (nextIndex >= this.queue.length && this.repeat === "off") {
+      // The queue is done: it waits at the start of its last track, ready to play again.
       if (this.#audio) {
         await this.#audio.pause();
       }
-      this.position = this.current.duration;
+      this.playing = false;
+      this.#seekLocal(0);
+      await this.#persist();
       return;
     }
     const next = this.queue[nextIndex % this.queue.length];
