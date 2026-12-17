@@ -1,112 +1,159 @@
 # Streamist CLI
 
-Imports, downloads and edits music in a Streamist library from the command line.
+Import, download, organize and play the music of your [Streamist](https://github.com/SegaraRai/streamist)
+instance from the command line. Useful for large imports, for scripts, and for AI agents that run
+commands on your computer.
 
-```powershell
+## Install
+
+With Node.js 26 or later:
+
+```sh
+npm install -g @streamist/cli
+```
+
+Without Node.js, download the `streamist-cli` archive for your platform from
+[GitHub Releases](https://github.com/SegaraRai/streamist/releases) and keep its files together in
+one directory. Archives exist for Windows x64, Linux x64 and arm64, and macOS arm64.
+
+## Sign in
+
+```sh
 streamist login https://streamist.example.com
-streamist upload D:\Music\Album --transcode local
-streamist login https://streamist.example.com --account second
+```
+
+Open the link it prints in a browser on the same computer, and choose what the CLI may do. The
+sign-in is kept in your operating system's credential store.
+
+To use several servers or users, give each a name:
+
+```sh
+streamist login https://streamist.example.com --account work
 streamist account list
-streamist account use second
-streamist upload D:\Music\Album --account default
-streamist logout --account second
-streamist account remove second
+streamist account use work
+streamist album list --account default
 ```
 
-Open the sign-in link in a browser on the same computer. The CLI stores refresh tokens in
-the operating system credential store. Each name identifies one server and user. Login uses
-`default` unless named. Upload and logout use the selected account or fall back to
-`default`. Logout keeps the registration. Remove it before reusing a name for another user.
+Commands use the account you selected with `account use`, or the one named with `--account`.
+`streamist logout` ends the sign-in but remembers the account; `streamist account remove NAME`
+forgets it too.
 
-For automation, set both `STREAMIST_ORIGIN` and `STREAMIST_ACCESS_TOKEN`. Setting only the origin
-starts a temporary browser session. Explicit `--account` ignores both environment variables.
+## Import music
 
-`PATH` is a CUE sheet, an audio file or a directory. Each CUE sheet becomes one import with the
-audio it references, even when the extension differs. Images in a directory that holds a single
-import become its artwork. Loose audio without a CUE sheet becomes one import. Use `--dry-run` to
-see the plan. `--album` and `--disc` add the tracks to an existing album. Each import prints one
-JSON line with its job ID. When a CUE sheet's text encoding cannot be told from its bytes, the
-upload stops and lists what each candidate encoding reads; pass `--cue-encoding` with the right one,
-such as `--cue-encoding shift_jis`.
+```sh
+streamist upload "D:\Music\Album" --dry-run
+streamist upload "D:\Music\Album"
+```
 
-## Downloading
+The path is a CUE sheet, an audio file or a directory. `--dry-run` shows the plan without
+uploading:
 
-```powershell
+- Each CUE sheet becomes one import, with the audio it names, even if the file extension differs.
+- Audio without a CUE sheet becomes one import.
+- Images in a directory that holds a single import become its artwork.
+
+| Option                    | Effect                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------ |
+| `--transcode local`       | Convert on this computer instead of on the server                                          |
+| `--album ID`, `--disc N`  | Add the tracks to an existing album                                                        |
+| `--cue-encoding ENCODING` | The text encoding of the CUE sheets, such as `shift_jis`, when it cannot be told from them |
+
+If the encoding of a CUE sheet is unclear, the upload stops and shows how each candidate reads, so
+you can pick the right one.
+
+Each import prints its job ID. Follow it with `streamist job get JOB_ID`, list recent ones with
+`streamist job list`, and try failed files again with `streamist job retry JOB_ID`.
+
+### Converting on your computer
+
+`--transcode local` suits large libraries and files longer than four hours, which the server does
+not take. The converter comes with the CLI on the platforms listed above, and needs nothing else. If
+a file fails, it is marked as failed instead of being sent to the server. To convert it there after
+all, run `streamist job retry JOB_ID` and then `streamist job cloud JOB_ID`.
+
+On other platforms, build the converter from a checkout with
+`cargo build --release -p streamist-transcoder --no-default-features`, and name it with
+`--transcoder PATH` or the `STREAMIST_TRANSCODER` environment variable.
+
+## Download music
+
+```sh
 streamist search "album title"
-streamist download ALBUM_ID -o D:\Downloads
-streamist download TRACK_ID IMAGE_ID --quality encoded
-streamist link ARTIST_ID --json
+streamist download ALBUM_ID -o "D:\Downloads"
+streamist download TRACK_ID PLAYLIST_ID --quality encoded
 ```
 
-`download` accepts track, album, artist, playlist and image IDs. Collections expand to their
-tracks. `--quality original` (the default) saves the uploaded files, so tracks cut from one CUE
-image share a single file. `--quality encoded` saves the transcoded download. Files go into
-`Artist/Album/` folders unless `--flat`; existing files of the same size are skipped unless
-`--force`. `--artwork` adds album and playlist artwork. `link` prints temporary URLs that work
-for about 15 minutes without signing in; keep them private.
+`download` takes the IDs of tracks, albums, artists, playlists and images. It saves your original
+files, or the converted ones with `--quality encoded`, into `Artist/Album/` folders. Tracks cut from
+one file with a CUE sheet share that one original.
 
-## Library commands
+Files that are already there with the same size are skipped unless you pass `--force`. `--artwork`
+adds the artwork, and `--flat` leaves out the folders.
 
-Run `streamist --help` and `streamist <command> --help` for the full list. Every command accepts
-`--json` for scripts and `--account NAME`.
+`streamist link ID` prints download links instead. They work for about 15 minutes without signing
+in, so keep them private.
 
-```powershell
+## Organize the library
+
+```sh
 streamist album get ALBUM_ID
 streamist track update TRACK_ID --set title=Intro --set trackNumber:=1
 streamist album update ALBUM_ID --patch '{"releaseDate":{"value":"2024-01-01","precision":"year"}}'
-streamist artist merge SOURCE_ID TARGET_ID
+streamist artist merge DUPLICATE_ID ARTIST_ID
 streamist playlist create "Road trip" TRACK_ID TRACK_ID
+streamist tag create "Live"
 streamist image upload album ALBUM_ID cover.jpg
 streamist image role album ALBUM_ID artwork IMAGE_ID
-streamist job list
-```
-
-```powershell
-streamist album delete ALBUM_ID
-streamist album merge SOURCE_ID TARGET_ID
-streamist image move IMAGE_ID album ALBUM_ID --role artwork
-streamist tag create "Live"
-streamist job retry JOB_ID
 streamist profile create Kids --default hidden
 streamist profile rules set PROFILE_ID --include album:ALBUM_ID --exclude tag:TAG_ID
-streamist library check
-streamist user update --locale ja-JP
 ```
 
-`library query` runs one read-only SQL `SELECT` over what the library shows, such as the albums of
-each year; `library query --schema` lists the tables:
+- `--set key=text` sets a text, and `--set key:=json` a number, `null`, a list or an object.
+- Deleting, merging and `library repair` ask first; pass `--yes` in scripts.
+- `profile rules set` replaces all rules of the profile.
+- Edits accept `--base-revision N`, which makes them fail if the library changed after you read it.
 
-```powershell
+`streamist library check` looks for inconsistencies, and `streamist library repair` fixes them.
+`streamist library usage` shows how much the library stores.
+
+### Ask the library anything
+
+`library query` runs one read-only SQL `SELECT` over the library, and `--schema` lists the tables:
+
+```sh
+streamist library query --schema
 streamist library query "SELECT release_year, count(*) AS albums FROM albums GROUP BY 1 ORDER BY 1"
 ```
 
-`delete`, `merge` and `library repair` ask first; pass `--yes` in scripts. `profile rules set`
-replaces every rule of the profile. `--set key=text` sets a string and `--set key:=json` a number, `null`, array or object. Edits apply
-to the current library revision; pass `--base-revision N` to fail instead when the library changed
-after you read it. `artist merge` shows a preview and asks before deleting the source artist; use
-`--yes` in scripts.
+## Control playback
 
-## Installing
+```sh
+streamist playback status
+streamist playback devices
+streamist playback play TRACK_ID
+streamist playback transfer DEVICE_ID
+```
 
-Install `@streamist/cli` from npm on Node.js 26 or later, or download the standalone archive for
-your platform from GitHub Releases. The archive runs without Node.js. Keep `streamist`,
-`streamist-transcoder` and `streamist-keyring.node` together in one directory.
+The music plays on your signed-in devices, not in the terminal. `pause`, `next`, `previous`, `seek`,
+`volume`, `queue`, `shuffle` and `repeat` work the same way.
 
-## Transcoding
+## Accounts and invitations
 
-`--transcode cloud` (the default) leaves encoding to Containers. `--transcode local` encodes on
-this computer with the transcoder installed alongside the CLI, or shipped in the standalone archive, for Windows x64, Linux x64 and
-arm64, and macOS arm64. Every codec is compiled in, so nothing else is needed. Elsewhere, build
-one with `cargo build --release -p streamist-transcoder --no-default-features` and pass it with
-`--transcoder PATH` or `STREAMIST_TRANSCODER`.
+`streamist signins list` shows the browsers, apps and passkeys of your account, and ends the ones
+you no longer use. The owner of the instance can list its members with `streamist members` and make
+an invitation link with `streamist invite`.
 
-Local transcoding never falls back to Containers. If encoding fails, the job item is marked
-failed. Retrying the job makes the item pending again for another local run.
+## Scripts and agents
+
+Add `--json` to any command for machine-readable output, and `--help` for its options.
+
+To run without a saved account, set `STREAMIST_ORIGIN` to the instance's address and
+`STREAMIST_ACCESS_TOKEN` to an access token. With `STREAMIST_ORIGIN` alone, the CLI signs in through
+the browser for that run only. `--account` takes precedence over both.
 
 ## Development
 
-Build with `vp run @streamist/cli#build` and run `node packages/cli/dist/streamist.mjs`. From a
-checkout the CLI also finds `target/release` or `target/debug` builds of the transcoder.
-Each platform's binary ships in its own package under `packages/cli-native/`, which `@streamist/cli` lists as an
-optional dependency. `.github/workflows/build.yml` builds the binaries, copies them into those
-packages and packs them; the Release workflow publishes them. See `docs/OPERATIONS.md`.
+From a checkout, build with `vp run @streamist/cli#build` and run
+`node packages/cli/dist/streamist.mjs`, which also finds a transcoder in `target/release` or
+`target/debug`. How the packages are built and published is in
+[Operations](https://github.com/SegaraRai/streamist/blob/main/docs/OPERATIONS.md).

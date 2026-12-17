@@ -64,8 +64,8 @@ deletes them after 90 days; Durable Object point-in-time recovery covers the sho
 ## Versions and releases
 
 The server, the native apps, the CLI, and the private shared packages (`@streamist/core`,
-`@streamist/client`) share one version: `versioning.fixed` in `pnpm-workspace.yaml` lists them all. Record each user-observable change with
-`vp exec pnpm change`. `vp run @streamist/tool-release#version sync` copies the version to
+`@streamist/client`) share one version: `versioning.fixed` in `pnpm-workspace.yaml` lists them all.
+Record each user-observable change with `vp exec pnpm change`. `vp run @streamist/tool-release#version sync` copies the version to
 `tauri.conf.json`, `Cargo.toml`, and `Cargo.lock`; `vp run check` verifies that they agree.
 Never edit a version by hand or push a `v*` tag.
 

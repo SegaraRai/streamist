@@ -1,103 +1,92 @@
-# Streamist native
+# Streamist for Windows and Android
 
-The native client is a Tauri 2 shell for Windows and Android. Its frontend is the
-Web application itself (`apps/web`), built with `vp build --mode native` into
-`apps/web/dist/native` for [fetchlet](https://github.com/SegaraRai/fetchlet).
-The host embeds that build and server-renders it in-process with QuickJS; the
-window loads it over the `streamist` URI scheme (`http://streamist.localhost`)
-without opening a TCP port. Pages live under `/a/{account}/p/{profile}/…`
-(`owner` is the account's own library); their `…/api/*` requests are answered by the
-host for that account and profile, which attaches the access token. Platform differences are selected by
-the `native` import condition (`#platform/*` in `apps/web/package.json`).
-Shared display models and playback drivers live in `@streamist/client`.
+The Streamist apps play the music of your own Streamist instance, with the playback, media controls
+and offline storage of the operating system.
 
-## Accounts
+## Install
 
-Enter the HTTPS server origin on the login screen. Use Settings → Switch or add account
-to return to the account chooser without signing out. Accounts are identified by the
-server origin and authenticated user ID. Each remembers its selected library profile.
-The host keeps no current account: every page, API request, image, download and playback
-load names its account in its path or arguments, so opening another account or profile
-loads a new page in that scope. The app reopens the last account at launch.
-Switching stops playback and keeps downloaded tracks. Signing out removes the registration
-and clears its local library. Builds predating account selection require a new login
-and fresh downloads because the old storage did not identify the server.
+Download the app from [GitHub Releases](https://github.com/SegaraRai/streamist/releases):
 
-## Playback ownership
+| Platform    | File                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------- |
+| Windows x64 | `…-windows-x64-setup.exe` to install, or `…-windows-x64-portable.zip` to unpack and run |
+| Android     | `…-android-arm64.apk`, for 64-bit devices with Android 7 or later                       |
 
-`AppState` talks to a `PlaybackBackend`. The Web build selects the HTML Audio
-implementation, while Tauri selects the native implementation automatically.
+The Windows app is not signed yet, so Windows may warn before it opens. The apps do not update
+themselves; install a newer version over the old one.
 
-- Windows uses `Windows.Media.Playback.MediaPlayer`. This integrates playback,
-  metadata, media keys, and System Media Transport Controls with Windows. A
-  Win32 Thumbnail Toolbar subclass also exposes play/pause on the taskbar
-  thumbnail without involving the WebView.
-- Android uses a Kotlin Tauri plugin backed by Media3 `ExoPlayer`,
-  `MediaSession`, and `MediaSessionService`. Playback therefore lives in a
-  foreground media service instead of the WebView activity. Media3 playback
-  resumption persists the last item and position for headset/system controls;
-  signed streaming URLs are resumed only inside their safe lifetime, while
-  app-private offline files remain resumable after reboot.
+## Use
 
-The Rust command names and TypeScript driver form the cross-platform contract.
-Do not add platform checks to the shared Svelte components.
+- **Sign in:** enter your instance's address. Sign-in happens in your browser, with your passkey.
+- **Several accounts:** Settings → Switch or add account adds another instance or user and switches
+  between them. Each account keeps its music and its profile.
+- **Offline:** choose Save offline for a track, an album or a playlist. The app downloads in the
+  background, and opens and plays without a connection.
+- **Converting on your computer (Windows):** Settings can make this computer convert imports instead of
+  the server, which takes files longer than four hours too. It goes on the next time you open
+  the app.
+- **Signing out** removes the account's saved music and library from the device. Your library on the
+  server is not touched.
 
-## Local commands
+## Development
+
+The apps are a Tauri 2 shell around the web application (`apps/web`), built with
+`vp build --mode native` into `apps/web/dist/native` for
+[fetchlet](https://github.com/SegaraRai/fetchlet). The host embeds that build and renders it
+in-process with QuickJS; the window loads it over the `streamist` URI scheme
+(`http://streamist.localhost`) without opening a TCP port. The `native` import condition
+(`#platform/*` in `apps/web/package.json`) selects what differs from the Web; do not add platform
+checks to the shared Svelte components. How sign-in and offline storage work is in
+[Architecture](../../docs/ARCHITECTURE.md).
+
+### Run and build
 
 ```powershell
-vp run --filter @streamist/web check
-vp run --filter @streamist/native build
-cd apps/native
-vp run tauri dev
+vp run @streamist/native#build
+vp run @streamist/native#tauri:dev
 ```
 
-`dev` enables the host's `dev` feature: it serves each new build of
-`apps/web/dist/native` and reloads the window, so run
-`vp run --filter @streamist/web build:native` after a change.
+`tauri:dev` serves each new build of `apps/web/dist/native` and reloads the window, so run
+`vp run @streamist/web#build:native` after a change.
 
-Android development additionally requires JDK 17, Android Studio/SDK 36, and NDK 29.
-After installing those prerequisites:
+Android also needs JDK 17, Android SDK 36 and NDK 29:
 
 ```powershell
-cd apps/native
-vp run tauri android init
-vp run tauri android dev
+vp run @streamist/native#tauri android init
+vp run @streamist/native#tauri android dev
 ```
 
-The default configuration is the local `debug` profile. Build mode (`debug` or
-`release`) never selects the profile. Both profiles connect to any self-hosted server
-the user enters. The complete profiles are:
-
-| Profile    | Config                                 | Display name      | Application ID               | OAuth return           |
-| ---------- | -------------------------------------- | ----------------- | ---------------------------- | ---------------------- |
-| Production | `src-tauri/tauri.production.conf.json` | `Streamist`       | `app.streamist.player`       | application URI scheme |
-| Debug      | default `src-tauri/tauri.conf.json`    | `Streamist Debug` | `app.streamist.player.debug` | application URI scheme |
-
-Tauri merges the selected profile and exposes its typed `plugins.streamist`
-configuration to Rust. Do not reintroduce environment inference from Cargo's
-debug assertions, compile-time origin variables, generated Manifest edits, or
-Gradle application ID suffixes. Only the production profile is signed for release,
-in CI with the key of the `release` environment (see
-[OPERATIONS.md](../../docs/OPERATIONS.md#native-releases)); the debug profile refuses
-any signing key.
-
-Windows release builds produce the optimized executable and unsigned NSIS
-installer:
+The optimized Windows installer, unsigned:
 
 ```powershell
-vp run tauri:production build --bundles nsis
+vp run @streamist/native#tauri:production build --bundles nsis
 ```
 
-Native sign-in uses Authorization Code + PKCE in the system browser. Windows
-returns to an ephemeral loopback listener. Android returns to the application ID followed by `:/oauth/callback`. The release and debug apps register separate schemes. Refresh tokens are stored in
-Windows Credential Manager or Android Keystore-backed storage and are never
-exposed to the WebView.
+### Profiles
 
-Music saved offline belongs to the Rust host (`src-tauri/src/offline`). It keeps
-the record in `offline.db` and the files under `offline/` in the application's
-private data directory, downloads them in the background while the app runs, and
-plays them through a file URI. The same database holds a copy of each profile's
-library, with which the app opens without a connection. Pages only choose tracks
-(`offline_save`, `offline_remove`, `offline_update`) and show
-`offline_snapshot`; `offline://changed` and `offline://failed` tell them when it
-changed. Logging out removes the account's record, library and files.
+| Profile    | Config                                 | Display name      | Application ID               |
+| ---------- | -------------------------------------- | ----------------- | ---------------------------- |
+| Production | `src-tauri/tauri.production.conf.json` | `Streamist`       | `app.streamist.player`       |
+| Debug      | `src-tauri/tauri.conf.json` (default)  | `Streamist Debug` | `app.streamist.player.debug` |
+
+The two install side by side, and both connect to any instance. The task chooses the profile
+(`tauri` or `tauri:production`); whether Cargo builds for debug or release never does. Tauri exposes
+the profile's `plugins.streamist` configuration to Rust. Do not infer the environment from Cargo's
+debug assertions, build-time origins, edited manifests, or Gradle suffixes. Only the production
+profile is signed, in CI (see [Operations](../../docs/OPERATIONS.md#signing-and-registries)).
+
+### Accounts and scopes
+
+An account is a server origin and a user ID. Pages live under `/a/{account}/p/{profile}/…`, where
+`owner` is the account's own library, and the host answers their `…/api/*` requests for that account
+and profile, attaching the access token. It keeps no current account: every page, request, image,
+download and playback load names its own.
+
+### Playback
+
+- **Windows** uses `Windows.Media.Playback.MediaPlayer`, which integrates metadata, media keys and the
+  System Media Transport Controls. A thumbnail toolbar adds play and pause to the taskbar.
+- **Android** uses a Kotlin Tauri plugin (`crates/tauri-plugin-streamist-playback`) with Media3's
+  `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
+  instead of the WebView. Playback resumption restores the last item and position from a headset or
+  the system controls: streams only while their signed URL is valid, saved music also after a reboot.

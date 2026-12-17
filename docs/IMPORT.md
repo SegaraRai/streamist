@@ -1,9 +1,12 @@
 # Importing a library
 
-An instance can take in a whole music library — from an older Streamist, another player, or files
-already organised elsewhere — through an import endpoint. The endpoint knows only Streamist's own
-data model: you write the tool that reads your old library, converts it, and sends it here. That
-tool runs wherever you like; nothing is converted on Cloudflare.
+To add music files, use the Import page or `streamist upload`; they need nothing from this guide.
+
+This guide is for moving a whole library, with its playlists, dates, credits and tags, from an older
+Streamist, another player, or another service. An import endpoint takes it in, but knows only
+Streamist's own data model: you, or a coding agent working for you, write the tool that reads the
+old library, converts it, and sends it. The tool runs wherever you like; nothing is converted on
+Cloudflare.
 
 The endpoint exists only while the instance has an import token: set
 `STREAMIST_MIGRATION_IMPORT_TOKEN` (see [deploy/README.md](../deploy/README.md)) and deploy.
@@ -98,5 +101,5 @@ what `sourceFileTags` takes.
 
 ## Afterwards
 
-Run the library repair (in Settings, or `GET /api/manage/library/repair`) to check the result. Remove the
-import token and deploy so that the endpoint disappears.
+Run `streamist library check` to look for inconsistencies in the result. Then remove the import token
+and deploy, so that the endpoint disappears.

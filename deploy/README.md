@@ -1,7 +1,17 @@
 # Deploying an instance
 
-One deployment is one Streamist instance in one Cloudflare account, served on one hostname.
-Everything is deployed by `vp run @streamist/deploy#deploy`, from GitHub Actions or from a computer.
+This guide sets up your own Streamist instance on your Cloudflare account, and keeps it up to date.
+
+You need a Cloudflare account on the Workers Paid plan with R2 enabled, and a domain on that account.
+Cloudflare bills you for what the instance uses. Then choose:
+
+- **Ask a coding agent** that can run commands on your computer to set it up, following this page. You
+  choose the address, approve the sign-ins, and register your passkey.
+- **Do it yourself.** Collect the values in [Settings](#settings), creating the keys as in step 5
+  below, and follow [With GitHub Actions](#with-github-actions) (recommended, since updating is then
+  one click) or [From a computer](#from-a-computer). Finish with the setup link in step 7.
+
+Afterwards, see [Updating](#updating) and [Inviting others](#inviting-others).
 
 ## For coding agents
 
@@ -90,18 +100,19 @@ source files.
 
 Resources are named `<prefix>-accounts`, `<prefix>-media`, `<prefix>-backups`,
 `<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder-v2`, `<prefix>-api`, and
-`<prefix>-web`, and the transcoder image is `<prefix>-transcoder`. Deployments create what is missing and never delete anything; deleting an
-instance is a manual operation.
+`<prefix>-web`, and the transcoder image is `<prefix>-transcoder`. Deployments create what is missing
+and never delete anything; deleting an instance is a manual operation. One deployment is one instance
+on one hostname; for a second instance in the same account, use another prefix and hostname.
 
 The transcoder image is copied from Docker Hub (`segarai/streamist-transcoder`), tagged with the
-content hash of its sources, to the account's Cloudflare registry. If a fork changes the transcoder, no image matches and the
-deployment builds it from the Dockerfile, which needs Docker and the codec sources
-(`git submodule update --init --depth 1`).
+content hash of its sources, to the account's Cloudflare registry. If a fork changes the transcoder,
+no image matches and the deployment builds it from the Dockerfile, which needs Docker and the codec
+sources (`git submodule update --init --depth 1`).
 
 ## With GitHub Actions
 
-1. Fork `SegaraRai/streamist` (`gh repo fork SegaraRai/streamist --clone=false`) and ask them to
-   enable Actions in the fork's Actions tab, which GitHub disables for new forks. Pass
+1. Fork `SegaraRai/streamist` (`gh repo fork SegaraRai/streamist --clone=false`) and enable Actions
+   in the fork's Actions tab, since GitHub disables them for new forks (an agent asks the person to). Pass
    `--repo <owner>/streamist` to the `gh` commands below.
 2. Create the `production` environment
    (`gh api --method PUT repos/<owner>/streamist/environments/production`) with variables `CLOUDFLARE_ACCOUNT_ID`,
@@ -146,7 +157,10 @@ upstream (`gh repo sync <owner>/streamist`, or Sync fork on GitHub); the push to
 From a computer, pull and deploy again. Each deployment applies database migrations, and
 library data is migrated by the instance itself, so no manual migration step exists.
 
-## Invitations
+The apps and the command line are updated separately, from GitHub Releases and npm.
 
-The owner invites others in Settings, which creates a single-use link valid for seven days. The
-owner may fix the invitee's username or leave it to them.
+## Inviting others
+
+The owner of the instance creates invitation links on the Instance page, or with `streamist invite`.
+Each link lets one person register within seven days, and can fix their username. Everyone has a
+library of their own.

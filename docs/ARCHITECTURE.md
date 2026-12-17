@@ -11,6 +11,9 @@
 - **Playback Durable Object**: one per account, the hub its devices connect to. Every open client
   holds a hibernatable WebSocket there; one connection plays and the others control it, and the
   hub keeps the queue, the position anchored to its clock, and each device's name and volume.
+- **Query sandbox Durable Object**: one per account and profile. It holds a copy of what that
+  profile shows and nothing else, and runs the read-only SQL of `streamist library query` and the
+  `query_library` agent tool, so a query cannot reach or slow down the library itself.
 - **R2**: source files, generated media, images, migration manifests, and backups.
 - **Queues and Workflows**: durable dispatch, retry, reconciliation, retention, and deletion.
   Reconciliation and deletion are explicit, idempotent commands, never implicit cleanup.
@@ -62,12 +65,12 @@ route declares nothing.
 Rate limits protect the instance from a runaway client or a leaked credential. Requests without
 an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted
 per address (an IPv6 address by its /48, since one subscriber can hold a whole /48); signed-in
-requests per credential, so each browser session, app, CLI and MCP grant
-counts apart, with media counted separately because players read it in many Range requests. MCP
-tool calls count once at `/mcp`, not again for the API requests they make. Each account also has
-a daily ceiling counted in its library, and the playback hub closes a connection that floods it.
-A refusal is `429` with `Retry-After` and the code `rate_limited`; the clients wait and retry.
-The limits live in `apps/api/src/ops/rate-limits.config.ts`.
+requests per credential, so each browser session, app, CLI and MCP grant counts apart, with media
+counted separately because players read it in many Range requests. MCP tool calls count once at
+`/mcp`, not again for the API requests they make. Each account also has a daily ceiling counted in
+its library, and the playback hub closes a connection that floods it. A refusal is `429` with
+`Retry-After` and the code `rate_limited`; the clients wait and retry. The limits live in
+`apps/api/src/ops/rate-limits.config.ts`.
 
 Count ceilings (`LIMITS` in `@streamist/core`) bound what one account can store where it would
 hurt the instance: files per import, images per owner, playlist length, tags, profiles,
@@ -115,9 +118,8 @@ no public sign-up. While the instance has no account, the deployment issues a se
 the `BOOTSTRAP_TOKEN` secret, and the account it creates owns the instance. On the Instance page
 the owner sees the members and issues, lists and revokes invitation links for further accounts,
 optionally fixing their usernames; a new link for a username replaces the earlier one. The code
-travels in
-the URL fragment, so it never reaches server logs or a Referer header, and the bootstrap token
-itself never reaches a browser.
+travels in the URL fragment, so it never reaches server logs or a Referer header, and the bootstrap
+token itself never reaches a browser.
 
 ## Profiles
 

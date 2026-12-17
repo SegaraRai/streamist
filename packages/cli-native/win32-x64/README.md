@@ -1,3 +1,5 @@
 # @streamist/cli-win32-x64
 
-The `streamist-transcoder` binary for win32-x64, installed by [`@streamist/cli`](https://www.npmjs.com/package/@streamist/cli). Do not depend on it directly.
+The audio and image converter of the Streamist CLI for Windows x64. Installing
+[`@streamist/cli`](https://www.npmjs.com/package/@streamist/cli) brings it along when your computer
+needs it; there is no reason to install it on its own.
