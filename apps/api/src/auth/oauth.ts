@@ -445,12 +445,26 @@ const limitOAuth = limitByAddress("RATE_LIMIT_PUBLIC", "oauth");
 
 oauth.get("/authorize", limitOAuth, async (context) => {
   const query = context.req.query();
+  const native = clientById(query.client_id ?? null);
+  const isMetadata = !native && isMetadataClientId(query.client_id, context.env.APP_ORIGIN);
+  if (!native && !isMetadata) {
+    return oauthError("invalid_request", "Unknown client or redirect URI");
+  }
+  const user = await sessionUser(context.req.raw, context.env);
+  if (!user && isMetadata) {
+    // Do not fetch external metadata documents or write them to D1 for unauthenticated callers.
+    const returnTo = `${context.req.path}?${new URL(context.req.url).searchParams.toString()}`;
+    return Response.redirect(
+      new URL(`/login?returnTo=${encodeURIComponent(returnTo)}`, context.env.APP_ORIGIN),
+      302,
+    );
+  }
   // A client that cannot be trusted is never sent the person back: the error is shown here.
-  const resolved = await resolveClient(context.env, query.client_id);
+  const resolved = native
+    ? { ok: true as const, client: native }
+    : await resolveClient(context.env, query.client_id);
   if (!resolved.ok) {
-    return query.client_id && isMetadataClientId(query.client_id, context.env.APP_ORIGIN)
-      ? oauthError("invalid_client", resolved.error)
-      : oauthError("invalid_request", "Unknown client or redirect URI");
+    return oauthError("invalid_client", resolved.error);
   }
   const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
@@ -494,7 +508,6 @@ oauth.get("/authorize", limitOAuth, async (context) => {
       302,
     );
   }
-  const user = await sessionUser(context.req.raw, context.env);
   if (!user) {
     const returnTo = `${context.req.path}?${new URL(context.req.url).searchParams.toString()}`;
     return Response.redirect(
@@ -676,16 +689,18 @@ oauth.post("/token", limitOAuth, async (context) => {
     return oauthError("invalid_request", "Use application/x-www-form-urlencoded");
   }
   const grantType = body.get("grant_type");
-  const resolved = await resolveClient(context.env, body.get("client_id"));
-  if (!resolved.ok) {
-    return resolved.transient
-      ? oauthError("temporarily_unavailable", resolved.error, 503)
-      : oauthError("invalid_client", "Unknown public client", 401);
+  // Exchanging a code or refresh token matches it against the client ID and redirect URI recorded
+  // when the account holder granted it, so no external metadata document is fetched here.
+  const clientId = body.get("client_id");
+  const native = clientById(clientId);
+  const isMetadata = !native && isMetadataClientId(clientId, context.env.APP_ORIGIN);
+  if (!clientId || (!native && !isMetadata)) {
+    return oauthError("invalid_client", "Unknown public client", 401);
   }
-  const { client } = resolved;
+  const remote = clientId === "streamist-mcp-http" || isMetadata;
   if (
     body.has("resource") &&
-    (!remoteClient(client) ||
+    (!remote ||
       body.getAll("resource").length !== 1 ||
       body.get("resource") !== new URL("/mcp", context.env.APP_ORIGIN).href)
   ) {
@@ -704,7 +719,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       !verifier ||
       !/^[A-Za-z0-9._~-]{43,128}$/u.test(verifier) ||
       !redirectUri ||
-      !validRedirectUri(client, redirectUri)
+      (native && !validRedirectUri(native, redirectUri))
     ) {
       return oauthError("invalid_request", "Code, verifier, and redirect URI are required");
     }
@@ -720,7 +735,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       !row ||
       row.consumed_at ||
       row.expires_at <= Date.now() ||
-      row.client_id !== client.id ||
+      row.client_id !== clientId ||
       row.redirect_uri !== redirectUri ||
       (await sha256(verifier)) !== row.code_challenge
     ) {
@@ -754,7 +769,7 @@ oauth.post("/token", limitOAuth, async (context) => {
     )
       .bind(tokenHash)
       .first<RefreshTokenRow>();
-    if (!row || row.client_id !== client.id || row.expires_at <= Date.now()) {
+    if (!row || row.client_id !== clientId || row.expires_at <= Date.now()) {
       return oauthError("invalid_grant", "Refresh token is invalid or expired");
     }
     if (row.revoked_at || row.replaced_by_hash) {
@@ -782,7 +797,7 @@ oauth.post("/token", limitOAuth, async (context) => {
   );
 });
 
-oauth.post("/revoke", async (context) => {
+oauth.post("/revoke", limitOAuth, async (context) => {
   let body: URLSearchParams;
   try {
     body = await formBody(context.req.raw);

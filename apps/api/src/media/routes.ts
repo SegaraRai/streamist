@@ -6,7 +6,7 @@ import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse } from "../library/result.ts";
 import type { LibraryCaller } from "../library/types.ts";
 import { structuredLog } from "../ops/observability.ts";
-import { limitSigning } from "../ops/rate-limit.ts";
+import { limitByAddress, limitSigning } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import type { ArchiveFile, ArchivePlan } from "./archive-plan.ts";
 import { attachmentDisposition, createR2Signer } from "./storage.ts";
@@ -162,61 +162,65 @@ export async function archiveLink(
  * Streams an archive a link was made for. The library is read again, so the archive holds what
  * the profile can see now; every file's CRC-32 is known, so nothing is held back to compute it.
  */
-media.get("/api/media/archives/:token", async (context) => {
-  const token = context.req.param("token");
-  if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) {
-    return jsonError("Not found", 404);
-  }
-  const link = await context.env.ACCOUNTS.prepare(
-    `SELECT link.user_id, link.profile_id, link.request,
+media.get(
+  "/api/media/archives/:token",
+  limitByAddress("RATE_LIMIT_PUBLIC", "archive"),
+  async (context) => {
+    const token = context.req.param("token");
+    if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) {
+      return jsonError("Not found", 404);
+    }
+    const link = await context.env.ACCOUNTS.prepare(
+      `SELECT link.user_id, link.profile_id, link.request,
             users.display_name, users.durable_object_name
        FROM media_archive_links AS link
        JOIN users ON users.id = link.user_id
       WHERE link.token_hash = ? AND link.expires_at > ?`,
-  )
-    .bind(await sha256(token), Date.now())
-    .first<{
-      user_id: string;
-      profile_id: string | null;
-      request: string;
-      display_name: string;
-      durable_object_name: string;
-    }>();
-  if (!link) {
-    return jsonError("This export link has expired", 404);
-  }
-  const caller: LibraryCaller = {
-    userId: link.user_id,
-    ownerName: link.display_name,
-    profileId: link.profile_id,
-    mediaOrigin: null,
-  };
-  const request = JSON.parse(link.request) as ArchiveRequest;
-  const library = context.env.LIBRARIES.getByName(link.durable_object_name);
-  // Originals in the trash are served only while it still holds them: a purge ends the link.
-  const planned =
-    "trashId" in request
-      ? await library.trashOriginals(caller, request.trashId)
-      : await library.mediaArchive(caller, request);
-  if (!planned.ok) {
-    return failureResponse(planned);
-  }
-  const archive = createZip(archiveEntries(context.env.MEDIA, planned.data.files));
-  const { readable, writable } = new FixedLengthStream(archive.size);
-  archive.write(writable).catch((error: unknown) => {
-    console.warn(
-      structuredLog("warn", "media.archive_interrupted", {
-        errorCode: error instanceof Error ? error.name : "unknown",
-      }),
-    );
-  });
-  return new Response(readable, {
-    headers: {
-      "content-type": "application/zip",
-      "content-length": String(archive.size),
-      "content-disposition": attachmentDisposition(planned.data.filename),
-      "cache-control": "private, no-store",
-      "x-content-type-options": "nosniff",
-    },
-  });
-});
+    )
+      .bind(await sha256(token), Date.now())
+      .first<{
+        user_id: string;
+        profile_id: string | null;
+        request: string;
+        display_name: string;
+        durable_object_name: string;
+      }>();
+    if (!link) {
+      return jsonError("This export link has expired", 404);
+    }
+    const caller: LibraryCaller = {
+      userId: link.user_id,
+      ownerName: link.display_name,
+      profileId: link.profile_id,
+      mediaOrigin: null,
+    };
+    const request = JSON.parse(link.request) as ArchiveRequest;
+    const library = context.env.LIBRARIES.getByName(link.durable_object_name);
+    // Originals in the trash are served only while it still holds them: a purge ends the link.
+    const planned =
+      "trashId" in request
+        ? await library.trashOriginals(caller, request.trashId)
+        : await library.mediaArchive(caller, request);
+    if (!planned.ok) {
+      return failureResponse(planned);
+    }
+    const archive = createZip(archiveEntries(context.env.MEDIA, planned.data.files));
+    const { readable, writable } = new FixedLengthStream(archive.size);
+    archive.write(writable).catch((error: unknown) => {
+      console.warn(
+        structuredLog("warn", "media.archive_interrupted", {
+          errorCode: error instanceof Error ? error.name : "unknown",
+        }),
+      );
+    });
+    return new Response(readable, {
+      headers: {
+        "content-type": "application/zip",
+        "content-length": String(archive.size),
+        "content-disposition": attachmentDisposition(planned.data.filename),
+        "cache-control": "private, no-store",
+        "x-content-type-options": "nosniff",
+      },
+    });
+  },
+);

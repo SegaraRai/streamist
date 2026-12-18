@@ -7,6 +7,7 @@
   import { loginWithPasskey } from "#lib/auth.ts";
   import { useClient } from "#lib/client-context.svelte.ts";
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { safeReturnTo } from "#lib/return-to.ts";
   import AuthLayout from "#lib/ui/AuthLayout.svelte";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
@@ -22,7 +23,7 @@
     try {
       await loginWithPasskey(client, username);
       const requested = page.url.searchParams.get("returnTo");
-      await goto(requested?.startsWith("/") ? requested : "/", {
+      await goto(safeReturnTo(requested), {
         replaceState: true,
         invalidateAll: true,
       });

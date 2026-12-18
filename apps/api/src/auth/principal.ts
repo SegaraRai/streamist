@@ -3,7 +3,12 @@ import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
-import { limitDaily, limitPrincipal } from "../ops/rate-limit.ts";
+import {
+  limitDaily,
+  limitPrincipal,
+  recordUnauthenticatedFailure,
+  unauthenticatedBlocked,
+} from "../ops/rate-limit.ts";
 import { jsonError, sha256 } from "../utils.ts";
 import { grantedScopes } from "./scopes.ts";
 
@@ -145,9 +150,16 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
 }
 
 export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
+  const blocked = unauthenticatedBlocked(context.env, context.req.raw);
+  if (blocked) {
+    return blocked;
+  }
   const principal = await requestPrincipal(context.req.raw, context.env);
   if (!principal) {
-    return jsonError("Authentication required", 401);
+    return (
+      (await recordUnauthenticatedFailure(context.env, context.req.raw)) ??
+      jsonError("Authentication required", 401)
+    );
   }
   const limited = limitDaily(context, principal) ?? (await limitPrincipal(context, principal));
   if (limited) {

@@ -150,6 +150,65 @@ export function limitByAddress(binding: RateLimitBinding, group: string) {
   });
 }
 
+/** Addresses temporarily blocked in this isolate after repeated failed auth attempts. */
+const blockedUnauthenticated = new Map<string, number>();
+const MAX_BLOCKED_ADDRESSES = 1_000;
+
+/**
+ * Refuses an address that already exceeded the failed-authentication limit before any credential
+ * lookup touches D1.
+ */
+export function unauthenticatedBlocked(env: Env, request: Request): Response | null {
+  if (!env.RATE_LIMIT_PUBLIC) {
+    return null;
+  }
+  const address = clientAddress(request);
+  const until = blockedUnauthenticated.get(address);
+  if (until === undefined) {
+    return null;
+  }
+  const remaining = until - Date.now();
+  if (remaining <= 0) {
+    blockedUnauthenticated.delete(address);
+    return null;
+  }
+  return rateLimitedResponse(Math.ceil(remaining / 1_000));
+}
+
+/**
+ * Counts a failed authentication attempt against the caller's address; past the limit, blocks the
+ * address in this isolate for one window so floods cannot keep hitting D1.
+ */
+export async function recordUnauthenticatedFailure(
+  env: Env,
+  request: Request,
+): Promise<Response | null> {
+  if (!env.RATE_LIMIT_PUBLIC) {
+    return null;
+  }
+  const address = clientAddress(request);
+  if (await withinRateLimit(env, "RATE_LIMIT_PUBLIC", `unauth:${address}`)) {
+    return null;
+  }
+  const now = Date.now();
+  if (blockedUnauthenticated.size >= MAX_BLOCKED_ADDRESSES) {
+    for (const [key, expiresAt] of blockedUnauthenticated) {
+      if (expiresAt <= now) {
+        blockedUnauthenticated.delete(key);
+      }
+    }
+    if (blockedUnauthenticated.size >= MAX_BLOCKED_ADDRESSES) {
+      const oldest = blockedUnauthenticated.keys().next().value;
+      if (oldest !== undefined) {
+        blockedUnauthenticated.delete(oldest);
+      }
+    }
+  }
+  blockedUnauthenticated.set(address, now + WINDOW_SECONDS * 1_000);
+  logRefusal(request, "RATE_LIMIT_PUBLIC");
+  return rateLimitedResponse();
+}
+
 // Clients that name themselves by a metadata document URL are MCP clients too.
 const isAgentClient = (clientId: string) =>
   clientId === "streamist-mcp-http" ||

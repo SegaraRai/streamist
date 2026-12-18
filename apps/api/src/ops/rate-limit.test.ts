@@ -1,8 +1,10 @@
 import { Hono } from "hono";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
-import type { AppEnv, Principal } from "../auth/principal.ts";
+import { oauth } from "../auth/oauth.ts";
+import { authenticate, type AppEnv, type Principal } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
+import { media as mediaRoutes } from "../media/routes.ts";
 import {
   clientAddress,
   limitByAddress,
@@ -101,5 +103,84 @@ describe("rate limits", () => {
     expect(address("2001:DB8::1")).toBe("2001:db8:0::/48");
     expect(address("::ffff:192.0.2.7")).toBe("192.0.2.7");
     expect(address("192.0.2.7")).toBe("192.0.2.7");
+  });
+
+  it("blocks repeated failed authentication attempts before touching D1", async () => {
+    const pub = limiter(1);
+    const prepare = vi.fn(() => ({
+      bind: () => ({
+        first: async () => null,
+      }),
+    }));
+    const env = {
+      RATE_LIMIT_PUBLIC: pub.binding,
+      ACCOUNTS: { prepare },
+    } as unknown as Env;
+    const app = new Hono<AppEnv>();
+    app.get("/api/test", authenticate, (context) => context.text("ok"));
+    const call = () =>
+      app.request(
+        "/api/test",
+        {
+          headers: {
+            "cf-connecting-ip": "198.51.100.42",
+            authorization: `Bearer ${"a".repeat(43)}`,
+          },
+        },
+        env,
+      );
+
+    expect((await call()).status).toBe(401);
+    expect(prepare).toHaveBeenCalledTimes(1);
+
+    // Second failure trips the limit and blocks the address in this isolate.
+    expect((await call()).status).toBe(429);
+    expect(prepare).toHaveBeenCalledTimes(2);
+
+    // Third attempt is refused before querying D1.
+    expect((await call()).status).toBe(429);
+    expect(prepare).toHaveBeenCalledTimes(2);
+  });
+
+  it("rate limits /oauth/revoke and /api/media/archives/:token by address", async () => {
+    const pub = limiter(1);
+    const prepare = vi.fn(() => ({
+      bind: () => ({
+        first: async () => null,
+      }),
+    }));
+    const env = {
+      APP_ORIGIN: "https://streamist.example",
+      RATE_LIMIT_PUBLIC: pub.binding,
+      ACCOUNTS: { prepare },
+    } as unknown as Env;
+
+    const revoke = () =>
+      oauth.request(
+        "/revoke",
+        {
+          method: "POST",
+          headers: {
+            "cf-connecting-ip": "198.51.100.43",
+            "content-type": "application/x-www-form-urlencoded",
+          },
+          body: new URLSearchParams({
+            client_id: "streamist-cli",
+            token: "not-a-real-token",
+          }),
+        },
+        env,
+      );
+    expect((await revoke()).status).toBe(200);
+    expect((await revoke()).status).toBe(429);
+
+    const archive = () =>
+      mediaRoutes.request(
+        `/api/media/archives/${"b".repeat(43)}`,
+        { headers: { "cf-connecting-ip": "198.51.100.44" } },
+        env,
+      );
+    expect((await archive()).status).toBe(404);
+    expect((await archive()).status).toBe(429);
   });
 });

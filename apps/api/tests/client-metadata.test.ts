@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { forgetUnusedClientMetadata, resolveClientMetadata } from "../src/auth/client-metadata.ts";
 import { grantClient, oauth, oauthAuthorizationServerMetadata } from "../src/auth/oauth.ts";
 import type { Env } from "../src/env.ts";
+import { sha256 } from "../src/utils.ts";
 
 const origin = "https://music.example";
 const clientId = "https://agent.example/oauth/client.json";
@@ -112,7 +113,7 @@ describe("kept metadata documents", () => {
 });
 
 describe("authorizing metadata clients", () => {
-  const authorize = (env: Env, redirectUri: string) =>
+  const authorize = (env: Env, redirectUri: string, cookie?: string) =>
     oauth.request(
       "/authorize?" +
         new URLSearchParams({
@@ -124,9 +125,24 @@ describe("authorizing metadata clients", () => {
           state: "opaque",
           resource: `${origin}/mcp`,
         }).toString(),
-      {},
+      cookie ? { headers: { cookie } } : {},
       env,
     );
+
+  async function signedInCookie(db: DatabaseSync): Promise<string> {
+    const token = "signed-in-session-token";
+    const hash = await sha256(token);
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO users (id, username, display_name, durable_object_name, created_at, updated_at, is_owner)
+       VALUES ('u1', 'alice', 'Alice', 'u1', ?, ?, 1)`,
+    ).run(now, now);
+    db.prepare(
+      `INSERT INTO sessions (id, token_hash, user_id, expires_at, created_at, last_seen_at)
+       VALUES ('s1', ?, 'u1', ?, ?, ?)`,
+    ).run(hash, now + 60_000, now, now);
+    return `streamist_session=${token}`;
+  }
 
   it("advertises support for metadata documents", () => {
     expect(oauthAuthorizationServerMetadata(origin)).toMatchObject({
@@ -134,15 +150,59 @@ describe("authorizing metadata clients", () => {
     });
   });
 
+  it("does not fetch metadata or write to D1 before the caller is signed in", async () => {
+    const { db, env } = accounts();
+    try {
+      const calls: string[] = [];
+      vi.stubGlobal("fetch", serve([() => Response.json(document)], calls));
+      const response = await authorize(env, "http://127.0.0.1:49152/callback");
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toContain("/login?");
+      expect(calls).toEqual([]);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM oauth_client_metadata").get()).toEqual({ n: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
+  it("does not fetch metadata or write to D1 on /token", async () => {
+    const { db, env } = accounts();
+    try {
+      const calls: string[] = [];
+      vi.stubGlobal("fetch", serve([() => Response.json(document)], calls));
+      const response = await oauth.request(
+        "/token",
+        {
+          method: "POST",
+          body: new URLSearchParams({
+            client_id: clientId,
+            grant_type: "authorization_code",
+            code: "unknown-code",
+            code_verifier: "a".repeat(43),
+            redirect_uri: "http://127.0.0.1:49152/callback",
+          }),
+        },
+        env,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "invalid_grant" });
+      expect(calls).toEqual([]);
+      expect(db.prepare("SELECT COUNT(*) AS n FROM oauth_client_metadata").get()).toEqual({ n: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
   it("sends the person on only to a redirect URI the document registers", async () => {
     const { db, env } = accounts();
     try {
+      const cookie = await signedInCookie(db);
       vi.stubGlobal("fetch", serve([() => Response.json(document)]));
-      const accepted = await authorize(env, "http://127.0.0.1:49152/callback");
+      const accepted = await authorize(env, "http://127.0.0.1:49152/callback", cookie);
       expect(accepted.status).toBe(302);
-      expect(accepted.headers.get("location")).toContain("/login?");
+      expect(accepted.headers.get("location")).toContain("/oauth/consent?");
 
-      const refused = await authorize(env, "https://attacker.example/callback");
+      const refused = await authorize(env, "https://attacker.example/callback", cookie);
       expect(refused.status).toBe(400);
       expect(await refused.json()).toMatchObject({ error: "invalid_request" });
     } finally {
@@ -153,8 +213,9 @@ describe("authorizing metadata clients", () => {
   it("shows the error itself when the document cannot be used", async () => {
     const { db, env } = accounts();
     try {
+      const cookie = await signedInCookie(db);
       vi.stubGlobal("fetch", serve([() => new Response(null, { status: 404 })]));
-      const response = await authorize(env, "http://127.0.0.1:49152/callback");
+      const response = await authorize(env, "http://127.0.0.1:49152/callback", cookie);
       expect(response.status).toBe(400);
       expect(response.headers.get("location")).toBeNull();
       expect(await response.json()).toMatchObject({ error: "invalid_client" });
