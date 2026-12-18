@@ -19,7 +19,8 @@
     eyebrow,
     subtitle,
     subtitleHref,
-    year,
+    released,
+    details,
     description,
     actions,
   }: {
@@ -27,7 +28,10 @@
     eyebrow: string;
     subtitle?: string;
     subtitleHref?: string;
-    year?: string | null;
+    /** When an album came out, as precisely as it is known. */
+    released?: string | null;
+    /** Facts beside the subtitle, such as how many tracks and how long. */
+    details?: string;
     description?: string;
     actions: Snippet;
   } = $props();
@@ -110,15 +114,20 @@
             {subtitle}
           </span>
         {/if}
-        {#if year}
+        {#if released}
           <span {...style("text-muted tabular-nums")}>
-            {year}
+            {released}
+          </span>
+        {/if}
+        {#if details}
+          <span {...style("text-muted tabular-nums")}>
+            {details}
           </span>
         {/if}
       </p>
     {/if}
     {#if description}
-      <small {...style("block mt-3 max-w-xl text-muted leading-relaxed")}>
+      <small {...style("block mt-3 max-w-xl text-muted leading-relaxed select-text")}>
         {description}
       </small>
     {/if}

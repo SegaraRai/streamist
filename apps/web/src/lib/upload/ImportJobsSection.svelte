@@ -181,7 +181,7 @@
 </script>
 
 <section {...style("mt-15")}>
-  <header {...style("upload-section-header")}>
+  <header {...style("section-heading-row")}>
     <h2>
       {$t`Import jobs`}
     </h2>

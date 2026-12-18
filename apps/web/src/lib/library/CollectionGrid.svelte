@@ -28,11 +28,14 @@
   const client = app.client;
 
   let {
-    collections,
+    collections: allCollections,
     context,
+    rows,
   }: {
     collections: Collection[];
     context?: string;
+    /** Shows only as many collections as fill this many rows at the grid's width. */
+    rows?: number;
   } = $props();
 
   // One menu serves every card: a right click points it at the card it was made on.
@@ -71,6 +74,9 @@
   /** Null until the browser has measured the grid, which the server cannot. */
   let measuredColumns = $state(lastColumns);
   const columns = $derived(measuredColumns ?? 1);
+  const collections = $derived(
+    rows ? allCollections.slice(0, Math.max(1, columns) * rows) : allCollections,
+  );
   let rowHeight = $state(240);
   let rowGap = $state(24);
   let scrollTop = $state(0);

@@ -1,4 +1,5 @@
 import { browser } from "$app/env";
+import type { ReleaseDate } from "@streamist/core";
 
 /**
  * How dates read: in the viewer's language, and in their time zone. The server does not know
@@ -30,5 +31,22 @@ export function formatMoment(value: string, display: DateDisplay): string {
     dateStyle: "short",
     timeStyle: "short",
     timeZone: display.timeZone,
+  });
+}
+
+/**
+ * A release date as precisely as it is known: a year, a month or a day. It is a calendar date,
+ * the same in every time zone.
+ */
+export function formatReleaseDay(date: ReleaseDate, locale: string | undefined): string {
+  const year = date.value.slice(0, 4);
+  if (date.precision === "year") {
+    return year;
+  }
+  return new Date(`${date.value.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, {
+    timeZone: "UTC",
+    year: "numeric",
+    month: "long",
+    ...(date.precision === "day" ? { day: "numeric" } : {}),
   });
 }

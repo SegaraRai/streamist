@@ -123,13 +123,17 @@
     </p>
     {#if collections.length}
       <section {...style("mt-15")}>
-        <h2>{$t`Collections`}</h2>
+        <header {...style("section-heading-row")}>
+          <h2>{$t`Collections`}</h2>
+        </header>
         <CollectionGrid {collections} />
       </section>
     {/if}
     {#if tracks.length}
       <section {...style("mt-15")}>
-        <h2>{$t`Tracks`}</h2>
+        <header {...style("section-heading-row")}>
+          <h2>{$t`Tracks`}</h2>
+        </header>
         <TrackList {tracks} />
       </section>
     {/if}

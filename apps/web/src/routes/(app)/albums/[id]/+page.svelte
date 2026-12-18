@@ -3,6 +3,7 @@
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { formatReleaseDay } from "#lib/dates.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
@@ -26,6 +27,20 @@
     }
     return [...grouped.entries()].toSorted(([left], [right]) => left - right);
   });
+  // How long the album plays, once all its tracks are here.
+  const minutes = $derived(
+    data.complete
+      ? Math.max(1, Math.round(tracks.reduce((sum, { duration }) => sum + duration, 0) / 60))
+      : null,
+  );
+  const details = $derived(
+    [
+      $plural(data.total, { one: "# track", other: "# tracks" }),
+      minutes === null ? null : $plural(minutes, { one: "# minute", other: "# minutes" }),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  );
 </script>
 
 <svelte:head><title>{collection?.title ?? $t`Album`} · Streamist</title></svelte:head>
@@ -36,15 +51,14 @@
       {collection}
       eyebrow={$t`Album`}
       subtitle={collection.artist}
-      year={collection.year}
+      released={collection.releaseDate
+        ? formatReleaseDay(collection.releaseDate, app.user?.locale)
+        : collection.year}
+      {details}
       subtitleHref={collection.primaryArtistId
         ? `/artists/${encodeURIComponent(collection.primaryArtistId)}`
         : undefined}
-      description={collection.description ??
-        $plural(data.total, {
-          one: "# track in your library",
-          other: "# tracks in your library",
-        })}
+      description={collection.description}
     >
       {#snippet actions()}
         <button

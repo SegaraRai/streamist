@@ -10,6 +10,8 @@
   --color-raised: var(--raised);
   --color-hover: var(--hover);
   --color-selected: var(--selected);
+  --color-row-hover: var(--row-hover);
+  --color-row-selected: var(--row-selected);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
@@ -104,6 +106,9 @@
     --raised: #222221;
     --hover: #2a2928;
     --selected: #373635;
+    /* A track row's marks let the glow behind an album or artist show through. */
+    --row-hover: rgb(255 255 255 / 0.08);
+    --row-selected: rgb(255 255 255 / 0.14);
     --line: rgb(255 255 255 / 0.075);
     --accent: #377df5;
     --accent-ink: #07111f;
@@ -136,6 +141,8 @@
     --raised: #eceff3;
     --hover: #e5e9ef;
     --selected: #d5dce6;
+    --row-hover: rgb(24 45 80 / 0.07);
+    --row-selected: rgb(24 45 80 / 0.14);
     --line: rgb(20 30 45 / 0.12);
     --accent: #2c71e8;
     --accent-ink: #fff;

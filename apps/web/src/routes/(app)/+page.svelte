@@ -189,7 +189,7 @@
             <span {...style("icon-lucide--arrow-right")}></span>
           </a>
         </header>
-        <CollectionGrid collections={data.recentlyAdded} />
+        <CollectionGrid collections={data.recentlyAdded} rows={1} />
       </section>
     {/if}
     <section {...style("mt-8")}>

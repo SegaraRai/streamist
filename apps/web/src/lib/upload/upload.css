@@ -1,9 +1,5 @@
 /* The import screen. */
 
-@utility upload-section-header {
-  @apply mb-5 flex items-end justify-between gap-4;
-}
-
 @utility upload-item-copy {
   @apply grid min-w-0 flex-1 gap-1;
 }

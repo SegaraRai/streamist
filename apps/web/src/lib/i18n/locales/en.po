@@ -75,7 +75,6 @@ msgid "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
 msgstr "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/albums/[id]/+page.svelte:44
 #: src/routes/(app)/artists/[id]/+page.svelte:29
 msgid "{0, plural, one {# track in your library} other {# tracks in your library}}"
 msgstr "{0, plural, one {# track in your library} other {# tracks in your library}}"
@@ -83,11 +82,12 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:314
+#: src/lib/library/CollectionGrid.svelte:320
 #: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
 #: src/lib/tags/TagManager.svelte:86
+#: src/routes/(app)/albums/[id]/+page.svelte:38
 #: src/routes/(app)/playlists/[id]/+page.svelte:30
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
@@ -153,6 +153,10 @@ msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} oth
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
+#: src/routes/(app)/albums/[id]/+page.svelte:39
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, one {# minute} other {# minutes}}"
+
 #: src/lib/profiles/ProfileManager.svelte:687
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
@@ -206,7 +210,7 @@ msgstr "Account updated"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:296
+#: src/lib/library/CollectionGrid.svelte:302
 #: src/lib/library/TrackActions.svelte:248
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
@@ -281,12 +285,12 @@ msgstr "AI agents"
 #: src/lib/library/TrackActions.svelte:514
 #: src/lib/library/TrackActions.svelte:666
 #: src/lib/trash/TrashPage.svelte:87
-#: src/routes/(app)/albums/[id]/+page.svelte:31
-#: src/routes/(app)/albums/[id]/+page.svelte:37
+#: src/routes/(app)/albums/[id]/+page.svelte:46
+#: src/routes/(app)/albums/[id]/+page.svelte:52
 msgid "Album"
 msgstr "Album"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:96
+#: src/routes/(app)/albums/[id]/+page.svelte:110
 #: src/routes/(app)/albums/[id]/images/+page.svelte:27
 msgid "Album not found"
 msgstr "Album not found"
@@ -552,7 +556,7 @@ msgstr "Clear"
 msgid "Clear filters"
 msgstr "Clear filters"
 
-#: src/routes/(app)/search/+page.svelte:191
+#: src/routes/(app)/search/+page.svelte:195
 msgid "Clear history"
 msgstr "Clear history"
 
@@ -588,7 +592,7 @@ msgstr "Code"
 msgid "Collection actions"
 msgstr "Collection actions"
 
-#: src/routes/(app)/search/+page.svelte:126
+#: src/routes/(app)/search/+page.svelte:127
 msgid "Collections"
 msgstr "Collections"
 
@@ -1011,7 +1015,7 @@ msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
 #. placeholder {0}: String(discNumber)
-#: src/routes/(app)/albums/[id]/+page.svelte:81
+#: src/routes/(app)/albums/[id]/+page.svelte:95
 msgid "Disc {0}"
 msgstr "Disc {0}"
 
@@ -1882,7 +1886,7 @@ msgstr "Not loaded"
 msgid "Not used"
 msgstr "Not used"
 
-#: src/routes/(app)/search/+page.svelte:138
+#: src/routes/(app)/search/+page.svelte:142
 msgid "Nothing found"
 msgstr "Nothing found"
 
@@ -2095,7 +2099,7 @@ msgstr "Personalize controls and highlights on this device."
 #: src/lib/playback/MobileNowPlaying.svelte:547
 #: src/lib/playback/Player.svelte:342
 #: src/routes/(app)/+page.svelte:115
-#: src/routes/(app)/albums/[id]/+page.svelte:66
+#: src/routes/(app)/albums/[id]/+page.svelte:80
 #: src/routes/(app)/artists/[id]/+page.svelte:51
 #: src/routes/(app)/playlists/[id]/+page.svelte:49
 msgid "Play"
@@ -2103,7 +2107,7 @@ msgstr "Play"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:254
+#: src/lib/library/CollectionGrid.svelte:260
 #: src/lib/library/TrackList.svelte:190
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
@@ -2340,7 +2344,7 @@ msgstr "Receives its tracks and images"
 msgid "Recent activity"
 msgstr "Recent activity"
 
-#: src/routes/(app)/search/+page.svelte:156
+#: src/routes/(app)/search/+page.svelte:160
 msgid "Recent searches"
 msgstr "Recent searches"
 
@@ -2401,7 +2405,7 @@ msgstr "Remove {0} from credits"
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
-#: src/routes/(app)/search/+page.svelte:170
+#: src/routes/(app)/search/+page.svelte:174
 msgid "Remove {item}"
 msgstr "Remove {item}"
 
@@ -2535,7 +2539,7 @@ msgstr "Retry failed"
 msgid "Return home"
 msgstr "Return home"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:99
+#: src/routes/(app)/albums/[id]/+page.svelte:113
 msgid "Return to albums"
 msgstr "Return to albums"
 
@@ -2625,7 +2629,7 @@ msgstr "Saving offline: {0} of {1}"
 msgid "Search"
 msgstr "Search"
 
-#: src/routes/(app)/search/+page.svelte:151
+#: src/routes/(app)/search/+page.svelte:155
 msgid "Search across locally cached music, even when you are offline."
 msgstr "Search across locally cached music, even when you are offline."
 
@@ -3260,7 +3264,7 @@ msgstr "Track number"
 #: src/lib/profiles/ProfileManager.svelte:279
 #: src/lib/settings/LibrarySection.svelte:24
 #: src/lib/shell/AppShell.svelte:140
-#: src/routes/(app)/search/+page.svelte:132
+#: src/routes/(app)/search/+page.svelte:135
 #: src/routes/(app)/tracks/+page.svelte:20
 #: src/routes/(app)/tracks/+page.svelte:24
 msgid "Tracks"
@@ -3286,7 +3290,7 @@ msgstr "Tracks saved offline are removed from this device. They stay in your lib
 msgid "Trash"
 msgstr "Trash"
 
-#: src/routes/(app)/search/+page.svelte:140
+#: src/routes/(app)/search/+page.svelte:144
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
@@ -3528,7 +3532,7 @@ msgstr "Your library changed. Review the updated preview before merging."
 msgid "Your library is always kept on this device. Save music offline from its action menu."
 msgstr "Your library is always kept on this device. Save music offline from its action menu."
 
-#: src/routes/(app)/search/+page.svelte:148
+#: src/routes/(app)/search/+page.svelte:152
 msgid "Your library is close at hand."
 msgstr "Your library is close at hand."
 

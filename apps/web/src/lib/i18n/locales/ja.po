@@ -75,7 +75,6 @@ msgid "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
 msgstr "{0, plural, other {#曲を再生できます。}}"
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/albums/[id]/+page.svelte:44
 #: src/routes/(app)/artists/[id]/+page.svelte:29
 msgid "{0, plural, one {# track in your library} other {# tracks in your library}}"
 msgstr "{0, plural, other {ライブラリ内の#トラック}}"
@@ -83,11 +82,12 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:314
+#: src/lib/library/CollectionGrid.svelte:320
 #: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
 #: src/lib/tags/TagManager.svelte:86
+#: src/routes/(app)/albums/[id]/+page.svelte:38
 #: src/routes/(app)/playlists/[id]/+page.svelte:30
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
@@ -153,6 +153,10 @@ msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップ�
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待っています}}"
 
+#: src/routes/(app)/albums/[id]/+page.svelte:39
+msgid "{minutes, plural, one {# minute} other {# minutes}}"
+msgstr "{minutes, plural, other {#分}}"
+
 #: src/lib/profiles/ProfileManager.svelte:687
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, other {個別設定：#件}}"
@@ -206,7 +210,7 @@ msgstr "アカウント情報を更新しました"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:296
+#: src/lib/library/CollectionGrid.svelte:302
 #: src/lib/library/TrackActions.svelte:248
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
@@ -281,12 +285,12 @@ msgstr "AIエージェント"
 #: src/lib/library/TrackActions.svelte:514
 #: src/lib/library/TrackActions.svelte:666
 #: src/lib/trash/TrashPage.svelte:87
-#: src/routes/(app)/albums/[id]/+page.svelte:31
-#: src/routes/(app)/albums/[id]/+page.svelte:37
+#: src/routes/(app)/albums/[id]/+page.svelte:46
+#: src/routes/(app)/albums/[id]/+page.svelte:52
 msgid "Album"
 msgstr "アルバム"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:96
+#: src/routes/(app)/albums/[id]/+page.svelte:110
 #: src/routes/(app)/albums/[id]/images/+page.svelte:27
 msgid "Album not found"
 msgstr "アルバムが見つかりません"
@@ -552,7 +556,7 @@ msgstr "消去"
 msgid "Clear filters"
 msgstr "絞り込みを解除"
 
-#: src/routes/(app)/search/+page.svelte:191
+#: src/routes/(app)/search/+page.svelte:195
 msgid "Clear history"
 msgstr "履歴を消去"
 
@@ -588,7 +592,7 @@ msgstr "コード"
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:126
+#: src/routes/(app)/search/+page.svelte:127
 msgid "Collections"
 msgstr "コレクション"
 
@@ -1011,7 +1015,7 @@ msgid "Disable shuffle"
 msgstr "シャッフルを解除"
 
 #. placeholder {0}: String(discNumber)
-#: src/routes/(app)/albums/[id]/+page.svelte:81
+#: src/routes/(app)/albums/[id]/+page.svelte:95
 msgid "Disc {0}"
 msgstr "ディスク {0}"
 
@@ -1882,7 +1886,7 @@ msgstr "未読み込み"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:138
+#: src/routes/(app)/search/+page.svelte:142
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -2095,7 +2099,7 @@ msgstr "この端末でのボタンや強調表示の色を変更します。"
 #: src/lib/playback/MobileNowPlaying.svelte:547
 #: src/lib/playback/Player.svelte:342
 #: src/routes/(app)/+page.svelte:115
-#: src/routes/(app)/albums/[id]/+page.svelte:66
+#: src/routes/(app)/albums/[id]/+page.svelte:80
 #: src/routes/(app)/artists/[id]/+page.svelte:51
 #: src/routes/(app)/playlists/[id]/+page.svelte:49
 msgid "Play"
@@ -2103,7 +2107,7 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:254
+#: src/lib/library/CollectionGrid.svelte:260
 #: src/lib/library/TrackList.svelte:190
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
@@ -2340,7 +2344,7 @@ msgstr "曲と画像を受け取るアルバム"
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
-#: src/routes/(app)/search/+page.svelte:156
+#: src/routes/(app)/search/+page.svelte:160
 msgid "Recent searches"
 msgstr "最近の検索"
 
@@ -2401,7 +2405,7 @@ msgstr "{0}をクレジットから削除"
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
-#: src/routes/(app)/search/+page.svelte:170
+#: src/routes/(app)/search/+page.svelte:174
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 
@@ -2535,7 +2539,7 @@ msgstr "再試行に失敗しました"
 msgid "Return home"
 msgstr "ホームへ戻る"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:99
+#: src/routes/(app)/albums/[id]/+page.svelte:113
 msgid "Return to albums"
 msgstr "アルバム一覧に戻る"
 
@@ -2625,7 +2629,7 @@ msgstr "オフラインに保存中: {1}曲中{0}曲"
 msgid "Search"
 msgstr "検索"
 
-#: src/routes/(app)/search/+page.svelte:151
+#: src/routes/(app)/search/+page.svelte:155
 msgid "Search across locally cached music, even when you are offline."
 msgstr "オフラインでも、端末にキャッシュされた音楽を検索できます。"
 
@@ -3260,7 +3264,7 @@ msgstr "トラック番号"
 #: src/lib/profiles/ProfileManager.svelte:279
 #: src/lib/settings/LibrarySection.svelte:24
 #: src/lib/shell/AppShell.svelte:140
-#: src/routes/(app)/search/+page.svelte:132
+#: src/routes/(app)/search/+page.svelte:135
 #: src/routes/(app)/tracks/+page.svelte:20
 #: src/routes/(app)/tracks/+page.svelte:24
 msgid "Tracks"
@@ -3286,7 +3290,7 @@ msgstr "この端末にオフライン保存した曲を削除します。ライ
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:140
+#: src/routes/(app)/search/+page.svelte:144
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、または tag:BGM のようなタグをお試しください。"
 
@@ -3528,7 +3532,7 @@ msgstr "ライブラリが更新されました。統合内容をもう一度確
 msgid "Your library is always kept on this device. Save music offline from its action menu."
 msgstr "ライブラリの情報はいつもこの端末に保存されます。音楽は操作メニューからオフラインに保存できます。"
 
-#: src/routes/(app)/search/+page.svelte:148
+#: src/routes/(app)/search/+page.svelte:152
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 

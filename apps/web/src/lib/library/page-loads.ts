@@ -67,7 +67,8 @@ export function homePageData(data: LayoutRouteData) {
     tracks: library.tracks.slice(0, 5),
     recentlyAdded: collectionsOf(library, "album")
       .toSorted((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""))
-      .slice(0, 4),
+      // As many as fill a row of the widest screen; the grid shows the ones that fit.
+      .slice(0, 16),
     counts: part
       ? {
           tracks: part.counts.track,

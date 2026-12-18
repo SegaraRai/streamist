@@ -9,7 +9,7 @@
 
 {#if uploads.elsewhere.length}
   <section {...style("mt-15")}>
-    <header {...style("upload-section-header")}>
+    <header {...style("section-heading-row")}>
       <h2>
         {$t`Interrupted uploads`}
       </h2>
