@@ -25,7 +25,7 @@ pub struct PlaybackSnapshot {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum PlaybackError {
+pub enum PlaybackError {
     #[cfg(not(any(target_os = "windows", target_os = "android")))]
     #[error("the playback engine is unavailable on this platform")]
     Unsupported,

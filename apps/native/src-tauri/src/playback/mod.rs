@@ -24,4 +24,4 @@ pub use taskbar::{install_windows_media_controls, install_windows_taskbar_contro
 #[cfg(not(target_os = "windows"))]
 pub use unsupported::{install_windows_media_controls, install_windows_taskbar_controls};
 
-pub(crate) use model::PlaybackError;
+pub use model::PlaybackError;
