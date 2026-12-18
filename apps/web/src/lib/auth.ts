@@ -13,10 +13,10 @@ interface OptionsResponse<T> {
   options: T;
 }
 
-export async function loginWithPasskey(client: ClientContext, username: string): Promise<void> {
+export async function loginWithPasskey(client: ClientContext): Promise<void> {
   const challenge = (await requestJson(client, "/auth/login/options", {
     method: "POST",
-    body: JSON.stringify({ username }),
+    body: JSON.stringify({}),
   })) as OptionsResponse<PublicKeyCredentialRequestOptionsJSON>;
   const response = await startAuthentication({ optionsJSON: challenge.options });
   await requestJson(client, "/auth/login/verify", {

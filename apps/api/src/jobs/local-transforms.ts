@@ -2,23 +2,23 @@ import {
   LocalTransformFailureRequestSchema,
   LocalTransformResultRequestSchema,
   TransformResultSchema,
-  type TransformCommand,
   plannedArtifacts,
+  type TransformCommand,
 } from "@streamist/core";
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
+import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env, SessionUser } from "../env.ts";
 import { createR2Signer } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { LOCAL_UPLOAD_URL_SECONDS as SIGNED_URL_SECONDS } from "./job-lease.ts";
 import {
-  producedArtifacts,
-  mapContainerResult,
   mapContainerPictures,
+  mapContainerResult,
   mapContainerSource,
   mapContainerSourceMetadata,
+  producedArtifacts,
   toContainerBatchRequest,
   verifyContainerObjects,
   type ContainerResult,
@@ -141,89 +141,104 @@ localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
   });
 });
 
-localTransforms.post("/:jobId/items/:itemId/result", async (context) => {
-  const user = context.var.principal.user;
-  const { jobId, itemId } = context.req.param();
-  const parsed = LocalTransformResultRequestSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  const command = await findCommand(context.env, user, jobId, itemId);
-  if (command instanceof Response) {
-    return command;
-  }
-  const result = parsed.data.result as unknown as ContainerResult;
-  let completed;
-  try {
-    const artifacts = mapContainerResult(command, result);
-    const objectSizes = new Map(
-      await Promise.all(
-        producedArtifacts(command, result).map(async (artifact) => {
-          const object = await context.env.MEDIA.head(artifact.destinationObjectKey);
-          return [artifact.artifactId, object?.size ?? null] as const;
-        }),
-      ),
-    );
-    verifyContainerObjects(command, result, objectSizes);
-    completed = TransformResultSchema.parse({
-      schemaVersion: 1,
-      idempotencyKey: command.idempotencyKey,
-      jobId: command.jobId,
-      itemId: command.itemId,
-      sourceMetadata: mapContainerSourceMetadata(result),
-      rawSourceTags: result.source_metadata?.raw_tags,
-      source: mapContainerSource(result),
-      ...mapContainerPictures(result),
-      artifacts,
-    });
-  } catch (error) {
-    return context.json(
-      { error: error instanceof Error ? error.message : "invalid transform result" },
-      422,
-    );
-  }
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.completeJobItem(jobId, {
-    itemId,
-    owner: parsed.data.owner,
-    fence: parsed.data.fence,
-    result: completed,
-  });
-  if (!response.ok) {
-    return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
-  }
-  console.info(
-    structuredLog("info", "local_transform.completed", {
-      userId: user.id,
-      jobId,
-      itemId,
-      artifactCount: completed.artifacts.length,
-    }),
-  );
-  return context.json({ ok: true, data: {} });
+const JobItemParamSchema = z.object({
+  jobId: z.string().min(1),
+  itemId: z.string().min(1),
 });
 
-localTransforms.post("/:jobId/items/:itemId/fail", async (context) => {
-  const user = context.var.principal.user;
-  const { jobId, itemId } = context.req.param();
-  const parsed = LocalTransformFailureRequestSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  const command = await findCommand(context.env, user, jobId, itemId);
-  if (command instanceof Response) {
-    return command;
-  }
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const response = await library.failJobItem(jobId, {
-    itemId,
-    owner: parsed.data.owner,
-    fence: parsed.data.fence,
-    retryable: false,
-    error: { code: "local_transform_failed", message: parsed.data.message, retryable: false },
-  });
-  if (!response.ok) {
-    return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
-  }
-  return context.json({ ok: true, data: {} });
-});
+localTransforms.post(
+  "/:jobId/items/:itemId/result",
+  defineAppHandler({
+    param: JobItemParamSchema,
+    json: LocalTransformResultRequestSchema,
+  })(async (context, { param, json }) => {
+    const user = context.var.principal.user;
+    const { jobId, itemId } = param;
+    const command = await findCommand(context.env, user, jobId, itemId);
+    if (command instanceof Response) {
+      return command;
+    }
+    const result = json.result as unknown as ContainerResult;
+    let completed;
+    try {
+      const artifacts = mapContainerResult(command, result);
+      const objectSizes = new Map(
+        await Promise.all(
+          producedArtifacts(command, result).map(async (artifact) => {
+            const object = await context.env.MEDIA.head(artifact.destinationObjectKey);
+            return [artifact.artifactId, object?.size ?? null] as const;
+          }),
+        ),
+      );
+      verifyContainerObjects(command, result, objectSizes);
+      completed = TransformResultSchema.parse({
+        schemaVersion: 1,
+        idempotencyKey: command.idempotencyKey,
+        jobId: command.jobId,
+        itemId: command.itemId,
+        sourceMetadata: mapContainerSourceMetadata(result),
+        rawSourceTags: result.source_metadata?.raw_tags,
+        source: mapContainerSource(result),
+        ...mapContainerPictures(result),
+        artifacts,
+      });
+    } catch (error) {
+      return context.json(
+        { error: error instanceof Error ? error.message : "invalid transform result" },
+        422,
+      );
+    }
+    const library = context.env.LIBRARIES.getByName(user.durableObjectName);
+    const response = await library.completeJobItem(jobId, {
+      itemId,
+      owner: json.owner,
+      fence: json.fence,
+      result: completed,
+    });
+    if (!response.ok) {
+      return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
+    }
+    console.info(
+      structuredLog("info", "local_transform.completed", {
+        userId: user.id,
+        jobId,
+        itemId,
+        artifactCount: completed.artifacts.length,
+      }),
+    );
+    return context.json({
+      ok: true,
+      data: {},
+    });
+  }),
+);
+
+localTransforms.post(
+  "/:jobId/items/:itemId/fail",
+  defineAppHandler({
+    param: JobItemParamSchema,
+    json: LocalTransformFailureRequestSchema,
+  })(async (context, { param, json }) => {
+    const user = context.var.principal.user;
+    const { jobId, itemId } = param;
+    const command = await findCommand(context.env, user, jobId, itemId);
+    if (command instanceof Response) {
+      return command;
+    }
+    const library = context.env.LIBRARIES.getByName(user.durableObjectName);
+    const response = await library.failJobItem(jobId, {
+      itemId,
+      owner: json.owner,
+      fence: json.fence,
+      retryable: false,
+      error: { code: "local_transform_failed", message: json.message, retryable: false },
+    });
+    if (!response.ok) {
+      return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
+    }
+    return context.json({
+      ok: true,
+      data: {},
+    });
+  }),
+);

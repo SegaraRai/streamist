@@ -1,7 +1,7 @@
 import { CreateMediaArchiveRequestSchema, CreateMediaLinksRequestSchema } from "@streamist/core";
 import { Hono, type Context } from "hono";
 
-import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
+import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse } from "../library/result.ts";
 import type { LibraryCaller } from "../library/types.ts";
@@ -23,14 +23,8 @@ media.post(
   authenticate,
   requireScope("library:read"),
   limitSigning,
-  async (context) => {
-    const parsed = CreateMediaLinksRequestSchema.safeParse(
-      await context.req.json().catch(() => null),
-    );
-    if (!parsed.success) {
-      return jsonError("Invalid media link request", 400);
-    }
-    const resolved = await callerLibrary(context).mediaLinks(libraryCaller(context), parsed.data);
+  defineAppHandler({ json: CreateMediaLinksRequestSchema })(async (context, { json }) => {
+    const resolved = await callerLibrary(context).mediaLinks(libraryCaller(context), json);
     if (!resolved.ok) {
       return failureResponse(resolved);
     }
@@ -53,7 +47,7 @@ media.post(
         ),
       },
     });
-  },
+  }),
 );
 
 media.get("/media/*", authenticate, requireScope("library:read"), (context) =>
@@ -93,20 +87,14 @@ media.post(
   authenticate,
   requireScope("library:read"),
   limitSigning,
-  async (context) => {
-    const parsed = CreateMediaArchiveRequestSchema.safeParse(
-      await context.req.json().catch(() => null),
-    );
-    if (!parsed.success) {
-      return jsonError("Invalid media archive request", 400);
-    }
+  defineAppHandler({ json: CreateMediaArchiveRequestSchema })(async (context, { json }) => {
     const caller = libraryCaller(context);
-    const planned = await callerLibrary(context).mediaArchive(caller, parsed.data);
+    const planned = await callerLibrary(context).mediaArchive(caller, json);
     if (!planned.ok) {
       return failureResponse(planned);
     }
-    return archiveLink(context, caller, parsed.data, planned.data);
-  },
+    return archiveLink(context, caller, json, planned.data);
+  }),
 );
 
 /** What an archive link was made for: library media, or the originals a deletion in the trash holds. */

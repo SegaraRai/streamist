@@ -10,11 +10,10 @@ import {
   MemberSummarySchema,
 } from "@streamist/core";
 import { Hono } from "hono";
-import { z } from "zod";
 
 import { backupStatus } from "../ops/backups.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
-import { requireScope, type AppEnv } from "./principal.ts";
+import { defineAppHandler, requireScope, type AppEnv } from "./principal.ts";
 
 export const INVITATION_MILLIS = 7 * 24 * 60 * 60 * 1_000;
 
@@ -131,53 +130,51 @@ instance.get("/invitations", requireScope("members:read"), async (context) => {
   });
 });
 
-instance.post("/invitations", requireScope("members:write"), async (context) => {
-  const parsed = InvitationCreateRequestSchema.safeParse(
-    await context.req.json().catch(() => ({})),
-  );
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  const { username } = parsed.data;
-  const now = Date.now();
-  const open = await context.env.ACCOUNTS.prepare(countOtherInvitations)
-    .bind(now, username)
-    .first<{ count: number }>();
-  if ((open?.count ?? 0) >= LIMITS.openInvitations) {
-    return jsonError(
-      `At most ${String(LIMITS.openInvitations)} registration links can be open`,
-      409,
-      LIMIT_EXCEEDED,
+instance.post(
+  "/invitations",
+  requireScope("members:write"),
+  defineAppHandler({ json: InvitationCreateRequestSchema })(async (context, { json }) => {
+    const { username } = json;
+    const now = Date.now();
+    const open = await context.env.ACCOUNTS.prepare(countOtherInvitations)
+      .bind(now, username)
+      .first<{ count: number }>();
+    if ((open?.count ?? 0) >= LIMITS.openInvitations) {
+      return jsonError(
+        `At most ${String(LIMITS.openInvitations)} registration links can be open`,
+        409,
+        LIMIT_EXCEEDED,
+      );
+    }
+    const replaced =
+      username !== null &&
+      (await context.env.ACCOUNTS.prepare(findInvitationFor).bind(now, username).first()) !== null;
+    const code = randomToken();
+    const row: InvitationRow = {
+      id: crypto.randomUUID().replaceAll("-", ""),
+      username,
+      created_at: now,
+      expires_at: now + INVITATION_MILLIS,
+    };
+    const result = await context.env.ACCOUNTS.prepare(createInvitation)
+      .bind(await sha256(code), username, row.expires_at, row.id, row.created_at)
+      .run();
+    if (!result.meta.changes) {
+      return jsonError("Username unavailable", 409, "username_unavailable");
+    }
+    return context.json(
+      {
+        ok: true,
+        data: InvitationCreatedSchema.parse({
+          invitation: invitationSummary(row),
+          url: `${context.env.APP_ORIGIN}/register#code=${encodeURIComponent(code)}`,
+          replaced,
+        }),
+      },
+      201,
     );
-  }
-  const replaced =
-    username !== null &&
-    (await context.env.ACCOUNTS.prepare(findInvitationFor).bind(now, username).first()) !== null;
-  const code = randomToken();
-  const row: InvitationRow = {
-    id: crypto.randomUUID().replaceAll("-", ""),
-    username,
-    created_at: now,
-    expires_at: now + INVITATION_MILLIS,
-  };
-  const result = await context.env.ACCOUNTS.prepare(createInvitation)
-    .bind(await sha256(code), username, row.expires_at, row.id, row.created_at)
-    .run();
-  if (!result.meta.changes) {
-    return jsonError("Username unavailable", 409, "username_unavailable");
-  }
-  return context.json(
-    {
-      ok: true,
-      data: InvitationCreatedSchema.parse({
-        invitation: invitationSummary(row),
-        url: `${context.env.APP_ORIGIN}/register#code=${encodeURIComponent(code)}`,
-        replaced,
-      }),
-    },
-    201,
-  );
-});
+  }),
+);
 
 instance.delete("/invitations/:invitationId", requireScope("members:write"), async (context) => {
   const result = await context.env.ACCOUNTS.prepare(revokeInvitation)

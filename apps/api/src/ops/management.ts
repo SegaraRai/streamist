@@ -26,12 +26,22 @@ import { z } from "zod";
 import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
 import { instance } from "../auth/members.ts";
 import { grantClient, revokeFamily } from "../auth/oauth.ts";
-import { authenticate, currentSessionHash, requireScope, type AppEnv } from "../auth/principal.ts";
+import {
+  authenticate,
+  currentSessionHash,
+  defineAppHandler,
+  requireScope,
+  type AppEnv,
+} from "../auth/principal.ts";
 import { currentSessionFirst } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
 import { archiveLink } from "../media/routes.ts";
 import { limitSigning } from "./rate-limit.ts";
+
+const ActiveProfileRequestSchema = z.object({
+  profileId: ProfileIdSchema,
+});
 
 export const management = new Hono<AppEnv>();
 
@@ -43,43 +53,40 @@ management.get("/profiles", requireScope("library:read"), async (context) =>
   resultResponse(await callerLibrary(context).profiles(libraryCaller(context))),
 );
 
-management.post("/profiles", requireScope("library:write"), requireOwnerView, async (context) => {
-  const parsed = LibraryProfileCreateRequestSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  return resultResponse(
-    await callerLibrary(context).createProfile(libraryCaller(context), parsed.data),
-    201,
-  );
-});
+management.post(
+  "/profiles",
+  requireScope("library:write"),
+  requireOwnerView,
+  defineAppHandler({ json: LibraryProfileCreateRequestSchema })(async (context, { json }) =>
+    resultResponse(await callerLibrary(context).createProfile(libraryCaller(context), json), 201),
+  ),
+);
 
-management.post("/profiles/active", requireScope("library:read"), async (context) => {
-  const parsed = ProfileIdSchema.safeParse(
-    (await context.req.json<{ profileId?: unknown }>()).profileId,
-  );
-  if (!parsed.success) {
-    return context.json({ error: "Invalid profile" }, 400);
-  }
-  const { data } = await callerLibrary(context).profiles({
-    ...libraryCaller(context),
-    profileId: null,
-  });
-  if (!data.profiles.some(({ id }) => id === parsed.data)) {
-    return context.json({ error: "Profile not found" }, 404);
-  }
-  const secure = context.env.STAGE === "local" ? "" : "; Secure";
-  context.header(
-    "set-cookie",
-    `streamist_profile=${encodeURIComponent(parsed.data)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
-  );
-  return context.json({
-    ok: true,
-    data: {
-      activeProfileId: parsed.data,
-    },
-  });
-});
+management.post(
+  "/profiles/active",
+  requireScope("library:read"),
+  defineAppHandler({ json: ActiveProfileRequestSchema })(async (context, { json }) => {
+    const { profileId } = json;
+    const { data } = await callerLibrary(context).profiles({
+      ...libraryCaller(context),
+      profileId: null,
+    });
+    if (!data.profiles.some(({ id }) => id === profileId)) {
+      return context.json({ error: "Profile not found" }, 404);
+    }
+    const secure = context.env.STAGE === "local" ? "" : "; Secure";
+    context.header(
+      "set-cookie",
+      `streamist_profile=${encodeURIComponent(profileId)}; Path=/; HttpOnly; SameSite=Lax${secure}`,
+    );
+    return context.json({
+      ok: true,
+      data: {
+        activeProfileId: profileId,
+      },
+    });
+  }),
+);
 
 management.get("/profiles/:profileId/rules", requireScope("library:read"), async (context) => {
   const parsed = ProfileIdSchema.safeParse(context.req.param("profileId"));
@@ -97,38 +104,34 @@ management.put(
   "/profiles/:profileId/rules",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
-    const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
-    const body = LibraryProfileRulesReplaceRequestSchema.safeParse(await context.req.json());
-    if (!profileId.success || !body.success) {
-      return context.json({ error: "Invalid rules" }, 400);
-    }
-    return resultResponse(
-      await callerLibrary(context).changeProfile(profileId.data, {
+  defineAppHandler({
+    param: z.object({ profileId: ProfileIdSchema }),
+    json: LibraryProfileRulesReplaceRequestSchema,
+  })(async (context, { param, json }) =>
+    resultResponse(
+      await callerLibrary(context).changeProfile(param.profileId, {
         type: "replaceRules",
-        body: body.data,
+        body: json,
       }),
-    );
-  },
+    ),
+  ),
 );
 
 management.patch(
   "/profiles/:profileId",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
-    const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
-    const body = LibraryProfileUpdateRequestSchema.safeParse(await context.req.json());
-    if (!profileId.success || !body.success) {
-      return context.json({ error: "Invalid profile" }, 400);
-    }
-    return resultResponse(
-      await callerLibrary(context).changeProfile(profileId.data, {
+  defineAppHandler({
+    param: z.object({ profileId: ProfileIdSchema }),
+    json: LibraryProfileUpdateRequestSchema,
+  })(async (context, { param, json }) =>
+    resultResponse(
+      await callerLibrary(context).changeProfile(param.profileId, {
         type: "update",
-        body: body.data,
+        body: json,
       }),
-    );
-  },
+    ),
+  ),
 );
 
 management.delete(
@@ -160,16 +163,12 @@ management.post(
   "/library/commands",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
+  defineAppHandler({ json: LibraryCommandEnvelopeSchema })(async (context, { json }) => {
     const user = context.var.principal.user;
-    const parsed = LibraryCommandEnvelopeSchema.safeParse(await context.req.json());
-    if (!parsed.success) {
-      return context.json({ error: z.treeifyError(parsed.error) }, 400);
-    }
-    if (parsed.data.userId !== user.id) {
+    if (json.userId !== user.id) {
       return context.json({ error: "owner mismatch" }, 403);
     }
-    const result = await callerLibrary(context).execute(libraryCaller(context), parsed.data);
+    const result = await callerLibrary(context).execute(libraryCaller(context), json);
     if (!result.ok) {
       return failureResponse(result);
     }
@@ -177,7 +176,7 @@ management.post(
       ok: true,
       data: LibraryCommandReceiptSchema.parse(result.data),
     });
-  },
+  }),
 );
 
 management.get("/library/trash", requireScope("library:read"), async (context) => {
@@ -244,27 +243,27 @@ management.delete(
   },
 );
 
-management.patch("/account", requireScope("account:write"), async (context) => {
-  const user = context.var.principal.user;
-  const parsed = AccountUpdateRequestSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  const displayName = parsed.data.displayName ?? user.displayName;
-  const locale = parsed.data.locale ?? user.locale;
-  await context.env.ACCOUNTS.prepare(
-    "UPDATE users SET display_name = ?, locale = ?, updated_at = ? WHERE id = ?",
-  )
-    .bind(displayName, locale, Date.now(), user.id)
-    .run();
-  return context.json({
-    ok: true,
-    data: {
-      displayName,
-      locale,
-    },
-  });
-});
+management.patch(
+  "/account",
+  requireScope("account:write"),
+  defineAppHandler({ json: AccountUpdateRequestSchema })(async (context, { json }) => {
+    const user = context.var.principal.user;
+    const displayName = json.displayName ?? user.displayName;
+    const locale = json.locale ?? user.locale;
+    await context.env.ACCOUNTS.prepare(
+      "UPDATE users SET display_name = ?, locale = ?, updated_at = ? WHERE id = ?",
+    )
+      .bind(displayName, locale, Date.now(), user.id)
+      .run();
+    return context.json({
+      ok: true,
+      data: {
+        displayName,
+        locale,
+      },
+    });
+  }),
+);
 
 management.get("/account/sessions", requireScope("signins:read"), async (context) => {
   const user = context.var.principal.user;
@@ -356,24 +355,24 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
   return context.json({ ok: true, data: { grants } });
 });
 
-management.patch("/account/grants/:grantId", requireScope("signins:write"), async (context) => {
-  const parsed = GrantRenameRequestSchema.safeParse(await context.req.json());
-  if (!parsed.success) {
-    return context.json({ error: z.treeifyError(parsed.error) }, 400);
-  }
-  const result = await context.env.ACCOUNTS.prepare(renameGrant)
-    .bind(parsed.data.name, context.req.param("grantId"), context.var.principal.user.id)
-    .run();
-  if (result.meta.changes !== 1) {
-    return context.json({ error: "grant not found" }, 404);
-  }
-  return context.json({
-    ok: true,
-    data: {
-      name: parsed.data.name,
-    },
-  });
-});
+management.patch(
+  "/account/grants/:grantId",
+  requireScope("signins:write"),
+  defineAppHandler({ json: GrantRenameRequestSchema })(async (context, { json }) => {
+    const result = await context.env.ACCOUNTS.prepare(renameGrant)
+      .bind(json.name, context.req.param("grantId"), context.var.principal.user.id)
+      .run();
+    if (result.meta.changes !== 1) {
+      return context.json({ error: "grant not found" }, 404);
+    }
+    return context.json({
+      ok: true,
+      data: {
+        name: json.name,
+      },
+    });
+  }),
+);
 
 management.delete("/account/grants/:grantId", requireScope("signins:write"), async (context) => {
   const { user, credential } = context.var.principal;
@@ -427,25 +426,21 @@ management.get("/account/passkeys", requireScope("signins:read"), async (context
 management.patch(
   "/account/passkeys/:passkeyId",
   requireScope("passkeys:write"),
-  async (context) => {
+  defineAppHandler({ json: PasskeyRenameRequestSchema })(async (context, { json }) => {
     const user = context.var.principal.user;
-    const parsed = PasskeyRenameRequestSchema.safeParse(await context.req.json());
-    if (!parsed.success) {
-      return context.json({ error: z.treeifyError(parsed.error) }, 400);
-    }
     const result = await context.env.ACCOUNTS.prepare(
       "UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?",
     )
-      .bind(parsed.data.name, context.req.param("passkeyId"), user.id)
+      .bind(json.name, context.req.param("passkeyId"), user.id)
       .run();
     if (result.meta.changes !== 1) {
       return context.json({ error: "passkey not found" }, 404);
     }
     return context.json({
       ok: true,
-      data: { id: context.req.param("passkeyId"), ...parsed.data },
+      data: { id: context.req.param("passkeyId"), ...json },
     });
-  },
+  }),
 );
 
 management.delete(

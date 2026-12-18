@@ -13,7 +13,6 @@
 
   const client = useClient();
 
-  let username = $state("");
   let pending = $state(false);
   let error = $state<UiMessage | null>(null);
 
@@ -21,7 +20,7 @@
     pending = true;
     error = null;
     try {
-      await loginWithPasskey(client, username);
+      await loginWithPasskey(client);
       const requested = page.url.searchParams.get("returnTo");
       await goto(safeReturnTo(requested), {
         replaceState: true,
@@ -57,15 +56,6 @@
     <p>
       {$t`Use your passkey to open your library. No password needed.`}
     </p>
-    <label {...style("login-field")}>
-      <span>{$t`Username`}</span>
-      <input
-        {...style("login-control")}
-        required
-        autocomplete="username webauthn"
-        bind:value={username}
-      />
-    </label>
     {#if error}
       <p {...style("mt-4 w-full text-left text-danger")} role="alert">
         {typeof error === "string" ? error : $t(error)}

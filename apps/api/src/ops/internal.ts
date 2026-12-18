@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { defineMiddleware } from "hono/handler";
+import { z } from "zod";
 
 import { libraryName, replaceSetupInvitation } from "../auth/accounts.ts";
-import type { AppEnv } from "../auth/principal.ts";
+import { defineAppHandler, type AppEnv } from "../auth/principal.ts";
 import { resultResponse } from "../library/result.ts";
 import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
@@ -93,85 +94,99 @@ internal.post("/setup-link", deployment, async (context) => {
   });
 });
 
-internal.post("/deployment/readiness", deployment, async (context) => {
-  const body = await context.req.json<{
-    releaseId?: string;
-    state?: "ready" | "degraded";
-    message?: string;
-  }>();
-  const releaseId = body.releaseId?.trim();
-  if (
-    !releaseId ||
-    releaseId !== context.env.RELEASE_ID ||
-    !body.state ||
-    !["ready", "degraded"].includes(body.state)
-  ) {
-    return jsonError("Readiness update does not match the active release", 409);
-  }
-  const now = Date.now();
-  await context.env.ACCOUNTS.prepare(
-    `INSERT INTO deployment_readiness
-       (capability, state, target_release_id, ready_release_id, message, started_at, ready_at, updated_at)
-     VALUES ('mediaTransform', ?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(capability) DO UPDATE SET
-       state = excluded.state,
-       target_release_id = excluded.target_release_id,
-       ready_release_id = excluded.ready_release_id,
-       message = excluded.message,
-       started_at = CASE
-         WHEN deployment_readiness.target_release_id = excluded.target_release_id
-         THEN deployment_readiness.started_at ELSE excluded.started_at END,
-       ready_at = excluded.ready_at,
-       updated_at = excluded.updated_at`,
-  )
-    .bind(
-      body.state,
-      releaseId,
-      body.state === "ready" ? releaseId : null,
-      body.message?.slice(0, 500) ?? null,
-      now,
-      body.state === "ready" ? now : null,
-      now,
-    )
-    .run();
-  console.info(
-    structuredLog("info", "deployment.readiness_updated", {
-      capability: "mediaTransform",
-      releaseId,
-      state: body.state,
-    }),
-  );
-  return context.json({ ok: true, data: await mediaTransformReadiness(context.env) });
+const DeploymentReadinessRequestSchema = z.object({
+  releaseId: z.string().trim().min(1),
+  state: z.enum(["ready", "degraded"]),
+  message: z.string().optional(),
 });
 
-internal.post("/deployment/releases", deployment, async (context) => {
-  const body = await context.req.json<{
-    deploymentId?: string;
-    releases?: Record<string, string>;
-  }>();
-  const deploymentId = body.deploymentId?.trim();
-  const releases = Object.entries(body.releases ?? {}).filter(
-    ([component, releaseId]) =>
-      /^[a-z][a-zA-Z]*$/u.test(component) && /^[a-f0-9]{64}$/u.test(releaseId),
-  );
-  if (!deploymentId || releases.length === 0) {
-    return jsonError("Invalid deployment release marker", 400);
-  }
-  const now = Date.now();
-  await context.env.ACCOUNTS.batch(
-    releases.map(([component, releaseId]) =>
-      context.env.ACCOUNTS.prepare(
-        `INSERT INTO deployment_releases (component, release_id, deployment_id, deployed_at)
-         VALUES (?, ?, ?, ?)
-         ON CONFLICT(component) DO UPDATE SET
-           release_id = excluded.release_id,
-           deployment_id = excluded.deployment_id,
-           deployed_at = excluded.deployed_at`,
-      ).bind(component, releaseId, deploymentId.slice(0, 200), now),
-    ),
-  );
-  return context.json({ ok: true, data: { deploymentId, releases: Object.fromEntries(releases) } });
+const DeploymentReleasesRequestSchema = z.object({
+  deploymentId: z.string().trim().min(1),
+  releases: z.record(z.string(), z.string()),
 });
+
+internal.post(
+  "/deployment/readiness",
+  deployment,
+  defineAppHandler({ json: DeploymentReadinessRequestSchema })(async (context, { json }) => {
+    const { releaseId, state, message } = json;
+    if (releaseId !== context.env.RELEASE_ID) {
+      return jsonError("Readiness update does not match the active release", 409);
+    }
+    const now = Date.now();
+    await context.env.ACCOUNTS.prepare(
+      `INSERT INTO deployment_readiness
+         (capability, state, target_release_id, ready_release_id, message, started_at, ready_at, updated_at)
+       VALUES ('mediaTransform', ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(capability) DO UPDATE SET
+         state = excluded.state,
+         target_release_id = excluded.target_release_id,
+         ready_release_id = excluded.ready_release_id,
+         message = excluded.message,
+         started_at = CASE
+           WHEN deployment_readiness.target_release_id = excluded.target_release_id
+           THEN deployment_readiness.started_at ELSE excluded.started_at END,
+         ready_at = excluded.ready_at,
+         updated_at = excluded.updated_at`,
+    )
+      .bind(
+        state,
+        releaseId,
+        state === "ready" ? releaseId : null,
+        message?.slice(0, 500) ?? null,
+        now,
+        state === "ready" ? now : null,
+        now,
+      )
+      .run();
+    console.info(
+      structuredLog("info", "deployment.readiness_updated", {
+        capability: "mediaTransform",
+        releaseId,
+        state,
+      }),
+    );
+    return context.json({
+      ok: true,
+      data: await mediaTransformReadiness(context.env),
+    });
+  }),
+);
+
+internal.post(
+  "/deployment/releases",
+  deployment,
+  defineAppHandler({ json: DeploymentReleasesRequestSchema })(async (context, { json }) => {
+    const { deploymentId } = json;
+    const releases = Object.entries(json.releases).filter(
+      ([component, releaseId]) =>
+        /^[a-z][a-zA-Z]*$/u.test(component) && /^[a-f0-9]{64}$/u.test(releaseId),
+    );
+    if (releases.length === 0) {
+      return jsonError("Invalid deployment release marker", 400);
+    }
+    const now = Date.now();
+    await context.env.ACCOUNTS.batch(
+      releases.map(([component, releaseId]) =>
+        context.env.ACCOUNTS.prepare(
+          `INSERT INTO deployment_releases (component, release_id, deployment_id, deployed_at)
+           VALUES (?, ?, ?, ?)
+           ON CONFLICT(component) DO UPDATE SET
+             release_id = excluded.release_id,
+             deployment_id = excluded.deployment_id,
+             deployed_at = excluded.deployed_at`,
+        ).bind(component, releaseId, deploymentId.slice(0, 200), now),
+      ),
+    );
+    return context.json({
+      ok: true,
+      data: {
+        deploymentId,
+        releases: Object.fromEntries(releases),
+      },
+    });
+  }),
+);
 
 internal.get("/deployment/releases", deployment, async (context) => {
   const result = await context.env.ACCOUNTS.prepare(

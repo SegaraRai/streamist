@@ -715,7 +715,7 @@ msgstr "Continue"
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
-#: src/platform/web/LoginPage.svelte:75
+#: src/platform/web/LoginPage.svelte:66
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
@@ -3380,7 +3380,7 @@ msgstr "This track will be removed from your library and from every playlist, an
 msgid "Title"
 msgstr "Title"
 
-#: src/platform/web/LoginPage.svelte:78
+#: src/platform/web/LoginPage.svelte:69
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
@@ -3531,7 +3531,6 @@ msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:303
-#: src/platform/web/LoginPage.svelte:60
 #: src/routes/(app)/instance/+page.svelte:269
 #: src/routes/(public)/(web)/register/+page.svelte:101
 msgid "Username"
@@ -3600,7 +3599,7 @@ msgstr "Waiting for browser…"
 msgid "Waiting for its computer"
 msgstr "Waiting for its computer"
 
-#: src/platform/web/LoginPage.svelte:75
+#: src/platform/web/LoginPage.svelte:66
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
 

@@ -715,7 +715,7 @@ msgstr "続ける"
 msgid "Continue in browser"
 msgstr "ブラウザで続行"
 
-#: src/platform/web/LoginPage.svelte:75
+#: src/platform/web/LoginPage.svelte:66
 msgid "Continue with passkey"
 msgstr "パスキーで続行"
 
@@ -3380,7 +3380,7 @@ msgstr "このトラックをライブラリとすべてのプレイリストか
 msgid "Title"
 msgstr "タイトル"
 
-#: src/platform/web/LoginPage.svelte:78
+#: src/platform/web/LoginPage.svelte:69
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "この Streamist に参加するには、受け取った招待リンクを開いてください。<0>GitHub の Streamist</0> から自分用にホストすることもできます。"
 
@@ -3531,7 +3531,6 @@ msgid "Use your passkey to open your library. No password needed."
 msgstr "パスワードは不要です。パスキーでライブラリを開きます。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:303
-#: src/platform/web/LoginPage.svelte:60
 #: src/routes/(app)/instance/+page.svelte:269
 #: src/routes/(public)/(web)/register/+page.svelte:101
 msgid "Username"
@@ -3600,7 +3599,7 @@ msgstr "ブラウザでの操作を待っています…"
 msgid "Waiting for its computer"
 msgstr "パソコンでの変換待ち"
 
-#: src/platform/web/LoginPage.svelte:75
+#: src/platform/web/LoginPage.svelte:66
 msgid "Waiting for passkey…"
 msgstr "パスキーを待っています…"
 

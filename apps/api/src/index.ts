@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
+import { HTTPException } from "hono/http-exception";
 
 import { auth } from "./auth/auth.ts";
 import { oauth } from "./auth/oauth.ts";
@@ -49,7 +50,10 @@ app.use("*", async (context, next) => {
     for (const [name, value] of operationHeaders(operation)) {
       headers.set(name, value);
     }
-    return new Response(response.body, { status: response.status, headers });
+    return new Response(response.body, {
+      status: response.status,
+      headers,
+    });
   }
   await next();
   if (context.req.header("upgrade")?.toLowerCase() !== "websocket") {
@@ -109,14 +113,20 @@ app.route("/", media);
 app.notFound(() => jsonError("Not found", 404));
 
 app.onError((error, context) => {
-  console.error(
-    structuredLog("error", "request.failed", {
-      correlationId: context.get("operation")?.correlationId,
-      operation: `${context.req.method} ${context.req.path}`,
-      errorCode: error.name,
-    }),
-  );
-  const response = jsonError("Internal server error", 500);
+  const createResponse = () => {
+    if (error instanceof HTTPException) {
+      return error.res ?? jsonError(error.message || "Bad request", error.status);
+    }
+    console.error(
+      structuredLog("error", "request.failed", {
+        correlationId: context.get("operation")?.correlationId,
+        operation: `${context.req.method} ${context.req.path}`,
+        errorCode: error.name,
+      }),
+    );
+    return jsonError("Internal server error", 500);
+  };
+  const response = createResponse();
   const headers = new Headers(response.headers);
   applyApiSecurityHeaders(headers);
   const operation = context.get("operation");
@@ -125,7 +135,10 @@ app.onError((error, context) => {
       headers.set(name, value);
     }
   }
-  return new Response(response.body, { status: response.status, headers });
+  return new Response(response.body, {
+    status: response.status,
+    headers,
+  });
 });
 
 export default {

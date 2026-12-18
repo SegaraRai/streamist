@@ -9,7 +9,7 @@ import { Hono, type Context } from "hono";
 import { z } from "zod";
 
 import { libraryName } from "../auth/accounts.ts";
-import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
+import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse } from "../library/result.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
@@ -49,7 +49,10 @@ playback.get("/connect", limitByAddress("RATE_LIMIT_PUBLIC", "connect"), async (
 });
 
 playback.get("/", authenticate, requireScope("playback"), async (context) =>
-  context.json({ ok: true, data: await playbackHub(context).overview() }),
+  context.json({
+    ok: true,
+    data: await playbackHub(context).overview(),
+  }),
 );
 
 /**
@@ -74,7 +77,13 @@ playback.get("/queue", authenticate, requireScope("playback"), async (context) =
   if (!wire) {
     return context.json({
       ok: true,
-      data: { context: null, total: 0, currentIndex: -1, offset: 0, entries: [] },
+      data: {
+        context: null,
+        total: 0,
+        currentIndex: -1,
+        offset: 0,
+        entries: [],
+      },
     });
   }
   // Only a context made from the library needs it; a listed one carries its tracks.
@@ -84,7 +93,10 @@ playback.get("/queue", authenticate, requireScope("playback"), async (context) =
   const shared = sharedQueueFromWire(wire, (playing, startedAt) =>
     referencedContextTrackIds(tracks, playing, startedAt),
   );
-  return context.json({ ok: true, data: queuePage(shared, page.data) });
+  return context.json({
+    ok: true,
+    data: queuePage(shared, page.data),
+  });
 });
 
 /** A single-use ticket to open a connection with, valid for a few seconds. */
@@ -93,25 +105,37 @@ playback.post("/tickets", authenticate, requireScope("playback"), async (context
   const url = new URL("/api/playback/connect", context.env.APP_ORIGIN);
   url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
   url.searchParams.set("ticket", `${context.var.principal.user.id}.${ticket}`);
-  return context.json({ ok: true, data: { url: url.href } });
+  return context.json({
+    ok: true,
+    data: {
+      url: url.href,
+    },
+  });
 });
 
-playback.post("/control", authenticate, requireScope("playback"), async (context) => {
-  const parsed = PlaybackControlRequestSchema.safeParse(await context.req.json().catch(() => null));
-  if (!parsed.success) {
-    return failureResponse({
-      ok: false,
-      status: 400,
-      message: "Invalid request",
-      details: z.treeifyError(parsed.error),
+playback.post(
+  "/control",
+  authenticate,
+  requireScope("playback"),
+  defineAppHandler({ json: PlaybackControlRequestSchema })(async (context, { json }) => {
+    const { error } = await playbackHub(context).control(json);
+    if (error) {
+      return Response.json(
+        {
+          error: {
+            message: commandErrorMessage[error],
+            status: 409,
+            code: error,
+          },
+        },
+        {
+          status: 409,
+        },
+      );
+    }
+    return context.json({
+      ok: true,
+      data: await playbackHub(context).overview(),
     });
-  }
-  const { error } = await playbackHub(context).control(parsed.data);
-  if (error) {
-    return Response.json(
-      { error: { message: commandErrorMessage[error], status: 409, code: error } },
-      { status: 409 },
-    );
-  }
-  return context.json({ ok: true, data: await playbackHub(context).overview() });
-});
+  }),
+);

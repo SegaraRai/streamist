@@ -1,4 +1,5 @@
 import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core";
+import { createFactory } from "hono/factory";
 import { defineMiddleware } from "hono/handler";
 
 import type { Env, SessionUser } from "../env.ts";
@@ -31,6 +32,8 @@ export type AppEnv = {
     principal: Principal;
   };
 };
+
+export const defineAppHandler = createFactory<AppEnv>().defineHandler;
 
 interface UserRow {
   id: string;

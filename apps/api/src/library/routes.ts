@@ -7,7 +7,13 @@ import {
 import { Hono, type Context } from "hono";
 
 import packageJson from "../../package.json" with { type: "json" };
-import { authenticate, requireIdentity, requireScope, type AppEnv } from "../auth/principal.ts";
+import {
+  authenticate,
+  defineAppHandler,
+  requireIdentity,
+  requireScope,
+  type AppEnv,
+} from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { sendTransforms } from "../jobs/queue-send.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -97,34 +103,41 @@ library.get("/revision", requireScope("library:read"), async (context) =>
  * Runs one read-only SQL query over the caller's view of the library, in a copy kept for that
  * profile apart from the library itself.
  */
-library.post("/query", requireScope("library:read"), async (context) => {
-  const parsed = LibraryQueryRequestSchema.safeParse(await context.req.json().catch(() => null));
-  if (!parsed.success) {
-    return jsonError('Send the query as {"sql": "SELECT …"}', 400, "invalid_query");
-  }
-  const caller = libraryCaller(context);
-  const libraryName = context.var.principal.user.durableObjectName;
-  try {
-    return resultResponse(
-      await context.env.LIBRARY_QUERIES.getByName(
-        `${libraryName}/${caller.profileId ?? "owner"}`,
-      ).query({
-        library: libraryName,
-        caller,
-        sql: parsed.data.sql,
-      }),
-    );
-  } catch (error) {
-    // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
-    // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
-    console.error("library query stopped", error);
-    return jsonError(
-      "The query took too long or used too much memory. Narrow it with WHERE or LIMIT, give a recursive WITH an end, or avoid joining large tables without a condition.",
-      422,
-      "query_timeout",
-    );
-  }
-});
+library.post(
+  "/query",
+  requireScope("library:read"),
+  defineAppHandler({
+    json: (value) => {
+      const parsed = LibraryQueryRequestSchema.safeParse(value);
+      return parsed.success
+        ? parsed.data
+        : jsonError('Send the query as {"sql": "SELECT …"}', 400, "invalid_query");
+    },
+  })(async (context, { json }) => {
+    const caller = libraryCaller(context);
+    const libraryName = context.var.principal.user.durableObjectName;
+    try {
+      return resultResponse(
+        await context.env.LIBRARY_QUERIES.getByName(
+          `${libraryName}/${caller.profileId ?? "owner"}`,
+        ).query({
+          library: libraryName,
+          caller,
+          sql: json.sql,
+        }),
+      );
+    } catch (error) {
+      // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
+      // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
+      console.error("library query stopped", error);
+      return jsonError(
+        "The query took too long or used too much memory. Narrow it with WHERE or LIMIT, give a recursive WITH an end, or avoid joining large tables without a condition.",
+        422,
+        "query_timeout",
+      );
+    }
+  }),
+);
 
 library.get("/jobs", requireScope("library:read"), async (context) =>
   resultResponse(

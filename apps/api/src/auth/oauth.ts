@@ -8,6 +8,8 @@ import {
   type TokenScope,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { createFactory } from "hono/factory";
+import { z } from "zod";
 
 import type { Env } from "../env.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
@@ -441,6 +443,8 @@ export async function revokeFamily(env: Env, familyId: string): Promise<void> {
 
 export const oauth = new Hono<{ Bindings: Env }>();
 
+const defineOAuthHandler = createFactory<{ Bindings: Env }>().defineHandler;
+
 const limitOAuth = limitByAddress("RATE_LIMIT_PUBLIC", "oauth");
 
 oauth.get("/authorize", limitOAuth, async (context) => {
@@ -585,101 +589,111 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
   });
 });
 
-oauth.post("/request/:token/decision", limitOAuth, async (context) => {
-  const user = await sessionUser(context.req.raw, context.env);
-  if (!user) {
-    return jsonError("Authentication required", 401);
-  }
-  const tokenHash = await sha256(context.req.param("token"));
-  const request = await context.env.ACCOUNTS.prepare(
-    `SELECT token_hash, user_id, client_id, redirect_uri, code_challenge, scope, state,
-            expires_at, consumed_at
-       FROM oauth_authorization_requests
-      WHERE token_hash = ? AND user_id = ? AND expires_at > ? AND consumed_at IS NULL`,
-  )
-    .bind(tokenHash, user.id, Date.now())
-    .first<AuthorizationRequestRow>();
-  if (!request) {
-    return jsonError("Authorization request expired", 404);
-  }
-  const body = await context.req.json<{ accept?: boolean; scopes?: unknown; name?: unknown }>();
-  const now = Date.now();
-  if (!body.accept) {
-    await context.env.ACCOUNTS.prepare(
-      "UPDATE oauth_authorization_requests SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
+const AuthorizationDecisionRequestSchema = z.object({
+  accept: z.boolean().optional(),
+  scopes: z.array(z.string()).optional(),
+  name: z.string().nullable().optional(),
+});
+
+oauth.post(
+  "/request/:token/decision",
+  limitOAuth,
+  defineOAuthHandler({
+    param: z.object({
+      token: z.string().min(1),
+    }),
+    json: AuthorizationDecisionRequestSchema,
+  })(async (context, { param, json }) => {
+    const user = await sessionUser(context.req.raw, context.env);
+    if (!user) {
+      return jsonError("Authentication required", 401);
+    }
+    const tokenHash = await sha256(param.token);
+    const request = await context.env.ACCOUNTS.prepare(
+      `SELECT token_hash, user_id, client_id, redirect_uri, code_challenge, scope, state,
+              expires_at, consumed_at
+         FROM oauth_authorization_requests
+        WHERE token_hash = ? AND user_id = ? AND expires_at > ? AND consumed_at IS NULL`,
     )
-      .bind(now, tokenHash)
-      .run();
+      .bind(tokenHash, user.id, Date.now())
+      .first<AuthorizationRequestRow>();
+    if (!request) {
+      return jsonError("Authorization request expired", 404);
+    }
+    const body = json;
+    const now = Date.now();
+    if (!body.accept) {
+      await context.env.ACCOUNTS.prepare(
+        "UPDATE oauth_authorization_requests SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
+      )
+        .bind(now, tokenHash)
+        .run();
+      return context.json({
+        ok: true,
+        data: {
+          redirectTo: withState(request.redirect_uri, {
+            error: "access_denied",
+            state: request.state,
+          }),
+        },
+      });
+    }
+    const resolved = await resolveClient(context.env, request.client_id);
+    if (!resolved.ok) {
+      return jsonError("OAuth client is unavailable", resolved.transient ? 503 : 400);
+    }
+    const { client } = resolved;
+    const scope = consentScope(client, request.scope, body.scopes);
+    if (!scope) {
+      return jsonError("Choose at least one permission", 400);
+    }
+    // An empty name leaves the grant under the client's own name.
+    const named =
+      body.name === undefined || body.name === null || !body.name.trim()
+        ? null
+        : GrantNameSchema.safeParse(body.name);
+    if (named && !named.success) {
+      return jsonError("Invalid name", 400);
+    }
+    const code = randomToken();
+    const codeHash = await sha256(code);
+    try {
+      await context.env.ACCOUNTS.batch([
+        context.env.ACCOUNTS.prepare(
+          "UPDATE oauth_authorization_requests SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
+        ).bind(now, tokenHash),
+        context.env.ACCOUNTS.prepare(
+          `INSERT INTO oauth_authorization_codes
+            (token_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope,
+             expires_at, created_at, name)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).bind(
+          codeHash,
+          tokenHash,
+          user.id,
+          request.client_id,
+          request.redirect_uri,
+          request.code_challenge,
+          scope,
+          now + AUTHORIZATION_CODE_MILLIS,
+          now,
+          named?.data ?? null,
+        ),
+      ]);
+    } catch {
+      return jsonError("Authorization request was already completed", 409);
+    }
     return context.json({
       ok: true,
       data: {
         redirectTo: withState(request.redirect_uri, {
-          error: "access_denied",
+          code,
           state: request.state,
         }),
       },
     });
-  }
-  const resolved = await resolveClient(context.env, request.client_id);
-  if (!resolved.ok) {
-    return jsonError("OAuth client is unavailable", resolved.transient ? 503 : 400);
-  }
-  const { client } = resolved;
-  const chosen = Array.isArray(body.scopes)
-    ? body.scopes.filter((scope): scope is string => typeof scope === "string")
-    : undefined;
-  const scope = consentScope(client, request.scope, chosen);
-  if (!scope) {
-    return jsonError("Choose at least one permission", 400);
-  }
-  // An empty name leaves the grant under the client's own name.
-  const named =
-    body.name === undefined ||
-    body.name === null ||
-    (typeof body.name === "string" && !body.name.trim())
-      ? null
-      : GrantNameSchema.safeParse(body.name);
-  if (named && !named.success) {
-    return jsonError("Invalid name", 400);
-  }
-  const code = randomToken();
-  const codeHash = await sha256(code);
-  try {
-    await context.env.ACCOUNTS.batch([
-      context.env.ACCOUNTS.prepare(
-        "UPDATE oauth_authorization_requests SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
-      ).bind(now, tokenHash),
-      context.env.ACCOUNTS.prepare(
-        `INSERT INTO oauth_authorization_codes
-          (token_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope,
-           expires_at, created_at, name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      ).bind(
-        codeHash,
-        tokenHash,
-        user.id,
-        request.client_id,
-        request.redirect_uri,
-        request.code_challenge,
-        scope,
-        now + AUTHORIZATION_CODE_MILLIS,
-        now,
-        named?.data ?? null,
-      ),
-    ]);
-  } catch {
-    return jsonError("Authorization request was already completed", 409);
-  }
-  return context.json({
-    ok: true,
-    data: {
-      redirectTo: withState(request.redirect_uri, {
-        code,
-        state: request.state,
-      }),
-    },
-  });
-});
+  }),
+);
 
 oauth.post("/token", limitOAuth, async (context) => {
   let body: URLSearchParams;
