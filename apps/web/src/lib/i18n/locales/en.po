@@ -1878,7 +1878,7 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/playback/player-state.svelte.ts:1140
+#: src/lib/playback/player-state.svelte.ts:1172
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -3113,7 +3113,7 @@ msgstr "The operation failed"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
-#: src/lib/playback/player-state.svelte.ts:1138
+#: src/lib/playback/player-state.svelte.ts:1170
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -3270,7 +3270,7 @@ msgstr "This page has expired. Start again from the app."
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
 
-#: src/lib/playback/player-state.svelte.ts:916
+#: src/lib/playback/player-state.svelte.ts:948
 msgid "This track could not be played."
 msgstr "This track could not be played."
 

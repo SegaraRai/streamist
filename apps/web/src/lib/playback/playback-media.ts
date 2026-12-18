@@ -7,6 +7,8 @@ import type { Track } from "#lib/types.ts";
 export interface PlaybackMediaOptions {
   /** The track's file saved on this device, which wins over every stream. */
   offlineUrl?: string | undefined;
+  /** Pre-converted artwork (e.g. a JPEG data URL for Windows SMTC). */
+  artworkOverride?: string | undefined;
   /** A variant the listener picked; it wins over the quality setting while the track has it. */
   selectedVariantId: string | null;
   quality: PlaybackQuality;
@@ -56,7 +58,9 @@ export function playbackMedia(
     title: track.title,
     artist: track.artist,
     album: track.album,
-    artwork: track.artwork ? (track.artwork.canonicalSrc ?? track.artwork.src) : undefined,
+    artwork:
+      options.artworkOverride ??
+      (track.artwork ? (track.artwork.canonicalSrc ?? track.artwork.src) : undefined),
     mediaType: variant?.mediaType,
     byteSize: variant?.byteSize,
     durationSeconds: track.duration,

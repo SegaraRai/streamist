@@ -46,11 +46,13 @@ import { rememberTrack } from "#lib/library/history.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
+import { ArtworkPrefetcher, artworkCacheKey } from "#lib/playback/artwork-prefetch.ts";
 import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
 import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import { playbackMedia } from "#lib/playback/playback-media.ts";
+import { queueNeighbors } from "#lib/playback/queue-neighbors.ts";
 import {
   storePlaybackQuality,
   storedPlaybackQuality,
@@ -199,6 +201,7 @@ export class PlayerState {
   #previousTarget: PlaybackHub["target"] = "local";
   #trackTexts = new Map<string, Promise<TrackText>>();
   #currentText = $state<(TrackText & { trackId: string }) | null>(null);
+  readonly #artworkPrefetcher = new ArtworkPrefetcher();
 
   constructor(host: PlayerHost) {
     this.#host = host;
@@ -776,6 +779,7 @@ export class PlayerState {
   #media(track: Track) {
     return playbackMedia(track, {
       offlineUrl: this.#offlineUrl(track),
+      artworkOverride: this.#artworkPrefetcher.convertedFor(track),
       selectedVariantId: this.selectedVariantId,
       quality: this.quality,
       locale: this.#host.user?.locale,
@@ -792,6 +796,14 @@ export class PlayerState {
       this.#shownMetadata = null;
       return;
     }
+    const neighbors = queueNeighbors(this.queue, this.currentIndex, {
+      repeat: this.repeat,
+      shuffle: this.shuffle,
+    });
+    const convertForSmtc =
+      platform === "native" &&
+      typeof navigator !== "undefined" &&
+      /Windows/iu.test(navigator.userAgent);
     const key = JSON.stringify([
       track.title,
       track.artist,
@@ -803,6 +815,26 @@ export class PlayerState {
       trackId: track.id,
       key,
     };
+    untrack(() => {
+      this.#artworkPrefetcher.prefetch([track, neighbors.next?.track, neighbors.previous?.track], {
+        convertForSmtc,
+        onConverted: (convertedKey) => {
+          const active = this.current;
+          if (
+            !active ||
+            this.hub.target !== "local" ||
+            artworkCacheKey(active.artwork) !== convertedKey
+          ) {
+            return;
+          }
+          const media = this.#media(active);
+          const audio = this.#audio;
+          if (media && audio && audio.source === new URL(media.source, location.href).href) {
+            void audio.updateMetadata(media).catch(() => {});
+          }
+        },
+      });
+    });
     if (!shown || shown.trackId !== track.id || shown.key === key) {
       return;
     }

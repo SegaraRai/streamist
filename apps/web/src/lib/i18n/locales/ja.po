@@ -1878,7 +1878,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:1140
+#: src/lib/playback/player-state.svelte.ts:1172
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -3113,7 +3113,7 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/playback/player-state.svelte.ts:1138
+#: src/lib/playback/player-state.svelte.ts:1170
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -3270,7 +3270,7 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
 
-#: src/lib/playback/player-state.svelte.ts:916
+#: src/lib/playback/player-state.svelte.ts:948
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 
