@@ -2,6 +2,50 @@
   dir: apps/api
   intents:
     - first-release
+"@streamist/api@0.3.0":
+  dir: apps/api
+  intents:
+    - agent-and-cli-coverage
+    - album-from-all-tags
+    - android-custom-scheme
+    - backup-status
+    - busy-transcoder-waits
+    - check-during-imports
+    - check-large-library
+    - check-recorded-expectations
+    - daily-backup
+    - delete-albums-with-tracks
+    - durable-object-containers
+    - embedded-pictures
+    - empty-cue-values
+    - faster-library-parts
+    - fewer-background-requests
+    - full-library-check
+    - gapless-aac-opus-input
+    - image-sizes
+    - import-progress-notices
+    - integrity-check-artwork
+    - job-history-names
+    - large-libraries
+    - large-library-pages
+    - large-repairs-and-deletes
+    - lenient-cue-sheets
+    - library-change-notices
+    - library-sql-query
+    - licenses
+    - local-result-outputs
+    - managed-profiles-read-only
+    - mcp-redirect
+    - move-import-to-server
+    - number-files-by-name
+    - one-image-per-picture
+    - remove-finished-imports
+    - remove-uncredited-artists
+    - signed-in-browsers
+    - trash
+    - trash-originals
+    - uploads-from-pages
+    - usage-records
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -10,11 +54,134 @@
   dir: packages/cli
   intents:
     - trusted-publishing
+"@streamist/cli@0.3.0":
+  dir: packages/cli
+  intents:
+    - agent-and-cli-coverage
+    - backup-status
+    - cli-delete-help
+    - cli-query-truncation
+    - concurrent-cli-sign-in
+    - embedded-pictures
+    - empty-cue-values
+    - full-library-check
+    - gapless-aac-opus-input
+    - image-sizes
+    - job-history-names
+    - lenient-cue-sheets
+    - library-sql-query
+    - licenses
+    - move-import-to-server
+    - remove-finished-imports
+    - trash
+    - trash-originals
+    - usage-records
+    - wait-through-updates
+"@streamist/client@0.3.0":
+  dir: packages/client
+  intents:
+    - large-library-pages
+    - managed-profiles-read-only
+    - native-playback-windows
+    - wait-through-updates
+"@streamist/core@0.3.0":
+  dir: packages/core
+  intents:
+    - agent-and-cli-coverage
+    - backup-status
+    - delete-albums-with-tracks
+    - embedded-pictures
+    - empty-cue-values
+    - full-library-check
+    - image-sizes
+    - import-progress-notices
+    - job-history-names
+    - large-library-pages
+    - lenient-cue-sheets
+    - library-change-notices
+    - library-sql-query
+    - licenses
+    - remove-finished-imports
+    - trash
+    - trash-originals
+    - usage-records
+    - wait-through-updates
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
     - first-release
+"@streamist/native@0.3.0":
+  dir: apps/native
+  intents:
+    - agent-guide
+    - ask-before-closing
+    - cards-and-tooltips
+    - convert-on-windows
+    - curly-spiders-smell
+    - default-volume
+    - full-first-screen
+    - keep-waiting-uploads
+    - keyboard-control
+    - large-library-pages
+    - licenses
+    - light-track-rows
+    - move-import-to-server
+    - native-context-menu
+    - native-playback-windows
+    - offline-folder
+    - track-row-numbers
+    - uploads-from-pages
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
     - first-release
+"@streamist/web@0.3.0":
+  dir: apps/web
+  intents:
+    - agent-and-cli-coverage
+    - agent-guide
+    - android-custom-scheme
+    - ask-before-closing
+    - backup-status
+    - cards-and-tooltips
+    - connected-apps-permissions
+    - default-volume
+    - delete-albums-with-tracks
+    - embedded-pictures
+    - error-page
+    - fewer-background-requests
+    - friendly-elephants-listen
+    - full-first-screen
+    - import-list-flicker
+    - import-progress-notices
+    - instance-link-focus
+    - job-history-names
+    - keep-waiting-uploads
+    - keyboard-control
+    - large-library-pages
+    - lenient-cue-sheets
+    - library-change-notices
+    - licenses
+    - light-track-rows
+    - managed-profiles-read-only
+    - move-import-to-server
+    - native-context-menu
+    - native-playback-windows
+    - playback-handle-slide
+    - playback-history-ssr
+    - remove-finished-imports
+    - rewind-after-queue
+    - server-rendered-pages
+    - settings-library-offline
+    - signed-in-browsers
+    - stage5-ui
+    - status-colors
+    - status-colors-cvd
+    - track-row-numbers
+    - trash
+    - trash-originals
+    - upload-readiness-loop
+    - upload-row-controls
+    - uploads-from-pages
+    - usage-auto-refresh
+    - wait-through-updates
