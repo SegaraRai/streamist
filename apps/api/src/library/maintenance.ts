@@ -147,6 +147,21 @@ export function usage(lib: LibraryDurableObject) {
     },
     jobs,
     trash: trashUsage(lib),
+    records: [
+      ...lib.sql.exec<{
+        jobItems: number;
+        artifacts: number;
+        commandBytes: number;
+        syncEvents: number;
+      }>(
+        `SELECT (SELECT COUNT(*) FROM job_items) AS jobItems,
+                (SELECT COUNT(*) FROM artifacts) AS artifacts,
+                (SELECT COALESCE(SUM(length(CAST(command AS BLOB))), 0) FROM job_commands)
+                  AS commandBytes,
+                (SELECT COUNT(*) FROM sync_events) AS syncEvents`,
+      ),
+      // Counts answer one row, also of empty tables.
+    ][0]!,
   });
 }
 

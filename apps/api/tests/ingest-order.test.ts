@@ -345,6 +345,11 @@ it("looks at every object in the bucket and makes again what went missing", asyn
     jobScanTruncated: false,
   });
   expect(send).toHaveBeenCalledTimes(1);
+  // Usage tells how much import history the library keeps.
+  const { records } = data(library.usage());
+  expect(records).toMatchObject({ jobItems: 2, artifacts: 4 });
+  expect(records.commandBytes).toBeGreaterThan(1_000);
+  expect(records.syncEvents).toBeGreaterThan(0);
 });
 
 it("does not take a file that finishes during a check for one that is missing its tracks", async () => {

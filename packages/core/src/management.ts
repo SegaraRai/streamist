@@ -457,6 +457,26 @@ export const LibraryUsageSchema = z.object({
       entries: 0,
       bytes: 0,
     }),
+  /**
+   * The size of the history the library keeps beside its music, for finding what grows; older
+   * servers report none.
+   */
+  records: z
+    .object({
+      /** Files of every import, and what was made of them. */
+      jobItems: z.int().nonnegative(),
+      artifacts: z.int().nonnegative(),
+      /** The stored instructions of every import file, in bytes. */
+      commandBytes: z.int().nonnegative(),
+      /** Changes kept for apps that sync. */
+      syncEvents: z.int().nonnegative(),
+    })
+    .default({
+      jobItems: 0,
+      artifacts: 0,
+      commandBytes: 0,
+      syncEvents: 0,
+    }),
 });
 
 export const RepairReportSchema = z.object({

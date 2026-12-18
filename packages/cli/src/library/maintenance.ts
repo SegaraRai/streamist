@@ -29,6 +29,10 @@ export function registerMaintenance(program: Command) {
             `jobs ${status}`,
             String(count),
           ]),
+          ["import files", String(usage.records.jobItems)],
+          ["import outputs", String(usage.records.artifacts)],
+          ["import commands", formatBytes(usage.records.commandBytes)],
+          ["sync history", String(usage.records.syncEvents)],
         ]);
       });
     });

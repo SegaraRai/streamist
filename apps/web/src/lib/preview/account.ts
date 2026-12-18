@@ -137,20 +137,52 @@ const EDIT = [...READ, "library:write", "uploads"];
 function account(kind: PreviewAccount): FixtureAccount {
   const usage: FixtureAccount["usage"] = {
     revision: 1,
-    entities: { album: 19, track: 192, artist: 14, playlist: 4 },
+    entities: {
+      album: 19,
+      track: 192,
+      artist: 14,
+      playlist: 4,
+    },
     sourceBytes: 6_420_000_000,
     variantBytes: 1_870_000_000,
     pendingDeletionObjects: 0,
-    deletionOutbox: { pending: 0, leased: 0, retrying: 0, completed: 0, protected: 0 },
+    deletionOutbox: {
+      pending: 0,
+      leased: 0,
+      retrying: 0,
+      completed: 0,
+      protected: 0,
+    },
     jobs: {},
-    trash: { entries: 5, bytes: 663_300_000 },
+    trash: {
+      entries: 5,
+      bytes: 663_300_000,
+    },
+    records: {
+      jobItems: 240,
+      artifacts: 2_310,
+      commandBytes: 4_800_000,
+      syncEvents: 1_250,
+    },
   };
   if (kind === "empty") {
     return {
       sessions: [session("session-here", CHROME_WINDOWS, 0, true)],
       grants: [],
       passkeys: [],
-      usage: { ...usage, trash: { entries: 0, bytes: 0 } },
+      usage: {
+        ...usage,
+        trash: {
+          entries: 0,
+          bytes: 0,
+        },
+        records: {
+          jobItems: 0,
+          artifacts: 0,
+          commandBytes: 0,
+          syncEvents: 0,
+        },
+      },
       trash: [],
     };
   }
@@ -162,7 +194,12 @@ function account(kind: PreviewAccount): FixtureAccount {
   const grants = [
     grant(
       "grant-cli",
-      { id: "streamist-cli", name: "Streamist CLI", platform: "CLI", host: null },
+      {
+        id: "streamist-cli",
+        name: "Streamist CLI",
+        platform: "CLI",
+        host: null,
+      },
       "Desk CLI",
       EDIT,
       2 * HOUR,
@@ -181,7 +218,12 @@ function account(kind: PreviewAccount): FixtureAccount {
     ),
     grant(
       "grant-windows",
-      { id: "streamist-windows", name: "Streamist for Windows", platform: "Windows", host: null },
+      {
+        id: "streamist-windows",
+        name: "Streamist for Windows",
+        platform: "Windows",
+        host: null,
+      },
       null,
       [...EDIT, "account:write", "signins:read", "signins:write"],
       5 * DAY,
@@ -214,14 +256,24 @@ function account(kind: PreviewAccount): FixtureAccount {
     grants.push(
       grant(
         "grant-android",
-        { id: "streamist-android", name: "Streamist for Android", platform: "Android", host: null },
+        {
+          id: "streamist-android",
+          name: "Streamist for Android",
+          platform: "Android",
+          host: null,
+        },
         "Pixel",
         [...EDIT, "account:write", "signins:read", "signins:write"],
         6 * HOUR,
       ),
       grant(
         "grant-script",
-        { id: "streamist-cli", name: "Streamist CLI", platform: "CLI", host: null },
+        {
+          id: "streamist-cli",
+          name: "Streamist CLI",
+          platform: "CLI",
+          host: null,
+        },
         "Nightly backup script with a long name that has to wrap somewhere",
         READ,
         16 * DAY,
@@ -236,10 +288,19 @@ function account(kind: PreviewAccount): FixtureAccount {
       transports: ["usb", "nfc"],
     });
   }
-  return { sessions, grants, passkeys, usage, trash: trash() };
+  return {
+    sessions,
+    grants,
+    passkeys,
+    usage,
+    trash: trash(),
+  };
 }
 
-let loaded: { kind: PreviewAccount; account: FixtureAccount } | null = null;
+let loaded: {
+  kind: PreviewAccount;
+  account: FixtureAccount;
+} | null = null;
 
 /**
  * The account's lists for the current scenario, kept for the page's life so that renaming,
@@ -247,7 +308,10 @@ let loaded: { kind: PreviewAccount; account: FixtureAccount } | null = null;
  */
 export function fixtureAccount(kind: PreviewAccount): FixtureAccount {
   if (loaded?.kind !== kind) {
-    loaded = { kind, account: account(kind) };
+    loaded = {
+      kind,
+      account: account(kind),
+    };
   }
   return loaded.account;
 }
