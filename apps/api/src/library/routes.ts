@@ -115,15 +115,14 @@ library.post("/query", requireScope("library:read"), async (context) => {
       }),
     );
   } catch (error) {
-    // The only time limit on a query is the Durable Object's CPU limit, which resets it.
-    if (error instanceof Error && /cpu|exceeded/iu.test(error.message)) {
-      return jsonError(
-        "The query took too long. Narrow it with WHERE or LIMIT, or avoid joining large tables without a condition.",
-        422,
-        "query_timeout",
-      );
-    }
-    throw error;
+    // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
+    // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
+    console.error("library query stopped", error);
+    return jsonError(
+      "The query took too long or used too much memory. Narrow it with WHERE or LIMIT, give a recursive WITH an end, or avoid joining large tables without a condition.",
+      422,
+      "query_timeout",
+    );
   }
 });
 
