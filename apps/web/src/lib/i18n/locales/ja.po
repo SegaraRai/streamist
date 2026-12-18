@@ -169,7 +169,7 @@ msgstr "Streamistが更新されたため、オフラインで行った変更を
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
-#: src/lib/instance/instance.ts:56
+#: src/lib/instance/instance.ts:83
 msgid "A member already has this username."
 msgstr "このユーザー名のメンバーがすでにいます。"
 
@@ -323,7 +323,7 @@ msgstr "すでにアカウントをお持ちですか？"
 msgid "An agent on this page wants to do the following."
 msgstr "このページのエージェントが、次の操作をしようとしています。"
 
-#: src/routes/(app)/instance/+page.svelte:234
+#: src/routes/(app)/instance/+page.svelte:340
 msgid "Any username"
 msgstr "ユーザー名の指定なし"
 
@@ -412,6 +412,10 @@ msgstr "利用可能なバージョン（{0}）"
 #: src/lib/shell/Shortcuts.svelte:170
 msgid "Back or forward 5 seconds"
 msgstr "5秒戻る・進む"
+
+#: src/routes/(app)/instance/+page.svelte:181
+msgid "Backups"
+msgstr "バックアップ"
 
 #: src/lib/settings/DeviceSection.svelte:189
 msgid "Best quality"
@@ -706,16 +710,16 @@ msgid "Converting on a computer"
 msgstr "パソコンで変換中"
 
 #: src/lib/agents/ConnectAgent.svelte:47
-#: src/routes/(app)/instance/+page.svelte:214
+#: src/routes/(app)/instance/+page.svelte:320
 msgid "Copied"
 msgstr "コピーしました"
 
 #: src/lib/agents/ConnectAgent.svelte:47
-#: src/routes/(app)/instance/+page.svelte:214
+#: src/routes/(app)/instance/+page.svelte:320
 msgid "Copy"
 msgstr "コピー"
 
-#: src/routes/(app)/instance/+page.svelte:218
+#: src/routes/(app)/instance/+page.svelte:324
 msgid "Copy it now. The link is not shown again."
 msgstr "リンクはあとから表示できません。いまコピーしてください。"
 
@@ -751,7 +755,7 @@ msgstr "操作を完了できませんでした。"
 msgid "Could not connect the app. Try again."
 msgstr "連携できませんでした。もう一度お試しください。"
 
-#: src/lib/instance/instance.ts:58
+#: src/lib/instance/instance.ts:85
 msgid "Could not create the link."
 msgstr "リンクを作成できませんでした。"
 
@@ -790,6 +794,10 @@ msgstr "統合できませんでした。"
 msgid "Could not move the saved music"
 msgstr "保存した音楽を移動できませんでした"
 
+#: src/routes/(app)/instance/+page.svelte:186
+msgid "Could not read how the backups went."
+msgstr "バックアップの状況を読み込めませんでした。"
+
 #: src/lib/library/CollectionActions.svelte:195
 msgid "Could not refresh the library."
 msgstr "ライブラリを更新できませんでした。"
@@ -825,7 +833,7 @@ msgid "Create and revoke invitation links."
 msgstr "招待リンクの作成と取り消し。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:187
-#: src/routes/(app)/instance/+page.svelte:174
+#: src/routes/(app)/instance/+page.svelte:280
 msgid "Create link"
 msgstr "リンクを作成"
 
@@ -838,7 +846,7 @@ msgid "Create your library"
 msgstr "ライブラリを作成"
 
 #. placeholder {0}: day(invitation.createdAt)
-#: src/routes/(app)/instance/+page.svelte:240
+#: src/routes/(app)/instance/+page.svelte:346
 msgid "Created {0}"
 msgstr "作成 {0}"
 
@@ -1060,7 +1068,7 @@ msgstr "音楽をここにドロップ"
 msgid "Duration"
 msgstr "再生時間"
 
-#: src/routes/(app)/instance/+page.svelte:153
+#: src/routes/(app)/instance/+page.svelte:259
 msgid "Each link lets one person join within 7 days."
 msgstr "1つのリンクで1人が参加できます。期限は7日間です。"
 
@@ -1148,12 +1156,16 @@ msgstr "エラー {0}"
 msgid "Error {0} · {detail}"
 msgstr "エラー {0} · {detail}"
 
+#: src/routes/(app)/instance/+page.svelte:182
+msgid "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
+msgstr "毎日、アカウントとすべてのライブラリをバックアップ用のバケットにコピーします。各コピーは90日間保管されます。"
+
 #: src/lib/trash/TrashPage.svelte:297
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除します。この操作は取り消せません。"
 
 #. placeholder {0}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:239
+#: src/routes/(app)/instance/+page.svelte:345
 msgid "Expires {0}"
 msgstr "期限 {0}"
 
@@ -1176,6 +1188,7 @@ msgid "Export original"
 msgstr "元のファイルを書き出す"
 
 #: src/lib/upload/status-label.ts:34
+#: src/routes/(app)/instance/+page.svelte:91
 msgid "Failed"
 msgstr "失敗"
 
@@ -1378,8 +1391,8 @@ msgid "Install it"
 msgstr "インストール"
 
 #: src/lib/shell/AppShell.svelte:515
-#: src/routes/(app)/instance/+page.svelte:91
-#: src/routes/(app)/instance/+page.svelte:95
+#: src/routes/(app)/instance/+page.svelte:120
+#: src/routes/(app)/instance/+page.svelte:124
 msgid "Instance"
 msgstr "インスタンス"
 
@@ -1399,7 +1412,7 @@ msgstr "管理APIから不正な応答を受信しました"
 msgid "Invitation"
 msgstr "招待"
 
-#: src/routes/(app)/instance/+page.svelte:152
+#: src/routes/(app)/instance/+page.svelte:258
 msgid "Invitations"
 msgstr "招待"
 
@@ -1444,7 +1457,7 @@ msgid "Join this Streamist"
 msgstr "この Streamist に参加"
 
 #. placeholder {0}: day(member.createdAt)
-#: src/routes/(app)/instance/+page.svelte:142
+#: src/routes/(app)/instance/+page.svelte:171
 msgid "Joined {0}"
 msgstr "参加 {0}"
 
@@ -1474,11 +1487,16 @@ msgstr "サイズが大きい順"
 #. placeholder {0}: formatMoment(session.lastSeenAt, dates)
 #: src/lib/settings/ConnectedAppsSection.svelte:105
 #: src/lib/settings/SigninsSection.svelte:69
-#: src/routes/(app)/instance/+page.svelte:138
+#: src/routes/(app)/instance/+page.svelte:167
 msgid "Last active {0}"
 msgstr "最終利用 {0}"
 
-#: src/routes/(app)/instance/+page.svelte:168
+#. placeholder {0}: date(backups.lastSucceededAt)
+#: src/routes/(app)/instance/+page.svelte:235
+msgid "Last complete {0}"
+msgstr "最後に完了 {0}"
+
+#: src/routes/(app)/instance/+page.svelte:274
 msgid "Leave empty to let them choose"
 msgstr "本人に設定してもらう場合は空欄にします"
 
@@ -1582,7 +1600,8 @@ msgstr "ライブラリを読み込んでいます"
 
 #: src/lib/library/CollectionActions.svelte:481
 #: src/lib/ui/ListPlaceholder.svelte:10
-#: src/routes/(app)/instance/+page.svelte:114
+#: src/routes/(app)/instance/+page.svelte:143
+#: src/routes/(app)/instance/+page.svelte:251
 #: src/routes/(app)/settings/licenses/+page.svelte:41
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:330
 msgid "Loading…"
@@ -1662,7 +1681,7 @@ msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
 #: src/lib/oauth/permissions.ts:83
-#: src/routes/(app)/instance/+page.svelte:110
+#: src/routes/(app)/instance/+page.svelte:139
 msgid "Members"
 msgstr "メンバー"
 
@@ -1772,9 +1791,23 @@ msgstr "新しいプロファイル"
 msgid "Next"
 msgstr "次へ"
 
+#. placeholder {0}: date(backups.nextRunAt)
+#: src/routes/(app)/instance/+page.svelte:239
+msgid "Next {0}"
+msgstr "次回 {0}"
+
 #: src/lib/library/CollectionActions.svelte:554
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
+
+#: src/routes/(app)/instance/+page.svelte:198
+msgid "No backup has finished completely yet."
+msgstr "完了したバックアップはまだありません。"
+
+#. placeholder {0}: date(backups.nextRunAt)
+#: src/routes/(app)/instance/+page.svelte:245
+msgid "No backup has run yet. The first runs {0}."
+msgstr "バックアップはまだ実行されていません。初回は {0} に実行されます。"
 
 #: src/lib/settings/SigninsSection.svelte:90
 msgid "No browsers are signed in."
@@ -1800,7 +1833,7 @@ msgstr "条件に一致するアイテムはありません"
 msgid "No items to manage"
 msgstr "アイテムはありません"
 
-#: src/routes/(app)/instance/+page.svelte:256
+#: src/routes/(app)/instance/+page.svelte:362
 msgid "No open invitations."
 msgstr "有効な招待はありません。"
 
@@ -1903,7 +1936,7 @@ msgstr "オン"
 msgid "One person with the link can join this Streamist within 7 days."
 msgstr "リンクを受け取った1人が、7日以内にこの Streamist に参加できます。"
 
-#: src/routes/(app)/instance/+page.svelte:101
+#: src/routes/(app)/instance/+page.svelte:130
 msgid "Only the owner of this Streamist can use this page."
 msgstr "この画面を使えるのは、この Streamist のオーナーだけです。"
 
@@ -1974,7 +2007,7 @@ msgstr "出力先"
 msgid "Overrides only"
 msgstr "個別設定のみ"
 
-#: src/routes/(app)/instance/+page.svelte:127
+#: src/routes/(app)/instance/+page.svelte:156
 msgid "Owner"
 msgstr "オーナー"
 
@@ -2511,12 +2544,12 @@ msgid "Returns to"
 msgstr "戻り先"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:188
-#: src/routes/(app)/instance/+page.svelte:250
-#: src/routes/(app)/instance/+page.svelte:269
+#: src/routes/(app)/instance/+page.svelte:356
+#: src/routes/(app)/instance/+page.svelte:375
 msgid "Revoke"
 msgstr "取り消す"
 
-#: src/routes/(app)/instance/+page.svelte:268
+#: src/routes/(app)/instance/+page.svelte:374
 msgid "Revoke this invitation?"
 msgstr "招待を取り消しますか？"
 
@@ -2528,6 +2561,10 @@ msgstr "役割"
 #: src/lib/library/CreditEditor.svelte:88
 msgid "Role label"
 msgstr "役割の表記"
+
+#: src/routes/(app)/instance/+page.svelte:88
+msgid "Running"
+msgstr "実行中"
 
 #: src/lib/library/CollectionActions.svelte:410
 #: src/lib/library/PlaylistActions.svelte:168
@@ -2598,9 +2635,12 @@ msgid "See which devices are playing and control what they play."
 msgstr "再生中の端末の確認と、再生の操作。"
 
 #: src/lib/settings/AccountSection.svelte:117
-#: src/routes/(app)/instance/+page.svelte:96
 msgid "See who uses this Streamist and invite someone new."
 msgstr "この Streamist のメンバーを確認したり、新しい人を招待したりできます。"
+
+#: src/routes/(app)/instance/+page.svelte:125
+msgid "See who uses this Streamist, invite someone new, and check its backups."
+msgstr "この Streamist のメンバーを確認したり、新しい人を招待したり、バックアップの状況を確認したりできます。"
 
 #: src/lib/upload/plan-selection.ts:96
 #: src/routes/(app)/upload/+page.svelte:68
@@ -2621,12 +2661,12 @@ msgstr "続けるには元のファイルを選び直すか、不要な項目を
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:187
+#: src/routes/(app)/instance/+page.svelte:293
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 msgstr "招待する人にこのリンクを送ってください。{1} まで、<0>@{0}</0> として参加できます。"
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:194
+#: src/routes/(app)/instance/+page.svelte:300
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "招待する人にこのリンクを送ってください。{0} まで参加でき、ユーザー名は本人が決めます。"
 
@@ -2740,6 +2780,10 @@ msgstr "スキップ"
 msgid "Small collections for particular moments."
 msgstr "特別な時間のための小さなコレクション。"
 
+#: src/routes/(app)/instance/+page.svelte:90
+msgid "Some libraries were not backed up"
+msgstr "一部のライブラリをバックアップできませんでした"
+
 #: src/lib/i18n.ts:92
 #: src/lib/i18n.ts:124
 msgid "Some submitted information is invalid."
@@ -2786,6 +2830,11 @@ msgstr "スペース"
 msgid "Standard library"
 msgstr "標準ライブラリ"
 
+#. placeholder {0}: date(latest.startedAt)
+#: src/routes/(app)/instance/+page.svelte:231
+msgid "Started {0}"
+msgstr "開始 {0}"
+
 #: src/lib/offline/OfflineMenuItems.svelte:48
 #: src/lib/settings/OfflineSection.svelte:94
 msgid "Stop saving offline"
@@ -2794,6 +2843,10 @@ msgstr "オフライン保存を中止"
 #: src/lib/library/ImageManager.svelte:226
 msgid "Stop using"
 msgstr "使用をやめる"
+
+#: src/routes/(app)/instance/+page.svelte:92
+msgid "Stopped before it finished"
+msgstr "完了前に停止しました"
 
 #: src/lib/playback/PlaybackContextSections.svelte:58
 msgid "Streaming"
@@ -2815,6 +2868,10 @@ msgstr "Streamist ユーザー"
 #: src/lib/library/CreditEditor.svelte:93
 msgid "Strings, vocals…"
 msgstr "ストリングス、ボーカルなど"
+
+#: src/routes/(app)/instance/+page.svelte:89
+msgid "Succeeded"
+msgstr "成功"
 
 #: src/lib/upload/plan-selection.ts:91
 msgid "Supplemental files must be 1 MB or smaller"
@@ -2904,7 +2961,7 @@ msgstr "変更が拒否されました。"
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "この CUE シートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
-#: src/routes/(app)/instance/+page.svelte:197
+#: src/routes/(app)/instance/+page.svelte:303
 msgid "The earlier link for this username no longer works."
 msgstr "このユーザー名で前に作ったリンクは使えなくなりました。"
 
@@ -2933,12 +2990,17 @@ msgstr "取り込みをやめ、まだ取り込んでいないファイルをサ
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
+#. placeholder {0}: date(backups.lastSucceededAt)
+#: src/routes/(app)/instance/+page.svelte:196
+msgid "The library has not been backed up completely since {0}."
+msgstr "{0} 以降、バックアップが完了していません。"
+
 #: src/routes/+error.svelte:69
 msgid "The link may be wrong, or what it showed was deleted."
 msgstr "リンクが間違っているか、表示していたものが削除された可能性があります。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:311
-#: src/routes/(app)/instance/+page.svelte:288
+#: src/routes/(app)/instance/+page.svelte:394
 msgid "The link stops working, and no one can join with it."
 msgstr "リンクが使えなくなり、参加できなくなります。"
 
@@ -2947,7 +3009,7 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
 #: src/lib/ui/feedback.svelte.ts:24
-#: src/routes/(app)/instance/+page.svelte:48
+#: src/routes/(app)/instance/+page.svelte:51
 msgid "The operation failed"
 msgstr "操作に失敗しました"
 
@@ -3295,7 +3357,7 @@ msgstr "パスワードは不要です。パスキーでライブラリを開き
 
 #: src/lib/agents/AgentConfirmDialog.svelte:303
 #: src/platform/web/LoginPage.svelte:60
-#: src/routes/(app)/instance/+page.svelte:163
+#: src/routes/(app)/instance/+page.svelte:269
 #: src/routes/(public)/(web)/register/+page.svelte:101
 msgid "Username"
 msgstr "ユーザー名"
@@ -3411,7 +3473,7 @@ msgid "You already answered this request. To connect again, start from the app."
 msgstr "この連携の確認は終わっています。もう一度連携するには、アプリからやり直してください。"
 
 #. placeholder {0}: LIMITS.openInvitations
-#: src/lib/instance/instance.ts:52
+#: src/lib/instance/instance.ts:79
 msgid "You already have {0} open invitations. Revoke one to create another."
 msgstr "有効な招待がすでに {0} 件あります。新しく作るには、どれかを取り消してください。"
 

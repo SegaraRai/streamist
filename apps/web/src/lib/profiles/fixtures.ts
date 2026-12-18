@@ -1,6 +1,7 @@
 import {
   LIMITS,
   PublicJobDetailSchema,
+  type BackupStatus,
   type PublicJobDetail,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -1128,3 +1129,17 @@ export const fixtureUploadIntents: UploadIntent[] = [
 ];
 
 export const fixtureStorageKey = "streamist:fixture-profile";
+
+/** A day whose backup missed a library, two days after the last complete one. */
+export const fixtureBackups: BackupStatus = {
+  latest: {
+    startedAt: new Date(Date.now() - 6 * 60 * 60 * 1_000).toISOString(),
+    finishedAt: new Date(Date.now() - 6 * 60 * 60 * 1_000 + 95_000).toISOString(),
+    outcome: "partial",
+    libraries: 2,
+    failures: ["@preview: Durable Object exceeded its CPU time limit"],
+    error: null,
+  },
+  lastSucceededAt: new Date(Date.now() - 54 * 60 * 60 * 1_000).toISOString(),
+  nextRunAt: new Date(Date.now() + 18 * 60 * 60 * 1_000).toISOString(),
+};

@@ -707,6 +707,13 @@ export const AGENT_TOOLS = {
       "List the members of this Streamist instance and its open invitation links. Only the instance owner may.",
     input: {},
   }),
+  get_backup_status: tool({
+    scopes: ["members:read"],
+    effect: "read",
+    description:
+      "See how the daily backup of this Streamist instance went: the latest run, whether it wrote every library and why not, when the last complete one finished, and when the next is due. Only the instance owner may.",
+    input: {},
+  }),
   create_invitation: tool({
     scopes: ["members:read", "members:write"],
     effect: "destructive",

@@ -16,6 +16,7 @@ import { collectionTrackIds, searchLibrary } from "./library-query.ts";
 import { LibraryQueryResponseSchema, librarySqlSchemaInfo } from "./library-sql.ts";
 import {
   ArtistMergePreviewSchema,
+  BackupStatusSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
   InvitationCreatedSchema,
@@ -749,6 +750,14 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
           invitations: z.array(InvitationSummarySchema),
         }).parse(invitations).data.invitations,
       });
+    },
+
+    async get_backup_status() {
+      return result(
+        z
+          .object({ ok: z.literal(true), data: BackupStatusSchema })
+          .parse(await request("/manage/instance/backups")).data,
+      );
     },
 
     async create_invitation({ username }) {

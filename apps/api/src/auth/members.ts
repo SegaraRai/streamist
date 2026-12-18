@@ -1,5 +1,5 @@
-// The instance's members and the registration links that add them. The routes require the
-// `members` scopes, which only the instance owner holds.
+// The instance's members, the registration links that add them, and how its daily backups
+// went. The routes require the `members` scopes, which only the instance owner holds.
 
 import {
   InvitationCreateRequestSchema,
@@ -12,6 +12,7 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 
+import { backupStatus } from "../ops/backups.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { requireScope, type AppEnv } from "./principal.ts";
 
@@ -108,6 +109,13 @@ instance.get("/members", requireScope("members:read"), async (context) => {
     data: {
       members,
     },
+  });
+});
+
+instance.get("/backups", requireScope("members:read"), async (context) => {
+  return context.json({
+    ok: true,
+    data: await backupStatus(context.env.ACCOUNTS, Date.now()),
   });
 });
 

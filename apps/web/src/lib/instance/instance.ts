@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import {
+  BackupStatusSchema,
   InvitationCreatedSchema,
   InvitationSummarySchema,
   LIMITS,
@@ -7,10 +8,11 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
-import { requestJson } from "#lib/api.ts";
+import { fixturesEnabled, requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 
+export type BackupStatus = z.infer<typeof BackupStatusSchema>;
 export type Member = z.infer<typeof MemberSummarySchema>;
 export type Invitation = z.infer<typeof InvitationSummarySchema>;
 export type CreatedInvitation = z.infer<typeof InvitationCreatedSchema>;
@@ -21,6 +23,29 @@ export async function getMembers(client: ClientContext): Promise<Member[]> {
   return ok(z.object({ members: z.array(MemberSummarySchema) })).parse(
     await requestJson(client, "/manage/instance/members"),
   ).data.members;
+}
+
+export async function getBackups(client: ClientContext): Promise<BackupStatus> {
+  const fixture = fixturesEnabled ? (await import("#fixtures")).fixtureBackups : null;
+  if (fixture) {
+    return fixture;
+  }
+  return ok(BackupStatusSchema).parse(await requestJson(client, "/manage/instance/backups")).data;
+}
+
+/**
+ * Whether the backups need the owner's attention: the latest run did not back up everything,
+ * or nothing complete was written in the last two days.
+ */
+export function backupsNeedAttention(status: BackupStatus, now: number): boolean {
+  const { latest, lastSucceededAt } = status;
+  if (!latest) {
+    return false;
+  }
+  if (latest.outcome !== "succeeded" && latest.outcome !== "running") {
+    return true;
+  }
+  return !lastSucceededAt || now - Date.parse(lastSucceededAt) > 2 * 24 * 60 * 60 * 1_000;
 }
 
 export async function getInvitations(client: ClientContext): Promise<Invitation[]> {
@@ -39,7 +64,9 @@ export async function createInvitation(
 ): Promise<CreatedInvitation> {
   const response = await client.api.request("/manage/instance/invitations", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+    },
     body: JSON.stringify({ username }),
   });
   const body: unknown = await response.json().catch(() => null);

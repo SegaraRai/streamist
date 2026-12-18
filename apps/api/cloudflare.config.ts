@@ -77,6 +77,7 @@ export function apiWorker() {
       ? API_PATHS.map((path) => triggers.fetch({ pattern: `${site.hostname}${path}` }))
       : []),
     triggers.scheduled({ schedule: "15 * * * *" }),
+    // The daily backup is the one at 03:15; `BACKUP_SCHEDULE` in ops/backups.ts must match.
     triggers.scheduled({ schedule: "15 3 * * *" }),
     triggers.queue({
       name: names.transformQueue,

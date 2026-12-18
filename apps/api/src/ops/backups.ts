@@ -1,4 +1,8 @@
+import { BackupRunSchema, BackupStatusSchema, type BackupStatus } from "@streamist/core";
+import type { z } from "zod";
+
 import type { Env } from "../env.ts";
+import { diagnosticError } from "./diagnostics.ts";
 
 export interface BackupObject {
   body: ArrayBuffer;
@@ -167,9 +171,69 @@ export async function writeBackupManifest(
   return backup;
 }
 
+/** Records that a backup started. Binds the generation and the time. */
+export const startBackupRun = `INSERT INTO backup_runs(generation, started_at) VALUES (?, ?)`;
+
+/**
+ * Records how a backup ended. Binds the time, the libraries written, the failures as a JSON
+ * array, the error that stopped it or null, and the generation.
+ */
+export const finishBackupRun = `UPDATE backup_runs
+   SET finished_at = ?, libraries = ?, failures = ?, error = ?
+ WHERE generation = ?`;
+
+/** Forgets runs older than the backups themselves. Binds the oldest time to keep. */
+export const forgetBackupRuns = `DELETE FROM backup_runs WHERE started_at < ?`;
+
+/** How long the bucket keeps a backup; the lifecycle rule that `setup.ts` sets agrees. */
+export const BACKUP_RETENTION_MILLIS = 90 * 24 * 60 * 60 * 1_000;
+
+/** When the backup runs: every day at 03:15 UTC. `cloudflare.config.ts` schedules it. */
+export const BACKUP_SCHEDULE = "15 3 * * *";
+
+/** The next time the backup runs after `now`. */
+export function nextBackupAt(now: number): number {
+  const today = new Date(now);
+  today.setUTCHours(3, 15, 0, 0);
+  const at = today.getTime();
+  return at > now ? at : at + 24 * 60 * 60 * 1_000;
+}
+
+/** Backs up the accounts database and every library, and records how it went. */
 export async function runScheduledBackups(env: Env, scheduledTime: number): Promise<void> {
-  const createdAt = new Date(scheduledTime).toISOString();
   const generation = backupGeneration(scheduledTime);
+  const now = Date.now();
+  await env.ACCOUNTS.batch([
+    env.ACCOUNTS.prepare(forgetBackupRuns).bind(now - BACKUP_RETENTION_MILLIS),
+    env.ACCOUNTS.prepare(startBackupRun).bind(generation, now),
+  ]);
+  const outcome = { libraries: 0, failures: [] as string[] };
+  let stopped: string | null = null;
+  try {
+    await backUpEverything(env, scheduledTime, generation, outcome);
+  } catch (error) {
+    stopped = diagnosticError(error).errorMessage;
+    throw error;
+  } finally {
+    await env.ACCOUNTS.prepare(finishBackupRun)
+      .bind(Date.now(), outcome.libraries, JSON.stringify(outcome.failures), stopped, generation)
+      .run();
+  }
+  if (outcome.failures.length > 0) {
+    throw new Error(`Library backups failed: ${outcome.failures.join("; ")}`);
+  }
+}
+
+async function backUpEverything(
+  env: Env,
+  scheduledTime: number,
+  generation: string,
+  outcome: {
+    libraries: number;
+    failures: string[];
+  },
+): Promise<void> {
+  const createdAt = new Date(scheduledTime).toISOString();
   const root = `backups/${env.STAGE}`;
   const d1Key = `${root}/global/d1/accounts/${generation}.sql`;
   const d1Backup = await exportD1Backup(env.ACCOUNTS, env.STAGE, createdAt);
@@ -180,12 +244,18 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
     key: string;
     sha256: string;
     size: number;
-  }> = [{ scope: "global", key: d1Key, sha256: d1Backup.sha256, size: d1Backup.size }];
-
+  }> = [
+    {
+      scope: "global",
+      key: d1Key,
+      sha256: d1Backup.sha256,
+      size: d1Backup.size,
+    },
+  ];
   const users = await env.ACCOUNTS.prepare(
-    "SELECT id, durable_object_name FROM users ORDER BY id",
-  ).all<{ id: string; durable_object_name: string }>();
-  const failures: string[] = [];
+    "SELECT id, username, durable_object_name FROM users ORDER BY id",
+  ).all<{ id: string; username: string; durable_object_name: string }>();
+  const failures = outcome.failures;
   for (const user of users.results) {
     try {
       const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
@@ -210,15 +280,21 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
           userId: user.id,
           createdAt,
           generation,
-          objects: [{ key, sha256: backup.sha256, size: backup.size }],
+          objects: [
+            {
+              key,
+              sha256: backup.sha256,
+              size: backup.size,
+            },
+          ],
         },
       );
+      outcome.libraries += 1;
     } catch (error) {
       // The other libraries are still backed up.
-      failures.push(`${user.id}: ${String(error)}`);
+      failures.push(`@${user.username}: ${diagnosticError(error).errorMessage}`);
     }
   }
-
   await writeBackupManifest(env.BACKUPS, `${root}/global/manifests/${generation}.json`, {
     kind: "streamist.backup-manifest",
     schemaVersion: 1,
@@ -228,7 +304,60 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
     objects,
     failures,
   });
-  if (failures.length > 0) {
-    throw new Error(`Library backups failed: ${failures.join("; ")}`);
-  }
+}
+
+/** The latest run. Binds nothing. */
+export const latestBackupRun = `SELECT generation, started_at, finished_at, libraries, failures, error
+  FROM backup_runs ORDER BY started_at DESC LIMIT 1`;
+
+/** When the last run that wrote everything finished. Binds nothing. */
+export const lastSucceededBackup = `SELECT MAX(finished_at) AS finished_at FROM backup_runs
+ WHERE finished_at IS NOT NULL AND error IS NULL AND failures = '[]'`;
+
+/** A run that has not finished after this long was stopped; a scheduled Worker runs 15 minutes. */
+const RUN_DEADLINE_MILLIS = 60 * 60 * 1_000;
+
+interface BackupRunRow {
+  started_at: number;
+  finished_at: number | null;
+  libraries: number;
+  failures: string;
+  error: string | null;
+}
+
+export function backupRunSummary(row: BackupRunRow, now: number): z.infer<typeof BackupRunSchema> {
+  const failures = JSON.parse(row.failures) as string[];
+  return BackupRunSchema.parse({
+    startedAt: new Date(row.started_at).toISOString(),
+    finishedAt: row.finished_at === null ? null : new Date(row.finished_at).toISOString(),
+    outcome:
+      row.finished_at === null
+        ? now - row.started_at > RUN_DEADLINE_MILLIS
+          ? "interrupted"
+          : "running"
+        : row.error !== null
+          ? "failed"
+          : failures.length > 0
+            ? "partial"
+            : "succeeded",
+    libraries: row.libraries,
+    failures,
+    error: row.error,
+  });
+}
+
+/** What the instance owner sees of the daily backups. */
+export async function backupStatus(database: D1Database, now: number): Promise<BackupStatus> {
+  const [latest, succeeded] = await database.batch<BackupRunRow | { finished_at: number | null }>([
+    database.prepare(latestBackupRun),
+    database.prepare(lastSucceededBackup),
+  ]);
+  const row = latest?.results[0] as BackupRunRow | undefined;
+  const finishedAt = (succeeded?.results[0] as { finished_at: number | null } | undefined)
+    ?.finished_at;
+  return BackupStatusSchema.parse({
+    latest: row ? backupRunSummary(row, now) : null,
+    lastSucceededAt: finishedAt ? new Date(finishedAt).toISOString() : null,
+    nextRunAt: new Date(nextBackupAt(now)).toISOString(),
+  });
 }

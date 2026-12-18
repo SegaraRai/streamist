@@ -129,6 +129,7 @@ describe("route scopes", () => {
       ["GET", "/api/playback", "playback"],
       ["POST", "/api/playback/control", "playback"],
       ["POST", "/api/playback/tickets", "playback"],
+      ["GET", "/api/manage/instance/backups", "members:read"],
       ["GET", "/api/manage/instance/members", "members:read"],
       ["GET", "/api/manage/instance/invitations", "members:read"],
       ["POST", "/api/manage/instance/invitations", "members:write"],

@@ -7,10 +7,13 @@
   import { dateDisplay, formatDay, formatMoment } from "#lib/dates.ts";
   import { LocalizedError } from "#lib/i18n.ts";
   import {
+    backupsNeedAttention,
     createInvitation,
+    getBackups,
     getInvitations,
     getMembers,
     revokeInvitation,
+    type BackupStatus,
     type CreatedInvitation,
     type Invitation,
     type Member,
@@ -63,6 +66,32 @@
     }
   });
 
+  let backups = $state<BackupStatus | null>(null);
+  let backupsFor = $state<string | null>(null);
+  let backupsError = $state(false);
+
+  $effect(() => {
+    if (app.user && app.instanceOwner && backupsFor !== app.user.id) {
+      backupsFor = app.user.id;
+      getBackups(client).then(
+        (status) => {
+          backups = status;
+        },
+        () => {
+          backupsError = true;
+        },
+      );
+    }
+  });
+
+  const backupOutcomes = {
+    running: msg`Running`,
+    succeeded: msg`Succeeded`,
+    partial: msg`Some libraries were not backed up`,
+    failed: msg`Failed`,
+    interrupted: msg`Stopped before it finished`,
+  } as const;
+
   async function create() {
     if (creating) {
       return;
@@ -93,7 +122,7 @@
 <div {...style("page-container page-container-narrow")}>
   <PageIntro
     title={$t`Instance`}
-    description={$t`See who uses this Streamist and invite someone new.`}
+    description={$t`See who uses this Streamist, invite someone new, and check its backups.`}
   />
 
   {#if !app.instanceOwner}
@@ -145,6 +174,83 @@
           </div>
         {/each}
       </div>
+    </SettingsSection>
+
+    <SettingsSection
+      id="backups"
+      title={$t`Backups`}
+      description={$t`Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days.`}
+    >
+      {#if backupsError}
+        <p {...style("px-1 pb-5 text-sm text-danger")} role="alert">
+          {$t`Could not read how the backups went.`}
+        </p>
+      {:else if backups}
+        {@const latest = backups.latest}
+        {#if backupsNeedAttention(backups, Date.now())}
+          <p
+            {...style("mb-4 p-4 text-sm text-danger bg-raised rounded-ui-sm border border-line")}
+            role="alert"
+          >
+            {#if backups.lastSucceededAt}
+              {$t`The library has not been backed up completely since ${date(backups.lastSucceededAt)}.`}
+            {:else}
+              {$t`No backup has finished completely yet.`}
+            {/if}
+          </p>
+        {/if}
+        <div {...style("item-list")}>
+          {#if latest}
+            <div {...style("item-row")}>
+              <span {...style("item-row-icon")}>
+                <span
+                  {...style(
+                    latest.outcome === "succeeded"
+                      ? "icon-lucide--circle-check text-success"
+                      : latest.outcome === "running"
+                        ? "icon-lucide--loader-circle animate-spin"
+                        : "icon-lucide--circle-alert text-danger",
+                  )}
+                ></span>
+              </span>
+              <div {...style("item-row-content")}>
+                <strong>{$t(backupOutcomes[latest.outcome])}</strong>
+                {#if latest.error}
+                  <p {...style("break-all item-row-description")}>
+                    {latest.error}
+                  </p>
+                {/if}
+                {#each latest.failures as failure (failure)}
+                  <p {...style("break-all item-row-description")}>
+                    {failure}
+                  </p>
+                {/each}
+              </div>
+              <div {...style("item-row-aside")}>
+                <span>
+                  {$t`Started ${date(latest.startedAt)}`}
+                </span>
+                {#if backups.lastSucceededAt}
+                  <span>
+                    {$t`Last complete ${date(backups.lastSucceededAt)}`}
+                  </span>
+                {/if}
+                <span>
+                  {$t`Next ${date(backups.nextRunAt)}`}
+                </span>
+              </div>
+            </div>
+          {:else}
+            <p {...style("item-list-empty")}>
+              {$t`No backup has run yet. The first runs ${date(backups.nextRunAt)}.`}
+            </p>
+          {/if}
+        </div>
+      {:else}
+        <p {...style("px-1 pb-5 text-sm text-muted")}>
+          {$t`Loading…`}
+        </p>
+      {/if}
     </SettingsSection>
 
     <SettingsSection

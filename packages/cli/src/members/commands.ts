@@ -43,6 +43,45 @@ export function registerMembers(program: Command) {
       });
     });
 
+  program
+    .command("backups")
+    .description(
+      "See how the daily backup went; exits with 1 when it did not back up everything (instance owner only)",
+    )
+    .action(async (_options, cmd) => {
+      const ctx = contextOf(cmd);
+      const status = await (await ctx.client()).backups();
+      const { latest } = status;
+      if (latest && ["partial", "failed", "interrupted"].includes(latest.outcome)) {
+        process.exitCode = 1;
+      }
+      ctx.out.data(status, () => {
+        if (!latest) {
+          ctx.out.info(`No backup has run yet. The first runs ${date(status.nextRunAt)}.`);
+          return;
+        }
+        const outcome =
+          latest.outcome === "succeeded"
+            ? pc.green("succeeded")
+            : latest.outcome === "running"
+              ? "running"
+              : pc.red(latest.outcome);
+        ctx.out.fields([
+          ["Latest", `${date(latest.startedAt)}  ${outcome}`],
+          ["Libraries", String(latest.libraries)],
+          ["Error", latest.error ?? undefined],
+          [
+            "Last complete",
+            status.lastSucceededAt ? date(status.lastSucceededAt) : pc.dim("never"),
+          ],
+          ["Next", date(status.nextRunAt)],
+        ]);
+        for (const failure of latest.failures) {
+          ctx.out.warn(failure);
+        }
+      });
+    });
+
   const invitations = program
     .command("invitations")
     .description("See and revoke open invitation links (instance owner only)");

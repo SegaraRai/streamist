@@ -2,9 +2,9 @@ import { forgetUnusedClientMetadata, unusedClientMetadataCutoff } from "../auth/
 import { forgetExpiredGrants } from "../auth/grants.ts";
 import type { Env } from "../env.ts";
 import { cleanupStaleUploads } from "../uploads/uploads.ts";
-import { runScheduledBackups } from "./backups.ts";
+import { BACKUP_SCHEDULE, runScheduledBackups } from "./backups.ts";
 
-/** Expires credentials, export links and stale uploads, and runs the nightly backup. */
+/** Expires credentials, export links and stale uploads, and runs the daily backup. */
 export async function runScheduledMaintenance(
   controller: ScheduledController,
   env: Env,
@@ -24,7 +24,7 @@ export async function runScheduledMaintenance(
     env.ACCOUNTS.prepare(forgetUnusedClientMetadata).bind(unusedClientMetadataCutoff(now)),
   ]);
   await cleanupStaleUploads(env);
-  if (controller.cron === "15 3 * * *") {
+  if (controller.cron === BACKUP_SCHEDULE) {
     await runScheduledBackups(env, controller.scheduledTime);
   }
 }

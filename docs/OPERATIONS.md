@@ -61,6 +61,8 @@ The API Worker backs up the account database and every Library Durable Object da
 UTC to immutable generations in `<prefix>-backups`. A library is one gzipped JSON file with the
 schema and every row. An R2 lifecycle rule that `setup.ts` sets deletes them after 90 days;
 Durable Object point-in-time recovery covers the short term.
+Each run is recorded in the `backup_runs` table; the instance owner sees the latest one on the
+Instance page, with `streamist backups`, or through the `get_backup_status` agent tool.
 
 ## Versions and releases
 

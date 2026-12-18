@@ -2,6 +2,7 @@ import { randomUUIDv7 } from "node:crypto";
 
 import {
   ArtistMergePreviewSchema,
+  BackupStatusSchema,
   CreateMediaLinksResponseSchema,
   GetJobResponseSchema,
   GrantRevokeResultSchema,
@@ -285,12 +286,24 @@ export class StreamistClient {
       .parse(await this.api.json("/api/manage/instance/members")).data.members;
   }
 
+  /** How the daily backups went; only the instance owner may read it. */
+  async backups() {
+    return z
+      .object({
+        ok: z.literal(true),
+        data: BackupStatusSchema,
+      })
+      .parse(await this.api.json("/api/manage/instance/backups")).data;
+  }
+
   /** The open invitation links, without their URLs; only the instance owner may read them. */
   async invitations() {
     return z
       .object({
         ok: z.literal(true),
-        data: z.object({ invitations: z.array(InvitationSummarySchema) }),
+        data: z.object({
+          invitations: z.array(InvitationSummarySchema),
+        }),
       })
       .parse(await this.api.json("/api/manage/instance/invitations")).data.invitations;
   }
@@ -300,7 +313,9 @@ export class StreamistClient {
     return z.object({ ok: z.literal(true), data: InvitationCreatedSchema }).parse(
       await this.api.json("/api/manage/instance/invitations", {
         method: "POST",
-        body: { username },
+        body: {
+          username,
+        },
       }),
     ).data;
   }

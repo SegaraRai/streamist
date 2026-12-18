@@ -1,4 +1,4 @@
-import type { PublicJobDetail, PublicLibraryEntity } from "@streamist/core";
+import type { BackupStatus, PublicJobDetail, PublicLibraryEntity } from "@streamist/core";
 
 import type { LibrarySnapshot } from "#lib/types.ts";
 
@@ -18,3 +18,4 @@ export const fixtureImageEntities = (_library: LibrarySnapshot): PublicLibraryEn
 export const fixtureLibraryFor = (_profile: FixtureProfileId): LibrarySnapshot => unavailable();
 
 export const fixtureStorageKey = "";
+export const fixtureBackups: BackupStatus | null = null;
