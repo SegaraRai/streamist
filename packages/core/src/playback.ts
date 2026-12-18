@@ -205,6 +205,13 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("library"),
     revision: z.int().nonnegative(),
   }),
+  /**
+   * The account's imports moved on: read them again. Clients older than this message ignore it,
+   * as they do any message they do not know, and keep asking for them.
+   */
+  z.object({
+    type: z.literal("jobs"),
+  }),
   z.object({
     type: z.literal("result"),
     commandId: CommandIdSchema,

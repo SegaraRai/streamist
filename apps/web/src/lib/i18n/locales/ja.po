@@ -65,7 +65,7 @@ msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, other {#件}}"
 
 #. placeholder {0}: file.skippedPictures
-#: src/lib/upload/ImportJobsSection.svelte:338
+#: src/lib/upload/ImportJobsSection.svelte:351
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
 
@@ -98,7 +98,7 @@ msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · 
 msgstr "{0, plural, other {アルバム · #曲 · {size}}}"
 
 #. placeholder {0}: job.otherFiles
-#: src/lib/upload/ImportJobsSection.svelte:217
+#: src/lib/upload/ImportJobsSection.svelte:230
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, other {ほか#件}}"
 
@@ -689,15 +689,15 @@ msgid "Control playback and open pages with single keys on this device."
 msgstr "この端末で、キーひとつで再生を操作したりページを開いたりできます。"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:270
+#: src/lib/upload/ImportJobsSection.svelte:283
 msgid "Convert {0} on the server"
 msgstr "{0} をサーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:403
+#: src/lib/upload/ImportJobsSection.svelte:416
 msgid "Convert on the server"
 msgstr "サーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:401
+#: src/lib/upload/ImportJobsSection.svelte:414
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
@@ -773,7 +773,7 @@ msgstr "ファイルを書き出せませんでした"
 msgid "Could not load the comment and lyrics"
 msgstr "コメントと歌詞を読み込めませんでした"
 
-#: src/lib/upload/ImportJobsSection.svelte:151
+#: src/lib/upload/ImportJobsSection.svelte:164
 msgid "Could not load the details of this import."
 msgstr "この取り込みの詳細を読み込めませんでした。"
 
@@ -802,7 +802,7 @@ msgstr "バックアップの状況を読み込めませんでした。"
 msgid "Could not refresh the library."
 msgstr "ライブラリを更新できませんでした。"
 
-#: src/lib/upload/ImportJobsSection.svelte:100
+#: src/lib/upload/ImportJobsSection.svelte:113
 msgid "Could not remove the import"
 msgstr "取り込みを削除できませんでした"
 
@@ -1201,7 +1201,7 @@ msgid "File"
 msgstr "ファイル"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:327
+#: src/lib/upload/ImportJobsSection.svelte:340
 msgid "Files of {0}"
 msgstr "{0} のファイル"
 
@@ -1297,7 +1297,7 @@ msgstr "非表示"
 msgid "Hide"
 msgstr "非表示"
 
-#: src/lib/upload/ImportJobsSection.svelte:297
+#: src/lib/upload/ImportJobsSection.svelte:310
 msgid "Hide details"
 msgstr "詳細を隠す"
 
@@ -1367,7 +1367,7 @@ msgid "Import commit failed"
 msgstr "取り込みを完了できませんでした"
 
 #: src/lib/upload/ImportFailures.svelte:19
-#: src/lib/upload/ImportJobsSection.svelte:173
+#: src/lib/upload/ImportJobsSection.svelte:186
 msgid "Import jobs"
 msgstr "取り込み状況"
 
@@ -1382,7 +1382,7 @@ msgstr "音楽を追加"
 msgid "Import music and images into your library."
 msgstr "音楽と画像のライブラリへの追加。"
 
-#: src/lib/upload/ImportJobsSection.svelte:368
+#: src/lib/upload/ImportJobsSection.svelte:381
 msgid "Imports you start appear here."
 msgstr "取り込みを始めると、ここに表示されます。"
 
@@ -1589,7 +1589,7 @@ msgstr "再生アクティビティ"
 msgid "Lists and menus"
 msgstr "リストとメニュー"
 
-#: src/lib/upload/ImportJobsSection.svelte:381
+#: src/lib/upload/ImportJobsSection.svelte:394
 msgid "Load older jobs"
 msgstr "過去のジョブを読み込む"
 
@@ -1676,7 +1676,7 @@ msgstr "メディア処理は一時的に利用できません"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:447
+#: src/lib/state.svelte.ts:449
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -1817,7 +1817,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:884
+#: src/lib/playback/player-state.svelte.ts:889
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -2243,7 +2243,7 @@ msgstr "処理中"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:233
+#: src/lib/upload/ImportJobsSection.svelte:246
 #: src/lib/upload/UploadQueueSection.svelte:61
 msgid "Processing {0}"
 msgstr "{0} の処理状況"
@@ -2370,7 +2370,7 @@ msgid "Remixer"
 msgstr "リミックス"
 
 #: src/lib/playback/PlaybackQueue.svelte:157
-#: src/lib/upload/ImportJobsSection.svelte:393
+#: src/lib/upload/ImportJobsSection.svelte:406
 msgid "Remove"
 msgstr "削除"
 
@@ -2385,7 +2385,7 @@ msgid "Remove {0} from credits"
 msgstr "{0}をクレジットから削除"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:284
+#: src/lib/upload/ImportJobsSection.svelte:297
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
@@ -2414,7 +2414,7 @@ msgstr "オフラインから削除"
 msgid "Remove tag {name}"
 msgstr "タグ {name} を外す"
 
-#: src/lib/upload/ImportJobsSection.svelte:389
+#: src/lib/upload/ImportJobsSection.svelte:402
 msgid "Remove this import from the history?"
 msgstr "この取り込みを履歴から削除しますか？"
 
@@ -2511,11 +2511,11 @@ msgid "Resume listening"
 msgstr "再生を再開"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:255
+#: src/lib/upload/ImportJobsSection.svelte:268
 msgid "Retry {0}"
 msgstr "{0}を再試行"
 
-#: src/lib/upload/ImportJobsSection.svelte:118
+#: src/lib/upload/ImportJobsSection.svelte:131
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
@@ -2691,7 +2691,7 @@ msgstr "設定"
 msgid "Show"
 msgstr "表示"
 
-#: src/lib/upload/ImportJobsSection.svelte:298
+#: src/lib/upload/ImportJobsSection.svelte:311
 msgid "Show details"
 msgstr "詳細を表示"
 
@@ -2895,7 +2895,7 @@ msgid "Switch profile"
 msgstr "プロファイルを切り替え"
 
 #: src/lib/i18n.test.ts:51
-#: src/lib/state.svelte.ts:375
+#: src/lib/state.svelte.ts:377
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -2969,7 +2969,7 @@ msgstr "この CUE シートは文字コードによって読み方が変わり�
 msgid "The earlier link for this username no longer works."
 msgstr "このユーザー名で前に作ったリンクは使えなくなりました。"
 
-#: src/lib/upload/ImportJobsSection.svelte:392
+#: src/lib/upload/ImportJobsSection.svelte:405
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
@@ -2985,7 +2985,7 @@ msgstr "保存した音楽のフォルダーが見つかりません。ドライ
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
-#: src/lib/upload/ImportJobsSection.svelte:391
+#: src/lib/upload/ImportJobsSection.svelte:404
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
 
@@ -3021,7 +3021,7 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/playback/player-state.svelte.ts:882
+#: src/lib/playback/player-state.svelte.ts:887
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -3049,7 +3049,7 @@ msgstr "サーバーがリクエストを完了できませんでした。"
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/upload/ImportJobsSection.svelte:402
+#: src/lib/upload/ImportJobsSection.svelte:415
 msgid "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、変換するはずだったパソコンでの処理は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
@@ -3280,12 +3280,12 @@ msgstr "タイトル、アーティスト、アルバム名、または tag:BGM 
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/upload/ImportJobsSection.svelte:163
+#: src/lib/upload/ImportJobsSection.svelte:176
 msgid "Unable to load jobs"
 msgstr "ジョブを読み込めませんでした"
 
-#: src/lib/state.svelte.ts:279
-#: src/lib/state.svelte.ts:308
+#: src/lib/state.svelte.ts:281
+#: src/lib/state.svelte.ts:310
 #: src/routes/(app)/search/+page.svelte:110
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"

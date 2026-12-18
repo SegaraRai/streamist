@@ -276,4 +276,15 @@ describe("library changes", () => {
     // A connection that has not said hello is no page yet.
     expect(stranger.sent).toEqual([]);
   });
+
+  it("tells every connected device that the imports moved on", () => {
+    const deskPage = connect("desk", desk);
+    const stranger = new FakeConnection("stranger");
+    connections.push(stranger);
+
+    hub.jobsChanged();
+
+    expect(deskPage.last("jobs")).toEqual({ type: "jobs" });
+    expect(stranger.sent).toEqual([]);
+  });
 });

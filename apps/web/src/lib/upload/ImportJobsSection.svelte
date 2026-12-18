@@ -1,6 +1,7 @@
 <script lang="ts">
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { untrack } from "svelte";
 
   import { convertJobInCloud, getJob, removeJob, retryJob } from "#lib/api.ts";
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
@@ -39,12 +40,15 @@
     return Number.isNaN(date.getTime()) ? null : formatMoment(value, dates);
   }
 
-  // The jobs, and the details that are open, follow the server while something runs.
+  let loop: JobRefreshLoop | null = null;
+
+  // The jobs, and the details that are open, follow the server while something runs: as the hub
+  // says they move on, or by asking while it cannot.
   $effect(() => {
     if (!app.user) {
       return;
     }
-    const loop = new JobRefreshLoop(
+    const current = new JobRefreshLoop(
       async () => {
         await app.refreshJobs();
         await refreshOpenJobDetails();
@@ -54,17 +58,26 @@
       },
       {
         isPaused: () => document.hidden || !navigator.onLine,
+        isNotified: () => app.jobsNotified,
       },
     );
-    const wake = () => loop.wake();
+    loop = current;
+    const wake = () => current.wake();
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
-    loop.start();
+    current.start();
     return () => {
-      loop.stop();
+      current.stop();
+      loop = null;
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);
     };
+  });
+
+  $effect(() => {
+    if (app.jobsNotices > 0) {
+      untrack(() => loop?.wake());
+    }
   });
 
   async function convertInCloud() {

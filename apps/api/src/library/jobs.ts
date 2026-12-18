@@ -448,6 +448,7 @@ export function createJob(lib: LibraryDurableObject, request: unknown): LibraryR
       );
     }
   });
+  lib.announceJobs();
   return ok({ created: true, job: body.job, commands: body.commands });
 }
 
@@ -944,7 +945,9 @@ export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: J
   return ok(null);
 }
 
+/** Brings a job's status up to date with its files, and tells the open pages it moved on. */
 export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {
+  lib.announceJobs();
   const counts = [
     ...lib.sql.exec<{ status: string; count: number }>(
       "SELECT status, COUNT(*) AS count FROM job_items WHERE job_id = ? GROUP BY status",

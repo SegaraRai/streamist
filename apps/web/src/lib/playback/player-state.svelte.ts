@@ -53,6 +53,8 @@ export interface PlayerHost {
   error: UiMessage | null;
   /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
   libraryChanged(revision: number | null): void;
+  /** The account's imports moved on; see `PlaybackConnectHandlers.onJobs`. */
+  jobsChanged(): void;
 }
 
 function shuffled<T>(values: readonly T[]): T[] {
@@ -112,6 +114,9 @@ export class PlayerState {
     onCommand: (command) => void this.#runCommand(command),
     onLibrary: (revision) => {
       this.#host.libraryChanged(revision);
+    },
+    onJobs: () => {
+      this.#host.jobsChanged();
     },
   });
 

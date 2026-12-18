@@ -3,6 +3,7 @@ import { randomUUIDv7 } from "node:crypto";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
+import { recomputeJob } from "../src/library/jobs.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
 
@@ -57,6 +58,32 @@ it("tells the account's playback hub once about the changes of a moment", async 
     expect(getByName).toHaveBeenCalledWith("account-1");
     expect(libraryChanged).toHaveBeenCalledTimes(1);
     expect(libraryChanged).toHaveBeenCalledWith(library.revision());
+  } finally {
+    db.close();
+  }
+});
+
+it("tells the playback hub once in a while that the imports moved on", async () => {
+  vi.useFakeTimers();
+  const jobsChanged = vi.fn(async () => {});
+  const { db, library } = await openLibrary({
+    env: { PLAYBACK: { getByName: () => ({ jobsChanged }) } } as unknown as Partial<Env>,
+    name: "account-1",
+  });
+  try {
+    const jobId = randomUUIDv7();
+    // Each file of an import that starts or finishes moves the job on.
+    for (let index = 0; index < 20; index += 1) {
+      recomputeJob(library, jobId);
+    }
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(jobsChanged).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(jobsChanged).toHaveBeenCalledTimes(1);
+
+    recomputeJob(library, jobId);
+    await vi.runAllTimersAsync();
+    expect(jobsChanged).toHaveBeenCalledTimes(2);
   } finally {
     db.close();
   }

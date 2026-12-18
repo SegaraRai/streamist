@@ -85,6 +85,8 @@ export class AppState {
   /** Why the server cannot convert media now, when it says. */
   mediaTransformMessage = $state<UiMessage | null>(null);
   collectionViewTransitionTarget = $state<string | null>(null);
+  /** How many times the hub said the imports moved on; screens that show them read them again. */
+  jobsNotices = $state(0);
 
   #initialising: Promise<void> | null = null;
   #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
@@ -447,6 +449,16 @@ export class AppState {
       this.mediaTransformMessage = msg`Media processing status could not be confirmed.`;
     }
     return this.mediaTransformAvailable;
+  }
+
+  /** The hub said the account's imports moved on. */
+  jobsChanged(): void {
+    this.jobsNotices += 1;
+  }
+
+  /** Whether the hub tells this page when the imports move on, so it need not keep asking. */
+  get jobsNotified(): boolean {
+    return this.player.hub.connection === "connected";
   }
 
   /**

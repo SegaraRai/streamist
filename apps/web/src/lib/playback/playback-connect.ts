@@ -33,6 +33,8 @@ export interface PlaybackConnectHandlers {
    * while the page heard nothing.
    */
   onLibrary(revision: number | null): void;
+  /** The account's imports moved on; also after a reconnection, as with `onLibrary`. */
+  onJobs(): void;
 }
 
 /** What the app needs from its link to the account's playback hub. */
@@ -235,12 +237,16 @@ export class PlaybackConnect implements PlaybackLink {
         this.#handlers.onSession(message.session);
         if (this.#welcomed) {
           this.#handlers.onLibrary(null);
+          this.#handlers.onJobs();
         }
         this.#welcomed = true;
         return;
       }
       case "library":
         this.#handlers.onLibrary(message.revision);
+        return;
+      case "jobs":
+        this.#handlers.onJobs();
         return;
       case "devices":
         this.#handlers.onDevices(message.devices);

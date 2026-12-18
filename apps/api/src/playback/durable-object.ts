@@ -128,6 +128,11 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     this.#hub.libraryChanged(revision);
   }
 
+  /** The account's imports moved on: the connected pages read them again. */
+  jobsChanged(): void {
+    this.#hub.jobsChanged();
+  }
+
   /** Runs a command or transfer for a client without a connection. */
   control(request: PlaybackControlRequest): { error: PlaybackCommandError | null } {
     return { error: this.#hub.control(request) };

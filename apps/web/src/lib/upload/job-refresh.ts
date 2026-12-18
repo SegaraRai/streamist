@@ -6,6 +6,10 @@ export interface JobRefreshLoopOptions {
   activeIntervalMs?: number;
   maxActiveIntervalMs?: number;
   idleIntervalMs?: number;
+  /** While the server says when jobs change, active ones are read this often only in case. */
+  notifiedIntervalMs?: number;
+  /** Whether the server says when jobs change, so that `wake` follows each change. */
+  isNotified?: () => boolean;
   maxRetryIntervalMs?: number;
   isPaused?: () => boolean;
   setTimer?: (callback: () => void, delay: number) => ReturnType<typeof setTimeout>;
@@ -23,6 +27,8 @@ export class JobRefreshLoop {
   readonly #activeIntervalMs: number;
   readonly #maxActiveIntervalMs: number;
   readonly #idleIntervalMs: number;
+  readonly #notifiedIntervalMs: number;
+  readonly #isNotified: () => boolean;
   readonly #maxRetryIntervalMs: number;
   readonly #setTimer: NonNullable<JobRefreshLoopOptions["setTimer"]>;
   readonly #clearTimer: NonNullable<JobRefreshLoopOptions["clearTimer"]>;
@@ -41,6 +47,8 @@ export class JobRefreshLoop {
     this.#activeIntervalMs = options.activeIntervalMs ?? 2_000;
     this.#maxActiveIntervalMs = options.maxActiveIntervalMs ?? 10_000;
     this.#idleIntervalMs = options.idleIntervalMs ?? 30_000;
+    this.#notifiedIntervalMs = options.notifiedIntervalMs ?? 60_000;
+    this.#isNotified = options.isNotified ?? (() => false);
     this.#maxRetryIntervalMs = options.maxRetryIntervalMs ?? 60_000;
     this.#isPaused = options.isPaused ?? (() => false);
     this.#setTimer =
@@ -88,12 +96,14 @@ export class JobRefreshLoop {
     try {
       const result = await this.#refresh();
       this.#failures = 0;
-      nextDelay = result.active
-        ? Math.min(
-            this.#maxActiveIntervalMs,
-            this.#activeIntervalMs * 1.25 ** Math.min(this.#activeRefreshes, 16),
-          )
-        : this.#idleIntervalMs;
+      nextDelay = !result.active
+        ? this.#idleIntervalMs
+        : this.#isNotified()
+          ? this.#notifiedIntervalMs
+          : Math.min(
+              this.#maxActiveIntervalMs,
+              this.#activeIntervalMs * 1.25 ** Math.min(this.#activeRefreshes, 16),
+            );
       this.#activeRefreshes = result.active ? this.#activeRefreshes + 1 : 0;
     } catch {
       this.#failures += 1;

@@ -60,6 +60,12 @@ import { storeUploadedFile, type UploadedFile } from "./uploads.ts";
 /** How long changes gather before the open pages hear of them. */
 const ANNOUNCE_DELAY_MILLIS = 200;
 
+/**
+ * How long changes of the imports gather before the open pages hear of them: an import changes
+ * them many times a second, and each notice has every page read its imports again.
+ */
+const ANNOUNCE_JOBS_DELAY_MILLIS = 5_000;
+
 export class LibraryDurableObject extends DurableObject<Env> {
   // The domain modules receive this object; expose the storage and bindings to them.
   declare public readonly ctx: DurableObjectState<{}>;
@@ -75,6 +81,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
   } | null = null;
 
   #announcing = false;
+  #announcingJobs = false;
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
@@ -109,6 +116,26 @@ export class LibraryDurableObject extends DurableObject<Env> {
           console.warn("Could not announce a library change", error);
         });
     }, ANNOUNCE_DELAY_MILLIS);
+  }
+
+  /**
+   * Tells the account's open pages, through its playback hub, that its imports moved on, so that
+   * they read them again instead of asking over and over.
+   */
+  announceJobs(): void {
+    const name = this.ctx.id.name;
+    if (this.#announcingJobs || !name) {
+      return;
+    }
+    this.#announcingJobs = true;
+    setTimeout(() => {
+      this.#announcingJobs = false;
+      this.env.PLAYBACK.getByName(name)
+        .jobsChanged()
+        .catch((error: unknown) => {
+          console.warn("Could not announce a change of the imports", error);
+        });
+    }, ANNOUNCE_JOBS_DELAY_MILLIS);
   }
 
   // Library reads, as the caller's profile sees them. The snapshot and media stay Responses:

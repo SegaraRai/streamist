@@ -318,6 +318,13 @@ export class PlaybackHub {
     }
   }
 
+  /** Every connected page hears that the account's imports moved on. */
+  jobsChanged(): void {
+    for (const connection of this.#identified()) {
+      connection.send({ type: "jobs" });
+    }
+  }
+
   #broadcastDevices(except?: HubConnection): void {
     const devices = this.devices();
     for (const connection of this.#identified()) {

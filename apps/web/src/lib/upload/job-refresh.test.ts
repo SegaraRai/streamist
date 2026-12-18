@@ -41,6 +41,30 @@ describe("JobRefreshLoop", () => {
     vi.useRealTimers();
   });
 
+  it("waits for the server's word about running jobs while it gives it", async () => {
+    vi.useFakeTimers();
+    const refresh = vi.fn().mockResolvedValue({ active: true });
+    let notified = true;
+    const loop = new JobRefreshLoop(refresh, { isNotified: () => notified });
+
+    loop.start();
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+    await vi.advanceTimersByTimeAsync(59_999);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    // A notice reads them at once.
+    loop.wake();
+    await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
+    // Without the server's word, it asks again soon.
+    notified = false;
+    await vi.advanceTimersByTimeAsync(60_000);
+    refresh.mockClear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(refresh).toHaveBeenCalled();
+
+    loop.stop();
+    vi.useRealTimers();
+  });
+
   it("never overlaps requests and coalesces wake-ups into one immediate refresh", async () => {
     vi.useFakeTimers();
     let resolveFirst: ((value: { active: boolean }) => void) | undefined;
