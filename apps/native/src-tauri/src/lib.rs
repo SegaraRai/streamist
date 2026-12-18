@@ -116,10 +116,10 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             auth::accounts::native_accounts,
             auth::accounts::native_account_open,
-            auth::native_auth_status,
-            auth::native_auth_login,
-            auth::native_auth_complete_redirect,
-            auth::native_auth_logout,
+            auth::commands::native_auth_status,
+            auth::commands::native_auth_login,
+            auth::commands::native_auth_complete_redirect,
+            auth::commands::native_auth_logout,
             #[cfg(target_os = "windows")]
             close_guard::close_guard,
             #[cfg(target_os = "windows")]
