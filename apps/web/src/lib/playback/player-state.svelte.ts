@@ -37,6 +37,7 @@ import {
   type TrackId,
   type User,
 } from "@streamist/core";
+import { untrack } from "svelte";
 
 import { getTrackText, deviceId as storedDeviceId, type TrackText } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -174,6 +175,12 @@ export class PlayerState {
     return { items, currentIndex };
   });
   #failures = 0;
+  /** The track whose metadata the system controls show, as last shown. */
+  #shownMetadata: {
+    trackId: string;
+    key: string;
+  } | null = null;
+  #stopFollowingMetadata: (() => void) | null = null;
   #audio: PlaybackBackend | null = null;
   #lastPersist = 0;
   #localVolume = DEFAULT_VOLUME;
@@ -236,6 +243,12 @@ export class PlayerState {
       );
     const audio = await createPlaybackBackend(this.#host.client.scope);
     this.#audio = audio;
+    this.#stopFollowingMetadata?.();
+    this.#stopFollowingMetadata = $effect.root(() => {
+      $effect(() => {
+        this.#followMetadata();
+      });
+    });
     await audio.setVolume(this.#localVolume);
     // While another device plays, this page shows that device's playback, not its own audio.
     audio.addEventListener("timeupdate", () => {
@@ -766,6 +779,43 @@ export class PlayerState {
       selectedVariantId: this.selectedVariantId,
       quality: this.quality,
       locale: this.#host.user?.locale,
+    });
+  }
+
+  /**
+   * Keeps the system's media controls in step with the current track while it plays, as when its
+   * album gets new artwork: a new track shows its metadata as it loads.
+   */
+  #followMetadata() {
+    const track = this.current;
+    if (!track) {
+      this.#shownMetadata = null;
+      return;
+    }
+    const key = JSON.stringify([
+      track.title,
+      track.artist,
+      track.album,
+      track.artwork?.canonicalSrc ?? track.artwork?.src ?? null,
+    ]);
+    const shown = this.#shownMetadata;
+    this.#shownMetadata = {
+      trackId: track.id,
+      key,
+    };
+    if (!shown || shown.trackId !== track.id || shown.key === key) {
+      return;
+    }
+    untrack(() => {
+      if (this.hub.target !== "local") {
+        return;
+      }
+      this.#updateMediaSession();
+      const media = this.#media(track);
+      const audio = this.#audio;
+      if (media && audio && audio.source === new URL(media.source, location.href).href) {
+        void audio.updateMetadata(media).catch(() => {});
+      }
     });
   }
 

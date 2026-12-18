@@ -3,6 +3,8 @@ use super::*;
 pub(super) struct PlatformPlayer {
     player: windows::Media::Playback::MediaPlayer,
     source: Option<String>,
+    /// The loaded item, whose display properties change when its metadata does.
+    item: Option<windows::Media::Playback::MediaPlaybackItem>,
     fallback_duration_seconds: f64,
     _command_manager: Option<(
         windows::Media::Playback::MediaPlaybackCommandManager,
@@ -17,6 +19,7 @@ impl PlatformPlayer {
             player: windows::Media::Playback::MediaPlayer::new()
                 .expect("Windows MediaPlayer must be available"),
             source: None,
+            item: None,
             fallback_duration_seconds: 0.0,
             _command_manager: None,
         }
@@ -74,7 +77,7 @@ impl PlatformPlayer {
     ) -> Result<(), PlaybackError> {
         use windows::{
             Foundation::Uri,
-            Media::{Core::MediaSource, MediaPlaybackType, Playback::MediaPlaybackItem},
+            Media::{Core::MediaSource, Playback::MediaPlaybackItem},
             core::HSTRING,
         };
 
@@ -94,24 +97,9 @@ impl PlatformPlayer {
             MediaSource::CreateFromUri(&uri).map_err(native_error)?
         };
         let item = MediaPlaybackItem::Create(&source).map_err(native_error)?;
-        let display = item.GetDisplayProperties().map_err(native_error)?;
-        display
-            .SetType(MediaPlaybackType::Music)
-            .map_err(native_error)?;
-        let music = display.MusicProperties().map_err(native_error)?;
-        music
-            .SetTitle(&HSTRING::from(&media.title))
-            .map_err(native_error)?;
-        music
-            .SetArtist(&HSTRING::from(&media.artist))
-            .map_err(native_error)?;
-        music
-            .SetAlbumTitle(&HSTRING::from(&media.album))
-            .map_err(native_error)?;
-        item.ApplyDisplayProperties(&display)
-            .map_err(native_error)?;
+        show_metadata(&item, &media)?;
         self.player.SetSource(&item).map_err(native_error)?;
-        let _artwork = media.artwork;
+        self.item = Some(item);
         self.source = Some(media.source);
         self.fallback_duration_seconds = media.duration_seconds;
         self.seek(position_seconds)
@@ -135,6 +123,16 @@ impl PlatformPlayer {
             .map_err(native_error)
     }
 
+    /// Shows new metadata for the loaded track in the system media controls.
+    pub(super) fn update_metadata(&mut self, media: &PlaybackMedia) -> Result<(), PlaybackError> {
+        match &self.item {
+            Some(item) if self.source.as_deref() == Some(media.source.as_str()) => {
+                show_metadata(item, media)
+            }
+            _ => Ok(()),
+        }
+    }
+
     pub(super) fn set_volume(&mut self, volume: f64) -> Result<(), PlaybackError> {
         self.player
             .SetVolume(volume.clamp(0.0, 1.0))
@@ -147,6 +145,7 @@ impl PlatformPlayer {
             .SetSource(None::<&windows::Media::Playback::IMediaPlaybackSource>)
             .map_err(native_error)?;
         self.source = None;
+        self.item = None;
         self.fallback_duration_seconds = 0.0;
         Ok(())
     }
@@ -176,4 +175,29 @@ impl PlatformPlayer {
 
 pub(super) fn native_error(error: windows::core::Error) -> PlaybackError {
     PlaybackError::Native(error.to_string())
+}
+
+/// Puts a track's title, artist and album in the system media controls. Artwork is not shown:
+/// its address needs the account's credentials, which a thumbnail reference cannot send.
+fn show_metadata(
+    item: &windows::Media::Playback::MediaPlaybackItem,
+    media: &PlaybackMedia,
+) -> Result<(), PlaybackError> {
+    use windows::{Media::MediaPlaybackType, core::HSTRING};
+
+    let display = item.GetDisplayProperties().map_err(native_error)?;
+    display
+        .SetType(MediaPlaybackType::Music)
+        .map_err(native_error)?;
+    let music = display.MusicProperties().map_err(native_error)?;
+    music
+        .SetTitle(&HSTRING::from(&media.title))
+        .map_err(native_error)?;
+    music
+        .SetArtist(&HSTRING::from(&media.artist))
+        .map_err(native_error)?;
+    music
+        .SetAlbumTitle(&HSTRING::from(&media.album))
+        .map_err(native_error)?;
+    item.ApplyDisplayProperties(&display).map_err(native_error)
 }

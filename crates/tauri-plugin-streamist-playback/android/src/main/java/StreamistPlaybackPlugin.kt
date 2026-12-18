@@ -39,6 +39,11 @@ class LoadArgs {
 }
 
 @InvokeArg
+class MetadataArgs {
+    lateinit var media: PlaybackMediaArg
+}
+
+@InvokeArg
 class SeekArgs {
     var positionSeconds: Double = 0.0
 }
@@ -115,6 +120,31 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
                 .build()
             controller.setMediaItem(item, (args.positionSeconds * 1000.0).toLong())
             controller.prepare()
+            invoke.resolve(snapshot(controller))
+        }
+    }
+
+    /**
+     * Shows new metadata for the loaded track, such as artwork changed while it plays. The item
+     * keeps its source, so the player goes on without loading it again.
+     */
+    @Command
+    fun updateMetadata(invoke: Invoke) {
+        val args = invoke.parseArgs(MetadataArgs::class.java)
+        withController(invoke) { controller ->
+            val current = controller.currentMediaItem
+            if (current != null && current.mediaId == args.media.source) {
+                val metadata = MediaMetadata.Builder()
+                    .setTitle(args.media.title)
+                    .setArtist(args.media.artist)
+                    .setAlbumTitle(args.media.album)
+                    .apply { args.media.artwork?.let { setArtworkUri(Uri.parse(it)) } }
+                    .build()
+                controller.replaceMediaItem(
+                    controller.currentMediaItemIndex,
+                    current.buildUpon().setMediaMetadata(metadata).build(),
+                )
+            }
             invoke.resolve(snapshot(controller))
         }
     }

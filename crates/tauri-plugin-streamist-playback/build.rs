@@ -5,6 +5,7 @@ const COMMANDS: &[&str] = &[
     "pause",
     "seek",
     "setVolume",
+    "updateMetadata",
     "clear",
 ];
 

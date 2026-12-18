@@ -143,6 +143,7 @@ pub fn run() {
             playback::playback_pause,
             playback::playback_seek,
             playback::playback_set_volume,
+            playback::playback_update_metadata,
             playback::playback_clear,
         ])
         .build(tauri::generate_context!())

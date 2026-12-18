@@ -40,6 +40,8 @@ export interface PlaybackBackend {
   readonly positionSeconds: number;
   readonly paused: boolean;
   load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
+  /** Shows new metadata for the loaded media, such as changed artwork, without loading it again. */
+  updateMetadata(media: PlaybackMedia): Promise<void>;
   play(): Promise<void>;
   pause(): Promise<void>;
   seek(positionSeconds: number): Promise<void>;
@@ -60,6 +62,7 @@ abstract class EventPlaybackBackend implements PlaybackBackend {
   abstract readonly paused: boolean;
 
   abstract load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
+  abstract updateMetadata(media: PlaybackMedia): Promise<void>;
   abstract play(): Promise<void>;
   abstract pause(): Promise<void>;
   abstract seek(positionSeconds: number): Promise<void>;
@@ -110,6 +113,9 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#audio.src = media.source;
     this.#audio.currentTime = positionSeconds;
   }
+
+  // A page shows its metadata through the Media Session, which the player updates itself.
+  async updateMetadata(_media: PlaybackMedia): Promise<void> {}
 
   async play(): Promise<void> {
     await this.#audio.play();
@@ -205,6 +211,10 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
         positionSeconds,
       }),
     );
+  }
+
+  async updateMetadata(media: PlaybackMedia): Promise<void> {
+    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_update_metadata", { media }));
   }
 
   async play(): Promise<void> {

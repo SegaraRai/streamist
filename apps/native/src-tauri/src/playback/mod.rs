@@ -299,6 +299,30 @@ pub fn playback_seek(
     }
 }
 
+/// Shows new metadata for the loaded track, such as changed artwork, without loading it again.
+#[tauri::command]
+pub fn playback_update_metadata(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    media: PlaybackMedia,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run("updateMetadata", MetadataPayload { media: &media })
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| {
+            player.update_metadata(&media)?;
+            player.snapshot()
+        })
+    }
+}
+
 #[tauri::command]
 pub fn playback_set_volume(
     app: AppHandle,
@@ -386,6 +410,12 @@ struct SeekPayload {
 
 #[cfg(target_os = "android")]
 #[derive(Serialize)]
+struct MetadataPayload<'a> {
+    media: &'a PlaybackMedia,
+}
+
+#[cfg(target_os = "android")]
+#[derive(Serialize)]
 struct VolumePayload {
     volume: f64,
 }
@@ -416,6 +446,10 @@ impl PlatformPlayer {
     }
 
     fn set_volume(&mut self, _: f64) -> Result<(), PlaybackError> {
+        Err(PlaybackError::Unsupported)
+    }
+
+    fn update_metadata(&mut self, _: &PlaybackMedia) -> Result<(), PlaybackError> {
         Err(PlaybackError::Unsupported)
     }
 
