@@ -40,3 +40,23 @@ it("runs tasks on one lock one at a time and takes over an abandoned lock", asyn
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+it("takes the lock while another holder is still deleting it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "streamist-lock-"));
+  try {
+    const path = join(dir, "locks", "a.lock");
+    let taken = 0;
+    await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        for (let i = 0; i < 20; i++) {
+          await withFileLock(path, async () => {
+            taken += 1;
+          });
+        }
+      }),
+    );
+    expect(taken).toBe(400);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

@@ -20,7 +20,9 @@ export async function withFileLock<T>(
       await (await open(path, "wx", 0o600)).close();
       break;
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
+      // Windows refuses with EPERM while the holder is still deleting the file.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "EEXIST" && !(code === "EPERM" && process.platform === "win32")) {
         throw error;
       }
     }
