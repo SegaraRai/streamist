@@ -33,6 +33,16 @@ interface OutdatedImage {
 }
 
 /**
+ * That `variant` is not deleted. As a join, SQLite may read every image variant entity for each
+ * image instead of the image's own variants.
+ */
+const LIVE_VARIANT = `EXISTS (
+  SELECT 1 FROM entities AS variant_entity
+   WHERE variant_entity.entity_type = 'imageVariant'
+     AND variant_entity.entity_id = variant.variant_id AND variant_entity.deleted = 0
+)`;
+
+/**
  * Images whose variants have other widths than the current preset gives them: they were rendered
  * before the preset changed. An image is as wide as its widest variant, which is no wider than its
  * original, so that width stands in for the original's.
@@ -52,11 +62,7 @@ export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
             image.width, image.source_file_id, source.blob_object_key AS object_key,
             (SELECT json_group_array(variant.width)
                FROM image_variants AS variant
-               JOIN entities AS variant_entity
-                 ON variant_entity.entity_type = 'imageVariant'
-                AND variant_entity.entity_id = variant.variant_id
-                AND variant_entity.deleted = 0
-              WHERE variant.image_id = image.image_id) AS widths,
+              WHERE variant.image_id = image.image_id AND ${LIVE_VARIANT}) AS widths,
             EXISTS (
               SELECT 1 FROM job_commands AS command
                 JOIN job_items AS item ON item.item_id = command.item_id
@@ -276,10 +282,7 @@ export function refreshImage(
     ...lib.sql.exec<{ variant_id: string; object_key: string }>(
       `SELECT variant.variant_id, variant.blob_object_key AS object_key
          FROM image_variants AS variant
-         JOIN entities AS entity
-           ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
-          AND entity.deleted = 0
-        WHERE variant.image_id = ?`,
+        WHERE variant.image_id = ? AND ${LIVE_VARIANT}`,
       imageId,
     ),
   ];
