@@ -81,7 +81,7 @@ export function deleteCommand(
 ) {
   group
     .command("delete")
-    .description(`Delete a ${what}`)
+    .description(`Delete ${/^[aeiou]/iu.test(what) ? "an" : "a"} ${what}`)
     .argument("<id>")
     .option("-y, --yes", "Delete without asking")
     .addOption(revisionOption())
