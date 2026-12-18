@@ -675,7 +675,7 @@
         </button>
       {/if}
     </header>
-    {#if client.rateLimitedRequests > 0}
+    {#if client.waitingRequests.unavailable > 0 || client.waitingRequests.rate_limited > 0}
       <div
         {...style(
           "flex mx-page-gutter mt-3 px-4 py-3 items-center gap-3 text-muted bg-current/5 rounded-ui-sm border border-line",
@@ -684,7 +684,11 @@
       >
         <span {...style("icon-lucide--hourglass flex-none")} aria-hidden="true"></span>
         <span>
-          {$t`Too many requests at once. Waiting a moment before trying again…`}
+          {#if client.waitingRequests.unavailable > 0}
+            {$t`Streamist is being updated. Waiting for it before trying again…`}
+          {:else}
+            {$t`Too many requests at once. Waiting a moment before trying again…`}
+          {/if}
         </span>
       </div>
     {/if}

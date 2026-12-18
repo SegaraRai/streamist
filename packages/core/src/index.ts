@@ -29,6 +29,7 @@ export * from "./primitives.ts";
 export * from "./profiles.ts";
 export * from "./public-library.ts";
 export * from "./release-date.ts";
+export * from "./request-retry.ts";
 export * from "./scopes.ts";
 export * from "./sync.ts";
 export * from "./upload-formats.ts";

@@ -559,7 +559,7 @@ msgstr "履歴を消去"
 #: src/lib/library/TrackActions.svelte:593
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:77
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:705
+#: src/lib/shell/AppShell.svelte:709
 #: src/lib/shell/Shortcuts.svelte:227
 #: src/lib/shell/Shortcuts.svelte:250
 #: src/lib/ui/FeedbackBanner.svelte:43
@@ -2852,6 +2852,10 @@ msgstr "完了前に停止しました"
 msgid "Streaming"
 msgstr "ストリーミング"
 
+#: src/lib/shell/AppShell.svelte:688
+msgid "Streamist is being updated. Waiting for it before trying again…"
+msgstr "Streamist を更新中です。終わるのを待ってからやり直します…"
+
 #: src/lib/about/AboutSection.svelte:32
 #: src/routes/(app)/settings/licenses/+page.svelte:31
 msgid "Streamist is open source, and so are the libraries it is built with."
@@ -3210,7 +3214,7 @@ msgstr "タイトル"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "この Streamist に参加するには、受け取った招待リンクを開いてください。<0>GitHub の Streamist</0> から自分用にホストすることもできます。"
 
-#: src/lib/shell/AppShell.svelte:687
+#: src/lib/shell/AppShell.svelte:690
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 

@@ -5,6 +5,7 @@ import {
   scopedHref,
   scopedStorageKey,
   type ClientScope,
+  type RetryWait,
 } from "./api-transport.ts";
 
 const browserScope: ClientScope = {
@@ -94,26 +95,74 @@ describe("scoped API transport", () => {
     ];
     const fetch = vi.fn(async () => responses.shift()!);
     vi.stubGlobal("fetch", fetch);
-    const waits: ({ seconds: number } | null)[] = [];
+    const waits: [RetryWait, boolean][] = [];
     const transport = createApiTransport(
       browserScope,
       () => null,
-      (waiting) => waits.push(waiting),
+      (wait, waiting) => waits.push([wait, waiting]),
     );
 
-    const pending = transport.request("/library", { method: "POST", body: "{}" });
+    const pending = transport.request("/library", {
+      method: "POST",
+      body: "{}",
+    });
     await vi.advanceTimersByTimeAsync(2_000);
     const response = await pending;
 
     expect(response.status).toBe(200);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(waits).toEqual([{ seconds: 2 }, null]);
+    const wait = {
+      seconds: 2,
+      reason: "rate_limited",
+    };
+    expect(waits).toEqual([
+      [wait, true],
+      [wait, false],
+    ]);
+    vi.useRealTimers();
+  });
+
+  it("waits through an update of the server, and gives up after ten minutes", async () => {
+    vi.useFakeTimers();
+    const updating = () =>
+      new Response("{}", {
+        status: 503,
+        headers: {
+          "retry-after": "30",
+        },
+      });
+    const responses = [updating(), updating(), new Response("{}", { status: 200 })];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => responses.shift() ?? updating()),
+    );
+    const transport = createApiTransport(browserScope, () => null);
+
+    const pending = transport.request("/uploads", {
+      method: "POST",
+      body: "{}",
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect((await pending).status).toBe(200);
+
+    const stuck = transport.request("/uploads", {
+      method: "POST",
+      body: "{}",
+    });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect((await stuck).status).toBe(503);
     vi.useRealTimers();
   });
 
   it("returns a refusal that asks to wait past a minute, such as the daily ceiling", async () => {
     const fetch = vi.fn(
-      async () => new Response("{}", { status: 429, headers: { "retry-after": "3600" } }),
+      async () =>
+        new Response("{}", {
+          status: 429,
+          headers: {
+            "retry-after": "3600",
+          },
+        }),
     );
     vi.stubGlobal("fetch", fetch);
     const response = await createApiTransport(browserScope, () => null).request("/library");

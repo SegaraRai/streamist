@@ -6,6 +6,7 @@ import {
   type ApiTransport,
   type ClientScope,
 } from "@streamist/client/api-transport";
+import type { RetryReason } from "@streamist/core";
 import { getContext, setContext } from "svelte";
 
 import { scopeFromPath } from "#platform/scope";
@@ -30,8 +31,14 @@ export class ClientContext {
   readonly api: ApiTransport;
   /** The profile requests are made for. Native pages take it from the URL and never change it. */
   profile = $state<string | null>(null);
-  /** Requests waiting because the API rate-limited them, which the shell tells the user about. */
-  rateLimitedRequests = $state(0);
+  /**
+   * Requests waiting to be sent again because the API rate-limited them or is being updated,
+   * which the shell tells the user about.
+   */
+  waitingRequests = $state<Record<RetryReason, number>>({
+    rate_limited: 0,
+    unavailable: 0,
+  });
 
   constructor(scope: ClientScope) {
     this.scope = scope;
@@ -44,8 +51,11 @@ export class ClientContext {
     this.api = createApiTransport(
       scope,
       () => this.profile,
-      (waiting) => {
-        this.rateLimitedRequests = Math.max(0, this.rateLimitedRequests + (waiting ? 1 : -1));
+      ({ reason }, waiting) => {
+        this.waitingRequests[reason] = Math.max(
+          0,
+          this.waitingRequests[reason] + (waiting ? 1 : -1),
+        );
       },
     );
   }

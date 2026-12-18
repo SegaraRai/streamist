@@ -1,5 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { retryAfter } from "@streamist/core";
+
 import {
   accountTokens,
   environmentTarget,
@@ -81,6 +83,7 @@ export function createApi(origin: URL, accessToken: () => Promise<string>): Api 
         throw new Error("Unexpected API origin");
       }
       let response: Response;
+      let waited = 0;
       for (let attempt = 0; ; attempt += 1) {
         response = await fetch(url, {
           method: init.method ?? (init.body === undefined ? "GET" : "POST"),
@@ -91,14 +94,21 @@ export function createApi(origin: URL, accessToken: () => Promise<string>): Api 
           },
           ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
         });
-        // A rate-limited request waits as long as the server asks, up to a minute, and is tried
-        // again; a longer wait is the daily ceiling and fails.
-        const seconds = Number(response.headers.get("retry-after") ?? "");
-        if (response.status !== 429 || attempt >= 2 || !(seconds >= 0 && seconds <= 60)) {
+        // The server refused before doing anything: rate limited, or being updated.
+        const retry = retryAfter(response.status, response.headers.get("retry-after"), {
+          attempt,
+          waited,
+        });
+        if (!retry) {
           break;
         }
-        process.stderr.write(`Too many requests; waiting ${String(seconds)} s before retrying.\n`);
-        await sleep(Math.max(1, seconds) * 1_000);
+        waited += retry.seconds;
+        process.stderr.write(
+          retry.reason === "unavailable"
+            ? `The server is being updated; waiting ${String(retry.seconds)} s before retrying.\n`
+            : `Too many requests; waiting ${String(retry.seconds)} s before retrying.\n`,
+        );
+        await sleep(retry.seconds * 1_000);
       }
       if (!response.ok) {
         throw new HttpError(response.status, path, await response.text());

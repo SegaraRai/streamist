@@ -1,3 +1,5 @@
+import { retryAfter, type RetryReason } from "@streamist/core";
+
 /**
  * The account and profile a page belongs to. Every API request, storage key and native call is
  * made for a scope that the caller passes in; nothing here holds a current account or profile.
@@ -24,24 +26,11 @@ export interface ApiTransport {
 /** The native host sets it on the answers it gives because the server could not be reached. */
 const OFFLINE_HEADER = "x-streamist-offline";
 
-/** A rate-limited request waits at most this long before it is tried again; longer, it fails. */
-const MAX_RETRY_WAIT_SECONDS = 60;
-const MAX_RETRIES = 2;
-
-/**
- * How long a 429 response asks to wait, or null when the request should not be tried again: the
- * wait is too long (the daily ceiling) or the body could not be sent twice.
- */
-export function rateLimitWait(response: Response, init: RequestInit): number | null {
-  if (response.status !== 429 || init.body instanceof ReadableStream) {
-    return null;
-  }
-  const seconds = Number(response.headers.get("retry-after") ?? "");
-  if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_RETRY_WAIT_SECONDS) {
-    return null;
-  }
-  return Math.max(1, seconds);
-}
+/** A request waiting to be sent again, and why. */
+export type RetryWait = {
+  seconds: number;
+  reason: RetryReason;
+};
 
 function wait(seconds: number, signal: AbortSignal | null | undefined): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -63,14 +52,15 @@ export const OWNER_PROFILE_HEADER = "owner";
 /**
  * Sends requests to the API of `scope`. Browsers authenticate with the session cookie and send the
  * selected profile as a header; in the native app the host behind the app's URI scheme attaches
- * the access token and the profile that the path names. A request the API rate-limits waits as
- * long as it asks, telling `onRateLimited`, and is tried again. Without a connection it throws a
- * `TypeError`, as `fetch` does, also where the native host is there to answer.
+ * the access token and the profile that the path names. A request the API refuses for now, rate
+ * limited or while the server is updated, waits as `retryAfter` says, telling `onWaiting`, and is
+ * sent again. Without a connection it throws a `TypeError`, as `fetch` does, also where the native
+ * host is there to answer.
  */
 export function createApiTransport(
   scope: ClientScope,
   selectedProfile: () => string | null,
-  onRateLimited?: (waiting: { seconds: number } | null) => void,
+  onWaiting?: (wait: RetryWait, waiting: boolean) => void,
 ): ApiTransport {
   return {
     scope,
@@ -81,6 +71,7 @@ export function createApiTransport(
       if (scope.profile === undefined) {
         headers.set("x-streamist-profile", selectedProfile() ?? OWNER_PROFILE_HEADER);
       }
+      let waited = 0;
       for (let attempt = 0; ; attempt += 1) {
         const response = await fetch(`${scope.prefix}/api${path}`, {
           ...init,
@@ -90,15 +81,23 @@ export function createApiTransport(
         if (response.headers.has(OFFLINE_HEADER)) {
           throw new TypeError("The server cannot be reached");
         }
-        const seconds = attempt < MAX_RETRIES ? rateLimitWait(response, init) : null;
-        if (seconds === null) {
+        // A streamed body cannot be sent twice.
+        const retry =
+          init.body instanceof ReadableStream
+            ? null
+            : retryAfter(response.status, response.headers.get("retry-after"), {
+                attempt,
+                waited,
+              });
+        if (retry === null) {
           return response;
         }
-        onRateLimited?.({ seconds });
+        waited += retry.seconds;
+        onWaiting?.(retry, true);
         try {
-          await wait(seconds, init.signal);
+          await wait(retry.seconds, init.signal);
         } finally {
-          onRateLimited?.(null);
+          onWaiting?.(retry, false);
         }
       }
     },
