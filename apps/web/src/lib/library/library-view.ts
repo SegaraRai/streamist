@@ -6,11 +6,12 @@ import {
   isStreamingMediaType,
   primaryArtistId,
   releaseYear,
+  type PublicArtwork,
   type PublicLibraryEntity,
   type PublicLibraryTrack,
 } from "@streamist/core";
 
-import type { Collection, LibrarySnapshot, TagView, Track } from "#lib/types.ts";
+import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "#lib/types.ts";
 
 import { displayCredits } from "./credits";
 
@@ -203,20 +204,24 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
   };
 }
 
-function publicArtwork(
-  artwork: Extract<PublicLibraryEntity, { entityType: "album" }>["artwork"] | undefined,
-) {
+function publicArtwork(artwork: PublicArtwork | null | undefined): ArtworkSource | undefined {
   if (!artwork) {
     return undefined;
   }
-  const sources = [...new Map(artwork.sources.map((source) => [source.width, source])).values()];
-  const resolvedSrc = resolveMediaUrl(artwork.src, "image");
+  const uniqueByWidth = [
+    ...new Map(artwork.sources.map((source) => [source.width, source])).values(),
+  ].toSorted((left, right) => left.width - right.width);
   return {
-    src: resolvedSrc,
-    canonicalSrc: resolvedSrc === artwork.src ? undefined : artwork.src,
-    srcset: sources
-      .map((source) => `${resolveMediaUrl(source.src, "image")} ${String(source.width)}w`)
-      .join(", "),
+    id: artwork.id,
+    sources: uniqueByWidth.map((source) => {
+      const resolvedSrc = resolveMediaUrl(source.src, "image");
+      return {
+        src: resolvedSrc,
+        ...(resolvedSrc === source.src ? {} : { canonicalSrc: source.src }),
+        width: source.width,
+        height: source.height,
+      };
+    }),
     width: artwork.width,
     height: artwork.height,
     palette: artwork.palette,

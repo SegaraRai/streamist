@@ -1,5 +1,6 @@
-import { parseArtworkSrcset } from "#lib/offline/offline-tracks.ts";
-import type { Track } from "#lib/types.ts";
+import { artworkSourcesUpTo } from "@streamist/core";
+
+import type { ArtworkSource, Track } from "#lib/types.ts";
 
 export interface MediaSessionActions {
   play(): void;
@@ -15,32 +16,18 @@ const MEDIA_SESSION_MAX_WIDTH = 640;
  * Builds the `MediaMetadata.artwork` list from an artwork's renditions up to 640 px wide, so the
  * browser can pick the size that fits the OS media notification or lock screen.
  */
-export function mediaSessionArtwork(artwork: Track["artwork"]): MediaImage[] | undefined {
+export function mediaSessionArtwork(artwork: ArtworkSource | undefined): MediaImage[] | undefined {
   if (!artwork) {
     return undefined;
   }
-  const ratio =
-    artwork.width && artwork.height && artwork.width > 0 ? artwork.height / artwork.width : null;
-  const entries = parseArtworkSrcset(artwork.srcset);
-  if (entries.length > 0) {
-    const within = entries.filter(({ width }) => width <= MEDIA_SESSION_MAX_WIDTH);
-    const chosen = within.length > 0 ? within : [entries[0]];
-    return chosen.map(({ url, width }) => ({
-      src: url,
-      sizes: ratio
-        ? `${String(width)}x${String(Math.max(1, Math.round(width * ratio)))}`
-        : undefined,
-    }));
+  const chosen = artworkSourcesUpTo(artwork.sources, MEDIA_SESSION_MAX_WIDTH);
+  if (chosen.length === 0) {
+    return undefined;
   }
-  return [
-    {
-      src: artwork.canonicalSrc ?? artwork.src,
-      sizes:
-        artwork.width && artwork.height
-          ? `${String(artwork.width)}x${String(artwork.height)}`
-          : undefined,
-    },
-  ];
+  return chosen.map((source) => ({
+    src: source.canonicalSrc ?? source.src,
+    sizes: `${String(source.width)}x${String(source.height)}`,
+  }));
 }
 
 /** Shows a track in the system's media controls and routes their buttons to the player. */

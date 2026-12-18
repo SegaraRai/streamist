@@ -51,6 +51,8 @@ export function storeConversionPlace(
 /** Audio quality saved on this device for offline listening. */
 export type OfflineAudioQuality = "low" | "high";
 
+export const DEFAULT_OFFLINE_AUDIO_QUALITY = "low" satisfies OfflineAudioQuality;
+
 const offlineAudioQualityKey = "streamist:device:offline-audio-quality";
 
 export function parseOfflineAudioQuality(value: string | null): OfflineAudioQuality {
@@ -74,13 +76,15 @@ export function storeOfflineAudioQuality(
 export const OFFLINE_IMAGE_WIDTHS = [640, 960, 1600] as const;
 export type OfflineImageMaxWidth = (typeof OFFLINE_IMAGE_WIDTHS)[number];
 
+export const DEFAULT_OFFLINE_IMAGE_MAX_WIDTH = 960 satisfies OfflineImageMaxWidth;
+
 const offlineImageMaxWidthKey = "streamist:device:offline-image-max-width";
 
 export function parseOfflineImageMaxWidth(value: string | null): OfflineImageMaxWidth {
   const parsed = Number(value);
   return (OFFLINE_IMAGE_WIDTHS as readonly number[]).includes(parsed)
     ? (parsed as OfflineImageMaxWidth)
-    : 960;
+    : DEFAULT_OFFLINE_IMAGE_MAX_WIDTH;
 }
 
 export function storedOfflineImageMaxWidth(

@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { TRASH_RETENTION_DAYS, imageFileAccept, imageLimit } from "@streamist/core";
+  import {
+    TRASH_RETENTION_DAYS,
+    artworkSrcset,
+    imageFileAccept,
+    imageLimit,
+    pickArtworkSource,
+  } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -138,12 +144,15 @@
 <svelte:head><title>{$t`Images`} · {title} · Streamist</title></svelte:head>
 
 {#snippet preview(image: Image, sizes: string)}
+  {@const resolvedSources = image.preview.sources.map((source) => ({
+    ...source,
+    src: resolveMediaUrl(source.src, "image"),
+  }))}
+  {@const fallback = pickArtworkSource(resolvedSources, 640)}
   <img
     {...style("object-cover aspect-square size-full bg-hover rounded-artwork select-none")}
-    src={resolveMediaUrl(image.preview.src, "image")}
-    srcset={image.preview.sources
-      .map((source) => `${resolveMediaUrl(source.src, "image")} ${source.width}w`)
-      .join(", ")}
+    src={fallback?.src}
+    srcset={artworkSrcset(resolvedSources)}
     {sizes}
     loading="lazy"
     decoding="async"

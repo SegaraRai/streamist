@@ -1,5 +1,7 @@
 import type { CreditRole } from "@streamist/core";
 
+import type { ArtworkSource } from "./index.ts";
+
 export type PlaybackPresentationMode = "compact" | "desktop-panel" | "expanded";
 
 export type PlaybackPresentationTransition =
@@ -13,12 +15,7 @@ export interface PlaybackSourceContext {
   title?: string;
 }
 
-export interface PlaybackArtwork {
-  src: string;
-  srcset?: string;
-  width?: number;
-  height?: number;
-}
+export type PlaybackArtwork = ArtworkSource;
 
 export interface PlaybackCredit {
   artistId: string;

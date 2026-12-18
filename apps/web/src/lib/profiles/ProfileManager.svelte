@@ -14,6 +14,7 @@
     type LibraryProfile,
   } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import type { ArtworkSource } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
   import { virtualGridWindow } from "#lib/ui/virtual-list.ts";
@@ -34,12 +35,7 @@
     /** Shown apart from each other, such as an artist and an album. */
     details: string[];
     accent: string;
-    artwork?: {
-      src: string;
-      srcset?: string;
-      width?: number;
-      height?: number;
-    };
+    artwork?: ArtworkSource;
   }
 
   let selectedId = $state<string | null>(null);

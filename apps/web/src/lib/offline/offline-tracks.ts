@@ -1,6 +1,11 @@
-import { isStreamingMediaType } from "@streamist/core";
+import { artworkSourcesUpTo, isStreamingMediaType } from "@streamist/core";
 
-import type { OfflineAudioQuality, OfflineImageMaxWidth } from "#lib/settings/device-settings.ts";
+import {
+  DEFAULT_OFFLINE_AUDIO_QUALITY,
+  DEFAULT_OFFLINE_IMAGE_MAX_WIDTH,
+  type OfflineAudioQuality,
+  type OfflineImageMaxWidth,
+} from "#lib/settings/device-settings.ts";
 import type { ArtworkSource, Collection, Track } from "#lib/types.ts";
 
 import type { OfflineTrack } from "./offline-store";
@@ -8,49 +13,6 @@ import type { OfflineTrack } from "./offline-store";
 export interface OfflineTrackOptions {
   audioQuality?: OfflineAudioQuality;
   imageMaxWidth?: OfflineImageMaxWidth;
-}
-
-interface SizedSource {
-  url: string;
-  width: number;
-}
-
-/** Parses an HTML `srcset` string into `{ url, width }` entries, smallest width first. */
-export function parseArtworkSrcset(srcset: string | undefined): SizedSource[] {
-  if (!srcset) {
-    return [];
-  }
-  const entries: SizedSource[] = [];
-  for (const part of srcset.split(",")) {
-    const tokens = part.trim().split(/\s+/u);
-    const url = tokens[0];
-    const widthToken = tokens[1];
-    if (!url || !widthToken?.endsWith("w")) {
-      continue;
-    }
-    const width = Number(widthToken.slice(0, -1));
-    if (Number.isFinite(width) && width > 0) {
-      entries.push({ url, width });
-    }
-  }
-  return entries.toSorted((left, right) => left.width - right.width);
-}
-
-/**
- * Formats a `srcset` capped to `maxWidth` so an offline browser never picks an uncached large size.
- * Falls back to the smallest available entry when every variant exceeds `maxWidth`.
- */
-export function cappedArtworkSrcset(
-  srcset: string | undefined,
-  maxWidth: number,
-): string | undefined {
-  const entries = parseArtworkSrcset(srcset);
-  if (entries.length === 0) {
-    return srcset;
-  }
-  const within = entries.filter(({ width }) => width <= maxWidth);
-  const kept = within.length > 0 ? within : [entries[0]];
-  return kept.map(({ url, width }) => `${url} ${String(width)}w`).join(", ");
 }
 
 /**
@@ -62,23 +24,15 @@ export function artworkFiles(artwork: ArtworkSource | undefined, maxWidth: numbe
   if (!artwork) {
     return [];
   }
-  const entries = parseArtworkSrcset(artwork.srcset);
-  if (entries.length === 0) {
-    return artwork.src ? [artwork.src] : [];
-  }
-  const within = entries.filter(({ width }) => width <= maxWidth);
-  const kept = within.length > 0 ? within : [entries[0]];
-  const urls = kept.map(({ url }) => url);
-  if (artwork.src && (!artwork.width || artwork.width <= maxWidth)) {
-    urls.push(artwork.src);
-  }
-  return [...new Set(urls)].filter(Boolean);
+  return [...new Set(artworkSourcesUpTo(artwork.sources, maxWidth).map(({ src }) => src))].filter(
+    Boolean,
+  );
 }
 
 /** Picks the audio variant to save offline for a track at the chosen quality. */
 export function offlineAudioVariant(
   track: Track,
-  quality: OfflineAudioQuality = "low",
+  quality: OfflineAudioQuality,
 ): { url: string; bytes: number } | undefined {
   const variants = (track.variants ?? []).filter(
     (variant) => !variant.mediaType || isStreamingMediaType(variant.mediaType),
@@ -114,8 +68,8 @@ export function offlineTracks(
   },
   options: OfflineTrackOptions = {},
 ): (id: string) => OfflineTrack | undefined {
-  const audioQuality = options.audioQuality ?? "low";
-  const imageMaxWidth = options.imageMaxWidth ?? 960;
+  const audioQuality = options.audioQuality ?? DEFAULT_OFFLINE_AUDIO_QUALITY;
+  const imageMaxWidth = options.imageMaxWidth ?? DEFAULT_OFFLINE_IMAGE_MAX_WIDTH;
   const library = new Map(tracks.map((track) => [track.id, track]));
   const imagesOfTrack = new Map<string, Set<string>>();
   for (const { artwork, trackIds } of collections) {

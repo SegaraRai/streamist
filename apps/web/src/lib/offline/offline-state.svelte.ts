@@ -4,6 +4,8 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import {
+  DEFAULT_OFFLINE_AUDIO_QUALITY,
+  DEFAULT_OFFLINE_IMAGE_MAX_WIDTH,
   storeOfflineAudioQuality,
   storeOfflineImageMaxWidth,
   storedOfflineAudioQuality,
@@ -29,8 +31,8 @@ export interface OfflineHost {
 export class OfflineState {
   /** Set while the music being saved is not all there yet. */
   progress = $state.raw<OfflineProgress | null>(null);
-  audioQuality = $state<OfflineAudioQuality>("low");
-  imageMaxWidth = $state<OfflineImageMaxWidth>(960);
+  audioQuality = $state<OfflineAudioQuality>(DEFAULT_OFFLINE_AUDIO_QUALITY);
+  imageMaxWidth = $state<OfflineImageMaxWidth>(DEFAULT_OFFLINE_IMAGE_MAX_WIDTH);
   #store = $state.raw<OfflineStore | null>(null);
   #saved = $state.raw<ReadonlyMap<string, SavedTrack>>(new Map());
   #waiting = $state.raw<ReadonlySet<string>>(new Set());

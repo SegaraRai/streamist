@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pickArtworkSource } from "@streamist/core";
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";
 
@@ -39,6 +40,11 @@
   const resolvedAccent = $derived(
     collection.artwork ? collection.accent : placeholderArtworkAccent(collection.id),
   );
+  const heroBackgroundSrc = $derived(
+    collection.backgroundArtwork
+      ? pickArtworkSource(collection.backgroundArtwork.sources, 1_600)?.src
+      : undefined,
+  );
   const heroStyle = $derived(
     [
       ambientPaletteStyle({
@@ -46,8 +52,8 @@
         palette: collection.artwork?.palette,
         seed: `${collection.kind}:${collection.id}`,
       }),
-      collection.backgroundArtwork
-        ? `--hero-background-image:url("${collection.backgroundArtwork.src.replaceAll('"', "%22")}")`
+      heroBackgroundSrc
+        ? `--hero-background-image:url("${heroBackgroundSrc.replaceAll('"', "%22")}")`
         : "",
     ].join(";"),
   );

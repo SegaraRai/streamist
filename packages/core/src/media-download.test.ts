@@ -48,11 +48,13 @@ const entities = [
     owner: { type: "album", id: "album" },
     downloadPath: "/media/source/image-original",
     preview: {
-      src: "/media/image/640",
+      id: "image",
+      width: 4096,
+      height: 4096,
       sources: [
-        { src: "/media/image/320", width: 320 },
-        { src: "/media/image/640", width: 640 },
-        { src: "/media/image/4096", width: 4096 },
+        { src: "/media/image/320", width: 320, height: 320 },
+        { src: "/media/image/640", width: 640, height: 640 },
+        { src: "/media/image/4096", width: 4096, height: 4096 },
       ],
     },
   },

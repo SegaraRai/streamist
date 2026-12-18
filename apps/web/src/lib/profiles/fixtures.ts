@@ -37,7 +37,14 @@ const fixtureArtwork = (
   accent: string,
   swatches: FixtureSwatch[],
 ): ArtworkSource => ({
-  src: `/fixtures/albums/${filename}`,
+  id: `fixture:${filename}`,
+  sources: [
+    {
+      src: `/fixtures/albums/${filename}`,
+      width: 768,
+      height: 768,
+    },
+  ],
   width: 768,
   height: 768,
   palette: {
@@ -792,13 +799,12 @@ function fixtureImage(
     height,
     palette,
     preview: {
-      src: artwork.src,
-      sources: [
-        {
-          src: artwork.src,
-          width,
-        },
-      ],
+      id,
+      sources: artwork.sources.map((source) => ({
+        src: source.src,
+        width: source.width,
+        height: source.height,
+      })),
       width,
       height,
       palette,

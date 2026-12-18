@@ -46,7 +46,7 @@ import { rememberTrack } from "#lib/library/history.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
-import { ArtworkPrefetcher, artworkCacheKey } from "#lib/playback/artwork-prefetch.ts";
+import { ArtworkPrefetcher } from "#lib/playback/artwork-prefetch.ts";
 import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
 import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
@@ -804,12 +804,7 @@ export class PlayerState {
       platform === "native" &&
       typeof navigator !== "undefined" &&
       /Windows/iu.test(navigator.userAgent);
-    const key = JSON.stringify([
-      track.title,
-      track.artist,
-      track.album,
-      track.artwork?.canonicalSrc ?? track.artwork?.src ?? null,
-    ]);
+    const key = JSON.stringify([track.title, track.artist, track.album, track.artwork?.id ?? null]);
     const shown = this.#shownMetadata;
     this.#shownMetadata = {
       trackId: track.id,
@@ -818,13 +813,9 @@ export class PlayerState {
     untrack(() => {
       this.#artworkPrefetcher.prefetch([track, neighbors.next?.track, neighbors.previous?.track], {
         convertForSmtc,
-        onConverted: (convertedKey) => {
+        onConverted: (convertedId) => {
           const active = this.current;
-          if (
-            !active ||
-            this.hub.target !== "local" ||
-            artworkCacheKey(active.artwork) !== convertedKey
-          ) {
+          if (!active || this.hub.target !== "local" || active.artwork?.id !== convertedId) {
             return;
           }
           const media = this.#media(active);

@@ -95,7 +95,8 @@ describe("fixture images", () => {
         throw new Error("not an image");
       }
       // Fixture previews are static files, which the public schema does not accept as media.
-      expect(parsed.preview.src).toMatch(/^\/fixtures\//u);
+      expect(parsed.preview.id).toBe(parsed.id);
+      expect(parsed.preview.sources[0]?.src).toMatch(/^\/fixtures\//u);
       expect(ImagePaletteSchema.parse(parsed.palette)).toEqual(parsed.palette);
       if (parsed.role) {
         const role = `${parsed.owner.type}:${parsed.owner.id}:${parsed.role}`;

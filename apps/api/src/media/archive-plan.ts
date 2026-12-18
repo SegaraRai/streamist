@@ -1,5 +1,6 @@
 import {
   imageMediaPath,
+  largestArtworkSource,
   mediaPath,
   primaryArtistId,
   trackMediaPath,
@@ -149,10 +150,7 @@ export function planArchive(
         image.role === "artwork" && image.owner.type === owner.type && image.owner.id === owner.id,
     );
     // Artwork embedded in an audio file has no file of its own: its largest variant stands in.
-    const largest = artwork?.preview.sources.reduce(
-      (best, source) => (source.width > best.width ? source : best),
-      { src: artwork.preview.src, width: artwork.preview.width },
-    );
+    const largest = artwork ? largestArtworkSource(artwork.preview.sources) : undefined;
     const path =
       artwork && (imageMediaPath(artwork, quality) ?? (largest && mediaPath(largest.src)));
     if (path) {

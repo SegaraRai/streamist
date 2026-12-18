@@ -1,4 +1,4 @@
-import type { PublicLibraryEntity } from "./public-library.ts";
+import { largestArtworkSource, type PublicLibraryEntity } from "./public-library.ts";
 
 export type MediaQuality = "original" | "encoded";
 
@@ -50,11 +50,8 @@ export function imageMediaPath(image: Image, quality: MediaQuality): string | nu
   if (quality === "original") {
     return image.downloadPath ? mediaPath(image.downloadPath) : null;
   }
-  const largest = (image.preview.sources ?? []).reduce<
-    (typeof image.preview.sources)[number] | undefined
-  >((best, source) => (!best || source.width > best.width ? source : best), undefined);
-  const path = largest?.src ?? image.preview.src;
-  return path ? mediaPath(path) : null;
+  const largest = largestArtworkSource(image.preview.sources);
+  return largest ? mediaPath(largest.src) : null;
 }
 
 /** Resolves entity IDs to the media paths to download, deduplicating shared source files. */

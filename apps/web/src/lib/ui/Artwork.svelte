@@ -1,14 +1,15 @@
 <script lang="ts">
+  import { artworkSrcset, pickArtworkSource } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { cappedArtworkSrcset } from "#lib/offline/offline-tracks.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import {
     placeholderArtworkDataUri,
     type PlaceholderArtworkKind,
   } from "#lib/theme/placeholder-artwork.ts";
-  import { paletteBackdrop, type PaletteLike } from "#lib/theme/visual-palette.ts";
+  import { paletteBackdrop } from "#lib/theme/visual-palette.ts";
+  import type { ArtworkSource } from "#lib/types.ts";
 
   const app = useApp();
 
@@ -21,41 +22,35 @@
   }: {
     title: string;
     id: string;
-    artwork?: {
-      src: string;
-      srcset?: string;
-      width?: number;
-      height?: number;
-      palette?: Pick<PaletteLike, "dominant"> & Partial<PaletteLike>;
-    };
+    artwork?: ArtworkSource;
     size?: "feature" | "card" | "row" | "player" | "panel" | "hero" | "sidebar" | "stage";
     kind?: Exclude<PlaceholderArtworkKind, "account">;
   } = $props();
 
   // The colors stand in only until the image is there: left behind it, they would show around its
   // edges as a border.
-  let loadedSrc = $state<string | null>(null);
+  let loadedId = $state<string | null>(null);
   // Offline, artwork that is not saved cannot load; the placeholder is better than a broken image.
-  let failedSrc = $state<string | null>(null);
+  let failedId = $state<string | null>(null);
   $effect(() => {
     if (app.online) {
-      failedSrc = null;
+      failedId = null;
     }
   });
   const backdrop = $derived(
-    artwork?.palette && loadedSrc !== artwork.src ? paletteBackdrop(artwork.palette) : "none",
+    artwork?.palette && loadedId !== artwork.id ? paletteBackdrop(artwork.palette) : "none",
   );
 
   /** Also notices an image that finished loading before the page took over from the server. */
-  function whenLoaded(node: HTMLImageElement, src: string) {
-    let current = src;
+  function whenLoaded(node: HTMLImageElement, artworkId: string) {
+    let current = artworkId;
     const check = () => {
       if (node.complete && node.naturalWidth > 0) {
-        loadedSrc = current;
+        loadedId = current;
       }
     };
     const fail = () => {
-      failedSrc = current;
+      failedId = current;
     };
     node.addEventListener("load", check);
     node.addEventListener("error", fail);
@@ -73,11 +68,17 @@
 
   const placeholder = $derived(placeholderArtworkDataUri(kind, id));
 
+  const fallbackSource = $derived(
+    artwork
+      ? pickArtworkSource(
+          artwork.sources,
+          app.online ? 640 : Math.min(640, app.offline.imageMaxWidth),
+        )
+      : undefined,
+  );
   const effectiveSrcset = $derived(
-    artwork?.srcset
-      ? app.online
-        ? artwork.srcset
-        : cappedArtworkSrcset(artwork.srcset, app.offline.imageMaxWidth)
+    artwork
+      ? artworkSrcset(artwork.sources, app.online ? undefined : app.offline.imageMaxWidth)
       : undefined,
   );
 
@@ -113,11 +114,11 @@
   data-size={size}
   aria-label={$t`${title} artwork`}
 >
-  {#if artwork && failedSrc !== artwork.src}
+  {#if artwork && fallbackSource && failedId !== artwork.id}
     <img
-      use:whenLoaded={artwork.src}
+      use:whenLoaded={artwork.id}
       {...style("object-cover size-full")}
-      src={artwork.src}
+      src={fallbackSource.src}
       srcset={effectiveSrcset}
       sizes={responsiveSizes[size]}
       width={artwork.width}

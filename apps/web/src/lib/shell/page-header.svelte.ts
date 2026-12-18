@@ -1,17 +1,11 @@
 import type { PlaceholderArtworkKind } from "#lib/theme/placeholder-artwork.ts";
-import type { PaletteLike } from "#lib/theme/visual-palette.ts";
+import type { ArtworkSource } from "#lib/types.ts";
 
 export type PageHeaderArtwork = {
   id: string;
   title: string;
   accent: string;
-  artwork?: {
-    src: string;
-    srcset?: string;
-    width?: number;
-    height?: number;
-    palette: PaletteLike;
-  };
+  artwork?: ArtworkSource;
   kind: Exclude<PlaceholderArtworkKind, "account">;
 };
 

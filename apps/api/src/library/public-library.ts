@@ -10,6 +10,7 @@ import {
   type LibraryPart,
   type LibrarySelection,
   type LibraryView,
+  type PublicArtwork,
   type PublicLibraryEntity,
 } from "@streamist/core";
 
@@ -298,21 +299,20 @@ function publicLibraryEntities(
       imagesByOwnerRole.set(`${image.owner.type}:${image.owner.id}:${image.role}`, image);
     }
   }
-  const imageArtwork = (image: PublicImage) => {
+  const imageArtwork = (image: PublicImage): PublicArtwork | null => {
     const candidates = sizesByImage.get(image.id) ?? [];
-    const preferred =
-      candidates.find((variant) => variant.purpose === "artwork") ?? candidates.at(-1);
-    if (!preferred) {
+    if (candidates.length === 0) {
       return null;
     }
     return {
-      src: `/media/image/${preferred.id}`,
+      id: image.id,
       sources: candidates.map((variant) => ({
         src: `/media/image/${variant.id}`,
         width: variant.width,
+        height: variant.height,
       })),
-      width: preferred.width,
-      height: preferred.height,
+      width: image.width,
+      height: image.height,
       palette: image.palette,
     };
   };

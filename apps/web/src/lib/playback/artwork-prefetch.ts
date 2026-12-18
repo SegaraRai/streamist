@@ -1,11 +1,9 @@
+import { pickArtworkSource } from "@streamist/core";
+
 import type { Track } from "#lib/types.ts";
 
 const MAX_CACHE_ENTRIES = 16;
 const SMTC_MAX_DIMENSION = 512;
-
-export function artworkCacheKey(artwork: Track["artwork"]): string | null {
-  return artwork ? (artwork.canonicalSrc ?? artwork.src) : null;
-}
 
 /**
  * Prefetches artwork for the current and neighboring tracks into the browser cache, and on
@@ -19,19 +17,19 @@ export class ArtworkPrefetcher {
 
   /** Returns the converted JPEG data URL if already cached for `track`. */
   convertedFor(track: Track | null | undefined): string | undefined {
-    const key = artworkCacheKey(track?.artwork);
-    return key ? this.#converted.get(key) : undefined;
+    const id = track?.artwork?.id;
+    return id ? this.#converted.get(id) : undefined;
   }
 
   /**
    * Warms the browser image cache for `tracks` and, when `convertForSmtc` is set, converts their
-   * artwork to a JPEG data URL. `onConverted` is called with the artwork key once ready.
+   * artwork to a JPEG data URL. `onConverted` is called with the artwork ID once ready.
    */
   prefetch(
     tracks: readonly (Track | null | undefined)[],
     options: {
       convertForSmtc?: boolean;
-      onConverted?: (key: string) => void;
+      onConverted?: (artworkId: string) => void;
     } = {},
   ): void {
     if (typeof Image === "undefined") {
@@ -39,39 +37,40 @@ export class ArtworkPrefetcher {
     }
     for (const track of tracks) {
       const artwork = track?.artwork;
-      const key = artworkCacheKey(artwork);
-      if (!artwork || !key) {
+      const source = artwork ? pickArtworkSource(artwork.sources, 640) : undefined;
+      if (!artwork || !source) {
         continue;
       }
-      if (!this.#prefetched.has(key)) {
-        this.#rememberPrefetched(key);
+      const id = artwork.id;
+      if (!this.#prefetched.has(id)) {
+        this.#rememberPrefetched(id);
         const preload = new Image();
         preload.decoding = "async";
-        preload.src = artwork.src;
+        preload.src = source.src;
       }
       if (
         options.convertForSmtc &&
-        !this.#converted.has(key) &&
-        !this.#inFlight.has(key) &&
+        !this.#converted.has(id) &&
+        !this.#inFlight.has(id) &&
         typeof document !== "undefined"
       ) {
-        this.#inFlight.add(key);
-        void convertImageToJpegDataUrl(artwork.src, SMTC_MAX_DIMENSION)
+        this.#inFlight.add(id);
+        void convertImageToJpegDataUrl(source.src, SMTC_MAX_DIMENSION)
           .then((dataUrl) => {
             if (dataUrl) {
-              this.#rememberConverted(key, dataUrl);
-              options.onConverted?.(key);
+              this.#rememberConverted(id, dataUrl);
+              options.onConverted?.(id);
             }
           })
           .finally(() => {
-            this.#inFlight.delete(key);
+            this.#inFlight.delete(id);
           });
       }
     }
   }
 
-  #rememberPrefetched(key: string): void {
-    this.#prefetched.add(key);
+  #rememberPrefetched(id: string): void {
+    this.#prefetched.add(id);
     if (this.#prefetched.size > MAX_CACHE_ENTRIES * 2) {
       const oldest = this.#prefetched.values().next().value;
       if (oldest) {
@@ -80,9 +79,9 @@ export class ArtworkPrefetcher {
     }
   }
 
-  #rememberConverted(key: string, dataUrl: string): void {
-    this.#converted.delete(key);
-    this.#converted.set(key, dataUrl);
+  #rememberConverted(id: string, dataUrl: string): void {
+    this.#converted.delete(id);
+    this.#converted.set(id, dataUrl);
     if (this.#converted.size > MAX_CACHE_ENTRIES) {
       const oldest = this.#converted.keys().next().value;
       if (oldest) {

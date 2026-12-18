@@ -31,20 +31,77 @@ const publicMediaLocator = z
     }
   }, "Expected a public media path or HTTPS media URL");
 
-export const PublicArtworkSchema = z.object({
+export const PublicArtworkRenditionSchema = z.object({
   src: publicMediaLocator,
-  sources: z
-    .array(
-      z.object({
-        src: publicMediaLocator,
-        width: z.int().positive(),
-      }),
-    )
-    .max(20),
+  width: z.int().positive(),
+  height: z.int().positive(),
+});
+
+export const PublicArtworkSchema = z.object({
+  id: ImageSchema.shape.id,
+  sources: z.array(PublicArtworkRenditionSchema).min(1).max(20),
   width: z.int().positive(),
   height: z.int().positive(),
   palette: ImagePaletteSchema,
 });
+
+export type PublicArtworkRendition = z.infer<typeof PublicArtworkRenditionSchema>;
+export type PublicArtwork = z.infer<typeof PublicArtworkSchema>;
+
+/** The widest rendition available, e.g. for encoded exports. */
+export function largestArtworkSource<T extends { width: number }>(
+  sources: readonly T[],
+): T | undefined {
+  let best: T | undefined;
+  for (const source of sources) {
+    if (!best || source.width > best.width) {
+      best = source;
+    }
+  }
+  return best;
+}
+
+/**
+ * Renditions up to `maxWidth`, smallest width first. Falls back to the smallest available
+ * rendition if every rendition is wider than `maxWidth`.
+ */
+export function artworkSourcesUpTo<T extends { width: number }>(
+  sources: readonly T[],
+  maxWidth: number,
+): T[] {
+  if (sources.length === 0) {
+    return [];
+  }
+  const ordered = sources.toSorted((left, right) => left.width - right.width);
+  const within = ordered.filter(({ width }) => width <= maxWidth);
+  return within.length > 0 ? within : [ordered[0]!];
+}
+
+/**
+ * The widest rendition whose width is at most `maxWidth`, or the smallest available rendition if
+ * every rendition is wider.
+ */
+export function pickArtworkSource<T extends { width: number }>(
+  sources: readonly T[],
+  maxWidth: number,
+): T | undefined {
+  return artworkSourcesUpTo(sources, maxWidth).at(-1);
+}
+
+/** Formats an HTML `srcset` attribute from structured renditions, optionally capped to `maxWidth`. */
+export function artworkSrcset(
+  sources: readonly {
+    src: string;
+    width: number;
+  }[],
+  maxWidth?: number,
+): string {
+  const chosen =
+    maxWidth === undefined
+      ? sources.toSorted((left, right) => left.width - right.width)
+      : artworkSourcesUpTo(sources, maxWidth);
+  return chosen.map(({ src, width }) => `${src} ${String(width)}w`).join(", ");
+}
 
 export const PublicSourceFileSchema = z.object({
   filename: z.string().trim().min(1).max(1024),

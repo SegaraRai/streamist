@@ -1,5 +1,5 @@
 import type { PlaybackMedia } from "@streamist/client/playback";
-import { isStreamingMediaType } from "@streamist/core";
+import { isStreamingMediaType, pickArtworkSource } from "@streamist/core";
 
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 import type { Track } from "#lib/types.ts";
@@ -53,6 +53,7 @@ export function playbackMedia(
     return undefined;
   }
   const variant = track.variants?.find(({ audioUrl }) => audioUrl === source);
+  const mediaArtwork = track.artwork ? pickArtworkSource(track.artwork.sources, 640) : undefined;
   return {
     source,
     title: track.title,
@@ -60,7 +61,7 @@ export function playbackMedia(
     album: track.album,
     artwork:
       options.artworkOverride ??
-      (track.artwork ? (track.artwork.canonicalSrc ?? track.artwork.src) : undefined),
+      (mediaArtwork ? (mediaArtwork.canonicalSrc ?? mediaArtwork.src) : undefined),
     mediaType: variant?.mediaType,
     byteSize: variant?.byteSize,
     durationSeconds: track.duration,

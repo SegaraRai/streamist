@@ -1,13 +1,20 @@
+import { artworkSrcset } from "@streamist/core";
 import { expect, it } from "vite-plus/test";
 
-import type { Collection, Track } from "#lib/types.ts";
+import type { ArtworkSource, Collection, Track } from "#lib/types.ts";
 
-import { cappedArtworkSrcset, offlineTracks } from "./offline-tracks";
+import { offlineTracks } from "./offline-tracks";
 
-const artwork = (id: string) => ({
-  src: `/media/image/${id}-640`,
-  srcset: `/media/image/${id}-96 96w, /media/image/${id}-640 640w, /media/image/${id}-1600 1600w, /media/image/${id}-4096 4096w`,
-  width: 640,
+const artwork = (id: string): ArtworkSource => ({
+  id: `img-${id}`,
+  width: 4096,
+  height: 4096,
+  sources: [
+    { src: `/media/image/${id}-96`, width: 96, height: 96 },
+    { src: `/media/image/${id}-640`, width: 640, height: 640 },
+    { src: `/media/image/${id}-1600`, width: 1600, height: 1600 },
+    { src: `/media/image/${id}-4096`, width: 4096, height: 4096 },
+  ],
   palette: {} as never,
 });
 const collection = (id: string, kind: Collection["kind"], trackIds: string[], cover = true) => ({
@@ -86,8 +93,24 @@ it("selects offline audio quality and caps artwork sizes to the chosen max width
 });
 
 it("caps responsive srcset to the offline maximum width", () => {
-  expect(cappedArtworkSrcset("/a-80 80w, /a-640 640w, /a-1600 1600w, /a-4096 4096w", 960)).toBe(
-    "/a-80 80w, /a-640 640w",
-  );
-  expect(cappedArtworkSrcset("/a-1600 1600w, /a-4096 4096w", 640)).toBe("/a-1600 1600w");
+  expect(
+    artworkSrcset(
+      [
+        { src: "/a-80", width: 80 },
+        { src: "/a-640", width: 640 },
+        { src: "/a-1600", width: 1600 },
+        { src: "/a-4096", width: 4096 },
+      ],
+      960,
+    ),
+  ).toBe("/a-80 80w, /a-640 640w");
+  expect(
+    artworkSrcset(
+      [
+        { src: "/a-1600", width: 1600 },
+        { src: "/a-4096", width: 4096 },
+      ],
+      640,
+    ),
+  ).toBe("/a-1600 1600w");
 });

@@ -16,13 +16,19 @@ export * from "./playback-presentation";
 
 export type EntityKind = "album" | "artist" | "playlist";
 
-export interface ArtworkSource {
+export interface ArtworkRendition {
   src: string;
-  /** Canonical network URL for native integrations that cannot load WebView protocols. */
+  /** Canonical `/media/image/...` path for native integrations that cannot load WebView protocols. */
   canonicalSrc?: string;
-  srcset?: string;
-  width?: number;
-  height?: number;
+  width: number;
+  height: number;
+}
+
+export interface ArtworkSource {
+  id: string;
+  sources: readonly ArtworkRendition[];
+  width: number;
+  height: number;
   palette: ImagePalette;
 }
 
