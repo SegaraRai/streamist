@@ -123,11 +123,11 @@ pub fn run() {
             #[cfg(target_os = "windows")]
             close_guard::close_guard,
             #[cfg(target_os = "windows")]
-            conversion::conversion_available,
+            conversion::commands::conversion_available,
             #[cfg(target_os = "windows")]
-            conversion::conversion_receive,
+            conversion::commands::conversion_receive,
             #[cfg(target_os = "windows")]
-            conversion::conversion_start,
+            conversion::commands::conversion_start,
             offline::commands::offline_folder,
             #[cfg(target_os = "windows")]
             offline::commands::offline_folder_choose,
