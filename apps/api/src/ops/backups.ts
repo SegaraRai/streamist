@@ -102,11 +102,12 @@ export async function exportD1Backup(
   stage: Env["STAGE"],
   createdAt: string,
 ): Promise<BackupObject> {
+  // D1 refuses to read its own `_cf_` tables, and a restored database gets them anew.
   const schema = await database
     .prepare(
       `SELECT type, name, tbl_name, sql
          FROM sqlite_schema
-        WHERE name NOT LIKE 'sqlite_%'
+        WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND tbl_name NOT LIKE '\\_cf\\_%' ESCAPE '\\'
         ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name`,
     )
     .all<D1SchemaRow>();
