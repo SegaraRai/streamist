@@ -14,6 +14,8 @@ use lcms2::{ColorSpaceSignature, Flags, Intent, PixelFormat, Profile, Transform}
 use zune_core::{colorspace::ColorSpace as ZuneColorSpace, options::DecoderOptions};
 use zune_jpeg::JpegDecoder;
 
+use crate::contract::SourceImageInfo;
+
 use super::{
     MAX_DIMENSION, MAX_PIXELS, Raster,
     color::{Color, cicp_profile},
@@ -27,19 +29,29 @@ const MAX_HEIF_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Decode an image held in memory, such as embedded artwork.
 pub fn decode(bytes: &[u8]) -> Result<Raster, String> {
+    decode_with_info(bytes).map(|(raster, _)| raster)
+}
+
+/// Decode an image held in memory and report its original technical properties.
+pub fn decode_with_info(bytes: &[u8]) -> Result<(Raster, SourceImageInfo), String> {
     decode_reader(Cursor::new(bytes))
 }
 
 /// Decode an image file without reading it into memory first, so the input size does not
 /// add to the pixel buffers (HEIF is the exception, see [`MAX_HEIF_BYTES`]).
 pub fn decode_file(path: &Path) -> Result<Raster, String> {
+    decode_file_with_info(path).map(|(raster, _)| raster)
+}
+
+/// Decode an image file and report its original technical properties.
+pub fn decode_file_with_info(path: &Path) -> Result<(Raster, SourceImageInfo), String> {
     let file = File::open(path).map_err(|error| format!("cannot open input: {error}"))?;
     decode_reader(BufReader::new(file))
 }
 
 /// Decode oriented sRGB pixels. Animated and multi-page inputs yield their first frame or
 /// primary image.
-fn decode_reader<R: BufRead + Seek>(mut reader: R) -> Result<Raster, String> {
+fn decode_reader<R: BufRead + Seek>(mut reader: R) -> Result<(Raster, SourceImageInfo), String> {
     let mut head = Vec::with_capacity(64);
     (&mut reader)
         .take(64)
@@ -48,8 +60,9 @@ fn decode_reader<R: BufRead + Seek>(mut reader: R) -> Result<Raster, String> {
     reader
         .seek(SeekFrom::Start(0))
         .map_err(|error| format!("cannot read image: {error}"))?;
-    let (image, color) = if is_jxl(&head) {
-        decode_jxl(reader)?
+    let (image, color, format, bit_depth, color_format_override) = if is_jxl(&head) {
+        let (image, color, bit_depth, color_format) = decode_jxl(reader)?;
+        (image, color, "jxl", bit_depth, Some(color_format))
     } else if is_heif(&head) {
         let mut bytes = Vec::new();
         reader
@@ -59,11 +72,24 @@ fn decode_reader<R: BufRead + Seek>(mut reader: R) -> Result<Raster, String> {
         if bytes.len() as u64 > MAX_HEIF_BYTES {
             return Err("HEIF input is too large".into());
         }
-        heif::decode(&bytes)?
+        let format = if is_avif(&head) { "avif" } else { "heic" };
+        let (image, color, bit_depth) = heif::decode(&bytes)?;
+        (image, color, format, bit_depth, None)
     } else {
         decode_common(reader)?
     };
-    Ok(to_srgb(image, &color))
+    let color_format = color_format_override.unwrap_or_else(|| color_format_of(image.color()));
+    let color_space = classify_color_space(&color, color_format == "cmyk");
+    let info = SourceImageInfo {
+        width: image.width(),
+        height: image.height(),
+        format: format.into(),
+        bit_depth,
+        color_format: color_format.into(),
+        color_space: color_space.into(),
+        has_alpha: image.color().has_alpha(),
+    };
+    Ok((to_srgb(image, &color), info))
 }
 
 pub(super) fn check_size(width: u32, height: u32) -> Result<(), String> {
@@ -122,14 +148,107 @@ fn is_heif(bytes: &[u8]) -> bool {
         })
 }
 
-fn decode_common<R: BufRead + Seek>(reader: R) -> Result<(DynamicImage, Color), String> {
+fn is_avif(bytes: &[u8]) -> bool {
+    if bytes.len() < 16 || &bytes[4..8] != b"ftyp" {
+        return false;
+    }
+    let size = u32::from_be_bytes(bytes[..4].try_into().expect("four bytes")) as usize;
+    let header = &bytes[8..size.clamp(16, bytes.len())];
+    header
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .enumerate()
+        .any(|(index, brand)| index != 1 && matches!(brand, b"avif" | b"avis"))
+}
+
+fn format_name(format: Option<ImageFormat>) -> &'static str {
+    match format {
+        Some(ImageFormat::Png) => "png",
+        Some(ImageFormat::Jpeg) => "jpeg",
+        Some(ImageFormat::WebP) => "webp",
+        Some(ImageFormat::Gif) => "gif",
+        Some(ImageFormat::Bmp) => "bmp",
+        Some(ImageFormat::Tiff) => "tiff",
+        Some(ImageFormat::Avif) => "avif",
+        Some(ImageFormat::Ico) => "ico",
+        Some(ImageFormat::Pnm) => "pnm",
+        Some(ImageFormat::Tga) => "tga",
+        Some(ImageFormat::Qoi) => "qoi",
+        _ => "unknown",
+    }
+}
+
+fn color_format_of(color: ColorType) -> &'static str {
+    match color {
+        ColorType::L8 | ColorType::L16 => "gray",
+        ColorType::La8 | ColorType::La16 => "graya",
+        ColorType::Rgb8 | ColorType::Rgb16 | ColorType::Rgb32F => "rgb",
+        ColorType::Rgba8 | ColorType::Rgba16 | ColorType::Rgba32F => "rgba",
+        _ => "rgb",
+    }
+}
+
+fn bit_depth_of(color: ColorType) -> u8 {
+    match color {
+        ColorType::L8 | ColorType::La8 | ColorType::Rgb8 | ColorType::Rgba8 => 8,
+        ColorType::L16 | ColorType::La16 | ColorType::Rgb16 | ColorType::Rgba16 => 16,
+        ColorType::Rgb32F | ColorType::Rgba32F => 32,
+        _ => 8,
+    }
+}
+
+fn classify_color_space(color: &Color, is_cmyk: bool) -> &'static str {
+    if is_cmyk {
+        return "cmyk";
+    }
+    match color {
+        Color::Unspecified => "srgb",
+        Color::Cicp { primaries, .. } => match *primaries {
+            1 => "srgb",
+            9 => "bt2020",
+            12 => "display-p3",
+            _ => "icc",
+        },
+        Color::Icc(bytes) => {
+            if let Ok(profile) = Profile::new_icc(bytes) {
+                if profile.color_space() == ColorSpaceSignature::CmykData {
+                    return "cmyk";
+                }
+                if profile.color_space() == ColorSpaceSignature::GrayData {
+                    return "gray";
+                }
+            }
+            let lower = String::from_utf8_lossy(bytes).to_ascii_lowercase();
+            if lower.contains("display p3") || lower.contains("dci-p3") || lower.contains("p3") {
+                "display-p3"
+            } else if lower.contains("adobe rgb") || lower.contains("adobergb") {
+                "adobe-rgb"
+            } else if lower.contains("rec. 2020")
+                || lower.contains("bt.2020")
+                || lower.contains("2020")
+            {
+                "bt2020"
+            } else if lower.contains("srgb") {
+                "srgb"
+            } else {
+                "icc"
+            }
+        }
+    }
+}
+
+fn decode_common<R: BufRead + Seek>(
+    reader: R,
+) -> Result<(DynamicImage, Color, &'static str, u8, Option<&'static str>), String> {
     let reader = ImageReader::new(reader)
         .with_guessed_format()
         .map_err(|error| format!("cannot read image: {error}"))?;
+    let format = format_name(reader.format());
     let mut reader = if reader.format() == Some(ImageFormat::Jpeg) {
         let mut inner = reader.into_inner();
-        if let Some(decoded) = decode_cmyk_jpeg(&mut inner)? {
-            return Ok(decoded);
+        if let Some((image, color)) = decode_cmyk_jpeg(&mut inner)? {
+            return Ok((image, color, "jpeg", 8, Some("cmyk")));
         }
         inner
             .seek(SeekFrom::Start(0))
@@ -149,7 +268,14 @@ fn decode_common<R: BufRead + Seek>(reader: R) -> Result<(DynamicImage, Color), 
     let mut image = DynamicImage::from_decoder(decoder)
         .map_err(|error| format!("image decode failed: {error}"))?;
     image.apply_orientation(orientation);
-    Ok((image, profile.map_or(Color::Unspecified, Color::Icc)))
+    let bit_depth = bit_depth_of(image.color());
+    Ok((
+        image,
+        profile.map_or(Color::Unspecified, Color::Icc),
+        format,
+        bit_depth,
+        None,
+    ))
 }
 
 /// Decodes a CMYK or YCCK JPEG through its CMYK profile, which the `image` crate skips by
@@ -232,7 +358,9 @@ fn decode_cmyk_jpeg<R: BufRead + Seek>(
 
 /// Decodes JPEG XL as jxl-oxide renders it, oriented. HDR and CMYK are rendered to sRGB by
 /// jxl-oxide itself, which tone maps; anything else keeps its own profile.
-fn decode_jxl<R: BufRead + Seek>(reader: R) -> Result<(DynamicImage, Color), String> {
+fn decode_jxl<R: BufRead + Seek>(
+    reader: R,
+) -> Result<(DynamicImage, Color, u8, &'static str), String> {
     let mut image = JxlImage::builder()
         .alloc_tracker(AllocTracker::with_limit(MAX_DECODE_BYTES as usize))
         .read(reader)
@@ -240,6 +368,17 @@ fn decode_jxl<R: BufRead + Seek>(reader: R) -> Result<(DynamicImage, Color), Str
     check_size(image.width(), image.height())?;
     let format = image.pixel_format();
     let gray = format.is_grayscale();
+    let source_color_format = if format.has_black() {
+        "cmyk"
+    } else if gray {
+        if format.has_alpha() { "graya" } else { "gray" }
+    } else if format.has_alpha() {
+        "rgba"
+    } else {
+        "rgb"
+    };
+    let source_bit_depth =
+        u8::try_from(image.image_header().metadata.bit_depth.bits_per_sample()).unwrap_or(8);
     if image.hdr_type().is_some() || format.has_black() {
         let intent = jxl_oxide::RenderingIntent::Relative;
         image.request_color_encoding(if gray {
@@ -263,7 +402,12 @@ fn decode_jxl<R: BufRead + Seek>(reader: R) -> Result<(DynamicImage, Color), Str
         _ => None,
     }
     .ok_or("bad JPEG XL pixels")?;
-    Ok((decoded, Color::Icc(image.rendered_icc())))
+    Ok((
+        decoded,
+        Color::Icc(image.rendered_icc()),
+        source_bit_depth,
+        source_color_format,
+    ))
 }
 
 /// Convert to 8-bit sRGB through the color the decoder found, as libvips' thumbnail did with a

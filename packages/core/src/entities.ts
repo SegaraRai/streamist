@@ -252,6 +252,30 @@ export const SourceFileKindSchema = z.enum(["audio", "image", "cueSheet", "suppl
 
 export type SourceFileKind = z.infer<typeof SourceFileKindSchema>;
 
+/** Technical properties measured from an audio source file. */
+export const SourceAudioInfoSchema = z.object({
+  codec: z.string().trim().min(1).max(64),
+  lossless: z.boolean(),
+  sampleRate: z.int().positive(),
+  bitDepth: z.int().positive().max(64).nullable().optional(),
+  channels: z.int().positive().max(64),
+  bitrateKbps: z.int().nonnegative().nullable().optional(),
+});
+
+/** Technical properties measured from an image source file (after EXIF orientation). */
+export const SourceImageInfoSchema = z.object({
+  width: z.int().positive(),
+  height: z.int().positive(),
+  format: z.string().trim().min(1).max(64),
+  bitDepth: z.int().positive().max(64),
+  colorFormat: z.string().trim().min(1).max(32),
+  colorSpace: z.string().trim().min(1).max(32),
+  hasAlpha: z.boolean(),
+});
+
+export type SourceAudioInfo = z.infer<typeof SourceAudioInfoSchema>;
+export type SourceImageInfo = z.infer<typeof SourceImageInfoSchema>;
+
 export const SourceFileSchema = z.object({
   id: SourceFileIdSchema,
   sourceId: SourceIdSchema,
@@ -267,6 +291,8 @@ export const SourceFileSchema = z.object({
   cueSheetFileId: SourceFileIdSchema.nullable().default(null),
   cueFileIndex: z.int().nonnegative().max(999).nullable().default(null),
   cueFileName: z.string().min(1).max(1024).nullable().default(null),
+  audio: SourceAudioInfoSchema.nullable().optional(),
+  image: SourceImageInfoSchema.nullable().optional(),
   ...ownedRecordMetadata,
 });
 

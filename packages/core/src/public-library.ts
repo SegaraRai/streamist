@@ -8,7 +8,9 @@ import {
   ImagePaletteSchema,
   AudioVariantSchema,
   PlaylistSchema,
+  SourceAudioInfoSchema,
   SourceFileKindSchema,
+  SourceImageInfoSchema,
   TagSchema,
   TrackSchema,
 } from "./entities.ts";
@@ -50,6 +52,8 @@ export const PublicSourceFileSchema = z.object({
   byteSize: ByteSizeSchema,
   kind: SourceFileKindSchema,
   downloadPath: publicMediaLocator.nullable(),
+  audio: SourceAudioInfoSchema.nullable().optional(),
+  image: SourceImageInfoSchema.nullable().optional(),
   createdAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });
@@ -106,6 +110,8 @@ export const PublicImageSchema = z.object({
   preview: PublicArtworkSchema,
   /** The original uploaded image file, when it is still stored. */
   downloadPath: publicMediaLocator.nullable().default(null),
+  /** Original image properties measured when ingested or refreshed. */
+  sourceInfo: SourceImageInfoSchema.nullable().optional(),
 });
 
 /**

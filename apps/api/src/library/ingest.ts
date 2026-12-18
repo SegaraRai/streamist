@@ -451,16 +451,32 @@ export function recordSourceDigests(
     ),
   ][0];
   const sourceFile = row ? projectEntity(lib, row) : null;
+  const sameDigests =
+    sourceFile?.entityType === "sourceFile" &&
+    sourceFile.sha256 === source.sha256 &&
+    sourceFile.crc32 === source.crc32;
+  const addsAudio = Boolean(source.audio);
+  const addsImage = Boolean(source.image);
   if (
     sourceFile?.entityType !== "sourceFile" ||
-    (sourceFile.sha256 === source.sha256 && sourceFile.crc32 === source.crc32)
+    (sameDigests &&
+      (!addsAudio || JSON.stringify(sourceFile.audio) === JSON.stringify(source.audio)) &&
+      (!addsImage || JSON.stringify(sourceFile.image) === JSON.stringify(source.image)))
   ) {
     return;
   }
   materializeEntities(
     lib,
     command,
-    [{ ...sourceFile, sha256: source.sha256, crc32: source.crc32 }],
+    [
+      {
+        ...sourceFile,
+        sha256: source.sha256,
+        crc32: source.crc32,
+        ...(source.audio ? { audio: source.audio } : {}),
+        ...(source.image ? { image: source.image } : {}),
+      },
+    ],
     new Date().toISOString(),
   );
 }
@@ -614,6 +630,7 @@ function addImage(
     sourceFileId: string;
     /** The picture as uploaded or embedded, to find the same one among the owner's images. */
     pictureSha256: string | undefined;
+    sourceImageInfo?: TransformResult["source"]["image"];
     renditions: readonly Rendition[];
     original: {
       objectKey: string;
@@ -702,6 +719,7 @@ function addImage(
       crc32: original.crc32,
       objectKey: original.objectKey,
       parentSourceFileId: original.parentSourceFileId,
+      ...(image.sourceImageInfo ? { image: image.sourceImageInfo } : {}),
       revision: 0,
       createdAt: now,
       updatedAt: now,
@@ -714,8 +732,8 @@ function addImage(
     owner,
     role,
     sourceFileId: image.sourceFileId,
-    width: dimensions.width,
-    height: dimensions.height,
+    width: image.sourceImageInfo?.width ?? dimensions.width,
+    height: image.sourceImageInfo?.height ?? dimensions.height,
     palette: dimensions.palette,
     userId: command.userId,
     revision: 0,
@@ -833,7 +851,7 @@ export function materializeIngest(
   pictures?: TransformResult["pictures"],
 ): void {
   if (command.imageRefreshPlan) {
-    refreshImage(lib, command, artifacts, new Date().toISOString());
+    refreshImage(lib, command, artifacts, new Date().toISOString(), source?.image);
     return;
   }
   if (!command.ingestPlan && !command.imageIngestPlan) {
@@ -944,6 +962,7 @@ export function materializeIngest(
         sourceFileId: command.sourceFileId,
         // An uploaded image is its own picture.
         pictureSha256: command.ingestPlan ? source?.sha256 : undefined,
+        sourceImageInfo: source?.image,
         renditions: imageArtifacts,
         original: null,
       });
@@ -1006,6 +1025,7 @@ export function materializeIngest(
         embedded: true,
         sourceFileId: plan.sourceFileId,
         pictureSha256: picture.sha256,
+        sourceImageInfo: picture.image,
         renditions,
         original: {
           ...original,

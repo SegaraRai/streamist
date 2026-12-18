@@ -2,7 +2,8 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 pub use streamist_media::contract::{
-    AudioAnalysis, ImagePalette, ImagePaletteSwatch, SourceMetadata,
+    AudioAnalysis, ImagePalette, ImagePaletteSwatch, SourceAudioInfo, SourceImageInfo,
+    SourceMetadata,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -159,6 +160,8 @@ pub struct EmbeddedPicture {
     pub sha256: String,
     pub media_type: Option<String>,
     pub kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_info: Option<SourceImageInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -166,6 +169,10 @@ pub struct InputResult {
     pub bytes: u64,
     pub sha256: String,
     pub crc32: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_info: Option<SourceAudioInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_info: Option<SourceImageInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

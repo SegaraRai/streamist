@@ -4,7 +4,9 @@ import type {
   ImagePalette,
   JobStatus,
   ReleaseDate,
+  SourceAudioInfo,
   SourceFileKind,
+  SourceImageInfo,
 } from "@streamist/core";
 
 export * from "./api-transport";
@@ -81,6 +83,8 @@ export interface Track {
     mediaType: string;
     byteSize: number;
     downloadPath: string | null;
+    audio?: SourceAudioInfo | null;
+    image?: SourceImageInfo | null;
     createdAt: string;
     updatedAt: string;
   };

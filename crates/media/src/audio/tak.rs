@@ -9,6 +9,7 @@ pub(super) struct TakSource {
     reader: TakReader,
     pub sample_rate: u32,
     pub channels: Channels,
+    pub bit_depth: u8,
     scale: f32,
     frame: Vec<i32>,
 }
@@ -26,6 +27,7 @@ impl TakSource {
         };
         Ok(Self {
             sample_rate: info.sample_rate,
+            bit_depth: u8::try_from(info.bps).unwrap_or(16),
             scale: 1.0 / (1u32 << (info.bps - 1)) as f32,
             channels,
             reader,

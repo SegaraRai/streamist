@@ -258,11 +258,20 @@ impl Executor {
         // Tags come from the audio source; embedded artwork is one of them.
         let mut results: HashMap<usize, OutputResult> = HashMap::new();
         let mut source_tags = None;
+        let mut audio_info = None;
+        let mut image_info = None;
         if !plan.audio.is_empty() {
-            let (encoded, tags) = self
-                .encode_audio(&input, &plan.ranges, &plan.audio, &cancel.0)
+            let (encoded, tags, info) = self
+                .encode_audio(
+                    &input,
+                    downloaded.bytes,
+                    &plan.ranges,
+                    &plan.audio,
+                    &cancel.0,
+                )
                 .await?;
             source_tags = Some(tags);
+            audio_info = Some(info);
             let mut analysed = HashSet::new();
             for target in &plan.audio {
                 let mut uploaded = self
@@ -286,10 +295,11 @@ impl Executor {
         }
 
         if !plan.input_images.is_empty() {
-            let decoded = {
+            let (decoded, info) = {
                 let input = input.clone();
-                blocking(move || image::decode_file(&input)).await?
+                blocking(move || image::decode_file_with_info(&input)).await?
             };
+            image_info = Some(info);
             self.render_images(
                 decoded,
                 &plan.input_images,
@@ -336,8 +346,8 @@ impl Executor {
                 let decoded = match picture {
                     Some(picture) => {
                         let bytes = picture.data.clone();
-                        match blocking(move || image::decode(&bytes)).await {
-                            Ok(raster) => Some(raster),
+                        match blocking(move || image::decode_with_info(&bytes)).await {
+                            Ok(pair) => Some(pair),
                             Err(error) => {
                                 warn!(job_id = %request.job_id, picture = index, %error, "embedded picture is unreadable");
                                 None
@@ -346,7 +356,8 @@ impl Executor {
                     }
                     None => None,
                 };
-                let (Some(picture), Some(decoded)) = (picture, decoded) else {
+                let (Some(picture), Some((decoded, picture_image_info))) = (picture, decoded)
+                else {
                     for target in &images {
                         if !target.optional {
                             return Err(AppError::Invalid(
@@ -385,6 +396,7 @@ impl Executor {
                     sha256: sha256_hex(&picture.data),
                     media_type: Some(media_type.to_owned()),
                     kind: picture.kind.map(str::to_owned),
+                    image_info: Some(picture_image_info),
                 });
             }
         }
@@ -402,6 +414,8 @@ impl Executor {
                 bytes: downloaded.bytes,
                 sha256: downloaded.sha256,
                 crc32: downloaded.crc32,
+                audio_info,
+                image_info,
             },
             outputs,
             discarded_outputs,
@@ -415,10 +429,18 @@ impl Executor {
     async fn encode_audio(
         &self,
         input: &Path,
+        file_bytes: u64,
         ranges: &[RangeSpec],
         targets: &[AudioTarget<'_>],
         cancel: &Arc<AtomicBool>,
-    ) -> Result<(Vec<audio::Encoded>, tags::SourceTags), AppError> {
+    ) -> Result<
+        (
+            Vec<audio::Encoded>,
+            tags::SourceTags,
+            streamist_media::contract::SourceAudioInfo,
+        ),
+        AppError,
+    > {
         let input = input.to_path_buf();
         let ranges = ranges.to_vec();
         let variants: Vec<(usize, u16, PathBuf)> = targets
@@ -436,6 +458,7 @@ impl Executor {
         blocking(move || {
             let mut source = audio::Input::open(&input)?;
             let sample_rate = source.sample_rate();
+            let audio_info = source.audio_info(file_bytes);
             let tags = source.tags();
             let mut jobs: Vec<Job> = ranges
                 .iter()
@@ -447,7 +470,11 @@ impl Executor {
             for (range, bitrate_kbps, path) in variants {
                 jobs[range].variants.push(Variant { bitrate_kbps, path });
             }
-            Ok((audio::encode(source, &jobs, &limits, &cancel)?, tags))
+            Ok((
+                audio::encode(source, &jobs, &limits, &cancel)?,
+                tags,
+                audio_info,
+            ))
         })
         .await
     }

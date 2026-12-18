@@ -8,7 +8,9 @@ import {
   ImagePaletteSchema,
   ImageRoleSchema,
   ReleaseDateSchema,
+  SourceAudioInfoSchema,
   SourceFileKindSchema,
+  SourceImageInfoSchema,
   SourceTagsSchema,
 } from "./entities.ts";
 import { LIMITS } from "./limits.ts";
@@ -440,6 +442,8 @@ export const TransformResultSchema = z.object({
     byteSize: ByteSizeSchema,
     sha256: Sha256Schema,
     crc32: Crc32Schema,
+    audio: SourceAudioInfoSchema.optional(),
+    image: SourceImageInfoSchema.optional(),
   }),
   /** The embedded pictures outputs were made from. */
   pictures: z
@@ -452,6 +456,7 @@ export const TransformResultSchema = z.object({
         sha256: Sha256Schema,
         mediaType: z.string().trim().min(1).max(255),
         kind: z.string().trim().min(1).max(64).nullable(),
+        image: SourceImageInfoSchema.optional(),
       }),
     )
     .max(LIMITS.embeddedPictures)

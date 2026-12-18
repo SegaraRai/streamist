@@ -72,6 +72,23 @@ export interface ContainerResult {
     bytes: number;
     sha256: string;
     crc32: number;
+    audio_info?: {
+      codec: string;
+      lossless: boolean;
+      sample_rate: number;
+      bit_depth?: number | null;
+      channels: number;
+      bitrate_kbps?: number | null;
+    };
+    image_info?: {
+      width: number;
+      height: number;
+      format: string;
+      bit_depth: number;
+      color_format: string;
+      color_space: string;
+      has_alpha: boolean;
+    };
   };
   outputs: {
     name: string;
@@ -91,6 +108,15 @@ export interface ContainerResult {
     sha256: string;
     media_type?: string | null;
     kind?: string | null;
+    image_info?: {
+      width: number;
+      height: number;
+      format: string;
+      bit_depth: number;
+      color_format: string;
+      color_space: string;
+      has_alpha: boolean;
+    };
   }[];
   skipped_pictures?: number;
   source_metadata?: {
@@ -428,12 +454,41 @@ export function mapContainerResult(
   });
 }
 
+function mapSourceAudioInfo(
+  raw: NonNullable<ContainerResult["input"]["audio_info"]>,
+): NonNullable<TransformResult["source"]["audio"]> {
+  return {
+    codec: raw.codec,
+    lossless: raw.lossless,
+    sampleRate: raw.sample_rate,
+    ...(raw.bit_depth != null ? { bitDepth: raw.bit_depth } : {}),
+    channels: raw.channels,
+    ...(raw.bitrate_kbps != null ? { bitrateKbps: raw.bitrate_kbps } : {}),
+  };
+}
+
+function mapSourceImageInfo(
+  raw: NonNullable<ContainerResult["input"]["image_info"]>,
+): NonNullable<TransformResult["source"]["image"]> {
+  return {
+    width: raw.width,
+    height: raw.height,
+    format: raw.format,
+    bitDepth: raw.bit_depth,
+    colorFormat: raw.color_format,
+    colorSpace: raw.color_space,
+    hasAlpha: raw.has_alpha,
+  };
+}
+
 /** The source file's measurements, which its entity keeps once the ingest succeeds. */
 export function mapContainerSource(result: ContainerResult): TransformResult["source"] {
   return {
     byteSize: result.input.bytes,
     sha256: result.input.sha256,
     crc32: result.input.crc32,
+    ...(result.input.audio_info ? { audio: mapSourceAudioInfo(result.input.audio_info) } : {}),
+    ...(result.input.image_info ? { image: mapSourceImageInfo(result.input.image_info) } : {}),
   };
 }
 
@@ -446,6 +501,7 @@ export function mapContainerPictures(
     sha256: picture.sha256.toLowerCase(),
     mediaType: picture.media_type?.trim() || "application/octet-stream",
     kind: picture.kind?.trim() || null,
+    ...(picture.image_info ? { image: mapSourceImageInfo(picture.image_info) } : {}),
   }));
   return {
     ...(pictures.length ? { pictures } : {}),

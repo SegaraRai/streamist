@@ -98,11 +98,12 @@ type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
 /** What clients learn of the files that tracks and images come from. */
 function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
   const byId = new Map<string, NonNullable<PublicTrack["sourceFile"]>>();
-  for (const row of lib.sql.exec<SourceFileRow & { updated_at: number }>(
+  for (const row of lib.sql.exec<SourceFileRow & { updated_at: number; payload: string | null }>(
     `SELECT source.source_file_id, source.kind, source.filename,
             source.blob_object_key AS object_key,
             COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
-            COALESCE(blob.byte_size, 0) AS byte_size, source.created_at, entity.updated_at
+            COALESCE(blob.byte_size, 0) AS byte_size, source.created_at,
+            entity.updated_at, entity.payload
        FROM source_files AS source
        CROSS JOIN entities AS entity
          ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
@@ -116,12 +117,20 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
       )}`,
     ...only.bindings,
   )) {
+    const stored = row.payload
+      ? (JSON.parse(row.payload) as {
+          audio?: NonNullable<PublicTrack["sourceFile"]>["audio"];
+          image?: NonNullable<PublicTrack["sourceFile"]>["image"];
+        })
+      : null;
     byId.set(row.source_file_id, {
       filename: row.filename,
       kind: row.kind,
       mediaType: row.media_type,
       byteSize: row.byte_size,
       downloadPath: row.object_key ? `/media/source/${row.source_file_id}` : null,
+      ...(stored?.audio ? { audio: stored.audio } : {}),
+      ...(stored?.image ? { image: stored.image } : {}),
       createdAt: row.created_at,
       updatedAt: isoTime(row.updated_at),
     });
@@ -391,6 +400,7 @@ function publicLibraryEntities(
           preview,
           // Embedded artwork has no original of its own: its source is the audio file.
           downloadPath: source?.kind === "image" ? source.downloadPath : null,
+          ...(source?.image ? { sourceInfo: source.image } : {}),
         }),
       ];
     }

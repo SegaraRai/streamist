@@ -8,7 +8,7 @@ use symphonia::core::{
     audio::{Channels, Position},
     codecs::{
         CodecParameters,
-        audio::{AudioDecoderOptions, well_known::CODEC_ID_OPUS},
+        audio::{AudioCodecId, AudioDecoderOptions, well_known},
     },
     errors::Error as SymphoniaError,
     formats::{FormatOptions, FormatReader, SeekMode, SeekTo, TrackType, probe::Hint},
@@ -16,6 +16,8 @@ use symphonia::core::{
     meta::MetadataOptions,
     units::{Duration, TimeBase, Timestamp},
 };
+
+use crate::contract::SourceAudioInfo;
 
 use super::{
     mp4::{self, Gapless},
@@ -97,6 +99,9 @@ fn read_up_to(file: &mut File, buffer: &mut [u8]) -> Result<usize, String> {
 pub struct Decoder {
     source: Box<dyn Source>,
     pub sample_rate: u32,
+    codec: String,
+    lossless: bool,
+    bit_depth: Option<u8>,
     matrix: Vec<[f32; 2]>,
     scratch: Vec<f32>,
 }
@@ -108,41 +113,118 @@ impl Decoder {
         Some((u128::from(samples) * 1000 / u128::from(self.sample_rate)) as u64)
     }
 
+    pub fn audio_info(&self, file_bytes: u64) -> SourceAudioInfo {
+        let bitrate_kbps = self.duration_ms().and_then(|ms| {
+            (ms > 0 && file_bytes > 0).then(|| {
+                let kbps = (u128::from(file_bytes) * 8) / u128::from(ms);
+                u32::try_from(kbps).unwrap_or(u32::MAX)
+            })
+        });
+        SourceAudioInfo {
+            codec: self.codec.clone(),
+            lossless: self.lossless,
+            sample_rate: self.sample_rate,
+            bit_depth: self.bit_depth,
+            channels: u16::try_from(self.matrix.len()).unwrap_or(2),
+            bitrate_kbps,
+        }
+    }
+
     pub fn open(path: &Path) -> Result<Self, String> {
         Self::open_container(path, Container::detect(path)?)
     }
 
     pub(super) fn open_container(path: &Path, container: Container) -> Result<Self, String> {
-        let (source, sample_rate, channels): (Box<dyn Source>, _, _) = match container {
+        let (source, sample_rate, channels, codec, lossless, bit_depth): (
+            Box<dyn Source>,
+            _,
+            _,
+            String,
+            bool,
+            Option<u8>,
+        ) = match container {
             Container::Ape => {
                 let source = super::ape::ApeSource::open(path)?;
-                let (rate, channels) = (source.sample_rate, source.channels);
-                (Box::new(source), rate, wave_channels(channels))
+                let (rate, channels, bits) = (
+                    source.sample_rate,
+                    source.channels,
+                    u8::try_from(source.bits).ok(),
+                );
+                (
+                    Box::new(source),
+                    rate,
+                    wave_channels(channels),
+                    "ape".into(),
+                    true,
+                    bits,
+                )
             }
             Container::WavPack => {
                 let source = super::wavpack::WavpackSource::open(path)?;
-                let (rate, channels) = (source.sample_rate, source.channels.clone());
-                (Box::new(source), rate, channels)
+                let (rate, channels, bits) = (
+                    source.sample_rate,
+                    source.channels.clone(),
+                    source.bit_depth,
+                );
+                (
+                    Box::new(source),
+                    rate,
+                    channels,
+                    "wavpack".into(),
+                    true,
+                    Some(bits),
+                )
             }
             Container::Tta => {
                 let source = super::tta::TtaSource::open(path)?;
-                let (rate, channels) = (source.sample_rate, source.channels.clone());
-                (Box::new(source), rate, channels)
+                let (rate, channels, bits) = (
+                    source.sample_rate,
+                    source.channels.clone(),
+                    source.bit_depth,
+                );
+                (
+                    Box::new(source),
+                    rate,
+                    channels,
+                    "tta".into(),
+                    true,
+                    Some(bits),
+                )
             }
             Container::Tak => {
                 let source = super::tak::TakSource::open(path)?;
-                let (rate, channels) = (source.sample_rate, source.channels.clone());
-                (Box::new(source), rate, channels)
+                let (rate, channels, bits) = (
+                    source.sample_rate,
+                    source.channels.clone(),
+                    source.bit_depth,
+                );
+                (
+                    Box::new(source),
+                    rate,
+                    channels,
+                    "tak".into(),
+                    true,
+                    Some(bits),
+                )
             }
             Container::Other => {
                 let source = SymphoniaSource::open(path)?;
-                let (rate, channels) = (source.sample_rate, source.channels.clone());
-                (Box::new(source), rate, channels)
+                let (rate, channels, codec, lossless, bits) = (
+                    source.sample_rate,
+                    source.channels.clone(),
+                    source.codec_name.clone(),
+                    source.lossless,
+                    source.bit_depth,
+                );
+                (Box::new(source), rate, channels, codec, lossless, bits)
             }
         };
         Ok(Self {
             source,
             sample_rate,
+            codec,
+            lossless,
+            bit_depth,
             matrix: stereo_matrix(&channels),
             scratch: Vec::new(),
         })
@@ -200,6 +282,9 @@ const PREROLL: u64 = 4_096;
 struct SymphoniaSource {
     format: Box<dyn FormatReader>,
     codec: Codec,
+    codec_name: String,
+    lossless: bool,
+    bit_depth: Option<u8>,
     track_id: u32,
     sample_rate: u32,
     channels: Channels,
@@ -252,11 +337,14 @@ impl SymphoniaSource {
             .time_base
             .zip(media.duration)
             .map(|(base, duration)| in_samples(duration, base, sample_rate));
-        if params.codec == CODEC_ID_OPUS {
+        if params.codec == well_known::CODEC_ID_OPUS {
             let ogg = format.format_info().short_name == "ogg";
             let decoder = OpusDecoder::new(params.extra_data.as_deref().unwrap_or_default())?;
             return Ok(Self {
                 format,
+                codec_name: "opus".into(),
+                lossless: false,
+                bit_depth: None,
                 track_id,
                 sample_rate: super::opus::SAMPLE_RATE,
                 channels: decoder.channels.clone(),
@@ -275,6 +363,16 @@ impl SymphoniaSource {
                 codec: Codec::Opus(decoder),
             });
         }
+        let (codec_name, lossless) = symphonia_codec_info(params.codec);
+        let bit_depth = if lossless {
+            params
+                .bits_per_sample
+                .or(params.bits_per_coded_sample)
+                .and_then(|bits| u8::try_from(bits).ok())
+                .filter(|bits| *bits > 0)
+        } else {
+            None
+        };
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(&params, &AudioDecoderOptions::default())
             .map_err(|error| format!("unsupported audio codec: {error}"))?;
@@ -284,6 +382,9 @@ impl SymphoniaSource {
         Ok(Self {
             format,
             codec: Codec::Symphonia(decoder),
+            codec_name: codec_name.into(),
+            lossless,
+            bit_depth,
             track_id,
             sample_rate,
             channels: params.channels.clone().ok_or("unknown channel layout")?,
@@ -519,6 +620,38 @@ fn stereo_matrix(channels: &Channels) -> Vec<[f32; 2]> {
         }
     }
     matrix
+}
+
+fn symphonia_codec_info(codec: AudioCodecId) -> (&'static str, bool) {
+    match codec {
+        well_known::CODEC_ID_FLAC => ("flac", true),
+        well_known::CODEC_ID_ALAC => ("alac", true),
+        well_known::CODEC_ID_MP1 => ("mp1", false),
+        well_known::CODEC_ID_MP2 => ("mp2", false),
+        well_known::CODEC_ID_MP3 => ("mp3", false),
+        well_known::CODEC_ID_AAC => ("aac", false),
+        well_known::CODEC_ID_VORBIS => ("vorbis", false),
+        well_known::CODEC_ID_OPUS => ("opus", false),
+        well_known::CODEC_ID_PCM_S8
+        | well_known::CODEC_ID_PCM_U8
+        | well_known::CODEC_ID_PCM_S16LE
+        | well_known::CODEC_ID_PCM_S16BE
+        | well_known::CODEC_ID_PCM_U16LE
+        | well_known::CODEC_ID_PCM_U16BE
+        | well_known::CODEC_ID_PCM_S24LE
+        | well_known::CODEC_ID_PCM_S24BE
+        | well_known::CODEC_ID_PCM_U24LE
+        | well_known::CODEC_ID_PCM_U24BE
+        | well_known::CODEC_ID_PCM_S32LE
+        | well_known::CODEC_ID_PCM_S32BE
+        | well_known::CODEC_ID_PCM_U32LE
+        | well_known::CODEC_ID_PCM_U32BE
+        | well_known::CODEC_ID_PCM_F32LE
+        | well_known::CODEC_ID_PCM_F32BE
+        | well_known::CODEC_ID_PCM_F64LE
+        | well_known::CODEC_ID_PCM_F64BE => ("pcm", true),
+        _ => ("unknown", false),
+    }
 }
 
 #[cfg(test)]

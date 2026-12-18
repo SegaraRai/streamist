@@ -12,7 +12,7 @@ mod resize;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub use decode::{decode, decode_file};
+pub use decode::{decode, decode_file, decode_file_with_info, decode_with_info};
 pub use heif::verify;
 pub use palette::{PALETTE_WIDTH, extract as palette};
 pub use resize::{ResizeSpace, Working, resize, target_size};

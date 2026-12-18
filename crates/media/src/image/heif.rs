@@ -81,7 +81,7 @@ impl Drop for Image {
     }
 }
 
-pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Color), String> {
+pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Color, u8), String> {
     init();
     let context = Context(unsafe { sys::heif_context_alloc() });
     unsafe { sys::heif_context_set_maximum_image_size_limit(context.0, MAX_DIMENSION as i32) };
@@ -123,7 +123,9 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Color), String> {
         }
     };
     // Decode more than 8 bits as they are: HDR needs them, and so does a wide gamut.
-    let wide = unsafe { sys::heif_image_handle_get_luma_bits_per_pixel(handle.0) } > 8;
+    let luma_bits = unsafe { sys::heif_image_handle_get_luma_bits_per_pixel(handle.0) };
+    let source_bit_depth = u8::try_from(luma_bits.clamp(8, 16)).unwrap_or(8);
+    let wide = luma_bits > 8;
     let chroma = match (alpha, wide) {
         (false, false) => sys::heif_chroma_interleaved_RGB,
         (true, false) => sys::heif_chroma_interleaved_RGBA,
@@ -193,7 +195,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Color), String> {
             },
             (None, None) => Color::Unspecified,
         };
-        return Ok((image, color));
+        return Ok((image, color, source_bit_depth));
     }
     let bits = unsafe {
         sys::heif_image_get_bits_per_pixel_range(decoded.0, sys::heif_channel_interleaved)
@@ -230,7 +232,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<(DynamicImage, Color), String> {
             image::Rgb32FImage::from_raw(width, height, samples).ok_or("bad HEIF pixels")?,
         )
     };
-    Ok((image, color))
+    Ok((image, color, source_bit_depth))
 }
 
 unsafe extern "C" fn collect_output(

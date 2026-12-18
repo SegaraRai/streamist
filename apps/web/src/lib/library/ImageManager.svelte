@@ -5,6 +5,7 @@
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { sortImages } from "#lib/library/image-order.ts";
+  import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import { resolveMediaUrl } from "#lib/offline/media-url.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -366,8 +367,14 @@
             <div {...style("grid min-w-0 flex-1 gap-0.5")}>
               {@render nameField(image, true)}
               <span {...style("px-2 text-xs text-muted tabular-nums")}>
-                {image.width} × {image.height}
+                {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
+                  image.height}
               </span>
+              {#if image.sourceInfo}
+                <span {...style("px-2 text-[0.7rem] text-muted")}>
+                  {formatSourceImageInfo(image.sourceInfo)}
+                </span>
+              {/if}
             </div>
             {@render imageMenu(image, true)}
           </div>
@@ -402,7 +409,14 @@
             {/if}
           </select>
           <span {...style("text-right text-xs text-muted tabular-nums max-md:hidden")}>
-            {image.width} × {image.height}
+            <span {...style("block")}>
+              {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ?? image.height}
+            </span>
+            {#if image.sourceInfo}
+              <span {...style("block text-[0.7rem]")}>
+                {formatSourceImageInfo(image.sourceInfo)}
+              </span>
+            {/if}
           </span>
           <div {...style("max-md:col-start-3 max-md:row-start-1")}>
             {@render imageMenu(image, false)}

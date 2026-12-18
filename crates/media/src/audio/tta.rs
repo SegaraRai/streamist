@@ -9,6 +9,7 @@ pub(super) struct TtaSource {
     reader: TtaReader,
     pub sample_rate: u32,
     pub channels: Channels,
+    pub bit_depth: u8,
     scale: f32,
     frame: Vec<i32>,
 }
@@ -35,6 +36,7 @@ impl TtaSource {
         };
         Ok(Self {
             sample_rate: info.sample_rate,
+            bit_depth: u8::try_from(info.bits_per_sample).unwrap_or(16),
             scale: 1.0 / (1u32 << (info.bits_per_sample.div_ceil(8) * 8 - 1)) as f32,
             channels,
             reader,

@@ -233,6 +233,10 @@ impl<'a> Input<'a> {
         self.decoder.sample_rate
     }
 
+    pub fn audio_info(&self, file_bytes: u64) -> crate::contract::SourceAudioInfo {
+        self.decoder.audio_info(file_bytes)
+    }
+
     pub fn tags(&mut self) -> crate::tags::SourceTags {
         self.decoder.tags(self.path)
     }

@@ -10,7 +10,7 @@ pub(super) struct ApeSource {
     decoder: ApeDecoder<BufReader<File>>,
     pub sample_rate: u32,
     pub channels: usize,
-    bits: u16,
+    pub bits: u16,
     block_align: usize,
     blocks_per_frame: u64,
     next_frame: u32,

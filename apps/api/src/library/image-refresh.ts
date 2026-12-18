@@ -220,6 +220,10 @@ export function refreshImage(
   command: TransformCommand,
   artifacts: readonly CompletedArtifact[],
   now: string,
+  sourceImage?: {
+    width: number;
+    height: number;
+  },
 ): void {
   const { imageId } = command.imageRefreshPlan!;
   const results = new Map(artifacts.map((artifact) => [artifact.artifactId, artifact]));
@@ -323,8 +327,8 @@ export function refreshImage(
     [
       {
         ...image,
-        width: widest.width,
-        height: widest.height,
+        width: sourceImage?.width ?? widest.width,
+        height: sourceImage?.height ?? widest.height,
         updatedAt: now,
       },
       ...[...keptRenditions].map(({ planned, spec, result }) => ({

@@ -85,3 +85,28 @@ pub struct ImagePaletteSwatch {
     pub chroma: f64,
     pub hue: f64,
 }
+
+/// Technical properties of an audio source file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceAudioInfo {
+    pub codec: String,
+    pub lossless: bool,
+    pub sample_rate: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bit_depth: Option<u8>,
+    pub channels: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bitrate_kbps: Option<u32>,
+}
+
+/// Technical properties of an image source file (after EXIF orientation).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceImageInfo {
+    pub width: u32,
+    pub height: u32,
+    pub format: String,
+    pub bit_depth: u8,
+    pub color_format: String,
+    pub color_space: String,
+    pub has_alpha: bool,
+}

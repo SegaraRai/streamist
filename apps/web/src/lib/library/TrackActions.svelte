@@ -18,6 +18,7 @@
     type CreditDraft,
   } from "#lib/library/credits.ts";
   import { formatDuration } from "#lib/library/duration.ts";
+  import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
@@ -598,6 +599,11 @@
                     {bytes.format(track.sourceFile.byteSize)}
                   </span>
                 </span>
+                {#if track.sourceFile.audio}
+                  <span {...style("block text-sm text-muted tabular-nums")}>
+                    {formatSourceAudioInfo(track.sourceFile.audio)}
+                  </span>
+                {/if}
                 {#if track.sourceFile.downloadPath}
                   <button
                     {...style("mt-2 button-secondary")}
