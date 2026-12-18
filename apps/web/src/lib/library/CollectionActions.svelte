@@ -120,6 +120,7 @@
     tagNames = (collection.tags ?? []).map((tag) => tag.name);
     dialog?.showModal();
   }
+
   async function save() {
     if (!creditsAreValid(credits)) {
       invalidCredits = true;
@@ -144,6 +145,7 @@
     );
     dialog?.close();
   }
+
   async function selectTarget(id: string) {
     const current = ++generation;
     mergeTarget = id;
@@ -163,6 +165,7 @@
       }
     }
   }
+
   function openMerge(targetId: string) {
     if (submitting) {
       return;
@@ -170,9 +173,11 @@
     void selectTarget(targetId);
     mergeDialog?.showModal();
   }
+
   function openOtherMerge() {
     openMerge("");
   }
+
   async function confirmMerge() {
     if (!canMerge || !app.user) {
       return;
@@ -206,15 +211,18 @@
     }
     await goto(client.href(destination));
   }
+
   function openDelete() {
     deleteDialog?.showModal();
   }
+
   async function confirmDelete() {
     const kind = collection.kind as "album" | "artist";
     await deleteAndLeave(app, collection.id, kind === "album" ? "/albums" : "/artists", (id) =>
       app.library.deleteCollection(kind, id),
     );
   }
+
   async function artwork(file: File) {
     artworkStatus = msg`Preparing artwork…`;
     try {
@@ -245,13 +253,21 @@
   <CollectionPlaybackItems {collection} menuId={`collection-actions-${instanceId}`} />
   <div {...style("action-menu-divider")} role="separator"></div>
 
-  <button {...style("action-menu-item")} type="button" onclick={edit}>
+  <button
+    {...style("action-menu-item")}
+    type="button"
+    aria-keyshortcuts="e"
+    onclick={() => {
+      edit();
+    }}
+  >
     <span {...style("icon-lucide--pencil")}></span>
     {$t`Edit metadata`}
   </button>
   <button
     {...style("action-menu-item")}
     type="button"
+    aria-keyshortcuts="i"
     onclick={() => {
       void goto(client.href(`/${collection.kind}s/${collection.id}/images`));
     }}
@@ -263,6 +279,7 @@
     <button
       {...style("action-menu-item")}
       type="button"
+      aria-keyshortcuts="v"
       onclick={() => {
         void goto(client.href("/profiles"));
       }}
@@ -275,6 +292,7 @@
     <button
       {...style("action-menu-item")}
       type="button"
+      aria-keyshortcuts="u"
       disabled={!app.mediaTransformAvailable}
       onclick={() => {
         artworkInput.click();
@@ -338,18 +356,33 @@
         }}
       >
         <span {...style("icon-lucide--merge")}></span>
-        <span {...style("truncate")}>{target.title}</span>
+        <span {...style("truncate")}>
+          {target.title}
+        </span>
       </button>
     {/each}
     {#if otherMergeTargets.length > 0}
       <div {...style("action-menu-divider")} role="separator"></div>
-      <button {...style("action-menu-item")} type="button" onclick={openOtherMerge}>
+      <button
+        {...style("action-menu-item")}
+        type="button"
+        onclick={() => {
+          openOtherMerge();
+        }}
+      >
         <span {...style("icon-lucide--list-filter")}></span>
         {collection.kind === "album" ? $t`Other albums` : $t`Other artists`}
       </button>
     {/if}
   </ActionSubmenu>
-  <button {...style("text-danger action-menu-item")} type="button" onclick={openDelete}>
+  <button
+    {...style("text-danger action-menu-item")}
+    type="button"
+    aria-keyshortcuts="d"
+    onclick={() => {
+      openDelete();
+    }}
+  >
     <span {...style("icon-lucide--trash-2")}></span>
     {$t`Delete`}
   </button>

@@ -101,13 +101,21 @@
   </ActionSubmenu>
   {#if app.canManageLibrary}
     <div {...style("action-menu-divider")} role="separator"></div>
-    <button {...style("action-menu-item")} type="button" onclick={openEdit}>
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      aria-keyshortcuts="e"
+      onclick={() => {
+        openEdit();
+      }}
+    >
       <span {...style("icon-lucide--pencil")}></span>
       {$t`Edit`}
     </button>
     <button
       {...style("action-menu-item")}
       type="button"
+      aria-keyshortcuts="i"
       onclick={() => {
         void goto(client.href(`/playlists/${collection.id}/images`));
       }}
@@ -118,6 +126,7 @@
     <button
       {...style("action-menu-item")}
       type="button"
+      aria-keyshortcuts="v"
       onclick={() => {
         void goto(client.href("/profiles"));
       }}
@@ -129,6 +138,7 @@
     <button
       {...style("text-danger action-menu-item")}
       type="button"
+      aria-keyshortcuts="d"
       onclick={() => {
         deleteDialog?.showModal();
       }}

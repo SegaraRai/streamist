@@ -231,20 +231,22 @@
       )}
       aria-hidden="true"
     ></span>
-    <a
-      {...style("flex min-w-0 items-center gap-3")}
-      href={client.href("/now-playing")}
-      aria-label={$t`Open Now Playing`}
-      onclick={(event) => {
-        void openFullPlayer(event);
-      }}
-    >
+    <!-- The track leads to its album, all but the artist, which leads to the artist. A swipe up
+         opens the full player, as does its button among the controls. -->
+    <div {...style("flex min-w-0 items-center gap-3")}>
       <TrackSwiper {...style("flex-1")} {swipe} track={playback.current}>
         {#snippet pane(track, current)}
-          <div {...style("flex min-w-0 items-center gap-3")}>
+          <div {...style("relative flex min-w-0 items-center gap-3")}>
+            {#if track.albumId}
+              <a
+                {...style("absolute inset-0 rounded-ui-sm focus-visible:outline-offset--2")}
+                href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+                aria-label={$t`Open ${track.album}`}
+              ></a>
+            {/if}
             <span
               {...style(
-                "flex-none",
+                "flex-none pointer-events-none",
                 { [playerBar.at("width < 23.8125rem")]: "hidden" },
                 current && { "playback-player:": playbackArtworkTransition.for("artwork") },
               )}
@@ -258,7 +260,7 @@
             </span>
             <div
               {...style(
-                "relative grid min-w-0",
+                "relative grid min-w-0 pointer-events-none",
                 app.player.hub.target === "local" ? "gap-1" : "gap-0.25",
               )}
             >
@@ -276,7 +278,16 @@
                   current && { "playback-player:": playbackTransition.for("text-artist") },
                 )}
               >
-                {track.artist}
+                {#if track.primaryArtistId}
+                  <a
+                    {...style("pointer-events-auto link-muted")}
+                    href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
+                  >
+                    {track.artist}
+                  </a>
+                {:else}
+                  {track.artist}
+                {/if}
               </span>
               {#if current}
                 <span
@@ -287,6 +298,7 @@
               {/if}
               <PlaybackRemoteNotice
                 {...style(
+                  "pointer-events-auto",
                   current && { "playback-player:": playbackTransition.for("remote-notice") },
                 )}
               />
@@ -294,7 +306,7 @@
           </div>
         {/snippet}
       </TrackSwiper>
-    </a>
+    </div>
     <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
       <div {...style("flex items-center justify-center gap-3", playbackTransition.for("controls"))}>
         <button

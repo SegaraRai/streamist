@@ -143,6 +143,12 @@
 
 @utility action-menu-item {
   @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40;
+
+  /* The key that chooses the item while the menu is open. */
+  &[aria-keyshortcuts]::after {
+    @apply text-muted ms-auto ps-4 text-xs uppercase;
+    content: attr(aria-keyshortcuts);
+  }
 }
 
 @utility action-menu-divider {

@@ -1,5 +1,5 @@
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
-import { untrack } from "svelte";
+import { tick, untrack } from "svelte";
 
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
 import type { Track } from "#lib/types.ts";
@@ -11,6 +11,8 @@ import { queueNeighbors } from "./queue-neighbors.ts";
 const RESISTANCE = 0.22;
 /** How long to show the track swiped to while another device is still switching to it. */
 const REMOTE_WAIT_MILLIS = 2_500;
+/** How long a track that the buttons moved to takes to slide in. */
+const SLIDE_MILLIS = 320;
 
 /**
  * Swiping sideways between tracks. The tracks follow the finger, and letting go either moves on to
@@ -32,6 +34,13 @@ export class TrackSwipe {
 
   readonly #player: PlayerState;
   #currentId: string | undefined;
+  /** The tracks on either side of the current one, as they last were. */
+  #around: {
+    previous?: string;
+    next?: string;
+  } = {};
+  /** Whether `#settling` is a slide the buttons started, which another press may follow. */
+  #sliding = false;
   #touchId: number | null = null;
   #axis: "horizontal" | "vertical" | null = null;
   #startX = 0;
@@ -50,11 +59,29 @@ export class TrackSwipe {
     // Before the new current track renders in its place, so that nothing moves twice.
     $effect.pre(() => {
       const id = player.current?.id;
+      const { previous, next } = this.neighbors;
       untrack(() => {
         if (id !== this.#currentId) {
+          // Moved by the buttons, a shortcut or the end of a track rather than by a swipe: the
+          // tracks slide as a swipe would have moved them.
+          const direction =
+            this.#settling && !this.#sliding
+              ? 0
+              : id === this.#around.next
+                ? 1
+                : id === this.#around.previous
+                  ? -1
+                  : 0;
           this.#currentId = id;
           this.#reset();
+          if (direction !== 0) {
+            this.#slideIn(direction);
+          }
         }
+        this.#around = {
+          previous: previous?.track.id,
+          next: next?.track.id,
+        };
       });
     });
     $effect(() => () => {
@@ -223,9 +250,38 @@ export class TrackSwipe {
     }
   }
 
+  /**
+   * Shows the track that was current where it stood, then slides the new one in: from the right
+   * for the next track (`direction` 1), from the left for the previous one.
+   */
+  #slideIn(direction: 1 | -1) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    this.duration = 0;
+    const start = direction * this.distance();
+    this.offset = start;
+    // The start is laid out first, so that the move from it to the end is animated.
+    void tick().then(() => {
+      if (this.#sliding && this.offset === start) {
+        document.body.getBoundingClientRect();
+        this.duration = SLIDE_MILLIS;
+        this.offset = 0;
+      }
+    });
+    this.#settling = {
+      target: null,
+      timer: setTimeout(() => {
+        this.#reset();
+      }, SLIDE_MILLIS + 50),
+    };
+    this.#sliding = true;
+  }
+
   #reset() {
     clearTimeout(this.#settling?.timer);
     this.#settling = null;
+    this.#sliding = false;
     this.#touchId = null;
     this.#axis = null;
     this.duration = 0;

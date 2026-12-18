@@ -6,6 +6,7 @@
   import { tick } from "svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
+  import { openActionMenuFrom } from "#lib/ui/context-menu.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
 
   import { shortcutFor, type Shortcut } from "./shortcuts.ts";
@@ -80,6 +81,9 @@
       void openSearch();
       return true;
     }
+    if (shortcut === "menu") {
+      return openFocusedMenu();
+    }
     if (!playback.current) {
       return false;
     }
@@ -133,6 +137,28 @@
         break;
     }
     return true;
+  }
+
+  /**
+   * Opens the action menu of what has the focus, such as a track row or an album, below it: the
+   * menu key and a right click do the same where there is a keyboard menu key.
+   */
+  function openFocusedMenu(): boolean {
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || focused === document.body) {
+      return false;
+    }
+    for (let scope: HTMLElement | null = focused; scope; scope = scope.parentElement) {
+      if (scope.matches("main, body, [role=list], [role=grid], table, tbody")) {
+        return false;
+      }
+      const menu = scope.querySelector("[data-action-menu]");
+      if (menu) {
+        openActionMenuFrom(menu, focused);
+        return true;
+      }
+    }
+    return false;
   }
 
   function seekBy(seconds: number) {
@@ -217,6 +243,10 @@
         {
           keys: [["Q"]],
           label: $t`Queue`,
+        },
+        {
+          keys: [["."]],
+          label: $t`Open the menu of what has the focus`,
         },
         {
           keys: [["?"]],

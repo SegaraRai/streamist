@@ -42,6 +42,7 @@
 <button
   {...style("action-menu-item")}
   type="button"
+  aria-keyshortcuts="p"
   disabled={!tracks.length}
   onclick={() => {
     if (tracks[0]) {
@@ -57,6 +58,7 @@
 <button
   {...style("action-menu-item")}
   type="button"
+  aria-keyshortcuts="s"
   disabled={!tracks.length}
   onclick={() => {
     void app.player.playShuffled(tracks, source);
@@ -68,6 +70,7 @@
 <button
   {...style("action-menu-item")}
   type="button"
+  aria-keyshortcuts="n"
   disabled={!tracks.length}
   onclick={() => {
     app.player.enqueue(tracks, true);
@@ -79,6 +82,7 @@
 <button
   {...style("action-menu-item")}
   type="button"
+  aria-keyshortcuts="q"
   disabled={!tracks.length}
   onclick={() => {
     app.player.enqueue(tracks, false);

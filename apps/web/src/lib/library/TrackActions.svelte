@@ -253,6 +253,7 @@
   <button
     {...style("action-menu-item")}
     type="button"
+    aria-keyshortcuts="n"
     onclick={() => {
       app.player.playNextAfterCurrent(track);
     }}
@@ -322,12 +323,12 @@
     </button>
   </ActionSubmenu>
   <div {...style("action-menu-divider")} role="separator"></div>
-  <button {...style("action-menu-item")} type="button" onclick={beginEdit}>
+  <button {...style("action-menu-item")} aria-keyshortcuts="e" type="button" onclick={beginEdit}>
     <span {...style(app.canManageLibrary ? "icon-lucide--pencil" : "icon-lucide--info")}></span>
     {app.canManageLibrary ? $t`Details and edit` : $t`Details`}
   </button>
   {#if app.canManageLibrary}
-    <a {...style("action-menu-item")} href={client.href("/profiles")}>
+    <a {...style("action-menu-item")} aria-keyshortcuts="v" href={client.href("/profiles")}>
       <span {...style("icon-lucide--users-round")}></span>
       {$t`Profile visibility`}
     </a>
@@ -361,6 +362,7 @@
     </button>
     <button
       {...style("action-menu-item")}
+      aria-keyshortcuts="r"
       type="button"
       onclick={() => {
         void app.library.removePlaylistEntry(playlistId, playlistEntryId);
@@ -372,7 +374,12 @@
   {/if}
   {#if app.canManageLibrary}
     <div {...style("action-menu-divider")} role="separator"></div>
-    <button {...style("text-danger action-menu-item")} type="button" onclick={openDelete}>
+    <button
+      {...style("text-danger action-menu-item")}
+      aria-keyshortcuts="d"
+      type="button"
+      onclick={openDelete}
+    >
       <span {...style("icon-lucide--trash-2")}></span>
       {$t`Delete from library`}
     </button>

@@ -29,6 +29,8 @@ describe("shortcutFor", () => {
     expect(press("?", { shiftKey: true })).toBe("help");
     expect(press("/")).toBe("search");
     expect(press("/", { shiftKey: true })).toBe("search");
+    expect(press(".")).toBe("menu");
+    expect(press("f")).toBe("full-player");
   });
 
   it("leaves the browser's own shortcuts alone", () => {

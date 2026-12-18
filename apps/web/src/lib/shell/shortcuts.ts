@@ -13,6 +13,7 @@ export type Shortcut =
   | "full-player"
   | "queue"
   | "search"
+  | "menu"
   | "help";
 
 const PLAIN: Record<string, Shortcut> = {
@@ -38,6 +39,7 @@ const SHIFTED: Record<string, Shortcut> = {
 // Whether these need Shift depends on the keyboard layout.
 const EITHER: Record<string, Shortcut> = {
   "/": "search",
+  ".": "menu",
   "?": "help",
 };
 

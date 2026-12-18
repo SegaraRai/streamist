@@ -18,8 +18,10 @@
   } = $props();
 
   const active = $derived(app.activeProfile);
+
   const menuId = "profile-switcher-menu";
   const trigger = style.ref("trigger");
+  const switcher = style.ref("switcher");
 
   async function select(profileId: string) {
     onNavigate();
@@ -28,12 +30,14 @@
 </script>
 
 {#if active}
-  <div {...style(style.anchorScope([trigger]), "mt-4 pt-3 border-line border-t")}>
+  <div {...style(switcher, style.anchorScope([trigger]), "mt-4 pt-3 border-line border-t")}>
     <button
       {...style(
         trigger,
         trigger.asAnchor(),
         "flex w-full px-2 py-2 items-center gap-2.5 text-left rounded-xl actionable:ah:bg-raised",
+        // The open menu keeps the profile it switches from marked.
+        { [switcher("has-[>[popover]:popover-open]")]: "bg-raised" },
       )}
       type="button"
       aria-label={$t`Switch profile`}
@@ -65,7 +69,9 @@
           )}
           type="button"
           aria-pressed={active.id === profile.id}
-          onclick={() => void select(profile.id)}
+          onclick={() => {
+            void select(profile.id);
+          }}
         >
           <Avatar {...style("size-6")} id={profileAvatarId(profile, app.user?.id)} />
           <span {...style("truncate min-w-0 flex-1")}>

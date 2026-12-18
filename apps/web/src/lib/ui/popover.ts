@@ -11,7 +11,8 @@ function focusFirstItem(menu: HTMLElement) {
 
 /**
  * Makes a popover act as a menu: choosing something closes it, arrow keys walk its items, and
- * right and left go into a submenu and back. Opened from the keyboard, it takes the focus.
+ * right and left go into a submenu and back. Opened from the keyboard, it takes the focus. While
+ * it is open, the key an item names in `aria-keyshortcuts` chooses it, however the menu opened.
  */
 export function menuPopover(node: HTMLElement): { destroy(): void } {
   // Closes before the item acts, which hands the focus back: a dialog that the item opens then
@@ -25,6 +26,42 @@ export function menuPopover(node: HTMLElement): { destroy(): void } {
       return;
     }
     node.hidePopover();
+  };
+
+  const chooseByKey = (event: KeyboardEvent) => {
+    const { target } = event;
+    if (
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      (target instanceof HTMLElement && target.matches("input, select, textarea"))
+    ) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    const item = [...node.querySelectorAll<HTMLElement>("[aria-keyshortcuts]")].find(
+      (candidate) =>
+        candidate.closest("[popover]") === node &&
+        !candidate.matches(":disabled, [aria-disabled=true]") &&
+        candidate.getAttribute("aria-keyshortcuts")?.toLowerCase() === key,
+    );
+    if (item) {
+      event.preventDefault();
+      item.click();
+    }
+  };
+
+  const listenForKeys = (event: ToggleEvent) => {
+    if (event.target !== node) {
+      return;
+    }
+    if (event.newState === "open") {
+      document.addEventListener("keydown", chooseByKey);
+    } else {
+      document.removeEventListener("keydown", chooseByKey);
+    }
   };
 
   const takeFocus = (event: ToggleEvent) => {
@@ -97,11 +134,14 @@ export function menuPopover(node: HTMLElement): { destroy(): void } {
 
   node.addEventListener("click", closeOnAction, { capture: true });
   node.addEventListener("toggle", takeFocus);
+  node.addEventListener("toggle", listenForKeys);
   node.addEventListener("keydown", walk);
   return {
     destroy: () => {
       node.removeEventListener("click", closeOnAction, { capture: true });
       node.removeEventListener("toggle", takeFocus);
+      node.removeEventListener("toggle", listenForKeys);
+      document.removeEventListener("keydown", chooseByKey);
       node.removeEventListener("keydown", walk);
     },
   };

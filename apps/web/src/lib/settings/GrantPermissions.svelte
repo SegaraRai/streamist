@@ -14,14 +14,16 @@
 
   const level = $derived(grantLevel(scopes));
   const areas = $derived(grantAreas(scopes));
+
   const chip = style.ref("chip");
+  const grant = style.ref("grant");
 </script>
 
 <!--
   How far an app reaches, in a word and a color: the warning color for every permission, the info color for some,
   gray for reading only. The areas it reaches open over the page, so that rows keep their height.
 -->
-<div {...style(style.anchorScope([chip]), "relative w-fit")}>
+<div {...style(grant, style.anchorScope([chip]), "relative w-fit")}>
   <button
     {...style(
       chip,
@@ -32,6 +34,11 @@
         partial: "chip-info",
         read: "hover:text-ink",
       }[level],
+      // The open list keeps the chip it belongs to marked.
+      {
+        [grant("has-[>[popover]:popover-open]")]:
+          level === "read" ? "text-ink brightness-125" : "brightness-125",
+      },
     )}
     type="button"
     popovertarget={id}

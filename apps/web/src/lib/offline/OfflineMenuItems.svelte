@@ -27,6 +27,7 @@
   <button
     {...style("action-menu-item")}
     type="button"
+    aria-keyshortcuts="o"
     disabled={!app.offline.available || !playable.length}
     onclick={() => {
       void app.offline.save(tracks);
@@ -40,6 +41,7 @@
   <button
     {...style("action-menu-item")}
     type="button"
+    aria-keyshortcuts="o"
     onclick={() => {
       void app.offline.remove(waiting);
     }}
@@ -51,6 +53,7 @@
   <button
     {...style("action-menu-item")}
     type="button"
+    aria-keyshortcuts="o"
     onclick={() => {
       void app.offline.remove(saved);
     }}
