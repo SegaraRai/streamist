@@ -59,6 +59,9 @@ export function publicLibrarySnapshot(lib: LibraryDurableObject): PublicSnapshot
 
 const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 
+// These read the entities after the rows they describe (CROSS JOIN keeps that order), so that
+// a selection looks up only its own rows; SQLite would otherwise read every variant entity.
+
 /** What clients learn of each track's encoded files. */
 function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   const byTrack = new Map<string, PublicTrack["variants"]>();
@@ -67,7 +70,7 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
             variant.duration_ms, variant.blob_object_key AS object_key, blob.media_type,
             blob.byte_size, variant.created_at, entity.updated_at
        FROM audio_variants AS variant
-       JOIN entities AS entity
+       CROSS JOIN entities AS entity
          ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
        JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
       WHERE entity.deleted = 0 ${only.where("variant.track_id")}
@@ -101,7 +104,7 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
             COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
             COALESCE(blob.byte_size, 0) AS byte_size, source.created_at, entity.updated_at
        FROM source_files AS source
-       JOIN entities AS entity
+       CROSS JOIN entities AS entity
          ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
        LEFT JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
       WHERE entity.deleted = 0 ${only.where(
@@ -139,7 +142,7 @@ function imageSizes(lib: LibraryDurableObject, only: Only) {
   for (const row of lib.sql.exec<ImageVariantRow>(
     `SELECT variant.variant_id, variant.image_id, variant.purpose, variant.width, variant.height
        FROM image_variants AS variant
-       JOIN entities AS entity
+       CROSS JOIN entities AS entity
          ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
       WHERE entity.deleted = 0 ${only.where(
         "variant.image_id",
@@ -269,7 +272,7 @@ function publicLibraryEntities(
   // Album analysis is derived lazily. Every write that marks an album also bumps the
   // revision, so a snapshot cached for a revision never holds a stale album.
   refreshAlbumAnalyses(lib);
-  const trackAnalyses = trackAnalysisSummaries(lib);
+  const trackAnalyses = trackAnalysisSummaries(lib, selection?.ids);
   const albumAnalyses = albumAnalysisSummaries(lib);
   const trackAnalysis = (trackId: string) => {
     const analysis = trackAnalyses.get(trackId);

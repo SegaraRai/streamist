@@ -163,13 +163,17 @@ function refreshAlbumAnalysis(lib: LibraryDurableObject, albumId: string, now: n
 
 export function trackAnalysisSummaries(
   lib: LibraryDurableObject,
+  /** Only these tracks; other IDs are ignored. */
+  ids?: ReadonlySet<string>,
 ): Map<string, TrackAnalysisSummary> {
   return new Map(
     [
       ...lib.sql.exec<TrackAnalysisRow>(
         `SELECT track_id, algorithm, integrated_lufs, true_peak_dbtp, loudness_range_lu,
                 audible_start_ms, audible_end_ms, mono
-           FROM track_analysis`,
+           FROM track_analysis
+          ${ids ? "WHERE track_id IN (SELECT value FROM json_each(?))" : ""}`,
+        ...(ids ? [JSON.stringify([...ids])] : []),
       ),
     ].map((row) => [
       row.track_id,
