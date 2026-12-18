@@ -133,6 +133,46 @@ impl PlatformPlayer {
         }
     }
 
+    /// Shows artwork for the loaded track, or none, if `source` is still the one loaded.
+    pub(super) fn show_artwork(
+        &mut self,
+        source: &str,
+        image: Option<&[u8]>,
+    ) -> Result<(), PlaybackError> {
+        use windows::Storage::Streams::{
+            DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
+        };
+
+        let Some(item) = &self.item else {
+            return Ok(());
+        };
+        if self.source.as_deref() != Some(source) {
+            return Ok(());
+        }
+        let display = item.GetDisplayProperties().map_err(native_error)?;
+        match image {
+            Some(bytes) => {
+                let stream = InMemoryRandomAccessStream::new().map_err(native_error)?;
+                let writer = DataWriter::CreateDataWriter(&stream).map_err(native_error)?;
+                writer.WriteBytes(bytes).map_err(native_error)?;
+                writer
+                    .StoreAsync()
+                    .map_err(native_error)?
+                    .join()
+                    .map_err(native_error)?;
+                writer.DetachStream().map_err(native_error)?;
+                stream.Seek(0).map_err(native_error)?;
+                let reference =
+                    RandomAccessStreamReference::CreateFromStream(&stream).map_err(native_error)?;
+                display.SetThumbnail(&reference).map_err(native_error)?;
+            }
+            None => display
+                .SetThumbnail(None::<&RandomAccessStreamReference>)
+                .map_err(native_error)?,
+        }
+        item.ApplyDisplayProperties(&display).map_err(native_error)
+    }
+
     pub(super) fn set_volume(&mut self, volume: f64) -> Result<(), PlaybackError> {
         self.player
             .SetVolume(volume.clamp(0.0, 1.0))
@@ -177,8 +217,8 @@ pub(super) fn native_error(error: windows::core::Error) -> PlaybackError {
     PlaybackError::Native(error.to_string())
 }
 
-/// Puts a track's title, artist and album in the system media controls. Artwork is not shown:
-/// its address needs the account's credentials, which a thumbnail reference cannot send.
+/// Puts a track's title, artist and album in the system media controls; the artwork follows
+/// once it has arrived (see `show_artwork_later`).
 fn show_metadata(
     item: &windows::Media::Playback::MediaPlaybackItem,
     media: &PlaybackMedia,

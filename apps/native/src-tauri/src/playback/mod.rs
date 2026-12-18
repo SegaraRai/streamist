@@ -199,6 +199,8 @@ pub async fn playback_load(
     }
     #[cfg(not(target_os = "android"))]
     {
+        #[cfg(target_os = "windows")]
+        show_artwork_later(&app, auth.clone(), &media);
         let _ = app;
         manager.set_loaded(Some(auth.clone()));
         manager.with_player(|player| {
@@ -315,12 +317,41 @@ pub fn playback_update_metadata(
     }
     #[cfg(not(target_os = "android"))]
     {
+        #[cfg(target_os = "windows")]
+        if let Some(auth) = manager.loaded() {
+            show_artwork_later(&app, auth, &media);
+        }
         let _ = app;
         manager.with_player(|player| {
             player.update_metadata(&media)?;
             player.snapshot()
         })
     }
+}
+
+/// Shows a track's artwork in the system media controls once it has arrived. Its address needs
+/// the account's credentials, which the controls cannot send, so the app fetches the image
+/// itself; playback does not wait for it, and a missing image only leaves the artwork out.
+#[cfg(target_os = "windows")]
+fn show_artwork_later(app: &AppHandle, auth: Scope, media: &PlaybackMedia) {
+    let app = app.clone();
+    let source = media.source.clone();
+    let artwork = media.artwork.clone();
+    tauri::async_runtime::spawn(async move {
+        let image = match artwork {
+            Some(artwork) if auth.auth.valid_media(&artwork) => {
+                match auth.media_response(&artwork, None).await {
+                    Ok(response) if response.status().is_success() => {
+                        response.bytes().await.ok().map(|bytes| bytes.to_vec())
+                    }
+                    _ => None,
+                }
+            }
+            _ => None,
+        };
+        let manager = app.state::<PlaybackManager>();
+        let _ = manager.with_player(|player| player.show_artwork(&source, image.as_deref()));
+    });
 }
 
 #[tauri::command]
