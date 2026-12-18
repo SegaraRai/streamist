@@ -347,6 +347,45 @@ it("looks at every object in the bucket and makes again what went missing", asyn
   expect(send).toHaveBeenCalledTimes(1);
 });
 
+it("does not take a file that finishes during a check for one that is missing its tracks", async () => {
+  const { db, library, userId, finish, entities } = await importFiles("01.flac", "02.flac");
+  finish("01.flac", {
+    title: "One",
+    album: "Album",
+    trackNumber: 1,
+  });
+  const before = entities();
+  const bucket = listedBucket(() => libraryObjectKeys(db));
+  const send = vi.fn();
+  let finished = false;
+  Object.assign(library, {
+    env: {
+      ...library.env,
+      MEDIA: {
+        // The other file finishes while the check waits for the bucket.
+        async list(options: { prefix?: string; cursor?: string; limit?: number }) {
+          if (!finished) {
+            finished = true;
+            finish("02.flac", {
+              title: "Two",
+              album: "Album",
+              trackNumber: 2,
+            });
+          }
+          return bucket.list(options);
+        },
+      },
+      TRANSFORM_QUEUE: { sendBatch: send },
+    },
+  });
+  expect(await reconcileIngestIntegrity(library, true, before, userId)).toMatchObject({
+    terminalJobsMissingEntities: 0,
+    unreferencedArtifactObjects: 0,
+    requeuedJobs: 0,
+  });
+  expect(send).not.toHaveBeenCalled();
+});
+
 it("keeps one image of a picture that several files embed and the folder holds", async () => {
   for (const order of [
     ["01.flac", "02.flac", "cover.jpg"],

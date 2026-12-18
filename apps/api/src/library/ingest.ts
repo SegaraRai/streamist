@@ -137,7 +137,6 @@ export async function reconcileIngestIntegrity(
       .map((entity) => entity.objectKey)
       .filter((key): key is string => typeof key === "string"),
   );
-  const stored = await storedObjectKeys(lib, userId);
   // Commands are read only for the few items that need one: they are large.
   const artifactRows = [
     ...lib.sql.exec<{
@@ -155,6 +154,24 @@ export async function reconcileIngestIntegrity(
           AND a.object_key NOT IN (SELECT object_key FROM trash_objects)`,
     ),
   ];
+  let terminalJobsMissingEntities = 0;
+  const terminalRows = [
+    ...lib.sql.exec<{ command: string; ready_artifacts: string }>(
+      `SELECT jc.command,
+              (SELECT json_group_array(a.artifact_id) FROM artifacts a
+                WHERE a.item_id = ji.item_id AND a.status = 'ready'
+                  AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})) AS ready_artifacts
+         FROM job_items ji
+         JOIN job_commands jc ON jc.item_id = ji.item_id
+         JOIN jobs j ON j.job_id = ji.job_id
+        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
+        ORDER BY j.updated_at DESC, ji.item_id
+        LIMIT 501`,
+    ),
+  ];
+  // Everything above is read before the bucket is: while the check waits for it, other files may
+  // finish, and what they make must not look missing or unused.
+  const stored = await storedObjectKeys(lib, userId);
   const itemByObjectKey = new Map(artifactRows.map((row) => [row.object_key, row.item_id]));
 
   const commandsToRequeue = new Map<string, TransformCommand>();
@@ -202,21 +219,6 @@ export async function reconcileIngestIntegrity(
     }
   }
 
-  let terminalJobsMissingEntities = 0;
-  const terminalRows = [
-    ...lib.sql.exec<{ command: string; ready_artifacts: string }>(
-      `SELECT jc.command,
-              (SELECT json_group_array(a.artifact_id) FROM artifacts a
-                WHERE a.item_id = ji.item_id AND a.status = 'ready'
-                  AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})) AS ready_artifacts
-         FROM job_items ji
-         JOIN job_commands jc ON jc.item_id = ji.item_id
-         JOIN jobs j ON j.job_id = ji.job_id
-        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
-        ORDER BY j.updated_at DESC, ji.item_id
-        LIMIT 501`,
-    ),
-  ];
   const jobScanTruncated = terminalRows.length > 500;
   for (const row of terminalRows.slice(0, 500)) {
     const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
