@@ -151,6 +151,11 @@ export class PlayerState {
     },
   });
 
+  /** Opens the full player over the page; set while the player bar shows. */
+  openFullPlayer: (() => void) | null = null;
+  /** Puts the full player away; set while it shows. */
+  dismissFullPlayer: (() => void) | null = null;
+
   readonly #host: PlayerHost;
   /** The queue's entries whose tracks the library has, and where the current one stands. */
   readonly #items = $derived.by(() => {

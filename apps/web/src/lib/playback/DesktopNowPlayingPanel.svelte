@@ -89,11 +89,12 @@
       style: playback.current ? trackAmbienceStyle(playback.current) : undefined,
     }),
   )}
-  inert={playback.mode !== "desktop-panel"}
+  inert={playback.mode !== "desktop-panel" || Boolean(page.state.nowPlayingSheet)}
   aria-hidden={playback.mode !== "desktop-panel"}
   aria-label={currentView && playback.current
     ? $t`Now Playing overview`
     : $t`Queue and playback history`}
+  data-inert-managed
   data-open={playback.mode === "desktop-panel"}
   data-has-player={Boolean(playback.current)}
   data-ambient={currentView && Boolean(playback.current)}

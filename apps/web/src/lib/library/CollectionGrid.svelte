@@ -40,6 +40,7 @@
   let menuTarget = $state<Collection | null>(null);
   // The card keeps its hover look while its menu is open, as a row does with its own menu.
   let menuOpen = $state(false);
+  let dialogOpen = $state(false);
 
   async function openMenu(event: MouseEvent, item: Collection) {
     if (event.defaultPrevented || !isPointerContextMenu(event)) {
@@ -213,7 +214,7 @@
         aria-setsize={collections.length}
         data-collection-transition-target={app.collectionViewTransitionTarget ===
           `${item.kind}:${item.id}`}
-        data-menu-open={menuOpen && menuTarget?.id === item.id}
+        data-menu-open={(menuOpen || dialogOpen) && menuTarget?.id === item.id}
         oncontextmenu={(event) => {
           void openMenu(event, item);
         }}
@@ -345,8 +346,11 @@
   bind:this={menuHost}
   {...style("contents")}
   ontogglecapture={(event) => {
+    // A dialog the menu opened keeps its item marked, as the menu did.
     if (event.target instanceof Element && event.target.matches("[data-action-popover]")) {
       menuOpen = event.newState === "open";
+    } else if (event.target instanceof HTMLDialogElement) {
+      dialogOpen = event.newState === "open";
     }
   }}
 >

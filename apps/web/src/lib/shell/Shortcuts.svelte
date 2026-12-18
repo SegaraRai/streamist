@@ -114,6 +114,15 @@
       case "cycle-repeat":
         playback.cycleRepeat();
         break;
+      case "full-player":
+        if (app.player.dismissFullPlayer) {
+          app.player.dismissFullPlayer();
+        } else if (app.player.openFullPlayer) {
+          app.player.openFullPlayer();
+        } else {
+          return false;
+        }
+        break;
       case "now-playing":
       case "queue":
         // Now Playing itself covers the panel.
@@ -200,6 +209,10 @@
         {
           keys: [["I"]],
           label: $t`Now Playing`,
+        },
+        {
+          keys: [["F"]],
+          label: $t`Open or close the full player`,
         },
         {
           keys: [["Q"]],

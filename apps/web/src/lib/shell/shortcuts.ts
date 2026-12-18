@@ -10,6 +10,7 @@ export type Shortcut =
   | "toggle-shuffle"
   | "cycle-repeat"
   | "now-playing"
+  | "full-player"
   | "queue"
   | "search"
   | "help";
@@ -22,6 +23,7 @@ const PLAIN: Record<string, Shortcut> = {
   s: "toggle-shuffle",
   r: "cycle-repeat",
   i: "now-playing",
+  f: "full-player",
   q: "queue",
 };
 

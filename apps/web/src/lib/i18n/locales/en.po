@@ -83,7 +83,7 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:313
+#: src/lib/library/CollectionGrid.svelte:314
 #: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
@@ -206,7 +206,7 @@ msgstr "Account updated"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:295
+#: src/lib/library/CollectionGrid.svelte:296
 #: src/lib/library/TrackActions.svelte:248
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
@@ -409,7 +409,7 @@ msgstr "Availability"
 msgid "Available versions ({0})"
 msgstr "Available versions ({0})"
 
-#: src/lib/shell/Shortcuts.svelte:170
+#: src/lib/shell/Shortcuts.svelte:179
 msgid "Back or forward 5 seconds"
 msgstr "Back or forward 5 seconds"
 
@@ -482,7 +482,7 @@ msgstr "Checking file… {percent}%"
 msgid "Choose a playlist for this track."
 msgstr "Choose a playlist for this track."
 
-#: src/lib/playback/MobileNowPlaying.svelte:569
+#: src/lib/playback/MobileNowPlaying.svelte:586
 msgid "Choose a track from your library to begin."
 msgstr "Choose a track from your library to begin."
 
@@ -558,10 +558,10 @@ msgstr "Clear history"
 
 #: src/lib/library/TrackActions.svelte:593
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:77
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:709
-#: src/lib/shell/Shortcuts.svelte:227
-#: src/lib/shell/Shortcuts.svelte:250
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:119
+#: src/lib/shell/AppShell.svelte:710
+#: src/lib/shell/Shortcuts.svelte:240
+#: src/lib/shell/Shortcuts.svelte:263
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/routes/(app)/upload/+page.svelte:164
 msgid "Close"
@@ -572,11 +572,11 @@ msgid "Close anyway"
 msgstr "Close anyway"
 
 #: src/lib/shell/AppShell.svelte:431
-#: src/lib/shell/AppShell.svelte:455
+#: src/lib/shell/AppShell.svelte:456
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/lib/playback/MobileNowPlaying.svelte:209
+#: src/lib/playback/MobileNowPlaying.svelte:226
 msgid "Close Now Playing"
 msgstr "Close Now Playing"
 
@@ -851,7 +851,7 @@ msgid "Created {0}"
 msgstr "Created {0}"
 
 #: src/lib/library/CreditEditor.svelte:50
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:203
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:204
 #: src/lib/playback/PlaybackContextSections.svelte:72
 msgid "Credits"
 msgstr "Credits"
@@ -1005,8 +1005,8 @@ msgstr "Device name"
 msgid "Devices"
 msgstr "Devices"
 
-#: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:298
+#: src/lib/playback/MobileNowPlaying.svelte:383
+#: src/lib/playback/Player.svelte:307
 msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
@@ -1127,8 +1127,8 @@ msgstr "Empty the trash?"
 msgid "Empty trash"
 msgstr "Empty trash"
 
-#: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:298
+#: src/lib/playback/MobileNowPlaying.svelte:383
+#: src/lib/playback/Player.svelte:307
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
@@ -1217,7 +1217,7 @@ msgstr "Finalizing… {percent}%"
 msgid "Find music"
 msgstr "Find music"
 
-#: src/lib/shell/Shortcuts.svelte:223
+#: src/lib/shell/Shortcuts.svelte:236
 msgid "First or last item"
 msgstr "First or last item"
 
@@ -1350,7 +1350,7 @@ msgstr "Images"
 msgid "Images ({0})"
 msgstr "Images ({0})"
 
-#: src/lib/shell/AppShell.svelte:490
+#: src/lib/shell/AppShell.svelte:491
 msgid "Import"
 msgstr "Import"
 
@@ -1372,7 +1372,7 @@ msgid "Import jobs"
 msgstr "Import jobs"
 
 #: src/lib/library/EmptyLibrary.svelte:35
-#: src/lib/shell/AppShell.svelte:659
+#: src/lib/shell/AppShell.svelte:660
 #: src/routes/(app)/upload/+page.svelte:114
 #: src/routes/(app)/upload/+page.svelte:118
 msgid "Import music"
@@ -1390,7 +1390,7 @@ msgstr "Imports you start appear here."
 msgid "Install it"
 msgstr "Install it"
 
-#: src/lib/shell/AppShell.svelte:515
+#: src/lib/shell/AppShell.svelte:516
 #: src/routes/(app)/instance/+page.svelte:120
 #: src/routes/(app)/instance/+page.svelte:124
 msgid "Instance"
@@ -1466,7 +1466,7 @@ msgid "Keep uploading"
 msgstr "Keep uploading"
 
 #: src/lib/settings/DeviceSection.svelte:217
-#: src/lib/shell/Shortcuts.svelte:245
+#: src/lib/shell/Shortcuts.svelte:258
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
@@ -1562,7 +1562,7 @@ msgstr "Let the agent sign out a browser?"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:483
+#: src/lib/shell/AppShell.svelte:484
 msgid "Library tools"
 msgstr "Library tools"
 
@@ -1580,12 +1580,12 @@ msgstr "Light"
 msgid "List"
 msgstr "List"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:112
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:239
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:113
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:240
 msgid "Listening activity"
 msgstr "Listening activity"
 
-#: src/lib/shell/Shortcuts.svelte:215
+#: src/lib/shell/Shortcuts.svelte:228
 msgid "Lists and menus"
 msgstr "Lists and menus"
 
@@ -1616,19 +1616,19 @@ msgid "Lyricist"
 msgstr "Lyricist"
 
 #: src/lib/library/TrackActions.svelte:487
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:193
-#: src/lib/playback/MobileNowPlaying.svelte:442
-#: src/lib/playback/MobileNowPlaying.svelte:454
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:194
+#: src/lib/playback/MobileNowPlaying.svelte:459
+#: src/lib/playback/MobileNowPlaying.svelte:470
 #: src/lib/playback/PlaybackContextSections.svelte:32
 msgid "Lyrics"
 msgstr "Lyrics"
 
-#: src/lib/playback/MobileNowPlaying.svelte:488
+#: src/lib/playback/MobileNowPlaying.svelte:505
 #: src/lib/playback/PlaybackContextSections.svelte:37
 msgid "Lyrics are not available for this track."
 msgstr "Lyrics are not available for this track."
 
-#: src/lib/shell/AppShell.svelte:463
+#: src/lib/shell/AppShell.svelte:464
 msgid "Main navigation"
 msgstr "Main navigation"
 
@@ -1716,7 +1716,7 @@ msgstr "Missing signed URL for part {0}"
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
-#: src/lib/shell/Shortcuts.svelte:219
+#: src/lib/shell/Shortcuts.svelte:232
 msgid "Move between items"
 msgstr "Move between items"
 
@@ -1761,8 +1761,8 @@ msgstr "Music is still being uploaded"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 
-#: src/lib/playback/Player.svelte:411
-#: src/lib/shell/Shortcuts.svelte:181
+#: src/lib/playback/Player.svelte:420
+#: src/lib/shell/Shortcuts.svelte:190
 msgid "Mute"
 msgstr "Mute"
 
@@ -1785,9 +1785,9 @@ msgstr "New playlist"
 msgid "New profile"
 msgstr "New profile"
 
-#: src/lib/playback/MobileNowPlaying.svelte:404
-#: src/lib/playback/MobileNowPlaying.svelte:543
-#: src/lib/playback/Player.svelte:331
+#: src/lib/playback/MobileNowPlaying.svelte:421
+#: src/lib/playback/MobileNowPlaying.svelte:560
+#: src/lib/playback/Player.svelte:340
 msgid "Next"
 msgstr "Next"
 
@@ -1817,7 +1817,7 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/playback/player-state.svelte.ts:1085
+#: src/lib/playback/player-state.svelte.ts:1090
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -1894,7 +1894,7 @@ msgstr "Nothing is queued after this track."
 msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
-#: src/lib/playback/MobileNowPlaying.svelte:566
+#: src/lib/playback/MobileNowPlaying.svelte:583
 msgid "Nothing playing"
 msgstr "Nothing playing"
 
@@ -1902,9 +1902,9 @@ msgstr "Nothing playing"
 msgid "Nothing to play here yet."
 msgstr "Nothing to play here yet."
 
-#: src/lib/playback/MobileNowPlaying.svelte:191
-#: src/lib/playback/Player.svelte:383
-#: src/lib/shell/Shortcuts.svelte:202
+#: src/lib/playback/MobileNowPlaying.svelte:207
+#: src/lib/playback/Player.svelte:392
+#: src/lib/shell/Shortcuts.svelte:211
 msgid "Now Playing"
 msgstr "Now Playing"
 
@@ -1916,7 +1916,7 @@ msgstr "Now Playing overview"
 msgid "Off"
 msgstr "Off"
 
-#: src/lib/shell/AppShell.svelte:634
+#: src/lib/shell/AppShell.svelte:635
 msgid "Offline"
 msgstr "Offline"
 
@@ -1940,18 +1940,22 @@ msgstr "One person with the link can join this Streamist within 7 days."
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:229
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:230
 msgid "Open full player"
 msgstr "Open full player"
 
-#: src/lib/shell/AppShell.svelte:588
+#: src/lib/shell/AppShell.svelte:589
 msgid "Open navigation"
 msgstr "Open navigation"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:132
-#: src/lib/playback/Player.svelte:228
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:133
+#: src/lib/playback/Player.svelte:237
 msgid "Open Now Playing"
 msgstr "Open Now Playing"
+
+#: src/lib/shell/Shortcuts.svelte:215
+msgid "Open or close the full player"
+msgstr "Open or close the full player"
 
 #: src/lib/playback/PlaybackDevicePicker.svelte:103
 msgid "Open Streamist on another device to play there or control it from here."
@@ -2047,9 +2051,9 @@ msgstr "Passkey renamed"
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: src/lib/playback/MobileNowPlaying.svelte:391
-#: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:321
+#: src/lib/playback/MobileNowPlaying.svelte:408
+#: src/lib/playback/MobileNowPlaying.svelte:547
+#: src/lib/playback/Player.svelte:330
 #: src/routes/(app)/+page.svelte:112
 msgid "Pause"
 msgstr "Pause"
@@ -2079,9 +2083,9 @@ msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
 #: src/lib/library/CollectionPlaybackItems.svelte:55
-#: src/lib/playback/MobileNowPlaying.svelte:391
-#: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:321
+#: src/lib/playback/MobileNowPlaying.svelte:408
+#: src/lib/playback/MobileNowPlaying.svelte:547
+#: src/lib/playback/Player.svelte:330
 #: src/routes/(app)/+page.svelte:115
 #: src/routes/(app)/albums/[id]/+page.svelte:66
 #: src/routes/(app)/artists/[id]/+page.svelte:51
@@ -2091,7 +2095,7 @@ msgstr "Play"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:253
+#: src/lib/library/CollectionGrid.svelte:254
 #: src/lib/library/TrackList.svelte:190
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
@@ -2111,7 +2115,7 @@ msgstr "Play next"
 msgid "Play on"
 msgstr "Play on"
 
-#: src/lib/shell/Shortcuts.svelte:159
+#: src/lib/shell/Shortcuts.svelte:168
 msgid "Play or pause"
 msgstr "Play or pause"
 
@@ -2120,15 +2124,15 @@ msgid "Play queue"
 msgstr "Play queue"
 
 #: src/lib/oauth/permissions.ts:78
-#: src/lib/shell/Shortcuts.svelte:155
+#: src/lib/shell/Shortcuts.svelte:164
 msgid "Playback"
 msgstr "Playback"
 
-#: src/lib/playback/MobileNowPlaying.svelte:358
+#: src/lib/playback/MobileNowPlaying.svelte:375
 msgid "Playback controls"
 msgstr "Playback controls"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:265
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:266
 #: src/lib/playback/PlaybackHistory.svelte:55
 msgid "Playback history"
 msgstr "Playback history"
@@ -2151,7 +2155,7 @@ msgstr "Playing"
 msgid "Playing in another tab on this device"
 msgstr "Playing in another tab on this device"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:112
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:113
 msgid "Playing now"
 msgstr "Playing now"
 
@@ -2215,13 +2219,13 @@ msgstr "Preparing image…"
 msgid "Preview libraries"
 msgstr "Preview libraries"
 
-#: src/lib/playback/MobileNowPlaying.svelte:379
-#: src/lib/playback/MobileNowPlaying.svelte:518
-#: src/lib/playback/Player.svelte:308
+#: src/lib/playback/MobileNowPlaying.svelte:396
+#: src/lib/playback/MobileNowPlaying.svelte:535
+#: src/lib/playback/Player.svelte:317
 msgid "Previous"
 msgstr "Previous"
 
-#: src/lib/shell/Shortcuts.svelte:163
+#: src/lib/shell/Shortcuts.svelte:172
 msgid "Previous or next track"
 msgstr "Previous or next track"
 
@@ -2288,11 +2292,11 @@ msgstr "Profiles"
 msgid "Published by"
 msgstr "Published by"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:252
-#: src/lib/playback/MobileNowPlaying.svelte:558
-#: src/lib/playback/Player.svelte:394
-#: src/lib/shell/AppShell.svelte:665
-#: src/lib/shell/Shortcuts.svelte:206
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:253
+#: src/lib/playback/MobileNowPlaying.svelte:574
+#: src/lib/playback/Player.svelte:403
+#: src/lib/shell/AppShell.svelte:666
+#: src/lib/shell/Shortcuts.svelte:219
 msgid "Queue"
 msgstr "Queue"
 
@@ -2332,7 +2336,7 @@ msgstr "Recent activity"
 msgid "Recent searches"
 msgstr "Recent searches"
 
-#: src/routes/(app)/+page.svelte:179
+#: src/routes/(app)/+page.svelte:182
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -2435,22 +2439,22 @@ msgstr "Rename {0}"
 msgid "Repair"
 msgstr "Repair"
 
-#: src/lib/shell/Shortcuts.svelte:189
+#: src/lib/shell/Shortcuts.svelte:198
 msgid "Repeat"
 msgstr "Repeat"
 
-#: src/lib/playback/MobileNowPlaying.svelte:422
-#: src/lib/playback/Player.svelte:353
+#: src/lib/playback/MobileNowPlaying.svelte:439
+#: src/lib/playback/Player.svelte:362
 msgid "Repeat all tracks"
 msgstr "Repeat all tracks"
 
-#: src/lib/playback/MobileNowPlaying.svelte:419
-#: src/lib/playback/Player.svelte:350
+#: src/lib/playback/MobileNowPlaying.svelte:436
+#: src/lib/playback/Player.svelte:359
 msgid "Repeat off"
 msgstr "Repeat off"
 
-#: src/lib/playback/MobileNowPlaying.svelte:421
-#: src/lib/playback/Player.svelte:352
+#: src/lib/playback/MobileNowPlaying.svelte:438
+#: src/lib/playback/Player.svelte:361
 msgid "Repeat one track"
 msgstr "Repeat one track"
 
@@ -2463,11 +2467,11 @@ msgstr "Request failed ({0})"
 msgid "Required"
 msgstr "Required"
 
-#: src/lib/shell/AppShell.svelte:548
+#: src/lib/shell/AppShell.svelte:549
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:562
+#: src/lib/shell/AppShell.svelte:563
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
@@ -2595,19 +2599,19 @@ msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
 #: src/lib/settings/OfflineSection.svelte:83
-#: src/lib/shell/AppShell.svelte:647
+#: src/lib/shell/AppShell.svelte:648
 msgid "Saving offline"
 msgstr "Saving offline"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:644
+#: src/lib/shell/AppShell.svelte:645
 msgid "Saving offline: {0} of {1}"
 msgstr "Saving offline: {0} of {1}"
 
 #: src/lib/shell/AppShell.svelte:137
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/lib/shell/Shortcuts.svelte:198
+#: src/lib/shell/Shortcuts.svelte:207
 #: src/routes/(app)/search/+page.svelte:86
 #: src/routes/(app)/search/+page.svelte:89
 msgid "Search"
@@ -2680,7 +2684,7 @@ msgstr "Server URL"
 
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
-#: src/lib/shell/AppShell.svelte:506
+#: src/lib/shell/AppShell.svelte:507
 #: src/routes/(app)/settings/+page.svelte:111
 #: src/routes/(app)/settings/+page.svelte:115
 #: src/routes/(app)/settings/licenses/+page.svelte:30
@@ -2703,11 +2707,11 @@ msgstr "Show selected music only"
 msgid "Show the whole library"
 msgstr "Show the whole library"
 
-#: src/lib/shell/Shortcuts.svelte:210
+#: src/lib/shell/Shortcuts.svelte:223
 msgid "Show this list"
 msgstr "Show this list"
 
-#: src/lib/shell/Shortcuts.svelte:185
+#: src/lib/shell/Shortcuts.svelte:194
 #: src/routes/(app)/tracks/+page.svelte:51
 msgid "Shuffle"
 msgstr "Shuffle"
@@ -2822,7 +2826,7 @@ msgstr "Sort title"
 msgid "Source"
 msgstr "Source"
 
-#: src/lib/shell/Shortcuts.svelte:158
+#: src/lib/shell/Shortcuts.svelte:167
 msgid "Space"
 msgstr "Space"
 
@@ -2852,7 +2856,7 @@ msgstr "Stopped before it finished"
 msgid "Streaming"
 msgstr "Streaming"
 
-#: src/lib/shell/AppShell.svelte:688
+#: src/lib/shell/AppShell.svelte:689
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
 
@@ -3021,7 +3025,7 @@ msgstr "The operation failed"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
-#: src/lib/playback/player-state.svelte.ts:1083
+#: src/lib/playback/player-state.svelte.ts:1088
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -3178,7 +3182,7 @@ msgstr "This page has expired. Start again from the app."
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
 
-#: src/lib/playback/player-state.svelte.ts:861
+#: src/lib/playback/player-state.svelte.ts:866
 msgid "This track could not be played."
 msgstr "This track could not be played."
 
@@ -3218,7 +3222,7 @@ msgstr "Title"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:690
+#: src/lib/shell/AppShell.svelte:691
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -3268,7 +3272,7 @@ msgid "Tracks saved offline are removed from this device. They stay in your libr
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
 #: src/lib/settings/LibrarySection.svelte:53
-#: src/lib/shell/AppShell.svelte:498
+#: src/lib/shell/AppShell.svelte:499
 #: src/lib/trash/TrashPage.svelte:162
 #: src/routes/(app)/trash/+page.svelte:25
 msgid "Trash"
@@ -3299,7 +3303,7 @@ msgstr "Unable to load library"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/lib/playback/Player.svelte:411
+#: src/lib/playback/Player.svelte:420
 msgid "Unmute"
 msgstr "Unmute"
 
@@ -3375,12 +3379,12 @@ msgid "Version"
 msgstr "Version"
 
 #: src/lib/library/ImageManager.svelte:284
-#: src/lib/shell/Shortcuts.svelte:194
+#: src/lib/shell/Shortcuts.svelte:203
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:185
-#: src/routes/(app)/+page.svelte:201
+#: src/routes/(app)/+page.svelte:188
+#: src/routes/(app)/+page.svelte:204
 msgid "View all"
 msgstr "View all"
 
@@ -3403,11 +3407,11 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/playback/Player.svelte:429
+#: src/lib/playback/Player.svelte:438
 msgid "Volume"
 msgstr "Volume"
 
-#: src/lib/shell/Shortcuts.svelte:177
+#: src/lib/shell/Shortcuts.svelte:186
 msgid "Volume up or down"
 msgstr "Volume up or down"
 
@@ -3542,6 +3546,6 @@ msgstr "Your own profile always shows the whole library. Create a profile to sho
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:195
+#: src/routes/(app)/+page.svelte:198
 msgid "Your tracks"
 msgstr "Your tracks"

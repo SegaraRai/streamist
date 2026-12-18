@@ -24,7 +24,7 @@
   use:actionMenuOnContextMenu
   {...style(
     trackRow,
-    "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b or(hover,has-[:focus-visible]):bg-hover has-[[data-action-popover]:popover-open]:bg-selected",
+    "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b or(hover,has-[:focus-visible]):bg-hover or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-selected",
   )}
 >
   <button

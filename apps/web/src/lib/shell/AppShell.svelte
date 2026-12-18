@@ -442,8 +442,9 @@
       "fixed inset-y-0 left-0 z-40 flex overflow-y-auto w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70 shell:data-[has-player=true]:pb-26",
     )}
     hidden={playbackRoute}
-    inert={mobileViewport && !mobileNav}
+    inert={(mobileViewport && !mobileNav) || Boolean(page.state.nowPlayingSheet)}
     aria-hidden={mobileViewport && !mobileNav}
+    data-inert-managed
     data-open={mobileNav}
     data-dragging={sidebarDragging}
     data-has-player={Boolean(app.player.current)}

@@ -11,6 +11,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import { nowPlayingTitleStyle } from "#lib/theme/text-fit.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { isolateFocus } from "#lib/ui/focus-isolation.ts";
 
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import { runPlaybackViewTransition } from "./playback-view-transition";
@@ -60,6 +61,18 @@
     }
     activePage = Math.max(0, Math.min(2, Math.round(scroller.scrollTop / scroller.clientHeight)));
   }
+
+  $effect(() => {
+    if (preview) {
+      return;
+    }
+    app.player.dismissFullPlayer = () => {
+      void dismiss();
+    };
+    return () => {
+      app.player.dismissFullPlayer = null;
+    };
+  });
 
   async function dismiss() {
     if (sheet) {
@@ -179,6 +192,7 @@
 
 <article
   bind:this={scroller}
+  use:isolateFocus={!preview}
   use:touchMove={trackDismissSwipe}
   {...style(
     "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
@@ -188,7 +202,10 @@
     }),
   )}
   inert={preview}
+  tabindex="-1"
+  role={preview ? undefined : "dialog"}
   aria-label={$t`Now Playing`}
+  aria-modal={preview ? undefined : "true"}
   aria-hidden={preview || undefined}
   data-following={swipe.following}
   ontouchstart={beginDismissSwipe}
@@ -393,7 +410,7 @@
             playback.toggle();
           }}
         >
-          <PlaybackToggleIcon playing={playback.playing} {...style("size-8")} />
+          <PlaybackToggleIcon {...style("size-8")} playing={playback.playing} />
         </button>
         <button
           {...style(
@@ -450,8 +467,8 @@
         "flex mx-auto max-w-5xl flex-col text-center snap-start snap-always now-playing-lyrics",
       )}
       id="lyrics"
-      data-playback-transition-active={activePage === 1}
       aria-label={$t`Lyrics`}
+      data-playback-transition-active={activePage === 1}
     >
       <div {...style("mx-auto min-w-0 max-sm:w-full max-sm:px-14")}>
         <h1 {...style("line-clamp-2 text-2xl leading-tight font-bold text-balance")}>
@@ -554,8 +571,8 @@
     <section
       {...style("flex mx-auto max-w-4xl flex-col snap-start snap-always now-playing-section")}
       id="queue"
-      data-playback-transition-active={activePage === 2}
       aria-label={$t`Queue`}
+      data-playback-transition-active={activePage === 2}
     >
       <PlaybackQueue mode="player" />
     </section>

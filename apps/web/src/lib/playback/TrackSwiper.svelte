@@ -84,10 +84,10 @@
         "data-[moving=true]:will-change-transform data-[moving=true]:[transform:translateX(calc(var(--slot)*var(--swipe-distance)+var(--swipe-offset)))] data-[moving=true]:[transition:transform_var(--swipe-duration)_cubic-bezier(0.2,0,0,1)]",
         { "--slot": String(slot) },
       )}
-      data-slot={slot}
-      data-moving={swipe.moving}
       inert={slot !== 0}
       aria-hidden={slot !== 0 || undefined}
+      data-slot={slot}
+      data-moving={swipe.moving}
     >
       {@render pane(shown, slot === 0)}
     </div>

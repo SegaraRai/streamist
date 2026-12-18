@@ -83,7 +83,7 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:313
+#: src/lib/library/CollectionGrid.svelte:314
 #: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
@@ -206,7 +206,7 @@ msgstr "アカウント情報を更新しました"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:295
+#: src/lib/library/CollectionGrid.svelte:296
 #: src/lib/library/TrackActions.svelte:248
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
@@ -409,7 +409,7 @@ msgstr "利用状況"
 msgid "Available versions ({0})"
 msgstr "利用可能なバージョン（{0}）"
 
-#: src/lib/shell/Shortcuts.svelte:170
+#: src/lib/shell/Shortcuts.svelte:179
 msgid "Back or forward 5 seconds"
 msgstr "5秒戻る・進む"
 
@@ -482,7 +482,7 @@ msgstr "ファイルを確認中… {percent}%"
 msgid "Choose a playlist for this track."
 msgstr "このトラックを追加するプレイリストを選択してください。"
 
-#: src/lib/playback/MobileNowPlaying.svelte:569
+#: src/lib/playback/MobileNowPlaying.svelte:586
 msgid "Choose a track from your library to begin."
 msgstr "ライブラリから曲を選んで再生を始めてください。"
 
@@ -558,10 +558,10 @@ msgstr "履歴を消去"
 
 #: src/lib/library/TrackActions.svelte:593
 #: src/lib/playback/DesktopNowPlayingPanel.svelte:77
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:118
-#: src/lib/shell/AppShell.svelte:709
-#: src/lib/shell/Shortcuts.svelte:227
-#: src/lib/shell/Shortcuts.svelte:250
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:119
+#: src/lib/shell/AppShell.svelte:710
+#: src/lib/shell/Shortcuts.svelte:240
+#: src/lib/shell/Shortcuts.svelte:263
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/routes/(app)/upload/+page.svelte:164
 msgid "Close"
@@ -572,11 +572,11 @@ msgid "Close anyway"
 msgstr "閉じる"
 
 #: src/lib/shell/AppShell.svelte:431
-#: src/lib/shell/AppShell.svelte:455
+#: src/lib/shell/AppShell.svelte:456
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
-#: src/lib/playback/MobileNowPlaying.svelte:209
+#: src/lib/playback/MobileNowPlaying.svelte:226
 msgid "Close Now Playing"
 msgstr "再生中画面を閉じる"
 
@@ -851,7 +851,7 @@ msgid "Created {0}"
 msgstr "作成 {0}"
 
 #: src/lib/library/CreditEditor.svelte:50
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:203
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:204
 #: src/lib/playback/PlaybackContextSections.svelte:72
 msgid "Credits"
 msgstr "クレジット"
@@ -1005,8 +1005,8 @@ msgstr "端末名"
 msgid "Devices"
 msgstr "端末"
 
-#: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:298
+#: src/lib/playback/MobileNowPlaying.svelte:383
+#: src/lib/playback/Player.svelte:307
 msgid "Disable shuffle"
 msgstr "シャッフルを解除"
 
@@ -1127,8 +1127,8 @@ msgstr "ゴミ箱を空にしますか？"
 msgid "Empty trash"
 msgstr "ゴミ箱を空にする"
 
-#: src/lib/playback/MobileNowPlaying.svelte:366
-#: src/lib/playback/Player.svelte:298
+#: src/lib/playback/MobileNowPlaying.svelte:383
+#: src/lib/playback/Player.svelte:307
 msgid "Enable shuffle"
 msgstr "シャッフルを有効化"
 
@@ -1217,7 +1217,7 @@ msgstr "完了処理中… {percent}%"
 msgid "Find music"
 msgstr "音楽を検索"
 
-#: src/lib/shell/Shortcuts.svelte:223
+#: src/lib/shell/Shortcuts.svelte:236
 msgid "First or last item"
 msgstr "最初・最後の項目へ"
 
@@ -1350,7 +1350,7 @@ msgstr "画像"
 msgid "Images ({0})"
 msgstr "画像（{0}）"
 
-#: src/lib/shell/AppShell.svelte:490
+#: src/lib/shell/AppShell.svelte:491
 msgid "Import"
 msgstr "音楽を追加"
 
@@ -1372,7 +1372,7 @@ msgid "Import jobs"
 msgstr "取り込み状況"
 
 #: src/lib/library/EmptyLibrary.svelte:35
-#: src/lib/shell/AppShell.svelte:659
+#: src/lib/shell/AppShell.svelte:660
 #: src/routes/(app)/upload/+page.svelte:114
 #: src/routes/(app)/upload/+page.svelte:118
 msgid "Import music"
@@ -1390,7 +1390,7 @@ msgstr "取り込みを始めると、ここに表示されます。"
 msgid "Install it"
 msgstr "インストール"
 
-#: src/lib/shell/AppShell.svelte:515
+#: src/lib/shell/AppShell.svelte:516
 #: src/routes/(app)/instance/+page.svelte:120
 #: src/routes/(app)/instance/+page.svelte:124
 msgid "Instance"
@@ -1466,7 +1466,7 @@ msgid "Keep uploading"
 msgstr "アップロードを続ける"
 
 #: src/lib/settings/DeviceSection.svelte:217
-#: src/lib/shell/Shortcuts.svelte:245
+#: src/lib/shell/Shortcuts.svelte:258
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -1562,7 +1562,7 @@ msgstr "エージェントにブラウザのサインアウトを許可します
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/lib/shell/AppShell.svelte:483
+#: src/lib/shell/AppShell.svelte:484
 msgid "Library tools"
 msgstr "ライブラリツール"
 
@@ -1580,12 +1580,12 @@ msgstr "ライト"
 msgid "List"
 msgstr "リスト"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:112
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:239
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:113
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:240
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
-#: src/lib/shell/Shortcuts.svelte:215
+#: src/lib/shell/Shortcuts.svelte:228
 msgid "Lists and menus"
 msgstr "リストとメニュー"
 
@@ -1616,19 +1616,19 @@ msgid "Lyricist"
 msgstr "作詞"
 
 #: src/lib/library/TrackActions.svelte:487
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:193
-#: src/lib/playback/MobileNowPlaying.svelte:442
-#: src/lib/playback/MobileNowPlaying.svelte:454
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:194
+#: src/lib/playback/MobileNowPlaying.svelte:459
+#: src/lib/playback/MobileNowPlaying.svelte:470
 #: src/lib/playback/PlaybackContextSections.svelte:32
 msgid "Lyrics"
 msgstr "歌詞"
 
-#: src/lib/playback/MobileNowPlaying.svelte:488
+#: src/lib/playback/MobileNowPlaying.svelte:505
 #: src/lib/playback/PlaybackContextSections.svelte:37
 msgid "Lyrics are not available for this track."
 msgstr "この曲の歌詞はありません。"
 
-#: src/lib/shell/AppShell.svelte:463
+#: src/lib/shell/AppShell.svelte:464
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
@@ -1716,7 +1716,7 @@ msgstr "パート{0}の署名URLがありません"
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEが参照する「{0}」の候補が複数あります：{1}"
 
-#: src/lib/shell/Shortcuts.svelte:219
+#: src/lib/shell/Shortcuts.svelte:232
 msgid "Move between items"
 msgstr "項目の間を移動"
 
@@ -1761,8 +1761,8 @@ msgstr "音楽をアップロードしています"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "オフラインに保存した曲と、まだ送信していない変更はこの端末から削除されます。ライブラリはサーバーに残ります。"
 
-#: src/lib/playback/Player.svelte:411
-#: src/lib/shell/Shortcuts.svelte:181
+#: src/lib/playback/Player.svelte:420
+#: src/lib/shell/Shortcuts.svelte:190
 msgid "Mute"
 msgstr "ミュート"
 
@@ -1785,9 +1785,9 @@ msgstr "新しいプレイリスト"
 msgid "New profile"
 msgstr "新しいプロファイル"
 
-#: src/lib/playback/MobileNowPlaying.svelte:404
-#: src/lib/playback/MobileNowPlaying.svelte:543
-#: src/lib/playback/Player.svelte:331
+#: src/lib/playback/MobileNowPlaying.svelte:421
+#: src/lib/playback/MobileNowPlaying.svelte:560
+#: src/lib/playback/Player.svelte:340
 msgid "Next"
 msgstr "次へ"
 
@@ -1817,7 +1817,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:1085
+#: src/lib/playback/player-state.svelte.ts:1090
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -1894,7 +1894,7 @@ msgstr "この曲の後に再生する曲はありません。"
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
-#: src/lib/playback/MobileNowPlaying.svelte:566
+#: src/lib/playback/MobileNowPlaying.svelte:583
 msgid "Nothing playing"
 msgstr "再生中の曲はありません"
 
@@ -1902,9 +1902,9 @@ msgstr "再生中の曲はありません"
 msgid "Nothing to play here yet."
 msgstr "まだ再生できるものはありません。"
 
-#: src/lib/playback/MobileNowPlaying.svelte:191
-#: src/lib/playback/Player.svelte:383
-#: src/lib/shell/Shortcuts.svelte:202
+#: src/lib/playback/MobileNowPlaying.svelte:207
+#: src/lib/playback/Player.svelte:392
+#: src/lib/shell/Shortcuts.svelte:211
 msgid "Now Playing"
 msgstr "再生中"
 
@@ -1916,7 +1916,7 @@ msgstr "再生中の概要"
 msgid "Off"
 msgstr "オフ"
 
-#: src/lib/shell/AppShell.svelte:634
+#: src/lib/shell/AppShell.svelte:635
 msgid "Offline"
 msgstr "オフライン"
 
@@ -1940,18 +1940,22 @@ msgstr "リンクを受け取った1人が、7日以内にこの Streamist に�
 msgid "Only the owner of this Streamist can use this page."
 msgstr "この画面を使えるのは、この Streamist のオーナーだけです。"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:229
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:230
 msgid "Open full player"
 msgstr "フルプレイヤーを開く"
 
-#: src/lib/shell/AppShell.svelte:588
+#: src/lib/shell/AppShell.svelte:589
 msgid "Open navigation"
 msgstr "ナビゲーションを開く"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:132
-#: src/lib/playback/Player.svelte:228
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:133
+#: src/lib/playback/Player.svelte:237
 msgid "Open Now Playing"
 msgstr "再生中画面を開く"
+
+#: src/lib/shell/Shortcuts.svelte:215
+msgid "Open or close the full player"
+msgstr "フルプレイヤーを開く・閉じる"
 
 #: src/lib/playback/PlaybackDevicePicker.svelte:103
 msgid "Open Streamist on another device to play there or control it from here."
@@ -2047,9 +2051,9 @@ msgstr "パスキー名を変更しました"
 msgid "Passkeys"
 msgstr "パスキー"
 
-#: src/lib/playback/MobileNowPlaying.svelte:391
-#: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:321
+#: src/lib/playback/MobileNowPlaying.svelte:408
+#: src/lib/playback/MobileNowPlaying.svelte:547
+#: src/lib/playback/Player.svelte:330
 #: src/routes/(app)/+page.svelte:112
 msgid "Pause"
 msgstr "一時停止"
@@ -2079,9 +2083,9 @@ msgid "Personalize controls and highlights on this device."
 msgstr "この端末でのボタンや強調表示の色を変更します。"
 
 #: src/lib/library/CollectionPlaybackItems.svelte:55
-#: src/lib/playback/MobileNowPlaying.svelte:391
-#: src/lib/playback/MobileNowPlaying.svelte:530
-#: src/lib/playback/Player.svelte:321
+#: src/lib/playback/MobileNowPlaying.svelte:408
+#: src/lib/playback/MobileNowPlaying.svelte:547
+#: src/lib/playback/Player.svelte:330
 #: src/routes/(app)/+page.svelte:115
 #: src/routes/(app)/albums/[id]/+page.svelte:66
 #: src/routes/(app)/artists/[id]/+page.svelte:51
@@ -2091,7 +2095,7 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:253
+#: src/lib/library/CollectionGrid.svelte:254
 #: src/lib/library/TrackList.svelte:190
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
@@ -2111,7 +2115,7 @@ msgstr "次に再生"
 msgid "Play on"
 msgstr "再生する端末"
 
-#: src/lib/shell/Shortcuts.svelte:159
+#: src/lib/shell/Shortcuts.svelte:168
 msgid "Play or pause"
 msgstr "再生・一時停止"
 
@@ -2120,15 +2124,15 @@ msgid "Play queue"
 msgstr "再生キュー"
 
 #: src/lib/oauth/permissions.ts:78
-#: src/lib/shell/Shortcuts.svelte:155
+#: src/lib/shell/Shortcuts.svelte:164
 msgid "Playback"
 msgstr "再生"
 
-#: src/lib/playback/MobileNowPlaying.svelte:358
+#: src/lib/playback/MobileNowPlaying.svelte:375
 msgid "Playback controls"
 msgstr "再生コントロール"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:265
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:266
 #: src/lib/playback/PlaybackHistory.svelte:55
 msgid "Playback history"
 msgstr "再生履歴"
@@ -2151,7 +2155,7 @@ msgstr "再生中"
 msgid "Playing in another tab on this device"
 msgstr "この端末の別のタブで再生中"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:112
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:113
 msgid "Playing now"
 msgstr "再生中"
 
@@ -2215,13 +2219,13 @@ msgstr "画像を準備しています…"
 msgid "Preview libraries"
 msgstr "プレビュー用ライブラリ"
 
-#: src/lib/playback/MobileNowPlaying.svelte:379
-#: src/lib/playback/MobileNowPlaying.svelte:518
-#: src/lib/playback/Player.svelte:308
+#: src/lib/playback/MobileNowPlaying.svelte:396
+#: src/lib/playback/MobileNowPlaying.svelte:535
+#: src/lib/playback/Player.svelte:317
 msgid "Previous"
 msgstr "前へ"
 
-#: src/lib/shell/Shortcuts.svelte:163
+#: src/lib/shell/Shortcuts.svelte:172
 msgid "Previous or next track"
 msgstr "前の曲・次の曲"
 
@@ -2288,11 +2292,11 @@ msgstr "プロファイル"
 msgid "Published by"
 msgstr "公開元"
 
-#: src/lib/playback/DesktopNowPlayingPanel.svelte:252
-#: src/lib/playback/MobileNowPlaying.svelte:558
-#: src/lib/playback/Player.svelte:394
-#: src/lib/shell/AppShell.svelte:665
-#: src/lib/shell/Shortcuts.svelte:206
+#: src/lib/playback/DesktopNowPlayingPanel.svelte:253
+#: src/lib/playback/MobileNowPlaying.svelte:574
+#: src/lib/playback/Player.svelte:403
+#: src/lib/shell/AppShell.svelte:666
+#: src/lib/shell/Shortcuts.svelte:219
 msgid "Queue"
 msgstr "キュー"
 
@@ -2332,7 +2336,7 @@ msgstr "最近のアクティビティ"
 msgid "Recent searches"
 msgstr "最近の検索"
 
-#: src/routes/(app)/+page.svelte:179
+#: src/routes/(app)/+page.svelte:182
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -2435,22 +2439,22 @@ msgstr "{0} の名前を変更"
 msgid "Repair"
 msgstr "修復"
 
-#: src/lib/shell/Shortcuts.svelte:189
+#: src/lib/shell/Shortcuts.svelte:198
 msgid "Repeat"
 msgstr "リピート"
 
-#: src/lib/playback/MobileNowPlaying.svelte:422
-#: src/lib/playback/Player.svelte:353
+#: src/lib/playback/MobileNowPlaying.svelte:439
+#: src/lib/playback/Player.svelte:362
 msgid "Repeat all tracks"
 msgstr "全曲リピート"
 
-#: src/lib/playback/MobileNowPlaying.svelte:419
-#: src/lib/playback/Player.svelte:350
+#: src/lib/playback/MobileNowPlaying.svelte:436
+#: src/lib/playback/Player.svelte:359
 msgid "Repeat off"
 msgstr "リピートオフ"
 
-#: src/lib/playback/MobileNowPlaying.svelte:421
-#: src/lib/playback/Player.svelte:352
+#: src/lib/playback/MobileNowPlaying.svelte:438
+#: src/lib/playback/Player.svelte:361
 msgid "Repeat one track"
 msgstr "1曲リピート"
 
@@ -2463,11 +2467,11 @@ msgstr "リクエストに失敗しました（{0}）"
 msgid "Required"
 msgstr "必須"
 
-#: src/lib/shell/AppShell.svelte:548
+#: src/lib/shell/AppShell.svelte:549
 msgid "Resize navigation"
 msgstr "ナビゲーションの幅を変更"
 
-#: src/lib/shell/AppShell.svelte:562
+#: src/lib/shell/AppShell.svelte:563
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
@@ -2595,19 +2599,19 @@ msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
 #: src/lib/settings/OfflineSection.svelte:83
-#: src/lib/shell/AppShell.svelte:647
+#: src/lib/shell/AppShell.svelte:648
 msgid "Saving offline"
 msgstr "オフラインに保存中"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:644
+#: src/lib/shell/AppShell.svelte:645
 msgid "Saving offline: {0} of {1}"
 msgstr "オフラインに保存中: {1}曲中{0}曲"
 
 #: src/lib/shell/AppShell.svelte:137
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/lib/shell/Shortcuts.svelte:198
+#: src/lib/shell/Shortcuts.svelte:207
 #: src/routes/(app)/search/+page.svelte:86
 #: src/routes/(app)/search/+page.svelte:89
 msgid "Search"
@@ -2680,7 +2684,7 @@ msgstr "サーバーの URL"
 
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
-#: src/lib/shell/AppShell.svelte:506
+#: src/lib/shell/AppShell.svelte:507
 #: src/routes/(app)/settings/+page.svelte:111
 #: src/routes/(app)/settings/+page.svelte:115
 #: src/routes/(app)/settings/licenses/+page.svelte:30
@@ -2703,11 +2707,11 @@ msgstr "選択した音楽のみ表示"
 msgid "Show the whole library"
 msgstr "ライブラリ全体を表示"
 
-#: src/lib/shell/Shortcuts.svelte:210
+#: src/lib/shell/Shortcuts.svelte:223
 msgid "Show this list"
 msgstr "この一覧を表示"
 
-#: src/lib/shell/Shortcuts.svelte:185
+#: src/lib/shell/Shortcuts.svelte:194
 #: src/routes/(app)/tracks/+page.svelte:51
 msgid "Shuffle"
 msgstr "シャッフル"
@@ -2822,7 +2826,7 @@ msgstr "並べ替え用タイトル"
 msgid "Source"
 msgstr "ソース"
 
-#: src/lib/shell/Shortcuts.svelte:158
+#: src/lib/shell/Shortcuts.svelte:167
 msgid "Space"
 msgstr "スペース"
 
@@ -2852,7 +2856,7 @@ msgstr "完了前に停止しました"
 msgid "Streaming"
 msgstr "ストリーミング"
 
-#: src/lib/shell/AppShell.svelte:688
+#: src/lib/shell/AppShell.svelte:689
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist を更新中です。終わるのを待ってからやり直します…"
 
@@ -3021,7 +3025,7 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/playback/player-state.svelte.ts:1083
+#: src/lib/playback/player-state.svelte.ts:1088
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -3178,7 +3182,7 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
 
-#: src/lib/playback/player-state.svelte.ts:861
+#: src/lib/playback/player-state.svelte.ts:866
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 
@@ -3218,7 +3222,7 @@ msgstr "タイトル"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "この Streamist に参加するには、受け取った招待リンクを開いてください。<0>GitHub の Streamist</0> から自分用にホストすることもできます。"
 
-#: src/lib/shell/AppShell.svelte:690
+#: src/lib/shell/AppShell.svelte:691
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -3268,7 +3272,7 @@ msgid "Tracks saved offline are removed from this device. They stay in your libr
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
 #: src/lib/settings/LibrarySection.svelte:53
-#: src/lib/shell/AppShell.svelte:498
+#: src/lib/shell/AppShell.svelte:499
 #: src/lib/trash/TrashPage.svelte:162
 #: src/routes/(app)/trash/+page.svelte:25
 msgid "Trash"
@@ -3299,7 +3303,7 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
-#: src/lib/playback/Player.svelte:411
+#: src/lib/playback/Player.svelte:420
 msgid "Unmute"
 msgstr "ミュート解除"
 
@@ -3375,12 +3379,12 @@ msgid "Version"
 msgstr "バージョン"
 
 #: src/lib/library/ImageManager.svelte:284
-#: src/lib/shell/Shortcuts.svelte:194
+#: src/lib/shell/Shortcuts.svelte:203
 msgid "View"
 msgstr "表示"
 
-#: src/routes/(app)/+page.svelte:185
-#: src/routes/(app)/+page.svelte:201
+#: src/routes/(app)/+page.svelte:188
+#: src/routes/(app)/+page.svelte:204
 msgid "View all"
 msgstr "すべて表示"
 
@@ -3403,11 +3407,11 @@ msgstr "表示状態"
 msgid "Visible"
 msgstr "表示"
 
-#: src/lib/playback/Player.svelte:429
+#: src/lib/playback/Player.svelte:438
 msgid "Volume"
 msgstr "音量"
 
-#: src/lib/shell/Shortcuts.svelte:177
+#: src/lib/shell/Shortcuts.svelte:186
 msgid "Volume up or down"
 msgstr "音量を上げる・下げる"
 
@@ -3542,6 +3546,6 @@ msgstr "あなた自身のプロファイルでは、常にライブラリ全体
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:195
+#: src/routes/(app)/+page.svelte:198
 msgid "Your tracks"
 msgstr "あなたのトラック"

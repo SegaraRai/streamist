@@ -138,7 +138,10 @@
             <button
               {...style(
                 "flex overflow-hidden min-w-0 py-2 flex-1 items-center gap-3 text-left actionable:ah:text-accent-text",
-                { [recentTrack("has-[[data-action-popover]:popover-open]")]: "text-accent-text" },
+                {
+                  [recentTrack("or(has-[[data-action-popover]:popover-open],has-[dialog[open]])")]:
+                    "text-accent-text",
+                },
               )}
               type="button"
               onclick={() => {
@@ -162,7 +165,7 @@
               <span
                 {...style("mr-2 flex-none text-muted icon-play-solid", {
                   [recentTrack(
-                    "or(hover,has-[:focus-visible],has-[[data-action-popover]:popover-open])",
+                    "or(hover,has-[:focus-visible],has-[[data-action-popover]:popover-open],has-[dialog[open]])",
                   )]: "text-accent-text",
                 })}
               ></span>

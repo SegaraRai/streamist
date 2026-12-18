@@ -85,6 +85,15 @@
     playback.setVolume(Math.min(1, Math.max(0, playback.volume - pixels / 2_000)));
   }
 
+  $effect(() => {
+    app.player.openFullPlayer = () => {
+      openFullPlayer();
+    };
+    return () => {
+      app.player.openFullPlayer = null;
+    };
+  });
+
   function openFullPlayer(event?: MouseEvent) {
     if (
       event &&
