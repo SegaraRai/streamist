@@ -30,7 +30,7 @@ impl TtaSource {
             _ => 0,
         };
         let channels = if mask == 0 {
-            super::decode::wave_channels(info.channels as usize)
+            super::pcm::wave_channels(info.channels as usize)
         } else {
             Channels::Positioned(Position::from_bits_truncate(mask))
         };
@@ -45,7 +45,7 @@ impl TtaSource {
     }
 }
 
-impl super::decode::Source for TtaSource {
+impl super::Source for TtaSource {
     fn total_samples(&self) -> Option<u64> {
         Some(self.reader.info().samples)
     }

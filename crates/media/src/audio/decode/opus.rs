@@ -5,7 +5,7 @@ use std::ffi::c_int;
 use streamist_media_sys as sys;
 use symphonia::core::audio::{Channels, Position};
 
-use super::opus::SAMPLE_RATE;
+use super::super::encode::opus::SAMPLE_RATE;
 
 /// The longest packet, 120 ms, in samples per channel.
 const MAX_FRAMES: usize = 5_760;

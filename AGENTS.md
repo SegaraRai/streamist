@@ -37,7 +37,9 @@ secrets, branches, releases, or production data.
 - Unit tests are sidecar `foo.test.ts` files; tests that cross modules, Workers, Durable Objects,
   HTTP, or child processes go in the package's `tests/`. Rust unit tests live in
   `#[cfg(test)] mod tests`.
-- Rust modules with submodules use `foo/mod.rs`, never `foo.rs` beside `foo/`.
+- Rust modules with submodules use `foo/mod.rs`, never `foo.rs` beside `foo/`. Keep `mod.rs`
+  slim: module declarations, re-exports, and the few types or helpers its submodules share; put
+  the rest in named submodules.
 - Write the product name as "Streamist" wherever people read it (UI, prose, display names such
   as the MCP server title, release file names); keep "streamist" for identifiers (packages,
   crates, the CLI command, OAuth clients, headers, environment variables).

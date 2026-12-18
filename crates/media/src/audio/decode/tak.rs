@@ -23,7 +23,7 @@ impl TakSource {
         {
             Channels::Positioned(Position::from_bits_truncate(info.channel_mask))
         } else {
-            super::decode::wave_channels(info.channels as usize)
+            super::pcm::wave_channels(info.channels as usize)
         };
         Ok(Self {
             sample_rate: info.sample_rate,
@@ -36,7 +36,7 @@ impl TakSource {
     }
 }
 
-impl super::decode::Source for TakSource {
+impl super::Source for TakSource {
     fn total_samples(&self) -> Option<u64> {
         u64::try_from(self.reader.info().samples)
             .ok()

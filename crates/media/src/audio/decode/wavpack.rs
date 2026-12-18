@@ -69,7 +69,7 @@ impl WavpackSource {
         source.channels = if mask != 0 && mask.count_ones() as usize == source.count {
             Channels::Positioned(Position::from_bits_truncate(mask))
         } else {
-            super::decode::wave_channels(source.count)
+            super::pcm::wave_channels(source.count)
         };
         Ok(source)
     }
@@ -81,7 +81,7 @@ impl Drop for WavpackSource {
     }
 }
 
-impl super::decode::Source for WavpackSource {
+impl super::Source for WavpackSource {
     fn total_samples(&self) -> Option<u64> {
         if self.context.is_null() {
             return None;

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 /// Points in a finished overview; shorter audio has one point per bucket.
 pub const POINTS: usize = 1_024;
+
 /// Frames in a bucket at first; buckets double in length whenever there are too many.
 const INITIAL_BUCKET: usize = 480;
 const MAX_BUCKETS: usize = 8 * POINTS;
@@ -98,8 +99,8 @@ impl WaveformBuilder {
         }
         Waveform {
             points: points as u32,
-            peak: super::base64(&peak),
-            rms: super::base64(&rms),
+            peak: super::base64::base64(&peak),
+            rms: super::base64::base64(&rms),
         }
     }
 }
@@ -119,7 +120,7 @@ mod tests {
         }
         let waveform = builder.finish();
         assert_eq!(waveform.points, POINTS as u32);
-        let peak = super::super::tests::decode_base64(&waveform.peak);
+        let peak = super::super::base64::tests::decode_base64(&waveform.peak);
         assert_eq!(peak.len(), POINTS);
         assert_eq!(peak[0], 26);
         assert_eq!(peak[POINTS - 1], 204);
@@ -132,7 +133,7 @@ mod tests {
         let waveform = builder.finish();
         assert_eq!(waveform.points, 10);
         assert_eq!(
-            super::super::tests::decode_base64(&waveform.rms),
+            super::super::base64::tests::decode_base64(&waveform.rms),
             vec![128u8; 10]
         );
     }

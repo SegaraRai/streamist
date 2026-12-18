@@ -4,7 +4,7 @@ use std::{fs::File, io::BufReader, path::Path};
 
 use ape_decoder::ApeDecoder;
 
-use super::decode::pcm_to_f32;
+use super::pcm::pcm_to_f32;
 
 pub(super) struct ApeSource {
     decoder: ApeDecoder<BufReader<File>>,
@@ -37,7 +37,7 @@ impl ApeSource {
     }
 }
 
-impl super::decode::Source for ApeSource {
+impl super::Source for ApeSource {
     fn total_samples(&self) -> Option<u64> {
         Some(self.decoder.info().total_samples)
     }
