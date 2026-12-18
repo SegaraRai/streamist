@@ -230,8 +230,11 @@ describe("library query sandbox", () => {
     expect(writes.filter((sql) => sql.startsWith("UPDATE sandbox_state"))).toHaveLength(1);
   });
 
-  it("keeps nothing a query writes", async () => {
-    await rows("WITH gone AS (SELECT 1) DELETE FROM tags");
+  it("refuses a WITH statement that writes and keeps the tables", async () => {
+    expect(await query("WITH gone AS (SELECT 1) DELETE FROM tags RETURNING id")).toMatchObject({
+      ok: false,
+      code: "invalid_query",
+    });
     expect((await rows("SELECT count(*) AS tags FROM tags")).rows).toEqual([[2]]);
   });
 

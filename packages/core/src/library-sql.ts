@@ -456,8 +456,10 @@ export const LIBRARY_QUERY_MAX_LENGTH = 10_000;
 export const LIBRARY_QUERY_MAX_ROWS = 1_000;
 
 /**
- * Why a query cannot run, or null: it must be one SELECT or WITH statement. Anything it might
- * still write is rolled back, so this only keeps the answer to one result.
+ * Why a query cannot run, or null: it must be one SELECT or WITH statement that only reads.
+ * A WITH statement can end in INSERT, UPDATE or DELETE, so words that write are refused too.
+ * Anything that still writes is rolled back; the platform refuses PRAGMA query_only, so this check
+ * and that rollback are the two guards.
  */
 export function libraryQueryError(sql: string): string | null {
   if (sql.length > LIBRARY_QUERY_MAX_LENGTH) {
@@ -465,6 +467,7 @@ export function libraryQueryError(sql: string): string | null {
   }
   let index = 0;
   let firstWord: string | null = null;
+  let writes = false;
   let ended = false;
   while (index < sql.length) {
     const char = sql[index]!;
@@ -513,12 +516,22 @@ export function libraryQueryError(sql: string): string | null {
       index = end + 1;
       continue;
     }
-    if (firstWord === null) {
-      const word = /^[a-z]+/iu.exec(sql.slice(index))?.[0] ?? "";
-      firstWord = word.toUpperCase();
-      index += Math.max(word.length, 1);
+    const word = /^[a-z_][a-z0-9_$]*/iu.exec(sql.slice(index))?.[0];
+    if (word) {
+      const upper = word.toUpperCase();
+      firstWord ??= upper;
+      const rest = sql.slice(index + word.length);
+      // REPLACE is also a function; only REPLACE INTO writes.
+      if (
+        WRITING_WORDS.has(upper) &&
+        (upper !== "REPLACE" || /^(?:\s|\/\*[\s\S]*?\*\/|--[^\n]*\n)*INTO\b/iu.test(rest))
+      ) {
+        writes = true;
+      }
+      index += word.length;
       continue;
     }
+    firstWord ??= "";
     index += 1;
   }
   if (firstWord === null) {
@@ -527,8 +540,28 @@ export function libraryQueryError(sql: string): string | null {
   if (firstWord !== "SELECT" && firstWord !== "WITH") {
     return "Only a SELECT or WITH statement can run.";
   }
+  if (writes) {
+    return "The query can only read.";
+  }
   return null;
 }
+
+/** Words outside quotes and comments that only a statement that writes or changes the schema uses. */
+const WRITING_WORDS = new Set([
+  "INSERT",
+  "UPDATE",
+  "DELETE",
+  "REPLACE",
+  "CREATE",
+  "DROP",
+  "ALTER",
+  "ATTACH",
+  "DETACH",
+  "PRAGMA",
+  "VACUUM",
+  "REINDEX",
+  "ANALYZE",
+]);
 
 /** The kind of record an ID column names, by its name: alias IDs as track_id, album_id… */
 export function libraryQueryIdColumns(

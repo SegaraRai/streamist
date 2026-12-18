@@ -171,6 +171,26 @@ describe("libraryQueryError", () => {
     expect(libraryQueryError("  ")).toMatch(/empty/u);
     expect(libraryQueryError("SELECT 'open")).toMatch(/not closed/u);
   });
+
+  it("refuses a WITH statement that writes, however it is written", () => {
+    expect(libraryQueryError("WITH x AS (SELECT 1) DELETE FROM tracks")).toMatch(/only read/u);
+    expect(libraryQueryError("/* a */ wItH x AS (SELECT 1) UPDATE tags SET name = 'x'")).toMatch(
+      /only read/u,
+    );
+    expect(
+      libraryQueryError("WITH x AS (SELECT 1) INSERT INTO tags SELECT 'x', 'x', 0, 0"),
+    ).toMatch(/only read/u);
+    expect(libraryQueryError("WITH x AS (SELECT 1) REPLACE /* c */ INTO tags VALUES (1)")).toMatch(
+      /only read/u,
+    );
+    expect(libraryQueryError("WITH x AS (SELECT 1) SELECT * FROM x; ")).toBeNull();
+  });
+
+  it("lets words that only look like writes read", () => {
+    expect(libraryQueryError("SELECT replace(title, 'a', 'b') FROM tracks")).toBeNull();
+    expect(libraryQueryError("SELECT updated_at, 'DELETE FROM x' AS d FROM tracks")).toBeNull();
+    expect(libraryQueryError('SELECT "update" FROM (SELECT 1 AS "update") -- DROP')).toBeNull();
+  });
 });
 
 it("names the ID columns a result can pass on", () => {
