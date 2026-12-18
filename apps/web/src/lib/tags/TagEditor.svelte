@@ -20,8 +20,32 @@
   } = $props();
 
   let draft = $state("");
+  let focused = $state(false);
+  /** The suggestion the arrow keys are on, or -1 for what was typed. */
+  let active = $state(-1);
   const keys = $derived(new Set(names.map(tagNameKey)));
-  const suggestions = $derived(app.library.tags.filter((tag) => !keys.has(tagNameKey(tag.name))));
+  /** Tags the item does not have yet that match what is typed, those that start with it first. */
+  const suggestions = $derived.by(() => {
+    const typed = tagNameKey(draft.trim());
+    if (!typed) {
+      return [];
+    }
+    return app.library.tags
+      .filter((tag) => !keys.has(tagNameKey(tag.name)) && tagNameKey(tag.name).includes(typed))
+      .toSorted(
+        (left, right) =>
+          Number(!tagNameKey(left.name).startsWith(typed)) -
+            Number(!tagNameKey(right.name).startsWith(typed)) ||
+          left.name.localeCompare(right.name),
+      )
+      .slice(0, 8);
+  });
+  const showSuggestions = $derived(focused && suggestions.length > 0);
+
+  function choose(name: string) {
+    draft = name;
+    add();
+  }
 
   function add() {
     const name = draft.trim();
@@ -81,15 +105,51 @@
   <div {...style("flex gap-2")}>
     <input
       {...style("min-w-0 flex-1 form-control")}
+      role="combobox"
       aria-label={$t`Tag name`}
-      list={`${id}-tag-suggestions`}
+      aria-autocomplete="list"
+      aria-expanded={showSuggestions}
+      aria-controls={`${id}-tag-suggestions`}
+      aria-activedescendant={showSuggestions && active >= 0
+        ? `${id}-tag-suggestion-${String(active)}`
+        : undefined}
+      autocomplete="off"
       maxlength={TAG_NAME_MAX_LENGTH}
       placeholder={$t`Instrumental, BGM, ASMR…`}
       bind:value={draft}
+      oninput={() => {
+        // What is typed changed: the arrow keys start over.
+        active = -1;
+        focused = true;
+      }}
+      onfocus={() => {
+        focused = true;
+      }}
+      onblur={() => {
+        focused = false;
+      }}
       onkeydown={(event) => {
-        if (event.key === "Enter") {
+        if (event.isComposing) {
+          return;
+        }
+        if (showSuggestions && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
           event.preventDefault();
-          add();
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          active = ((active + step + 1 + suggestions.length + 1) % (suggestions.length + 1)) - 1;
+        } else if (showSuggestions && event.key === "Escape") {
+          // Closes the suggestions, not the dialog.
+          event.preventDefault();
+          event.stopPropagation();
+          focused = false;
+        } else if (event.key === "Enter" && draft.trim()) {
+          // A name adds a tag; an empty field leaves Enter to save the form.
+          event.preventDefault();
+          const suggestion = suggestions[active];
+          if (suggestion) {
+            choose(suggestion.name);
+          } else {
+            add();
+          }
         }
       }}
     />
@@ -103,9 +163,35 @@
       {$t`Add tag`}
     </button>
   </div>
-  <datalist id={`${id}-tag-suggestions`}>
-    {#each suggestions as tag (tag.id)}
-      <option value={tag.name}></option>
-    {/each}
-  </datalist>
+  {#if showSuggestions}
+    <ul
+      {...style(
+        "grid -mt-2 p-1 gap-0.5 list-none bg-raised rounded-ui-md border border-line shadow-soft",
+      )}
+      id={`${id}-tag-suggestions`}
+      role="listbox"
+      aria-label={$t`Matching tags`}
+    >
+      {#each suggestions as tag, index (tag.id)}
+        <!-- Chosen with the pointer before the field loses the focus. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events -->
+        <li
+          {...style(
+            "px-2.5 py-1.5 text-sm rounded-ui-sm cursor-pointer aria-selected:bg-hover actionable:ah:bg-hover",
+          )}
+          id={`${id}-tag-suggestion-${String(index)}`}
+          role="option"
+          aria-selected={index === active}
+          onmousedown={(event) => {
+            event.preventDefault();
+          }}
+          onclick={() => {
+            choose(tag.name);
+          }}
+        >
+          {tag.name}
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </fieldset>

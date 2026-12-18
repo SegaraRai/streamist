@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro";
 import type { MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
 import { tagNameKey, uploadKind } from "@streamist/core";
 
-import { getJob, queueLibraryCommand, uuidV7 } from "#lib/api.ts";
+import { enqueueLibraryCommand, getJob, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
@@ -37,6 +37,8 @@ export interface LibraryHost {
   readonly user: User | null;
   readonly imports: Pick<ImportState, "uploading" | "commit" | "handOver" | "convertsLocally">;
   sync(): Promise<void>;
+  /** Sends queued changes and takes over the server's, telling the user if that fails. */
+  syncInBackground(): void;
   /** Gives the pages the library this state now shows. */
   publishLibrary(library: { entities: PublicLibraryEntity[]; revision: number }): void;
   refreshMediaReadiness(): Promise<boolean>;
@@ -197,8 +199,11 @@ export class LibraryState {
     if (!user) {
       return false;
     }
-    await queueLibraryCommand(this.#host.client, user.id, command);
-    await this.#host.sync();
+    // Shown at once from the queue; sent after, so that a dialog need not wait for the server.
+    // A change the server refuses leaves the queue, and the next reload takes it off the screen.
+    await enqueueLibraryCommand(this.#host.client, user.id, command);
+    await this.reload();
+    this.#host.syncInBackground();
     return true;
   }
 
@@ -507,7 +512,7 @@ export class LibraryState {
       let id = byName.get(nameKey);
       if (!id) {
         id = uuidV7();
-        await queueLibraryCommand(this.#host.client, user.id, {
+        await enqueueLibraryCommand(this.#host.client, user.id, {
           type: "tag.create",
           tagId: id,
           name: trimmed,

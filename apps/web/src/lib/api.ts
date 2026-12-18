@@ -439,10 +439,10 @@ export async function applyArtistMerge(
 let lastQueuedAt = 0;
 
 /**
- * Queues a change and sends it when there is a connection. Without one it stays queued: the
- * library shows it at once, and the next sync sends it.
+ * Queues a change without sending it. The library shows queued changes at once (see
+ * `applyPendingCommands`); `flushLibraryCommands` sends them in order.
  */
-export async function queueLibraryCommand(
+export async function enqueueLibraryCommand(
   client: ClientContext,
   userId: string,
   command: unknown,
@@ -458,13 +458,6 @@ export async function queueLibraryCommand(
     command: LibraryCommandSchema.parse(command),
   });
   await db.commands.put(envelope);
-  try {
-    await flushLibraryCommands(client, userId);
-  } catch (error) {
-    if (!(error instanceof TypeError)) {
-      throw error;
-    }
-  }
 }
 
 /**

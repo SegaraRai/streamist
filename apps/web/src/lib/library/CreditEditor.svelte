@@ -55,19 +55,26 @@
         "grid grid-cols-[6rem_minmax(10rem,1fr)_minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem]",
       )}
     >
-      <label {...style("form-field max-md:col-span-full")}>
-        <span>{$t`Join before`}</span>
-        <input
-          {...style("form-control")}
-          maxlength="64"
-          placeholder={previousPerformers.has(credit.key)
-            ? defaultLeadingJoin(credit, previousPerformers.get(credit.key)!)
-            : ""}
-          disabled={!isPerformingCredit(credit) || !previousPerformers.has(credit.key)}
-          bind:value={credit.leadingJoin}
-        />
-      </label>
-      <label {...style("form-field max-md:col-span-full")}>
+      {#if isPerformingCredit(credit) && previousPerformers.has(credit.key)}
+        <label {...style("form-field max-md:col-span-full")}>
+          <span>
+            {$t`Join before`}
+          </span>
+          <input
+            {...style("form-control")}
+            maxlength="64"
+            placeholder={defaultLeadingJoin(credit, previousPerformers.get(credit.key)!)}
+            bind:value={credit.leadingJoin}
+          />
+        </label>
+      {/if}
+      <!-- With nothing before it to join, the artist takes the join's place. -->
+      <label
+        {...style(
+          "form-field max-md:col-span-full",
+          !(isPerformingCredit(credit) && previousPerformers.has(credit.key)) && "md:col-span-2",
+        )}
+      >
         <span>{$t`Artist`}</span>
         <select {...style("form-control")} required bind:value={credit.artistId}>
           <option value="" disabled>{$t`Choose an artist`}</option>
@@ -97,9 +104,15 @@
       </label>
       <button
         {...style(
-          "mb-px text-muted bg-transparent button-icon-shape actionable:ah:text-danger actionable:ah:bg-hover",
+          "mb-px text-muted bg-transparent button-icon-shape disabled:opacity-40 disabled:cursor-not-allowed actionable:ah:text-danger actionable:ah:bg-hover",
         )}
         type="button"
+        disabled={credit.role === "primary" &&
+          credits.filter(({ role }) => role === "primary").length === 1}
+        title={credit.role === "primary" &&
+        credits.filter(({ role }) => role === "primary").length === 1
+          ? $t`The credits need a primary artist`
+          : undefined}
         aria-label={$t`Remove ${
           app.library.artists().find((artist) => artist.id === credit.artistId)?.title ??
           $t`Choose an artist`

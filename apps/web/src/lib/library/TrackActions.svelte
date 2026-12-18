@@ -96,6 +96,7 @@
     dialog.showModal();
   }
   let busy = $state(false);
+  let saving = $state(false);
   let error = $state<UiMessage | null>(null);
   let title = $state("");
   let sortTitle = $state("");
@@ -160,7 +161,11 @@
   }
 
   async function save() {
+    if (saving) {
+      return;
+    }
     error = null;
+    saving = true;
     try {
       if (!creditsAreValid(credits)) {
         throw new LocalizedError(
@@ -183,6 +188,8 @@
       detail?.close();
     } catch (cause) {
       error = errorMessage(cause, msg`Could not save track`);
+    } finally {
+      saving = false;
     }
   }
 
@@ -600,8 +607,8 @@
           {$t`Close`}
         </button>
         {#if app.canManageLibrary}
-          <button {...style("button-primary")} type="submit">
-            {$t`Save`}
+          <button {...style("button-primary")} type="submit" disabled={saving}>
+            {saving ? $t`Saving…` : $t`Save`}
           </button>
         {/if}
       </div>

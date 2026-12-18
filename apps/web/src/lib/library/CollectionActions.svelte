@@ -81,6 +81,7 @@
   const affectedTracks = $derived(app.library.tracksForCollection(collection));
   let preview = $state.raw<ArtistMergePreview>();
   let invalidCredits = $state(false);
+  let saving = $state(false);
   let mergeError = $state<UiMessage | null>(null);
   let submitting = $state(false);
   let generation = 0;
@@ -122,10 +123,23 @@
   }
 
   async function save() {
+    if (saving) {
+      return;
+    }
     if (!creditsAreValid(credits)) {
       invalidCredits = true;
       return;
     }
+    saving = true;
+    try {
+      await saveCollection();
+      dialog?.close();
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function saveCollection() {
     await app.library.editCollection(
       collection.id,
       collection.kind === "album"
@@ -143,7 +157,6 @@
             description: description.trim() || undefined,
           },
     );
-    dialog?.close();
   }
 
   async function selectTarget(id: string) {
@@ -393,7 +406,11 @@
   {/if}
 </ActionMenu>
 
-<ModalDialog bind:element={dialog} labelledby={`collection-dialog-title-${instanceId}`}>
+<ModalDialog
+  bind:element={dialog}
+  labelledby={`collection-dialog-title-${instanceId}`}
+  wide={collection.kind === "album"}
+>
   <form
     {...style("modal-form")}
     onsubmit={(event) => {
@@ -439,8 +456,8 @@
       >
         {$t`Cancel`}
       </button>
-      <button {...style("button-primary")} type="submit">
-        {$t`Save`}
+      <button {...style("button-primary")} type="submit" disabled={saving}>
+        {saving ? $t`Saving…` : $t`Save`}
       </button>
     </div>
   </form>

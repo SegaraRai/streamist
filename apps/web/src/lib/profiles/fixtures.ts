@@ -443,6 +443,8 @@ const fixtureTrack = ({
   title,
   artist,
   primaryArtistId: artistId,
+  // As the server's tracks always do: at least one primary artist.
+  credits: [{ artistId, artistName: artist, role: "primary" }],
   album,
   albumId,
   duration: 142 + ((index * 37) % 246),

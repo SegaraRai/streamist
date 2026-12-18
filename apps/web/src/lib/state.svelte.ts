@@ -369,6 +369,10 @@ export class AppState {
     location.assign(await openProfile(this.client, profile.kind === "owner" ? null : profileId));
   }
 
+  syncInBackground(): void {
+    void this.#trySync();
+  }
+
   async #trySync() {
     try {
       await this.sync();
