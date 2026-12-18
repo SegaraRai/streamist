@@ -43,6 +43,10 @@ const ActiveProfileRequestSchema = z.object({
   profileId: ProfileIdSchema,
 });
 
+const ProfileIdParamSchema = z.object({
+  profileId: ProfileIdSchema,
+});
+
 export const management = new Hono<AppEnv>();
 
 management.use("*", authenticate);
@@ -88,24 +92,24 @@ management.post(
   }),
 );
 
-management.get("/profiles/:profileId/rules", requireScope("library:read"), async (context) => {
-  const parsed = ProfileIdSchema.safeParse(context.req.param("profileId"));
-  if (!parsed.success) {
-    return context.json({ error: "Invalid profile" }, 400);
-  }
-  return resultResponse(
-    await callerLibrary(context).changeProfile(parsed.data, {
-      type: "rules",
-    }),
-  );
-});
+management.get(
+  "/profiles/:profileId/rules",
+  requireScope("library:read"),
+  defineAppHandler({ param: ProfileIdParamSchema })(async (context, { param }) =>
+    resultResponse(
+      await callerLibrary(context).changeProfile(param.profileId, {
+        type: "rules",
+      }),
+    ),
+  ),
+);
 
 management.put(
   "/profiles/:profileId/rules",
   requireScope("library:write"),
   requireOwnerView,
   defineAppHandler({
-    param: z.object({ profileId: ProfileIdSchema }),
+    param: ProfileIdParamSchema,
     json: LibraryProfileRulesReplaceRequestSchema,
   })(async (context, { param, json }) =>
     resultResponse(
@@ -122,7 +126,7 @@ management.patch(
   requireScope("library:write"),
   requireOwnerView,
   defineAppHandler({
-    param: z.object({ profileId: ProfileIdSchema }),
+    param: ProfileIdParamSchema,
     json: LibraryProfileUpdateRequestSchema,
   })(async (context, { param, json }) =>
     resultResponse(
@@ -138,16 +142,12 @@ management.delete(
   "/profiles/:profileId",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
-    const profileId = ProfileIdSchema.safeParse(context.req.param("profileId"));
-    if (!profileId.success) {
-      return context.json({ error: "Invalid profile" }, 400);
-    }
-    const result = await callerLibrary(context).changeProfile(profileId.data, {
+  defineAppHandler({ param: ProfileIdParamSchema })(async (context, { param }) => {
+    const result = await callerLibrary(context).changeProfile(param.profileId, {
       type: "delete",
     });
     return result.ok ? context.body(null, 204) : failureResponse(result);
-  },
+  }),
 );
 
 management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {

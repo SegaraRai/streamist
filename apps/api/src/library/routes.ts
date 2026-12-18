@@ -5,6 +5,7 @@ import {
   encodeBase64UrlJson,
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
+import { z } from "zod";
 
 import packageJson from "../../package.json" with { type: "json" };
 import {
@@ -45,31 +46,42 @@ export const session = new Hono<AppEnv>();
 
 session.get("/session", authenticate, requireIdentity, async (context) => {
   const revision = await callerLibrary(context).revision();
-  return context.json({ ok: true, data: sessionData(context, revision) });
+  return context.json({
+    ok: true,
+    data: sessionData(context, revision),
+  });
 });
 
-session.get("/bootstrap", authenticate, requireScope("library:read"), async (context) => {
-  const startedAt = performance.now();
-  const view = LibraryViewSchema.optional().safeParse(context.req.query("view"));
-  if (!view.success) {
-    return jsonError("Invalid view", 400);
-  }
-  const snapshotResponse = await callerLibrary(context).snapshot(libraryCaller(context), view.data);
-  if (!snapshotResponse.ok) {
-    return snapshotResponse;
-  }
-  const finishedAt = performance.now();
-  const revision = Number(snapshotResponse.headers.get("x-streamist-revision") ?? 0);
-  const headers = new Headers(snapshotResponse.headers);
-  headers.set("x-streamist-session", encodeBase64UrlJson(sessionData(context, revision)));
-  const snapshotTiming = headers.get("server-timing");
-  const libraryTiming = `library;dur=${(finishedAt - startedAt).toFixed(1)}`;
-  headers.set(
-    "server-timing",
-    snapshotTiming ? `${libraryTiming}, ${snapshotTiming}` : libraryTiming,
-  );
-  return new Response(snapshotResponse.body, { status: snapshotResponse.status, headers });
+const BootstrapQuerySchema = z.object({
+  view: LibraryViewSchema.optional(),
 });
+
+session.get(
+  "/bootstrap",
+  authenticate,
+  requireScope("library:read"),
+  defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
+    const startedAt = performance.now();
+    const snapshotResponse = await callerLibrary(context).snapshot(
+      libraryCaller(context),
+      query.view,
+    );
+    if (!snapshotResponse.ok) {
+      return snapshotResponse;
+    }
+    const finishedAt = performance.now();
+    const revision = Number(snapshotResponse.headers.get("x-streamist-revision") ?? 0);
+    const headers = new Headers(snapshotResponse.headers);
+    headers.set("x-streamist-session", encodeBase64UrlJson(sessionData(context, revision)));
+    const snapshotTiming = headers.get("server-timing");
+    const libraryTiming = `library;dur=${(finishedAt - startedAt).toFixed(1)}`;
+    headers.set(
+      "server-timing",
+      snapshotTiming ? `${libraryTiming}, ${snapshotTiming}` : libraryTiming,
+    );
+    return new Response(snapshotResponse.body, { status: snapshotResponse.status, headers });
+  }),
+);
 
 /** Reading the library and its jobs. */
 export const library = new Hono<AppEnv>();
