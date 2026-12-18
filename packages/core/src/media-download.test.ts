@@ -47,7 +47,14 @@ const entities = [
     role: "artwork",
     owner: { type: "album", id: "album" },
     downloadPath: "/media/source/image-original",
-    preview: { src: "/media/image/large" },
+    preview: {
+      src: "/media/image/640",
+      sources: [
+        { src: "/media/image/320", width: 320 },
+        { src: "/media/image/640", width: 640 },
+        { src: "/media/image/4096", width: 4096 },
+      ],
+    },
   },
 ] as unknown as PublicLibraryEntity[];
 
@@ -83,6 +90,16 @@ it("adds artwork on request and reports unknown IDs", () => {
     entityType: "image",
     path: "/media/source/image-original",
   });
+  const encodedArtwork = planMediaDownloads(entities, {
+    ids: ["image"],
+    quality: "encoded",
+  });
+  expect(encodedArtwork.items).toEqual([
+    expect.objectContaining({
+      entityType: "image",
+      path: "/media/image/4096",
+    }),
+  ]);
 });
 
 it("accepts media paths and absolute media URLs only", () => {

@@ -114,26 +114,26 @@ msgstr "非表示：{0}件"
 
 #. placeholder {0}: app.formatCount(done)
 #. placeholder {1}: app.formatCount(total)
-#: src/lib/settings/OfflineSection.svelte:87
+#: src/lib/settings/OfflineSection.svelte:92
 msgid "{0} of {1} tracks saved"
 msgstr "{1}曲中{0}曲を保存しました"
 
 #. placeholder {0}: app.formatCount(done)
 #. placeholder {1}: app.formatCount(total)
-#: src/lib/settings/OfflineSection.svelte:88
+#: src/lib/settings/OfflineSection.svelte:93
 msgid "{0} of {1} tracks saved. The rest follow when you are online."
 msgstr "{1}曲中{0}曲を保存しました。残りはオンラインに戻ると保存します。"
 
 #. placeholder {0}: app.formatCount(app.offline.count)
 #. placeholder {1}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:57
+#: src/lib/settings/OfflineSection.svelte:62
 msgid "{0} tracks saved offline · {1}"
 msgstr "オフライン保存 {0}曲・{1}"
 
 #. placeholder {0}: app.formatCount(app.offline.count)
 #. placeholder {1}: bytes(app.offline.bytes)
 #. placeholder {2}: bytes(deviceFree)
-#: src/lib/settings/OfflineSection.svelte:58
+#: src/lib/settings/OfflineSection.svelte:63
 msgid "{0} tracks saved offline · {1} · {2} free"
 msgstr "オフライン保存 {0}曲・{1}／空き {2}"
 
@@ -166,7 +166,7 @@ msgstr "{minutes, plural, other {#分}}"
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, other {個別設定：#件}}"
 
-#: src/lib/ui/Artwork.svelte:104
+#: src/lib/ui/Artwork.svelte:114
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
@@ -549,6 +549,10 @@ msgstr "この端末でのStreamistの表示を選びます。"
 msgid "Choose the default stream for playback on this device."
 msgstr "この端末で再生に使用する音質を選びます。"
 
+#: src/lib/settings/OfflineSection.svelte:115
+msgid "Choose the sound quality saved on this device for offline listening."
+msgstr "オフライン再生用にこの端末へ保存する音質を選びます。"
+
 #: src/lib/upload/CueEncodingDialog.svelte:84
 msgid "Choose the text encoding of {filename}"
 msgstr "{filename} の文字コードを選択"
@@ -569,7 +573,7 @@ msgstr "各プロファイルに表示するアルバム、プレイリスト、
 msgid "Choose…"
 msgstr "選択…"
 
-#: src/lib/settings/OfflineSection.svelte:136
+#: src/lib/settings/OfflineSection.svelte:182
 msgid "Clear"
 msgstr "消去"
 
@@ -761,7 +765,7 @@ msgstr "サーバー上のアップロードを中止できませんでした"
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
 
-#: src/lib/offline/offline-state.svelte.ts:124
+#: src/lib/offline/offline-state.svelte.ts:161
 msgid "Could not change the music saved offline"
 msgstr "オフライン保存を変更できませんでした"
 
@@ -1275,7 +1279,7 @@ msgid "For streaming"
 msgstr "ストリーミング用"
 
 #. placeholder {0}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:113
+#: src/lib/settings/OfflineSection.svelte:159
 msgid "Frees {0}. Your library stays on this device."
 msgstr "{0} を空けます。ライブラリの情報は残ります。"
 
@@ -1338,6 +1342,10 @@ msgstr "詳細を隠す"
 #: src/lib/upload/UploadQueueSection.svelte:150
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
+
+#: src/lib/settings/OfflineSection.svelte:126
+msgid "High (192 kbps)"
+msgstr "高音質（192 kbps）"
 
 #: src/lib/shell/AppShell.svelte:136
 #: src/lib/shell/MobilePrimaryNavigation.svelte:12
@@ -1696,6 +1704,10 @@ msgstr "管理対象プロファイル"
 msgid "Matching tags"
 msgstr "一致するタグ"
 
+#: src/lib/settings/OfflineSection.svelte:135
+msgid "Maximum artwork width kept on this device. Smaller sizes use less storage."
+msgstr "この端末に保存するアートワークの最大幅です。小さいほど容量を抑えられます。"
+
 #: src/lib/agents/ConnectAgent.svelte:64
 msgid "MCP server"
 msgstr "MCPサーバー"
@@ -1969,11 +1981,19 @@ msgstr "オフ"
 msgid "Offline"
 msgstr "オフライン"
 
-#: src/lib/settings/OfflineSection.svelte:43
+#: src/lib/settings/OfflineSection.svelte:48
 msgid "Offline & storage"
 msgstr "オフラインとストレージ"
 
-#: src/lib/settings/OfflineSection.svelte:139
+#: src/lib/settings/OfflineSection.svelte:132
+msgid "Offline artwork size"
+msgstr "オフラインのアートワーク解像度"
+
+#: src/lib/settings/OfflineSection.svelte:112
+msgid "Offline audio quality"
+msgstr "オフラインの音質"
+
+#: src/lib/settings/OfflineSection.svelte:185
 msgid "Offline copies removed"
 msgstr "オフライン保存をすべて削除しました"
 
@@ -2451,8 +2471,8 @@ msgstr "{0}を履歴から削除"
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 
-#: src/lib/settings/OfflineSection.svelte:110
-#: src/lib/settings/OfflineSection.svelte:119
+#: src/lib/settings/OfflineSection.svelte:156
+#: src/lib/settings/OfflineSection.svelte:165
 msgid "Remove all offline copies"
 msgstr "オフライン保存をすべて削除"
 
@@ -2460,7 +2480,7 @@ msgstr "オフライン保存をすべて削除"
 msgid "Remove from this playlist"
 msgstr "このプレイリストから削除"
 
-#: src/lib/settings/OfflineSection.svelte:134
+#: src/lib/settings/OfflineSection.svelte:180
 msgid "Remove offline copies?"
 msgstr "オフライン保存をすべて削除しますか？"
 
@@ -2652,7 +2672,7 @@ msgstr "オフライン保存済み"
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
-#: src/lib/settings/OfflineSection.svelte:83
+#: src/lib/settings/OfflineSection.svelte:88
 #: src/lib/shell/AppShell.svelte:648
 msgid "Saving offline"
 msgstr "オフラインに保存中"
@@ -2889,6 +2909,10 @@ msgstr "ソース"
 msgid "Space"
 msgstr "スペース"
 
+#: src/lib/settings/OfflineSection.svelte:125
+msgid "Standard (96 kbps)"
+msgstr "標準（96 kbps）"
+
 #: src/lib/profiles/FixtureAccountMenu.svelte:41
 msgid "Standard library"
 msgstr "標準ライブラリ"
@@ -2899,7 +2923,7 @@ msgid "Started {0}"
 msgstr "開始 {0}"
 
 #: src/lib/offline/OfflineMenuItems.svelte:50
-#: src/lib/settings/OfflineSection.svelte:94
+#: src/lib/settings/OfflineSection.svelte:99
 msgid "Stop saving offline"
 msgstr "オフライン保存を中止"
 
@@ -3194,7 +3218,7 @@ msgstr "このパソコンで変換すると、サーバーの処理能力を使
 #: src/lib/playback/PlaybackContextSections.svelte:17
 #: src/lib/playback/PlaybackDevicePicker.svelte:50
 #: src/lib/settings/DeviceSection.svelte:79
-#: src/lib/settings/OfflineSection.svelte:53
+#: src/lib/settings/OfflineSection.svelte:58
 #: src/lib/settings/SigninsSection.svelte:63
 msgid "This device"
 msgstr "この端末"
@@ -3250,7 +3274,7 @@ msgstr "このプロファイルまたはアカウントでは開けません。
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 
-#: src/lib/offline/offline-state.svelte.ts:93
+#: src/lib/offline/offline-state.svelte.ts:131
 msgid "This track has no playback version to save offline"
 msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
 
@@ -3332,7 +3356,7 @@ msgstr "トラック（{0}）"
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
-#: src/lib/settings/OfflineSection.svelte:135
+#: src/lib/settings/OfflineSection.svelte:181
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
@@ -3581,7 +3605,7 @@ msgstr "あなたのライブラリ"
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 
-#: src/lib/settings/OfflineSection.svelte:44
+#: src/lib/settings/OfflineSection.svelte:49
 msgid "Your library is always kept on this device. Save music offline from its action menu."
 msgstr "ライブラリの情報はいつもこの端末に保存されます。音楽は操作メニューからオフラインに保存できます。"
 

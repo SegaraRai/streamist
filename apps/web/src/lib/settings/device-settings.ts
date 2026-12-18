@@ -47,3 +47,51 @@ export function storeConversionPlace(
 ) {
   storage.setItem(conversionKey, place);
 }
+
+/** Audio quality saved on this device for offline listening. */
+export type OfflineAudioQuality = "low" | "high";
+
+const offlineAudioQualityKey = "streamist:device:offline-audio-quality";
+
+export function parseOfflineAudioQuality(value: string | null): OfflineAudioQuality {
+  return value === "high" ? "high" : "low";
+}
+
+export function storedOfflineAudioQuality(
+  storage: Pick<Storage, "getItem"> = localStorage,
+): OfflineAudioQuality {
+  return parseOfflineAudioQuality(storage.getItem(offlineAudioQualityKey));
+}
+
+export function storeOfflineAudioQuality(
+  quality: OfflineAudioQuality,
+  storage: Pick<Storage, "setItem"> = localStorage,
+) {
+  storage.setItem(offlineAudioQualityKey, quality);
+}
+
+/** Maximum artwork width (px) cached offline on this device. */
+export const OFFLINE_IMAGE_WIDTHS = [640, 960, 1600] as const;
+export type OfflineImageMaxWidth = (typeof OFFLINE_IMAGE_WIDTHS)[number];
+
+const offlineImageMaxWidthKey = "streamist:device:offline-image-max-width";
+
+export function parseOfflineImageMaxWidth(value: string | null): OfflineImageMaxWidth {
+  const parsed = Number(value);
+  return (OFFLINE_IMAGE_WIDTHS as readonly number[]).includes(parsed)
+    ? (parsed as OfflineImageMaxWidth)
+    : 960;
+}
+
+export function storedOfflineImageMaxWidth(
+  storage: Pick<Storage, "getItem"> = localStorage,
+): OfflineImageMaxWidth {
+  return parseOfflineImageMaxWidth(storage.getItem(offlineImageMaxWidthKey));
+}
+
+export function storeOfflineImageMaxWidth(
+  width: OfflineImageMaxWidth,
+  storage: Pick<Storage, "setItem"> = localStorage,
+) {
+  storage.setItem(offlineImageMaxWidthKey, String(width));
+}

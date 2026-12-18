@@ -4,6 +4,11 @@
 
   import { formatBytes } from "#lib/format.ts";
   import MediaFolderRow from "#lib/offline/MediaFolderRow.svelte";
+  import {
+    OFFLINE_IMAGE_WIDTHS,
+    type OfflineAudioQuality,
+    type OfflineImageMaxWidth,
+  } from "#lib/settings/device-settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
@@ -101,6 +106,47 @@
       </div>
     {/if}
     <MediaFolderRow />
+    <label {...style("settings-preference")}>
+      <span {...style("settings-preference-copy")}>
+        <strong>
+          {$t`Offline audio quality`}
+        </strong>
+        <small {...style("settings-preference-description")}>
+          {$t`Choose the sound quality saved on this device for offline listening.`}
+        </small>
+      </span>
+      <select
+        {...style("settings-preference-control")}
+        value={app.offline.audioQuality}
+        onchange={(event) => {
+          app.offline.setAudioQuality(event.currentTarget.value as OfflineAudioQuality);
+        }}
+      >
+        <option value="low">{$t`Standard (96 kbps)`}</option>
+        <option value="high">{$t`High (192 kbps)`}</option>
+      </select>
+    </label>
+    <label {...style("settings-preference")}>
+      <span {...style("settings-preference-copy")}>
+        <strong>
+          {$t`Offline artwork size`}
+        </strong>
+        <small {...style("settings-preference-description")}>
+          {$t`Maximum artwork width kept on this device. Smaller sizes use less storage.`}
+        </small>
+      </span>
+      <select
+        {...style("settings-preference-control")}
+        value={String(app.offline.imageMaxWidth)}
+        onchange={(event) => {
+          app.offline.setImageMaxWidth(Number(event.currentTarget.value) as OfflineImageMaxWidth);
+        }}
+      >
+        {#each OFFLINE_IMAGE_WIDTHS as width}
+          <option value={String(width)}>{`${String(width)} px`}</option>
+        {/each}
+      </select>
+    </label>
     <div {...style("item-row")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--trash-2")}></span>

@@ -3,6 +3,14 @@ import { msg } from "@lingui/core/macro";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import {
+  storeOfflineAudioQuality,
+  storeOfflineImageMaxWidth,
+  storedOfflineAudioQuality,
+  storedOfflineImageMaxWidth,
+  type OfflineAudioQuality,
+  type OfflineImageMaxWidth,
+} from "#lib/settings/device-settings.ts";
 import type { Track } from "#lib/types.ts";
 import { createOfflineStore } from "#platform/offline-store";
 
@@ -21,6 +29,8 @@ export interface OfflineHost {
 export class OfflineState {
   /** Set while the music being saved is not all there yet. */
   progress = $state.raw<OfflineProgress | null>(null);
+  audioQuality = $state<OfflineAudioQuality>("low");
+  imageMaxWidth = $state<OfflineImageMaxWidth>(960);
   #store = $state.raw<OfflineStore | null>(null);
   #saved = $state.raw<ReadonlyMap<string, SavedTrack>>(new Map());
   #waiting = $state.raw<ReadonlySet<string>>(new Set());
@@ -57,6 +67,10 @@ export class OfflineState {
 
   /** Reads what is saved for the user's current profile. */
   async start(userId: string): Promise<void> {
+    if (typeof localStorage !== "undefined") {
+      this.audioQuality = storedOfflineAudioQuality();
+      this.imageMaxWidth = storedOfflineImageMaxWidth();
+    }
     const store = createOfflineStore(this.#host.client, userId);
     if (!store) {
       return;
@@ -86,14 +100,37 @@ export class OfflineState {
     });
   }
 
+  setAudioQuality(quality: OfflineAudioQuality): void {
+    this.audioQuality = quality;
+    if (typeof localStorage !== "undefined") {
+      storeOfflineAudioQuality(quality);
+    }
+    void this.update();
+  }
+
+  setImageMaxWidth(width: OfflineImageMaxWidth): void {
+    this.imageMaxWidth = width;
+    if (typeof localStorage !== "undefined") {
+      storeOfflineImageMaxWidth(width);
+    }
+    void this.update();
+  }
+
+  #options() {
+    return {
+      audioQuality: this.audioQuality,
+      imageMaxWidth: this.imageMaxWidth,
+    };
+  }
+
   async save(tracks: readonly Track[]): Promise<void> {
     await this.#change(async (store) => {
-      const playable = tracks.filter(({ audioUrl }) => audioUrl);
-      if (playable.length === 0) {
+      const find = offlineTracks(this.#host.library, this.#options());
+      const resolved = tracks.flatMap(({ id }) => find(id) ?? []);
+      if (resolved.length === 0) {
         throw new LocalizedError(msg`This track has no playback version to save offline`);
       }
-      const find = offlineTracks(this.#host.library);
-      await store.save(playable.flatMap(({ id }) => find(id) ?? []));
+      await store.save(resolved);
     });
   }
 
@@ -111,7 +148,7 @@ export class OfflineState {
 
   /** Follows the library once it is in step with the server. */
   async update(): Promise<void> {
-    await this.#store?.update(offlineTracks(this.#host.library));
+    await this.#store?.update(offlineTracks(this.#host.library, this.#options()));
   }
 
   async #change(action: (store: OfflineStore) => Promise<void>): Promise<void> {

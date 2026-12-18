@@ -47,7 +47,13 @@ export function trackMediaPath(track: Track, quality: MediaQuality): string | nu
 }
 
 export function imageMediaPath(image: Image, quality: MediaQuality): string | null {
-  const path = quality === "original" ? image.downloadPath : image.preview.src;
+  if (quality === "original") {
+    return image.downloadPath ? mediaPath(image.downloadPath) : null;
+  }
+  const largest = (image.preview.sources ?? []).reduce<
+    (typeof image.preview.sources)[number] | undefined
+  >((best, source) => (!best || source.width > best.width ? source : best), undefined);
+  const path = largest?.src ?? image.preview.src;
   return path ? mediaPath(path) : null;
 }
 

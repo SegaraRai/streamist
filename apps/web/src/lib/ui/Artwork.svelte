@@ -2,6 +2,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { cappedArtworkSrcset } from "#lib/offline/offline-tracks.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import {
     placeholderArtworkDataUri,
@@ -71,6 +72,15 @@
   }
 
   const placeholder = $derived(placeholderArtworkDataUri(kind, id));
+
+  const effectiveSrcset = $derived(
+    artwork?.srcset
+      ? app.online
+        ? artwork.srcset
+        : cappedArtworkSrcset(artwork.srcset, app.offline.imageMaxWidth)
+      : undefined,
+  );
+
   const responsiveSizes = {
     feature: "(max-width: 900px) 100vw, 70vw",
     row: "44px",
@@ -108,7 +118,7 @@
       use:whenLoaded={artwork.src}
       {...style("object-cover size-full")}
       src={artwork.src}
-      srcset={artwork.srcset}
+      srcset={effectiveSrcset}
       sizes={responsiveSizes[size]}
       width={artwork.width}
       height={artwork.height}
