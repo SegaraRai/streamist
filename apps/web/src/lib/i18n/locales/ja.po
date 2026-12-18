@@ -500,7 +500,7 @@ msgstr "アーティストを選択"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
-#: src/lib/library/library-state.svelte.ts:613
+#: src/lib/library/library-state.svelte.ts:614
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
@@ -1332,7 +1332,7 @@ msgstr "画像の操作"
 msgid "Image added"
 msgstr "画像を追加しました"
 
-#: src/lib/library/library-state.svelte.ts:633
+#: src/lib/library/library-state.svelte.ts:637
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -1671,7 +1671,7 @@ msgstr "メディア処理は一時的に利用できません"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
-#: src/lib/library/library-state.svelte.ts:610
+#: src/lib/library/library-state.svelte.ts:611
 #: src/routes/(app)/upload/+page.svelte:61
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
@@ -2985,7 +2985,7 @@ msgstr "選んだ場所の「Streamist Offline」フォルダーには、すで�
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "保存した音楽のフォルダーが見つかりません。ドライブを接続するか、設定で別のフォルダーを選んでください。"
 
-#: src/lib/library/library-state.svelte.ts:645
+#: src/lib/library/library-state.svelte.ts:649
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
@@ -3029,7 +3029,7 @@ msgstr "ページを読み込めませんでした。少し時間をおいてお
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
-#: src/lib/library/library-state.svelte.ts:640
+#: src/lib/library/library-state.svelte.ts:644
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 

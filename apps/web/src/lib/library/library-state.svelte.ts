@@ -16,7 +16,7 @@ import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia } from "#lib/offline/media-download.ts";
 import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
-import { commitUploadSource, uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
+import { uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
 
 type ImageOwner = {
   type: "album" | "artist" | "playlist";
@@ -35,7 +35,7 @@ function requireSentEntries(...entryIds: string[]): void {
 export interface LibraryHost {
   readonly client: ClientContext;
   readonly user: User | null;
-  readonly imports: Pick<ImportState, "uploading">;
+  readonly imports: Pick<ImportState, "uploading" | "commit" | "handOver" | "convertsLocally">;
   sync(): Promise<void>;
   /** Gives the pages the library this state now shows. */
   publishLibrary(library: { entities: PublicLibraryEntity[]; revision: number }): void;
@@ -606,7 +606,8 @@ export class LibraryState {
   ) {
     const client = this.#host.client;
     const existingImageIds = new Set(this.collectionImages(owner).map((image) => image.id));
-    if (!(await this.#host.refreshMediaReadiness())) {
+    // An image converted on this device does not need the server's media processing.
+    if (!this.#host.imports.convertsLocally && !(await this.#host.refreshMediaReadiness())) {
       throw new LocalizedError(msg`Media processing is temporarily unavailable.`);
     }
     if (!this.#host.user || uploadKind(file) !== "image") {
@@ -619,9 +620,12 @@ export class LibraryState {
         imageName: file.name,
         imageRole: role,
       });
-      return (
-        result.job ?? (await commitUploadSource(client, result.sourceId, [result.sourceFileId]))
-      );
+      if (result.job) {
+        return result.job;
+      }
+      // Converted where this device converts imports, as music is.
+      await this.#host.imports.handOver(result.sourceFileId, file);
+      return await this.#host.imports.commit(result.sourceId, [result.sourceFileId]);
     });
     // Encoding the largest variant of a big image can take a while; the wait grows to 5 s
     // between checks and gives up after about three minutes.

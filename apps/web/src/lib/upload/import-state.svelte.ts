@@ -1,4 +1,5 @@
 import { browser } from "$app/env";
+import type { PublicJobSummary } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import {
@@ -75,7 +76,7 @@ export class ImportState {
   }
 
   /** Commits uploaded files as one import, and has it converted where this device is set to. */
-  async commit(sourceId: string, sourceFileIds: string[]): Promise<void> {
+  async commit(sourceId: string, sourceFileIds: string[]): Promise<PublicJobSummary> {
     await this.#checked;
     const local = this.convertsLocally;
     const job = await commitUploadSource(
@@ -87,6 +88,7 @@ export class ImportState {
     if (local) {
       await convertLocally(this.#client, job.id, sourceFileIds);
     }
+    return job;
   }
 
   /** Goes on with a retried import, unless the server converts it. */
