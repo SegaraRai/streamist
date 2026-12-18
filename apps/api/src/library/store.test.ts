@@ -29,6 +29,7 @@ it("creates a library once, at the first release and with every later migration"
       { version: 17 },
       { version: 18 },
       { version: 19 },
+      { version: 20 },
     ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {
@@ -45,6 +46,7 @@ it("lets a library of the first release hide jobs from the import history", () =
       DROP TABLE trash;
       DROP TABLE trash_objects;
       DROP INDEX artifacts_item;
+      DROP TABLE ingest_expectations;
       DELETE FROM schema_migrations WHERE version > 16;
     `);
     migrate(lib);

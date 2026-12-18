@@ -15,6 +15,7 @@ import { activeEntities, materializeEntities } from "../src/library/entities.ts"
 import {
   materializeIngest,
   reconcileIngestIntegrity,
+  recordIngestExpectations,
   recordSourceDigests,
 } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
@@ -186,6 +187,7 @@ async function importFiles(...filenames: string[]) {
       }
       db.prepare("UPDATE job_items SET status = 'succeeded' WHERE item_id = ?").run(itemId);
       db.exec("UPDATE jobs SET status = 'succeeded'");
+      recordIngestExpectations(library, command(filename));
     });
   };
   const entities = () => activeEntities(library);
@@ -389,6 +391,47 @@ it("does not take a file that finishes during a check for one that is missing it
     requeuedJobs: 0,
   });
   expect(send).not.toHaveBeenCalled();
+});
+
+it("finds a finished file that is missing what it made, from what it recorded", async () => {
+  const { db, library, userId, finish, entities } = await importFiles("01.flac");
+  finish("01.flac", { title: "One" });
+  // The file says it made a track that is not there.
+  db.exec(
+    `UPDATE ingest_expectations SET entities = json_insert(entities, '$[#]', json('["track","gone"]'))`,
+  );
+  const send = vi.fn();
+  Object.assign(library, { env: { ...library.env, TRANSFORM_QUEUE: { sendBatch: send } } });
+  expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
+    terminalJobsMissingEntities: 1,
+    requeuedJobs: 1,
+    jobScanTruncated: false,
+  });
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("records what files finished before the record began made, when it checks them", async () => {
+  const { db, library, userId, finish, entities } = await importFiles("01.flac", "cover.jpg");
+  finish("01.flac", { title: "One", album: "Album" }, "front");
+  finish("cover.jpg");
+  const recorded = () =>
+    db.prepare("SELECT item_id, entities FROM ingest_expectations ORDER BY item_id").all();
+  const before = recorded();
+  db.exec("DELETE FROM ingest_expectations");
+  expect(await reconcileIngestIntegrity(library, false, entities(), userId)).toMatchObject({
+    terminalJobsMissingEntities: 0,
+    jobScanTruncated: false,
+  });
+  // The same as when they finished: the album, its track and variants, and the artwork.
+  expect(recorded()).toEqual(before);
+  expect(before.flatMap((row) => JSON.parse(String(row.entities)) as unknown[])).toEqual(
+    expect.arrayContaining([
+      ["album", expect.any(String)],
+      ["track", expect.any(String)],
+      ["audioVariant", expect.any(String)],
+      ["image", expect.any(String)],
+    ]),
+  );
 });
 
 it("keeps one image of a picture that several files embed and the folder holds", async () => {

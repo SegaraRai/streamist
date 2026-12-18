@@ -58,6 +58,67 @@ const DISCARDED_ON_PURPOSE = `SELECT object_key FROM deletion_outbox
     'duplicate_variant', 'duplicate_image', 'image_limit', 'unusable_picture', 'replaced_variant'
   )`;
 
+/** How many finished files a check gives expectations that they were finished without. */
+const EXPECTATIONS_RECORDED_PER_CHECK = 300;
+
+/**
+ * Records what a finished file should have made: its album and tracks, the images whose outputs
+ * are ready, and its ready audio variants, as [entityType, entityId] pairs. Without a command,
+ * that of an item that no longer parses, it records nothing to look for.
+ */
+export function recordIngestExpectations(
+  lib: LibraryDurableObject,
+  command: TransformCommand | null,
+  item?: { item_id?: string },
+): void {
+  const itemId = command?.itemId ?? item?.item_id;
+  if (!itemId) {
+    return;
+  }
+  const expected: [string, string][] = [];
+  if (command) {
+    // A file without artwork has no image, and an image has no variant for sizes it repeats.
+    const readyArtifacts = new Set(
+      [
+        ...lib.sql.exec<{ artifact_id: string }>(
+          `SELECT artifact_id FROM artifacts
+            WHERE item_id = ? AND status = 'ready'
+              AND object_key NOT IN (${DISCARDED_ON_PURPOSE})`,
+          itemId,
+        ),
+      ].map((row) => row.artifact_id),
+    );
+    const ready = command.artifacts.filter(({ artifactId }) => readyArtifacts.has(artifactId));
+    if (command.ingestPlan) {
+      expected.push(["album", command.ingestPlan.album.id]);
+      expected.push(
+        ...command.ingestPlan.tracks.map((track): [string, string] => ["track", track.id]),
+      );
+    }
+    if (command.imageIngestPlan && ready.some(({ spec }) => spec.kind === "image")) {
+      expected.push(["image", command.imageIngestPlan.imageId]);
+    }
+    for (const plan of embeddedPicturePlans(command)) {
+      if (
+        [plan.original, ...plan.renditions].some(({ artifactId }) => readyArtifacts.has(artifactId))
+      ) {
+        expected.push(["image", plan.imageId]);
+      }
+    }
+    for (const { spec, variantId } of ready) {
+      if (spec.kind === "audio") {
+        expected.push(["audioVariant", variantId]);
+      }
+    }
+  }
+  lib.sql.exec(
+    `INSERT INTO ingest_expectations(item_id, entities) VALUES (?, ?)
+     ON CONFLICT(item_id) DO UPDATE SET entities = excluded.entities`,
+    itemId,
+    JSON.stringify(expected),
+  );
+}
+
 /** Every object the bucket holds for the user, read a page of a thousand keys at a time. */
 async function storedObjectKeys(lib: LibraryDurableObject, userId: string): Promise<Set<string>> {
   const keys = new Set<string>();
@@ -108,19 +169,13 @@ export async function reconcileIngestIntegrity(
   objectScanTruncated: boolean;
   jobScanTruncated: boolean;
 }> {
-  const knownEntityIds = new Set<string>();
-  const deletedEntityIds = new Set<string>();
-  for (const row of lib.sql.exec<{
-    entity_type: string;
-    entity_id: string;
-    deleted: number;
-  }>("SELECT entity_type, entity_id, deleted FROM entities")) {
-    const key = `${row.entity_type}:${row.entity_id}`;
-    knownEntityIds.add(key);
-    if (row.deleted === 1) {
-      deletedEntityIds.add(key);
-    }
-  }
+  const deletedEntityIds = new Set(
+    [
+      ...lib.sql.exec<{ entity_type: string; entity_id: string }>(
+        "SELECT entity_type, entity_id FROM entities WHERE deleted = 1",
+      ),
+    ].map((row) => `${row.entity_type}:${row.entity_id}`),
+  );
   const activeObjectKeys = new Set(
     entities
       .filter(
@@ -154,19 +209,42 @@ export async function reconcileIngestIntegrity(
           AND a.object_key NOT IN (SELECT object_key FROM trash_objects)`,
     ),
   ];
-  let terminalJobsMissingEntities = 0;
-  const terminalRows = [
-    ...lib.sql.exec<{ command: string; ready_artifacts: string }>(
-      `SELECT jc.command,
-              (SELECT json_group_array(a.artifact_id) FROM artifacts a
-                WHERE a.item_id = ji.item_id AND a.status = 'ready'
-                  AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})) AS ready_artifacts
+  // Files that finished before their expectations were recorded get them now, some at a time.
+  const unrecorded = [
+    ...lib.sql.exec<{ item_id: string; command: string }>(
+      `SELECT ji.item_id, jc.command
          FROM job_items ji
          JOIN job_commands jc ON jc.item_id = ji.item_id
          JOIN jobs j ON j.job_id = ji.job_id
-        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')`,
+        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
+          AND NOT EXISTS (SELECT 1 FROM ingest_expectations e WHERE e.item_id = ji.item_id)
+        LIMIT ?`,
+      EXPECTATIONS_RECORDED_PER_CHECK + 1,
     ),
   ];
+  const jobScanTruncated = unrecorded.length > EXPECTATIONS_RECORDED_PER_CHECK;
+  lib.ctx.storage.transactionSync(() => {
+    for (const row of unrecorded.slice(0, EXPECTATIONS_RECORDED_PER_CHECK)) {
+      const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
+      // A command that no longer parses cannot say what it made; it is not read again.
+      recordIngestExpectations(lib, parsed.success ? parsed.data : null, row);
+    }
+  });
+  const itemsMissingEntities = [
+    ...lib.sql.exec<{ item_id: string }>(
+      `SELECT DISTINCT e.item_id
+         FROM ingest_expectations e
+         JOIN job_items ji ON ji.item_id = e.item_id
+         JOIN jobs j ON j.job_id = ji.job_id
+         JOIN json_each(e.entities) AS expected
+        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
+          AND NOT EXISTS (
+            SELECT 1 FROM entities x
+             WHERE x.entity_type = json_extract(expected.value, '$[0]')
+               AND x.entity_id = json_extract(expected.value, '$[1]')
+          )`,
+    ),
+  ].map((row) => row.item_id);
   // Everything above is read before the bucket is: while the check waits for it, other files may
   // finish, and what they make must not look missing or unused.
   const stored = await storedObjectKeys(lib, userId);
@@ -217,34 +295,11 @@ export async function reconcileIngestIntegrity(
     }
   }
 
-  for (const row of terminalRows) {
-    const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
-    if (!parsed.success) {
-      continue;
-    }
-    const command = parsed.data;
-    // A file without artwork has no image, and an image has no variant for sizes it repeats.
-    const readyArtifacts = new Set(JSON.parse(row.ready_artifacts) as string[]);
-    const ready = command.artifacts.filter(({ artifactId }) => readyArtifacts.has(artifactId));
-    const expected = [
-      ...(command.ingestPlan ? [`album:${command.ingestPlan.album.id}`] : []),
-      ...(command.ingestPlan?.tracks.map((track) => `track:${track.id}`) ?? []),
-      ...(command.imageIngestPlan && ready.some(({ spec }) => spec.kind === "image")
-        ? [`image:${command.imageIngestPlan.imageId}`]
-        : []),
-      ...embeddedPicturePlans(command)
-        .filter((plan) =>
-          [plan.original, ...plan.renditions].some(({ artifactId }) =>
-            readyArtifacts.has(artifactId),
-          ),
-        )
-        .map((plan) => `image:${plan.imageId}`),
-      ...ready
-        .filter(({ spec }) => spec.kind === "audio")
-        .map(({ variantId }) => `audioVariant:${variantId}`),
-    ];
-    if (expected.some((key) => !knownEntityIds.has(key))) {
-      terminalJobsMissingEntities += 1;
+  let terminalJobsMissingEntities = 0;
+  for (const itemId of itemsMissingEntities) {
+    terminalJobsMissingEntities += 1;
+    const command = itemCommand(lib, itemId);
+    if (command) {
       commandsToRequeue.set(command.itemId, command);
     }
   }
@@ -315,7 +370,7 @@ export async function reconcileIngestIntegrity(
     requeuedJobs: apply ? commandsToRequeue.size : 0,
     queuedArtifactDeletions: apply ? queuedArtifactDeletions : 0,
     objectScanTruncated: false,
-    jobScanTruncated: false,
+    jobScanTruncated,
   };
 }
 

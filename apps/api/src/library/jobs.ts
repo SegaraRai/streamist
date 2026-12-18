@@ -20,6 +20,7 @@ import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
   materializeIngest,
+  recordIngestExpectations,
   recordSourceDigests,
   storeSourceFileTags,
   type CompletedArtifact,
@@ -870,6 +871,10 @@ export function completeJobItem(
         body.owner,
         body.fence,
       );
+      if (allReady) {
+        // The outputs are recorded above, so what the file made can be told from them.
+        recordIngestExpectations(lib, command);
+      }
       if (body.result.skippedPictures) {
         lib.sql.exec(
           `UPDATE job_items SET payload = json_set(payload, '$.skippedPictures', ?)

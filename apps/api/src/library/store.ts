@@ -42,6 +42,16 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
     version: 19,
     sql: "CREATE INDEX artifacts_item ON artifacts(item_id)",
   },
+  {
+    // What each finished file should have made, as [entityType, entityId] pairs, so that a check
+    // finds what is missing by looking it up instead of reading every file's command again.
+    version: 20,
+    sql: `
+      CREATE TABLE ingest_expectations (
+        item_id TEXT PRIMARY KEY REFERENCES job_items(item_id) ON DELETE CASCADE,
+        entities TEXT NOT NULL CHECK (json_valid(entities))
+      )`,
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
