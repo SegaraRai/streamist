@@ -37,6 +37,11 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       );
       CREATE INDEX trash_objects_key ON trash_objects(object_key)`,
   },
+  {
+    // Checks and job lists look up an item's artifacts; without this each lookup read them all.
+    version: 19,
+    sql: "CREATE INDEX artifacts_item ON artifacts(item_id)",
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
