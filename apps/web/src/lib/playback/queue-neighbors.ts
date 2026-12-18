@@ -1,22 +1,19 @@
 /**
- * The tracks that "Previous" and "Next" lead to. Both go around the queue as the buttons do: back
- * from the first track always, on from the last one only while repeating.
+ * The entries that "Previous" and "Next" lead to. Previous stops at the first entry; Next goes on
+ * from the last one only while the queue repeats in order, since a shuffled queue reshuffles.
  */
-export function queueNeighbors<T extends { id: string }>(
+export function queueNeighbors<T>(
   queue: readonly T[],
-  currentId: string | undefined,
-  repeat: "off" | "all" | "one",
+  currentIndex: number,
+  options: { repeat: "off" | "all" | "one"; shuffle: boolean },
 ): { previous: T | null; next: T | null } {
-  const index = queue.findIndex(({ id }) => id === currentId);
-  if (index < 0 || queue.length < 2) {
-    return {
-      previous: null,
-      next: null,
-    };
+  if (currentIndex < 0 || currentIndex >= queue.length) {
+    return { previous: null, next: null };
   }
-  const last = index === queue.length - 1;
+  const last = currentIndex === queue.length - 1;
+  const wraps = options.repeat === "all" && !options.shuffle && queue.length > 1;
   return {
-    previous: queue[(index - 1 + queue.length) % queue.length],
-    next: last && repeat === "off" ? null : queue[(index + 1) % queue.length],
+    previous: queue[currentIndex - 1] ?? null,
+    next: last ? (wraps ? (queue[0] ?? null) : null) : (queue[currentIndex + 1] ?? null),
   };
 }

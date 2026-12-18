@@ -33,8 +33,13 @@ export interface StoredEntity {
 
 export interface PlayerState {
   key: "player";
-  queueIds: string[];
-  currentId: string | null;
+  /** A `PlaybackQueueWire`; checked when read, since an older release may have saved it. */
+  queue?: unknown;
+  /** What releases before the queue saved. */
+  queueIds?: string[];
+  currentId?: string | null;
+  repeat?: "off" | "all" | "one";
+  shuffled?: boolean;
   position: number;
   volume: number;
 }

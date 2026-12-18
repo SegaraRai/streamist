@@ -6,13 +6,30 @@ import {
   transitionPlaybackPresentation,
   type PlaybackPresentationMode,
   type PlaybackPresentationSnapshot,
+  type PlaybackQueueItem,
   type PlaybackSourceContext,
 } from "@streamist/client/playback-presentation";
 import {
+  clearUpcoming,
+  currentEntry,
   DEFAULT_VOLUME,
+  EMPTY_QUEUE,
+  enqueueTracks,
+  moveEntry,
+  nextEntry,
+  PlaybackQueueSchema,
   playbackPositionMs,
+  previousEntry,
+  queueFromWire,
+  queueToWire,
+  removeEntries,
+  setQueueShuffle,
+  skipToEntry,
+  startQueue,
   type DeviceId,
   type PlaybackCommand,
+  type PlaybackContext,
+  type PlayQueue,
   type PlaybackSession,
   type PlaybackState,
   type TrackId,
@@ -43,6 +60,12 @@ const DEVICE_NAME_KEY = "streamist:playback-device-name";
 const FIXTURE_DEVICE_ID = "0198ad68-0e00-7000-8000-00000000f001";
 /** How often the playing device re-anchors its position while nothing else changes. */
 const POSITION_REPORT_MILLIS = 30_000;
+/** Previous restarts the track rather than going back once it has played this long. */
+const RESTART_AFTER_SECONDS = 3;
+/** Tracks that fail one after another before playback gives up rather than skipping on. */
+const MAX_CONSECUTIVE_FAILURES = 3;
+/** The most tracks a command carries. */
+const COMMAND_TRACKS = 10_000;
 
 /** What the player needs from the app it belongs to. */
 export interface PlayerHost {
@@ -57,28 +80,14 @@ export interface PlayerHost {
   jobsChanged(): void;
 }
 
-function shuffled<T>(values: readonly T[]): T[] {
-  const result = [...values];
-  for (let index = result.length - 1; index > 0; index--) {
-    const target = Math.floor(Math.random() * (index + 1));
-    const current = result[index];
-    const replacement = result[target];
-    if (current !== undefined && replacement !== undefined) {
-      result[index] = replacement;
-      result[target] = current;
-    }
-  }
-  return result;
-}
-
 /**
  * The account's playback as this page shows and controls it. This page plays itself, or shows and
  * steers the device that plays.
  */
 export class PlayerState {
   restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
-  queue = $state<Track[]>([]);
-  current = $state<Track | null>(null);
+  /** The queue this page plays, or the playing device's while another one plays. */
+  playQueue = $state.raw<PlayQueue>(EMPTY_QUEUE);
   playing = $state(false);
   presentationMode = $state<PlaybackPresentationMode>("compact");
   panelView = $state<"now-playing" | "queue" | "history">("now-playing");
@@ -131,8 +140,8 @@ export class PlayerState {
       setVolume: (volume) => this.setVolume(volume),
       toggleShuffle: () => this.toggleShuffle(),
       cycleRepeat: () => this.cycleRepeat(),
-      moveInQueue: (from, to) => this.moveInQueue(from, to),
-      removeFromQueue: (trackId) => this.removeFromQueue(trackId),
+      moveInQueue: (entryId, to) => this.moveInQueue(entryId, to),
+      removeFromQueue: (entryId) => this.removeFromQueue(entryId),
       playNextAfterCurrent: (track) => this.playNextAfterCurrent(track),
       transition: (transition) => {
         this.presentationMode = transitionPlaybackPresentation(this.presentationMode, transition);
@@ -141,6 +150,23 @@ export class PlayerState {
   });
 
   readonly #host: PlayerHost;
+  /** The queue's entries whose tracks the library has, and where the current one stands. */
+  readonly #items = $derived.by(() => {
+    const library = this.#host.library;
+    const items: PlaybackQueueItem<Track>[] = [];
+    let currentIndex = -1;
+    this.playQueue.entries.forEach((entry, index) => {
+      const track = library.track(entry.trackId);
+      if (track) {
+        if (index === this.playQueue.current) {
+          currentIndex = items.length;
+        }
+        items.push({ entryId: entry.id, track, user: entry.user, index });
+      }
+    });
+    return { items, currentIndex };
+  });
+  #failures = 0;
   #audio: PlaybackBackend | null = null;
   #lastPersist = 0;
   #localVolume = DEFAULT_VOLUME;
@@ -150,6 +176,11 @@ export class PlayerState {
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #volumeReportTimer: ReturnType<typeof setTimeout> | null = null;
   readonly #remoteVolumes = new Map<DeviceId, { volume: number }>();
+  /**
+   * Until when this page's slider leads the playing device's volume: its reports trail the values
+   * sent, and taking them while the slider moves would pull it back.
+   */
+  #remoteVolumeLeadsUntil = 0;
   #lastPositionReport = 0;
   #previousTarget: PlaybackHub["target"] = "local";
   #trackTexts = new Map<string, Promise<TrackText>>();
@@ -157,6 +188,21 @@ export class PlayerState {
 
   constructor(host: PlayerHost) {
     this.#host = host;
+  }
+
+  /** The current track, as the library has it now. */
+  get current(): Track | null {
+    const entry = currentEntry(this.playQueue);
+    return entry ? this.#host.library.track(entry.trackId) : null;
+  }
+
+  get queue(): readonly PlaybackQueueItem<Track>[] {
+    return this.#items.items;
+  }
+
+  /** The index of the current entry in `queue`, or -1. */
+  get currentIndex(): number {
+    return this.#items.currentIndex;
   }
 
   get queueOpen(): boolean {
@@ -184,6 +230,9 @@ export class PlayerState {
     audio.addEventListener("timeupdate", () => {
       if (this.hub.target === "local") {
         this.position = audio.positionSeconds;
+        if (audio.positionSeconds > 0) {
+          this.#failures = 0;
+        }
         if (Date.now() - this.#lastPersist > 5_000) {
           this.#lastPersist = Date.now();
           void this.#persist();
@@ -216,7 +265,14 @@ export class PlayerState {
       }
     };
     audio.addEventListener("pause", stopped);
-    audio.addEventListener("error", stopped);
+    audio.addEventListener("error", () => {
+      if (this.hub.target === "local" && this.playing) {
+        // A track that cannot play is skipped, as when it fails to load.
+        void this.#skipFailed();
+        return;
+      }
+      stopped();
+    });
   }
 
   /** Brings back the queue, track and position this page last had, then marks the player ready. */
@@ -234,17 +290,25 @@ export class PlayerState {
     if (!saved) {
       return;
     }
-    const library = this.#host.library;
-    this.queue = library.tracksFor(saved.queueIds);
-    this.current = library.tracks.find((track) => track.id === saved.currentId) ?? null;
+    const wire = PlaybackQueueSchema.safeParse(saved.queue);
+    this.playQueue = wire.success
+      ? queueFromWire(wire.data)
+      : startQueue(
+          (saved.queueIds ?? []) as TrackId[],
+          Math.max(0, (saved.queueIds ?? []).indexOf(saved.currentId ?? "")),
+          { shuffle: false },
+        );
+    this.repeat = saved.repeat ?? "off";
+    this.shuffle = saved.shuffled ?? false;
     this.#showCurrentText();
     this.position = saved.position;
     this.volume = saved.volume;
     this.#localVolume = saved.volume;
     if (this.#audio) {
       await this.#audio.setVolume(saved.volume);
-      if (this.current?.audioUrl) {
-        const media = this.#media(this.current);
+      const current = this.current;
+      if (current?.audioUrl) {
+        const media = this.#media(current);
         if (media) {
           await this.#audio.load(media, saved.position);
         }
@@ -280,8 +344,7 @@ export class PlayerState {
     if (this.#audio) {
       void this.#audio.clear();
     }
-    this.current = null;
-    this.queue = [];
+    this.playQueue = EMPTY_QUEUE;
     this.restoreStatus = "ready";
   }
 
@@ -291,8 +354,7 @@ export class PlayerState {
       void this.#audio.clear();
     }
     this.hub.disconnect();
-    this.current = null;
-    this.queue = [];
+    this.playQueue = EMPTY_QUEUE;
     this.playing = false;
     this.position = 0;
     this.selectedVariantId = null;
@@ -302,18 +364,32 @@ export class PlayerState {
 
   // Controls. Each acts on this page's audio, or asks the device that plays.
 
-  async play(track: Track, context: readonly Track[] = this.#host.library.tracks) {
-    const tail = context.filter((candidate) => candidate.id !== track.id);
-    const queue = [track, ...(this.shuffle ? shuffled(tail) : tail)];
+  /**
+   * Plays a list from one of its tracks: the list becomes the queue, and the tracks after this
+   * one follow it. `index` picks the occurrence of a track the list has more than once.
+   */
+  async play(
+    track: Track,
+    context: readonly Track[] = this.#host.library.tracks,
+    options: { index?: number; source?: PlaybackContext | null } = {},
+  ) {
+    let tracks = context;
+    let index = options.index ?? context.findIndex(({ id }) => id === track.id);
+    if (context[index]?.id !== track.id) {
+      tracks = [track, ...context];
+      index = 0;
+    }
+    // A command carries a limited number of tracks: the ones from this track on if need be.
+    const start = index < COMMAND_TRACKS ? 0 : index;
+    const trackIds = tracks.slice(start, start + COMMAND_TRACKS).map(({ id }) => id as TrackId);
+    const source = options.source ?? null;
     if (this.hub.target === "remote") {
-      this.#remote({
-        type: "playTracks",
-        trackIds: queue.slice(0, 10_000).map(({ id }) => id as TrackId),
-        index: 0,
-      });
+      this.#remote({ type: "playTracks", trackIds, index: index - start, context: source });
       return;
     }
-    await this.#playQueue(queue, 0);
+    this.restoreStatus = "ready";
+    this.#setQueue(startQueue(trackIds, index - start, { shuffle: this.shuffle, context: source }));
+    await this.#startCurrent();
   }
 
   async toggleTrack(track: Track, context: readonly Track[] = this.#host.library.tracks) {
@@ -344,23 +420,17 @@ export class PlayerState {
     await this.#playPreviousLocal();
   }
 
-  /** Plays a track of the queue and leaves the order of the queue as it is. */
-  async skipTo(track: Track) {
-    const index = this.queue.findIndex(({ id }) => id === track.id);
-    if (index < 0) {
-      return;
-    }
+  /** Plays an entry of the queue and leaves the order of the queue as it is. */
+  async skipTo(entryId: number) {
     if (this.hub.target === "remote") {
-      // A command carries a limited number of tracks: the ones around this track if need be.
-      const start = index < 10_000 ? 0 : index;
-      this.#remote({
-        type: "playTracks",
-        trackIds: this.queue.slice(start, start + 10_000).map(({ id }) => id as TrackId),
-        index: index - start,
-      });
+      this.#remote({ type: "skipToEntry", entryId });
       return;
     }
-    await this.#startTrack(track);
+    const queue = skipToEntry(this.playQueue, entryId);
+    if (queue) {
+      this.#setQueue(queue);
+      await this.#startCurrent();
+    }
   }
 
   toggleShuffle() {
@@ -462,30 +532,30 @@ export class PlayerState {
     this.hub.updateDevice({ name: trimmed });
   }
 
-  removeFromQueue(trackId: string) {
+  removeFromQueue(entryId: number) {
     if (this.hub.target !== "local") {
-      const index = this.queue.findIndex(({ id }) => id === trackId);
-      if (index >= 0) {
-        this.#remote({
-          type: "removeFromQueue",
-          index,
-        });
-      }
+      this.#remote({ type: "removeEntries", entryIds: [entryId] });
       return;
     }
-    this.#removeFromQueueLocal(trackId);
+    void this.#removeEntriesLocal([entryId]);
   }
 
-  moveInQueue(from: number, to: number) {
+  /** Moves an entry to an index of the queue as it stands without it. */
+  moveInQueue(entryId: number, to: number) {
     if (this.hub.target !== "local") {
-      this.#remote({
-        type: "moveInQueue",
-        from,
-        to,
-      });
+      this.#remote({ type: "moveEntry", entryId, to });
       return;
     }
-    this.#moveInQueueLocal(from, to);
+    this.#changeQueue(moveEntry(this.playQueue, entryId, to));
+  }
+
+  /** Removes everything after the current track. */
+  clearQueue() {
+    if (this.hub.target !== "local") {
+      this.#remote({ type: "clearQueue" });
+      return;
+    }
+    this.#changeQueue(clearUpcoming(this.playQueue));
   }
 
   playNextAfterCurrent(track: Track) {
@@ -500,24 +570,31 @@ export class PlayerState {
     if (this.hub.target !== "local") {
       this.#remote({
         type: "enqueue",
-        trackIds: tracks.slice(0, 10_000).map(({ id }) => id as TrackId),
+        trackIds: tracks.slice(0, COMMAND_TRACKS).map(({ id }) => id as TrackId),
         next,
       });
       return;
     }
-    this.#enqueueLocal(tracks, next);
+    this.#changeQueue(
+      enqueueTracks(
+        this.playQueue,
+        tracks.map(({ id }) => id as TrackId),
+        next,
+      ),
+    );
   }
 
-  /** Turns shuffle on and plays the tracks in a new random order. */
-  async playShuffled(tracks: readonly Track[]) {
-    const queue = shuffled(tracks);
-    if (!queue[0]) {
+  /** Turns shuffle on and plays the tracks in a random order. */
+  async playShuffled(tracks: readonly Track[], source: PlaybackContext | null = null) {
+    const index = Math.floor(Math.random() * tracks.length);
+    const first = tracks[index];
+    if (!first) {
       return;
     }
     if (!this.shuffle) {
       this.toggleShuffle();
     }
-    await this.play(queue[0], queue);
+    await this.play(first, tracks, { index, source });
   }
 
   async toggle() {
@@ -555,6 +632,7 @@ export class PlayerState {
     const remote = this.hub.remoteDevice;
     if (remote) {
       this.volume = value;
+      this.#remoteVolumeLeadsUntil = Date.now() + 1_000;
       this.#sendRemoteVolume(remote.deviceId, value);
       return;
     }
@@ -617,8 +695,9 @@ export class PlayerState {
     }
     await databaseFor(this.#host.client, user.id).player.put({
       key: "player",
-      queueIds: this.queue.map(({ id }) => id),
-      currentId: this.current?.id ?? null,
+      queue: queueToWire(this.playQueue),
+      repeat: this.repeat,
+      shuffled: this.shuffle,
       position: this.position,
       volume: this.#localVolume,
     });
@@ -658,22 +737,44 @@ export class PlayerState {
 
   async #onEnded() {
     if (this.repeat === "one" && this.current) {
-      await this.#startTrack(this.current);
+      await this.#startCurrent();
       return;
     }
-    await this.playNext();
+    await this.#playNextLocal();
   }
 
-  async #startTrack(track: Track) {
-    this.current = track;
+  #setQueue(queue: PlayQueue) {
+    this.playQueue = queue;
     this.#showCurrentText();
+  }
+
+  /** Changes the queue without changing what plays. */
+  #changeQueue(queue: PlayQueue) {
+    this.#setQueue(queue);
+    void this.#persist();
+    this.#broadcast();
+  }
+
+  /** Plays the current entry from its start. */
+  async #startCurrent() {
+    const track = this.current;
     this.position = 0;
-    const media = this.#media(track);
-    if (this.#audio && media) {
+    const media = track ? this.#media(track) : undefined;
+    if (!track || !media || !this.#audio) {
+      // A track the library lost or that has no audio yet is skipped.
+      if (track || currentEntry(this.playQueue)) {
+        await this.#skipFailed();
+      } else {
+        this.playing = false;
+      }
+      return;
+    }
+    try {
       await this.#audio.load(media);
       await this.#audio.play();
-    } else {
-      this.playing = false;
+    } catch {
+      await this.#skipFailed();
+      return;
     }
     this.#updateMediaSession();
     const user = this.#host.user;
@@ -684,66 +785,71 @@ export class PlayerState {
     this.#broadcast();
   }
 
-  async #playQueue(queue: readonly Track[], index: number) {
-    const track = queue[index];
-    if (!track) {
+  /** Moves past a track that cannot play, until several in a row have failed. */
+  async #skipFailed() {
+    if (this.#host.library.source === "fixture") {
+      // Preview libraries have no audio: the track waits paused, as a real one would play.
+      this.playing = false;
+      this.#updateMediaSession();
+      this.#broadcast();
       return;
     }
-    this.restoreStatus = "ready";
-    this.queue = [...queue];
+    this.#failures++;
+    if (this.#failures >= MAX_CONSECUTIVE_FAILURES || this.playQueue.entries.length <= 1) {
+      this.#failures = 0;
+      await this.#stopAt(this.playQueue);
+      this.#host.error = msg`This track could not be played.`;
+      return;
+    }
+    await this.#playNextLocal();
+  }
+
+  /** Waits paused at the start of the current entry of a queue, ready to play. */
+  async #stopAt(queue: PlayQueue) {
+    this.#setQueue(queue);
+    this.playing = false;
     this.position = 0;
-    await this.#startTrack(track);
+    const track = this.current;
+    const media = track ? this.#media(track) : undefined;
+    if (this.#audio) {
+      await this.#audio.pause();
+      if (media) {
+        await this.#audio.load(media, 0).catch(() => {});
+      }
+    }
+    this.#updateMediaSession();
+    await this.#persist();
+    this.#broadcast();
   }
 
   async #playNextLocal() {
-    if (!this.current || this.queue.length === 0) {
+    if (!currentEntry(this.playQueue)) {
       return;
     }
-    const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
-    const nextIndex = currentIndex + 1;
-    if (nextIndex >= this.queue.length && this.repeat === "off") {
-      // The queue is done: it waits at the start of its last track, ready to play again.
-      if (this.#audio) {
-        await this.#audio.pause();
-      }
-      this.playing = false;
-      this.#seekLocal(0);
-      await this.#persist();
+    const { queue, ended } = nextEntry(this.playQueue, {
+      repeat: this.repeat,
+      shuffle: this.shuffle,
+    });
+    if (ended) {
+      // The queue is done: it waits at its start, and play plays it again.
+      await this.#stopAt(queue);
       return;
     }
-    const next = this.queue[nextIndex % this.queue.length];
-    if (next) {
-      await this.#startTrack(next);
-    }
+    this.#setQueue(queue);
+    await this.#startCurrent();
   }
 
   async #playPreviousLocal() {
-    if (!this.current || this.queue.length === 0) {
+    if (!currentEntry(this.playQueue)) {
       return;
     }
-    const currentIndex = this.queue.findIndex((track) => track.id === this.current?.id);
-    if (this.position > 5) {
+    const previous = previousEntry(this.playQueue);
+    if (this.position > RESTART_AFTER_SECONDS || !previous) {
       this.#seekLocal(0);
       return;
     }
-    const previous = this.queue[(currentIndex - 1 + this.queue.length) % this.queue.length];
-    if (previous) {
-      await this.#startTrack(previous);
-    }
-  }
-
-  #enqueueLocal(tracks: readonly Track[], next: boolean) {
-    const ids = new Set(tracks.map(({ id }) => id));
-    this.queue = this.queue.filter(({ id }) => !ids.has(id));
-    const index = !next
-      ? this.queue.length
-      : this.current
-        ? Math.max(0, this.queue.findIndex(({ id }) => id === this.current?.id) + 1)
-        : 0;
-    this.queue.splice(index, 0, ...tracks);
-    this.queue = [...this.queue];
-    void this.#persist();
-    this.#broadcast();
+    this.#setQueue(previous);
+    await this.#startCurrent();
   }
 
   #setShuffleLocal(shuffle: boolean) {
@@ -751,12 +857,7 @@ export class PlayerState {
       return;
     }
     this.shuffle = shuffle;
-    if (this.current) {
-      const remaining = this.queue.filter(({ id }) => id !== this.current?.id);
-      this.queue = [this.current, ...(this.shuffle ? shuffled(remaining) : remaining)];
-    }
-    void this.#persist();
-    this.#broadcast();
+    this.#changeQueue(setQueueShuffle(this.playQueue, shuffle));
   }
 
   #setRepeatLocal(repeat: "off" | "all" | "one") {
@@ -765,22 +866,18 @@ export class PlayerState {
     this.#broadcast();
   }
 
-  #removeFromQueueLocal(trackId: string) {
-    this.queue = this.queue.filter((track) => track.id !== trackId);
-    void this.#persist();
-    this.#broadcast();
-  }
-
-  #moveInQueueLocal(from: number, to: number) {
-    const next = [...this.queue];
-    const [track] = next.splice(from, 1);
-    if (!track) {
+  async #removeEntriesLocal(entryIds: readonly number[]) {
+    const { queue, currentRemoved } = removeEntries(this.playQueue, entryIds);
+    if (!currentRemoved) {
+      this.#changeQueue(queue);
       return;
     }
-    next.splice(to, 0, track);
-    this.queue = next;
-    void this.#persist();
-    this.#broadcast();
+    if (this.playing && currentEntry(queue)) {
+      this.#setQueue(queue);
+      await this.#startCurrent();
+    } else {
+      await this.#stopAt(queue);
+    }
   }
 
   async #toggleLocal(play?: boolean) {
@@ -827,7 +924,6 @@ export class PlayerState {
 
   /** Runs a command another device sent to this page. */
   async #runCommand(command: PlaybackCommand) {
-    const library = this.#host.library;
     switch (command.type) {
       case "play":
         await this.#toggleLocal(true);
@@ -844,10 +940,22 @@ export class PlayerState {
       case "previous":
         await this.#playPreviousLocal();
         return;
-      case "playTracks": {
-        const queue = library.tracksFor(command.trackIds);
-        const index = queue.findIndex(({ id }) => id === command.trackIds[command.index]);
-        await this.#playQueue(queue, Math.max(0, index));
+      case "playTracks":
+        this.restoreStatus = "ready";
+        this.#setQueue(
+          startQueue(command.trackIds, command.index, {
+            shuffle: this.shuffle,
+            context: command.context ?? null,
+          }),
+        );
+        await this.#startCurrent();
+        return;
+      case "skipToEntry": {
+        const queue = skipToEntry(this.playQueue, command.entryId);
+        if (queue) {
+          this.#setQueue(queue);
+          await this.#startCurrent();
+        }
         return;
       }
       case "setRepeat":
@@ -857,17 +965,16 @@ export class PlayerState {
         this.#setShuffleLocal(command.shuffled);
         return;
       case "enqueue":
-        this.#enqueueLocal(library.tracksFor(command.trackIds), command.next);
+        this.#changeQueue(enqueueTracks(this.playQueue, command.trackIds, command.next));
         return;
-      case "removeFromQueue": {
-        const track = this.queue[command.index];
-        if (track) {
-          this.#removeFromQueueLocal(track.id);
-        }
+      case "removeEntries":
+        await this.#removeEntriesLocal(command.entryIds);
         return;
-      }
-      case "moveInQueue":
-        this.#moveInQueueLocal(command.from, command.to);
+      case "moveEntry":
+        this.#changeQueue(moveEntry(this.playQueue, command.entryId, command.to));
+        return;
+      case "clearQueue":
+        this.#changeQueue(clearUpcoming(this.playQueue));
         return;
       case "setVolume":
         this.#setLocalVolume(command.volume);
@@ -911,7 +1018,11 @@ export class PlayerState {
     this.#stopMirror();
     this.#previousTarget = "local";
     // After a dropped connection this page still plays what the session holds: keep it.
-    const resumed = command === null && state !== null && state.currentTrackId === this.current?.id;
+    const resumed =
+      command === null &&
+      state !== null &&
+      state.queue.entryIds[state.queue.current] === currentEntry(this.playQueue)?.id &&
+      state.queue.trackIds[state.queue.current] === currentEntry(this.playQueue)?.trackId;
     if (state && this.hub.linked && !resumed) {
       await this.#applyPlaybackState({
         ...state,
@@ -952,18 +1063,15 @@ export class PlayerState {
     if (this.#audio && !this.#audio.paused) {
       void this.#audio.pause();
     }
-    this.volume = this.hub.remoteDevice?.volume ?? this.volume;
+    if (Date.now() >= this.#remoteVolumeLeadsUntil) {
+      this.volume = this.hub.remoteDevice?.volume ?? this.volume;
+    }
     if (!state || !this.hub.linked) {
       this.playing = false;
       this.#stopMirror();
       return;
     }
-    const library = this.#host.library;
-    if (state.currentTrackId !== this.current?.id) {
-      this.current = library.tracks.find(({ id }) => id === state.currentTrackId) ?? null;
-      this.#showCurrentText();
-    }
-    this.queue = library.tracksFor(state.queueIds);
+    this.#setQueue(queueFromWire(state.queue));
     this.playing = state.playing;
     this.repeat = state.repeat;
     this.shuffle = state.shuffled;
@@ -987,8 +1095,7 @@ export class PlayerState {
 
   #playbackState(): PlaybackState {
     return {
-      currentTrackId: (this.current?.id ?? null) as TrackId | null,
-      queueIds: this.queue.slice(0, 10_000).map(({ id }) => id as TrackId),
+      queue: queueToWire(this.playQueue),
       positionMs: Math.max(0, Math.round(this.position * 1000)),
       playing: this.playing,
       repeat: this.repeat,
@@ -999,11 +1106,7 @@ export class PlayerState {
   async #applyPlaybackState(state: PlaybackState) {
     this.#applyingRemotePlayback = true;
     try {
-      const library = this.#host.library;
-      this.queue = library.tracksFor(state.queueIds);
-      this.current =
-        library.tracks.find(({ id }) => id === state.currentTrackId) ?? this.queue[0] ?? null;
-      this.#showCurrentText();
+      this.#setQueue(queueFromWire(state.queue));
       this.position = state.positionMs / 1000;
       this.repeat = state.repeat;
       this.shuffle = state.shuffled;
@@ -1051,6 +1154,7 @@ export class PlayerState {
     return {
       current,
       queue: this.queue,
+      currentIndex: this.currentIndex,
       sourceContext: this.sourceContext,
       artwork: current?.artwork ?? null,
       positionSeconds: this.position,

@@ -1,8 +1,9 @@
 import { InvalidArgumentError, Option, type Command } from "@commander-js/extra-typings";
 import {
   DeviceIdSchema,
-  playbackPositionMs,
   TrackIdSchema,
+  playbackPositionMs,
+  wireCurrentTrackId,
   type DeviceId,
   type PlaybackCommand,
   type PlaybackControlRequest,
@@ -47,8 +48,9 @@ function summary(overview: PlaybackOverview) {
     activeDeviceId: session.activeDeviceId,
     lastActiveDeviceId: session.lastActiveDeviceId,
     state: state && {
-      currentTrackId: state.currentTrackId,
-      queueIds: state.queueIds,
+      currentTrackId: wireCurrentTrackId(state.queue),
+      queueIds: state.queue.trackIds,
+      currentIndex: state.queue.current,
       playing: state.playing,
       positionMs: playbackPositionMs(state, serverTime),
       repeat: state.repeat,

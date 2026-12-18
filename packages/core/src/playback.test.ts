@@ -12,8 +12,15 @@ const deviceId = "0198ad68-0e00-7000-8000-000000000001";
 const trackId = "0198ad68-0e00-7000-8000-000000000002";
 
 const state: AnchoredPlaybackState = {
-  currentTrackId: trackId as AnchoredPlaybackState["currentTrackId"],
-  queueIds: [trackId] as AnchoredPlaybackState["queueIds"],
+  queue: {
+    trackIds: [trackId as AnchoredPlaybackState["queue"]["trackIds"][number]],
+    entryIds: [0],
+    user: [],
+    natural: [0],
+    current: 0,
+    nextId: 1,
+    context: null,
+  },
   playing: true,
   positionMs: 10_000,
   repeat: "off",
@@ -50,8 +57,15 @@ describe("playback protocol", () => {
       PlaybackClientMessageSchema.parse({
         type: "state",
         state: {
-          currentTrackId: trackId,
-          queueIds: [trackId],
+          queue: {
+            trackIds: [trackId],
+            entryIds: [0],
+            user: [],
+            natural: [0],
+            current: 0,
+            nextId: 1,
+            context: null,
+          },
           playing: true,
           positionMs: 0,
           repeat: "off",

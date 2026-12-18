@@ -204,10 +204,16 @@ export class LibraryState {
 
   // Reading the library.
 
+  readonly #trackLookup = $derived(new Map(this.tracks.map((track) => [track.id, track])));
+
+  /** A track of the library, or null for one it no longer has. */
+  track(id: string): Track | null {
+    return this.#trackLookup.get(id) ?? null;
+  }
+
   tracksFor(ids: readonly string[]): Track[] {
-    const lookup = new Map(this.tracks.map((track) => [track.id, track]));
     return ids.flatMap((id) => {
-      const track = lookup.get(id);
+      const track = this.#trackLookup.get(id);
       return track ? [track] : [];
     });
   }

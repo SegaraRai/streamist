@@ -33,9 +33,21 @@ export interface PlaybackOutputDevice {
   kind: "browser" | "native" | "remote";
 }
 
+/** One entry of the queue: the same track may be queued more than once. */
+export interface PlaybackQueueItem<TTrack> {
+  entryId: number;
+  track: TTrack;
+  /** Queued by the user rather than part of the context. */
+  user: boolean;
+  /** Where the entry stands in the player's whole queue, for moving it. */
+  index: number;
+}
+
 export interface PlaybackPresentationSnapshot<TTrack> {
   current: TTrack | null;
-  queue: readonly TTrack[];
+  queue: readonly PlaybackQueueItem<TTrack>[];
+  /** The index of the current entry in `queue`, or -1. */
+  currentIndex: number;
   sourceContext: PlaybackSourceContext | null;
   artwork: PlaybackArtwork | null;
   positionSeconds: number;
@@ -60,8 +72,8 @@ export interface PlaybackPresentationActions<TTrack> {
   setVolume(volume: number): void;
   toggleShuffle(): void;
   cycleRepeat(): void;
-  moveInQueue(from: number, to: number): void;
-  removeFromQueue(trackId: string): void;
+  moveInQueue(entryId: number, to: number): void;
+  removeFromQueue(entryId: number): void;
   playNextAfterCurrent(track: TTrack): void;
   transition(transition: PlaybackPresentationTransition): void;
 }
@@ -103,7 +115,7 @@ export class PlaybackPresentationModel<TTrack> {
     return this.snapshot.current;
   }
 
-  get queue(): readonly TTrack[] {
+  get queue(): readonly PlaybackQueueItem<TTrack>[] {
     return this.snapshot.queue;
   }
 
@@ -191,12 +203,12 @@ export class PlaybackPresentationModel<TTrack> {
     this.#adapter.actions.cycleRepeat();
   }
 
-  moveInQueue(from: number, to: number): void {
-    this.#adapter.actions.moveInQueue(from, to);
+  moveInQueue(entryId: number, to: number): void {
+    this.#adapter.actions.moveInQueue(entryId, to);
   }
 
-  removeFromQueue(trackId: string): void {
-    this.#adapter.actions.removeFromQueue(trackId);
+  removeFromQueue(entryId: number): void {
+    this.#adapter.actions.removeFromQueue(entryId);
   }
 
   playNextAfterCurrent(track: TTrack): void {

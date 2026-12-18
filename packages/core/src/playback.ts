@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { LIMITS } from "./limits.ts";
+import { PlaybackContextSchema, PlaybackQueueSchema } from "./play-queue.ts";
 import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
 
 /** A device's volume until someone sets it: full, since the device has a volume of its own. */
@@ -22,8 +23,7 @@ const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
 
 /** What every device shares: the queue and where it is. Quality and volume stay per device. */
 export const PlaybackStateSchema = z.object({
-  currentTrackId: TrackIdSchema.nullable(),
-  queueIds: QueueSchema,
+  queue: PlaybackQueueSchema,
   playing: z.boolean(),
   /** The position at `anchorAt`; while playing, it advances with the clock from there. */
   positionMs: z.int().nonnegative(),
@@ -86,6 +86,8 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
     type: z.literal("playTracks"),
     trackIds: QueueSchema.min(1),
     index: z.int().nonnegative(),
+    /** What the tracks are, such as the album they come from. */
+    context: PlaybackContextSchema.nullish(),
   }),
   z.object({
     type: z.literal("setRepeat"),
@@ -101,14 +103,23 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
     /** Right after the current track rather than at the end. */
     next: z.boolean(),
   }),
+  /* These name entries of the player's queue, so a remote's stale view never hits a neighbour. */
   z.object({
-    type: z.literal("removeFromQueue"),
-    index: z.int().nonnegative(),
+    type: z.literal("skipToEntry"),
+    entryId: z.int().nonnegative(),
   }),
   z.object({
-    type: z.literal("moveInQueue"),
-    from: z.int().nonnegative(),
+    type: z.literal("removeEntries"),
+    entryIds: z.array(z.int().nonnegative()).min(1).max(LIMITS.playlistTracks),
+  }),
+  z.object({
+    type: z.literal("moveEntry"),
+    entryId: z.int().nonnegative(),
+    /** The index in the queue without the entry. */
     to: z.int().nonnegative(),
+  }),
+  z.object({
+    type: z.literal("clearQueue"),
   }),
   /** Goes to the named device, which need not be the one playing. */
   z.object({

@@ -17,7 +17,7 @@ import type { DeviceId } from "./primitives.ts";
 
 const desk = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
 const phone = "0198ad68-0e00-7000-8000-00000000000f" as DeviceId;
-const track = "0198ad68-0e00-7000-8000-000000000001" as PlaybackState["queueIds"][number];
+const track = "0198ad68-0e00-7000-8000-000000000001" as PlaybackState["queue"]["trackIds"][number];
 
 class FakeConnection implements HubConnection {
   deviceId: DeviceId | null = null;
@@ -91,8 +91,15 @@ function disconnect(connection: FakeConnection) {
 }
 
 const playing: PlaybackState = {
-  currentTrackId: track,
-  queueIds: [track],
+  queue: {
+    trackIds: [track],
+    entryIds: [0],
+    user: [],
+    natural: [0],
+    current: 0,
+    nextId: 1,
+    context: null,
+  },
   playing: true,
   positionMs: 0,
   repeat: "off",
@@ -164,7 +171,7 @@ describe("playback hub", () => {
     expect(session.state).toMatchObject({ positionMs: 0 });
     send(player, { type: "state", state: { ...playing, positionMs: 1_000 }, claim: false });
     expect(session.state).toMatchObject({ positionMs: 1_000, anchorAt: now });
-    expect(remote.last("session")?.session.state?.currentTrackId).toBe(track);
+    expect(remote.last("session")?.session.state?.queue.trackIds[0]).toBe(track);
   });
 
   it("transfers playback with the position it reached", () => {

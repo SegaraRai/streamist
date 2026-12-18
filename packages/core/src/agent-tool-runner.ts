@@ -35,6 +35,7 @@ import {
 } from "./management.ts";
 import { planMediaDownloads } from "./media-download.ts";
 import { CreateUploadRequestSchema } from "./media.ts";
+import { wireCurrentTrackId } from "./play-queue.ts";
 import { PlaybackDeviceSchema, playbackPositionMs, PlaybackSessionSchema } from "./playback.ts";
 import { RevisionSchema } from "./primitives.ts";
 import { ProfileSchema, ProfilesResponseSchema, ProfileVisibilityRuleSchema } from "./profiles.ts";
@@ -133,8 +134,9 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       activeDeviceId: session.activeDeviceId,
       lastActiveDeviceId: session.lastActiveDeviceId,
       state: state && {
-        currentTrackId: state.currentTrackId,
-        queueIds: state.queueIds,
+        currentTrackId: wireCurrentTrackId(state.queue),
+        queueIds: state.queue.trackIds,
+        currentIndex: state.queue.current,
         playing: state.playing,
         positionMs: state.positionMs,
         repeat: state.repeat,

@@ -2,24 +2,25 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { queueNeighbors } from "./queue-neighbors.ts";
 
-const queue = ["a", "b", "c"].map((id) => ({ id }));
+const queue = ["a", "b", "c"];
+const off = { repeat: "off", shuffle: false } as const;
 
 describe("queue neighbors", () => {
-  it("gives the tracks on either side", () => {
-    expect(queueNeighbors(queue, "b", "off")).toEqual({ previous: { id: "a" }, next: { id: "c" } });
+  it("gives the entries on either side", () => {
+    expect(queueNeighbors(queue, 1, off)).toEqual({ previous: "a", next: "c" });
   });
 
-  it("ends after the last track unless the queue repeats", () => {
-    expect(queueNeighbors(queue, "c", "off").next).toBeNull();
-    expect(queueNeighbors(queue, "c", "all").next).toEqual({ id: "a" });
+  it("stops at the first entry", () => {
+    expect(queueNeighbors(queue, 0, off).previous).toBeNull();
   });
 
-  it("goes back from the first track to the last, as the button does", () => {
-    expect(queueNeighbors(queue, "a", "off").previous).toEqual({ id: "c" });
+  it("ends after the last entry unless the queue repeats in order", () => {
+    expect(queueNeighbors(queue, 2, off).next).toBeNull();
+    expect(queueNeighbors(queue, 2, { repeat: "all", shuffle: false }).next).toBe("a");
+    expect(queueNeighbors(queue, 2, { repeat: "all", shuffle: true }).next).toBeNull();
   });
 
-  it("has none for a lone track or one outside the queue", () => {
-    expect(queueNeighbors([{ id: "a" }], "a", "all")).toEqual({ previous: null, next: null });
-    expect(queueNeighbors(queue, "x", "all")).toEqual({ previous: null, next: null });
+  it("gives nothing without a current entry", () => {
+    expect(queueNeighbors(queue, -1, off)).toEqual({ previous: null, next: null });
   });
 });

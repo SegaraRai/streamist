@@ -84,7 +84,7 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
 #: src/lib/library/CollectionGrid.svelte:308
-#: src/lib/playback/PlaybackQueue.svelte:74
+#: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
 #: src/lib/tags/TagManager.svelte:86
@@ -208,7 +208,7 @@ msgstr "アカウント情報を更新しました"
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:290
 #: src/lib/library/TrackActions.svelte:248
-#: src/lib/playback/PlaybackQueue.svelte:111
+#: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
 msgstr "{0} の操作"
 
@@ -500,7 +500,7 @@ msgstr "アーティストを選択"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
-#: src/lib/library/library-state.svelte.ts:607
+#: src/lib/library/library-state.svelte.ts:613
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
@@ -1332,7 +1332,7 @@ msgstr "画像の操作"
 msgid "Image added"
 msgstr "画像を追加しました"
 
-#: src/lib/library/library-state.svelte.ts:627
+#: src/lib/library/library-state.svelte.ts:633
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -1671,7 +1671,7 @@ msgstr "メディア処理は一時的に利用できません"
 
 #: src/lib/i18n.ts:74
 #: src/lib/i18n.ts:106
-#: src/lib/library/library-state.svelte.ts:604
+#: src/lib/library/library-state.svelte.ts:610
 #: src/routes/(app)/upload/+page.svelte:61
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
@@ -1721,7 +1721,7 @@ msgid "Move between items"
 msgstr "項目の間を移動"
 
 #: src/lib/library/TrackActions.svelte:360
-#: src/lib/playback/PlaybackQueue.svelte:147
+#: src/lib/playback/PlaybackQueue.svelte:151
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
@@ -1817,7 +1817,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:889
+#: src/lib/playback/player-state.svelte.ts:989
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -1886,11 +1886,11 @@ msgstr "未使用"
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
-#: src/lib/playback/PlaybackQueue.svelte:165
+#: src/lib/playback/PlaybackQueue.svelte:169
 msgid "Nothing is queued after this track."
 msgstr "この曲の後に再生する曲はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:165
+#: src/lib/playback/PlaybackQueue.svelte:169
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
@@ -2103,7 +2103,7 @@ msgstr "すべて再生"
 
 #: src/lib/library/CollectionPlaybackItems.svelte:71
 #: src/lib/library/TrackActions.svelte:261
-#: src/lib/playback/PlaybackQueue.svelte:125
+#: src/lib/playback/PlaybackQueue.svelte:122
 msgid "Play next"
 msgstr "次に再生"
 
@@ -2115,7 +2115,7 @@ msgstr "再生する端末"
 msgid "Play or pause"
 msgstr "再生・一時停止"
 
-#: src/lib/playback/PlaybackQueue.svelte:61
+#: src/lib/playback/PlaybackQueue.svelte:58
 msgid "Play queue"
 msgstr "再生キュー"
 
@@ -2369,7 +2369,7 @@ msgstr "リリース日（アルバムと異なる場合）"
 msgid "Remixer"
 msgstr "リミックス"
 
-#: src/lib/playback/PlaybackQueue.svelte:157
+#: src/lib/playback/PlaybackQueue.svelte:161
 #: src/lib/upload/ImportJobsSection.svelte:406
 msgid "Remove"
 msgstr "削除"
@@ -2981,7 +2981,7 @@ msgstr "選んだ場所の「Streamist Offline」フォルダーには、すで�
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "保存した音楽のフォルダーが見つかりません。ドライブを接続するか、設定で別のフォルダーを選んでください。"
 
-#: src/lib/library/library-state.svelte.ts:639
+#: src/lib/library/library-state.svelte.ts:645
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
@@ -3021,11 +3021,11 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/playback/player-state.svelte.ts:887
+#: src/lib/playback/player-state.svelte.ts:987
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
-#: src/lib/library/library-state.svelte.ts:634
+#: src/lib/library/library-state.svelte.ts:640
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 
@@ -3178,6 +3178,10 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
 
+#: src/lib/playback/player-state.svelte.ts:794
+msgid "This track could not be played."
+msgstr "この曲を再生できませんでした。"
+
 #: src/lib/offline/offline-state.svelte.ts:93
 msgid "This track has no playback version to save offline"
 msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
@@ -3299,11 +3303,11 @@ msgstr "不明なブラウザ"
 msgid "Unmute"
 msgstr "ミュート解除"
 
-#: src/lib/playback/PlaybackQueue.svelte:71
+#: src/lib/playback/PlaybackQueue.svelte:68
 msgid "Up next"
 msgstr "次に再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:87
+#: src/lib/playback/PlaybackQueue.svelte:84
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 

@@ -1,4 +1,11 @@
-import type { DeviceId, PlaybackDeviceKind, PlaybackState, TrackId } from "@streamist/core";
+import {
+  queueToWire,
+  startQueue,
+  type DeviceId,
+  type PlaybackDeviceKind,
+  type PlaybackState,
+  type TrackId,
+} from "@streamist/core";
 
 import type { PreviewAccount } from "./account.ts";
 
@@ -64,8 +71,7 @@ function playing(deviceIndex: number, trackIds: readonly TrackId[]): PreviewPlay
   return {
     deviceIndex,
     state: {
-      currentTrackId: current,
-      queueIds,
+      queue: queueToWire(startQueue(queueIds, queueIds.indexOf(current), { shuffle: false })),
       playing: true,
       positionMs: 47_000,
       repeat: "all",

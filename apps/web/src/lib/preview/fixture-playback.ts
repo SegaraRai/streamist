@@ -1,8 +1,19 @@
 import {
+  clearUpcoming,
   EMPTY_SESSION,
+  enqueueTracks,
+  moveEntry,
+  nextEntry,
   PlaybackClientMessageSchema,
   PlaybackHub,
   playbackPositionMs,
+  previousEntry,
+  queueFromWire,
+  queueToWire,
+  removeEntries,
+  setQueueShuffle,
+  skipToEntry,
+  startQueue,
   type AnchoredPlaybackState,
   type DeviceId,
   type HubConnection,
@@ -12,7 +23,7 @@ import {
   type PlaybackServerMessage,
   type PlaybackSession,
   type PlaybackState,
-  type TrackId,
+  type PlayQueue,
 } from "@streamist/core";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
@@ -39,7 +50,10 @@ class SimulatedDevice implements HubConnection {
   }
 
   connect(): void {
-    this.#hub().message(this, { type: "hello", device: this.#info });
+    this.#hub().message(this, {
+      type: "hello",
+      device: this.#info,
+    });
   }
 
   /** Starts playing by itself, as a player someone pressed play on. */
@@ -92,8 +106,7 @@ class SimulatedDevice implements HubConnection {
     if (!state) {
       if (command.type === "playTracks") {
         this.#state = {
-          currentTrackId: command.trackIds[command.index] ?? null,
-          queueIds: command.trackIds,
+          queue: queueToWire(startQueue(command.trackIds, command.index, { shuffle: false })),
           playing: true,
           positionMs: 0,
           repeat: "off",
@@ -105,14 +118,17 @@ class SimulatedDevice implements HubConnection {
     }
     const now = Date.now();
     const position = playbackPositionMs(state, now);
-    const at = (changes: Partial<AnchoredPlaybackState>) => {
-      this.#state = { ...state, positionMs: position, anchorAt: now, ...changes };
+    const queue = queueFromWire(state.queue);
+    const at = (changes: Partial<AnchoredPlaybackState>, next?: PlayQueue) => {
+      this.#state = {
+        ...state,
+        positionMs: position,
+        anchorAt: now,
+        ...changes,
+        ...(next ? { queue: queueToWire(next) } : {}),
+      };
     };
-    const index = state.queueIds.findIndex((id) => id === state.currentTrackId);
-    const moveTo = (next: number) => {
-      const trackId = state.queueIds[(next + state.queueIds.length) % state.queueIds.length];
-      at({ currentTrackId: trackId ?? null, positionMs: 0 });
-    };
+    const options = { repeat: state.repeat, shuffle: state.shuffled };
     switch (command.type) {
       case "play":
         at({ playing: true });
@@ -123,51 +139,52 @@ class SimulatedDevice implements HubConnection {
       case "seek":
         at({ positionMs: command.positionMs });
         return;
-      case "next":
-        moveTo(index + 1);
+      case "next": {
+        const { queue: next, ended } = nextEntry(queue, options);
+        at({ positionMs: 0, playing: state.playing && !ended }, next);
         return;
-      case "previous":
-        if (position > 5_000) {
-          at({ positionMs: 0 });
-        } else {
-          moveTo(index - 1);
+      }
+      case "previous": {
+        const previous = position > 3_000 ? null : previousEntry(queue);
+        at({ positionMs: 0 }, previous ?? undefined);
+        return;
+      }
+      case "playTracks":
+        at(
+          { positionMs: 0, playing: true },
+          startQueue(command.trackIds, command.index, {
+            shuffle: state.shuffled,
+            context: command.context ?? null,
+          }),
+        );
+        return;
+      case "skipToEntry": {
+        const next = skipToEntry(queue, command.entryId);
+        if (next) {
+          at({ positionMs: 0, playing: true }, next);
         }
         return;
-      case "playTracks":
-        at({
-          queueIds: command.trackIds,
-          currentTrackId: command.trackIds[command.index] ?? null,
-          positionMs: 0,
-          playing: true,
-        });
-        return;
+      }
       case "setRepeat":
         at({ repeat: command.repeat });
         return;
       case "setShuffle":
-        at({ shuffled: command.shuffled });
+        at({ shuffled: command.shuffled }, setQueueShuffle(queue, command.shuffled));
         return;
-      case "enqueue": {
-        const rest = state.queueIds.filter((id) => !command.trackIds.includes(id));
-        const insertAt = command.next
-          ? Math.max(0, rest.indexOf(state.currentTrackId as TrackId) + 1)
-          : rest.length;
-        rest.splice(insertAt, 0, ...command.trackIds);
-        at({ queueIds: rest });
+      case "enqueue":
+        at({}, enqueueTracks(queue, command.trackIds, command.next));
         return;
-      }
-      case "removeFromQueue":
-        at({ queueIds: state.queueIds.filter((_, queueIndex) => queueIndex !== command.index) });
-        return;
-      case "moveInQueue": {
-        const queue = [...state.queueIds];
-        const [moved] = queue.splice(command.from, 1);
-        if (moved) {
-          queue.splice(command.to, 0, moved);
-        }
-        at({ queueIds: queue });
+      case "removeEntries": {
+        const result = removeEntries(queue, command.entryIds);
+        at(result.currentRemoved ? { positionMs: 0 } : {}, result.queue);
         return;
       }
+      case "moveEntry":
+        at({}, moveEntry(queue, command.entryId, command.to));
+        return;
+      case "clearQueue":
+        at({}, clearUpcoming(queue));
+        return;
     }
   }
 
@@ -180,8 +197,7 @@ class SimulatedDevice implements HubConnection {
       type: "state",
       claim,
       state: {
-        currentTrackId: state.currentTrackId,
-        queueIds: state.queueIds,
+        queue: state.queue,
         playing: state.playing,
         positionMs: playbackPositionMs(state, Date.now()),
         repeat: state.repeat,

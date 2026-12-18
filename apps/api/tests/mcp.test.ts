@@ -347,8 +347,15 @@ it("offers playback tools with the playback scope and reports commands with nowh
       activeConnectionId: "c",
       lastActiveDeviceId: device,
       state: {
-        currentTrackId: track,
-        queueIds: [track],
+        queue: {
+          trackIds: [track],
+          entryIds: [0],
+          user: [],
+          natural: [0],
+          current: 0,
+          nextId: 1,
+          context: null,
+        },
         playing: true,
         positionMs: 1_000,
         anchorAt: 4_000,

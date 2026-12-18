@@ -1,3 +1,4 @@
+import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import { untrack } from "svelte";
 
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
@@ -21,7 +22,10 @@ export class TrackSwipe {
   /** How long they take to get to `offset`, in milliseconds; 0 while they follow the finger. */
   duration = $state(0);
   readonly neighbors = $derived.by(() =>
-    queueNeighbors(this.#player.queue, this.#player.current?.id, this.#player.repeat),
+    queueNeighbors(this.#player.queue, this.#player.currentIndex, {
+      repeat: this.#player.repeat,
+      shuffle: this.#player.shuffle,
+    }),
   );
   /** The width from one track to the next. */
   distance: () => number = () => innerWidth;
@@ -35,7 +39,10 @@ export class TrackSwipe {
   #lastX = 0;
   #lastTime = 0;
   #velocity = 0;
-  #settling: { target: Track | null; timer: ReturnType<typeof setTimeout> } | null = null;
+  #settling: {
+    target: PlaybackQueueItem<Track> | null;
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
 
   constructor(player: PlayerState) {
     this.#player = player;
@@ -67,7 +74,7 @@ export class TrackSwipe {
 
   /** The track coming into sight and how much of the way to it is done, from 0 to 1. */
   get toward(): { track: Track; amount: number } | null {
-    const track = this.offset === 0 ? null : this.#toward(this.offset);
+    const track = this.offset === 0 ? null : (this.#toward(this.offset)?.track ?? null);
     return (
       track && {
         track,
@@ -175,11 +182,11 @@ export class TrackSwipe {
   }
 
   /** The track a drag in this direction uncovers. */
-  #toward(delta: number): Track | null {
+  #toward(delta: number): PlaybackQueueItem<Track> | null {
     return delta > 0 ? this.neighbors.previous : this.neighbors.next;
   }
 
-  #settle(target: Track | null, velocity: number) {
+  #settle(target: PlaybackQueueItem<Track> | null, velocity: number) {
     clearTimeout(this.#settling?.timer);
     const distance = this.distance();
     const end = target ? Math.sign(this.offset) * distance : 0;
@@ -203,9 +210,9 @@ export class TrackSwipe {
       this.#reset();
       return;
     }
-    void this.#player.skipTo(target);
-    if (this.#player.current?.id === target.id) {
-      this.#currentId = target.id;
+    void this.#player.skipTo(target.entryId);
+    if (this.#player.current?.id === target.track.id) {
+      this.#currentId = target.track.id;
       this.#reset();
     } else {
       // Another device plays: the change arrives once it has switched.

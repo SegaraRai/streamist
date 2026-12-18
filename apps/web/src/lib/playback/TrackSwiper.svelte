@@ -35,14 +35,30 @@
       ...(previous
         ? [
             {
-              key: previous.id === next?.id ? `previous:${previous.id}` : previous.id,
-              track: previous,
+              key:
+                previous.track.id === next?.track.id
+                  ? `previous:${previous.track.id}`
+                  : previous.track.id,
+              track: previous.track,
               slot: -1,
             },
           ]
         : []),
-      { key: track.id, track, slot: 0 },
-      ...(next ? [{ key: next.id, track: next, slot: 1 }] : []),
+      {
+        key: track.id,
+        track,
+        slot: 0,
+      },
+      ...(next
+        ? [
+            {
+              // The same track may be queued again right after itself.
+              key: next.track.id === track.id ? `next:${next.track.id}` : next.track.id,
+              track: next.track,
+              slot: 1,
+            },
+          ]
+        : []),
     ];
   });
 </script>

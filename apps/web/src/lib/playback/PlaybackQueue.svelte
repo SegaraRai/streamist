@@ -35,11 +35,8 @@
     root: scrollRoot,
     onMeasure: handleMeasurement,
   });
-  const allItems = $derived(
-    playback.queue
-      .map((track, queueIndex) => ({ track, queueIndex }))
-      .filter(({ track }) => track.id !== playback.current?.id),
-  );
+  // What plays after the current track; the tracks that played are the history's.
+  const allItems = $derived(playback.queue.slice(playback.snapshot.currentIndex + 1));
   const renderedItems = $derived(allItems);
   const visibleWindow = $derived(
     virtualWindow(renderedItems.length, scrollTop, viewportHeight, rowHeight, 3),
@@ -91,7 +88,7 @@
         "--vv-total": `${renderedItems.length * rowHeight}px`,
       })}
     >
-      {#each visible as item (item.queueIndex)}
+      {#each visible as item (item.entryId)}
         <div
           {...style("absolute inset-x-0 top-0 h-16 px-2 translate-y-(--vv-item-offset)", {
             [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
@@ -102,12 +99,12 @@
           <PlaybackTrackRow
             track={item.track}
             onplay={() => {
-              playback.play(item.track, playback.queue);
+              void app.player.skipTo(item.entryId);
             }}
           >
             {#snippet actions()}
               <ActionMenu
-                id={`queue-track-actions-${item.track.id}-${item.visualIndex}`}
+                id={`queue-track-actions-${String(item.entryId)}`}
                 label={$t`Actions for ${item.track.title}`}
                 plain
               >
@@ -127,9 +124,12 @@
                 <button
                   {...style("action-menu-item")}
                   type="button"
-                  disabled={item.queueIndex === 0}
+                  disabled={item.visualIndex === 0}
                   onclick={() => {
-                    playback.moveInQueue(item.queueIndex, item.queueIndex - 1);
+                    const above = allItems[item.visualIndex - 1];
+                    if (above) {
+                      playback.moveInQueue(item.entryId, above.index);
+                    }
                   }}
                 >
                   <span {...style("icon-lucide--arrow-up")}></span>
@@ -138,9 +138,13 @@
                 <button
                   {...style("action-menu-item")}
                   type="button"
-                  disabled={item.queueIndex === playback.queue.length - 1}
+                  disabled={item.visualIndex === allItems.length - 1}
                   onclick={() => {
-                    playback.moveInQueue(item.queueIndex, item.queueIndex + 1);
+                    const below = allItems[item.visualIndex + 1];
+                    if (below) {
+                      // Without this entry, the one below stands one place earlier.
+                      playback.moveInQueue(item.entryId, below.index);
+                    }
                   }}
                 >
                   <span {...style("icon-lucide--arrow-down")}></span>
@@ -150,7 +154,7 @@
                   {...style("action-menu-item")}
                   type="button"
                   onclick={() => {
-                    playback.removeFromQueue(item.track.id);
+                    playback.removeFromQueue(item.entryId);
                   }}
                 >
                   <span {...style("icon-lucide--trash-2")}></span>
