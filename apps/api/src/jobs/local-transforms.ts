@@ -12,6 +12,7 @@ import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env, SessionUser } from "../env.ts";
 import { createR2Signer } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
+import { LOCAL_UPLOAD_URL_SECONDS as SIGNED_URL_SECONDS } from "./job-lease.ts";
 import {
   producedArtifacts,
   mapContainerResult,
@@ -33,7 +34,6 @@ export const localTransforms = new Hono<AppEnv>();
 localTransforms.use("*", authenticate, requireScope("uploads"));
 
 const LEASE_MILLIS = 6 * 60 * 60 * 1_000;
-const SIGNED_URL_SECONDS = 6 * 60 * 60;
 
 async function localCommands(env: Env, user: SessionUser, jobId: string) {
   const library = env.LIBRARIES.getByName(user.durableObjectName);

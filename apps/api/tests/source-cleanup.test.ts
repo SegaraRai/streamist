@@ -411,6 +411,28 @@ it("removes a job that waits for a computer, with its files", async () => {
   }
 });
 
+it("deletes what a computer uploads for a removed job once its upload URLs expire", async () => {
+  const { db, library, job } = await importAlbum({ ingest: false, executor: "local" });
+  try {
+    const planned = data(library.jobItems(job.id)).items.flatMap(({ command }) =>
+      command.artifacts.map(({ destinationObjectKey }) => destinationObjectKey),
+    );
+    expect(planned.length).toBeGreaterThan(0);
+    const removedAt = Date.now();
+    data(library.removeJob(job.id));
+    const queued = db
+      .prepare("SELECT object_key AS objectKey, next_attempt_at AS at FROM deletion_outbox")
+      .all() as { objectKey: string; at: number }[];
+    for (const objectKey of planned) {
+      const entry = queued.find((row) => row.objectKey === objectKey);
+      // The computer may still upload it for six hours; it goes after that.
+      expect(entry?.at).toBeGreaterThan(removedAt + 6 * 60 * 60 * 1_000);
+    }
+  } finally {
+    db.close();
+  }
+});
+
 it("discards an upload that was never committed, and keeps a committed one", async () => {
   const committed = await importAlbum({
     ingest: false,

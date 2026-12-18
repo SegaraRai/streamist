@@ -1,3 +1,9 @@
+/**
+ * How long a client converting a job on its own device may upload outputs: the signed upload
+ * URLs it gets expire then, so nothing it converts arrives later than this.
+ */
+export const LOCAL_UPLOAD_URL_SECONDS = 6 * 60 * 60;
+
 export function jobItemCanBeClaimed(
   status: string,
   leaseExpiresAt: number | null,

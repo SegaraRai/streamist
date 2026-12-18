@@ -14,7 +14,7 @@ import {
   type TransformResult,
 } from "@streamist/core";
 
-import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
+import { finalizeLeaseDecision, LOCAL_UPLOAD_URL_SECONDS } from "../jobs/job-lease.ts";
 import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
@@ -48,10 +48,13 @@ export function jobFiles(
       source_id: string | null;
       filename: string | null;
       kind: SourceFileKind | null;
+      job_kind: string | null;
     }>(
       `SELECT i.job_id, i.payload AS item_payload, i.status, i.attempt,
-              source.source_file_id, source.source_id, source.filename, source.kind
+              source.source_file_id, source.source_id, source.filename, source.kind,
+              json_extract(job.payload, '$.kind') AS job_kind
          FROM job_items AS i
+         LEFT JOIN jobs AS job ON job.job_id = i.job_id
          LEFT JOIN entities AS source_entity
            ON source_entity.entity_type = 'sourceFile'
           AND source_entity.entity_id = json_extract(i.payload, '$.sourceFileId')
@@ -79,7 +82,9 @@ export function jobFiles(
       row.kind !== null;
     const filename = hasSource ? row.filename! : (item.filename ?? "Unknown file");
     const kind = hasSource ? row.kind! : "audio";
-    if (hasSource) {
+    // An import also lists the files of its sources that it made no item for, such as a CUE
+    // sheet's. Other jobs, such as a refresh of images from many imports, list only their items.
+    if (hasSource && row.job_kind === "ingest") {
       const sourceIds = sourceIdsByJob.get(row.job_id) ?? new Set<string>();
       sourceIds.add(row.source_id!);
       sourceIdsByJob.set(row.job_id, sourceIds);
@@ -582,9 +587,17 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
       jobId,
     ),
   ];
-  const sourceFileIds = items.map(
-    ({ command }) => TransformCommandSchema.parse(JSON.parse(command)).sourceFileId,
-  );
+  const commands = items.map(({ command }) => TransformCommandSchema.parse(JSON.parse(command)));
+  const sourceFileIds = commands.map(({ sourceFileId }) => sourceFileId);
+  // A device that converts the job may still upload what it was converting, until its upload
+  // URLs expire; whatever it uploads then belongs to nothing, and is deleted once it can no
+  // longer arrive.
+  const lateUploads = commands
+    .filter(({ executor }) => executor === "local")
+    .flatMap((command) =>
+      plannedArtifacts(command).map((artifact) => artifact.destinationObjectKey),
+    );
+  const afterUploads = Date.now() + LOCAL_UPLOAD_URL_SECONDS * 1_000 + 10 * 60 * 1_000;
   let deleted: string[] = [];
   let removed = false;
   lib.ctx.storage.transactionSync(() => {
@@ -606,6 +619,18 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
       lib.sql.exec("DELETE FROM artifacts WHERE item_id = ?", itemId);
       lib.sql.exec("DELETE FROM job_commands WHERE item_id = ?", itemId);
       lib.sql.exec("DELETE FROM job_items WHERE item_id = ?", itemId);
+    }
+    for (const objectKey of lateUploads) {
+      // An output uploaded already waits with the rest, which deletes it all at once.
+      lib.sql.exec(
+        `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
+         VALUES (?, 'discarded_job', 0, ?)
+         ON CONFLICT(object_key) DO UPDATE SET
+           next_attempt_at = MAX(next_attempt_at, excluded.next_attempt_at),
+           completed_at = NULL, attempt = 0`,
+        objectKey,
+        afterUploads,
+      );
     }
     const remaining = [
       ...lib.sql.exec<{ count: number }>(

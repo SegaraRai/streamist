@@ -1,7 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
-import type { ImagePalette, TransformCommand } from "@streamist/core";
+import { PublicJobSummarySchema, type ImagePalette, type TransformCommand } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
@@ -328,6 +328,32 @@ it("renders an image of the old sizes again and replaces its variants", async ()
     expect(data(await library.repair(false, userId))).toMatchObject({
       outdatedImages: 0,
     });
+  } finally {
+    db.close();
+  }
+});
+
+it("lists only the images a refresh renders, not the other files of their imports", async () => {
+  const { env } = refreshEnv();
+  const { db, library, userId } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
+  try {
+    // The image came with a song, as an album's cover does.
+    const { source_id: sourceId } = db
+      .prepare("SELECT source_id FROM source_files WHERE kind = 'image'")
+      .get() as { source_id: string };
+    const songId = randomUUIDv7();
+    db.prepare(
+      "INSERT INTO entities(entity_type, entity_id, payload, revision, deleted, updated_at) VALUES ('sourceFile', ?, NULL, 1, 0, ?)",
+    ).run(songId, Date.now());
+    db.prepare(
+      "INSERT INTO source_files(source_file_id, source_id, user_id, kind, filename, created_at) VALUES (?, ?, ?, 'audio', 'song.flac', ?)",
+    ).run(songId, sourceId, userId, new Date().toISOString());
+    expect(data(await library.repair(true, userId))).toMatchObject({ queuedImageRefreshes: 1 });
+
+    const listed = PublicJobSummarySchema.array()
+      .parse((data(library.jobs({})) as { jobs: unknown }).jobs)
+      .find((job) => job.kind === "repair");
+    expect(listed).toMatchObject({ fileCount: 1, progress: { processed: 0, total: 1 } });
   } finally {
     db.close();
   }
