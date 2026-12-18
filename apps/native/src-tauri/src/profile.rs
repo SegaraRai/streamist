@@ -24,7 +24,7 @@ struct NativeClientIds {
 }
 
 #[derive(Clone)]
-pub(crate) struct NativeProfile {
+pub struct NativeProfile {
     api_origin: Url,
     windows_client_id: String,
     android_client_id: String,

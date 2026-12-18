@@ -96,7 +96,7 @@ impl Scope {
             .expect("a scope is made only from a signed-in session")
     }
 
-    pub(crate) async fn media_response(
+    pub async fn media_response(
         &self,
         source: &str,
         range: Option<&str>,
@@ -107,11 +107,11 @@ impl Scope {
     }
 
     #[cfg(target_os = "windows")]
-    pub(crate) async fn media_size(&self, source: &str) -> Result<u64, AuthError> {
+    pub async fn media_size(&self, source: &str) -> Result<u64, AuthError> {
         self.auth.media_size(source, self.profile.as_deref()).await
     }
 
-    pub(crate) async fn api_response(
+    pub async fn api_response(
         &self,
         method: &reqwest::Method,
         path_and_query: &str,

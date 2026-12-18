@@ -70,7 +70,7 @@ fn image_response(status: u16, content_type: &str, body: Vec<u8>) -> http::Respo
         .unwrap_or_else(|_| error_response(http::StatusCode::BAD_GATEWAY))
 }
 
-pub(crate) fn handle<R: Runtime>(
+pub fn handle<R: Runtime>(
     context: UriSchemeContext<'_, R>,
     request: http::Request<Vec<u8>>,
     responder: UriSchemeResponder,

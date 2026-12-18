@@ -39,7 +39,7 @@ use crate::{
 };
 
 /// Pages load from `http://streamist.localhost` on Windows (WebView2) and Android.
-pub(crate) const SCHEME: WebviewScheme = WebviewScheme::new("streamist");
+pub const SCHEME: WebviewScheme = WebviewScheme::new("streamist");
 
 /// The origin that names the API forwarder for server-side JavaScript. It resolves nowhere on the
 /// network; the fetch policy routes it to the forwarder in-process and admits no other origin.
@@ -369,7 +369,7 @@ fn server() -> Server {
 }
 
 /// Starts the application. Requests that arrive before it is ready are refused.
-pub(crate) async fn start(accounts: Accounts, offline: Offline) -> Result<Webview, String> {
+pub async fn start(accounts: Accounts, offline: Offline) -> Result<Webview, String> {
     let forwarder = api_router(Host::new(accounts, offline));
     let routes = forwarder.clone();
     let webview = server()
@@ -392,7 +392,7 @@ pub(crate) async fn start(accounts: Accounts, offline: Offline) -> Result<Webvie
 
 /// Where a navigation of the window may go.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Navigation {
+pub enum Navigation {
     /// A page of the app itself.
     Allow,
     /// A web page, which opens in the system browser instead of the window.
@@ -404,7 +404,7 @@ pub(crate) enum Navigation {
 /// Decides a navigation of the window. Only the app's own pages load in it: another origin
 /// would run in the window that holds the app's IPC, so web links open in the system browser.
 /// Scheme and host are compared directly, since a custom scheme has an opaque origin.
-pub(crate) fn navigation(url: &url::Url) -> Navigation {
+pub fn navigation(url: &url::Url) -> Navigation {
     let start = url::Url::parse(&SCHEME.start_url()).expect("the start URL is valid");
     if url.scheme() == start.scheme()
         && url.host_str() == start.host_str()
@@ -458,7 +458,7 @@ fn allow_socket(response: &mut http::Response<Vec<u8>>, source: &str) {
 }
 
 /// The `streamist` URI scheme protocol.
-pub(crate) fn handle<R: Runtime>(
+pub fn handle<R: Runtime>(
     context: UriSchemeContext<'_, R>,
     request: http::Request<Vec<u8>>,
     responder: UriSchemeResponder,
@@ -486,7 +486,7 @@ pub(crate) fn handle<R: Runtime>(
 }
 
 /// Shuts the application down when the app exits.
-pub(crate) fn shutdown() {
+pub fn shutdown() {
     if let Some(webview) = WEBVIEW.get().cloned()
         && let Err(error) = tauri::async_runtime::block_on(webview.shutdown())
     {
