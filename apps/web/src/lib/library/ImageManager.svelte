@@ -10,6 +10,7 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import ImageViewer from "#lib/images/ImageViewer.svelte";
   import { sortImages } from "#lib/library/image-order.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import { resolveMediaUrl } from "#lib/offline/media-url.ts";
@@ -77,6 +78,7 @@
   let pendingDeleteId = $state<string | null>(null);
   let status = $state<UiMessage | null>(null);
   let uploading = $state(false);
+  let viewerIndex = $state(-1);
 
   /** Adds the chosen files one after another, as many as the item still has room for. */
   async function upload(files: readonly File[]) {
@@ -149,20 +151,30 @@
     src: resolveMediaUrl(source.src, "image"),
   }))}
   {@const fallback = pickArtworkSource(resolvedSources, 640)}
-  <img
-    {...style("object-cover aspect-square size-full bg-hover rounded-artwork select-none")}
-    src={fallback?.src}
-    srcset={artworkSrcset(resolvedSources)}
-    {sizes}
-    loading="lazy"
-    decoding="async"
-    width={image.preview.width}
-    height={image.preview.height}
-    alt=""
-    ondragstart={(event) => {
-      event.preventDefault();
+  <button
+    {...style("block size-full cursor-zoom-in artwork-shape")}
+    type="button"
+    aria-label={$t`View ${image.name}`}
+    data-kind={owner.type}
+    onclick={() => {
+      viewerIndex = images.indexOf(image);
     }}
-  />
+  >
+    <img
+      {...style("object-cover aspect-square size-full bg-hover select-none artwork-shape")}
+      src={fallback?.src}
+      srcset={artworkSrcset(resolvedSources)}
+      {sizes}
+      loading="lazy"
+      decoding="async"
+      width={image.preview.width}
+      height={image.preview.height}
+      alt=""
+      ondragstart={(event) => {
+        event.preventDefault();
+      }}
+    />
+  </button>
 {/snippet}
 
 {#snippet nameField(image: Image, compact: boolean)}
@@ -199,6 +211,17 @@
     {#snippet trigger()}
       <span {...style("icon-lucide--ellipsis text-lg")}></span>
     {/snippet}
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        viewerIndex = images.indexOf(image);
+      }}
+    >
+      <span {...style("icon-lucide--maximize-2")}></span>
+      {$t`View`}
+    </button>
+    <div {...style("action-menu-divider")}></div>
     {#if withRoles}
       {#if image.role !== "artwork"}
         <button
@@ -448,6 +471,8 @@
     </div>
   {/if}
 </div>
+
+<ImageViewer {images} bind:index={viewerIndex} />
 
 <ConfirmDialog
   bind:element={deleteDialog}

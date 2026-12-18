@@ -1,0 +1,510 @@
+<script lang="ts" module>
+  import type { SourceImageInfo } from "@streamist/core";
+
+  /** What the viewer needs of an image: its renditions, and its original when it is stored. */
+  export interface ViewerImage {
+    id: string;
+    name: string;
+    /** Encoded renditions, and the size of the image they were made from. */
+    preview: {
+      sources: readonly {
+        src: string;
+        width: number;
+        height: number;
+      }[];
+      width: number;
+      height: number;
+    };
+    /** The original file, when it is still stored. */
+    downloadPath?: string | null;
+    sourceInfo?: SourceImageInfo | null;
+  }
+</script>
+
+<script lang="ts">
+  import { largestArtworkSource, mediaPath } from "@streamist/core";
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { createMediaLinks } from "#lib/api.ts";
+  import {
+    fittedView,
+    isFitted,
+    isViewableFormat,
+    zoomAt,
+    clampOffset,
+    type Point,
+    type Size,
+    type View,
+  } from "#lib/images/image-viewer.ts";
+  import { resolveMediaUrl } from "#lib/offline/media-url.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+
+  const app = useApp();
+
+  let {
+    images,
+    index = $bindable(-1),
+  }: {
+    images: readonly ViewerImage[];
+    /** The image shown; -1 while the viewer is closed. */
+    index?: number;
+  } = $props();
+
+  const image = $derived(images[index]);
+  const encoded = $derived(image ? largestArtworkSource(image.preview.sources) : undefined);
+  // The original shows when the browser can draw it and it has more pixels than the encoding.
+  const originalWanted = $derived(
+    Boolean(
+      image?.downloadPath &&
+      isViewableFormat(image.sourceInfo?.format) &&
+      (image.sourceInfo?.width ?? 0) > (encoded?.width ?? 0),
+    ),
+  );
+  /** The image's full size, which every scale is relative to. */
+  const natural = $derived<Size>(
+    image
+      ? {
+          width: image.sourceInfo?.width ?? image.preview.width,
+          height: image.sourceInfo?.height ?? image.preview.height,
+        }
+      : {
+          width: 1,
+          height: 1,
+        },
+  );
+
+  let dialog = $state<HTMLDialogElement>();
+  let stageElement = $state<HTMLDivElement>();
+  let stage = $state<Size>({
+    width: 1,
+    height: 1,
+  });
+  /** The stage less a margin, so that a fitted image does not touch its edges. */
+  const fitArea = $derived<Size>({
+    width: Math.max(1, stage.width - 48),
+    height: Math.max(1, stage.height - 48),
+  });
+  let view = $state<View>({
+    scale: 1,
+    offset: {
+      x: 0,
+      y: 0,
+    },
+  });
+  let originalSrc = $state<string | null>(null);
+  let originalState = $state<"idle" | "loading" | "shown" | "failed">("idle");
+  let dragging = $state(false);
+  let loadToken = 0;
+  // Set when an image opens, until the stage has a size to fit it to.
+  let needsFit = $state(true);
+
+  // The stage is measured as it lays out, which is only once the dialog is open.
+  $effect(() => {
+    const element = stageElement;
+    if (!element) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth > 0 && element.clientHeight > 0) {
+        resized();
+      }
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+    };
+  });
+
+  $effect(() => {
+    if (needsFit && image && stage.width > 1 && stage.height > 1) {
+      needsFit = false;
+      view = fittedView(natural, fitArea);
+    }
+  });
+
+  const shownSrc = $derived(
+    originalSrc ?? (encoded ? resolveMediaUrl(encoded.src, "image") : undefined),
+  );
+  const showingOriginal = $derived(originalState === "shown");
+  const percent = $derived(Math.round(view.scale * 100));
+
+  $effect(() => {
+    if (index >= 0 && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  });
+
+  // A new image starts fitted, with its encoding, and fetches its original in the background.
+  $effect(() => {
+    const current = image;
+    const wanted = originalWanted;
+    const token = ++loadToken;
+    originalSrc = null;
+    originalState = "idle";
+    needsFit = true;
+    if (!current?.downloadPath || !wanted) {
+      return;
+    }
+    originalState = "loading";
+    void (async () => {
+      try {
+        const [link] = await createMediaLinks(app.client, [mediaPath(current.downloadPath!)]);
+        if (!link || token !== loadToken) {
+          return;
+        }
+        const loader = new Image();
+        loader.src = link.url;
+        await loader.decode();
+        if (token === loadToken) {
+          originalSrc = link.url;
+          originalState = "shown";
+        }
+      } catch {
+        if (token === loadToken) {
+          originalState = "failed";
+        }
+      }
+    })();
+  });
+
+  function measure() {
+    if (stageElement) {
+      stage = {
+        width: stageElement.clientWidth,
+        height: stageElement.clientHeight,
+      };
+    }
+  }
+
+  function resized() {
+    const wasFitted = isFitted(natural, fitArea, view);
+    measure();
+    if (needsFit) {
+      return;
+    }
+    view = wasFitted
+      ? fittedView(natural, fitArea)
+      : {
+          ...view,
+          offset: clampOffset(natural, stage, view.scale, view.offset),
+        };
+  }
+
+  /** Where a client point lies relative to the stage centre. */
+  function focusOf(clientX: number, clientY: number): Point {
+    const bounds = stageElement!.getBoundingClientRect();
+    return {
+      x: clientX - bounds.left - bounds.width / 2,
+      y: clientY - bounds.top - bounds.height / 2,
+    };
+  }
+
+  function zoomTo(scale: number, focus: Point = { x: 0, y: 0 }) {
+    view = zoomAt(natural, stage, view, scale, focus);
+  }
+
+  function zoomBy(factor: number, focus?: Point) {
+    zoomTo(view.scale * factor, focus);
+  }
+
+  function fit() {
+    view = fittedView(natural, fitArea);
+  }
+
+  function actualSize(focus?: Point) {
+    zoomTo(1, focus);
+  }
+
+  /** Fitted to actual size and back; a small image doubles instead. */
+  function toggleZoom(focus: Point) {
+    if (!isFitted(natural, fitArea, view)) {
+      fit();
+    } else if (view.scale < 1) {
+      actualSize(focus);
+    } else {
+      zoomTo(view.scale * 2, focus);
+    }
+  }
+
+  function panBy(x: number, y: number) {
+    view = {
+      ...view,
+      offset: clampOffset(natural, stage, view.scale, {
+        x: view.offset.x + x,
+        y: view.offset.y + y,
+      }),
+    };
+  }
+
+  function go(step: number) {
+    if (images.length > 1) {
+      index = (index + step + images.length) % images.length;
+    }
+  }
+
+  function close() {
+    dialog?.close();
+  }
+
+  // Dragging moves the image; two fingers pinch it.
+  const pointers = new Map<number, Point>();
+  let pinch: { distance: number; scale: number } | null = null;
+
+  function pinchDistance() {
+    const [first, second] = [...pointers.values()];
+    return first && second ? Math.hypot(first.x - second.x, first.y - second.y) : 0;
+  }
+
+  function pointerDown(event: PointerEvent) {
+    if (event.button !== 0) {
+      return;
+    }
+    stageElement?.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, {
+      x: event.clientX,
+      y: event.clientY,
+    });
+    dragging = true;
+    if (pointers.size === 2) {
+      pinch = {
+        distance: pinchDistance(),
+        scale: view.scale,
+      };
+    }
+  }
+
+  function pointerMove(event: PointerEvent) {
+    const last = pointers.get(event.pointerId);
+    if (!last) {
+      return;
+    }
+    const current = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, current);
+    if (pinch && pointers.size === 2) {
+      const [first, second] = [...pointers.values()];
+      const focus = focusOf((first!.x + second!.x) / 2, (first!.y + second!.y) / 2);
+      zoomTo((pinch.scale * pinchDistance()) / Math.max(1, pinch.distance), focus);
+    } else if (pointers.size === 1) {
+      panBy(current.x - last.x, current.y - last.y);
+    }
+  }
+
+  function pointerUp(event: PointerEvent) {
+    pointers.delete(event.pointerId);
+    if (pointers.size < 2) {
+      pinch = null;
+    }
+    dragging = pointers.size > 0;
+  }
+
+  function keyDown(event: KeyboardEvent) {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
+      return;
+    }
+    const step = event.shiftKey ? 200 : 60;
+    const handlers: Record<string, () => void> = {
+      "+": () => zoomBy(1.25),
+      "=": () => zoomBy(1.25),
+      "-": () => zoomBy(1 / 1.25),
+      "0": fit,
+      "1": () => actualSize(),
+      ArrowLeft: () => panBy(step, 0),
+      ArrowRight: () => panBy(-step, 0),
+      ArrowUp: () => panBy(0, step),
+      ArrowDown: () => panBy(0, -step),
+      "[": () => go(-1),
+      "]": () => go(1),
+    };
+    const handler = handlers[event.key];
+    if (handler && !(event.target instanceof HTMLElement && event.target.matches("input"))) {
+      event.preventDefault();
+      handler();
+    }
+  }
+
+  const sizeLabel = (size: Size) => `${String(size.width)} × ${String(size.height)}`;
+</script>
+
+<dialog
+  bind:this={dialog}
+  {...style(
+    "fixed inset-0 grid overflow-hidden m-0 size-full max-h-none max-w-none p-0 grid-rows-[auto_1fr] text-white bg-black/92 border-0",
+    "not-[[open]]:hidden backdrop:bg-black/60",
+  )}
+  aria-label={image ? $t`Image: ${image.name}` : $t`Image viewer`}
+  onclose={() => {
+    index = -1;
+    loadToken += 1;
+  }}
+  onkeydown={keyDown}
+>
+  {#if image}
+    <header
+      {...style(
+        "flex px-4 py-3 flex-wrap items-center gap-x-4 gap-y-2 bg-black/60 border-white/10 border-b",
+      )}
+    >
+      <div {...style("min-w-0 flex-1")}>
+        <h2 {...style("truncate text-base font-semibold")}>
+          {image.name}
+        </h2>
+        <p {...style("text-xs text-white/70 tabular-nums")} aria-live="polite">
+          {#if showingOriginal}
+            {$t`Original · ${sizeLabel(natural)}`}
+          {:else if originalState === "loading"}
+            {$t`Encoded · ${sizeLabel(encoded ?? natural)} · Loading the original…`}
+          {:else if image.sourceInfo && !originalWanted && (encoded?.width ?? 0) < image.sourceInfo.width}
+            {$t`Encoded · ${sizeLabel(encoded ?? natural)} · The original (${sizeLabel(natural)}) cannot be shown here`}
+          {:else if originalState === "failed"}
+            {$t`Encoded · ${sizeLabel(encoded ?? natural)} · The original could not be loaded`}
+          {:else}
+            {$t`Encoded · ${sizeLabel(encoded ?? natural)}`}
+          {/if}
+          {#if images.length > 1}
+            · {index + 1} / {images.length}
+          {/if}
+        </p>
+      </div>
+      <div {...style("flex items-center gap-1")}>
+        <button
+          {...style("text-white button-icon hover:bg-white/10")}
+          type="button"
+          aria-label={$t`Zoom out`}
+          data-tooltip={$t`Zoom out (-)`}
+          onclick={() => {
+            zoomBy(1 / 1.25);
+          }}
+        >
+          <span {...style("icon-lucide--zoom-out")}></span>
+        </button>
+        <span {...style("min-w-14 text-center text-sm tabular-nums")} aria-live="polite">
+          {percent}%
+        </span>
+        <button
+          {...style("text-white button-icon hover:bg-white/10")}
+          type="button"
+          aria-label={$t`Zoom in`}
+          data-tooltip={$t`Zoom in (+)`}
+          onclick={() => {
+            zoomBy(1.25);
+          }}
+        >
+          <span {...style("icon-lucide--zoom-in")}></span>
+        </button>
+        <button
+          {...style("text-white button-icon hover:bg-white/10")}
+          type="button"
+          aria-label={$t`Fit to screen`}
+          data-tooltip={$t`Fit to screen (0)`}
+          onclick={fit}
+        >
+          <span {...style("icon-lucide--maximize")}></span>
+        </button>
+        <button
+          {...style("text-xs text-white font-semibold button-icon hover:bg-white/10")}
+          type="button"
+          aria-label={$t`Actual size`}
+          data-tooltip={$t`Actual size (1)`}
+          onclick={() => {
+            actualSize();
+          }}
+        >
+          1:1
+        </button>
+        {#if image.downloadPath}
+          <button
+            {...style("text-white button-icon hover:bg-white/10")}
+            type="button"
+            aria-label={$t`Export original`}
+            data-tooltip={$t`Export original`}
+            onclick={() => {
+              void app.library.saveMedia([image.id], "original");
+            }}
+          >
+            <span {...style("icon-lucide--download")}></span>
+          </button>
+        {/if}
+        <button
+          {...style("text-white button-icon hover:bg-white/10")}
+          type="button"
+          aria-label={$t`Close`}
+          data-tooltip={$t`Close (Esc)`}
+          onclick={close}
+        >
+          <span {...style("icon-lucide--x")}></span>
+        </button>
+      </div>
+    </header>
+    <div
+      bind:this={stageElement}
+      {...style(
+        "relative overflow-hidden touch-none select-none",
+        dragging ? "cursor-grabbing" : "cursor-grab",
+      )}
+      role="presentation"
+      onwheel={(event) => {
+        event.preventDefault();
+        zoomBy(Math.exp(-event.deltaY * 0.002), focusOf(event.clientX, event.clientY));
+      }}
+      ondblclick={(event) => {
+        toggleZoom(focusOf(event.clientX, event.clientY));
+      }}
+      onpointerdown={pointerDown}
+      onpointermove={pointerMove}
+      onpointerup={pointerUp}
+      onpointercancel={pointerUp}
+    >
+      {#if shownSrc}
+        <img
+          {...style(
+            "absolute top-1/2 left-1/2 h-(--height) w-(--width) max-w-none origin-center [transform:var(--transform)] pointer-events-none",
+            view.scale > 1 && "[image-rendering:pixelated]",
+            {
+              "--width": `${String(natural.width)}px`,
+              "--height": `${String(natural.height)}px`,
+              "--transform": `translate(-50%,-50%) translate(${String(view.offset.x)}px,${String(view.offset.y)}px) scale(${String(view.scale)})`,
+            },
+          )}
+          src={shownSrc}
+          alt={image.name}
+          draggable="false"
+        />
+      {/if}
+      {#if images.length > 1}
+        <button
+          {...style(
+            "absolute top-1/2 left-3 text-white bg-black/50 -translate-y-1/2 button-icon hover:bg-black/70",
+          )}
+          type="button"
+          aria-label={$t`Previous image`}
+          data-tooltip={$t`Previous image ([)`}
+          onpointerdown={(event) => {
+            event.stopPropagation();
+          }}
+          onclick={() => {
+            go(-1);
+          }}
+        >
+          <span {...style("icon-lucide--chevron-left")}></span>
+        </button>
+        <button
+          {...style(
+            "absolute top-1/2 right-3 text-white bg-black/50 -translate-y-1/2 button-icon hover:bg-black/70",
+          )}
+          type="button"
+          aria-label={$t`Next image`}
+          data-tooltip={$t`Next image (])`}
+          onpointerdown={(event) => {
+            event.stopPropagation();
+          }}
+          onclick={() => {
+            go(1);
+          }}
+        >
+          <span {...style("icon-lucide--chevron-right")}></span>
+        </button>
+      {/if}
+    </div>
+  {/if}
+</dialog>

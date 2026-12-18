@@ -226,7 +226,8 @@
   --button-padding-inline: 0rem;
 }
 
-/*
- * Colors taken from artwork. Registered, because only a typed property can fade from one value to
- * another; a gradient itself cannot.
- */
+/* The corners of an artwork, by what it is the artwork of (set in `data-kind`). Controls around
+   an artwork use it too, so that their focus ring follows its shape. */
+@utility artwork-shape {
+  @apply rounded-artwork data-[kind=album]:rounded-album data-[kind=artist]:rounded-artist data-[kind=playlist]:rounded-playlist;
+}

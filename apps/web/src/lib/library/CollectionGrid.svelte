@@ -230,12 +230,13 @@
         <div {...style("relative")}>
           <a
             {...style(
-              "block w-full p-0 bg-transparent rounded-artwork transition-[filter] duration-200",
+              "block w-full p-0 bg-transparent transition-[filter] duration-200 artwork-shape",
               {
                 [gridItem("or(hover,data-[menu-open=true])")]: "actionable:brightness-110",
               },
             )}
             href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
+            data-kind={item.kind}
             aria-label={item.title}
             onclick={() => {
               prepareTransition(item);
