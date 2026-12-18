@@ -94,6 +94,30 @@ export const TrackUpdateCommandSchema = z.object({
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
 });
 
+export const TrackBatchPatchSchema = z
+  .object({
+    addTagIds: TagIdsSchema.optional(),
+    removeTagIds: TagIdsSchema.optional(),
+    genre: z.string().trim().max(256).nullable().optional(),
+    releaseDate: ReleaseDateSchema.nullable().optional(),
+    credits: PrimaryArtistCreditsSchema.optional(),
+  })
+  .refine(
+    (patch) =>
+      (patch.addTagIds !== undefined && patch.addTagIds.length > 0) ||
+      (patch.removeTagIds !== undefined && patch.removeTagIds.length > 0) ||
+      patch.genre !== undefined ||
+      patch.releaseDate !== undefined ||
+      patch.credits !== undefined,
+    "Patch cannot be empty",
+  );
+
+export const TrackBatchUpdateCommandSchema = z.object({
+  type: z.literal("track.batchUpdate"),
+  trackIds: z.array(TrackIdSchema).min(1).max(LIMITS.playlistTracks),
+  patch: TrackBatchPatchSchema,
+});
+
 export const TrackDeleteCommandSchema = z.object({
   type: z.literal("track.delete"),
   trackId: TrackIdSchema,
@@ -130,6 +154,12 @@ export const AlbumUpdateCommandSchema = z.object({
       tagIds: TagIdsSchema.optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
+});
+
+export const AlbumTagsMoveToTracksCommandSchema = z.object({
+  type: z.literal("album.tags.moveToTracks"),
+  albumId: AlbumIdSchema,
+  tagIds: TagIdsSchema.refine((ids) => ids.length > 0, "Choose at least one tag"),
 });
 
 export const AlbumDeleteCommandSchema = z.object({
@@ -266,8 +296,10 @@ export const LibraryCommandSchema = z.discriminatedUnion("type", [
   PlaylistEntriesRemoveCommandSchema,
   PlaylistEntriesReorderCommandSchema,
   TrackUpdateCommandSchema,
+  TrackBatchUpdateCommandSchema,
   TrackDeleteCommandSchema,
   AlbumUpdateCommandSchema,
+  AlbumTagsMoveToTracksCommandSchema,
   AlbumDeleteCommandSchema,
   AlbumMergeCommandSchema,
   ArtistUpdateCommandSchema,

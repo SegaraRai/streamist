@@ -10,6 +10,7 @@ import {
 import {
   AccountUpdateRequestSchema,
   AlbumCreateCommandSchema,
+  AlbumTagsMoveToTracksCommandSchema,
   AlbumUpdateCommandSchema,
   ArtistCreateCommandSchema,
   ArtistUpdateCommandSchema,
@@ -24,6 +25,8 @@ import {
   PlaylistUpdateCommandSchema,
   TagCreateCommandSchema,
   TagUpdateCommandSchema,
+  TrackBatchPatchSchema,
+  TrackBatchUpdateCommandSchema,
   TrackUpdateCommandSchema,
   TRASH_RETENTION_DAYS,
 } from "./management.ts";
@@ -471,6 +474,17 @@ export const AGENT_TOOLS = {
       patch: AlbumUpdateCommandSchema.shape.patch.strict(),
     },
   }),
+  move_album_tags_to_tracks: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    description:
+      "Move tags from an album onto every track on that album and remove them from the album in one atomic step, so individual tracks can then opt out.",
+    input: {
+      albumId: AlbumIdSchema,
+      tagIds: AlbumTagsMoveToTracksCommandSchema.shape.tagIds,
+      baseRevision: RevisionSchema,
+    },
+  }),
   update_artist: tool({
     scopes: ["library:read", "library:write"],
     effect: "destructive",
@@ -490,6 +504,18 @@ export const AGENT_TOOLS = {
       trackId: TrackIdSchema,
       baseRevision: RevisionSchema,
       patch: TrackUpdateCommandSchema.shape.patch.strict(),
+    },
+  }),
+  batch_update_tracks: tool({
+    scopes: ["library:read", "library:write"],
+    effect: "destructive",
+    description:
+      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query (same syntax as search_library, including tag: filters).",
+    input: {
+      trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
+      query: z.string().trim().min(1).max(512).optional(),
+      baseRevision: RevisionSchema,
+      patch: TrackBatchPatchSchema.strict(),
     },
   }),
   merge_albums: tool({

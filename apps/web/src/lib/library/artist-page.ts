@@ -48,9 +48,9 @@ export function artistPageSections(library: LibrarySnapshot, artistId: string): 
   const allAlbums = library.collections.filter((collection) => collection.kind === "album");
   const albums = allAlbums
     .filter((album) =>
-      (album.credits ?? []).some(
-        (credit) => credit.artistId === artistId && credit.role === "primary",
-      ),
+      album.credits?.length
+        ? album.credits.some((credit) => credit.artistId === artistId && credit.role === "primary")
+        : album.primaryArtistId === artistId,
     )
     .toSorted(compareAlbumsNewestFirst);
   const primaryAlbumIds = new Set(albums.map((album) => album.id));
@@ -62,7 +62,9 @@ export function artistPageSections(library: LibrarySnapshot, artistId: string): 
 
   for (const track of library.tracks) {
     const artistCredits = (track.credits ?? []).filter((credit) => credit.artistId === artistId);
-    const performing = artistCredits.some(isPerformingCredit);
+    const performing = track.credits?.length
+      ? artistCredits.some(isPerformingCredit)
+      : track.primaryArtistId === artistId;
     const nonPerforming = artistCredits.filter((credit) => !isPerformingCredit(credit));
 
     if (performing) {
@@ -76,6 +78,7 @@ export function artistPageSections(library: LibrarySnapshot, artistId: string): 
 
     if (
       (track.albumId && primaryAlbumIds.has(track.albumId)) ||
+      performing ||
       isArtistPlayableTrack(track, artistId)
     ) {
       playableTracks.push(track);

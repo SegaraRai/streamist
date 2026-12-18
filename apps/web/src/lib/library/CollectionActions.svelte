@@ -51,8 +51,12 @@
   const instanceId = $derived([context, collection.id].filter(Boolean).join("-"));
 
   let dialog = $state<HTMLDialogElement>();
+  let moveTagsDialog = $state<HTMLDialogElement>();
   let mergeDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
+  let movingTagIds = $state<string[]>([]);
+  let movingTags = $state(false);
+  let moveTagsError = $state<UiMessage | null>(null);
   let title = $state("");
   let sortName = $state("");
   let description = $state("");
@@ -108,6 +112,34 @@
       await app.library.exportArchive([collection.id], quality);
     } catch (cause) {
       artworkStatus = errorMessage(cause, msg`Could not export the files`);
+    }
+  }
+
+  function openMoveTags() {
+    movingTagIds = (collection.tags ?? []).map((tag) => tag.id);
+    moveTagsError = null;
+    moveTagsDialog?.showModal();
+  }
+
+  function toggleMoveTag(tagId: string) {
+    movingTagIds = movingTagIds.includes(tagId)
+      ? movingTagIds.filter((id) => id !== tagId)
+      : [...movingTagIds, tagId];
+  }
+
+  async function submitMoveTags() {
+    if (movingTags || movingTagIds.length === 0) {
+      return;
+    }
+    movingTags = true;
+    moveTagsError = null;
+    try {
+      await app.library.moveAlbumTagsToTracks(collection.id, movingTagIds);
+      moveTagsDialog?.close();
+    } catch (cause) {
+      moveTagsError = errorMessage(cause, msg`Could not move the tags`);
+    } finally {
+      movingTags = false;
     }
   }
 
@@ -288,6 +320,19 @@
     <span {...style("icon-lucide--images")}></span>
     {$t`Manage images`}
   </button>
+  {#if app.canManageLibrary && collection.kind === "album" && (collection.tags?.length ?? 0) > 0}
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      aria-keyshortcuts="t"
+      onclick={() => {
+        openMoveTags();
+      }}
+    >
+      <span {...style("icon-lucide--tags")}></span>
+      {$t`Move tags to tracks`}
+    </button>
+  {/if}
   {#if app.canManageLibrary && (collection.kind === "album" || collection.kind === "playlist")}
     <button
       {...style("action-menu-item")}
@@ -638,6 +683,61 @@
       </button>
       <button {...style("button-danger")} type="submit" disabled={!canMerge || !!mergeError}>
         {$t`Merge`}
+      </button>
+    </div>
+  </form>
+</ModalDialog>
+
+<ModalDialog bind:element={moveTagsDialog} labelledby={`collection-move-tags-title-${instanceId}`}>
+  <form
+    {...style("modal-form")}
+    onsubmit={(event) => {
+      event.preventDefault();
+      void submitMoveTags();
+    }}
+  >
+    <h2 id={`collection-move-tags-title-${instanceId}`}>
+      {$t`Move tags to tracks`}
+    </h2>
+    <p {...style("text-muted leading-relaxed")}>
+      {$t`Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks.`}
+    </p>
+    <div {...style("grid gap-2")}>
+      {#each collection.tags ?? [] as tag (tag.id)}
+        <label {...style("flex items-center gap-2.5 text-sm")}>
+          <input
+            type="checkbox"
+            checked={movingTagIds.includes(tag.id)}
+            onchange={() => {
+              toggleMoveTag(tag.id);
+            }}
+          />
+          <span>{tag.name}</span>
+        </label>
+      {/each}
+    </div>
+    {#if moveTagsError}
+      <p role="alert" {...style("text-danger")}>
+        {typeof moveTagsError === "string" ? moveTagsError : $t(moveTagsError)}
+      </p>
+    {/if}
+    <div {...style("modal-actions")}>
+      <button
+        {...style("button-secondary")}
+        type="button"
+        disabled={movingTags}
+        onclick={() => {
+          moveTagsDialog?.close();
+        }}
+      >
+        {$t`Cancel`}
+      </button>
+      <button
+        {...style("button-primary")}
+        type="submit"
+        disabled={movingTags || movingTagIds.length === 0}
+      >
+        {movingTags ? $t`Moving…` : $t`Move to tracks`}
       </button>
     </div>
   </form>

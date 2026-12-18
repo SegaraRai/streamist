@@ -800,6 +800,88 @@ describe("tags", () => {
       }),
     );
   });
+
+  it("moves chosen album tags onto every track on that album in one command", () => {
+    const taggedAlbum = { ...album, tagIds: [bgm.id, vocal.id] };
+    const firstTrack = { ...track, id: id("51") as typeof track.id, tagIds: [vocal.id] };
+    const secondTrack = { ...track, id: id("52") as typeof track.id, tagIds: [] };
+    const otherAlbumTrack = {
+      ...track,
+      id: id("53") as typeof track.id,
+      albumId: id("29") as typeof album.id,
+      tagIds: [],
+    };
+    const { writes } = planLibraryCommand(
+      [taggedAlbum, firstTrack, secondTrack, otherAlbumTrack, bgm, vocal],
+      LibraryCommandSchema.parse({
+        type: "album.tags.moveToTracks",
+        albumId: taggedAlbum.id,
+        tagIds: [bgm.id],
+      }),
+      userId,
+      timestamp,
+    );
+    expect(writes).toContainEqual(
+      expect.objectContaining({
+        type: "put",
+        entity: expect.objectContaining({ id: taggedAlbum.id, tagIds: [vocal.id] }),
+      }),
+    );
+    expect(writes).toContainEqual(
+      expect.objectContaining({
+        type: "put",
+        entity: expect.objectContaining({ id: firstTrack.id, tagIds: [vocal.id, bgm.id] }),
+      }),
+    );
+    expect(writes).toContainEqual(
+      expect.objectContaining({
+        type: "put",
+        entity: expect.objectContaining({ id: secondTrack.id, tagIds: [bgm.id] }),
+      }),
+    );
+    expect(writes).not.toContainEqual(
+      expect.objectContaining({
+        entity: expect.objectContaining({ id: otherAlbumTrack.id }),
+      }),
+    );
+  });
+
+  it("batch-updates multiple tracks with additive and subtractive tags and metadata", () => {
+    const firstTrack = { ...track, id: id("61") as typeof track.id, tagIds: [bgm.id] };
+    const secondTrack = { ...track, id: id("62") as typeof track.id, tagIds: [bgm.id, vocal.id] };
+    const { writes } = planLibraryCommand(
+      [firstTrack, secondTrack, bgm, vocal],
+      LibraryCommandSchema.parse({
+        type: "track.batchUpdate",
+        trackIds: [firstTrack.id, secondTrack.id],
+        patch: {
+          addTagIds: [vocal.id],
+          removeTagIds: [bgm.id],
+          genre: "Soundtrack",
+        },
+      }),
+      userId,
+      timestamp,
+    );
+    expect(writes).toEqual([
+      expect.objectContaining({
+        type: "put",
+        entity: expect.objectContaining({
+          id: firstTrack.id,
+          tagIds: [vocal.id],
+          genre: "Soundtrack",
+        }),
+      }),
+      expect.objectContaining({
+        type: "put",
+        entity: expect.objectContaining({
+          id: secondTrack.id,
+          tagIds: [vocal.id],
+          genre: "Soundtrack",
+        }),
+      }),
+    ]);
+  });
 });
 
 describe("library ceilings", () => {

@@ -254,3 +254,51 @@ it("runs a query and lets the agent fix the one it got wrong", async () => {
     isError: true,
   });
 });
+
+it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async () => {
+  const trackA = "01934c3a-0000-7000-8000-000000000010" as never;
+  const trackB = "01934c3a-0000-7000-8000-000000000011" as never;
+  const tagId = "01934c3a-0000-7000-8000-000000000020" as never;
+  const { tools, requests } = handlers(() =>
+    Response.json({
+      ok: true,
+      data: {
+        commandId: "01934c3a-0000-7000-8000-000000000099",
+        outcome: "applied",
+        revision: 3,
+        eventIds: ["e1", "e2"],
+        errorCode: null,
+      },
+    }),
+  );
+  const bad = await tools.batch_update_tracks({
+    baseRevision: 3,
+    patch: { genre: "Ambient" },
+  });
+  expect(bad.isError).toBe(true);
+  expect(requests).toEqual([]);
+
+  const ok = await tools.batch_update_tracks({
+    trackIds: [trackA, trackB],
+    baseRevision: 3,
+    patch: { addTagIds: [tagId], genre: "Ambient" },
+  });
+  expect(ok.isError).toBe(false);
+  expect(ok.value).toMatchObject({
+    outcome: "applied",
+    revision: 3,
+    matchedTrackIds: [trackA, trackB],
+  });
+  expect(requests[1]).toMatchObject({
+    path: "/manage/library/commands",
+    method: "POST",
+    body: {
+      baseRevision: 3,
+      command: {
+        type: "track.batchUpdate",
+        trackIds: [trackA, trackB],
+        patch: { addTagIds: [tagId], genre: "Ambient" },
+      },
+    },
+  });
+});

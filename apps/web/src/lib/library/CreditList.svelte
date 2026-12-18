@@ -41,7 +41,7 @@
               >
                 {credit.creditedAs ?? credit.artistName}
               </a>{#if credit.roleLabel}<span {...style("text-xs text-muted")}>
-                  ({credit.roleLabel})</span
+                  {" "}({credit.roleLabel})</span
                 >{/if}
             {/each}
           </dd>
@@ -63,7 +63,7 @@
             >
               {credit.creditedAs ?? credit.artistName}
             </a>{#if credit.roleLabel}<span {...style("text-sm text-muted")}>
-                ({credit.roleLabel})</span
+                {" "}({credit.roleLabel})</span
               >{/if}
           {/each}
         </dd>

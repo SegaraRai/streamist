@@ -14,6 +14,7 @@ import {
 } from "./api.ts";
 import { collectionTrackIds, searchLibrary } from "./library-query.ts";
 import { LibraryQueryResponseSchema, librarySqlSchemaInfo } from "./library-sql.ts";
+import { LIMITS } from "./limits.ts";
 import {
   ArtistMergePreviewSchema,
   BackupStatusSchema,
@@ -670,6 +671,14 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       });
     },
 
+    async move_album_tags_to_tracks({ baseRevision, albumId, tagIds }) {
+      return apply(baseRevision, {
+        type: "album.tags.moveToTracks",
+        albumId,
+        tagIds,
+      });
+    },
+
     async update_artist({ baseRevision, ...fields }) {
       return apply(baseRevision, {
         ...fields,
@@ -682,6 +691,47 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
         type: "track.update",
         trackId,
         patch,
+      });
+    },
+
+    async batch_update_tracks({ trackIds, query, baseRevision, patch }) {
+      if (Boolean(trackIds) === Boolean(query)) {
+        return result({ error: "Provide either trackIds or query" }, true);
+      }
+      let targets = trackIds;
+      if (query) {
+        const { entities, revision } = await snapshot();
+        const matches = searchLibrary(entities, query, "track").map(({ id }) => id);
+        if (matches.length === 0) {
+          return result({
+            matched: 0,
+            updated: 0,
+            revision,
+          });
+        }
+        if (matches.length > LIMITS.playlistTracks) {
+          return result(
+            {
+              error: `Query matched ${String(matches.length)} tracks; narrow it to at most ${String(LIMITS.playlistTracks)}`,
+              matched: matches.length,
+              revision,
+            },
+            true,
+          );
+        }
+        targets = matches as NonNullable<typeof trackIds>;
+      }
+      const applied = await apply(baseRevision, {
+        type: "track.batchUpdate",
+        trackIds: targets!,
+        patch,
+      });
+      if (applied.isError) {
+        return applied;
+      }
+      return result({
+        ...(applied.value as Record<string, unknown>),
+        matchedTrackIds: targets,
       });
     },
 

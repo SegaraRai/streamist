@@ -1,4 +1,4 @@
-import { EntitySchema, tagNameKey, type Entity } from "./entities.ts";
+import { EntitySchema, TagIdsSchema, tagNameKey, type Entity } from "./entities.ts";
 import { LIMITS, LIMIT_EXCEEDED, imageLimit } from "./limits.ts";
 import type { LibraryCommand } from "./management.ts";
 import { reorder } from "./ordering.ts";
@@ -60,40 +60,73 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
   const scanTypes = new Set<Entity["entityType"]>();
   switch (command.type) {
     case "artist.create":
-      keys.push({ entityType: "artist", entityId: command.artistId });
+      keys.push({
+        entityType: "artist",
+        entityId: command.artistId,
+      });
       break;
     case "album.create":
       keys.push(
-        { entityType: "album", entityId: command.albumId },
-        ...command.credits.map((c) => ({ entityType: "artist" as const, entityId: c.artistId })),
+        {
+          entityType: "album",
+          entityId: command.albumId,
+        },
+        ...command.credits.map((c) => ({
+          entityType: "artist" as const,
+          entityId: c.artistId,
+        })),
       );
       break;
     case "playlist.create":
       keys.push(
-        { entityType: "playlist", entityId: command.playlistId },
-        ...command.trackIds.map((entityId) => ({ entityType: "track" as const, entityId })),
+        {
+          entityType: "playlist",
+          entityId: command.playlistId,
+        },
+        ...command.trackIds.map((entityId) => ({
+          entityType: "track" as const,
+          entityId,
+        })),
       );
       break;
     case "playlist.update":
     case "playlist.entries.remove":
     case "playlist.entries.reorder":
-      keys.push({ entityType: "playlist", entityId: command.playlistId });
+      keys.push({
+        entityType: "playlist",
+        entityId: command.playlistId,
+      });
       break;
     case "playlist.delete":
-      keys.push({ entityType: "playlist", entityId: command.playlistId });
+      keys.push({
+        entityType: "playlist",
+        entityId: command.playlistId,
+      });
       scanTypes.add("image");
       scanTypes.add("imageVariant");
       break;
     case "playlist.tracks.add":
       keys.push(
-        { entityType: "playlist", entityId: command.playlistId },
-        ...command.trackIds.map((entityId) => ({ entityType: "track" as const, entityId })),
+        {
+          entityType: "playlist",
+          entityId: command.playlistId,
+        },
+        ...command.trackIds.map((entityId) => ({
+          entityType: "track" as const,
+          entityId,
+        })),
       );
       break;
     case "track.update":
-      keys.push({ entityType: "track", entityId: command.trackId });
+      keys.push({
+        entityType: "track",
+        entityId: command.trackId,
+      });
       if (command.patch.albumId) {
-        keys.push({ entityType: "album", entityId: command.patch.albumId });
+        keys.push({
+          entityType: "album",
+          entityId: command.patch.albumId,
+        });
       }
       keys.push(
         ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
@@ -106,14 +139,36 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         })),
       );
       break;
+    case "track.batchUpdate":
+      keys.push(
+        ...command.trackIds.map((entityId) => ({
+          entityType: "track" as const,
+          entityId,
+        })),
+        ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
+          entityType: "artist" as const,
+          entityId,
+        })),
+        ...(command.patch.addTagIds ?? []).map((entityId) => ({
+          entityType: "tag" as const,
+          entityId,
+        })),
+      );
+      break;
     case "track.delete":
-      keys.push({ entityType: "track", entityId: command.trackId });
+      keys.push({
+        entityType: "track",
+        entityId: command.trackId,
+      });
       scanTypes.add("playlist");
       scanTypes.add("audioVariant");
       break;
     case "album.update":
-      keys.push({ entityType: "album", entityId: command.albumId });
       keys.push(
+        {
+          entityType: "album",
+          entityId: command.albumId,
+        },
         ...(command.patch.credits ?? []).map(({ artistId: entityId }) => ({
           entityType: "artist" as const,
           entityId,
@@ -124,8 +179,24 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         })),
       );
       break;
+    case "album.tags.moveToTracks":
+      keys.push(
+        {
+          entityType: "album",
+          entityId: command.albumId,
+        },
+        ...command.tagIds.map((entityId) => ({
+          entityType: "tag" as const,
+          entityId,
+        })),
+      );
+      scanTypes.add("track");
+      break;
     case "album.delete":
-      keys.push({ entityType: "album", entityId: command.albumId });
+      keys.push({
+        entityType: "album",
+        entityId: command.albumId,
+      });
       scanTypes.add("track");
       scanTypes.add("playlist");
       scanTypes.add("image");
@@ -134,14 +205,23 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       break;
     case "album.merge":
       keys.push(
-        { entityType: "album", entityId: command.sourceAlbumId },
-        { entityType: "album", entityId: command.targetAlbumId },
+        {
+          entityType: "album",
+          entityId: command.sourceAlbumId,
+        },
+        {
+          entityType: "album",
+          entityId: command.targetAlbumId,
+        },
       );
       scanTypes.add("track");
       scanTypes.add("image");
       break;
     case "artist.update":
-      keys.push({ entityType: "artist", entityId: command.artistId });
+      keys.push({
+        entityType: "artist",
+        entityId: command.artistId,
+      });
       break;
     case "artist.delete":
     case "artist.merge":
@@ -150,7 +230,10 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
         entityId: command.type === "artist.delete" ? command.artistId : command.sourceArtistId,
       });
       if (command.type === "artist.merge") {
-        keys.push({ entityType: "artist", entityId: command.targetArtistId });
+        keys.push({
+          entityType: "artist",
+          entityId: command.targetArtistId,
+        });
       }
       scanTypes.add("album");
       scanTypes.add("track");
@@ -160,45 +243,75 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
       }
       break;
     case "image.update":
-      keys.push({ entityType: "image", entityId: command.imageId });
+      keys.push({
+        entityType: "image",
+        entityId: command.imageId,
+      });
       if (command.patch.role !== undefined) {
         scanTypes.add("image");
       }
       break;
     case "image.move":
       keys.push(
-        { entityType: "image", entityId: command.imageId },
-        { entityType: command.owner.type, entityId: command.owner.id },
+        {
+          entityType: "image",
+          entityId: command.imageId,
+        },
+        {
+          entityType: command.owner.type,
+          entityId: command.owner.id,
+        },
       );
       scanTypes.add("image");
       break;
     case "image.delete":
-      keys.push({ entityType: "image", entityId: command.imageId });
+      keys.push({
+        entityType: "image",
+        entityId: command.imageId,
+      });
       scanTypes.add("imageVariant");
       break;
     case "image.role.replace":
-      keys.push({ entityType: command.owner.type, entityId: command.owner.id });
+      keys.push({
+        entityType: command.owner.type,
+        entityId: command.owner.id,
+      });
       if (command.imageId) {
-        keys.push({ entityType: "image", entityId: command.imageId });
+        keys.push({
+          entityType: "image",
+          entityId: command.imageId,
+        });
       }
       scanTypes.add("image");
       break;
     case "artwork.clear":
-      keys.push({ entityType: command.owner.type, entityId: command.owner.id });
+      keys.push({
+        entityType: command.owner.type,
+        entityId: command.owner.id,
+      });
       scanTypes.add("image");
       break;
     case "tag.create":
     case "tag.update":
-      keys.push({ entityType: "tag", entityId: command.tagId });
+      keys.push({
+        entityType: "tag",
+        entityId: command.tagId,
+      });
       scanTypes.add("tag");
       break;
     case "tag.delete":
-      keys.push({ entityType: "tag", entityId: command.tagId });
+      keys.push({
+        entityType: "tag",
+        entityId: command.tagId,
+      });
       scanTypes.add("album");
       scanTypes.add("track");
       break;
   }
-  return { keys, scanTypes: [...scanTypes] };
+  return {
+    keys,
+    scanTypes: [...scanTypes],
+  };
 }
 
 function key(type: Entity["entityType"], id: string): string {
@@ -513,6 +626,36 @@ export function planLibraryCommand(
       put(mergeDefined(track, command.patch));
       break;
     }
+    case "track.batchUpdate": {
+      for (const credit of command.patch.credits ?? []) {
+        get("artist", credit.artistId);
+      }
+      requireTags(command.patch.addTagIds);
+      const removed = new Set(command.patch.removeTagIds ?? []);
+      const added = command.patch.addTagIds ?? [];
+      for (const trackId of new Set(command.trackIds)) {
+        const track = get("track", trackId);
+        const currentTags = track.tagIds ?? [];
+        const nextTags =
+          added.length > 0 || removed.size > 0
+            ? [...new Set([...currentTags.filter((id) => !removed.has(id)), ...added])]
+            : currentTags;
+        if (!TagIdsSchema.safeParse(nextTags).success) {
+          throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
+        }
+        put(
+          mergeDefined(track, {
+            ...(added.length > 0 || removed.size > 0 ? { tagIds: nextTags } : {}),
+            ...(command.patch.genre !== undefined ? { genre: command.patch.genre } : {}),
+            ...(command.patch.releaseDate !== undefined
+              ? { releaseDate: command.patch.releaseDate }
+              : {}),
+            ...(command.patch.credits !== undefined ? { credits: command.patch.credits } : {}),
+          }),
+        );
+      }
+      break;
+    }
     case "track.delete": {
       removeTracks(new Set([get("track", command.trackId).id]));
       break;
@@ -524,6 +667,27 @@ export function planLibraryCommand(
       }
       requireTags(command.patch.tagIds);
       put(mergeDefined(album, command.patch));
+      break;
+    }
+    case "album.tags.moveToTracks": {
+      const album = get("album", command.albumId);
+      requireTags(command.tagIds);
+      const moving = new Set(command.tagIds);
+      const nextAlbumTags = (album.tagIds ?? []).filter((id) => !moving.has(id));
+      put({ ...album, tagIds: nextAlbumTags });
+      for (const entity of entities.values()) {
+        if (entity.entityType !== "track" || entity.albumId !== album.id) {
+          continue;
+        }
+        const currentTags = entity.tagIds ?? [];
+        const nextTags = [...new Set([...currentTags, ...command.tagIds])];
+        if (!TagIdsSchema.safeParse(nextTags).success) {
+          throw new LibraryCommandPlanError(LIMIT_EXCEEDED);
+        }
+        if (nextTags.length !== currentTags.length) {
+          put({ ...entity, tagIds: nextTags });
+        }
+      }
       break;
     }
     case "album.delete": {

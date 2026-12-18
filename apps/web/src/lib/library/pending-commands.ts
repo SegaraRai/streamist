@@ -106,10 +106,51 @@ function applyCommand(
       });
     case "track.update":
       return patch(command.trackId, command.patch);
+    case "track.batchUpdate": {
+      const targets = new Set<string>(command.trackIds);
+      const removed = new Set(command.patch.removeTagIds ?? []);
+      const addedTags = command.patch.addTagIds ?? [];
+      return entities.map((entity) => {
+        if (entity.entityType !== "track" || !targets.has(entity.id)) {
+          return entity;
+        }
+        const tagIds =
+          addedTags.length > 0 || removed.size > 0
+            ? [...new Set([...entity.tagIds.filter((id) => !removed.has(id)), ...addedTags])]
+            : entity.tagIds;
+        return {
+          ...entity,
+          tagIds,
+          ...(command.patch.genre !== undefined ? { genre: command.patch.genre } : {}),
+          ...(command.patch.releaseDate !== undefined
+            ? { releaseDate: command.patch.releaseDate }
+            : {}),
+          ...(command.patch.credits !== undefined ? { credits: command.patch.credits } : {}),
+        };
+      });
+    }
     case "track.delete":
       return withoutTracks(entities, new Set([command.trackId]));
     case "album.update":
       return patch(command.albumId, command.patch);
+    case "album.tags.moveToTracks": {
+      const moving = new Set(command.tagIds);
+      return entities.map((entity) => {
+        if (entity.entityType === "album" && entity.id === command.albumId) {
+          return {
+            ...entity,
+            tagIds: entity.tagIds.filter((id) => !moving.has(id)),
+          };
+        }
+        if (entity.entityType === "track" && entity.albumId === command.albumId) {
+          return {
+            ...entity,
+            tagIds: [...new Set([...entity.tagIds, ...command.tagIds])],
+          };
+        }
+        return entity;
+      });
+    }
     case "album.delete":
       return withoutTracks(
         without(command.albumId),

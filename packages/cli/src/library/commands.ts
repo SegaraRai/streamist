@@ -131,6 +131,70 @@ function registerTracks(program: Command) {
         options.baseRevision,
       );
     });
+  track
+    .command("batch-update")
+    .description(
+      "Apply one edit to many tracks by ID or --query, e.g. --add-tag <id> --set genre=Jazz",
+    )
+    .argument("[trackId...]")
+    .option("-q, --query <query>", "Select tracks matching a search query (supports tag: filters)")
+    .option(
+      "--add-tag <tagId>",
+      "Add a tag ID to every matched track (repeatable)",
+      (value, previous: string[]) => [...previous, value],
+      [] as string[],
+    )
+    .option(
+      "--remove-tag <tagId>",
+      "Remove a tag ID from every matched track (repeatable)",
+      (value, previous: string[]) => [...previous, value],
+      [] as string[],
+    )
+    .addOption(setOption())
+    .addOption(patchOption())
+    .addOption(revisionOption())
+    .action(async (trackIds, options, command) => {
+      const ctx = contextOf(command);
+      if (trackIds.length > 0 && options.query) {
+        throw new Error("Give track IDs or --query, not both.");
+      }
+      if (trackIds.length === 0 && !options.query) {
+        throw new Error("Give at least one track ID or --query.");
+      }
+      let targets = trackIds;
+      let baseRevision = options.baseRevision;
+      if (options.query) {
+        const { entities, revision } = await (await ctx.client()).snapshot();
+        targets = searchLibrary(entities, options.query, "track").map(({ id }) => id);
+        if (targets.length === 0) {
+          ctx.out.data({ matched: 0, updated: 0, revision }, () => {
+            ctx.out.info("No tracks matched.");
+          });
+          return;
+        }
+        baseRevision ??= revision;
+      }
+      const patch: Record<string, unknown> =
+        options.set?.length || options.patch ? buildPatch(options) : {};
+      if (options.addTag.length > 0) {
+        patch.addTagIds = [...((patch.addTagIds as string[] | undefined) ?? []), ...options.addTag];
+      }
+      if (options.removeTag.length > 0) {
+        patch.removeTagIds = [
+          ...((patch.removeTagIds as string[] | undefined) ?? []),
+          ...options.removeTag,
+        ];
+      }
+      await applyCommand(
+        ctx,
+        {
+          type: "track.batchUpdate",
+          trackIds: targets,
+          patch,
+        },
+        baseRevision,
+      );
+    });
   deleteCommand(track, {
     what: "track with its files",
     describe: async (ctx, id) => (await (await ctx.client()).entity("track", id)).title,
@@ -234,6 +298,23 @@ function registerAlbums(program: Command) {
           type: "album.update",
           albumId,
           patch: buildPatch(options),
+        },
+        options.baseRevision,
+      );
+    });
+  album
+    .command("move-tags")
+    .description("Move tags from an album onto every track on that album")
+    .argument("<albumId>")
+    .argument("<tagId...>")
+    .addOption(revisionOption())
+    .action(async (albumId, tagIds, options, command) => {
+      await applyCommand(
+        contextOf(command),
+        {
+          type: "album.tags.moveToTracks",
+          albumId,
+          tagIds,
         },
         options.baseRevision,
       );

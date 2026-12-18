@@ -482,6 +482,13 @@ export class LibraryState {
     await this.#command({ type: "album.merge", sourceAlbumId: sourceId, targetAlbumId: targetId });
   }
 
+  async moveAlbumTagsToTracks(albumId: string, tagIds: string[]): Promise<void> {
+    if (tagIds.length === 0) {
+      return;
+    }
+    await this.#command({ type: "album.tags.moveToTracks", albumId, tagIds });
+  }
+
   async deleteCollection(kind: "album" | "artist", id: string) {
     await this.#command(
       kind === "album"
