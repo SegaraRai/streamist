@@ -11,7 +11,15 @@
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import type { Track } from "#lib/types.ts";
-  import { arrowItem, arrowTarget, focusVirtualItem } from "#lib/ui/arrow-focus.ts";
+  import {
+    arrowItem,
+    arrowTarget,
+    focusVirtualItem,
+    focusVirtualPlace,
+    isListKey,
+    placeIn,
+    type Place,
+  } from "#lib/ui/arrow-focus.ts";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
 
@@ -80,34 +88,112 @@
     viewportHeight = globalThis.innerHeight;
   }
 
+  function target(index: number) {
+    return {
+      list: list!,
+      offset: index * rowHeight,
+      size: rowHeight,
+      measure,
+      find: () => list?.querySelector(`[aria-rowindex="${index + 1}"]`) ?? null,
+    };
+  }
+
+  /** Focuses a row of this list for a neighbouring list; a negative index counts from the end. */
+  function focusFromNeighbour(event: Event) {
+    const { index, place } = (event as CustomEvent<{ index: number; place: Place }>).detail;
+    const resolved = index < 0 ? tracks.length + index : index;
+    if (list && resolved >= 0 && resolved < tracks.length) {
+      focusVirtualPlace(place, target(resolved));
+    }
+  }
+
+  /*
+   * The lists of one group (the discs of an album) walk as one: a key that leads past the end of
+   * one list goes on into the next, and Home and End reach the ends of the whole group.
+   */
+  function passToNeighbour(event: KeyboardEvent, row: HTMLElement): boolean {
+    const lists = [
+      ...(list?.closest("[data-track-list-group]")?.querySelectorAll("[data-track-list]") ?? []),
+    ];
+    const at = lists.indexOf(list!);
+    if (at < 0) {
+      return false;
+    }
+    let next: { list: Element | undefined; index: number } | undefined;
+    switch (event.key) {
+      case "ArrowUp":
+      case "PageUp":
+        next = {
+          list: lists[at - 1],
+          index: -1,
+        };
+        break;
+      case "ArrowDown":
+      case "PageDown":
+        next = {
+          list: lists[at + 1],
+          index: 0,
+        };
+        break;
+      case "Home":
+        next = {
+          list: lists[0],
+          index: 0,
+        };
+        break;
+      case "End":
+        next = {
+          list: lists.at(-1),
+          index: -1,
+        };
+        break;
+    }
+    if (!next?.list || next.list === list) {
+      return false;
+    }
+    next.list.dispatchEvent(
+      new CustomEvent("trackfocus", {
+        detail: {
+          index: next.index,
+          place: placeIn(row, event.target as Element),
+        },
+      }),
+    );
+    return true;
+  }
+
   function keyDown(event: KeyboardEvent) {
     const row = arrowItem(event, "[role=row]");
     if (!row || !list) {
       return;
     }
-    const index = arrowTarget(event.key, Number(row.ariaRowIndex) - 1, {
+    const current = Number(row.ariaRowIndex) - 1;
+    const groupKey = event.key === "Home" || event.key === "End";
+    const index = arrowTarget(event.key, current, {
       count: tracks.length,
       page: Math.max(1, Math.floor(viewportHeight / rowHeight) - 4),
     });
-    if (index !== undefined) {
-      focusVirtualItem(event, row, {
-        list,
-        offset: index * rowHeight,
-        size: rowHeight,
-        measure,
-        find: () => list?.querySelector(`[aria-rowindex="${index + 1}"]`) ?? null,
-      });
+    // Home and End go to the ends of the group first, and within this list only without one.
+    if (groupKey && passToNeighbour(event, row)) {
+      event.preventDefault();
+    } else if (index !== undefined) {
+      focusVirtualItem(event, row, target(index));
+    } else if (isListKey(event.key)) {
+      event.preventDefault();
+      passToNeighbour(event, row);
     }
   }
 
   onMount(() => {
     const observer = new ResizeObserver(measure);
     observer.observe(document.body);
+    list?.addEventListener("trackfocus", focusFromNeighbour);
     globalThis.addEventListener("scroll", measure, { passive: true });
     globalThis.addEventListener("resize", measure, { passive: true });
     measure();
     return () => {
       observer.disconnect();
+      list?.removeEventListener("trackfocus", focusFromNeighbour);
       globalThis.removeEventListener("scroll", measure);
       globalThis.removeEventListener("resize", measure);
     };
@@ -178,6 +264,7 @@
   {...style("relative overflow-visible")}
   role="table"
   aria-rowcount={tracks.length}
+  data-track-list
   onkeydown={keyDown}
 >
   <div

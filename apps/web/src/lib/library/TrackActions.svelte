@@ -305,6 +305,7 @@
     <ActionSubmenu
       id={`track-playlist-${instanceId}`}
       label={$t`Add to playlist`}
+      shortcut="l"
       icon={style("icon-lucide--list-plus")}
       disabled={!allPlaylists.length}
     >
@@ -336,6 +337,7 @@
   <ActionSubmenu
     id={`track-save-${instanceId}`}
     label={$t`Export file`}
+    shortcut="x"
     icon={style("icon-lucide--hard-drive-download")}
     disabled={!track.sourceFile?.downloadPath && !track.variants?.length}
   >

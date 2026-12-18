@@ -4,8 +4,10 @@
   @apply border-line overflow-hidden border-y;
 }
 
+/* A row that is a link or button draws its focus ring inside, since the list clips its edges. */
 @utility item-row {
-  @apply border-line flex min-h-[4.6rem] w-full items-center gap-x-3.5 gap-y-1.5 border-b bg-transparent px-1 py-3 text-left last:border-b-0 max-sm:flex-wrap;
+  @apply border-line flex min-h-[4.6rem] w-full items-center gap-x-3.5 gap-y-1.5 border-b bg-transparent px-1 py-3 text-left;
+  @apply last:border-b-0 focus-visible:-outline-offset-2 max-sm:flex-wrap;
 }
 
 @utility item-row-content {

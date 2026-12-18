@@ -55,11 +55,13 @@
 }
 
 @utility modal-form {
-  @apply grid gap-4 p-[clamp(1.2rem,3vw,2rem)] max-sm:p-4;
+  @apply grid gap-4 p-(--modal-padding) [--modal-padding:clamp(1.2rem,3vw,2rem)] max-sm:[--modal-padding:1rem];
 }
 
+/* The header and the actions stay put while a long dialog scrolls; each reaches over the form's
+   padding so that nothing shows through around it. */
 @utility modal-header {
-  @apply border-line flex items-start justify-between gap-4 border-b pb-4;
+  @apply border-line bg-surface sticky top-0 z-10 -mx-(--modal-padding) -mt-(--modal-padding) flex items-start justify-between gap-4 border-b px-(--modal-padding) pt-(--modal-padding) pb-4;
 }
 
 @utility form-field {
@@ -89,7 +91,7 @@
 }
 
 @utility modal-actions {
-  @apply border-line mt-2 flex flex-wrap justify-end gap-2.5 border-t pt-4;
+  @apply border-line bg-surface sticky bottom-0 z-10 -mx-(--modal-padding) mt-2 -mb-(--modal-padding) flex flex-wrap justify-end gap-2.5 border-t px-(--modal-padding) pt-4 pb-(--modal-padding);
 }
 
 @utility definition-list {
@@ -144,11 +146,21 @@
 @utility action-menu-item {
   @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40;
 
-  /* The key that chooses the item while the menu is open. */
+  /* The key that chooses the item while the menu is open, centred in a column of its own. */
   &[aria-keyshortcuts]::after {
-    @apply text-muted ms-auto ps-4 text-xs uppercase;
+    @apply text-muted ms-auto w-10 flex-none ps-5 text-center text-xs uppercase;
     content: attr(aria-keyshortcuts);
   }
+
+  /* A menu with submenus keeps a chevron column at the end, apart from the shortcut column. */
+  :where([popover]:has(> * > [data-submenu-trigger])) > &:not([data-submenu-trigger]) {
+    @apply pe-9.5;
+  }
+}
+
+/* The chevron of an item that opens a submenu, in its own column after the shortcuts. */
+@utility action-menu-chevron {
+  @apply text-muted order-last ms-auto w-5 flex-none text-center text-sm;
 }
 
 @utility action-menu-divider {

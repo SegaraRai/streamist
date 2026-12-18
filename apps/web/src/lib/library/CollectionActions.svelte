@@ -366,6 +366,8 @@
     type="file"
     disabled={!app.mediaTransformAvailable}
     accept={imageFileAccept}
+    tabindex="-1"
+    aria-hidden="true"
     onchange={(event) => {
       if (event.currentTarget.files?.[0]) {
         void artwork(event.currentTarget.files[0]);
@@ -375,6 +377,7 @@
   <ActionSubmenu
     id={`collection-save-${instanceId}`}
     label={$t`Export files`}
+    shortcut="x"
     icon={style("icon-lucide--hard-drive-download")}
     disabled={!collection.trackIds.length}
   >
@@ -402,6 +405,7 @@
   <ActionSubmenu
     id={`collection-merge-${instanceId}`}
     label={$t`Merge`}
+    shortcut="m"
     icon={style("icon-lucide--merge")}
     disabled={!recentMergeTargets.length && !otherMergeTargets.length}
   >

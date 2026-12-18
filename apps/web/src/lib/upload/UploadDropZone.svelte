@@ -56,6 +56,8 @@
     multiple
     {disabled}
     accept={uploadFileAccept}
+    tabindex="-1"
+    aria-hidden="true"
     onchange={(event) => {
       const files = event.currentTarget.files ? [...event.currentTarget.files] : [];
       event.currentTarget.value = "";

@@ -338,6 +338,8 @@
     accept={imageFileAccept}
     multiple
     disabled={!app.mediaTransformAvailable || full || uploading}
+    tabindex="-1"
+    aria-hidden="true"
     onchange={(event) => {
       const files = [...(event.currentTarget.files ?? [])];
       if (files.length > 0) {

@@ -23,8 +23,20 @@ export function arrowItem(event: KeyboardEvent, selector: string): HTMLElement |
   return isTaken(event) ? null : (event.target as Element).closest<HTMLElement>(selector);
 }
 
+const LIST_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
+
 /**
- * The item a key leads to, or undefined when it leads nowhere and the page may scroll instead.
+ * Whether a list takes a key even where it leads nowhere: at the end of the list it stops there
+ * rather than scrolling the page away from the focus.
+ */
+export function isListKey(key: string, { columns }: { columns?: number } = {}): boolean {
+  return (
+    LIST_KEYS.has(key) || (columns !== undefined && (key === "ArrowLeft" || key === "ArrowRight"))
+  );
+}
+
+/**
+ * The item a key leads to, or undefined when it leads nowhere.
  * Left and right only lead somewhere in a grid, and the page keys where `page` is given.
  */
 export function arrowTarget(
@@ -92,12 +104,12 @@ function revealInPage(list: HTMLElement, offset: number, size: number) {
   }
 }
 
-interface Place {
+export interface Place {
   x: number;
   y: number;
 }
 
-function placeIn(item: Element, control: Element): Place {
+export function placeIn(item: Element, control: Element): Place {
   const bounds = control.getBoundingClientRect();
   const origin = item.getBoundingClientRect();
   return { x: bounds.left - origin.left, y: bounds.top - origin.top };
@@ -124,29 +136,28 @@ function focusAt(item: Element, wanted: Place, options?: FocusOptions) {
   best?.control.focus(options);
 }
 
+export interface VirtualTarget {
+  list: HTMLElement;
+  /** Where in the list the item to focus lies, and how tall it is. */
+  offset: number;
+  size: number;
+  /** Reads the scroll position, so that the list renders what now shows. */
+  measure: () => void;
+  find: () => Element | null;
+}
+
 /** Moves the focus to an item of a virtual list in the page, rendering it first if need be. */
-export function focusVirtualItem(
-  event: KeyboardEvent,
-  item: HTMLElement,
-  {
-    list,
-    offset,
-    size,
-    measure,
-    find,
-  }: {
-    list: HTMLElement;
-    /** Where in the list the item to focus lies, and how tall it is. */
-    offset: number;
-    size: number;
-    /** Reads the scroll position, so that the list renders what now shows. */
-    measure: () => void;
-    find: () => Element | null;
-  },
-) {
+export function focusVirtualItem(event: KeyboardEvent, item: HTMLElement, target: VirtualTarget) {
   event.preventDefault();
   // The item left behind may be gone after scrolling.
-  const place = placeIn(item, event.target as Element);
+  focusVirtualPlace(placeIn(item, event.target as Element), target);
+}
+
+/** Focuses the control nearest `place` in an item of a virtual list, rendering it first. */
+export function focusVirtualPlace(
+  place: Place,
+  { list, offset, size, measure, find }: VirtualTarget,
+) {
   revealInPage(list, offset, size);
   // At once, so that a key pressed right after this one starts from the new item.
   flushSync(measure);
@@ -167,8 +178,9 @@ export function arrowKeysBetween(list: HTMLElement, selector: string) {
     }
     const items = [...list.querySelectorAll(selector)];
     const next = items[items.indexOf(item) + (event.key === "ArrowDown" ? 1 : -1)];
+    // At either end the key stops there rather than scrolling the list away from the focus.
+    event.preventDefault();
     if (next) {
-      event.preventDefault();
       focusAt(next, placeIn(item, event.target as Element));
     }
   };

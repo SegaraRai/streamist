@@ -12,7 +12,7 @@
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
-  import { arrowItem, arrowTarget, focusVirtualItem } from "#lib/ui/arrow-focus.ts";
+  import { arrowItem, arrowTarget, focusVirtualItem, isListKey } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import {
     isPointerContextMenu,
@@ -160,6 +160,8 @@
         measure: measureNow,
         find: () => visibleGrid?.querySelector(`[aria-posinset="${index + 1}"]`) ?? null,
       });
+    } else if (isListKey(event.key, { columns })) {
+      event.preventDefault();
     }
   }
 

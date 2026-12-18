@@ -239,7 +239,7 @@
           <div {...style("relative flex min-w-0 items-center gap-3")}>
             {#if track.albumId}
               <a
-                {...style("absolute inset-0 rounded-ui-sm focus-visible:outline-offset--2")}
+                {...style("absolute inset-0 rounded-ui-sm focus-visible:-outline-offset-2")}
                 href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
                 aria-label={$t`Open ${track.album}`}
               ></a>
@@ -272,9 +272,10 @@
               >
                 {track.title}
               </strong>
+              <!-- The padding keeps the artist link's focus ring clear of the truncation clip. -->
               <span
                 {...style(
-                  "truncate text-xs text-muted",
+                  "truncate -m-0.5 p-0.5 text-xs text-muted",
                   current && { "playback-player:": playbackTransition.for("text-artist") },
                 )}
               >

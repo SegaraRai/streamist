@@ -36,7 +36,9 @@ export function menuPopover(node: HTMLElement): { destroy(): void } {
       event.ctrlKey ||
       event.metaKey ||
       event.altKey ||
-      (target instanceof HTMLElement && target.matches("input, select, textarea"))
+      (target instanceof HTMLElement && target.matches("input, select, textarea")) ||
+      // With a submenu open and focused, its keys are its own, not those of the menu behind it.
+      (target instanceof Element && node.contains(target) && target.closest("[popover]") !== node)
     ) {
       return;
     }
@@ -49,7 +51,18 @@ export function menuPopover(node: HTMLElement): { destroy(): void } {
     );
     if (item) {
       event.preventDefault();
-      item.click();
+      // A submenu's key opens it with the focus on its first item, as the right arrow does.
+      const submenu = document.getElementById(item.getAttribute("popovertarget") ?? "");
+      if (submenu) {
+        if (!submenu.matches(":popover-open")) {
+          submenu.showPopover({
+            source: item,
+          });
+        }
+        focusFirstItem(submenu);
+      } else {
+        item.click();
+      }
     }
   };
 

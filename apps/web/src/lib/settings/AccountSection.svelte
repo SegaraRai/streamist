@@ -105,7 +105,9 @@
 
   {#if app.instanceOwner}
     <a
-      {...style("flex p-5 items-center gap-3 border-line border-t select-none hover:bg-current/5")}
+      {...style(
+        "flex p-5 items-center gap-3 border-line border-t select-none hover:bg-current/5 focus-visible:-outline-offset-2",
+      )}
       href={client.href("/instance")}
     >
       <span {...style("icon-lucide--users flex-none text-lg text-muted")}></span>

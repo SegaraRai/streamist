@@ -95,6 +95,7 @@
   <ActionSubmenu
     id={`${menuId}-playlist`}
     label={$t`Add to playlist`}
+    shortcut="l"
     icon={style("icon-lucide--list-plus")}
     disabled={!tracks.length || !playlists.length}
   >

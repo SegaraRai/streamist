@@ -75,6 +75,7 @@
   <ActionSubmenu
     id={`playlist-export-${instanceId}`}
     label={$t`Export files`}
+    shortcut="x"
     icon={style("icon-lucide--hard-drive-download")}
     disabled={!collection.trackIds.length}
   >

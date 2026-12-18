@@ -8,12 +8,15 @@
     id,
     label,
     icon,
+    shortcut,
     disabled = false,
     children,
   }: {
     id: string;
     label: string;
     icon: StyleProps;
+    /** The key that opens the submenu while the parent menu is open. */
+    shortcut?: string;
     /** Set when there is nothing in it to choose. */
     disabled?: boolean;
     children: Snippet;
@@ -70,6 +73,8 @@
     {disabled}
     popovertarget={id}
     aria-expanded={open}
+    aria-keyshortcuts={shortcut}
+    data-submenu-trigger
     onclick={(event) => {
       // A click on what hovering just opened must not toggle it shut.
       if (openedByHover && popover?.matches(":popover-open")) {
@@ -79,8 +84,12 @@
     }}
   >
     <span {...style(style.forward(icon))}></span>
-    <span {...style("truncate min-w-0 flex-1")}>{label}</span>
-    <span {...style("icon-lucide--chevron-right text-sm text-muted")}></span>
+    <span {...style("truncate min-w-0 flex-1")}>
+      {label}
+    </span>
+    <span {...style("flex justify-center action-menu-chevron")}>
+      <span {...style("icon-lucide--chevron-right")}></span>
+    </span>
   </button>
   <div
     bind:this={popover}

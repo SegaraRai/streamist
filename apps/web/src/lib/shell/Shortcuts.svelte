@@ -62,7 +62,8 @@
         target !== pointerFocus &&
         target instanceof Element &&
         target.matches("button, summary, [role=button]")) ||
-      document.querySelector("dialog:modal, :popover-open")
+      // A menu or dialog takes the keys; a tooltip or other manual popover does not.
+      document.querySelector('dialog:modal, :popover-open:not([popover="manual"])')
     ) {
       return;
     }
@@ -155,6 +156,12 @@
       const menu = scope.querySelector("[data-action-menu]");
       if (menu) {
         openActionMenuFrom(menu, focused);
+        return true;
+      }
+      // A grid of cards shares one menu, which its card's button renders on demand.
+      const cardMenu = scope.querySelector<HTMLElement>("[data-card-menu]");
+      if (cardMenu) {
+        cardMenu.click();
         return true;
       }
     }
