@@ -498,7 +498,7 @@ export const RepairReportSchema = z.object({
   queuedImageRefreshes: z.int().nonnegative().default(0),
   /** Some objects in the bucket were not looked at; older servers looked at 500 at most. */
   objectScanTruncated: z.boolean(),
-  /** Only the most recently finished jobs were checked for what they should have made. */
+  /** Only the most recently finished jobs were checked for what they should have made, as older servers did. */
   jobScanTruncated: z.boolean().default(false),
   applied: z.boolean(),
   eventIds: z.array(z.string().min(1)),

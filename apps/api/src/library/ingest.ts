@@ -90,8 +90,8 @@ function itemCommand(lib: LibraryDurableObject, itemId: string): TransformComman
 
 /**
  * Compares the library with the bucket and with what its finished imports made. Every object is
- * looked at, from a listing of the user's objects; only the most recently finished jobs are
- * checked for the entities their commands should have made.
+ * looked at, from a listing of the user's objects, and every finished file for the entities its
+ * command should have made.
  */
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
@@ -164,9 +164,7 @@ export async function reconcileIngestIntegrity(
          FROM job_items ji
          JOIN job_commands jc ON jc.item_id = ji.item_id
          JOIN jobs j ON j.job_id = ji.job_id
-        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
-        ORDER BY j.updated_at DESC, ji.item_id
-        LIMIT 501`,
+        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')`,
     ),
   ];
   // Everything above is read before the bucket is: while the check waits for it, other files may
@@ -219,8 +217,7 @@ export async function reconcileIngestIntegrity(
     }
   }
 
-  const jobScanTruncated = terminalRows.length > 500;
-  for (const row of terminalRows.slice(0, 500)) {
+  for (const row of terminalRows) {
     const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
     if (!parsed.success) {
       continue;
@@ -318,7 +315,7 @@ export async function reconcileIngestIntegrity(
     requeuedJobs: apply ? commandsToRequeue.size : 0,
     queuedArtifactDeletions: apply ? queuedArtifactDeletions : 0,
     objectScanTruncated: false,
-    jobScanTruncated,
+    jobScanTruncated: false,
   };
 }
 

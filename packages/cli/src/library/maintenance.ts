@@ -82,7 +82,9 @@ export function registerMaintenance(program: Command) {
       ctx.out.warn("Only some files in storage were looked at; the server is older than this CLI.");
     }
     if (found.jobScanTruncated) {
-      ctx.out.warn("Only the 500 most recently finished import files were checked.");
+      ctx.out.warn(
+        "Only the 500 most recently finished import files were checked; the server is older than this CLI.",
+      );
     }
   };
   library
