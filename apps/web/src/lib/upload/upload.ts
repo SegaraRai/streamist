@@ -508,7 +508,9 @@ export async function uploadFile(
         async (part) => {
           const uploadUrl = targets.get(part.partNumber);
           if (!uploadUrl) {
-            throw new LocalizedError(msg`Missing signed URL for part ${String(part.partNumber)}`);
+            throw new LocalizedError(
+              msg`The server did not return an upload link for part ${String(part.partNumber)}.`,
+            );
           }
           const blob = file.slice(part.offset, part.offset + part.byteSize);
           const result = await putWithRetry(
@@ -518,7 +520,9 @@ export async function uploadFile(
             signal,
           );
           if (!result.etag) {
-            throw new LocalizedError(msg`Missing ETag for part ${String(part.partNumber)}`);
+            throw new LocalizedError(
+              msg`The server did not confirm part ${String(part.partNumber)} of the upload.`,
+            );
           }
           reportPartProgress(part.partNumber, part.byteSize);
           return {

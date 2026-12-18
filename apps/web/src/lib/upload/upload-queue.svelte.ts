@@ -132,7 +132,7 @@ export class UploadQueue {
             await this.run();
             if (!(await hasRoomFor(size))) {
               throw new LocalizedError(
-                msg`Not enough browser storage to persist this upload for resume`,
+                msg`Not enough browser storage to save this upload so it can resume later`,
               );
             }
           }

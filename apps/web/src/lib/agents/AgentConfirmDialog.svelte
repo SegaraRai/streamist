@@ -284,7 +284,7 @@
       </section>
     {:else if shown?.name === "sign_out_browser"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`This browser has to sign in again with a passkey.`}
+        {$t`You will need to sign in again on this browser with a passkey.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("section-eyebrow")}>

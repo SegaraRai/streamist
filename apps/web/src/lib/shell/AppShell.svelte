@@ -291,8 +291,8 @@
         ? {
             title: $t`Music is still being uploaded`,
             message: app.uploads.isStoring
-              ? $t`Streamist is still taking in the files you chose. If you close it now, some of them are not imported.`
-              : $t`If you close Streamist now, the upload stops. It goes on the next time you open Streamist.`,
+              ? $t`Streamist is still reading the files you chose. If you close it now, some of them won't be imported.`
+              : $t`If you close Streamist now, the upload will pause and resume the next time you open Streamist.`,
             close: $t`Close anyway`,
             stay: $t`Keep uploading`,
           }
@@ -343,7 +343,7 @@
 
 <svelte:head>
   <title>Streamist</title>
-  <meta name="description" content="Your music library, everywhere." />
+  <meta name="description" content={$t`Your music library, everywhere.`} />
 </svelte:head>
 
 <div

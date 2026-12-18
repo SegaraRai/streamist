@@ -162,6 +162,9 @@
 
   :root:lang(ja) {
     --app-font-sans: "Gen Interface", "Noto Sans", sans-serif;
+
+    text-autospace: normal;
+    text-spacing-trim: normal;
   }
 
   html {

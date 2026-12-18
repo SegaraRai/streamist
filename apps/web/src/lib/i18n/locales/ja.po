@@ -24,7 +24,7 @@ msgid "“{0}” has no originals to download."
 msgstr "「{0}」にはダウンロードできる元ファイルがありません。"
 
 #. placeholder {0}: purging.name
-#: src/lib/trash/TrashPage.svelte:293
+#: src/lib/trash/TrashPage.svelte:297
 msgid "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 msgstr "「<0>{0}</0>」とそのファイルを今すぐ削除します。この操作は取り消せません。"
 
@@ -33,15 +33,10 @@ msgstr "「<0>{0}</0>」とそのファイルを今すぐ削除します。こ�
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "「<0>{0}</0>」からアカウントを使えなくなります。あとでもう一度連携できます。"
 
-#. placeholder {0}: browserName(selectedSession)
-#: src/lib/settings/SigninsSection.svelte:121
-msgid "“<0>{0}</0>” has to sign in again with a passkey."
-msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度サインインします。"
-
 #. placeholder {0}: collection.title
 #: src/lib/library/PlaylistActions.svelte:194
 msgid "“<0>{0}</0>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
-msgstr "「<0>{0}</0>」をゴミ箱に移します。{TRASH_RETENTION_DAYS} 日間は復元できます。"
+msgstr "「<0>{0}</0>」をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #. placeholder {0}: data.total
 #: src/routes/(app)/albums/+page.svelte:24
@@ -75,14 +70,24 @@ msgid "{0, plural, one {# more embedded picture was not imported} other {# more 
 msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/tracks/+page.svelte:25
-msgid "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
-msgstr "{0, plural, other {#曲を再生できます。}}"
-
-#. placeholder {0}: data.total
 #: src/routes/(app)/artists/[id]/+page.svelte:38
 msgid "{0, plural, one {# track in your library} other {# tracks in your library}}"
-msgstr "{0, plural, other {ライブラリ内の#トラック}}"
+msgstr "{0, plural, other {ライブラリ内の#曲}}"
+
+#. placeholder {0}: data.total
+#: src/routes/(app)/tracks/+page.svelte:25
+msgid "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
+msgstr "{0, plural, other {#曲を再生できます。}}"
+
+#. placeholder {0}: app.offline.count
+#: src/lib/settings/OfflineSection.svelte:70
+msgid "{0, plural, one {# track saved offline · {size} · {free} free} other {# tracks saved offline · {size} · {free} free}}"
+msgstr "{0, plural, other {オフライン保存 #曲 · {size} · 空き {free}}}"
+
+#. placeholder {0}: app.offline.count
+#: src/lib/settings/OfflineSection.svelte:63
+msgid "{0, plural, one {# track saved offline · {size}} other {# tracks saved offline · {size}}}"
+msgstr "{0, plural, other {オフライン保存 #曲 · {size}}}"
 
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
@@ -97,6 +102,11 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
+#. placeholder {0}: accepted.length
+#: src/lib/library/ImageManager.svelte:100
+msgid "{0, plural, one {Added # image; the rest would go past the limit.} other {Added # images; the rest would go past the limit.}}"
+msgstr "{0, plural, other {#枚の画像を追加しました。残りは上限を超えるため追加していません。}}"
+
 #. placeholder {0}: entry.trackCount
 #: src/lib/trash/TrashPage.svelte:109
 msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
@@ -107,35 +117,15 @@ msgstr "{0, plural, other {アルバム · #曲 · {size}}}"
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, other {ほか#件}}"
 
+#. placeholder {0}: accepted.length
+#: src/lib/library/ImageManager.svelte:104
+msgid "{0, plural, one {Image added} other {Added # images}}"
+msgstr "{0, plural, =1 {画像を追加しました} other {#枚の画像を追加しました}}"
+
 #. placeholder {0}: app.formatCount(hiddenCount)
 #: src/lib/profiles/ProfileManager.svelte:680
 msgid "{0} hidden"
 msgstr "非表示：{0}件"
-
-#. placeholder {0}: app.formatCount(done)
-#. placeholder {1}: app.formatCount(total)
-#: src/lib/settings/OfflineSection.svelte:92
-msgid "{0} of {1} tracks saved"
-msgstr "{1}曲中{0}曲を保存しました"
-
-#. placeholder {0}: app.formatCount(done)
-#. placeholder {1}: app.formatCount(total)
-#: src/lib/settings/OfflineSection.svelte:93
-msgid "{0} of {1} tracks saved. The rest follow when you are online."
-msgstr "{1}曲中{0}曲を保存しました。残りはオンラインに戻ると保存します。"
-
-#. placeholder {0}: app.formatCount(app.offline.count)
-#. placeholder {1}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:62
-msgid "{0} tracks saved offline · {1}"
-msgstr "オフライン保存 {0}曲・{1}"
-
-#. placeholder {0}: app.formatCount(app.offline.count)
-#. placeholder {1}: bytes(app.offline.bytes)
-#. placeholder {2}: bytes(deviceFree)
-#: src/lib/settings/OfflineSection.svelte:63
-msgid "{0} tracks saved offline · {1} · {2} free"
-msgstr "オフライン保存 {0}曲・{1}／空き {2}"
 
 #. placeholder {0}: app.formatCount(visibleCount)
 #: src/lib/profiles/ProfileManager.svelte:676
@@ -144,7 +134,7 @@ msgstr "表示：{0}件"
 
 #: src/lib/profiles/FixtureAccountMenu.svelte:52
 msgid "{collections, plural, one {# collection} other {# collections}}"
-msgstr "{collections, plural, other {# コレクション}}"
+msgstr "{collections, plural, other {#件のコレクション}}"
 
 #: src/lib/trash/TrashPage.svelte:234
 msgid "{days, plural, one {# day left} other {# days left}}"
@@ -169,6 +159,14 @@ msgstr "{overrideCount, plural, other {個別設定：#件}}"
 #: src/lib/ui/Artwork.svelte:114
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
+
+#: src/lib/settings/OfflineSection.svelte:108
+msgid "{total, plural, one {{doneCount} of # track saved. The rest follow when you are online.} other {{doneCount} of # tracks saved. The rest follow when you are online.}}"
+msgstr "{total, plural, other {#曲中{doneCount}曲を保存しました。残りはオンラインに戻ると保存します。}}"
+
+#: src/lib/settings/OfflineSection.svelte:104
+msgid "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of # tracks saved}}"
+msgstr "{total, plural, other {#曲中{doneCount}曲を保存しました}}"
 
 #: src/lib/api.ts:516
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
@@ -219,11 +217,11 @@ msgstr "アカウント情報を更新しました"
 #: src/lib/library/TrackActions.svelte:288
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
-msgstr "{0} の操作"
+msgstr "{0}の操作"
 
 #: src/lib/i18n.test.ts:25
 msgid "Actions for {title}"
-msgstr "{title} の操作"
+msgstr "{title}の操作"
 
 #: src/lib/images/ImageViewer.svelte:407
 msgid "Actual size"
@@ -237,7 +235,7 @@ msgstr "等倍 (1)"
 msgid "Add contributor"
 msgstr "参加者を追加"
 
-#: src/lib/library/ImageManager.svelte:351
+#: src/lib/library/ImageManager.svelte:355
 msgid "Add image"
 msgstr "画像を追加"
 
@@ -267,16 +265,6 @@ msgstr "パスキーの追加、名前の変更、削除は、システムのブ
 #: src/lib/settings/PasskeysSection.svelte:107
 msgid "Added {0}"
 msgstr "追加 {0}"
-
-#. placeholder {0}: String(accepted.length)
-#: src/lib/library/ImageManager.svelte:102
-msgid "Added {0} images"
-msgstr "{0}枚の画像を追加しました"
-
-#. placeholder {0}: String(accepted.length)
-#: src/lib/library/ImageManager.svelte:100
-msgid "Added {0} images; the rest would go past the limit."
-msgstr "{0}枚の画像を追加しました。残りは上限を超えるため追加していません。"
 
 #: src/lib/library/CollectionActions.svelte:707
 msgid "Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks."
@@ -376,7 +364,7 @@ msgstr "編曲"
 #: src/lib/agents/AgentConfirmDialog.svelte:74
 #: src/lib/library/CollectionActions.svelte:528
 #: src/lib/library/CollectionActions.svelte:768
-#: src/lib/library/CreditEditor.svelte:78
+#: src/lib/library/CreditEditor.svelte:83
 #: src/lib/library/TrackActions.svelte:481
 #: src/lib/trash/TrashPage.svelte:89
 #: src/lib/upload/CueEncodingDialog.svelte:109
@@ -402,7 +390,7 @@ msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
 #: src/lib/library/ImageManager.svelte:69
-#: src/lib/library/ImageManager.svelte:440
+#: src/lib/library/ImageManager.svelte:444
 msgid "Artwork"
 msgstr "アートワーク"
 
@@ -493,7 +481,7 @@ msgstr "キャンセル"
 
 #: src/lib/upload/status-label.ts:31
 msgid "Cancelled"
-msgstr "キャンセル"
+msgstr "キャンセル済み"
 
 #: src/lib/oauth/permissions.ts:21
 msgid "Change metadata, playlists, and profiles, and delete music."
@@ -523,8 +511,7 @@ msgstr "ライブラリから曲を選んで再生を始めてください。"
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "ユーザー名を決めて、パスキーを登録してください。パスワードは不要です。"
 
-#: src/lib/library/CreditEditor.svelte:80
-#: src/lib/library/CreditEditor.svelte:118
+#: src/lib/library/CreditEditor.svelte:85
 msgid "Choose an artist"
 msgstr "アーティストを選択"
 
@@ -557,13 +544,13 @@ msgstr "この端末でのStreamistの表示を選びます。"
 msgid "Choose the default stream for playback on this device."
 msgstr "この端末で再生に使用する音質を選びます。"
 
-#: src/lib/settings/OfflineSection.svelte:115
+#: src/lib/settings/OfflineSection.svelte:133
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "オフライン再生用にこの端末へ保存する音質を選びます。"
 
 #: src/lib/upload/CueEncodingDialog.svelte:84
 msgid "Choose the text encoding of {filename}"
-msgstr "{filename} の文字コードを選択"
+msgstr "{filename}の文字コードを選択"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:241
 msgid "Choose what this app can do. You can disconnect it in Settings at any time."
@@ -581,7 +568,7 @@ msgstr "各プロファイルに表示するアルバム、プレイリスト、
 msgid "Choose…"
 msgstr "選択…"
 
-#: src/lib/settings/OfflineSection.svelte:182
+#: src/lib/settings/OfflineSection.svelte:200
 msgid "Clear"
 msgstr "消去"
 
@@ -611,7 +598,7 @@ msgstr "閉じる (Esc)"
 
 #: src/lib/shell/AppShell.svelte:296
 msgid "Close anyway"
-msgstr "閉じる"
+msgstr "そのまま閉じる"
 
 #: src/lib/shell/AppShell.svelte:431
 #: src/lib/shell/AppShell.svelte:456
@@ -662,7 +649,7 @@ msgstr "接続"
 #. placeholder {0}: details.client.name
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:211
 msgid "Connect <0>{0}</0>?"
-msgstr "<0>{0}</0> と連携しますか？"
+msgstr "<0>{0}</0>と連携しますか？"
 
 #: src/routes/(app)/settings/+page.svelte:136
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
@@ -679,7 +666,7 @@ msgstr "連携する"
 
 #: src/platform/native/LoginPage.svelte:121
 msgid "Connect Streamist"
-msgstr "Streamist に接続"
+msgstr "Streamistに接続"
 
 #: src/routes/+error.svelte:71
 msgid "Connect to the internet and try again. Music saved offline still plays."
@@ -734,7 +721,7 @@ msgstr "この端末で、キーひとつで再生を操作したりページを
 #. placeholder {0}: job.filename
 #: src/lib/upload/ImportJobsSection.svelte:283
 msgid "Convert {0} on the server"
-msgstr "{0} をサーバーで変換"
+msgstr "{0}をサーバーで変換"
 
 #: src/lib/upload/ImportJobsSection.svelte:416
 msgid "Convert on the server"
@@ -802,7 +789,7 @@ msgstr "連携できませんでした。もう一度お試しください。"
 msgid "Could not create the link."
 msgstr "リンクを作成できませんでした。"
 
-#: src/lib/library/ImageManager.svelte:119
+#: src/lib/library/ImageManager.svelte:123
 #: src/lib/library/TrackActions.svelte:237
 msgid "Could not export the file"
 msgstr "ファイルを書き出せませんでした"
@@ -811,6 +798,10 @@ msgstr "ファイルを書き出せませんでした"
 #: src/lib/library/PlaylistActions.svelte:54
 msgid "Could not export the files"
 msgstr "ファイルを書き出せませんでした"
+
+#: src/routes/(app)/instance/+page.svelte:186
+msgid "Could not load backup status."
+msgstr "バックアップの状況を読み込めませんでした。"
 
 #: src/lib/library/TrackActions.svelte:155
 msgid "Could not load the comment and lyrics"
@@ -841,10 +832,6 @@ msgstr "保存した音楽を移動できませんでした"
 msgid "Could not move the tags"
 msgstr "タグを移動できませんでした"
 
-#: src/routes/(app)/instance/+page.svelte:186
-msgid "Could not read how the backups went."
-msgstr "バックアップの状況を読み込めませんでした。"
-
 #: src/lib/library/CollectionActions.svelte:245
 msgid "Could not refresh the library."
 msgstr "ライブラリを更新できませんでした。"
@@ -860,7 +847,7 @@ msgstr "タグの名前を変更できませんでした"
 #: src/lib/library/TrackActions.svelte:275
 #: src/lib/library/TrackList.svelte:241
 msgid "Could not reorder the playlist"
-msgstr "プレイリストを並び替えられませんでした"
+msgstr "プレイリストを並べ替えられませんでした"
 
 #: src/platform/web/offline-store.ts:212
 msgid "Could not save offline"
@@ -911,7 +898,7 @@ msgstr "この曲のクレジット情報はありません。"
 #. placeholder {0}: section.filename
 #: src/lib/upload/plan-selection.ts:47
 msgid "CUE references an unselected file: {0}"
-msgstr "CUEが参照するファイルが選択されていません：{0}"
+msgstr "CUEシートが参照するファイルが選択されていません：{0}"
 
 #: src/lib/settings/DeviceSection.svelte:146
 msgid "Dark"
@@ -933,8 +920,8 @@ msgstr "既定の表示設定"
 #: src/lib/agents/AgentConfirmDialog.svelte:182
 #: src/lib/agents/AgentConfirmDialog.svelte:183
 #: src/lib/library/CollectionActions.svelte:449
-#: src/lib/library/ImageManager.svelte:295
-#: src/lib/library/ImageManager.svelte:482
+#: src/lib/library/ImageManager.svelte:299
+#: src/lib/library/ImageManager.svelte:486
 #: src/lib/library/PlaylistActions.svelte:148
 #: src/lib/library/PlaylistActions.svelte:189
 #: src/lib/settings/PasskeysSection.svelte:147
@@ -952,12 +939,12 @@ msgstr "「<0>{0}</0>」を削除しますか？"
 #: src/lib/settings/PasskeysSection.svelte:124
 #: src/lib/tags/TagManager.svelte:105
 msgid "Delete {0}"
-msgstr "{0} を削除"
+msgstr "{0}を削除"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:262
+#: src/lib/trash/TrashPage.svelte:266
 msgid "Delete {0} now"
-msgstr "{0} を今すぐ削除"
+msgstr "{0}を今すぐ削除"
 
 #: src/lib/library/CollectionActions.svelte:753
 msgid "Delete album?"
@@ -967,7 +954,7 @@ msgstr "アルバムを削除しますか？"
 msgid "Delete artist?"
 msgstr "アーティストを削除しますか？"
 
-#: src/lib/trash/TrashPage.svelte:286
+#: src/lib/trash/TrashPage.svelte:290
 msgid "Delete for good?"
 msgstr "完全に削除しますか？"
 
@@ -975,11 +962,11 @@ msgstr "完全に削除しますか？"
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
-#: src/lib/library/ImageManager.svelte:480
+#: src/lib/library/ImageManager.svelte:484
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
-#: src/lib/trash/TrashPage.svelte:287
+#: src/lib/trash/TrashPage.svelte:291
 msgid "Delete now"
 msgstr "今すぐ削除"
 
@@ -1010,28 +997,28 @@ msgstr "「{0}」を完全に削除しました"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:243
 msgid "Deleted album"
-msgstr "削除するアルバム"
+msgstr "削除されるアルバム"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:212
 msgid "Deleted artist"
 msgstr "削除されるアーティスト"
 
-#. placeholder {0}: formatMoment(entry.purgeAt, dates)
-#: src/lib/trash/TrashPage.svelte:230
-msgid "Deleted for good on {0}"
-msgstr "{0}に完全に削除"
-
 #: src/lib/trash/TrashPage.svelte:192
 msgid "Deleted for good soonest"
-msgstr "完全に削除されるのが早い順"
-
-#: src/lib/trash/TrashPage.svelte:233
-msgid "Deleted for good today"
-msgstr "今日完全に削除"
+msgstr "残り日数が少ない順"
 
 #: src/lib/trash/TrashPage.svelte:191
 msgid "Deleted most recently"
-msgstr "削除が新しい順"
+msgstr "最近削除した順"
+
+#. placeholder {0}: formatMoment(entry.purgeAt, dates)
+#: src/lib/trash/TrashPage.svelte:230
+msgid "Deletes for good on {0}"
+msgstr "{0}に完全に削除"
+
+#: src/lib/trash/TrashPage.svelte:233
+msgid "Deletes for good today"
+msgstr "今日完全に削除"
 
 #: src/lib/library/CollectionActions.svelte:482
 msgid "Description"
@@ -1076,7 +1063,7 @@ msgstr "連携を解除"
 #. placeholder {0}: grant.name ?? grant.client.name
 #: src/lib/settings/ConnectedAppsSection.svelte:123
 msgid "Disconnect {0}"
-msgstr "{0} の接続を解除"
+msgstr "{0}の連携を解除"
 
 #: src/lib/settings/ConnectedAppsSection.svelte:151
 msgid "Disconnect this app?"
@@ -1091,18 +1078,18 @@ msgid "Display name"
 msgstr "表示名"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:249
+#: src/lib/trash/TrashPage.svelte:251
 msgid "Download the originals of {0}"
-msgstr "{0} の元ファイルをダウンロード"
+msgstr "{0}の元ファイルをダウンロード"
 
 #. placeholder {0}: track.title
 #: src/lib/library/TrackList.svelte:321
 msgid "Drag {0} to reorder"
-msgstr "{0}をドラッグして並び替え"
+msgstr "{0}をドラッグして並べ替え"
 
 #: src/lib/library/TrackList.svelte:256
 msgid "Drag tracks to reorder them. The action menu provides keyboard controls."
-msgstr "トラックをドラッグして並び替えできます。キーボードではアクションメニューを使用してください。"
+msgstr "トラックをドラッグして並べ替えできます。キーボードでは操作メニューを使用してください。"
 
 #: src/lib/upload/UploadDropZone.svelte:73
 msgid "Drop your music here"
@@ -1114,7 +1101,7 @@ msgstr "再生時間"
 
 #: src/routes/(app)/instance/+page.svelte:259
 msgid "Each link lets one person join within 7 days."
-msgstr "1つのリンクで1人が参加できます。期限は7日間です。"
+msgstr "1つのリンクにつき1人が参加できます。期限は7日間です。"
 
 #: src/lib/library/PlaylistActions.svelte:114
 #: src/lib/library/TrackActions.svelte:389
@@ -1166,14 +1153,14 @@ msgstr "空のライブラリ"
 
 #: src/lib/trash/TrashPage.svelte:168
 msgid "Empty the trash from the Streamist website in your system browser."
-msgstr "ゴミ箱を空にするには、システムのブラウザで Streamist の Web サイトを開いてください。"
+msgstr "ゴミ箱を空にするには、システムのブラウザでStreamistのWebサイトを開いてください。"
 
-#: src/lib/trash/TrashPage.svelte:286
+#: src/lib/trash/TrashPage.svelte:290
 msgid "Empty the trash?"
 msgstr "ゴミ箱を空にしますか？"
 
 #: src/lib/trash/TrashPage.svelte:180
-#: src/lib/trash/TrashPage.svelte:287
+#: src/lib/trash/TrashPage.svelte:291
 msgid "Empty trash"
 msgstr "ゴミ箱を空にする"
 
@@ -1231,7 +1218,11 @@ msgstr "エラー {0} · {detail}"
 msgid "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
 msgstr "毎日、アカウントとすべてのライブラリをバックアップ用のバケットにコピーします。各コピーは90日間保管されます。"
 
-#: src/lib/trash/TrashPage.svelte:297
+#: src/lib/library/CollectionActions.svelte:545
+msgid "Everything in the source will move into the target, and the source will be removed."
+msgstr "元のコレクションの内容を統合先へ移し、元のコレクションを削除します。"
+
+#: src/lib/trash/TrashPage.svelte:301
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除します。この操作は取り消せません。"
 
@@ -1240,7 +1231,7 @@ msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除しま
 msgid "Expires {0}"
 msgstr "期限 {0}"
 
-#: src/lib/library/ImageManager.svelte:283
+#: src/lib/library/ImageManager.svelte:287
 msgid "Export encoded"
 msgstr "変換後のファイルを書き出す"
 
@@ -1255,7 +1246,7 @@ msgstr "ファイルを書き出す"
 
 #: src/lib/images/ImageViewer.svelte:419
 #: src/lib/images/ImageViewer.svelte:420
-#: src/lib/library/ImageManager.svelte:273
+#: src/lib/library/ImageManager.svelte:277
 #: src/lib/library/TrackActions.svelte:617
 msgid "Export original"
 msgstr "元のファイルを書き出す"
@@ -1276,7 +1267,7 @@ msgstr "ファイル"
 #. placeholder {0}: job.filename
 #: src/lib/upload/ImportJobsSection.svelte:340
 msgid "Files of {0}"
-msgstr "{0} のファイル"
+msgstr "{0}のファイル"
 
 #: src/lib/upload/status-label.ts:16
 msgid "Finalizing"
@@ -1323,9 +1314,9 @@ msgid "For streaming"
 msgstr "ストリーミング用"
 
 #. placeholder {0}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:159
+#: src/lib/settings/OfflineSection.svelte:177
 msgid "Frees {0}. Your library stays on this device."
-msgstr "{0} を空けます。ライブラリの情報は残ります。"
+msgstr "{0}の空き容量が増えます。ライブラリの情報は残ります。"
 
 #. placeholder {0}: inherited.join(", ")
 #: src/lib/tags/TagEditor.svelte:73
@@ -1353,7 +1344,7 @@ msgstr "準備しています…"
 msgid "Go back"
 msgstr "前のページに戻る"
 
-#: src/lib/library/ImageManager.svelte:322
+#: src/lib/library/ImageManager.svelte:326
 msgid "Grid"
 msgstr "グリッド"
 
@@ -1362,7 +1353,7 @@ msgid "Group albums and tracks by your own labels. Tracks inherit the tags of th
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
 #: src/lib/library/ImageManager.svelte:71
-#: src/lib/library/ImageManager.svelte:442
+#: src/lib/library/ImageManager.svelte:446
 msgid "Header background"
 msgstr "ヘッダー背景"
 
@@ -1387,7 +1378,7 @@ msgstr "詳細を隠す"
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
-#: src/lib/settings/OfflineSection.svelte:126
+#: src/lib/settings/OfflineSection.svelte:144
 msgid "High (192 kbps)"
 msgstr "高音質（192 kbps）"
 
@@ -1398,8 +1389,8 @@ msgid "Home"
 msgstr "ホーム"
 
 #: src/lib/shell/AppShell.svelte:295
-msgid "If you close Streamist now, the upload stops. It goes on the next time you open Streamist."
-msgstr "いま閉じるとアップロードが止まります。次に Streamist を開いたときに続きから始めます。"
+msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
+msgstr "いま閉じるとアップロードが一時停止します。次にStreamistを開いたときに続きから再開します。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:94
 #: src/lib/trash/TrashPage.svelte:93
@@ -1410,19 +1401,15 @@ msgstr "画像"
 msgid "Image · {size}"
 msgstr "画像 · {size}"
 
-#: src/lib/library/ImageManager.svelte:210
+#: src/lib/library/ImageManager.svelte:214
 msgid "Image actions"
 msgstr "画像の操作"
-
-#: src/lib/library/ImageManager.svelte:103
-msgid "Image added"
-msgstr "画像を追加しました"
 
 #: src/lib/library/library-state.svelte.ts:649
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
-#: src/lib/library/ImageManager.svelte:105
+#: src/lib/library/ImageManager.svelte:109
 msgid "Image upload failed"
 msgstr "画像のアップロードに失敗しました"
 
@@ -1433,10 +1420,10 @@ msgstr "画像ビューワ"
 #. placeholder {0}: image.name
 #: src/lib/images/ImageViewer.svelte:335
 msgid "Image: {0}"
-msgstr "画像: {0}"
+msgstr "画像：{0}"
 
-#: src/lib/library/ImageManager.svelte:146
-#: src/lib/library/ImageManager.svelte:306
+#: src/lib/library/ImageManager.svelte:150
+#: src/lib/library/ImageManager.svelte:310
 msgid "Images"
 msgstr "画像"
 
@@ -1525,7 +1512,7 @@ msgstr "アイテムの種類"
 
 #: src/lib/profiles/ProfileManager.svelte:623
 msgid "Item visibility"
-msgstr "アイテムの可視性"
+msgstr "アイテムの表示設定"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:84
 msgid "Its files are deleted, and it leaves every playlist."
@@ -1543,13 +1530,9 @@ msgstr "曲はライブラリに残ります。"
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
-#: src/lib/library/CreditEditor.svelte:61
-msgid "Join before"
-msgstr "前の区切り"
-
 #: src/routes/(public)/(web)/register/+page.svelte:92
 msgid "Join this Streamist"
-msgstr "この Streamist に参加"
+msgstr "このStreamistに参加"
 
 #. placeholder {0}: day(member.createdAt)
 #: src/routes/(app)/instance/+page.svelte:171
@@ -1601,11 +1584,11 @@ msgstr "エージェントに招待の作成を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:164
 msgid "Let the agent delete a playlist?"
-msgstr "エージェントにプレイリストを削除させますか？"
+msgstr "エージェントにプレイリストの削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:166
 msgid "Let the agent delete a profile?"
-msgstr "エージェントにプロファイルを削除させますか？"
+msgstr "エージェントにプロファイルの削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:159
 msgid "Let the agent delete a tag?"
@@ -1613,19 +1596,19 @@ msgstr "エージェントにタグの削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:163
 msgid "Let the agent delete a track?"
-msgstr "エージェントに曲を削除させますか？"
+msgstr "エージェントにトラックの削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:161
 msgid "Let the agent delete an album?"
-msgstr "エージェントにアルバムを削除させますか？"
+msgstr "エージェントにアルバムの削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:162
 msgid "Let the agent delete an artist?"
-msgstr "エージェントにアーティストを削除させますか？"
+msgstr "エージェントにアーティストの削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:165
 msgid "Let the agent delete an image?"
-msgstr "エージェントに画像を削除させますか？"
+msgstr "エージェントに画像の削除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:168
 msgid "Let the agent disconnect an app?"
@@ -1633,7 +1616,7 @@ msgstr "エージェントにアプリの連携解除を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:160
 msgid "Let the agent merge albums?"
-msgstr "エージェントにアルバムを統合させますか？"
+msgstr "エージェントにアルバムの統合を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:158
 msgid "Let the agent merge artists?"
@@ -1641,7 +1624,7 @@ msgstr "エージェントにアーティストの統合を許可しますか？
 
 #: src/lib/agents/AgentConfirmDialog.svelte:167
 msgid "Let the agent repair the library?"
-msgstr "エージェントにライブラリを修復させますか？"
+msgstr "エージェントにライブラリの修復を許可しますか？"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:171
 msgid "Let the agent revoke an invitation?"
@@ -1671,7 +1654,7 @@ msgstr "ライセンス"
 msgid "Light"
 msgstr "ライト"
 
-#: src/lib/library/ImageManager.svelte:333
+#: src/lib/library/ImageManager.svelte:337
 msgid "List"
 msgstr "リスト"
 
@@ -1686,7 +1669,7 @@ msgstr "リストとメニュー"
 
 #: src/lib/upload/ImportJobsSection.svelte:394
 msgid "Load older jobs"
-msgstr "過去のジョブを読み込む"
+msgstr "過去の取り込みを読み込む"
 
 #: src/lib/library/LibraryLoading.svelte:19
 #: src/routes/(public)/(web)/offline/+page.svelte:66
@@ -1757,7 +1740,7 @@ msgstr "管理対象プロファイル"
 msgid "Matching tags"
 msgstr "一致するタグ"
 
-#: src/lib/settings/OfflineSection.svelte:135
+#: src/lib/settings/OfflineSection.svelte:153
 msgid "Maximum artwork width kept on this device. Smaller sizes use less storage."
 msgstr "この端末に保存するアートワークの最大幅です。小さいほど容量を抑えられます。"
 
@@ -1804,21 +1787,11 @@ msgstr "統合"
 msgid "Merge into"
 msgstr "統合先"
 
-#. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:521
-msgid "Missing ETag for part {0}"
-msgstr "パート{0}のETagがありません"
-
-#. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:511
-msgid "Missing signed URL for part {0}"
-msgstr "パート{0}の署名URLがありません"
-
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
 #: src/lib/upload/plan-selection.ts:51
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
-msgstr "CUEが参照する「{0}」の候補が複数あります：{1}"
+msgstr "CUEシートが参照する「{0}」の候補が複数あります：{1}"
 
 #: src/lib/shell/Shortcuts.svelte:269
 msgid "Move between items"
@@ -1852,7 +1825,7 @@ msgstr "{0}を移動しました"
 #. placeholder {1}: bytes(folder.moving.total)
 #: src/lib/offline/MediaFolderRow.svelte:75
 msgid "Moving: {0} of {1}"
-msgstr "移動中: {0} / {1}"
+msgstr "移動中：{0} / {1}"
 
 #: src/lib/library/CollectionActions.svelte:744
 #: src/lib/offline/MediaFolderRow.svelte:76
@@ -1880,7 +1853,7 @@ msgstr "オフラインに保存した曲と、まだ送信していない変更
 msgid "Mute"
 msgstr "ミュート"
 
-#: src/lib/library/ImageManager.svelte:189
+#: src/lib/library/ImageManager.svelte:193
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:272
 msgid "Name"
 msgstr "名前"
@@ -1929,7 +1902,7 @@ msgstr "完了したバックアップはまだありません。"
 #. placeholder {0}: date(backups.nextRunAt)
 #: src/routes/(app)/instance/+page.svelte:245
 msgid "No backup has run yet. The first runs {0}."
-msgstr "バックアップはまだ実行されていません。初回は {0} に実行されます。"
+msgstr "バックアップはまだ実行されていません。初回は{0}に実行されます。"
 
 #: src/lib/settings/SigninsSection.svelte:90
 msgid "No browsers are signed in."
@@ -1943,7 +1916,7 @@ msgstr "連携中のアプリはありません。"
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
-#: src/lib/library/ImageManager.svelte:469
+#: src/lib/library/ImageManager.svelte:473
 msgid "No images yet"
 msgstr "画像はまだありません"
 
@@ -1967,7 +1940,7 @@ msgstr "再生履歴はまだありません。"
 msgid "No playlists yet."
 msgstr "プレイリストはまだありません。"
 
-#: src/lib/library/ImageManager.svelte:439
+#: src/lib/library/ImageManager.svelte:443
 msgid "No role"
 msgstr "役割なし"
 
@@ -1989,7 +1962,7 @@ msgid "Not connected to your other devices."
 msgstr "ほかの端末に接続していません。"
 
 #: src/lib/upload/upload-queue.svelte.ts:135
-msgid "Not enough browser storage to persist this upload for resume"
+msgid "Not enough browser storage to save this upload so it can resume later"
 msgstr "再開用アップロードを保存する端末容量が不足しています"
 
 #: src/lib/offline/offline-space.ts:15
@@ -2046,15 +2019,15 @@ msgstr "オフライン"
 msgid "Offline & storage"
 msgstr "オフラインとストレージ"
 
-#: src/lib/settings/OfflineSection.svelte:132
+#: src/lib/settings/OfflineSection.svelte:150
 msgid "Offline artwork size"
 msgstr "オフラインのアートワーク解像度"
 
-#: src/lib/settings/OfflineSection.svelte:112
+#: src/lib/settings/OfflineSection.svelte:130
 msgid "Offline audio quality"
 msgstr "オフラインの音質"
 
-#: src/lib/settings/OfflineSection.svelte:185
+#: src/lib/settings/OfflineSection.svelte:203
 msgid "Offline copies removed"
 msgstr "オフライン保存をすべて削除しました"
 
@@ -2064,11 +2037,11 @@ msgstr "オン"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:299
 msgid "One person with the link can join this Streamist within 7 days."
-msgstr "リンクを受け取った1人が、7日以内にこの Streamist に参加できます。"
+msgstr "リンクを受け取った1人が、7日以内にこのStreamistに参加できます。"
 
 #: src/routes/(app)/instance/+page.svelte:130
 msgid "Only the owner of this Streamist can use this page."
-msgstr "この画面を使えるのは、この Streamist のオーナーだけです。"
+msgstr "この画面を使えるのは、このStreamistのオーナーだけです。"
 
 #. placeholder {0}: track.album
 #: src/lib/playback/Player.svelte:244
@@ -2093,11 +2066,11 @@ msgstr "フルプレイヤーを開く・閉じる"
 
 #: src/lib/playback/PlaybackDevicePicker.svelte:103
 msgid "Open Streamist on another device to play there or control it from here."
-msgstr "ほかの端末で Streamist を開くと、そちらで再生したり、ここから操作したりできます。"
+msgstr "ほかの端末でStreamistを開くと、そちらで再生したり、ここから操作したりできます。"
 
 #: src/routes/(public)/(web)/offline/+page.svelte:49
 msgid "Open Streamist once with a connection to keep your library on this device."
-msgstr "一度オンラインで Streamist を開くと、ライブラリがこの端末に保存されます。"
+msgstr "一度オンラインでStreamistを開くと、ライブラリがこの端末に保存されます。"
 
 #: src/lib/shell/Shortcuts.svelte:256
 msgid "Open the menu of what has the focus"
@@ -2160,7 +2133,7 @@ msgstr "オーナー"
 
 #: src/lib/profiles/ProfileSwitcher.svelte:50
 msgid "Owner profile"
-msgstr "所有者プロファイル"
+msgstr "オーナープロファイル"
 
 #: src/routes/+error.svelte:61
 msgid "Page not found"
@@ -2305,7 +2278,7 @@ msgstr "再生中"
 #. placeholder {0}: app.player.hub.remoteDevice.name
 #: src/lib/playback/PlaybackRemoteNotice.svelte:33
 msgid "Playing on <0>{0}</0>"
-msgstr "<0>{0}</0> で再生中"
+msgstr "<0>{0}</0>で再生中"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:88
 #: src/lib/profiles/ProfileManager.svelte:80
@@ -2397,7 +2370,7 @@ msgstr "処理中"
 #: src/lib/upload/ImportJobsSection.svelte:246
 #: src/lib/upload/UploadQueueSection.svelte:61
 msgid "Processing {0}"
-msgstr "{0} の処理状況"
+msgstr "{0}の処理状況"
 
 #: src/lib/library/credits.ts:12
 msgid "Producer"
@@ -2473,7 +2446,7 @@ msgstr "クレジット・別名・画像の移動先"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:251
 msgid "Receives its tracks and images"
-msgstr "曲と画像を受け取るアルバム"
+msgstr "曲と画像の移動先"
 
 #: src/lib/playback/PlaybackHistory.svelte:57
 msgid "Recent activity"
@@ -2531,30 +2504,33 @@ msgstr "削除"
 msgid "Remove {0}"
 msgstr "{0}をキューから削除"
 
-#. placeholder {0}: app.library.artists().find(artist => artist.id === credit.artistId)?.title ?? _i18n._( /** i18n */ { id: "uZw3_3", message: "Choose an artist" })
-#: src/lib/library/CreditEditor.svelte:116
-msgid "Remove {0} from credits"
-msgstr "{0}をクレジットから削除"
-
 #. placeholder {0}: job.filename
 #: src/lib/upload/ImportJobsSection.svelte:297
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
+#: src/lib/library/CreditEditor.svelte:118
+msgid "Remove {artistTitle} from credits"
+msgstr "{artistTitle}をクレジットから削除"
+
 #: src/routes/(app)/search/+page.svelte:174
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 
-#: src/lib/settings/OfflineSection.svelte:156
-#: src/lib/settings/OfflineSection.svelte:165
+#: src/lib/settings/OfflineSection.svelte:174
+#: src/lib/settings/OfflineSection.svelte:183
 msgid "Remove all offline copies"
 msgstr "オフライン保存をすべて削除"
+
+#: src/lib/library/CreditEditor.svelte:119
+msgid "Remove contributor from credits"
+msgstr "参加者をクレジットから削除"
 
 #: src/lib/library/TrackActions.svelte:434
 msgid "Remove from this playlist"
 msgstr "このプレイリストから削除"
 
-#: src/lib/settings/OfflineSection.svelte:180
+#: src/lib/settings/OfflineSection.svelte:198
 msgid "Remove offline copies?"
 msgstr "オフライン保存をすべて削除しますか？"
 
@@ -2564,7 +2540,7 @@ msgstr "オフラインから削除"
 
 #: src/lib/tags/TagEditor.svelte:94
 msgid "Remove tag {name}"
-msgstr "タグ {name} を外す"
+msgstr "タグ「{name}」を外す"
 
 #: src/lib/upload/ImportJobsSection.svelte:402
 msgid "Remove this import from the history?"
@@ -2581,7 +2557,7 @@ msgstr "名前を変更"
 #: src/lib/settings/PasskeysSection.svelte:114
 #: src/lib/tags/TagManager.svelte:95
 msgid "Rename {0}"
-msgstr "{0} の名前を変更"
+msgstr "{0}の名前を変更"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:184
 msgid "Repair"
@@ -2637,7 +2613,7 @@ msgstr "先に「{0}」を復元してください。「{1}」はその一部で
 #. placeholder {0}: entry.name
 #: src/lib/trash/TrashPage.svelte:240
 msgid "Restore {0}"
-msgstr "{0} を復元"
+msgstr "{0}を復元"
 
 #: src/lib/settings/DeviceSection.svelte:167
 msgid "Restore default"
@@ -2689,7 +2665,7 @@ msgstr "プレイリスト一覧に戻る"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:326
 msgid "Return to Streamist"
-msgstr "Streamist に戻る"
+msgstr "Streamistに戻る"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:225
 msgid "Returns to"
@@ -2705,12 +2681,12 @@ msgstr "取り消す"
 msgid "Revoke this invitation?"
 msgstr "招待を取り消しますか？"
 
-#: src/lib/library/CreditEditor.svelte:87
-#: src/lib/library/ImageManager.svelte:433
+#: src/lib/library/CreditEditor.svelte:92
+#: src/lib/library/ImageManager.svelte:437
 msgid "Role"
 msgstr "役割"
 
-#: src/lib/library/CreditEditor.svelte:95
+#: src/lib/library/CreditEditor.svelte:100
 msgid "Role label"
 msgstr "役割の表記"
 
@@ -2746,7 +2722,7 @@ msgstr "オフライン保存済み"
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
-#: src/lib/settings/OfflineSection.svelte:88
+#: src/lib/settings/OfflineSection.svelte:99
 #: src/lib/shell/AppShell.svelte:648
 msgid "Saving offline"
 msgstr "オフラインに保存中"
@@ -2755,7 +2731,7 @@ msgstr "オフラインに保存中"
 #. placeholder {1}: app.offline.progress.total
 #: src/lib/shell/AppShell.svelte:645
 msgid "Saving offline: {0} of {1}"
-msgstr "オフラインに保存中: {1}曲中{0}曲"
+msgstr "オフラインに保存中：{1}曲中{0}曲"
 
 #: src/lib/library/CollectionActions.svelte:509
 #: src/lib/library/TrackActions.svelte:813
@@ -2793,11 +2769,11 @@ msgstr "再生中の端末の確認と、再生の操作。"
 
 #: src/lib/settings/AccountSection.svelte:119
 msgid "See who uses this Streamist and invite someone new."
-msgstr "この Streamist のメンバーを確認したり、新しい人を招待したりできます。"
+msgstr "このStreamistのメンバーを確認したり、新しい人を招待したりできます。"
 
 #: src/routes/(app)/instance/+page.svelte:125
 msgid "See who uses this Streamist, invite someone new, and check its backups."
-msgstr "この Streamist のメンバーを確認したり、新しい人を招待したり、バックアップの状況を確認したりできます。"
+msgstr "このStreamistのメンバーを確認したり、新しい人を招待したり、バックアップの状況を確認したりできます。"
 
 #: src/lib/upload/plan-selection.ts:96
 #: src/routes/(app)/upload/+page.svelte:68
@@ -2820,12 +2796,16 @@ msgstr "続けるには元のファイルを選び直すか、不要な項目を
 #. placeholder {1}: date(created.invitation.expiresAt)
 #: src/routes/(app)/instance/+page.svelte:293
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
-msgstr "招待する人にこのリンクを送ってください。{1} まで、<0>@{0}</0> として参加できます。"
+msgstr "招待する人にこのリンクを送ってください。{1}まで、<0>@{0}</0>として参加できます。"
 
 #. placeholder {0}: date(created.invitation.expiresAt)
 #: src/routes/(app)/instance/+page.svelte:300
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
-msgstr "招待する人にこのリンクを送ってください。{0} まで参加でき、ユーザー名は本人が決めます。"
+msgstr "招待する人にこのリンクを送ってください。{0}まで参加でき、ユーザー名は本人が決めます。"
+
+#: src/lib/library/CreditEditor.svelte:66
+msgid "Separator"
+msgstr "区切り文字"
 
 #: src/lib/settings/DeviceSection.svelte:209
 msgid "Server"
@@ -2833,7 +2813,7 @@ msgstr "サーバー"
 
 #: src/platform/native/LoginPage.svelte:155
 msgid "Server URL"
-msgstr "サーバーの URL"
+msgstr "サーバーのURL"
 
 #: src/lib/i18n.test.ts:20
 #: src/lib/i18n.test.ts:39
@@ -2895,7 +2875,7 @@ msgstr "サインアウト"
 #. placeholder {0}: browserName(session)
 #: src/lib/settings/SigninsSection.svelte:75
 msgid "Sign out {0}"
-msgstr "{0} をサインアウト"
+msgstr "{0}をサインアウト"
 
 #: src/lib/oauth/permissions.ts:33
 msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
@@ -2903,7 +2883,7 @@ msgstr "ブラウザのサインアウトと、連携中のアプリの名前の
 
 #: src/lib/settings/SignOutActions.svelte:67
 msgid "Sign out of Streamist?"
-msgstr "Streamist からサインアウトしますか？"
+msgstr "Streamistからサインアウトしますか？"
 
 #: src/lib/settings/SigninsSection.svelte:102
 msgid "Sign out this browser?"
@@ -2961,7 +2941,7 @@ msgstr "並べ替え"
 
 #: src/lib/library/CollectionActions.svelte:478
 msgid "Sort name"
-msgstr "並べ替え用名前"
+msgstr "並べ替え用の名前"
 
 #. placeholder {0}: preview.removedArtist.sortName
 #: src/lib/library/CollectionActions.svelte:603
@@ -2983,7 +2963,7 @@ msgstr "ソース"
 msgid "Space"
 msgstr "スペース"
 
-#: src/lib/settings/OfflineSection.svelte:125
+#: src/lib/settings/OfflineSection.svelte:143
 msgid "Standard (96 kbps)"
 msgstr "標準（96 kbps）"
 
@@ -2997,11 +2977,11 @@ msgid "Started {0}"
 msgstr "開始 {0}"
 
 #: src/lib/offline/OfflineMenuItems.svelte:51
-#: src/lib/settings/OfflineSection.svelte:99
+#: src/lib/settings/OfflineSection.svelte:117
 msgid "Stop saving offline"
 msgstr "オフライン保存を中止"
 
-#: src/lib/library/ImageManager.svelte:259
+#: src/lib/library/ImageManager.svelte:263
 msgid "Stop using"
 msgstr "使用をやめる"
 
@@ -3015,22 +2995,22 @@ msgstr "ストリーミング"
 
 #: src/lib/shell/AppShell.svelte:689
 msgid "Streamist is being updated. Waiting for it before trying again…"
-msgstr "Streamist を更新中です。終わるのを待ってからやり直します…"
+msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
 
 #: src/lib/about/AboutSection.svelte:32
 #: src/routes/(app)/settings/licenses/+page.svelte:31
 msgid "Streamist is open source, and so are the libraries it is built with."
-msgstr "Streamist はオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
+msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 
 #: src/lib/shell/AppShell.svelte:294
-msgid "Streamist is still taking in the files you chose. If you close it now, some of them are not imported."
+msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "選んだファイルを読み込んでいます。いま閉じると、一部のファイルは追加されません。"
 
 #: src/lib/settings/AccountSection.svelte:70
 msgid "Streamist user"
-msgstr "Streamist ユーザー"
+msgstr "Streamistユーザー"
 
-#: src/lib/library/CreditEditor.svelte:100
+#: src/lib/library/CreditEditor.svelte:105
 msgid "Strings, vocals…"
 msgstr "ストリングス、ボーカルなど"
 
@@ -3109,7 +3089,7 @@ msgstr "このユーザー名はすでに使われています。"
 
 #: src/lib/library/CollectionActions.svelte:759
 msgid "The album and the following tracks will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
-msgstr "このアルバムと次のトラックをゴミ箱に移します。{TRASH_RETENTION_DAYS} 日間は復元できます。"
+msgstr "このアルバムと次のトラックをゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:275
 msgid "The app can no longer use your account. You can connect it again later."
@@ -3117,19 +3097,19 @@ msgstr "このアプリからアカウントを使えなくなります。あと
 
 #: src/lib/library/CollectionActions.svelte:763
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
-msgstr "このアーティストをゴミ箱に移します。{TRASH_RETENTION_DAYS} 日間は復元できます。アルバムやトラックから参照されていない場合にだけ削除できます。"
+msgstr "このアーティストをゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。アルバムやトラックから参照されていない場合にだけ削除できます。"
 
 #: src/lib/i18n.ts:129
 msgid "The change was rejected."
 msgstr "変更が拒否されました。"
 
-#: src/lib/library/CreditEditor.svelte:114
+#: src/lib/library/CreditEditor.svelte:116
 msgid "The credits need a primary artist"
 msgstr "クレジットにはメインアーティストが必要です"
 
 #: src/lib/upload/CueEncodingDialog.svelte:87
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
-msgstr "この CUE シートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
+msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
 #: src/routes/(app)/instance/+page.svelte:303
 msgid "The earlier link for this username no longer works."
@@ -3163,7 +3143,7 @@ msgstr "別の場所でライブラリが変更されました。更新して再
 #. placeholder {0}: date(backups.lastSucceededAt)
 #: src/routes/(app)/instance/+page.svelte:196
 msgid "The library has not been backed up completely since {0}."
-msgstr "{0} 以降、バックアップが完了していません。"
+msgstr "{0}以降、バックアップが完了していません。"
 
 #: src/routes/+error.svelte:69
 msgid "The link may be wrong, or what it showed was deleted."
@@ -3209,6 +3189,16 @@ msgstr "要求されたページを読み込めませんでした。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
+#. placeholder {0}: String(part.partNumber)
+#: src/lib/upload/upload.ts:524
+msgid "The server did not confirm part {0} of the upload."
+msgstr "パート{0}のアップロード完了を確認できませんでした。"
+
+#. placeholder {0}: String(part.partNumber)
+#: src/lib/upload/upload.ts:512
+msgid "The server did not return an upload link for part {0}."
+msgstr "パート{0}のアップロードURLを取得できませんでした。"
+
 #: src/lib/api.ts:68
 #: src/lib/api.ts:400
 #: src/lib/upload/upload.ts:379
@@ -3216,18 +3206,18 @@ msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
 #: src/lib/upload/ImportJobsSection.svelte:415
-msgid "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
-msgstr "残りの変換をサーバーが引き継ぎ、変換するはずだったパソコンでの処理は止まります。4時間を超える音声は、サーバーでは変換できません。"
+msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
+msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
 #: src/lib/tags/TagManager.svelte:135
 msgid "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
-msgstr "このタグをすべてのアルバムとトラックから外し、ゴミ箱に移します。このタグに対するプロファイルのルールも効かなくなります。{TRASH_RETENTION_DAYS} 日間は復元できます。"
+msgstr "このタグをすべてのアルバムとトラックから外し、ゴミ箱に移します。このタグに対するプロファイルのルールも効かなくなります。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:263
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "このタグはすべてのアルバムとトラックから外れます。このタグに対するプロファイルのルールも効かなくなります。"
 
-#: src/lib/trash/TrashPage.svelte:274
+#: src/lib/trash/TrashPage.svelte:278
 msgid "The trash is empty."
 msgstr "ゴミ箱は空です。"
 
@@ -3274,19 +3264,15 @@ msgstr "このアプリは次の操作を必要とします。連携は設定か
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:233
 msgid "This app runs on your computer. Connect it if you just started it."
-msgstr "このコンピューターで動いているアプリです。自分で起動した場合のみ連携してください。"
-
-#: src/lib/agents/AgentConfirmDialog.svelte:287
-msgid "This browser has to sign in again with a passkey."
-msgstr "このブラウザで使い続けるには、パスキーでもう一度サインインします。"
+msgstr "このパソコンで動いているアプリです。自分で起動した場合のみ連携してください。"
 
 #: src/lib/settings/DeviceSection.svelte:210
 msgid "This computer"
 msgstr "このパソコン"
 
 #: src/lib/settings/DeviceSection.svelte:199
-msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and goes on the next time you open it."
-msgstr "このパソコンで変換すると、サーバーの処理能力を使わず、4時間を超えるファイルも扱えます。Streamist を開いている間に変換し、閉じても次に開いたときに続けます。"
+msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
+msgstr "このパソコンで変換すると、サーバーの処理能力を使わず、4時間を超えるファイルも扱えます。Streamistを開いている間に変換し、閉じても次に開いたときに再開します。"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:135
 #: src/lib/playback/PlaybackContextSections.svelte:17
@@ -3303,9 +3289,9 @@ msgstr "端末の空き容量がなくなったため、残りの曲はオフラ
 
 #: src/lib/upload/CueEncodingDialog.svelte:133
 msgid "This encoding does not read the file as a CUE sheet."
-msgstr "この文字コードでは CUE シートとして読み込めません。"
+msgstr "この文字コードではCUEシートとして読み込めません。"
 
-#: src/lib/library/ImageManager.svelte:117
+#: src/lib/library/ImageManager.svelte:121
 #: src/lib/library/TrackActions.svelte:234
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
@@ -3317,24 +3303,20 @@ msgstr "このフォルダーが見つかりません。ドライブを接続し
 #: src/lib/i18n.ts:77
 #: src/lib/i18n.ts:109
 msgid "This goes past a limit that keeps Streamist running smoothly."
-msgstr "Streamist を安定して動かすための上限を超えています。"
+msgstr "Streamistを安定して動かすための上限を超えています。"
 
-#: src/lib/library/ImageManager.svelte:481
+#: src/lib/library/ImageManager.svelte:485
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
-msgstr "この画像と生成済みの派生画像をゴミ箱に移します。{TRASH_RETENTION_DAYS} 日間は復元できます。"
+msgstr "この画像と生成済みの派生画像をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/ImageManager.svelte:309
+#: src/lib/library/ImageManager.svelte:313
 msgid "This item has as many images as it can hold ({0})."
 msgstr "この項目に追加できる画像の上限（{0}枚）に達しています。"
 
 #: src/routes/(public)/(web)/register/+page.svelte:26
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "このリンクは使えないか、期限が切れています。新しいリンクをもらってください。"
-
-#: src/lib/library/CollectionActions.svelte:545
-msgid "This operation moves the source collection's content into the target and removes the source."
-msgstr "元のコレクションの内容を統合先へ移し、元のコレクションを削除します。"
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:77
 msgid "This page has expired. Start again from the app."
@@ -3350,7 +3332,7 @@ msgstr "この曲を再生できませんでした。"
 
 #: src/lib/offline/offline-state.svelte.ts:133
 msgid "This track has no playback version to save offline"
-msgstr "このトラックにはオフライン保存できる再生用ファイルがありません"
+msgstr "この曲にはオフライン保存できる再生用ファイルがありません"
 
 #: src/lib/profiles/ProfileManager.svelte:220
 msgid "This track is hidden because its album is set to hide."
@@ -3370,7 +3352,7 @@ msgstr "表示に設定されたタグが付いているため、このトラッ
 
 #: src/lib/library/TrackActions.svelte:872
 msgid "This track will be removed from your library and from every playlist, and moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
-msgstr "このトラックをライブラリとすべてのプレイリストから外し、ゴミ箱に移します。{TRASH_RETENTION_DAYS} 日間は復元できます。"
+msgstr "このトラックをライブラリとすべてのプレイリストから外し、ゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #: src/lib/library/CollectionActions.svelte:474
 #: src/lib/library/PlaylistActions.svelte:165
@@ -3382,7 +3364,7 @@ msgstr "タイトル"
 
 #: src/platform/web/LoginPage.svelte:69
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
-msgstr "この Streamist に参加するには、受け取った招待リンクを開いてください。<0>GitHub の Streamist</0> から自分用にホストすることもできます。"
+msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
 #: src/lib/shell/AppShell.svelte:691
 msgid "Too many requests at once. Waiting a moment before trying again…"
@@ -3430,7 +3412,7 @@ msgstr "トラック（{0}）"
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "オフライン中に追加した曲は、オンラインに戻ってから並べ替えや削除ができます。"
 
-#: src/lib/settings/OfflineSection.svelte:181
+#: src/lib/settings/OfflineSection.svelte:199
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
@@ -3443,7 +3425,7 @@ msgstr "ゴミ箱"
 
 #: src/routes/(app)/search/+page.svelte:144
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
-msgstr "タイトル、アーティスト、アルバム名、または tag:BGM のようなタグをお試しください。"
+msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 
 #: src/lib/library/CollectionActions.svelte:576
 #: src/routes/(public)/(web)/offline/+page.svelte:58
@@ -3453,7 +3435,7 @@ msgstr "再試行"
 
 #: src/lib/upload/ImportJobsSection.svelte:176
 msgid "Unable to load jobs"
-msgstr "ジョブを読み込めませんでした"
+msgstr "取り込み履歴を読み込めませんでした"
 
 #: src/lib/state.svelte.ts:281
 #: src/lib/state.svelte.ts:310
@@ -3514,11 +3496,11 @@ msgstr "アップロード中"
 msgid "Uploading… {percent}%"
 msgstr "アップロード中… {percent}%"
 
-#: src/lib/library/ImageManager.svelte:235
+#: src/lib/library/ImageManager.svelte:239
 msgid "Use as artwork"
 msgstr "アートワークにする"
 
-#: src/lib/library/ImageManager.svelte:247
+#: src/lib/library/ImageManager.svelte:251
 msgid "Use as header background"
 msgstr "ヘッダー背景にする"
 
@@ -3540,14 +3522,14 @@ msgstr "ユーザー名"
 msgid "Version"
 msgstr "バージョン"
 
-#: src/lib/library/ImageManager.svelte:222
-#: src/lib/library/ImageManager.svelte:317
+#: src/lib/library/ImageManager.svelte:226
+#: src/lib/library/ImageManager.svelte:321
 #: src/lib/shell/Shortcuts.svelte:236
 msgid "View"
 msgstr "表示"
 
 #. placeholder {0}: image.name
-#: src/lib/library/ImageManager.svelte:157
+#: src/lib/library/ImageManager.svelte:161
 msgid "View {0}"
 msgstr "{0}を表示"
 
@@ -3618,11 +3600,11 @@ msgstr "「{0}」が属していたものは完全に削除されたため、復
 
 #: src/lib/trash/TrashPage.svelte:163
 msgid "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
-msgstr "削除したものは {TRASH_RETENTION_DAYS} 日間ここに残り、その後完全に削除されます。"
+msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ここに残り、その後完全に削除されます。"
 
 #: src/lib/settings/LibrarySection.svelte:62
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
-msgstr "削除したものは {TRASH_RETENTION_DAYS} 日間ゴミ箱に残ります。"
+msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ゴミ箱に残ります。"
 
 #: src/lib/settings/LibrarySection.svelte:33
 msgid "What your library holds on the server."
@@ -3634,7 +3616,7 @@ msgstr "追加した音楽を変換する場所"
 
 #: src/lib/oauth/permissions.ts:37
 msgid "Who uses this Streamist, and its open invitations."
-msgstr "この Streamist のメンバーと、有効な招待。"
+msgstr "このStreamistのメンバーと、有効な招待。"
 
 #: src/lib/profiles/ProfileManager.svelte:240
 msgid "Why this album is hidden"
@@ -3659,7 +3641,7 @@ msgstr "この連携の確認は終わっています。もう一度連携する
 #. placeholder {0}: LIMITS.openInvitations
 #: src/lib/instance/instance.ts:79
 msgid "You already have {0} open invitations. Revoke one to create another."
-msgstr "有効な招待がすでに {0} 件あります。新しく作るには、どれかを取り消してください。"
+msgstr "有効な招待がすでに{0}件あります。新しく作るには、どれかを取り消してください。"
 
 #: src/routes/(public)/(web)/offline/+page.svelte:48
 #: src/routes/+error.svelte:63
@@ -3674,6 +3656,15 @@ msgstr "このページは開けません"
 #: src/lib/i18n.ts:115
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
+
+#. placeholder {0}: browserName(selectedSession)
+#: src/lib/settings/SigninsSection.svelte:121
+msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
+msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度サインインする必要があります。"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:287
+msgid "You will need to sign in again on this browser with a passkey."
+msgstr "このブラウザで使い続けるには、パスキーでもう一度サインインする必要があります。"
 
 #: src/routes/(app)/settings/+page.svelte:116
 msgid "Your account, this device, and offline storage."
@@ -3699,6 +3690,10 @@ msgstr "ライブラリをすぐ検索できます。"
 #: src/lib/library/EmptyLibrary.svelte:26
 msgid "Your library is ready for its first track."
 msgstr "最初のトラックを追加できます。"
+
+#: src/lib/shell/AppShell.svelte:346
+msgid "Your music library, everywhere."
+msgstr "あなたの音楽ライブラリを、どこでも。"
 
 #: src/lib/ui/AuthLayout.svelte:34
 msgid "Your music. Still yours."

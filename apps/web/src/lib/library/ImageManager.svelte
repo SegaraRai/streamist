@@ -6,7 +6,7 @@
     imageLimit,
     pickArtworkSource,
   } from "@streamist/core";
-  import { msg, t } from "lingui-for-svelte/macro";
+  import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -97,10 +97,14 @@
       }
       status =
         accepted.length < files.length
-          ? msg`Added ${String(accepted.length)} images; the rest would go past the limit.`
-          : accepted.length > 1
-            ? msg`Added ${String(accepted.length)} images`
-            : msg`Image added`;
+          ? msg`${plural(accepted.length, {
+              one: "Added # image; the rest would go past the limit.",
+              other: "Added # images; the rest would go past the limit.",
+            })}`
+          : msg`${plural(accepted.length, {
+              one: "Image added",
+              other: "Added # images",
+            })}`;
     } catch (error) {
       status = errorMessage(error, msg`Image upload failed`);
     } finally {

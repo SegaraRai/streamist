@@ -24,7 +24,7 @@ msgid "“{0}” has no originals to download."
 msgstr "“{0}” has no originals to download."
 
 #. placeholder {0}: purging.name
-#: src/lib/trash/TrashPage.svelte:293
+#: src/lib/trash/TrashPage.svelte:297
 msgid "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 msgstr "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 
@@ -32,11 +32,6 @@ msgstr "“<0>{0}</0>” and its files will be deleted now. This cannot be undon
 #: src/lib/settings/ConnectedAppsSection.svelte:171
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "“<0>{0}</0>” can no longer use your account. You can connect it again later."
-
-#. placeholder {0}: browserName(selectedSession)
-#: src/lib/settings/SigninsSection.svelte:121
-msgid "“<0>{0}</0>” has to sign in again with a passkey."
-msgstr "“<0>{0}</0>” has to sign in again with a passkey."
 
 #. placeholder {0}: collection.title
 #: src/lib/library/PlaylistActions.svelte:194
@@ -75,14 +70,24 @@ msgid "{0, plural, one {# more embedded picture was not imported} other {# more 
 msgstr "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 
 #. placeholder {0}: data.total
-#: src/routes/(app)/tracks/+page.svelte:25
-msgid "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
-msgstr "{0, plural, one {# song ready to play.} other {# songs ready to play.}}"
-
-#. placeholder {0}: data.total
 #: src/routes/(app)/artists/[id]/+page.svelte:38
 msgid "{0, plural, one {# track in your library} other {# tracks in your library}}"
 msgstr "{0, plural, one {# track in your library} other {# tracks in your library}}"
+
+#. placeholder {0}: data.total
+#: src/routes/(app)/tracks/+page.svelte:25
+msgid "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
+msgstr "{0, plural, one {# track ready to play.} other {# tracks ready to play.}}"
+
+#. placeholder {0}: app.offline.count
+#: src/lib/settings/OfflineSection.svelte:70
+msgid "{0, plural, one {# track saved offline · {size} · {free} free} other {# tracks saved offline · {size} · {free} free}}"
+msgstr "{0, plural, one {# track saved offline · {size} · {free} free} other {# tracks saved offline · {size} · {free} free}}"
+
+#. placeholder {0}: app.offline.count
+#: src/lib/settings/OfflineSection.svelte:63
+msgid "{0, plural, one {# track saved offline · {size}} other {# tracks saved offline · {size}}}"
+msgstr "{0, plural, one {# track saved offline · {size}} other {# tracks saved offline · {size}}}"
 
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
@@ -97,6 +102,11 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
+#. placeholder {0}: accepted.length
+#: src/lib/library/ImageManager.svelte:100
+msgid "{0, plural, one {Added # image; the rest would go past the limit.} other {Added # images; the rest would go past the limit.}}"
+msgstr "{0, plural, one {Added # image; the rest would go past the limit.} other {Added # images; the rest would go past the limit.}}"
+
 #. placeholder {0}: entry.trackCount
 #: src/lib/trash/TrashPage.svelte:109
 msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
@@ -107,35 +117,15 @@ msgstr "{0, plural, one {Album · # track · {size}} other {Album · # tracks ·
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, one {and # more file} other {and # more files}}"
 
+#. placeholder {0}: accepted.length
+#: src/lib/library/ImageManager.svelte:104
+msgid "{0, plural, one {Image added} other {Added # images}}"
+msgstr "{0, plural, one {Image added} other {Added # images}}"
+
 #. placeholder {0}: app.formatCount(hiddenCount)
 #: src/lib/profiles/ProfileManager.svelte:680
 msgid "{0} hidden"
 msgstr "{0} hidden"
-
-#. placeholder {0}: app.formatCount(done)
-#. placeholder {1}: app.formatCount(total)
-#: src/lib/settings/OfflineSection.svelte:92
-msgid "{0} of {1} tracks saved"
-msgstr "{0} of {1} tracks saved"
-
-#. placeholder {0}: app.formatCount(done)
-#. placeholder {1}: app.formatCount(total)
-#: src/lib/settings/OfflineSection.svelte:93
-msgid "{0} of {1} tracks saved. The rest follow when you are online."
-msgstr "{0} of {1} tracks saved. The rest follow when you are online."
-
-#. placeholder {0}: app.formatCount(app.offline.count)
-#. placeholder {1}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:62
-msgid "{0} tracks saved offline · {1}"
-msgstr "{0} tracks saved offline · {1}"
-
-#. placeholder {0}: app.formatCount(app.offline.count)
-#. placeholder {1}: bytes(app.offline.bytes)
-#. placeholder {2}: bytes(deviceFree)
-#: src/lib/settings/OfflineSection.svelte:63
-msgid "{0} tracks saved offline · {1} · {2} free"
-msgstr "{0} tracks saved offline · {1} · {2} free"
 
 #. placeholder {0}: app.formatCount(visibleCount)
 #: src/lib/profiles/ProfileManager.svelte:676
@@ -169,6 +159,14 @@ msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
 #: src/lib/ui/Artwork.svelte:114
 msgid "{title} artwork"
 msgstr "{title} artwork"
+
+#: src/lib/settings/OfflineSection.svelte:108
+msgid "{total, plural, one {{doneCount} of # track saved. The rest follow when you are online.} other {{doneCount} of # tracks saved. The rest follow when you are online.}}"
+msgstr "{total, plural, one {{doneCount} of # track saved. The rest follow when you are online.} other {{doneCount} of # tracks saved. The rest follow when you are online.}}"
+
+#: src/lib/settings/OfflineSection.svelte:104
+msgid "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of # tracks saved}}"
+msgstr "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of # tracks saved}}"
 
 #: src/lib/api.ts:516
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
@@ -237,7 +235,7 @@ msgstr "Actual size (1)"
 msgid "Add contributor"
 msgstr "Add contributor"
 
-#: src/lib/library/ImageManager.svelte:351
+#: src/lib/library/ImageManager.svelte:355
 msgid "Add image"
 msgstr "Add image"
 
@@ -267,16 +265,6 @@ msgstr "Add, rename, and delete passkeys from the Streamist website in your syst
 #: src/lib/settings/PasskeysSection.svelte:107
 msgid "Added {0}"
 msgstr "Added {0}"
-
-#. placeholder {0}: String(accepted.length)
-#: src/lib/library/ImageManager.svelte:102
-msgid "Added {0} images"
-msgstr "Added {0} images"
-
-#. placeholder {0}: String(accepted.length)
-#: src/lib/library/ImageManager.svelte:100
-msgid "Added {0} images; the rest would go past the limit."
-msgstr "Added {0} images; the rest would go past the limit."
 
 #: src/lib/library/CollectionActions.svelte:707
 msgid "Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks."
@@ -376,7 +364,7 @@ msgstr "Arranger"
 #: src/lib/agents/AgentConfirmDialog.svelte:74
 #: src/lib/library/CollectionActions.svelte:528
 #: src/lib/library/CollectionActions.svelte:768
-#: src/lib/library/CreditEditor.svelte:78
+#: src/lib/library/CreditEditor.svelte:83
 #: src/lib/library/TrackActions.svelte:481
 #: src/lib/trash/TrashPage.svelte:89
 #: src/lib/upload/CueEncodingDialog.svelte:109
@@ -402,7 +390,7 @@ msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
 #: src/lib/library/ImageManager.svelte:69
-#: src/lib/library/ImageManager.svelte:440
+#: src/lib/library/ImageManager.svelte:444
 msgid "Artwork"
 msgstr "Artwork"
 
@@ -523,8 +511,7 @@ msgstr "Choose a track from your library to begin."
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "Choose a username and register a passkey. No password needed."
 
-#: src/lib/library/CreditEditor.svelte:80
-#: src/lib/library/CreditEditor.svelte:118
+#: src/lib/library/CreditEditor.svelte:85
 msgid "Choose an artist"
 msgstr "Choose an artist"
 
@@ -557,7 +544,7 @@ msgstr "Choose how Streamist looks on this device."
 msgid "Choose the default stream for playback on this device."
 msgstr "Choose the default stream for playback on this device."
 
-#: src/lib/settings/OfflineSection.svelte:115
+#: src/lib/settings/OfflineSection.svelte:133
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "Choose the sound quality saved on this device for offline listening."
 
@@ -581,7 +568,7 @@ msgstr "Choose which albums, playlists, and tracks each profile can see."
 msgid "Choose…"
 msgstr "Choose…"
 
-#: src/lib/settings/OfflineSection.svelte:182
+#: src/lib/settings/OfflineSection.svelte:200
 msgid "Clear"
 msgstr "Clear"
 
@@ -802,7 +789,7 @@ msgstr "Could not connect the app. Try again."
 msgid "Could not create the link."
 msgstr "Could not create the link."
 
-#: src/lib/library/ImageManager.svelte:119
+#: src/lib/library/ImageManager.svelte:123
 #: src/lib/library/TrackActions.svelte:237
 msgid "Could not export the file"
 msgstr "Could not export the file"
@@ -811,6 +798,10 @@ msgstr "Could not export the file"
 #: src/lib/library/PlaylistActions.svelte:54
 msgid "Could not export the files"
 msgstr "Could not export the files"
+
+#: src/routes/(app)/instance/+page.svelte:186
+msgid "Could not load backup status."
+msgstr "Could not load backup status."
 
 #: src/lib/library/TrackActions.svelte:155
 msgid "Could not load the comment and lyrics"
@@ -840,10 +831,6 @@ msgstr "Could not move the saved music"
 #: src/lib/library/CollectionActions.svelte:140
 msgid "Could not move the tags"
 msgstr "Could not move the tags"
-
-#: src/routes/(app)/instance/+page.svelte:186
-msgid "Could not read how the backups went."
-msgstr "Could not read how the backups went."
 
 #: src/lib/library/CollectionActions.svelte:245
 msgid "Could not refresh the library."
@@ -933,8 +920,8 @@ msgstr "Default visibility"
 #: src/lib/agents/AgentConfirmDialog.svelte:182
 #: src/lib/agents/AgentConfirmDialog.svelte:183
 #: src/lib/library/CollectionActions.svelte:449
-#: src/lib/library/ImageManager.svelte:295
-#: src/lib/library/ImageManager.svelte:482
+#: src/lib/library/ImageManager.svelte:299
+#: src/lib/library/ImageManager.svelte:486
 #: src/lib/library/PlaylistActions.svelte:148
 #: src/lib/library/PlaylistActions.svelte:189
 #: src/lib/settings/PasskeysSection.svelte:147
@@ -955,7 +942,7 @@ msgid "Delete {0}"
 msgstr "Delete {0}"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:262
+#: src/lib/trash/TrashPage.svelte:266
 msgid "Delete {0} now"
 msgstr "Delete {0} now"
 
@@ -967,7 +954,7 @@ msgstr "Delete album?"
 msgid "Delete artist?"
 msgstr "Delete artist?"
 
-#: src/lib/trash/TrashPage.svelte:286
+#: src/lib/trash/TrashPage.svelte:290
 msgid "Delete for good?"
 msgstr "Delete for good?"
 
@@ -975,11 +962,11 @@ msgstr "Delete for good?"
 msgid "Delete from library"
 msgstr "Delete from library"
 
-#: src/lib/library/ImageManager.svelte:480
+#: src/lib/library/ImageManager.svelte:484
 msgid "Delete image?"
 msgstr "Delete image?"
 
-#: src/lib/trash/TrashPage.svelte:287
+#: src/lib/trash/TrashPage.svelte:291
 msgid "Delete now"
 msgstr "Delete now"
 
@@ -1016,22 +1003,22 @@ msgstr "Deleted album"
 msgid "Deleted artist"
 msgstr "Deleted artist"
 
-#. placeholder {0}: formatMoment(entry.purgeAt, dates)
-#: src/lib/trash/TrashPage.svelte:230
-msgid "Deleted for good on {0}"
-msgstr "Deleted for good on {0}"
-
 #: src/lib/trash/TrashPage.svelte:192
 msgid "Deleted for good soonest"
 msgstr "Deleted for good soonest"
 
-#: src/lib/trash/TrashPage.svelte:233
-msgid "Deleted for good today"
-msgstr "Deleted for good today"
-
 #: src/lib/trash/TrashPage.svelte:191
 msgid "Deleted most recently"
 msgstr "Deleted most recently"
+
+#. placeholder {0}: formatMoment(entry.purgeAt, dates)
+#: src/lib/trash/TrashPage.svelte:230
+msgid "Deletes for good on {0}"
+msgstr "Deletes for good on {0}"
+
+#: src/lib/trash/TrashPage.svelte:233
+msgid "Deletes for good today"
+msgstr "Deletes for good today"
 
 #: src/lib/library/CollectionActions.svelte:482
 msgid "Description"
@@ -1091,7 +1078,7 @@ msgid "Display name"
 msgstr "Display name"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:249
+#: src/lib/trash/TrashPage.svelte:251
 msgid "Download the originals of {0}"
 msgstr "Download the originals of {0}"
 
@@ -1168,12 +1155,12 @@ msgstr "Empty library"
 msgid "Empty the trash from the Streamist website in your system browser."
 msgstr "Empty the trash from the Streamist website in your system browser."
 
-#: src/lib/trash/TrashPage.svelte:286
+#: src/lib/trash/TrashPage.svelte:290
 msgid "Empty the trash?"
 msgstr "Empty the trash?"
 
 #: src/lib/trash/TrashPage.svelte:180
-#: src/lib/trash/TrashPage.svelte:287
+#: src/lib/trash/TrashPage.svelte:291
 msgid "Empty trash"
 msgstr "Empty trash"
 
@@ -1231,7 +1218,11 @@ msgstr "Error {0} · {detail}"
 msgid "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
 msgstr "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
 
-#: src/lib/trash/TrashPage.svelte:297
+#: src/lib/library/CollectionActions.svelte:545
+msgid "Everything in the source will move into the target, and the source will be removed."
+msgstr "Everything in the source will move into the target, and the source will be removed."
+
+#: src/lib/trash/TrashPage.svelte:301
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "Everything in the trash and its files will be deleted now. This cannot be undone."
 
@@ -1240,7 +1231,7 @@ msgstr "Everything in the trash and its files will be deleted now. This cannot b
 msgid "Expires {0}"
 msgstr "Expires {0}"
 
-#: src/lib/library/ImageManager.svelte:283
+#: src/lib/library/ImageManager.svelte:287
 msgid "Export encoded"
 msgstr "Export encoded"
 
@@ -1255,7 +1246,7 @@ msgstr "Export files"
 
 #: src/lib/images/ImageViewer.svelte:419
 #: src/lib/images/ImageViewer.svelte:420
-#: src/lib/library/ImageManager.svelte:273
+#: src/lib/library/ImageManager.svelte:277
 #: src/lib/library/TrackActions.svelte:617
 msgid "Export original"
 msgstr "Export original"
@@ -1323,7 +1314,7 @@ msgid "For streaming"
 msgstr "For streaming"
 
 #. placeholder {0}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:159
+#: src/lib/settings/OfflineSection.svelte:177
 msgid "Frees {0}. Your library stays on this device."
 msgstr "Frees {0}. Your library stays on this device."
 
@@ -1353,7 +1344,7 @@ msgstr "Getting everything ready…"
 msgid "Go back"
 msgstr "Go back"
 
-#: src/lib/library/ImageManager.svelte:322
+#: src/lib/library/ImageManager.svelte:326
 msgid "Grid"
 msgstr "Grid"
 
@@ -1362,7 +1353,7 @@ msgid "Group albums and tracks by your own labels. Tracks inherit the tags of th
 msgstr "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 
 #: src/lib/library/ImageManager.svelte:71
-#: src/lib/library/ImageManager.svelte:442
+#: src/lib/library/ImageManager.svelte:446
 msgid "Header background"
 msgstr "Header background"
 
@@ -1387,7 +1378,7 @@ msgstr "Hide details"
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
-#: src/lib/settings/OfflineSection.svelte:126
+#: src/lib/settings/OfflineSection.svelte:144
 msgid "High (192 kbps)"
 msgstr "High (192 kbps)"
 
@@ -1398,8 +1389,8 @@ msgid "Home"
 msgstr "Home"
 
 #: src/lib/shell/AppShell.svelte:295
-msgid "If you close Streamist now, the upload stops. It goes on the next time you open Streamist."
-msgstr "If you close Streamist now, the upload stops. It goes on the next time you open Streamist."
+msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
+msgstr "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:94
 #: src/lib/trash/TrashPage.svelte:93
@@ -1410,19 +1401,15 @@ msgstr "Image"
 msgid "Image · {size}"
 msgstr "Image · {size}"
 
-#: src/lib/library/ImageManager.svelte:210
+#: src/lib/library/ImageManager.svelte:214
 msgid "Image actions"
 msgstr "Image actions"
-
-#: src/lib/library/ImageManager.svelte:103
-msgid "Image added"
-msgstr "Image added"
 
 #: src/lib/library/library-state.svelte.ts:649
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
-#: src/lib/library/ImageManager.svelte:105
+#: src/lib/library/ImageManager.svelte:109
 msgid "Image upload failed"
 msgstr "Image upload failed"
 
@@ -1435,8 +1422,8 @@ msgstr "Image viewer"
 msgid "Image: {0}"
 msgstr "Image: {0}"
 
-#: src/lib/library/ImageManager.svelte:146
-#: src/lib/library/ImageManager.svelte:306
+#: src/lib/library/ImageManager.svelte:150
+#: src/lib/library/ImageManager.svelte:310
 msgid "Images"
 msgstr "Images"
 
@@ -1542,10 +1529,6 @@ msgstr "Its tracks stay in the library."
 #: src/lib/agents/AgentConfirmDialog.svelte:70
 msgid "Its tracks, images and files are deleted too."
 msgstr "Its tracks, images and files are deleted too."
-
-#: src/lib/library/CreditEditor.svelte:61
-msgid "Join before"
-msgstr "Join before"
 
 #: src/routes/(public)/(web)/register/+page.svelte:92
 msgid "Join this Streamist"
@@ -1671,7 +1654,7 @@ msgstr "Licenses"
 msgid "Light"
 msgstr "Light"
 
-#: src/lib/library/ImageManager.svelte:333
+#: src/lib/library/ImageManager.svelte:337
 msgid "List"
 msgstr "List"
 
@@ -1757,7 +1740,7 @@ msgstr "Managed profile"
 msgid "Matching tags"
 msgstr "Matching tags"
 
-#: src/lib/settings/OfflineSection.svelte:135
+#: src/lib/settings/OfflineSection.svelte:153
 msgid "Maximum artwork width kept on this device. Smaller sizes use less storage."
 msgstr "Maximum artwork width kept on this device. Smaller sizes use less storage."
 
@@ -1803,16 +1786,6 @@ msgstr "Merge"
 #: src/lib/library/CollectionActions.svelte:524
 msgid "Merge into"
 msgstr "Merge into"
-
-#. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:521
-msgid "Missing ETag for part {0}"
-msgstr "Missing ETag for part {0}"
-
-#. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:511
-msgid "Missing signed URL for part {0}"
-msgstr "Missing signed URL for part {0}"
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
@@ -1880,7 +1853,7 @@ msgstr "Music saved offline and changes that have not been sent yet are removed 
 msgid "Mute"
 msgstr "Mute"
 
-#: src/lib/library/ImageManager.svelte:189
+#: src/lib/library/ImageManager.svelte:193
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:272
 msgid "Name"
 msgstr "Name"
@@ -1943,7 +1916,7 @@ msgstr "No connected apps."
 msgid "No device is playing."
 msgstr "No device is playing."
 
-#: src/lib/library/ImageManager.svelte:469
+#: src/lib/library/ImageManager.svelte:473
 msgid "No images yet"
 msgstr "No images yet"
 
@@ -1967,7 +1940,7 @@ msgstr "No playback history yet."
 msgid "No playlists yet."
 msgstr "No playlists yet."
 
-#: src/lib/library/ImageManager.svelte:439
+#: src/lib/library/ImageManager.svelte:443
 msgid "No role"
 msgstr "No role"
 
@@ -1989,8 +1962,8 @@ msgid "Not connected to your other devices."
 msgstr "Not connected to your other devices."
 
 #: src/lib/upload/upload-queue.svelte.ts:135
-msgid "Not enough browser storage to persist this upload for resume"
-msgstr "Not enough browser storage to persist this upload for resume"
+msgid "Not enough browser storage to save this upload so it can resume later"
+msgstr "Not enough browser storage to save this upload so it can resume later"
 
 #: src/lib/offline/offline-space.ts:15
 msgid "Not enough space to save offline: {neededSize} needed, {freeSize} available"
@@ -2046,15 +2019,15 @@ msgstr "Offline"
 msgid "Offline & storage"
 msgstr "Offline & storage"
 
-#: src/lib/settings/OfflineSection.svelte:132
+#: src/lib/settings/OfflineSection.svelte:150
 msgid "Offline artwork size"
 msgstr "Offline artwork size"
 
-#: src/lib/settings/OfflineSection.svelte:112
+#: src/lib/settings/OfflineSection.svelte:130
 msgid "Offline audio quality"
 msgstr "Offline audio quality"
 
-#: src/lib/settings/OfflineSection.svelte:185
+#: src/lib/settings/OfflineSection.svelte:203
 msgid "Offline copies removed"
 msgstr "Offline copies removed"
 
@@ -2531,30 +2504,33 @@ msgstr "Remove"
 msgid "Remove {0}"
 msgstr "Remove {0}"
 
-#. placeholder {0}: app.library.artists().find(artist => artist.id === credit.artistId)?.title ?? _i18n._( /** i18n */ { id: "uZw3_3", message: "Choose an artist" })
-#: src/lib/library/CreditEditor.svelte:116
-msgid "Remove {0} from credits"
-msgstr "Remove {0} from credits"
-
 #. placeholder {0}: job.filename
 #: src/lib/upload/ImportJobsSection.svelte:297
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
+#: src/lib/library/CreditEditor.svelte:118
+msgid "Remove {artistTitle} from credits"
+msgstr "Remove {artistTitle} from credits"
+
 #: src/routes/(app)/search/+page.svelte:174
 msgid "Remove {item}"
 msgstr "Remove {item}"
 
-#: src/lib/settings/OfflineSection.svelte:156
-#: src/lib/settings/OfflineSection.svelte:165
+#: src/lib/settings/OfflineSection.svelte:174
+#: src/lib/settings/OfflineSection.svelte:183
 msgid "Remove all offline copies"
 msgstr "Remove all offline copies"
+
+#: src/lib/library/CreditEditor.svelte:119
+msgid "Remove contributor from credits"
+msgstr "Remove contributor from credits"
 
 #: src/lib/library/TrackActions.svelte:434
 msgid "Remove from this playlist"
 msgstr "Remove from this playlist"
 
-#: src/lib/settings/OfflineSection.svelte:180
+#: src/lib/settings/OfflineSection.svelte:198
 msgid "Remove offline copies?"
 msgstr "Remove offline copies?"
 
@@ -2705,12 +2681,12 @@ msgstr "Revoke"
 msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
-#: src/lib/library/CreditEditor.svelte:87
-#: src/lib/library/ImageManager.svelte:433
+#: src/lib/library/CreditEditor.svelte:92
+#: src/lib/library/ImageManager.svelte:437
 msgid "Role"
 msgstr "Role"
 
-#: src/lib/library/CreditEditor.svelte:95
+#: src/lib/library/CreditEditor.svelte:100
 msgid "Role label"
 msgstr "Role label"
 
@@ -2746,7 +2722,7 @@ msgstr "Saved offline"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/settings/OfflineSection.svelte:88
+#: src/lib/settings/OfflineSection.svelte:99
 #: src/lib/shell/AppShell.svelte:648
 msgid "Saving offline"
 msgstr "Saving offline"
@@ -2826,6 +2802,10 @@ msgstr "Send this link to the person you are inviting. They can join as <0>@{0}<
 #: src/routes/(app)/instance/+page.svelte:300
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
+
+#: src/lib/library/CreditEditor.svelte:66
+msgid "Separator"
+msgstr "Separator"
 
 #: src/lib/settings/DeviceSection.svelte:209
 msgid "Server"
@@ -2983,7 +2963,7 @@ msgstr "Source"
 msgid "Space"
 msgstr "Space"
 
-#: src/lib/settings/OfflineSection.svelte:125
+#: src/lib/settings/OfflineSection.svelte:143
 msgid "Standard (96 kbps)"
 msgstr "Standard (96 kbps)"
 
@@ -2997,11 +2977,11 @@ msgid "Started {0}"
 msgstr "Started {0}"
 
 #: src/lib/offline/OfflineMenuItems.svelte:51
-#: src/lib/settings/OfflineSection.svelte:99
+#: src/lib/settings/OfflineSection.svelte:117
 msgid "Stop saving offline"
 msgstr "Stop saving offline"
 
-#: src/lib/library/ImageManager.svelte:259
+#: src/lib/library/ImageManager.svelte:263
 msgid "Stop using"
 msgstr "Stop using"
 
@@ -3023,14 +3003,14 @@ msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamist is open source, and so are the libraries it is built with."
 
 #: src/lib/shell/AppShell.svelte:294
-msgid "Streamist is still taking in the files you chose. If you close it now, some of them are not imported."
-msgstr "Streamist is still taking in the files you chose. If you close it now, some of them are not imported."
+msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
+msgstr "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 
 #: src/lib/settings/AccountSection.svelte:70
 msgid "Streamist user"
 msgstr "Streamist user"
 
-#: src/lib/library/CreditEditor.svelte:100
+#: src/lib/library/CreditEditor.svelte:105
 msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
@@ -3123,7 +3103,7 @@ msgstr "The artist will be moved to the trash, where you can restore it for {TRA
 msgid "The change was rejected."
 msgstr "The change was rejected."
 
-#: src/lib/library/CreditEditor.svelte:114
+#: src/lib/library/CreditEditor.svelte:116
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 
@@ -3209,6 +3189,16 @@ msgstr "The requested page could not be loaded."
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
+#. placeholder {0}: String(part.partNumber)
+#: src/lib/upload/upload.ts:524
+msgid "The server did not confirm part {0} of the upload."
+msgstr "The server did not confirm part {0} of the upload."
+
+#. placeholder {0}: String(part.partNumber)
+#: src/lib/upload/upload.ts:512
+msgid "The server did not return an upload link for part {0}."
+msgstr "The server did not return an upload link for part {0}."
+
 #: src/lib/api.ts:68
 #: src/lib/api.ts:400
 #: src/lib/upload/upload.ts:379
@@ -3216,8 +3206,8 @@ msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
 #: src/lib/upload/ImportJobsSection.svelte:415
-msgid "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
-msgstr "The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours."
+msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
+msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 
 #: src/lib/tags/TagManager.svelte:135
 msgid "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
@@ -3227,7 +3217,7 @@ msgstr "The tag will be removed from every album and track, and its profile rule
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "The tag will be removed from every album and track. Profile rules for it stop applying."
 
-#: src/lib/trash/TrashPage.svelte:274
+#: src/lib/trash/TrashPage.svelte:278
 msgid "The trash is empty."
 msgstr "The trash is empty."
 
@@ -3276,17 +3266,13 @@ msgstr "This app needs to do the following. You can disconnect it in Settings at
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "This app runs on your computer. Connect it if you just started it."
 
-#: src/lib/agents/AgentConfirmDialog.svelte:287
-msgid "This browser has to sign in again with a passkey."
-msgstr "This browser has to sign in again with a passkey."
-
 #: src/lib/settings/DeviceSection.svelte:210
 msgid "This computer"
 msgstr "This computer"
 
 #: src/lib/settings/DeviceSection.svelte:199
-msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and goes on the next time you open it."
-msgstr "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and goes on the next time you open it."
+msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
+msgstr "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
 
 #: src/lib/agents/AgentConfirmDialog.svelte:135
 #: src/lib/playback/PlaybackContextSections.svelte:17
@@ -3305,7 +3291,7 @@ msgstr "This device is out of storage, so the remaining tracks were not saved of
 msgid "This encoding does not read the file as a CUE sheet."
 msgstr "This encoding does not read the file as a CUE sheet."
 
-#: src/lib/library/ImageManager.svelte:117
+#: src/lib/library/ImageManager.svelte:121
 #: src/lib/library/TrackActions.svelte:234
 msgid "This file is not available"
 msgstr "This file is not available"
@@ -3319,22 +3305,18 @@ msgstr "This folder cannot be reached. Connect its drive, or choose another fold
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "This goes past a limit that keeps Streamist running smoothly."
 
-#: src/lib/library/ImageManager.svelte:481
+#: src/lib/library/ImageManager.svelte:485
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/ImageManager.svelte:309
+#: src/lib/library/ImageManager.svelte:313
 msgid "This item has as many images as it can hold ({0})."
 msgstr "This item has as many images as it can hold ({0})."
 
 #: src/routes/(public)/(web)/register/+page.svelte:26
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "This link does not work or has expired. Ask for a new one."
-
-#: src/lib/library/CollectionActions.svelte:545
-msgid "This operation moves the source collection's content into the target and removes the source."
-msgstr "This operation moves the source collection's content into the target and removes the source."
 
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:77
 msgid "This page has expired. Start again from the app."
@@ -3430,7 +3412,7 @@ msgstr "Tracks ({0})"
 msgid "Tracks added while offline can be moved or removed once you are online again."
 msgstr "Tracks added while offline can be moved or removed once you are online again."
 
-#: src/lib/settings/OfflineSection.svelte:181
+#: src/lib/settings/OfflineSection.svelte:199
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
@@ -3514,11 +3496,11 @@ msgstr "Uploading"
 msgid "Uploading… {percent}%"
 msgstr "Uploading… {percent}%"
 
-#: src/lib/library/ImageManager.svelte:235
+#: src/lib/library/ImageManager.svelte:239
 msgid "Use as artwork"
 msgstr "Use as artwork"
 
-#: src/lib/library/ImageManager.svelte:247
+#: src/lib/library/ImageManager.svelte:251
 msgid "Use as header background"
 msgstr "Use as header background"
 
@@ -3540,14 +3522,14 @@ msgstr "Username"
 msgid "Version"
 msgstr "Version"
 
-#: src/lib/library/ImageManager.svelte:222
-#: src/lib/library/ImageManager.svelte:317
+#: src/lib/library/ImageManager.svelte:226
+#: src/lib/library/ImageManager.svelte:321
 #: src/lib/shell/Shortcuts.svelte:236
 msgid "View"
 msgstr "View"
 
 #. placeholder {0}: image.name
-#: src/lib/library/ImageManager.svelte:157
+#: src/lib/library/ImageManager.svelte:161
 msgid "View {0}"
 msgstr "View {0}"
 
@@ -3675,6 +3657,15 @@ msgstr "You cannot open this page"
 msgid "You do not have permission to do that."
 msgstr "You do not have permission to do that."
 
+#. placeholder {0}: browserName(selectedSession)
+#: src/lib/settings/SigninsSection.svelte:121
+msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
+msgstr "You will need to sign in again on “<0>{0}</0>” with a passkey."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:287
+msgid "You will need to sign in again on this browser with a passkey."
+msgstr "You will need to sign in again on this browser with a passkey."
+
 #: src/routes/(app)/settings/+page.svelte:116
 msgid "Your account, this device, and offline storage."
 msgstr "Your account, this device, and offline storage."
@@ -3699,6 +3690,10 @@ msgstr "Your library is close at hand."
 #: src/lib/library/EmptyLibrary.svelte:26
 msgid "Your library is ready for its first track."
 msgstr "Your library is ready for its first track."
+
+#: src/lib/shell/AppShell.svelte:346
+msgid "Your music library, everywhere."
+msgstr "Your music library, everywhere."
 
 #: src/lib/ui/AuthLayout.svelte:34
 msgid "Your music. Still yours."

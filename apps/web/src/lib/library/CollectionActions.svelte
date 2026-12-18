@@ -542,7 +542,7 @@
       </label>
     {:else}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`This operation moves the source collection's content into the target and removes the source.`}
+        {$t`Everything in the source will move into the target, and the source will be removed.`}
       </p>
       <div {...style("grid gap-3 sm:grid-cols-2")}>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>

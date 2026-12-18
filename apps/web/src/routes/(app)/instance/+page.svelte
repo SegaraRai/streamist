@@ -183,7 +183,7 @@
     >
       {#if backupsError}
         <p {...style("px-1 pb-5 text-sm text-danger")} role="alert">
-          {$t`Could not read how the backups went.`}
+          {$t`Could not load backup status.`}
         </p>
       {:else if backups}
         {@const latest = backups.latest}

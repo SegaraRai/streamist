@@ -196,7 +196,7 @@
             {$t`Where to convert imports`}
           </strong>
           <small {...style("settings-preference-description")}>
-            {$t`This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and goes on the next time you open it.`}
+            {$t`This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it.`}
           </small>
         </span>
         <select

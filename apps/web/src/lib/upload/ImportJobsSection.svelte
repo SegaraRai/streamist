@@ -412,7 +412,7 @@
   bind:element={cloudDialog}
   labelledby="cloud-job-title"
   title={$t`Convert this import on the server?`}
-  message={$t`The server takes over what is left, and the computer that was to convert it stops. The server does not take audio longer than four hours.`}
+  message={$t`The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours.`}
   confirmLabel={$t`Convert on the server`}
   onconfirm={convertInCloud}
 />

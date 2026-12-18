@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { msg, t } from "lingui-for-svelte/macro";
+  import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { formatBytes } from "#lib/format.ts";
@@ -58,9 +58,20 @@
           {$t`This device`}
         </strong>
         <p {...style("tabular-nums item-row-description")}>
-          {deviceFree === null
-            ? $t`${app.formatCount(app.offline.count)} tracks saved offline · ${bytes(app.offline.bytes)}`
-            : $t`${app.formatCount(app.offline.count)} tracks saved offline · ${bytes(app.offline.bytes)} · ${bytes(deviceFree)} free`}
+          {#if deviceFree === null}
+            {@const size = bytes(app.offline.bytes)}
+            {$plural(app.offline.count, {
+              one: `# track saved offline · ${size}`,
+              other: `# tracks saved offline · ${size}`,
+            })}
+          {:else}
+            {@const size = bytes(app.offline.bytes)}
+            {@const free = bytes(deviceFree)}
+            {$plural(app.offline.count, {
+              one: `# track saved offline · ${size} · ${free} free`,
+              other: `# tracks saved offline · ${size} · ${free} free`,
+            })}
+          {/if}
         </p>
         {#if deviceFree !== null}
           <!-- The share of what this device could still hold that saved music takes. -->
@@ -88,9 +99,16 @@
             {$t`Saving offline`}
           </strong>
           <p {...style("tabular-nums item-row-description")}>
+            {@const doneCount = app.formatCount(done)}
             {app.online
-              ? $t`${app.formatCount(done)} of ${app.formatCount(total)} tracks saved`
-              : $t`${app.formatCount(done)} of ${app.formatCount(total)} tracks saved. The rest follow when you are online.`}
+              ? $plural(total, {
+                  one: `${doneCount} of # track saved`,
+                  other: `${doneCount} of # tracks saved`,
+                })
+              : $plural(total, {
+                  one: `${doneCount} of # track saved. The rest follow when you are online.`,
+                  other: `${doneCount} of # tracks saved. The rest follow when you are online.`,
+                })}
           </p>
         </div>
         <button

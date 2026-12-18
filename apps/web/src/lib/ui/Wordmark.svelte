@@ -10,7 +10,7 @@
   {...style("h-[1.365rem] w-[8.665rem] shrink-0")}
   viewBox="0.00 -38.77 264.07 41.60"
   role="img"
-  aria-label="streamist"
+  aria-label="Streamist"
   fill="currentColor"
 >
   <path

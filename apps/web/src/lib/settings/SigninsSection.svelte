@@ -119,7 +119,8 @@
   {#snippet message()}
     {#if selectedSession}
       <Trans>
-        “<strong>{browserName(selectedSession)}</strong>” has to sign in again with a passkey.
+        You will need to sign in again on “<strong>{browserName(selectedSession)}</strong>” with a
+        passkey.
       </Trans>
     {/if}
   {/snippet}

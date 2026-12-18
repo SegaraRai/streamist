@@ -227,10 +227,10 @@
           <div {...style("item-row-aside")}>
             <span
               {...style(days <= URGENT_DAYS && "text-danger font-semibold")}
-              data-tooltip={$t`Deleted for good on ${formatMoment(entry.purgeAt, dates)}`}
+              data-tooltip={$t`Deletes for good on ${formatMoment(entry.purgeAt, dates)}`}
             >
               {days === 0
-                ? $t`Deleted for good today`
+                ? $t`Deletes for good today`
                 : $plural(days, { one: "# day left", other: "# days left" })}
             </span>
           </div>
@@ -238,7 +238,9 @@
             {...style("button-icon")}
             type="button"
             aria-label={$t`Restore ${entry.name}`}
-            onclick={() => void restore(entry)}
+            onclick={() => {
+              void restore(entry);
+            }}
           >
             <span {...style("icon-lucide--undo-2")}></span>
           </button>
@@ -247,7 +249,9 @@
               {...style("button-icon")}
               type="button"
               aria-label={$t`Download the originals of ${entry.name}`}
-              onclick={() => void download(entry)}
+              onclick={() => {
+                void download(entry);
+              }}
             >
               <span {...style("icon-lucide--download")}></span>
             </button>

@@ -23,8 +23,8 @@
   <PageIntro
     title={$t`Tracks`}
     description={$plural(data.total, {
-      one: "# song ready to play.",
-      other: "# songs ready to play.",
+      one: "# track ready to play.",
+      other: "# tracks ready to play.",
     })}
   >
     {#snippet actions()}

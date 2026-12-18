@@ -50,6 +50,11 @@
     {$t`Credits`}
   </legend>
   {#each credits as credit (credit.key)}
+    {@const artistTitle = app.library
+      .artists()
+      .find((artist) => artist.id === credit.artistId)?.title}
+    {@const isRequiredCredit =
+      credit.role === "primary" && credits.filter(({ role }) => role === "primary").length === 1}
     <div
       {...style(
         "grid grid-cols-[6rem_minmax(10rem,1fr)_minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem]",
@@ -58,7 +63,7 @@
       {#if isPerformingCredit(credit) && previousPerformers.has(credit.key)}
         <label {...style("form-field max-md:col-span-full")}>
           <span>
-            {$t`Join before`}
+            {$t`Separator`}
           </span>
           <input
             {...style("form-control")}
@@ -107,16 +112,11 @@
           "mb-px text-muted bg-transparent button-icon-shape disabled:opacity-40 disabled:cursor-not-allowed actionable:ah:text-danger actionable:ah:bg-hover",
         )}
         type="button"
-        disabled={credit.role === "primary" &&
-          credits.filter(({ role }) => role === "primary").length === 1}
-        title={credit.role === "primary" &&
-        credits.filter(({ role }) => role === "primary").length === 1
-          ? $t`The credits need a primary artist`
-          : undefined}
-        aria-label={$t`Remove ${
-          app.library.artists().find((artist) => artist.id === credit.artistId)?.title ??
-          $t`Choose an artist`
-        } from credits`}
+        disabled={isRequiredCredit}
+        title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
+        aria-label={artistTitle
+          ? $t`Remove ${artistTitle} from credits`
+          : $t`Remove contributor from credits`}
         onclick={() => {
           removeCredit(credit.key);
         }}
