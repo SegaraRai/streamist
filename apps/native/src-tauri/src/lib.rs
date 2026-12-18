@@ -128,15 +128,15 @@ pub fn run() {
             conversion::conversion_receive,
             #[cfg(target_os = "windows")]
             conversion::conversion_start,
-            offline::offline_folder,
+            offline::commands::offline_folder,
             #[cfg(target_os = "windows")]
-            offline::offline_folder_choose,
+            offline::commands::offline_folder_choose,
             #[cfg(target_os = "windows")]
-            offline::offline_folder_reset,
-            offline::offline_snapshot,
-            offline::offline_save,
-            offline::offline_remove,
-            offline::offline_update,
+            offline::commands::offline_folder_reset,
+            offline::commands::offline_snapshot,
+            offline::commands::offline_save,
+            offline::commands::offline_remove,
+            offline::commands::offline_update,
             playback::playback_state,
             playback::playback_load,
             playback::playback_play,
