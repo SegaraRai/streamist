@@ -35,10 +35,10 @@ import {
 } from "./management.ts";
 import { planMediaDownloads } from "./media-download.ts";
 import { CreateUploadRequestSchema } from "./media.ts";
-import { wireCurrentTrackId } from "./play-queue.ts";
 import { PlaybackDeviceSchema, playbackPositionMs, PlaybackSessionSchema } from "./playback.ts";
 import { RevisionSchema } from "./primitives.ts";
 import { ProfileSchema, ProfilesResponseSchema, ProfileVisibilityRuleSchema } from "./profiles.ts";
+import { PlaybackQueuePageSchema } from "./shared-queue.ts";
 
 /** What a surface gives the tools: its way to the HTTP API and who calls. */
 export interface AgentToolRuntime {
@@ -134,9 +134,9 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       activeDeviceId: session.activeDeviceId,
       lastActiveDeviceId: session.lastActiveDeviceId,
       state: state && {
-        currentTrackId: wireCurrentTrackId(state.queue),
-        queueIds: state.queue.trackIds,
-        currentIndex: state.queue.current,
+        currentTrackId: state.queue.currentTrackId,
+        context: state.queue.context,
+        contextTrackIds: state.queue.trackIds,
         playing: state.playing,
         positionMs: state.positionMs,
         repeat: state.repeat,
@@ -450,6 +450,22 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
 
     async get_playback() {
       return result(overview(await request("/playback")));
+    },
+
+    async get_playback_queue({ offset, limit }) {
+      const query = new URLSearchParams();
+      if (offset !== undefined) {
+        query.set("offset", String(offset));
+      }
+      if (limit !== undefined) {
+        query.set("limit", String(limit));
+      }
+      const suffix = query.size > 0 ? `?${query.toString()}` : "";
+      return result(
+        z
+          .object({ ok: z.literal(true), data: PlaybackQueuePageSchema })
+          .parse(await request(`/playback/queue${suffix}`)).data,
+      );
     },
 
     async control_playback({ command, deviceId }) {

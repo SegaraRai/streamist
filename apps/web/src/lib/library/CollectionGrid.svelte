@@ -254,7 +254,12 @@
             onclick={() => {
               const tracks = app.library.tracksFor(item.trackIds);
               if (tracks[0]) {
-                app.player.play(tracks[0], tracks);
+                app.player.play(tracks[0], tracks, {
+                  source: {
+                    kind: item.kind,
+                    id: item.id,
+                  },
+                });
               }
             }}
           >

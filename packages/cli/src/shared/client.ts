@@ -20,6 +20,7 @@ import {
   ObjectReconciliationReportSchema,
   PasskeySummarySchema,
   PlaybackDeviceSchema,
+  PlaybackQueuePageSchema,
   PlaybackSessionSchema,
   ProfileSchema,
   ProfileVisibilityRuleSchema,
@@ -34,6 +35,7 @@ import {
   type LibraryCommand,
   type MediaLink,
   type PlaybackControlRequest,
+  type PlaybackQueuePage,
   type ProfileVisibilityRule,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -387,6 +389,26 @@ export class StreamistClient {
   /** The account's connected devices and what plays. */
   async playback(): Promise<PlaybackOverview> {
     return data(PlaybackOverviewSchema.parse(await this.api.json("/api/playback")));
+  }
+
+  /** A page of the queue in playing order; without an offset, from the current track on. */
+  async playbackQueue(page: { offset?: number; limit?: number }): Promise<PlaybackQueuePage> {
+    const query = new URLSearchParams();
+    if (page.offset !== undefined) {
+      query.set("offset", String(page.offset));
+    }
+    if (page.limit !== undefined) {
+      query.set("limit", String(page.limit));
+    }
+    const suffix = query.size > 0 ? `?${query.toString()}` : "";
+    return data(
+      z
+        .object({
+          ok: z.literal(true),
+          data: PlaybackQueuePageSchema,
+        })
+        .parse(await this.api.json(`/api/playback/queue${suffix}`)),
+    );
   }
 
   /** Controls the playing device, or moves playback; answers with the state after. */

@@ -10,28 +10,30 @@ import {
   type PlaybackSourceContext,
 } from "@streamist/client/playback-presentation";
 import {
-  clearUpcoming,
-  currentEntry,
   DEFAULT_VOLUME,
-  EMPTY_QUEUE,
-  enqueueTracks,
-  moveEntry,
-  nextEntry,
+  EMPTY_SHARED_QUEUE,
   PlaybackQueueSchema,
+  contextStartTime,
+  currentEntry,
+  editSharedQueue,
+  isReferencedContext,
+  nextSharedQueue,
   playbackPositionMs,
-  previousEntry,
-  queueFromWire,
-  queueToWire,
-  removeEntries,
-  setQueueShuffle,
-  skipToEntry,
-  startQueue,
+  previousSharedQueue,
+  referencedContextTrackIds,
+  removeFromSharedQueue,
+  sharedQueueFromWire,
+  skipSharedQueue,
+  startSharedQueue,
+  type ContextResolver,
   type DeviceId,
+  type PlayQueue,
   type PlaybackCommand,
   type PlaybackContext,
-  type PlayQueue,
   type PlaybackSession,
   type PlaybackState,
+  type QueueEdit,
+  type SharedQueue,
   type TrackId,
   type User,
 } from "@streamist/core";
@@ -49,8 +51,8 @@ import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import { playbackMedia } from "#lib/playback/playback-media.ts";
 import {
-  storedPlaybackQuality,
   storePlaybackQuality,
+  storedPlaybackQuality,
   type PlaybackQuality,
 } from "#lib/settings/device-settings.ts";
 import type { Track } from "#lib/types.ts";
@@ -87,7 +89,7 @@ export interface PlayerHost {
 export class PlayerState {
   restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
   /** The queue this page plays, or the playing device's while another one plays. */
-  playQueue = $state.raw<PlayQueue>(EMPTY_QUEUE);
+  #shared = $state.raw<SharedQueue>(EMPTY_SHARED_QUEUE);
   playing = $state(false);
   presentationMode = $state<PlaybackPresentationMode>("compact");
   panelView = $state<"now-playing" | "queue" | "history">("now-playing");
@@ -188,6 +190,10 @@ export class PlayerState {
 
   constructor(host: PlayerHost) {
     this.#host = host;
+  }
+
+  get playQueue(): PlayQueue {
+    return this.#shared.queue;
   }
 
   /** The current track, as the library has it now. */
@@ -291,12 +297,12 @@ export class PlayerState {
       return;
     }
     const wire = PlaybackQueueSchema.safeParse(saved.queue);
-    this.playQueue = wire.success
-      ? queueFromWire(wire.data)
-      : startQueue(
-          (saved.queueIds ?? []) as TrackId[],
-          Math.max(0, (saved.queueIds ?? []).indexOf(saved.currentId ?? "")),
-          { shuffle: false },
+    this.#shared = wire.success
+      ? sharedQueueFromWire(wire.data, this.#resolve)
+      : startSharedQueue(
+          { context: null, trackIds: (saved.queueIds ?? []) as TrackId[] },
+          { index: 0, trackId: (saved.currentId ?? null) as TrackId | null },
+          { shuffle: false, resolve: this.#resolve },
         );
     this.repeat = saved.repeat ?? "off";
     this.shuffle = saved.shuffled ?? false;
@@ -333,6 +339,7 @@ export class PlayerState {
         ? (await import("#preview")).fixturePlaybackLink(
             handlers,
             library.tracks.map(({ id }) => id as TrackId),
+            this.#resolve,
           )
         : new PlaybackConnect(this.#host.client, handlers),
     );
@@ -344,7 +351,7 @@ export class PlayerState {
     if (this.#audio) {
       void this.#audio.clear();
     }
-    this.playQueue = EMPTY_QUEUE;
+    this.#shared = EMPTY_SHARED_QUEUE;
     this.restoreStatus = "ready";
   }
 
@@ -354,7 +361,7 @@ export class PlayerState {
       void this.#audio.clear();
     }
     this.hub.disconnect();
-    this.playQueue = EMPTY_QUEUE;
+    this.#shared = EMPTY_SHARED_QUEUE;
     this.playing = false;
     this.position = 0;
     this.selectedVariantId = null;
@@ -371,7 +378,10 @@ export class PlayerState {
   async play(
     track: Track,
     context: readonly Track[] = this.#host.library.tracks,
-    options: { index?: number; source?: PlaybackContext | null } = {},
+    options: {
+      index?: number;
+      source?: PlaybackContext | null;
+    } = {},
   ) {
     let tracks = context;
     let index = options.index ?? context.findIndex(({ id }) => id === track.id);
@@ -379,22 +389,56 @@ export class PlayerState {
       tracks = [track, ...context];
       index = 0;
     }
+    const source = options.source ?? null;
+    if (isReferencedContext(source) && source) {
+      // Every device builds this context from its library: only its name and the track go.
+      if (this.hub.target === "remote") {
+        this.#remote({
+          type: "playContext",
+          context: source,
+          index,
+          trackId: track.id as TrackId,
+        });
+        return;
+      }
+      this.restoreStatus = "ready";
+      this.#setShared(
+        startSharedQueue(
+          { context: source },
+          { index, trackId: track.id as TrackId },
+          { shuffle: this.shuffle, resolve: this.#resolve, startedAt: this.#startedAt() },
+        ),
+      );
+      await this.#startCurrent();
+      return;
+    }
     // A command carries a limited number of tracks: the ones from this track on if need be.
     const start = index < COMMAND_TRACKS ? 0 : index;
     const trackIds = tracks.slice(start, start + COMMAND_TRACKS).map(({ id }) => id as TrackId);
-    const source = options.source ?? null;
     if (this.hub.target === "remote") {
       this.#remote({ type: "playTracks", trackIds, index: index - start, context: source });
       return;
     }
     this.restoreStatus = "ready";
-    this.#setQueue(startQueue(trackIds, index - start, { shuffle: this.shuffle, context: source }));
+    this.#setShared(
+      startSharedQueue(
+        { context: source, trackIds },
+        { index: index - start },
+        { shuffle: this.shuffle, resolve: this.#resolve, startedAt: this.#startedAt() },
+      ),
+    );
     await this.#startCurrent();
   }
 
-  async toggleTrack(track: Track, context: readonly Track[] = this.#host.library.tracks) {
+  async toggleTrack(
+    track: Track,
+    context: readonly Track[] = this.#host.library.tracks,
+    options: {
+      source?: PlaybackContext | null;
+    } = {},
+  ) {
     if (this.current?.id !== track.id) {
-      await this.play(track, context);
+      await this.play(track, context, options);
       return;
     }
     await this.toggle();
@@ -426,9 +470,9 @@ export class PlayerState {
       this.#remote({ type: "skipToEntry", entryId });
       return;
     }
-    const queue = skipToEntry(this.playQueue, entryId);
-    if (queue) {
-      this.#setQueue(queue);
+    const shared = skipSharedQueue(this.#shared, entryId);
+    if (shared) {
+      this.#setShared(shared);
       await this.#startCurrent();
     }
   }
@@ -546,7 +590,11 @@ export class PlayerState {
       this.#remote({ type: "moveEntry", entryId, to });
       return;
     }
-    this.#changeQueue(moveEntry(this.playQueue, entryId, to));
+    this.#edit({
+      type: "move",
+      entryId,
+      to,
+    });
   }
 
   /** Removes everything after the current track. */
@@ -555,7 +603,9 @@ export class PlayerState {
       this.#remote({ type: "clearQueue" });
       return;
     }
-    this.#changeQueue(clearUpcoming(this.playQueue));
+    this.#edit({
+      type: "clear",
+    });
   }
 
   playNextAfterCurrent(track: Track) {
@@ -575,13 +625,11 @@ export class PlayerState {
       });
       return;
     }
-    this.#changeQueue(
-      enqueueTracks(
-        this.playQueue,
-        tracks.map(({ id }) => id as TrackId),
-        next,
-      ),
-    );
+    this.#edit({
+      type: "enqueue",
+      trackIds: tracks.map(({ id }) => id as TrackId),
+      next,
+    });
   }
 
   /** Turns shuffle on and plays the tracks in a random order. */
@@ -695,7 +743,7 @@ export class PlayerState {
     }
     await databaseFor(this.#host.client, user.id).player.put({
       key: "player",
-      queue: queueToWire(this.playQueue),
+      queue: this.#shared.wire,
       repeat: this.repeat,
       shuffled: this.shuffle,
       position: this.position,
@@ -743,14 +791,26 @@ export class PlayerState {
     await this.#playNextLocal();
   }
 
-  #setQueue(queue: PlayQueue) {
-    this.playQueue = queue;
+  /** Builds a referenced context, such as the whole library, from this device's library. */
+  readonly #resolve: ContextResolver = (context, startedAt) =>
+    referencedContextTrackIds(this.#host.library.tracks, context, startedAt);
+
+  #startedAt(): string {
+    return contextStartTime(this.#host.library.tracks);
+  }
+
+  #setShared(shared: SharedQueue) {
+    this.#shared = shared;
     this.#showCurrentText();
   }
 
-  /** Changes the queue without changing what plays. */
-  #changeQueue(queue: PlayQueue) {
-    this.#setQueue(queue);
+  /** Changes the queue without changing what plays; an edit the queue has no room for is dropped. */
+  #edit(edit: QueueEdit) {
+    const shared = editSharedQueue(this.#shared, edit);
+    if (!shared) {
+      return;
+    }
+    this.#setShared(shared);
     void this.#persist();
     this.#broadcast();
   }
@@ -797,7 +857,7 @@ export class PlayerState {
     this.#failures++;
     if (this.#failures >= MAX_CONSECUTIVE_FAILURES || this.playQueue.entries.length <= 1) {
       this.#failures = 0;
-      await this.#stopAt(this.playQueue);
+      await this.#stopAt(this.#shared);
       this.#host.error = msg`This track could not be played.`;
       return;
     }
@@ -805,8 +865,8 @@ export class PlayerState {
   }
 
   /** Waits paused at the start of the current entry of a queue, ready to play. */
-  async #stopAt(queue: PlayQueue) {
-    this.#setQueue(queue);
+  async #stopAt(shared: SharedQueue) {
+    this.#setShared(shared);
     this.playing = false;
     this.position = 0;
     const track = this.current;
@@ -826,16 +886,17 @@ export class PlayerState {
     if (!currentEntry(this.playQueue)) {
       return;
     }
-    const { queue, ended } = nextEntry(this.playQueue, {
+    const { shared, ended } = nextSharedQueue(this.#shared, {
       repeat: this.repeat,
       shuffle: this.shuffle,
+      resolve: this.#resolve,
     });
     if (ended) {
       // The queue is done: it waits at its start, and play plays it again.
-      await this.#stopAt(queue);
+      await this.#stopAt(shared);
       return;
     }
-    this.#setQueue(queue);
+    this.#setShared(shared);
     await this.#startCurrent();
   }
 
@@ -843,12 +904,12 @@ export class PlayerState {
     if (!currentEntry(this.playQueue)) {
       return;
     }
-    const previous = previousEntry(this.playQueue);
+    const previous = previousSharedQueue(this.#shared);
     if (this.position > RESTART_AFTER_SECONDS || !previous) {
       this.#seekLocal(0);
       return;
     }
-    this.#setQueue(previous);
+    this.#setShared(previous);
     await this.#startCurrent();
   }
 
@@ -857,7 +918,7 @@ export class PlayerState {
       return;
     }
     this.shuffle = shuffle;
-    this.#changeQueue(setQueueShuffle(this.playQueue, shuffle));
+    this.#edit({ type: "shuffle", on: shuffle });
   }
 
   #setRepeatLocal(repeat: "off" | "all" | "one") {
@@ -867,16 +928,22 @@ export class PlayerState {
   }
 
   async #removeEntriesLocal(entryIds: readonly number[]) {
-    const { queue, currentRemoved } = removeEntries(this.playQueue, entryIds);
-    if (!currentRemoved) {
-      this.#changeQueue(queue);
+    const removed = removeFromSharedQueue(this.#shared, entryIds);
+    if (!removed) {
       return;
     }
-    if (this.playing && currentEntry(queue)) {
-      this.#setQueue(queue);
+    const { shared, currentRemoved } = removed;
+    if (!currentRemoved) {
+      this.#setShared(shared);
+      void this.#persist();
+      this.#broadcast();
+      return;
+    }
+    if (this.playing && currentEntry(shared.queue)) {
+      this.#setShared(shared);
       await this.#startCurrent();
     } else {
-      await this.#stopAt(queue);
+      await this.#stopAt(shared);
     }
   }
 
@@ -942,18 +1009,30 @@ export class PlayerState {
         return;
       case "playTracks":
         this.restoreStatus = "ready";
-        this.#setQueue(
-          startQueue(command.trackIds, command.index, {
-            shuffle: this.shuffle,
-            context: command.context ?? null,
-          }),
+        this.#setShared(
+          startSharedQueue(
+            { context: command.context ?? null, trackIds: command.trackIds },
+            { index: command.index },
+            { shuffle: this.shuffle, resolve: this.#resolve, startedAt: this.#startedAt() },
+          ),
+        );
+        await this.#startCurrent();
+        return;
+      case "playContext":
+        this.restoreStatus = "ready";
+        this.#setShared(
+          startSharedQueue(
+            { context: command.context },
+            { index: command.index, trackId: command.trackId },
+            { shuffle: this.shuffle, resolve: this.#resolve, startedAt: this.#startedAt() },
+          ),
         );
         await this.#startCurrent();
         return;
       case "skipToEntry": {
-        const queue = skipToEntry(this.playQueue, command.entryId);
-        if (queue) {
-          this.#setQueue(queue);
+        const shared = skipSharedQueue(this.#shared, command.entryId);
+        if (shared) {
+          this.#setShared(shared);
           await this.#startCurrent();
         }
         return;
@@ -965,16 +1044,26 @@ export class PlayerState {
         this.#setShuffleLocal(command.shuffled);
         return;
       case "enqueue":
-        this.#changeQueue(enqueueTracks(this.playQueue, command.trackIds, command.next));
+        this.#edit({
+          type: "enqueue",
+          trackIds: command.trackIds,
+          next: command.next,
+        });
         return;
       case "removeEntries":
         await this.#removeEntriesLocal(command.entryIds);
         return;
       case "moveEntry":
-        this.#changeQueue(moveEntry(this.playQueue, command.entryId, command.to));
+        this.#edit({
+          type: "move",
+          entryId: command.entryId,
+          to: command.to,
+        });
         return;
       case "clearQueue":
-        this.#changeQueue(clearUpcoming(this.playQueue));
+        this.#edit({
+          type: "clear",
+        });
         return;
       case "setVolume":
         this.#setLocalVolume(command.volume);
@@ -1021,8 +1110,8 @@ export class PlayerState {
     const resumed =
       command === null &&
       state !== null &&
-      state.queue.entryIds[state.queue.current] === currentEntry(this.playQueue)?.id &&
-      state.queue.trackIds[state.queue.current] === currentEntry(this.playQueue)?.trackId;
+      state.queue.id === this.#shared.wire.id &&
+      state.queue.current === this.#shared.wire.current;
     if (state && this.hub.linked && !resumed) {
       await this.#applyPlaybackState({
         ...state,
@@ -1071,7 +1160,7 @@ export class PlayerState {
       this.#stopMirror();
       return;
     }
-    this.#setQueue(queueFromWire(state.queue));
+    this.#setShared(sharedQueueFromWire(state.queue, this.#resolve, this.#shared));
     this.playing = state.playing;
     this.repeat = state.repeat;
     this.shuffle = state.shuffled;
@@ -1095,7 +1184,7 @@ export class PlayerState {
 
   #playbackState(): PlaybackState {
     return {
-      queue: queueToWire(this.playQueue),
+      queue: this.#shared.wire,
       positionMs: Math.max(0, Math.round(this.position * 1000)),
       playing: this.playing,
       repeat: this.repeat,
@@ -1106,7 +1195,7 @@ export class PlayerState {
   async #applyPlaybackState(state: PlaybackState) {
     this.#applyingRemotePlayback = true;
     try {
-      this.#setQueue(queueFromWire(state.queue));
+      this.#setShared(sharedQueueFromWire(state.queue, this.#resolve, this.#shared));
       this.position = state.positionMs / 1000;
       this.repeat = state.repeat;
       this.shuffle = state.shuffled;

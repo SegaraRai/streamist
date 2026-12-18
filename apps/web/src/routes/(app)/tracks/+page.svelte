@@ -38,7 +38,12 @@
           }
           const first = tracks[0];
           if (first) {
-            app.player.play(first, tracks);
+            app.player.play(first, tracks, {
+              source: {
+                kind: "library",
+                id: null,
+              },
+            });
           }
         }}
       >
@@ -52,7 +57,12 @@
         onclick={() => {
           const first = tracks[0];
           if (first) {
-            app.player.play(first, tracks);
+            app.player.play(first, tracks, {
+              source: {
+                kind: "library",
+                id: null,
+              },
+            });
           }
         }}
       >
@@ -62,7 +72,13 @@
     {/snippet}
   </PageIntro>
   {#if tracks.length}
-    <TrackList {tracks} />
+    <TrackList
+      {tracks}
+      source={{
+        kind: "library",
+        id: null,
+      }}
+    />
   {:else if data.pending}
     <LibraryLoading />
   {:else}

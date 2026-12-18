@@ -1,9 +1,16 @@
-import { PlaybackControlRequestSchema } from "@streamist/core";
+import {
+  PlaybackControlRequestSchema,
+  PlaybackQueuePageRequestSchema,
+  queuePage,
+  referencedContextTrackIds,
+  sharedQueueFromWire,
+} from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 
 import { libraryName } from "../auth/accounts.ts";
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
+import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse } from "../library/result.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError } from "../utils.ts";
@@ -44,6 +51,41 @@ playback.get("/connect", limitByAddress("RATE_LIMIT_PUBLIC", "connect"), async (
 playback.get("/", authenticate, requireScope("playback"), async (context) =>
   context.json({ ok: true, data: await playbackHub(context).overview() }),
 );
+
+/**
+ * A page of the queue that plays, in playing order: by default from the current entry on. The
+ * server builds it as the devices do, from the caller's library for a context made from it.
+ */
+playback.get("/queue", authenticate, requireScope("playback"), async (context) => {
+  const page = PlaybackQueuePageRequestSchema.safeParse({
+    offset: context.req.query("offset"),
+    limit: context.req.query("limit"),
+  });
+  if (!page.success) {
+    return failureResponse({
+      ok: false,
+      status: 400,
+      message: "Invalid request",
+      details: z.treeifyError(page.error),
+    });
+  }
+  const { session } = await playbackHub(context).overview();
+  const wire = session.state?.queue;
+  if (!wire) {
+    return context.json({
+      ok: true,
+      data: { context: null, total: 0, currentIndex: -1, offset: 0, entries: [] },
+    });
+  }
+  // Only a context made from the library needs it; a listed one carries its tracks.
+  const tracks = wire.trackIds
+    ? []
+    : await callerLibrary(context).contextTracks(libraryCaller(context));
+  const shared = sharedQueueFromWire(wire, (playing, startedAt) =>
+    referencedContextTrackIds(tracks, playing, startedAt),
+  );
+  return context.json({ ok: true, data: queuePage(shared, page.data) });
+});
 
 /** A single-use ticket to open a connection with, valid for a few seconds. */
 playback.post("/tickets", authenticate, requireScope("playback"), async (context) => {

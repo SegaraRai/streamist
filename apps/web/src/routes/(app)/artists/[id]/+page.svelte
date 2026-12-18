@@ -38,7 +38,12 @@
           disabled={!tracks.length || !data.complete}
           onclick={() => {
             if (tracks[0]) {
-              app.player.play(tracks[0], tracks);
+              app.player.play(tracks[0], tracks, {
+                source: {
+                  kind: "artist",
+                  id: collection.id,
+                },
+              });
             }
           }}
         >
@@ -54,7 +59,13 @@
           {$t`Popular in your library`}
         </h2>
       </header>
-      <TrackList {tracks} />
+      <TrackList
+        {tracks}
+        source={{
+          kind: "artist",
+          id: collection.id,
+        }}
+      />
     </section>
   </div>
 {:else if data.pending}

@@ -1,4 +1,4 @@
-import { TOKEN_SCOPES, type TrackId } from "@streamist/core";
+import { TOKEN_SCOPES, type ContextResolver, type TrackId } from "@streamist/core";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 
@@ -52,9 +52,11 @@ export function currentPreviewScenario(): PreviewScenario {
 export function fixturePlaybackLink(
   handlers: PlaybackConnectHandlers,
   trackIds: readonly TrackId[],
+  resolve: ContextResolver,
 ): PlaybackLink {
   const scenario = currentPreviewScenario();
   return new FixturePlaybackLink(handlers, {
+    resolve,
     online: scenario.online,
     devices: scenario.devices,
     playback: scenario.playback?.(trackIds) ?? null,

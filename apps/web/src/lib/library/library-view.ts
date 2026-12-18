@@ -1,5 +1,6 @@
 import { resolveMediaUrl } from "@streamist/client/media";
 import {
+  compareLibraryTracks,
   compareNames,
   isStreamingMediaType,
   primaryArtistId,
@@ -52,13 +53,8 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
   const albums = entities.filter((entity) => isType(entity, "album"));
   const coreTracks = entities
     .filter((entity) => isType(entity, "track"))
-    .toSorted(
-      (left, right) =>
-        (left.albumId < right.albumId ? -1 : left.albumId > right.albumId ? 1 : 0) ||
-        left.discNumber - right.discNumber ||
-        left.trackNumber - right.trackNumber ||
-        compareNames(left.title, right.title),
-    );
+    // The order every device gives a context built from the library, such as all tracks.
+    .toSorted(compareLibraryTracks);
   const playlists = entities.filter((entity) => isType(entity, "playlist"));
   const tags = entities
     .filter((entity) => isType(entity, "tag"))

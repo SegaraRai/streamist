@@ -50,6 +50,7 @@ import {
   ProfileIdSchema,
 } from "./profiles.ts";
 import type { Scope } from "./scopes.ts";
+import { MAX_QUEUE_PAGE } from "./shared-queue.ts";
 import { imageMediaTypes } from "./upload-formats.ts";
 
 export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
@@ -236,6 +237,16 @@ export const AGENT_TOOLS = {
     description:
       "List the account's connected devices, which one plays, and its queue, track and position.",
     input: {},
+  }),
+  get_playback_queue: tool({
+    scopes: ["playback"],
+    effect: "read",
+    description:
+      "List a page of the playing queue in playing order, from the current track on unless offset is given: each entry's index, entryId and trackId, and whether the user queued it. Entry commands of control_playback (skipToEntry, removeEntries, moveEntry) take these entryIds. total says how long the queue is; page with offset.",
+    input: {
+      offset: z.int().nonnegative().optional(),
+      limit: z.int().min(1).max(MAX_QUEUE_PAGE).optional(),
+    },
   }),
   control_playback: tool({
     scopes: ["playback"],

@@ -254,7 +254,11 @@ export class PlaybackHub {
       return null;
     }
     // With no player, only starting playback means anything: it starts on a device.
-    if (command.type !== "play" && command.type !== "playTracks") {
+    if (
+      command.type !== "play" &&
+      command.type !== "playTracks" &&
+      command.type !== "playContext"
+    ) {
       return "no_active_device";
     }
     const deviceId = preferredDeviceId ?? session.lastActiveDeviceId;

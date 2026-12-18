@@ -1,8 +1,9 @@
 import { z } from "zod";
 
 import { LIMITS } from "./limits.ts";
-import { PlaybackContextSchema, PlaybackQueueSchema } from "./play-queue.ts";
+import { PlaybackContextSchema } from "./play-queue.ts";
 import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
+import { PlaybackQueueSchema } from "./shared-queue.ts";
 
 /** A device's volume until someone sets it: full, since the device has a volume of its own. */
 export const DEFAULT_VOLUME = 1;
@@ -88,6 +89,16 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
     index: z.int().nonnegative(),
     /** What the tracks are, such as the album they come from. */
     context: PlaybackContextSchema.nullish(),
+  }),
+  /**
+   * Plays a context that devices build from the library, such as the whole library, at one of its
+   * tracks: `index` places it, and `trackId` wins if the player's library orders it elsewhere.
+   */
+  z.object({
+    type: z.literal("playContext"),
+    context: PlaybackContextSchema,
+    index: z.int().nonnegative(),
+    trackId: TrackIdSchema,
   }),
   z.object({
     type: z.literal("setRepeat"),
@@ -216,10 +227,7 @@ export const PlaybackServerMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("library"),
     revision: z.int().nonnegative(),
   }),
-  /**
-   * The account's imports moved on: read them again. Clients older than this message ignore it,
-   * as they do any message they do not know, and keep asking for them.
-   */
+  /** The account's imports moved on: read them again. */
   z.object({
     type: z.literal("jobs"),
   }),

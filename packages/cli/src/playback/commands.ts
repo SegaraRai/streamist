@@ -3,7 +3,6 @@ import {
   DeviceIdSchema,
   TrackIdSchema,
   playbackPositionMs,
-  wireCurrentTrackId,
   type DeviceId,
   type PlaybackCommand,
   type PlaybackControlRequest,
@@ -14,6 +13,7 @@ import { HttpError } from "../auth/session.ts";
 import type { PlaybackOverview } from "../shared/client.ts";
 import { contextOf, type Context } from "../shared/context.ts";
 import { formatDuration } from "../shared/format.ts";
+import { nonNegativeInt, positiveInt } from "../shared/options.ts";
 
 function parseDeviceId(value: string): DeviceId {
   const parsed = DeviceIdSchema.safeParse(value);
@@ -48,9 +48,10 @@ function summary(overview: PlaybackOverview) {
     activeDeviceId: session.activeDeviceId,
     lastActiveDeviceId: session.lastActiveDeviceId,
     state: state && {
-      currentTrackId: wireCurrentTrackId(state.queue),
-      queueIds: state.queue.trackIds,
-      currentIndex: state.queue.current,
+      currentTrackId: state.queue.currentTrackId,
+      context: state.queue.context,
+      /** A listed context's tracks; null for one devices build from the library. */
+      contextTrackIds: state.queue.trackIds,
       playing: state.playing,
       positionMs: playbackPositionMs(state, serverTime),
       repeat: state.repeat,
@@ -69,7 +70,14 @@ function report(ctx: Context, overview: PlaybackOverview) {
       ["state", state ? (state.playing ? "playing" : "paused") : pc.dim("nothing queued")],
       ["track", state?.currentTrackId ?? undefined],
       ["position", state ? formatDuration(state.positionMs) : undefined],
-      ["queue", state ? `${String(state.queueIds.length)} tracks` : undefined],
+      [
+        "context",
+        state?.context
+          ? state.contextTrackIds
+            ? `${state.context.kind} (${String(state.contextTrackIds.length)} tracks)`
+            : state.context.kind
+          : undefined,
+      ],
       ["repeat", state?.repeat],
       ["shuffle", state ? String(state.shuffled) : undefined],
     ]);
@@ -109,6 +117,43 @@ export function registerPlayback(program: Command) {
     .action(async (_options, cmd) => {
       const ctx = contextOf(cmd);
       report(ctx, await (await ctx.client()).playback());
+    });
+
+  playback
+    .command("queue")
+    .description("List the queue in playing order, from the current track on by default")
+    .option("--offset <index>", "start at this position of the queue", nonNegativeInt)
+    .option("--limit <count>", "list at most this many tracks (1-500)", positiveInt, 50)
+    .action(async (options, cmd) => {
+      const ctx = contextOf(cmd);
+      const page = await (
+        await ctx.client()
+      ).playbackQueue({
+        ...(options.offset === undefined ? {} : { offset: options.offset }),
+        limit: options.limit,
+      });
+      ctx.out.data(page, () => {
+        ctx.out.table(
+          page.entries,
+          [
+            { header: "#", value: (e) => e.index + 1 },
+            { header: "ENTRY", value: (e) => e.entryId },
+            { header: "TRACK", value: (e) => e.trackId },
+            {
+              header: "",
+              value: (e) =>
+                e.index === page.currentIndex ? pc.green("playing") : e.user ? "queued" : "",
+            },
+          ],
+          "Nothing is queued.",
+        );
+        const end = page.offset + page.entries.length;
+        if (end < page.total) {
+          ctx.out.info(
+            `${String(page.offset + 1)}-${String(end)} of ${String(page.total)}; --offset ${String(end)} for more.`,
+          );
+        }
+      });
     });
 
   playback

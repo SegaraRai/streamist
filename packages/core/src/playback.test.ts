@@ -7,19 +7,22 @@ import {
   playbackPositionMs,
   type AnchoredPlaybackState,
 } from "./playback.ts";
+import type { TrackId } from "./primitives.ts";
 
 const deviceId = "0198ad68-0e00-7000-8000-000000000001";
 const trackId = "0198ad68-0e00-7000-8000-000000000002";
 
 const state: AnchoredPlaybackState = {
   queue: {
-    trackIds: [trackId as AnchoredPlaybackState["queue"]["trackIds"][number]],
-    entryIds: [0],
-    user: [],
-    natural: [0],
-    current: 0,
-    nextId: 1,
+    id: "q",
     context: null,
+    trackIds: [trackId as TrackId],
+    startedAt: "2026-01-01T00:00:00.000Z",
+    start: 0,
+    seed: null,
+    ops: [],
+    current: 0,
+    currentTrackId: trackId as TrackId,
   },
   playing: true,
   positionMs: 10_000,
@@ -50,7 +53,13 @@ describe("playback protocol", () => {
     expect(
       PlaybackClientMessageSchema.parse({
         type: "hello",
-        device: { deviceId, name: "Desk", kind: "web", canPlay: true, volume: 0.7 },
+        device: {
+          deviceId,
+          name: "Desk",
+          kind: "web",
+          canPlay: true,
+          volume: 0.7,
+        },
       }).type,
     ).toBe("hello");
     expect(
@@ -58,13 +67,15 @@ describe("playback protocol", () => {
         type: "state",
         state: {
           queue: {
-            trackIds: [trackId],
-            entryIds: [0],
-            user: [],
-            natural: [0],
-            current: 0,
-            nextId: 1,
+            id: "q",
             context: null,
+            trackIds: [trackId],
+            startedAt: "2026-01-01T00:00:00.000Z",
+            start: 0,
+            seed: null,
+            ops: [],
+            current: 0,
+            currentTrackId: trackId,
           },
           playing: true,
           positionMs: 0,
@@ -76,9 +87,12 @@ describe("playback protocol", () => {
   });
 
   it("rejects invalid volumes, empty queues and unknown messages", () => {
-    expect(PlaybackClientMessageSchema.safeParse({ type: "device", volume: 4 }).success).toBe(
-      false,
-    );
+    expect(
+      PlaybackClientMessageSchema.safeParse({
+        type: "device",
+        volume: 4,
+      }).success,
+    ).toBe(false);
     expect(
       PlaybackClientMessageSchema.safeParse({
         type: "command",
@@ -86,6 +100,10 @@ describe("playback protocol", () => {
         command: { type: "playTracks", trackIds: [], index: 0 },
       }).success,
     ).toBe(false);
-    expect(PlaybackServerMessageSchema.safeParse({ type: "requestState" }).success).toBe(false);
+    expect(
+      PlaybackServerMessageSchema.safeParse({
+        type: "requestState",
+      }).success,
+    ).toBe(false);
   });
 });

@@ -36,7 +36,12 @@
           disabled={!data.complete}
           onclick={() => {
             if (tracks[0]) {
-              app.player.play(tracks[0], tracks);
+              app.player.play(tracks[0], tracks, {
+                source: {
+                  kind: "playlist",
+                  id: collection.id,
+                },
+              });
             }
           }}
         >

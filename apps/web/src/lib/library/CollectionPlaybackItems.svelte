@@ -19,6 +19,10 @@
   } = $props();
 
   const tracks = $derived(app.library.tracksFor(collection.trackIds));
+  const source = $derived({
+    kind: collection.kind,
+    id: collection.id,
+  });
   // Most recently changed first; a playlist is not offered to itself.
   const playlists = $derived(
     app.library
@@ -41,7 +45,9 @@
   disabled={!tracks.length}
   onclick={() => {
     if (tracks[0]) {
-      void app.player.play(tracks[0], tracks);
+      void app.player.play(tracks[0], tracks, {
+        source,
+      });
     }
   }}
 >
@@ -53,7 +59,7 @@
   type="button"
   disabled={!tracks.length}
   onclick={() => {
-    void app.player.playShuffled(tracks);
+    void app.player.playShuffled(tracks, source);
   }}
 >
   <span {...style("icon-lucide--shuffle")}></span>

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
+  import type { PlaybackContext } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
@@ -26,8 +27,11 @@
     showAlbum = true,
     playlistId,
     entryIds,
+    source = null,
   }: {
     tracks: Track[];
+    /** What the tracks are, so the player can say where it plays from. */
+    source?: PlaybackContext | null;
     compact?: boolean;
     /** Off where every track is from the album the page is about. */
     showAlbum?: boolean;
@@ -244,7 +248,9 @@
             type="button"
             aria-label={playLabel}
             onclick={() => {
-              void app.player.toggleTrack(track, tracks);
+              void app.player.toggleTrack(track, tracks, {
+                source,
+              });
             }}
           >
             <!-- The track that plays shows so in place of its number. -->
@@ -286,7 +292,9 @@
             type="button"
             aria-label={playLabel}
             onclick={() => {
-              void app.player.toggleTrack(track, tracks);
+              void app.player.toggleTrack(track, tracks, {
+                source,
+              });
             }}
           >
             <Artwork
@@ -329,7 +337,9 @@
             )}
             type="button"
             onclick={() => {
-              void app.player.toggleTrack(track, tracks);
+              void app.player.toggleTrack(track, tracks, {
+                source,
+              });
             }}
           >
             {track.title}

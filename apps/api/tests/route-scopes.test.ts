@@ -127,6 +127,7 @@ describe("route scopes", () => {
       ["DELETE", "/api/manage/account/sessions/s", "signins:write"],
       ["DELETE", "/api/manage/account/grants/g", "signins:write"],
       ["GET", "/api/playback", "playback"],
+      ["GET", "/api/playback/queue", "playback"],
       ["POST", "/api/playback/control", "playback"],
       ["POST", "/api/playback/tickets", "playback"],
       ["GET", "/api/manage/instance/backups", "members:read"],

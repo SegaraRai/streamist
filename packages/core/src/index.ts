@@ -32,5 +32,6 @@ export * from "./public-library.ts";
 export * from "./release-date.ts";
 export * from "./request-retry.ts";
 export * from "./scopes.ts";
+export * from "./shared-queue.ts";
 export * from "./sync.ts";
 export * from "./upload-formats.ts";

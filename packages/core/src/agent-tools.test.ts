@@ -31,6 +31,7 @@ describe("agentToolsFor", () => {
   it("offers what a partial grant allows instead of nothing", () => {
     expect(agentToolsFor(new Set(["playback"]))).toEqual([
       "get_playback",
+      "get_playback_queue",
       "control_playback",
       "transfer_playback",
     ]);

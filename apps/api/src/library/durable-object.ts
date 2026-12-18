@@ -3,6 +3,7 @@ import {
   LibraryCommandPlanError,
   UserIdSchema,
   previewArtistMerge,
+  type ContextTrack,
   type LibraryView,
 } from "@streamist/core";
 import { DurableObject } from "cloudflare:workers";
@@ -41,7 +42,7 @@ import {
   requestedProfile,
   type ProfileOperation,
 } from "./profiles.ts";
-import { readTrackDetails, servePublicMedia } from "./public-library.ts";
+import { publicLibrarySnapshot, readTrackDetails, servePublicMedia } from "./public-library.ts";
 import { fail, ok } from "./result.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
@@ -151,6 +152,32 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   sync(caller: LibraryCaller, cursor: { after?: string | undefined; limit?: string | undefined }) {
     return pullChanges(this, caller, cursor);
+  }
+
+  /**
+   * What decides the order of the caller's tracks in a playback context built from the library,
+   * such as all tracks: the server builds the queue the CLI and agents read from it.
+   */
+  contextTracks(caller: LibraryCaller): ContextTrack[] {
+    const profile = requestedProfile(this, caller);
+    const entities =
+      profile.kind === "owner"
+        ? publicLibrarySnapshot(this).entities
+        : projectedLibrary(this, profile);
+    return entities.flatMap((entity) =>
+      entity.entityType === "track"
+        ? [
+            {
+              id: entity.id,
+              albumId: entity.albumId,
+              discNumber: entity.discNumber,
+              trackNumber: entity.trackNumber,
+              createdAt: entity.createdAt,
+              credits: entity.credits.map(({ artistId }) => ({ artistId })),
+            },
+          ]
+        : [],
+    );
   }
 
   trackAnalysis(caller: LibraryCaller, trackId: string) {

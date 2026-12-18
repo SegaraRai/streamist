@@ -18,9 +18,13 @@ player and the preview hub apply commands through it, and its tests state the ru
 - **Natural order**: the context entries in the context's own order, kept so that shuffle can be
   undone.
 
-The shared state (`PlaybackQueueSchema`) is compact parallel arrays: `trackIds` and `entryIds` in
-playing order, the `user` entry ids, the `natural` order, the `current` index, `nextId` and the
-`context`; beside it `playing`, `positionMs`, `repeat` and `shuffled`.
+Devices share how to build the queue rather than its entries (`PlaybackQueueSchema`, in
+`packages/core/src/shared-queue.ts`): the context, its tracks for a listed context, where it
+started, the shuffle seed, and the edits made since, each with the entry that was current and
+any seed it needs. Every device replays them with the same seeded randomness and gets the same
+entries with the same ids; a device that already built the queue replays only the new edits.
+The current entry is shared by id and by track; the track wins when a library change moved the
+entries. Beside the queue the state has `playing`, `positionMs`, `repeat` and `shuffled`.
 
 ## Starting playback
 
@@ -79,45 +83,30 @@ that does not start with the track that just ended.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 
-## Large contexts (not implemented yet)
+## Large contexts
 
-Today every context is listed, bounded by `LIMITS.playlistTracks`.
+The whole library can hold tens of thousands of tracks, more than a state message
+(`LIMITS.playbackMessageBytes`) or a command can carry. So a context is one of two kinds:
 
+- **Listed contexts** (an album, a playlist, search results, any other selection) carry their
+  track ids, at most `LIMITS.playlistTracks`.
+- **Referenced contexts** (the whole library, an artist) carry only their kind and id. Every
+  device builds the tracks from the library it syncs with `referencedContextTrackIds`: by album,
+  disc and track, then id, an order that is total and independent of locale. The library's
+  track list uses the same order, so the list on screen is the context.
 
-A library-wide context can hold tens of thousands of tracks, more than a list of track ids can
-carry in a state message (`LIMITS.playbackMessageBytes`) or a command. So a context is one of two
-kinds:
+A referenced context keeps the tracks it had when it started: tracks added later do not join it,
+and tracks deleted later are skipped when their turn comes. A remote starts one with
+`playContext`, naming the context, the index of the track and the track itself.
 
-- **Listed contexts** (an ad-hoc selection, search results, an album, a playlist) carry their
-  track ids, bounded by `LIMITS.playlistTracks`.
-- **Referenced contexts** (the library, a tag, an artist, any sorted or filtered library view)
-  carry only a reference: kind, id, sort and filter. Every device and the server build the same
-  track list from the synced library with a shared core function; the sort must be total
-  (ties broken by track id) so every device gets the same order.
+The CLI (`streamist playback queue`) and agents (`get_playback_queue`) read the queue a page at
+a time from `GET /api/playback/queue`, from the current entry on unless they give an offset. The
+server builds it as a device would, from the caller's library, and lists each entry's index,
+entry id and track; the entry ids are what `skipToEntry`, `removeEntries` and `moveEntry` take.
 
-The shared state of a referenced context is small:
-
-```text
-context: { kind, id | null, sort, filter }
-naturalCurrent: { index, trackId }     // position in the natural order
-shuffleSeed: number | null             // the shuffled order is a seeded permutation
-edits: { removed: entryId[], moved: …, userQueue: Entry[] }
-history: entryId[]                     // bounded
-```
-
-- The list is snapshotted at start: a referenced context keeps the tracks it had when playback
-  started, in that order. Tracks added later do not join it; tracks deleted later are skipped.
-  Devices keep the snapshot as the ordered id list they built (not shared), and a device that
-  joins later rebuilds it from the reference plus the library revision recorded at start, or
-  falls back to the current library with the current track located by `trackId`.
-- The current position is kept both as an index and as a track id; when they disagree after a
-  library change, the track id wins.
-- Entry ids of a referenced context are derived from the natural index, so edits can name them
-  without listing the context.
-- The CLI and MCP render the queue through the same core function on the server.
-
-A listed context larger than the limit keeps a window around the starting track; in practice the
-large cases are referenced contexts.
+A queue keeps at most `MAX_QUEUE_OPS` edits and `LIMITS.playlistTracks` queued tracks. Past them
+edits are dropped until a new context starts; when the queue ends with no room to record that,
+the context starts afresh without its edits.
 
 ## References
 

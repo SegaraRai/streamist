@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { LIMITS } from "./limits.ts";
-import { TrackIdSchema, type TrackId } from "./primitives.ts";
+import type { TrackId } from "./primitives.ts";
 
 /*
  * The play queue: the entries in the order they play, with the ones already played before the
@@ -26,36 +26,13 @@ export const PlaybackContextSchema = z.object({
   id: z.string().max(64).nullable(),
 });
 
-const EntryIdSchema = z.int().nonnegative();
-
-/** A queue as devices share it: parallel arrays, compact for queues of thousands of tracks. */
-export const PlaybackQueueSchema = z
-  .object({
-    /** The tracks in playing order. */
-    trackIds: z.array(TrackIdSchema).max(LIMITS.playlistTracks),
-    /** `entryIds[i]` is the entry of `trackIds[i]`. */
-    entryIds: z.array(EntryIdSchema).max(LIMITS.playlistTracks),
-    /** The entries the user queued. */
-    user: z.array(EntryIdSchema).max(LIMITS.playlistTracks),
-    /** The context's entries in their natural order. */
-    natural: z.array(EntryIdSchema).max(LIMITS.playlistTracks),
-    /** The index of the current entry, or -1. */
-    current: z.int().min(-1),
-    /** The id the next new entry takes. */
-    nextId: EntryIdSchema,
-    context: PlaybackContextSchema.nullable(),
-  })
-  .refine(
-    (queue) =>
-      queue.entryIds.length === queue.trackIds.length &&
-      queue.current < queue.trackIds.length &&
-      queue.current >= 0 === queue.trackIds.length > 0,
-    "The entries must match the tracks.",
-  );
+/** Contexts that devices build from the library rather than share as a list of tracks. */
+export const REFERENCED_CONTEXT_KINDS = ["library", "artist"] as const satisfies readonly z.infer<
+  typeof PlaybackContextKindSchema
+>[];
 
 export type PlaybackContextKind = z.infer<typeof PlaybackContextKindSchema>;
 export type PlaybackContext = z.infer<typeof PlaybackContextSchema>;
-export type PlaybackQueueWire = z.infer<typeof PlaybackQueueSchema>;
 
 export interface QueueEntry {
   readonly id: number;
@@ -76,6 +53,18 @@ export interface PlayQueue {
 
 /** Returns a number in [0, 1). */
 export type Random = () => number;
+
+/** A random source that every device repeats from the same seed (mulberry32). */
+export function seededRandom(seed: number): Random {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
 
 export const EMPTY_QUEUE: PlayQueue = {
   entries: [],
@@ -107,16 +96,28 @@ export function startQueue(
   index: number,
   options: { shuffle: boolean; context?: PlaybackContext | null; random?: Random },
 ): PlayQueue {
-  const all = trackIds.slice(0, LIMITS.playlistTracks);
+  const all = trackIds;
   if (all.length === 0) {
     return { ...EMPTY_QUEUE, context: options.context ?? null };
   }
   const start = Math.min(Math.max(0, index), all.length - 1);
-  const entries = all.map((trackId, id): QueueEntry => ({ id, trackId, user: false }));
+  const entries = all.map((trackId, id): QueueEntry => ({
+    id,
+    trackId,
+    user: false,
+  }));
   const natural = entries.map(({ id }) => id);
-  const base = { natural, nextId: entries.length, context: options.context ?? null };
+  const base = {
+    natural,
+    nextId: entries.length,
+    context: options.context ?? null,
+  };
   if (!options.shuffle) {
-    return { ...base, entries, current: start };
+    return {
+      ...base,
+      entries,
+      current: start,
+    };
   }
   const first = entries[start] as QueueEntry;
   const rest = entries.filter((_, position) => position !== start);
@@ -125,40 +126,6 @@ export function startQueue(
     entries: [first, ...shuffledCopy(rest, options.random ?? Math.random)],
     current: 0,
   };
-}
-
-export function queueFromWire(wire: PlaybackQueueWire): PlayQueue {
-  const user = new Set(wire.user);
-  const entries = wire.entryIds.map((id, position): QueueEntry => ({
-    id,
-    trackId: wire.trackIds[position] as TrackId,
-    user: user.has(id),
-  }));
-  const present = new Set(wire.entryIds);
-  return {
-    entries,
-    current: wire.current,
-    natural: wire.natural.filter((id) => present.has(id) && !user.has(id)),
-    nextId: wire.entryIds.reduce((next, id) => Math.max(next, id + 1), wire.nextId),
-    context: wire.context,
-  };
-}
-
-export function queueToWire(queue: PlayQueue): PlaybackQueueWire {
-  return {
-    trackIds: queue.entries.map(({ trackId }) => trackId),
-    entryIds: queue.entries.map(({ id }) => id),
-    user: queue.entries.filter(({ user }) => user).map(({ id }) => id),
-    natural: [...queue.natural],
-    current: queue.current,
-    nextId: queue.nextId,
-    context: queue.context,
-  };
-}
-
-/** The track a shared queue is at. */
-export function wireCurrentTrackId(wire: PlaybackQueueWire): TrackId | null {
-  return wire.trackIds[wire.current] ?? null;
 }
 
 /** Moves to an entry, leaving the order as it is. */
@@ -184,7 +151,11 @@ function rewound(queue: PlayQueue, shuffle: boolean, random: Random): PlayQueue 
     }
   }
   const entries = [...upcomingUser, ...context];
-  return { ...queue, entries, current: entries.length > 0 ? 0 : -1 };
+  return {
+    ...queue,
+    entries,
+    current: entries.length > 0 ? 0 : -1,
+  };
 }
 
 /**
@@ -196,10 +167,19 @@ export function nextEntry(
   options: { repeat: "off" | "all" | "one"; shuffle: boolean; random?: Random },
 ): { queue: PlayQueue; ended: boolean } {
   if (queue.entries.length === 0) {
-    return { queue, ended: true };
+    return {
+      queue,
+      ended: true,
+    };
   }
   if (queue.current + 1 < queue.entries.length) {
-    return { queue: { ...queue, current: queue.current + 1 }, ended: false };
+    return {
+      queue: {
+        ...queue,
+        current: queue.current + 1,
+      },
+      ended: false,
+    };
   }
   return {
     queue: rewound(queue, options.shuffle, options.random ?? Math.random),
@@ -218,10 +198,12 @@ function insertEntries(
   at: number,
   user: boolean,
 ): PlayQueue {
-  const room = LIMITS.playlistTracks - queue.entries.length;
-  const added = trackIds
-    .slice(0, Math.max(0, room))
-    .map((trackId, offset): QueueEntry => ({ id: queue.nextId + offset, trackId, user }));
+  const room = LIMITS.playlistTracks - queue.entries.filter((entry) => entry.user).length;
+  const added = trackIds.slice(0, Math.max(0, room)).map((trackId, offset): QueueEntry => ({
+    id: queue.nextId + offset,
+    trackId,
+    user,
+  }));
   if (added.length === 0) {
     return queue;
   }
@@ -263,7 +245,10 @@ export function removeEntries(
   const current = currentEntry(queue);
   const entries = queue.entries.filter(({ id }) => !gone.has(id));
   if (entries.length === queue.entries.length) {
-    return { queue, currentRemoved: false };
+    return {
+      queue,
+      currentRemoved: false,
+    };
   }
   const removedBefore = queue.entries
     .slice(0, Math.max(0, queue.current))
@@ -353,5 +338,8 @@ export function setQueueShuffle(
     };
     ordered = context.toSorted((a, b) => position(a) - position(b));
   }
-  return { ...queue, entries: [...done, ...user, ...ordered] };
+  return {
+    ...queue,
+    entries: [...done, ...user, ...ordered],
+  };
 }

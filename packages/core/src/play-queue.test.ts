@@ -7,14 +7,11 @@ import {
   moveEntry,
   nextEntry,
   previousEntry,
-  queueFromWire,
-  queueToWire,
   removeEntries,
   removeTracks,
   setQueueShuffle,
   skipToEntry,
   startQueue,
-  wireCurrentTrackId,
   type PlayQueue,
 } from "./play-queue.ts";
 import type { TrackId } from "./primitives.ts";
@@ -162,19 +159,5 @@ describe("shuffle", () => {
     const restored = setQueueShuffle(queue, false);
     expect(now(restored)).toBe("c");
     expect(tracks(restored).slice(restored.current + 1)).toEqual(["d", "e", "a", "b"]);
-  });
-});
-
-describe("wire form", () => {
-  it("round-trips", () => {
-    let queue = startQueue(ids("a", "b", "a"), 1, {
-      shuffle: false,
-      context: { kind: "album", id: "al" },
-    });
-    queue = enqueueTracks(queue, ids("x"), true);
-    const wire = queueToWire(queue);
-    expect(wire.trackIds).toEqual(["a", "b", "x", "a"]);
-    expect(wireCurrentTrackId(wire)).toBe("b");
-    expect(queueFromWire(wire)).toEqual(queue);
   });
 });

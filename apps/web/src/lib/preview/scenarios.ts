@@ -1,6 +1,5 @@
 import {
-  queueToWire,
-  startQueue,
+  startSharedQueue,
   type DeviceId,
   type PlaybackDeviceKind,
   type PlaybackState,
@@ -71,7 +70,11 @@ function playing(deviceIndex: number, trackIds: readonly TrackId[]): PreviewPlay
   return {
     deviceIndex,
     state: {
-      queue: queueToWire(startQueue(queueIds, queueIds.indexOf(current), { shuffle: false })),
+      queue: startSharedQueue(
+        { context: null, trackIds: queueIds },
+        { index: queueIds.indexOf(current) },
+        { shuffle: false, resolve: () => [] },
+      ).wire,
       playing: true,
       positionMs: 47_000,
       repeat: "all",

@@ -83,7 +83,7 @@ msgstr "{0, plural, other {ライブラリ内の#トラック}}"
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:308
+#: src/lib/library/CollectionGrid.svelte:313
 #: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
@@ -206,7 +206,7 @@ msgstr "アカウント情報を更新しました"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:290
+#: src/lib/library/CollectionGrid.svelte:295
 #: src/lib/library/TrackActions.svelte:248
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
@@ -232,13 +232,13 @@ msgstr "パスキーを追加"
 msgid "Add tag"
 msgstr "タグを追加"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:87
+#: src/lib/library/CollectionPlaybackItems.svelte:93
 #: src/lib/library/TrackActions.svelte:266
 #: src/lib/library/TrackActions.svelte:609
 msgid "Add to playlist"
 msgstr "プレイリストに追加"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:82
+#: src/lib/library/CollectionPlaybackItems.svelte:88
 msgid "Add to queue"
 msgstr "キューに追加"
 
@@ -286,7 +286,7 @@ msgstr "AIエージェント"
 msgid "Album"
 msgstr "アルバム"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:91
+#: src/routes/(app)/albums/[id]/+page.svelte:96
 #: src/routes/(app)/albums/[id]/images/+page.svelte:27
 msgid "Album not found"
 msgstr "アルバムが見つかりません"
@@ -359,7 +359,7 @@ msgstr "編曲"
 msgid "Artist"
 msgstr "アーティスト"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:65
+#: src/routes/(app)/artists/[id]/+page.svelte:76
 #: src/routes/(app)/artists/[id]/images/+page.svelte:27
 msgid "Artist not found"
 msgstr "アーティストが見つかりません"
@@ -731,7 +731,7 @@ msgstr "以前のアップロードを中止できませんでした"
 msgid "Could not abort the server upload"
 msgstr "サーバー上のアップロードを中止できませんでした"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:33
+#: src/lib/library/CollectionPlaybackItems.svelte:37
 msgid "Could not add the tracks to the playlist"
 msgstr "プレイリストに追加できませんでした"
 
@@ -811,7 +811,7 @@ msgid "Could not rename the tag"
 msgstr "タグの名前を変更できませんでした"
 
 #: src/lib/library/TrackActions.svelte:235
-#: src/lib/library/TrackList.svelte:148
+#: src/lib/library/TrackList.svelte:152
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並び替えられませんでした"
 
@@ -1011,7 +1011,7 @@ msgid "Disable shuffle"
 msgstr "シャッフルを解除"
 
 #. placeholder {0}: String(discNumber)
-#: src/routes/(app)/albums/[id]/+page.svelte:76
+#: src/routes/(app)/albums/[id]/+page.svelte:81
 msgid "Disc {0}"
 msgstr "ディスク {0}"
 
@@ -1052,11 +1052,11 @@ msgid "Download the originals of {0}"
 msgstr "{0} の元ファイルをダウンロード"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:227
+#: src/lib/library/TrackList.svelte:231
 msgid "Drag {0} to reorder"
 msgstr "{0}をドラッグして並び替え"
 
-#: src/lib/library/TrackList.svelte:163
+#: src/lib/library/TrackList.svelte:167
 msgid "Drag tracks to reorder them. The action menu provides keyboard controls."
 msgstr "トラックをドラッグして並び替えできます。キーボードではアクションメニューを使用してください。"
 
@@ -1731,7 +1731,7 @@ msgid "Move track up"
 msgstr "トラックを上へ移動"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:146
+#: src/lib/library/TrackList.svelte:150
 msgid "Moved {0}"
 msgstr "{0}を移動しました"
 
@@ -1817,7 +1817,7 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/playback/player-state.svelte.ts:989
+#: src/lib/playback/player-state.svelte.ts:1085
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -2056,7 +2056,7 @@ msgstr "一時停止"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:186
+#: src/lib/library/TrackList.svelte:190
 #: src/lib/upload/UploadQueueSection.svelte:86
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
@@ -2078,30 +2078,30 @@ msgstr "許可した操作"
 msgid "Personalize controls and highlights on this device."
 msgstr "この端末でのボタンや強調表示の色を変更します。"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:49
+#: src/lib/library/CollectionPlaybackItems.svelte:55
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
 #: src/lib/playback/Player.svelte:321
 #: src/routes/(app)/+page.svelte:115
-#: src/routes/(app)/albums/[id]/+page.svelte:61
-#: src/routes/(app)/artists/[id]/+page.svelte:46
-#: src/routes/(app)/playlists/[id]/+page.svelte:44
+#: src/routes/(app)/albums/[id]/+page.svelte:66
+#: src/routes/(app)/artists/[id]/+page.svelte:51
+#: src/routes/(app)/playlists/[id]/+page.svelte:49
 msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:253
-#: src/lib/library/TrackList.svelte:186
+#: src/lib/library/TrackList.svelte:190
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
 msgstr "{0}を再生"
 
-#: src/routes/(app)/tracks/+page.svelte:60
+#: src/routes/(app)/tracks/+page.svelte:70
 msgid "Play all"
 msgstr "すべて再生"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:71
+#: src/lib/library/CollectionPlaybackItems.svelte:77
 #: src/lib/library/TrackActions.svelte:261
 #: src/lib/playback/PlaybackQueue.svelte:122
 msgid "Play next"
@@ -2172,7 +2172,7 @@ msgstr "プレイリスト"
 msgid "Playlist actions"
 msgstr "プレイリスト操作"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:56
+#: src/routes/(app)/playlists/[id]/+page.svelte:61
 #: src/routes/(app)/playlists/[id]/images/+page.svelte:27
 msgid "Playlist not found"
 msgstr "プレイリストが見つかりません"
@@ -2189,7 +2189,7 @@ msgstr "プレイリスト"
 msgid "Please wait…"
 msgstr "お待ちください…"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:54
+#: src/routes/(app)/artists/[id]/+page.svelte:59
 msgid "Popular in your library"
 msgstr "ライブラリ内の人気曲"
 
@@ -2523,15 +2523,15 @@ msgstr "再試行に失敗しました"
 msgid "Return home"
 msgstr "ホームへ戻る"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:94
+#: src/routes/(app)/albums/[id]/+page.svelte:99
 msgid "Return to albums"
 msgstr "アルバム一覧に戻る"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:68
+#: src/routes/(app)/artists/[id]/+page.svelte:79
 msgid "Return to artists"
 msgstr "アーティスト一覧に戻る"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:59
+#: src/routes/(app)/playlists/[id]/+page.svelte:64
 msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
@@ -2708,11 +2708,11 @@ msgid "Show this list"
 msgstr "この一覧を表示"
 
 #: src/lib/shell/Shortcuts.svelte:185
-#: src/routes/(app)/tracks/+page.svelte:46
+#: src/routes/(app)/tracks/+page.svelte:51
 msgid "Shuffle"
 msgstr "シャッフル"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:60
+#: src/lib/library/CollectionPlaybackItems.svelte:66
 msgid "Shuffle play"
 msgstr "シャッフル再生"
 
@@ -3021,7 +3021,7 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/playback/player-state.svelte.ts:987
+#: src/lib/playback/player-state.svelte.ts:1083
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -3178,7 +3178,7 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
 
-#: src/lib/playback/player-state.svelte.ts:794
+#: src/lib/playback/player-state.svelte.ts:861
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 

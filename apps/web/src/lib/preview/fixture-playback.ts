@@ -1,20 +1,17 @@
 import {
-  clearUpcoming,
   EMPTY_SESSION,
-  enqueueTracks,
-  moveEntry,
-  nextEntry,
   PlaybackClientMessageSchema,
   PlaybackHub,
+  editSharedQueue,
+  nextSharedQueue,
   playbackPositionMs,
-  previousEntry,
-  queueFromWire,
-  queueToWire,
-  removeEntries,
-  setQueueShuffle,
-  skipToEntry,
-  startQueue,
+  previousSharedQueue,
+  removeFromSharedQueue,
+  sharedQueueFromWire,
+  skipSharedQueue,
+  startSharedQueue,
   type AnchoredPlaybackState,
+  type ContextResolver,
   type DeviceId,
   type HubConnection,
   type PlaybackClientMessage,
@@ -23,7 +20,7 @@ import {
   type PlaybackServerMessage,
   type PlaybackSession,
   type PlaybackState,
-  type PlayQueue,
+  type SharedQueue,
 } from "@streamist/core";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
@@ -40,13 +37,22 @@ class SimulatedDevice implements HubConnection {
   focusedAt = 0;
   readonly #info: PlaybackDeviceInfo;
   readonly #hub: () => PlaybackHub;
+  readonly #resolve: ContextResolver;
   #state: AnchoredPlaybackState | null = null;
+  /** The queue `#state` describes, so commands replay only what changed. */
+  #shared: SharedQueue | undefined;
   #active = false;
 
-  constructor(id: string, info: PlaybackDeviceInfo, hub: () => PlaybackHub) {
+  constructor(
+    id: string,
+    info: PlaybackDeviceInfo,
+    hub: () => PlaybackHub,
+    resolve: ContextResolver,
+  ) {
     this.id = id;
     this.#info = info;
     this.#hub = hub;
+    this.#resolve = resolve;
   }
 
   connect(): void {
@@ -77,7 +83,10 @@ class SimulatedDevice implements HubConnection {
     switch (message.type) {
       case "activate":
         this.#active = true;
-        this.#state = message.session.state && { ...message.session.state, anchorAt: Date.now() };
+        this.#state = message.session.state && {
+          ...message.session.state,
+          anchorAt: Date.now(),
+        };
         if (message.command) {
           this.#run(message.command);
         }
@@ -99,36 +108,64 @@ class SimulatedDevice implements HubConnection {
 
   #run(command: PlaybackCommand): void {
     if (command.type === "setVolume") {
-      this.#hub().message(this, { type: "device", volume: command.volume });
+      this.#hub().message(this, {
+        type: "device",
+        volume: command.volume,
+      });
       return;
     }
     const state = this.#state;
+    const resolve = this.#resolve;
+    const started = (shared: SharedQueue) => {
+      const now = Date.now();
+      this.#state = {
+        queue: shared.wire,
+        playing: true,
+        positionMs: 0,
+        repeat: state?.repeat ?? "off",
+        shuffled: state?.shuffled ?? false,
+        anchorAt: now,
+      };
+      this.#shared = shared;
+    };
+    if (command.type === "playTracks") {
+      started(
+        startSharedQueue(
+          { context: command.context ?? null, trackIds: command.trackIds },
+          { index: command.index },
+          { shuffle: state?.shuffled ?? false, resolve },
+        ),
+      );
+      return;
+    }
+    if (command.type === "playContext") {
+      started(
+        startSharedQueue(
+          { context: command.context },
+          { index: command.index, trackId: command.trackId },
+          { shuffle: state?.shuffled ?? false, resolve },
+        ),
+      );
+      return;
+    }
     if (!state) {
-      if (command.type === "playTracks") {
-        this.#state = {
-          queue: queueToWire(startQueue(command.trackIds, command.index, { shuffle: false })),
-          playing: true,
-          positionMs: 0,
-          repeat: "off",
-          shuffled: false,
-          anchorAt: Date.now(),
-        };
-      }
       return;
     }
     const now = Date.now();
     const position = playbackPositionMs(state, now);
-    const queue = queueFromWire(state.queue);
-    const at = (changes: Partial<AnchoredPlaybackState>, next?: PlayQueue) => {
+    const shared = sharedQueueFromWire(state.queue, resolve, this.#shared);
+    const at = (changes: Partial<AnchoredPlaybackState>, next?: SharedQueue | null) => {
+      if (next) {
+        this.#shared = next;
+      }
       this.#state = {
         ...state,
         positionMs: position,
         anchorAt: now,
         ...changes,
-        ...(next ? { queue: queueToWire(next) } : {}),
+        ...(next ? { queue: next.wire } : {}),
       };
     };
-    const options = { repeat: state.repeat, shuffle: state.shuffled };
     switch (command.type) {
       case "play":
         at({ playing: true });
@@ -140,50 +177,85 @@ class SimulatedDevice implements HubConnection {
         at({ positionMs: command.positionMs });
         return;
       case "next": {
-        const { queue: next, ended } = nextEntry(queue, options);
+        const { shared: next, ended } = nextSharedQueue(shared, {
+          repeat: state.repeat,
+          shuffle: state.shuffled,
+          resolve,
+        });
         at({ positionMs: 0, playing: state.playing && !ended }, next);
         return;
       }
       case "previous": {
-        const previous = position > 3_000 ? null : previousEntry(queue);
-        at({ positionMs: 0 }, previous ?? undefined);
-        return;
-      }
-      case "playTracks":
+        const previous = position > 3_000 ? null : previousSharedQueue(shared);
         at(
-          { positionMs: 0, playing: true },
-          startQueue(command.trackIds, command.index, {
-            shuffle: state.shuffled,
-            context: command.context ?? null,
-          }),
+          {
+            positionMs: 0,
+          },
+          previous,
         );
         return;
+      }
       case "skipToEntry": {
-        const next = skipToEntry(queue, command.entryId);
+        const next = skipSharedQueue(shared, command.entryId);
         if (next) {
-          at({ positionMs: 0, playing: true }, next);
+          at(
+            {
+              positionMs: 0,
+              playing: true,
+            },
+            next,
+          );
         }
         return;
       }
       case "setRepeat":
-        at({ repeat: command.repeat });
+        at({
+          repeat: command.repeat,
+        });
         return;
       case "setShuffle":
-        at({ shuffled: command.shuffled }, setQueueShuffle(queue, command.shuffled));
+        at(
+          {
+            shuffled: command.shuffled,
+          },
+          editSharedQueue(shared, {
+            type: "shuffle",
+            on: command.shuffled,
+          }),
+        );
         return;
       case "enqueue":
-        at({}, enqueueTracks(queue, command.trackIds, command.next));
+        at(
+          {},
+          editSharedQueue(shared, {
+            type: "enqueue",
+            trackIds: command.trackIds,
+            next: command.next,
+          }),
+        );
         return;
       case "removeEntries": {
-        const result = removeEntries(queue, command.entryIds);
-        at(result.currentRemoved ? { positionMs: 0 } : {}, result.queue);
+        const result = removeFromSharedQueue(shared, command.entryIds);
+        at(result?.currentRemoved ? { positionMs: 0 } : {}, result?.shared);
         return;
       }
       case "moveEntry":
-        at({}, moveEntry(queue, command.entryId, command.to));
+        at(
+          {},
+          editSharedQueue(shared, {
+            type: "move",
+            entryId: command.entryId,
+            to: command.to,
+          }),
+        );
         return;
       case "clearQueue":
-        at({}, clearUpcoming(queue));
+        at(
+          {},
+          editSharedQueue(shared, {
+            type: "clear",
+          }),
+        );
         return;
     }
   }
@@ -243,6 +315,7 @@ export class FixturePlaybackLink implements PlaybackLink {
   #page: PageConnection | null = null;
   #connections: HubConnection[] = [];
   #session: PlaybackSession = EMPTY_SESSION;
+  readonly #resolve: ContextResolver;
   #commandId = 0;
   readonly #pending = new Map<
     string,
@@ -255,8 +328,10 @@ export class FixturePlaybackLink implements PlaybackLink {
       online: boolean;
       devices: readonly PreviewDevice[];
       playback: PreviewPlayback | null;
+      resolve: ContextResolver;
     },
   ) {
+    this.#resolve = scenario.resolve;
     this.#handlers = handlers;
     this.#online = scenario.online;
     this.#devices = scenario.devices;
@@ -306,7 +381,12 @@ export class FixturePlaybackLink implements PlaybackLink {
               canPlay: device.canPlay ?? true,
               volume: device.volume ?? null,
             };
-      const simulated = new SimulatedDevice(`preview-device-${String(index)}`, info, () => hub);
+      const simulated = new SimulatedDevice(
+        `preview-device-${String(index)}`,
+        info,
+        () => hub,
+        this.#resolve,
+      );
       this.#connections.push(simulated);
       simulated.connect();
       if (this.#playback && this.#playback.deviceIndex === index) {

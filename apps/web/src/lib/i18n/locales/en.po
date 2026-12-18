@@ -83,7 +83,7 @@ msgstr "{0, plural, one {# track in your library} other {# tracks in your librar
 #. placeholder {0}: allItems.length
 #. placeholder {0}: count.tracks
 #. placeholder {0}: counts.tracks
-#: src/lib/library/CollectionGrid.svelte:308
+#: src/lib/library/CollectionGrid.svelte:313
 #: src/lib/playback/PlaybackQueue.svelte:71
 #: src/lib/profiles/FixtureAccountMenu.svelte:51
 #: src/lib/profiles/ProfileManager.svelte:107
@@ -206,7 +206,7 @@ msgstr "Account updated"
 #. placeholder {0}: item.title
 #. placeholder {0}: item.track.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:290
+#: src/lib/library/CollectionGrid.svelte:295
 #: src/lib/library/TrackActions.svelte:248
 #: src/lib/playback/PlaybackQueue.svelte:108
 msgid "Actions for {0}"
@@ -232,13 +232,13 @@ msgstr "Add passkey"
 msgid "Add tag"
 msgstr "Add tag"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:87
+#: src/lib/library/CollectionPlaybackItems.svelte:93
 #: src/lib/library/TrackActions.svelte:266
 #: src/lib/library/TrackActions.svelte:609
 msgid "Add to playlist"
 msgstr "Add to playlist"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:82
+#: src/lib/library/CollectionPlaybackItems.svelte:88
 msgid "Add to queue"
 msgstr "Add to queue"
 
@@ -286,7 +286,7 @@ msgstr "AI agents"
 msgid "Album"
 msgstr "Album"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:91
+#: src/routes/(app)/albums/[id]/+page.svelte:96
 #: src/routes/(app)/albums/[id]/images/+page.svelte:27
 msgid "Album not found"
 msgstr "Album not found"
@@ -359,7 +359,7 @@ msgstr "Arranger"
 msgid "Artist"
 msgstr "Artist"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:65
+#: src/routes/(app)/artists/[id]/+page.svelte:76
 #: src/routes/(app)/artists/[id]/images/+page.svelte:27
 msgid "Artist not found"
 msgstr "Artist not found"
@@ -731,7 +731,7 @@ msgstr "Could not abort the previous upload"
 msgid "Could not abort the server upload"
 msgstr "Could not abort the server upload"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:33
+#: src/lib/library/CollectionPlaybackItems.svelte:37
 msgid "Could not add the tracks to the playlist"
 msgstr "Could not add the tracks to the playlist"
 
@@ -811,7 +811,7 @@ msgid "Could not rename the tag"
 msgstr "Could not rename the tag"
 
 #: src/lib/library/TrackActions.svelte:235
-#: src/lib/library/TrackList.svelte:148
+#: src/lib/library/TrackList.svelte:152
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
@@ -1011,7 +1011,7 @@ msgid "Disable shuffle"
 msgstr "Disable shuffle"
 
 #. placeholder {0}: String(discNumber)
-#: src/routes/(app)/albums/[id]/+page.svelte:76
+#: src/routes/(app)/albums/[id]/+page.svelte:81
 msgid "Disc {0}"
 msgstr "Disc {0}"
 
@@ -1052,11 +1052,11 @@ msgid "Download the originals of {0}"
 msgstr "Download the originals of {0}"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:227
+#: src/lib/library/TrackList.svelte:231
 msgid "Drag {0} to reorder"
 msgstr "Drag {0} to reorder"
 
-#: src/lib/library/TrackList.svelte:163
+#: src/lib/library/TrackList.svelte:167
 msgid "Drag tracks to reorder them. The action menu provides keyboard controls."
 msgstr "Drag tracks to reorder them. The action menu provides keyboard controls."
 
@@ -1731,7 +1731,7 @@ msgid "Move track up"
 msgstr "Move track up"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:146
+#: src/lib/library/TrackList.svelte:150
 msgid "Moved {0}"
 msgstr "Moved {0}"
 
@@ -1817,7 +1817,7 @@ msgstr "No browsers are signed in."
 msgid "No connected apps."
 msgstr "No connected apps."
 
-#: src/lib/playback/player-state.svelte.ts:989
+#: src/lib/playback/player-state.svelte.ts:1085
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -2056,7 +2056,7 @@ msgstr "Pause"
 
 #. placeholder {0}: intent.filename
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:186
+#: src/lib/library/TrackList.svelte:190
 #: src/lib/upload/UploadQueueSection.svelte:86
 msgid "Pause {0}"
 msgstr "Pause {0}"
@@ -2078,30 +2078,30 @@ msgstr "Permissions"
 msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
-#: src/lib/library/CollectionPlaybackItems.svelte:49
+#: src/lib/library/CollectionPlaybackItems.svelte:55
 #: src/lib/playback/MobileNowPlaying.svelte:391
 #: src/lib/playback/MobileNowPlaying.svelte:530
 #: src/lib/playback/Player.svelte:321
 #: src/routes/(app)/+page.svelte:115
-#: src/routes/(app)/albums/[id]/+page.svelte:61
-#: src/routes/(app)/artists/[id]/+page.svelte:46
-#: src/routes/(app)/playlists/[id]/+page.svelte:44
+#: src/routes/(app)/albums/[id]/+page.svelte:66
+#: src/routes/(app)/artists/[id]/+page.svelte:51
+#: src/routes/(app)/playlists/[id]/+page.svelte:49
 msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
 #: src/lib/library/CollectionGrid.svelte:253
-#: src/lib/library/TrackList.svelte:186
+#: src/lib/library/TrackList.svelte:190
 #: src/lib/playback/PlaybackTrackRow.svelte:35
 msgid "Play {0}"
 msgstr "Play {0}"
 
-#: src/routes/(app)/tracks/+page.svelte:60
+#: src/routes/(app)/tracks/+page.svelte:70
 msgid "Play all"
 msgstr "Play all"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:71
+#: src/lib/library/CollectionPlaybackItems.svelte:77
 #: src/lib/library/TrackActions.svelte:261
 #: src/lib/playback/PlaybackQueue.svelte:122
 msgid "Play next"
@@ -2172,7 +2172,7 @@ msgstr "Playlist"
 msgid "Playlist actions"
 msgstr "Playlist actions"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:56
+#: src/routes/(app)/playlists/[id]/+page.svelte:61
 #: src/routes/(app)/playlists/[id]/images/+page.svelte:27
 msgid "Playlist not found"
 msgstr "Playlist not found"
@@ -2189,7 +2189,7 @@ msgstr "Playlists"
 msgid "Please wait…"
 msgstr "Please wait…"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:54
+#: src/routes/(app)/artists/[id]/+page.svelte:59
 msgid "Popular in your library"
 msgstr "Popular in your library"
 
@@ -2523,15 +2523,15 @@ msgstr "Retry failed"
 msgid "Return home"
 msgstr "Return home"
 
-#: src/routes/(app)/albums/[id]/+page.svelte:94
+#: src/routes/(app)/albums/[id]/+page.svelte:99
 msgid "Return to albums"
 msgstr "Return to albums"
 
-#: src/routes/(app)/artists/[id]/+page.svelte:68
+#: src/routes/(app)/artists/[id]/+page.svelte:79
 msgid "Return to artists"
 msgstr "Return to artists"
 
-#: src/routes/(app)/playlists/[id]/+page.svelte:59
+#: src/routes/(app)/playlists/[id]/+page.svelte:64
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
@@ -2708,11 +2708,11 @@ msgid "Show this list"
 msgstr "Show this list"
 
 #: src/lib/shell/Shortcuts.svelte:185
-#: src/routes/(app)/tracks/+page.svelte:46
+#: src/routes/(app)/tracks/+page.svelte:51
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/lib/library/CollectionPlaybackItems.svelte:60
+#: src/lib/library/CollectionPlaybackItems.svelte:66
 msgid "Shuffle play"
 msgstr "Shuffle play"
 
@@ -3021,7 +3021,7 @@ msgstr "The operation failed"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
-#: src/lib/playback/player-state.svelte.ts:987
+#: src/lib/playback/player-state.svelte.ts:1083
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -3178,7 +3178,7 @@ msgstr "This page has expired. Start again from the app."
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
 
-#: src/lib/playback/player-state.svelte.ts:794
+#: src/lib/playback/player-state.svelte.ts:861
 msgid "This track could not be played."
 msgstr "This track could not be played."
 

@@ -1,4 +1,9 @@
-import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
+import {
+  compareLibraryTracks,
+  type LibraryPart,
+  type LibraryView,
+  type PublicLibraryEntity,
+} from "@streamist/core";
 
 import { fixtureLibraryFor } from "#fixtures";
 import type { LibrarySnapshot } from "#lib/types.ts";
@@ -45,6 +50,7 @@ export function libraryOf(data: LayoutRouteData): LibrarySnapshot {
           const fixture = fixtureLibraryFor(data.fixtureProfile);
           return {
             ...fixture,
+            tracks: fixture.tracks.toSorted(compareLibraryTracks),
             collections: orderCollections(fixture.collections),
           };
         })()
