@@ -13,7 +13,7 @@ import {
   readableCommands,
 } from "#lib/library/pending-commands.ts";
 import { databaseFor } from "#lib/offline/db.ts";
-import { exportArchive, saveMedia } from "#lib/offline/media-download.ts";
+import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
 import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
@@ -343,6 +343,11 @@ export class LibraryState {
   /** Downloads original or encoded files of tracks, images or collections to this device. */
   saveMedia(ids: readonly string[], quality: MediaQuality) {
     return saveMedia(this.#host.client, this.#entities, ids, quality);
+  }
+
+  /** Downloads one stored file, such as a CUE sheet, by its media path. */
+  saveMediaPath(path: string) {
+    return saveMediaPath(this.#host.client, path);
   }
 
   /** Exports tracks or collections as one ZIP archive the server streams. */

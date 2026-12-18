@@ -180,6 +180,8 @@ function library(userId: string) {
     album,
     track,
     audio,
+    cueSheet,
+    image,
     record,
   };
 }
@@ -239,8 +241,21 @@ it("imports a whole library in any order and keeps its dates", async () => {
       updatedAt: data0.record.updatedAt,
       revision: 1,
       analysis: { integratedLufs: -9 },
+      // The track names the CUE sheet that cut it from its audio file, ready to download.
+      sourceFile: {
+        filename: "album.flac",
+        cueSheet: {
+          filename: "album.cue",
+          byteSize: 10,
+          downloadPath: `/media/source/${data0.cueSheet.id}`,
+        },
+      },
     });
     expect(track?.entityType === "track" && track.variants).toHaveLength(1);
+    // An uploaded image carries its own file; embedded artwork would carry none.
+    expect(synced.data.entities.find((entity) => entity.id === data0.image.id)).toMatchObject({
+      sourceFile: { filename: "cover.png", kind: "image", byteSize: 10 },
+    });
     expect(synced.data.entities.find((entity) => entity.id === data0.album.id)).toMatchObject({
       artwork: { sources: [{ width: 10 }] },
       tagIds: [expect.any(String)],

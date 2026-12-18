@@ -103,16 +103,29 @@ type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
 /** What clients learn of the files that tracks and images come from. */
 function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
   const byId = new Map<string, NonNullable<PublicTrack["sourceFile"]>>();
-  for (const row of lib.sql.exec<SourceFileRow & { updated_at: number; payload: string | null }>(
+  for (const row of lib.sql.exec<
+    SourceFileRow & {
+      updated_at: number;
+      payload: string | null;
+      cue_id: string | null;
+      cue_filename: string | null;
+      cue_object_key: string | null;
+      cue_byte_size: number;
+    }
+  >(
     `SELECT source.source_file_id, source.kind, source.filename,
             source.blob_object_key AS object_key,
             COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
             COALESCE(blob.byte_size, 0) AS byte_size, source.created_at,
-            entity.updated_at, entity.payload
+            entity.updated_at, entity.payload,
+            cue.source_file_id AS cue_id, cue.filename AS cue_filename,
+            cue.blob_object_key AS cue_object_key, COALESCE(cue_blob.byte_size, 0) AS cue_byte_size
        FROM source_files AS source
        CROSS JOIN entities AS entity
          ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
        LEFT JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
+       LEFT JOIN source_files AS cue ON cue.source_file_id = source.cue_sheet_file_id
+       LEFT JOIN media_blobs AS cue_blob ON cue_blob.object_key = cue.blob_object_key
       WHERE entity.deleted = 0 ${only.where(
         `source.source_file_id`,
         `SELECT json_extract(payload, '$.sourceFileId') FROM entities
@@ -136,6 +149,15 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
       downloadPath: row.object_key ? `/media/source/${row.source_file_id}` : null,
       ...(stored?.audio ? { audio: stored.audio } : {}),
       ...(stored?.image ? { image: stored.image } : {}),
+      ...(row.cue_id && row.cue_filename
+        ? {
+            cueSheet: {
+              filename: row.cue_filename,
+              byteSize: row.cue_byte_size,
+              downloadPath: row.cue_object_key ? `/media/source/${row.cue_id}` : null,
+            },
+          }
+        : {}),
       createdAt: row.created_at,
       updatedAt: isoTime(row.updated_at),
     });
@@ -405,6 +427,7 @@ function publicLibraryEntities(
           // Embedded artwork has no original of its own: its source is the audio file.
           downloadPath: source?.kind === "image" ? source.downloadPath : null,
           ...(source?.image ? { sourceInfo: source.image } : {}),
+          sourceFile: source?.kind === "image" ? source : null,
         }),
       ];
     }

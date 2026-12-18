@@ -18,6 +18,11 @@
     /** The original file, when it is still stored. */
     downloadPath?: string | null;
     sourceInfo?: SourceImageInfo | null;
+    /** The uploaded file the image comes from. */
+    sourceFile?: {
+      filename: string;
+      byteSize: number;
+    } | null;
   }
 </script>
 
@@ -37,6 +42,7 @@
     type Size,
     type View,
   } from "#lib/images/image-viewer.ts";
+  import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import { resolveMediaUrl } from "#lib/offline/media-url.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -50,6 +56,14 @@
     /** The image shown; -1 while the viewer is closed. */
     index?: number;
   } = $props();
+
+  const bytes = $derived(
+    new Intl.NumberFormat(app.user?.locale ?? "en", {
+      style: "unit",
+      unit: "byte",
+      unitDisplay: "long",
+    }),
+  );
 
   const image = $derived(images[index]);
   const encoded = $derived(image ? largestArtworkSource(image.preview.sources) : undefined);
@@ -365,6 +379,17 @@
             · {index + 1} / {images.length}
           {/if}
         </p>
+        {#if image.sourceFile || image.sourceInfo}
+          <p {...style("truncate text-xs text-white/70 tabular-nums select-text")}>
+            {[
+              image.sourceFile?.filename,
+              image.sourceFile ? bytes.format(image.sourceFile.byteSize) : null,
+              image.sourceInfo ? formatSourceImageInfo(image.sourceInfo) : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        {/if}
       </div>
       <div {...style("flex items-center gap-1")}>
         <button

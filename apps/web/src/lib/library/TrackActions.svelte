@@ -238,6 +238,15 @@
     }
   }
 
+  async function saveCueSheet(path: string) {
+    error = null;
+    try {
+      await app.library.saveMediaPath(path);
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not export the file`);
+    }
+  }
+
   async function addToPlaylist(targetPlaylistId: string) {
     busy = true;
     error = null;
@@ -622,6 +631,34 @@
               {/if}
             </dd>
           </div>
+          {#if track.sourceFile?.cueSheet}
+            {@const cueSheet = track.sourceFile.cueSheet}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`CUE sheet`}
+              </dt>
+              <dd {...style("select-text definition-value")}>
+                <span {...style("block wrap-break-word")}>
+                  {cueSheet.filename}
+                </span>
+                <span {...style("block text-sm text-muted tabular-nums")}>
+                  {bytes.format(cueSheet.byteSize)}
+                </span>
+                {#if cueSheet.downloadPath}
+                  {@const path = cueSheet.downloadPath}
+                  <button
+                    {...style("mt-2 button-secondary")}
+                    type="button"
+                    onclick={() => {
+                      void saveCueSheet(path);
+                    }}
+                  >
+                    {$t`Export CUE sheet`}
+                  </button>
+                {/if}
+              </dd>
+            </div>
+          {/if}
         </dl>
         <h3 {...style("mt-3 text-sm")}>
           {$t`Available versions (${app.formatCount(track.variants?.length ?? 0)})`}

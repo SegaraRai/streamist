@@ -37,6 +37,14 @@ export async function saveMedia(
   };
 }
 
+/** Saves one stored file, such as a CUE sheet, by its media path. */
+export async function saveMediaPath(client: ClientContext, path: string): Promise<void> {
+  const [link] = await createMediaLinks(client, [path]);
+  if (link) {
+    startDownload(link.url, link.filename);
+  }
+}
+
 /**
  * Saves tracks and collections as one ZIP archive, which the server streams straight to the
  * browser's download manager: albums and playlists in folders with their artwork, artists by

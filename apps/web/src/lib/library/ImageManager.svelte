@@ -455,6 +455,11 @@
                 {formatSourceImageInfo(image.sourceInfo)}
               </span>
             {/if}
+            {#if image.sourceFile}
+              <span {...style("block truncate text-[0.7rem]")}>
+                {image.sourceFile.filename}
+              </span>
+            {/if}
           </span>
           <div {...style("max-md:col-start-3 max-md:row-start-1")}>
             {@render imageMenu(image, false)}

@@ -280,6 +280,19 @@ export function profileCanAccessMedia(
     if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
       return true;
     }
+    // A CUE sheet opens with any visible track cut from the audio file it describes.
+    const cueTracks = lib.sql.exec<{ id: string }>(
+      `SELECT entity.entity_id AS id
+         FROM source_files AS audio
+         JOIN entities AS entity
+           ON entity.entity_type = 'track' AND entity.deleted = 0
+          AND json_extract(entity.payload, '$.sourceFileId') = audio.source_file_id
+        WHERE audio.cue_sheet_file_id = ?`,
+      mediaId,
+    );
+    if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
+      return true;
+    }
     // Artwork embedded in an audio file names that file as its source; seeing the artwork
     // does not open the audio, which only its tracks do.
     const images = lib.sql.exec<{ id: string }>(

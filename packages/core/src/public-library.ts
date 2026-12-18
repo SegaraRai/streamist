@@ -104,6 +104,15 @@ export function artworkSrcset(
   return chosen.map(({ src, width }) => `${src} ${String(width)}w`).join(", ");
 }
 
+/** The CUE sheet that splits an audio file into tracks. */
+export const PublicCueSheetSchema = z.object({
+  filename: z.string().trim().min(1).max(1024),
+  byteSize: ByteSizeSchema,
+  downloadPath: publicMediaLocator.nullable(),
+});
+
+export type PublicCueSheet = z.infer<typeof PublicCueSheetSchema>;
+
 export const PublicSourceFileSchema = z.object({
   filename: z.string().trim().min(1).max(1024),
   mediaType: z.string().trim().min(1).max(255),
@@ -112,6 +121,7 @@ export const PublicSourceFileSchema = z.object({
   downloadPath: publicMediaLocator.nullable(),
   audio: SourceAudioInfoSchema.nullable().optional(),
   image: SourceImageInfoSchema.nullable().optional(),
+  cueSheet: PublicCueSheetSchema.nullable().optional(),
   createdAt: TimestampSchema,
   updatedAt: TimestampSchema,
 });
@@ -224,6 +234,8 @@ export const PublicImageSchema = z.object({
   downloadPath: publicMediaLocator.nullable().default(null),
   /** Original image properties measured when ingested or refreshed. */
   sourceInfo: SourceImageInfoSchema.nullable().optional(),
+  /** The uploaded image file this image comes from; embedded artwork has none of its own. */
+  sourceFile: PublicSourceFileSchema.nullable().optional(),
 });
 
 /**
