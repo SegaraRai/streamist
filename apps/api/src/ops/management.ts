@@ -476,7 +476,7 @@ management.get("/library/usage", requireScope("library:read"), async (context) =
 });
 
 management.get("/library/repair", requireScope("library:read"), async (context) => {
-  const { data } = await callerLibrary(context).repair(false);
+  const { data } = await callerLibrary(context).repair(false, context.var.principal.user.id);
   return context.json({
     ok: true,
     data: RepairReportSchema.parse(data),
@@ -488,7 +488,7 @@ management.post(
   requireScope("library:write"),
   requireOwnerView,
   async (context) => {
-    const { data } = await callerLibrary(context).repair(true);
+    const { data } = await callerLibrary(context).repair(true, context.var.principal.user.id);
     return context.json({
       ok: true,
       data: RepairReportSchema.parse(data),

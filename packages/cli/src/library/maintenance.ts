@@ -69,6 +69,18 @@ export function registerMaintenance(program: Command) {
       .filter(([, value]) => typeof value === "number" && value > 0)
       .map(([key, value]) => `${key}: ${String(value)}`)
       .join(", ") || label;
+  // On standard error, so that a script reading --json is told too.
+  const warnPartial = (
+    ctx: ReturnType<typeof contextOf>,
+    found: { objectScanTruncated: boolean; jobScanTruncated: boolean },
+  ) => {
+    if (found.objectScanTruncated) {
+      ctx.out.warn("Only some files in storage were looked at; the server is older than this CLI.");
+    }
+    if (found.jobScanTruncated) {
+      ctx.out.warn("Only the 500 most recently finished import files were checked.");
+    }
+  };
   library
     .command("check")
     .description("Look for inconsistencies without changing anything")
@@ -79,6 +91,7 @@ export function registerMaintenance(program: Command) {
         const { revision: _revision, ...counts } = found;
         ctx.out.info(report(pc.green("Nothing to repair"), counts));
       });
+      warnPartial(ctx, found);
     });
   library
     .command("repair")
@@ -103,6 +116,7 @@ export function registerMaintenance(program: Command) {
           `Deleted ${String(deletions.deleted)} files, ${String(deletions.remaining)} remain`,
         );
       });
+      warnPartial(ctx, repaired);
     });
 }
 

@@ -150,7 +150,8 @@ export function usage(lib: LibraryDurableObject) {
   });
 }
 
-export async function repair(lib: LibraryDurableObject, apply: boolean) {
+/** Checks the library, and with `apply` repairs it; `userId` owns the library's objects. */
+export async function repair(lib: LibraryDurableObject, apply: boolean, userId: string) {
   const entities = activeEntities(lib);
   const ids = new Set(entities.map((entity) => `${entity.entityType}:${entity.id}`));
   const repairedEntities = new Map<string, Entity>();
@@ -298,7 +299,7 @@ export async function repair(lib: LibraryDurableObject, apply: boolean) {
       wakeDeletionConsumer(lib);
     }
   }
-  const integrity = await reconcileIngestIntegrity(lib, apply, entities);
+  const integrity = await reconcileIngestIntegrity(lib, apply, entities, userId);
   // Images rendered before the sizes changed are rendered again from their originals.
   const outdated = outdatedImages(lib);
   const queuedImageRefreshes = apply ? await queueImageRefreshes(lib, outdated) : 0;

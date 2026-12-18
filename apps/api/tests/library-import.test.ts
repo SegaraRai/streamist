@@ -8,7 +8,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
-import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
+import { audioAnalysis, data, listedBucket, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -190,6 +190,7 @@ async function importer() {
   Object.assign(lib, {
     env: {
       MEDIA: {
+        ...listedBucket(() => objects.keys()),
         head: async (objectKey: string) =>
           objects.has(objectKey) ? { size: objects.get(objectKey) } : null,
       },
@@ -250,7 +251,7 @@ it("imports a whole library in any order and keeps its dates", async () => {
     expect(data(lib.usage())).toMatchObject({ sourceBytes: 30, variantBytes: 50 });
 
     // The library's own check finds nothing to repair, and its report parses.
-    expect(RepairReportSchema.parse(data(await lib.repair(false)))).toMatchObject({
+    expect(RepairReportSchema.parse(data(await lib.repair(false, userId)))).toMatchObject({
       danglingPlaylistEntries: 0,
       danglingImageOwners: 0,
       danglingTrackAlbumIds: 0,

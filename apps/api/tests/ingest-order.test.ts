@@ -18,7 +18,13 @@ import {
   recordSourceDigests,
 } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
-import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
+import {
+  audioAnalysis,
+  data,
+  libraryObjectKeys,
+  listedBucket,
+  openLibrary,
+} from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -57,7 +63,12 @@ async function importFiles(...filenames: string[]) {
   const { db, library } = await openLibrary();
   const userId = randomUUIDv7();
   const sourceId = randomUUIDv7();
-  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const caller: LibraryCaller = {
+    userId,
+    ownerName: "Owner",
+    profileId: null,
+    mediaOrigin: null,
+  };
   const files = filenames.map((filename) => {
     const sourceFileId = randomUUIDv7();
     return {
@@ -87,7 +98,12 @@ async function importFiles(...filenames: string[]) {
     );
   }
   const { queue } = data(
-    library.commitSource(caller, { sourceId, executor: "cloud", files, cueSheets: [] }),
+    library.commitSource(caller, {
+      sourceId,
+      executor: "cloud",
+      files,
+      cueSheets: [],
+    }),
   );
   const command = (filename: string): TransformCommand =>
     queue.find(
@@ -109,7 +125,11 @@ async function importFiles(...filenames: string[]) {
         crc32: 0,
       };
       if (spec.kind === "audio") {
-        return { ...ready, durationMs: 1_000, analysis: audioAnalysis() };
+        return {
+          ...ready,
+          durationMs: 1_000,
+          analysis: audioAnalysis(),
+        };
       }
       const content = audio ? pictures[spec.picture] : (pictures[0] ?? filename);
       if (content === undefined) {
@@ -193,10 +213,23 @@ async function importFiles(...filenames: string[]) {
       known: [...names.values()].toSorted(),
     };
   };
-  return { db, library, command, finish, find, put, summary, entities };
+  return {
+    db,
+    library,
+    userId,
+    command,
+    finish,
+    find,
+    put,
+    summary,
+    entities,
+  };
 }
 
-const year = (value: string) => ({ value: `${value}-01-01`, precision: "year" as const });
+const year = (value: string) => ({
+  value: `${value}-01-01`,
+  precision: "year" as const,
+});
 
 it("names the album by its tags even when the artwork finishes first", async () => {
   const tags = { title: "One", artist: "Band", albumArtist: "Band", album: "Album" };
@@ -267,19 +300,51 @@ it("numbers untagged tracks by their filenames", async () => {
 });
 
 it("finds nothing missing after an import without embedded artwork", async () => {
-  const { library, finish, entities } = await importFiles("01.flac", "cover.jpg");
+  const { library, userId, finish, entities } = await importFiles("01.flac", "cover.jpg");
   finish("01.flac", { title: "One" });
   finish("cover.jpg");
   const send = vi.fn();
   Object.assign(library, {
-    env: { MEDIA: { head: async () => ({}) }, TRANSFORM_QUEUE: { send } },
+    env: { ...library.env, TRANSFORM_QUEUE: { send } },
   });
-  expect(await reconcileIngestIntegrity(library, true, entities())).toMatchObject({
+  expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
     terminalJobsMissingEntities: 0,
     unreferencedArtifactObjects: 0,
     requeuedJobs: 0,
   });
   expect(send).not.toHaveBeenCalled();
+});
+
+it("looks at every object in the bucket and makes again what went missing", async () => {
+  const { db, library, userId, finish, find, entities } = await importFiles("01.flac", "02.flac");
+  finish("01.flac", { title: "One", album: "Album", trackNumber: 1 });
+  finish("02.flac", { title: "Two", album: "Album", trackNumber: 2 });
+  const variants = find("audioVariant");
+  expect(variants).toHaveLength(4);
+  const variant = variants[0];
+  // Other objects of the user come before and after it, over several pages of the listing.
+  const others = Array.from(
+    { length: 250 },
+    (_, index) => `users/${userId}/other/${String(index).padStart(3, "0")}`,
+  );
+  const send = vi.fn();
+  Object.assign(library, {
+    env: {
+      ...library.env,
+      MEDIA: listedBucket(() => [
+        ...others,
+        ...libraryObjectKeys(db).filter((key) => key !== variant!.objectKey),
+      ]),
+      TRANSFORM_QUEUE: { sendBatch: send },
+    },
+  });
+  expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
+    missingVariantObjects: 1,
+    requeuedJobs: 1,
+    objectScanTruncated: false,
+    jobScanTruncated: false,
+  });
+  expect(send).toHaveBeenCalledTimes(1);
 });
 
 it("keeps one image of a picture that several files embed and the folder holds", async () => {

@@ -58,10 +58,46 @@ const DISCARDED_ON_PURPOSE = `SELECT object_key FROM deletion_outbox
     'duplicate_variant', 'duplicate_image', 'image_limit', 'unusable_picture', 'replaced_variant'
   )`;
 
+/** Every object the bucket holds for the user, read a page of a thousand keys at a time. */
+async function storedObjectKeys(lib: LibraryDurableObject, userId: string): Promise<Set<string>> {
+  const keys = new Set<string>();
+  let cursor: string | undefined;
+  do {
+    const page = await lib.env.MEDIA.list({
+      prefix: `users/${userId}/`,
+      limit: 1_000,
+      ...(cursor ? { cursor } : {}),
+    });
+    for (const object of page.objects) {
+      keys.add(object.key);
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return keys;
+}
+
+/** The command of a job item, if it still parses. */
+function itemCommand(lib: LibraryDurableObject, itemId: string): TransformCommand | undefined {
+  const row = [
+    ...lib.sql.exec<{ command: string }>(
+      "SELECT command FROM job_commands WHERE item_id = ?",
+      itemId,
+    ),
+  ][0];
+  const parsed = row ? TransformCommandSchema.safeParse(JSON.parse(row.command)) : undefined;
+  return parsed?.success ? parsed.data : undefined;
+}
+
+/**
+ * Compares the library with the bucket and with what its finished imports made. Every object is
+ * looked at, from a listing of the user's objects; only the most recently finished jobs are
+ * checked for the entities their commands should have made.
+ */
 export async function reconcileIngestIntegrity(
   lib: LibraryDurableObject,
   apply: boolean,
   entities: readonly Entity[],
+  userId: string,
 ): Promise<{
   terminalJobsMissingEntities: number;
   missingVariantObjects: number;
@@ -70,6 +106,7 @@ export async function reconcileIngestIntegrity(
   requeuedJobs: number;
   queuedArtifactDeletions: number;
   objectScanTruncated: boolean;
+  jobScanTruncated: boolean;
 }> {
   const knownEntityIds = new Set<string>();
   const deletedEntityIds = new Set<string>();
@@ -100,96 +137,68 @@ export async function reconcileIngestIntegrity(
       .map((entity) => entity.objectKey)
       .filter((key): key is string => typeof key === "string"),
   );
+  const stored = await storedObjectKeys(lib, userId);
+  // Commands are read only for the few items that need one: they are large.
   const artifactRows = [
     ...lib.sql.exec<{
       object_key: string;
       item_id: string;
       item_status: string;
-      job_id: string;
       job_status: string;
-      command: string;
     }>(
-      `SELECT a.object_key, a.item_id, ji.status AS item_status,
-              j.job_id, j.status AS job_status, jc.command
+      `SELECT a.object_key, a.item_id, ji.status AS item_status, j.status AS job_status
          FROM artifacts a
          JOIN job_items ji ON ji.item_id = a.item_id
-         JOIN job_commands jc ON jc.item_id = a.item_id
          JOIN jobs j ON j.job_id = ji.job_id
         WHERE a.status = 'ready' AND a.object_key IS NOT NULL
           AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})
-          AND a.object_key NOT IN (SELECT object_key FROM trash_objects)
-        ORDER BY a.updated_at DESC
-        LIMIT 501`,
+          AND a.object_key NOT IN (SELECT object_key FROM trash_objects)`,
     ),
   ];
-  let objectScanTruncated = artifactRows.length > 500;
-  const scannedArtifacts = artifactRows.slice(0, 500);
-  const objectExists = new Map<string, boolean>();
-  const artifactObjectKeys = [...new Set(scannedArtifacts.map((row) => row.object_key))];
-  for (let offset = 0; offset < artifactObjectKeys.length; offset += 20) {
-    const batch = artifactObjectKeys.slice(offset, offset + 20);
-    const heads = await Promise.all(batch.map((objectKey) => lib.env.MEDIA.head(objectKey)));
-    for (const [index, objectKey] of batch.entries()) {
-      objectExists.set(objectKey, Boolean(heads[index]));
-    }
-  }
+  const itemByObjectKey = new Map(artifactRows.map((row) => [row.object_key, row.item_id]));
 
   const commandsToRequeue = new Map<string, TransformCommand>();
   let unreferencedArtifactObjects = 0;
   let queuedArtifactDeletions = 0;
   const deletionKeys: string[] = [];
-  for (const row of scannedArtifacts) {
-    const exists = objectExists.get(row.object_key) ?? false;
-    if (!activeObjectKeys.has(row.object_key) && exists) {
-      unreferencedArtifactObjects += 1;
-      const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
-      const planned = parsed.success
-        ? plannedArtifacts(parsed.data).find(
-            (artifact) => artifact.destinationObjectKey === row.object_key,
-          )
-        : undefined;
-      if (row.item_status === "failed" || row.job_status === "failed") {
-        deletionKeys.push(row.object_key);
-        continue;
-      }
-      const plannedEntityType = planned?.spec.kind === "audio" ? "audioVariant" : "imageVariant";
-      if (planned && deletedEntityIds.has(`${plannedEntityType}:${planned.variantId}`)) {
-        deletionKeys.push(row.object_key);
-        continue;
-      }
-      if (parsed.success) {
-        commandsToRequeue.set(parsed.data.itemId, parsed.data);
-      }
+  for (const row of artifactRows) {
+    if (activeObjectKeys.has(row.object_key) || !stored.has(row.object_key)) {
+      continue;
+    }
+    unreferencedArtifactObjects += 1;
+    if (row.item_status === "failed" || row.job_status === "failed") {
+      deletionKeys.push(row.object_key);
+      continue;
+    }
+    const command = itemCommand(lib, row.item_id);
+    const planned = command
+      ? plannedArtifacts(command).find(
+          (artifact) => artifact.destinationObjectKey === row.object_key,
+        )
+      : undefined;
+    const plannedEntityType = planned?.spec.kind === "audio" ? "audioVariant" : "imageVariant";
+    if (planned && deletedEntityIds.has(`${plannedEntityType}:${planned.variantId}`)) {
+      deletionKeys.push(row.object_key);
+      continue;
+    }
+    if (command) {
+      commandsToRequeue.set(command.itemId, command);
     }
   }
 
   let missingVariantObjects = 0;
-  let remainingHeadBudget = Math.max(0, 500 - objectExists.size);
   for (const entity of entities) {
     if (entity.entityType !== "audioVariant" && entity.entityType !== "imageVariant") {
       continue;
     }
-    let exists = objectExists.get(entity.objectKey);
-    if (exists === undefined) {
-      if (remainingHeadBudget === 0) {
-        objectScanTruncated = true;
-        continue;
-      }
-      exists = Boolean(await lib.env.MEDIA.head(entity.objectKey));
-      objectExists.set(entity.objectKey, exists);
-      remainingHeadBudget -= 1;
-    }
-    if (exists) {
+    if (stored.has(entity.objectKey)) {
       continue;
     }
     missingVariantObjects += 1;
-    const row = artifactRows.find(({ object_key }) => object_key === entity.objectKey);
-    if (!row) {
-      continue;
-    }
-    const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
-    if (parsed.success) {
-      commandsToRequeue.set(parsed.data.itemId, parsed.data);
+    const itemId = itemByObjectKey.get(entity.objectKey);
+    const command = itemId ? itemCommand(lib, itemId) : undefined;
+    if (command) {
+      commandsToRequeue.set(command.itemId, command);
     }
   }
 
@@ -208,9 +217,7 @@ export async function reconcileIngestIntegrity(
         LIMIT 501`,
     ),
   ];
-  if (terminalRows.length > 500) {
-    objectScanTruncated = true;
-  }
+  const jobScanTruncated = terminalRows.length > 500;
   for (const row of terminalRows.slice(0, 500)) {
     const parsed = TransformCommandSchema.safeParse(JSON.parse(row.command));
     if (!parsed.success) {
@@ -243,20 +250,9 @@ export async function reconcileIngestIntegrity(
     }
   }
 
-  const sourceKeys = [
-    ...new Set([...commandsToRequeue.values()].map((command) => command.sourceObjectKey)),
-  ];
-  const sourceExists = new Map<string, boolean>();
-  for (let offset = 0; offset < sourceKeys.length; offset += 20) {
-    const batch = sourceKeys.slice(offset, offset + 20);
-    const heads = await Promise.all(batch.map((objectKey) => lib.env.MEDIA.head(objectKey)));
-    for (const [index, objectKey] of batch.entries()) {
-      sourceExists.set(objectKey, Boolean(heads[index]));
-    }
-  }
   let missingSourceObjects = 0;
   for (const [itemId, command] of commandsToRequeue) {
-    if (sourceExists.get(command.sourceObjectKey)) {
+    if (stored.has(command.sourceObjectKey)) {
       continue;
     }
     commandsToRequeue.delete(itemId);
@@ -319,7 +315,8 @@ export async function reconcileIngestIntegrity(
     unreferencedArtifactObjects,
     requeuedJobs: apply ? commandsToRequeue.size : 0,
     queuedArtifactDeletions: apply ? queuedArtifactDeletions : 0,
-    objectScanTruncated,
+    objectScanTruncated: false,
+    jobScanTruncated,
   };
 }
 

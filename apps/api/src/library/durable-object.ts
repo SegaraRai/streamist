@@ -284,8 +284,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return usage(this);
   }
 
-  repair(apply: boolean) {
-    return repair(this, apply);
+  repair(apply: boolean, userId: string) {
+    return repair(this, apply, userId);
   }
 
   reconcileDeletions() {

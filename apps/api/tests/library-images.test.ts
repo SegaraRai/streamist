@@ -269,7 +269,6 @@ it("deletes an uploaded original with its image, restorably until the trash is p
 function refreshEnv() {
   const queued: TransformCommand[] = [];
   const env = {
-    MEDIA: { head: async () => ({}) },
     TRANSFORM_QUEUE: {
       send: async (body: TransformCommand) => {
         queued.push(body);
@@ -286,23 +285,23 @@ const OLD_WIDTHS = [80, 160, 480, 1_280, 4_200];
 
 it("renders an image of the old sizes again and replaces its variants", async () => {
   const { env, queued } = refreshEnv();
-  const { db, library, artifacts } = await ingestArtistImage(5_000, 2_500, {
+  const { db, library, artifacts, userId } = await ingestArtistImage(5_000, 2_500, {
     widths: OLD_WIDTHS,
     env,
   });
   try {
     const before = imageVariants(db);
     expect(before.map(({ width }) => width)).toEqual(OLD_WIDTHS);
-    expect(data(await library.repair(false))).toMatchObject({
+    expect(data(await library.repair(false, userId))).toMatchObject({
       outdatedImages: 1,
       queuedImageRefreshes: 0,
     });
-    expect(data(await library.repair(true))).toMatchObject({
+    expect(data(await library.repair(true, userId))).toMatchObject({
       outdatedImages: 1,
       queuedImageRefreshes: 1,
     });
     // A refresh that is waiting is not queued twice.
-    expect(data(await library.repair(true))).toMatchObject({
+    expect(data(await library.repair(true, userId))).toMatchObject({
       queuedImageRefreshes: 0,
     });
     expect(queued).toHaveLength(1);
@@ -326,7 +325,7 @@ it("renders an image of the old sizes again and replaces its variants", async ()
       )
       .get();
     expect(image).toEqual({ width: 4_096, height: 2_048 });
-    expect(data(await library.repair(false))).toMatchObject({
+    expect(data(await library.repair(false, userId))).toMatchObject({
       outdatedImages: 0,
     });
   } finally {
@@ -336,16 +335,16 @@ it("renders an image of the old sizes again and replaces its variants", async ()
 
 it("sends a refresh again that never reached the queue", async () => {
   const { env, queued } = refreshEnv();
-  const { db, library } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
+  const { db, library, userId } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
   try {
     vi.spyOn(env.TRANSFORM_QUEUE!, "sendBatch").mockRejectedValueOnce(
       new Error("Queue sendBatch failed: Payload Too Large"),
     );
-    await expect(library.repair(true)).rejects.toThrow("Payload Too Large");
+    await expect(library.repair(true, userId)).rejects.toThrow("Payload Too Large");
     db.prepare("UPDATE job_items SET updated_at = ? WHERE status = 'pending'").run(
       Date.now() - 2 * 60 * 60 * 1000,
     );
-    expect(data(await library.repair(true))).toMatchObject({
+    expect(data(await library.repair(true, userId))).toMatchObject({
       outdatedImages: 1,
       queuedImageRefreshes: 1,
     });
@@ -357,9 +356,12 @@ it("sends a refresh again that never reached the queue", async () => {
 
 it("lists a repair of more files than a query takes parameters", async () => {
   const { env, queued } = refreshEnv();
-  const { db, library, caller } = await ingestArtistImage(600, 300, { widths: OLD_WIDTHS, env });
+  const { db, library, caller, userId } = await ingestArtistImage(600, 300, {
+    widths: OLD_WIDTHS,
+    env,
+  });
   try {
-    data(await library.repair(true));
+    data(await library.repair(true, userId));
     const [item] = db
       .prepare("SELECT payload FROM job_items WHERE job_id = ?")
       .all(queued[0]!.jobId) as { payload: string }[];
@@ -398,9 +400,9 @@ it("lists a repair of more files than a query takes parameters", async () => {
 
 it("leaves an image that already has the current sizes alone", async () => {
   const { env, queued } = refreshEnv();
-  const { db, library } = await ingestArtistImage(600, 300, { env });
+  const { db, library, userId } = await ingestArtistImage(600, 300, { env });
   try {
-    expect(data(await library.repair(true))).toMatchObject({
+    expect(data(await library.repair(true, userId))).toMatchObject({
       outdatedImages: 0,
       queuedImageRefreshes: 0,
     });
@@ -417,7 +419,7 @@ it("deletes what was rendered for an image deleted before its refresh ended", as
     env,
   });
   try {
-    data(await library.repair(true));
+    data(await library.repair(true, userId));
     const command = queued[0]!;
     data(
       library.execute(caller, {

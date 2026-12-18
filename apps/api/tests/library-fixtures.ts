@@ -75,7 +75,12 @@ export async function openLibrary(
       },
     },
   } as unknown as DurableObjectState;
-  const library = new LibraryDurableObject(state, (options.env ?? {}) as Env);
+  // Unless a test brings its own, the bucket holds every object the library names.
+  const env = {
+    MEDIA: listedBucket(() => libraryObjectKeys(db)),
+    ...options.env,
+  } as unknown as Env;
+  const library = new LibraryDurableObject(state, env);
   await ready;
   return { db, library };
 }
@@ -179,4 +184,41 @@ export function createTrack(
     throw new Error(`Track ${track.id} was not created: ${receipt?.errorCode}`);
   }
   return receipt.revision;
+}
+
+/**
+ * A bucket that lists `keys()`. Pages hold a hundred keys rather than R2's thousand, so that a
+ * test of a small library still reads more than one.
+ */
+export function listedBucket(keys: () => Iterable<string>) {
+  return {
+    async list({
+      prefix = "",
+      cursor,
+      limit = 1_000,
+    }: { prefix?: string; cursor?: string; limit?: number } = {}) {
+      const all = [...keys()].filter((key) => key.startsWith(prefix)).toSorted();
+      const start = cursor ? Number(cursor) : 0;
+      const page = all.slice(start, start + Math.min(limit, 100));
+      const next = start + page.length;
+      return {
+        objects: page.map((key) => ({ key })),
+        truncated: next < all.length,
+        cursor: String(next),
+      };
+    },
+  };
+}
+
+/** Every object the library's rows name: what its bucket holds when nothing is missing. */
+export function libraryObjectKeys(db: DatabaseSync): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT object_key FROM media_blobs
+         UNION SELECT object_key FROM artifacts WHERE object_key IS NOT NULL
+         UNION SELECT blob_object_key FROM source_files WHERE blob_object_key IS NOT NULL`,
+      )
+      .all() as { object_key: string }[]
+  ).map((row) => row.object_key);
 }
