@@ -1,4 +1,8 @@
-use super::*;
+use tauri::{AppHandle, Emitter};
+
+use crate::auth::accounts::Scope;
+
+use super::{PlaybackError, PlaybackMedia, PlaybackSnapshot, taskbar::set_taskbar_locale};
 
 pub(super) struct PlatformPlayer {
     player: windows::Media::Playback::MediaPlayer,

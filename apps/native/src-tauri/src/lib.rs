@@ -137,14 +137,14 @@ pub fn run() {
             offline::commands::offline_save,
             offline::commands::offline_remove,
             offline::commands::offline_update,
-            playback::playback_state,
-            playback::playback_load,
-            playback::playback_play,
-            playback::playback_pause,
-            playback::playback_seek,
-            playback::playback_set_volume,
-            playback::playback_update_metadata,
-            playback::playback_clear,
+            playback::commands::playback_state,
+            playback::commands::playback_load,
+            playback::commands::playback_play,
+            playback::commands::playback_pause,
+            playback::commands::playback_seek,
+            playback::commands::playback_set_volume,
+            playback::commands::playback_update_metadata,
+            playback::commands::playback_clear,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Streamist")

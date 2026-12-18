@@ -1,0 +1,279 @@
+use tauri::{AppHandle, Manager, State};
+#[cfg(target_os = "android")]
+use tauri_plugin_streamist_playback::StreamistPlaybackExt;
+
+use crate::{auth::accounts::Accounts, offline::Offline};
+
+#[cfg(target_os = "android")]
+use super::android::{LoadPayload, MetadataPayload, SeekPayload, TokenPayload, VolumePayload};
+use super::{PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
+#[cfg(target_os = "windows")]
+use super::{artwork::show_artwork_later, taskbar::update_taskbar_button};
+
+#[tauri::command]
+pub async fn playback_state(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        if let Some(scope) = manager.loaded()
+            && let Ok(access_token) = scope.auth.access_token().await
+        {
+            let account = scope.account();
+            // Android plugin commands resolve JSON snapshots. Never deserialize `setToken` as
+            // `()`: Tauri receives a JSObject, and that mismatch previously stopped state polling.
+            app.streamist_playback()
+                .run::<PlaybackSnapshot>(
+                    "setToken",
+                    TokenPayload {
+                        access_token: &access_token,
+                        origin: &account.origin,
+                        account: &account.id,
+                    },
+                )
+                .map_err(PlaybackError::Native)?;
+        }
+        app.streamist_playback()
+            .run::<PlaybackSnapshot>("state", ())
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| player.snapshot())
+    }
+}
+
+#[tauri::command]
+pub async fn playback_load(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    accounts: State<'_, Accounts>,
+    account: String,
+    profile: String,
+    media: PlaybackMedia,
+    position_seconds: f64,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    let auth = accounts
+        .scope(&account, &profile)
+        .map_err(|error| PlaybackError::Native(error.to_string()))?;
+    let saved = app.state::<Offline>().owns(&account, &media.source);
+    if !auth.auth.valid_media(&media.source) && !saved {
+        return Err(PlaybackError::Native(
+            "Media belongs to another server".into(),
+        ));
+    }
+    #[cfg(target_os = "windows")]
+    let media_size = if media.source.starts_with("https://") {
+        Some(if let Some(byte_size) = media.byte_size {
+            byte_size
+        } else {
+            auth.media_size(&media.source)
+                .await
+                .map_err(|error| PlaybackError::Native(error.to_string()))?
+        })
+    } else {
+        None
+    };
+    #[cfg(target_os = "android")]
+    {
+        let account = auth.account().clone();
+        // A saved file plays without a connection, and so without a token.
+        let access_token = match auth.auth.access_token().await {
+            Err(_) if saved => String::new(),
+            token => token.map_err(|error| PlaybackError::Native(error.to_string()))?,
+        };
+        manager.set_loaded(Some(auth));
+        app.streamist_playback()
+            .run(
+                "load",
+                LoadPayload {
+                    media: &media,
+                    access_token: &access_token,
+                    origin: &account.origin,
+                    account: &account.id,
+                    position_seconds,
+                },
+            )
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        #[cfg(target_os = "windows")]
+        show_artwork_later(&app, auth.clone(), &media);
+        let _ = app;
+        manager.set_loaded(Some(auth.clone()));
+        manager.with_player(|player| {
+            #[cfg(target_os = "windows")]
+            player.load(media, position_seconds, auth, media_size)?;
+            #[cfg(not(target_os = "windows"))]
+            player.load(media, position_seconds)?;
+            #[cfg(target_os = "windows")]
+            update_taskbar_button(false);
+            player.snapshot()
+        })
+    }
+}
+
+#[tauri::command]
+pub async fn playback_play(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        let auth = manager
+            .loaded()
+            .ok_or_else(|| PlaybackError::Native("No playback account".into()))?;
+        let account = auth.account();
+        // Without a connection a saved file still plays; another one waits for `setToken`.
+        let access_token = match auth.auth.access_token().await {
+            Err(crate::auth::AuthError::Network(_)) => String::new(),
+            token => token.map_err(|error| PlaybackError::Native(error.to_string()))?,
+        };
+        app.streamist_playback()
+            .run(
+                "play",
+                TokenPayload {
+                    access_token: &access_token,
+                    origin: &account.origin,
+                    account: &account.id,
+                },
+            )
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| {
+            player.play()?;
+            #[cfg(target_os = "windows")]
+            update_taskbar_button(true);
+            player.snapshot()
+        })
+    }
+}
+
+#[tauri::command]
+pub fn playback_pause(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run("pause", ())
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| {
+            player.pause()?;
+            #[cfg(target_os = "windows")]
+            update_taskbar_button(false);
+            player.snapshot()
+        })
+    }
+}
+
+#[tauri::command]
+pub fn playback_seek(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    position_seconds: f64,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run("seek", SeekPayload { position_seconds })
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| {
+            player.seek(position_seconds)?;
+            player.snapshot()
+        })
+    }
+}
+
+/// Shows new metadata for the loaded track, such as changed artwork, without loading it again.
+#[tauri::command]
+pub fn playback_update_metadata(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    media: PlaybackMedia,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run("updateMetadata", MetadataPayload { media: &media })
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        #[cfg(target_os = "windows")]
+        if let Some(auth) = manager.loaded() {
+            show_artwork_later(&app, auth, &media);
+        }
+        let _ = app;
+        manager.with_player(|player| {
+            player.update_metadata(&media)?;
+            player.snapshot()
+        })
+    }
+}
+
+#[tauri::command]
+pub fn playback_set_volume(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    volume: f64,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run("setVolume", VolumePayload { volume })
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| {
+            player.set_volume(volume)?;
+            player.snapshot()
+        })
+    }
+}
+
+#[tauri::command]
+pub fn playback_clear(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    manager.set_loaded(None);
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run("clear", ())
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        manager.with_player(|player| {
+            player.clear()?;
+            #[cfg(target_os = "windows")]
+            update_taskbar_button(false);
+            player.snapshot()
+        })
+    }
+}

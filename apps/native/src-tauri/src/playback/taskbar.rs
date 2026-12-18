@@ -3,9 +3,9 @@ use std::sync::{
     atomic::{AtomicBool, AtomicIsize, Ordering},
 };
 
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter, Manager};
 
-use super::*;
+use super::PlaybackManager;
 
 pub(super) const TASKBAR_PLAY_PAUSE_ID: u32 = 0x5350;
 pub(super) const TASKBAR_PREVIOUS_ID: u32 = 0x5351;
