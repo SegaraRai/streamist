@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isPerformingCredit, type CreditRole } from "./credits.ts";
 import { LIMITS } from "./limits.ts";
 import {
   EMPTY_QUEUE,
@@ -111,8 +112,23 @@ export interface ContextTrack {
   readonly credits?:
     | readonly {
         readonly artistId: string;
+        readonly role?: CreditRole | undefined;
       }[]
     | undefined;
+  /** Primary artists of the track's album, so playing an artist includes their albums' tracks. */
+  readonly albumPrimaryArtistIds?: readonly string[] | undefined;
+}
+
+/** Whether playing an artist includes `track`: they are a primary album artist or perform on it. */
+export function isArtistPlayableTrack(track: ContextTrack, artistId: string): boolean {
+  return (
+    (track.albumPrimaryArtistIds ?? []).includes(artistId) ||
+    (track.credits ?? []).some(
+      (credit) =>
+        credit.artistId === artistId &&
+        (credit.role === undefined || isPerformingCredit({ role: credit.role })),
+    )
+  );
 }
 
 function compareIds(left: string, right: string): number {
@@ -150,7 +166,8 @@ export function referencedContextTrackIds(
         !(Date.parse(track.createdAt ?? "") > cutoff) &&
         (context.kind === "library" ||
           (context.kind === "artist" &&
-            (track.credits ?? []).some(({ artistId }) => artistId === context.id))),
+            context.id !== null &&
+            isArtistPlayableTrack(track, context.id))),
     )
     .toSorted(compareLibraryTracks)
     .map(({ id }) => id as TrackId);

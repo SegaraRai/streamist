@@ -28,6 +28,7 @@
     playlistId,
     entryIds,
     source = null,
+    trackNotes,
   }: {
     tracks: Track[];
     /** What the tracks are, so the player can say where it plays from. */
@@ -38,6 +39,8 @@
     playlistId?: string;
     /** The playlist entry of each track, in the same order; a track may appear more than once. */
     entryIds?: string[];
+    /** Short note shown beside a track's artist line, such as the artist's credit role. */
+    trackNotes?: ReadonlyMap<string, string>;
   } = $props();
 
   const rowHeight = 68;
@@ -355,6 +358,15 @@
               </a>
             {:else}
               <span {...style("truncate text-xs text-muted")}>{track.artist}</span>
+            {/if}
+            {#if trackNotes?.get(track.id)}
+              <span
+                {...style(
+                  "truncate max-w-48 px-1.5 py-0 flex-none text-[0.68rem] text-muted bg-raised rounded-full border border-line",
+                )}
+              >
+                {trackNotes.get(track.id)}
+              </span>
             {/if}
             <TagChips tags={track.tags ?? []} compact />
           </div>

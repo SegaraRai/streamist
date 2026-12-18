@@ -2,6 +2,7 @@ import { resolveMediaUrl } from "@streamist/client/media";
 import {
   compareLibraryTracks,
   compareNames,
+  isPerformingCredit,
   isStreamingMediaType,
   primaryArtistId,
   releaseYear,
@@ -90,6 +91,11 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       artist: displayCredits(credits(track.credits), "Unknown artist"),
       primaryArtistId: primaryArtistId(track.credits) ?? undefined,
       credits: credits(track.credits),
+      albumPrimaryArtistIds: album
+        ? album.credits
+            .filter((credit) => credit.role === "primary")
+            .map((credit) => credit.artistId)
+        : undefined,
       album: album?.title ?? "Unknown album",
       albumId: track.albumId,
       duration: Math.round(track.durationMs / 1_000),
@@ -129,7 +135,14 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
   const trackIdsByArtist = new Map<string, string[]>();
   for (const track of coreTracks) {
     trackIdsByAlbum.set(track.albumId, [...(trackIdsByAlbum.get(track.albumId) ?? []), track.id]);
-    for (const id of new Set(track.credits.map((c) => c.artistId))) {
+    const album = albumMap.get(track.albumId);
+    const playableArtistIds = new Set([
+      ...(album?.credits
+        .filter((credit) => credit.role === "primary")
+        .map((credit) => credit.artistId) ?? []),
+      ...track.credits.filter(isPerformingCredit).map((credit) => credit.artistId),
+    ]);
+    for (const id of playableArtistIds) {
       const ids = trackIdsByArtist.get(id) ?? [];
       ids.push(track.id);
       trackIdsByArtist.set(id, ids);

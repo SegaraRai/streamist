@@ -76,6 +76,48 @@ describe("referenced contexts", () => {
     ).toEqual(library20.filter((_, index) => index % 2 === 1).map(({ id }) => id));
   });
 
+  it("include album primary tracks and performing credits for an artist, but not non-performing credits", () => {
+    const tracksWithRoles: ContextTrack[] = [
+      {
+        id: "t-album",
+        albumId: "a1",
+        discNumber: 1,
+        trackNumber: 1,
+        albumPrimaryArtistIds: ["artist-a"],
+        credits: [{ artistId: "artist-b", role: "primary" }],
+      },
+      {
+        id: "t-featured",
+        albumId: "a2",
+        discNumber: 1,
+        trackNumber: 1,
+        albumPrimaryArtistIds: ["artist-b"],
+        credits: [
+          { artistId: "artist-b", role: "primary" },
+          { artistId: "artist-a", role: "featured" },
+        ],
+      },
+      {
+        id: "t-composed",
+        albumId: "a2",
+        discNumber: 1,
+        trackNumber: 2,
+        albumPrimaryArtistIds: ["artist-b"],
+        credits: [
+          { artistId: "artist-b", role: "primary" },
+          { artistId: "artist-a", role: "composer" },
+        ],
+      },
+    ];
+    expect(
+      referencedContextTrackIds(
+        tracksWithRoles,
+        { kind: "artist", id: "artist-a" },
+        at.toISOString(),
+      ),
+    ).toEqual(["t-album", "t-featured"]);
+  });
+
   it("leave out tracks added after they started", () => {
     const later = [...library20, { ...library20[0], id: "new", createdAt: "2026-07-01T00:00:00Z" }];
     expect(

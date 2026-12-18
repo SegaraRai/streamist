@@ -58,6 +58,8 @@ export interface Track {
   artist: string;
   primaryArtistId?: string;
   credits?: ArtistCreditView[];
+  /** Primary artists of the track's album. */
+  albumPrimaryArtistIds?: string[];
   album: string;
   albumId?: string;
   duration: number;

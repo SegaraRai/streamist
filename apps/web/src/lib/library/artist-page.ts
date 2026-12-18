@@ -1,0 +1,96 @@
+import {
+  formatReleaseDate,
+  isArtistPlayableTrack,
+  isPerformingCredit,
+  type ReleaseDate,
+} from "@streamist/core";
+
+import type { ArtistCreditView, Collection, LibrarySnapshot, Track } from "#lib/types.ts";
+
+export interface ArtistCreditedTrack {
+  track: Track;
+  credits: ArtistCreditView[];
+}
+
+export interface ArtistPageSections {
+  /** Albums where this artist is a primary album artist (including co-primary). */
+  albums: Collection[];
+  /** Other albums that include a track where this artist performs. */
+  appearsOn: Collection[];
+  /** Tracks where this artist is a primary or featured performer. */
+  tracks: Track[];
+  /** Tracks where this artist is credited only in non-performing roles. */
+  creditedTracks: ArtistCreditedTrack[];
+  /** Tracks played by the artist's Play action: tracks on `albums` plus `tracks`. */
+  playableTracks: Track[];
+}
+
+function releaseKey(date: ReleaseDate | null | undefined): string {
+  return date ? formatReleaseDate(date) : "";
+}
+
+function compareAlbumsNewestFirst(left: Collection, right: Collection): number {
+  const leftRelease = releaseKey(left.releaseDate);
+  const rightRelease = releaseKey(right.releaseDate);
+  if (leftRelease !== rightRelease) {
+    return leftRelease < rightRelease ? 1 : -1;
+  }
+  const leftCreated = left.createdAt ?? "";
+  const rightCreated = right.createdAt ?? "";
+  if (leftCreated !== rightCreated) {
+    return leftCreated < rightCreated ? 1 : -1;
+  }
+  return left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+}
+
+/** Splits an artist's discography into albums, appearances, performing tracks, and other credits. */
+export function artistPageSections(library: LibrarySnapshot, artistId: string): ArtistPageSections {
+  const allAlbums = library.collections.filter((collection) => collection.kind === "album");
+  const albums = allAlbums
+    .filter((album) =>
+      (album.credits ?? []).some(
+        (credit) => credit.artistId === artistId && credit.role === "primary",
+      ),
+    )
+    .toSorted(compareAlbumsNewestFirst);
+  const primaryAlbumIds = new Set(albums.map((album) => album.id));
+
+  const tracks: Track[] = [];
+  const creditedTracks: ArtistCreditedTrack[] = [];
+  const playableTracks: Track[] = [];
+  const appearsOnAlbumIds = new Set<string>();
+
+  for (const track of library.tracks) {
+    const artistCredits = (track.credits ?? []).filter((credit) => credit.artistId === artistId);
+    const performing = artistCredits.some(isPerformingCredit);
+    const nonPerforming = artistCredits.filter((credit) => !isPerformingCredit(credit));
+
+    if (performing) {
+      tracks.push(track);
+      if (track.albumId && !primaryAlbumIds.has(track.albumId)) {
+        appearsOnAlbumIds.add(track.albumId);
+      }
+    } else if (nonPerforming.length > 0) {
+      creditedTracks.push({ track, credits: nonPerforming });
+    }
+
+    if (
+      (track.albumId && primaryAlbumIds.has(track.albumId)) ||
+      isArtistPlayableTrack(track, artistId)
+    ) {
+      playableTracks.push(track);
+    }
+  }
+
+  const appearsOn = allAlbums
+    .filter((album) => appearsOnAlbumIds.has(album.id))
+    .toSorted(compareAlbumsNewestFirst);
+
+  return {
+    albums,
+    appearsOn,
+    tracks,
+    creditedTracks,
+    playableTracks,
+  };
+}

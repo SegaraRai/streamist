@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import { formatArtistCredits, type CreditRole } from "@streamist/core";
+import { CREDIT_ROLES, formatArtistCredits, type CreditRole } from "@streamist/core";
 
 export const creditRoleNames: Record<CreditRole, MessageDescriptor> = {
   primary: msg`Primary artist`,
@@ -68,4 +68,38 @@ export function creditSearchText(
   return (
     credits?.flatMap((c) => [c.artistName, c.creditedAs, ...(c.aliases ?? [])]).join(" ") ?? ""
   );
+}
+
+/** Groups credits by role in canonical order, keeping the order within each role. */
+export function groupCreditsByRole<T extends { role: CreditRole }>(
+  credits: readonly T[],
+): { role: CreditRole; credits: T[] }[] {
+  const byRole = new Map<CreditRole, T[]>();
+  for (const credit of credits) {
+    const list = byRole.get(credit.role);
+    if (list) {
+      list.push(credit);
+    } else {
+      byRole.set(credit.role, [credit]);
+    }
+  }
+  return CREDIT_ROLES.flatMap((role) => {
+    const grouped = byRole.get(role);
+    return grouped ? [{ role, credits: grouped }] : [];
+  });
+}
+
+/** Formats an artist's role labels on one track, using custom labels when given. */
+export function formatCreditRoles(
+  credits: readonly { role: CreditRole; roleLabel?: string | null | undefined }[],
+  translate: (message: MessageDescriptor) => string,
+): string {
+  const labels = new Set<string>();
+  for (const credit of credits) {
+    const label = credit.roleLabel?.trim() || translate(creditRoleNames[credit.role]);
+    if (label) {
+      labels.add(label);
+    }
+  }
+  return [...labels].join(", ");
 }

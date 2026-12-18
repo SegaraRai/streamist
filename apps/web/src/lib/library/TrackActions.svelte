@@ -9,6 +9,7 @@
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import { formatReleaseDay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
   import {
     creditDrafts,
@@ -19,6 +20,7 @@
   import { formatDuration } from "#lib/library/duration.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import type { Track } from "#lib/types.ts";
 
@@ -27,6 +29,7 @@
   import DestructiveConfirmDialog from "../ui/DestructiveConfirmDialog.svelte";
   import ModalDialog from "../ui/ModalDialog.svelte";
   import CreditEditor from "./CreditEditor.svelte";
+  import CreditList from "./CreditList.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -98,6 +101,8 @@
   let busy = $state(false);
   let saving = $state(false);
   let error = $state<UiMessage | null>(null);
+  let detailMode = $state<"view" | "edit">("view");
+  let openedFromView = $state(false);
   let title = $state("");
   let sortTitle = $state("");
   let albumId = $state("");
@@ -120,25 +125,26 @@
   const album = $derived(
     track.albumId ? app.library.collectionById("album", track.albumId) : undefined,
   );
+  const effectiveReleaseDate = $derived(track.releaseDate ?? track.albumReleaseDate ?? null);
+  const combinedTags = $derived.by(() => {
+    const seen = new Set<string>();
+    return [...(track.tags ?? []), ...(track.albumTags ?? [])].filter((tag) => {
+      if (seen.has(tag.id)) {
+        return false;
+      }
+      seen.add(tag.id);
+      return true;
+    });
+  });
 
-  function beginEdit() {
-    title = track.title;
-    sortTitle = track.sortTitle ?? "";
-    albumId = track.albumId ?? "";
-    credits = creditDrafts(track.credits ?? []);
-    discNumber = String(track.discNumber ?? 1);
-    trackNumber = String(track.trackNumber ?? 0);
-    releaseDate = track.releaseDate ? formatReleaseDate(track.releaseDate) : "";
-    genre = track.genre ?? "";
-    bpm = track.bpm === null ? "" : String(track.bpm);
+  function loadTrackText() {
     comment = "";
     lyrics = "";
     textLoaded = false;
-    error = null;
-    const editing = track;
-    app.player.trackText(editing).then(
+    const target = track;
+    app.player.trackText(target).then(
       (text) => {
-        if (track.id === editing.id) {
+        if (track.id === target.id) {
           comment = text.comment ?? "";
           lyrics = text.lyrics ?? "";
           textLoaded = true;
@@ -148,8 +154,34 @@
         error = errorMessage(cause, msg`Could not load the comment and lyrics`);
       },
     );
-    tagNames = (track.tags ?? []).map((tag) => tag.name);
+  }
+
+  function openDetails() {
+    detailMode = "view";
+    openedFromView = false;
+    error = null;
+    loadTrackText();
     void show("detail");
+  }
+
+  function beginEdit(fromView = false) {
+    title = track.title;
+    sortTitle = track.sortTitle ?? "";
+    albumId = track.albumId ?? "";
+    credits = creditDrafts(track.credits ?? []);
+    discNumber = String(track.discNumber ?? 1);
+    trackNumber = String(track.trackNumber ?? 0);
+    releaseDate = track.releaseDate ? formatReleaseDate(track.releaseDate) : "";
+    genre = track.genre ?? "";
+    bpm = track.bpm === null || track.bpm === undefined ? "" : String(track.bpm);
+    tagNames = (track.tags ?? []).map((tag) => tag.name);
+    error = null;
+    detailMode = "edit";
+    openedFromView = fromView;
+    if (!fromView) {
+      loadTrackText();
+      void show("detail");
+    }
   }
 
   /** The date the track keeps: none when it is the album's own. */
@@ -330,10 +362,30 @@
     </button>
   </ActionSubmenu>
   <div {...style("action-menu-divider")} role="separator"></div>
-  <button {...style("action-menu-item")} aria-keyshortcuts="e" type="button" onclick={beginEdit}>
-    <span {...style(app.canManageLibrary ? "icon-lucide--pencil" : "icon-lucide--info")}></span>
-    {app.canManageLibrary ? $t`Details and edit` : $t`Details`}
+  <button
+    {...style("action-menu-item")}
+    aria-keyshortcuts="i"
+    type="button"
+    onclick={() => {
+      openDetails();
+    }}
+  >
+    <span {...style("icon-lucide--info")}></span>
+    {$t`Details`}
   </button>
+  {#if app.canManageLibrary}
+    <button
+      {...style("action-menu-item")}
+      aria-keyshortcuts="e"
+      type="button"
+      onclick={() => {
+        beginEdit(false);
+      }}
+    >
+      <span {...style("icon-lucide--pencil")}></span>
+      {$t`Edit`}
+    </button>
+  {/if}
   {#if app.canManageLibrary}
     <a {...style("action-menu-item")} aria-keyshortcuts="v" href={client.href("/profiles")}>
       <span {...style("icon-lucide--users-round")}></span>
@@ -400,219 +452,360 @@
 
 {#if opened === "detail"}
   <ModalDialog bind:element={detail} labelledby={`track-dialog-title-${instanceId}`} wide>
-    <form
-      {...style("modal-form")}
-      onsubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <header {...style("modal-header")}>
-        <div>
-          <span {...style("section-eyebrow")}>
-            {$t`Track`}
-          </span>
-          <h2 id={`track-dialog-title-${instanceId}`} {...style("select-text")}>
-            {track.title}
-          </h2>
-        </div>
-      </header>
-      <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
-        <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
-          <label {...style("form-field")}>
-            {$t`Title`}
-            <input {...style("form-control")} maxlength="512" required bind:value={title} />
-          </label>
-          <label {...style("form-field")}
-            >{$t`Sort title`}<input
-              {...style("form-control")}
-              bind:value={sortTitle}
-              maxlength="512"
-            /></label
-          >
-          <label {...style("form-field")}>
-            {$t`Album`}
-            <select {...style("form-control")} bind:value={albumId}>
-              {#each app.library.albums() as album}
-                <option value={album.id}>{album.title}</option>
-              {/each}
-            </select>
-          </label>
-          <label {...style("form-field")}>
-            {$t`Disc number`}
-            <input
-              {...style("form-control")}
-              type="number"
-              min="1"
-              required
-              bind:value={discNumber}
+    {#if detailMode === "view"}
+      <div {...style("modal-form")}>
+        <header {...style("modal-header")}>
+          <div>
+            <span {...style("section-eyebrow")}>
+              {$t`Track`}
+            </span>
+            <h2 id={`track-dialog-title-${instanceId}`} {...style("select-text")}>
+              {track.title}
+            </h2>
+          </div>
+        </header>
+        <dl {...style("definition-list")}>
+          {#if track.credits?.length}
+            <CreditList
+              credits={track.credits}
+              onnavigate={() => {
+                detail?.close();
+              }}
             />
-          </label>
-          <label {...style("form-field")}>
-            {$t`Track number`}
-            <input
-              {...style("form-control")}
-              type="number"
-              min="0"
-              required
-              bind:value={trackNumber}
-            />
-          </label>
-          <label {...style("form-field")}>
-            {$t`Release date, if not the album's`}
-            <ReleaseDateInput
-              placeholder={track.albumReleaseDate
-                ? formatReleaseDate(track.albumReleaseDate)
-                : undefined}
-              bind:value={releaseDate}
-            />
-          </label>
-          <label {...style("form-field")}>
-            {$t`Genre`}
-            <input {...style("form-control")} maxlength="256" bind:value={genre} />
-          </label>
-          <label {...style("form-field")}>
-            {$t`BPM`}
-            <input
-              {...style("form-control")}
-              type="number"
-              min="0.01"
-              step="any"
-              bind:value={bpm}
-            />
-          </label>
-        </div>
-        <CreditEditor bind:credits id={`track-${instanceId}`} />
-        <TagEditor
-          bind:names={tagNames}
-          id={`track-${instanceId}`}
-          inherited={(track.albumTags ?? []).map((tag) => tag.name)}
-        />
-        <label {...style("form-field")}>
-          {$t`Comment`}
-          <textarea
-            {...style("form-control")}
-            maxlength="20000"
-            rows="3"
-            disabled={!textLoaded}
-            bind:value={comment}></textarea>
-        </label>
-        <label {...style("form-field")}>
-          {$t`Lyrics`}
-          <textarea
-            {...style("form-control")}
-            maxlength="200000"
-            rows="5"
-            disabled={!textLoaded}
-            bind:value={lyrics}></textarea>
-        </label>
-      </fieldset>
-      <dl {...style("definition-list")}>
-        <div {...style("definition-row")}>
-          <dt {...style("definition-term")}>
-            {$t`Artist`}
-          </dt>
-          <dd {...style("select-text definition-value")}>
-            {track.artist}
-          </dd>
-        </div>
-        <div {...style("definition-row")}>
-          <dt {...style("definition-term")}>
-            {$t`Album`}
-          </dt>
-          <dd {...style("select-text definition-value")}>
-            {track.album}
-          </dd>
-        </div>
-        <div {...style("definition-row")}>
-          <dt {...style("definition-term")}>
-            {$t`Duration`}
-          </dt>
-          <dd {...style("tabular-nums select-text definition-value")}>
-            {formatDuration(track.duration)}
-          </dd>
-        </div>
-        <div {...style("definition-row")}>
-          <dt {...style("definition-term")}>
-            {$t`Source`}
-          </dt>
-          <dd {...style("select-text definition-value")}>
-            {#if track.sourceFile}
-              <span {...style("block wrap-break-word")}>
-                {track.sourceFile.filename}
-              </span>
-              <span {...style("flex flex-wrap gap-x-4 text-sm text-muted")}>
-                <span>
-                  {track.sourceFile.mediaType}
-                </span>
-                <span {...style("tabular-nums")}>
-                  {bytes.format(track.sourceFile.byteSize)}
-                </span>
-              </span>
-              {#if track.sourceFile.downloadPath}
-                <button
-                  {...style("mt-2 button-secondary")}
-                  type="button"
+          {:else}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`Artist`}
+              </dt>
+              <dd {...style("select-text definition-value")}>
+                {track.artist}
+              </dd>
+            </div>
+          {/if}
+          <div {...style("definition-row")}>
+            <dt {...style("definition-term")}>
+              {$t`Album`}
+            </dt>
+            <dd {...style("select-text definition-value")}>
+              {#if track.albumId}
+                <a
+                  {...style("link-muted")}
+                  href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
                   onclick={() => {
-                    void saveFile("original");
+                    detail?.close();
                   }}
                 >
-                  {$t`Export original`}
-                </button>
+                  {track.album}
+                </a>
+              {:else}
+                {track.album}
               {/if}
-            {:else}
-              {$t`Original file unavailable`}
-            {/if}
-          </dd>
+            </dd>
+          </div>
+          {#if effectiveReleaseDate}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`Release date`}
+              </dt>
+              <dd {...style("tabular-nums select-text definition-value")}>
+                {formatReleaseDay(effectiveReleaseDate, app.user?.locale)}
+              </dd>
+            </div>
+          {/if}
+          <div {...style("definition-row")}>
+            <dt {...style("definition-term")}>
+              {$t`Duration`}
+            </dt>
+            <dd {...style("tabular-nums select-text definition-value")}>
+              {formatDuration(track.duration)}
+            </dd>
+          </div>
+          {#if track.genre}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`Genre`}
+              </dt>
+              <dd {...style("select-text definition-value")}>
+                {track.genre}
+              </dd>
+            </div>
+          {/if}
+          {#if track.bpm !== null && track.bpm !== undefined}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`BPM`}
+              </dt>
+              <dd {...style("tabular-nums select-text definition-value")}>
+                {track.bpm}
+              </dd>
+            </div>
+          {/if}
+          {#if combinedTags.length}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`Tags`}
+              </dt>
+              <dd
+                {...style("definition-value")}
+                onclick={(event) => {
+                  if ((event.target as Element | null)?.closest("a")) {
+                    detail?.close();
+                  }
+                }}
+              >
+                <TagChips tags={combinedTags} />
+              </dd>
+            </div>
+          {/if}
+          {#if textLoaded && comment}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`Comment`}
+              </dt>
+              <dd {...style("whitespace-pre-wrap select-text definition-value")}>
+                {comment}
+              </dd>
+            </div>
+          {/if}
+          {#if textLoaded && lyrics}
+            <div {...style("definition-row")}>
+              <dt {...style("definition-term")}>
+                {$t`Lyrics`}
+              </dt>
+              <dd
+                {...style(
+                  "overflow-y-auto max-h-72 whitespace-pre-wrap select-text definition-value",
+                )}
+              >
+                {lyrics}
+              </dd>
+            </div>
+          {/if}
+          <div {...style("definition-row")}>
+            <dt {...style("definition-term")}>
+              {$t`Source`}
+            </dt>
+            <dd {...style("select-text definition-value")}>
+              {#if track.sourceFile}
+                <span {...style("block wrap-break-word")}>
+                  {track.sourceFile.filename}
+                </span>
+                <span {...style("flex flex-wrap gap-x-4 text-sm text-muted")}>
+                  <span>
+                    {track.sourceFile.mediaType}
+                  </span>
+                  <span {...style("tabular-nums")}>
+                    {bytes.format(track.sourceFile.byteSize)}
+                  </span>
+                </span>
+                {#if track.sourceFile.downloadPath}
+                  <button
+                    {...style("mt-2 button-secondary")}
+                    type="button"
+                    onclick={() => {
+                      void saveFile("original");
+                    }}
+                  >
+                    {$t`Export original`}
+                  </button>
+                {/if}
+              {:else}
+                {$t`Original file unavailable`}
+              {/if}
+            </dd>
+          </div>
+        </dl>
+        <h3 {...style("mt-3 text-sm")}>
+          {$t`Available versions (${app.formatCount(track.variants?.length ?? 0)})`}
+        </h3>
+        <div {...style("grid mt-4 grid-cols-2 gap-2 max-sm:grid-cols-1")}>
+          {#each track.variants ?? [] as variant}
+            <article
+              {...style("grid min-w-0 p-3 gap-1 bg-raised rounded-ui-sm border border-line")}
+            >
+              <span {...style("flex items-center justify-between gap-2")}>
+                <strong>
+                  {variant.label}
+                </strong>
+                <span {...style("chip")}>
+                  {variant.purpose === "download" ? $t`For export` : $t`For streaming`}
+                </span>
+              </span>
+              <small {...style("flex justify-between gap-2 text-muted")}>
+                <span>
+                  {variant.mediaType}
+                </span>
+                <span {...style("tabular-nums")}>
+                  {bytes.format(variant.byteSize)}
+                </span>
+              </small>
+            </article>
+          {/each}
         </div>
-      </dl>
-      <h3 {...style("mt-3 text-sm")}>
-        {$t`Available versions (${app.formatCount(track.variants?.length ?? 0)})`}
-      </h3>
-      <div {...style("grid mt-4 grid-cols-2 gap-2 max-sm:grid-cols-1")}>
-        {#each track.variants ?? [] as variant}
-          <article {...style("grid min-w-0 p-3 gap-1 bg-raised rounded-ui-sm border border-line")}>
-            <span {...style("flex items-center justify-between gap-2")}>
-              <strong>
-                {variant.label}
-              </strong>
-              <span {...style("chip")}>
-                {variant.purpose === "download" ? $t`For export` : $t`For streaming`}
-              </span>
-            </span>
-            <small {...style("flex justify-between gap-2 text-muted")}>
-              <span>
-                {variant.mediaType}
-              </span>
-              <span {...style("tabular-nums")}>
-                {bytes.format(variant.byteSize)}
-              </span>
-            </small>
-          </article>
-        {/each}
-      </div>
-      {#if error}
-        <p role="alert" {...style("text-danger")}>
-          {typeof error === "string" ? error : $t(error)}
-        </p>
-      {/if}
-      <div {...style("modal-actions")}>
-        <button
-          {...style("button-secondary")}
-          type="button"
-          onclick={() => {
-            detail?.close();
-          }}
-        >
-          {$t`Close`}
-        </button>
-        {#if app.canManageLibrary}
-          <button {...style("button-primary")} type="submit" disabled={saving}>
-            {saving ? $t`Saving…` : $t`Save`}
-          </button>
+        {#if error}
+          <p role="alert" {...style("text-danger")}>
+            {typeof error === "string" ? error : $t(error)}
+          </p>
         {/if}
+        <div {...style("modal-actions")}>
+          <button
+            {...style("button-secondary")}
+            type="button"
+            onclick={() => {
+              detail?.close();
+            }}
+          >
+            {$t`Close`}
+          </button>
+          {#if app.canManageLibrary}
+            <button
+              {...style("button-primary")}
+              type="button"
+              onclick={() => {
+                beginEdit(true);
+              }}
+            >
+              {$t`Edit`}
+            </button>
+          {/if}
+        </div>
       </div>
-    </form>
+    {:else}
+      <form
+        {...style("modal-form")}
+        onsubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <header {...style("modal-header")}>
+          <div>
+            <span {...style("section-eyebrow")}>
+              {$t`Edit track`}
+            </span>
+            <h2 id={`track-dialog-title-${instanceId}`} {...style("select-text")}>
+              {track.title}
+            </h2>
+          </div>
+        </header>
+        <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
+          <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
+            <label {...style("form-field")}>
+              {$t`Title`}
+              <input {...style("form-control")} maxlength="512" required bind:value={title} />
+            </label>
+            <label {...style("form-field")}
+              >{$t`Sort title`}<input
+                {...style("form-control")}
+                bind:value={sortTitle}
+                maxlength="512"
+              /></label
+            >
+            <label {...style("form-field")}>
+              {$t`Album`}
+              <select {...style("form-control")} bind:value={albumId}>
+                {#each app.library.albums() as album}
+                  <option value={album.id}>{album.title}</option>
+                {/each}
+              </select>
+            </label>
+            <label {...style("form-field")}>
+              {$t`Disc number`}
+              <input
+                {...style("form-control")}
+                type="number"
+                min="1"
+                required
+                bind:value={discNumber}
+              />
+            </label>
+            <label {...style("form-field")}>
+              {$t`Track number`}
+              <input
+                {...style("form-control")}
+                type="number"
+                min="0"
+                required
+                bind:value={trackNumber}
+              />
+            </label>
+            <label {...style("form-field")}>
+              {$t`Release date, if not the album's`}
+              <ReleaseDateInput
+                placeholder={track.albumReleaseDate
+                  ? formatReleaseDate(track.albumReleaseDate)
+                  : undefined}
+                bind:value={releaseDate}
+              />
+            </label>
+            <label {...style("form-field")}>
+              {$t`Genre`}
+              <input {...style("form-control")} maxlength="256" bind:value={genre} />
+            </label>
+            <label {...style("form-field")}>
+              {$t`BPM`}
+              <input
+                {...style("form-control")}
+                type="number"
+                min="0.01"
+                step="any"
+                bind:value={bpm}
+              />
+            </label>
+          </div>
+          <CreditEditor bind:credits id={`track-${instanceId}`} />
+          <TagEditor
+            bind:names={tagNames}
+            id={`track-${instanceId}`}
+            inherited={(track.albumTags ?? []).map((tag) => tag.name)}
+          />
+          <label {...style("form-field")}>
+            {$t`Comment`}
+            <textarea
+              {...style("form-control")}
+              maxlength="20000"
+              rows="3"
+              disabled={!textLoaded}
+              bind:value={comment}></textarea>
+          </label>
+          <label {...style("form-field")}>
+            {$t`Lyrics`}
+            <textarea
+              {...style("form-control")}
+              maxlength="200000"
+              rows="5"
+              disabled={!textLoaded}
+              bind:value={lyrics}></textarea>
+          </label>
+        </fieldset>
+        {#if error}
+          <p role="alert" {...style("text-danger")}>
+            {typeof error === "string" ? error : $t(error)}
+          </p>
+        {/if}
+        <div {...style("modal-actions")}>
+          <button
+            {...style("button-secondary")}
+            type="button"
+            onclick={() => {
+              if (openedFromView) {
+                detailMode = "view";
+                error = null;
+              } else {
+                detail?.close();
+              }
+            }}
+          >
+            {openedFromView ? $t`Back` : $t`Cancel`}
+          </button>
+          {#if app.canManageLibrary}
+            <button {...style("button-primary")} type="submit" disabled={saving}>
+              {saving ? $t`Saving…` : $t`Save`}
+            </button>
+          {/if}
+        </div>
+      </form>
+    {/if}
   </ModalDialog>
 {/if}
 

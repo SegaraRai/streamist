@@ -164,6 +164,17 @@ export class LibraryDurableObject extends DurableObject<Env> {
       profile.kind === "owner"
         ? publicLibrarySnapshot(this).entities
         : projectedLibrary(this, profile);
+    const albumPrimaryArtistIds = new Map<string, string[]>();
+    for (const entity of entities) {
+      if (entity.entityType === "album") {
+        albumPrimaryArtistIds.set(
+          entity.id,
+          entity.credits
+            .filter((credit) => credit.role === "primary")
+            .map((credit) => credit.artistId),
+        );
+      }
+    }
     return entities.flatMap((entity) =>
       entity.entityType === "track"
         ? [
@@ -173,7 +184,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
               discNumber: entity.discNumber,
               trackNumber: entity.trackNumber,
               createdAt: entity.createdAt,
-              credits: entity.credits.map(({ artistId }) => ({ artistId })),
+              credits: entity.credits.map(({ artistId, role }) => ({ artistId, role })),
+              albumPrimaryArtistIds: albumPrimaryArtistIds.get(entity.albumId),
             },
           ]
         : [],

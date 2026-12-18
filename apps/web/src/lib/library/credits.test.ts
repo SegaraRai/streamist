@@ -6,6 +6,8 @@ import {
   creditsAreValid,
   creditSearchText,
   displayCredits,
+  formatCreditRoles,
+  groupCreditsByRole,
 } from "./credits";
 
 describe("structured credit editing", () => {
@@ -45,4 +47,35 @@ it("joins performers with the join before each credit and searches other roles",
     leadingJoin: " × ",
   });
   expect(creditSearchText(credits)).toContain("Composer  D");
+});
+
+it("groups credits in canonical role order and formats custom role labels", () => {
+  const credits = [
+    { artistId: "c", artistName: "Carol", role: "composer" as const },
+    { artistId: "a", artistName: "Alice", role: "primary" as const },
+    {
+      artistId: "d",
+      artistName: "Dave",
+      role: "arranger" as const,
+      roleLabel: "Strings arrangement",
+    },
+    { artistId: "b", artistName: "Bob", role: "composer" as const },
+  ];
+  expect(groupCreditsByRole(credits).map(({ role, credits: list }) => [role, list.length])).toEqual(
+    [
+      ["primary", 1],
+      ["composer", 2],
+      ["arranger", 1],
+    ],
+  );
+  expect(
+    formatCreditRoles(
+      [
+        { role: "composer" },
+        { role: "arranger", roleLabel: "Strings arrangement" },
+        { role: "composer" },
+      ],
+      (descriptor) => descriptor.message ?? "",
+    ),
+  ).toBe("Composer, Strings arrangement");
 });

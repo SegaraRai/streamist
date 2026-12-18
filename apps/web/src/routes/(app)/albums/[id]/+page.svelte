@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { isPerformingCredit } from "@streamist/core";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -7,6 +8,7 @@
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
+  import CreditList from "#lib/library/CreditList.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
@@ -19,6 +21,9 @@
   const data = $derived(collectionDetailPageData(await getAppData(), page.params.id ?? ""));
   const collection = $derived(data.detail?.collection);
   const tracks = $derived(data.detail?.tracks ?? []);
+  const otherCredits = $derived(
+    (collection?.credits ?? []).filter((credit) => !isPerformingCredit(credit)),
+  );
   const discs = $derived.by(() => {
     const grouped = new Map<number, typeof tracks>();
     for (const track of tracks) {
@@ -82,6 +87,11 @@
         <CollectionActions {collection} />
       {/snippet}
     </CollectionHero>
+    {#if otherCredits.length}
+      <div {...style("mb-6")}>
+        <CreditList credits={otherCredits} compact />
+      </div>
+    {/if}
     {#if collection.tags?.length}
       <div {...style("mb-7")}>
         <TagChips tags={collection.tags} />

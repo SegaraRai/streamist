@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isPerformingCredit, type CreditRole } from "./credits.ts";
 import { compareNames } from "./name-order.ts";
 
 /**
@@ -42,6 +43,7 @@ interface Credited {
   id: string;
   credits: readonly {
     artistId: string;
+    role?: CreditRole | undefined;
   }[];
   tagIds: readonly string[];
 }
@@ -178,8 +180,24 @@ export function selectLibraryPart(
       ids.add(id);
       trackCounts[id] = 0;
     }
-    for (const { credits } of library.tracks) {
-      for (const artistId of new Set(credits.map((credit) => credit.artistId))) {
+    const albumPrimaryArtistIds = new Map(
+      library.albums.map((album) => [
+        album.id,
+        album.credits
+          .filter((credit) => credit.role === undefined || credit.role === "primary")
+          .map((credit) => credit.artistId),
+      ]),
+    );
+    for (const { albumId, credits } of library.tracks) {
+      const artistIds = new Set([
+        ...(albumPrimaryArtistIds.get(albumId) ?? []),
+        ...credits
+          .filter(
+            (credit) => credit.role === undefined || isPerformingCredit({ role: credit.role }),
+          )
+          .map((credit) => credit.artistId),
+      ]);
+      for (const artistId of artistIds) {
         if (artistId in trackCounts) {
           trackCounts[artistId]! += 1;
         }
@@ -204,24 +222,56 @@ export function selectLibraryPart(
     const known = album ?? playlist ?? library.artists.find((candidate) => candidate.id === id);
     if (known) {
       let tracks: LibraryIndex["tracks"][number][];
+      let playableCount: number;
+      const artistAlbumIds = new Set<string>();
       if (playlist) {
         const tracksById = new Map(library.tracks.map((track) => [track.id, track]));
         tracks = playlist.entries.flatMap(({ trackId }) => tracksById.get(trackId) ?? []);
+        playableCount = tracks.length;
+      } else if (album) {
+        tracks = library.tracks.filter(({ albumId }) => albumId === id).toSorted(compareTracks);
+        playableCount = tracks.length;
       } else {
+        const primaryAlbums = library.albums.filter((candidate) =>
+          candidate.credits.some(
+            (credit) =>
+              credit.artistId === id && (credit.role === undefined || credit.role === "primary"),
+          ),
+        );
+        for (const primaryAlbum of primaryAlbums) {
+          artistAlbumIds.add(primaryAlbum.id);
+          addAlbum(primaryAlbum);
+        }
         tracks = library.tracks
           .filter(
-            album
-              ? ({ albumId }) => albumId === id
-              : ({ credits }) => credits.some(({ artistId }) => artistId === id),
+            ({ albumId, credits }) =>
+              artistAlbumIds.has(albumId) || credits.some(({ artistId }) => artistId === id),
           )
           .toSorted(compareTracks);
+        playableCount = tracks.filter(
+          ({ albumId, credits }) =>
+            artistAlbumIds.has(albumId) ||
+            credits.some(
+              (credit) =>
+                credit.artistId === id &&
+                (credit.role === undefined || isPerformingCredit({ role: credit.role })),
+            ),
+        ).length;
       }
       ids.add(id);
       if (album) {
         addAlbum(album);
       }
-      addTracks(tracks.slice(0, PART_COLLECTION_TRACKS));
-      trackCounts[id] = tracks.length;
+      const shownTracks = tracks.slice(0, PART_COLLECTION_TRACKS);
+      addTracks(shownTracks);
+      if (!album && !playlist) {
+        const referencedAlbums = new Set([
+          ...artistAlbumIds,
+          ...shownTracks.map(({ albumId }) => albumId),
+        ]);
+        countAlbumTracks([...referencedAlbums].map((albumId) => ({ id: albumId })));
+      }
+      trackCounts[id] = playableCount;
       imageOwnerId = id;
     }
   }

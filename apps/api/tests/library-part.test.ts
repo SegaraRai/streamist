@@ -120,7 +120,8 @@ it("answers a page of a large library with what it shows, as the whole library h
       new Set([tracks[5]!.id, tracks[0]!.id]),
     );
     const artist = await read(`collection:${artists[3]!.id}`);
-    expect(artist.part?.trackCounts).toEqual({ [artists[3]!.id]: 4 });
+    expect(artist.part?.trackCounts[artists[3]!.id]).toBe(4);
+    expect(artist.part?.trackCounts[albums[3]!.id]).toBe(2);
 
     const home = await read("home");
     expect(ids(home.entities, "track")).toHaveLength(5);
