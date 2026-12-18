@@ -56,12 +56,13 @@ export function registerMaintenance(program: Command) {
           })),
           "No rows.",
         );
-        if (answer.truncated) {
-          ctx.out.warn(
-            `Only the first ${String(answer.rows.length)} rows are shown; narrow the query or add LIMIT.`,
-          );
-        }
       });
+      // On standard error, so that a script reading --json is told too.
+      if (answer.truncated) {
+        ctx.out.warn(
+          `Only the first ${String(answer.rows.length)} rows came back; narrow the query, or page with LIMIT and OFFSET.`,
+        );
+      }
     });
   const report = (label: string, values: Record<string, unknown>) =>
     Object.entries(values)
