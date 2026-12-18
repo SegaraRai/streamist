@@ -25,35 +25,40 @@ const collection = (id: string, kind: Collection["kind"], trackIds: string[], co
   trackIds,
   ...(cover ? { artwork: artwork(id) } : {}),
 });
-const track = (id: string, audioUrl?: string): Track => ({
+const track = (id: string, withVariants = true): Track => ({
   id,
   title: id,
   artist: "",
   album: "",
   duration: 1,
   accent: "#000",
-  ...(audioUrl ? { audioUrl } : {}),
-  variants: [
-    {
-      audioUrl: "/media/audio/1-low",
-      byteSize: 1234,
-      purpose: "stream",
-      format: "opus",
-      mediaType: "audio/webm; codecs=opus",
-    },
-    {
-      audioUrl: "/media/audio/1-high",
-      byteSize: 2468,
-      purpose: "download",
-      format: "opus",
-      mediaType: "audio/webm; codecs=opus",
-    },
-  ] as Track["variants"],
+  variants: withVariants
+    ? ([
+        {
+          id: `${id}-low`,
+          audioUrl: "/media/audio/1-low",
+          byteSize: 1234,
+          purpose: "stream",
+          format: "opus",
+          mediaType: "audio/webm; codecs=opus",
+          bitrateKbps: 96,
+        },
+        {
+          id: `${id}-high`,
+          audioUrl: "/media/audio/1-high",
+          byteSize: 2468,
+          purpose: "download",
+          format: "opus",
+          mediaType: "audio/webm; codecs=opus",
+          bitrateKbps: 192,
+        },
+      ] as Track["variants"])
+    : [],
 });
 
 it("selects offline audio quality and caps artwork sizes to the chosen max width", () => {
   const library = {
-    tracks: [track("1", "/media/audio/1-low"), track("silent")],
+    tracks: [track("1"), track("silent", false)],
     collections: [
       collection("album", "album", ["1"]),
       collection("playlist", "playlist", ["1", "1"]),

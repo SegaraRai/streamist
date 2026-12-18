@@ -311,6 +311,7 @@ export const AudioVariantSchema = z.object({
   purpose: z.enum(["stream", "download"]),
   ...variantBlobMetadata,
   durationMs: z.int().nonnegative(),
+  bitrateKbps: z.int().positive().max(20_000).nullable().optional(),
   ...ownedRecordMetadata,
 });
 

@@ -1281,6 +1281,7 @@ export function materializeIngest(
         sha256: result.sha256,
         crc32: result.crc32,
         durationMs: result.durationMs ?? resolvedDurationMs,
+        bitrateKbps: planned.spec.bitrateKbps,
         revision: 0,
         createdAt: now,
         updatedAt: now,

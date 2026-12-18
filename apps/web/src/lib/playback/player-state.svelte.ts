@@ -334,11 +334,9 @@ export class PlayerState {
     if (this.#audio) {
       await this.#audio.setVolume(saved.volume);
       const current = this.current;
-      if (current?.audioUrl) {
-        const media = this.#media(current);
-        if (media) {
-          await this.#audio.load(media, saved.position);
-        }
+      const media = current ? this.#media(current) : undefined;
+      if (media) {
+        await this.#audio.load(media, saved.position);
       }
     }
   }

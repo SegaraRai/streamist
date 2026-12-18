@@ -66,10 +66,10 @@ const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 /** What clients learn of each track's encoded files. */
 function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   const byTrack = new Map<string, PublicTrack["variants"]>();
-  for (const row of lib.sql.exec<AudioVariantRow & { updated_at: number }>(
+  for (const row of lib.sql.exec<AudioVariantRow & { updated_at: number; payload: string | null }>(
     `SELECT variant.variant_id, variant.track_id, variant.purpose, variant.format,
             variant.duration_ms, variant.blob_object_key AS object_key, blob.media_type,
-            blob.byte_size, variant.created_at, entity.updated_at
+            blob.byte_size, variant.created_at, entity.updated_at, entity.payload
        FROM audio_variants AS variant
        CROSS JOIN entities AS entity
          ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
@@ -78,6 +78,9 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
       ORDER BY variant.track_id, variant.purpose, variant.variant_id`,
     ...only.bindings,
   )) {
+    const stored = row.payload
+      ? (JSON.parse(row.payload) as { bitrateKbps?: number | null })
+      : null;
     const variants = byTrack.get(row.track_id) ?? [];
     variants.push({
       purpose: row.purpose,
@@ -85,6 +88,7 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
       mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
       byteSize: row.byte_size,
       durationMs: row.duration_ms,
+      ...(stored?.bitrateKbps ? { bitrateKbps: stored.bitrateKbps } : {}),
       createdAt: row.created_at,
       updatedAt: isoTime(row.updated_at),
       path: `/media/audio/${row.variant_id}`,

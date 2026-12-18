@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hasPlayableAudio } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -14,7 +15,7 @@
     tracks: Track[];
   } = $props();
 
-  const playable = $derived(tracks.filter(({ audioUrl }) => audioUrl));
+  const playable = $derived(tracks.filter(hasPlayableAudio));
   const waiting = $derived(tracks.filter(({ id }) => app.offline.isWaiting(id)));
   const saved = $derived(tracks.filter(({ id }) => app.offline.isSaved(id)));
   const complete = $derived(

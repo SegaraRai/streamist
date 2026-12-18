@@ -4,7 +4,7 @@ import type { Track } from "#lib/types.ts";
 
 import { playbackMedia, playbackSource, type PlaybackMediaOptions } from "./playback-media.ts";
 
-function variant(id: string, purpose: "stream" | "download") {
+function variant(id: string, purpose: "stream" | "download", bitrateKbps?: number) {
   return {
     id,
     label: id,
@@ -13,6 +13,7 @@ function variant(id: string, purpose: "stream" | "download") {
     purpose,
     mediaType: "audio/webm; codecs=opus",
     byteSize: 100,
+    ...(bitrateKbps ? { bitrateKbps } : {}),
     createdAt: "2026-01-01T00:00:00Z",
     updatedAt: "2026-01-01T00:00:00Z",
   };
@@ -25,8 +26,7 @@ const track = {
   album: "Album",
   duration: 180,
   accent: "#000",
-  audioUrl: "/media/original.flac",
-  variants: [variant("low", "stream"), variant("high", "download")],
+  variants: [variant("low", "stream", 96), variant("high", "download", 192)],
 } satisfies Track;
 
 const auto: PlaybackMediaOptions = {
@@ -36,8 +36,8 @@ const auto: PlaybackMediaOptions = {
 };
 
 describe("playback media", () => {
-  it("plays the track's own audio on auto quality", () => {
-    expect(playbackSource(track, auto)).toBe("/media/original.flac");
+  it("plays the stream variant on auto quality", () => {
+    expect(playbackSource(track, auto)).toBe("/media/low.webm");
   });
 
   it("picks the Opus variant for the chosen quality", () => {
@@ -63,6 +63,6 @@ describe("playback media", () => {
   });
 
   it("has nothing to play without audio", () => {
-    expect(playbackMedia({ ...track, audioUrl: undefined, variants: [] }, auto)).toBeUndefined();
+    expect(playbackMedia({ ...track, variants: [] }, auto)).toBeUndefined();
   });
 });

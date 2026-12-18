@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  FLAC_MEDIA_TYPE,
   LibrarySnapshotResponseSchema,
-  PublicLibraryEntitySchema,
+  OPUS_WEBM_MEDIA_TYPE,
   PublicAudioVariantSchema,
+  PublicLibraryEntitySchema,
   PublicSourceFileSchema,
   PublicTrackSchema,
+  hasPlayableAudio,
+  pickAudioVariant,
 } from "./index.ts";
 
 describe("public library contract", () => {
@@ -100,5 +104,42 @@ describe("public library contract", () => {
         path: "ftp://example.com/media",
       }).success,
     ).toBe(false);
+  });
+
+  it("picks audio variants by bitrateKbps and falls back to purpose", () => {
+    const low = {
+      purpose: "stream" as const,
+      format: "opus",
+      mediaType: OPUS_WEBM_MEDIA_TYPE,
+      bitrateKbps: 96,
+      path: "/media/audio/low",
+    };
+    const high = {
+      purpose: "download" as const,
+      format: "opus",
+      mediaType: OPUS_WEBM_MEDIA_TYPE,
+      bitrateKbps: 192,
+      path: "/media/audio/high",
+    };
+    const nonStream = {
+      purpose: "download" as const,
+      format: "flac",
+      mediaType: FLAC_MEDIA_TYPE,
+      bitrateKbps: 900,
+      path: "/media/audio/flac",
+    };
+
+    expect(hasPlayableAudio({ variants: [nonStream] })).toBe(false);
+    expect(hasPlayableAudio({ variants: [nonStream, low] })).toBe(true);
+    expect(pickAudioVariant([nonStream, high, low], "low")).toBe(low);
+    expect(pickAudioVariant([nonStream, high, low], "high")).toBe(high);
+    expect(pickAudioVariant([nonStream, high, low], "auto")).toBe(low);
+
+    // Without recorded bitrateKbps, falls back to purpose ("stream" for low/auto, "download" for high).
+    const legacyStream = { ...low, bitrateKbps: undefined };
+    const legacyDownload = { ...high, bitrateKbps: undefined };
+    expect(pickAudioVariant([legacyDownload, legacyStream], "low")).toBe(legacyStream);
+    expect(pickAudioVariant([legacyDownload, legacyStream], "high")).toBe(legacyDownload);
+    expect(pickAudioVariant([legacyDownload, legacyStream], "auto")).toBe(legacyStream);
   });
 });

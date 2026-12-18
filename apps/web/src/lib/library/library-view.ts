@@ -3,7 +3,6 @@ import {
   compareLibraryTracks,
   compareNames,
   isPerformingCredit,
-  isStreamingMediaType,
   primaryArtistId,
   releaseYear,
   type PublicArtwork,
@@ -84,7 +83,6 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
     }));
   const tracks: Track[] = coreTracks.map((track) => {
     const album = albumMap.get(track.albumId);
-    const stream = preferredStream(track);
     return {
       id: track.id,
       title: track.title,
@@ -118,7 +116,6 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       updatedAt: track.updatedAt,
       accent: album?.artwork?.palette?.accent ?? accent(track.albumId),
       artwork: publicArtwork(album?.artwork),
-      audioUrl: stream?.path,
       variants: track.variants.map((variant) => ({
         id: variant.path,
         label: variant.format.toUpperCase(),
@@ -127,6 +124,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
         purpose: variant.purpose,
         mediaType: variant.mediaType,
         byteSize: variant.byteSize,
+        ...(variant.bitrateKbps ? { bitrateKbps: variant.bitrateKbps } : {}),
         createdAt: variant.createdAt,
         updatedAt: variant.updatedAt,
       })),
@@ -226,19 +224,4 @@ function publicArtwork(artwork: PublicArtwork | null | undefined): ArtworkSource
     height: artwork.height,
     palette: artwork.palette,
   };
-}
-
-function preferredStream(track: PublicLibraryTrack) {
-  return (
-    track.variants.find(
-      (variant) =>
-        variant.purpose === "stream" &&
-        variant.format === "opus" &&
-        variant.mediaType.startsWith("audio/webm"),
-    ) ??
-    track.variants.find(
-      (variant) => variant.purpose === "stream" && isStreamingMediaType(variant.mediaType),
-    ) ??
-    track.variants.find((variant) => isStreamingMediaType(variant.mediaType))
-  );
 }

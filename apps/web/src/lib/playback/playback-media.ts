@@ -1,5 +1,5 @@
 import type { PlaybackMedia } from "@streamist/client/playback";
-import { isStreamingMediaType, pickArtworkSource } from "@streamist/core";
+import { isStreamingMediaType, pickArtworkSource, pickAudioVariant } from "@streamist/core";
 
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 import type { Track } from "#lib/types.ts";
@@ -29,18 +29,7 @@ export function playbackSource(track: Track, options: PlaybackMediaOptions): str
       return selected.audioUrl;
     }
   }
-  if (options.quality === "low" || options.quality === "high") {
-    const purpose = options.quality === "low" ? "stream" : "download";
-    return (
-      variants.find(
-        (variant) =>
-          variant.format.toLowerCase() === "opus" &&
-          variant.purpose === purpose &&
-          variant.mediaType.startsWith("audio/webm"),
-      )?.audioUrl ?? track.audioUrl
-    );
-  }
-  return track.audioUrl ?? variants.at(0)?.audioUrl;
+  return pickAudioVariant(variants, options.quality)?.audioUrl;
 }
 
 /** What the playback backend loads for a track, or nothing when the track has no audio. */

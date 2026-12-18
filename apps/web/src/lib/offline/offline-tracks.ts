@@ -1,4 +1,4 @@
-import { artworkSourcesUpTo, isStreamingMediaType } from "@streamist/core";
+import { artworkSourcesUpTo, pickAudioVariant } from "@streamist/core";
 
 import {
   DEFAULT_OFFLINE_AUDIO_QUALITY,
@@ -34,27 +34,13 @@ export function offlineAudioVariant(
   track: Track,
   quality: OfflineAudioQuality,
 ): { url: string; bytes: number } | undefined {
-  const variants = (track.variants ?? []).filter(
-    (variant) => !variant.mediaType || isStreamingMediaType(variant.mediaType),
-  );
-  const purpose = quality === "high" ? "download" : "stream";
-  const matched =
-    variants.find(
-      (variant) =>
-        variant.purpose === purpose &&
-        variant.format?.toLowerCase() === "opus" &&
-        variant.mediaType?.startsWith("audio/webm"),
-    ) ?? variants.find((variant) => variant.purpose === purpose);
-  if (matched) {
-    return { url: matched.audioUrl, bytes: matched.byteSize ?? 0 };
-  }
-  if (!track.audioUrl) {
-    return undefined;
-  }
-  return {
-    url: track.audioUrl,
-    bytes: track.variants?.find((variant) => variant.audioUrl === track.audioUrl)?.byteSize ?? 0,
-  };
+  const matched = pickAudioVariant(track.variants ?? [], quality);
+  return matched
+    ? {
+        url: matched.audioUrl,
+        bytes: matched.byteSize,
+      }
+    : undefined;
 }
 
 /** Finds tracks of a library with the files that saving them offline stores. */

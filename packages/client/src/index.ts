@@ -3,10 +3,8 @@ import type {
   CreditRole,
   ImagePalette,
   JobStatus,
+  PublicSourceFile,
   ReleaseDate,
-  SourceAudioInfo,
-  SourceFileKind,
-  SourceImageInfo,
 } from "@streamist/core";
 
 export * from "./api-transport";
@@ -50,6 +48,7 @@ export interface VariantView {
   purpose: AudioVariant["purpose"];
   mediaType: string;
   byteSize: number;
+  bitrateKbps?: number | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -83,22 +82,11 @@ export interface Track {
   cueFlags?: string[];
   pregapFrames?: number | null;
   postgapFrames?: number | null;
-  sourceFile?: {
-    filename: string;
-    kind: SourceFileKind;
-    mediaType: string;
-    byteSize: number;
-    downloadPath: string | null;
-    audio?: SourceAudioInfo | null;
-    image?: SourceImageInfo | null;
-    createdAt: string;
-    updatedAt: string;
-  };
+  sourceFile?: PublicSourceFile;
   createdAt?: string;
   updatedAt?: string;
   accent: string;
   artwork?: ArtworkSource;
-  audioUrl?: string;
   variants?: VariantView[];
   /** Tags assigned to the track itself. */
   tags?: TagView[];

@@ -4,9 +4,9 @@ import { AlbumAnalysisSummarySchema, TrackAnalysisSummarySchema } from "./audio-
 import {
   AlbumSchema,
   ArtistSchema,
-  ImageSchema,
-  ImagePaletteSchema,
   AudioVariantSchema,
+  ImagePaletteSchema,
+  ImageSchema,
   PlaylistSchema,
   SourceAudioInfoSchema,
   SourceFileKindSchema,
@@ -14,6 +14,7 @@ import {
   TagSchema,
   TrackSchema,
 } from "./entities.ts";
+import { isStreamingMediaType } from "./media-types.ts";
 import { ByteSizeSchema, RevisionSchema, TimestampSchema } from "./primitives.ts";
 
 const publicMediaLocator = z
@@ -115,17 +116,71 @@ export const PublicSourceFileSchema = z.object({
   updatedAt: TimestampSchema,
 });
 
+export type PublicSourceFile = z.infer<typeof PublicSourceFileSchema>;
+
 export const PublicAudioVariantSchema = AudioVariantSchema.pick({
   purpose: true,
   format: true,
   mediaType: true,
   byteSize: true,
   durationMs: true,
+  bitrateKbps: true,
   createdAt: true,
   updatedAt: true,
 }).extend({
   path: publicMediaLocator,
 });
+
+export type PublicAudioVariant = z.infer<typeof PublicAudioVariantSchema>;
+
+export type AudioVariantPreference = "auto" | "low" | "high";
+
+/** Whether a track has at least one streamable audio variant. */
+export function hasPlayableAudio(track: {
+  variants?: readonly { mediaType: string }[] | undefined;
+}): boolean {
+  return (track.variants ?? []).some(({ mediaType }) => isStreamingMediaType(mediaType));
+}
+
+/**
+ * Picks the best streamable audio variant for the requested quality preference.
+ * Uses `bitrateKbps` when recorded and falls back to `purpose` (`stream` vs `download`) for
+ * existing variants without stored bitrates, preferring WebM Opus.
+ */
+export function pickAudioVariant<
+  T extends {
+    format: string;
+    purpose: "stream" | "download";
+    mediaType: string;
+    bitrateKbps?: number | null | undefined;
+  },
+>(variants: readonly T[], preference: AudioVariantPreference = "auto"): T | undefined {
+  const playable = variants.filter(({ mediaType }) => isStreamingMediaType(mediaType));
+  if (playable.length === 0) {
+    return undefined;
+  }
+  const isWebmOpus = (variant: T) =>
+    variant.format.toLowerCase() === "opus" && variant.mediaType.startsWith("audio/webm");
+  const targetPurpose = preference === "high" ? "download" : "stream";
+  const ranked = playable.toSorted((left, right) => {
+    const opusOrder = Number(isWebmOpus(right)) - Number(isWebmOpus(left));
+    if (opusOrder !== 0) {
+      return opusOrder;
+    }
+    const leftRate = left.bitrateKbps ?? null;
+    const rightRate = right.bitrateKbps ?? null;
+    if (leftRate !== null && rightRate !== null && leftRate !== rightRate) {
+      return preference === "high" ? rightRate - leftRate : leftRate - rightRate;
+    }
+    const purposeOrder =
+      Number(right.purpose === targetPurpose) - Number(left.purpose === targetPurpose);
+    if (purposeOrder !== 0) {
+      return purposeOrder;
+    }
+    return 0;
+  });
+  return ranked[0];
+}
 
 const publicRecord = {
   revision: RevisionSchema,

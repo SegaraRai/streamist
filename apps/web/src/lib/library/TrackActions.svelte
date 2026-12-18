@@ -630,8 +630,10 @@
               {...style("grid min-w-0 p-3 gap-1 bg-raised rounded-ui-sm border border-line")}
             >
               <span {...style("flex items-center justify-between gap-2")}>
-                <strong>
-                  {variant.label}
+                <strong {...style("tabular-nums")}>
+                  {variant.bitrateKbps
+                    ? `${variant.label} · ${String(variant.bitrateKbps)} kbps`
+                    : variant.label}
                 </strong>
                 <span {...style("chip")}>
                   {variant.purpose === "download" ? $t`For export` : $t`For streaming`}
