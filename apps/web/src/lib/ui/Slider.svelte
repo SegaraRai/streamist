@@ -7,6 +7,7 @@
     min = 0,
     step = 1,
     label,
+    valueText,
     oninput,
     onchange,
     oncancel,
@@ -18,6 +19,7 @@
     min?: number;
     step?: number;
     label: string;
+    valueText?: string;
     oninput?: (value: number) => void;
     onchange: (value: number) => void;
     oncancel?: () => void;
@@ -103,7 +105,7 @@
   bind:this={element}
   {...style(
     slider,
-    "relative flex h-5 min-w-12 items-center outline-none cursor-pointer touch-none",
+    "relative flex h-5 min-w-12 items-center outline-none cursor-pointer touch-none before:absolute before:inset-x-0 before:-inset-y-2.5",
     { "--value": `${normalized * 100}%` },
     style.forward({ class: className, style: inline }),
   )}
@@ -113,6 +115,7 @@
   aria-valuemin={min}
   aria-valuemax={max}
   aria-valuenow={Math.min(max, Math.max(min, displayedValue))}
+  aria-valuetext={valueText}
   onpointerdown={pointerDown}
   onpointermove={(event) => element?.hasPointerCapture(event.pointerId) && inputPointer(event)}
   onpointerup={pointerUp}
@@ -124,9 +127,10 @@
   </span>
   <span
     {...style(
-      "absolute left-(--value) size-3 bg-accent rounded-full ring-2 ring-canvas -translate-x-1/2 scale-0 transition-transform",
+      "absolute left-(--value) size-3 bg-accent rounded-full ring-2 ring-canvas -translate-x-1/2 scale-0 transition-transform motion-reduce:transition-none",
+      preview !== undefined && "scale-100",
       {
-        [slider("or(hover,focus)")]: "scale-100",
+        [slider("or(hover,focus-visible)")]: "scale-100",
         [slider("focus-visible")]: "outline-2 outline-accent-text outline-offset-2",
       },
     )}

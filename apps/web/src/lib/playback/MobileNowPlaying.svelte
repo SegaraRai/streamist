@@ -471,11 +471,11 @@
       data-playback-transition-active={activePage === 1}
     >
       <div {...style("mx-auto min-w-0 max-sm:w-full max-sm:px-14")}>
-        <h1 {...style("line-clamp-2 text-2xl leading-tight font-bold text-balance")}>
+        <h2 {...style("line-clamp-2 text-2xl leading-tight font-bold text-balance")}>
           <span {...style({ "playback-active:": playbackTransition.for("text-title") })}>
             {playback.current.title}
           </span>
-        </h1>
+        </h2>
         {#if playback.current.primaryArtistId}
           <a
             {...style("block truncate mt-1 link-muted")}

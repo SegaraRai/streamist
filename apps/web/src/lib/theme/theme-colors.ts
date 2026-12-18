@@ -1,7 +1,8 @@
 const HEX_COLOR = /^#[\da-f]{6}$/i;
 
-const lightTextBackground = "#ffffff";
-const darkTextBackground = "#141922";
+// Derived accent text must stay readable even on raised surfaces, not only on the base canvas.
+const lightTextBackground = "#eceff3";
+const darkTextBackground = "#222221";
 
 type Srgb = { r: number; g: number; b: number };
 

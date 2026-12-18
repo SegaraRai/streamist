@@ -43,14 +43,14 @@
       aria-label={$t`Switch profile`}
       popovertarget={menuId}
     >
-      <Avatar {...style("size-8")} id={profileAvatarId(active, app.user?.id)} />
-      <span {...style("grid min-w-0 flex-1 gap-0.5")}>
+      <Avatar {...style("size-8 flex-none")} id={profileAvatarId(active, app.user?.id)} />
+      <span {...style("flex min-w-0 flex-1 flex-col gap-0.5")}>
         <strong {...style("truncate")}>{active.name}</strong>
         <span {...style("truncate text-xs text-muted")}>
           {active.kind === "owner" ? $t`Owner profile` : $t`Managed profile`}
         </span>
       </span>
-      <span {...style("icon-lucide--chevrons-up-down text-muted")}></span>
+      <span {...style("icon-lucide--chevrons-up-down flex-none text-muted")}></span>
     </button>
     <div
       use:menuPopover
@@ -73,12 +73,12 @@
             void select(profile.id);
           }}
         >
-          <Avatar {...style("size-6")} id={profileAvatarId(profile, app.user?.id)} />
+          <Avatar {...style("size-6 flex-none")} id={profileAvatarId(profile, app.user?.id)} />
           <span {...style("truncate min-w-0 flex-1")}>
             {profile.name}
           </span>
           {#if active.id === profile.id}
-            <span {...style("icon-lucide--check text-accent-text")}></span>
+            <span {...style("icon-lucide--check flex-none text-accent-text")}></span>
           {/if}
         </button>
       {/each}
@@ -88,8 +88,10 @@
           href={client.href("/profiles")}
           onclick={onNavigate}
         >
-          <span {...style("icon-lucide--users-round")}></span>
-          {$t`Manage profiles`}
+          <span {...style("icon-lucide--users-round flex-none")}></span>
+          <span {...style("truncate min-w-0")}>
+            {$t`Manage profiles`}
+          </span>
         </a>
       {/if}
     </div>

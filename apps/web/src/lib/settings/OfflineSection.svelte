@@ -90,6 +90,7 @@
     </div>
     {#if app.offline.progress}
       {@const { done, total } = app.offline.progress}
+      {@const doneCount = app.formatCount(done)}
       <div {...style("item-row")}>
         <span {...style("item-row-icon")}>
           <span {...style("icon-lucide--download")}></span>
@@ -99,7 +100,6 @@
             {$t`Saving offline`}
           </strong>
           <p {...style("tabular-nums item-row-description")}>
-            {@const doneCount = app.formatCount(done)}
             {app.online
               ? $plural(total, {
                   one: `${doneCount} of # track saved`,

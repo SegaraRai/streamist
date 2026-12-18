@@ -55,6 +55,7 @@
         label={$t`Playback position`}
         value={displayedValue}
         max={duration}
+        valueText={`${formatDuration(displayedValue)} / ${formatDuration(duration)}`}
         oninput={(value) => (preview = value)}
         onchange={commit}
         oncancel={() => (preview = undefined)}
@@ -69,6 +70,7 @@
       label={$t`Playback position`}
       value={displayedValue}
       max={duration}
+      valueText={`${formatDuration(displayedValue)} / ${formatDuration(duration)}`}
       oninput={(value) => (preview = value)}
       onchange={commit}
       oncancel={() => (preview = undefined)}

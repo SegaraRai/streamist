@@ -7,7 +7,6 @@ export { accentColorStorageKey, colorSchemeStorageKey, themeColors } from "./the
 export type Theme = "system" | "light" | "dark";
 
 export const defaultAccentColor = "#377df5";
-export const defaultLightAccentColor = "#2c71e8";
 
 type ReadableStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

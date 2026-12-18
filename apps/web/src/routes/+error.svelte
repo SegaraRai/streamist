@@ -102,7 +102,7 @@
       </a>
     </div>
     <!-- For a report: the status, and what the server said beyond it. -->
-    <p {...style("mt-4 text-xs text-subtle tabular-nums select-text")}>
+    <p {...style("mt-4 text-xs text-muted tabular-nums select-text")}>
       {detail ? $t`Error ${String(page.status)} · ${detail}` : $t`Error ${String(page.status)}`}
     </p>
   </section>

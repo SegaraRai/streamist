@@ -75,18 +75,20 @@
     aria-label={$t`Switch preview library`}
     popovertarget={menuId}
   >
-    <Avatar {...style("size-8")} id={accountId} />
+    <Avatar {...style("size-8 flex-none")} id={accountId} />
     <span {...style("flex-copy")}>
       <strong {...style("truncate")}>
         {accountName}
       </strong>
-      <span {...style("flex gap-3 text-xs text-muted")}>
+      <span {...style("flex min-w-0 gap-3 text-xs text-muted")}>
         {#each profileSummary(activeFixtureProfile) as part}
           <span {...style("truncate")}>{part}</span>
         {/each}
       </span>
     </span>
-    <span {...style("icon-lucide--chevrons-up-down text-base text-muted")} aria-hidden="true"
+    <span
+      {...style("icon-lucide--chevrons-up-down flex-none text-base text-muted")}
+      aria-hidden="true"
     ></span>
   </button>
   <div

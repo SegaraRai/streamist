@@ -449,7 +449,7 @@
     data-dragging={sidebarDragging}
     data-has-player={Boolean(app.player.current)}
   >
-    <div {...style("flex px-2.5 pb-9 items-center gap-2 text-lg tracking-tight")}>
+    <div {...style("flex px-2.5 pb-9 items-center justify-between gap-2 text-lg tracking-tight")}>
       <Wordmark />
       <button
         {...style("button-icon shell:hidden")}
@@ -486,6 +486,9 @@
           {...style("sidebar-nav-link")}
           aria-current={currentRoute.startsWith("/upload") ? "page" : undefined}
           href={client.href("/upload")}
+          onclick={() => {
+            setMobileNav(false);
+          }}
         >
           <span {...style("icon-lucide--upload flex-none text-[19px]")}></span>
           <span>{$t`Import`}</span>
@@ -494,6 +497,9 @@
           {...style("sidebar-nav-link")}
           aria-current={currentRoute.startsWith("/trash") ? "page" : undefined}
           href={client.href("/trash")}
+          onclick={() => {
+            setMobileNav(false);
+          }}
         >
           <span {...style("icon-lucide--trash-2 flex-none text-[19px]")}></span>
           <span>{$t`Trash`}</span>
@@ -502,6 +508,9 @@
           {...style("sidebar-nav-link")}
           aria-current={currentRoute.startsWith("/settings") ? "page" : undefined}
           href={client.href("/settings")}
+          onclick={() => {
+            setMobileNav(false);
+          }}
         >
           <span {...style("icon-lucide--settings flex-none text-[19px]")}></span>
           <span>{$t`Settings`}</span>
@@ -511,6 +520,9 @@
             {...style("sidebar-nav-link")}
             aria-current={currentRoute.startsWith("/instance") ? "page" : undefined}
             href={client.href("/instance")}
+            onclick={() => {
+              setMobileNav(false);
+            }}
           >
             <span {...style("icon-lucide--users flex-none text-[19px]")}></span>
             <span>{$t`Instance`}</span>
@@ -533,8 +545,10 @@
       />
     {:else}
       <div {...style("flex mt-4 px-2 pt-4 items-center gap-2.5 border-line border-t")}>
-        <Avatar {...style("size-8")} id={viewer?.id ?? "account"} />
-        <strong>{accountName}</strong>
+        <Avatar {...style("size-8 flex-none")} id={viewer?.id ?? "account"} />
+        <strong {...style("truncate min-w-0 flex-1")}>
+          {accountName}
+        </strong>
       </div>
     {/if}
   </aside>
@@ -609,7 +623,7 @@
             {#if pageHeader.info.eyebrow}
               <small
                 {...style(
-                  "truncate text-[0.62rem] text-accent-text font-bold tracking-[0.12em] uppercase max-sm:hidden",
+                  "truncate text-[0.6875rem] text-accent-text font-bold tracking-[0.12em] uppercase max-sm:hidden",
                 )}
               >
                 {pageHeader.info.eyebrow}

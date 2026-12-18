@@ -27,7 +27,9 @@ describe("theme accent", () => {
     expect(light).not.toBeNull();
     expect(dark).not.toBeNull();
     expect(contrastRatio(light!.text, "#ffffff")).toBeGreaterThanOrEqual(4.5);
-    expect(contrastRatio(dark!.text, "#141922")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light!.text, "#eceff3")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark!.text, "#101010")).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(dark!.text, "#222221")).toBeGreaterThanOrEqual(4.5);
   });
 
   it("stores the chosen accent and derives a readable foreground", () => {

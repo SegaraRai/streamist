@@ -452,6 +452,7 @@
           value={playback.volume}
           max={1}
           step={0.01}
+          valueText={`${Math.round(playback.volume * 100)}%`}
           oninput={(value) => {
             playback.setVolume(value);
           }}

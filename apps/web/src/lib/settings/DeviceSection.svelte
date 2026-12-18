@@ -1,14 +1,12 @@
 <script lang="ts">
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { untrack } from "svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
   import {
     applyAccentColor,
     applyTheme,
     defaultAccentColor,
-    defaultLightAccentColor,
     parseAccentColor,
     storedAccentColor,
     storedTheme,
@@ -36,31 +34,35 @@
   // What this browser stores; read once it runs.
   $effect(() => {
     theme = storedTheme();
-    accentColor = storedAccentColor() ?? untrack(effectiveDefaultAccent);
+    accentColor = storedAccentColor() ?? defaultAccentColor;
   });
-
-  function effectiveDefaultAccent(): string {
-    const light =
-      theme === "light" ||
-      (theme === "system" &&
-        typeof matchMedia !== "undefined" &&
-        matchMedia("(prefers-color-scheme: light)").matches);
-    return light ? defaultLightAccentColor : defaultAccentColor;
-  }
 
   function resetAccent() {
     applyAccentColor(null);
-    accentColor = effectiveDefaultAccent();
+    accentColor = defaultAccentColor;
+  }
+
+  function selectAccentColor(value: string) {
+    const parsed = parseAccentColor(value);
+    if (!parsed) {
+      return;
+    }
+    accentColor = parsed;
+    applyAccentColor(parsed);
   }
 
   function changeAccentColor(event: Event) {
-    const value = parseAccentColor((event.currentTarget as HTMLInputElement).value);
-    if (!value) {
-      return;
-    }
-    accentColor = value;
-    applyAccentColor(value);
+    selectAccentColor((event.currentTarget as HTMLInputElement).value);
   }
+
+  const accentPresets = $derived([
+    { color: defaultAccentColor, label: $t`Blue`, isDefault: true },
+    { color: "#14b8a6", label: $t`Teal`, isDefault: false },
+    { color: "#10b981", label: $t`Emerald`, isDefault: false },
+    { color: "#8b5cf6", label: $t`Violet`, isDefault: false },
+    { color: "#f43f5e", label: $t`Rose`, isDefault: false },
+    { color: "#f59e0b", label: $t`Amber`, isDefault: false },
+  ]);
 
   function syncAccentInput(node: HTMLInputElement, value: string) {
     const update = (next: string) => {
@@ -136,9 +138,6 @@
         bind:value={theme}
         onchange={() => {
           applyTheme(theme);
-          if (!storedAccentColor()) {
-            accentColor = effectiveDefaultAccent();
-          }
         }}
       >
         <option value="system">{$t`System`}</option>
@@ -146,28 +145,48 @@
         <option value="dark">{$t`Dark`}</option>
       </select>
     </label>
-    <label {...style("settings-preference")}>
-      <span {...style("settings-preference-copy")}>
+    <div {...style("settings-preference")}>
+      <label {...style("settings-preference-copy")} for="accent-color">
         <strong>
           {$t`Accent color`}
         </strong>
         <small {...style("settings-preference-description")}>
           {$t`Personalize controls and highlights on this device.`}
         </small>
-      </span>
-      <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
+      </label>
+      <div {...style("flex flex-wrap items-center justify-end gap-2 max-sm:justify-start")}>
+        <div {...style("flex items-center gap-1.5")} role="group" aria-label={$t`Accent presets`}>
+          {#each accentPresets as preset}
+            <button
+              {...style(
+                "size-7 bg-(color:--swatch) rounded-full border border-line cursor-pointer not-motion-reduce:transition-transform actionable:hover:scale-110",
+                accentInputValue === preset.color &&
+                  "ring-2 ring-accent-text ring-offset-2 ring-offset-surface",
+                { "--swatch": preset.color },
+              )}
+              type="button"
+              aria-label={preset.label}
+              aria-pressed={accentInputValue === preset.color}
+              onclick={() => {
+                if (preset.isDefault) {
+                  resetAccent();
+                } else {
+                  selectAccentColor(preset.color);
+                }
+              }}
+            ></button>
+          {/each}
+        </div>
         <input
           use:syncAccentInput={accentInputValue}
           {...style("size-10 p-1 bg-raised rounded-full border border-line cursor-pointer")}
+          id="accent-color"
           type="color"
-          aria-label={$t`Accent color`}
+          aria-label={$t`Custom accent color`}
           oninput={changeAccentColor}
         />
-        <button {...style("button-secondary")} type="button" onclick={resetAccent}>
-          {$t`Restore default`}
-        </button>
-      </span>
-    </label>
+      </div>
+    </div>
     <label {...style("settings-preference")}>
       <span {...style("settings-preference-copy")}>
         <strong>
