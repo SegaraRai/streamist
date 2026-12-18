@@ -24,8 +24,14 @@ export interface LibraryFailure {
 /** What a library method returns: its data, or why it refused. RPC carries both as plain values. */
 export type LibraryResult<T> = { ok: true; data: T } | LibraryFailure;
 
-export function ok<T>(data: T): { ok: true; data: T } {
-  return { ok: true, data };
+export function ok<T>(data: T): {
+  ok: true;
+  data: T;
+} {
+  return {
+    ok: true,
+    data,
+  };
 }
 
 export function fail(
@@ -60,7 +66,9 @@ export function failureResponse(failure: LibraryFailure): Response {
         ...(failure.requires === undefined ? {} : { requires: failure.requires }),
       },
     },
-    { status: failure.status },
+    {
+      status: failure.status,
+    },
   );
 }
 
@@ -69,7 +77,16 @@ export function resultResponse(
   result: { ok: true; data: unknown } | LibraryFailure,
   status: ContentfulStatusCode = 200,
 ): Response {
-  return result.ok
-    ? Response.json({ ok: true, data: result.data }, { status })
-    : failureResponse(result);
+  if (!result.ok) {
+    return failureResponse(result);
+  }
+  return Response.json(
+    {
+      ok: true,
+      data: result.data,
+    },
+    {
+      status,
+    },
+  );
 }

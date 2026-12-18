@@ -146,7 +146,10 @@ management.delete(
     const result = await callerLibrary(context).changeProfile(param.profileId, {
       type: "delete",
     });
-    return result.ok ? context.body(null, 204) : failureResponse(result);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.body(null, 204);
   }),
 );
 
@@ -156,7 +159,10 @@ management.get("/library/artist-merge-preview", requireScope("library:read"), as
     context.req.query("sourceArtistId") ?? null,
     context.req.query("targetArtistId") ?? null,
   );
-  return result.ok ? context.json(result.data) : failureResponse(result);
+  if (!result.ok) {
+    return failureResponse(result);
+  }
+  return context.json(result.data);
 });
 
 management.post(
@@ -181,9 +187,13 @@ management.post(
 
 management.get("/library/trash", requireScope("library:read"), async (context) => {
   const result = await callerLibrary(context).trash(libraryCaller(context));
-  return result.ok
-    ? context.json({ ok: true, data: TrashListSchema.parse(result.data) })
-    : failureResponse(result);
+  if (!result.ok) {
+    return failureResponse(result);
+  }
+  return context.json({
+    ok: true,
+    data: TrashListSchema.parse(result.data),
+  });
 });
 
 management.post(
@@ -195,9 +205,13 @@ management.post(
       libraryCaller(context),
       context.req.param("trashId"),
     );
-    return result.ok
-      ? context.json({ ok: true, data: TrashRestoreResultSchema.parse(result.data) })
-      : failureResponse(result);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json({
+      ok: true,
+      data: TrashRestoreResultSchema.parse(result.data),
+    });
   },
 );
 
@@ -210,9 +224,10 @@ management.post(
     const caller = libraryCaller(context);
     const trashId = context.req.param("trashId");
     const planned = await callerLibrary(context).trashOriginals(caller, trashId);
-    return planned.ok
-      ? archiveLink(context, caller, { trashId }, planned.data)
-      : failureResponse(planned);
+    if (!planned.ok) {
+      return failureResponse(planned);
+    }
+    return archiveLink(context, caller, { trashId }, planned.data);
   },
 );
 
@@ -225,9 +240,13 @@ management.delete(
       libraryCaller(context),
       context.req.param("trashId"),
     );
-    return result.ok
-      ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
-      : failureResponse(result);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json({
+      ok: true,
+      data: TrashPurgeResultSchema.parse(result.data),
+    });
   },
 );
 
@@ -237,9 +256,13 @@ management.delete(
   requireOwnerView,
   async (context) => {
     const result = await callerLibrary(context).purgeTrash(libraryCaller(context), null);
-    return result.ok
-      ? context.json({ ok: true, data: TrashPurgeResultSchema.parse(result.data) })
-      : failureResponse(result);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json({
+      ok: true,
+      data: TrashPurgeResultSchema.parse(result.data),
+    });
   },
 );
 
@@ -324,7 +347,9 @@ management.delete(
     }
     return context.json({
       ok: true,
-      data: SessionRevokeResultSchema.parse({ revokedCurrent: session.token_hash === currentHash }),
+      data: SessionRevokeResultSchema.parse({
+        revokedCurrent: session.token_hash === currentHash,
+      }),
     });
   },
 );
@@ -352,7 +377,12 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
       }),
     ];
   });
-  return context.json({ ok: true, data: { grants } });
+  return context.json({
+    ok: true,
+    data: {
+      grants,
+    },
+  });
 });
 
 management.patch(
@@ -419,7 +449,9 @@ management.get("/account/passkeys", requireScope("signins:read"), async (context
   );
   return context.json({
     ok: true,
-    data: { passkeys },
+    data: {
+      passkeys,
+    },
   });
 });
 
@@ -438,7 +470,10 @@ management.patch(
     }
     return context.json({
       ok: true,
-      data: { id: context.req.param("passkeyId"), ...json },
+      data: {
+        id: context.req.param("passkeyId"),
+        ...json,
+      },
     });
   }),
 );
