@@ -7,7 +7,6 @@ import { partOfLibrary, publicLibraryPart, publicLibrarySnapshot } from "./publi
 import {
   KV_VALUE_SAFE_BYTES,
   SNAPSHOT_CACHE_TTL_SECONDS,
-  SNAPSHOT_CACHE_VERSION,
   type LibraryCaller,
   type SnapshotLoadResult,
   type SnapshotParts,
@@ -70,7 +69,9 @@ export async function serveSnapshot(
     const shown = publicLibraryPart(lib, view);
     return respond(snapshotParts(revision, shown.entities, shown.part), "part");
   }
-  const key = `user:${userId}:library-snapshot:v${SNAPSHOT_CACHE_VERSION}:${revision}-${state.updatedAt}`;
+  // The stored JSON is sent unparsed, so only the release that wrote it may read it back.
+  const release = lib.env.RELEASE_ID?.trim() || "local";
+  const key = `user:${userId}:library-snapshot:${release}:${revision}-${state.updatedAt}`;
   if (lib.deliveredSnapshotCache?.key === key) {
     return respond(lib.deliveredSnapshotCache.parts, "memory");
   }

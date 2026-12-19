@@ -1,5 +1,9 @@
 import type { SourceFileKind, PublicLibraryEntity } from "@streamist/core";
 
+export const KV_VALUE_SAFE_BYTES = 24_000_000;
+
+export const SNAPSHOT_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
+
 export interface EntityRow {
   [key: string]: SqlStorageValue;
   entity_type: string;
@@ -129,10 +133,6 @@ export interface SnapshotLoadResult {
   parts: SnapshotParts;
   source: "kv" | "origin";
 }
-
-export const SNAPSHOT_CACHE_VERSION = 9;
-export const SNAPSHOT_CACHE_TTL_SECONDS = 7 * 24 * 60 * 60;
-export const KV_VALUE_SAFE_BYTES = 24_000_000;
 
 export interface ReceiptRow {
   [key: string]: SqlStorageValue;
