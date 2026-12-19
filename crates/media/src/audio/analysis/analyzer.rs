@@ -11,6 +11,9 @@ pub struct OutputAnalyzer {
     waveform: WaveformBuilder,
     side: f64,
     total: f64,
+    sum_ll: f64,
+    sum_rr: f64,
+    sum_lr: f64,
 }
 
 impl Default for OutputAnalyzer {
@@ -28,6 +31,9 @@ impl OutputAnalyzer {
             waveform: WaveformBuilder::new(),
             side: 0.0,
             total: 0.0,
+            sum_ll: 0.0,
+            sum_rr: 0.0,
+            sum_lr: 0.0,
         }
     }
 
@@ -41,6 +47,9 @@ impl OutputAnalyzer {
             let (left, right) = (f64::from(frame[0]), f64::from(frame[1]));
             self.side += (left - right) * (left - right);
             self.total += left * left + right * right;
+            self.sum_ll += left * left;
+            self.sum_rr += right * right;
+            self.sum_lr += left * right;
         }
     }
 
@@ -68,6 +77,10 @@ impl OutputAnalyzer {
                 sample_peak_dbfs: source.sample_peak_dbfs.map(round),
                 clipped_samples: source.clipped_samples,
                 clip_events: source.clip_events,
+                effective_bit_depth: source.effective_bit_depth,
+                stereo_correlation: (self.sum_ll > 0.0 && self.sum_rr > 0.0).then(|| {
+                    round((self.sum_lr / (self.sum_ll * self.sum_rr).sqrt()).clamp(-1.0, 1.0))
+                }),
             },
             spectrum: Some(source.spectrum),
         }
@@ -90,6 +103,23 @@ mod tests {
         analyzer.push(&samples);
         let analysis = analyzer.finish(48_000, SourceAnalyzer::new(1, 48_000).finish());
         assert!(analysis.signal.mono);
+        assert_eq!(analysis.signal.stereo_correlation, Some(1.0));
         assert_eq!(analysis.algorithm, ALGORITHM);
+
+        let mut inverted = OutputAnalyzer::new();
+        let inv_samples: Vec<f32> = (0..4_800)
+            .flat_map(|n| {
+                let value = (n as f32 * 0.05).sin() * 0.3;
+                [value, -value]
+            })
+            .collect();
+        inverted.push(&inv_samples);
+        assert_eq!(
+            inverted
+                .finish(48_000, SourceAnalyzer::new(2, 48_000).finish())
+                .signal
+                .stereo_correlation,
+            Some(-1.0)
+        );
     }
 }

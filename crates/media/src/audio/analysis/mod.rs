@@ -50,6 +50,13 @@ pub struct Signal {
     pub sample_peak_dbfs: Option<f64>,
     pub clipped_samples: u64,
     pub clip_events: u64,
+    /// Significant bit depth observed in the decoded source PCM (up to 24); detects zero-padded
+    /// 16-bit audio stored inside a 24-bit container.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effective_bit_depth: Option<u8>,
+    /// Pearson phase correlation between the stereo output channels (`-1.0` inverted, `+1.0` mono).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stereo_correlation: Option<f64>,
 }
 
 /// Two decimals: finer than any of these measurements is meaningful.

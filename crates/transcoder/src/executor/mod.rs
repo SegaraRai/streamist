@@ -582,10 +582,11 @@ impl Executor {
                         .map(|duration| duration.as_millis() as u64),
                 };
                 let cancel = cancel.clone();
-                let (audio_info, outputs) = blocking(move || {
-                    let source = audio::Input::open(&input)?;
+                let (audio_info, tags, outputs) = blocking(move || {
+                    let mut source = audio::Input::open(&input)?;
                     let sample_rate = source.sample_rate();
                     let audio_info = source.audio_info(file_bytes);
+                    let tags = source.tags();
                     let jobs: Vec<Job> = range_specs
                         .iter()
                         .map(|(_, spec)| Job {
@@ -613,7 +614,7 @@ impl Executor {
                             analysis: Some(item.analysis),
                         })
                         .collect::<Vec<_>>();
-                    Ok((audio_info, outputs))
+                    Ok((audio_info, tags, outputs))
                 })
                 .await?;
                 Ok(JobResult {
@@ -628,7 +629,7 @@ impl Executor {
                     },
                     outputs,
                     discarded_outputs: Vec::new(),
-                    source_metadata: None,
+                    source_metadata: Some(tags.metadata),
                     embedded_pictures: Vec::new(),
                     skipped_pictures: 0,
                     embedded_cue: None,

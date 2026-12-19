@@ -16,6 +16,7 @@ pub struct SourceAnalyzer {
     runs: Vec<u32>,
     clipped_samples: u64,
     clip_events: u64,
+    bit_mask: u32,
     spectrum: SpectrumAnalyzer,
 }
 
@@ -26,6 +27,7 @@ pub struct SourceAnalysis {
     pub sample_peak_dbfs: Option<f64>,
     pub clipped_samples: u64,
     pub clip_events: u64,
+    pub effective_bit_depth: Option<u8>,
     pub spectrum: Spectrum,
 }
 
@@ -38,6 +40,7 @@ impl SourceAnalyzer {
             runs: vec![0; channels],
             clipped_samples: 0,
             clip_events: 0,
+            bit_mask: 0,
             spectrum: SpectrumAnalyzer::new(sample_rate),
         }
     }
@@ -50,6 +53,8 @@ impl SourceAnalyzer {
             for (run, &sample) in self.runs.iter_mut().zip(frame) {
                 self.hash.update(sample.to_le_bytes());
                 mono += f64::from(sample);
+                let scaled = (f64::from(sample.clamp(-1.0, 1.0)) * 8_388_608.0).round() as i64;
+                self.bit_mask |= (scaled.unsigned_abs() as u32) & 0x00ff_ffff;
                 let magnitude = sample.abs();
                 self.peak = self.peak.max(magnitude);
                 if magnitude >= FULL_SCALE {
@@ -69,6 +74,8 @@ impl SourceAnalyzer {
     }
 
     pub fn finish(self) -> SourceAnalysis {
+        let effective_bit_depth =
+            (self.bit_mask != 0).then(|| (24 - self.bit_mask.trailing_zeros().min(23)) as u8);
         SourceAnalysis {
             channels: self.channels as u16,
             pcm_sha256: self
@@ -80,6 +87,7 @@ impl SourceAnalyzer {
             sample_peak_dbfs: (self.peak > 0.0).then(|| 20.0 * f64::from(self.peak).log10()),
             clipped_samples: self.clipped_samples,
             clip_events: self.clip_events,
+            effective_bit_depth,
             spectrum: self.spectrum.finish(),
         }
     }
@@ -111,5 +119,20 @@ mod tests {
         split.push(&samples[..2]);
         split.push(&samples[2..]);
         assert_eq!(whole.finish().pcm_sha256, split.finish().pcm_sha256);
+    }
+
+    #[test]
+    fn measures_effective_bit_depth_for_16bit_and_24bit_pcm() {
+        let mut sixteen = SourceAnalyzer::new(1, 44_100);
+        sixteen.push(&[1.0 / 32_768.0, -3.0 / 32_768.0]);
+        assert_eq!(sixteen.finish().effective_bit_depth, Some(16));
+
+        let mut twenty_four = SourceAnalyzer::new(1, 96_000);
+        twenty_four.push(&[1.0 / 8_388_608.0]);
+        assert_eq!(twenty_four.finish().effective_bit_depth, Some(24));
+
+        let mut silent = SourceAnalyzer::new(1, 44_100);
+        silent.push(&[0.0, 0.0]);
+        assert_eq!(silent.finish().effective_bit_depth, None);
     }
 }

@@ -204,6 +204,8 @@ export interface ContainerAudioAnalysis {
     sample_peak_dbfs: Level;
     clipped_samples: number;
     clip_events: number;
+    effective_bit_depth?: number | null;
+    stereo_correlation?: number | null;
   };
   spectrum?: {
     bins: number;
@@ -250,6 +252,12 @@ export function mapContainerAnalysis(raw: ContainerAudioAnalysis): AudioAnalysis
       samplePeakDbfs: signal?.sample_peak_dbfs,
       clippedSamples: signal?.clipped_samples,
       clipEvents: signal?.clip_events,
+      ...(signal?.effective_bit_depth === undefined
+        ? {}
+        : { effectiveBitDepth: signal.effective_bit_depth }),
+      ...(signal?.stereo_correlation === undefined
+        ? {}
+        : { stereoCorrelation: signal.stereo_correlation }),
     },
     ...(spectrum === undefined
       ? {}

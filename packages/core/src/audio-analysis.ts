@@ -77,6 +77,8 @@ export const AudioAnalysisSchema = z.object({
     samplePeakDbfs: Level,
     clippedSamples: z.int().nonnegative(),
     clipEvents: z.int().nonnegative(),
+    effectiveBitDepth: z.int().positive().max(32).nullable().optional(),
+    stereoCorrelation: z.number().min(-1).max(1).nullable().optional(),
   }),
   spectrum: AudioSpectrumSchema.optional(),
 });
