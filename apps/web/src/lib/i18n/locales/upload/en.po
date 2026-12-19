@@ -23,11 +23,11 @@ msgstr "{0, plural, one {# more embedded picture was not imported} other {# more
 msgid "{0, plural, one {and # more file} other {and # more files}}"
 msgstr "{0, plural, one {and # more file} other {and # more files}}"
 
-#: src/lib/upload/UploadQueueSection.svelte:151
+#: src/lib/upload/UploadQueueSection.svelte:153
 msgid "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
 msgstr "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
 
-#: src/lib/upload/UploadQueueSection.svelte:134
+#: src/lib/upload/UploadQueueSection.svelte:136
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 
@@ -159,7 +159,7 @@ msgstr "Finalizing… {percent}%"
 msgid "Hide details"
 msgstr "Hide details"
 
-#: src/lib/upload/UploadQueueSection.svelte:150
+#: src/lib/upload/UploadQueueSection.svelte:152
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
@@ -224,7 +224,7 @@ msgid "Partly completed"
 msgstr "Partly completed"
 
 #. placeholder {0}: intent.filename
-#: src/lib/upload/UploadQueueSection.svelte:86
+#: src/lib/upload/UploadQueueSection.svelte:88
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
@@ -239,7 +239,7 @@ msgstr "Processing"
 #. placeholder {0}: intent.filename
 #. placeholder {0}: job.filename
 #: src/lib/upload/ImportJobsSection.svelte:305
-#: src/lib/upload/UploadQueueSection.svelte:61
+#: src/lib/upload/UploadQueueSection.svelte:63
 msgid "Processing {0}"
 msgstr "Processing {0}"
 
@@ -252,7 +252,7 @@ msgid "Remove"
 msgstr "Remove"
 
 #. placeholder {0}: intent.filename
-#: src/lib/upload/UploadQueueSection.svelte:121
+#: src/lib/upload/UploadQueueSection.svelte:123
 msgid "Remove {0}"
 msgstr "Remove {0}"
 
@@ -266,12 +266,12 @@ msgid "Remove this import from the history?"
 msgstr "Remove this import from the history?"
 
 #. placeholder {0}: intent.filename
-#: src/lib/upload/UploadQueueSection.svelte:109
+#: src/lib/upload/UploadQueueSection.svelte:111
 msgid "Restart {0}"
 msgstr "Restart {0}"
 
 #. placeholder {0}: intent.filename
-#: src/lib/upload/UploadQueueSection.svelte:98
+#: src/lib/upload/UploadQueueSection.svelte:100
 msgid "Resume {0}"
 msgstr "Resume {0}"
 

@@ -1,3 +1,5 @@
+import type { Attachment } from "svelte/attachments";
+
 /** The items of a menu, without those of its submenus. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
   return [...menu.querySelectorAll<HTMLElement>("button:enabled, a[href]")].filter(
@@ -14,7 +16,7 @@ function focusFirstItem(menu: HTMLElement) {
  * right and left go into a submenu and back. Opened from the keyboard, it takes the focus. While
  * it is open, the key an item names in `aria-keyshortcuts` chooses it, however the menu opened.
  */
-export function menuPopover(node: HTMLElement): { destroy(): void } {
+export const menuPopover: Attachment<HTMLElement> = (node) => {
   // Closes before the item acts, which hands the focus back: a dialog that the item opens then
   // returns it to where the menu was opened rather than to an item that is gone.
   const closeOnAction = (event: MouseEvent) => {
@@ -149,18 +151,16 @@ export function menuPopover(node: HTMLElement): { destroy(): void } {
   node.addEventListener("toggle", takeFocus);
   node.addEventListener("toggle", listenForKeys);
   node.addEventListener("keydown", walk);
-  return {
-    destroy: () => {
-      node.removeEventListener("click", closeOnAction, { capture: true });
-      node.removeEventListener("toggle", takeFocus);
-      node.removeEventListener("toggle", listenForKeys);
-      document.removeEventListener("keydown", chooseByKey);
-      node.removeEventListener("keydown", walk);
-    },
+  return () => {
+    document.removeEventListener("keydown", chooseByKey);
+    node.removeEventListener("click", closeOnAction, { capture: true });
+    node.removeEventListener("toggle", takeFocus);
+    node.removeEventListener("toggle", listenForKeys);
+    node.removeEventListener("keydown", walk);
   };
-}
+};
 
-export function closeDialogOnBackdrop(node: HTMLDialogElement): { destroy(): void } {
+export const closeDialogOnBackdrop: Attachment<HTMLDialogElement> = (node) => {
   const close = (event: MouseEvent) => {
     const bounds = node.getBoundingClientRect();
     if (
@@ -173,10 +173,9 @@ export function closeDialogOnBackdrop(node: HTMLDialogElement): { destroy(): voi
       node.close();
     }
   };
+
   node.addEventListener("click", close);
-  return {
-    destroy: () => {
-      node.removeEventListener("click", close);
-    },
+  return () => {
+    node.removeEventListener("click", close);
   };
-}
+};

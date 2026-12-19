@@ -196,7 +196,7 @@
 {#if sheetVisible}
   <div
     bind:this={sheetElement}
-    use:scrollLock={sheetOpen}
+    {@attach scrollLock(sheetOpen)}
     {...style(
       "fixed inset-0 z-90 will-change-transform translate-y-(--sheet-offset)",
       !sheetOpen && "pointer-events-none",
@@ -212,8 +212,8 @@
 
 {#if playback.current}
   <footer
-    use:swipe.gesture
-    use:touchMove={trackOpenSwipe}
+    {@attach swipe.gesture}
+    {@attach touchMove(trackOpenSwipe)}
     {...style(
       playerBar,
       playerBar.asContainer("inline-size"),

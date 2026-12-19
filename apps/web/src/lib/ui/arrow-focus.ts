@@ -1,4 +1,5 @@
 import { flushSync } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 /*
  * Arrow keys in long lists: they move the focus to the same control of another item, so that a
@@ -170,24 +171,25 @@ export function focusVirtualPlace(
 }
 
 /** Up and down between the items of a list that always renders the neighbours of what it shows. */
-export function arrowKeysBetween(list: HTMLElement, selector: string) {
-  const listener = (event: KeyboardEvent) => {
-    const item = arrowItem(event, selector);
-    if (!item || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
-      return;
-    }
-    const items = [...list.querySelectorAll(selector)];
-    const next = items[items.indexOf(item) + (event.key === "ArrowDown" ? 1 : -1)];
-    // At either end the key stops there rather than scrolling the list away from the focus.
-    event.preventDefault();
-    if (next) {
-      focusAt(next, placeIn(item, event.target as Element));
-    }
-  };
-  list.addEventListener("keydown", listener);
-  return {
-    destroy: () => {
+export function arrowKeysBetween(selector: string): Attachment<HTMLElement> {
+  return (list) => {
+    const listener = (event: KeyboardEvent) => {
+      const item = arrowItem(event, selector);
+      if (!item || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) {
+        return;
+      }
+      const items = [...list.querySelectorAll(selector)];
+      const next = items[items.indexOf(item) + (event.key === "ArrowDown" ? 1 : -1)];
+      // At either end the key stops there rather than scrolling the list away from the focus.
+      event.preventDefault();
+      if (next) {
+        focusAt(next, placeIn(item, event.target as Element));
+      }
+    };
+
+    list.addEventListener("keydown", listener);
+    return () => {
       list.removeEventListener("keydown", listener);
-    },
+    };
   };
 }

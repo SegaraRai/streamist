@@ -186,7 +186,7 @@
           {$t`Could not load backup status.`}
         </p>
       {:else if backups}
-        {@const latest = backups.latest}
+        {const latest = $derived(backups.latest)}
         {#if backupsNeedAttention(backups, Date.now())}
           <p
             {...style("mb-4 p-4 text-sm text-danger bg-raised rounded-ui-sm border border-line")}

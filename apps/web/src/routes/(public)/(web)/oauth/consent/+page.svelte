@@ -140,7 +140,7 @@
 <svelte:head><title>{$t`Connect an app`} · Streamist</title></svelte:head>
 
 {#snippet permissionText(scope: string, badge: string | null)}
-  {@const permission = permissions[scope]}
+  {const permission = $derived(permissions[scope])}
   <span {...style("grid min-w-0 flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[12rem_minmax(0,1fr)]")}>
     <span {...style("flex flex-wrap items-baseline gap-x-2 text-sm font-medium")}>
       {permission ? $t(permission.label) : scope}

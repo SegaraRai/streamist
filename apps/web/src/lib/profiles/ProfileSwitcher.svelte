@@ -53,7 +53,7 @@
       <span {...style("icon-lucide--chevrons-up-down flex-none text-muted")}></span>
     </button>
     <div
-      use:menuPopover
+      {@attach menuPopover}
       {...style(
         trigger.positionAnchor(),
         "fixed inset-auto z-80 grid my-2 w-[anchor-size(width)] p-1.5 gap-1 bg-raised rounded-xl border border-line shadow-2xl",

@@ -1,4 +1,4 @@
-import type { Action } from "svelte/action";
+import type { Attachment } from "svelte/attachments";
 
 /**
  * Streamist draws its own scrollbars: thin thumbs that lie over the content instead of taking a
@@ -144,130 +144,93 @@ class Thumb {
  * The rail is a zero-size sticky box at the start of the container: it stays at the scrollport's
  * corner, so the thumbs in it move and clip with the container but not with its content.
  */
-export const scrollbar: Action<HTMLElement, boolean | undefined> = (node, enabled = true) => {
-  let parts: {
-    rail: HTMLDivElement;
-    y: Thumb;
-    x: Thumb;
-    resize: ResizeObserver;
-    mutations: MutationObserver;
-  } | null = null;
+export function scrollbar(enabled = true): Attachment<HTMLElement> {
+  return (node) => {
+    if (!enabled) {
+      return undefined;
+    }
 
-  function place() {
-    if (!parts) {
-      return;
-    }
-    const { rail, y, x } = parts;
-    const style = getComputedStyle(node);
-    // The rail sits where the content starts, inside the padding, and sticks there: a sticky box
-    // keeps clear of its scroll container's padding. The thumbs reach back over the padding to
-    // the scrollport's edges. Nothing about it takes room, so the content lays out as without it.
-    const top = pixels(style.paddingTop);
-    const left = pixels(style.paddingLeft);
-    rail.style.marginBottom = style.rowGap === "normal" ? "" : `-${style.rowGap}`;
-    rail.style.marginRight = style.columnGap === "normal" ? "" : `-${style.columnGap}`;
-    // Content clipped along an axis overflows it too, but only an axis that scrolls gets a thumb.
-    const vertical = /auto|scroll/.test(style.overflowY) && y.scrollable;
-    const horizontal = /auto|scroll/.test(style.overflowX) && x.scrollable;
-    const corner = vertical && horizontal ? THICKNESS + INSET : 0;
-    // Scroll padding marks what sticky bars cover, such as a panel's tabs; the track stays clear.
-    const start = pixels(style.scrollPaddingTop);
-    const end = pixels(style.scrollPaddingBottom);
-    y.element.style.top = `${String(start + INSET - top)}px`;
-    y.element.style.left = `${String(node.clientWidth - INSET - THICKNESS - left)}px`;
-    y.place(vertical ? node.clientHeight - start - end - INSET * 2 - corner : 0);
-    x.element.style.left = `${String(INSET - left)}px`;
-    x.element.style.top = `${String(node.clientHeight - INSET - THICKNESS - top)}px`;
-    x.place(horizontal ? node.clientWidth - INSET * 2 - corner : 0);
-  }
-
-  function observe() {
-    if (!parts) {
-      return;
-    }
-    parts.resize.disconnect();
-    parts.resize.observe(node);
-    for (const child of node.children) {
-      if (child !== parts.rail) {
-        parts.resize.observe(child);
-      }
-    }
-  }
-
-  function onScroll() {
-    if (!parts) {
-      return;
-    }
-    place();
-    if (parts.y.scrollable) {
-      parts.y.flash();
-    }
-    if (parts.x.scrollable) {
-      parts.x.flash();
-    }
-  }
-
-  function enable() {
-    if (parts) {
-      return;
-    }
     const rail = document.createElement("div");
     rail.className = "scrollbar-rail";
     rail.setAttribute("aria-hidden", "true");
+
     const y = new Thumb("y", node);
     const x = new Thumb("x", node);
     rail.append(y.element, x.element);
-    parts = {
-      rail,
-      y,
-      x,
-      resize: new ResizeObserver(place),
-      mutations: new MutationObserver(() => {
-        observe();
-        place();
-      }),
-    };
+
+    function place() {
+      const style = getComputedStyle(node);
+      // The rail sits where the content starts, inside the padding, and sticks there: a sticky box
+      // keeps clear of its scroll container's padding. The thumbs reach back over the padding to
+      // the scrollport's edges. Nothing about it takes room, so the content lays out as without it.
+      const top = pixels(style.paddingTop);
+      const left = pixels(style.paddingLeft);
+      rail.style.marginBottom = style.rowGap === "normal" ? "" : `-${style.rowGap}`;
+      rail.style.marginRight = style.columnGap === "normal" ? "" : `-${style.columnGap}`;
+      // Content clipped along an axis overflows it too, but only an axis that scrolls gets a thumb.
+      const vertical = /auto|scroll/.test(style.overflowY) && y.scrollable;
+      const horizontal = /auto|scroll/.test(style.overflowX) && x.scrollable;
+      const corner = vertical && horizontal ? THICKNESS + INSET : 0;
+      // Scroll padding marks what sticky bars cover, such as a panel's tabs; the track stays clear.
+      const start = pixels(style.scrollPaddingTop);
+      const end = pixels(style.scrollPaddingBottom);
+      y.element.style.top = `${String(start + INSET - top)}px`;
+      y.element.style.left = `${String(node.clientWidth - INSET - THICKNESS - left)}px`;
+      y.place(vertical ? node.clientHeight - start - end - INSET * 2 - corner : 0);
+      x.element.style.left = `${String(INSET - left)}px`;
+      x.element.style.top = `${String(node.clientHeight - INSET - THICKNESS - top)}px`;
+      x.place(horizontal ? node.clientWidth - INSET * 2 - corner : 0);
+    }
+
+    const resize = new ResizeObserver(place);
+
+    function observe() {
+      resize.disconnect();
+      resize.observe(node);
+      for (const child of node.children) {
+        if (child !== rail) {
+          resize.observe(child);
+        }
+      }
+    }
+
+    function onScroll() {
+      place();
+      if (y.scrollable) {
+        y.flash();
+      }
+      if (x.scrollable) {
+        x.flash();
+      }
+    }
+
+    const mutations = new MutationObserver(() => {
+      observe();
+      place();
+    });
+
     node.dataset.scrollbar = "";
     node.prepend(rail);
     node.addEventListener("scroll", onScroll, {
       passive: true,
     });
-    parts.mutations.observe(node, {
+    mutations.observe(node, {
       childList: true,
     });
     observe();
     place();
-  }
 
-  function disable() {
-    if (!parts) {
-      return;
-    }
-    delete node.dataset.scrollbar;
-    node.removeEventListener("scroll", onScroll);
-    parts.resize.disconnect();
-    parts.mutations.disconnect();
-    parts.y.destroy();
-    parts.x.destroy();
-    parts.rail.remove();
-    parts = null;
-  }
-
-  if (enabled) {
-    enable();
-  }
-
-  return {
-    update(next = true) {
-      if (next) {
-        enable();
-      } else {
-        disable();
-      }
-    },
-    destroy: disable,
+    return () => {
+      delete node.dataset.scrollbar;
+      node.removeEventListener("scroll", onScroll);
+      resize.disconnect();
+      mutations.disconnect();
+      y.destroy();
+      x.destroy();
+      rail.remove();
+    };
   };
-};
+}
 
 export interface PageScrollbarOptions {
   /** The player bar is showing, so the track ends above it. */
@@ -281,47 +244,46 @@ export interface PageScrollbarOptions {
  * and keys; its thumb runs in a fixed track that CSS places clear of the header, the player bar,
  * and an open side panel.
  */
-export const pageScrollbar: Action<HTMLElement, PageScrollbarOptions> = (node, options) => {
-  const root = document.documentElement;
-  const track = document.createElement("div");
-  track.className = "page-scrollbar-track";
-  track.setAttribute("aria-hidden", "true");
-  const thumb = new Thumb("y", root);
-  thumb.element.dataset.page = "";
-  track.append(thumb.element);
-  // Inside the shell, which defines the sizes CSS places it with, such as the side panel's width.
-  node.append(track);
+export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLElement> {
+  return (node) => {
+    const root = document.documentElement;
 
-  function place() {
-    thumb.place(track.clientHeight);
-  }
+    const track = document.createElement("div");
+    track.className = "page-scrollbar-track";
+    track.setAttribute("aria-hidden", "true");
+    track.dataset.player = String(options.player);
+    track.dataset.panel = String(options.panel);
 
-  function onScroll() {
+    const thumb = new Thumb("y", root);
+    thumb.element.dataset.page = "";
+    track.append(thumb.element);
+
+    // Inside the shell, which defines the sizes CSS places it with, such as the side panel's width.
+    node.append(track);
+
+    function place() {
+      thumb.place(track.clientHeight);
+    }
+
+    function onScroll() {
+      place();
+      thumb.flash();
+    }
+
+    const resize = new ResizeObserver(place);
+    resize.observe(track);
+    resize.observe(document.body);
+
+    window.addEventListener("scroll", onScroll, {
+      passive: true,
+    });
     place();
-    thumb.flash();
-  }
 
-  function apply(next: PageScrollbarOptions) {
-    track.dataset.player = String(next.player);
-    track.dataset.panel = String(next.panel);
-  }
-
-  const resize = new ResizeObserver(place);
-  resize.observe(track);
-  resize.observe(document.body);
-  window.addEventListener("scroll", onScroll, {
-    passive: true,
-  });
-  apply(options);
-  place();
-
-  return {
-    update: apply,
-    destroy() {
+    return () => {
       resize.disconnect();
       window.removeEventListener("scroll", onScroll);
       thumb.destroy();
       track.remove();
-    },
+    };
   };
-};
+}

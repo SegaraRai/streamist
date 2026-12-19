@@ -247,9 +247,9 @@
 {:else}
   <article
     bind:this={scroller}
-    use:isolateFocus={!preview}
-    use:scrollbar
-    use:touchMove={trackDismissSwipe}
+    {@attach isolateFocus(!preview)}
+    {@attach scrollbar()}
+    {@attach touchMove(trackDismissSwipe)}
     {...style(
       "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
       // A sideways swipe of the cover holds the pages still, so they cannot drift under it.
@@ -343,7 +343,7 @@
         data-playback-transition-active={activePage === 0}
       >
         <!-- Only the cover and its words change tracks sideways; the controls below keep their taps. -->
-        <div use:swipe.gesture {...style("w-full touch-pan-y")}>
+        <div {@attach swipe.gesture} {...style("w-full touch-pan-y")}>
           <TrackSwiper {...style("w-full")} {swipe} track={playback.current} wide>
             {#snippet pane(track, current)}
               <div {...style("flex min-w-0 flex-col items-center")}>

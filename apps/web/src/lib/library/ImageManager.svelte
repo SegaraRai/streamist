@@ -150,11 +150,13 @@
 <svelte:head><title>{$t`Images`} · {title} · Streamist</title></svelte:head>
 
 {#snippet preview(image: Image, sizes: string)}
-  {@const resolvedSources = image.preview.sources.map((source) => ({
-    ...source,
-    src: resolveMediaUrl(source.src, "image"),
-  }))}
-  {@const fallback = pickArtworkSource(resolvedSources, 640)}
+  {const resolvedSources = $derived(
+    image.preview.sources.map((source) => ({
+      ...source,
+      src: resolveMediaUrl(source.src, "image"),
+    })),
+  )}
+  {const fallback = $derived(pickArtworkSource(resolvedSources, 640))}
   <button
     {...style("block size-full cursor-zoom-in artwork-shape")}
     type="button"

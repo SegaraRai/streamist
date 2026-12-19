@@ -52,7 +52,7 @@
       </p>
     {/if}
   {:else if playback.current?.sourceFile}
-    {@const file = playback.current.sourceFile}
+    {const file = $derived(playback.current.sourceFile)}
     <div>
       <p {...style("text-lg font-semibold wrap-break-word select-text")}>
         {file.filename}

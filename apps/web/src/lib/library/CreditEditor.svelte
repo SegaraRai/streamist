@@ -74,11 +74,12 @@
     {$t`Credits`}
   </legend>
   {#each credits as credit (credit.key)}
-    {@const artistTitle = app.library
-      .artists()
-      .find((artist) => artist.id === credit.artistId)?.title}
-    {@const isRequiredCredit =
-      credit.role === "primary" && credits.filter(({ role }) => role === "primary").length === 1}
+    {const artistTitle = $derived(
+      app.library.artists().find((artist) => artist.id === credit.artistId)?.title,
+    )}
+    {const isRequiredCredit = $derived(
+      credit.role === "primary" && credits.filter(({ role }) => role === "primary").length === 1,
+    )}
     <div
       {...style(
         "grid grid-cols-[6rem_minmax(10rem,1fr)_minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem]",

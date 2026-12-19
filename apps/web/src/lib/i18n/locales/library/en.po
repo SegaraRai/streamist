@@ -133,11 +133,11 @@ msgstr "Actual size (1)"
 msgid "Add"
 msgstr "Add"
 
-#: src/lib/library/CreditEditor.svelte:169
+#: src/lib/library/CreditEditor.svelte:170
 msgid "Add contributor"
 msgstr "Add contributor"
 
-#: src/lib/library/ImageManager.svelte:355
+#: src/lib/library/ImageManager.svelte:357
 msgid "Add image"
 msgstr "Add image"
 
@@ -199,8 +199,8 @@ msgstr "Arranger"
 #: src/lib/library/CollectionActions.svelte:551
 #: src/lib/library/CollectionActions.svelte:554
 #: src/lib/library/CollectionActions.svelte:792
-#: src/lib/library/CreditEditor.svelte:107
-#: src/lib/library/CreditEditor.svelte:110
+#: src/lib/library/CreditEditor.svelte:108
+#: src/lib/library/CreditEditor.svelte:111
 #: src/lib/library/TrackActions.svelte:512
 #: src/lib/trash/TrashPage.svelte:89
 #: src/routes/(app)/artists/[id]/+page.svelte:49
@@ -223,7 +223,7 @@ msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
 #: src/lib/library/ImageManager.svelte:69
-#: src/lib/library/ImageManager.svelte:444
+#: src/lib/library/ImageManager.svelte:446
 msgid "Artwork"
 msgstr "Artwork"
 
@@ -391,8 +391,8 @@ msgid "CUE sheet"
 msgstr "CUE sheet"
 
 #: src/lib/library/CollectionActions.svelte:465
-#: src/lib/library/ImageManager.svelte:299
-#: src/lib/library/ImageManager.svelte:491
+#: src/lib/library/ImageManager.svelte:301
+#: src/lib/library/ImageManager.svelte:493
 #: src/lib/library/PlaylistActions.svelte:157
 #: src/lib/library/PlaylistActions.svelte:205
 msgid "Delete"
@@ -424,7 +424,7 @@ msgstr "Delete for good?"
 msgid "Delete from library"
 msgstr "Delete from library"
 
-#: src/lib/library/ImageManager.svelte:489
+#: src/lib/library/ImageManager.svelte:491
 msgid "Delete image?"
 msgstr "Delete image?"
 
@@ -583,7 +583,7 @@ msgstr "Everything in the trash and its files will be deleted now. This cannot b
 msgid "Export CUE sheet"
 msgstr "Export CUE sheet"
 
-#: src/lib/library/ImageManager.svelte:287
+#: src/lib/library/ImageManager.svelte:289
 msgid "Export encoded"
 msgstr "Export encoded"
 
@@ -598,7 +598,7 @@ msgstr "Export files"
 
 #: src/lib/images/ImageViewer.svelte:444
 #: src/lib/images/ImageViewer.svelte:445
-#: src/lib/library/ImageManager.svelte:277
+#: src/lib/library/ImageManager.svelte:279
 #: src/lib/library/TrackActions.svelte:649
 msgid "Export original"
 msgstr "Export original"
@@ -641,12 +641,12 @@ msgstr "Genre"
 msgid "Getting everything ready…"
 msgstr "Getting everything ready…"
 
-#: src/lib/library/ImageManager.svelte:326
+#: src/lib/library/ImageManager.svelte:328
 msgid "Grid"
 msgstr "Grid"
 
 #: src/lib/library/ImageManager.svelte:71
-#: src/lib/library/ImageManager.svelte:446
+#: src/lib/library/ImageManager.svelte:448
 msgid "Header background"
 msgstr "Header background"
 
@@ -658,7 +658,7 @@ msgstr "Image"
 msgid "Image · {size}"
 msgstr "Image · {size}"
 
-#: src/lib/library/ImageManager.svelte:214
+#: src/lib/library/ImageManager.svelte:216
 msgid "Image actions"
 msgstr "Image actions"
 
@@ -680,7 +680,7 @@ msgid "Image: {0}"
 msgstr "Image: {0}"
 
 #: src/lib/library/ImageManager.svelte:150
-#: src/lib/library/ImageManager.svelte:310
+#: src/lib/library/ImageManager.svelte:312
 msgid "Images"
 msgstr "Images"
 
@@ -705,7 +705,7 @@ msgstr "Instrumental, BGM, ASMR…"
 msgid "Largest"
 msgstr "Largest"
 
-#: src/lib/library/ImageManager.svelte:337
+#: src/lib/library/ImageManager.svelte:339
 msgid "List"
 msgstr "List"
 
@@ -775,7 +775,7 @@ msgstr "Moving…"
 msgid "Music appears here once the library's owner shares it with this profile."
 msgstr "Music appears here once the library's owner shares it with this profile."
 
-#: src/lib/library/ImageManager.svelte:193
+#: src/lib/library/ImageManager.svelte:195
 msgid "Name"
 msgstr "Name"
 
@@ -803,7 +803,7 @@ msgstr "Next image (])"
 msgid "No albums are affected."
 msgstr "No albums are affected."
 
-#: src/lib/library/ImageManager.svelte:478
+#: src/lib/library/ImageManager.svelte:480
 msgid "No images yet"
 msgstr "No images yet"
 
@@ -811,7 +811,7 @@ msgstr "No images yet"
 msgid "No playlists yet."
 msgstr "No playlists yet."
 
-#: src/lib/library/ImageManager.svelte:443
+#: src/lib/library/ImageManager.svelte:445
 msgid "No role"
 msgstr "No role"
 
@@ -983,7 +983,7 @@ msgstr "Release date, if not the album's"
 msgid "Remixer"
 msgstr "Remixer"
 
-#: src/lib/library/CreditEditor.svelte:151
+#: src/lib/library/CreditEditor.svelte:152
 msgid "Remove {artistTitle} from credits"
 msgstr "Remove {artistTitle} from credits"
 
@@ -991,7 +991,7 @@ msgstr "Remove {artistTitle} from credits"
 msgid "Remove {item}"
 msgstr "Remove {item}"
 
-#: src/lib/library/CreditEditor.svelte:152
+#: src/lib/library/CreditEditor.svelte:153
 msgid "Remove contributor from credits"
 msgstr "Remove contributor from credits"
 
@@ -1046,12 +1046,12 @@ msgstr "Return to artists"
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
-#: src/lib/library/CreditEditor.svelte:125
-#: src/lib/library/ImageManager.svelte:437
+#: src/lib/library/CreditEditor.svelte:126
+#: src/lib/library/ImageManager.svelte:439
 msgid "Role"
 msgstr "Role"
 
-#: src/lib/library/CreditEditor.svelte:133
+#: src/lib/library/CreditEditor.svelte:134
 msgid "Role label"
 msgstr "Role label"
 
@@ -1087,7 +1087,7 @@ msgstr "Search artists"
 msgid "Search or create an album"
 msgstr "Search or create an album"
 
-#: src/lib/library/CreditEditor.svelte:111
+#: src/lib/library/CreditEditor.svelte:112
 msgid "Search or create an artist"
 msgstr "Search or create an artist"
 
@@ -1095,7 +1095,7 @@ msgstr "Search or create an artist"
 msgid "Search playlists"
 msgstr "Search playlists"
 
-#: src/lib/library/CreditEditor.svelte:90
+#: src/lib/library/CreditEditor.svelte:91
 msgid "Separator"
 msgstr "Separator"
 
@@ -1134,11 +1134,11 @@ msgstr "Sort title"
 msgid "Source"
 msgstr "Source"
 
-#: src/lib/library/ImageManager.svelte:263
+#: src/lib/library/ImageManager.svelte:265
 msgid "Stop using"
 msgstr "Stop using"
 
-#: src/lib/library/CreditEditor.svelte:138
+#: src/lib/library/CreditEditor.svelte:139
 msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
@@ -1178,7 +1178,7 @@ msgstr "The album and the following tracks will be moved to the trash, where you
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 
-#: src/lib/library/CreditEditor.svelte:149
+#: src/lib/library/CreditEditor.svelte:150
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 
@@ -1211,12 +1211,12 @@ msgstr "The voices and makers behind your collection."
 msgid "This file is not available"
 msgstr "This file is not available"
 
-#: src/lib/library/ImageManager.svelte:490
+#: src/lib/library/ImageManager.svelte:492
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/ImageManager.svelte:313
+#: src/lib/library/ImageManager.svelte:315
 msgid "This item has as many images as it can hold ({0})."
 msgstr "This item has as many images as it can hold ({0})."
 
@@ -1286,21 +1286,21 @@ msgstr "Unable to load library"
 msgid "Upload artwork"
 msgstr "Upload artwork"
 
-#: src/lib/library/ImageManager.svelte:239
+#: src/lib/library/ImageManager.svelte:241
 msgid "Use as artwork"
 msgstr "Use as artwork"
 
-#: src/lib/library/ImageManager.svelte:251
+#: src/lib/library/ImageManager.svelte:253
 msgid "Use as header background"
 msgstr "Use as header background"
 
-#: src/lib/library/ImageManager.svelte:226
-#: src/lib/library/ImageManager.svelte:321
+#: src/lib/library/ImageManager.svelte:228
+#: src/lib/library/ImageManager.svelte:323
 msgid "View"
 msgstr "View"
 
 #. placeholder {0}: image.name
-#: src/lib/library/ImageManager.svelte:161
+#: src/lib/library/ImageManager.svelte:163
 msgid "View {0}"
 msgstr "View {0}"
 

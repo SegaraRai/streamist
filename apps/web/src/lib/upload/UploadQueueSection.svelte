@@ -32,9 +32,11 @@
     </header>
     <div {...style("border-line border-t")} aria-live="polite">
       {#each displayedIntents as intent}
-        {@const active = intent.status === "uploading" || intent.status === "queued"}
-        {@const percent = Math.round(
-          ((progress[intent.id]?.loaded ?? intent.loaded) / Math.max(1, intent.total)) * 100,
+        {const active = $derived(intent.status === "uploading" || intent.status === "queued")}
+        {const percent = $derived(
+          Math.round(
+            ((progress[intent.id]?.loaded ?? intent.loaded) / Math.max(1, intent.total)) * 100,
+          ),
         )}
         <article {...style("upload-item-row")}>
           <span {...style("upload-kind-icon")}>

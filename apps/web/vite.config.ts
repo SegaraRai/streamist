@@ -182,7 +182,7 @@ export default defineConfig(({ mode }) => {
           },
         },
         lint: {
-          command: "vp lint && stillwind check --max-warnings 0",
+          command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp lint && stillwind check --max-warnings 0",
           dependsOn: ["i18n:check"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],

@@ -1,3 +1,5 @@
+import type { Attachment } from "svelte/attachments";
+
 export interface VirtualScrollMeasurement {
   scrollTop: number;
   viewportHeight: number;
@@ -22,51 +24,33 @@ export function virtualScrollOffset(
 }
 
 export function virtualScrollViewport(
-  node: HTMLElement,
-  initialOptions: VirtualScrollViewportOptions,
-) {
-  let options = initialOptions;
-  let root = options.root ?? node;
-  let observer: ResizeObserver | undefined;
+  options: VirtualScrollViewportOptions,
+): Attachment<HTMLElement> {
+  return (node) => {
+    const root = options.root ?? node;
 
-  const measure = () => {
-    const rootRect = root.getBoundingClientRect();
-    const nodeRect = node.getBoundingClientRect();
-    options.onMeasure({
-      scrollTop: virtualScrollOffset(root.scrollTop, rootRect.top, nodeRect.top, root === node),
-      viewportHeight: root.clientHeight,
-    });
-  };
+    const measure = () => {
+      const rootRect = root.getBoundingClientRect();
+      const nodeRect = node.getBoundingClientRect();
+      options.onMeasure({
+        scrollTop: virtualScrollOffset(root.scrollTop, rootRect.top, nodeRect.top, root === node),
+        viewportHeight: root.clientHeight,
+      });
+    };
 
-  const detach = () => {
-    root.removeEventListener("scroll", measure);
-    observer?.disconnect();
-  };
-
-  const attach = () => {
     root.addEventListener("scroll", measure, { passive: true });
-    observer = new ResizeObserver(measure);
+
+    const observer = new ResizeObserver(measure);
     observer.observe(root);
     if (root !== node) {
       observer.observe(node);
     }
+
     measure();
-  };
 
-  attach();
-
-  return {
-    update(nextOptions: VirtualScrollViewportOptions) {
-      const nextRoot = nextOptions.root ?? node;
-      options = nextOptions;
-      if (nextRoot !== root) {
-        detach();
-        root = nextRoot;
-        attach();
-      } else {
-        measure();
-      }
-    },
-    destroy: detach,
+    return () => {
+      root.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
   };
 }

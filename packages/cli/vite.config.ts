@@ -39,7 +39,7 @@ export default defineConfig({
         dependsOn: ["build"],
         cache: false,
       },
-      check: task("vp exec tsc --noEmit"),
+      check: task("vp exec tsrs --noEmit"),
       test: task("vp test run"),
       lint: task("vp lint"),
     },

@@ -7,7 +7,7 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "vp exec tsc --noEmit",
+        command: "vp exec tsrs --noEmit",
         cache: false,
       },
       test: {

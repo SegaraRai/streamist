@@ -59,14 +59,14 @@
         </strong>
         <p {...style("tabular-nums item-row-description")}>
           {#if deviceFree === null}
-            {@const size = bytes(app.offline.bytes)}
+            {const size = $derived(bytes(app.offline.bytes))}
             {$plural(app.offline.count, {
               one: `# track saved offline · ${size}`,
               other: `# tracks saved offline · ${size}`,
             })}
           {:else}
-            {@const size = bytes(app.offline.bytes)}
-            {@const free = bytes(deviceFree)}
+            {const size = $derived(bytes(app.offline.bytes))}
+            {const free = $derived(bytes(deviceFree))}
             {$plural(app.offline.count, {
               one: `# track saved offline · ${size} · ${free} free`,
               other: `# tracks saved offline · ${size} · ${free} free`,
@@ -89,8 +89,8 @@
       </div>
     </div>
     {#if app.offline.progress}
-      {@const { done, total } = app.offline.progress}
-      {@const doneCount = app.formatCount(done)}
+      {const { done, total } = $derived(app.offline.progress)}
+      {const doneCount = $derived(app.formatCount(done))}
       <div {...style("item-row")}>
         <span {...style("item-row-icon")}>
           <span {...style("icon-lucide--download")}></span>

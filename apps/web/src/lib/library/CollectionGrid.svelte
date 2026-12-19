@@ -214,7 +214,7 @@
     )}
   >
     {#each visible as entry (entry.item.id)}
-      {@const item = entry.item}
+      {const item = $derived(entry.item)}
       <article
         {...style(gridItem, "relative min-w-0 [overflow-clip-margin:2rem]")}
         role="listitem"

@@ -19,7 +19,7 @@ export const accountRoutes = new Hono<FixtureEnv>()
     const defaultVisibility = body.defaultVisibility === "hidden" ? "hidden" : "visible";
     const now = new Date().toISOString();
     const created: Profile = {
-      id: createUuidV7() as Profile["id"],
+      id: createUuidV7(),
       name,
       kind: "managed",
       defaultVisibility,
@@ -76,7 +76,7 @@ export const accountRoutes = new Hono<FixtureEnv>()
     });
   })
   .put("/profiles/:id/rules", async (c) => {
-    const id = c.req.param("id") as Profile["id"];
+    const id = c.req.param("id");
     const body = await readJsonBody(c);
     const incoming = Array.isArray(body.rules) ? body.rules : [];
     const rules = incoming.map((rule) => ({

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import type { Attachment } from "svelte/attachments";
 
   import { useApp } from "#lib/state.svelte.ts";
   import {
@@ -19,9 +20,10 @@
 
   // The name arrives once the page connects; an edit replaces it until it is saved.
   let editedDeviceName = $state<string | null>(null);
-  const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
   let theme = $state<Theme>("system");
   let accentColor = $state(defaultAccentColor);
+
+  const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
   const accentInputValue = $derived(parseAccentColor(accentColor) ?? defaultAccentColor);
   const playbackStatus = $derived(
     app.player.hub.connection === "connected"
@@ -30,6 +32,14 @@
         ? $t`Connecting…`
         : $t`Disconnected`,
   );
+  const accentPresets = $derived([
+    { color: defaultAccentColor, label: $t`Blue`, isDefault: true },
+    { color: "#14b8a6", label: $t`Teal`, isDefault: false },
+    { color: "#10b981", label: $t`Emerald`, isDefault: false },
+    { color: "#8b5cf6", label: $t`Violet`, isDefault: false },
+    { color: "#f43f5e", label: $t`Rose`, isDefault: false },
+    { color: "#f59e0b", label: $t`Amber`, isDefault: false },
+  ]);
 
   // What this browser stores; read once it runs.
   $effect(() => {
@@ -55,24 +65,13 @@
     selectAccentColor((event.currentTarget as HTMLInputElement).value);
   }
 
-  const accentPresets = $derived([
-    { color: defaultAccentColor, label: $t`Blue`, isDefault: true },
-    { color: "#14b8a6", label: $t`Teal`, isDefault: false },
-    { color: "#10b981", label: $t`Emerald`, isDefault: false },
-    { color: "#8b5cf6", label: $t`Violet`, isDefault: false },
-    { color: "#f43f5e", label: $t`Rose`, isDefault: false },
-    { color: "#f59e0b", label: $t`Amber`, isDefault: false },
-  ]);
-
-  function syncAccentInput(node: HTMLInputElement, value: string) {
-    const update = (next: string) => {
-      const parsed = parseAccentColor(next) ?? defaultAccentColor;
+  function syncAccentInput(value: string): Attachment<HTMLInputElement> {
+    return (node) => {
+      const parsed = parseAccentColor(value) ?? defaultAccentColor;
       if (node.value !== parsed) {
         node.value = parsed;
       }
     };
-    update(value);
-    return { update };
   }
 </script>
 
@@ -178,7 +177,7 @@
           {/each}
         </div>
         <input
-          use:syncAccentInput={accentInputValue}
+          {@attach syncAccentInput(accentInputValue)}
           {...style("size-10 p-1 bg-raised rounded-full border border-line cursor-pointer")}
           id="accent-color"
           type="color"

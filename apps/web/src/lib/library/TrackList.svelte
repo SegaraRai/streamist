@@ -295,13 +295,13 @@
     })}
   >
     {#each visible as item (item.rowId)}
-      {@const track = item.track}
-      {@const index = item.index}
-      {@const rowId = item.rowId}
-      {@const playing = app.player.current?.id === track.id && app.player.playing}
-      {@const playLabel = playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`}
+      {const track = $derived(item.track)}
+      {const index = $derived(item.index)}
+      {const rowId = $derived(item.rowId)}
+      {const playing = $derived(app.player.current?.id === track.id && app.player.playing)}
+      {const playLabel = $derived(playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`)}
       <div
-        use:actionMenuOnContextMenu
+        {@attach actionMenuOnContextMenu}
         {...style(
           trackRow,
           "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",

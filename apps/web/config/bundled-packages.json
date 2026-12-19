@@ -5,7 +5,6 @@
     "@simplewebauthn/browser",
     "@sveltejs/kit",
     "@tauri-apps/api",
-    "clsx",
     "cookie",
     "devalue",
     "dexie",

@@ -94,8 +94,8 @@
   </button>
   <div
     bind:this={popover}
-    use:menuPopover
-    use:scrollbar
+    {@attach menuPopover}
+    {@attach scrollbar()}
     {...style(
       trigger.positionAnchor(),
       "fixed inset-auto z-40 grid overflow-y-auto overscroll-contain mx-1.5 -mt-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",

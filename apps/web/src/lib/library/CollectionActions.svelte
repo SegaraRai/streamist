@@ -630,7 +630,7 @@
                 </p>
               {/if}
               {#if preview.removedArtist.description}
-                <p use:scrollbar {...style("overflow-auto max-h-32 whitespace-pre-wrap")}>
+                <p {@attach scrollbar()} {...style("overflow-auto max-h-32 whitespace-pre-wrap")}>
                   {preview.removedArtist.description}
                 </p>
               {/if}
@@ -641,7 +641,7 @@
               <h3 {...style("text-sm font-semibold")}>
                 {$t`Images (${app.formatCount(preview.images.length)})`}
               </h3>
-              <ul use:scrollbar {...style("overflow-auto max-h-32 text-sm text-muted")}>
+              <ul {@attach scrollbar()} {...style("overflow-auto max-h-32 text-sm text-muted")}>
                 {#each preview.images as image (image.id)}
                   <li>
                     {image.name}
@@ -683,7 +683,7 @@
             {$t`Affected tracks (${app.formatCount(mergeTracks.length)})`}
           </h3>
           {#if mergeTracks.length > 0}
-            <ul use:scrollbar {...style("overflow-auto max-h-56 text-sm text-muted")}>
+            <ul {@attach scrollbar()} {...style("overflow-auto max-h-56 text-sm text-muted")}>
               {#each mergeTracks as track}
                 <li {...style("py-1.5 border-line border-b last:border-b-0")}>
                   {track.title}
@@ -802,7 +802,7 @@
           : $t`Referenced tracks (${app.formatCount(affectedTracks.length)})`}
       </h3>
       {#if affectedTracks.length > 0}
-        <ul use:scrollbar {...style("overflow-auto max-h-56 text-sm text-muted")}>
+        <ul {@attach scrollbar()} {...style("overflow-auto max-h-56 text-sm text-muted")}>
           {#each affectedTracks as track}
             <li {...style("py-1.5 border-line border-b last:border-b-0")}>
               {track.title}

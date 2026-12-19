@@ -74,9 +74,9 @@
   </header>
 
   <div
-    use:arrowKeysBetween={"[role=listitem]"}
-    use:scrollbar={mode === "player"}
-    use:virtualScrollViewport={virtualOptions}
+    {@attach arrowKeysBetween("[role=listitem]")}
+    {@attach scrollbar(mode === "player")}
+    {@attach virtualScrollViewport(virtualOptions)}
     {...style("relative", {
       [queueRoot("data-[mode=player]")]: "overflow-y-auto min-h-0 flex-1",
       [queueRoot("data-scroll-root")]: "h-(--container-height)",

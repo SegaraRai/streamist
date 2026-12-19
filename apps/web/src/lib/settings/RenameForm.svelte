@@ -49,12 +49,12 @@
   }}
 >
   <input
-    use:focus
+    {@attach focus}
     {...style("w-auto min-w-40 flex-1 form-control")}
-    aria-label={label}
     {maxlength}
     {placeholder}
     {required}
+    aria-label={label}
     bind:value={draft}
     onkeydown={(event) => {
       if (event.key === "Escape") {

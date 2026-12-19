@@ -12,14 +12,14 @@ export default defineConfig({
       },
       build: {
         command:
-          "vp exec wrangler deploy src/index.ts --name streamist-api-dry-run --dry-run --outdir dist --compatibility-date 2026-12-08 --compatibility-flags nodejs_compat",
+          "vp exec wrangler deploy src/index.ts --name streamist-api-dry-run --dry-run --outdir dist --compatibility-date 2026-12-17 --compatibility-flags nodejs_compat",
         cache: {
           input: [{ auto: true }, "!node_modules/**", "!dist/**"],
           output: ["dist/**"],
         },
       },
       check: {
-        command: "vp exec tsc --noEmit",
+        command: "vp exec tsrs --noEmit",
         cache: {
           input: [{ auto: true }, "!node_modules/**", "!dist/**"],
         },

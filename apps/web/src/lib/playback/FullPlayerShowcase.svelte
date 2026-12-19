@@ -76,7 +76,7 @@
 
 <article
   bind:this={root}
-  use:isolateFocus={!preview}
+  {@attach isolateFocus(!preview)}
   {...style(
     "fixed inset-0 z-80 grid overflow-hidden bg-canvas ambient-stage",
     "data-[idle=true]:cursor-none",
@@ -222,7 +222,7 @@
           </div>
         {:else}
           <div
-            use:scrollbar
+            {@attach scrollbar()}
             {...style("overflow-y-auto overscroll-contain h-svh min-h-0 pe-8 full-player-lyrics")}
           >
             {#if view === "lyrics"}
@@ -271,7 +271,7 @@
 
 {#snippet cover(size: "showcase" | "sidebar")}
   {#if playback.current}
-    {@const track = playback.current}
+    {const track = $derived(playback.current)}
     <a
       {...style(
         "block overflow-hidden rounded-artwork shadow-(shadow:--shadow-artwork-stage)",
@@ -288,7 +288,7 @@
 
 {#snippet meta(scale: "large" | "small")}
   {#if playback.current}
-    {@const track = playback.current}
+    {const track = $derived(playback.current)}
     <div {...style("min-w-0")}>
       <h1
         {...style(

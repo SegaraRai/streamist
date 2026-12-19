@@ -607,7 +607,7 @@
                 {$t`Lyrics`}
               </dt>
               <dd
-                use:scrollbar
+                {@attach scrollbar()}
                 {...style(
                   "overflow-y-auto max-h-72 whitespace-pre-wrap select-text definition-value",
                 )}
@@ -655,7 +655,7 @@
             </dd>
           </div>
           {#if track.sourceFile?.cueSheet}
-            {@const cueSheet = track.sourceFile.cueSheet}
+            {const cueSheet = $derived(track.sourceFile.cueSheet)}
             <div {...style("definition-row")}>
               <dt {...style("definition-term")}>
                 {$t`CUE sheet`}
@@ -668,7 +668,7 @@
                   {bytes.format(cueSheet.byteSize)}
                 </span>
                 {#if cueSheet.downloadPath}
-                  {@const path = cueSheet.downloadPath}
+                  {const path = $derived(cueSheet.downloadPath)}
                   <button
                     {...style("mt-2 button-secondary")}
                     type="button"

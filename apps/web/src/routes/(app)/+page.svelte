@@ -63,7 +63,7 @@
     <LibraryLoading />
   {:else if data.counts.tracks}
     {#if resumeTrack}
-      {@const track = resumeTrack}
+      {const track = $derived(resumeTrack)}
       <PageHeaderSource title={track.title} eyebrow={track.artist} {...style("mb-4")}>
         <div {...style("home-feature", { [homeCompact]: "home-feature-compact" })}>
           <a
@@ -127,7 +127,7 @@
       >
         {#each remainingTracks.slice(0, 3) as track, index}
           <div
-            use:actionMenuOnContextMenu
+            {@attach actionMenuOnContextMenu}
             {...style(
               recentTrack,
               "flex min-w-0",

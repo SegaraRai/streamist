@@ -20,15 +20,15 @@
 
 <dialog
   bind:this={element}
-  use:scrollbar
+  {@attach closeDialogOnBackdrop}
+  {@attach scrollbar()}
   {...style(
     "fixed inset-0 overflow-auto overscroll-contain m-auto max-h-[min(48rem,calc(100dvh-2rem))] w-[min(34rem,calc(100vw-2rem))] p-0 text-ink bg-surface rounded-ui-lg border border-line shadow-soft",
     "not-[[open]]:hidden backdrop:bg-black/70 backdrop:backdrop-blur-xs data-[wide=true]:w-[min(62rem,calc(100vw-2rem))] max-sm:max-h-[calc(100dvh-1rem)] max-sm:w-[calc(100vw-1rem)]",
   )}
-  data-wide={wide}
   closedby="any"
   aria-labelledby={labelledby}
-  use:closeDialogOnBackdrop
+  data-wide={wide}
 >
   {@render children()}
 </dialog>

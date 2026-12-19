@@ -57,7 +57,7 @@
 {:else}
   <div {...style("item-list")}>
     {#each app.library.tags as tag (tag.id)}
-      {@const count = usage.get(tag.id) ?? { albums: 0, tracks: 0 }}
+      {const count = $derived(usage.get(tag.id) ?? { albums: 0, tracks: 0 })}
       <div {...style("item-row")}>
         <span {...style("item-row-icon")}>
           <span {...style("icon-lucide--tag")}></span>

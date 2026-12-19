@@ -82,7 +82,7 @@
 
 <aside
   bind:this={panel}
-  use:scrollbar
+  {@attach scrollbar()}
   {...style(
     sidebarPanel,
     "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel",

@@ -1,5 +1,6 @@
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import { tick, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
 import type { Track } from "#lib/types.ts";
@@ -111,7 +112,7 @@ export class TrackSwipe {
   }
 
   /** Listens on the element whose touches move the tracks. */
-  readonly gesture = (node: HTMLElement) => {
+  readonly gesture: Attachment<HTMLElement> = (node) => {
     const start = (event: TouchEvent) => this.#start(event);
     const move = (event: TouchEvent) => this.#move(event);
     const end = (event: TouchEvent) => this.#end(event);
@@ -121,17 +122,16 @@ export class TrackSwipe {
       }
       this.#touchId = null;
     };
+
     node.addEventListener("touchstart", start, { passive: true });
     node.addEventListener("touchmove", move, { passive: false });
     node.addEventListener("touchend", end, { passive: true });
     node.addEventListener("touchcancel", cancel, { passive: true });
-    return {
-      destroy() {
-        node.removeEventListener("touchstart", start);
-        node.removeEventListener("touchmove", move);
-        node.removeEventListener("touchend", end);
-        node.removeEventListener("touchcancel", cancel);
-      },
+    return () => {
+      node.removeEventListener("touchstart", start);
+      node.removeEventListener("touchmove", move);
+      node.removeEventListener("touchend", end);
+      node.removeEventListener("touchcancel", cancel);
     };
   };
 

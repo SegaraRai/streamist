@@ -200,7 +200,7 @@
   <div {...style("item-list")}>
     {#if entries}
       {#each sorted ?? [] as entry (entry.id)}
-        {@const days = daysLeft(entry)}
+        {const days = $derived(daysLeft(entry))}
         <div {...style("item-row")}>
           <span {...style("item-row-icon")}>
             <span

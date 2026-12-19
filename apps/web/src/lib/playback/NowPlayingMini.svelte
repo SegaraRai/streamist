@@ -25,7 +25,7 @@
       style.forward({ class: className, style: inline }),
     )}
   >
-    <div use:swipe.gesture {...style("min-w-0 flex-1 touch-pan-y")}>
+    <div {@attach swipe.gesture} {...style("min-w-0 flex-1 touch-pan-y")}>
       <TrackSwiper {swipe} track={playback.current}>
         {#snippet pane(track)}
           <div {...style("flex min-w-0 items-center gap-3")}>

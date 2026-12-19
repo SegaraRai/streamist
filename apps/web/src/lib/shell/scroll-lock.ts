@@ -1,3 +1,5 @@
+import type { Attachment } from "svelte/attachments";
+
 let lockCount = 0;
 let lockedScrollY = 0;
 let previousBodyStyles = {
@@ -45,26 +47,15 @@ function release() {
   });
 }
 
-export function scrollLock(_node: HTMLElement, locked: boolean) {
-  let active = false;
-  const update = (next: boolean) => {
-    if (next === active) {
-      return;
+export function scrollLock(locked: boolean): Attachment<HTMLElement> {
+  return () => {
+    if (!locked) {
+      return undefined;
     }
-    active = next;
-    if (active) {
-      acquire();
-    } else {
+
+    acquire();
+    return () => {
       release();
-    }
-  };
-  update(locked);
-  return {
-    update,
-    destroy() {
-      if (active) {
-        release();
-      }
-    },
+    };
   };
 }

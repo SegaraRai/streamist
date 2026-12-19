@@ -247,7 +247,7 @@
   </header>
   <div {...style("border-line border-t")} aria-live="polite">
     {#each app.library.jobs as job}
-      {@const jobDate = formatJobDate(job.createdAt)}
+      {const jobDate = $derived(formatJobDate(job.createdAt))}
       <!-- The row opens and closes its details for a pointer; the chevron does it for the
            keyboard. Its text and buttons keep their own clicks, so text can be selected. -->
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
@@ -383,7 +383,7 @@
         </button>
       </article>
       {#if detailErrors[job.id]}
-        {@const detailError = detailErrors[job.id]!}
+        {const detailError = $derived(detailErrors[job.id]!)}
         <p
           {...style("-mt-4 py-3 pr-3 pl-14 text-sm text-danger border-line border-b max-sm:pl-0")}
           id={`job-details-${job.id}`}
@@ -392,7 +392,7 @@
           {typeof detailError === "string" ? detailError : $t(detailError)}
         </p>
       {:else if jobDetails[job.id]}
-        {@const detail = jobDetails[job.id]!}
+        {const detail = $derived(jobDetails[job.id]!)}
         <ul
           {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b select-text max-sm:pl-0")}
           id={`job-details-${job.id}`}
@@ -418,10 +418,10 @@
                     {$t(errorCodeMessage(file.failure.code))}
                   </small>
                   {#if file.itemId && isEmbeddedCueFailure(file.failure.code)}
-                    {@const itemId = file.itemId}
+                    {const itemId = $derived(file.itemId)}
                     <div {...style("flex mt-1.5 flex-wrap gap-2")}>
                       {#if file.failure.code === "embedded_cue_encoding_ambiguous" && file.embeddedCue}
-                        {@const embeddedCue = file.embeddedCue}
+                        {const embeddedCue = $derived(file.embeddedCue)}
                         <button
                           {...style("px-2.5 py-1 text-xs button-secondary")}
                           type="button"

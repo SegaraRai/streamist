@@ -63,14 +63,14 @@ describe("drawer gesture", () => {
     } as unknown as HTMLElement;
     const progress: Array<[number, boolean]> = [];
     let settled: boolean | null = null;
-    drawerGesture(node, {
+    drawerGesture({
       enabled: true,
       open: false,
       edgeSize: Number.POSITIVE_INFINITY,
       getSize: () => 240,
       onProgress: (value, dragging) => progress.push([value, dragging]),
       onSettle: (open) => (settled = open),
-    });
+    })(node);
     const touch = (clientX: number, clientY: number) => ({ identifier: 7, clientX, clientY });
     let prevented = false;
     listeners.get("touchstart")?.({
@@ -103,7 +103,7 @@ describe("drawer gesture", () => {
     const progress: Array<[number, boolean]> = [];
     let settled: boolean | null = null;
     let started = false;
-    drawerGesture(node, {
+    drawerGesture({
       enabled: true,
       open: false,
       side: "right",
@@ -112,7 +112,7 @@ describe("drawer gesture", () => {
       onStart: () => (started = true),
       onProgress: (value, dragging) => progress.push([value, dragging]),
       onSettle: (open) => (settled = open),
-    });
+    })(node);
     const touch = (clientX: number, clientY: number) => ({ identifier: 9, clientX, clientY });
     listeners.get("touchstart")?.({
       touches: [touch(260, 80)],
@@ -143,14 +143,14 @@ describe("drawer gesture", () => {
       removeEventListener: (type: string) => listeners.delete(type),
     } as unknown as HTMLElement;
     const progress: number[] = [];
-    drawerGesture(node, {
+    drawerGesture({
       enabled: true,
       open: true,
       nativeEdgeSize: 24,
       getSize: () => 280,
       onProgress: (value) => progress.push(value),
       onSettle: () => undefined,
-    });
+    })(node);
     const touch = (clientX: number) => ({ identifier: 11, clientX, clientY: 100 });
     let prevented = false;
 
@@ -185,14 +185,14 @@ describe("drawer gesture", () => {
       removeEventListener: (type: string) => listeners.delete(type),
     } as unknown as HTMLElement;
     let settled: boolean | null = null;
-    drawerGesture(node, {
+    drawerGesture({
       enabled: true,
       open: false,
       edgeSize: Number.POSITIVE_INFINITY,
       getSize: () => 384,
       onProgress: () => undefined,
       onSettle: (open) => (settled = open),
-    });
+    })(node);
     const touch = (clientX: number) => ({ identifier: 12, clientX, clientY: 100 });
 
     listeners.get("touchstart")?.({

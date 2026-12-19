@@ -66,12 +66,13 @@
   <div {...style("item-list")}>
     {#if passkeys}
       {#each passkeys as passkey}
-        {@const device =
+        {const device = $derived(
           passkey.deviceType === "multiDevice"
             ? $t`Multi-device passkey`
             : passkey.deviceType === "singleDevice"
               ? $t`Single-device passkey`
-              : $t`Passkey`}
+              : $t`Passkey`,
+        )}
         <div {...style("item-row")}>
           <span {...style("item-row-icon")}>
             <span {...style("icon-lucide--key-round")}></span>

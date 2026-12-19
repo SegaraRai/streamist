@@ -1,3 +1,5 @@
+import type { Attachment } from "svelte/attachments";
+
 /** Where an action menu opens instead of at its button, in viewport coordinates. */
 export interface MenuPoint {
   x: number;
@@ -9,15 +11,15 @@ export interface MenuPoint {
 const openEvent = "actionmenuopen";
 
 /** Listens for the request that `actionMenuOnContextMenu` sends to the menu inside its node. */
-export function onActionMenuOpen(node: HTMLElement, open: (point: MenuPoint) => void) {
-  const listener = (event: Event) => {
-    open((event as CustomEvent<MenuPoint>).detail);
-  };
-  node.addEventListener(openEvent, listener);
-  return {
-    destroy: () => {
+export function onActionMenuOpen(open: (point: MenuPoint) => void): Attachment<HTMLElement> {
+  return (node) => {
+    const listener = (event: Event) => {
+      open((event as CustomEvent<MenuPoint>).detail);
+    };
+    node.addEventListener(openEvent, listener);
+    return () => {
       node.removeEventListener(openEvent, listener);
-    },
+    };
   };
 }
 
@@ -25,7 +27,7 @@ export function onActionMenuOpen(node: HTMLElement, open: (point: MenuPoint) => 
  * Opens the action menu inside the node at the pointer on a right click or the menu key. Links and
  * fields keep the browser's own menu, and so does touch, where a long press starts other gestures.
  */
-export function actionMenuOnContextMenu(node: HTMLElement) {
+export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
   const listener = (event: MouseEvent) => {
     const target = event.target;
     if (
@@ -44,12 +46,10 @@ export function actionMenuOnContextMenu(node: HTMLElement) {
     openActionMenuAt(menu, event);
   };
   node.addEventListener("contextmenu", listener);
-  return {
-    destroy: () => {
-      node.removeEventListener("contextmenu", listener);
-    },
+  return () => {
+    node.removeEventListener("contextmenu", listener);
   };
-}
+};
 
 /** Whether a context menu event may open an action menu: touch keeps its long press for gestures. */
 export function isPointerContextMenu(event: MouseEvent) {

@@ -58,8 +58,8 @@
   </header>
 
   <div
-    use:virtualScrollViewport={virtualOptions}
-    use:arrowKeysBetween={"[role=listitem]"}
+    {@attach arrowKeysBetween("[role=listitem]")}
+    {@attach virtualScrollViewport(virtualOptions)}
     {...style("relative h-(--vv-total)", {
       "--vv-total": `${Math.max(rowHeight, tracks.length * rowHeight)}px`,
     })}

@@ -200,8 +200,8 @@
   />
   {#if expanded}
     <ul
-      use:popover
-      use:scrollbar
+      {@attach popover}
+      {@attach scrollbar()}
       {...style(
         field.positionAnchor(),
         "fixed inset-auto grid overflow-y-auto overscroll-contain mx-0 my-1 max-h-72 w-[anchor-size(width)] p-1 gap-0.5 list-none text-ink bg-raised rounded-ui-md border border-line shadow-soft",

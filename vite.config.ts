@@ -83,7 +83,8 @@ export default defineConfig({
     ],
   },
   staged: {
-    "*.{js,mjs,cjs,ts,mts,cts,svelte,json,jsonc,css,md,yaml,yml}": "vp check --fix",
+    "*.{js,mjs,cjs,ts,mts,cts,svelte,json,jsonc,css,md,yaml,yml}":
+      "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check --fix",
   },
   run: {
     cache: {
@@ -101,7 +102,7 @@ export default defineConfig({
         ],
       },
       check: {
-        command: "vp check",
+        command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check",
         dependsOn: [
           "check:routes",
           "check:release",

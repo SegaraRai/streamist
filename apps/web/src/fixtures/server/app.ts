@@ -83,6 +83,7 @@ export function createFixtureApp() {
     }
 
     await next();
+    return undefined;
   });
 
   app.post("/api/__fixtures/reset", (c) => {

@@ -339,11 +339,7 @@
 </svelte:head>
 
 <div
-  use:scrollLock={!playbackRoute &&
-    ((mobileViewport && (mobileNav || sidebarDragging || sidebarProgress > 0)) ||
-      (playbackSidebarOverlay &&
-        (app.player.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0)))}
-  use:drawerGesture={{
+  {@attach drawerGesture({
     enabled: mobileViewport && !playbackRoute && !app.player.queueOpen,
     open: mobileNav,
     edgeSize: Number.POSITIVE_INFINITY,
@@ -363,8 +359,8 @@
       mobileNav = open;
       sidebarDragging = false;
     },
-  }}
-  use:playbackDrawerGesture={{
+  })}
+  {@attach playbackDrawerGesture({
     enabled: mobileViewport && !playbackRoute && !mobileNav,
     open: app.player.queueOpen,
     side: "right",
@@ -390,7 +386,13 @@
       app.player.queueOpen = open;
       playbackSidebarDragging = false;
     },
-  }}
+  })}
+  {@attach scrollLock(
+    !playbackRoute &&
+      ((mobileViewport && (mobileNav || sidebarDragging || sidebarProgress > 0)) ||
+        (playbackSidebarOverlay &&
+          (app.player.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0))),
+  )}
   {...style(
     "min-h-svh [--queue-drawer-width:var(--playback-sidebar-desktop-width)] [--sidebar-width:var(--sidebar-desktop-width)] max-shell:[--queue-drawer-width:min(24rem,100vw)] max-shell:[--sidebar-width:min(18rem,calc(100vw-3rem))]",
     {
@@ -430,7 +432,7 @@
   ></button>
   <aside
     bind:this={sidebar}
-    use:scrollbar
+    {@attach scrollbar()}
     {...style(
       "fixed inset-y-0 left-0 z-40 flex overflow-y-auto w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70 shell:data-[has-player=true]:pb-26",
     )}
@@ -572,10 +574,10 @@
     {/if}
   {/if}
   <section
-    use:pageScrollbar={{
+    {@attach pageScrollbar({
       player: Boolean(app.player.current) && !playbackRoute,
       panel: app.player.queueOpen && Boolean(app.player.current),
-    }}
+    })}
     {...style(
       "overflow-x-clip min-h-screen pb-28 bg-canvas transition-[margin] duration-200 data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
     )}

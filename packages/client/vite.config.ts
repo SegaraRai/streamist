@@ -4,7 +4,7 @@ export default defineConfig({
   run: {
     tasks: {
       check: {
-        command: "tsc --noEmit",
+        command: "tsrs --noEmit",
         cache: true,
       },
       lint: {

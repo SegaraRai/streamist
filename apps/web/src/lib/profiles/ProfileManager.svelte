@@ -623,7 +623,7 @@
     {#if selected}
       <section {...style("grid gap-4")} aria-label={$t`Item visibility`}>
         <div
-          use:scrollbar
+          {@attach scrollbar()}
           {...style("flex overflow-x-auto gap-1 border-line border-b")}
           role="tablist"
           aria-label={$t`Item type`}
@@ -696,7 +696,9 @@
             </div>
           </div>
         {:else if subjects.length}
-          {@const viewType = activeType === "track" || activeType === "tag" ? "list" : "grid"}
+          {const viewType = $derived(
+            activeType === "track" || activeType === "tag" ? "list" : "grid",
+          )}
           <div
             bind:this={container}
             {...style("relative h-(--vv-total) min-h-px", {
@@ -717,10 +719,10 @@
               role="list"
             >
               {#each windowedSubjects as entry (subjectKey(entry.subject))}
-                {@const subject = entry.subject}
-                {@const effect = ruleFor(subject)}
-                {@const visible = isSubjectVisible(subject)}
-                {@const reason = visibilityReason(subject)}
+                {const subject = $derived(entry.subject)}
+                {const effect = $derived(ruleFor(subject))}
+                {const visible = $derived(isSubjectVisible(subject))}
+                {const reason = $derived(visibilityReason(subject))}
                 {#if viewType === "list"}
                   <article
                     {...style(

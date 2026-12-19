@@ -53,27 +53,25 @@
   );
 
   /** Also notices an image that finished loading before the page took over from the server. */
-  function whenLoaded(node: HTMLImageElement, artworkId: string) {
-    let current = artworkId;
-    const check = () => {
-      if (node.complete && node.naturalWidth > 0) {
-        loadedId = current;
-      }
-    };
-    const fail = () => {
-      failedId = current;
-    };
-    node.addEventListener("load", check);
-    node.addEventListener("error", fail);
-    check();
-    return {
-      update(next: string) {
-        current = next;
-      },
-      destroy() {
+  function whenLoaded(artworkId: string) {
+    return (node: HTMLImageElement) => {
+      const check = () => {
+        if (node.complete && node.naturalWidth > 0) {
+          loadedId = artworkId;
+        }
+      };
+      const fail = () => {
+        failedId = artworkId;
+      };
+
+      node.addEventListener("load", check);
+      node.addEventListener("error", fail);
+      check();
+
+      return () => {
         node.removeEventListener("load", check);
         node.removeEventListener("error", fail);
-      },
+      };
     };
   }
 
@@ -127,7 +125,7 @@
 >
   {#if artwork && fallbackSource && failedId !== artwork.id}
     <img
-      use:whenLoaded={artwork.id}
+      {@attach whenLoaded(artwork.id)}
       {...style("object-cover size-full")}
       src={fallbackSource.src}
       srcset={effectiveSrcset}
