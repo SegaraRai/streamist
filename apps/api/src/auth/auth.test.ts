@@ -59,13 +59,15 @@ describe("discoverable passkey login and request validation", () => {
     const env = {
       RP_ID: "streamist.test",
       ACCOUNTS: {
+        batch: async () => [],
         prepare: vi.fn((sql: string) => {
           queries.push(sql);
-          return {
-            bind: () => ({
-              run: async () => ({ meta: { changes: 1 } }),
-            }),
+          const bound = {
+            first: async () => null,
+            all: async () => ({ results: [] }),
+            run: async () => ({ meta: { changes: 1 } }),
           };
+          return { ...bound, bind: () => bound };
         }),
       },
     } as unknown as Env;

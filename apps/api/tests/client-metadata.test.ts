@@ -1,12 +1,15 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { forgetUnusedClientMetadata, resolveClientMetadata } from "../src/auth/client-metadata.ts";
+import {
+  forgetUnusedClientMetadataQuery,
+  resolveClientMetadata,
+} from "../src/auth/client-metadata.ts";
 import { grantClient, oauth, oauthAuthorizationServerMetadata } from "../src/auth/oauth.ts";
 import type { Env } from "../src/env.ts";
 import { sha256 } from "../src/utils.ts";
+import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 
 const origin = "https://music.example";
 const clientId = "https://agent.example/oauth/client.json";
@@ -18,22 +21,8 @@ const document = {
 
 /** The accounts database as D1 answers it, over SQLite with every migration applied. */
 function accounts() {
-  const db = new DatabaseSync(":memory:");
-  const folder = new URL("../migrations/", import.meta.url);
-  for (const name of readdirSync(folder)
-    .filter((file) => file.endsWith(".sql"))
-    .toSorted()) {
-    db.exec(readFileSync(new URL(name, folder), "utf8"));
-  }
-  const prepare = (sql: string) => {
-    const bound = (values: SQLInputValue[]) => ({
-      first: async () => db.prepare(sql).get(...values) ?? null,
-      all: async () => ({ results: db.prepare(sql).all(...values) }),
-      run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }),
-    });
-    return { ...bound([]), bind: (...values: SQLInputValue[]) => bound(values) };
-  };
-  const env = { APP_ORIGIN: origin, ACCOUNTS: { prepare } } as unknown as Env;
+  const db = openAccountsDb();
+  const env = { APP_ORIGIN: origin, ACCOUNTS: fakeD1(db) } as unknown as Env;
   return { db, env };
 }
 
@@ -92,8 +81,8 @@ describe("kept metadata documents", () => {
     }
   });
 
-  it("keeps a document that a grant still names, for its name", () => {
-    const { db } = accounts();
+  it("keeps a document that a grant still names, for its name", async () => {
+    const { db, env } = accounts();
     try {
       db.exec(`
  INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
@@ -102,7 +91,7 @@ describe("kept metadata documents", () => {
  INSERT INTO oauth_client_metadata VALUES ('https://gone.example/c','Gone','[]',1,2);
  INSERT INTO oauth_grants VALUES ('family','a','${clientId}',NULL,1);
  `);
-      db.prepare(forgetUnusedClientMetadata).run(10);
+      await forgetUnusedClientMetadataQuery.run(env.ACCOUNTS, { cutoff: 10 });
       expect(db.prepare("SELECT client_id FROM oauth_client_metadata").all()).toEqual([
         { client_id: clientId },
       ]);

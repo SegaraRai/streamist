@@ -59,6 +59,7 @@ tmp/
 
 .vitest/
 .cloudflare/
+.reylo-dev/
 
 # Transcoder binaries are copied into the CLI platform packages only by the Release workflow.
 packages/cli-native/*/streamist-transcoder

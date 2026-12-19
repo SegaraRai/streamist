@@ -4,5 +4,10 @@
     "types": ["@cloudflare/workers-types"],
     "lib": ["es2024", "webworker"]
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "vite.config.ts"]
+  "contentMappers": [
+    {
+      "package": "reylo"
+    }
+  ],
+  "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts", "vite.config.ts"]
 }

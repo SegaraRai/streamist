@@ -1,13 +1,22 @@
 import { EntitySchema, type Entity, type OfflineMutationEnvelope } from "@streamist/core";
 
 import { generateOrderPosition } from "../sync/fractional-order.ts";
-import {
-  evenlySpacedOrder,
-  toOrderPosition,
-  toOrderPositionBinding,
-} from "../sync/ordered-relations.ts";
+import { evenlySpacedOrder, type toOrderPosition } from "../sync/ordered-relations.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
-import type { EntityRow, OrderedField, OrderedRelationRow } from "./types.ts";
+import deleteOrderRows from "./queries/ordering/delete-order-rows.sql";
+import getAdjacentOrderAfter from "./queries/ordering/get-adjacent-order-after.sql";
+import getAdjacentOrderBefore from "./queries/ordering/get-adjacent-order-before.sql";
+import getFirstOrderPosition from "./queries/ordering/get-first-order-position.sql";
+import getLastOrderPosition from "./queries/ordering/get-last-order-position.sql";
+import getLiveEntity from "./queries/ordering/get-live-entity.sql";
+import getOrderPosition from "./queries/ordering/get-order-position.sql";
+import hasOrderGroupQuery from "./queries/ordering/has-order-group.sql";
+import insertOrderGroup from "./queries/ordering/insert-order-group.sql";
+import insertOrderRow from "./queries/ordering/insert-order-row.sql";
+import listOrderedRelations from "./queries/ordering/list-ordered-relations.sql";
+import touchEntityRevision from "./queries/ordering/touch-entity-revision.sql";
+import updateOrderPosition from "./queries/ordering/update-order-position.sql";
+import type { OrderedField } from "./types.ts";
 
 export function orderedFields(
   lib: LibraryDurableObject,
@@ -34,44 +43,34 @@ export function hasOrderGroup(
   field: OrderedField,
 ): boolean {
   return (
-    [
-      ...lib.sql.exec<{ present: number }>(
-        `SELECT 1 AS present FROM ordered_relation_groups
-          WHERE owner_type = ? AND owner_id = ? AND field = ? LIMIT 1`,
-        ownerType,
-        ownerId,
-        field,
-      ),
-    ][0]?.present === 1
+    hasOrderGroupQuery.runSync(lib.sql, {
+      ownerType,
+      ownerId,
+      field,
+    })?.present === 1
   );
 }
 
 export function replaceOrderRows(lib: LibraryDurableObject, entity: Entity): void {
   for (const [field, itemIds] of orderedFields(lib, entity)) {
-    lib.sql.exec(
-      `INSERT INTO ordered_relation_groups(owner_type, owner_id, field)
-       VALUES (?, ?, ?)
-       ON CONFLICT(owner_type, owner_id, field) DO NOTHING`,
-      entity.entityType,
-      entity.id,
+    insertOrderGroup.runSync(lib.sql, {
+      ownerType: entity.entityType,
+      ownerId: entity.id,
       field,
-    );
-    lib.sql.exec(
-      "DELETE FROM ordered_relations WHERE owner_type = ? AND owner_id = ? AND field = ?",
-      entity.entityType,
-      entity.id,
+    });
+    deleteOrderRows.runSync(lib.sql, {
+      ownerType: entity.entityType,
+      ownerId: entity.id,
       field,
-    );
+    });
     for (const { itemId, position } of evenlySpacedOrder(itemIds)) {
-      lib.sql.exec(
-        `INSERT INTO ordered_relations(owner_type, owner_id, field, item_id, position)
-         VALUES (?, ?, ?, ?, ?)`,
-        entity.entityType,
-        entity.id,
+      insertOrderRow.runSync(lib.sql, {
+        ownerType: entity.entityType,
+        ownerId: entity.id,
         field,
         itemId,
-        toOrderPositionBinding(position),
-      );
+        position: Uint8Array.from(position),
+      });
     }
   }
 }
@@ -91,16 +90,13 @@ export function orderedIds(
   ownerId: string,
   field: OrderedField,
 ): string[] {
-  return [
-    ...lib.sql.exec<OrderedRelationRow>(
-      `SELECT item_id, position FROM ordered_relations
-        WHERE owner_type = ? AND owner_id = ? AND field = ?
-        ORDER BY position`,
+  return listOrderedRelations
+    .runSync(lib.sql, {
       ownerType,
       ownerId,
       field,
-    ),
-  ].map((row) => row.item_id);
+    })
+    .map((row) => row.item_id);
 }
 
 export function applyReorder(
@@ -108,14 +104,10 @@ export function applyReorder(
   operation: Extract<OfflineMutationEnvelope["operation"], { type: "reorder" }>,
   revision: number,
 ): OfflineMutationEnvelope["operation"] {
-  const row = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at FROM entities
-        WHERE entity_type = ? AND entity_id = ? AND deleted = 0`,
-      operation.entityType,
-      operation.entityId,
-    ),
-  ][0];
+  const row = getLiveEntity.runSync(lib.sql, {
+    entityType: operation.entityType,
+    entityId: operation.entityId,
+  });
   if (!row || row.payload === null) {
     throw new Error("Cannot reorder a missing entity");
   }
@@ -148,23 +140,19 @@ export function applyReorder(
     );
     position = nextOrderPosition(lib, operation);
   }
-  lib.sql.exec(
-    `UPDATE ordered_relations SET position = ?
-      WHERE owner_type = ? AND owner_id = ? AND field = ? AND item_id = ?`,
-    toOrderPositionBinding(position),
-    operation.entityType,
-    operation.entityId,
-    operation.field,
-    operation.itemId,
-  );
-  lib.sql.exec(
-    `UPDATE entities SET revision = ?, updated_at = ?
-      WHERE entity_type = ? AND entity_id = ?`,
+  updateOrderPosition.runSync(lib.sql, {
+    position: Uint8Array.from(position),
+    ownerType: operation.entityType,
+    ownerId: operation.entityId,
+    field: operation.field,
+    itemId: operation.itemId,
+  });
+  touchEntityRevision.runSync(lib.sql, {
     revision,
-    Date.now(),
-    operation.entityType,
-    operation.entityId,
-  );
+    updatedAt: Date.now(),
+    entityType: operation.entityType,
+    entityId: operation.entityId,
+  });
   return operation;
 }
 
@@ -175,17 +163,13 @@ export function orderPositionOrNull(
   field: OrderedField,
   itemId: string,
 ): ReturnType<typeof toOrderPosition> | null {
-  const row = [
-    ...lib.sql.exec<{ position: ArrayBuffer }>(
-      `SELECT position FROM ordered_relations
-        WHERE owner_type = ? AND owner_id = ? AND field = ? AND item_id = ?`,
-      ownerType,
-      ownerId,
-      field,
-      itemId,
-    ),
-  ][0];
-  return row ? toOrderPosition(row.position) : null;
+  const row = getOrderPosition.runSync(lib.sql, {
+    ownerType,
+    ownerId,
+    field,
+    itemId,
+  });
+  return row ? (new Uint8Array(row.position) as ReturnType<typeof toOrderPosition>) : null;
 }
 
 export function adjacentOrderPosition(
@@ -197,22 +181,36 @@ export function adjacentOrderPosition(
   direction: "first" | "last",
   bound?: { operator: "<" | ">"; position: ReturnType<typeof toOrderPosition> },
 ): ReturnType<typeof toOrderPosition> | null {
-  const comparison = bound ? `AND position ${bound.operator} ?` : "";
-  const order = direction === "first" ? "ASC" : "DESC";
-  const bindings: SqlStorageValue[] = [ownerType, ownerId, field, movedItemId];
-  if (bound) {
-    bindings.push(toOrderPositionBinding(bound.position));
-  }
-  const row = [
-    ...lib.sql.exec<{ position: ArrayBuffer }>(
-      `SELECT position FROM ordered_relations
-        WHERE owner_type = ? AND owner_id = ? AND field = ? AND item_id <> ?
-        ${comparison}
-        ORDER BY position ${order} LIMIT 1`,
-      ...bindings,
-    ),
-  ][0];
-  return row ? toOrderPosition(row.position) : null;
+  const row = bound
+    ? bound.operator === "<"
+      ? getAdjacentOrderBefore.runSync(lib.sql, {
+          ownerType,
+          ownerId,
+          field,
+          movedItemId,
+          bound: Uint8Array.from(bound.position),
+        })
+      : getAdjacentOrderAfter.runSync(lib.sql, {
+          ownerType,
+          ownerId,
+          field,
+          movedItemId,
+          bound: Uint8Array.from(bound.position),
+        })
+    : direction === "first"
+      ? getFirstOrderPosition.runSync(lib.sql, {
+          ownerType,
+          ownerId,
+          field,
+          movedItemId,
+        })
+      : getLastOrderPosition.runSync(lib.sql, {
+          ownerType,
+          ownerId,
+          field,
+          movedItemId,
+        });
+  return row ? (new Uint8Array(row.position) as ReturnType<typeof toOrderPosition>) : null;
 }
 
 export function nextOrderPosition(
@@ -295,26 +293,23 @@ export function rebalanceOrderRows(
   itemIds: readonly string[],
 ): void {
   const rebalanced = evenlySpacedOrder(itemIds);
+  const encoder = new TextEncoder();
   for (const [index, itemId] of itemIds.entries()) {
-    lib.sql.exec(
-      `UPDATE ordered_relations SET position = ?
-        WHERE owner_type = ? AND owner_id = ? AND field = ? AND item_id = ?`,
-      `~rebalance:${index}`,
+    updateOrderPosition.runSync(lib.sql, {
+      position: encoder.encode(`~rebalance:${index}`),
       ownerType,
       ownerId,
       field,
       itemId,
-    );
+    });
   }
   for (const { itemId, position } of rebalanced) {
-    lib.sql.exec(
-      `UPDATE ordered_relations SET position = ?
-        WHERE owner_type = ? AND owner_id = ? AND field = ? AND item_id = ?`,
-      toOrderPositionBinding(position),
+    updateOrderPosition.runSync(lib.sql, {
+      position: Uint8Array.from(position),
       ownerType,
       ownerId,
       field,
       itemId,
-    );
+    });
   }
 }

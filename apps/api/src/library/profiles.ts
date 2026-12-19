@@ -14,6 +14,18 @@ import { z } from "zod";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
+import bumpProfilePolicyRevision from "./queries/profiles/bump-profile-policy-revision.sql";
+import countProfiles from "./queries/profiles/count-profiles.sql";
+import deleteProfileRules from "./queries/profiles/delete-profile-rules.sql";
+import deleteProfile from "./queries/profiles/delete-profile.sql";
+import getOwnerProfile from "./queries/profiles/get-owner-profile.sql";
+import getProfile from "./queries/profiles/get-profile.sql";
+import insertManagedProfile from "./queries/profiles/insert-managed-profile.sql";
+import insertOwnerProfile from "./queries/profiles/insert-owner-profile.sql";
+import insertProfileRule from "./queries/profiles/insert-profile-rule.sql";
+import listProfileRules from "./queries/profiles/list-profile-rules.sql";
+import listProfilesQuery from "./queries/profiles/list-profiles.sql";
+import updateProfile from "./queries/profiles/update-profile.sql";
 import { fail, limitExceeded, ok } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { bumpLibraryRevision } from "./store.ts";
@@ -32,26 +44,22 @@ export function profileFromRow(lib: LibraryDurableObject, row: ProfileRow): Prof
 }
 
 export function ensureOwnerProfile(lib: LibraryDurableObject, ownerName = "Owner"): Profile {
-  const existing = [
-    ...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE kind = 'owner' LIMIT 1"),
-  ][0];
+  const existing = getOwnerProfile.runSync(lib.sql);
   if (existing) {
-    return profileFromRow(lib, existing);
+    return profileFromRow(lib, existing as ProfileRow);
   }
   const now = Date.now();
   const id = crypto.randomUUID();
-  lib.sql.exec(
-    `INSERT INTO profiles(
-       profile_id, name, kind, default_visibility, policy_revision, created_at, updated_at
-     ) VALUES (?, ?, 'owner', 'visible', 0, ?, ?)`,
-    id,
-    ownerName.trim().slice(0, 80) || "Owner",
-    now,
-    now,
-  );
+  const name = ownerName.trim().slice(0, 80) || "Owner";
+  insertOwnerProfile.runSync(lib.sql, {
+    profileId: id,
+    name,
+    createdAt: now,
+    updatedAt: now,
+  });
   return ProfileSchema.parse({
     id,
-    name: ownerName.trim().slice(0, 80) || "Owner",
+    name,
     kind: "owner",
     defaultVisibility: "visible",
     policyRevision: 0,
@@ -62,9 +70,7 @@ export function ensureOwnerProfile(lib: LibraryDurableObject, ownerName = "Owner
 
 export function ownerProfiles(lib: LibraryDurableObject, ownerName?: string): Profile[] {
   ensureOwnerProfile(lib, ownerName);
-  return [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles ORDER BY kind, created_at")].map(
-    (row) => profileFromRow(lib, row),
-  );
+  return listProfilesQuery.runSync(lib.sql).map((row) => profileFromRow(lib, row as ProfileRow));
 }
 
 export function requestedProfile(lib: LibraryDurableObject, caller: LibraryCaller): Profile {
@@ -103,28 +109,25 @@ export function createProfile(lib: LibraryDurableObject, caller: LibraryCaller, 
   if (!parsed.success) {
     return fail(400, "Invalid request", z.treeifyError(parsed.error));
   }
-  const [{ count }] = [
-    ...lib.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM profiles"),
-  ] as [{ count: number }];
+  const count = countProfiles.runSync(lib.sql)?.count ?? 0;
   if (count >= LIMITS.profiles) {
     return limitExceeded(`A library has at most ${String(LIMITS.profiles)} profiles`);
   }
   const now = Date.now();
   const id = crypto.randomUUID();
-  lib.sql.exec(
-    `INSERT INTO profiles(
-       profile_id, name, kind, default_visibility, policy_revision, created_at, updated_at
-     ) VALUES (?, ?, 'managed', ?, 0, ?, ?)`,
-    id,
-    parsed.data.name,
-    parsed.data.defaultVisibility,
-    now,
-    now,
-  );
+  insertManagedProfile.runSync(lib.sql, {
+    profileId: id,
+    name: parsed.data.name,
+    defaultVisibility: parsed.data.defaultVisibility,
+    createdAt: now,
+    updatedAt: now,
+  });
   return ok(
     profileFromRow(
       lib,
-      [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", id)][0]!,
+      getProfile.runSync(lib.sql, {
+        profileId: id,
+      })! as ProfileRow,
     ),
   );
 }
@@ -140,30 +143,26 @@ export function changeProfile(
   profileId: string,
   operation: ProfileOperation,
 ) {
-  const row = [
-    ...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId),
-  ][0];
+  const row = getProfile.runSync(lib.sql, {
+    profileId,
+  });
   if (!row) {
     return fail(404, "Not found");
   }
   if (operation.type === "rules") {
-    const rules = [
-      ...lib.sql.exec<{
-        profile_id: string;
-        subject_type: ProfileVisibilitySubjectType;
-        subject_id: string;
-        effect: "include" | "exclude";
-      }>(
-        "SELECT profile_id, subject_type, subject_id, effect FROM profile_visibility_rules WHERE profile_id = ? ORDER BY subject_type, subject_id",
+    const rules = listProfileRules
+      .runSync(lib.sql, {
         profileId,
-      ),
-    ].map((rule) => ({
-      profileId: rule.profile_id,
-      subjectType: rule.subject_type,
-      subjectId: rule.subject_id,
-      effect: rule.effect,
-    }));
-    return ok({ rules });
+      })
+      .map((rule) => ({
+        profileId: rule.profile_id,
+        subjectType: rule.subject_type as ProfileVisibilitySubjectType,
+        subjectId: rule.subject_id,
+        effect: rule.effect as "include" | "exclude",
+      }));
+    return ok({
+      rules,
+    });
   }
   if (operation.type === "replaceRules") {
     if (row.kind === "owner") {
@@ -175,31 +174,33 @@ export function changeProfile(
     }
     const now = Date.now();
     lib.ctx.storage.transactionSync(() => {
-      lib.sql.exec("DELETE FROM profile_visibility_rules WHERE profile_id = ?", profileId);
+      deleteProfileRules.runSync(lib.sql, {
+        profileId,
+      });
       for (const rule of parsed.data.rules) {
         if (!entityExists(lib, rule.subjectType, rule.subjectId)) {
           continue;
         }
-        lib.sql.exec(
-          "INSERT INTO profile_visibility_rules(profile_id, subject_type, subject_id, effect, updated_at) VALUES (?, ?, ?, ?, ?)",
+        insertProfileRule.runSync(lib.sql, {
           profileId,
-          rule.subjectType,
-          rule.subjectId,
-          rule.effect,
-          now,
-        );
+          subjectType: rule.subjectType,
+          subjectId: rule.subjectId,
+          effect: rule.effect,
+          updatedAt: now,
+        });
       }
-      lib.sql.exec(
-        "UPDATE profiles SET policy_revision = policy_revision + 1, updated_at = ? WHERE profile_id = ?",
-        now,
+      bumpProfilePolicyRevision.runSync(lib.sql, {
+        updatedAt: now,
         profileId,
-      );
+      });
       bumpLibraryRevision(lib, now);
     });
     return ok({
       profile: profileFromRow(
         lib,
-        [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId)][0]!,
+        getProfile.runSync(lib.sql, {
+          profileId,
+        })! as ProfileRow,
       ),
     });
   }
@@ -215,13 +216,12 @@ export function changeProfile(
     const visibility = parsed.data.defaultVisibility ?? row.default_visibility;
     const now = Date.now();
     lib.ctx.storage.transactionSync(() => {
-      lib.sql.exec(
-        "UPDATE profiles SET name = ?, default_visibility = ?, policy_revision = policy_revision + 1, updated_at = ? WHERE profile_id = ?",
+      updateProfile.runSync(lib.sql, {
         name,
-        visibility,
-        now,
+        defaultVisibility: visibility,
+        updatedAt: now,
         profileId,
-      );
+      });
       if (visibility !== row.default_visibility) {
         bumpLibraryRevision(lib, now);
       }
@@ -229,7 +229,9 @@ export function changeProfile(
     return ok(
       profileFromRow(
         lib,
-        [...lib.sql.exec<ProfileRow>("SELECT * FROM profiles WHERE profile_id = ?", profileId)][0]!,
+        getProfile.runSync(lib.sql, {
+          profileId,
+        })! as ProfileRow,
       ),
     );
   }
@@ -237,7 +239,9 @@ export function changeProfile(
     return fail(409, "Owner profile cannot be deleted");
   }
   lib.ctx.storage.transactionSync(() => {
-    lib.sql.exec("DELETE FROM profiles WHERE profile_id = ?", profileId);
+    deleteProfile.runSync(lib.sql, {
+      profileId,
+    });
     bumpLibraryRevision(lib);
   });
   return ok(null);
@@ -247,22 +251,16 @@ export function profileRules(
   lib: LibraryDurableObject,
   profileId: string,
 ): ProfileVisibilityRule[] {
-  return [
-    ...lib.sql.exec<{
-      profile_id: string;
-      subject_type: ProfileVisibilitySubjectType;
-      subject_id: string;
-      effect: "include" | "exclude";
-    }>(
-      "SELECT profile_id, subject_type, subject_id, effect FROM profile_visibility_rules WHERE profile_id = ?",
+  return listProfileRules
+    .runSync(lib.sql, {
       profileId,
-    ),
-  ].map((row) => ({
-    profileId: row.profile_id,
-    subjectType: row.subject_type,
-    subjectId: row.subject_id,
-    effect: row.effect,
-  })) as ProfileVisibilityRule[];
+    })
+    .map((row) => ({
+      profileId: row.profile_id,
+      subjectType: row.subject_type as ProfileVisibilitySubjectType,
+      subjectId: row.subject_id,
+      effect: row.effect as "include" | "exclude",
+    })) as ProfileVisibilityRule[];
 }
 
 export function projectedLibrary(

@@ -13,6 +13,11 @@ import { storeTrackAnalysis } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { persistEntity } from "./entities.ts";
 import { storeSourceFileTags } from "./ingest.ts";
+import getMigrationBatch from "./queries/import/get-migration-batch.sql";
+import hasTrackAnalysis from "./queries/import/has-track-analysis.sql";
+import insertMigrationBatch from "./queries/import/insert-migration-batch.sql";
+import listImages from "./queries/import/list-images.sql";
+import listLiveTags from "./queries/import/list-live-tags.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
@@ -152,7 +157,9 @@ function problems(
     if (
       entity.entityType === "track" &&
       !analysed.has(entity.id) &&
-      ![...lib.sql.exec("SELECT 1 FROM track_analysis WHERE track_id = ?", entity.id)].length
+      !hasTrackAnalysis.runSync(lib.sql, {
+        trackId: entity.id,
+      })
     ) {
       // Playback, loudness and the waveform all rely on it.
       found.push(`track:${entity.id} has no audio analysis`);
@@ -175,12 +182,14 @@ function limitProblems(
   const found: string[] = [];
   const replaced = new Set(entities.map((entity) => key(entity.entityType, entity.id)));
   const tags = new Map<string, string>();
-  const libraryTags = lib.sql.exec<{ id: string; name: string }>(
-    `SELECT entity_id AS id, json_extract(payload, '$.name') AS name
-       FROM entities WHERE entity_type = 'tag' AND deleted = 0`,
-  );
+  const libraryTags = listLiveTags.runSync(lib.sql);
   for (const tag of [
-    ...[...libraryTags].filter(({ id }) => !replaced.has(key("tag", id))),
+    ...libraryTags
+      .filter(({ id }) => !replaced.has(key("tag", id)))
+      .map(({ id, name }) => ({
+        id,
+        name: String(name),
+      })),
     ...entities.filter((entity) => entity.entityType === "tag"),
   ]) {
     const nameKey = tagNameKey(tag.name);
@@ -194,13 +203,14 @@ function limitProblems(
     found.push(`The library would have more than ${LIMITS.tags} tags`);
   }
   const images = new Map<Key, number>();
-  const libraryImages = lib.sql.exec<{ owner_type: string; owner_id: string; image_id: string }>(
-    "SELECT owner_type, owner_id, image_id FROM images",
-  );
+  const libraryImages = listImages.runSync(lib.sql);
   for (const image of [
-    ...[...libraryImages]
-      .filter(({ image_id }) => !replaced.has(key("image", image_id)))
-      .map(({ owner_type, owner_id }) => ({ type: owner_type, id: owner_id })),
+    ...libraryImages
+      .filter(({ image_id }) => image_id !== null && !replaced.has(key("image", image_id)))
+      .map(({ owner_type, owner_id }) => ({
+        type: owner_type,
+        id: owner_id,
+      })),
     ...entities.flatMap((entity) => (entity.entityType === "image" ? [entity.owner] : [])),
   ]) {
     const owner = key(image.type, image.id);
@@ -249,12 +259,9 @@ export async function importLibraryBatch(
   request: { batchId: string; userId: string; batch: unknown },
 ): Promise<LibraryResult<LibraryImportResult>> {
   const applied = () =>
-    [
-      ...lib.sql.exec<{ end_revision: number; entity_count: number }>(
-        "SELECT end_revision, entity_count FROM migration_batches WHERE batch_id = ?",
-        request.batchId,
-      ),
-    ][0];
+    getMigrationBatch.runSync(lib.sql, {
+      batchId: request.batchId,
+    });
   const previous = applied();
   if (previous) {
     return ok({
@@ -305,16 +312,13 @@ export async function importLibraryBatch(
         storeSourceFileTags(lib, sourceFileId, tags);
       }
       setLibraryRevision(lib, revision, now);
-      lib.sql.exec(
-        `INSERT INTO migration_batches
-          (batch_id, start_revision, end_revision, entity_count, applied_at)
-         VALUES (?, ?, ?, ?, ?)`,
-        request.batchId,
+      insertMigrationBatch.runSync(lib.sql, {
+        batchId: request.batchId,
         startRevision,
-        revision,
-        batch.entities.length,
-        now,
-      );
+        endRevision: revision,
+        entityCount: batch.entities.length,
+        appliedAt: now,
+      });
     });
   } catch (error) {
     // A rule only the database knows, such as one artwork per album.

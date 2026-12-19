@@ -18,6 +18,16 @@ import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
 import { randomToken } from "../utils.ts";
+import consumeTicket from "./consume-ticket.sql";
+import getDevice from "./get-device.sql";
+import getSession from "./get-session.sql";
+import insertTicket from "./insert-ticket.sql";
+import pruneExpiredTickets from "./prune-expired-tickets.sql";
+import pruneStaleDevices from "./prune-stale-devices.sql";
+import saveDevice from "./save-device.sql";
+import saveSession from "./save-session.sql";
+import { PLAYBACK_SCHEMA } from "./schema.ts";
+import trimDevices from "./trim-devices.sql";
 
 /** A player reports state a few times a second at most; far more is a broken client. */
 const MESSAGES_PER_SECOND = 20;
@@ -60,22 +70,9 @@ export class PlaybackDurableObject extends DurableObject<Env> {
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
+
     this.#sql = state.storage.sql;
-    this.#sql.exec(`
-      CREATE TABLE IF NOT EXISTS playback_session (
-        id INTEGER PRIMARY KEY CHECK (id = 1),
-        payload TEXT NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS playback_tickets (
-        ticket TEXT PRIMARY KEY,
-        expires_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS playback_devices (
-        device_id TEXT PRIMARY KEY,
-        payload TEXT NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-    `);
+    this.#sql.exec(PLAYBACK_SCHEMA);
     this.#hub = new PlaybackHub(() => this.#connections(), this.#store());
     // Clients ping to keep their connection and notice a dead one; answering needs no wake-up.
     this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
@@ -85,37 +82,53 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   issueTicket(): string {
     const ticket = randomToken();
     const now = Date.now();
-    this.#sql.exec("DELETE FROM playback_tickets WHERE expires_at <= ?", now);
-    this.#sql.exec(
-      "INSERT INTO playback_tickets (ticket, expires_at) VALUES (?, ?)",
+    pruneExpiredTickets.runSync(this.#sql, {
+      now,
+    });
+    insertTicket.runSync(this.#sql, {
       ticket,
-      now + TICKET_MILLIS,
-    );
+      expiresAt: now + TICKET_MILLIS,
+    });
     return ticket;
   }
 
   override async fetch(request: Request): Promise<Response> {
     if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
-      return new Response("Expected a WebSocket", { status: 426 });
+      return new Response("Expected a WebSocket", {
+        status: 426,
+      });
     }
     const ticket = new URL(request.url).searchParams.get("ticket") ?? "";
-    const consumed = this.#sql.exec(
-      "DELETE FROM playback_tickets WHERE ticket = ? AND expires_at > ? RETURNING ticket",
+    const consumed = consumeTicket.runSync(this.#sql, {
       ticket,
-      Date.now(),
-    );
-    if (consumed.toArray().length === 0) {
+      now: Date.now(),
+    });
+    if (!consumed) {
       return Response.json(
-        { error: { message: "Invalid playback ticket", status: 401 } },
-        { status: 401 },
+        {
+          error: {
+            message: "Invalid playback ticket",
+            status: 401,
+          },
+        },
+        {
+          status: 401,
+        },
       );
     }
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
-    const attachment: Attachment = { id: crypto.randomUUID(), deviceId: null, focusedAt: 0 };
+    const attachment: Attachment = {
+      id: crypto.randomUUID(),
+      deviceId: null,
+      focusedAt: 0,
+    };
     server.serializeAttachment(attachment);
     this.ctx.acceptWebSocket(server);
-    return new Response(null, { status: 101, webSocket: client });
+    return new Response(null, {
+      status: 101,
+      webSocket: client,
+    });
   }
 
   /** The devices and the session, for clients without a connection. */
@@ -134,8 +147,12 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   }
 
   /** Runs a command or transfer for a client without a connection. */
-  control(request: PlaybackControlRequest): { error: PlaybackCommandError | null } {
-    return { error: this.#hub.control(request) };
+  control(request: PlaybackControlRequest): {
+    error: PlaybackCommandError | null;
+  } {
+    return {
+      error: this.#hub.control(request),
+    };
   }
 
   override webSocketMessage(socket: WebSocket, message: ArrayBuffer | string): void {
@@ -172,7 +189,10 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     const second = Math.floor(Date.now() / 1_000);
     const rate = this.#messageRates.get(socket);
     if (!rate || rate.second !== second) {
-      this.#messageRates.set(socket, { second, count: 1 });
+      this.#messageRates.set(socket, {
+        second,
+        count: 1,
+      });
       return true;
     }
     rate.count += 1;
@@ -226,7 +246,11 @@ export class PlaybackDurableObject extends DurableObject<Env> {
         }
       },
       remember(deviceId, focusedAt) {
-        socket.serializeAttachment({ ...attachment, deviceId, focusedAt } satisfies Attachment);
+        socket.serializeAttachment({
+          ...attachment,
+          deviceId,
+          focusedAt,
+        } satisfies Attachment);
       },
     };
   }
@@ -236,9 +260,7 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     const storage = this.ctx.storage;
     return {
       session() {
-        const row = sql
-          .exec<{ payload: string }>("SELECT payload FROM playback_session")
-          .toArray()[0];
+        const row = getSession.runSync(sql);
         if (!row) {
           return EMPTY_SESSION;
         }
@@ -246,19 +268,14 @@ export class PlaybackDurableObject extends DurableObject<Env> {
         return parsed.success ? parsed.data : EMPTY_SESSION;
       },
       saveSession(session) {
-        sql.exec(
-          `INSERT INTO playback_session (id, payload) VALUES (1, ?)
-           ON CONFLICT (id) DO UPDATE SET payload = excluded.payload`,
-          JSON.stringify(session),
-        );
+        saveSession.runSync(sql, {
+          payload: JSON.stringify(session),
+        });
       },
       device(deviceId) {
-        const row = sql
-          .exec<{ payload: string }>(
-            "SELECT payload FROM playback_devices WHERE device_id = ?",
-            deviceId,
-          )
-          .toArray()[0];
+        const row = getDevice.runSync(sql, {
+          deviceId,
+        });
         if (!row) {
           return null;
         }
@@ -267,24 +284,18 @@ export class PlaybackDurableObject extends DurableObject<Env> {
       },
       saveDevice(device) {
         const now = Date.now();
-        sql.exec(
-          `INSERT INTO playback_devices (device_id, payload, updated_at) VALUES (?, ?, ?)
-           ON CONFLICT (device_id) DO UPDATE SET payload = excluded.payload,
-             updated_at = excluded.updated_at`,
-          device.deviceId,
-          JSON.stringify(device),
-          now,
-        );
+        saveDevice.runSync(sql, {
+          deviceId: device.deviceId,
+          payload: JSON.stringify(device),
+          updatedAt: now,
+        });
         // The hub remembers a bounded number of devices: the least recently seen goes first.
-        sql.exec(
-          `DELETE FROM playback_devices WHERE device_id NOT IN (
-             SELECT device_id FROM playback_devices ORDER BY updated_at DESC LIMIT ?)`,
-          LIMITS.playbackDevices,
-        );
-        sql.exec(
-          "DELETE FROM playback_devices WHERE updated_at < ?",
-          now - DEVICE_RETENTION_MILLIS,
-        );
+        trimDevices.runSync(sql, {
+          limit: LIMITS.playbackDevices,
+        });
+        pruneStaleDevices.runSync(sql, {
+          cutoff: now - DEVICE_RETENTION_MILLIS,
+        });
       },
       setAlarm(at) {
         void (at === null ? storage.deleteAlarm() : storage.setAlarm(at));

@@ -23,7 +23,15 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { findGrant, listGrants, renameGrant, type GrantRow } from "../auth/grants.ts";
+import deletePasskey from "../accounts-db/ops/delete-passkey.sql";
+import deleteUserSession from "../accounts-db/ops/delete-user-session.sql";
+import findGrant from "../accounts-db/ops/find-grant.sql";
+import listGrants from "../accounts-db/ops/list-grants.sql";
+import listUserPasskeys from "../accounts-db/ops/list-user-passkeys.sql";
+import listUserSessions from "../accounts-db/ops/list-user-sessions.sql";
+import renameGrant from "../accounts-db/ops/rename-grant.sql";
+import renamePasskey from "../accounts-db/ops/rename-passkey.sql";
+import updateUserAccount from "../accounts-db/ops/update-user-account.sql";
 import { instance } from "../auth/members.ts";
 import { grantClient, revokeFamily } from "../auth/oauth.ts";
 import {
@@ -273,11 +281,12 @@ management.patch(
     const user = context.var.principal.user;
     const displayName = json.displayName ?? user.displayName;
     const locale = json.locale ?? user.locale;
-    await context.env.ACCOUNTS.prepare(
-      "UPDATE users SET display_name = ?, locale = ?, updated_at = ? WHERE id = ?",
-    )
-      .bind(displayName, locale, Date.now(), user.id)
-      .run();
+    await updateUserAccount.run(context.env.ACCOUNTS, {
+      displayName,
+      locale,
+      updatedAt: Date.now(),
+      userId: user.id,
+    });
     return context.json({
       ok: true,
       data: {
@@ -291,21 +300,12 @@ management.patch(
 management.get("/account/sessions", requireScope("signins:read"), async (context) => {
   const user = context.var.principal.user;
   const currentHash = await currentSessionHash(context.req.raw);
-  const rows = await context.env.ACCOUNTS.prepare(
-    `SELECT id, token_hash, created_at, last_seen_at, expires_at, user_agent
-       FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY created_at DESC`,
-  )
-    .bind(user.id, Date.now())
-    .all<{
-      id: string;
-      token_hash: string;
-      created_at: number;
-      last_seen_at: number;
-      expires_at: number;
-      user_agent: string | null;
-    }>();
+  const rows = await listUserSessions.run(context.env.ACCOUNTS, {
+    userId: user.id,
+    now: Date.now(),
+  });
   // The browser asking comes first, then the others by when they were last used.
-  const sessions = rows.results.toSorted(currentSessionFirst(currentHash)).map((row) =>
+  const sessions = rows.toSorted(currentSessionFirst(currentHash)).map((row) =>
     SessionSummarySchema.parse({
       id: row.id,
       createdAt: new Date(row.created_at).toISOString(),
@@ -329,20 +329,11 @@ management.delete(
   async (context) => {
     const user = context.var.principal.user;
     const currentHash = await currentSessionHash(context.req.raw);
-    const session = await context.env.ACCOUNTS.prepare(
-      "SELECT token_hash FROM sessions WHERE id = ? AND user_id = ?",
-    )
-      .bind(context.req.param("sessionId"), user.id)
-      .first<{ token_hash: string }>();
+    const session = await deleteUserSession.run(context.env.ACCOUNTS, {
+      sessionId: context.req.param("sessionId"),
+      userId: user.id,
+    });
     if (!session) {
-      return context.json({ error: "session not found" }, 404);
-    }
-    const result = await context.env.ACCOUNTS.prepare(
-      "DELETE FROM sessions WHERE id = ? AND user_id = ?",
-    )
-      .bind(context.req.param("sessionId"), user.id)
-      .run();
-    if (result.meta.changes !== 1) {
       return context.json({ error: "session not found" }, 404);
     }
     return context.json({
@@ -356,10 +347,11 @@ management.delete(
 
 management.get("/account/grants", requireScope("signins:read"), async (context) => {
   const { user, credential } = context.var.principal;
-  const rows = await context.env.ACCOUNTS.prepare(listGrants)
-    .bind(user.id, Date.now())
-    .all<GrantRow>();
-  const grants = rows.results.flatMap((row) => {
+  const rows = await listGrants.run(context.env.ACCOUNTS, {
+    userId: user.id,
+    now: Date.now(),
+  });
+  const grants = rows.flatMap((row) => {
     const client = grantClient(row.client_id, row.client_name, context.env.APP_ORIGIN);
     if (!client) {
       return [];
@@ -369,10 +361,10 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
         id: row.family_id,
         client,
         name: row.name,
-        scopes: row.scope.split(" ").filter((scope) => scope && scope !== "offline_access"),
+        scopes: (row.scope ?? "").split(" ").filter((scope) => scope && scope !== "offline_access"),
         createdAt: new Date(row.created_at).toISOString(),
-        lastUsedAt: new Date(row.last_used_at).toISOString(),
-        expiresAt: new Date(row.expires_at).toISOString(),
+        lastUsedAt: new Date(row.last_used_at ?? row.created_at).toISOString(),
+        expiresAt: new Date(row.expires_at ?? 0).toISOString(),
         current: credential === `grant:${row.family_id}`,
       }),
     ];
@@ -389,10 +381,12 @@ management.patch(
   "/account/grants/:grantId",
   requireScope("signins:write"),
   defineAppHandler({ json: GrantRenameRequestSchema })(async (context, { json }) => {
-    const result = await context.env.ACCOUNTS.prepare(renameGrant)
-      .bind(json.name, context.req.param("grantId"), context.var.principal.user.id)
-      .run();
-    if (result.meta.changes !== 1) {
+    const renamed = await renameGrant.run(context.env.ACCOUNTS, {
+      name: json.name,
+      familyId: context.req.param("grantId") ?? "",
+      userId: context.var.principal.user.id,
+    });
+    if (!renamed) {
       return context.json({ error: "grant not found" }, 404);
     }
     return context.json({
@@ -407,9 +401,10 @@ management.patch(
 management.delete("/account/grants/:grantId", requireScope("signins:write"), async (context) => {
   const { user, credential } = context.var.principal;
   const grantId = context.req.param("grantId");
-  const grant = await context.env.ACCOUNTS.prepare(findGrant)
-    .bind(grantId, user.id)
-    .first<{ family_id: string }>();
+  const grant = await findGrant.run(context.env.ACCOUNTS, {
+    familyId: grantId,
+    userId: user.id,
+  });
   if (!grant) {
     return context.json({ error: "grant not found" }, 404);
   }
@@ -424,20 +419,10 @@ management.delete("/account/grants/:grantId", requireScope("signins:write"), asy
 
 management.get("/account/passkeys", requireScope("signins:read"), async (context) => {
   const user = context.var.principal.user;
-  const rows = await context.env.ACCOUNTS.prepare(
-    `SELECT id, name, created_at, device_type, backed_up, transports
-       FROM passkeys WHERE user_id = ? ORDER BY created_at`,
-  )
-    .bind(user.id)
-    .all<{
-      id: string;
-      name: string;
-      created_at: number;
-      device_type: string;
-      backed_up: number;
-      transports: string;
-    }>();
-  const passkeys = rows.results.map((row) =>
+  const rows = await listUserPasskeys.run(context.env.ACCOUNTS, {
+    userId: user.id,
+  });
+  const passkeys = rows.map((row) =>
     PasskeySummarySchema.parse({
       id: row.id,
       name: row.name,
@@ -460,12 +445,12 @@ management.patch(
   requireScope("passkeys:write"),
   defineAppHandler({ json: PasskeyRenameRequestSchema })(async (context, { json }) => {
     const user = context.var.principal.user;
-    const result = await context.env.ACCOUNTS.prepare(
-      "UPDATE passkeys SET name = ? WHERE id = ? AND user_id = ?",
-    )
-      .bind(json.name, context.req.param("passkeyId"), user.id)
-      .run();
-    if (result.meta.changes !== 1) {
+    const renamed = await renamePasskey.run(context.env.ACCOUNTS, {
+      name: json.name,
+      passkeyId: context.req.param("passkeyId") ?? "",
+      userId: user.id,
+    });
+    if (!renamed) {
       return context.json({ error: "passkey not found" }, 404);
     }
     return context.json({
@@ -483,14 +468,11 @@ management.delete(
   requireScope("passkeys:write"),
   async (context) => {
     const user = context.var.principal.user;
-    const result = await context.env.ACCOUNTS.prepare(
-      `DELETE FROM passkeys
-      WHERE id = ? AND user_id = ?
-        AND (SELECT COUNT(*) FROM passkeys WHERE user_id = ?) > 1`,
-    )
-      .bind(context.req.param("passkeyId"), user.id, user.id)
-      .run();
-    if (result.meta.changes !== 1) {
+    const deleted = await deletePasskey.run(context.env.ACCOUNTS, {
+      passkeyId: context.req.param("passkeyId"),
+      userId: user.id,
+    });
+    if (!deleted) {
       return context.json({ error: "passkey not found or is the final passkey" }, 409);
     }
     return context.body(null, 204);

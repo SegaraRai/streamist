@@ -1,0 +1,3 @@
+SELECT challenge
+FROM auth_challenges
+WHERE id = :id AND kind = 'authentication' AND expires_at > :now;

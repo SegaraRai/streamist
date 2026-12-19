@@ -1,35 +1,23 @@
-import { readFileSync, readdirSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
-
 import { expect, it } from "vite-plus/test";
 
-import { findInvitation, replaceSetupInvitation } from "../src/auth/accounts.ts";
+import { findInvitation, insertSetupInvitation } from "../src/auth/accounts.ts";
 import {
+  countOpenInvitations,
   countOtherInvitations,
   createInvitation,
+  createOpenInvitation,
   findInvitationFor,
   listInvitations,
   listMembers,
   revokeInvitation,
 } from "../src/auth/members.ts";
-
-const folder = new URL("../migrations/", import.meta.url);
-const migrations = readdirSync(folder)
-  .filter((name) => name.endsWith(".sql"))
-  .toSorted();
-
-function directory() {
-  const db = new DatabaseSync(":memory:");
-  for (const name of migrations) {
-    db.exec(readFileSync(new URL(name, folder), "utf8"));
-  }
-  return db;
-}
+import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 
 const week = 7 * 24 * 60 * 60 * 1000;
 
-it("lists members, owner first, with when they were last active", () => {
-  const db = directory();
+it("lists members, owner first, with when they were last active", async () => {
+  const db = openAccountsDb();
+  const d1 = fakeD1(db);
   try {
     db.exec(`
  INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
@@ -40,10 +28,7 @@ it("lists members, owner first, with when they were last active", () => {
    VALUES ('r','f',0,'m','streamist-cli','library:read',100,30);
  `);
     expect(
-      db
-        .prepare(listMembers)
-        .all()
-        .map((row) => [row.id, row.is_owner, row.last_active_at]),
+      (await listMembers.run(d1)).map((row) => [row.id, row.is_owner, row.last_active_at]),
     ).toEqual([
       ["o", 1, 40],
       ["m", 0, 30],
@@ -54,48 +39,68 @@ it("lists members, owner first, with when they were last active", () => {
   }
 });
 
-it("makes, replaces, lists and revokes registration links", () => {
-  const db = directory();
+it("makes, replaces, lists and revokes registration links", async () => {
+  const db = openAccountsDb();
+  const d1 = fakeD1(db);
   try {
     db.exec(`
  INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
    VALUES ('o','owner','Owner','o',1,1,1);
  `);
-    const create = (hash: string, username: string | null, id: string, now: number) =>
-      db.prepare(createInvitation).run(hash, username, now + week, id, now).changes;
-    expect(create("h1", "Guest", "i1", 10)).toBe(1);
-    expect(create("h2", null, "i2", 20)).toBe(1);
+    const create = async (tokenHash: string, username: string | null, id: string, now: number) =>
+      (
+        username === null
+          ? await createOpenInvitation.run(d1, {
+              tokenHash,
+              expiresAt: now + week,
+              id,
+              createdAt: now,
+            })
+          : await createInvitation.run(d1, {
+              tokenHash,
+              username,
+              expiresAt: now + week,
+              id,
+              createdAt: now,
+            })
+      )
+        ? 1
+        : 0;
+    expect(await create("h1", "Guest", "i1", 10)).toBe(1);
+    expect(await create("h2", null, "i2", 20)).toBe(1);
     // A member's username is taken; a link for the same username replaces the earlier one
     // and registers it as written last.
-    expect(create("h3", "OWNER", "i3", 30)).toBe(0);
-    expect(db.prepare(findInvitationFor).get(40, "guest")).toBeDefined();
-    expect(db.prepare(countOtherInvitations).get(40, "guest")).toEqual({ count: 1 });
-    expect(create("h4", "guest", "i4", 40)).toBe(1);
-    expect(db.prepare(findInvitation).get("h1", 50)).toBeUndefined();
-    expect(db.prepare(findInvitation).get("h4", 50)).toEqual({ username: "guest", owner: 0 });
+    expect(await create("h3", "OWNER", "i3", 30)).toBe(0);
+    expect(await findInvitationFor.run(d1, { now: 40, username: "guest" })).toHaveLength(1);
+    expect(await countOpenInvitations.run(d1, { now: 40 })).toEqual({ count: 2 });
+    expect(await countOtherInvitations.run(d1, { now: 40, username: "guest" })).toEqual({
+      count: 1,
+    });
+    expect(await create("h4", "guest", "i4", 40)).toBe(1);
+    expect(await findInvitation.run(d1, { tokenHash: "h1", now: 50 })).toBeNull();
+    expect(await findInvitation.run(d1, { tokenHash: "h4", now: 50 })).toEqual({
+      username: "guest",
+      owner: 0,
+    });
 
     // The setup link is never listed or revoked here.
-    const [, setup] = replaceSetupInvitation;
     db.exec("DELETE FROM users");
-    db.prepare(setup).run("setup", week * 2);
+    await insertSetupInvitation.run(d1, { tokenHash: "setup", expiresAt: week * 2 });
     expect(
       db.prepare("SELECT id IS NOT NULL AS has_id FROM account_invitations WHERE owner = 1").get(),
     ).toEqual({ has_id: 1 });
 
     expect(
-      db
-        .prepare(listInvitations)
-        .all(50)
-        .map((row) => [row.id, row.username]),
+      (await listInvitations.run(d1, { now: 50 })).map((row) => [row.id, row.username]),
     ).toEqual([
       ["i4", "guest"],
       ["i2", null],
     ]);
-    expect(db.prepare(listInvitations).all(week + 25)).toHaveLength(1);
+    expect(await listInvitations.run(d1, { now: week + 25 })).toHaveLength(1);
     const setupId = db.prepare("SELECT id FROM account_invitations WHERE owner = 1").get()?.id;
-    expect(db.prepare(revokeInvitation).run(setupId as string).changes).toBe(0);
-    expect(db.prepare(revokeInvitation).run("i2").changes).toBe(1);
-    expect(db.prepare(listInvitations).all(50)).toHaveLength(1);
+    expect(await revokeInvitation.run(d1, { id: setupId as string })).toBeNull();
+    expect(await revokeInvitation.run(d1, { id: "i2" })).toEqual({ id: "i2" });
+    expect(await listInvitations.run(d1, { now: 50 })).toHaveLength(1);
   } finally {
     db.close();
   }

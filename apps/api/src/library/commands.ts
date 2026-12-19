@@ -20,11 +20,20 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
 import { applyReorder } from "./ordering.ts";
 import { requestedProfile } from "./profiles.ts";
+import copyMergedAlbumRules from "./queries/commands/copy-merged-album-rules.sql";
+import deleteOrderedRelationGroupsForOwner from "./queries/commands/delete-ordered-relation-groups-for-owner.sql";
+import deleteOrderedRelationsForOwner from "./queries/commands/delete-ordered-relations-for-owner.sql";
+import enqueueEntityDeletion from "./queries/commands/enqueue-entity-deletion.sql";
+import getMutationReceipt from "./queries/commands/get-mutation-receipt.sql";
+import insertMutationReceiptIgnore from "./queries/commands/insert-mutation-receipt-ignore.sql";
+import insertMutationReceipt from "./queries/commands/insert-mutation-receipt.sql";
+import insertSyncEvent from "./queries/commands/insert-sync-event.sql";
+import markEntityDeleted from "./queries/commands/mark-entity-deleted.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 import { isTrashedCommand, recordTrash } from "./trash.ts";
-import type { LibraryCaller, ReceiptRow } from "./types.ts";
+import type { LibraryCaller } from "./types.ts";
 
 export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCommand): Entity[] {
   const { keys, scanTypes } = libraryCommandReadScope(command);
@@ -53,12 +62,7 @@ export function executeLibraryCommand(
   if (requestedProfile(lib, caller).kind !== "owner") {
     return fail(403, "A managed profile cannot change the library");
   }
-  const prior = [
-    ...lib.sql.exec<ReceiptRow>(
-      "SELECT receipt FROM mutation_receipts WHERE mutation_id = ?",
-      envelope.commandId,
-    ),
-  ][0];
+  const prior = getMutationReceipt.runSync(lib.sql, { mutationId: envelope.commandId });
   if (prior) {
     const receipt = JSON.parse(prior.receipt) as Record<string, unknown>;
     return ok(
@@ -115,13 +119,11 @@ export function storeCommandReceipt(
   commandId: string,
   receipt: object,
 ): void {
-  lib.sql.exec(
-    `INSERT INTO mutation_receipts(mutation_id, receipt, created_at) VALUES (?, ?, ?)
-     ON CONFLICT(mutation_id) DO NOTHING`,
-    commandId,
-    JSON.stringify(receipt),
-    Date.now(),
-  );
+  insertMutationReceiptIgnore.runSync(lib.sql, {
+    mutationId: commandId,
+    receipt: JSON.stringify(receipt),
+    createdAt: Date.now(),
+  });
 }
 
 /**
@@ -134,23 +136,11 @@ function keepMergedAlbumRules(
   sourceAlbumId: string,
   targetAlbumId: string,
 ): void {
-  lib.sql.exec(
-    `INSERT OR IGNORE INTO profile_visibility_rules(
-       profile_id, subject_type, subject_id, effect, updated_at)
-     SELECT rule.profile_id, 'track', track.entity_id, rule.effect, ?
-       FROM profile_visibility_rules AS rule
-       JOIN entities AS track ON track.entity_type = 'track' AND track.deleted = 0
-        AND json_extract(track.payload, '$.albumId') = rule.subject_id
-      WHERE rule.subject_type = 'album' AND rule.subject_id = ?
-        AND NOT EXISTS (
-          SELECT 1 FROM profile_visibility_rules AS target
-           WHERE target.profile_id = rule.profile_id AND target.subject_type = 'album'
-             AND target.subject_id = ? AND target.effect = rule.effect
-        )`,
-    Date.now(),
+  copyMergedAlbumRules.runSync(lib.sql, {
+    updatedAt: Date.now(),
     sourceAlbumId,
     targetAlbumId,
-  );
+  });
 }
 
 export function commitCommandPlan(
@@ -207,49 +197,36 @@ export function commitCommandPlan(
         persistEntity(lib, EntitySchema.parse(operation.value), revision, Date.now());
       } else if (operation.type === "delete") {
         deleteStoredEntity(lib, operation.entityType, operation.entityId);
-        lib.sql.exec(
-          `UPDATE entities SET deleted = 1, revision = ?, updated_at = ?
-            WHERE entity_type = ? AND entity_id = ?`,
+        markEntityDeleted.runSync(lib.sql, {
           revision,
-          Date.now(),
-          operation.entityType,
-          operation.entityId,
-        );
-        lib.sql.exec(
-          "DELETE FROM ordered_relations WHERE owner_type = ? AND owner_id = ?",
-          operation.entityType,
-          operation.entityId,
-        );
-        lib.sql.exec(
-          "DELETE FROM ordered_relation_groups WHERE owner_type = ? AND owner_id = ?",
-          operation.entityType,
-          operation.entityId,
-        );
+          updatedAt: Date.now(),
+          entityType: operation.entityType,
+          entityId: operation.entityId,
+        });
+        deleteOrderedRelationsForOwner.runSync(lib.sql, {
+          ownerType: operation.entityType,
+          ownerId: operation.entityId,
+        });
+        deleteOrderedRelationGroupsForOwner.runSync(lib.sql, {
+          ownerType: operation.entityType,
+          ownerId: operation.entityId,
+        });
         if (write.type === "delete" && write.objectKey && !trashed) {
-          lib.sql.exec(
-            `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-             VALUES (?, 'entity_deleted', 0, ?)
-             ON CONFLICT(object_key) DO UPDATE SET
-               reason = excluded.reason, attempt = 0,
-               next_attempt_at = excluded.next_attempt_at,
-               lease_owner = NULL, lease_expires_at = NULL,
-               last_error = NULL, completed_at = NULL`,
-            write.objectKey,
-            Date.now(),
-          );
+          enqueueEntityDeletion.runSync(lib.sql, {
+            objectKey: write.objectKey,
+            nextAttemptAt: Date.now(),
+          });
         }
       } else {
         operation = applyReorder(lib, operation, revision);
       }
-      lib.sql.exec(
-        `INSERT INTO sync_events(revision, event_id, mutation_id, operation, occurred_at)
-         VALUES (?, ?, ?, ?, ?)`,
+      insertSyncEvent.runSync(lib.sql, {
         revision,
         eventId,
-        envelope.commandId,
-        JSON.stringify(operation),
+        mutationId: envelope.commandId,
+        operation: JSON.stringify(operation),
         occurredAt,
-      );
+      });
     }
     setLibraryRevision(lib, revision, Date.now());
     const receipt = {
@@ -259,12 +236,11 @@ export function commitCommandPlan(
       eventIds,
       errorCode: null,
     };
-    lib.sql.exec(
-      "INSERT INTO mutation_receipts(mutation_id, receipt, created_at) VALUES (?, ?, ?)",
-      envelope.commandId,
-      JSON.stringify(receipt),
-      Date.now(),
-    );
+    insertMutationReceipt.runSync(lib.sql, {
+      mutationId: envelope.commandId,
+      receipt: JSON.stringify(receipt),
+      createdAt: Date.now(),
+    });
   });
   if (trashed || writes.some((write) => write.type === "delete" && Boolean(write.objectKey))) {
     wakeDeletionConsumer(lib);

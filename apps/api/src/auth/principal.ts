@@ -2,6 +2,9 @@ import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core";
 import { createFactory } from "hono/factory";
 import { defineMiddleware } from "hono/handler";
 
+import findSessionUser from "../accounts-db/auth/find-session-user.sql";
+import findTokenPrincipal from "../accounts-db/auth/find-token-principal.sql";
+import touchSession from "../accounts-db/auth/touch-session.sql";
 import type { Env, SessionUser } from "../env.ts";
 import type { OperationContext } from "../ops/observability.ts";
 import {
@@ -46,9 +49,6 @@ interface UserRow {
   is_owner: number;
 }
 
-const userColumns = `users.id, users.username, users.display_name, users.locale,
-  users.created_at, users.updated_at, users.durable_object_name, users.is_owner`;
-
 function userFromRow(row: UserRow): SessionUser {
   return {
     id: row.id,
@@ -82,23 +82,19 @@ export async function sessionUser(request: Request, env: Env): Promise<SessionUs
   }
   const tokenHash = await sha256(token);
   const now = Date.now();
-  const row = await env.ACCOUNTS.prepare(
-    `SELECT ${userColumns}, sessions.last_seen_at
-       FROM sessions JOIN users ON users.id = sessions.user_id
-      WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
-  )
-    .bind(tokenHash, now)
-    .first<UserRow & { last_seen_at: number }>();
+  const row = await findSessionUser.run(env.ACCOUNTS, {
+    tokenHash,
+    now,
+  });
   if (!row) {
     return null;
   }
   if (row.last_seen_at < now - SESSION_TOUCH_MILLIS) {
-    await env.ACCOUNTS.prepare(
-      `UPDATE sessions SET last_seen_at = ?
-        WHERE token_hash = ? AND last_seen_at < ?`,
-    )
-      .bind(now, tokenHash, now - SESSION_TOUCH_MILLIS)
-      .run();
+    await touchSession.run(env.ACCOUNTS, {
+      now,
+      tokenHash,
+      cutoff: now - SESSION_TOUCH_MILLIS,
+    });
   }
   return userFromRow(row);
 }
@@ -109,17 +105,10 @@ export async function tokenPrincipal(request: Request, env: Env): Promise<Princi
   if (!match?.[1]) {
     return null;
   }
-  const row = await env.ACCOUNTS.prepare(
-    `SELECT ${userColumns}, oauth_access_tokens.scope, oauth_access_tokens.client_id,
-            oauth_access_tokens.family_id
-       FROM oauth_access_tokens
-       JOIN users ON users.id = oauth_access_tokens.user_id
-      WHERE oauth_access_tokens.token_hash = ?
-        AND oauth_access_tokens.expires_at > ?
-        AND oauth_access_tokens.revoked_at IS NULL`,
-  )
-    .bind(await sha256(match[1]), Date.now())
-    .first<UserRow & { scope: string; client_id: string; family_id: string }>();
+  const row = await findTokenPrincipal.run(env.ACCOUNTS, {
+    tokenHash: await sha256(match[1]),
+    now: Date.now(),
+  });
   if (!row) {
     return null;
   }
@@ -145,7 +134,10 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
   return user && session
     ? {
         user,
-        scopes: heldScopes({ owner: user.owner, browser: true }),
+        scopes: heldScopes({
+          owner: user.owner,
+          browser: true,
+        }),
         clientId: null,
         credential: `session:${session}`,
       }

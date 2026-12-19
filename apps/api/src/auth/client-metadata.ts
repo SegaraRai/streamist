@@ -3,10 +3,22 @@
 // with its name and redirect URIs. Streamist fetches the document, keeps what it needs, and
 // treats the client like its own MCP client otherwise.
 
+import findClientMetadata from "../accounts-db/auth/find-client-metadata.sql";
+import forgetClientMetadata from "../accounts-db/auth/forget-client-metadata.sql";
+import forgetUnusedClientMetadataQuery from "../accounts-db/auth/forget-unused-client-metadata.sql";
+import storeClientMetadata from "../accounts-db/auth/store-client-metadata.sql";
 import type { Env } from "../env.ts";
+
+export {
+  findClientMetadata,
+  forgetClientMetadata,
+  forgetUnusedClientMetadataQuery,
+  storeClientMetadata,
+};
 
 /** The most of a document Streamist reads, as the draft recommends. */
 export const METADATA_MAX_BYTES = 5 * 1024;
+
 const FETCH_TIMEOUT_MILLIS = 5_000;
 const MIN_CACHE_SECONDS = 5 * 60;
 const DEFAULT_CACHE_SECONDS = 60 * 60;
@@ -285,29 +297,6 @@ export async function fetchClientMetadata(
     : result;
 }
 
-/** Reads a kept document. Binds the client ID. */
-export const findClientMetadata = `SELECT client_id, client_name, redirect_uris, expires_at
-  FROM oauth_client_metadata WHERE client_id = ?`;
-
-/** Keeps a validated document. Binds the client ID, name, redirect URIs, and both times. */
-export const storeClientMetadata = `INSERT INTO oauth_client_metadata
-    (client_id, client_name, redirect_uris, fetched_at, expires_at)
-  VALUES (?, ?, ?, ?, ?)
-  ON CONFLICT(client_id) DO UPDATE SET
-    client_name = excluded.client_name, redirect_uris = excluded.redirect_uris,
-    fetched_at = excluded.fetched_at, expires_at = excluded.expires_at`;
-
-/** Drops a document that is no longer valid. Binds the client ID. */
-export const forgetClientMetadata = `DELETE FROM oauth_client_metadata WHERE client_id = ?`;
-
-/**
- * Drops documents long expired that no grant names anymore. Binds the time before which they
- * expired.
- */
-export const forgetUnusedClientMetadata = `DELETE FROM oauth_client_metadata
-  WHERE expires_at <= ?
-    AND NOT EXISTS (SELECT 1 FROM oauth_grants g WHERE g.client_id = oauth_client_metadata.client_id)`;
-
 export function unusedClientMetadataCutoff(now: number): number {
   return now - KEEP_EXPIRED_MILLIS;
 }
@@ -337,9 +326,9 @@ export async function resolveClientMetadata(
   fetcher: typeof fetch = fetch,
 ): Promise<MetadataResult> {
   const now = Date.now();
-  const kept = await env.ACCOUNTS.prepare(findClientMetadata)
-    .bind(clientId)
-    .first<StoredMetadataRow>();
+  const kept = await findClientMetadata.run(env.ACCOUNTS, {
+    clientId,
+  });
   if (kept && kept.expires_at > now) {
     return {
       ok: true,
@@ -349,15 +338,13 @@ export async function resolveClientMetadata(
   const fetched = await fetchClientMetadata(clientId, fetcher);
   if (fetched.ok) {
     const { metadata } = fetched;
-    await env.ACCOUNTS.prepare(storeClientMetadata)
-      .bind(
-        clientId,
-        metadata.clientName,
-        JSON.stringify(metadata.redirectUris),
-        now,
-        now + (fetched.maxAgeSeconds ?? DEFAULT_CACHE_SECONDS) * 1_000,
-      )
-      .run();
+    await storeClientMetadata.run(env.ACCOUNTS, {
+      clientId,
+      clientName: metadata.clientName,
+      redirectUris: JSON.stringify(metadata.redirectUris),
+      fetchedAt: now,
+      expiresAt: now + (fetched.maxAgeSeconds ?? DEFAULT_CACHE_SECONDS) * 1_000,
+    });
     return {
       ok: true,
       metadata,
@@ -370,7 +357,9 @@ export async function resolveClientMetadata(
     };
   }
   if (!fetched.transient && kept) {
-    await env.ACCOUNTS.prepare(forgetClientMetadata).bind(clientId).run();
+    await forgetClientMetadata.run(env.ACCOUNTS, {
+      clientId,
+    });
   }
   return {
     ok: false,

@@ -12,6 +12,8 @@ import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 import type { Env } from "../src/env.ts";
 import { materializeIngest } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
+import { sha256 } from "../src/utils.ts";
+import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 import { audioAnalysis, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -26,6 +28,8 @@ vi.mock("cloudflare:workers", () => ({
   WorkflowEntrypoint: Object,
 }));
 vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
+
+const { app } = await import("../src/index.ts");
 
 const encoder = new TextEncoder();
 const palette: ImagePalette = {
@@ -186,108 +190,92 @@ it("lays out an album's files with their recorded CRC-32s", async () => {
 });
 
 it("streams the archive a link was made for, and only until it expires", async () => {
-  const { app } = await import("../src/index.ts");
   const { library, userId, albumId, objects } = await importAlbum();
-  const links: unknown[][] = [];
-  const env = {
-    APP_ORIGIN: "https://streamist.example",
-    ACCOUNTS: {
-      prepare: (sql: string) => ({
-        bind: (...values: unknown[]) => ({
-          first: async () => {
-            if (sql.includes("oauth_access_tokens")) {
-              return {
-                id: userId,
-                username: "owner",
-                display_name: "Owner",
-                locale: "en",
-                created_at: 0,
-                updated_at: 0,
-                durable_object_name: "owner",
-                is_owner: 1,
-                scope: "library:read",
-                client_id: "streamist-cli",
-                family_id: "family",
-              };
-            }
-            const link = links.find(
-              ([hash, , , , , expiresAt]) =>
-                hash === values[0] && (expiresAt as number) > (values[1] as number),
-            );
-            return link
-              ? {
-                  user_id: link[1],
-                  profile_id: link[2],
-                  request: link[3],
-                  display_name: "Owner",
-                  durable_object_name: "owner",
-                }
-              : null;
-          },
-          run: async () => {
-            links.push(values);
-            return {};
-          },
-          all: async () => ({ results: [] }),
+  const accountsDb = openAccountsDb();
+  const bearerToken = "a".repeat(43);
+  const tokenHash = await sha256(bearerToken);
+  const now = Date.now();
+  accountsDb
+    .prepare(
+      `INSERT INTO users (id, username, display_name, durable_object_name, created_at, updated_at, locale, is_owner)
+       VALUES (?, 'owner', 'Owner', 'owner', 0, 0, 'en', 1)`,
+    )
+    .run(userId);
+  accountsDb
+    .prepare(
+      `INSERT INTO oauth_access_tokens (token_hash, family_id, user_id, client_id, scope, expires_at, created_at)
+       VALUES (?, 'family', ?, 'streamist-cli', 'library:read', ?, ?)`,
+    )
+    .run(tokenHash, userId, now + 60_000, now);
+  try {
+    const env = {
+      APP_ORIGIN: "https://streamist.example",
+      ACCOUNTS: fakeD1(accountsDb),
+      LIBRARIES: { getByName: () => library },
+      MEDIA: {
+        get: async (key: string) => {
+          const bytes = objects.get(key);
+          return bytes
+            ? {
+                size: bytes.length,
+                body: new ReadableStream({
+                  start(controller) {
+                    controller.enqueue(bytes);
+                    controller.close();
+                  },
+                }),
+              }
+            : null;
+        },
+      },
+    } as unknown as Env;
+
+    const created = await app.request(
+      "https://streamist.example/api/media/archives",
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${bearerToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          ids: [albumId],
+          quality: "original",
         }),
-      }),
-    },
-    LIBRARIES: { getByName: () => library },
-    MEDIA: {
-      get: async (key: string) => {
-        const bytes = objects.get(key);
-        return bytes
-          ? {
-              size: bytes.length,
-              body: new ReadableStream({
-                start(controller) {
-                  controller.enqueue(bytes);
-                  controller.close();
-                },
-              }),
-            }
-          : null;
       },
-    },
-  } as unknown as Env;
+      env,
+    );
+    expect(created.status).toBe(200);
+    const { data: link } = CreateMediaArchiveResponseSchema.parse(await created.json()) as {
+      data: MediaArchiveLink;
+    };
+    expect(link.url).toMatch(/^https:\/\/streamist\.example\/api\/media\/archives\/[\w-]{43}$/u);
+    expect(link.fileCount).toBe(2);
+    // Only a hash of the token is stored.
+    const stored = accountsDb.prepare("SELECT token_hash FROM media_archive_links").get() as {
+      token_hash: string;
+    };
+    expect(stored.token_hash).not.toBe(link.url.split("/").at(-1));
 
-  const created = await app.request(
-    "https://streamist.example/api/media/archives",
-    {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${"a".repeat(43)}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ ids: [albumId], quality: "original" }),
-    },
-    env,
-  );
-  expect(created.status).toBe(200);
-  const { data: link } = CreateMediaArchiveResponseSchema.parse(await created.json()) as {
-    data: MediaArchiveLink;
-  };
-  expect(link.url).toMatch(/^https:\/\/streamist\.example\/api\/media\/archives\/[\w-]{43}$/u);
-  expect(link.fileCount).toBe(2);
-  // Only a hash of the token is stored.
-  expect(links[0]?.[0]).not.toBe(link.url.split("/").at(-1));
+    // The link needs no credentials of its own.
+    const response = await app.request(link.url, {}, env);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("application/zip");
+    expect(response.headers.get("content-disposition")).toContain(".zip");
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(bytes.length).toBe(link.byteSize);
+    expect(Number(response.headers.get("content-length"))).toBe(link.byteSize);
+    const files = zipFiles(bytes);
+    expect(files.size).toBe(2);
+    const track = [...files].find(([name]) => name.endsWith(".flac"));
+    expect(new TextDecoder().decode(track?.[1])).toBe("original audio");
 
-  // The link needs no credentials of its own.
-  const response = await app.request(link.url, {}, env);
-  expect(response.status).toBe(200);
-  expect(response.headers.get("content-type")).toBe("application/zip");
-  expect(response.headers.get("content-disposition")).toContain(".zip");
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  expect(bytes.length).toBe(link.byteSize);
-  expect(Number(response.headers.get("content-length"))).toBe(link.byteSize);
-  const files = zipFiles(bytes);
-  expect(files.size).toBe(2);
-  const track = [...files].find(([name]) => name.endsWith(".flac"));
-  expect(new TextDecoder().decode(track?.[1])).toBe("original audio");
-
-  links[0]![5] = Date.now() - 1;
-  expect((await app.request(link.url, {}, env)).status).toBe(404);
-  expect(
-    (await app.request("https://streamist.example/api/media/archives/x", {}, env)).status,
-  ).toBe(404);
+    accountsDb.prepare("UPDATE media_archive_links SET expires_at = ?").run(Date.now() - 1);
+    expect((await app.request(link.url, {}, env)).status).toBe(404);
+    expect(
+      (await app.request("https://streamist.example/api/media/archives/x", {}, env)).status,
+    ).toBe(404);
+  } finally {
+    accountsDb.close();
+  }
 });

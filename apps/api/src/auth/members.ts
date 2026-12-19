@@ -11,69 +11,35 @@ import {
 } from "@streamist/core";
 import { Hono } from "hono";
 
+import countOpenInvitations from "../accounts-db/auth/count-open-invitations.sql";
+import countOtherInvitations from "../accounts-db/auth/count-other-invitations.sql";
+import createInvitation from "../accounts-db/auth/create-invitation.sql";
+import createOpenInvitation from "../accounts-db/auth/create-open-invitation.sql";
+import findInvitationFor from "../accounts-db/auth/find-invitation-for.sql";
+import listInvitations from "../accounts-db/auth/list-invitations.sql";
+import listMembers from "../accounts-db/auth/list-members.sql";
+import revokeInvitation from "../accounts-db/auth/revoke-invitation.sql";
 import { backupStatus } from "../ops/backups.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { defineAppHandler, requireScope, type AppEnv } from "./principal.ts";
 
+export {
+  countOpenInvitations,
+  countOtherInvitations,
+  createInvitation,
+  createOpenInvitation,
+  findInvitationFor,
+  listInvitations,
+  listMembers,
+  revokeInvitation,
+};
+
 export const INVITATION_MILLIS = 7 * 24 * 60 * 60 * 1_000;
 
-/**
- * Lists the members, with when each last used a browser session or connected app. Binds
- * nothing.
- */
-export const listMembers = `SELECT u.id, u.username, u.display_name, u.is_owner, u.created_at,
-       MAX(
-         COALESCE((SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id), 0),
-         COALESCE((SELECT MAX(r.created_at) FROM oauth_refresh_tokens r WHERE r.user_id = u.id), 0)
-       ) AS last_active_at
-  FROM users u
- ORDER BY u.is_owner DESC, u.created_at`;
-
-/** Lists the unused links that add a member. Binds the current time. */
-export const listInvitations = `SELECT id, username, created_at, expires_at
-  FROM account_invitations
- WHERE owner = 0 AND expires_at > ?
- ORDER BY created_at DESC`;
-
-/**
- * Counts the unused links that a new one would not replace. Binds the current time and the
- * username, or null.
- */
-export const countOtherInvitations = `SELECT COUNT(*) AS count FROM account_invitations
-  WHERE owner = 0 AND expires_at > ?1 AND (?2 IS NULL OR username IS NOT ?2 COLLATE NOCASE)`;
-
-/** Whether an unused link already names the username. Binds the current time and the username. */
-export const findInvitationFor = `SELECT 1 FROM account_invitations
-  WHERE owner = 0 AND expires_at > ? AND username = ? COLLATE NOCASE`;
-
-/**
- * Adds a link, or replaces the one that names the same username. Nothing is added when a member
- * has that username. Binds the code hash, username, expiry, id and creation time.
- */
-export const createInvitation = `INSERT INTO account_invitations
-    (token_hash, username, owner, expires_at, id, created_at)
-  SELECT ?1, ?2, 0, ?3, ?4, ?5
-   WHERE ?2 IS NULL OR NOT EXISTS (SELECT 1 FROM users WHERE username = ?2 COLLATE NOCASE)
-  ON CONFLICT(username) DO UPDATE SET
-    token_hash = excluded.token_hash, username = excluded.username,
-    expires_at = excluded.expires_at, id = excluded.id, created_at = excluded.created_at`;
-
-/** Revokes a link that adds a member. Binds its id. */
-export const revokeInvitation = `DELETE FROM account_invitations WHERE owner = 0 AND id = ?`;
-
-interface MemberRow {
-  id: string;
-  username: string;
-  display_name: string;
-  is_owner: number;
-  created_at: number;
-  last_active_at: number;
-}
-
 interface InvitationRow {
-  id: string;
+  id: string | null;
   username: string | null;
-  created_at: number;
+  created_at: number | null;
   expires_at: number;
 }
 
@@ -83,7 +49,7 @@ function invitationSummary(row: InvitationRow) {
   return InvitationSummarySchema.parse({
     id: row.id,
     username: row.username,
-    createdAt: iso(row.created_at),
+    createdAt: iso(row.created_at ?? 0),
     expiresAt: iso(row.expires_at),
   });
 }
@@ -92,7 +58,7 @@ function invitationSummary(row: InvitationRow) {
 export const instance = new Hono<AppEnv>();
 
 instance.get("/members", requireScope("members:read"), async (context) => {
-  const { results } = await context.env.ACCOUNTS.prepare(listMembers).all<MemberRow>();
+  const results = await listMembers.run(context.env.ACCOUNTS);
   const members = results.map((row) =>
     MemberSummarySchema.parse({
       id: row.id,
@@ -119,9 +85,9 @@ instance.get("/backups", requireScope("members:read"), async (context) => {
 });
 
 instance.get("/invitations", requireScope("members:read"), async (context) => {
-  const { results } = await context.env.ACCOUNTS.prepare(listInvitations)
-    .bind(Date.now())
-    .all<InvitationRow>();
+  const results = await listInvitations.run(context.env.ACCOUNTS, {
+    now: Date.now(),
+  });
   return context.json({
     ok: true,
     data: {
@@ -136,10 +102,11 @@ instance.post(
   defineAppHandler({ json: InvitationCreateRequestSchema })(async (context, { json }) => {
     const { username } = json;
     const now = Date.now();
-    const open = await context.env.ACCOUNTS.prepare(countOtherInvitations)
-      .bind(now, username)
-      .first<{ count: number }>();
-    if ((open?.count ?? 0) >= LIMITS.openInvitations) {
+    const open =
+      username === null
+        ? await countOpenInvitations.run(context.env.ACCOUNTS, { now })
+        : await countOtherInvitations.run(context.env.ACCOUNTS, { now, username });
+    if (open.count >= LIMITS.openInvitations) {
       return jsonError(
         `At most ${String(LIMITS.openInvitations)} registration links can be open`,
         409,
@@ -148,7 +115,12 @@ instance.post(
     }
     const replaced =
       username !== null &&
-      (await context.env.ACCOUNTS.prepare(findInvitationFor).bind(now, username).first()) !== null;
+      (
+        await findInvitationFor.run(context.env.ACCOUNTS, {
+          now,
+          username,
+        })
+      ).length > 0;
     const code = randomToken();
     const row: InvitationRow = {
       id: crypto.randomUUID().replaceAll("-", ""),
@@ -156,10 +128,23 @@ instance.post(
       created_at: now,
       expires_at: now + INVITATION_MILLIS,
     };
-    const result = await context.env.ACCOUNTS.prepare(createInvitation)
-      .bind(await sha256(code), username, row.expires_at, row.id, row.created_at)
-      .run();
-    if (!result.meta.changes) {
+    const tokenHash = await sha256(code);
+    const inserted =
+      username === null
+        ? await createOpenInvitation.run(context.env.ACCOUNTS, {
+            tokenHash,
+            expiresAt: row.expires_at,
+            id: row.id,
+            createdAt: row.created_at,
+          })
+        : await createInvitation.run(context.env.ACCOUNTS, {
+            tokenHash,
+            username,
+            expiresAt: row.expires_at,
+            id: row.id,
+            createdAt: row.created_at,
+          });
+    if (!inserted) {
       return jsonError("Username unavailable", 409, "username_unavailable");
     }
     return context.json(
@@ -177,10 +162,10 @@ instance.post(
 );
 
 instance.delete("/invitations/:invitationId", requireScope("members:write"), async (context) => {
-  const result = await context.env.ACCOUNTS.prepare(revokeInvitation)
-    .bind(context.req.param("invitationId"))
-    .run();
-  if (result.meta.changes !== 1) {
+  const revoked = await revokeInvitation.run(context.env.ACCOUNTS, {
+    id: context.req.param("invitationId"),
+  });
+  if (!revoked) {
     return context.json({ error: "invitation not found" }, 404);
   }
   return context.json({

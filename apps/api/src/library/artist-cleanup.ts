@@ -1,6 +1,8 @@
 import type { PlannedEntityWrite } from "@streamist/core";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
+import creditedArtistsForOwners from "./queries/artist-cleanup/credited-artists-for-owners.sql";
+import isArtistUnused from "./queries/artist-cleanup/is-artist-unused.sql";
 
 /** Albums and tracks that a write set deletes, which no longer credit anyone. */
 interface Gone {
@@ -20,31 +22,13 @@ export function unusedArtistIds(
   gone: Gone = { albums: new Set(), tracks: new Set() },
 ): string[] {
   const deleted = JSON.stringify([...gone.albums, ...gone.tracks]);
-  return [...new Set(candidates)].filter(
-    (artistId) =>
-      [
-        ...lib.sql.exec(
-          `SELECT 1 FROM entities AS artist
-            WHERE artist.entity_type = 'artist' AND artist.entity_id = ? AND artist.deleted = 0
-              AND coalesce(json_extract(artist.payload, '$.description'), '') = ''
-              AND json_extract(artist.payload, '$.sortName') IS NULL
-              AND coalesce(json_array_length(artist.payload, '$.aliases'), 0) = 0
-              AND NOT EXISTS (
-                SELECT 1 FROM entities AS owner, json_each(owner.payload, '$.credits') AS credit
-                 WHERE owner.entity_type IN ('album', 'track') AND owner.deleted = 0
-                   AND json_extract(credit.value, '$.artistId') = artist.entity_id
-                   AND owner.entity_id NOT IN (SELECT value FROM json_each(?))
-              )
-              AND NOT EXISTS (
-                SELECT 1 FROM images JOIN entities AS image
-                  ON image.entity_type = 'image' AND image.entity_id = images.image_id
-                 WHERE images.owner_type = 'artist' AND images.owner_id = artist.entity_id
-                   AND image.deleted = 0
-              )`,
-          artistId,
-          deleted,
-        ),
-      ].length > 0,
+  return [...new Set(candidates)].filter((artistId) =>
+    Boolean(
+      isArtistUnused.runSync(lib.sql, {
+        artistId,
+        deleted,
+      }),
+    ),
   );
 }
 
@@ -59,20 +43,19 @@ export function artistsLeftUnused(
         write.type === "delete" && write.entityType === entityType ? [write.entityId] : [],
       ),
     );
-  const gone = { albums: deletedIds("album"), tracks: deletedIds("track") };
+  const gone = {
+    albums: deletedIds("album"),
+    tracks: deletedIds("track"),
+  };
   if (gone.albums.size === 0 && gone.tracks.size === 0) {
     return [];
   }
   const alreadyDeleted = deletedIds("artist");
-  const credited = [
-    ...lib.sql.exec<{ id: string }>(
-      `SELECT DISTINCT json_extract(credit.value, '$.artistId') AS id
-         FROM entities AS owner, json_each(owner.payload, '$.credits') AS credit
-        WHERE owner.entity_type IN ('album', 'track')
-          AND owner.entity_id IN (SELECT value FROM json_each(?))`,
-      JSON.stringify([...gone.albums, ...gone.tracks]),
-    ),
-  ].map(({ id }) => id);
+  const credited = creditedArtistsForOwners
+    .runSync(lib.sql, {
+      ownerIds: JSON.stringify([...gone.albums, ...gone.tracks]),
+    })
+    .flatMap(({ id }) => (typeof id === "string" ? [id] : []));
   return unusedArtistIds(lib, credited, gone)
     .filter((artistId) => !alreadyDeleted.has(artistId))
     .map((entityId) => ({

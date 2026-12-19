@@ -1,39 +1,88 @@
+import { cloudflare } from "@cloudflare/vite-plugin";
+import reylo from "reylo/vite";
 import { defineConfig } from "vite-plus";
 
+const isVitest = Boolean(process.env.VITEST);
+
 export default defineConfig({
+  plugins: [reylo(), ...(isVitest ? [] : [cloudflare()])],
   test: {
     include: ["src/**/*.test.ts", "tests/**/*.test.ts"],
   },
   run: {
     tasks: {
+      "db:prepare": {
+        command: "node scripts/prepare-db.ts",
+        cache: {
+          input: [
+            "scripts/prepare-db.ts",
+            "migrations/**/*.sql",
+            "src/playback/schema.ts",
+            "src/library/schema.ts",
+            "src/library/migrate.ts",
+            "src/jobs/job-tracks.ts",
+            "src/sync/ordered-relations.ts",
+          ],
+          output: [".reylo-dev/**"],
+        },
+      },
       dev: {
         command: "vp exec cf dev",
+        dependsOn: ["db:prepare"],
         cache: false,
       },
       build: {
-        command:
-          "vp exec wrangler deploy src/index.ts --name streamist-api-dry-run --dry-run --outdir dist --compatibility-date 2026-12-17 --compatibility-flags nodejs_compat",
+        // Supply a placeholder image reference so dry-run builds bundle the Worker without invoking Docker.
+        command: "STREAMIST_TRANSCODER_IMAGE=dry-run vp build",
+        dependsOn: ["db:prepare"],
         cache: {
-          input: [{ auto: true }, "!node_modules/**", "!dist/**"],
-          output: ["dist/**"],
+          input: [
+            { auto: true },
+            "!node_modules/**",
+            "!dist/**",
+            "!.cloudflare/**",
+            "!.reylo-dev/**",
+          ],
+          output: [".cloudflare/**"],
         },
       },
       check: {
-        command: "vp exec tsrs --noEmit",
+        command: "vp exec tsrs --noEmit --runExternalCode",
+        dependsOn: ["db:prepare"],
         cache: {
-          input: [{ auto: true }, "!node_modules/**", "!dist/**"],
+          input: [
+            { auto: true },
+            "!node_modules/**",
+            "!dist/**",
+            "!.cloudflare/**",
+            "!.reylo-dev/**",
+          ],
         },
       },
       lint: {
-        command: "vp lint",
+        command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp lint",
+        dependsOn: ["db:prepare"],
         cache: {
-          input: [{ auto: true }, "!node_modules/**", "!dist/**"],
+          input: [
+            { auto: true },
+            "!node_modules/**",
+            "!dist/**",
+            "!.cloudflare/**",
+            "!.reylo-dev/**",
+          ],
         },
       },
       test: {
         command: "vp test run",
+        dependsOn: ["db:prepare"],
         cache: {
-          input: [{ auto: true }, "!node_modules/**", "!dist/**"],
+          input: [
+            { auto: true },
+            "!node_modules/**",
+            "!dist/**",
+            "!.cloudflare/**",
+            "!.reylo-dev/**",
+          ],
         },
       },
     },

@@ -7,9 +7,11 @@ import {
   type RetryJobRequest,
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
+import { batch } from "reylo";
 import { z } from "zod";
 
 import packageJson from "../../package.json" with { type: "json" };
+import abortUpload from "../accounts-db/uploads/abort-upload.sql";
 import {
   authenticate,
   defineAppHandler,
@@ -256,12 +258,14 @@ library.delete("/jobs/:jobId", requireScope("library:write"), requireOwnerView, 
   // batch, which a job that imported everything leaves.
   const now = Date.now();
   if (deletedSourceFileIds.length > 0) {
-    await context.env.ACCOUNTS.batch(
+    await batch(
+      context.env.ACCOUNTS,
       deletedSourceFileIds.map((sourceFileId) =>
-        context.env.ACCOUNTS.prepare(
-          `UPDATE uploads SET status = 'aborted', aborted_at = ?, last_activity_at = ?
-            WHERE source_file_id = ? AND user_id = ?`,
-        ).bind(now, now, sourceFileId, context.var.principal.user.id),
+        abortUpload.bindParams({
+          now,
+          sourceFileId,
+          userId: context.var.principal.user.id,
+        }),
       ),
     );
   }

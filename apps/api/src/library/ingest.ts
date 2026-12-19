@@ -33,6 +33,24 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
 import { refreshImage } from "./image-refresh.ts";
 import { recomputeJob } from "./jobs.ts";
+import countOwnerImages from "./queries/ingest/count-owner-images.sql";
+import enqueueDiscardedObject from "./queries/ingest/enqueue-discarded-object.sql";
+import enqueueUnreferencedArtifactDeletion from "./queries/ingest/enqueue-unreferenced-artifact-deletion.sql";
+import findImageWithPicture from "./queries/ingest/find-image-with-picture.sql";
+import findRelatedTrackBySource from "./queries/ingest/find-related-track-by-source.sql";
+import findRoleHolder from "./queries/ingest/find-role-holder.sql";
+import getItemCommand from "./queries/ingest/get-item-command.sql";
+import getLiveEntity from "./queries/ingest/get-live-entity.sql";
+import listDeletedEntityIds from "./queries/ingest/list-deleted-entity-ids.sql";
+import listImportedTracks from "./queries/ingest/list-imported-tracks.sql";
+import listItemsMissingEntities from "./queries/ingest/list-items-missing-entities.sql";
+import listReadyArtifactObjects from "./queries/ingest/list-ready-artifact-objects.sql";
+import listReadyArtifacts from "./queries/ingest/list-ready-artifacts.sql";
+import listUnrecordedSucceededItems from "./queries/ingest/list-unrecorded-succeeded-items.sql";
+import requeueItemArtifacts from "./queries/ingest/requeue-item-artifacts.sql";
+import requeueJobItem from "./queries/ingest/requeue-job-item.sql";
+import upsertIngestExpectations from "./queries/ingest/upsert-ingest-expectations.sql";
+import upsertSourceFileTags from "./queries/ingest/upsert-source-file-tags.sql";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
@@ -48,16 +66,6 @@ function uniqueCredits<T extends { artistId: string; role: string }>(credits: re
   );
 }
 
-/**
- * Outputs an import deletes on purpose: copies of an image at a size it already has, pictures the
- * album already has or has no room for, pictures that cannot be shown, and variants a refresh
- * replaced. Their jobs succeeded without them.
- */
-const DISCARDED_ON_PURPOSE = `SELECT object_key FROM deletion_outbox
-  WHERE reason IN (
-    'duplicate_variant', 'duplicate_image', 'image_limit', 'unusable_picture', 'replaced_variant'
-  )`;
-
 /** How many finished files a check gives expectations that they were finished without. */
 const EXPECTATIONS_RECORDED_PER_CHECK = 300;
 
@@ -69,7 +77,7 @@ const EXPECTATIONS_RECORDED_PER_CHECK = 300;
 export function recordIngestExpectations(
   lib: LibraryDurableObject,
   command: TransformCommand | null,
-  item?: { item_id?: string },
+  item?: { item_id?: string | null },
 ): void {
   const itemId = command?.itemId ?? item?.item_id;
   if (!itemId) {
@@ -79,14 +87,9 @@ export function recordIngestExpectations(
   if (command) {
     // A file without artwork has no image, and an image has no variant for sizes it repeats.
     const readyArtifacts = new Set(
-      [
-        ...lib.sql.exec<{ artifact_id: string }>(
-          `SELECT artifact_id FROM artifacts
-            WHERE item_id = ? AND status = 'ready'
-              AND object_key NOT IN (${DISCARDED_ON_PURPOSE})`,
-          itemId,
-        ),
-      ].map((row) => row.artifact_id),
+      listReadyArtifacts
+        .runSync(lib.sql, { itemId })
+        .flatMap((row) => (row.artifact_id === null ? [] : [row.artifact_id])),
     );
     const ready = command.artifacts.filter(({ artifactId }) => readyArtifacts.has(artifactId));
     if (command.ingestPlan) {
@@ -111,12 +114,10 @@ export function recordIngestExpectations(
       }
     }
   }
-  lib.sql.exec(
-    `INSERT INTO ingest_expectations(item_id, entities) VALUES (?, ?)
-     ON CONFLICT(item_id) DO UPDATE SET entities = excluded.entities`,
+  upsertIngestExpectations.runSync(lib.sql, {
     itemId,
-    JSON.stringify(expected),
-  );
+    entities: JSON.stringify(expected),
+  });
 }
 
 /** Every object the bucket holds for the user, read a page of a thousand keys at a time. */
@@ -139,12 +140,9 @@ async function storedObjectKeys(lib: LibraryDurableObject, userId: string): Prom
 
 /** The command of a job item, if it still parses. */
 function itemCommand(lib: LibraryDurableObject, itemId: string): TransformCommand | undefined {
-  const row = [
-    ...lib.sql.exec<{ command: string }>(
-      "SELECT command FROM job_commands WHERE item_id = ?",
-      itemId,
-    ),
-  ][0];
+  const row = getItemCommand.runSync(lib.sql, {
+    itemId,
+  });
   const parsed = row ? TransformCommandSchema.safeParse(JSON.parse(row.command)) : undefined;
   return parsed?.success ? parsed.data : undefined;
 }
@@ -170,11 +168,7 @@ export async function reconcileIngestIntegrity(
   jobScanTruncated: boolean;
 }> {
   const deletedEntityIds = new Set(
-    [
-      ...lib.sql.exec<{ entity_type: string; entity_id: string }>(
-        "SELECT entity_type, entity_id FROM entities WHERE deleted = 1",
-      ),
-    ].map((row) => `${row.entity_type}:${row.entity_id}`),
+    listDeletedEntityIds.runSync(lib.sql).map((row) => `${row.entity_type}:${row.entity_id}`),
   );
   const activeObjectKeys = new Set(
     entities
@@ -193,35 +187,13 @@ export async function reconcileIngestIntegrity(
       .filter((key): key is string => typeof key === "string"),
   );
   // Commands are read only for the few items that need one: they are large.
-  const artifactRows = [
-    ...lib.sql.exec<{
-      object_key: string;
-      item_id: string;
-      item_status: string;
-      job_status: string;
-    }>(
-      `SELECT a.object_key, a.item_id, ji.status AS item_status, j.status AS job_status
-         FROM artifacts a
-         JOIN job_items ji ON ji.item_id = a.item_id
-         JOIN jobs j ON j.job_id = ji.job_id
-        WHERE a.status = 'ready' AND a.object_key IS NOT NULL
-          AND a.object_key NOT IN (${DISCARDED_ON_PURPOSE})
-          AND a.object_key NOT IN (SELECT object_key FROM trash_objects)`,
-    ),
-  ];
+  const artifactRows = listReadyArtifactObjects
+    .runSync(lib.sql)
+    .flatMap((row) => (row.object_key === null ? [] : [{ ...row, object_key: row.object_key }]));
   // Files that finished before their expectations were recorded get them now, some at a time.
-  const unrecorded = [
-    ...lib.sql.exec<{ item_id: string; command: string }>(
-      `SELECT ji.item_id, jc.command
-         FROM job_items ji
-         JOIN job_commands jc ON jc.item_id = ji.item_id
-         JOIN jobs j ON j.job_id = ji.job_id
-        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
-          AND NOT EXISTS (SELECT 1 FROM ingest_expectations e WHERE e.item_id = ji.item_id)
-        LIMIT ?`,
-      EXPECTATIONS_RECORDED_PER_CHECK + 1,
-    ),
-  ];
+  const unrecorded = listUnrecordedSucceededItems.runSync(lib.sql, {
+    limit: EXPECTATIONS_RECORDED_PER_CHECK + 1,
+  });
   const jobScanTruncated = unrecorded.length > EXPECTATIONS_RECORDED_PER_CHECK;
   lib.ctx.storage.transactionSync(() => {
     for (const row of unrecorded.slice(0, EXPECTATIONS_RECORDED_PER_CHECK)) {
@@ -230,21 +202,9 @@ export async function reconcileIngestIntegrity(
       recordIngestExpectations(lib, parsed.success ? parsed.data : null, row);
     }
   });
-  const itemsMissingEntities = [
-    ...lib.sql.exec<{ item_id: string }>(
-      `SELECT DISTINCT e.item_id
-         FROM ingest_expectations e
-         JOIN job_items ji ON ji.item_id = e.item_id
-         JOIN jobs j ON j.job_id = ji.job_id
-         JOIN json_each(e.entities) AS expected
-        WHERE ji.status = 'succeeded' AND j.status IN ('succeeded', 'partially_succeeded')
-          AND NOT EXISTS (
-            SELECT 1 FROM entities x
-             WHERE x.entity_type = json_extract(expected.value, '$[0]')
-               AND x.entity_id = json_extract(expected.value, '$[1]')
-          )`,
-    ),
-  ].map((row) => row.item_id);
+  const itemsMissingEntities = listItemsMissingEntities
+    .runSync(lib.sql)
+    .flatMap((row) => (row.item_id === null ? [] : [row.item_id]));
   // Everything above is read before the bucket is: while the check waits for it, other files may
   // finish, and what they make must not look missing or unused.
   const stored = await storedObjectKeys(lib, userId);
@@ -317,42 +277,24 @@ export async function reconcileIngestIntegrity(
     lib.ctx.storage.transactionSync(() => {
       for (const command of commandsToRequeue.values()) {
         const updatedAt = new Date().toISOString();
-        lib.sql.exec(
-          `UPDATE job_items
-              SET status = 'pending',
-                  payload = json_set(payload, '$.status', 'pending', '$.error', json('null'),
-                                     '$.updatedAt', ?),
-                  lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
-            WHERE item_id = ?`,
-          updatedAt,
-          Date.now(),
-          command.itemId,
-        );
-        lib.sql.exec(
-          `UPDATE artifacts
-              SET status = 'planned', object_key = NULL, checksum = NULL,
-                  payload = json_set(payload, '$.status', 'planned', '$.objectKey', json('null'),
-                                     '$.error', json('null'), '$.updatedAt', ?),
-                  updated_at = ?
-            WHERE item_id = ?`,
-          updatedAt,
-          Date.now(),
-          command.itemId,
-        );
+        const now = Date.now();
+        requeueJobItem.runSync(lib.sql, {
+          updatedAtIso: updatedAt,
+          updatedAt: now,
+          itemId: command.itemId,
+        });
+        requeueItemArtifacts.runSync(lib.sql, {
+          updatedAtIso: updatedAt,
+          updatedAt: now,
+          itemId: command.itemId,
+        });
         recomputeJob(lib, command.jobId);
       }
       for (const objectKey of new Set(deletionKeys)) {
-        lib.sql.exec(
-          `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-           VALUES (?, 'unreferenced_failed_artifact', 0, ?)
-           ON CONFLICT(object_key) DO UPDATE SET
-             reason = excluded.reason, attempt = 0,
-             next_attempt_at = excluded.next_attempt_at,
-             lease_owner = NULL, lease_expires_at = NULL,
-             last_error = NULL, completed_at = NULL`,
+        enqueueUnreferencedArtifactDeletion.runSync(lib.sql, {
           objectKey,
-          Date.now(),
-        );
+          nextAttemptAt: Date.now(),
+        });
         queuedArtifactDeletions += 1;
       }
     });
@@ -425,12 +367,10 @@ export function storeSourceFileTags(
   if (!tags?.length || !entityExists(lib, "sourceFile", sourceFileId)) {
     return;
   }
-  lib.sql.exec(
-    `INSERT INTO source_file_tags(source_file_id, tags) VALUES (?, ?)
-     ON CONFLICT(source_file_id) DO UPDATE SET tags = excluded.tags`,
+  upsertSourceFileTags.runSync(lib.sql, {
     sourceFileId,
-    JSON.stringify(tags),
-  );
+    tags: JSON.stringify(tags),
+  });
 }
 
 /**
@@ -442,14 +382,10 @@ export function recordSourceDigests(
   command: TransformCommand,
   source: TransformResult["source"],
 ): void {
-  const row = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities
-        WHERE entity_type = 'sourceFile' AND entity_id = ? AND deleted = 0`,
-      command.sourceFileId,
-    ),
-  ][0];
+  const row = getLiveEntity.runSync(lib.sql, {
+    entityType: "sourceFile",
+    entityId: command.sourceFileId,
+  });
   const sourceFile = row ? projectEntity(lib, row) : null;
   const sameDigests =
     sourceFile?.entityType === "sourceFile" &&
@@ -515,7 +451,7 @@ type ImageOwner = {
   id: string;
 };
 
-function imageEntity(lib: LibraryDurableObject, row: EntityRow | undefined) {
+function imageEntity(lib: LibraryDurableObject, row: EntityRow | null | undefined) {
   const entity = row ? projectEntity(lib, row) : null;
   return entity?.entityType === "image" ? entity : null;
 }
@@ -529,26 +465,12 @@ function imageWithPicture(
 ) {
   return imageEntity(
     lib,
-    [
-      ...lib.sql.exec<EntityRow>(
-        `SELECT entity.entity_type, entity.entity_id, entity.payload,
-                entity.revision, entity.updated_at
-           FROM images AS image
-           JOIN entities AS entity
-             ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-           JOIN source_files AS source
-             ON source.source_file_id = image.source_file_id AND source.kind = 'image'
-           JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
-          WHERE image.owner_type = ? AND image.owner_id = ? AND image.image_id != ?
-            AND entity.deleted = 0 AND blob.sha256 = ?
-          ORDER BY image.image_id
-          LIMIT 1`,
-        owner.type,
-        owner.id,
-        imageId,
-        sha256,
-      ),
-    ][0],
+    findImageWithPicture.runSync(lib.sql, {
+      ownerType: owner.type,
+      ownerId: owner.id,
+      imageId,
+      sha256,
+    }),
   );
 }
 
@@ -558,14 +480,11 @@ export function discardObjects(
   reason: string,
 ): void {
   for (const objectKey of objectKeys) {
-    lib.sql.exec(
-      `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-       VALUES (?, ?, 0, ?)
-       ON CONFLICT(object_key) DO NOTHING`,
+    enqueueDiscardedObject.runSync(lib.sql, {
       objectKey,
       reason,
-      Date.now(),
-    );
+      nextAttemptAt: Date.now(),
+    });
   }
   if (objectKeys.length > 0) {
     wakeDeletionConsumer(lib);
@@ -768,17 +687,10 @@ function addImage(
 /** The owner's images, with those this import is adding. */
 function imageCount(lib: LibraryDurableObject, owner: ImageOwner, entities: readonly unknown[]) {
   const stored =
-    [
-      ...lib.sql.exec<{ count: number }>(
-        `SELECT COUNT(*) AS count
-         FROM images AS image
-         JOIN entities AS entity
-           ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-        WHERE image.owner_type = ? AND image.owner_id = ? AND entity.deleted = 0`,
-        owner.type,
-        owner.id,
-      ),
-    ][0]?.count ?? 0;
+    countOwnerImages.runSync(lib.sql, {
+      ownerType: owner.type,
+      ownerId: owner.id,
+    })?.count ?? 0;
   const adding = entities.filter(
     (entity) =>
       (entity as { entityType?: string; createdAt?: string; revision?: number }).entityType ===
@@ -791,42 +703,26 @@ function imageCount(lib: LibraryDurableObject, owner: ImageOwner, entities: read
 function roleHolder(lib: LibraryDurableObject, owner: ImageOwner, role: string, imageId: string) {
   return imageEntity(
     lib,
-    [
-      ...lib.sql.exec<EntityRow>(
-        `SELECT entity.entity_type, entity.entity_id, entity.payload,
-                entity.revision, entity.updated_at
-           FROM images AS image
-           JOIN entities AS entity
-             ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-          WHERE image.owner_type = ? AND image.owner_id = ? AND image.role = ?
-            AND image.image_id != ? AND entity.deleted = 0`,
-        owner.type,
-        owner.id,
-        role,
-        imageId,
-      ),
-    ][0],
+    findRoleHolder.runSync(lib.sql, {
+      ownerType: owner.type,
+      ownerId: owner.id,
+      role,
+      imageId,
+    })[0],
   );
 }
 
 /** The tracks an import has already added to its album. */
 function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: string) {
-  return [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT track.entity_type, track.entity_id, track.payload, track.revision, track.updated_at
-         FROM entities AS track
-         JOIN source_files AS source_file
-           ON source_file.source_file_id = json_extract(track.payload, '$.sourceFileId')
-        WHERE track.entity_type = 'track' AND track.deleted = 0
-          AND json_extract(track.payload, '$.albumId') = ?
-          AND source_file.source_id = ?`,
+  return listImportedTracks
+    .runSync(lib.sql, {
       albumId,
       sourceId,
-    ),
-  ].flatMap((row) => {
-    const entity = projectEntity(lib, row);
-    return entity.entityType === "track" ? [entity satisfies Track] : [];
-  });
+    })
+    .flatMap((row) => {
+      const entity = projectEntity(lib, row);
+      return entity.entityType === "track" ? [entity satisfies Track] : [];
+    });
 }
 
 /** The credits earlier files of an import gave the album; a name no artist has matches nothing. */
@@ -858,14 +754,10 @@ export function materializeIngest(
     return;
   }
   const now = new Date().toISOString();
-  const sourceFileRow = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities
-        WHERE entity_type = 'sourceFile' AND entity_id = ? AND deleted = 0`,
-      command.sourceFileId,
-    ),
-  ][0];
+  const sourceFileRow = getLiveEntity.runSync(lib.sql, {
+    entityType: "sourceFile",
+    entityId: command.sourceFileId,
+  });
   const sourceFile = sourceFileRow ? projectEntity(lib, sourceFileRow) : null;
   const sourceId = sourceFile?.entityType === "sourceFile" ? sourceFile.sourceId : null;
   const ready = new Map(
@@ -897,30 +789,24 @@ export function materializeIngest(
     let imageOwner =
       ownerPlan.owner ??
       (command.ingestPlan
-        ? ({ type: "album", id: command.ingestPlan.album.id } as const)
+        ? ({
+            type: "album",
+            id: command.ingestPlan.album.id,
+          } as const)
         : undefined);
     if (!imageOwner && sourceId) {
-      const relatedTrackRow = [
-        ...lib.sql.exec<{ payload: string }>(
-          `SELECT track.payload
-             FROM entities AS track
-             JOIN source_files AS source_file
-               ON source_file.source_file_id = json_extract(track.payload, '$.sourceFileId')
-             JOIN entities AS source_entity
-               ON source_entity.entity_type = 'sourceFile'
-              AND source_entity.entity_id = source_file.source_file_id
-            WHERE track.entity_type = 'track' AND track.deleted = 0
-              AND source_entity.deleted = 0
-              AND source_file.source_id = ?
-            LIMIT 1`,
-          sourceId,
-        ),
-      ][0];
-      const relatedTrack = relatedTrackRow
-        ? EntitySchema.safeParse(JSON.parse(relatedTrackRow.payload))
-        : null;
+      const relatedTrackRow = findRelatedTrackBySource.runSync(lib.sql, {
+        sourceId,
+      });
+      const relatedTrack =
+        relatedTrackRow && relatedTrackRow.payload !== null
+          ? EntitySchema.safeParse(JSON.parse(relatedTrackRow.payload))
+          : null;
       if (relatedTrack?.success && relatedTrack.data.entityType === "track") {
-        imageOwner = { type: "album", id: relatedTrack.data.albumId };
+        imageOwner = {
+          type: "album",
+          id: relatedTrack.data.albumId,
+        };
       }
     }
     const plannedImageArtifacts = command.artifacts.filter(
@@ -930,7 +816,10 @@ export function materializeIngest(
           command.imageIngestPlan.artifactIds.includes(artifact.artifactId)),
     );
     const imageArtifacts = plannedImageArtifacts
-      .map((artifact) => ({ planned: artifact, result: ready.get(artifact.artifactId) }))
+      .map((artifact) => ({
+        planned: artifact,
+        result: ready.get(artifact.artifactId),
+      }))
       .filter(
         (
           pair,
@@ -970,15 +859,10 @@ export function materializeIngest(
     const ownerIsIngestAlbum =
       imageOwner?.type === "album" && imageOwner.id === command.ingestPlan?.album.id;
     if (imageArtifacts.length > 0 && imageOwner && !ownerIsIngestAlbum) {
-      const ownerRow = [
-        ...lib.sql.exec<EntityRow>(
-          `SELECT entity_type, entity_id, payload, revision, updated_at
-           FROM entities
-          WHERE entity_type = ? AND entity_id = ? AND deleted = 0`,
-          imageOwner.type,
-          imageOwner.id,
-        ),
-      ][0];
+      const ownerRow = getLiveEntity.runSync(lib.sql, {
+        entityType: imageOwner.type,
+        entityId: imageOwner.id,
+      });
       if (!ownerRow) {
         throw new Error("Image owner was not found");
       }
@@ -1082,13 +966,10 @@ export function materializeIngest(
       ],
     };
   }
-  const existingAlbumRow = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE entity_type = 'album' AND entity_id = ? AND deleted = 0`,
-      ingestPlan.album.id,
-    ),
-  ][0];
+  const existingAlbumRow = getLiveEntity.runSync(lib.sql, {
+    entityType: "album",
+    entityId: ingestPlan.album.id,
+  });
   if (!existingAlbumRow && ingestPlan.targetAlbumId) {
     throw new Error("Target album no longer exists");
   }
@@ -1157,7 +1038,12 @@ export function materializeIngest(
   let albumReleaseDate = sourceReleaseDate;
   let replacedArtistIds: string[] = [];
   const primaryCredits = (names: readonly string[]) =>
-    uniqueCredits(names.map((name) => ({ artistId: artistId(name), role: "primary" })));
+    uniqueCredits(
+      names.map((name) => ({
+        artistId: artistId(name),
+        role: "primary",
+      })),
+    );
   if (!existingAlbumRow) {
     entities.push({
       entityType: "album",
@@ -1247,7 +1133,10 @@ export function materializeIngest(
       sortTitle: null,
       albumId: ingestPlan.album.id,
       credits: uniqueCredits([
-        ...track.artistNames.map((name) => ({ artistId: artistId(name), role: "primary" })),
+        ...track.artistNames.map((name) => ({
+          artistId: artistId(name),
+          role: "primary",
+        })),
         ...track.contributors.map(({ name, role, roleLabel }) => ({
           artistId: artistId(name),
           role,

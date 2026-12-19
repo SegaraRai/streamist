@@ -9,23 +9,30 @@ import {
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { ensureOrderRows, orderedIds, replaceOrderRows, sortByOrder } from "./ordering.ts";
+import deleteImage from "./queries/entities/delete-image.sql";
+import deleteSourceFileTags from "./queries/entities/delete-source-file-tags.sql";
+import deleteVisibilityRules from "./queries/entities/delete-visibility-rules.sql";
+import getAudioVariant from "./queries/entities/get-audio-variant.sql";
+import getImageVariant from "./queries/entities/get-image-variant.sql";
+import getImage from "./queries/entities/get-image.sql";
+import getSourceFile from "./queries/entities/get-source-file.sql";
+import hasTrackAnalysis from "./queries/entities/has-track-analysis.sql";
+import listActive from "./queries/entities/list-active.sql";
+import listByKeys from "./queries/entities/list-by-keys.sql";
+import listImagesByOwners from "./queries/entities/list-images-by-owners.sql";
+import listImages from "./queries/entities/list-images.sql";
+import upsertAudioVariant from "./queries/entities/upsert-audio-variant.sql";
+import upsertEntity from "./queries/entities/upsert-entity.sql";
+import upsertImageVariant from "./queries/entities/upsert-image-variant.sql";
+import upsertImage from "./queries/entities/upsert-image.sql";
+import upsertMediaBlob from "./queries/entities/upsert-media-blob.sql";
+import upsertSourceFile from "./queries/entities/upsert-source-file.sql";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
-import type {
-  AudioVariantRow,
-  EntityRow,
-  ImageRow,
-  ImageVariantRow,
-  SourceFileRow,
-} from "./types.ts";
+import type { AudioVariantRow, EntityRow, ImageVariantRow, SourceFileRow } from "./types.ts";
 
 export function activeEntities(lib: LibraryDurableObject): Entity[] {
-  return [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE deleted = 0`,
-    ),
-  ].map((row) => projectEntity(lib, row));
+  return listActive.runSync(lib.sql).map((row) => projectEntity(lib, row));
 }
 
 export function entitiesByKeys(
@@ -38,17 +45,12 @@ export function entitiesByKeys(
   if (keys.length === 0) {
     return [];
   }
-  return [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities
-        WHERE deleted = 0 AND (entity_type, entity_id) IN (
-          SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)
-        )`,
+  return listByKeys
+    .runSync(lib.sql, {
       // One binding however many keys there are: a Durable Object's query takes at most 100.
-      JSON.stringify(keys.map(({ entityType, entityId }) => [entityType, entityId])),
-    ),
-  ].map((row) => projectEntity(lib, row));
+      keysJson: JSON.stringify(keys.map(({ entityType, entityId }) => [entityType, entityId])),
+    })
+    .map((row) => projectEntity(lib, row));
 }
 
 export function libraryEntity(
@@ -195,26 +197,19 @@ export function storedImages(
   only?: { imageId: string } | { ownerIds: readonly string[] },
 ): Map<string, Extract<Entity, { entityType: "image" }>> {
   const images = new Map<string, Extract<Entity, { entityType: "image" }>>();
-  for (const image of lib.sql.exec<ImageRow & { revision: number; updated_at: number }>(
-    `SELECT image.image_id, image.owner_type, image.owner_id,
-            json_extract(owner.payload, '$.userId') AS user_id,
-            image.name, image.role, image.source_file_id, image.width, image.height,
-            image.palette_algorithm, image.dominant_color, image.accent_color,
-            image.palette_swatches_json, image.created_at, entity.revision, entity.updated_at
-       FROM images AS image
-       JOIN entities AS owner
-         ON owner.entity_type = image.owner_type AND owner.entity_id = image.owner_id
-       JOIN entities AS entity
-         ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-      WHERE entity.deleted = 0 ${
-        !only
-          ? ""
-          : "imageId" in only
-            ? "AND image.image_id = ?"
-            : "AND image.owner_id IN (SELECT value FROM json_each(?))"
-      }`,
-    ...(!only ? [] : ["imageId" in only ? only.imageId : JSON.stringify(only.ownerIds)]),
-  )) {
+  const rows = !only
+    ? listImages.runSync(lib.sql)
+    : "imageId" in only
+      ? (() => {
+          const row = getImage.runSync(lib.sql, {
+            imageId: only.imageId,
+          });
+          return row ? [row] : [];
+        })()
+      : listImagesByOwners.runSync(lib.sql, {
+          ownerIdsJson: JSON.stringify(only.ownerIds),
+        });
+  for (const image of rows) {
     const entity = EntitySchema.parse({
       entityType: "image",
       id: image.image_id,
@@ -244,40 +239,31 @@ export function storedImages(
 
 export function projectEntity(lib: LibraryDurableObject, row: EntityRow): Entity {
   if (row.entity_type === "sourceFile") {
-    const sourceFile = [
-      ...lib.sql.exec<SourceFileRow>(
-        sourceFileSelect(lib, "AND entity.deleted = 0 AND source.source_file_id = ?"),
-        row.entity_id,
-      ),
-    ][0];
+    const sourceFile = getSourceFile.runSync(lib.sql, {
+      sourceFileId: row.entity_id,
+    });
     if (!sourceFile) {
       throw new Error(`Missing typed source file row: ${row.entity_id}`);
     }
-    return sourceFileEntity(lib, sourceFile, row);
+    return sourceFileEntity(lib, sourceFile as SourceFileRow, row);
   }
   if (row.entity_type === "audioVariant") {
-    const variant = [
-      ...lib.sql.exec<AudioVariantRow>(
-        audioVariantSelect(lib, "AND entity.deleted = 0 AND variant.variant_id = ?"),
-        row.entity_id,
-      ),
-    ][0];
+    const variant = getAudioVariant.runSync(lib.sql, {
+      variantId: row.entity_id,
+    });
     if (!variant) {
       throw new Error(`Missing typed audio variant row: ${row.entity_id}`);
     }
-    return audioVariantEntity(lib, variant, row);
+    return audioVariantEntity(lib, variant as AudioVariantRow, row);
   }
   if (row.entity_type === "imageVariant") {
-    const variant = [
-      ...lib.sql.exec<ImageVariantRow>(
-        imageVariantSelect(lib, "AND entity.deleted = 0 AND variant.variant_id = ?"),
-        row.entity_id,
-      ),
-    ][0];
+    const variant = getImageVariant.runSync(lib.sql, {
+      variantId: row.entity_id,
+    });
     if (!variant) {
       throw new Error(`Missing typed image variant row: ${row.entity_id}`);
     }
-    return imageVariantEntity(lib, variant, row);
+    return imageVariantEntity(lib, variant as ImageVariantRow, row);
   }
   if (row.entity_type === "image") {
     const image = storedImages(lib, {
@@ -317,12 +303,9 @@ export function persistEntity(
 ): void {
   if (
     entity.entityType === "track" &&
-    ![
-      ...lib.sql.exec<{ present: number }>(
-        "SELECT 1 AS present FROM track_analysis WHERE track_id = ?",
-        entity.id,
-      ),
-    ][0]
+    !hasTrackAnalysis.runSync(lib.sql, {
+      trackId: entity.id,
+    })
   ) {
     // Tracks come only from transcoded sources, and the transcoder analyses every range.
     throw new Error(`Track ${entity.id} has no audio analysis`);
@@ -332,154 +315,84 @@ export function persistEntity(
     entity.entityType === "sourceFile" ||
     entity.entityType === "audioVariant" ||
     entity.entityType === "imageVariant";
-  lib.sql.exec(
-    `INSERT INTO entities(entity_type, entity_id, payload, revision, deleted, updated_at)
-     VALUES (?, ?, ?, ?, 0, ?)
-     ON CONFLICT(entity_type, entity_id) DO UPDATE SET
-       payload = excluded.payload,
-       revision = excluded.revision,
-       deleted = 0,
-       updated_at = excluded.updated_at`,
-    entity.entityType,
-    entity.id,
-    typedMedia ? null : JSON.stringify(entity),
+  upsertEntity.runSync(lib.sql, {
+    entityType: entity.entityType,
+    entityId: entity.id,
+    payload: typedMedia ? null : JSON.stringify(entity),
     revision,
     updatedAt,
-  );
+  });
   if (
     entity.entityType === "sourceFile" ||
     entity.entityType === "audioVariant" ||
     entity.entityType === "imageVariant"
   ) {
     if (entity.objectKey) {
-      lib.sql.exec(
-        `INSERT INTO media_blobs(
-           object_key, media_type, byte_size, sha256, crc32, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT(object_key) DO UPDATE SET
-           media_type = excluded.media_type,
-           byte_size = excluded.byte_size,
-           sha256 = COALESCE(excluded.sha256, media_blobs.sha256),
-           crc32 = COALESCE(excluded.crc32, media_blobs.crc32),
-           updated_at = excluded.updated_at`,
-        entity.objectKey,
-        entity.mediaType,
-        entity.byteSize,
-        entity.sha256,
-        entity.crc32,
-        entity.createdAt,
+      upsertMediaBlob.runSync(lib.sql, {
+        objectKey: entity.objectKey,
+        mediaType: entity.mediaType,
+        byteSize: entity.byteSize,
+        sha256: entity.sha256,
+        crc32: entity.crc32,
+        createdAt: entity.createdAt,
         updatedAt,
-      );
+      });
     }
   }
   if (entity.entityType === "sourceFile") {
-    lib.sql.exec(
-      `INSERT INTO source_files(
-         source_file_id, source_id, user_id, kind, filename, blob_object_key,
-         parent_source_file_id, cue_sheet_file_id, cue_file_index, cue_file_name, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(source_file_id) DO UPDATE SET
-         source_id = excluded.source_id,
-         user_id = excluded.user_id,
-         kind = excluded.kind,
-         filename = excluded.filename,
-         blob_object_key = excluded.blob_object_key,
-         parent_source_file_id = excluded.parent_source_file_id,
-         cue_sheet_file_id = excluded.cue_sheet_file_id,
-         cue_file_index = excluded.cue_file_index,
-         cue_file_name = excluded.cue_file_name`,
-      entity.id,
-      entity.sourceId,
-      entity.userId,
-      entity.kind,
-      entity.filename,
-      entity.objectKey,
-      entity.parentSourceFileId,
-      entity.cueSheetFileId,
-      entity.cueFileIndex,
-      entity.cueFileName,
-      entity.createdAt,
-    );
+    upsertSourceFile.runSync(lib.sql, {
+      sourceFileId: entity.id,
+      sourceId: entity.sourceId,
+      userId: entity.userId,
+      kind: entity.kind,
+      filename: entity.filename,
+      blobObjectKey: entity.objectKey,
+      parentSourceFileId: entity.parentSourceFileId,
+      cueSheetFileId: entity.cueSheetFileId,
+      cueFileIndex: entity.cueFileIndex,
+      cueFileName: entity.cueFileName,
+      createdAt: entity.createdAt,
+    });
   } else if (entity.entityType === "audioVariant") {
-    lib.sql.exec(
-      `INSERT INTO audio_variants(
-         variant_id, user_id, track_id, purpose, format, blob_object_key,
-         duration_ms, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(variant_id) DO UPDATE SET
-         user_id = excluded.user_id,
-         track_id = excluded.track_id,
-         purpose = excluded.purpose,
-         format = excluded.format,
-         blob_object_key = excluded.blob_object_key,
-         duration_ms = excluded.duration_ms`,
-      entity.id,
-      entity.userId,
-      entity.trackId,
-      entity.purpose,
-      entity.format,
-      entity.objectKey,
-      entity.durationMs,
-      entity.createdAt,
-    );
+    upsertAudioVariant.runSync(lib.sql, {
+      variantId: entity.id,
+      userId: entity.userId,
+      trackId: entity.trackId,
+      purpose: entity.purpose,
+      format: entity.format,
+      blobObjectKey: entity.objectKey,
+      durationMs: entity.durationMs,
+      createdAt: entity.createdAt,
+    });
   } else if (entity.entityType === "imageVariant") {
-    lib.sql.exec(
-      `INSERT INTO image_variants(
-         variant_id, user_id, image_id, purpose, format, blob_object_key,
-         width, height, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(variant_id) DO UPDATE SET
-         user_id = excluded.user_id,
-         image_id = excluded.image_id,
-         purpose = excluded.purpose,
-         format = excluded.format,
-         blob_object_key = excluded.blob_object_key,
-         width = excluded.width,
-         height = excluded.height`,
-      entity.id,
-      entity.userId,
-      entity.imageId,
-      entity.purpose,
-      entity.format,
-      entity.objectKey,
-      entity.width,
-      entity.height,
-      entity.createdAt,
-    );
+    upsertImageVariant.runSync(lib.sql, {
+      variantId: entity.id,
+      userId: entity.userId,
+      imageId: entity.imageId,
+      purpose: entity.purpose,
+      format: entity.format,
+      blobObjectKey: entity.objectKey,
+      width: entity.width,
+      height: entity.height,
+      createdAt: entity.createdAt,
+    });
   }
   if (entity.entityType === "image") {
-    lib.sql.exec(
-      `INSERT INTO images(
-         image_id, owner_type, owner_id, name, role, source_file_id,
-         width, height, palette_algorithm, dominant_color, accent_color,
-         palette_swatches_json, created_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(image_id) DO UPDATE SET
-         owner_type = excluded.owner_type,
-         owner_id = excluded.owner_id,
-         name = excluded.name,
-         role = excluded.role,
-         source_file_id = excluded.source_file_id,
-         width = excluded.width,
-         height = excluded.height,
-         palette_algorithm = excluded.palette_algorithm,
-         dominant_color = excluded.dominant_color,
-         accent_color = excluded.accent_color,
-         palette_swatches_json = excluded.palette_swatches_json`,
-      entity.id,
-      entity.owner.type,
-      entity.owner.id,
-      entity.name,
-      entity.role,
-      entity.sourceFileId,
-      entity.width,
-      entity.height,
-      entity.palette.algorithm,
-      entity.palette.dominant,
-      entity.palette.accent,
-      JSON.stringify(entity.palette.swatches),
-      entity.createdAt,
-    );
+    upsertImage.runSync(lib.sql, {
+      imageId: entity.id,
+      ownerType: entity.owner.type,
+      ownerId: entity.owner.id,
+      name: entity.name,
+      role: entity.role,
+      sourceFileId: entity.sourceFileId,
+      width: entity.width,
+      height: entity.height,
+      paletteAlgorithm: entity.palette.algorithm,
+      dominantColor: entity.palette.dominant,
+      accentColor: entity.palette.accent,
+      paletteSwatchesJson: JSON.stringify(entity.palette.swatches),
+      createdAt: entity.createdAt,
+    });
   }
   replaceOrderRows(lib, entity);
 }
@@ -490,16 +403,19 @@ export function deleteStoredEntity(
   entityId: string,
 ): void {
   if (entityType === "image") {
-    lib.sql.exec("DELETE FROM images WHERE image_id = ?", entityId);
+    deleteImage.runSync(lib.sql, {
+      imageId: entityId,
+    });
   }
   if (entityType === "sourceFile") {
-    lib.sql.exec("DELETE FROM source_file_tags WHERE source_file_id = ?", entityId);
+    deleteSourceFileTags.runSync(lib.sql, {
+      sourceFileId: entityId,
+    });
   }
-  lib.sql.exec(
-    "DELETE FROM profile_visibility_rules WHERE subject_type = ? AND subject_id = ?",
-    entityType,
-    entityId,
-  );
+  deleteVisibilityRules.runSync(lib.sql, {
+    subjectType: entityType,
+    subjectId: entityId,
+  });
 }
 
 export function materializeEntities(

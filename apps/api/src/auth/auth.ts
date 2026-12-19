@@ -10,8 +10,27 @@ import {
 } from "@simplewebauthn/server";
 import { LIMITS } from "@streamist/core";
 import { Hono, type Context } from "hono";
+import { batch } from "reylo";
 import { z } from "zod";
 
+import consumeAuthenticationChallenge from "../accounts-db/auth/consume-authentication-challenge.sql";
+import deleteChallengeInvitation from "../accounts-db/auth/delete-challenge-invitation.sql";
+import deleteRegistrationChallenge from "../accounts-db/auth/delete-registration-challenge.sql";
+import deleteSessionByHash from "../accounts-db/auth/delete-session-by-hash.sql";
+import deleteUserChallenge from "../accounts-db/auth/delete-user-challenge.sql";
+import findAuthenticationChallenge from "../accounts-db/auth/find-authentication-challenge.sql";
+import findPasskey from "../accounts-db/auth/find-passkey.sql";
+import findRegistrationChallenge from "../accounts-db/auth/find-registration-challenge.sql";
+import findUserRegistrationChallenge from "../accounts-db/auth/find-user-registration-challenge.sql";
+import insertAuthenticationChallenge from "../accounts-db/auth/insert-authentication-challenge.sql";
+import insertPasskey from "../accounts-db/auth/insert-passkey.sql";
+import insertRegistrationChallenge from "../accounts-db/auth/insert-registration-challenge.sql";
+import insertSession from "../accounts-db/auth/insert-session.sql";
+import insertUserPasskeyChallenge from "../accounts-db/auth/insert-user-passkey-challenge.sql";
+import listUserPasskeyCredentials from "../accounts-db/auth/list-user-passkey-credentials.sql";
+import trimUserSessions from "../accounts-db/auth/trim-user-sessions.sql";
+import updatePasskeyCounter from "../accounts-db/auth/update-passkey-counter.sql";
+import usernameTaken from "../accounts-db/auth/username-taken.sql";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
@@ -107,9 +126,10 @@ auth.post(
   "/register/invitation",
   limitAuth,
   defineAppHandler({ json: InvitationLookupRequestSchema })(async (context, { json }) => {
-    const invitation = await context.env.ACCOUNTS.prepare(findInvitation)
-      .bind(await sha256(json.code), Date.now())
-      .first<{ username: string | null; owner: number }>();
+    const invitation = await findInvitation.run(context.env.ACCOUNTS, {
+      tokenHash: await sha256(json.code),
+      now: Date.now(),
+    });
     if (!invitation) {
       return jsonError("Registration link is invalid or expired", 404);
     }
@@ -128,20 +148,17 @@ auth.post(
     const displayName = json.displayName || username;
 
     const invitationHash = await sha256(code);
-    const invitation = await context.env.ACCOUNTS.prepare(findInvitation)
-      .bind(invitationHash, Date.now())
-      .first<{ username: string | null; owner: number }>();
+    const invitation = await findInvitation.run(context.env.ACCOUNTS, {
+      tokenHash: invitationHash,
+      now: Date.now(),
+    });
     if (
       !invitation ||
       (invitation.username !== null && invitation.username.toLowerCase() !== username.toLowerCase())
     ) {
       return jsonError("Invalid registration code", 403);
     }
-    const taken = await context.env.ACCOUNTS.prepare(
-      "SELECT 1 FROM users WHERE username = ? COLLATE NOCASE",
-    )
-      .bind(username)
-      .first();
+    const taken = await usernameTaken.run(context.env.ACCOUNTS, { username });
     if (taken) {
       return jsonError("Username unavailable", 409);
     }
@@ -159,21 +176,15 @@ auth.post(
     });
     const id = crypto.randomUUID();
     const now = Date.now();
-    await context.env.ACCOUNTS.prepare(
-      `INSERT INTO auth_challenges
-        (id, challenge, kind, username, display_name, expires_at, created_at, invitation_hash)
-       VALUES (?, ?, 'registration', ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        id,
-        options.challenge,
-        username,
-        displayName,
-        now + CHALLENGE_MILLIS,
-        now,
-        invitationHash,
-      )
-      .run();
+    await insertRegistrationChallenge.run(context.env.ACCOUNTS, {
+      id,
+      challenge: options.challenge,
+      username,
+      displayName,
+      expiresAt: now + CHALLENGE_MILLIS,
+      createdAt: now,
+      invitationHash,
+    });
     return context.json({
       challengeId: id,
       options,
@@ -188,13 +199,10 @@ auth.post(
     const { challengeId } = json;
     const response = json.response as unknown as RegistrationResponseJSON;
     const name = json.name || "Passkey";
-    const challenge = await context.env.ACCOUNTS.prepare(
-      `SELECT challenge, username, display_name
-         FROM auth_challenges
-        WHERE id = ? AND kind = 'registration' AND expires_at > ?`,
-    )
-      .bind(challengeId, Date.now())
-      .first<{ challenge: string; username: string; display_name: string }>();
+    const challenge = await findRegistrationChallenge.run(context.env.ACCOUNTS, {
+      id: challengeId,
+      now: Date.now(),
+    });
     if (!challenge) {
       return context.json({ error: "challenge expired" }, 400);
     }
@@ -219,37 +227,28 @@ auth.post(
     const now = Date.now();
     const credential = verification.registrationInfo.credential;
     try {
-      await context.env.ACCOUNTS.batch([
-        context.env.ACCOUNTS.prepare(registerAccount).bind(
-          userId,
-          userId,
-          now,
-          now,
+      await batch(context.env.ACCOUNTS, [
+        registerAccount.bindParams({
+          id: userId,
+          durableObjectName: userId,
+          createdAt: now,
+          updatedAt: now,
           challengeId,
           now,
-          now,
-        ),
-        context.env.ACCOUNTS.prepare(
-          `INSERT INTO passkeys
-            (id, user_id, public_key, counter, transports, device_type, backed_up, created_at, name)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(
-          credential.id,
+        }),
+        insertPasskey.bindParams({
+          id: credential.id,
           userId,
-          credential.publicKey,
-          credential.counter,
-          JSON.stringify(credential.transports ?? []),
-          verification.registrationInfo.credentialDeviceType,
-          verification.registrationInfo.credentialBackedUp ? 1 : 0,
-          now,
+          publicKey: credential.publicKey,
+          counter: credential.counter,
+          transports: JSON.stringify(credential.transports ?? []),
+          deviceType: verification.registrationInfo.credentialDeviceType,
+          backedUp: verification.registrationInfo.credentialBackedUp ? 1 : 0,
+          createdAt: now,
           name,
-        ),
-        context.env.ACCOUNTS.prepare(
-          "DELETE FROM account_invitations WHERE token_hash=(SELECT invitation_hash FROM auth_challenges WHERE id=?)",
-        ).bind(challengeId),
-        context.env.ACCOUNTS.prepare(
-          "DELETE FROM auth_challenges WHERE id = ? AND kind = 'registration'",
-        ).bind(challengeId),
+        }),
+        deleteChallengeInvitation.bindParams({ challengeId }),
+        deleteRegistrationChallenge.bindParams({ id: challengeId }),
       ]);
     } catch {
       return context.json({ error: "registration is no longer available" }, 409);
@@ -273,13 +272,12 @@ auth.post(
     );
     const id = crypto.randomUUID();
     const now = Date.now();
-    await context.env.ACCOUNTS.prepare(
-      `INSERT INTO auth_challenges
-        (id, challenge, kind, expires_at, created_at)
-       VALUES (?, ?, 'authentication', ?, ?)`,
-    )
-      .bind(id, options.challenge, now + CHALLENGE_MILLIS, now)
-      .run();
+    await insertAuthenticationChallenge.run(context.env.ACCOUNTS, {
+      id,
+      challenge: options.challenge,
+      expiresAt: now + CHALLENGE_MILLIS,
+      createdAt: now,
+    });
     return context.json({
       challengeId: id,
       options,
@@ -293,21 +291,14 @@ auth.post(
   defineAppHandler({ json: LoginVerifyRequestSchema })(async (context, { json }) => {
     const { challengeId } = json;
     const response = json.response as unknown as AuthenticationResponseJSON;
-    const challenge = await context.env.ACCOUNTS.prepare(
-      `SELECT challenge
-         FROM auth_challenges
-        WHERE id = ? AND kind = 'authentication' AND expires_at > ?`,
-    )
-      .bind(challengeId, Date.now())
-      .first<{ challenge: string }>();
+    const challenge = await findAuthenticationChallenge.run(context.env.ACCOUNTS, {
+      id: challengeId,
+      now: Date.now(),
+    });
     if (!challenge) {
       return context.json({ error: "challenge expired" }, 400);
     }
-    const passkey = await context.env.ACCOUNTS.prepare(
-      "SELECT user_id, public_key, counter, transports FROM passkeys WHERE id = ?",
-    )
-      .bind(response.id)
-      .first<{ user_id: string; public_key: ArrayBuffer; counter: number; transports: string }>();
+    const passkey = await findPasskey.run(context.env.ACCOUNTS, { id: response.id });
     if (!passkey) {
       return context.json({ error: "verification failed" }, 401);
     }
@@ -333,20 +324,18 @@ auth.post(
     if (!verification.verified) {
       return context.json({ error: "verification failed" }, 401);
     }
-    const consumed = await context.env.ACCOUNTS.prepare(
-      "DELETE FROM auth_challenges WHERE id = ? AND kind = 'authentication'",
-    )
-      .bind(challengeId)
-      .run();
-    if (consumed.meta.changes !== 1) {
+    const consumed = await consumeAuthenticationChallenge.run(context.env.ACCOUNTS, {
+      id: challengeId,
+    });
+    if (!consumed) {
       return context.json({ error: "challenge was already used" }, 409);
     }
-    const counterUpdated = await context.env.ACCOUNTS.prepare(
-      "UPDATE passkeys SET counter = ? WHERE id = ? AND counter = ?",
-    )
-      .bind(verification.authenticationInfo.newCounter, response.id, passkey.counter)
-      .run();
-    if (counterUpdated.meta.changes !== 1) {
+    const counterUpdated = await updatePasskeyCounter.run(context.env.ACCOUNTS, {
+      newCounter: verification.authenticationInfo.newCounter,
+      id: response.id,
+      expectedCounter: passkey.counter,
+    });
+    if (!counterUpdated) {
       return context.json({ error: "credential counter changed during authentication" }, 409);
     }
     return createSession(context, passkey.user_id);
@@ -366,31 +355,23 @@ auth.post("/passkeys/options", authenticate, requireScope("passkeys:write"), asy
       userVerification: "required",
     },
     excludeCredentials: (
-      await context.env.ACCOUNTS.prepare("SELECT id, transports FROM passkeys WHERE user_id = ?")
-        .bind(user.id)
-        .all<{ id: string; transports: string }>()
-    ).results.map((credential) => ({
+      await listUserPasskeyCredentials.run(context.env.ACCOUNTS, { userId: user.id })
+    ).map((credential) => ({
       id: credential.id,
       transports: JSON.parse(credential.transports) as AuthenticatorTransport[],
     })),
   });
   const id = crypto.randomUUID();
   const now = Date.now();
-  await context.env.ACCOUNTS.prepare(
-    `INSERT INTO auth_challenges
-      (id, challenge, kind, username, display_name, user_id, expires_at, created_at)
-     VALUES (?, ?, 'registration', ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      id,
-      options.challenge,
-      user.username,
-      user.displayName,
-      user.id,
-      now + CHALLENGE_MILLIS,
-      now,
-    )
-    .run();
+  await insertUserPasskeyChallenge.run(context.env.ACCOUNTS, {
+    id,
+    challenge: options.challenge,
+    username: user.username,
+    displayName: user.displayName,
+    userId: user.id,
+    expiresAt: now + CHALLENGE_MILLIS,
+    createdAt: now,
+  });
   return context.json({ challengeId: id, options });
 });
 
@@ -403,12 +384,11 @@ auth.post(
     const { challengeId } = json;
     const response = json.response as unknown as RegistrationResponseJSON;
     const name = json.name || "Passkey";
-    const challenge = await context.env.ACCOUNTS.prepare(
-      `SELECT challenge FROM auth_challenges
-        WHERE id = ? AND kind = 'registration' AND user_id = ? AND expires_at > ?`,
-    )
-      .bind(challengeId, user.id, Date.now())
-      .first<{ challenge: string }>();
+    const challenge = await findUserRegistrationChallenge.run(context.env.ACCOUNTS, {
+      id: challengeId,
+      userId: user.id,
+      now: Date.now(),
+    });
     if (!challenge) {
       return context.json({ error: "challenge expired" }, 400);
     }
@@ -430,25 +410,19 @@ auth.post(
     const credential = verification.registrationInfo.credential;
     const now = Date.now();
     try {
-      await context.env.ACCOUNTS.batch([
-        context.env.ACCOUNTS.prepare(
-          `INSERT INTO passkeys
-            (id, user_id, public_key, counter, transports, device_type, backed_up, created_at, name)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(
-          credential.id,
-          user.id,
-          credential.publicKey,
-          credential.counter,
-          JSON.stringify(credential.transports ?? []),
-          verification.registrationInfo.credentialDeviceType,
-          verification.registrationInfo.credentialBackedUp ? 1 : 0,
-          now,
+      await batch(context.env.ACCOUNTS, [
+        insertPasskey.bindParams({
+          id: credential.id,
+          userId: user.id,
+          publicKey: credential.publicKey,
+          counter: credential.counter,
+          transports: JSON.stringify(credential.transports ?? []),
+          deviceType: verification.registrationInfo.credentialDeviceType,
+          backedUp: verification.registrationInfo.credentialBackedUp ? 1 : 0,
+          createdAt: now,
           name,
-        ),
-        context.env.ACCOUNTS.prepare(
-          "DELETE FROM auth_challenges WHERE id = ? AND user_id = ?",
-        ).bind(challengeId, user.id),
+        }),
+        deleteUserChallenge.bindParams({ id: challengeId, userId: user.id }),
       ]);
     } catch {
       return context.json({ error: "passkey is already registered" }, 409);
@@ -460,9 +434,7 @@ auth.post(
 auth.post("/logout", async (context) => {
   const token = readCookie(context.req.raw, "streamist_session");
   if (token) {
-    await context.env.ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .bind(await sha256(token))
-      .run();
+    await deleteSessionByHash.run(context.env.ACCOUNTS, { tokenHash: await sha256(token) });
   }
   context.header("Set-Cookie", "streamist_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
   return context.body(null, 204);
@@ -474,32 +446,22 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
   // A browser that signs in again replaces its session rather than adding one.
   const previous = readCookie(context.req.raw, "streamist_session");
   if (previous) {
-    await context.env.ACCOUNTS.prepare("DELETE FROM sessions WHERE token_hash = ?")
-      .bind(await sha256(previous))
-      .run();
+    await deleteSessionByHash.run(context.env.ACCOUNTS, { tokenHash: await sha256(previous) });
   }
-  await context.env.ACCOUNTS.prepare(
-    `INSERT INTO sessions
-      (id, token_hash, user_id, expires_at, created_at, last_seen_at, user_agent)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      crypto.randomUUID(),
-      await sha256(token),
-      userId,
-      now + SESSION_SECONDS * 1_000,
-      now,
-      now,
-      context.req.header("user-agent") ?? null,
-    )
-    .run();
+  await insertSession.run(context.env.ACCOUNTS, {
+    id: crypto.randomUUID(),
+    tokenHash: await sha256(token),
+    userId,
+    expiresAt: now + SESSION_SECONDS * 1_000,
+    createdAt: now,
+    lastSeenAt: now,
+    userAgent: context.req.header("user-agent") ?? null,
+  });
   // An account keeps a bounded number of sessions: the oldest is signed out.
-  await context.env.ACCOUNTS.prepare(
-    `DELETE FROM sessions WHERE user_id = ?1 AND id NOT IN (
-       SELECT id FROM sessions WHERE user_id = ?1 ORDER BY created_at DESC LIMIT ?2)`,
-  )
-    .bind(userId, LIMITS.signedInDevices)
-    .run();
+  await trimUserSessions.run(context.env.ACCOUNTS, {
+    userId,
+    limit: LIMITS.signedInDevices,
+  });
   context.header("Set-Cookie", sessionCookie(token, context.env.STAGE !== "local"));
   return context.json({ ok: true });
 }

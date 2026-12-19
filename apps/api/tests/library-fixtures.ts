@@ -58,19 +58,28 @@ export async function openLibrary(
         }
       },
       sql: {
+        databaseSize: 0,
         exec(sql: string, ...args: SQLInputValue[]) {
           // Node's SQLite takes thousands, so a query that grows with the library passes here only.
           if (args.length > 100) {
             throw new Error("too many SQL variables: a Durable Object takes at most 100");
           }
-          const reads = /^\s*(SELECT|WITH|PRAGMA)/iu.test(sql);
-          if (!args.length && !reads) {
+          const body = sql.replace(/^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)*/u, "");
+          const reads = /^\s*(SELECT|WITH|PRAGMA)\b/iu.test(body);
+          const returnsRows = reads || /\bRETURNING\b/iu.test(body);
+          if (!args.length && !returnsRows) {
             db.exec(sql);
-            return [];
+            return Object.assign([], {
+              rowsWritten: 0,
+              toArray: () => [],
+            });
           }
           const rows = db.prepare(sql).all(...args);
           const rowsWritten = reads ? 0 : Number(db.prepare("SELECT changes() AS n").get()!.n);
-          return Object.assign(rows, { rowsWritten });
+          return Object.assign(rows, {
+            rowsWritten,
+            toArray: () => rows,
+          });
         },
       },
     },

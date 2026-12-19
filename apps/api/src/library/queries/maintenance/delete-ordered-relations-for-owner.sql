@@ -1,0 +1,2 @@
+DELETE FROM ordered_relations
+WHERE owner_type = :ownerType AND owner_id = :ownerId;

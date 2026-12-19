@@ -10,7 +10,6 @@ import {
   type Job,
   type JobItem,
   type RetryJobRequest,
-  type SourceFileKind,
   type TransformCommand,
   type TransformResult,
 } from "@streamist/core";
@@ -35,6 +34,52 @@ import {
   type CompletedArtifact,
 } from "./ingest.ts";
 import { requestedProfile } from "./profiles.ts";
+import claimJobItemQuery from "./queries/jobs/claim-job-item.sql";
+import clearPendingEmbeddedCue from "./queries/jobs/clear-pending-embedded-cue.sql";
+import completeArtifact from "./queries/jobs/complete-artifact.sql";
+import completeJobItemQuery from "./queries/jobs/complete-job-item.sql";
+import countItemsByStatus from "./queries/jobs/count-items-by-status.sql";
+import countJobItems from "./queries/jobs/count-job-items.sql";
+import deleteItemArtifacts from "./queries/jobs/delete-item-artifacts.sql";
+import deleteItemCommand from "./queries/jobs/delete-item-command.sql";
+import deleteItem from "./queries/jobs/delete-item.sql";
+import deleteJobCommands from "./queries/jobs/delete-job-commands.sql";
+import deleteJob from "./queries/jobs/delete-job.sql";
+import disableEmbeddedCue from "./queries/jobs/disable-embedded-cue.sql";
+import failJobItemQuery from "./queries/jobs/fail-job-item.sql";
+import getFailedItemId from "./queries/jobs/get-failed-item-id.sql";
+import getFailedItemWithCommand from "./queries/jobs/get-failed-item-with-command.sql";
+import getItemAttempt from "./queries/jobs/get-item-attempt.sql";
+import getItemLease from "./queries/jobs/get-item-lease.sql";
+import getJobByIdempotencyKey from "./queries/jobs/get-job-by-idempotency-key.sql";
+import getJobCommand from "./queries/jobs/get-job-command.sql";
+import getJobStatus from "./queries/jobs/get-job-status.sql";
+import getVisibleJobStatus from "./queries/jobs/get-visible-job-status.sql";
+import getVisibleJob from "./queries/jobs/get-visible-job.sql";
+import hasLocalCommand from "./queries/jobs/has-local-command.sql";
+import hideJob from "./queries/jobs/hide-job.sql";
+import insertArtifactIfMissing from "./queries/jobs/insert-artifact-if-missing.sql";
+import insertArtifact from "./queries/jobs/insert-artifact.sql";
+import insertDiscardedDeletion from "./queries/jobs/insert-discarded-deletion.sql";
+import insertJobCommand from "./queries/jobs/insert-job-command.sql";
+import insertJobItem from "./queries/jobs/insert-job-item.sql";
+import insertJob from "./queries/jobs/insert-job.sql";
+import listFailedItemIds from "./queries/jobs/list-failed-item-ids.sql";
+import listFailedItemsWithCommands from "./queries/jobs/list-failed-items-with-commands.sql";
+import listItemArtifactIds from "./queries/jobs/list-item-artifact-ids.sql";
+import listItemArtifactKeys from "./queries/jobs/list-item-artifact-keys.sql";
+import listJobCommands from "./queries/jobs/list-job-commands.sql";
+import listJobFilesByJobs from "./queries/jobs/list-job-files-by-jobs.sql";
+import listJobFiles from "./queries/jobs/list-job-files.sql";
+import listJobItemsWithCommands from "./queries/jobs/list-job-items-with-commands.sql";
+import listJobsBeforeCursor from "./queries/jobs/list-jobs-before-cursor.sql";
+import listJobsQuery from "./queries/jobs/list-jobs.sql";
+import listRelatedSourceFiles from "./queries/jobs/list-related-source-files.sql";
+import listUnfinishedItems from "./queries/jobs/list-unfinished-items.sql";
+import setItemSkippedPictures from "./queries/jobs/set-item-skipped-pictures.sql";
+import setJobExecutorCloud from "./queries/jobs/set-job-executor-cloud.sql";
+import updateJobStatus from "./queries/jobs/update-job-status.sql";
+import upsertLateUploadDeletion from "./queries/jobs/upsert-late-upload-deletion.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { applySourceFileDeletes, unusedSourceFileDeletes } from "./source-cleanup.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -46,35 +91,11 @@ export function jobFiles(
   if (jobIds?.length === 0) {
     return new Map();
   }
-  const where = jobIds ? "WHERE i.job_id IN (SELECT value FROM json_each(?))" : "";
-  const rows = [
-    ...lib.sql.exec<{
-      job_id: string;
-      item_payload: string;
-      status: string;
-      attempt: number;
-      source_file_id: string | null;
-      source_id: string | null;
-      filename: string | null;
-      kind: SourceFileKind | null;
-      job_kind: string | null;
-    }>(
-      `SELECT i.job_id, i.payload AS item_payload, i.status, i.attempt,
-              source.source_file_id, source.source_id, source.filename, source.kind,
-              json_extract(job.payload, '$.kind') AS job_kind
-         FROM job_items AS i
-         LEFT JOIN jobs AS job ON job.job_id = i.job_id
-         LEFT JOIN entities AS source_entity
-           ON source_entity.entity_type = 'sourceFile'
-          AND source_entity.entity_id = json_extract(i.payload, '$.sourceFileId')
-          AND source_entity.deleted = 0
-         LEFT JOIN source_files AS source
-           ON source.source_file_id = source_entity.entity_id
-         ${where}
-        ORDER BY i.job_id, i.item_id`,
-      ...(jobIds ? [JSON.stringify(jobIds)] : []),
-    ),
-  ];
+  const rows = jobIds
+    ? listJobFilesByJobs.runSync(lib.sql, {
+        jobIdsJson: JSON.stringify(jobIds),
+      })
+    : listJobFiles.runSync(lib.sql);
   const files = new Map<string, unknown[]>();
   const sourceIdsByJob = new Map<string, Set<string>>();
   const itemFileIdsByJob = new Map<string, Set<string>>();
@@ -121,25 +142,9 @@ export function jobFiles(
   }
   const sourceIds = [...new Set([...sourceIdsByJob.values()].flatMap((ids) => [...ids]))];
   if (sourceIds.length > 0) {
-    const related = [
-      ...lib.sql.exec<{
-        source_file_id: string;
-        source_id: string;
-        filename: string;
-        kind: SourceFileKind;
-        updated_at: number;
-      }>(
-        `SELECT source.source_file_id, source.source_id, source.filename, source.kind,
-                entity.updated_at
-           FROM source_files AS source
-           JOIN entities AS entity
-             ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
-          WHERE entity.deleted = 0 AND source.parent_source_file_id IS NULL
-            AND source.source_id IN (SELECT value FROM json_each(?))
-          ORDER BY entity.updated_at, source.source_file_id`,
-        JSON.stringify(sourceIds),
-      ),
-    ];
+    const related = listRelatedSourceFiles.runSync(lib.sql, {
+      sourceIdsJson: JSON.stringify(sourceIds),
+    });
     for (const [jobId, jobSourceIds] of sourceIdsByJob) {
       const list = files.get(jobId) ?? [];
       const itemFileIds = itemFileIdsByJob.get(jobId) ?? new Set<string>();
@@ -170,14 +175,11 @@ export function jobFiles(
 
 /** Who transcodes a job. Its items share one transcoder; a job without commands needs none. */
 function jobExecutor(lib: LibraryDurableObject, jobId: string): "cloud" | "local" {
-  const local = [
-    ...lib.sql.exec(
-      `SELECT 1 FROM job_commands
-        WHERE job_id = ? AND json_extract(command, '$.executor') = 'local' LIMIT 1`,
-      jobId,
-    ),
-  ];
-  return local.length ? "local" : "cloud";
+  return hasLocalCommand.runSync(lib.sql, {
+    jobId,
+  })
+    ? "local"
+    : "cloud";
 }
 
 export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly unknown[]) {
@@ -260,24 +262,14 @@ export function listJobs(
     return fail(400, "Invalid job cursor");
   }
   const rows = cursor
-    ? [
-        ...lib.sql.exec<{ payload: string; status: string; created_at: number; job_id: string }>(
-          `SELECT payload, status, created_at, job_id FROM jobs
-            WHERE hidden_at IS NULL AND (created_at < ? OR (created_at = ? AND job_id < ?))
-            ORDER BY created_at DESC, job_id DESC LIMIT ?`,
-          cursor[0],
-          cursor[0],
-          cursor[1],
-          requestedLimit + 1,
-        ),
-      ]
-    : [
-        ...lib.sql.exec<{ payload: string; status: string; created_at: number; job_id: string }>(
-          `SELECT payload, status, created_at, job_id FROM jobs WHERE hidden_at IS NULL
-            ORDER BY created_at DESC, job_id DESC LIMIT ?`,
-          requestedLimit + 1,
-        ),
-      ];
+    ? listJobsBeforeCursor.runSync(lib.sql, {
+        createdAt: cursor[0],
+        jobId: cursor[1],
+        limit: requestedLimit + 1,
+      })
+    : listJobsQuery.runSync(lib.sql, {
+        limit: requestedLimit + 1,
+      });
   const hasMore = rows.length > requestedLimit;
   const pageRows = rows.slice(0, requestedLimit);
   const storedJobs = [...pageRows].map((row) =>
@@ -299,18 +291,15 @@ export function listJobs(
     jobs,
     page: {
       hasMore,
-      nextCursor: hasMore && last ? jobCursor(lib, last.created_at, last.job_id) : null,
+      nextCursor: hasMore && last ? jobCursor(lib, last.created_at, last.job_id!) : null,
     },
   });
 }
 
 export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: string) {
-  const row = [
-    ...lib.sql.exec<{ payload: string; status: string }>(
-      "SELECT payload, status FROM jobs WHERE job_id = ? AND hidden_at IS NULL",
-      jobId,
-    ),
-  ][0];
+  const row = getVisibleJob.runSync(lib.sql, {
+    jobId,
+  });
   if (!row) {
     return fail(404, "Job was not found");
   }
@@ -407,66 +396,54 @@ export function createJob(lib: LibraryDurableObject, request: unknown): LibraryR
   ) {
     return fail(400, "Job relationships are inconsistent");
   }
-  const existing = [
-    ...lib.sql.exec<{ payload: string; command: string }>(
-      "SELECT payload, command FROM jobs WHERE idempotency_key = ?",
-      body.idempotencyKey,
-    ),
-  ][0];
+  const existing = getJobByIdempotencyKey.runSync(lib.sql, {
+    idempotencyKey: body.idempotencyKey,
+  });
   if (existing) {
     const existingJob = JobSchema.parse(JSON.parse(existing.payload));
     return ok({
       created: false,
       job: existingJob,
-      commands: [
-        ...lib.sql.exec<{ command: string }>(
-          "SELECT command FROM job_commands WHERE job_id = ? ORDER BY item_id",
-          existingJob.id,
-        ),
-      ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
+      commands: listJobCommands
+        .runSync(lib.sql, {
+          jobId: existingJob.id,
+        })
+        .map((row) => TransformCommandSchema.parse(JSON.parse(row.command))),
     });
   }
   const now = Date.now();
   lib.ctx.storage.transactionSync(() => {
-    lib.sql.exec(
-      `INSERT INTO jobs(job_id, payload, command, status, idempotency_key, created_at, updated_at)
-       VALUES (?, ?, ?, 'queued', ?, ?, ?)`,
-      body.job.id,
-      JSON.stringify(body.job),
-      JSON.stringify(body.commands[0]),
-      body.idempotencyKey,
-      now,
-      now,
-    );
+    insertJob.runSync(lib.sql, {
+      jobId: body.job.id,
+      payload: JSON.stringify(body.job),
+      command: JSON.stringify(body.commands[0]),
+      idempotencyKey: body.idempotencyKey,
+      createdAt: now,
+      updatedAt: now,
+    });
     for (const item of body.items) {
-      lib.sql.exec(
-        `INSERT INTO job_items(item_id, job_id, payload, status, updated_at)
-         VALUES (?, ?, ?, 'pending', ?)`,
-        item.id,
-        item.jobId,
-        JSON.stringify(item),
-        now,
-      );
+      insertJobItem.runSync(lib.sql, {
+        itemId: item.id,
+        jobId: item.jobId,
+        payload: JSON.stringify(item),
+        updatedAt: now,
+      });
     }
     for (const command of body.commands) {
-      lib.sql.exec(
-        `INSERT INTO job_commands(item_id, job_id, command, idempotency_key)
-         VALUES (?, ?, ?, ?)`,
-        command.itemId,
-        command.jobId,
-        JSON.stringify(command),
-        command.idempotencyKey,
-      );
+      insertJobCommand.runSync(lib.sql, {
+        itemId: command.itemId,
+        jobId: command.jobId,
+        command: JSON.stringify(command),
+        idempotencyKey: command.idempotencyKey,
+      });
     }
     for (const artifact of body.artifacts) {
-      lib.sql.exec(
-        `INSERT INTO artifacts(artifact_id, item_id, payload, status, updated_at)
-         VALUES (?, ?, ?, 'planned', ?)`,
-        artifact.id,
-        artifact.itemId,
-        JSON.stringify(artifact),
-        now,
-      );
+      insertArtifact.runSync(lib.sql, {
+        artifactId: artifact.id,
+        itemId: artifact.itemId,
+        payload: JSON.stringify(artifact),
+        updatedAt: now,
+      });
     }
   });
   lib.announceJobs();
@@ -476,27 +453,22 @@ export function createJob(lib: LibraryDurableObject, request: unknown): LibraryR
 /** The transform commands of a job, with the status of each item. */
 export function jobItems(lib: LibraryDurableObject, jobId: string) {
   return ok({
-    items: [
-      ...lib.sql.exec<{ status: string; command: string }>(
-        `SELECT items.status, commands.command
-             FROM job_commands commands
-             JOIN job_items items ON items.item_id = commands.item_id
-            WHERE commands.job_id = ?
-            ORDER BY commands.item_id`,
+    items: listJobItemsWithCommands
+      .runSync(lib.sql, {
         jobId,
-      ),
-    ].map((row) => ({
-      status: row.status,
-      command: TransformCommandSchema.parse(JSON.parse(row.command)),
-    })),
+      })
+      .map((row) => ({
+        status: row.status,
+        command: TransformCommandSchema.parse(JSON.parse(row.command)),
+      })),
   });
 }
 
 /** Returns a failed job's failed items to pending, and their commands to send again. */
 export function retryJob(lib: LibraryDurableObject, jobId: string, options?: RetryJobRequest) {
-  const job = [
-    ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
-  ][0];
+  const job = getJobStatus.runSync(lib.sql, {
+    jobId,
+  });
   if (!job) {
     return fail(404, "Transform job was not found");
   }
@@ -505,16 +477,17 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
   }
   const resolution = options?.embeddedCue;
   if (resolution?.mode === "encoding") {
-    const failedRows = [
-      ...lib.sql.exec<{ item_id: string; payload: string; command: string }>(
-        `SELECT i.item_id, i.payload, c.command
-           FROM job_items i
-           JOIN job_commands c ON c.item_id = i.item_id
-          WHERE i.job_id = ? AND i.status = 'failed'
-            ${options?.itemId ? "AND i.item_id = ?" : ""}`,
-        ...(options?.itemId ? [jobId, options.itemId] : [jobId]),
-      ),
-    ];
+    const failedRows = options?.itemId
+      ? (() => {
+          const row = getFailedItemWithCommand.runSync(lib.sql, {
+            jobId,
+            itemId: options.itemId,
+          });
+          return row ? [row] : [];
+        })()
+      : listFailedItemsWithCommands.runSync(lib.sql, {
+          jobId,
+        });
     const candidates = failedRows
       .map((row) => ({
         itemId: row.item_id,
@@ -559,33 +532,32 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
   }
 
   if (resolution?.mode === "ignore") {
-    const targetItemIds = [
-      ...lib.sql.exec<{ item_id: string }>(
-        `SELECT item_id FROM job_items
-          WHERE job_id = ? AND status = 'failed'
-            ${options?.itemId ? "AND item_id = ?" : ""}`,
-        ...(options?.itemId ? [jobId, options.itemId] : [jobId]),
-      ),
-    ].map(({ item_id }) => item_id);
+    const targetItemIds = options?.itemId
+      ? (() => {
+          const row = getFailedItemId.runSync(lib.sql, {
+            jobId,
+            itemId: options.itemId,
+          });
+          return row ? [row.item_id] : [];
+        })()
+      : listFailedItemIds
+          .runSync(lib.sql, {
+            jobId,
+          })
+          .flatMap(({ item_id }) => (item_id === null ? [] : [item_id]));
     if (targetItemIds.length === 0) {
       return fail(409, "No failed item matched the retry request");
     }
     lib.ctx.storage.transactionSync(() => {
       for (const itemId of targetItemIds) {
-        lib.sql.exec(
-          `UPDATE job_commands
-              SET command = json_set(command, '$.allowEmbeddedCue', json('false'))
-            WHERE job_id = ? AND item_id = ?`,
+        disableEmbeddedCue.runSync(lib.sql, {
           jobId,
           itemId,
-        );
-        lib.sql.exec(
-          `UPDATE job_items
-              SET payload = json_remove(payload, '$.pendingEmbeddedCue')
-            WHERE job_id = ? AND item_id = ?`,
+        });
+        clearPendingEmbeddedCue.runSync(lib.sql, {
           jobId,
           itemId,
-        );
+        });
       }
       restartItems(lib, jobId, ["failed"], targetItemIds);
     });
@@ -608,12 +580,9 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
  * it. The computer that had begun on an item loses its claim, so its late result is refused.
  */
 export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
-  const job = [
-    ...lib.sql.exec<{ status: string }>(
-      "SELECT status FROM jobs WHERE job_id = ? AND hidden_at IS NULL",
-      jobId,
-    ),
-  ][0];
+  const job = getVisibleJobStatus.runSync(lib.sql, {
+    jobId,
+  });
   if (!job) {
     return fail(404, "Transform job was not found");
   }
@@ -624,10 +593,7 @@ export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
     return fail(409, "The job is finished");
   }
   lib.ctx.storage.transactionSync(() => {
-    lib.sql.exec(
-      "UPDATE job_commands SET command = json_set(command, '$.executor', 'cloud') WHERE job_id = ?",
-      jobId,
-    );
+    setJobExecutorCloud.runSync(lib.sql, { jobId });
     restartItems(lib, jobId, ["pending", "running", "failed"]);
   });
   return ok({ commands: pendingCommands(lib, jobId) });
@@ -706,15 +672,9 @@ function pendingCommands(
  * Returns the source files deleted, for the upload records to follow.
  */
 function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
-  const items = [
-    ...lib.sql.exec<{ item_id: string; command: string }>(
-      `SELECT items.item_id, commands.command
-         FROM job_items items
-         JOIN job_commands commands ON commands.item_id = items.item_id
-        WHERE items.job_id = ? AND items.status NOT IN ('succeeded', 'skipped')`,
-      jobId,
-    ),
-  ];
+  const items = listUnfinishedItems.runSync(lib.sql, {
+    jobId,
+  });
   const commands = items.map(({ command }) => TransformCommandSchema.parse(JSON.parse(command)));
   const sourceFileIds = commands.map(({ sourceFileId }) => sourceFileId);
   // A device that converts the job may still upload what it was converting, until its upload
@@ -732,44 +692,44 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
     for (const { item_id: itemId } of items) {
       // Outputs of a failed attempt are queued already; this catches any left behind, and the
       // deletion consumer keeps every object an entity still references.
-      for (const { object_key: objectKey } of lib.sql.exec<{ object_key: string }>(
-        "SELECT object_key FROM artifacts WHERE item_id = ? AND object_key IS NOT NULL",
+      for (const { object_key: objectKey } of listItemArtifactKeys.runSync(lib.sql, {
         itemId,
-      )) {
-        lib.sql.exec(
-          `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-           VALUES (?, 'discarded_job', 0, ?)
-           ON CONFLICT(object_key) DO NOTHING`,
-          objectKey,
-          Date.now(),
-        );
+      })) {
+        if (objectKey !== null) {
+          insertDiscardedDeletion.runSync(lib.sql, {
+            objectKey,
+            nextAttemptAt: Date.now(),
+          });
+        }
       }
-      lib.sql.exec("DELETE FROM artifacts WHERE item_id = ?", itemId);
-      lib.sql.exec("DELETE FROM job_commands WHERE item_id = ?", itemId);
-      lib.sql.exec("DELETE FROM job_items WHERE item_id = ?", itemId);
+      deleteItemArtifacts.runSync(lib.sql, {
+        itemId,
+      });
+      deleteItemCommand.runSync(lib.sql, {
+        itemId,
+      });
+      deleteItem.runSync(lib.sql, {
+        itemId,
+      });
     }
     for (const objectKey of lateUploads) {
       // An output uploaded already waits with the rest, which deletes it all at once.
-      lib.sql.exec(
-        `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-         VALUES (?, 'discarded_job', 0, ?)
-         ON CONFLICT(object_key) DO UPDATE SET
-           next_attempt_at = MAX(next_attempt_at, excluded.next_attempt_at),
-           completed_at = NULL, attempt = 0`,
+      upsertLateUploadDeletion.runSync(lib.sql, {
         objectKey,
-        afterUploads,
-      );
+        nextAttemptAt: afterUploads,
+      });
     }
-    const remaining = [
-      ...lib.sql.exec<{ count: number }>(
-        "SELECT COUNT(*) AS count FROM job_items WHERE job_id = ?",
-        jobId,
-      ),
-    ][0]?.count;
+    const remaining = countJobItems.runSync(lib.sql, {
+      jobId,
+    })?.count;
     removed = !remaining;
     if (removed) {
-      lib.sql.exec("DELETE FROM job_commands WHERE job_id = ?", jobId);
-      lib.sql.exec("DELETE FROM jobs WHERE job_id = ?", jobId);
+      deleteJobCommands.runSync(lib.sql, {
+        jobId,
+      });
+      deleteJob.runSync(lib.sql, {
+        jobId,
+      });
     } else {
       recomputeJob(lib, jobId);
     }
@@ -785,12 +745,9 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
  * imported it. Files it did not import are deleted; what it imported stays in the library.
  */
 export function removeJob(lib: LibraryDurableObject, jobId: string) {
-  const job = [
-    ...lib.sql.exec<{ status: string }>(
-      "SELECT status FROM jobs WHERE job_id = ? AND hidden_at IS NULL",
-      jobId,
-    ),
-  ][0];
+  const job = getVisibleJobStatus.runSync(lib.sql, {
+    jobId,
+  });
   if (!job) {
     return fail(404, "Transform job was not found");
   }
@@ -806,7 +763,10 @@ export function removeJob(lib: LibraryDurableObject, jobId: string) {
       return ok({ removed: true, deletedSourceFileIds });
     }
   }
-  lib.sql.exec("UPDATE jobs SET hidden_at = ? WHERE job_id = ?", Date.now(), jobId);
+  hideJob.runSync(lib.sql, {
+    hiddenAt: Date.now(),
+    jobId,
+  });
   return ok({ removed: true, deletedSourceFileIds });
 }
 
@@ -828,37 +788,24 @@ export function claimJobItem(lib: LibraryDurableObject, jobId: string, claim: Jo
     return fail(400, "Invalid lease duration");
   }
   const leaseExpiresAt = now + Math.min(requestedLease, 21_600_000);
-  const cursor = lib.sql.exec(
-    `UPDATE job_items
-        SET status = 'running',
-            payload = json_set(payload, '$.status', 'running', '$.updatedAt', ?),
-            lease_owner = ?, lease_expires_at = ?,
-            attempt = attempt + 1, updated_at = ?
-      WHERE job_id = ? AND item_id = ?
-        AND (
-          status = 'pending'
-          OR (status = 'running' AND lease_expires_at < ?)
-        )`,
-    new Date(now).toISOString(),
-    body.owner,
-    leaseExpiresAt,
-    now,
-    jobId,
-    body.itemId,
-    now,
-  );
-  if (cursor.rowsWritten > 0) {
+  const claimed =
+    claimJobItemQuery.runSync(lib.sql, {
+      updatedAtIso: new Date(now).toISOString(),
+      owner: body.owner,
+      leaseExpiresAt,
+      now,
+      jobId,
+      itemId: body.itemId,
+    }) !== null;
+  if (claimed) {
     recomputeJob(lib, jobId);
   }
-  const claimedItem = [
-    ...lib.sql.exec<{ attempt: number }>(
-      "SELECT attempt FROM job_items WHERE job_id = ? AND item_id = ?",
-      jobId,
-      body.itemId,
-    ),
-  ][0];
+  const claimedItem = getItemAttempt.runSync(lib.sql, {
+    jobId,
+    itemId: body.itemId,
+  });
   return ok({
-    claimed: cursor.rowsWritten > 0,
+    claimed,
     leaseExpiresAt,
     fence: claimedItem?.attempt ?? 0,
   });
@@ -878,19 +825,18 @@ export function completeJobItem(
   completion: JobItemCompletion,
 ) {
   const body = completion;
-  const item = [
-    ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
-      "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
-      jobId,
-      body.itemId,
-    ),
-  ][0];
+  const item = getItemLease.runSync(lib.sql, {
+    jobId,
+    itemId: body.itemId,
+  });
   const leaseDecision = finalizeLeaseDecision(
-    item && {
-      status: item.status,
-      leaseOwner: item.lease_owner,
-      attempt: item.attempt,
-    },
+    item
+      ? {
+          status: item.status,
+          leaseOwner: item.lease_owner,
+          attempt: item.attempt,
+        }
+      : undefined,
     body.owner,
     body.fence,
   );
@@ -901,20 +847,16 @@ export function completeJobItem(
     return fail(409, "Job item lease is not owned by this workflow");
   }
   const artifactIds = new Set(
-    [
-      ...lib.sql.exec<{ artifact_id: string }>(
-        "SELECT artifact_id FROM artifacts WHERE item_id = ?",
-        body.itemId,
-      ),
-    ].map(({ artifact_id }) => artifact_id),
+    listItemArtifactIds
+      .runSync(lib.sql, {
+        itemId: body.itemId,
+      })
+      .map(({ artifact_id }) => artifact_id!),
   );
-  const jobRow = [
-    ...lib.sql.exec<{ command: string }>(
-      "SELECT command FROM job_commands WHERE job_id = ? AND item_id = ?",
-      jobId,
-      body.itemId,
-    ),
-  ][0];
+  const jobRow = getJobCommand.runSync(lib.sql, {
+    jobId,
+    itemId: body.itemId,
+  });
   if (!jobRow) {
     return fail(404, "Transform job was not found");
   }
@@ -954,13 +896,10 @@ export function completeJobItem(
         // Only now is there a record of the pictures, so room the file did not use costs nothing.
         for (const { artifactId } of pictureOutputs) {
           const spec = planned.get(artifactId)!.spec;
-          lib.sql.exec(
-            `INSERT INTO artifacts(artifact_id, item_id, payload, status, updated_at)
-             VALUES (?, ?, ?, 'planned', ?)
-             ON CONFLICT(artifact_id) DO NOTHING`,
+          insertArtifactIfMissing.runSync(lib.sql, {
             artifactId,
-            body.itemId,
-            JSON.stringify(
+            itemId: body.itemId,
+            payload: JSON.stringify(
               ArtifactSchema.parse({
                 id: artifactId,
                 itemId: body.itemId,
@@ -972,8 +911,8 @@ export function completeJobItem(
                 updatedAt: new Date().toISOString(),
               }),
             ),
-            Date.now(),
-          );
+            updatedAt: Date.now(),
+          });
         }
         materializeIngest(
           lib,
@@ -987,55 +926,36 @@ export function completeJobItem(
         recordSourceDigests(lib, command, body.result.source);
       }
       for (const artifact of artifacts) {
-        lib.sql.exec(
-          `UPDATE artifacts
-            SET status = ?, object_key = ?, checksum = ?,
-                payload = json_set(
-                  payload, '$.status', ?, '$.objectKey', json(?),
-                  '$.updatedAt', ?
-                ),
-                updated_at = ?
-          WHERE artifact_id = ? AND item_id = ?`,
-          artifact.outcome,
-          artifact.objectKey ?? null,
-          artifact.sha256 ?? null,
-          artifact.outcome,
-          JSON.stringify(artifact.objectKey ?? null),
-          new Date().toISOString(),
-          Date.now(),
-          artifact.artifactId,
-          body.itemId,
-        );
+        completeArtifact.runSync(lib.sql, {
+          status: artifact.outcome,
+          objectKey: artifact.objectKey ?? null,
+          checksum: artifact.sha256 ?? null,
+          objectKeyJson: JSON.stringify(artifact.objectKey ?? null),
+          updatedAtIso: new Date().toISOString(),
+          updatedAt: Date.now(),
+          artifactId: artifact.artifactId,
+          itemId: body.itemId,
+        });
       }
-      lib.sql.exec(
-        `UPDATE job_items SET status = ?,
-          payload = json_set(payload, '$.status', ?, '$.error', json('null'),
-                             '$.updatedAt', ?),
-          lease_owner = NULL,
-          lease_expires_at = NULL, updated_at = ?
-        WHERE job_id = ? AND item_id = ? AND status = 'running'
-          AND lease_owner = ? AND attempt = ?`,
-        itemStatus,
-        itemStatus,
-        new Date().toISOString(),
-        Date.now(),
+      completeJobItemQuery.runSync(lib.sql, {
+        status: itemStatus,
+        updatedAtIso: new Date().toISOString(),
+        updatedAt: Date.now(),
         jobId,
-        body.itemId,
-        body.owner,
-        body.fence,
-      );
+        itemId: body.itemId,
+        owner: body.owner,
+        fence: body.fence,
+      });
       if (allReady) {
         // The outputs are recorded above, so what the file made can be told from them.
         recordIngestExpectations(lib, command);
       }
       if (body.result.skippedPictures) {
-        lib.sql.exec(
-          `UPDATE job_items SET payload = json_set(payload, '$.skippedPictures', ?)
-            WHERE job_id = ? AND item_id = ?`,
-          body.result.skippedPictures,
+        setItemSkippedPictures.runSync(lib.sql, {
+          skippedPicturesJson: JSON.stringify(body.result.skippedPictures),
           jobId,
-          body.itemId,
-        );
+          itemId: body.itemId,
+        });
       }
       recomputeJob(lib, jobId);
     });
@@ -1059,20 +979,19 @@ export interface JobItemFailure {
 /** Records that a leased item failed, returning it to pending when the failure is retryable. */
 export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: JobItemFailure) {
   const body = failure;
-  const item = [
-    ...lib.sql.exec<{ status: string; lease_owner: string | null; attempt: number }>(
-      "SELECT status, lease_owner, attempt FROM job_items WHERE job_id = ? AND item_id = ?",
-      jobId,
-      body.itemId,
-    ),
-  ][0];
+  const item = getItemLease.runSync(lib.sql, {
+    jobId,
+    itemId: body.itemId,
+  });
   if (
     finalizeLeaseDecision(
-      item && {
-        status: item.status,
-        leaseOwner: item.lease_owner,
-        attempt: item.attempt,
-      },
+      item
+        ? {
+            status: item.status,
+            leaseOwner: item.lease_owner,
+            attempt: item.attempt,
+          }
+        : undefined,
       body.owner,
       body.fence,
     ) !== "apply"
@@ -1080,24 +999,16 @@ export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: J
     return fail(409, "Job item lease is not owned by this workflow");
   }
   lib.ctx.storage.transactionSync(() => {
-    lib.sql.exec(
-      `UPDATE job_items SET status = ?,
-          payload = json_set(payload, '$.status', ?, '$.error', json(?),
-                             '$.updatedAt', ?),
-          lease_owner = NULL,
-          lease_expires_at = NULL, updated_at = ?
-        WHERE job_id = ? AND item_id = ? AND status = 'running'
-          AND lease_owner = ? AND attempt = ?`,
-      body.retryable ? "pending" : "failed",
-      body.retryable ? "pending" : "failed",
-      JSON.stringify(body.error),
-      new Date().toISOString(),
-      Date.now(),
+    failJobItemQuery.runSync(lib.sql, {
+      status: body.retryable ? "pending" : "failed",
+      errorJson: JSON.stringify(body.error),
+      updatedAtIso: new Date().toISOString(),
+      updatedAt: Date.now(),
       jobId,
-      body.itemId,
-      body.owner,
-      body.fence,
-    );
+      itemId: body.itemId,
+      owner: body.owner,
+      fence: body.fence,
+    });
     recomputeJob(lib, jobId);
   });
   return ok(null);
@@ -1106,12 +1017,9 @@ export function failJobItem(lib: LibraryDurableObject, jobId: string, failure: J
 /** Brings a job's status up to date with its files, and tells the open pages it moved on. */
 export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {
   lib.announceJobs();
-  const counts = [
-    ...lib.sql.exec<{ status: string; count: number }>(
-      "SELECT status, COUNT(*) AS count FROM job_items WHERE job_id = ? GROUP BY status",
-      jobId,
-    ),
-  ];
+  const counts = countItemsByStatus.runSync(lib.sql, {
+    jobId,
+  });
   const map = new Map(counts.map(({ status, count }) => [status, count]));
   const total = counts.reduce((sum, item) => sum + item.count, 0);
   const succeeded = map.get("succeeded") ?? 0;
@@ -1132,24 +1040,11 @@ export function recomputeJob(lib: LibraryDurableObject, jobId: string): void {
         : "running";
   const now = new Date().toISOString();
   const terminalTimestamp = terminal === total ? now : null;
-  lib.sql.exec(
-    `UPDATE jobs SET status = ?,
-        payload = json_set(
-          payload, '$.status', ?, '$.updatedAt', ?,
-          '$.startedAt', CASE
-            WHEN ? = 'running' AND json_extract(payload, '$.startedAt') IS NULL THEN ?
-            ELSE json_extract(payload, '$.startedAt')
-          END,
-          '$.finishedAt', json(?)
-        ),
-        updated_at = ? WHERE job_id = ?`,
+  updateJobStatus.runSync(lib.sql, {
     status,
-    status,
-    now,
-    status,
-    now,
-    JSON.stringify(terminalTimestamp),
-    Date.now(),
+    updatedAtIso: now,
+    finishedAtJson: JSON.stringify(terminalTimestamp),
+    updatedAt: Date.now(),
     jobId,
-  );
+  });
 }

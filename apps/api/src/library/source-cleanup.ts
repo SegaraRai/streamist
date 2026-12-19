@@ -3,6 +3,16 @@ import type { PlannedEntityWrite } from "@streamist/core";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity } from "./entities.ts";
+import enqueueDeletion from "./queries/source-cleanup/enqueue-deletion.sql";
+import getImageSourceFileId from "./queries/source-cleanup/get-image-source-file-id.sql";
+import getJobByIdempotencyKey from "./queries/source-cleanup/get-job-by-idempotency-key.sql";
+import getLiveSourceFile from "./queries/source-cleanup/get-live-source-file.sql";
+import getTrackSourceFileId from "./queries/source-cleanup/get-track-source-file-id.sql";
+import insertSyncEvent from "./queries/source-cleanup/insert-sync-event.sql";
+import listImagesBySourceFile from "./queries/source-cleanup/list-images-by-source-file.sql";
+import listLiveSourceFilesBySource from "./queries/source-cleanup/list-live-source-files-by-source.sql";
+import listTracksBySourceFile from "./queries/source-cleanup/list-tracks-by-source-file.sql";
+import markEntityDeleted from "./queries/source-cleanup/mark-entity-deleted.sql";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
 export type SourceFileDelete = Extract<PlannedEntityWrite, { type: "delete" }>;
@@ -14,16 +24,9 @@ interface Gone {
 }
 
 function liveSourceFile(lib: LibraryDurableObject, sourceFileId: string) {
-  return [
-    ...lib.sql.exec<{ source_id: string; kind: string; blob_object_key: string | null }>(
-      `SELECT source.source_id, source.kind, source.blob_object_key
-         FROM source_files AS source
-         JOIN entities AS entity ON entity.entity_type = 'sourceFile'
-           AND entity.entity_id = source.source_file_id AND entity.deleted = 0
-        WHERE source.source_file_id = ?`,
-      sourceFileId,
-    ),
-  ][0];
+  return getLiveSourceFile.runSync(lib.sql, {
+    sourceFileId,
+  });
 }
 
 /**
@@ -31,23 +34,16 @@ function liveSourceFile(lib: LibraryDurableObject, sourceFileId: string) {
  * source file of its own, derived from the audio file, so its image never keeps the audio file.
  */
 function inUse(lib: LibraryDurableObject, sourceFileId: string, gone: Gone): boolean {
-  const tracks = lib.sql.exec<{ id: string }>(
-    `SELECT entity_id AS id FROM entities
-      WHERE entity_type = 'track' AND deleted = 0
-        AND json_extract(payload, '$.sourceFileId') = ?`,
+  const tracks = listTracksBySourceFile.runSync(lib.sql, {
     sourceFileId,
-  );
-  if ([...tracks].some(({ id }) => !gone.tracks.has(id))) {
+  });
+  if (tracks.some(({ id }) => !gone.tracks.has(id))) {
     return true;
   }
-  const images = lib.sql.exec<{ id: string }>(
-    `SELECT image.image_id AS id
-       FROM images AS image
-       JOIN source_files AS source ON source.source_file_id = image.source_file_id
-      WHERE image.source_file_id = ? AND source.kind = 'image'`,
+  const images = listImagesBySourceFile.runSync(lib.sql, {
     sourceFileId,
-  );
-  return [...images].some(({ id }) => !gone.images.has(id));
+  });
+  return images.some(({ id }) => id !== null && !gone.images.has(id));
 }
 
 /**
@@ -70,22 +66,9 @@ export function unusedSourceFileDeletes(
     sources.add(file.source_id);
   }
   for (const sourceId of sources) {
-    const files = [
-      ...lib.sql.exec<{
-        source_file_id: string;
-        kind: string;
-        blob_object_key: string | null;
-        parent_source_file_id: string | null;
-      }>(
-        `SELECT source.source_file_id, source.kind, source.blob_object_key,
-                source.parent_source_file_id
-           FROM source_files AS source
-           JOIN entities AS entity ON entity.entity_type = 'sourceFile'
-             AND entity.entity_id = source.source_file_id AND entity.deleted = 0
-          WHERE source.source_id = ?`,
-        sourceId,
-      ),
-    ];
+    const files = listLiveSourceFilesBySource.runSync(lib.sql, {
+      sourceId,
+    });
     // The CUE sheets and notes of a source go with its uploaded audio and images. Pictures
     // embedded in its audio files stay while their images do.
     const uploaded = files.filter(({ parent_source_file_id }) => parent_source_file_id === null);
@@ -124,23 +107,18 @@ export function sourceFilesLeftUnused(
   };
   const alreadyDeleted = deletedIds("sourceFile");
   const candidates = [
-    ...[...gone.tracks].flatMap((trackId) =>
-      [
-        ...lib.sql.exec<{ id: string | null }>(
-          `SELECT json_extract(payload, '$.sourceFileId') AS id FROM entities
-            WHERE entity_type = 'track' AND entity_id = ?`,
-          trackId,
-        ),
-      ].flatMap(({ id }) => (id ? [id] : [])),
-    ),
-    ...[...gone.images].flatMap((imageId) =>
-      [
-        ...lib.sql.exec<{ id: string }>(
-          "SELECT source_file_id AS id FROM images WHERE image_id = ?",
-          imageId,
-        ),
-      ].map(({ id }) => id),
-    ),
+    ...[...gone.tracks].flatMap((trackId) => {
+      const id = getTrackSourceFileId.runSync(lib.sql, {
+        trackId,
+      })?.id;
+      return typeof id === "string" ? [id] : [];
+    }),
+    ...[...gone.images].flatMap((imageId) => {
+      const id = getImageSourceFileId.runSync(lib.sql, {
+        imageId,
+      })?.id;
+      return id ? [id] : [];
+    }),
   ];
   return unusedSourceFileDeletes(lib, candidates, gone).filter(
     ({ entityId }) => !alreadyDeleted.has(entityId),
@@ -164,35 +142,28 @@ export function applySourceFileDeletes(
   for (const write of deletes) {
     revision += 1;
     deleteStoredEntity(lib, write.entityType, write.entityId);
-    lib.sql.exec(
-      `UPDATE entities SET deleted = 1, revision = ?, updated_at = ?
-        WHERE entity_type = ? AND entity_id = ?`,
+    markEntityDeleted.runSync(lib.sql, {
       revision,
-      Date.now(),
-      write.entityType,
-      write.entityId,
-    );
-    lib.sql.exec(
-      `INSERT INTO sync_events(revision, event_id, mutation_id, operation, occurred_at)
-       VALUES (?, ?, NULL, ?, ?)`,
+      updatedAt: Date.now(),
+      entityType: write.entityType,
+      entityId: write.entityId,
+    });
+    insertSyncEvent.runSync(lib.sql, {
       revision,
-      crypto.randomUUID(),
-      JSON.stringify({ type: "delete", entityType: write.entityType, entityId: write.entityId }),
+      eventId: crypto.randomUUID(),
+      operation: JSON.stringify({
+        type: "delete",
+        entityType: write.entityType,
+        entityId: write.entityId,
+      }),
       occurredAt,
-    );
+    });
     if (write.objectKey) {
-      lib.sql.exec(
-        `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-         VALUES (?, ?, 0, ?)
-         ON CONFLICT(object_key) DO UPDATE SET
-           reason = excluded.reason, attempt = 0,
-           next_attempt_at = excluded.next_attempt_at,
-           lease_owner = NULL, lease_expires_at = NULL,
-           last_error = NULL, completed_at = NULL`,
-        write.objectKey,
+      enqueueDeletion.runSync(lib.sql, {
+        objectKey: write.objectKey,
         reason,
-        Date.now(),
-      );
+        nextAttemptAt: Date.now(),
+      });
     }
   }
   setLibraryRevision(lib, revision, Date.now());
@@ -210,34 +181,27 @@ export function discardUncommittedSource(
   userId: string,
   sourceId: string,
 ): { committed: boolean; discarded: number } {
-  const committed =
-    [
-      ...lib.sql.exec<{ job_id: string }>(
-        "SELECT job_id FROM jobs WHERE idempotency_key = ?",
-        `bundle:${userId}:${sourceId}`,
-      ),
-    ].length > 0;
+  const committed = Boolean(
+    getJobByIdempotencyKey.runSync(lib.sql, {
+      idempotencyKey: `bundle:${userId}:${sourceId}`,
+    }),
+  );
   if (committed) {
     return {
       committed,
       discarded: 0,
     };
   }
-  const deletes = [
-    ...lib.sql.exec<{ source_file_id: string; blob_object_key: string | null }>(
-      `SELECT source.source_file_id, source.blob_object_key
-         FROM source_files AS source
-         JOIN entities AS entity ON entity.entity_type = 'sourceFile'
-           AND entity.entity_id = source.source_file_id AND entity.deleted = 0
-        WHERE source.source_id = ?`,
+  const deletes = listLiveSourceFilesBySource
+    .runSync(lib.sql, {
       sourceId,
-    ),
-  ].map((file): SourceFileDelete => ({
-    type: "delete",
-    entityType: "sourceFile",
-    entityId: file.source_file_id,
-    objectKey: file.blob_object_key,
-  }));
+    })
+    .map((file): SourceFileDelete => ({
+      type: "delete",
+      entityType: "sourceFile",
+      entityId: file.source_file_id,
+      objectKey: file.blob_object_key,
+    }));
   lib.ctx.storage.transactionSync(() => applySourceFileDeletes(lib, deletes, "uncommitted_upload"));
   return {
     committed,

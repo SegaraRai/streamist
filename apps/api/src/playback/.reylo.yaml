@@ -1,0 +1,4 @@
+direct_url: sqlite:../../.reylo-dev/playback.sqlite
+js:
+  drivers:
+    - durable-object

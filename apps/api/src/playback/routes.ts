@@ -43,7 +43,9 @@ playback.get("/connect", limitByAddress("RATE_LIMIT_PUBLIC", "connect"), async (
   }
   const url = new URL("https://playback.internal/connect");
   url.searchParams.set("ticket", ticket);
-  return context.env.PLAYBACK.getByName(name).fetch(url, { headers: context.req.raw.headers });
+  return context.env.PLAYBACK.getByName(name).fetch(url, {
+    headers: context.req.raw.headers,
+  });
 });
 
 playback.get("/", authenticate, requireScope("playback"), async (context) =>

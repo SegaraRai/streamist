@@ -1,6 +1,9 @@
+import findDeploymentReadiness from "../accounts-db/ops/find-deployment-readiness.sql";
 import type { Env } from "../env.ts";
 
 export const MEDIA_TRANSFORM_CAPABILITY = "mediaTransform" as const;
+
+const READINESS_CACHE_MILLIS = 10_000;
 
 interface ReadinessRow {
   state: "deploying" | "ready" | "degraded";
@@ -15,7 +18,10 @@ interface ReadinessRow {
 export function releaseReadiness(
   row: Pick<ReadinessRow, "state" | "target_release_id" | "ready_release_id"> | null,
   releaseId: string,
-): { available: boolean; state: "deploying" | "ready" | "degraded" } {
+): {
+  available: boolean;
+  state: "deploying" | "ready" | "degraded";
+} {
   const available = row?.state === "ready" && row.ready_release_id === releaseId;
   return {
     available,
@@ -34,9 +40,12 @@ export interface CapabilityReadiness {
   updatedAt: string | null;
 }
 
-const READINESS_CACHE_MILLIS = 10_000;
 let readinessCache:
-  | { releaseId: string; expiresAt: number; value: Promise<CapabilityReadiness> }
+  | {
+      releaseId: string;
+      expiresAt: number;
+      value: Promise<CapabilityReadiness>;
+    }
   | undefined;
 
 export async function mediaTransformReadiness(env: Env): Promise<CapabilityReadiness> {
@@ -58,7 +67,11 @@ export async function mediaTransformReadiness(env: Env): Promise<CapabilityReadi
     return readinessCache.value;
   }
   const value = loadMediaTransformReadiness(env, releaseId);
-  readinessCache = { releaseId, expiresAt: now + READINESS_CACHE_MILLIS, value };
+  readinessCache = {
+    releaseId,
+    expiresAt: now + READINESS_CACHE_MILLIS,
+    value,
+  };
   return value;
 }
 
@@ -66,14 +79,17 @@ async function loadMediaTransformReadiness(
   env: Env,
   releaseId: string,
 ): Promise<CapabilityReadiness> {
-  const row = await env.ACCOUNTS.prepare(
-    `SELECT state, target_release_id, ready_release_id, message, started_at, ready_at, updated_at
-       FROM deployment_readiness WHERE capability = ?`,
-  )
-    .bind(MEDIA_TRANSFORM_CAPABILITY)
-    .first<ReadinessRow>();
-  const { available, state } = releaseReadiness(row, releaseId);
-  const rowMatchesRelease = row?.target_release_id === releaseId;
+  const row = await findDeploymentReadiness.run(env.ACCOUNTS, {
+    capability: MEDIA_TRANSFORM_CAPABILITY,
+  });
+  const readinessRow = row
+    ? {
+        ...row,
+        state: row.state as ReadinessRow["state"],
+      }
+    : null;
+  const { available, state } = releaseReadiness(readinessRow, releaseId);
+  const rowMatchesRelease = readinessRow?.target_release_id === releaseId;
   return {
     capability: MEDIA_TRANSFORM_CAPABILITY,
     available,
@@ -82,11 +98,14 @@ async function loadMediaTransformReadiness(
     message: available
       ? null
       : rowMatchesRelease
-        ? (row.message ?? "Media processing is being deployed")
+        ? (readinessRow.message ?? "Media processing is being deployed")
         : "Media processing is being deployed",
-    startedAt: rowMatchesRelease ? new Date(row.started_at).toISOString() : null,
-    readyAt: rowMatchesRelease && row.ready_at ? new Date(row.ready_at).toISOString() : null,
-    updatedAt: rowMatchesRelease ? new Date(row.updated_at).toISOString() : null,
+    startedAt: rowMatchesRelease ? new Date(readinessRow.started_at).toISOString() : null,
+    readyAt:
+      rowMatchesRelease && readinessRow.ready_at
+        ? new Date(readinessRow.ready_at).toISOString()
+        : null,
+    updatedAt: rowMatchesRelease ? new Date(readinessRow.updated_at).toISOString() : null,
   };
 }
 
@@ -96,7 +115,18 @@ export async function requireMediaTransform(env: Env): Promise<Response | null> 
     return null;
   }
   return Response.json(
-    { ok: false, error: { code: "service_not_ready", message: readiness.message } },
-    { status: 503, headers: { "retry-after": "30" } },
+    {
+      ok: false,
+      error: {
+        code: "service_not_ready",
+        message: readiness.message,
+      },
+    },
+    {
+      status: 503,
+      headers: {
+        "retry-after": "30",
+      },
+    },
   );
 }

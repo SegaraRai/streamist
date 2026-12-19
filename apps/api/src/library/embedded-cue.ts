@@ -26,6 +26,15 @@ import { finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { planUploadTracks } from "../uploads/transform-variants.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { recomputeJob } from "./jobs.ts";
+import deleteItemArtifacts from "./queries/embedded-cue/delete-item-artifacts.sql";
+import failJobItemLeased from "./queries/embedded-cue/fail-job-item-leased.sql";
+import getJobCommand from "./queries/embedded-cue/get-job-command.sql";
+import getJobItemLease from "./queries/embedded-cue/get-job-item-lease.sql";
+import getJobItemPayload from "./queries/embedded-cue/get-job-item-payload.sql";
+import insertPlannedArtifact from "./queries/embedded-cue/insert-planned-artifact.sql";
+import resetJobItemPending from "./queries/embedded-cue/reset-job-item-pending.sql";
+import updateJobCommand from "./queries/embedded-cue/update-job-command.sql";
+import updateJobItemRunning from "./queries/embedded-cue/update-job-item-running.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 
 export const EMBEDDED_CUE_AMBIGUOUS = "embedded_cue_encoding_ambiguous";
@@ -266,13 +275,10 @@ export function applyReplannedCommand(
 ): void {
   const now = Date.now();
   const iso = new Date(now).toISOString();
-  const row = [
-    ...lib.sql.exec<{ payload: string }>(
-      "SELECT payload FROM job_items WHERE job_id = ? AND item_id = ?",
-      jobId,
-      itemId,
-    ),
-  ][0];
+  const row = getJobItemPayload.runSync(lib.sql, {
+    jobId,
+    itemId,
+  });
   if (!row) {
     throw new Error("Job item was not found");
   }
@@ -287,14 +293,14 @@ export function applyReplannedCommand(
     updatedAt: iso,
   });
 
-  lib.sql.exec("DELETE FROM artifacts WHERE item_id = ?", itemId);
+  deleteItemArtifacts.runSync(lib.sql, {
+    itemId,
+  });
   for (const artifact of command.artifacts) {
-    lib.sql.exec(
-      `INSERT INTO artifacts(artifact_id, item_id, payload, status, updated_at)
-       VALUES (?, ?, ?, 'planned', ?)`,
-      artifact.artifactId,
+    insertPlannedArtifact.runSync(lib.sql, {
+      artifactId: artifact.artifactId,
       itemId,
-      JSON.stringify(
+      payload: JSON.stringify(
         ArtifactSchema.parse({
           id: artifact.artifactId,
           itemId,
@@ -306,36 +312,28 @@ export function applyReplannedCommand(
           updatedAt: iso,
         }),
       ),
-      now,
-    );
+      updatedAt: now,
+    });
   }
-  lib.sql.exec(
-    "UPDATE job_commands SET command = ? WHERE job_id = ? AND item_id = ?",
-    JSON.stringify(command),
+  updateJobCommand.runSync(lib.sql, {
+    command: JSON.stringify(command),
     jobId,
     itemId,
-  );
+  });
   if (options.keepRunning) {
-    lib.sql.exec(
-      `UPDATE job_items
-          SET payload = ?, updated_at = ?
-        WHERE job_id = ? AND item_id = ?`,
-      JSON.stringify(updatedItem),
-      now,
+    updateJobItemRunning.runSync(lib.sql, {
+      payload: JSON.stringify(updatedItem),
+      updatedAt: now,
       jobId,
       itemId,
-    );
+    });
   } else {
-    lib.sql.exec(
-      `UPDATE job_items
-          SET status = 'pending', payload = ?, lease_owner = NULL, lease_expires_at = NULL,
-              updated_at = ?
-        WHERE job_id = ? AND item_id = ?`,
-      JSON.stringify(updatedItem),
-      now,
+    resetJobItemPending.runSync(lib.sql, {
+      payload: JSON.stringify(updatedItem),
+      updatedAt: now,
       jobId,
       itemId,
-    );
+    });
     recomputeJob(lib, jobId);
   }
 }
@@ -364,24 +362,18 @@ export function handleEmbeddedCue(
   jobId: string,
   report: EmbeddedCueReport,
 ): LibraryResult<EmbeddedCueReportResult> {
-  const itemRow = [
-    ...lib.sql.exec<{
-      status: string;
-      lease_owner: string | null;
-      attempt: number;
-      payload: string;
-    }>(
-      "SELECT status, lease_owner, attempt, payload FROM job_items WHERE job_id = ? AND item_id = ?",
-      jobId,
-      report.itemId,
-    ),
-  ][0];
+  const itemRow = getJobItemLease.runSync(lib.sql, {
+    jobId,
+    itemId: report.itemId,
+  });
   const leaseDecision = finalizeLeaseDecision(
-    itemRow && {
-      status: itemRow.status,
-      leaseOwner: itemRow.lease_owner,
-      attempt: itemRow.attempt,
-    },
+    itemRow
+      ? {
+          status: itemRow.status,
+          leaseOwner: itemRow.lease_owner,
+          attempt: itemRow.attempt,
+        }
+      : undefined,
     report.owner,
     report.fence,
   );
@@ -393,13 +385,10 @@ export function handleEmbeddedCue(
   if (leaseDecision === "reject" || !itemRow) {
     return fail(409, "Job item lease is not owned by this workflow");
   }
-  const commandRow = [
-    ...lib.sql.exec<{ command: string }>(
-      "SELECT command FROM job_commands WHERE job_id = ? AND item_id = ?",
-      jobId,
-      report.itemId,
-    ),
-  ][0];
+  const commandRow = getJobCommand.runSync(lib.sql, {
+    jobId,
+    itemId: report.itemId,
+  });
   if (!commandRow) {
     return fail(404, "Transform job was not found");
   }
@@ -462,19 +451,14 @@ export function handleEmbeddedCue(
     updatedAt: iso,
   });
   lib.ctx.storage.transactionSync(() => {
-    lib.sql.exec(
-      `UPDATE job_items
-          SET status = 'failed', payload = ?, lease_owner = NULL, lease_expires_at = NULL,
-              updated_at = ?
-        WHERE job_id = ? AND item_id = ? AND status = 'running'
-          AND lease_owner = ? AND attempt = ?`,
-      JSON.stringify(updatedItem),
-      now,
+    failJobItemLeased.runSync(lib.sql, {
+      payload: JSON.stringify(updatedItem),
+      updatedAt: now,
       jobId,
-      report.itemId,
-      report.owner,
-      report.fence,
-    );
+      itemId: report.itemId,
+      leaseOwner: report.owner,
+      attempt: report.fence,
+    });
     recomputeJob(lib, jobId);
   });
   return ok({

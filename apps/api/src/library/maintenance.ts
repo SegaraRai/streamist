@@ -7,6 +7,18 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
 import { outdatedImages, queueImageRefreshes } from "./image-refresh.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
+import countJobsByStatus from "./queries/maintenance/count-jobs-by-status.sql";
+import countLiveEntitiesByType from "./queries/maintenance/count-live-entities-by-type.sql";
+import countPendingDeletions from "./queries/maintenance/count-pending-deletions.sql";
+import deleteOrderedRelationGroupsForOwner from "./queries/maintenance/delete-ordered-relation-groups-for-owner.sql";
+import deleteOrderedRelationsForOwner from "./queries/maintenance/delete-ordered-relations-for-owner.sql";
+import enqueueOrphanVariantDeletion from "./queries/maintenance/enqueue-orphan-variant-deletion.sql";
+import getDeletionOutboxSummary from "./queries/maintenance/get-deletion-outbox-summary.sql";
+import getRecordCounts from "./queries/maintenance/get-record-counts.sql";
+import insertSyncEvent from "./queries/maintenance/insert-sync-event.sql";
+import markEntityDeleted from "./queries/maintenance/mark-entity-deleted.sql";
+import sumLiveSourceBytes from "./queries/maintenance/sum-live-source-bytes.sql";
+import sumLiveVariantBytes from "./queries/maintenance/sum-live-variant-bytes.sql";
 import { ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 import { trashUsage } from "./trash.ts";
@@ -61,77 +73,22 @@ export async function backup(lib: LibraryDurableObject): Promise<Response> {
 
 export function usage(lib: LibraryDurableObject) {
   const entityCounts: Record<string, number> = {};
-  for (const row of lib.sql.exec<{
-    entity_type: string;
-    count: number;
-  }>(
-    `SELECT entity_type, COUNT(*) AS count FROM entities
-     WHERE deleted = 0
-     GROUP BY entity_type`,
-  )) {
+  for (const row of countLiveEntitiesByType.runSync(lib.sql)) {
     entityCounts[row.entity_type] = row.count;
   }
   // A blob counts once, however many files share it. The inner queries list the blobs in use in one
   // pass: asking for each blob whether something uses it would take SQLite a scan of the library
   // per blob.
-  const storedBytes = (inUse: string) =>
-    [
-      ...lib.sql.exec<{ bytes: number }>(
-        `SELECT COALESCE(SUM(byte_size), 0) AS bytes FROM media_blobs WHERE object_key IN (${inUse})`,
-      ),
-    ][0]?.bytes ?? 0;
-  const sourceBytes = storedBytes(
-    `SELECT source.blob_object_key
-       FROM source_files AS source
-       JOIN entities AS entity ON entity.entity_type = 'sourceFile'
-         AND entity.entity_id = source.source_file_id
-      WHERE entity.deleted = 0`,
-  );
-  const variantBytes = storedBytes(
-    `SELECT variant.blob_object_key
-       FROM audio_variants AS variant
-       JOIN entities AS entity ON entity.entity_type = 'audioVariant'
-         AND entity.entity_id = variant.variant_id
-      WHERE entity.deleted = 0
-     UNION ALL
-     SELECT variant.blob_object_key
-       FROM image_variants AS variant
-       JOIN entities AS entity ON entity.entity_type = 'imageVariant'
-         AND entity.entity_id = variant.variant_id
-      WHERE entity.deleted = 0`,
-  );
+  const sourceBytes = sumLiveSourceBytes.runSync(lib.sql)?.bytes ?? 0;
+  const variantBytes = sumLiveVariantBytes.runSync(lib.sql)?.bytes ?? 0;
   const jobs = Object.fromEntries(
-    [
-      ...lib.sql.exec<{ status: string; count: number }>(
-        "SELECT status, COUNT(*) AS count FROM jobs GROUP BY status",
-      ),
-    ].map(({ status, count }) => [status, count]),
+    countJobsByStatus.runSync(lib.sql).map(({ status, count }) => [status, count]),
   );
-  const pendingDeletionObjects =
-    [
-      ...lib.sql.exec<{ count: number }>(
-        "SELECT COUNT(*) AS count FROM deletion_outbox WHERE completed_at IS NULL",
-      ),
-    ][0]?.count ?? 0;
-  const deletionRows = [
-    ...lib.sql.exec<{
-      pending: number;
-      leased: number;
-      retrying: number;
-      completed: number;
-      protected: number;
-    }>(
-      `SELECT
-         SUM(CASE WHEN completed_at IS NULL THEN 1 ELSE 0 END) AS pending,
-         SUM(CASE WHEN completed_at IS NULL AND lease_expires_at > ? THEN 1 ELSE 0 END) AS leased,
-         SUM(CASE WHEN completed_at IS NULL AND attempt > 0 THEN 1 ELSE 0 END) AS retrying,
-         SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END) AS completed,
-         SUM(CASE WHEN completed_at IS NOT NULL AND last_error = 'still_referenced'
-                  THEN 1 ELSE 0 END) AS protected
-       FROM deletion_outbox`,
-      Date.now(),
-    ),
-  ][0];
+  const pendingDeletionObjects = countPendingDeletions.runSync(lib.sql)?.count ?? 0;
+  const deletionRows = getDeletionOutboxSummary.runSync(lib.sql, {
+    now: Date.now(),
+  });
+  const records = getRecordCounts.runSync(lib.sql);
   return ok({
     revision: currentRevision(lib),
     entities: entityCounts,
@@ -147,21 +104,12 @@ export function usage(lib: LibraryDurableObject) {
     },
     jobs,
     trash: trashUsage(lib),
-    records: [
-      ...lib.sql.exec<{
-        jobItems: number;
-        artifacts: number;
-        commandBytes: number;
-        syncEvents: number;
-      }>(
-        `SELECT (SELECT COUNT(*) FROM job_items) AS jobItems,
-                (SELECT COUNT(*) FROM artifacts) AS artifacts,
-                (SELECT COALESCE(SUM(length(CAST(command AS BLOB))), 0) FROM job_commands)
-                  AS commandBytes,
-                (SELECT COUNT(*) FROM sync_events) AS syncEvents`,
-      ),
-      // Counts answer one row, also of empty tables.
-    ][0]!,
+    records: {
+      jobItems: records.jobItems ?? 0,
+      artifacts: records.artifacts ?? 0,
+      commandBytes: records.commandBytes ?? 0,
+      syncEvents: records.syncEvents ?? 0,
+    },
   });
 }
 
@@ -246,64 +194,49 @@ export async function repair(lib: LibraryDurableObject, apply: boolean, userId: 
             updatedAt: occurredAt,
           });
           persistEntity(lib, entity, revision, Date.now());
-          lib.sql.exec(
-            `INSERT INTO sync_events(revision, event_id, mutation_id, operation, occurred_at)
-             VALUES (?, ?, NULL, ?, ?)`,
+          insertSyncEvent.runSync(lib.sql, {
             revision,
             eventId,
-            JSON.stringify({
+            operation: JSON.stringify({
               type: "put",
               entityType: entity.entityType,
               entityId: entity.id,
               value: entity,
             }),
             occurredAt,
-          );
+          });
         } else if (write.type === "delete") {
           deleteStoredEntity(lib, write.entityType, write.entityId);
-          lib.sql.exec(
-            `UPDATE entities SET deleted = 1, revision = ?, updated_at = ?
-              WHERE entity_type = ? AND entity_id = ?`,
+          markEntityDeleted.runSync(lib.sql, {
             revision,
-            Date.now(),
-            write.entityType,
-            write.entityId,
-          );
-          lib.sql.exec(
-            "DELETE FROM ordered_relations WHERE owner_type = ? AND owner_id = ?",
-            write.entityType,
-            write.entityId,
-          );
-          lib.sql.exec(
-            "DELETE FROM ordered_relation_groups WHERE owner_type = ? AND owner_id = ?",
-            write.entityType,
-            write.entityId,
-          );
+            updatedAt: Date.now(),
+            entityType: write.entityType,
+            entityId: write.entityId,
+          });
+          deleteOrderedRelationsForOwner.runSync(lib.sql, {
+            ownerType: write.entityType,
+            ownerId: write.entityId,
+          });
+          deleteOrderedRelationGroupsForOwner.runSync(lib.sql, {
+            ownerType: write.entityType,
+            ownerId: write.entityId,
+          });
           if (write.objectKey) {
-            lib.sql.exec(
-              `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-               VALUES (?, 'orphan_variant', 0, ?)
-               ON CONFLICT(object_key) DO UPDATE SET
-                 reason = excluded.reason, attempt = 0,
-                 next_attempt_at = excluded.next_attempt_at,
-                 lease_owner = NULL, lease_expires_at = NULL,
-                 last_error = NULL, completed_at = NULL`,
-              write.objectKey,
-              Date.now(),
-            );
+            enqueueOrphanVariantDeletion.runSync(lib.sql, {
+              objectKey: write.objectKey,
+              nextAttemptAt: Date.now(),
+            });
           }
-          lib.sql.exec(
-            `INSERT INTO sync_events(revision, event_id, mutation_id, operation, occurred_at)
-             VALUES (?, ?, NULL, ?, ?)`,
+          insertSyncEvent.runSync(lib.sql, {
             revision,
             eventId,
-            JSON.stringify({
+            operation: JSON.stringify({
               type: "delete",
               entityType: write.entityType,
               entityId: write.entityId,
             }),
             occurredAt,
-          );
+          });
         } else {
           throw new Error("Repair plans cannot contain reorder operations");
         }

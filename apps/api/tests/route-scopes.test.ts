@@ -45,32 +45,54 @@ describe("route scopes", () => {
     owner = true,
     headers: Record<string, string> = {},
   ) => {
-    const library = vi.fn(async () => Response.json({ ok: true, data: { revision: 3 } }));
+    const library = vi.fn(async () =>
+      Response.json({
+        ok: true,
+        data: {
+          revision: 3,
+        },
+      }),
+    );
     const env = {
       APP_ORIGIN: "https://streamist.example",
       ACCOUNTS: {
-        prepare: () => ({
-          bind: () => ({
-            first: async () => ({
-              id: "user",
-              username: "owner",
-              display_name: "Owner",
-              locale: "en",
-              created_at: 0,
-              updated_at: 0,
-              durable_object_name: "user",
-              is_owner: owner ? 1 : 0,
-              scope,
-              client_id: "streamist-cli",
+        batch: async () => [],
+        prepare: (sql: string) => {
+          const tokenRow = {
+            id: "user",
+            username: "owner",
+            display_name: "Owner",
+            locale: "en",
+            created_at: 0,
+            updated_at: 0,
+            durable_object_name: "user",
+            is_owner: owner ? 1 : 0,
+            scope,
+            client_id: "streamist-cli",
+            family_id: "family",
+          };
+          const bound = {
+            first: async () => tokenRow,
+            all: async () => ({
+              results: sql.includes("oauth_access_tokens") ? [tokenRow] : [],
             }),
-            all: async () => ({ results: [] }),
             run: async () => ({}),
-          }),
-        }),
+          };
+          return {
+            ...bound,
+            bind: () => bound,
+          };
+        },
       },
       // Every RPC method of the library stub answers through the same spy.
       LIBRARIES: {
-        getByName: () => new Proxy({}, { get: () => library }),
+        getByName: () =>
+          new Proxy(
+            {},
+            {
+              get: () => library,
+            },
+          ),
       },
     } as unknown as Env;
     return {

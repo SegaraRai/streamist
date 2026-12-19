@@ -42,12 +42,17 @@ it("previews artist merges without database writes and commits only at the revie
           }
         },
         sql: {
+          databaseSize: 0,
           exec(sql: string, ...args: SQLInputValue[]) {
-            if (!args.length && !/^\s*(SELECT|WITH|PRAGMA)/iu.test(sql)) {
+            const body = sql.replace(/^(?:\s|--[^\n]*\n|\/\*[\s\S]*?\*\/)*/u, "");
+            const returnsRows =
+              /^\s*(SELECT|WITH|PRAGMA)\b/iu.test(body) || /\bRETURNING\b/iu.test(body);
+            if (!args.length && !returnsRows) {
               db.exec(sql);
-              return [];
+              return Object.assign([], { toArray: () => [] });
             }
-            return db.prepare(sql).all(...args);
+            const rows = db.prepare(sql).all(...args);
+            return Object.assign(rows, { toArray: () => rows });
           },
         },
       },

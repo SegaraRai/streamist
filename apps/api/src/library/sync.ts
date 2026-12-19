@@ -14,29 +14,35 @@ import { analysisChangesAfter } from "./analysis.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
   audioVariantEntity,
-  audioVariantSelect,
   deleteStoredEntity,
   imageVariantEntity,
-  imageVariantSelect,
   persistEntity,
   sourceFileEntity,
-  sourceFileSelect,
 } from "./entities.ts";
 import { nativeMediaEntities } from "./media.ts";
 import { applyReorder } from "./ordering.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
+import deleteOrderedRelationGroupsForOwner from "./queries/sync/delete-ordered-relation-groups-for-owner.sql";
+import deleteOrderedRelationsForOwner from "./queries/sync/delete-ordered-relations-for-owner.sql";
+import getAudioVariant from "./queries/sync/get-audio-variant.sql";
+import getEntity from "./queries/sync/get-entity.sql";
+import getImageVariant from "./queries/sync/get-image-variant.sql";
+import getMutationReceipt from "./queries/sync/get-mutation-receipt.sql";
+import getSourceFile from "./queries/sync/get-source-file.sql";
+import insertMutationReceipt from "./queries/sync/insert-mutation-receipt.sql";
+import insertSyncEvent from "./queries/sync/insert-sync-event.sql";
+import listImagesById from "./queries/sync/list-images-by-id.sql";
+import listImagesBySourceFile from "./queries/sync/list-images-by-source-file.sql";
+import listSyncEventsAfter from "./queries/sync/list-sync-events-after.sql";
+import listTracksBySourceFile from "./queries/sync/list-tracks-by-source-file.sql";
+import markEntityDeleted from "./queries/sync/mark-entity-deleted.sql";
+import pruneAnalysisChanges from "./queries/sync/prune-analysis-changes.sql";
+import pruneMutationReceipts from "./queries/sync/prune-mutation-receipts.sql";
+import pruneSyncEvents from "./queries/sync/prune-sync-events.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
-import type {
-  AudioVariantRow,
-  EntityRow,
-  ImageVariantRow,
-  LibraryCaller,
-  ReceiptRow,
-  SourceFileRow,
-  SyncEventRow,
-} from "./types.ts";
+import type { AudioVariantRow, ImageVariantRow, LibraryCaller, SourceFileRow } from "./types.ts";
 
 const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 
@@ -47,12 +53,15 @@ const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
  */
 export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): void {
   const oldest = currentRevision(lib) - SYNC_DELTA_LIMIT;
-  lib.sql.exec("DELETE FROM sync_events WHERE revision <= ?", oldest);
-  lib.sql.exec("DELETE FROM analysis_changes WHERE revision <= ?", oldest);
-  lib.sql.exec(
-    "DELETE FROM mutation_receipts WHERE created_at < ?",
-    now - RECEIPT_RETENTION_MILLIS,
-  );
+  pruneSyncEvents.runSync(lib.sql, {
+    oldest,
+  });
+  pruneAnalysisChanges.runSync(lib.sql, {
+    oldest,
+  });
+  pruneMutationReceipts.runSync(lib.sql, {
+    cutoff: now - RECEIPT_RETENTION_MILLIS,
+  });
 }
 
 export function pullChanges(
@@ -91,14 +100,21 @@ export function pullChanges(
   const rawLimit = Number(cursor.limit ?? 250);
   const limit =
     Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, SYNC_DELTA_LIMIT) : 250;
-  const events = [
-    ...lib.sql.exec<SyncEventRow>(
-      `SELECT revision, operation FROM sync_events
-        WHERE revision > ? ORDER BY revision LIMIT ?`,
-      rawAfter,
-      limit + 1,
-    ),
-  ];
+  const events = listSyncEventsAfter
+    .runSync(lib.sql, {
+      after: rawAfter,
+      limit: limit + 1,
+    })
+    .flatMap((event) =>
+      event.revision === null
+        ? []
+        : [
+            {
+              revision: event.revision,
+              operation: event.operation,
+            },
+          ],
+    );
   const snapshot = publicLibrarySnapshot(lib);
   const completeHistory = hasCompleteSyncHistory(events, rawAfter, revision);
   let mode: "delta" | "snapshot" = events.length > limit || !completeHistory ? "snapshot" : "delta";
@@ -108,12 +124,30 @@ export function pullChanges(
     { entityType: "album" | "artist" | "image" | "playlist" | "tag" | "track"; id: string }
   >();
   const publicTypes = new Set(["album", "artist", "image", "playlist", "tag", "track"]);
-  const imagesOf = (column: "image_id" | "source_file_id", id: string) => [
-    ...lib.sql.exec<{ id: string; owner_type: string; owner_id: string }>(
-      `SELECT image_id AS id, owner_type, owner_id FROM images WHERE ${column} = ?`,
-      id,
-    ),
-  ];
+  const imagesOf = (column: "image_id" | "source_file_id", id: string) => {
+    const rows =
+      column === "image_id"
+        ? (() => {
+            const row = listImagesById.runSync(lib.sql, {
+              imageId: id,
+            });
+            return row ? [row] : [];
+          })()
+        : listImagesBySourceFile.runSync(lib.sql, {
+            sourceFileId: id,
+          });
+    return rows.flatMap((row) =>
+      row.id === null
+        ? []
+        : [
+            {
+              id: row.id,
+              owner_type: row.owner_type,
+              owner_id: row.owner_id,
+            },
+          ],
+    );
+  };
   const publicByKey = new Map<string, PublicLibraryEntity>(
     snapshot.entities.map((entity) => [`${entity.entityType}:${entity.id}`, entity] as const),
   );
@@ -168,12 +202,9 @@ export function pullChanges(
         }
       }
       if (dependency.entityType === "sourceFile") {
-        for (const track of lib.sql.exec<{ id: string }>(
-          `SELECT entity_id AS id FROM entities
-            WHERE entity_type = 'track' AND deleted = 0
-              AND json_extract(payload, '$.sourceFileId') = ?`,
-          dependency.id,
-        )) {
+        for (const track of listTracksBySourceFile.runSync(lib.sql, {
+          sourceFileId: dependency.id,
+        })) {
           addPublic("track", track.id);
         }
         for (const image of imagesOf("source_file_id", dependency.id)) {
@@ -209,43 +240,30 @@ export function storedEntityIncludingDeleted(
   entityType: string,
   entityId: string,
 ): Entity | null {
-  const row = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at FROM entities
-        WHERE entity_type = ? AND entity_id = ? LIMIT 1`,
-      entityType,
-      entityId,
-    ),
-  ][0];
+  const row = getEntity.runSync(lib.sql, {
+    entityType,
+    entityId,
+  });
   if (!row || row.entity_type === "image") {
     return null;
   }
   if (row.entity_type === "sourceFile") {
-    const source = [
-      ...lib.sql.exec<SourceFileRow>(
-        sourceFileSelect(lib, "AND source.source_file_id = ?"),
-        row.entity_id,
-      ),
-    ][0];
-    return source ? sourceFileEntity(lib, source, row) : null;
+    const source = getSourceFile.runSync(lib.sql, {
+      sourceFileId: row.entity_id,
+    });
+    return source ? sourceFileEntity(lib, source as SourceFileRow, row) : null;
   }
   if (row.entity_type === "audioVariant") {
-    const variant = [
-      ...lib.sql.exec<AudioVariantRow>(
-        audioVariantSelect(lib, "AND variant.variant_id = ?"),
-        row.entity_id,
-      ),
-    ][0];
-    return variant ? audioVariantEntity(lib, variant, row) : null;
+    const variant = getAudioVariant.runSync(lib.sql, {
+      variantId: row.entity_id,
+    });
+    return variant ? audioVariantEntity(lib, variant as AudioVariantRow, row) : null;
   }
   if (row.entity_type === "imageVariant") {
-    const variant = [
-      ...lib.sql.exec<ImageVariantRow>(
-        imageVariantSelect(lib, "AND variant.variant_id = ?"),
-        row.entity_id,
-      ),
-    ][0];
-    return variant ? imageVariantEntity(lib, variant, row) : null;
+    const variant = getImageVariant.runSync(lib.sql, {
+      variantId: row.entity_id,
+    });
+    return variant ? imageVariantEntity(lib, variant as ImageVariantRow, row) : null;
   }
   if (row.payload === null) {
     return null;
@@ -307,12 +325,9 @@ export function applyMutationInTransaction(
   mutation: OfflineMutationEnvelope,
   userId: string,
 ): unknown {
-  const prior = [
-    ...lib.sql.exec<ReceiptRow>(
-      "SELECT receipt FROM mutation_receipts WHERE mutation_id = ?",
-      mutation.mutationId,
-    ),
-  ][0];
+  const prior = getMutationReceipt.runSync(lib.sql, {
+    mutationId: mutation.mutationId,
+  });
   if (prior) {
     const receipt = JSON.parse(prior.receipt) as Record<string, unknown>;
     return { ...receipt, outcome: "duplicate" };
@@ -366,39 +381,32 @@ export function applyMutationInTransaction(
       persistEntity(lib, EntitySchema.parse(normalizedOperation.value), nextRevision, Date.now());
     } else if (normalizedOperation.type === "delete") {
       deleteStoredEntity(lib, normalizedOperation.entityType, normalizedOperation.entityId);
-      lib.sql.exec(
-        `UPDATE entities SET deleted = 1, revision = ?, updated_at = ?
-          WHERE entity_type = ? AND entity_id = ?`,
-        nextRevision,
-        Date.now(),
-        normalizedOperation.entityType,
-        normalizedOperation.entityId,
-      );
-      lib.sql.exec(
-        "DELETE FROM ordered_relations WHERE owner_type = ? AND owner_id = ?",
-        normalizedOperation.entityType,
-        normalizedOperation.entityId,
-      );
-      lib.sql.exec(
-        "DELETE FROM ordered_relation_groups WHERE owner_type = ? AND owner_id = ?",
-        normalizedOperation.entityType,
-        normalizedOperation.entityId,
-      );
+      markEntityDeleted.runSync(lib.sql, {
+        revision: nextRevision,
+        updatedAt: Date.now(),
+        entityType: normalizedOperation.entityType,
+        entityId: normalizedOperation.entityId,
+      });
+      deleteOrderedRelationsForOwner.runSync(lib.sql, {
+        ownerType: normalizedOperation.entityType,
+        ownerId: normalizedOperation.entityId,
+      });
+      deleteOrderedRelationGroupsForOwner.runSync(lib.sql, {
+        ownerType: normalizedOperation.entityType,
+        ownerId: normalizedOperation.entityId,
+      });
     } else {
       normalizedOperation = applyReorder(lib, normalizedOperation, nextRevision);
     }
 
     setLibraryRevision(lib, nextRevision, Date.now());
-    lib.sql.exec(
-      `INSERT INTO sync_events
-        (revision, event_id, mutation_id, operation, occurred_at)
-       VALUES (?, ?, ?, ?, ?)`,
-      nextRevision,
+    insertSyncEvent.runSync(lib.sql, {
+      revision: nextRevision,
       eventId,
-      mutation.mutationId,
-      JSON.stringify(normalizedOperation),
+      mutationId: mutation.mutationId,
+      operation: JSON.stringify(normalizedOperation),
       occurredAt,
-    );
+    });
     const receipt = {
       mutationId: mutation.mutationId,
       outcome: "applied",
@@ -406,12 +414,11 @@ export function applyMutationInTransaction(
       eventId,
       errorCode: null,
     };
-    lib.sql.exec(
-      "INSERT INTO mutation_receipts(mutation_id, receipt, created_at) VALUES (?, ?, ?)",
-      mutation.mutationId,
-      JSON.stringify(receipt),
-      Date.now(),
-    );
+    insertMutationReceipt.runSync(lib.sql, {
+      mutationId: mutation.mutationId,
+      receipt: JSON.stringify(receipt),
+      createdAt: Date.now(),
+    });
   }
 
   return {

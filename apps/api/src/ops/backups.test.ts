@@ -8,7 +8,11 @@ import { backupStatus, exportD1Backup, nextBackupAt, runScheduledBackups } from 
 
 /** D1 over in-memory SQLite, refusing to read its own tables as D1 does. */
 function fakeD1(db: DatabaseSync, refuse = /FROM\s+"_cf_/iu): D1Database {
-  type Statement = { run(): Promise<unknown>; all(): Promise<{ results: unknown[] }> };
+  type Statement = {
+    run(): Promise<unknown>;
+    all(): Promise<{ results: unknown[] }>;
+    first(): Promise<unknown>;
+  };
   return {
     prepare(sql: string) {
       let args: SQLInputValue[] = [];
@@ -22,6 +26,12 @@ function fakeD1(db: DatabaseSync, refuse = /FROM\s+"_cf_/iu): D1Database {
             throw new Error("D1_ERROR: not authorized: SQLITE_AUTH");
           }
           return { results: db.prepare(sql).all(...args) };
+        },
+        async first() {
+          if (refuse.test(sql)) {
+            throw new Error("D1_ERROR: not authorized: SQLITE_AUTH");
+          }
+          return db.prepare(sql).get(...args) ?? null;
         },
         async run() {
           db.prepare(sql).run(...args);

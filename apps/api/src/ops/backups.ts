@@ -1,8 +1,20 @@
 import { BackupRunSchema, BackupStatusSchema, type BackupStatus } from "@streamist/core";
+import { batch } from "reylo";
 import type { z } from "zod";
 
+import finishBackupRun from "../accounts-db/ops/finish-backup-run.sql";
+import forgetBackupRuns from "../accounts-db/ops/forget-backup-runs.sql";
+import lastSucceededBackup from "../accounts-db/ops/last-succeeded-backup.sql";
+import latestBackupRun from "../accounts-db/ops/latest-backup-run.sql";
+import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
+import startBackupRun from "../accounts-db/ops/start-backup-run.sql";
 import type { Env } from "../env.ts";
 import { diagnosticError } from "./diagnostics.ts";
+
+export { finishBackupRun, forgetBackupRuns, lastSucceededBackup, latestBackupRun, startBackupRun };
+
+/** A run that has not finished after this long was stopped; a scheduled Worker runs 15 minutes. */
+const RUN_DEADLINE_MILLIS = 60 * 60 * 1_000;
 
 export interface BackupObject {
   body: ArrayBuffer;
@@ -39,7 +51,10 @@ function bytesToHex(bytes: Uint8Array): string {
 
 function encodeBinary(value: unknown): unknown {
   if (value instanceof ArrayBuffer) {
-    return { type: "bytes", base64: bytesToBase64(new Uint8Array(value)) };
+    return {
+      type: "bytes",
+      base64: bytesToBase64(new Uint8Array(value)),
+    };
   }
   if (ArrayBuffer.isView(value)) {
     return {
@@ -143,7 +158,11 @@ export async function exportD1Backup(
   statements.push("COMMIT;", "PRAGMA foreign_keys=ON;", "");
   const encoded = new TextEncoder().encode(statements.join("\n"));
   const body = encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength);
-  return { body, sha256: await sha256Hex(body), size: body.byteLength };
+  return {
+    body,
+    sha256: await sha256Hex(body),
+    size: body.byteLength,
+  };
 }
 
 export async function writeBackupObject(
@@ -171,20 +190,6 @@ export async function writeBackupManifest(
   return backup;
 }
 
-/** Records that a backup started. Binds the generation and the time. */
-export const startBackupRun = `INSERT INTO backup_runs(generation, started_at) VALUES (?, ?)`;
-
-/**
- * Records how a backup ended. Binds the time, the libraries written, the failures as a JSON
- * array, the error that stopped it or null, and the generation.
- */
-export const finishBackupRun = `UPDATE backup_runs
-   SET finished_at = ?, libraries = ?, failures = ?, error = ?
- WHERE generation = ?`;
-
-/** Forgets runs older than the backups themselves. Binds the oldest time to keep. */
-export const forgetBackupRuns = `DELETE FROM backup_runs WHERE started_at < ?`;
-
 /** How long the bucket keeps a backup; the lifecycle rule that `setup.ts` sets agrees. */
 export const BACKUP_RETENTION_MILLIS = 90 * 24 * 60 * 60 * 1_000;
 
@@ -203,9 +208,14 @@ export function nextBackupAt(now: number): number {
 export async function runScheduledBackups(env: Env, scheduledTime: number): Promise<void> {
   const generation = backupGeneration(scheduledTime);
   const now = Date.now();
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(forgetBackupRuns).bind(now - BACKUP_RETENTION_MILLIS),
-    env.ACCOUNTS.prepare(startBackupRun).bind(generation, now),
+  await batch(env.ACCOUNTS, [
+    forgetBackupRuns.bindParams({
+      before: now - BACKUP_RETENTION_MILLIS,
+    }),
+    startBackupRun.bindParams({
+      generation,
+      startedAt: now,
+    }),
   ]);
   const outcome = { libraries: 0, failures: [] as string[] };
   let stopped: string | null = null;
@@ -215,9 +225,13 @@ export async function runScheduledBackups(env: Env, scheduledTime: number): Prom
     stopped = diagnosticError(error).errorMessage;
     throw error;
   } finally {
-    await env.ACCOUNTS.prepare(finishBackupRun)
-      .bind(Date.now(), outcome.libraries, JSON.stringify(outcome.failures), stopped, generation)
-      .run();
+    await finishBackupRun.run(env.ACCOUNTS, {
+      finishedAt: Date.now(),
+      libraries: outcome.libraries,
+      failures: JSON.stringify(outcome.failures),
+      error: stopped,
+      generation,
+    });
   }
   if (outcome.failures.length > 0) {
     throw new Error(`Library backups failed: ${outcome.failures.join("; ")}`);
@@ -252,32 +266,31 @@ async function backUpEverything(
       size: d1Backup.size,
     },
   ];
-  const users = await env.ACCOUNTS.prepare(
-    "SELECT id, username, durable_object_name FROM users ORDER BY id",
-  ).all<{ id: string; username: string; durable_object_name: string }>();
+  const users = await listBackupUsers.run(env.ACCOUNTS);
   const failures = outcome.failures;
-  for (const user of users.results) {
+  for (const user of users) {
+    const userId = user.id!;
     try {
       const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
       const body = await response.arrayBuffer();
       const backup: BackupObject = { body, sha256: await sha256Hex(body), size: body.byteLength };
-      const key = `${root}/users/${user.id}/library/${generation}.json.gz`;
+      const key = `${root}/users/${userId}/library/${generation}.json.gz`;
       await writeBackupObject(env.BACKUPS, key, backup, "application/gzip");
       objects.push({
         scope: "user",
-        userId: user.id,
+        userId,
         key,
         sha256: backup.sha256,
         size: backup.size,
       });
       await writeBackupManifest(
         env.BACKUPS,
-        `${root}/users/${user.id}/manifests/${generation}.json`,
+        `${root}/users/${userId}/manifests/${generation}.json`,
         {
           kind: "streamist.user-backup-manifest",
           schemaVersion: 1,
           stage: env.STAGE,
-          userId: user.id,
+          userId,
           createdAt,
           generation,
           objects: [
@@ -305,17 +318,6 @@ async function backUpEverything(
     failures,
   });
 }
-
-/** The latest run. Binds nothing. */
-export const latestBackupRun = `SELECT generation, started_at, finished_at, libraries, failures, error
-  FROM backup_runs ORDER BY started_at DESC LIMIT 1`;
-
-/** When the last run that wrote everything finished. Binds nothing. */
-export const lastSucceededBackup = `SELECT MAX(finished_at) AS finished_at FROM backup_runs
- WHERE finished_at IS NOT NULL AND error IS NULL AND failures = '[]'`;
-
-/** A run that has not finished after this long was stopped; a scheduled Worker runs 15 minutes. */
-const RUN_DEADLINE_MILLIS = 60 * 60 * 1_000;
 
 interface BackupRunRow {
   started_at: number;
@@ -348,13 +350,11 @@ export function backupRunSummary(row: BackupRunRow, now: number): z.infer<typeof
 
 /** What the instance owner sees of the daily backups. */
 export async function backupStatus(database: D1Database, now: number): Promise<BackupStatus> {
-  const [latest, succeeded] = await database.batch<BackupRunRow | { finished_at: number | null }>([
-    database.prepare(latestBackupRun),
-    database.prepare(lastSucceededBackup),
+  const [row, succeeded] = await batch(database, [
+    latestBackupRun.bindParams(),
+    lastSucceededBackup.bindParams(),
   ]);
-  const row = latest?.results[0] as BackupRunRow | undefined;
-  const finishedAt = (succeeded?.results[0] as { finished_at: number | null } | undefined)
-    ?.finished_at;
+  const finishedAt = succeeded?.finished_at;
   return BackupStatusSchema.parse({
     latest: row ? backupRunSummary(row, now) : null,
     lastSucceededAt: finishedAt ? new Date(finishedAt).toISOString() : null,

@@ -11,6 +11,29 @@ import {
 import { safeName, type ArchiveFile, type ArchivePlan } from "../media/archive-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { entitiesByKeys, persistEntity } from "./entities.ts";
+import deleteTrashObjects from "./queries/trash/delete-trash-objects.sql";
+import deleteTrash from "./queries/trash/delete-trash.sql";
+import getActive from "./queries/trash/get-active.sql";
+import getMediaBlobArchiveInfo from "./queries/trash/get-media-blob-archive-info.sql";
+import getMediaBlobSize from "./queries/trash/get-media-blob-size.sql";
+import getNextPurge from "./queries/trash/get-next-purge.sql";
+import getSourceFileTags from "./queries/trash/get-source-file-tags.sql";
+import getUsage from "./queries/trash/get-usage.sql";
+import hasTrashObject from "./queries/trash/has-trash-object.sql";
+import insertSyncEvent from "./queries/trash/insert-sync-event.sql";
+import insertTrashObject from "./queries/trash/insert-trash-object.sql";
+import insertTrash from "./queries/trash/insert-trash.sql";
+import isEntityLive from "./queries/trash/is-entity-live.sql";
+import isImageRoleTaken from "./queries/trash/is-image-role-taken.sql";
+import listActive from "./queries/trash/list-active.sql";
+import listAllIds from "./queries/trash/list-all-ids.sql";
+import listDueIds from "./queries/trash/list-due-ids.sql";
+import listOtherSnapshots from "./queries/trash/list-other-snapshots.sql";
+import listTrashObjects from "./queries/trash/list-trash-objects.sql";
+import listVisibilityRules from "./queries/trash/list-visibility-rules.sql";
+import restoreSourceFileTags from "./queries/trash/restore-source-file-tags.sql";
+import restoreVisibilityRule from "./queries/trash/restore-visibility-rule.sql";
+import upsertDeletionOutbox from "./queries/trash/upsert-deletion-outbox.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
@@ -149,45 +172,42 @@ export function recordTrash(
     ["album", "track", "playlist", "tag"].includes(entityType),
   );
   const rules = subjects.flatMap(({ entityType, entityId }) =>
-    [
-      ...lib.sql.exec<{ profile_id: string; effect: string }>(
-        `SELECT profile_id, effect FROM profile_visibility_rules
-          WHERE subject_type = ? AND subject_id = ?`,
-        entityType,
-        entityId,
-      ),
-    ].map((row) => ({
-      profileId: row.profile_id,
-      subjectType: entityType,
-      subjectId: entityId,
-      effect: row.effect,
-    })),
+    listVisibilityRules
+      .runSync(lib.sql, {
+        subjectType: entityType,
+        subjectId: entityId,
+      })
+      .map((row) => ({
+        profileId: row.profile_id,
+        subjectType: entityType,
+        subjectId: entityId,
+        effect: row.effect,
+      })),
   );
   const sourceFileTags = deletes
     .filter(({ entityType }) => entityType === "sourceFile")
-    .flatMap(({ entityId }) =>
-      [
-        ...lib.sql.exec<{ tags: string }>(
-          "SELECT tags FROM source_file_tags WHERE source_file_id = ?",
-          entityId,
-        ),
-      ].map(({ tags }) => ({
+    .flatMap(({ entityId }) => {
+      const row = getSourceFileTags.runSync(lib.sql, {
         sourceFileId: entityId,
-        tags,
-      })),
-    );
+      });
+      return row
+        ? [
+            {
+              sourceFileId: entityId,
+              tags: row.tags,
+            },
+          ]
+        : [];
+    });
   const objectKeys = [
     ...new Set(deletes.flatMap(({ objectKey }) => (objectKey ? [objectKey] : []))),
   ];
   const byteSize = objectKeys.reduce(
     (sum, objectKey) =>
       sum +
-      ([
-        ...lib.sql.exec<{ byte_size: number }>(
-          "SELECT byte_size FROM media_blobs WHERE object_key = ?",
-          objectKey,
-        ),
-      ][0]?.byte_size ?? 0),
+      (getMediaBlobSize.runSync(lib.sql, {
+        objectKey,
+      })?.byte_size ?? 0),
     0,
   );
   const snapshot: TrashSnapshot = {
@@ -197,93 +217,73 @@ export function recordTrash(
     rules,
     sourceFileTags,
   };
-  lib.sql.exec(
-    `INSERT INTO trash(
-       trash_id, kind, subject_id, name, track_count, image_count, byte_size,
-       deleted_at, purge_at, snapshot
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    commandId,
-    subject.kind,
-    subject.id,
-    entityName(
+  insertTrash.runSync(lib.sql, {
+    trashId: commandId,
+    kind: subject.kind,
+    subjectId: subject.id,
+    name: entityName(
       entities.find(({ entityType, id }) => entityType === subject.kind && id === subject.id),
     ),
-    entities.filter(({ entityType }) => entityType === "track").length,
-    entities.filter(({ entityType }) => entityType === "image").length,
+    trackCount: entities.filter(({ entityType }) => entityType === "track").length,
+    imageCount: entities.filter(({ entityType }) => entityType === "image").length,
     byteSize,
-    now,
-    now + TRASH_RETENTION_MILLIS,
-    JSON.stringify(snapshot),
-  );
+    deletedAt: now,
+    purgeAt: now + TRASH_RETENTION_MILLIS,
+    snapshot: JSON.stringify(snapshot),
+  });
   for (const objectKey of objectKeys) {
-    lib.sql.exec(
-      "INSERT INTO trash_objects(trash_id, object_key) VALUES (?, ?)",
-      commandId,
+    insertTrashObject.runSync(lib.sql, {
+      trashId: commandId,
       objectKey,
-    );
+    });
   }
 }
 
-type TrashRow = {
-  trash_id: string;
-  kind: TrashKind;
-  name: string;
-  track_count: number;
-  image_count: number;
-  byte_size: number;
-  deleted_at: number;
-  purge_at: number;
-};
-
 /** The deletions that can still be restored, newest first. */
 export function listTrash(lib: LibraryDurableObject, now = Date.now()) {
-  const entries = [
-    ...lib.sql.exec<TrashRow>(
-      `SELECT trash_id, kind, name, track_count, image_count, byte_size, deleted_at, purge_at
-         FROM trash WHERE purge_at > ?
-        ORDER BY deleted_at DESC, trash_id DESC`,
+  const entries = listActive
+    .runSync(lib.sql, {
       now,
-    ),
-  ].map((row): TrashEntry => ({
-    id: row.trash_id,
-    kind: row.kind,
-    name: row.name,
-    trackCount: row.track_count,
-    imageCount: row.image_count,
-    byteSize: row.byte_size,
-    deletedAt: new Date(row.deleted_at).toISOString(),
-    purgeAt: new Date(row.purge_at).toISOString(),
-  }));
-  return ok({ entries });
+    })
+    .map((row): TrashEntry => ({
+      id: row.trash_id!,
+      kind: row.kind as TrashKind,
+      name: row.name,
+      trackCount: row.track_count,
+      imageCount: row.image_count,
+      byteSize: row.byte_size,
+      deletedAt: new Date(row.deleted_at).toISOString(),
+      purgeAt: new Date(row.purge_at).toISOString(),
+    }));
+  return ok({
+    entries,
+  });
 }
 
 /** How many deletions the trash holds and the bytes they keep. */
-export function trashUsage(lib: LibraryDurableObject): { entries: number; bytes: number } {
-  const row = [
-    ...lib.sql.exec<{ entries: number; bytes: number | null }>(
-      "SELECT COUNT(*) AS entries, SUM(byte_size) AS bytes FROM trash",
-    ),
-  ][0];
-  return { entries: row?.entries ?? 0, bytes: row?.bytes ?? 0 };
+export function trashUsage(lib: LibraryDurableObject): {
+  entries: number;
+  bytes: number;
+} {
+  const row = getUsage.runSync(lib.sql);
+  return {
+    entries: row?.entries ?? 0,
+    bytes: row?.bytes ?? 0,
+  };
 }
 
 /** Whether a deletion in the trash still keeps the object. */
 export function objectIsInTrash(lib: LibraryDurableObject, objectKey: string): boolean {
   return (
-    [
-      ...lib.sql.exec(
-        "SELECT 1 AS present FROM trash_objects WHERE object_key = ? LIMIT 1",
-        objectKey,
-      ),
-    ].length > 0
+    hasTrashObject.runSync(lib.sql, {
+      objectKey,
+    }) !== null
   );
 }
 
 /** When the next deletion in the trash is due to be purged. */
 export function nextTrashPurge(lib: LibraryDurableObject): number | null {
-  return (
-    [...lib.sql.exec<{ at: number | null }>("SELECT MIN(purge_at) AS at FROM trash")][0]?.at ?? null
-  );
+  return getNextPurge.runSync(lib.sql)?.at ?? null;
 }
 
 /**
@@ -297,42 +297,34 @@ export function purgeTrash(
   const ids =
     "ids" in which
       ? which.ids
-      : [
-          ...lib.sql.exec<{ trash_id: string }>(
-            "all" in which
-              ? "SELECT trash_id FROM trash"
-              : "SELECT trash_id FROM trash WHERE purge_at <= ?",
-            ...("dueBy" in which ? [which.dueBy] : []),
-          ),
-        ].map(({ trash_id }) => trash_id);
+      : ("all" in which
+          ? listAllIds.runSync(lib.sql)
+          : listDueIds.runSync(lib.sql, {
+              dueBy: which.dueBy,
+            })
+        ).map(({ trash_id }) => trash_id!);
   let purged = 0;
   const now = Date.now();
   lib.ctx.storage.transactionSync(() => {
     for (const trashId of ids) {
-      const objects = [
-        ...lib.sql.exec<{ object_key: string }>(
-          "SELECT object_key FROM trash_objects WHERE trash_id = ?",
-          trashId,
-        ),
-      ];
-      lib.sql.exec("DELETE FROM trash_objects WHERE trash_id = ?", trashId);
-      const removed = lib.sql.exec("DELETE FROM trash WHERE trash_id = ?", trashId);
-      if (removed.rowsWritten === 0) {
+      const objects = listTrashObjects.runSync(lib.sql, {
+        trashId,
+      });
+      deleteTrashObjects.runSync(lib.sql, {
+        trashId,
+      });
+      const removed = deleteTrash.runSync(lib.sql, {
+        trashId,
+      });
+      if (!removed) {
         continue;
       }
       purged += 1;
       for (const { object_key } of objects) {
-        lib.sql.exec(
-          `INSERT INTO deletion_outbox(object_key, reason, attempt, next_attempt_at)
-           VALUES (?, 'entity_deleted', 0, ?)
-           ON CONFLICT(object_key) DO UPDATE SET
-             reason = excluded.reason, attempt = 0,
-             next_attempt_at = excluded.next_attempt_at,
-             lease_owner = NULL, lease_expires_at = NULL,
-             last_error = NULL, completed_at = NULL`,
-          object_key,
-          now,
-        );
+        upsertDeletionOutbox.runSync(lib.sql, {
+          objectKey: object_key,
+          nextAttemptAt: now,
+        });
       }
     }
   });
@@ -356,19 +348,18 @@ const RESTORE_ORDER: Record<Entity["entityType"], number> = {
 
 function isLive(lib: LibraryDurableObject, entityType: string, entityId: string): boolean {
   return (
-    [
-      ...lib.sql.exec(
-        `SELECT 1 AS present FROM entities
-          WHERE entity_type = ? AND entity_id = ? AND deleted = 0`,
-        entityType,
-        entityId,
-      ),
-    ].length > 0
+    isEntityLive.runSync(lib.sql, {
+      entityType,
+      entityId,
+    }) !== null
   );
 }
 
 /** The entities a deleted entity cannot be restored without. */
-function requiredEntities(entity: Entity): { entityType: string; entityId: string }[] {
+function requiredEntities(entity: Entity): {
+  entityType: string;
+  entityId: string;
+}[] {
   switch (entity.entityType) {
     case "track":
       return [
@@ -440,11 +431,10 @@ function sharedSourceFiles(
   if (wanted.size === 0) {
     return found;
   }
-  for (const other of lib.sql.exec<{ snapshot: string }>(
-    "SELECT snapshot FROM trash WHERE trash_id <> ? AND purge_at > ?",
+  for (const other of listOtherSnapshots.runSync(lib.sql, {
     trashId,
-    Date.now(),
-  )) {
+    now: Date.now(),
+  })) {
     const snapshot = JSON.parse(other.snapshot) as TrashSnapshot;
     for (const entity of snapshot.entities) {
       if (entity.entityType === "sourceFile" && wanted.delete(entity.id)) {
@@ -461,11 +451,10 @@ function sharedSourceFiles(
 /** The deletions in the trash that hold any of `keys`. */
 function trashHolding(lib: LibraryDurableObject, keys: ReadonlySet<string>, except: string) {
   const holding: string[] = [];
-  for (const row of lib.sql.exec<{ trash_id: string; snapshot: string }>(
-    "SELECT trash_id, snapshot FROM trash WHERE trash_id <> ? AND purge_at > ?",
-    except,
-    Date.now(),
-  )) {
+  for (const row of listOtherSnapshots.runSync(lib.sql, {
+    trashId: except,
+    now: Date.now(),
+  })) {
     const snapshot = JSON.parse(row.snapshot) as TrashSnapshot;
     if (snapshot.entities.some(({ entityType, id }) => keys.has(key(entityType, id)))) {
       holding.push(row.trash_id);
@@ -487,13 +476,10 @@ export function restoreTrash(
   revision: number;
   restored: number;
 }> {
-  const row = [
-    ...lib.sql.exec<{ snapshot: string }>(
-      "SELECT snapshot FROM trash WHERE trash_id = ? AND purge_at > ?",
-      trashId,
-      Date.now(),
-    ),
-  ][0];
+  const row = getActive.runSync(lib.sql, {
+    trashId,
+    now: Date.now(),
+  });
   if (!row) {
     return fail(404, "Trash entry not found");
   }
@@ -534,39 +520,34 @@ export function restoreTrash(
       updatedAt: occurredAt,
     });
     persistEntity(lib, value, revision, Date.now());
-    lib.sql.exec(
-      `INSERT INTO sync_events(revision, event_id, mutation_id, operation, occurred_at)
-       VALUES (?, ?, NULL, ?, ?)`,
+    insertSyncEvent.runSync(lib.sql, {
       revision,
-      crypto.randomUUID(),
-      JSON.stringify({
+      eventId: crypto.randomUUID(),
+      operation: JSON.stringify({
         type: "put",
         entityType: value.entityType,
         entityId: value.id,
         value,
       }),
       occurredAt,
-    );
+    });
   };
   const liveRoleTaken = (owner: { type: string; id: string }, role: string) =>
-    [
-      ...lib.sql.exec(
-        `SELECT 1 AS present FROM images AS image
-           JOIN entities AS entity ON entity.entity_type = 'image'
-            AND entity.entity_id = image.image_id AND entity.deleted = 0
-          WHERE image.owner_type = ? AND image.owner_id = ? AND image.role = ?`,
-        owner.type,
-        owner.id,
-        role,
-      ),
-    ].length > 0;
+    isImageRoleTaken.runSync(lib.sql, {
+      ownerType: owner.type,
+      ownerId: owner.id,
+      role,
+    }) !== null;
 
   lib.ctx.storage.transactionSync(() => {
     for (const entity of restoring.toSorted(
       (left, right) => RESTORE_ORDER[left.entityType] - RESTORE_ORDER[right.entityType],
     )) {
       if (entity.entityType === "track" || entity.entityType === "album") {
-        put({ ...entity, tagIds: entity.tagIds.filter((tagId) => present("tag", tagId)) });
+        put({
+          ...entity,
+          tagIds: entity.tagIds.filter((tagId) => present("tag", tagId)),
+        });
       } else if (entity.entityType === "playlist") {
         put({
           ...entity,
@@ -614,7 +595,13 @@ export function restoreTrash(
     const tagged = new Map<string, Entity & { entityType: "album" | "track" }>();
     for (const { entityType, entityId, tagId } of snapshot.taggings) {
       const target =
-        tagged.get(key(entityType, entityId)) ?? entitiesByKeys(lib, [{ entityType, entityId }])[0];
+        tagged.get(key(entityType, entityId)) ??
+        entitiesByKeys(lib, [
+          {
+            entityType,
+            entityId,
+          },
+        ])[0];
       if (
         (target?.entityType !== "album" && target?.entityType !== "track") ||
         !isLive(lib, "tag", tagId) ||
@@ -630,26 +617,26 @@ export function restoreTrash(
     tagged.forEach(put);
 
     for (const rule of snapshot.rules) {
-      lib.sql.exec(
-        `INSERT OR IGNORE INTO profile_visibility_rules(
-           profile_id, subject_type, subject_id, effect, updated_at)
-         SELECT profile_id, ?, ?, ?, ? FROM profiles WHERE profile_id = ?`,
-        rule.subjectType,
-        rule.subjectId,
-        rule.effect,
-        Date.now(),
-        rule.profileId,
-      );
+      restoreVisibilityRule.runSync(lib.sql, {
+        subjectType: rule.subjectType,
+        subjectId: rule.subjectId,
+        effect: rule.effect,
+        updatedAt: Date.now(),
+        profileId: rule.profileId,
+      });
     }
     for (const { sourceFileId, tags } of snapshot.sourceFileTags) {
-      lib.sql.exec(
-        "INSERT OR REPLACE INTO source_file_tags(source_file_id, tags) VALUES (?, ?)",
+      restoreSourceFileTags.runSync(lib.sql, {
         sourceFileId,
         tags,
-      );
+      });
     }
-    lib.sql.exec("DELETE FROM trash_objects WHERE trash_id = ?", trashId);
-    lib.sql.exec("DELETE FROM trash WHERE trash_id = ?", trashId);
+    deleteTrashObjects.runSync(lib.sql, {
+      trashId,
+    });
+    deleteTrash.runSync(lib.sql, {
+      trashId,
+    });
     setLibraryRevision(lib, revision, Date.now());
   });
   return ok({
@@ -668,23 +655,19 @@ export function trashOriginals(
   lib: LibraryDurableObject,
   trashId: string,
 ): LibraryResult<ArchivePlan> {
-  const row = [
-    ...lib.sql.exec<{ name: string; kind: string; snapshot: string }>(
-      "SELECT name, kind, snapshot FROM trash WHERE trash_id = ? AND purge_at > ?",
-      trashId,
-      Date.now(),
-    ),
-  ][0];
+  const row = getActive.runSync(lib.sql, {
+    trashId,
+    now: Date.now(),
+  });
   if (!row) {
     return fail(404, "Trash entry not found");
   }
   const held = new Set(
-    [
-      ...lib.sql.exec<{ object_key: string }>(
-        "SELECT object_key FROM trash_objects WHERE trash_id = ?",
+    listTrashObjects
+      .runSync(lib.sql, {
         trashId,
-      ),
-    ].map(({ object_key }) => object_key),
+      })
+      .map(({ object_key }) => object_key),
   );
   const snapshot = JSON.parse(row.snapshot) as TrashSnapshot;
   const files: ArchiveFile[] = [];
@@ -699,12 +682,9 @@ export function trashOriginals(
     ) {
       continue;
     }
-    const blob = [
-      ...lib.sql.exec<{ byte_size: number; crc32: number | null }>(
-        "SELECT byte_size, crc32 FROM media_blobs WHERE object_key = ?",
-        entity.objectKey,
-      ),
-    ][0];
+    const blob = getMediaBlobArchiveInfo.runSync(lib.sql, {
+      objectKey: entity.objectKey,
+    });
     const crc32 = entity.crc32 ?? blob?.crc32 ?? null;
     if (!blob || crc32 === null) {
       missing.push(entity.filename);

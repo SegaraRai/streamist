@@ -1,8 +1,13 @@
 import { Hono } from "hono";
 import { defineMiddleware } from "hono/handler";
+import { batch } from "reylo";
 import { z } from "zod";
 
-import { libraryName, replaceSetupInvitation } from "../auth/accounts.ts";
+import findUserByUsername from "../accounts-db/ops/find-user-by-username.sql";
+import listDeploymentReleases from "../accounts-db/ops/list-deployment-releases.sql";
+import upsertDeploymentReadiness from "../accounts-db/ops/upsert-deployment-readiness.sql";
+import upsertDeploymentRelease from "../accounts-db/ops/upsert-deployment-release.sql";
+import { clearSetupInvitations, insertSetupInvitation, libraryName } from "../auth/accounts.ts";
 import { defineAppHandler, type AppEnv } from "../auth/principal.ts";
 import { resultResponse } from "../library/result.ts";
 import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";
@@ -80,12 +85,14 @@ internal.get("/transcoder/healthz", deployment, async (context) => {
 internal.post("/setup-link", deployment, async (context) => {
   const code = randomToken();
   const expiresAt = Date.now() + SETUP_LINK_MILLIS;
-  const [clear, insert] = replaceSetupInvitation;
-  const [, inserted] = await context.env.ACCOUNTS.batch([
-    context.env.ACCOUNTS.prepare(clear),
-    context.env.ACCOUNTS.prepare(insert).bind(await sha256(code), expiresAt),
+  const [, inserted] = await batch(context.env.ACCOUNTS, [
+    clearSetupInvitations.bindParams(),
+    insertSetupInvitation.bindParams({
+      tokenHash: await sha256(code),
+      expiresAt,
+    }),
   ]);
-  if (!inserted?.meta.changes) {
+  if (!inserted) {
     return jsonError("The instance already has an owner", 409);
   }
   return context.json({
@@ -114,31 +121,15 @@ internal.post(
       return jsonError("Readiness update does not match the active release", 409);
     }
     const now = Date.now();
-    await context.env.ACCOUNTS.prepare(
-      `INSERT INTO deployment_readiness
-         (capability, state, target_release_id, ready_release_id, message, started_at, ready_at, updated_at)
-       VALUES ('mediaTransform', ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT(capability) DO UPDATE SET
-         state = excluded.state,
-         target_release_id = excluded.target_release_id,
-         ready_release_id = excluded.ready_release_id,
-         message = excluded.message,
-         started_at = CASE
-           WHEN deployment_readiness.target_release_id = excluded.target_release_id
-           THEN deployment_readiness.started_at ELSE excluded.started_at END,
-         ready_at = excluded.ready_at,
-         updated_at = excluded.updated_at`,
-    )
-      .bind(
-        state,
-        releaseId,
-        state === "ready" ? releaseId : null,
-        message?.slice(0, 500) ?? null,
-        now,
-        state === "ready" ? now : null,
-        now,
-      )
-      .run();
+    await upsertDeploymentReadiness.run(context.env.ACCOUNTS, {
+      state,
+      targetReleaseId: releaseId,
+      readyReleaseId: state === "ready" ? releaseId : null,
+      message: message?.slice(0, 500) ?? null,
+      startedAt: now,
+      readyAt: state === "ready" ? now : null,
+      updatedAt: now,
+    });
     console.info(
       structuredLog("info", "deployment.readiness_updated", {
         capability: "mediaTransform",
@@ -166,16 +157,15 @@ internal.post(
       return jsonError("Invalid deployment release marker", 400);
     }
     const now = Date.now();
-    await context.env.ACCOUNTS.batch(
+    await batch(
+      context.env.ACCOUNTS,
       releases.map(([component, releaseId]) =>
-        context.env.ACCOUNTS.prepare(
-          `INSERT INTO deployment_releases (component, release_id, deployment_id, deployed_at)
-           VALUES (?, ?, ?, ?)
-           ON CONFLICT(component) DO UPDATE SET
-             release_id = excluded.release_id,
-             deployment_id = excluded.deployment_id,
-             deployed_at = excluded.deployed_at`,
-        ).bind(component, releaseId, deploymentId.slice(0, 200), now),
+        upsertDeploymentRelease.bindParams({
+          component,
+          releaseId,
+          deploymentId: deploymentId.slice(0, 200),
+          deployedAt: now,
+        }),
       ),
     );
     return context.json({
@@ -189,18 +179,11 @@ internal.post(
 );
 
 internal.get("/deployment/releases", deployment, async (context) => {
-  const result = await context.env.ACCOUNTS.prepare(
-    "SELECT component, release_id, deployment_id, deployed_at FROM deployment_releases",
-  ).all<{
-    component: string;
-    release_id: string;
-    deployment_id: string;
-    deployed_at: number;
-  }>();
+  const results = await listDeploymentReleases.run(context.env.ACCOUNTS);
   return context.json({
     ok: true,
     data: Object.fromEntries(
-      result.results.map((row) => [
+      results.map((row) => [
         row.component,
         {
           releaseId: row.release_id,
@@ -216,11 +199,9 @@ const importer = requireSecret("MIGRATION_IMPORT_TOKEN");
 
 /** The ID of an account, which every entity of an import into its library names. */
 internal.get("/import/users/:username", importer, async (context) => {
-  const user = await context.env.ACCOUNTS.prepare(
-    "SELECT id, username FROM users WHERE username = ?",
-  )
-    .bind(context.req.param("username"))
-    .first<{ id: string; username: string }>();
+  const user = await findUserByUsername.run(context.env.ACCOUNTS, {
+    username: context.req.param("username"),
+  });
   return user ? context.json({ ok: true, data: user }) : jsonError("Unknown account", 404);
 });
 
@@ -235,14 +216,18 @@ internal.post("/import/users/:userId/library", importer, async (context) => {
   if (!name) {
     return jsonError("Unknown account", 404);
   }
-  let batch: unknown;
+  let importBatch: unknown;
   try {
-    batch = await context.req.json();
+    importBatch = await context.req.json();
   } catch {
     return jsonError("The batch is not JSON", 400);
   }
   const library = context.env.LIBRARIES.getByName(name);
   return resultResponse(
-    await library.importLibraryBatch({ batchId: idempotencyKey, userId, batch }),
+    await library.importLibraryBatch({
+      batchId: idempotencyKey,
+      userId,
+      batch: importBatch,
+    }),
   );
 });

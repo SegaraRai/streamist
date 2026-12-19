@@ -1,6 +1,8 @@
 import { CreateMediaArchiveRequestSchema, CreateMediaLinksRequestSchema } from "@streamist/core";
 import { Hono, type Context } from "hono";
 
+import findArchiveLink from "../accounts-db/media/find-archive-link.sql";
+import insertArchiveLink from "../accounts-db/media/insert-archive-link.sql";
 import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse } from "../library/result.ts";
@@ -120,19 +122,14 @@ export async function archiveLink(
   const token = randomToken();
   const now = Date.now();
   const expiresAt = now + ARCHIVE_LINK_SECONDS * 1000;
-  await context.env.ACCOUNTS.prepare(
-    `INSERT INTO media_archive_links(token_hash, user_id, profile_id, request, created_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      await sha256(token),
-      caller.userId,
-      caller.profileId,
-      JSON.stringify(request),
-      now,
-      expiresAt,
-    )
-    .run();
+  await insertArchiveLink.run(context.env.ACCOUNTS, {
+    tokenHash: await sha256(token),
+    userId: caller.userId,
+    profileId: caller.profileId,
+    request: JSON.stringify(request),
+    createdAt: now,
+    expiresAt,
+  });
   return context.json({
     ok: true as const,
     data: {
@@ -158,21 +155,10 @@ media.get(
     if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) {
       return jsonError("Not found", 404);
     }
-    const link = await context.env.ACCOUNTS.prepare(
-      `SELECT link.user_id, link.profile_id, link.request,
-            users.display_name, users.durable_object_name
-       FROM media_archive_links AS link
-       JOIN users ON users.id = link.user_id
-      WHERE link.token_hash = ? AND link.expires_at > ?`,
-    )
-      .bind(await sha256(token), Date.now())
-      .first<{
-        user_id: string;
-        profile_id: string | null;
-        request: string;
-        display_name: string;
-        durable_object_name: string;
-      }>();
+    const link = await findArchiveLink.run(context.env.ACCOUNTS, {
+      tokenHash: await sha256(token),
+      now: Date.now(),
+    });
     if (!link) {
       return jsonError("This export link has expired", 404);
     }

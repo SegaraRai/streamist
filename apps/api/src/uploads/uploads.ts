@@ -18,8 +18,28 @@ import {
   type SourceFileKind,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { batch } from "reylo";
 import { z } from "zod";
 
+import abortCompletedSource from "../accounts-db/uploads/abort-completed-source.sql";
+import abortPendingUploadQuery from "../accounts-db/uploads/abort-pending-upload.sql";
+import abortStaleUpload from "../accounts-db/uploads/abort-stale-upload.sql";
+import commitSourceUploads from "../accounts-db/uploads/commit-source-uploads.sql";
+import completeUpload from "../accounts-db/uploads/complete-upload.sql";
+import countUploadLimits from "../accounts-db/uploads/count-upload-limits.sql";
+import findPendingMultipartUpload from "../accounts-db/uploads/find-pending-multipart-upload.sql";
+import findPendingUploadForComplete from "../accounts-db/uploads/find-pending-upload-for-complete.sql";
+import findPendingUploadObject from "../accounts-db/uploads/find-pending-upload-object.sql";
+import findPendingUpload from "../accounts-db/uploads/find-pending-upload.sql";
+import insertUpload from "../accounts-db/uploads/insert-upload.sql";
+import listCheckpointedParts from "../accounts-db/uploads/list-checkpointed-parts.sql";
+import listPendingUploads from "../accounts-db/uploads/list-pending-uploads.sql";
+import listSourceUploads from "../accounts-db/uploads/list-source-uploads.sql";
+import listStaleUploads from "../accounts-db/uploads/list-stale-uploads.sql";
+import listUncommittedSources from "../accounts-db/uploads/list-uncommitted-sources.sql";
+import markSourceCommitted from "../accounts-db/uploads/mark-source-committed.sql";
+import touchUploadActivity from "../accounts-db/uploads/touch-upload-activity.sql";
+import upsertUploadPart from "../accounts-db/uploads/upsert-upload-part.sql";
 import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { sendTransforms } from "../jobs/queue-send.ts";
@@ -46,32 +66,16 @@ const UNCOMMITTED_UPLOAD_AGE_MS = 7 * 24 * 60 * 60 * 1_000;
 interface PendingUploadRow {
   user_id: string;
   source_id: string;
-  source_file_id: string;
+  source_file_id: string | null;
   upload_id: string | null;
   filename: string;
-  kind: SourceFileKind;
+  kind: string;
   media_type: string;
   byte_size: number;
   created_at: number;
   last_activity_at: number;
   object_key: string;
   cue_binding: string | null;
-}
-
-interface CompletedUploadRow {
-  source_id: string;
-  source_file_id: string;
-  object_key: string;
-  filename: string;
-  kind: SourceFileKind;
-  media_type: string;
-  byte_size: number;
-  expected_sha256: string | null;
-  image_owner: string | null;
-  cue_binding: string | null;
-  text_encoding: string | null;
-  status: "pending" | "completed" | "aborted";
-  created_at: number;
 }
 
 /** The owner an image upload declared, as `image_owner` stores it. */
@@ -88,23 +92,12 @@ async function refuseUploadPastLimits(
   user: AppEnv["Variables"]["principal"]["user"],
   request: { sourceId?: string | undefined; imageOwner?: { type: string; id: string } | undefined },
 ): Promise<Response | null> {
-  const counts = await env.ACCOUNTS.prepare(
-    `SELECT
-       (SELECT COUNT(*) FROM uploads WHERE user_id = ?1 AND status = 'pending') AS pending,
-       (SELECT COUNT(*) FROM uploads
-         WHERE user_id = ?1 AND source_id = ?2 AND status <> 'aborted') AS in_source,
-       (SELECT COUNT(*) FROM uploads
-         WHERE user_id = ?1 AND status = 'pending' AND image_owner IS NOT NULL
-           AND json_extract(image_owner, '$.type') = ?3
-           AND json_extract(image_owner, '$.id') = ?4) AS pending_images`,
-  )
-    .bind(
-      user.id,
-      request.sourceId ?? "",
-      request.imageOwner?.type ?? "",
-      request.imageOwner?.id ?? "",
-    )
-    .first<{ pending: number; in_source: number; pending_images: number }>();
+  const counts = await countUploadLimits.run(env.ACCOUNTS, {
+    userId: user.id,
+    sourceId: request.sourceId ?? "",
+    imageOwnerType: request.imageOwner?.type ?? "",
+    imageOwnerId: request.imageOwner?.id ?? "",
+  });
   if ((counts?.pending ?? 0) >= LIMITS.pendingUploads) {
     return jsonError(
       `At most ${String(LIMITS.pendingUploads)} uploads can be in progress`,
@@ -138,13 +131,8 @@ function parseStoredCueBinding(value: string | null) {
 }
 
 async function loadCheckpointedParts(env: Env, sourceFileId: string) {
-  const rows = await env.ACCOUNTS.prepare(
-    `SELECT part_number, etag, byte_size FROM upload_parts
-      WHERE source_file_id = ? ORDER BY part_number`,
-  )
-    .bind(sourceFileId)
-    .all<{ part_number: number; etag: string; byte_size: number }>();
-  return rows.results.map((row) => ({
+  const rows = await listCheckpointedParts.run(env.ACCOUNTS, { sourceFileId });
+  return rows.map((row) => ({
     partNumber: row.part_number,
     etag: row.etag,
     byteSize: row.byte_size,
@@ -170,7 +158,7 @@ async function pendingUploadResponse(env: Env, row: PendingUploadRow) {
     lastActivityAt: new Date(row.last_activity_at).toISOString(),
     uploadUrl: row.upload_id ? null : await signR2Object(env, row.object_key, "PUT"),
     expiresAt: row.upload_id ? null : expiresAt,
-    checkpointedParts: await loadCheckpointedParts(env, row.source_file_id),
+    checkpointedParts: await loadCheckpointedParts(env, row.source_file_id!),
   });
 }
 
@@ -193,30 +181,19 @@ export async function cleanupStaleUploads(
   env: Env,
   staleBefore = Date.now() - STALE_UPLOAD_AGE_MS,
 ): Promise<{ aborted: number; failed: number; discarded: number }> {
-  const rows = await env.ACCOUNTS.prepare(
-    `SELECT source_file_id, user_id, object_key, upload_id FROM uploads
-      WHERE status = 'pending' AND last_activity_at < ?
-      ORDER BY last_activity_at LIMIT 100`,
-  )
-    .bind(staleBefore)
-    .all<{
-      source_file_id: string;
-      user_id: string;
-      object_key: string;
-      upload_id: string | null;
-    }>();
+  const rows = await listStaleUploads.run(env.ACCOUNTS, { staleBefore });
   let aborted = 0;
   let failed = 0;
-  for (const row of rows.results) {
+  for (const row of rows) {
     try {
       await abortPendingUpload(env, row, row.user_id);
-      const result = await env.ACCOUNTS.prepare(
-        `UPDATE uploads SET status = 'aborted', aborted_at = ?, last_activity_at = ?
-          WHERE source_file_id = ? AND status = 'pending'`,
-      )
-        .bind(Date.now(), Date.now(), row.source_file_id)
-        .run();
-      aborted += result.meta.changes;
+      const updated = await abortStaleUpload.run(env.ACCOUNTS, {
+        now: Date.now(),
+        sourceFileId: row.source_file_id!,
+      });
+      if (updated) {
+        aborted += 1;
+      }
     } catch {
       failed += 1;
     }
@@ -229,30 +206,26 @@ async function discardUncommittedUploads(
   env: Env,
   completedBefore = Date.now() - UNCOMMITTED_UPLOAD_AGE_MS,
 ): Promise<{ discarded: number }> {
-  const sources = await env.ACCOUNTS.prepare(
-    `SELECT DISTINCT uploads.user_id, uploads.source_id, users.durable_object_name
-       FROM uploads JOIN users ON users.id = uploads.user_id
-      WHERE uploads.status = 'completed' AND uploads.committed_at IS NULL
-        AND uploads.completed_at < ?
-      LIMIT 50`,
-  )
-    .bind(completedBefore)
-    .all<{ user_id: string; source_id: string; durable_object_name: string }>();
+  const sources = await listUncommittedSources.run(env.ACCOUNTS, { completedBefore });
   let discarded = 0;
-  for (const source of sources.results) {
+  for (const source of sources) {
     const result = await env.LIBRARIES.getByName(
       source.durable_object_name,
     ).discardUncommittedSource(source.user_id, source.source_id);
     const now = Date.now();
-    await env.ACCOUNTS.prepare(
-      result.committed
-        ? `UPDATE uploads SET committed_at = ?1
-            WHERE user_id = ?2 AND source_id = ?3 AND status = 'completed'`
-        : `UPDATE uploads SET status = 'aborted', aborted_at = ?1, last_activity_at = ?1
-            WHERE user_id = ?2 AND source_id = ?3 AND status = 'completed'`,
-    )
-      .bind(now, source.user_id, source.source_id)
-      .run();
+    if (result.committed) {
+      await markSourceCommitted.run(env.ACCOUNTS, {
+        now,
+        userId: source.user_id,
+        sourceId: source.source_id,
+      });
+    } else {
+      await abortCompletedSource.run(env.ACCOUNTS, {
+        now,
+        userId: source.user_id,
+        sourceId: source.source_id,
+      });
+    }
     if (!result.committed) {
       discarded += 1;
       console.info(
@@ -273,46 +246,33 @@ uploads.use("*", authenticate, requireScope("uploads"), requireOwnerView);
 
 uploads.get("/", async (context) => {
   const user = context.var.principal.user;
-  const rows = await context.env.ACCOUNTS.prepare(
-    `SELECT user_id, source_id, source_file_id, upload_id, filename, kind, media_type, byte_size,
-            created_at, last_activity_at, object_key, cue_binding
-       FROM uploads WHERE user_id = ? AND status = 'pending'
-       ORDER BY last_activity_at DESC LIMIT 100`,
-  )
-    .bind(user.id)
-    .all<PendingUploadRow>();
+  const rows = await listPendingUploads.run(context.env.ACCOUNTS, { userId: user.id });
   return context.json({
     ok: true,
     data: {
-      uploads: await Promise.all(
-        rows.results.map((row) => pendingUploadResponse(context.env, row)),
-      ),
+      uploads: await Promise.all(rows.map((row) => pendingUploadResponse(context.env, row))),
     },
   });
 });
 
 uploads.get("/:sourceFileId", async (context) => {
   const user = context.var.principal.user;
-  const row = await context.env.ACCOUNTS.prepare(
-    `SELECT user_id, source_id, source_file_id, upload_id, filename, kind, media_type, byte_size,
-            created_at, last_activity_at, object_key, cue_binding
-       FROM uploads WHERE source_file_id = ? AND user_id = ? AND status = 'pending'`,
-  )
-    .bind(context.req.param("sourceFileId"), user.id)
-    .first<PendingUploadRow>();
+  const row = await findPendingUpload.run(context.env.ACCOUNTS, {
+    sourceFileId: context.req.param("sourceFileId"),
+    userId: user.id,
+  });
   if (!row) {
     return context.json({ error: "pending upload was not found" }, 404);
   }
   const now = Date.now();
-  await context.env.ACCOUNTS.prepare(
-    "UPDATE uploads SET last_activity_at = ? WHERE source_file_id = ? AND user_id = ?",
-  )
-    .bind(now, row.source_file_id, user.id)
-    .run();
-  row.last_activity_at = now;
+  await touchUploadActivity.run(context.env.ACCOUNTS, {
+    now,
+    sourceFileId: row.source_file_id,
+    userId: user.id,
+  });
   return context.json({
     ok: true,
-    data: await pendingUploadResponse(context.env, row),
+    data: await pendingUploadResponse(context.env, { ...row, last_activity_at: now }),
   });
 });
 
@@ -337,37 +297,31 @@ uploads.post(
     const sourceId = json.sourceId ?? uuidV7();
     const sourceFileId = uuidV7();
     const key = `users/${user.id}/sources/${sourceId}/${sourceFileId}`;
+    const imageOwner = json.imageOwner
+      ? JSON.stringify({
+          ...json.imageOwner,
+          name: json.imageName ?? json.filename,
+          role: json.imageRole === undefined ? "artwork" : json.imageRole,
+        })
+      : null;
+    const cueBinding = json.cueBinding ? JSON.stringify(json.cueBinding) : null;
     if (json.byteSize < MULTIPART_THRESHOLD) {
-      await context.env.ACCOUNTS.prepare(
-        `INSERT INTO uploads
-          (source_file_id, user_id, source_id, object_key, filename, kind, media_type,
-           byte_size, expected_sha256, image_owner, cue_binding, text_encoding, status,
-           created_at, last_activity_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-      )
-        .bind(
-          sourceFileId,
-          user.id,
-          sourceId,
-          key,
-          json.filename,
-          json.kind,
-          mediaType,
-          json.byteSize,
-          json.sha256 ?? null,
-          json.imageOwner
-            ? JSON.stringify({
-                ...json.imageOwner,
-                name: json.imageName ?? json.filename,
-                role: json.imageRole === undefined ? "artwork" : json.imageRole,
-              })
-            : null,
-          json.cueBinding ? JSON.stringify(json.cueBinding) : null,
-          json.textEncoding ?? null,
-          Date.now(),
-          Date.now(),
-        )
-        .run();
+      await insertUpload.run(context.env.ACCOUNTS, {
+        sourceFileId,
+        userId: user.id,
+        sourceId,
+        objectKey: key,
+        uploadId: null,
+        filename: json.filename,
+        kind: json.kind,
+        mediaType,
+        byteSize: json.byteSize,
+        expectedSha256: json.sha256 ?? null,
+        imageOwner,
+        cueBinding,
+        textEncoding: json.textEncoding ?? null,
+        now: Date.now(),
+      });
       return context.json({
         ok: true,
         data: {
@@ -392,37 +346,22 @@ uploads.post(
         ...(json.sha256 ? { expectedSha256: json.sha256 } : {}),
       },
     });
-    await context.env.ACCOUNTS.prepare(
-      `INSERT INTO uploads
-        (source_file_id, user_id, source_id, object_key, upload_id, filename,
-         kind, media_type, byte_size, expected_sha256, image_owner, cue_binding, text_encoding,
-         status, created_at, last_activity_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
-    )
-      .bind(
-        sourceFileId,
-        user.id,
-        sourceId,
-        key,
-        upload.uploadId,
-        json.filename,
-        json.kind,
-        mediaType,
-        json.byteSize,
-        json.sha256 ?? null,
-        json.imageOwner
-          ? JSON.stringify({
-              ...json.imageOwner,
-              name: json.imageName ?? json.filename,
-              role: json.imageRole === undefined ? "artwork" : json.imageRole,
-            })
-          : null,
-        json.cueBinding ? JSON.stringify(json.cueBinding) : null,
-        json.textEncoding ?? null,
-        Date.now(),
-        Date.now(),
-      )
-      .run();
+    await insertUpload.run(context.env.ACCOUNTS, {
+      sourceFileId,
+      userId: user.id,
+      sourceId,
+      objectKey: key,
+      uploadId: upload.uploadId,
+      filename: json.filename,
+      kind: json.kind,
+      mediaType,
+      byteSize: json.byteSize,
+      expectedSha256: json.sha256 ?? null,
+      imageOwner,
+      cueBinding,
+      textEncoding: json.textEncoding ?? null,
+      now: Date.now(),
+    });
     return context.json({
       ok: true,
       data: {
@@ -442,12 +381,11 @@ uploads.post(
   limitSigning,
   defineAppHandler({ json: SignUploadPartsRequestSchema })(async (context, { json }) => {
     const user = context.var.principal.user;
-    const pending = await context.env.ACCOUNTS.prepare(
-      `SELECT object_key, byte_size FROM uploads
-        WHERE source_file_id = ? AND user_id = ? AND upload_id = ? AND status = 'pending'`,
-    )
-      .bind(json.sourceFileId, user.id, json.uploadId)
-      .first<{ object_key: string; byte_size: number }>();
+    const pending = await findPendingMultipartUpload.run(context.env.ACCOUNTS, {
+      sourceFileId: json.sourceFileId,
+      userId: user.id,
+      uploadId: json.uploadId,
+    });
     if (!pending) {
       return context.json({ error: "pending multipart upload was not found" }, 404);
     }
@@ -477,11 +415,11 @@ uploads.post(
         }),
       })),
     );
-    await context.env.ACCOUNTS.prepare(
-      "UPDATE uploads SET last_activity_at = ? WHERE source_file_id = ? AND user_id = ?",
-    )
-      .bind(Date.now(), json.sourceFileId, user.id)
-      .run();
+    await touchUploadActivity.run(context.env.ACCOUNTS, {
+      now: Date.now(),
+      sourceFileId: json.sourceFileId,
+      userId: user.id,
+    });
     return context.json({
       ok: true,
       data: {
@@ -499,12 +437,11 @@ uploads.put(
   })(async (context, { param, json }) => {
     const user = context.var.principal.user;
     const { sourceFileId } = param;
-    const pending = await context.env.ACCOUNTS.prepare(
-      `SELECT byte_size FROM uploads
-        WHERE source_file_id = ? AND user_id = ? AND upload_id = ? AND status = 'pending'`,
-    )
-      .bind(sourceFileId, user.id, json.uploadId)
-      .first<{ byte_size: number }>();
+    const pending = await findPendingMultipartUpload.run(context.env.ACCOUNTS, {
+      sourceFileId,
+      userId: user.id,
+      uploadId: json.uploadId,
+    });
     if (!pending) {
       return context.json({ error: "pending multipart upload was not found" }, 404);
     }
@@ -524,18 +461,21 @@ uploads.put(
       return context.json({ error: "checkpointed parts exceed the declared file size" }, 400);
     }
     const now = Date.now();
-    await context.env.ACCOUNTS.batch([
+    await batch(context.env.ACCOUNTS, [
       ...json.parts.map((part) =>
-        context.env.ACCOUNTS.prepare(
-          `INSERT INTO upload_parts(source_file_id, part_number, etag, byte_size, updated_at)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(source_file_id, part_number) DO UPDATE SET
-             etag = excluded.etag, byte_size = excluded.byte_size, updated_at = excluded.updated_at`,
-        ).bind(sourceFileId, part.partNumber, part.etag, part.byteSize, now),
+        upsertUploadPart.bindParams({
+          sourceFileId,
+          partNumber: part.partNumber,
+          etag: part.etag,
+          byteSize: part.byteSize,
+          now,
+        }),
       ),
-      context.env.ACCOUNTS.prepare(
-        "UPDATE uploads SET last_activity_at = ? WHERE source_file_id = ? AND user_id = ?",
-      ).bind(now, sourceFileId, user.id),
+      touchUploadActivity.bindParams({
+        now,
+        sourceFileId,
+        userId: user.id,
+      }),
     ]);
     return context.json({
       ok: true,
@@ -547,12 +487,10 @@ uploads.put(
 uploads.delete("/:sourceFileId", async (context) => {
   const user = context.var.principal.user;
   const sourceFileId = context.req.param("sourceFileId");
-  const row = await context.env.ACCOUNTS.prepare(
-    `SELECT object_key, upload_id FROM uploads
-      WHERE source_file_id = ? AND user_id = ? AND status = 'pending'`,
-  )
-    .bind(sourceFileId, user.id)
-    .first<{ object_key: string; upload_id: string | null }>();
+  const row = await findPendingUploadObject.run(context.env.ACCOUNTS, {
+    sourceFileId,
+    userId: user.id,
+  });
   if (!row) {
     return context.json({ error: "pending upload was not found" }, 404);
   }
@@ -561,12 +499,11 @@ uploads.delete("/:sourceFileId", async (context) => {
   } catch {
     return context.json({ error: "object storage abort failed" }, 502);
   }
-  await context.env.ACCOUNTS.prepare(
-    `UPDATE uploads SET status = 'aborted', aborted_at = ?, last_activity_at = ?
-      WHERE source_file_id = ? AND user_id = ? AND status = 'pending'`,
-  )
-    .bind(Date.now(), Date.now(), sourceFileId, user.id)
-    .run();
+  await abortPendingUploadQuery.run(context.env.ACCOUNTS, {
+    now: Date.now(),
+    sourceFileId,
+    userId: user.id,
+  });
   return context.json({
     ok: true,
     data: {
@@ -586,23 +523,11 @@ uploads.post(
     if (json.sourceFileId !== sourceFileId) {
       return context.json({ error: "sourceFileId does not match request path" }, 400);
     }
-    const uploadRecord = await context.env.ACCOUNTS.prepare(
-      `SELECT object_key, upload_id, filename, kind, media_type, byte_size, expected_sha256,
-              cue_binding
-         FROM uploads
-        WHERE source_file_id = ? AND source_id = ? AND user_id = ? AND status = 'pending'`,
-    )
-      .bind(sourceFileId, sourceId, user.id)
-      .first<{
-        object_key: string;
-        upload_id: string | null;
-        filename: string;
-        kind: SourceFileKind;
-        media_type: string;
-        byte_size: number;
-        expected_sha256: string | null;
-        cue_binding: string | null;
-      }>();
+    const uploadRecord = await findPendingUploadForComplete.run(context.env.ACCOUNTS, {
+      sourceFileId,
+      sourceId,
+      userId: user.id,
+    });
     if (!uploadRecord) {
       return context.json({ error: "pending upload was not found" }, 404);
     }
@@ -695,7 +620,7 @@ uploads.post(
       {
         sourceId,
         sourceFileId,
-        kind: uploadRecord.kind,
+        kind: uploadRecord.kind as SourceFileKind,
         filename: uploadRecord.filename,
         mediaType: uploadRecord.media_type,
         byteSize: object.size,
@@ -711,23 +636,22 @@ uploads.post(
           userId: user.id,
           sourceId,
           sourceFileId,
-          kind: uploadRecord.kind,
+          kind: uploadRecord.kind as SourceFileKind,
         }),
       );
       return context.json({ error: "file metadata update failed" }, 409);
     }
-    await context.env.ACCOUNTS.prepare(
-      `UPDATE uploads SET status = 'completed', completed_at = ?
-        WHERE source_file_id = ? AND user_id = ? AND status = 'pending'`,
-    )
-      .bind(Date.now(), sourceFileId, user.id)
-      .run();
+    await completeUpload.run(context.env.ACCOUNTS, {
+      now: Date.now(),
+      sourceFileId,
+      userId: user.id,
+    });
     console.info(
       structuredLog("info", "upload.stored", {
         userId: user.id,
         sourceId,
         sourceFileId,
-        kind: uploadRecord.kind,
+        kind: uploadRecord.kind as SourceFileKind,
       }),
     );
     return context.json({
@@ -760,16 +684,13 @@ uploads.post(
     if (requestedIds.length !== json.sourceFileIds.length) {
       return context.json({ error: "sourceFileIds must be unique" }, 400);
     }
-    const rows = await context.env.ACCOUNTS.prepare(
-      `SELECT source_id, source_file_id, object_key, filename, kind, media_type, byte_size,
-              expected_sha256, image_owner, cue_binding, text_encoding, status, created_at
-         FROM uploads
-        WHERE user_id = ? AND source_id = ? AND status <> 'aborted'
-        ORDER BY created_at, source_file_id`,
-    )
-      .bind(user.id, sourceId)
-      .all<CompletedUploadRow>();
-    const actualIds = rows.results.map((row) => row.source_file_id).toSorted();
+    const rows = await listSourceUploads.run(context.env.ACCOUNTS, {
+      userId: user.id,
+      sourceId,
+    });
+    const actualIds = rows
+      .flatMap((row) => (row.source_file_id === null ? [] : [row.source_file_id]))
+      .toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0));
     if (
       actualIds.length !== requestedIds.length ||
       actualIds.some((sourceFileId, index) => sourceFileId !== requestedIds[index])
@@ -777,7 +698,7 @@ uploads.post(
       return context.json({ error: "the committed file set does not match the source" }, 409);
     }
     // An import's own images belong to the album it creates or joins.
-    const albumImages = rows.results.filter(
+    const albumImages = rows.filter(
       (row) => row.kind === "image" && row.image_owner === null,
     ).length;
     if (albumImages > LIMITS.albumImages) {
@@ -787,10 +708,10 @@ uploads.post(
         LIMIT_EXCEEDED,
       );
     }
-    if (rows.results.some((row) => row.status !== "completed")) {
+    if (rows.some((row) => row.status !== "completed")) {
       return context.json({ error: "all source files must finish uploading before commit" }, 409);
     }
-    const cueRows = rows.results.filter((row) => row.kind === "cueSheet");
+    const cueRows = rows.filter((row) => row.kind === "cueSheet");
     const cueSheets = new Map<string, ReturnType<typeof parseCueSheet>>();
     for (const row of cueRows) {
       if (!safeObjectKey(user.id, row.object_key)) {
@@ -804,7 +725,7 @@ uploads.post(
         const encoding = CueTextEncodingSchema.nullable().parse(row.text_encoding);
         const cue = parseCueSheet(decodeCueSheet(await object.arrayBuffer(), encoding));
         validateCueSheet(cue);
-        cueSheets.set(row.source_file_id, cue);
+        cueSheets.set(row.source_file_id!, cue);
       } catch {
         return context.json({ error: `invalid CUE sheet: ${row.filename}` }, 422);
       }
@@ -816,11 +737,11 @@ uploads.post(
         executor,
         targetAlbumId: json.targetAlbumId,
         discNumber: json.discNumber,
-        files: rows.results.map((row) => ({
-          sourceFileId: row.source_file_id,
+        files: rows.map((row) => ({
+          sourceFileId: row.source_file_id!,
           objectKey: row.object_key,
           filename: row.filename,
-          kind: row.kind,
+          kind: row.kind as SourceFileKind,
           sha256: row.expected_sha256,
           cueBinding: parseStoredCueBinding(row.cue_binding),
           imageOwner: row.image_owner ? ImageOwnerSchema.parse(JSON.parse(row.image_owner)) : null,
@@ -834,7 +755,7 @@ uploads.post(
           structuredLog("error", "upload.bundle_job_create_failed", {
             userId: user.id,
             sourceId,
-            fileCount: rows.results.length,
+            fileCount: rows.length,
             outcome: String(committed.status),
           }),
         );
@@ -842,12 +763,11 @@ uploads.post(
       return context.json({ error: committed.message }, committed.status);
     }
     const { created, job, queue } = committed.data;
-    await context.env.ACCOUNTS.prepare(
-      `UPDATE uploads SET committed_at = ?
-        WHERE user_id = ? AND source_id = ? AND status = 'completed' AND committed_at IS NULL`,
-    )
-      .bind(Date.now(), user.id, sourceId)
-      .run();
+    await commitSourceUploads.run(context.env.ACCOUNTS, {
+      now: Date.now(),
+      userId: user.id,
+      sourceId,
+    });
     await sendTransforms(context.env, queue);
     if (created) {
       console.info(
@@ -855,7 +775,7 @@ uploads.post(
           userId: user.id,
           sourceId,
           jobId: job.id,
-          fileCount: rows.results.length,
+          fileCount: rows.length,
         }),
       );
     }

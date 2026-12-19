@@ -9,8 +9,24 @@ import {
 } from "@streamist/core";
 import { Hono } from "hono";
 import { createFactory } from "hono/factory";
+import { batch } from "reylo";
 import { z } from "zod";
 
+import consumeAuthorizationCode from "../accounts-db/auth/consume-authorization-code.sql";
+import consumeAuthorizationRequest from "../accounts-db/auth/consume-authorization-request.sql";
+import findAuthorizationCode from "../accounts-db/auth/find-authorization-code.sql";
+import findAuthorizationRequest from "../accounts-db/auth/find-authorization-request.sql";
+import findRefreshTokenFamily from "../accounts-db/auth/find-refresh-token-family.sql";
+import findRefreshToken from "../accounts-db/auth/find-refresh-token.sql";
+import insertAccessToken from "../accounts-db/auth/insert-access-token.sql";
+import insertAuthorizationCode from "../accounts-db/auth/insert-authorization-code.sql";
+import insertAuthorizationRequest from "../accounts-db/auth/insert-authorization-request.sql";
+import insertRefreshToken from "../accounts-db/auth/insert-refresh-token.sql";
+import listOverflowGrantFamilies from "../accounts-db/auth/list-overflow-grant-families.sql";
+import recordGrant from "../accounts-db/auth/record-grant.sql";
+import revokeFamilyAccessTokens from "../accounts-db/auth/revoke-family-access-tokens.sql";
+import revokeFamilyRefreshTokens from "../accounts-db/auth/revoke-family-refresh-tokens.sql";
+import rotateRefreshToken from "../accounts-db/auth/rotate-refresh-token.sql";
 import type { Env } from "../env.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
@@ -22,7 +38,6 @@ import {
   resolveClientMetadata,
   type ClientMetadata,
 } from "./client-metadata.ts";
-import { recordGrant } from "./grants.ts";
 import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope } from "./scopes.ts";
 
@@ -293,42 +308,6 @@ function withState(uri: string, values: Record<string, string>): string {
   return target.href;
 }
 
-interface AuthorizationRequestRow {
-  token_hash: string;
-  user_id: string;
-  client_id: string;
-  redirect_uri: string;
-  code_challenge: string;
-  scope: string;
-  state: string;
-  expires_at: number;
-  consumed_at: number | null;
-}
-
-interface AuthorizationCodeRow {
-  token_hash: string;
-  request_hash: string;
-  user_id: string;
-  client_id: string;
-  redirect_uri: string;
-  code_challenge: string;
-  scope: string;
-  expires_at: number;
-  consumed_at: number | null;
-}
-
-interface RefreshTokenRow {
-  token_hash: string;
-  family_id: string;
-  generation: number;
-  user_id: string;
-  client_id: string;
-  scope: string;
-  expires_at: number;
-  revoked_at: number | null;
-  replaced_by_hash: string | null;
-}
-
 async function createTokenPair(
   env: Env,
   input: {
@@ -351,54 +330,48 @@ async function createTokenPair(
   const refreshToken = randomToken(48);
   const [accessHash, refreshHash] = await Promise.all([sha256(accessToken), sha256(refreshToken)]);
   const now = Date.now();
-  const statements: D1PreparedStatement[] = [];
-  if (input.codeHash) {
-    statements.push(
-      env.ACCOUNTS.prepare(
-        "UPDATE oauth_authorization_codes SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
-      ).bind(now, input.codeHash),
-      env.ACCOUNTS.prepare(recordGrant).bind(now, input.codeHash),
-    );
-  }
-  if (input.previousRefreshHash) {
-    statements.push(
-      env.ACCOUNTS.prepare(
-        `UPDATE oauth_refresh_tokens
-            SET revoked_at = ?, replaced_by_hash = ?, used_at = ?
-          WHERE token_hash = ? AND revoked_at IS NULL AND replaced_by_hash IS NULL`,
-      ).bind(now, refreshHash, now, input.previousRefreshHash),
-    );
-  }
-  statements.push(
-    env.ACCOUNTS.prepare(
-      `INSERT INTO oauth_refresh_tokens
-        (token_hash, family_id, generation, user_id, client_id, scope, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(
-      refreshHash,
-      input.familyId,
-      input.generation,
-      input.userId,
-      input.clientId,
-      input.scope,
-      now + REFRESH_TOKEN_SECONDS * 1_000,
-      now,
-    ),
-    env.ACCOUNTS.prepare(
-      `INSERT INTO oauth_access_tokens
-        (token_hash, family_id, user_id, client_id, scope, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).bind(
-      accessHash,
-      input.familyId,
-      input.userId,
-      input.clientId,
-      input.scope,
-      now + ACCESS_TOKEN_SECONDS * 1_000,
-      now,
-    ),
-  );
-  await env.ACCOUNTS.batch(statements);
+  await batch(env.ACCOUNTS, [
+    ...(input.codeHash
+      ? [
+          consumeAuthorizationCode.bindParams({
+            now,
+            tokenHash: input.codeHash,
+          }),
+          recordGrant.bindParams({
+            now,
+            codeHash: input.codeHash,
+          }),
+        ]
+      : []),
+    ...(input.previousRefreshHash
+      ? [
+          rotateRefreshToken.bindParams({
+            now,
+            replacedByHash: refreshHash,
+            tokenHash: input.previousRefreshHash,
+          }),
+        ]
+      : []),
+    insertRefreshToken.bindParams({
+      tokenHash: refreshHash,
+      familyId: input.familyId,
+      generation: input.generation,
+      userId: input.userId,
+      clientId: input.clientId,
+      scope: input.scope,
+      expiresAt: now + REFRESH_TOKEN_SECONDS * 1_000,
+      createdAt: now,
+    }),
+    insertAccessToken.bindParams({
+      tokenHash: accessHash,
+      familyId: input.familyId,
+      userId: input.userId,
+      clientId: input.clientId,
+      scope: input.scope,
+      expiresAt: now + ACCESS_TOKEN_SECONDS * 1_000,
+      createdAt: now,
+    }),
+  ]);
   if (!input.previousRefreshHash) {
     await revokeOldestGrants(env, input.userId);
   }
@@ -413,16 +386,11 @@ async function createTokenPair(
 
 /** Keeps an account's live grants within the ceiling by signing out the least recently used. */
 async function revokeOldestGrants(env: Env, userId: string): Promise<void> {
-  const { results } = await env.ACCOUNTS.prepare(
-    `SELECT family_id, MAX(created_at) AS latest
-       FROM oauth_refresh_tokens
-      WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
-      GROUP BY family_id
-      ORDER BY latest DESC
-      LIMIT -1 OFFSET ?`,
-  )
-    .bind(userId, Date.now(), LIMITS.signedInDevices)
-    .all<{ family_id: string }>();
+  const results = await listOverflowGrantFamilies.run(env.ACCOUNTS, {
+    userId,
+    now: Date.now(),
+    offset: LIMITS.signedInDevices,
+  });
   for (const { family_id: familyId } of results) {
     await revokeFamily(env, familyId);
   }
@@ -431,13 +399,15 @@ async function revokeOldestGrants(env: Env, userId: string): Promise<void> {
 /** Signs out a grant: revokes every token of its family. */
 export async function revokeFamily(env: Env, familyId: string): Promise<void> {
   const now = Date.now();
-  await env.ACCOUNTS.batch([
-    env.ACCOUNTS.prepare(
-      "UPDATE oauth_refresh_tokens SET revoked_at = COALESCE(revoked_at, ?) WHERE family_id = ?",
-    ).bind(now, familyId),
-    env.ACCOUNTS.prepare(
-      "UPDATE oauth_access_tokens SET revoked_at = COALESCE(revoked_at, ?) WHERE family_id = ?",
-    ).bind(now, familyId),
+  await batch(env.ACCOUNTS, [
+    revokeFamilyRefreshTokens.bindParams({
+      now,
+      familyId,
+    }),
+    revokeFamilyAccessTokens.bindParams({
+      now,
+      familyId,
+    }),
   ]);
 }
 
@@ -522,23 +492,17 @@ oauth.get("/authorize", limitOAuth, async (context) => {
   const requestToken = randomToken();
   const requestHash = await sha256(requestToken);
   const now = Date.now();
-  await context.env.ACCOUNTS.prepare(
-    `INSERT INTO oauth_authorization_requests
-      (token_hash, user_id, client_id, redirect_uri, code_challenge, scope, state, expires_at, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  )
-    .bind(
-      requestHash,
-      user.id,
-      client.id,
-      redirectUri,
-      query.code_challenge,
-      scopeForAccount(scope, user.owner),
-      query.state,
-      now + AUTHORIZATION_REQUEST_MILLIS,
-      now,
-    )
-    .run();
+  await insertAuthorizationRequest.run(context.env.ACCOUNTS, {
+    tokenHash: requestHash,
+    userId: user.id,
+    clientId: client.id,
+    redirectUri,
+    codeChallenge: query.code_challenge,
+    scope: scopeForAccount(scope, user.owner),
+    state: query.state,
+    expiresAt: now + AUTHORIZATION_REQUEST_MILLIS,
+    createdAt: now,
+  });
   return Response.redirect(
     new URL(`/oauth/consent?request=${encodeURIComponent(requestToken)}`, context.env.APP_ORIGIN),
     302,
@@ -551,14 +515,11 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
     return jsonError("Authentication required", 401);
   }
   const tokenHash = await sha256(context.req.param("token"));
-  const request = await context.env.ACCOUNTS.prepare(
-    `SELECT token_hash, user_id, client_id, redirect_uri, code_challenge, scope, state,
-            expires_at, consumed_at
-       FROM oauth_authorization_requests
-      WHERE token_hash = ? AND user_id = ? AND expires_at > ? AND consumed_at IS NULL`,
-  )
-    .bind(tokenHash, user.id, Date.now())
-    .first<AuthorizationRequestRow>();
+  const request = await findAuthorizationRequest.run(context.env.ACCOUNTS, {
+    tokenHash,
+    userId: user.id,
+    now: Date.now(),
+  });
   if (!request) {
     return jsonError("Authorization request expired", 404);
   }
@@ -609,25 +570,21 @@ oauth.post(
       return jsonError("Authentication required", 401);
     }
     const tokenHash = await sha256(param.token);
-    const request = await context.env.ACCOUNTS.prepare(
-      `SELECT token_hash, user_id, client_id, redirect_uri, code_challenge, scope, state,
-              expires_at, consumed_at
-         FROM oauth_authorization_requests
-        WHERE token_hash = ? AND user_id = ? AND expires_at > ? AND consumed_at IS NULL`,
-    )
-      .bind(tokenHash, user.id, Date.now())
-      .first<AuthorizationRequestRow>();
+    const request = await findAuthorizationRequest.run(context.env.ACCOUNTS, {
+      tokenHash,
+      userId: user.id,
+      now: Date.now(),
+    });
     if (!request) {
       return jsonError("Authorization request expired", 404);
     }
     const body = json;
     const now = Date.now();
     if (!body.accept) {
-      await context.env.ACCOUNTS.prepare(
-        "UPDATE oauth_authorization_requests SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
-      )
-        .bind(now, tokenHash)
-        .run();
+      await consumeAuthorizationRequest.run(context.env.ACCOUNTS, {
+        now,
+        tokenHash,
+      });
       return context.json({
         ok: true,
         data: {
@@ -658,27 +615,23 @@ oauth.post(
     const code = randomToken();
     const codeHash = await sha256(code);
     try {
-      await context.env.ACCOUNTS.batch([
-        context.env.ACCOUNTS.prepare(
-          "UPDATE oauth_authorization_requests SET consumed_at = ? WHERE token_hash = ? AND consumed_at IS NULL",
-        ).bind(now, tokenHash),
-        context.env.ACCOUNTS.prepare(
-          `INSERT INTO oauth_authorization_codes
-            (token_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope,
-             expires_at, created_at, name)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        ).bind(
-          codeHash,
-          tokenHash,
-          user.id,
-          request.client_id,
-          request.redirect_uri,
-          request.code_challenge,
-          scope,
-          now + AUTHORIZATION_CODE_MILLIS,
+      await batch(context.env.ACCOUNTS, [
+        consumeAuthorizationRequest.bindParams({
           now,
-          named?.data ?? null,
-        ),
+          tokenHash,
+        }),
+        insertAuthorizationCode.bindParams({
+          tokenHash: codeHash,
+          requestHash: tokenHash,
+          userId: user.id,
+          clientId: request.client_id,
+          redirectUri: request.redirect_uri,
+          codeChallenge: request.code_challenge,
+          scope,
+          expiresAt: now + AUTHORIZATION_CODE_MILLIS,
+          createdAt: now,
+          name: named?.data ?? null,
+        }),
       ]);
     } catch {
       return jsonError("Authorization request was already completed", 409);
@@ -738,13 +691,9 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("invalid_request", "Code, verifier, and redirect URI are required");
     }
     const codeHash = await sha256(code);
-    const row = await context.env.ACCOUNTS.prepare(
-      `SELECT token_hash, request_hash, user_id, client_id, redirect_uri, code_challenge, scope,
-              expires_at, consumed_at
-         FROM oauth_authorization_codes WHERE token_hash = ?`,
-    )
-      .bind(codeHash)
-      .first<AuthorizationCodeRow>();
+    const row = await findAuthorizationCode.run(context.env.ACCOUNTS, {
+      tokenHash: codeHash,
+    });
     if (
       !row ||
       row.consumed_at ||
@@ -776,13 +725,9 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("invalid_request", "Refresh token is required");
     }
     const tokenHash = await sha256(token);
-    const row = await context.env.ACCOUNTS.prepare(
-      `SELECT token_hash, family_id, generation, user_id, client_id, scope, expires_at,
-              revoked_at, replaced_by_hash
-         FROM oauth_refresh_tokens WHERE token_hash = ?`,
-    )
-      .bind(tokenHash)
-      .first<RefreshTokenRow>();
+    const row = await findRefreshToken.run(context.env.ACCOUNTS, {
+      tokenHash,
+    });
     if (!row || row.client_id !== clientId || row.expires_at <= Date.now()) {
       return oauthError("invalid_grant", "Refresh token is invalid or expired");
     }
@@ -829,11 +774,9 @@ oauth.post("/revoke", limitOAuth, async (context) => {
     return oauthError("invalid_request", "Client and token are required");
   }
   const tokenHash = await sha256(token);
-  const refresh = await context.env.ACCOUNTS.prepare(
-    "SELECT family_id, client_id FROM oauth_refresh_tokens WHERE token_hash = ?",
-  )
-    .bind(tokenHash)
-    .first<{ family_id: string; client_id: string }>();
+  const refresh = await findRefreshTokenFamily.run(context.env.ACCOUNTS, {
+    tokenHash,
+  });
   if (refresh?.client_id === clientId) {
     await revokeFamily(context.env, refresh.family_id);
   }

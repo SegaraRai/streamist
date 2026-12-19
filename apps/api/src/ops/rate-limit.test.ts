@@ -107,14 +107,16 @@ describe("rate limits", () => {
 
   it("blocks repeated failed authentication attempts before touching D1", async () => {
     const pub = limiter(1);
-    const prepare = vi.fn(() => ({
-      bind: () => ({
+    const prepare = vi.fn(() => {
+      const bound = {
         first: async () => null,
-      }),
-    }));
+        all: async () => ({ results: [] }),
+      };
+      return { ...bound, bind: () => bound };
+    });
     const env = {
       RATE_LIMIT_PUBLIC: pub.binding,
-      ACCOUNTS: { prepare },
+      ACCOUNTS: { batch: async () => [], prepare },
     } as unknown as Env;
     const app = new Hono<AppEnv>();
     app.get("/api/test", authenticate, (context) => context.text("ok"));
@@ -144,15 +146,17 @@ describe("rate limits", () => {
 
   it("rate limits /oauth/revoke and /api/media/archives/:token by address", async () => {
     const pub = limiter(1);
-    const prepare = vi.fn(() => ({
-      bind: () => ({
+    const prepare = vi.fn(() => {
+      const bound = {
         first: async () => null,
-      }),
-    }));
+        all: async () => ({ results: [] }),
+      };
+      return { ...bound, bind: () => bound };
+    });
     const env = {
       APP_ORIGIN: "https://streamist.example",
       RATE_LIMIT_PUBLIC: pub.binding,
-      ACCOUNTS: { prepare },
+      ACCOUNTS: { batch: async () => [], prepare },
     } as unknown as Env;
 
     const revoke = () =>
