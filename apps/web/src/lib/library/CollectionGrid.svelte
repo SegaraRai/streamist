@@ -273,7 +273,7 @@
               }
             }}
           >
-            <span {...style("text-lg icon-play-solid")}></span>
+            <span {...style("icon-ui--play text-lg")}></span>
           </button>
         </div>
         <div {...style("grid h-20 w-full pt-3 content-start gap-1 text-left")}>

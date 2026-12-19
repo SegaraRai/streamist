@@ -48,6 +48,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@iconify-json/iconaut": "catalog:",
     "@iconify-json/lucide": "catalog:",
     "@lingui/cli": "catalog:",
     "@stillwind/cli": "catalog:",

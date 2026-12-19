@@ -514,7 +514,7 @@ msgstr "ファイルを確認中… {percent}%"
 msgid "Choose a playlist for this track."
 msgstr "このトラックを追加するプレイリストを選択してください。"
 
-#: src/lib/playback/FullPlayer.svelte:636
+#: src/lib/playback/FullPlayer.svelte:639
 #: src/lib/playback/FullPlayerShowcase.svelte:265
 msgid "Choose a track from your library to begin."
 msgstr "ライブラリから曲を選んで再生を始めてください。"
@@ -1730,7 +1730,7 @@ msgstr "作詞"
 #: src/lib/library/TrackActions.svelte:586
 #: src/lib/library/TrackActions.svelte:821
 #: src/lib/playback/FullPlayer.svelte:69
-#: src/lib/playback/FullPlayer.svelte:547
+#: src/lib/playback/FullPlayer.svelte:550
 #: src/lib/playback/FullPlayerShowcase.svelte:71
 #: src/lib/playback/NowPlayingSidePanel.svelte:196
 #: src/lib/playback/PlaybackContextSections.svelte:32
@@ -1738,11 +1738,11 @@ msgid "Lyrics"
 msgstr "歌詞"
 
 #: src/lib/playback/FullPlayer.svelte:65
-#: src/lib/playback/FullPlayer.svelte:567
+#: src/lib/playback/FullPlayer.svelte:570
 msgid "Lyrics and details"
 msgstr "歌詞と詳細"
 
-#: src/lib/playback/FullPlayer.svelte:596
+#: src/lib/playback/FullPlayer.svelte:599
 #: src/lib/playback/FullPlayerShowcase.svelte:216
 #: src/lib/playback/PlaybackContextSections.svelte:37
 msgid "Lyrics are not available for this track."
@@ -1890,7 +1890,7 @@ msgstr "音楽をアップロードしています"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "オフラインに保存した曲と、まだ送信していない変更はこの端末から削除されます。ライブラリはサーバーに残ります。"
 
-#: src/lib/playback/Player.svelte:438
+#: src/lib/playback/Player.svelte:434
 #: src/lib/shell/Shortcuts.svelte:223
 msgid "Mute"
 msgstr "ミュート"
@@ -2036,7 +2036,7 @@ msgstr "この曲の後に再生する曲はありません。"
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
-#: src/lib/playback/FullPlayer.svelte:633
+#: src/lib/playback/FullPlayer.svelte:636
 #: src/lib/playback/FullPlayerShowcase.svelte:262
 msgid "Nothing playing"
 msgstr "再生中の曲はありません"
@@ -2048,7 +2048,7 @@ msgstr "まだ再生できるものはありません。"
 #: src/lib/playback/FullPlayer.svelte:64
 #: src/lib/playback/FullPlayer.svelte:265
 #: src/lib/playback/FullPlayerShowcase.svelte:89
-#: src/lib/playback/Player.svelte:410
+#: src/lib/playback/Player.svelte:406
 #: src/lib/shell/Shortcuts.svelte:244
 msgid "Now Playing"
 msgstr "再生中"
@@ -2476,13 +2476,13 @@ msgid "Published by"
 msgstr "公開元"
 
 #: src/lib/playback/FullPlayer.svelte:66
-#: src/lib/playback/FullPlayer.svelte:559
-#: src/lib/playback/FullPlayer.svelte:607
+#: src/lib/playback/FullPlayer.svelte:562
+#: src/lib/playback/FullPlayer.svelte:610
 #: src/lib/playback/FullPlayerShowcase.svelte:155
 #: src/lib/playback/FullPlayerShowcase.svelte:157
 #: src/lib/playback/FullPlayerShowcase.svelte:252
 #: src/lib/playback/NowPlayingSidePanel.svelte:258
-#: src/lib/playback/Player.svelte:421
+#: src/lib/playback/Player.svelte:417
 #: src/lib/shell/AppShell.svelte:686
 #: src/lib/shell/Shortcuts.svelte:252
 msgid "Queue"
@@ -2640,21 +2640,21 @@ msgstr "修復"
 msgid "Repeat"
 msgstr "リピート"
 
-#: src/lib/playback/FullPlayer.svelte:526
-#: src/lib/playback/FullPlayerShowcase.svelte:402
-#: src/lib/playback/Player.svelte:380
+#: src/lib/playback/FullPlayer.svelte:525
+#: src/lib/playback/FullPlayerShowcase.svelte:400
+#: src/lib/playback/Player.svelte:376
 msgid "Repeat all tracks"
 msgstr "全曲リピート"
 
-#: src/lib/playback/FullPlayer.svelte:523
-#: src/lib/playback/FullPlayerShowcase.svelte:399
-#: src/lib/playback/Player.svelte:377
+#: src/lib/playback/FullPlayer.svelte:522
+#: src/lib/playback/FullPlayerShowcase.svelte:397
+#: src/lib/playback/Player.svelte:373
 msgid "Repeat off"
 msgstr "リピートオフ"
 
-#: src/lib/playback/FullPlayer.svelte:525
-#: src/lib/playback/FullPlayerShowcase.svelte:401
-#: src/lib/playback/Player.svelte:379
+#: src/lib/playback/FullPlayer.svelte:524
+#: src/lib/playback/FullPlayerShowcase.svelte:399
+#: src/lib/playback/Player.svelte:375
 msgid "Repeat one track"
 msgstr "1曲リピート"
 
@@ -2900,7 +2900,7 @@ msgstr "サーバーのURL"
 msgid "Settings"
 msgstr "設定"
 
-#: src/lib/playback/FullPlayer.svelte:571
+#: src/lib/playback/FullPlayer.svelte:574
 #: src/lib/profiles/ProfileManager.svelte:432
 msgid "Show"
 msgstr "表示"
@@ -3529,7 +3529,7 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
-#: src/lib/playback/Player.svelte:438
+#: src/lib/playback/Player.svelte:434
 msgid "Unmute"
 msgstr "ミュート解除"
 
@@ -3646,7 +3646,7 @@ msgstr "表示状態"
 msgid "Visible"
 msgstr "表示"
 
-#: src/lib/playback/Player.svelte:456
+#: src/lib/playback/Player.svelte:452
 msgid "Volume"
 msgstr "音量"
 

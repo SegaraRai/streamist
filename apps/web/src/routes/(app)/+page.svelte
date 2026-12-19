@@ -107,7 +107,7 @@
                 app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
               }}
             >
-              <span {...style(app.player.playing ? "icon-pause-solid" : "icon-play-solid")}></span>
+              <span {...style(app.player.playing ? "icon-ui--pause" : "icon-ui--play")}></span>
               {app.player.playing
                 ? $t`Pause`
                 : app.player.current
@@ -163,7 +163,7 @@
                 </small>
               </span>
               <span
-                {...style("mr-2 flex-none text-muted icon-play-solid", {
+                {...style("icon-ui--play mr-2 flex-none text-muted", {
                   [recentTrack(
                     "or(hover,has-[:focus-visible],has-[[data-action-popover]:popover-open],has-[dialog[open]])",
                   )]: "text-accent-text",

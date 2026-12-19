@@ -514,7 +514,7 @@ msgstr "Checking file… {percent}%"
 msgid "Choose a playlist for this track."
 msgstr "Choose a playlist for this track."
 
-#: src/lib/playback/FullPlayer.svelte:636
+#: src/lib/playback/FullPlayer.svelte:639
 #: src/lib/playback/FullPlayerShowcase.svelte:265
 msgid "Choose a track from your library to begin."
 msgstr "Choose a track from your library to begin."
@@ -1730,7 +1730,7 @@ msgstr "Lyricist"
 #: src/lib/library/TrackActions.svelte:586
 #: src/lib/library/TrackActions.svelte:821
 #: src/lib/playback/FullPlayer.svelte:69
-#: src/lib/playback/FullPlayer.svelte:547
+#: src/lib/playback/FullPlayer.svelte:550
 #: src/lib/playback/FullPlayerShowcase.svelte:71
 #: src/lib/playback/NowPlayingSidePanel.svelte:196
 #: src/lib/playback/PlaybackContextSections.svelte:32
@@ -1738,11 +1738,11 @@ msgid "Lyrics"
 msgstr "Lyrics"
 
 #: src/lib/playback/FullPlayer.svelte:65
-#: src/lib/playback/FullPlayer.svelte:567
+#: src/lib/playback/FullPlayer.svelte:570
 msgid "Lyrics and details"
 msgstr "Lyrics and details"
 
-#: src/lib/playback/FullPlayer.svelte:596
+#: src/lib/playback/FullPlayer.svelte:599
 #: src/lib/playback/FullPlayerShowcase.svelte:216
 #: src/lib/playback/PlaybackContextSections.svelte:37
 msgid "Lyrics are not available for this track."
@@ -1890,7 +1890,7 @@ msgstr "Music is still being uploaded"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 
-#: src/lib/playback/Player.svelte:438
+#: src/lib/playback/Player.svelte:434
 #: src/lib/shell/Shortcuts.svelte:223
 msgid "Mute"
 msgstr "Mute"
@@ -2036,7 +2036,7 @@ msgstr "Nothing is queued after this track."
 msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
-#: src/lib/playback/FullPlayer.svelte:633
+#: src/lib/playback/FullPlayer.svelte:636
 #: src/lib/playback/FullPlayerShowcase.svelte:262
 msgid "Nothing playing"
 msgstr "Nothing playing"
@@ -2048,7 +2048,7 @@ msgstr "Nothing to play here yet."
 #: src/lib/playback/FullPlayer.svelte:64
 #: src/lib/playback/FullPlayer.svelte:265
 #: src/lib/playback/FullPlayerShowcase.svelte:89
-#: src/lib/playback/Player.svelte:410
+#: src/lib/playback/Player.svelte:406
 #: src/lib/shell/Shortcuts.svelte:244
 msgid "Now Playing"
 msgstr "Now Playing"
@@ -2476,13 +2476,13 @@ msgid "Published by"
 msgstr "Published by"
 
 #: src/lib/playback/FullPlayer.svelte:66
-#: src/lib/playback/FullPlayer.svelte:559
-#: src/lib/playback/FullPlayer.svelte:607
+#: src/lib/playback/FullPlayer.svelte:562
+#: src/lib/playback/FullPlayer.svelte:610
 #: src/lib/playback/FullPlayerShowcase.svelte:155
 #: src/lib/playback/FullPlayerShowcase.svelte:157
 #: src/lib/playback/FullPlayerShowcase.svelte:252
 #: src/lib/playback/NowPlayingSidePanel.svelte:258
-#: src/lib/playback/Player.svelte:421
+#: src/lib/playback/Player.svelte:417
 #: src/lib/shell/AppShell.svelte:686
 #: src/lib/shell/Shortcuts.svelte:252
 msgid "Queue"
@@ -2640,21 +2640,21 @@ msgstr "Repair"
 msgid "Repeat"
 msgstr "Repeat"
 
-#: src/lib/playback/FullPlayer.svelte:526
-#: src/lib/playback/FullPlayerShowcase.svelte:402
-#: src/lib/playback/Player.svelte:380
+#: src/lib/playback/FullPlayer.svelte:525
+#: src/lib/playback/FullPlayerShowcase.svelte:400
+#: src/lib/playback/Player.svelte:376
 msgid "Repeat all tracks"
 msgstr "Repeat all tracks"
 
-#: src/lib/playback/FullPlayer.svelte:523
-#: src/lib/playback/FullPlayerShowcase.svelte:399
-#: src/lib/playback/Player.svelte:377
+#: src/lib/playback/FullPlayer.svelte:522
+#: src/lib/playback/FullPlayerShowcase.svelte:397
+#: src/lib/playback/Player.svelte:373
 msgid "Repeat off"
 msgstr "Repeat off"
 
-#: src/lib/playback/FullPlayer.svelte:525
-#: src/lib/playback/FullPlayerShowcase.svelte:401
-#: src/lib/playback/Player.svelte:379
+#: src/lib/playback/FullPlayer.svelte:524
+#: src/lib/playback/FullPlayerShowcase.svelte:399
+#: src/lib/playback/Player.svelte:375
 msgid "Repeat one track"
 msgstr "Repeat one track"
 
@@ -2900,7 +2900,7 @@ msgstr "Server URL"
 msgid "Settings"
 msgstr "Settings"
 
-#: src/lib/playback/FullPlayer.svelte:571
+#: src/lib/playback/FullPlayer.svelte:574
 #: src/lib/profiles/ProfileManager.svelte:432
 msgid "Show"
 msgstr "Show"
@@ -3529,7 +3529,7 @@ msgstr "Unable to load library"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/lib/playback/Player.svelte:438
+#: src/lib/playback/Player.svelte:434
 msgid "Unmute"
 msgstr "Unmute"
 
@@ -3646,7 +3646,7 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/playback/Player.svelte:456
+#: src/lib/playback/Player.svelte:452
 msgid "Volume"
 msgstr "Volume"
 

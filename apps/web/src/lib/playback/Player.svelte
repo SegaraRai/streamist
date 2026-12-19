@@ -327,7 +327,7 @@
             playback.toggleShuffle();
           }}
         >
-          <span {...style("icon-lucide--shuffle")}></span>
+          <span {...style("icon-ui--shuffle")}></span>
         </button>
         <button
           {...style("button-icon", playbackTransition.for("controls-previous"))}
@@ -337,7 +337,7 @@
             playback.playPrevious();
           }}
         >
-          <span {...style("icon-lucide--skip-back text-xl")}></span>
+          <span {...style("icon-ui--previous text-xl")}></span>
         </button>
         <button
           {...style(
@@ -360,15 +360,11 @@
             playback.playNext();
           }}
         >
-          <span {...style("icon-lucide--skip-forward text-xl")}></span>
+          <span {...style("icon-ui--next text-xl")}></span>
         </button>
         <button
           {...style(
-            "relative button-icon aria-pressed:text-accent-text max-sm:hidden",
-            {
-              "data-[repeat=one]:after:":
-                "absolute right-1 bottom-0.5 content-['1'] text-[0.55rem]",
-            },
+            "button-icon aria-pressed:text-accent-text max-sm:hidden",
             playbackTransition.for("controls-repeat"),
           )}
           type="button"
@@ -378,12 +374,12 @@
             : playback.repeat === "one"
               ? $t`Repeat one track`
               : $t`Repeat all tracks`}
-          data-repeat={playback.repeat}
           onclick={() => {
             playback.cycleRepeat();
           }}
         >
-          <span {...style("icon-lucide--repeat-2")}></span>
+          <span {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
+          ></span>
         </button>
       </div>
       <PlaybackProgress
@@ -444,10 +440,10 @@
           <span
             {...style(
               playback.volume === 0
-                ? "icon-lucide--volume-x"
+                ? "icon-ui--volume-mute"
                 : playback.volume < 0.5
-                  ? "icon-lucide--volume-1"
-                  : "icon-lucide--volume-2",
+                  ? "icon-ui--volume-low"
+                  : "icon-ui--volume-high",
             )}
           ></span>
         </button>

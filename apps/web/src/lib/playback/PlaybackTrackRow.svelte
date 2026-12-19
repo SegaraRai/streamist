@@ -48,7 +48,7 @@
       )}
       aria-hidden="true"
     >
-      <span {...style("text-base icon-play-solid")}></span>
+      <span {...style("icon-ui--play text-base")}></span>
     </span>
   </button>
   <div {...style("min-w-0 flex-1")}>

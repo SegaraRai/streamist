@@ -45,7 +45,7 @@
             }
           }}
         >
-          <span {...style("icon-play-solid")}></span>
+          <span {...style("icon-ui--play")}></span>
           {$t`Play`}
         </button>
         <PlaylistActions {collection} />

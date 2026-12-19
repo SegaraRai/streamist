@@ -472,7 +472,7 @@
               playback.toggleShuffle();
             }}
           >
-            <span {...style("icon-lucide--shuffle text-xl")}></span>
+            <span {...style("icon-ui--shuffle text-xl")}></span>
           </button>
           <button
             {...style(
@@ -485,7 +485,7 @@
               playback.playPrevious();
             }}
           >
-            <span {...style("icon-lucide--skip-back text-2xl")}></span>
+            <span {...style("icon-ui--previous text-2xl")}></span>
           </button>
           <button
             {...style("button-playback button-size-2xl", {
@@ -510,11 +510,10 @@
               playback.playNext();
             }}
           >
-            <span {...style("icon-lucide--skip-forward text-2xl")}></span>
+            <span {...style("icon-ui--next text-2xl")}></span>
           </button>
           <button
-            {...style("relative button-icon button-size-lg aria-pressed:text-accent-text", {
-              "data-[repeat=one]:after:": "absolute right-1.5 bottom-1 content-['1']",
+            {...style("button-icon button-size-lg aria-pressed:text-accent-text", {
               "playback-active:": playbackTransition.for("controls-repeat"),
             })}
             type="button"
@@ -524,12 +523,16 @@
               : playback.repeat === "one"
                 ? $t`Repeat one track`
                 : $t`Repeat all tracks`}
-            data-repeat={playback.repeat}
             onclick={() => {
               playback.cycleRepeat();
             }}
           >
-            <span {...style("icon-lucide--repeat-2 text-xl")}></span>
+            <span
+              {...style(
+                playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat",
+                "text-xl",
+              )}
+            ></span>
           </button>
         </section>
 

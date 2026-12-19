@@ -390,7 +390,7 @@
             <span
               {...style(
                 "inline-block opacity-0 transition-opacity [grid-area:1/1]",
-                playing ? "icon-pause-solid" : "icon-play-solid",
+                playing ? "icon-ui--pause" : "icon-ui--play",
                 { [trackRow("or(focus-within,hover)")]: "opacity-100" },
               )}
             ></span>
@@ -431,7 +431,7 @@
               <span
                 {...style(
                   "inline-block opacity-0 transition-opacity [grid-area:1/1]",
-                  playing ? "icon-pause-solid" : "icon-play-solid",
+                  playing ? "icon-ui--pause" : "icon-ui--play",
                   { [trackRow("or(focus-within,hover)")]: "opacity-100" },
                 )}
               ></span>
