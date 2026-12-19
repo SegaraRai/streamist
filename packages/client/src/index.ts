@@ -28,6 +28,7 @@ export interface ArtworkSource {
   width: number;
   height: number;
   palette: ImagePalette;
+  placeholder?: string | null;
 }
 
 export interface ArtistCreditView {

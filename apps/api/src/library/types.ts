@@ -37,6 +37,7 @@ export interface ImageRow {
   dominant_color: string;
   accent_color: string;
   palette_swatches_json: string;
+  placeholder: string | null;
   created_at: string;
 }
 

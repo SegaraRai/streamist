@@ -3,6 +3,7 @@ import {
   CUE_FRAMES_PER_SECOND,
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
+  ImagePlaceholderSchema,
   mediaTypeForFormat,
   plannedArtifacts,
   releaseDateFromText,
@@ -105,6 +106,7 @@ export interface ContainerResult {
     width?: number;
     height?: number;
     palette?: ImagePalette;
+    placeholder?: string;
     analysis?: ContainerAudioAnalysis;
   }[];
   discarded_outputs?: string[];
@@ -384,6 +386,12 @@ export function mapContainerResult(
     if (output.palette !== undefined && !ImagePaletteSchema.safeParse(output.palette).success) {
       throw new Error(`Invalid transcoder image palette for ${output.name}`);
     }
+    if (
+      output.placeholder !== undefined &&
+      !ImagePlaceholderSchema.safeParse(output.placeholder).success
+    ) {
+      throw new Error(`Invalid transcoder image placeholder for ${output.name}`);
+    }
     outputs.set(output.name, output);
   }
   if (
@@ -454,6 +462,9 @@ export function mapContainerResult(
         ...(output.palette === undefined
           ? {}
           : { palette: ImagePaletteSchema.parse(output.palette) }),
+        ...(output.placeholder === undefined
+          ? {}
+          : { placeholder: ImagePlaceholderSchema.parse(output.placeholder) }),
         ...(analysis === undefined ? {} : { analysis }),
       },
     ];

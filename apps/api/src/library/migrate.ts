@@ -52,6 +52,11 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
         entities TEXT NOT NULL CHECK (json_valid(entities))
       )`,
   },
+  {
+    // Compact spatial placeholder (`v1:<54-char base64url>` Oklab DCT hash) for image loading.
+    version: 21,
+    sql: "ALTER TABLE images ADD COLUMN placeholder TEXT",
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {

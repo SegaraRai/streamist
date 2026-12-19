@@ -211,6 +211,9 @@ export const ImagePaletteSchema = z.object({
   swatches: z.array(ImagePaletteSwatchSchema).min(1).max(12),
 });
 
+/** Compact spatial placeholder (`v1:<54-char base64url>` Oklab DCT hash). */
+export const ImagePlaceholderSchema = z.string().regex(/^v1:[A-Za-z0-9_-]{54}$/u);
+
 export const ImageOwnerSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("album"), id: AlbumIdSchema }),
   z.object({ type: z.literal("artist"), id: ArtistIdSchema }),
@@ -229,6 +232,7 @@ export const ImageSchema = z
     width: z.int().positive(),
     height: z.int().positive(),
     palette: ImagePaletteSchema,
+    placeholder: ImagePlaceholderSchema.nullable().optional(),
     ...ownedRecordMetadata,
   })
   .superRefine((image, context) => {

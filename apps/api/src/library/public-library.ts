@@ -340,6 +340,7 @@ function publicLibraryEntities(
       width: image.width,
       height: image.height,
       palette: image.palette,
+      ...(image.placeholder ? { placeholder: image.placeholder } : {}),
     };
   };
   const artwork = (

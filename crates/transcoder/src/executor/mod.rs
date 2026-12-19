@@ -556,11 +556,12 @@ impl Executor {
             .map(|target| (u32::from(target.width), target.quality))
             .collect();
         let cancel = cancel.clone();
-        let (rendition, palette) = blocking(move || {
+        let (rendition, palette, placeholder) = blocking(move || {
             let rendition =
                 image::render(source, &specs, IMAGE_FORMAT, ResizeSpace::Linear, &cancel)?;
             let palette = image::palette(&rendition.thumbnail);
-            Ok((rendition, palette))
+            let placeholder = image::placeholder(&rendition.thumbnail);
+            Ok((rendition, palette, placeholder))
         })
         .await?;
         for (target, rendered) in targets.iter().zip(rendition.outputs) {
@@ -585,6 +586,7 @@ impl Executor {
             uploaded.width = Some(u64::from(rendered.width));
             uploaded.height = Some(u64::from(rendered.height));
             uploaded.palette = Some(palette.clone());
+            uploaded.placeholder = Some(placeholder.clone());
             results.insert(target.position, uploaded);
         }
         Ok(())
@@ -620,6 +622,7 @@ impl Executor {
             width: None,
             height: None,
             palette: None,
+            placeholder: None,
             analysis: None,
         })
     }

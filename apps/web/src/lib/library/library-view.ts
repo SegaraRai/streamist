@@ -223,5 +223,6 @@ function publicArtwork(artwork: PublicArtwork | null | undefined): ArtworkSource
     width: artwork.width,
     height: artwork.height,
     palette: artwork.palette,
+    ...(artwork.placeholder ? { placeholder: artwork.placeholder } : {}),
   };
 }

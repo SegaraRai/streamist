@@ -206,6 +206,8 @@ pub struct OutputResult {
     pub height: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub palette: Option<ImagePalette>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub placeholder: Option<String>,
     /// Carried by the first audio output of each range; the others share its signal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub analysis: Option<AudioAnalysis>,

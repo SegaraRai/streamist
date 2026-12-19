@@ -6,6 +6,7 @@ import {
   ArtistSchema,
   AudioVariantSchema,
   ImagePaletteSchema,
+  ImagePlaceholderSchema,
   ImageSchema,
   PlaylistSchema,
   SourceAudioInfoSchema,
@@ -44,6 +45,7 @@ export const PublicArtworkSchema = z.object({
   width: z.int().positive(),
   height: z.int().positive(),
   palette: ImagePaletteSchema,
+  placeholder: ImagePlaceholderSchema.nullable().optional(),
 });
 
 export type PublicArtworkRendition = z.infer<typeof PublicArtworkRenditionSchema>;
@@ -226,6 +228,7 @@ export const PublicImageSchema = z.object({
   width: ImageSchema.shape.width,
   height: ImageSchema.shape.height,
   palette: ImageSchema.shape.palette,
+  placeholder: ImageSchema.shape.placeholder,
   revision: ImageSchema.shape.revision,
   createdAt: ImageSchema.shape.createdAt,
   updatedAt: ImageSchema.shape.updatedAt,

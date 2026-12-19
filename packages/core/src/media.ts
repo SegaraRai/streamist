@@ -6,6 +6,7 @@ import {
   FrameCueRangeSchema,
   ImageOwnerSchema,
   ImagePaletteSchema,
+  ImagePlaceholderSchema,
   ImageRoleSchema,
   ReleaseDateSchema,
   SourceAudioInfoSchema,
@@ -478,6 +479,7 @@ export const TransformResultSchema = z.object({
         width: z.int().positive().optional(),
         height: z.int().positive().optional(),
         palette: ImagePaletteSchema.optional(),
+        placeholder: ImagePlaceholderSchema.optional(),
         analysis: AudioAnalysisSchema.optional(),
       }),
       z.object({

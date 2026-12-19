@@ -328,6 +328,7 @@ export interface CompletedArtifact {
   width?: number | undefined;
   height?: number | undefined;
   palette?: ImagePalette | undefined;
+  placeholder?: string | undefined;
   analysis?: AudioAnalysis | undefined;
 }
 
@@ -527,6 +528,7 @@ type Rendition = {
     width: number;
     height: number;
     palette?: ImagePalette | undefined;
+    placeholder?: string | undefined;
   };
 };
 
@@ -654,6 +656,7 @@ function addImage(
     width: image.sourceImageInfo?.width ?? dimensions.width,
     height: image.sourceImageInfo?.height ?? dimensions.height,
     palette: dimensions.palette,
+    ...(dimensions.placeholder ? { placeholder: dimensions.placeholder } : {}),
     userId: command.userId,
     revision: 0,
     createdAt: now,

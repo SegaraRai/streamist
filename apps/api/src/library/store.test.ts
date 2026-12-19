@@ -30,6 +30,7 @@ it("creates a library once, at the first release and with every later migration"
       { version: 18 },
       { version: 19 },
       { version: 20 },
+      { version: 21 },
     ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {
@@ -47,6 +48,7 @@ it("lets a library of the first release hide jobs from the import history", () =
       DROP TABLE trash_objects;
       DROP INDEX artifacts_item;
       DROP TABLE ingest_expectations;
+      ALTER TABLE images DROP COLUMN placeholder;
       DELETE FROM schema_migrations WHERE version > 16;
     `);
     migrate(lib);
@@ -59,6 +61,9 @@ it("lets a library of the first release hide jobs from the import history", () =
     expect(
       db.prepare("SELECT name FROM sqlite_master WHERE name = 'artifacts_item'").all(),
     ).toEqual([{ name: "artifacts_item" }]);
+    expect(
+      db.prepare("SELECT name FROM pragma_table_info('images') WHERE name = 'placeholder'").all(),
+    ).toEqual([{ name: "placeholder" }]);
   } finally {
     db.close();
   }

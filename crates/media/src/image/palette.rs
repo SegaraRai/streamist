@@ -182,8 +182,12 @@ fn accent_score(swatch: &ImagePaletteSwatch) -> f64 {
 }
 
 fn srgb_to_oklab(red: u8, green: u8, blue: u8) -> [f64; 3] {
-    fn linear(value: u8) -> f64 {
-        let value = f64::from(value) / 255.0;
+    srgb_f64_to_oklab(f64::from(red), f64::from(green), f64::from(blue))
+}
+
+pub(super) fn srgb_f64_to_oklab(red: f64, green: f64, blue: f64) -> [f64; 3] {
+    fn linear(value: f64) -> f64 {
+        let value = (value / 255.0).clamp(0.0, 1.0);
         if value <= 0.04045 {
             value / 12.92
         } else {

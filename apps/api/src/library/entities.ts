@@ -226,6 +226,7 @@ export function storedImages(
         accent: image.accent_color,
         swatches: JSON.parse(image.palette_swatches_json),
       },
+      ...(image.placeholder ? { placeholder: image.placeholder } : {}),
       revision: image.revision,
       createdAt: image.created_at,
       updatedAt: new Date(image.updated_at).toISOString(),
@@ -391,6 +392,7 @@ export function persistEntity(
       dominantColor: entity.palette.dominant,
       accentColor: entity.palette.accent,
       paletteSwatchesJson: JSON.stringify(entity.palette.swatches),
+      placeholder: entity.placeholder ?? null,
       createdAt: entity.createdAt,
     });
   }

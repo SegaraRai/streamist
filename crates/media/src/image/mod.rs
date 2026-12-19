@@ -8,6 +8,7 @@ mod color;
 mod decode;
 mod heif;
 mod palette;
+mod placeholder;
 mod resize;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,6 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub use decode::{decode, decode_file, decode_file_with_info, decode_with_info};
 pub use heif::verify;
 pub use palette::{PALETTE_WIDTH, extract as palette};
+pub use placeholder::extract as placeholder;
 pub use resize::{ResizeSpace, Working, resize, target_size};
 
 pub const MAX_DIMENSION: u32 = 32_768;

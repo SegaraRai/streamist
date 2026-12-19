@@ -8,6 +8,7 @@
     placeholderArtworkDataUri,
     type PlaceholderArtworkKind,
   } from "#lib/theme/placeholder-artwork.ts";
+  import { placeholderBackdrop } from "#lib/theme/placeholder-hash.ts";
   import { paletteBackdrop } from "#lib/theme/visual-palette.ts";
   import type { ArtworkSource } from "#lib/types.ts";
 
@@ -49,7 +50,9 @@
     }
   });
   const backdrop = $derived(
-    artwork?.palette && loadedId !== artwork.id ? paletteBackdrop(artwork.palette) : "none",
+    artwork && loadedId !== artwork.id
+      ? (placeholderBackdrop(artwork.placeholder) ?? paletteBackdrop(artwork.palette))
+      : "none",
   );
 
   /** Also notices an image that finished loading before the page took over from the server. */
@@ -114,7 +117,7 @@
   {...style(
     artworkBox,
     artworkBox.asContainer("inline-size"),
-    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) select-none artwork-shape",
+    "grid overflow-hidden aspect-square flex-none place-items-center bg-(image:--artwork-backdrop) bg-cover bg-center bg-no-repeat select-none artwork-shape",
     "data-[size=feature]:w-full data-[size=feature]:rounded-none data-[size=hero]:w-[min(18rem,40vw)] data-[size=panel]:w-24 data-[size=player]:w-[calc(var(--player-bar-height)-.8125rem)] data-[size=row]:w-11 data-[size=showcase]:w-[min(60rem,44vw,64svh)] data-[size=sidebar]:w-full data-[size=stage]:w-[min(26rem,60vw,42svh)]",
     "max-sm:data-[size=hero]:w-[min(16rem,64vw)] max-sm:data-[size=stage]:w-[min(78vw,24rem,42svh)]",
     { "--artwork-backdrop": backdrop },
