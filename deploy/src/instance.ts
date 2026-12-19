@@ -9,7 +9,7 @@
 export const TRANSCODER_IMAGE_REPOSITORY = "segarai/streamist-transcoder";
 
 /** Shared by both Workers; update it only in a change of its own. */
-export const COMPATIBILITY_DATE = "2026-12-08";
+export const COMPATIBILITY_DATE = "2026-12-17";
 
 export interface Instance {
   /** Public hostname that serves the web app and the API, such as `streamist.example.com`. */
