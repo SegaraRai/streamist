@@ -280,3 +280,52 @@
 @utility now-playing-title-slot {
   height: calc(clamp(1.8rem, 7cqw, 3.25rem) * 2.5);
 }
+
+/* PlayingBars: three bars that bounce out of step, sized by the font like an icon. */
+@utility playing-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.125em;
+  width: 1em;
+  height: 1em;
+
+  & > span {
+    width: 0.1875em;
+    height: 0.8em;
+    border-radius: 999px;
+    background: currentColor;
+    transform-origin: bottom;
+    animation: playing-bar 0.45s ease-in-out infinite alternate;
+  }
+
+  & > span:nth-child(2) {
+    animation-duration: 0.35s;
+    animation-delay: -0.2s;
+  }
+
+  & > span:nth-child(3) {
+    animation-duration: 0.55s;
+    animation-delay: -0.3s;
+  }
+
+  @variant motion-reduce {
+    & > span {
+      animation: none;
+    }
+
+    & > span:nth-child(odd) {
+      transform: scaleY(0.55);
+    }
+  }
+}
+
+@keyframes playing-bar {
+  from {
+    transform: scaleY(0.25);
+  }
+
+  to {
+    transform: scaleY(1);
+  }
+}

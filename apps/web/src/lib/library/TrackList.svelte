@@ -8,6 +8,7 @@
   import { formatDuration } from "#lib/library/duration.ts";
   import { playlistDropPosition, type PlaylistDropEdge } from "#lib/library/playlist-order.ts";
   import OfflineMark from "#lib/offline/OfflineMark.svelte";
+  import PlayingBars from "#lib/playback/PlayingBars.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import type { Track } from "#lib/types.ts";
@@ -242,6 +243,27 @@
     }
   }
 
+  /** Alt with an arrow anywhere in a row moves its entry one place; the focus stays where it is. */
+  function moveByKey(event: KeyboardEvent, rowId: string) {
+    const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+    if (!playlistId || !entryIds || !direction || !event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const movedTrack = tracks[entryIds.indexOf(rowId)];
+    void app.library.movePlaylistEntry(playlistId, rowId, direction).then(
+      () => {
+        if (movedTrack) {
+          reorderAnnouncement = msg`Moved ${movedTrack.title}`;
+        }
+      },
+      () => {
+        reorderAnnouncement = msg`Could not reorder the playlist`;
+      },
+    );
+  }
+
   function finishDrag() {
     draggedRowId = null;
     dropTargetId = null;
@@ -253,7 +275,7 @@
 
 {#if playlistId}
   <p id={`playlist-reorder-help-${playlistId}`} {...style("sr-only")}>
-    {$t`Drag tracks to reorder them. The action menu provides keyboard controls.`}
+    {$t`Drag tracks to reorder them, or press Alt with the up or down arrow on a track.`}
   </p>
   <div {...style("sr-only")} aria-live="polite">
     {reorderAnnouncement ? $t(reorderAnnouncement) : ""}
@@ -303,6 +325,9 @@
         data-dragged={draggedRowId === rowId}
         data-drop={dropTargetId === rowId ? dropEdge : undefined}
         data-reorderable={Boolean(playlistId)}
+        onkeydown={(event) => {
+          moveByKey(event, rowId);
+        }}
         ondragover={(event) => {
           updateDropTarget(event, rowId);
         }}
@@ -318,8 +343,9 @@
             )}
             type="button"
             draggable="true"
-            aria-label={$t`Drag ${track.title} to reorder`}
+            aria-label={$t`Reorder ${track.title}`}
             aria-describedby={`playlist-reorder-help-${playlistId}`}
+            aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             ondragstart={(event) => {
               beginDrag(event, rowId);
             }}
@@ -337,6 +363,7 @@
             )}
             type="button"
             aria-label={playLabel}
+            data-tooltip={playLabel}
             onclick={() => {
               void app.player.toggleTrack(track, tracks, {
                 source,
@@ -345,13 +372,11 @@
           >
             <!-- The track that plays shows so in place of its number. -->
             {#if playing}
-              <span
-                {...style(
-                  "icon-lucide--audio-lines text-lg text-accent-text transition-opacity [grid-area:1/1]",
-                  { [trackRow("or(focus-within,hover)")]: "opacity-0" },
-                )}
-                aria-hidden="true"
-              ></span>
+              <PlayingBars
+                {...style("text-lg text-accent-text transition-opacity [grid-area:1/1]", {
+                  [trackRow("or(focus-within,hover)")]: "opacity-0",
+                })}
+              />
             {:else}
               <span
                 {...style("transition-opacity [grid-area:1/1]", {
@@ -381,6 +406,7 @@
             {...style("relative grid p-0 place-items-center bg-transparent rounded-artwork")}
             type="button"
             aria-label={playLabel}
+            data-tooltip={playLabel}
             onclick={() => {
               void app.player.toggleTrack(track, tracks, {
                 source,
@@ -410,11 +436,11 @@
                 )}
               ></span>
               {#if playing}
-                <span
-                  {...style("icon-lucide--audio-lines text-lg transition-opacity [grid-area:1/1]", {
+                <PlayingBars
+                  {...style("text-lg transition-opacity [grid-area:1/1]", {
                     [trackRow("or(focus-within,hover)")]: "opacity-0",
                   })}
-                ></span>
+                />
               {/if}
             </span>
           </button>
@@ -426,6 +452,7 @@
               { [trackRow("data-[current=true]")]: "text-accent-text" },
             )}
             type="button"
+            tabindex="-1"
             onclick={() => {
               void app.player.toggleTrack(track, tracks, {
                 source,
