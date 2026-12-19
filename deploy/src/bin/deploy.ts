@@ -205,6 +205,9 @@ async function deploy(): Promise<void> {
 
   // Build and verify both Workers before touching any live resource, so the deploy phase only
   // uploads prebuilt artifacts and keeps the window between the API and web releases short.
+  console.info("Preparing local schema databases for the API Worker");
+  run(process.execPath, [join(api, "scripts/prepare-db.ts")], api);
+
   console.info("Building the API Worker");
   cf(["build"], {
     cwd: api,

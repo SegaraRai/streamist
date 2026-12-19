@@ -12,6 +12,7 @@ const excludedDirectoryNames = new Set([
   ".cloudflare",
   ".dev-certs",
   ".git",
+  ".reylo-dev",
   ".svelte-kit",
   ".signing",
   ".vite-hooks",
