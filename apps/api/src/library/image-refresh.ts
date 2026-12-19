@@ -124,16 +124,20 @@ async function resendStalledRefreshes(lib: LibraryDurableObject): Promise<number
 
 /**
  * Queues the outdated images that are not queued yet to be rendered again from their originals, in
- * one job the server's transcoder runs. Returns how many it queued.
+ * one job the server's transcoder (or a local transcoder when `executor` is `"local"`) runs.
  */
 export async function queueImageRefreshes(
   lib: LibraryDurableObject,
   images: readonly OutdatedImage[],
-): Promise<number> {
+  executor: "cloud" | "local" = "cloud",
+): Promise<{ count: number; jobId: string | null }> {
   const waiting = images.filter(({ queued }) => !queued).slice(0, REFRESHES_PER_REPAIR);
-  const resent = await resendStalledRefreshes(lib);
+  const resent = executor === "cloud" ? await resendStalledRefreshes(lib) : 0;
   if (waiting.length === 0) {
-    return resent;
+    return {
+      count: resent,
+      jobId: null,
+    };
   }
   const jobId = uuidV7();
   const now = new Date().toISOString();
@@ -154,7 +158,7 @@ export async function queueImageRefreshes(
         itemId,
         sourceFileId: image.sourceFileId,
         sourceObjectKey: image.objectKey,
-        executor: "cloud",
+        executor,
         artifacts: variants,
         imageRefreshPlan: {
           imageId: image.imageId,
@@ -207,8 +211,13 @@ export async function queueImageRefreshes(
   if (!created.ok) {
     throw new Error(`Image refresh job was not created: ${created.message}`);
   }
-  await sendTransforms(lib.env, commands);
-  return resent + waiting.length;
+  if (executor === "cloud") {
+    await sendTransforms(lib.env, commands);
+  }
+  return {
+    count: resent + waiting.length,
+    jobId,
+  };
 }
 
 /**

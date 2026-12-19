@@ -183,10 +183,17 @@ export class StreamistClient {
       .data;
   }
 
-  async repairLibrary() {
+  async repairLibrary(options?: { transcode?: "cloud" | "local" }) {
     return success(RepairReportSchema).parse(
       await this.api.json("/api/manage/library/repair", {
         method: "POST",
+        ...(options?.transcode
+          ? {
+              body: {
+                transcode: options.transcode,
+              },
+            }
+          : {}),
       }),
     ).data;
   }

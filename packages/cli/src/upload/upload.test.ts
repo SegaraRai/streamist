@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Api } from "../auth/session.ts";
-import { planSources, transcodeLocally } from "./upload.ts";
+import { planSources, runLocalRemoteJob, transcodeLocally } from "./upload.ts";
 
 async function folder(files: Record<string, string>) {
   const directory = await mkdtemp(join(tmpdir(), "streamist-upload-"));
@@ -158,5 +158,22 @@ describe("local transcoding", () => {
     });
     expect(count).toBe(0);
     expect(calls).toHaveLength(1);
+  });
+
+  it("runs remote-input local repair jobs with null input path and reports results", async () => {
+    const calls: Array<[string, unknown]> = [];
+    const runs: unknown[] = [];
+    const summary = await runLocalRemoteJob(api(calls), jobId, {
+      run: async (input, request) => {
+        runs.push([input, request]);
+        return { job_id: "x", status: "completed", outputs: [] };
+      },
+    });
+    expect(summary).toEqual({ completed: 1, failed: 0 });
+    expect(runs).toEqual([[null, { job_id: "x" }]]);
+    expect(calls.at(-1)).toEqual([
+      `/api/uploads/local-jobs/${jobId}/items/${itemId}/result`,
+      { owner, fence: 2, result: { job_id: "x", status: "completed", outputs: [] } },
+    ]);
   });
 });

@@ -205,16 +205,24 @@ async function resendStalledBackfills(lib: LibraryDurableObject): Promise<number
 
 /**
  * Queues inspect-only backfill jobs for sources missing placeholders, source technical info, or
- * current-algorithm audio analysis. Returns how many items were queued or resent.
+ * current-algorithm audio analysis. When `executor` is `"local"`, the job is not sent to the cloud
+ * queue and its `jobId` is returned for the CLI to execute via `/api/local-transforms`.
  */
 export async function queueMetadataBackfills(
   lib: LibraryDurableObject,
   targets: readonly OutdatedMetadataItem[],
-): Promise<number> {
+  executor: "cloud" | "local" = "cloud",
+): Promise<{
+  count: number;
+  jobId: string | null;
+}> {
   const waiting = targets.filter(({ queued }) => !queued).slice(0, BACKFILLS_PER_REPAIR);
-  const resent = await resendStalledBackfills(lib);
+  const resent = executor === "cloud" ? await resendStalledBackfills(lib) : 0;
   if (waiting.length === 0) {
-    return resent;
+    return {
+      count: resent,
+      jobId: null,
+    };
   }
   const jobId = uuidV7();
   const now = new Date().toISOString();
@@ -235,7 +243,7 @@ export async function queueMetadataBackfills(
         itemId,
         sourceFileId: target.sourceFileId,
         sourceObjectKey: target.objectKey,
-        executor: "cloud",
+        executor,
         artifacts: [],
         inspectPlan,
       }),
@@ -274,8 +282,13 @@ export async function queueMetadataBackfills(
   if (!created.ok) {
     throw new Error(`Metadata backfill job was not created: ${created.message}`);
   }
-  await sendTransforms(lib.env, commands);
-  return resent + waiting.length;
+  if (executor === "cloud") {
+    await sendTransforms(lib.env, commands);
+  }
+  return {
+    count: resent + waiting.length,
+    jobId,
+  };
 }
 
 /** Applies the result of an inspect-only backfill item without touching media variants. */

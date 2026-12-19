@@ -5,6 +5,8 @@ import pc from "picocolors";
 import { confirm } from "../shared/confirm.ts";
 import { contextOf } from "../shared/context.ts";
 import { formatBytes } from "../shared/format.ts";
+import { locateTranscoder } from "../upload/transcoder.ts";
+import { binaryTranscoder, runLocalRemoteJob } from "../upload/upload.ts";
 
 export function registerMaintenance(program: Command) {
   const library = program
@@ -102,9 +104,15 @@ export function registerMaintenance(program: Command) {
   library
     .command("repair")
     .description(
-      "Fix what check finds, render images of old sizes again, and delete the files that nothing uses",
+      "Fix what check finds, backfill outdated metadata/images, and delete the files that nothing uses",
     )
     .option("-y, --yes", "Repair without asking")
+    .option(
+      "--local",
+      "Run image refreshes and metadata backfills on this machine instead of Cloudflare Containers",
+    )
+    .option("--transcoder <path>", "Path to streamist-transcoder when using --local")
+    .option("--concurrency <n>", "Parallel local transcoder workers when using --local", "2")
     .action(async (options, command) => {
       const ctx = contextOf(command);
       if (!options.yes && !(await confirm("Repair the library?"))) {
@@ -112,16 +120,66 @@ export function registerMaintenance(program: Command) {
         process.exitCode = 1;
         return;
       }
+      const transcoderBinary = options.local
+        ? locateTranscoder({
+            explicit: options.transcoder ?? process.env.STREAMIST_TRANSCODER,
+          })
+        : null;
+      const concurrency = Math.max(1, Number.parseInt(options.concurrency, 10) || 2);
       const client = await ctx.client();
-      const repaired = await client.repairLibrary();
+      const repaired = await client.repairLibrary(
+        options.local
+          ? {
+              transcode: "local",
+            }
+          : undefined,
+      );
+      let localCompleted = 0;
+      let localFailed = 0;
+      if (transcoderBinary && repaired.localRepairJobIds.length > 0) {
+        const transcoder = binaryTranscoder(transcoderBinary);
+        for (const jobId of repaired.localRepairJobIds) {
+          const run = await runLocalRemoteJob(client.api, jobId, transcoder, {
+            concurrency,
+            log: (message) => ctx.out.info(message),
+          });
+          localCompleted += run.completed;
+          localFailed += run.failed;
+        }
+      }
       const deletions = await client.reconcileDeletions();
-      ctx.out.data({ ...repaired, deletions }, () => {
-        const { revision: _revision, eventIds: _events, ...counts } = repaired;
-        ctx.out.success(report("Repaired", counts));
-        ctx.out.info(
-          `Deleted ${String(deletions.deleted)} files, ${String(deletions.remaining)} remain`,
-        );
-      });
+      ctx.out.data(
+        {
+          ...repaired,
+          ...(options.local
+            ? {
+                localCompleted,
+                localFailed,
+              }
+            : {}),
+          deletions,
+        },
+        () => {
+          const {
+            revision: _revision,
+            eventIds: _events,
+            localRepairJobIds: _localJobs,
+            ...counts
+          } = repaired;
+          ctx.out.success(report("Repaired", counts));
+          if (options.local && (localCompleted > 0 || localFailed > 0)) {
+            ctx.out.info(
+              `Local repair: ${String(localCompleted)} completed, ${String(localFailed)} failed`,
+            );
+          }
+          ctx.out.info(
+            `Deleted ${String(deletions.deleted)} files, ${String(deletions.remaining)} remain`,
+          );
+        },
+      );
+      if (localFailed > 0) {
+        process.exitCode = 1;
+      }
       warnPartial(ctx, repaired);
     });
 }

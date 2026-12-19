@@ -500,7 +500,30 @@ management.post(
   requireScope("library:write"),
   requireOwnerView,
   async (context) => {
-    const { data } = await callerLibrary(context).repair(true, context.var.principal.user.id);
+    let executor: "cloud" | "local" = "cloud";
+    const text = await context.req.text();
+    if (text.trim().length > 0) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        return context.json({ error: "Invalid JSON body" }, 400);
+      }
+      const body = z
+        .object({
+          transcode: z.enum(["cloud", "local"]).default("cloud"),
+        })
+        .safeParse(parsed);
+      if (!body.success) {
+        return context.json({ error: "Invalid repair options" }, 400);
+      }
+      executor = body.data.transcode;
+    }
+    const { data } = await callerLibrary(context).repair(
+      true,
+      context.var.principal.user.id,
+      executor,
+    );
     return context.json({
       ok: true,
       data: RepairReportSchema.parse(data),

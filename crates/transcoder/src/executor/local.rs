@@ -15,22 +15,30 @@ impl Executor {
     }
 }
 
-/// `streamist-transcoder local INPUT`: read a batch request from stdin, transcode INPUT on this
-/// machine, upload to the request's signed destinations and print the result as JSON.
+/// `streamist-transcoder local [INPUT]`: read a request from stdin, run it on this machine, upload
+/// any outputs to the request's signed destinations, and print the result as JSON.
 ///
-/// This is the same contract Containers serve over HTTP, so local and cloud runs share every
-/// encoder, artwork and verification path. Nothing here falls back to the cloud.
+/// With `INPUT`, reads that local file; without `INPUT`, downloads `request.input.url` (used for
+/// local metadata backfill and image refreshes against originals already stored in R2).
 pub async fn convert_local() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(2).collect();
-    let [input] = args.as_slice() else {
-        return Err("usage: streamist-transcoder local INPUT < request.json > result.json".into());
-    };
-    let input = std::fs::canonicalize(PathBuf::from(input))?;
-    if !input.is_file() {
-        return Err("expected an input file".into());
-    }
     let request: JobRequest = serde_json::from_reader(std::io::stdin().lock())?;
-    let result = Executor::local()?.execute_local(&request, &input).await?;
+    let executor = Executor::local()?;
+    let result = match args.as_slice() {
+        [] => executor.execute_remote(&request).await?,
+        [input] => {
+            let input = std::fs::canonicalize(PathBuf::from(input))?;
+            if !input.is_file() {
+                return Err("expected an input file".into());
+            }
+            executor.execute_local(&request, &input).await?
+        }
+        _ => {
+            return Err(
+                "usage: streamist-transcoder local [INPUT] < request.json > result.json".into(),
+            );
+        }
+    };
     serde_json::to_writer(std::io::stdout().lock(), &result)?;
     Ok(())
 }

@@ -117,7 +117,12 @@ export function usage(lib: LibraryDurableObject) {
 }
 
 /** Checks the library, and with `apply` repairs it; `userId` owns the library's objects. */
-export async function repair(lib: LibraryDurableObject, apply: boolean, userId: string) {
+export async function repair(
+  lib: LibraryDurableObject,
+  apply: boolean,
+  userId: string,
+  executor: "cloud" | "local" = "cloud",
+) {
   const entities = activeEntities(lib);
   const ids = new Set(entities.map((entity) => `${entity.entityType}:${entity.id}`));
   const repairedEntities = new Map<string, Entity>();
@@ -253,12 +258,43 @@ export async function repair(lib: LibraryDurableObject, apply: boolean, userId: 
   const integrity = await reconcileIngestIntegrity(lib, apply, entities, userId);
   // Images rendered before the sizes changed are rendered again from their originals.
   const outdated = outdatedImages(lib);
-  const queuedImageRefreshes = apply ? await queueImageRefreshes(lib, outdated) : 0;
+  const imageRefresh = apply
+    ? await queueImageRefreshes(lib, outdated, executor)
+    : {
+        count: 0,
+        jobId: null,
+      };
   // Sources missing placeholders, source technical info, or current audio analysis are inspected
   // without re-encoding their media variants.
   const outdatedImageIds = new Set(outdated.map(({ imageId }) => imageId));
   const outdatedMeta = outdatedMetadata(lib, outdatedImageIds);
-  const queuedMetadataBackfills = apply ? await queueMetadataBackfills(lib, outdatedMeta) : 0;
+  const metadataBackfill = apply
+    ? await queueMetadataBackfills(lib, outdatedMeta, executor)
+    : {
+        count: 0,
+        jobId: null,
+      };
+  const localRepairJobIds =
+    apply && executor === "local"
+      ? [
+          ...new Set([
+            ...[
+              ...lib.sql.exec<{ job_id: string }>(
+                `SELECT DISTINCT item.job_id
+                   FROM job_items AS item
+                   JOIN job_commands AS command ON command.item_id = item.item_id
+                   JOIN jobs AS job ON job.job_id = item.job_id
+                  WHERE job.kind = 'repair'
+                    AND item.status = 'pending'
+                    AND json_extract(command.command, '$.executor') = 'local'
+                  ORDER BY item.job_id`,
+              ),
+            ].map((row) => row.job_id),
+            ...(imageRefresh.jobId ? [imageRefresh.jobId] : []),
+            ...(metadataBackfill.jobId ? [metadataBackfill.jobId] : []),
+          ]),
+        ]
+      : [];
   return ok({
     revision: currentRevision(lib),
     danglingPlaylistEntries,
@@ -270,8 +306,9 @@ export async function repair(lib: LibraryDurableObject, apply: boolean, userId: 
     eventIds,
     ...integrity,
     outdatedImages: outdated.length,
-    queuedImageRefreshes,
+    queuedImageRefreshes: imageRefresh.count,
     outdatedMetadata: outdatedMeta.length,
-    queuedMetadataBackfills,
+    queuedMetadataBackfills: metadataBackfill.count,
+    localRepairJobIds,
   });
 }

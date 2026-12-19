@@ -257,8 +257,8 @@ async function uploadOne(
 }
 
 export interface Transcoder {
-  /** Run `streamist-transcoder local` on a local file with a batch request; return its result. */
-  run(input: string, request: unknown): Promise<unknown>;
+  /** Run `streamist-transcoder local [INPUT]` with a request; `null` downloads `request.input.url`. */
+  run(input: string | null, request: unknown): Promise<unknown>;
 }
 
 function collect(command: string, args: string[], stdin: string): Promise<string> {
@@ -285,7 +285,8 @@ function collect(command: string, args: string[], stdin: string): Promise<string
 export function binaryTranscoder(binary: string): Transcoder {
   return {
     async run(input, request) {
-      return JSON.parse(await collect(binary, ["local", input], JSON.stringify(request)));
+      const args = input === null ? ["local"] : ["local", input];
+      return JSON.parse(await collect(binary, args, JSON.stringify(request)));
     },
   };
 }
@@ -437,4 +438,85 @@ export async function transcodeLocally(
       return completed;
     }
   }
+}
+
+/**
+ * Claims and executes every pending item of a local repair/backfill job whose originals already
+ * live in R2 (so the local transcoder downloads `request.input.url` instead of reading a local
+ * file). Runs items with bounded concurrency and continues past individual failures.
+ */
+export async function runLocalRemoteJob(
+  api: Api,
+  jobId: string,
+  transcoder: Transcoder,
+  options: {
+    concurrency?: number;
+    log?: (message: string) => void;
+  } = {},
+): Promise<{
+  completed: number;
+  failed: number;
+}> {
+  const concurrency = Math.max(1, options.concurrency ?? 2);
+  const log = options.log ?? (() => undefined);
+  const { items } = data(
+    LocalTransformItemsResponseSchema.parse(await api.json(`/api/uploads/local-jobs/${jobId}`)),
+  );
+  const pending = items.filter(({ status }) => status === "pending");
+  const total = pending.length;
+  let cursor = 0;
+  let completed = 0;
+  let failed = 0;
+  let done = 0;
+
+  async function worker() {
+    while (cursor < pending.length) {
+      const item = pending[cursor++]!;
+      const base = `/api/uploads/local-jobs/${jobId}/items/${item.itemId}`;
+      const claim = data(
+        LocalTransformClaimResponseSchema.parse(
+          await api.json(`${base}/claim`, {
+            method: "POST",
+          }),
+        ),
+      );
+      const lease = {
+        owner: claim.owner,
+        fence: claim.fence,
+      };
+      try {
+        const result = await transcoder.run(null, claim.request);
+        await api.json(`${base}/result`, {
+          method: "POST",
+          body: {
+            ...lease,
+            result,
+          },
+        });
+        completed += 1;
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        failed += 1;
+        await api
+          .json(`${base}/fail`, {
+            method: "POST",
+            body: {
+              ...lease,
+              message: message.slice(0, 4000) || "Local transcoder failed",
+            },
+          })
+          .catch(() => undefined);
+        log(`Failed ${item.itemId}: ${message}`);
+      } finally {
+        done += 1;
+        log(`[${String(done)}/${String(total)}] processed ${item.itemId}`);
+      }
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, total) }, () => worker()));
+  return {
+    completed,
+    failed,
+  };
 }

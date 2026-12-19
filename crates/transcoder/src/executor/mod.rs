@@ -203,6 +203,13 @@ impl Executor {
         self.execute_inner(request, InputSource::Local(input)).await
     }
 
+    /// Run a request on this machine by downloading `request.input.url` (e.g. local backfill or
+    /// image refresh against objects already stored in R2).
+    pub async fn execute_remote(&self, request: &JobRequest) -> Result<JobResult, AppError> {
+        validate_job(request, self.config.allow_http_localhost)?;
+        self.execute_inner(request, InputSource::Download).await
+    }
+
     async fn execute_inner(
         &self,
         request: &JobRequest,

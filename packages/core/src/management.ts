@@ -532,6 +532,8 @@ export const RepairReportSchema = z.object({
   outdatedMetadata: z.int().nonnegative().default(0),
   /** Of those, the inspect jobs queued to backfill their metadata without re-encoding. */
   queuedMetadataBackfills: z.int().nonnegative().default(0),
+  /** Repair jobs created for local execution when `transcode: "local"` is requested. */
+  localRepairJobIds: z.array(z.string()).default([]),
   /** Some objects in the bucket were not looked at; older servers looked at 500 at most. */
   objectScanTruncated: z.boolean(),
   /** Only the most recently finished jobs were checked for what they should have made, as older servers did. */
