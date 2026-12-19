@@ -24,11 +24,13 @@
   import type { Collection } from "#lib/types.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
+  import Combobox from "#lib/ui/Combobox.svelte";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
+  import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
@@ -65,8 +67,11 @@
   let credits = $state<CreditDraft[]>([]);
   let tagNames = $state<string[]>([]);
   let mergeTarget = $state("");
-  let artworkInput: HTMLInputElement;
+  let addingToPlaylist = $state(false);
   let artworkStatus = $state<UiMessage | null>(null);
+
+  let artworkInput: HTMLInputElement;
+
   const recentMergeTargets = $derived(
     app.library.recentCollectionTargets(collection.kind as "album" | "artist", collection.id),
   );
@@ -84,12 +89,15 @@
       : undefined,
   );
   const affectedTracks = $derived(app.library.tracksForCollection(collection));
+
   let preview = $state.raw<ArtistMergePreview>();
   let invalidCredits = $state(false);
   let saving = $state(false);
   let mergeError = $state<UiMessage | null>(null);
   let submitting = $state(false);
+
   let generation = 0;
+
   const addedAliases = $derived(
     preview?.retainedArtist.aliases.filter(
       (alias) => !preview?.retainedArtist.previousAliases.includes(alias),
@@ -296,7 +304,13 @@
   bordered
   trigger={contextMenu ? undefined : ellipsis}
 >
-  <CollectionPlaybackItems {collection} menuId={`collection-actions-${instanceId}`} />
+  <CollectionPlaybackItems
+    {collection}
+    menuId={`collection-actions-${instanceId}`}
+    onotherplaylists={() => {
+      addingToPlaylist = true;
+    }}
+  />
   <div {...style("action-menu-divider")} role="separator"></div>
 
   <button
@@ -456,6 +470,13 @@
   {/if}
 </ActionMenu>
 
+<AddToPlaylistDialog
+  bind:open={addingToPlaylist}
+  id={`collection-actions-add-${instanceId}`}
+  trackIds={collection.trackIds}
+  excludePlaylistId={collection.kind === "playlist" ? collection.id : undefined}
+/>
+
 <ModalDialog
   bind:element={dialog}
   labelledby={`collection-dialog-title-${instanceId}`}
@@ -527,19 +548,20 @@
     {#if !selectedMergeTarget}
       <label {...style("form-field")}>
         {collection.kind === "album" ? $t`Album` : $t`Artist`}
-        <select
-          {...style("form-control")}
+        <Combobox
+          id={`collection-merge-${instanceId}-target`}
+          label={collection.kind === "album" ? $t`Album` : $t`Artist`}
+          placeholder={collection.kind === "album" ? $t`Search albums` : $t`Search artists`}
           required
-          value={mergeTarget}
-          onchange={(event) => {
-            void selectTarget(event.currentTarget.value);
+          options={otherMergeTargets.map((target) => ({
+            id: target.id,
+            label: target.title,
+          }))}
+          selected={mergeTarget || null}
+          onselect={(option) => {
+            void selectTarget(option.id);
           }}
-        >
-          <option value="">{$t`Choose…`}</option>
-          {#each otherMergeTargets as target}
-            <option value={target.id}>{target.title}</option>
-          {/each}
-        </select>
+        />
       </label>
     {:else}
       <p {...style("text-muted leading-relaxed")}>

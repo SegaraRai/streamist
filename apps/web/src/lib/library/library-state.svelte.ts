@@ -357,7 +357,8 @@ export class LibraryState {
 
   // Playlists.
 
-  async createPlaylist(title: string): Promise<string | null> {
+  /** Creates a playlist, with these tracks in it from the start. */
+  async createPlaylist(title: string, trackIds: readonly string[] = []): Promise<string | null> {
     if (!title.trim()) {
       return null;
     }
@@ -366,7 +367,7 @@ export class LibraryState {
       type: "playlist.create",
       playlistId,
       title: title.trim(),
-      trackIds: [],
+      trackIds: [...trackIds],
     });
     return created ? playlistId : null;
   }
@@ -448,6 +449,38 @@ export class LibraryState {
   }
 
   // Tracks, albums and artists.
+
+  /** Creates an artist with this name, as an edit form offers for a name the library lacks. */
+  async createArtist(name: string): Promise<string | null> {
+    if (!name.trim()) {
+      return null;
+    }
+    const artistId = uuidV7();
+    const created = await this.#command({
+      type: "artist.create",
+      artistId,
+      name: name.trim(),
+      aliases: [],
+    });
+    return created ? artistId : null;
+  }
+
+  /** Creates an album with this title, credited like the track it is made for. */
+  async createAlbum(title: string, credits: readonly unknown[]): Promise<string | null> {
+    if (!title.trim()) {
+      return null;
+    }
+    const albumId = uuidV7();
+    const created = await this.#command({
+      type: "album.create",
+      albumId,
+      title: title.trim(),
+      credits,
+      releaseDate: null,
+      discs: [],
+    });
+    return created ? albumId : null;
+  }
 
   async updateTrack(trackId: string, patch: Record<string, unknown>) {
     await this.#command({

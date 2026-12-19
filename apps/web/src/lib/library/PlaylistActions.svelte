@@ -13,6 +13,7 @@
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
 
+  import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
 
@@ -36,6 +37,7 @@
   let editDialog = $state<HTMLDialogElement>();
   let deleteDialog = $state<HTMLDialogElement>();
   let title = $state("");
+  let addingToPlaylist = $state(false);
 
   function openEdit() {
     title = collection.title;
@@ -70,7 +72,13 @@
   bordered
   trigger={contextMenu ? undefined : ellipsis}
 >
-  <CollectionPlaybackItems {collection} menuId={`playlist-actions-${instanceId}`} />
+  <CollectionPlaybackItems
+    {collection}
+    menuId={`playlist-actions-${instanceId}`}
+    onotherplaylists={() => {
+      addingToPlaylist = true;
+    }}
+  />
   <div {...style("action-menu-divider")} role="separator"></div>
   <ActionSubmenu
     id={`playlist-export-${instanceId}`}
@@ -149,6 +157,13 @@
     </button>
   {/if}
 </ActionMenu>
+
+<AddToPlaylistDialog
+  bind:open={addingToPlaylist}
+  id={`playlist-actions-add-${instanceId}`}
+  trackIds={collection.trackIds}
+  excludePlaylistId={collection.kind === "playlist" ? collection.id : undefined}
+/>
 
 <ModalDialog bind:element={editDialog} labelledby={`edit-playlist-title-${instanceId}`}>
   <form

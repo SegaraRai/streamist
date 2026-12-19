@@ -28,8 +28,10 @@
 
   import ActionMenu from "../ui/ActionMenu.svelte";
   import ActionSubmenu from "../ui/ActionSubmenu.svelte";
+  import Combobox from "../ui/Combobox.svelte";
   import DestructiveConfirmDialog from "../ui/DestructiveConfirmDialog.svelte";
   import ModalDialog from "../ui/ModalDialog.svelte";
+  import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import CreditList from "./CreditList.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
@@ -68,14 +70,15 @@
   } = $props();
 
   const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
+
   let detail = $state<HTMLDialogElement>();
-  let playlistDialog = $state<HTMLDialogElement>();
+  let addingToPlaylist = $state(false);
   let deleteDialog = $state<HTMLDialogElement>();
   /**
    * The dialog that is open. Only it exists: a list renders this menu on every row, where closed
    * dialogs, with a choice of every album, made scrolling slow.
    */
-  let opened = $state<"detail" | "playlist" | "delete" | null>(null);
+  let opened = $state<"detail" | "delete" | null>(null);
 
   /** Adds a dialog to the page and opens it; it leaves the page again once closed. */
   async function show(which: NonNullable<typeof opened>) {
@@ -83,7 +86,6 @@
     await tick();
     const dialog = {
       detail,
-      playlist: playlistDialog,
       delete: deleteDialog,
     }[which];
     if (!dialog) {
@@ -127,6 +129,15 @@
   const album = $derived(
     track.albumId ? app.library.collectionById("album", track.albumId) : undefined,
   );
+  const albumOptions = $derived(
+    app.library.collections
+      .filter((collection) => collection.kind === "album")
+      .map((collection) => ({
+        id: collection.id,
+        label: collection.title,
+        detail: collection.artist,
+      })),
+  );
   const effectiveReleaseDate = $derived(track.releaseDate ?? track.albumReleaseDate ?? null);
   const combinedTags = $derived.by(() => {
     const seen = new Set<string>();
@@ -138,6 +149,23 @@
       return true;
     });
   });
+
+  /** Creates the album that was typed, credited to the track's primary artists, and files it there. */
+  async function createAlbum(albumTitle: string) {
+    const primary = creditPayload(credits).filter(({ role }) => role === "primary");
+    if (!primary.length) {
+      error = msg`Credit a primary artist first; a new album takes the track's primary artists.`;
+      return;
+    }
+    try {
+      const created = await app.library.createAlbum(albumTitle, primary);
+      if (created) {
+        albumId = created;
+      }
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not create the album`);
+    }
+  }
 
   function loadTrackText() {
     comment = "";
@@ -253,7 +281,6 @@
     error = null;
     try {
       await app.library.addTrackToPlaylist(targetPlaylistId, track.id);
-      playlistDialog?.close();
     } catch (cause) {
       error = errorMessage(cause, msg`Could not save track`);
     } finally {
@@ -262,7 +289,7 @@
   }
 
   function openOtherPlaylists() {
-    void show("playlist");
+    addingToPlaylist = true;
   }
 
   function openDelete() {
@@ -317,7 +344,6 @@
       label={$t`Add to playlist`}
       shortcut="l"
       icon={style("icon-lucide--list-plus")}
-      disabled={!allPlaylists.length}
     >
       {#each recentPlaylists as playlist}
         <button
@@ -334,13 +360,14 @@
           </span>
         </button>
       {/each}
-      {#if otherPlaylists.length > 0}
+      {#if recentPlaylists.length}
         <div {...style("action-menu-divider")} role="separator"></div>
-        <button {...style("action-menu-item")} type="button" onclick={openOtherPlaylists}>
-          <span {...style("icon-lucide--list-filter")}></span>
-          {$t`Other playlists`}
-        </button>
       {/if}
+      <button {...style("action-menu-item")} type="button" onclick={openOtherPlaylists}>
+        <span {...style(otherPlaylists.length ? "icon-lucide--list-filter" : "icon-lucide--plus")}
+        ></span>
+        {otherPlaylists.length ? $t`Other playlists` : $t`New playlist`}
+      </button>
     </ActionSubmenu>
   {/if}
   <OfflineMenuItems tracks={[track]} />
@@ -752,11 +779,21 @@
             >
             <label {...style("form-field")}>
               {$t`Album`}
-              <select {...style("form-control")} bind:value={albumId}>
-                {#each app.library.albums() as album}
-                  <option value={album.id}>{album.title}</option>
-                {/each}
-              </select>
+              <Combobox
+                id={`track-${instanceId}-album`}
+                label={$t`Album`}
+                placeholder={$t`Search or create an album`}
+                maxlength={512}
+                required
+                options={albumOptions}
+                selected={albumId || null}
+                onselect={(option) => {
+                  albumId = option.id;
+                }}
+                oncreate={(albumTitle) => {
+                  void createAlbum(albumTitle);
+                }}
+              />
             </label>
             <label {...style("form-field")}>
               {$t`Disc number`}
@@ -858,46 +895,11 @@
   </ModalDialog>
 {/if}
 
-{#if opened === "playlist"}
-  <ModalDialog bind:element={playlistDialog} labelledby={`track-playlist-title-${instanceId}`}>
-    <div {...style("modal-form")}>
-      <h2 id={`track-playlist-title-${instanceId}`}>
-        {$t`Add to playlist`}
-      </h2>
-      <p {...style("text-muted leading-relaxed")}>
-        {$t`Choose a playlist for this track.`}
-      </p>
-      <div {...style("grid gap-1")}>
-        {#each otherPlaylists as playlist}
-          <button
-            {...style("action-menu-item")}
-            type="button"
-            disabled={busy}
-            onclick={() => {
-              void addToPlaylist(playlist.id);
-            }}
-          >
-            <span {...style("icon-lucide--list-plus")}></span>
-            <span {...style("truncate")}>
-              {playlist.title}
-            </span>
-          </button>
-        {/each}
-      </div>
-      <div {...style("modal-actions")}>
-        <button
-          {...style("button-secondary")}
-          type="button"
-          onclick={() => {
-            playlistDialog?.close();
-          }}
-        >
-          {$t`Cancel`}
-        </button>
-      </div>
-    </div>
-  </ModalDialog>
-{/if}
+<AddToPlaylistDialog
+  bind:open={addingToPlaylist}
+  id={`track-add-${instanceId}`}
+  trackIds={[track.id]}
+/>
 
 {#if opened === "delete"}
   <DestructiveConfirmDialog

@@ -8,14 +8,20 @@
   import type { Collection } from "#lib/types.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
 
+  // The few most recently changed; a playlist is not offered to itself. The rest are a search away.
+  const RECENT = 5;
+
   const app = useApp();
 
   let {
     collection,
     menuId,
+    onotherplaylists,
   }: {
     collection: Collection;
     menuId: string;
+    /** Opens the dialog for the playlists the menu leaves out, which the menu's owner holds. */
+    onotherplaylists: () => void;
   } = $props();
 
   const tracks = $derived(app.library.tracksFor(collection.trackIds));
@@ -23,12 +29,12 @@
     kind: collection.kind,
     id: collection.id,
   });
-  // Most recently changed first; a playlist is not offered to itself.
-  const playlists = $derived(
+  const allPlaylists = $derived(
     app.library
       .recentPlaylists(Infinity)
       .filter((playlist) => !(collection.kind === "playlist" && playlist.id === collection.id)),
   );
+  const playlists = $derived(allPlaylists.slice(0, RECENT));
 
   async function addToPlaylist(playlistId: string) {
     try {
@@ -97,7 +103,7 @@
     label={$t`Add to playlist`}
     shortcut="l"
     icon={style("icon-lucide--list-plus")}
-    disabled={!tracks.length || !playlists.length}
+    disabled={!tracks.length}
   >
     {#each playlists as playlist (playlist.id)}
       <button
@@ -113,6 +119,23 @@
         </span>
       </button>
     {/each}
+    {#if playlists.length}
+      <div {...style("action-menu-divider")} role="separator"></div>
+    {/if}
+    <button
+      {...style("action-menu-item")}
+      type="button"
+      onclick={() => {
+        onotherplaylists();
+      }}
+    >
+      <span
+        {...style(
+          allPlaylists.length > playlists.length ? "icon-lucide--list-filter" : "icon-lucide--plus",
+        )}
+      ></span>
+      {allPlaylists.length > playlists.length ? $t`Other playlists` : $t`New playlist`}
+    </button>
   </ActionSubmenu>
 {/if}
 {#if app.offline.available}

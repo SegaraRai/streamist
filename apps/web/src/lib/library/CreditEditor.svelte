@@ -1,10 +1,12 @@
 <script lang="ts">
   import { CREDIT_ROLES, defaultLeadingJoin, isPerformingCredit } from "@streamist/core";
-  import { t } from "lingui-for-svelte/macro";
+  import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { errorMessage } from "#lib/i18n.ts";
   import { creditRoleNames, type CreditDraft } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import Combobox from "#lib/ui/Combobox.svelte";
 
   const app = useApp();
 
@@ -18,6 +20,16 @@
 
   let nextKey = 0;
 
+  // Artists as the library lists them, the same source as the album field.
+  const artistOptions = $derived(
+    app.library.collections
+      .filter((collection) => collection.kind === "artist")
+      .map((artist) => ({
+        id: artist.id,
+        label: artist.title,
+      })),
+  );
+
   // Joins only appear between performers, so each one follows the performer before it.
   const previousPerformers = $derived(
     new Map(
@@ -28,6 +40,18 @@
         ),
     ),
   );
+
+  /** Creates the artist that was typed and credits it here. */
+  async function createArtist(credit: CreditDraft, name: string) {
+    try {
+      const artistId = await app.library.createArtist(name);
+      if (artistId) {
+        credit.artistId = artistId;
+      }
+    } catch (cause) {
+      app.error = errorMessage(cause, msg`Could not create the artist`);
+    }
+  }
 
   function addCredit() {
     credits = [
@@ -81,12 +105,21 @@
         )}
       >
         <span>{$t`Artist`}</span>
-        <select {...style("form-control")} required bind:value={credit.artistId}>
-          <option value="" disabled>{$t`Choose an artist`}</option>
-          {#each app.library.artists() as artist}
-            <option value={artist.id}>{artist.title}</option>
-          {/each}
-        </select>
+        <Combobox
+          id={`${credit.key}-artist`}
+          label={$t`Artist`}
+          placeholder={$t`Search or create an artist`}
+          maxlength={512}
+          required
+          options={artistOptions}
+          selected={credit.artistId || null}
+          onselect={(option) => {
+            credit.artistId = option.id;
+          }}
+          oncreate={(name) => {
+            void createArtist(credit, name);
+          }}
+        />
       </label>
       <label {...style("form-field")}>
         <span>{$t`Role`}</span>
@@ -125,7 +158,13 @@
       </button>
     </div>
   {/each}
-  <button {...style("button-secondary button-fit")} type="button" onclick={addCredit}>
+  <button
+    {...style("button-secondary button-fit")}
+    type="button"
+    onclick={() => {
+      addCredit();
+    }}
+  >
     <span {...style("icon-lucide--plus")} aria-hidden="true"></span>
     {$t`Add contributor`}
   </button>
