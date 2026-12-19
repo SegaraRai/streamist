@@ -18,6 +18,8 @@ pub use silence::{Gap, Silence};
 pub use source::{SourceAnalysis, SourceAnalyzer};
 pub use waveform::Waveform;
 
+pub(crate) use base64::base64;
+
 /// Names the measurements; a change to any of them that alters results takes a new name.
 pub const ALGORITHM: &str = "streamist-audio-analysis/1";
 

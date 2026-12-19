@@ -31,6 +31,9 @@ pub struct InputObject {
 pub enum Operation {
     Batch {
         outputs: Vec<BatchOutput>,
+        /// When true, return `cue_detected` with the raw embedded CUE bytes instead of encoding.
+        #[serde(default)]
+        allow_embedded_cue: bool,
     },
     Audio {
         codec: AudioCodec,
@@ -147,6 +150,12 @@ pub struct JobResult {
     /// Pictures the file embeds beyond the last one the request asked for.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub skipped_pictures: u32,
+    /// Base64-encoded raw bytes of an embedded `CUESHEET` tag, when `status` is `cue_detected`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub embedded_cue: Option<String>,
+    /// Source audio duration in milliseconds, when known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_duration_ms: Option<u64>,
 }
 
 fn is_zero(value: &u32) -> bool {
@@ -179,6 +188,7 @@ pub struct InputResult {
 #[serde(rename_all = "snake_case")]
 pub enum JobStatus {
     Completed,
+    CueDetected,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

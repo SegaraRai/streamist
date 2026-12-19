@@ -117,9 +117,41 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     const detail = c.get("state").jobs.get(c.req.param("id"));
     return detail ? ok(c, detail) : fail(c, 404, "NOT_FOUND", "Not found");
   })
-  .post("/library/jobs/:id/retry", (c) =>
-    c.get("state").jobs.has(c.req.param("id")) ? ok(c, {}) : fail(c, 404, "NOT_FOUND", "Not found"),
-  )
+  .post("/library/jobs/:id/retry", async (c) => {
+    const detail = c.get("state").jobs.get(c.req.param("id"));
+    if (!detail) {
+      return fail(c, 404, "NOT_FOUND", "Not found");
+    }
+    const body = await readJsonBody(c);
+    const itemId = typeof body.itemId === "string" ? body.itemId : undefined;
+    const now = new Date().toISOString();
+    let changed = false;
+    detail.files = detail.files.map((file) => {
+      if (file.status !== "failed") {
+        return file;
+      }
+      if (itemId && file.itemId !== itemId) {
+        return file;
+      }
+      changed = true;
+      const { embeddedCue: _embeddedCue, ...rest } = file;
+      return {
+        ...rest,
+        status: "succeeded",
+        attempt: file.attempt + 1,
+        failure: null,
+        updatedAt: now,
+      };
+    });
+    if (changed) {
+      const hasFailed = detail.files.some((file) => file.status === "failed");
+      const hasSucceeded = detail.files.some((file) => file.status === "succeeded");
+      detail.status = hasFailed ? (hasSucceeded ? "partially_succeeded" : "failed") : "succeeded";
+      detail.updatedAt = now;
+      detail.finishedAt = now;
+    }
+    return ok(c, {});
+  })
   .post("/library/jobs/:id/cloud", (c) => {
     const detail = c.get("state").jobs.get(c.req.param("id"));
     if (!detail) {

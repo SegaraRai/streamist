@@ -33,10 +33,10 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
   override async run(
     event: Readonly<WorkflowEvent<TransformCommand>>,
     step: WorkflowStep,
-  ): Promise<TransformResult> {
+  ): Promise<TransformResult | null> {
     // Workflow instances can outlive a deploy, so normalize older compatible
     // command payloads before the current implementation consumes them.
-    const command = TransformCommandSchema.parse(event.payload);
+    let command = TransformCommandSchema.parse(event.payload);
     const owner = `workflow:${event.instanceId}`;
     console.info(
       structuredLog("info", "workflow.started", {
@@ -100,63 +100,102 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
     );
 
     try {
-      const transform = (attempt: number) =>
-        step.do(
-          `transform source ${String(attempt)}`,
-          {
-            retries: {
-              limit: 3,
-              delay: "10 seconds",
-              backoff: "exponential",
+      const runTransform = async (prefix: string, activeCommand: TransformCommand) => {
+        const transform = (attempt: number) =>
+          step.do(
+            `${prefix} ${String(attempt)}`,
+            {
+              retries: {
+                limit: 3,
+                delay: "10 seconds",
+                backoff: "exponential",
+              },
+              timeout: "20 minutes",
             },
-            timeout: "20 minutes",
-          },
-          async () => {
-            // Sign inside the retryable step so credentials are neither persisted as
-            // Workflow step output nor reused after they expire.
-            const inputUrl = await signR2Object(this.env, command.sourceObjectKey, "GET", {
-              expiresSeconds: 3_600,
-            });
-            const outputUrls = new Map(
-              await Promise.all(
-                plannedArtifacts(command).map(
-                  async (artifact) =>
-                    [
-                      artifact.artifactId,
-                      await signR2Object(this.env, artifact.destinationObjectKey, "PUT", {
-                        expiresSeconds: 3_600,
-                      }),
-                    ] as const,
+            async () => {
+              // Sign inside the retryable step so credentials are neither persisted as
+              // Workflow step output nor reused after they expire.
+              const inputUrl = await signR2Object(this.env, activeCommand.sourceObjectKey, "GET", {
+                expiresSeconds: 3_600,
+              });
+              const outputUrls = new Map(
+                await Promise.all(
+                  plannedArtifacts(activeCommand).map(
+                    async (artifact) =>
+                      [
+                        artifact.artifactId,
+                        await signR2Object(this.env, artifact.destinationObjectKey, "PUT", {
+                          expiresSeconds: 3_600,
+                        }),
+                      ] as const,
+                  ),
                 ),
-              ),
+              );
+              const containerRequest = toContainerBatchRequest(activeCommand, inputUrl, outputUrls);
+              const response = await postTranscoderJob(
+                this.env,
+                activeCommand.userId,
+                JSON.stringify(containerRequest),
+              );
+              if (!response) {
+                return null;
+              }
+              if (!response.ok) {
+                throw new Error(`transcoder returned ${response.status}: ${await response.text()}`);
+              }
+              return response.json<ContainerResult>();
+            },
+          );
+        // Waiting for a free Container is not a failure, so it uses up none of the retries: a large
+        // import sends far more files at once than there are Containers.
+        let outcome = await transform(1);
+        for (let attempt = 2; !outcome && attempt <= MAX_TRANSFORM_ATTEMPTS; attempt += 1) {
+          await step.sleep(
+            `wait for ${prefix} ${String(attempt)}`,
+            transcoderWaitSeconds(attempt - 1) * 1_000,
+          );
+          outcome = await transform(attempt);
+        }
+        if (!outcome) {
+          throw new Error("the transcoders remained busy for 24 hours");
+        }
+        return outcome;
+      };
+
+      let result = await runTransform("transform source", command);
+      if (result.status === "cue_detected") {
+        if (!result.embedded_cue) {
+          throw new Error("Transcoder reported cue_detected without embedded_cue");
+        }
+        const cueOutcome = await step.do("handle embedded cue", async () => {
+          const response = await library.handleEmbeddedCue(command.jobId, {
+            itemId: command.itemId,
+            owner,
+            fence: claim.fence,
+            embeddedCueBase64: result.embedded_cue!,
+            audioDurationMs: result.audio_duration_ms ?? null,
+            sourceMetadata: mapContainerSourceMetadata(result),
+          });
+          if (!response.ok) {
+            throw new Error(
+              `embedded cue handling failed with ${response.status}: ${response.message}`,
             );
-            const containerRequest = toContainerBatchRequest(command, inputUrl, outputUrls);
-            const response = await postTranscoderJob(
-              this.env,
-              command.userId,
-              JSON.stringify(containerRequest),
-            );
-            if (!response) {
-              return null;
-            }
-            if (!response.ok) {
-              throw new Error(`transcoder returned ${response.status}: ${await response.text()}`);
-            }
-            return response.json<ContainerResult>();
-          },
-        );
-      // Waiting for a free Container is not a failure, so it uses up none of the retries: a large
-      // import sends far more files at once than there are Containers.
-      let result = await transform(1);
-      for (let attempt = 2; !result && attempt <= MAX_TRANSFORM_ATTEMPTS; attempt += 1) {
-        await step.sleep(
-          `wait for a transcoder ${String(attempt)}`,
-          transcoderWaitSeconds(attempt - 1) * 1_000,
-        );
-        result = await transform(attempt);
-      }
-      if (!result) {
-        throw new Error("the transcoders remained busy for 24 hours");
+          }
+          return response.data;
+        });
+        if (cueOutcome.outcome !== "replanned") {
+          console.info(
+            structuredLog("info", "workflow.embedded_cue_paused", {
+              workflowInstanceId: event.instanceId,
+              jobId: command.jobId,
+              itemId: command.itemId,
+              outcome: cueOutcome.outcome,
+            }),
+          );
+          return null;
+        }
+        command = TransformCommandSchema.parse(cueOutcome.command);
+        result = await runTransform("transform embedded cue", command);
       }
       const artifacts = mapContainerResult(command, result);
       await step.do("verify transformed objects", async () => {

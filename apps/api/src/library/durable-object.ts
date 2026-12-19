@@ -5,6 +5,7 @@ import {
   previewArtistMerge,
   type ContextTrack,
   type LibraryView,
+  type RetryJobRequest,
 } from "@streamist/core";
 import { DurableObject } from "cloudflare:workers";
 
@@ -16,6 +17,7 @@ import {
   reconcileObjectDeletions,
   scheduleDeletionAlarm,
 } from "./deletion.ts";
+import { handleEmbeddedCue, type EmbeddedCueReport } from "./embedded-cue.ts";
 import { importLibraryBatch } from "./import.ts";
 import {
   claimJobItem,
@@ -377,8 +379,12 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return moveJobToCloud(this, jobId);
   }
 
-  retryJob(jobId: string) {
-    return retryJob(this, jobId);
+  retryJob(jobId: string, options?: RetryJobRequest) {
+    return retryJob(this, jobId, options);
+  }
+
+  handleEmbeddedCue(jobId: string, report: EmbeddedCueReport) {
+    return handleEmbeddedCue(this, jobId, report);
   }
 
   removeJob(jobId: string) {

@@ -10,12 +10,12 @@ use crate::{
     http_io,
 };
 
+/// Embedded pictures one request may ask for.
+pub(crate) const MAX_PICTURES: u8 = 48;
+
 // Resource and codec limits are independent of the presets chosen by the API.
 const MAX_IMAGE_OUTPUTS: usize = 16;
 const MAX_IMAGE_WIDTH: u16 = 16_384;
-
-/// Embedded pictures one request may ask for.
-pub(crate) const MAX_PICTURES: u8 = 48;
 
 // libopus documents 500..=512000 bits/s, and requests use whole kbps.
 const MAX_OPUS_KBPS: u16 = 512;
@@ -47,7 +47,7 @@ pub fn validate_job(request: &JobRequest, allow_http_localhost: bool) -> Result<
         http_io::validate_signed_url(url, allow_http_localhost)?;
     }
     match &request.operation {
-        Operation::Batch { outputs } => validate_batch_outputs(outputs, allow_http_localhost)?,
+        Operation::Batch { outputs, .. } => validate_batch_outputs(outputs, allow_http_localhost)?,
         Operation::Audio {
             bitrate_kbps,
             output,
@@ -414,7 +414,14 @@ mod tests {
             },
         ];
         assert!(
-            validate_job(&request(Operation::Batch { outputs }), false).is_ok(),
+            validate_job(
+                &request(Operation::Batch {
+                    outputs,
+                    allow_embedded_cue: false
+                }),
+                false
+            )
+            .is_ok(),
             "mixed batches should be accepted"
         );
 
@@ -440,6 +447,15 @@ mod tests {
                 output: output("two.avif"),
             },
         ];
-        assert!(validate_job(&request(Operation::Batch { outputs: duplicate }), false).is_err());
+        assert!(
+            validate_job(
+                &request(Operation::Batch {
+                    outputs: duplicate,
+                    allow_embedded_cue: false
+                }),
+                false
+            )
+            .is_err()
+        );
     }
 }

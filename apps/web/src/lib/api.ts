@@ -21,6 +21,7 @@ import {
   type MediaArchiveLink,
   type MediaLink,
   type PublicLibraryEntity,
+  type RetryJobRequest,
   type Session,
 } from "@streamist/core";
 
@@ -318,9 +319,14 @@ export async function getJobs(
   return unwrap(ListJobsResponseSchema.parse(await requestJson(client, `/library/jobs${query}`)));
 }
 
-export async function retryJob(client: ClientContext, jobId: string): Promise<void> {
+export async function retryJob(
+  client: ClientContext,
+  jobId: string,
+  options?: RetryJobRequest,
+): Promise<void> {
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, {
     method: "POST",
+    ...(options ? { body: JSON.stringify(options) } : {}),
   });
 }
 

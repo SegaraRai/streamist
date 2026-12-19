@@ -9,15 +9,24 @@ import {
   type Artifact,
   type Job,
   type JobItem,
+  type RetryJobRequest,
   type SourceFileKind,
   type TransformCommand,
   type TransformResult,
 } from "@streamist/core";
 
-import { finalizeLeaseDecision, LOCAL_UPLOAD_URL_SECONDS } from "../jobs/job-lease.ts";
+import { LOCAL_UPLOAD_URL_SECONDS, finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import {
+  EMBEDDED_CUE_AMBIGUOUS,
+  applyReplannedCommand,
+  decodeBase64Bytes,
+  embeddedCueAmbiguity,
+  replanCommandForEmbeddedCue,
+  resolveEmbeddedCueBytes,
+} from "./embedded-cue.ts";
 import {
   materializeIngest,
   recordIngestExpectations,
@@ -93,12 +102,18 @@ export function jobFiles(
       itemFileIdsByJob.set(row.job_id, itemFileIds);
     }
     const list = files.get(row.job_id) ?? [];
+    const embeddedCue =
+      item.error?.code === EMBEDDED_CUE_AMBIGUOUS
+        ? embeddedCueAmbiguity(item.pendingEmbeddedCue)
+        : undefined;
     list.push({
+      itemId: item.id,
       filename,
       kind,
       status: item.status,
       attempt: item.attempt,
       failure: item.error ? { code: item.error.code, retryable: item.error.retryable } : null,
+      ...(embeddedCue ? { embeddedCue } : {}),
       ...(item.skippedPictures ? { skippedPictures: item.skippedPictures } : {}),
       updatedAt: item.updatedAt,
     });
@@ -478,7 +493,7 @@ export function jobItems(lib: LibraryDurableObject, jobId: string) {
 }
 
 /** Returns a failed job's failed items to pending, and their commands to send again. */
-export function retryJob(lib: LibraryDurableObject, jobId: string) {
+export function retryJob(lib: LibraryDurableObject, jobId: string, options?: RetryJobRequest) {
   const job = [
     ...lib.sql.exec<{ status: string }>("SELECT status FROM jobs WHERE job_id = ?", jobId),
   ][0];
@@ -488,10 +503,104 @@ export function retryJob(lib: LibraryDurableObject, jobId: string) {
   if (!["failed", "partially_succeeded"].includes(job.status)) {
     return fail(409, "Only failed jobs can be retried");
   }
+  const resolution = options?.embeddedCue;
+  if (resolution?.mode === "encoding") {
+    const failedRows = [
+      ...lib.sql.exec<{ item_id: string; payload: string; command: string }>(
+        `SELECT i.item_id, i.payload, c.command
+           FROM job_items i
+           JOIN job_commands c ON c.item_id = i.item_id
+          WHERE i.job_id = ? AND i.status = 'failed'
+            ${options?.itemId ? "AND i.item_id = ?" : ""}`,
+        ...(options?.itemId ? [jobId, options.itemId] : [jobId]),
+      ),
+    ];
+    const candidates = failedRows
+      .map((row) => ({
+        itemId: row.item_id,
+        item: JobItemSchema.parse(JSON.parse(row.payload)),
+        command: TransformCommandSchema.parse(JSON.parse(row.command)),
+      }))
+      .filter(({ item }) => Boolean(item.pendingEmbeddedCue));
+    if (candidates.length === 0) {
+      return fail(409, "No failed item is waiting for an embedded CUE encoding");
+    }
+    if (candidates.length > 1) {
+      return fail(400, "itemId is required when multiple items have pending embedded CUE sheets");
+    }
+    const target = candidates[0]!;
+    const pending = target.item.pendingEmbeddedCue!;
+    const resolved = resolveEmbeddedCueBytes(
+      decodeBase64Bytes(pending.rawBase64),
+      pending.audioDurationMs,
+      resolution.encoding,
+    );
+    if (resolved.status !== "ok") {
+      return fail(
+        422,
+        resolved.status === "invalid"
+          ? resolved.message
+          : "Embedded CUE sheet encoding is still ambiguous",
+      );
+    }
+    const replanned = replanCommandForEmbeddedCue(
+      target.command,
+      target.item.filename ?? "audio",
+      resolved.sheet,
+      resolved.cueFile,
+      pending.sourceMetadata,
+    );
+    lib.ctx.storage.transactionSync(() => {
+      applyReplannedCommand(lib, jobId, target.itemId, replanned, {
+        keepRunning: false,
+      });
+    });
+    return ok({ commands: pendingCommands(lib, jobId, [target.itemId]) });
+  }
+
+  if (resolution?.mode === "ignore") {
+    const targetItemIds = [
+      ...lib.sql.exec<{ item_id: string }>(
+        `SELECT item_id FROM job_items
+          WHERE job_id = ? AND status = 'failed'
+            ${options?.itemId ? "AND item_id = ?" : ""}`,
+        ...(options?.itemId ? [jobId, options.itemId] : [jobId]),
+      ),
+    ].map(({ item_id }) => item_id);
+    if (targetItemIds.length === 0) {
+      return fail(409, "No failed item matched the retry request");
+    }
+    lib.ctx.storage.transactionSync(() => {
+      for (const itemId of targetItemIds) {
+        lib.sql.exec(
+          `UPDATE job_commands
+              SET command = json_set(command, '$.allowEmbeddedCue', json('false'))
+            WHERE job_id = ? AND item_id = ?`,
+          jobId,
+          itemId,
+        );
+        lib.sql.exec(
+          `UPDATE job_items
+              SET payload = json_remove(payload, '$.pendingEmbeddedCue')
+            WHERE job_id = ? AND item_id = ?`,
+          jobId,
+          itemId,
+        );
+      }
+      restartItems(lib, jobId, ["failed"], targetItemIds);
+    });
+    return ok({
+      commands: pendingCommands(lib, jobId, targetItemIds),
+    });
+  }
+
+  const targetItemIds = options?.itemId ? [options.itemId] : undefined;
   lib.ctx.storage.transactionSync(() => {
-    restartItems(lib, jobId, ["failed"]);
+    restartItems(lib, jobId, ["failed"], targetItemIds);
   });
-  return ok({ commands: pendingCommands(lib, jobId) });
+  return ok({
+    commands: pendingCommands(lib, jobId, targetItemIds),
+  });
 }
 
 /**
@@ -525,8 +634,17 @@ export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
 }
 
 /** Returns the items in `statuses` to pending, without what earlier attempts left. */
-function restartItems(lib: LibraryDurableObject, jobId: string, statuses: readonly string[]) {
+function restartItems(
+  lib: LibraryDurableObject,
+  jobId: string,
+  statuses: readonly string[],
+  itemIds?: readonly string[],
+) {
   const now = Date.now();
+  const itemFilter = itemIds?.length
+    ? ` AND item_id IN (${itemIds.map(() => "?").join(", ")})`
+    : "";
+  const itemBindings = itemIds?.length ? itemIds : [];
   lib.sql.exec(
     `UPDATE job_items
         SET status = 'pending',
@@ -535,11 +653,12 @@ function restartItems(lib: LibraryDurableObject, jobId: string, statuses: readon
               '$.updatedAt', ?
             ),
             lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
-      WHERE job_id = ? AND status IN (${statuses.map(() => "?").join(", ")})`,
+      WHERE job_id = ? AND status IN (${statuses.map(() => "?").join(", ")})${itemFilter}`,
     new Date(now).toISOString(),
     now,
     jobId,
     ...statuses,
+    ...itemBindings,
   );
   lib.sql.exec(
     `UPDATE artifacts
@@ -550,24 +669,33 @@ function restartItems(lib: LibraryDurableObject, jobId: string, statuses: readon
             ),
             updated_at = ?
       WHERE item_id IN (
-        SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'
+        SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'${itemFilter}
       )`,
     new Date(now).toISOString(),
     now,
     jobId,
+    ...itemBindings,
   );
   recomputeJob(lib, jobId);
 }
 
-function pendingCommands(lib: LibraryDurableObject, jobId: string): TransformCommand[] {
+function pendingCommands(
+  lib: LibraryDurableObject,
+  jobId: string,
+  itemIds?: readonly string[],
+): TransformCommand[] {
+  const itemFilter = itemIds?.length
+    ? ` AND commands.item_id IN (${itemIds.map(() => "?").join(", ")})`
+    : "";
   return [
     ...lib.sql.exec<{ command: string }>(
       `SELECT commands.command
            FROM job_commands commands
            JOIN job_items items ON items.item_id = commands.item_id
-          WHERE commands.job_id = ? AND items.status = 'pending'
+          WHERE commands.job_id = ? AND items.status = 'pending'${itemFilter}
           ORDER BY commands.item_id`,
       jobId,
+      ...(itemIds?.length ? itemIds : []),
     ),
   ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
 }

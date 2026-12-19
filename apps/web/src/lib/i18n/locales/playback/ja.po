@@ -75,13 +75,13 @@ msgstr "端末"
 
 #: src/lib/playback/FullPlayer.svelte:470
 #: src/lib/playback/FullPlayerShowcase.svelte:351
-#: src/lib/playback/Player.svelte:325
+#: src/lib/playback/Player.svelte:327
 msgid "Disable shuffle"
 msgstr "シャッフルを解除"
 
 #: src/lib/playback/FullPlayer.svelte:470
 #: src/lib/playback/FullPlayerShowcase.svelte:351
-#: src/lib/playback/Player.svelte:325
+#: src/lib/playback/Player.svelte:327
 msgid "Enable shuffle"
 msgstr "シャッフルを有効化"
 
@@ -122,13 +122,13 @@ msgstr "トラックを下へ移動"
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
-#: src/lib/playback/Player.svelte:434
+#: src/lib/playback/Player.svelte:436
 msgid "Mute"
 msgstr "ミュート"
 
 #: src/lib/playback/FullPlayer.svelte:508
 #: src/lib/playback/FullPlayerShowcase.svelte:385
-#: src/lib/playback/Player.svelte:358
+#: src/lib/playback/Player.svelte:360
 msgid "Next"
 msgstr "次へ"
 
@@ -165,7 +165,7 @@ msgstr "再生中の曲はありません"
 #: src/lib/playback/FullPlayer.svelte:64
 #: src/lib/playback/FullPlayer.svelte:265
 #: src/lib/playback/FullPlayerShowcase.svelte:89
-#: src/lib/playback/Player.svelte:406
+#: src/lib/playback/Player.svelte:408
 msgid "Now Playing"
 msgstr "再生中"
 
@@ -210,14 +210,14 @@ msgstr "出力先"
 #: src/lib/playback/FullPlayer.svelte:495
 #: src/lib/playback/FullPlayerShowcase.svelte:373
 #: src/lib/playback/NowPlayingMini.svelte:53
-#: src/lib/playback/Player.svelte:348
+#: src/lib/playback/Player.svelte:350
 msgid "Pause"
 msgstr "一時停止"
 
 #: src/lib/playback/FullPlayer.svelte:495
 #: src/lib/playback/FullPlayerShowcase.svelte:373
 #: src/lib/playback/NowPlayingMini.svelte:53
-#: src/lib/playback/Player.svelte:348
+#: src/lib/playback/Player.svelte:350
 msgid "Play"
 msgstr "再生"
 
@@ -273,7 +273,7 @@ msgstr "<0>{0}</0>で再生中"
 
 #: src/lib/playback/FullPlayer.svelte:483
 #: src/lib/playback/FullPlayerShowcase.svelte:363
-#: src/lib/playback/Player.svelte:335
+#: src/lib/playback/Player.svelte:337
 msgid "Previous"
 msgstr "前へ"
 
@@ -284,7 +284,7 @@ msgstr "前へ"
 #: src/lib/playback/FullPlayerShowcase.svelte:157
 #: src/lib/playback/FullPlayerShowcase.svelte:252
 #: src/lib/playback/NowPlayingSidePanel.svelte:258
-#: src/lib/playback/Player.svelte:417
+#: src/lib/playback/Player.svelte:419
 msgid "Queue"
 msgstr "キュー"
 
@@ -302,19 +302,19 @@ msgstr "削除"
 
 #: src/lib/playback/FullPlayer.svelte:525
 #: src/lib/playback/FullPlayerShowcase.svelte:400
-#: src/lib/playback/Player.svelte:376
+#: src/lib/playback/Player.svelte:378
 msgid "Repeat all tracks"
 msgstr "全曲リピート"
 
 #: src/lib/playback/FullPlayer.svelte:522
 #: src/lib/playback/FullPlayerShowcase.svelte:397
-#: src/lib/playback/Player.svelte:373
+#: src/lib/playback/Player.svelte:375
 msgid "Repeat off"
 msgstr "リピートオフ"
 
 #: src/lib/playback/FullPlayer.svelte:524
 #: src/lib/playback/FullPlayerShowcase.svelte:399
-#: src/lib/playback/Player.svelte:375
+#: src/lib/playback/Player.svelte:377
 msgid "Repeat one track"
 msgstr "1曲リピート"
 
@@ -347,7 +347,7 @@ msgstr "この曲を再生できませんでした。"
 msgid "Track details"
 msgstr "曲の詳細"
 
-#: src/lib/playback/Player.svelte:434
+#: src/lib/playback/Player.svelte:436
 msgid "Unmute"
 msgstr "ミュート解除"
 
@@ -359,7 +359,7 @@ msgstr "次に再生"
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 
-#: src/lib/playback/Player.svelte:452
+#: src/lib/playback/Player.svelte:454
 msgid "Volume"
 msgstr "音量"
 

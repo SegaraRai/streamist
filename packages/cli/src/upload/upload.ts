@@ -381,47 +381,60 @@ export async function transcodeLocally(
   transcoder: Transcoder,
   log: (message: string) => void = () => undefined,
 ): Promise<number> {
-  const { items } = data(
-    LocalTransformItemsResponseSchema.parse(await api.json(`/api/uploads/local-jobs/${jobId}`)),
-  );
   let completed = 0;
-  for (const item of items.filter(({ status }) => status === "pending")) {
-    const input = paths.get(item.sourceFileId);
-    if (!input) {
-      throw new Error(`No local file for source file ${item.sourceFileId}`);
-    }
-    const base = `/api/uploads/local-jobs/${jobId}/items/${item.itemId}`;
-    const claim = data(
-      LocalTransformClaimResponseSchema.parse(
-        await api.json(`${base}/claim`, {
-          method: "POST",
-        }),
-      ),
+  for (;;) {
+    const { items } = data(
+      LocalTransformItemsResponseSchema.parse(await api.json(`/api/uploads/local-jobs/${jobId}`)),
     );
-    const lease = { owner: claim.owner, fence: claim.fence };
-    log(`Transcoding ${basename(input)}`);
-    let result: unknown;
-    try {
-      result = await transcoder.run(input, claim.request);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      await api.json(`${base}/fail`, {
+    const pending = items.filter(({ status }) => status === "pending");
+    let replanned = false;
+    for (const item of pending) {
+      const input = paths.get(item.sourceFileId);
+      if (!input) {
+        throw new Error(`No local file for source file ${item.sourceFileId}`);
+      }
+      const base = `/api/uploads/local-jobs/${jobId}/items/${item.itemId}`;
+      const claim = data(
+        LocalTransformClaimResponseSchema.parse(
+          await api.json(`${base}/claim`, {
+            method: "POST",
+          }),
+        ),
+      );
+      const lease = {
+        owner: claim.owner,
+        fence: claim.fence,
+      };
+      log(`Transcoding ${basename(input)}`);
+      let result: unknown;
+      try {
+        result = await transcoder.run(input, claim.request);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        await api.json(`${base}/fail`, {
+          method: "POST",
+          body: {
+            ...lease,
+            message: message.slice(0, 4000) || "Local transcoder failed",
+          },
+        });
+        throw error;
+      }
+      const response = (await api.json(`${base}/result`, {
         method: "POST",
         body: {
           ...lease,
-          message: message.slice(0, 4000) || "Local transcoder failed",
+          result,
         },
-      });
-      throw error;
+      })) as { data?: { outcome?: string } };
+      if (response?.data?.outcome === "replanned") {
+        replanned = true;
+      } else if (response?.data?.outcome !== "failed") {
+        completed += 1;
+      }
     }
-    await api.json(`${base}/result`, {
-      method: "POST",
-      body: {
-        ...lease,
-        result,
-      },
-    });
-    completed += 1;
+    if (!replanned) {
+      return completed;
+    }
   }
-  return completed;
 }

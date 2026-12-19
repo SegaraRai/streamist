@@ -272,7 +272,7 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
-#: src/routes/(app)/search/+page.svelte:195
+#: src/routes/(app)/search/+page.svelte:197
 msgid "Clear history"
 msgstr "履歴を消去"
 
@@ -987,7 +987,7 @@ msgstr "リミックス"
 msgid "Remove {artistTitle} from credits"
 msgstr "{artistTitle}をクレジットから削除"
 
-#: src/routes/(app)/search/+page.svelte:174
+#: src/routes/(app)/search/+page.svelte:176
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 

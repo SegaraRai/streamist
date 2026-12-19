@@ -250,8 +250,15 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       return answer.found ? result({ outcome: "queued" }) : result({ outcome: "not_found" }, true);
     },
 
-    async retry_job({ jobId }) {
-      const answer = await change("/library/jobs/" + jobId + "/retry", "POST");
+    async retry_job({ jobId, itemId, embeddedCue }) {
+      const body =
+        itemId || embeddedCue
+          ? {
+              ...(itemId ? { itemId } : {}),
+              ...(embeddedCue ? { embeddedCue } : {}),
+            }
+          : undefined;
+      const answer = await change("/library/jobs/" + jobId + "/retry", "POST", body);
       return answer.found ? result({ outcome: "queued" }) : result({ outcome: "not_found" }, true);
     },
 

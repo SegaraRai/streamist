@@ -30,7 +30,7 @@ import {
   TrackUpdateCommandSchema,
   TRASH_RETENTION_DAYS,
 } from "./management.ts";
-import { CueAudioBindingSchema } from "./media.ts";
+import { CueAudioBindingSchema, EmbeddedCueResolutionSchema } from "./media.ts";
 import { PlaybackCommandSchema } from "./playback.ts";
 import {
   AlbumIdSchema,
@@ -38,6 +38,7 @@ import {
   DeviceIdSchema,
   ImageIdSchema,
   JobIdSchema,
+  JobItemIdSchema,
   PlaylistIdSchema,
   RevisionSchema,
   Sha256Schema,
@@ -138,9 +139,11 @@ export const AGENT_TOOLS = {
     scopes: ["library:write"],
     effect: "additive",
     description:
-      "Try the files of a failed or partly failed job again. A job for local transcoding waits for its computer again; transcode_job_in_cloud hands it to the server instead.",
+      "Try the files of a failed or partly failed job again. Pass itemId and embeddedCue to resolve an embedded CUE sheet (choose a text encoding or ignore the CUE sheet and import as one track). A job for local transcoding waits for its computer again; transcode_job_in_cloud hands it to the server instead.",
     input: {
       jobId: JobIdSchema,
+      itemId: JobItemIdSchema.optional(),
+      embeddedCue: EmbeddedCueResolutionSchema.optional(),
     },
   }),
   search_library: tool({

@@ -1,8 +1,10 @@
 import {
   LibraryQueryRequestSchema,
   LibraryViewSchema,
+  RetryJobRequestSchema,
   TransformQueueMessageSchema,
   encodeBase64UrlJson,
+  type RetryJobRequest,
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -190,7 +192,22 @@ library.post(
     if (unavailable) {
       return unavailable;
     }
-    const result = await callerLibrary(context).retryJob(context.req.param("jobId"));
+    let options: RetryJobRequest | undefined;
+    const rawBody = await context.req.text();
+    if (rawBody.trim()) {
+      let body: unknown;
+      try {
+        body = JSON.parse(rawBody);
+      } catch {
+        return jsonError("Invalid JSON request body", 400);
+      }
+      const parsed = RetryJobRequestSchema.safeParse(body);
+      if (!parsed.success) {
+        return jsonError("Invalid retry request", 400);
+      }
+      options = parsed.data;
+    }
+    const result = await callerLibrary(context).retryJob(context.req.param("jobId"), options);
     if (!result.ok) {
       return failureResponse(result);
     }

@@ -272,7 +272,7 @@ msgstr "Choose an artist for every contributor and credit a primary artist"
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
-#: src/routes/(app)/search/+page.svelte:195
+#: src/routes/(app)/search/+page.svelte:197
 msgid "Clear history"
 msgstr "Clear history"
 
@@ -987,7 +987,7 @@ msgstr "Remixer"
 msgid "Remove {artistTitle} from credits"
 msgstr "Remove {artistTitle} from credits"
 
-#: src/routes/(app)/search/+page.svelte:174
+#: src/routes/(app)/search/+page.svelte:176
 msgid "Remove {item}"
 msgstr "Remove {item}"
 

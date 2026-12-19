@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { CueTextEncodingSchema } from "./cue-encoding.ts";
 import { SourceFileKindSchema } from "./entities.ts";
 import {
   AlbumIdSchema,
@@ -59,6 +60,14 @@ export const ArtifactSchema = z.object({
   updatedAt: TimestampSchema,
 });
 
+export const PendingEmbeddedCueSchema = z.object({
+  rawBase64: z.string().min(1),
+  audioDurationMs: z.int().nonnegative().nullable().optional(),
+  sourceMetadata: z.record(z.string(), z.unknown()).optional(),
+});
+
+export type PendingEmbeddedCue = z.infer<typeof PendingEmbeddedCueSchema>;
+
 export const JobItemSchema = z.object({
   id: JobItemIdSchema,
   jobId: JobIdSchema,
@@ -67,6 +76,8 @@ export const JobItemSchema = z.object({
   filename: z.string().trim().min(1).max(1024).optional(),
   /** Pictures the file embeds beyond those an import takes. */
   skippedPictures: z.int().positive().optional(),
+  /** Raw embedded CUE sheet awaiting encoding choice or user resolution. */
+  pendingEmbeddedCue: PendingEmbeddedCueSchema.optional(),
   status: JobItemStatusSchema,
   attempt: z.int().nonnegative(),
   artifactIds: z.array(ArtifactIdSchema),
@@ -114,7 +125,22 @@ export const PublicJobSummarySchema = z.object({
   updatedAt: TimestampSchema,
 });
 
+export const EmbeddedCueAmbiguitySchema = z.object({
+  encoding: CueTextEncodingSchema,
+  readings: z
+    .array(
+      z.object({
+        encoding: CueTextEncodingSchema,
+        text: z.string(),
+      }),
+    )
+    .min(1),
+});
+
+export type EmbeddedCueAmbiguity = z.infer<typeof EmbeddedCueAmbiguitySchema>;
+
 export const PublicJobFileSchema = z.object({
+  itemId: JobItemIdSchema.optional(),
   filename: z.string().trim().min(1).max(1024),
   kind: SourceFileKindSchema,
   status: JobItemStatusSchema,
@@ -125,6 +151,8 @@ export const PublicJobFileSchema = z.object({
       retryable: z.boolean(),
     })
     .nullable(),
+  /** Candidate readings when an embedded CUE sheet's text encoding needs confirmation. */
+  embeddedCue: EmbeddedCueAmbiguitySchema.optional(),
   /** Pictures the file embeds beyond those an import takes. */
   skippedPictures: z.int().positive().optional(),
   updatedAt: TimestampSchema,

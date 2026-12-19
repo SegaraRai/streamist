@@ -175,7 +175,7 @@ export const LocalTransformClaimResponseSchema = apiResult(
 export const LocalTransformResultRequestSchema = LocalTransformLeaseSchema.extend({
   result: z.looseObject({
     job_id: z.string().min(1),
-    status: z.literal("completed"),
+    status: z.enum(["completed", "cue_detected"]),
     outputs: z
       .array(
         z.looseObject({

@@ -138,6 +138,10 @@ impl<'a> Input<'a> {
         self.decoder.sample_rate
     }
 
+    pub fn duration_ms(&self) -> Option<u64> {
+        self.decoder.duration_ms()
+    }
+
     pub fn audio_info(&self, file_bytes: u64) -> crate::contract::SourceAudioInfo {
         self.decoder.audio_info(file_bytes)
     }

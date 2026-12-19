@@ -303,29 +303,41 @@ impl<B: Backend> Conversions<B> {
             let path = format!("{base}/{path}");
             async move { self.report(&job.account, &path, body).await }
         };
-        let refused = match result {
+        enum ReportOutcome {
+            Done,
+            Replanned,
+            FailedByServer,
+            Refused(String),
+        }
+        let reported = match result {
             Ok(result) => match report("result", "result", result).await? {
-                (400 | 422, answer) => Some(format!(
+                (400 | 422, answer) => ReportOutcome::Refused(format!(
                     "The server refused the result: {}",
                     answer["error"]
                 )),
-                (200, _) => None,
+                (200, answer) => match answer["data"]["outcome"].as_str() {
+                    Some("replanned") => ReportOutcome::Replanned,
+                    Some("failed") => ReportOutcome::FailedByServer,
+                    _ => ReportOutcome::Done,
+                },
                 // The item was removed, or is no longer this app's to finish.
                 _ => {
                     self.set_claim(job, &item.item_id, None);
                     return Ok(Outcome::Later);
                 }
             },
-            Err(message) => Some(message),
+            Err(message) => ReportOutcome::Refused(message),
         };
-        let outcome = match refused {
-            Some(message) => {
+        let outcome = match reported {
+            ReportOutcome::Refused(message) => {
                 eprintln!("could not convert {}: {message}", item.item_id);
                 let message: String = message.chars().take(4_000).collect();
                 report("fail", "message", message.into()).await?;
                 Outcome::Failed
             }
-            None => {
+            ReportOutcome::FailedByServer => Outcome::Failed,
+            ReportOutcome::Replanned => Outcome::Later,
+            ReportOutcome::Done => {
                 remove(&input);
                 Outcome::Done
             }

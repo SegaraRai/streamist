@@ -71,7 +71,7 @@ export interface PreviewScenario {
   /** Instance management density and backup outcome; implies instanceOwner unless non-owner. */
   instance?: PreviewDensity | "backup-failed" | "backup-running" | "backup-ok" | "non-owner";
   /** Upload queue, import jobs, interrupted uploads, and mediaTransform readiness. */
-  uploads?: PreviewDensity | "degraded" | "deploying";
+  uploads?: PreviewDensity | "degraded" | "deploying" | "embedded-cue";
   /** Whether the fixture server acts as signed out (401 on session/bootstrap) for `/login`. */
   signedOut?: boolean;
   /** Simulated API failures or latency for testing error and retry UI states. */
@@ -416,6 +416,18 @@ export const previewScenarios: readonly PreviewScenario[] = [
     online: true,
     devices: [],
     uploads: "busy",
+  },
+  {
+    id: "upload-embedded-cue",
+    category: "upload",
+    density: "typical",
+    title: "Embedded CUE sheets (encoding & errors)",
+    description:
+      "Embedded CUE imports needing text encoding confirmation, invalid CUE recovery, and out-of-range CUE.",
+    href: "/upload",
+    online: true,
+    devices: [],
+    uploads: "embedded-cue",
   },
   {
     id: "upload-degraded",

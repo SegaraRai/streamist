@@ -99,9 +99,31 @@ export function registerJobs(program: Command) {
     .command("retry")
     .description("Try the files of a failed job again")
     .argument("<jobId>")
-    .action(async (jobId, _options, command) => {
+    .option("--item <itemId>", "Retry only this job item")
+    .option("--ignore-embedded-cue", "Ignore any embedded CUE sheet and import as one track")
+    .addOption(
+      new Option(
+        "--cue-encoding <encoding>",
+        "Decode a pending embedded CUE sheet using this text encoding",
+      ).choices(CUE_TEXT_ENCODINGS),
+    )
+    .action(async (jobId, options, command) => {
       const ctx = contextOf(command);
-      await (await ctx.client()).retryJob(jobId);
+      if (options.ignoreEmbeddedCue && options.cueEncoding) {
+        throw new Error("Pass either --ignore-embedded-cue or --cue-encoding, not both");
+      }
+      const retryOptions =
+        options.item || options.ignoreEmbeddedCue || options.cueEncoding
+          ? {
+              ...(options.item ? { itemId: options.item } : {}),
+              ...(options.ignoreEmbeddedCue
+                ? { embeddedCue: { mode: "ignore" as const } }
+                : options.cueEncoding
+                  ? { embeddedCue: { mode: "encoding" as const, encoding: options.cueEncoding } }
+                  : {}),
+            }
+          : undefined;
+      await (await ctx.client()).retryJob(jobId, retryOptions);
       ctx.out.data({ queued: true }, () => ctx.out.success(`Retrying ${jobId}`));
     });
   job

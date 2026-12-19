@@ -347,6 +347,8 @@ export const TransformCommandSchema = z.object({
   expectedSourceSha256: Sha256Schema.optional(),
   // Local commands are claimed by a client-side transcoder and must never reach Containers.
   executor: z.enum(["cloud", "local"]).default("cloud"),
+  /** When true, the transcoder returns any embedded CUE sheet instead of encoding immediately. */
+  allowEmbeddedCue: z.boolean().default(false),
   artifacts: z
     .array(
       z.object({
@@ -495,6 +497,23 @@ export const TransformResultSchema = z.object({
   ),
 });
 
+export const EmbeddedCueResolutionSchema = z.discriminatedUnion("mode", [
+  z.object({
+    mode: z.literal("ignore"),
+  }),
+  z.object({
+    mode: z.literal("encoding"),
+    encoding: CueTextEncodingSchema,
+  }),
+]);
+
+export const RetryJobRequestSchema = z.object({
+  itemId: JobItemIdSchema.optional(),
+  embeddedCue: EmbeddedCueResolutionSchema.optional(),
+});
+
+export type EmbeddedCueResolution = z.infer<typeof EmbeddedCueResolutionSchema>;
+export type RetryJobRequest = z.infer<typeof RetryJobRequestSchema>;
 export type CreateUploadRequest = z.infer<typeof CreateUploadRequestSchema>;
 export type CreateUploadResponse = z.infer<typeof CreateUploadResponseSchema>;
 export type TransformCommand = z.infer<typeof TransformCommandSchema>;

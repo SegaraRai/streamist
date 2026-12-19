@@ -1115,8 +1115,16 @@ export function materializeIngest(
     : null;
   // Names become artists here, inside the import's transaction: an artist made by an earlier
   // ingest or by hand is found, and one name never becomes two artists.
+  const replacePlaceholderAlbum =
+    Boolean(existingAlbumRow) &&
+    !ingestPlan.useSourceMetadata &&
+    !ingestPlan.targetAlbumId &&
+    ingestPlan.tracks.length > 0 &&
+    Boolean(sourceId) &&
+    importedTracks(lib, sourceId!, ingestPlan.album.id).length === 0;
   const artistIds = resolveLibraryArtistNames(lib, [
-    ...(after?.artistNames ?? (existingAlbumRow ? [] : ingestPlan.album.artistNames)),
+    ...(after?.artistNames ??
+      (!existingAlbumRow || replacePlaceholderAlbum ? ingestPlan.album.artistNames : [])),
     ...ingestPlan.tracks.flatMap((track) => [
       ...track.artistNames,
       ...track.contributors.map(({ name }) => name),
@@ -1171,6 +1179,14 @@ export function materializeIngest(
       const discs = withDiscCatalog(album.discs, discNumber, ingestPlan.discCatalog);
       albumReleaseDate = album.releaseDate ?? sourceReleaseDate;
       let { title, credits } = album;
+      if (replacePlaceholderAlbum) {
+        const settled = primaryCredits(ingestPlan.album.artistNames);
+        if (creditKey(credits) !== creditKey(settled)) {
+          replacedArtistIds = credits.map((credit) => credit.artistId);
+          credits = ArtistCreditsSchema.parse(settled);
+        }
+        title = ingestPlan.album.title;
+      }
       if (before && after && tagged) {
         // Only what the tags said so far is replaced; anything else was edited since.
         if (title === before.title) {

@@ -5,3 +5,7 @@ pub mod audio;
 pub mod contract;
 pub mod image;
 pub mod tags;
+
+pub fn encode_base64(bytes: &[u8]) -> String {
+    audio::analysis::base64(bytes)
+}

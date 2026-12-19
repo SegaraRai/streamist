@@ -5,5 +5,5 @@ import { fixtureUploadIntents } from "./profiles.ts";
 
 export function seedFixtureUploadIntents(apply: (intents: UploadIntent[]) => void): void {
   const mode = currentPreviewScenario().uploads;
-  apply(mode === "empty" ? [] : fixtureUploadIntents);
+  apply(mode === "empty" || mode === "embedded-cue" ? [] : fixtureUploadIntents);
 }

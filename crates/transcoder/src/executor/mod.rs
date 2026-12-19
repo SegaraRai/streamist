@@ -26,6 +26,8 @@ use std::sync::atomic::AtomicUsize;
 use reqwest::Client;
 use streamist_media::{
     audio::{self, Job, Limits, Range, Variant},
+    contract::SourceAudioInfo,
+    encode_base64,
     image::{self, OutputFormat, Raster, ResizeSpace},
     tags,
 };
@@ -82,6 +84,20 @@ enum JobState {
     Completed(u64, Box<JobResult>),
 }
 
+enum AudioOutcome {
+    Encoded {
+        encoded: Vec<audio::Encoded>,
+        tags: tags::SourceTags,
+        audio_info: SourceAudioInfo,
+    },
+    CueDetected {
+        cue: Vec<u8>,
+        duration_ms: Option<u64>,
+        tags: tags::SourceTags,
+        audio_info: SourceAudioInfo,
+    },
+}
+
 impl Executor {
     pub fn new(config: Config) -> Result<Self, AppError> {
         if config.concurrency == 0 {
@@ -133,13 +149,13 @@ impl Executor {
 
         let result = self.execute_inner(&request, InputSource::Download).await;
         match &result {
-            Ok(value) => {
+            Ok(value) if matches!(value.status, JobStatus::Completed) => {
                 self.jobs.lock().await.insert(
                     request.job_id.clone(),
                     JobState::Completed(fingerprint, Box::new(value.clone())),
                 );
             }
-            Err(_) => {
+            _ => {
                 self.jobs.lock().await.remove(&request.job_id);
             }
         }
@@ -255,39 +271,80 @@ impl Executor {
         }
 
         let plan = Plan::new(&request.operation, temp.path());
+        let allow_embedded_cue = matches!(
+            request.operation,
+            Operation::Batch {
+                allow_embedded_cue: true,
+                ..
+            }
+        );
         // Tags come from the audio source; embedded artwork is one of them.
         let mut results: HashMap<usize, OutputResult> = HashMap::new();
         let mut source_tags = None;
         let mut audio_info = None;
         let mut image_info = None;
         if !plan.audio.is_empty() {
-            let (encoded, tags, info) = self
+            match self
                 .encode_audio(
                     &input,
                     downloaded.bytes,
                     &plan.ranges,
                     &plan.audio,
+                    allow_embedded_cue,
                     &cancel.0,
                 )
-                .await?;
-            source_tags = Some(tags);
-            audio_info = Some(info);
-            let mut analysed = HashSet::new();
-            for target in &plan.audio {
-                let mut uploaded = self
-                    .upload_output(
-                        &target.name,
-                        &target.path,
-                        target.output,
-                        audio_content_type(target.codec),
-                        Some(encoded[target.range].duration_ms()),
-                    )
-                    .await?;
-                remove(&target.path).await?;
-                if analysed.insert(target.range) {
-                    uploaded.analysis = Some(encoded[target.range].analysis.clone());
+                .await?
+            {
+                AudioOutcome::CueDetected {
+                    cue,
+                    duration_ms,
+                    tags,
+                    audio_info: info,
+                } => {
+                    return Ok(JobResult {
+                        job_id: request.job_id.clone(),
+                        status: JobStatus::CueDetected,
+                        input: InputResult {
+                            bytes: downloaded.bytes,
+                            sha256: downloaded.sha256,
+                            crc32: downloaded.crc32,
+                            audio_info: Some(info),
+                            image_info: None,
+                        },
+                        outputs: Vec::new(),
+                        discarded_outputs: Vec::new(),
+                        source_metadata: Some(tags.metadata),
+                        embedded_pictures: Vec::new(),
+                        skipped_pictures: 0,
+                        embedded_cue: Some(encode_base64(&cue)),
+                        audio_duration_ms: duration_ms,
+                    });
                 }
-                results.insert(target.position, uploaded);
+                AudioOutcome::Encoded {
+                    encoded,
+                    tags,
+                    audio_info: info,
+                } => {
+                    source_tags = Some(tags);
+                    audio_info = Some(info);
+                    let mut analysed = HashSet::new();
+                    for target in &plan.audio {
+                        let mut uploaded = self
+                            .upload_output(
+                                &target.name,
+                                &target.path,
+                                target.output,
+                                audio_content_type(target.codec),
+                                Some(encoded[target.range].duration_ms()),
+                            )
+                            .await?;
+                        remove(&target.path).await?;
+                        if analysed.insert(target.range) {
+                            uploaded.analysis = Some(encoded[target.range].analysis.clone());
+                        }
+                        results.insert(target.position, uploaded);
+                    }
+                }
             }
         } else if !plan.embedded_images.is_empty() || !plan.pictures.is_empty() {
             let input = input.clone();
@@ -422,6 +479,8 @@ impl Executor {
             source_metadata: source_tags.map(|tags| tags.metadata),
             embedded_pictures,
             skipped_pictures,
+            embedded_cue: None,
+            audio_duration_ms: None,
         })
     }
 
@@ -432,15 +491,9 @@ impl Executor {
         file_bytes: u64,
         ranges: &[RangeSpec],
         targets: &[AudioTarget<'_>],
+        allow_embedded_cue: bool,
         cancel: &Arc<AtomicBool>,
-    ) -> Result<
-        (
-            Vec<audio::Encoded>,
-            tags::SourceTags,
-            streamist_media::contract::SourceAudioInfo,
-        ),
-        AppError,
-    > {
+    ) -> Result<AudioOutcome, AppError> {
         let input = input.to_path_buf();
         let ranges = ranges.to_vec();
         let variants: Vec<(usize, u16, PathBuf)> = targets
@@ -458,8 +511,17 @@ impl Executor {
         blocking(move || {
             let mut source = audio::Input::open(&input)?;
             let sample_rate = source.sample_rate();
+            let duration_ms = source.duration_ms();
             let audio_info = source.audio_info(file_bytes);
             let tags = source.tags();
+            if allow_embedded_cue && let Some(cue) = tags.embedded_cue.clone() {
+                return Ok(AudioOutcome::CueDetected {
+                    cue,
+                    duration_ms,
+                    tags,
+                    audio_info,
+                });
+            }
             let mut jobs: Vec<Job> = ranges
                 .iter()
                 .map(|range| Job {
@@ -470,11 +532,11 @@ impl Executor {
             for (range, bitrate_kbps, path) in variants {
                 jobs[range].variants.push(Variant { bitrate_kbps, path });
             }
-            Ok((
-                audio::encode(source, &jobs, &limits, &cancel)?,
+            Ok(AudioOutcome::Encoded {
+                encoded: audio::encode(source, &jobs, &limits, &cancel)?,
                 tags,
                 audio_info,
-            ))
+            })
         })
         .await
     }
@@ -715,7 +777,7 @@ impl<'a> Plan<'a> {
             });
         };
         match operation {
-            Operation::Batch { outputs } => {
+            Operation::Batch { outputs, .. } => {
                 for spec in outputs {
                     match spec {
                         BatchOutput::Audio {
@@ -843,7 +905,7 @@ fn fingerprint(request: &JobRequest) -> Result<u64, AppError> {
         strip_url_credentials(callback);
     }
     match &mut canonical.operation {
-        Operation::Batch { outputs } => {
+        Operation::Batch { outputs, .. } => {
             for output in outputs {
                 let destination = match output {
                     BatchOutput::Audio { output, .. }

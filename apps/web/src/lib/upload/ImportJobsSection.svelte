@@ -1,7 +1,14 @@
 <script lang="ts">
+  import type {
+    CueSheetDecoding,
+    CueTextEncoding,
+    EmbeddedCueAmbiguity,
+    JobItemId,
+    RetryJobRequest,
+  } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
 
   import { convertJobInCloud, getJob, removeJob, retryJob } from "#lib/api.ts";
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
@@ -11,6 +18,7 @@
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
 
+  import CueEncodingDialog from "./CueEncodingDialog.svelte";
   import { JobRefreshLoop } from "./job-refresh.ts";
   import { isUnfinished, jobStatusLabel, uploadStatusLabel } from "./status-label.ts";
 
@@ -18,6 +26,7 @@
 
   const app = useApp();
   const client = app.client;
+
   const failures = $derived(app.uploads.failures);
 
   let retrying = $state<Record<string, boolean>>({});
@@ -34,6 +43,13 @@
   );
   let cloudDialog = $state<HTMLDialogElement>();
   let pendingCloudId = $state<string | null>(null);
+  let cueDialog = $state<HTMLDialogElement>();
+  let pendingCue = $state<{
+    jobId: string;
+    itemId: JobItemId;
+    filename: string;
+    decoding: CueSheetDecoding;
+  } | null>(null);
 
   function formatJobDate(value: string): string | null {
     const date = new Date(value);
@@ -116,11 +132,11 @@
     }
   }
 
-  async function retry(jobId: string) {
+  async function retry(jobId: string, options?: RetryJobRequest) {
     const filename = app.library.jobs.find((job) => job.id === jobId)?.filename ?? "";
     retrying[jobId] = true;
     try {
-      await retryJob(client, jobId);
+      await retryJob(client, jobId, options);
       await app.imports.resume(jobId);
       delete failures[filename];
       await app.refreshJobs();
@@ -132,6 +148,49 @@
     } finally {
       retrying[jobId] = false;
     }
+  }
+
+  async function openEmbeddedCueDialog(
+    jobId: string,
+    itemId: JobItemId,
+    filename: string,
+    embeddedCue: EmbeddedCueAmbiguity,
+  ) {
+    pendingCue = {
+      jobId,
+      itemId,
+      filename,
+      decoding: {
+        encoding: embeddedCue.encoding,
+        text: embeddedCue.readings[0]?.text ?? "",
+        confident: false,
+        readings: embeddedCue.readings,
+      },
+    };
+    await tick();
+    cueDialog?.showModal();
+  }
+
+  function handleEmbeddedCueChoice(encoding: CueTextEncoding | null) {
+    const current = pendingCue;
+    pendingCue = null;
+    if (current && encoding) {
+      void retry(current.jobId, {
+        itemId: current.itemId,
+        embeddedCue: {
+          mode: "encoding",
+          encoding,
+        },
+      });
+    }
+  }
+
+  function isEmbeddedCueFailure(code: string): boolean {
+    return (
+      code === "embedded_cue_encoding_ambiguous" ||
+      code === "embedded_cue_invalid" ||
+      code === "embedded_cue_out_of_range"
+    );
   }
 
   async function refreshOpenJobDetails() {
@@ -358,6 +417,39 @@
                   <small {...style("text-danger")}>
                     {$t(errorCodeMessage(file.failure.code))}
                   </small>
+                  {#if file.itemId && isEmbeddedCueFailure(file.failure.code)}
+                    {@const itemId = file.itemId}
+                    <div {...style("flex mt-1.5 flex-wrap gap-2")}>
+                      {#if file.failure.code === "embedded_cue_encoding_ambiguous" && file.embeddedCue}
+                        {@const embeddedCue = file.embeddedCue}
+                        <button
+                          {...style("px-2.5 py-1 text-xs button-secondary")}
+                          type="button"
+                          disabled={retrying[job.id]}
+                          onclick={() => {
+                            void openEmbeddedCueDialog(job.id, itemId, file.filename, embeddedCue);
+                          }}
+                        >
+                          {$t`Choose encoding`}
+                        </button>
+                      {/if}
+                      <button
+                        {...style("px-2.5 py-1 text-xs button-secondary")}
+                        type="button"
+                        disabled={retrying[job.id]}
+                        onclick={() => {
+                          void retry(job.id, {
+                            itemId,
+                            embeddedCue: {
+                              mode: "ignore",
+                            },
+                          });
+                        }}
+                      >
+                        {$t`Ignore CUE sheet`}
+                      </button>
+                    </div>
+                  {/if}
                 {/if}
               </div>
               <!-- Only what still differs from the job is said. -->
@@ -416,3 +508,14 @@
   confirmLabel={$t`Convert on the server`}
   onconfirm={convertInCloud}
 />
+
+{#if pendingCue}
+  {#key `${pendingCue.jobId}:${pendingCue.itemId}`}
+    <CueEncodingDialog
+      bind:element={cueDialog}
+      filename={pendingCue.filename}
+      decoding={pendingCue.decoding}
+      onchoose={handleEmbeddedCueChoice}
+    />
+  {/key}
+{/if}

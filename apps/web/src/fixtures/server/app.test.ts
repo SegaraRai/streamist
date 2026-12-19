@@ -153,6 +153,44 @@ describe("fixture Hono server", () => {
     });
     const emptyJobs = ListJobsResponseSchema.parse(await emptyJobsRes.json());
     expect(emptyJobs.ok && emptyJobs.data.jobs.length).toBe(0);
+
+    const cueJobsRes = await fixtureApp.request("/api/library/jobs", {
+      headers: cookie("upload-embedded-cue"),
+    });
+    const cueJobs = ListJobsResponseSchema.parse(await cueJobsRes.json());
+    expect(cueJobs.ok && cueJobs.data.jobs.length).toBe(3);
+    const encodingJobId = cueJobs.ok ? cueJobs.data.jobs[0]!.id : "";
+    const detailRes = await fixtureApp.request(`/api/library/jobs/${encodingJobId}`, {
+      headers: cookie("upload-embedded-cue"),
+    });
+    const detail = (await detailRes.json()) as {
+      ok: boolean;
+      data: {
+        status: string;
+        files: Array<{ itemId?: string; failure?: { code: string } | null; embeddedCue?: unknown }>;
+      };
+    };
+    expect(detail.ok).toBe(true);
+    const ambiguous = detail.data.files.find(
+      (file) => file.failure?.code === "embedded_cue_encoding_ambiguous",
+    );
+    expect(ambiguous?.itemId).toBeTruthy();
+    expect(ambiguous?.embeddedCue).toBeTruthy();
+
+    const retryRes = await fixtureApp.request(`/api/library/jobs/${encodingJobId}/retry`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...cookie("upload-embedded-cue") },
+      body: JSON.stringify({
+        itemId: ambiguous?.itemId,
+        embeddedCue: { mode: "encoding", encoding: "shift_jis" },
+      }),
+    });
+    expect(retryRes.status).toBe(200);
+    const afterRes = await fixtureApp.request(`/api/library/jobs/${encodingJobId}`, {
+      headers: cookie("upload-embedded-cue"),
+    });
+    const after = (await afterRes.json()) as { ok: boolean; data: { status: string } };
+    expect(after.ok && after.data.status).toBe("succeeded");
   });
 
   it("handles library commands, artist merge preview, and repair", async () => {

@@ -246,6 +246,7 @@ export function commitSource(
     const audioVariants = plan.tracks.flatMap(({ variants }) => variants);
     const command = TransformCommandSchema.parse({
       ...commandBase(itemId, plan.file),
+      allowEmbeddedCue: !plan.cueFile,
       artifacts: audioVariants,
       ingestPlan: {
         useSourceMetadata: !plan.cueFile,

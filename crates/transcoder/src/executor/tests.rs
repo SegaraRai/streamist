@@ -202,6 +202,7 @@ async fn metadata_and_encoding_share_the_probed_wav() {
         "tagged-wav",
         Operation::Batch {
             outputs: vec![audio_output("track", 128, server.output("track"))],
+            allow_embedded_cue: false,
         },
     );
     let result = executor.execute(request).await.unwrap();
@@ -210,6 +211,63 @@ async fn metadata_and_encoding_share_the_probed_wav() {
         Some("Album")
     );
     assert_eq!(result.outputs[0].duration_ms, Some(250));
+}
+
+#[tokio::test]
+async fn detects_embedded_cue_without_encoding_then_encodes_replanned_job() {
+    let cue = b"FILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n";
+    let mut txxx = vec![0x03];
+    txxx.extend_from_slice(b"CUESHEET\0");
+    txxx.extend_from_slice(cue);
+    let mut frame = b"TXXX".to_vec();
+    frame.extend((txxx.len() as u32).to_be_bytes());
+    frame.extend([0, 0]);
+    frame.extend(txxx);
+    let size = frame.len() as u32;
+    let mut wav = b"ID3\x03\0\0".to_vec();
+    wav.extend(
+        (0..4)
+            .rev()
+            .map(|shift| ((size >> (7 * shift)) & 0x7f) as u8),
+    );
+    wav.extend(frame);
+    wav.extend(sine_wav(0.25, 48_000));
+
+    let server = Server::start(wav).await;
+    let executor = Executor::new(config()).unwrap();
+    let probe = executor
+        .execute(server.request(
+            "embedded-cue",
+            Operation::Batch {
+                outputs: vec![audio_output("track", 96, server.output("track"))],
+                allow_embedded_cue: true,
+            },
+        ))
+        .await
+        .unwrap();
+    assert!(matches!(probe.status, JobStatus::CueDetected));
+    assert!(probe.outputs.is_empty());
+    assert_eq!(
+        probe.embedded_cue.as_deref(),
+        Some(streamist_media::encode_base64(cue).as_str())
+    );
+    assert_eq!(probe.audio_duration_ms, Some(250));
+    assert_eq!(server.storage.count(), 0);
+
+    // The replanned job reuses the same job_id without hitting an idempotency conflict.
+    let encoded = executor
+        .execute(server.request(
+            "embedded-cue",
+            Operation::Batch {
+                outputs: vec![audio_output("track-1", 96, server.output("track-1"))],
+                allow_embedded_cue: false,
+            },
+        ))
+        .await
+        .unwrap();
+    assert!(matches!(encoded.status, JobStatus::Completed));
+    assert_eq!(encoded.outputs.len(), 1);
+    assert_eq!(server.storage.count(), 1);
 }
 
 #[tokio::test]
@@ -225,7 +283,13 @@ async fn twelve_output_batch_downloads_input_once_and_replays_results() {
             )
         })
         .collect();
-    let request = server.request("batch-12-output", Operation::Batch { outputs });
+    let request = server.request(
+        "batch-12-output",
+        Operation::Batch {
+            outputs,
+            allow_embedded_cue: false,
+        },
+    );
     let result = executor.execute(request.clone()).await.unwrap();
     let replayed_after_response_loss = executor.execute(request).await.unwrap();
 
@@ -258,7 +322,13 @@ async fn frame_ranges_add_directive_silence_to_every_bitrate() {
         ranged("tail", 96, 120, None, 0, 0),
     ];
     let result = executor
-        .execute(server.request("frame-ranges", Operation::Batch { outputs }))
+        .execute(server.request(
+            "frame-ranges",
+            Operation::Batch {
+                outputs,
+                allow_embedded_cue: false,
+            },
+        ))
         .await
         .unwrap();
     let durations: Vec<u64> = result
@@ -447,7 +517,13 @@ async fn image_batch_renders_avif_variants_and_discards_missing_artwork() {
         image("w480", 480, ImageSource::Input, false),
     ];
     let result = executor
-        .execute(server.request("images", Operation::Batch { outputs }))
+        .execute(server.request(
+            "images",
+            Operation::Batch {
+                outputs,
+                allow_embedded_cue: false,
+            },
+        ))
         .await
         .unwrap();
     let sizes: Vec<_> = result
@@ -532,7 +608,13 @@ async fn renders_and_stores_each_embedded_picture() {
     };
     let outputs = vec![image(0), original(0), image(1), original(1)];
     let result = executor
-        .execute(server.request("pictures", Operation::Batch { outputs }))
+        .execute(server.request(
+            "pictures",
+            Operation::Batch {
+                outputs,
+                allow_embedded_cue: false,
+            },
+        ))
         .await
         .unwrap();
     let digest = |bytes: &[u8]| crate::http_io::hex_digest(&Sha256::digest(bytes));
@@ -587,7 +669,13 @@ async fn discards_the_outputs_of_a_missing_picture() {
         },
     ];
     let result = executor
-        .execute(server.request("missing", Operation::Batch { outputs }))
+        .execute(server.request(
+            "missing",
+            Operation::Batch {
+                outputs,
+                allow_embedded_cue: false,
+            },
+        ))
         .await
         .unwrap();
     assert!(result.outputs.is_empty());
@@ -674,11 +762,12 @@ fn fingerprint_ignores_rotating_signatures_but_not_object_keys() {
             append_silence_frames: 0,
             output: output("first.weba"),
         }],
+        allow_embedded_cue: false,
     });
     let mut resigned = first.clone();
     resigned.input.url.set_query(Some("signature=replaced"));
     {
-        let Operation::Batch { outputs } = &mut resigned.operation else {
+        let Operation::Batch { outputs, .. } = &mut resigned.operation else {
             unreachable!()
         };
         let BatchOutput::Audio { output, .. } = &mut outputs[0] else {
@@ -691,7 +780,7 @@ fn fingerprint_ignores_rotating_signatures_but_not_object_keys() {
         fingerprint(&resigned).unwrap()
     );
 
-    let Operation::Batch { outputs } = &mut resigned.operation else {
+    let Operation::Batch { outputs, .. } = &mut resigned.operation else {
         unreachable!()
     };
     let BatchOutput::Audio { output, .. } = &mut outputs[0] else {

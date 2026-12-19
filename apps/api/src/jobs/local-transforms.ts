@@ -159,6 +159,33 @@ localTransforms.post(
       return command;
     }
     const result = json.result as unknown as ContainerResult;
+    if (result.status === "cue_detected") {
+      if (
+        result.job_id !== `${command.jobId}:${command.itemId}` ||
+        typeof result.embedded_cue !== "string" ||
+        !result.embedded_cue.length
+      ) {
+        return context.json({ error: "invalid embedded CUE result" }, 422);
+      }
+      const library = context.env.LIBRARIES.getByName(user.durableObjectName);
+      const response = await library.handleEmbeddedCue(jobId, {
+        itemId,
+        owner: json.owner,
+        fence: json.fence,
+        embeddedCueBase64: result.embedded_cue,
+        audioDurationMs: result.audio_duration_ms ?? null,
+        sourceMetadata: mapContainerSourceMetadata(result),
+      });
+      if (!response.ok) {
+        return context.json({ error: response.message }, response.status === 409 ? 409 : 503);
+      }
+      return context.json({
+        ok: true,
+        data: {
+          outcome: response.data.outcome,
+        },
+      });
+    }
     let completed;
     try {
       const artifacts = mapContainerResult(command, result);
@@ -208,7 +235,7 @@ localTransforms.post(
     );
     return context.json({
       ok: true,
-      data: {},
+      data: { outcome: "completed" },
     });
   }),
 );

@@ -61,12 +61,17 @@ export interface ContainerBatchRequest {
   operation: {
     type: "batch";
     outputs: ContainerBatchOutput[];
+    allow_embedded_cue?: boolean;
   };
 }
 
 export interface ContainerResult {
   job_id: string;
-  status: "completed";
+  status: "completed" | "cue_detected";
+  /** Base64-encoded raw embedded CUE bytes, when `status` is `cue_detected`. */
+  embedded_cue?: string;
+  /** Audio stream duration in milliseconds, when known. */
+  audio_duration_ms?: number | null;
   /** The source as the transcoder read it. */
   input: {
     bytes: number;
@@ -289,6 +294,7 @@ export function toContainerBatchRequest(
     },
     operation: {
       type: "batch",
+      ...(command.allowEmbeddedCue ? { allow_embedded_cue: true } : {}),
       outputs: plannedArtifacts(command).map((artifact) => {
         const outputUrl = outputUrls.get(artifact.artifactId);
         if (!outputUrl) {

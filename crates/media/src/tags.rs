@@ -3,7 +3,13 @@
 //! Formats symphonia cannot demux (APE, TAK, TTA, WavPack) carry APEv2 or ID3 tags, which are
 //! read with the standalone metadata readers at the positions those formats use.
 
-use std::{borrow::Cow, collections::HashMap, fs::File, io::SeekFrom, path::Path};
+use std::{
+    borrow::Cow,
+    collections::HashMap,
+    fs::File,
+    io::{Read, Seek, SeekFrom},
+    path::Path,
+};
 
 use symphonia::core::{
     formats::{FormatOptions, FormatReader, probe::Hint},
@@ -22,6 +28,8 @@ use crate::contract::{RawTag, SourceMetadata};
 const MAX_VALUE_BYTES: usize = 64 * 1024;
 /// Total raw tag text kept per file, in bytes: results pass through stores limited to 1 MiB.
 const MAX_RAW_BYTES: usize = 256 * 1024;
+/// Longest embedded CUE sheet kept, matching the external CUE sheet upload limit.
+const MAX_CUE_BYTES: usize = 1024 * 1024;
 
 pub struct Picture {
     pub data: Vec<u8>,
@@ -34,6 +42,8 @@ pub struct SourceTags {
     pub metadata: SourceMetadata,
     /// Every distinct embedded picture, front covers first and the rest as the file stores them.
     pub pictures: Vec<Picture>,
+    /// Raw bytes of an embedded `CUESHEET` tag, when present.
+    pub embedded_cue: Option<Vec<u8>>,
 }
 
 /// Read tags and the preferred embedded picture. Unreadable metadata yields empty tags rather
@@ -45,7 +55,7 @@ pub fn read(path: &Path) -> SourceTags {
         Ok(_) => raw_revisions(path),
         Err(_) => Vec::new(),
     };
-    from_revisions(&revisions)
+    from_revisions(&revisions, Some(path))
 }
 
 /// Reuse the demuxer that will decode the first range, including its metadata probe.
@@ -54,13 +64,14 @@ pub(crate) fn read_open(path: &Path, format: Option<&mut dyn FormatReader>) -> S
         Some(format) => revisions_from_format(format),
         None => raw_revisions(path),
     };
-    from_revisions(&revisions)
+    from_revisions(&revisions, Some(path))
 }
 
-fn from_revisions(revisions: &[MetadataRevision]) -> SourceTags {
+fn from_revisions(revisions: &[MetadataRevision], path: Option<&Path>) -> SourceTags {
     let mut fields = Fields::default();
     let mut raw_tags = RawTags::default();
     let mut visuals = Vec::new();
+    let mut embedded_cue = None;
     // ID3v1 cuts text at 30 bytes, so any other tag format in the file overrides it.
     let (legacy, current): (Vec<_>, Vec<_>) = revisions
         .iter()
@@ -72,7 +83,19 @@ fn from_revisions(revisions: &[MetadataRevision]) -> SourceTags {
             fields.merge(Fields::read(container));
             raw_tags.add(revision.info.short_name, container);
             visuals.extend(container.visuals.iter());
+            if let Some(cue) =
+                embedded_cue_from_container(revision.info.short_name, container, path)
+            {
+                embedded_cue = Some(cue);
+            }
         }
+    }
+    if embedded_cue.is_none()
+        && let Some(path) = path
+    {
+        embedded_cue = raw_apev2_cuesheet(path)
+            .or_else(|| raw_flac_vorbis_cuesheet(path))
+            .filter(|bytes| !bytes.is_empty() && bytes.len() <= MAX_CUE_BYTES);
     }
     SourceTags {
         metadata: SourceMetadata {
@@ -80,6 +103,7 @@ fn from_revisions(revisions: &[MetadataRevision]) -> SourceTags {
             ..fields.finish()
         },
         pictures: pictures(&visuals),
+        embedded_cue,
     }
 }
 
@@ -475,6 +499,257 @@ fn truncate(value: &str, max_bytes: usize) -> &str {
     &value[..value.floor_char_boundary(max_bytes)]
 }
 
+fn is_cuesheet_tag(tag: &Tag) -> bool {
+    match tag.raw.key.as_str() {
+        "TXXX" => sub_field(tag, "DESCRIPTION")
+            .is_some_and(|description| description.trim().eq_ignore_ascii_case("cuesheet")),
+        key => last_key_part(key).trim().eq_ignore_ascii_case("cuesheet"),
+    }
+}
+
+/// Extract raw bytes of an embedded `CUESHEET` tag. When a tag reader decoded invalid UTF-8
+/// lossily (yielding U+FFFD), read the raw bytes directly from the container so downstream
+/// encoding detection can offer the exact legacy encodings.
+fn embedded_cue_from_container(
+    format: &str,
+    container: &MetadataContainer,
+    path: Option<&Path>,
+) -> Option<Vec<u8>> {
+    let mut found = None;
+    for tag in &container.tags {
+        if !is_cuesheet_tag(tag) {
+            continue;
+        }
+        let bytes = match &tag.raw.value {
+            RawValue::Binary(bytes) => Some(bytes.to_vec()),
+            RawValue::String(text) => Some(cuesheet_text_bytes(format, text, path)),
+            RawValue::StringList(values) => values
+                .iter()
+                .find(|value| !value.trim().is_empty())
+                .map(|text| cuesheet_text_bytes(format, text, path)),
+            _ => None,
+        };
+        if let Some(mut bytes) = bytes {
+            while bytes.last() == Some(&0) {
+                bytes.pop();
+            }
+            if !bytes.is_empty() && bytes.len() <= MAX_CUE_BYTES {
+                found = Some(bytes);
+            }
+        }
+    }
+    found
+}
+
+fn cuesheet_text_bytes(format: &str, text: &str, path: Option<&Path>) -> Vec<u8> {
+    if format == "id3v2"
+        && text.chars().any(|ch| u32::from(ch) >= 0x80)
+        && let Some(bytes) = text.chars().map(win1252_byte).collect::<Option<Vec<u8>>>()
+    {
+        return bytes;
+    }
+    if text.contains('\u{FFFD}')
+        && let Some(path) = path
+    {
+        let raw = match format {
+            "vorbis" => raw_flac_vorbis_cuesheet(path),
+            "ape" => raw_apev2_cuesheet(path),
+            "id3v2" => raw_id3v2_cuesheet(path),
+            _ => None,
+        };
+        if let Some(bytes) = raw {
+            return bytes;
+        }
+    }
+    text.as_bytes().to_vec()
+}
+
+/// Invert symphonia's ISO-8859-1 / Windows-1252 decoding of ID3v2 Latin-1 text frames.
+fn win1252_byte(ch: char) -> Option<u8> {
+    let code = u32::from(ch);
+    if code <= 0xff {
+        return Some(code as u8);
+    }
+    Some(match ch {
+        '\u{20AC}' => 0x80,
+        '\u{201A}' => 0x82,
+        '\u{0192}' => 0x83,
+        '\u{201E}' => 0x84,
+        '\u{2026}' => 0x85,
+        '\u{2020}' => 0x86,
+        '\u{2021}' => 0x87,
+        '\u{02C6}' => 0x88,
+        '\u{2030}' => 0x89,
+        '\u{0160}' => 0x8A,
+        '\u{2039}' => 0x8B,
+        '\u{0152}' => 0x8C,
+        '\u{017D}' => 0x8E,
+        '\u{2018}' => 0x91,
+        '\u{2019}' => 0x92,
+        '\u{201C}' => 0x93,
+        '\u{201D}' => 0x94,
+        '\u{2022}' => 0x95,
+        '\u{2013}' => 0x96,
+        '\u{2014}' => 0x97,
+        '\u{02DC}' => 0x98,
+        '\u{2122}' => 0x99,
+        '\u{0161}' => 0x9A,
+        '\u{203A}' => 0x9B,
+        '\u{0153}' => 0x9C,
+        '\u{017E}' => 0x9E,
+        '\u{0178}' => 0x9F,
+        _ => return None,
+    })
+}
+
+/// Read raw `CUESHEET` bytes from a FLAC Vorbis comment block without UTF-8 conversion.
+fn raw_flac_vorbis_cuesheet(path: &Path) -> Option<Vec<u8>> {
+    let mut file = File::open(path).ok()?;
+    let mut head = [0u8; 10];
+    file.read_exact(&mut head).ok()?;
+    if &head[..3] == b"ID3" {
+        let size = head[6..10]
+            .iter()
+            .fold(0u64, |size, byte| (size << 7) | u64::from(byte & 0x7f));
+        let footer = if head[5] & 0x10 != 0 { 10 } else { 0 };
+        file.seek(SeekFrom::Start(10 + size + footer)).ok()?;
+        let mut magic = [0u8; 4];
+        file.read_exact(&mut magic).ok()?;
+        if &magic != b"fLaC" {
+            return None;
+        }
+    } else if &head[..4] == b"fLaC" {
+        file.seek(SeekFrom::Start(4)).ok()?;
+    } else {
+        return None;
+    }
+
+    loop {
+        let mut header = [0u8; 4];
+        file.read_exact(&mut header).ok()?;
+        let is_last = (header[0] & 0x80) != 0;
+        let block_type = header[0] & 0x7f;
+        let length =
+            ((header[1] as usize) << 16) | ((header[2] as usize) << 8) | (header[3] as usize);
+        if block_type == 4 && length <= 4 * 1024 * 1024 {
+            let mut block = vec![0u8; length];
+            file.read_exact(&mut block).ok()?;
+            return parse_vorbis_comment_cuesheet(&block);
+        }
+        if is_last {
+            return None;
+        }
+        file.seek(SeekFrom::Current(length as i64)).ok()?;
+    }
+}
+
+fn parse_vorbis_comment_cuesheet(block: &[u8]) -> Option<Vec<u8>> {
+    let mut pos = 0usize;
+    let vendor_len = u32::from_le_bytes(block.get(pos..pos + 4)?.try_into().ok()?) as usize;
+    pos = pos.checked_add(4)?.checked_add(vendor_len)?;
+    let count = u32::from_le_bytes(block.get(pos..pos + 4)?.try_into().ok()?) as usize;
+    pos = pos.checked_add(4)?;
+    for _ in 0..count {
+        let len = u32::from_le_bytes(block.get(pos..pos + 4)?.try_into().ok()?) as usize;
+        pos = pos.checked_add(4)?;
+        let entry = block.get(pos..pos.checked_add(len)?)?;
+        pos += len;
+        if let Some(eq) = entry.iter().position(|&b| b == b'=')
+            && entry[..eq].eq_ignore_ascii_case(b"cuesheet")
+        {
+            return Some(entry[eq + 1..].to_vec());
+        }
+    }
+    None
+}
+
+/// Read raw `TXXX` `CUESHEET` bytes from a leading ID3v2.3/v2.4 tag when Latin-1 decoding lost bytes.
+fn raw_id3v2_cuesheet(path: &Path) -> Option<Vec<u8>> {
+    let mut file = File::open(path).ok()?;
+    let mut header = [0u8; 10];
+    file.read_exact(&mut header).ok()?;
+    if &header[..3] != b"ID3" || !(3..=4).contains(&header[3]) {
+        return None;
+    }
+    let version = header[3];
+    let tag_size = header[6..10]
+        .iter()
+        .fold(0usize, |size, &byte| (size << 7) | usize::from(byte & 0x7f));
+    if tag_size > 4 * 1024 * 1024 {
+        return None;
+    }
+    let mut body = vec![0u8; tag_size];
+    file.read_exact(&mut body).ok()?;
+    let mut pos = 0usize;
+    while pos + 10 <= body.len() {
+        let id = &body[pos..pos + 4];
+        if id == [0; 4] {
+            break;
+        }
+        let size = if version == 4 {
+            body[pos + 4..pos + 8]
+                .iter()
+                .fold(0usize, |acc, &byte| (acc << 7) | usize::from(byte & 0x7f))
+        } else {
+            u32::from_be_bytes(body[pos + 4..pos + 8].try_into().ok()?) as usize
+        };
+        let end = pos.checked_add(10)?.checked_add(size)?;
+        let data = body.get(pos + 10..end)?;
+        pos = end;
+        if id == b"TXXX" && !data.is_empty() && matches!(data[0], 0 | 3) {
+            let rest = &data[1..];
+            if let Some(nul) = rest.iter().position(|&b| b == 0)
+                && rest[..nul].eq_ignore_ascii_case(b"cuesheet")
+            {
+                let mut value = rest[nul + 1..].to_vec();
+                while value.last() == Some(&0) {
+                    value.pop();
+                }
+                return Some(value);
+            }
+        }
+    }
+    None
+}
+
+/// Read raw `CUESHEET` bytes from an APEv2 tag footer without UTF-8 conversion.
+fn raw_apev2_cuesheet(path: &Path) -> Option<Vec<u8>> {
+    let mut file = File::open(path).ok()?;
+    let len = file.metadata().ok()?.len();
+    let has_id3v1 = len >= 128 && peek(path, len - 128, 3).as_deref() == Some(b"TAG".as_slice());
+    let footer_pos = len.checked_sub(if has_id3v1 { 160 } else { 32 })?;
+    let mut footer = [0u8; 32];
+    file.seek(SeekFrom::Start(footer_pos)).ok()?;
+    file.read_exact(&mut footer).ok()?;
+    if &footer[..8] != b"APETAGEX" {
+        return None;
+    }
+    let tag_size = u32::from_le_bytes(footer[12..16].try_into().ok()?) as u64;
+    let item_count = u32::from_le_bytes(footer[16..20].try_into().ok()?) as usize;
+    if !(32..=4 * 1024 * 1024).contains(&tag_size) {
+        return None;
+    }
+    let items_start = footer_pos.checked_add(32)?.checked_sub(tag_size)?;
+    let items_len = (tag_size - 32) as usize;
+    let mut buf = vec![0u8; items_len];
+    file.seek(SeekFrom::Start(items_start)).ok()?;
+    file.read_exact(&mut buf).ok()?;
+    let mut pos = 0usize;
+    for _ in 0..item_count {
+        let value_len = u32::from_le_bytes(buf.get(pos..pos + 4)?.try_into().ok()?) as usize;
+        pos = pos.checked_add(8)?;
+        let nul = buf.get(pos..)?.iter().position(|&b| b == 0)?;
+        let key = &buf[pos..pos + nul];
+        pos = pos.checked_add(nul + 1)?;
+        let value = buf.get(pos..pos.checked_add(value_len)?)?;
+        pos += value_len;
+        if key.eq_ignore_ascii_case(b"cuesheet") {
+            return Some(value.to_vec());
+        }
+    }
+    None
+}
+
 /// The distinct pictures, front covers first; a file often stores one twice, in two tag formats.
 fn pictures(visuals: &[&Visual]) -> Vec<Picture> {
     let front = |visual: &&&Visual| visual.usage == Some(StandardVisualKey::FrontCover);
@@ -539,7 +814,7 @@ mod tests {
         }
         let mut builder = MetadataBuilder::new(VORBIS_COMMENT_METADATA_INFO);
         read_vorbis_comment(&mut BufReader::new(&block), &mut builder, &mut Vec::new()).unwrap();
-        from_revisions(&[builder.build()]).metadata
+        from_revisions(&[builder.build()], None).metadata
     }
 
     fn frame(id: &str, body: &[u8]) -> Vec<u8> {
@@ -665,5 +940,64 @@ mod tests {
         assert_eq!(raw(&tags, "LAST"), ["short"]);
         let total: usize = tags.raw_tags.iter().map(|tag| tag.value.len()).sum();
         assert!(total <= MAX_RAW_BYTES);
+    }
+
+    #[test]
+    fn embedded_cue_is_extracted_from_vorbis_and_id3v2() {
+        let cue =
+            "TITLE \"Album\"\nFILE \"disc.wav\" WAVE\n  TRACK 01 AUDIO\n    INDEX 01 00:00:00\n";
+        let comment = format!("CUESHEET={cue}");
+        let mut block = 0_u32.to_le_bytes().to_vec();
+        block.extend(1_u32.to_le_bytes());
+        block.extend((comment.len() as u32).to_le_bytes());
+        block.extend(comment.as_bytes());
+        let mut builder = MetadataBuilder::new(VORBIS_COMMENT_METADATA_INFO);
+        read_vorbis_comment(&mut BufReader::new(&block), &mut builder, &mut Vec::new()).unwrap();
+        let tags = from_revisions(&[builder.build()], None);
+        assert_eq!(tags.embedded_cue.as_deref(), Some(cue.as_bytes()));
+
+        // ID3v2 TXXX with Latin-1 (0x00) encoding holding raw Shift_JIS bytes.
+        let sjis_title = [0x93, 0xfa, 0x96, 0x7b]; // "日本" in Shift_JIS
+        let mut txxx_body = vec![0x00];
+        txxx_body.extend_from_slice(b"CUESHEET\0");
+        txxx_body.extend_from_slice(b"TITLE \"");
+        txxx_body.extend_from_slice(&sjis_title);
+        txxx_body.extend_from_slice(b"\"\n");
+        let mut file = id3v2(&[frame("TXXX", &txxx_body)]);
+        file.extend(b"TTA1");
+        let path = std::env::temp_dir().join(format!("streamist-cue-{}.tta", std::process::id()));
+        std::fs::write(&path, &file).unwrap();
+        let tags = read(&path);
+        std::fs::remove_file(&path).unwrap();
+        let extracted = tags.embedded_cue.expect("embedded cue");
+        assert!(
+            extracted.windows(4).any(|window| window == sjis_title),
+            "extracted={extracted:02x?}"
+        );
+    }
+
+    #[test]
+    fn embedded_cue_recovers_raw_shift_jis_bytes_from_apev2() {
+        let sjis = b"TITLE \"\x93\xfa\x96\x7b\"\n";
+        let mut item = (sjis.len() as u32).to_le_bytes().to_vec();
+        item.extend(0_u32.to_le_bytes()); // UTF-8 text flag
+        item.extend_from_slice(b"CUESHEET\0");
+        item.extend_from_slice(sjis);
+        let tag_size = (item.len() + 32) as u32;
+        let mut footer = b"APETAGEX".to_vec();
+        footer.extend(2000_u32.to_le_bytes());
+        footer.extend(tag_size.to_le_bytes());
+        footer.extend(1_u32.to_le_bytes());
+        footer.extend(0_u32.to_le_bytes());
+        footer.extend([0u8; 8]);
+        let mut file = b"TTA1".to_vec();
+        file.extend(&item);
+        file.extend(&footer);
+        let path =
+            std::env::temp_dir().join(format!("streamist-ape-cue-{}.tta", std::process::id()));
+        std::fs::write(&path, &file).unwrap();
+        let tags = read(&path);
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(tags.embedded_cue.as_deref(), Some(sjis.as_slice()));
     }
 }

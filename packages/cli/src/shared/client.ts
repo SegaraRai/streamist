@@ -119,9 +119,23 @@ export class StreamistClient {
     return data(GetJobResponseSchema.parse(await this.api.json("/api/library/jobs/" + jobId)));
   }
 
-  async retryJob(jobId: string): Promise<void> {
+  async retryJob(
+    jobId: string,
+    options?: {
+      itemId?: string;
+      embeddedCue?:
+        | {
+            mode: "ignore";
+          }
+        | {
+            mode: "encoding";
+            encoding: string;
+          };
+    },
+  ): Promise<void> {
     await this.api.json("/api/library/jobs/" + encodeURIComponent(jobId) + "/retry", {
       method: "POST",
+      ...(options ? { body: options } : {}),
     });
   }
 

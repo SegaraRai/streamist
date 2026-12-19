@@ -120,6 +120,15 @@ export function errorCodeMessage(code: string | null | undefined): MessageDescri
   if (/conflict|revision/u.test(normalized)) {
     return msg`The library changed elsewhere. Refresh and try again.`;
   }
+  if (/embedded_cue_encoding_ambiguous/u.test(normalized)) {
+    return msg`Choose the text encoding of the embedded CUE sheet to continue.`;
+  }
+  if (/embedded_cue_out_of_range/u.test(normalized)) {
+    return msg`The embedded CUE sheet points past the end of the audio.`;
+  }
+  if (/embedded_cue_invalid/u.test(normalized)) {
+    return msg`The embedded CUE sheet could not be read.`;
+  }
   if (/validation|invalid/u.test(normalized)) {
     return msg`Some submitted information is invalid.`;
   }

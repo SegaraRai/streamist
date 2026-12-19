@@ -126,9 +126,175 @@ function buildProfiles(
   };
 }
 
+function embeddedCueJobs(): Map<string, PublicJobDetail> {
+  const map = new Map<string, PublicJobDetail>();
+  const job1 = fixtureUuid("job", "embedded-cue-encoding") as PublicJobDetail["id"];
+  const item1a = fixtureUuid("job-item", "embedded-cue-disc1") as NonNullable<
+    PublicJobDetail["files"][number]["itemId"]
+  >;
+  const item1b = fixtureUuid("job-item", "embedded-cue-disc2") as NonNullable<
+    PublicJobDetail["files"][number]["itemId"]
+  >;
+  map.set(job1, {
+    id: job1,
+    label: "Disc 1.flac + 1 more",
+    firstFilename: "Disc 1.flac",
+    fileCount: 2,
+    kind: "ingest",
+    status: "partially_succeeded",
+    executor: "cloud",
+    progress: { processed: 2, total: 2, percent: 100 },
+    requestedAt: ago(15 * 60_000),
+    startedAt: ago(15 * 60_000 - 2_000),
+    finishedAt: ago(14 * 60_000),
+    updatedAt: ago(14 * 60_000),
+    files: [
+      {
+        itemId: item1a,
+        filename: "Disc 1.flac",
+        kind: "audio",
+        status: "succeeded",
+        attempt: 1,
+        failure: null,
+        updatedAt: ago(14 * 60_000),
+      },
+      {
+        itemId: item1b,
+        filename: "Disc 2.flac",
+        kind: "audio",
+        status: "failed",
+        attempt: 1,
+        failure: {
+          code: "embedded_cue_encoding_ambiguous",
+          retryable: true,
+        },
+        embeddedCue: {
+          encoding: "shift_jis",
+          readings: [
+            {
+              encoding: "shift_jis",
+              text: [
+                'PERFORMER "海辺の楽団"',
+                'TITLE "夜明けの港 Disc 2"',
+                'FILE "CDImage.wav" WAVE',
+                "  TRACK 01 AUDIO",
+                '    TITLE "霧の防波堤"',
+                "    INDEX 01 00:00:00",
+                "  TRACK 02 AUDIO",
+                '    TITLE "一番船の汽笛"',
+                "    INDEX 01 04:12:00",
+              ].join("\n"),
+            },
+            {
+              encoding: "euc-jp",
+              text: [
+                'PERFORMER "鮴仼偺妝抃"',
+                'TITLE "柤柧偗偺峠 Disc 2"',
+                'FILE "CDImage.wav" WAVE',
+                "  TRACK 01 AUDIO",
+                '    TITLE "柤偺杊攇捇"',
+                "    INDEX 01 00:00:00",
+                "  TRACK 02 AUDIO",
+                '    TITLE "堦斣慏偺婘揓"',
+                "    INDEX 01 04:12:00",
+              ].join("\n"),
+            },
+            {
+              encoding: "windows-1252",
+              text: [
+                'PERFORMER "ŠC•Ó‚ÌŠy’c"',
+                'TITLE "–é–¾‚¯‚Ì‘` Disc 2"',
+                'FILE "CDImage.wav" WAVE',
+                "  TRACK 01 AUDIO",
+                '    TITLE "–¶‚Ì–h”g’ñ"',
+                "    INDEX 01 00:00:00",
+                "  TRACK 02 AUDIO",
+                '    TITLE "ˆê”Ô‘D‚Ì‹@“J"',
+                "    INDEX 01 04:12:00",
+              ].join("\n"),
+            },
+          ],
+        },
+        updatedAt: ago(14 * 60_000),
+      },
+    ],
+  });
+
+  const job2 = fixtureUuid("job", "embedded-cue-invalid") as PublicJobDetail["id"];
+  const item2 = fixtureUuid("job-item", "embedded-cue-invalid") as NonNullable<
+    PublicJobDetail["files"][number]["itemId"]
+  >;
+  map.set(job2, {
+    id: job2,
+    label: "live-bootleg.wv",
+    firstFilename: "live-bootleg.wv",
+    fileCount: 1,
+    kind: "ingest",
+    status: "failed",
+    executor: "cloud",
+    progress: { processed: 1, total: 1, percent: 100 },
+    requestedAt: ago(30 * 60_000),
+    startedAt: ago(30 * 60_000 - 2_000),
+    finishedAt: ago(29 * 60_000),
+    updatedAt: ago(29 * 60_000),
+    files: [
+      {
+        itemId: item2,
+        filename: "live-bootleg.wv",
+        kind: "audio",
+        status: "failed",
+        attempt: 1,
+        failure: {
+          code: "embedded_cue_invalid",
+          retryable: true,
+        },
+        updatedAt: ago(29 * 60_000),
+      },
+    ],
+  });
+
+  const job3 = fixtureUuid("job", "embedded-cue-range") as PublicJobDetail["id"];
+  const item3 = fixtureUuid("job-item", "embedded-cue-range") as NonNullable<
+    PublicJobDetail["files"][number]["itemId"]
+  >;
+  map.set(job3, {
+    id: job3,
+    label: "01-single-with-album-cue.flac",
+    firstFilename: "01-single-with-album-cue.flac",
+    fileCount: 1,
+    kind: "ingest",
+    status: "failed",
+    executor: "local",
+    progress: { processed: 1, total: 1, percent: 100 },
+    requestedAt: ago(45 * 60_000),
+    startedAt: ago(45 * 60_000 - 2_000),
+    finishedAt: ago(44 * 60_000),
+    updatedAt: ago(44 * 60_000),
+    files: [
+      {
+        itemId: item3,
+        filename: "01-single-with-album-cue.flac",
+        kind: "audio",
+        status: "failed",
+        attempt: 1,
+        failure: {
+          code: "embedded_cue_out_of_range",
+          retryable: true,
+        },
+        updatedAt: ago(44 * 60_000),
+      },
+    ],
+  });
+
+  return map;
+}
+
 function buildJobs(mode: PreviewScenario["uploads"]): Map<string, PublicJobDetail> {
   if (mode === "empty") {
     return new Map();
+  }
+  if (mode === "embedded-cue") {
+    return embeddedCueJobs();
   }
   const map = new Map<string, PublicJobDetail>(
     Object.entries(fixtureJobDetails).map(([id, detail]) => [id, structuredClone(detail)]),
@@ -164,7 +330,7 @@ function buildJobs(mode: PreviewScenario["uploads"]): Map<string, PublicJobDetai
 }
 
 function buildPendingUploads(mode: PreviewScenario["uploads"]): FixturePendingUpload[] {
-  if (!mode || mode === "empty") {
+  if (!mode || mode === "empty" || mode === "embedded-cue") {
     return [];
   }
   const names =

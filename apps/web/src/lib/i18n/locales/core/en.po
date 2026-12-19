@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:492
+#: src/lib/api.ts:498
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -57,6 +57,10 @@ msgstr "Cancel"
 #: src/lib/offline/MediaFolderRow.svelte:106
 msgid "Choose another folder"
 msgstr "Choose another folder"
+
+#: src/lib/i18n.ts:124
+msgid "Choose the text encoding of the embedded CUE sheet to continue."
+msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 
 #: src/lib/offline/MediaFolderRow.svelte:109
 msgid "Choose where to keep saved music"
@@ -204,7 +208,7 @@ msgstr "Loading…"
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/lib/i18n.ts:127
+#: src/lib/i18n.ts:136
 msgid "Media processing failed."
 msgstr "Media processing failed."
 
@@ -386,7 +390,7 @@ msgid "Skip to content"
 msgstr "Skip to content"
 
 #: src/lib/i18n.ts:92
-#: src/lib/i18n.ts:124
+#: src/lib/i18n.ts:133
 msgid "Some submitted information is invalid."
 msgstr "Some submitted information is invalid."
 
@@ -422,9 +426,17 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Sync failed"
 msgstr "Sync failed"
 
-#: src/lib/i18n.ts:129
+#: src/lib/i18n.ts:138
 msgid "The change was rejected."
 msgstr "The change was rejected."
+
+#: src/lib/i18n.ts:130
+msgid "The embedded CUE sheet could not be read."
+msgstr "The embedded CUE sheet could not be read."
+
+#: src/lib/i18n.ts:127
+msgid "The embedded CUE sheet points past the end of the audio."
+msgstr "The embedded CUE sheet points past the end of the audio."
 
 #: src/platform/native/client.ts:91
 msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
@@ -460,8 +472,8 @@ msgstr "The requested item was not found."
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
-#: src/lib/api.ts:66
-#: src/lib/api.ts:376
+#: src/lib/api.ts:67
+#: src/lib/api.ts:382
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
