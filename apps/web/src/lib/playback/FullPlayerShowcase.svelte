@@ -7,7 +7,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { isolateFocus } from "#lib/ui/focus-isolation.ts";
-  import { overlayScrollbar } from "#lib/ui/overlay-scrollbar.ts";
+  import { scrollbar } from "#lib/ui/scrollbar.ts";
 
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
@@ -222,7 +222,7 @@
           </div>
         {:else}
           <div
-            use:overlayScrollbar
+            use:scrollbar
             {...style("overflow-y-auto overscroll-contain h-svh min-h-0 pe-8 full-player-lyrics")}
           >
             {#if view === "lyrics"}

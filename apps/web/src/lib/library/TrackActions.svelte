@@ -24,6 +24,7 @@
   import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import type { Track } from "#lib/types.ts";
+  import { scrollbar } from "#lib/ui/scrollbar.ts";
 
   import ActionMenu from "../ui/ActionMenu.svelte";
   import ActionSubmenu from "../ui/ActionSubmenu.svelte";
@@ -585,6 +586,7 @@
                 {$t`Lyrics`}
               </dt>
               <dd
+                use:scrollbar
                 {...style(
                   "overflow-y-auto max-h-72 whitespace-pre-wrap select-text definition-value",
                 )}

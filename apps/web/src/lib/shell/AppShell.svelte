@@ -18,6 +18,7 @@
   import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
+  import { pageScrollbar, scrollbar } from "#lib/ui/scrollbar.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
   import { askBeforeClosing, usesServiceWorker } from "#platform/client";
 
@@ -438,6 +439,7 @@
   ></button>
   <aside
     bind:this={sidebar}
+    use:scrollbar
     {...style(
       "fixed inset-y-0 left-0 z-40 flex overflow-y-auto w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70 shell:data-[has-player=true]:pb-26",
     )}
@@ -580,6 +582,10 @@
     {/if}
   {/if}
   <section
+    use:pageScrollbar={{
+      player: Boolean(app.player.current) && !playbackRoute,
+      panel: app.player.queueOpen && Boolean(app.player.current),
+    }}
     {...style(
       "overflow-x-clip min-h-screen pb-28 bg-canvas transition-[margin] duration-200 data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
     )}

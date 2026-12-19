@@ -17,6 +17,7 @@
   import type { ArtworkSource } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
+  import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { virtualGridWindow } from "#lib/ui/virtual-list.ts";
 
   import { profileAvatarId } from "./avatar.ts";
@@ -622,6 +623,7 @@
     {#if selected}
       <section {...style("grid gap-4")} aria-label={$t`Item visibility`}>
         <div
+          use:scrollbar
           {...style("flex overflow-x-auto gap-1 border-line border-b")}
           role="tablist"
           aria-label={$t`Item type`}

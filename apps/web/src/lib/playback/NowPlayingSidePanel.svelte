@@ -9,6 +9,7 @@
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { scrollbar } from "#lib/ui/scrollbar.ts";
 
   import { runPlaybackViewTransition } from "./playback-view-transition";
   import PlaybackHistory from "./PlaybackHistory.svelte";
@@ -81,6 +82,7 @@
 
 <aside
   bind:this={panel}
+  use:scrollbar
   {...style(
     sidebarPanel,
     "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel",

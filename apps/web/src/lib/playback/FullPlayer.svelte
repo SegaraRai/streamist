@@ -13,7 +13,7 @@
   import { nowPlayingTitleStyle } from "#lib/theme/text-fit.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { isolateFocus } from "#lib/ui/focus-isolation.ts";
-  import { overlayScrollbar } from "#lib/ui/overlay-scrollbar.ts";
+  import { scrollbar } from "#lib/ui/scrollbar.ts";
 
   import FullPlayerShowcase from "./FullPlayerShowcase.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
@@ -248,8 +248,8 @@
   <article
     bind:this={scroller}
     use:isolateFocus={!preview}
+    use:scrollbar
     use:touchMove={trackDismissSwipe}
-    use:overlayScrollbar
     {...style(
       "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
       // A sideways swipe of the cover holds the pages still, so they cannot drift under it.

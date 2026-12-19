@@ -82,10 +82,8 @@
       --visual-swatch-1-x 420ms ease, --visual-swatch-1-y 420ms ease, --visual-swatch-2 420ms ease,
       --visual-swatch-2-x 420ms ease, --visual-swatch-2-y 420ms ease;
 
-    --scrollbar-size: 0.875rem;
     --scrollbar-thumb: color-mix(in oklab, var(--muted) 72%, var(--surface));
     --scrollbar-thumb-hover: color-mix(in oklab, var(--accent) 78%, var(--ink));
-    --scrollbar-thumb-active: var(--accent);
   }
 
   :root,
@@ -163,7 +161,6 @@
 
   html {
     background-color: var(--canvas);
-    scrollbar-gutter: stable;
     /* What focus or a link scrolls to must not end up under the header or the player. */
     scroll-padding-block: calc(var(--app-header-height) + 0.5rem)
       calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.5rem);
@@ -255,104 +252,126 @@
     }
   }
 
-  /* scrollbar styling */
+  /* Scrollbars: scrollbar.ts draws thin thumbs over the content of the document and of the scroll
+     containers that take its action. Anything else keeps a thin native bar in the same colors. */
 
   * {
-    scrollbar-width: auto;
+    scrollbar-width: thin;
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
-  @supports selector(::-webkit-scrollbar) {
-    * {
-      scrollbar-color: auto;
-    }
-  }
-
-  *::-webkit-scrollbar {
-    width: var(--scrollbar-size);
-    height: var(--scrollbar-size);
-  }
-
-  *::-webkit-scrollbar-track,
-  *::-webkit-scrollbar-corner {
-    background: transparent;
-  }
-
-  *::-webkit-scrollbar-thumb {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
-    border: 0.1875rem solid transparent;
-    border-radius: 999px;
-    background: var(--scrollbar-thumb) padding-box;
-  }
-
-  *::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scrollbar-thumb-hover);
-  }
-
-  *::-webkit-scrollbar-thumb:active {
-    background-color: var(--scrollbar-thumb-active);
-  }
-
-  /* overlay-scrollbar.ts draws its own thumb over these containers */
-
-  [data-overlay-scrollbar] {
+  html,
+  [data-scrollbar] {
     scrollbar-width: none;
   }
 
-  [data-overlay-scrollbar]::-webkit-scrollbar {
+  html::-webkit-scrollbar,
+  [data-scrollbar]::-webkit-scrollbar {
     display: none;
   }
 
-  .overlay-scrollbar-rail {
+  .scrollbar-rail {
     position: sticky;
     z-index: 1;
     top: 0;
+    left: 0;
+    flex: none;
+    width: 0;
     height: 0;
   }
 
-  .overlay-scrollbar-thumb {
+  .scrollbar-thumb {
     position: absolute;
-    top: 3px;
-    z-index: 1;
-    width: 0.375rem;
     border-radius: 999px;
     background: var(--scrollbar-thumb);
     touch-action: none;
   }
 
-  /* Touch screens have nothing to hover, so the thumb shows only while it is needed. */
+  .scrollbar-thumb[data-axis="y"] {
+    width: 0.375rem;
+  }
+
+  .scrollbar-thumb[data-axis="x"] {
+    height: 0.375rem;
+  }
+
+  .scrollbar-thumb:hover,
+  .scrollbar-thumb[data-dragging="true"] {
+    background: var(--scrollbar-thumb-hover);
+  }
+
+  @supports (animation-timeline: scroll()) {
+    .scrollbar-thumb[data-axis="y"] {
+      animation: scrollbar-thumb-y linear both;
+      animation-timeline: scroll(nearest block);
+    }
+
+    .scrollbar-thumb[data-axis="x"] {
+      animation: scrollbar-thumb-x linear both;
+      animation-timeline: scroll(nearest inline);
+    }
+
+    .scrollbar-thumb[data-page] {
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  @keyframes scrollbar-thumb-y {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: 0 var(--scrollbar-travel, 0px);
+    }
+  }
+
+  @keyframes scrollbar-thumb-x {
+    from {
+      translate: 0 0;
+    }
+    to {
+      translate: var(--scrollbar-travel, 0px) 0;
+    }
+  }
+
+  /* Touch screens have nothing to hover, so a thumb shows only while it is needed. */
   @media (hover: none) {
-    .overlay-scrollbar-thumb {
+    .scrollbar-thumb {
       opacity: 0;
       transition: opacity 0.4s;
     }
 
-    .overlay-scrollbar-thumb:is([data-scrolling="true"], [data-dragging="true"]) {
+    .scrollbar-thumb:is([data-scrolling="true"], [data-dragging="true"]) {
       opacity: 1;
       transition-duration: 0.1s;
     }
   }
 
-  @supports (animation-timeline: scroll()) {
-    .overlay-scrollbar-thumb {
-      animation: overlay-scrollbar-thumb linear both;
-      animation-timeline: scroll(nearest block);
-    }
+  /* The page's track: below the header, above the player bar, left of an open side panel. */
+  .page-scrollbar-track {
+    position: fixed;
+    z-index: 30;
+    top: calc(var(--app-header-height) + 0.25rem);
+    right: 0.25rem;
+    bottom: 0.25rem;
+    width: 0.375rem;
+    pointer-events: none;
+    transition-duration: 0.2s;
+    transition-property: right, bottom;
   }
 
-  @keyframes overlay-scrollbar-thumb {
-    from {
-      translate: 0 0;
-    }
-    to {
-      translate: 0 var(--overlay-scrollbar-travel, 0px);
-    }
+  .page-scrollbar-track[data-player="true"] {
+    bottom: calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.25rem);
   }
 
-  .overlay-scrollbar-thumb:hover,
-  .overlay-scrollbar-thumb[data-dragging="true"] {
-    background: var(--scrollbar-thumb-hover);
+  .page-scrollbar-track[data-panel="true"] {
+    right: calc(var(--queue-drawer-width) + 0.375rem);
+  }
+
+  .page-scrollbar-track .scrollbar-thumb {
+    top: 0;
+    right: 0;
+    pointer-events: auto;
   }
 
   @media (forced-colors: active) {
@@ -360,9 +379,8 @@
       scrollbar-color: auto;
     }
 
-    *::-webkit-scrollbar-thumb {
-      border-color: transparent;
-      background: CanvasText padding-box;
+    .scrollbar-thumb {
+      background: CanvasText;
     }
   }
 }
