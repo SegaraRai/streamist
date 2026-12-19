@@ -23,11 +23,15 @@ describe("API proxy", () => {
       event: {
         url: new URL("https://music.example.com/login"),
         locals: {},
-        route: { id: "/(public)/login" },
+        route: {
+          id: "/(public)/login",
+        },
       },
       resolve: vi.fn().mockResolvedValue(
         new Response("<!doctype html>", {
-          headers: { "content-type": "text/html; charset=utf-8" },
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+          },
         }),
       ),
     } as unknown as Parameters<typeof handle>[0]);
@@ -40,7 +44,9 @@ describe("API proxy", () => {
       {
         url: new URL("https://music.example.com/.well-known/streamist-release"),
       } as unknown as Parameters<typeof platformResponse>[0],
-      { WEB_RELEASE_ID: "web-release" },
+      {
+        WEB_RELEASE_ID: "web-release",
+      },
     );
 
     expect(response).not.toBeNull();
@@ -68,7 +74,9 @@ describe("API proxy", () => {
     });
 
     const response = await proxyApiRequest(request, new URL(request.url), {
-      API: { fetch: bindingFetch },
+      API: {
+        fetch: bindingFetch,
+      },
     });
 
     expect(bindingFetch).toHaveBeenCalledOnce();
@@ -94,7 +102,9 @@ describe("API proxy", () => {
     vi.stubGlobal("fetch", externalFetch);
     const request = new Request("https://dev.music.example.com/api/auth/login/options", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+      },
       body: "{}",
     });
 
@@ -109,7 +119,9 @@ describe("API proxy", () => {
       expect(response.headers.has("content-encoding")).toBe(false);
       expect(response.headers.has("content-length")).toBe(false);
       expect(response.headers.has("transfer-encoding")).toBe(false);
-      expect(await response.json()).toEqual({ challenge: "test" });
+      expect(await response.json()).toEqual({
+        challenge: "test",
+      });
     } finally {
       vi.unstubAllGlobals();
     }

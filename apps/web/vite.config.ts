@@ -22,9 +22,15 @@ const cacheExcludes = [
   "!dist/**",
 ];
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
   const target = mode === "native" ? "native" : "web";
-  const fixturesEnabled = target === "web" && process.env.VITE_USE_FIXTURES === "true";
+  // Fixtures are only for local UI development (`vp dev`), never tests or builds.
+  const fixturesEnabled =
+    command === "serve" &&
+    mode !== "test" &&
+    !process.env.VITEST &&
+    target === "web" &&
+    process.env.STREAMIST_USE_FIXTURES === "true";
   const conditions = [
     ...(target === "native" ? ["native"] : []),
     ...(fixturesEnabled ? ["streamist-fixtures"] : []),

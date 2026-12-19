@@ -34,7 +34,7 @@ To create the first local account, issue a setup link and open it:
 curl.exe -X POST -H "Authorization: Bearer <BOOTSTRAP_TOKEN>" http://localhost:5173/internal/setup-link
 ```
 
-For UI work without an API, set `$env:VITE_USE_FIXTURES = "true"` before starting the web app.
+For UI work without an API, set `$env:STREAMIST_USE_FIXTURES = "true"` before starting the web app.
 The fixture library stands in for your account. Preview scenarios reproduce states that otherwise
 need an API or other devices, such as another device playing or an agent's consent screen. Open any
 page with `?preview=<id>`, for example `/tracks?preview=remote`, or pick one from the library menu at
