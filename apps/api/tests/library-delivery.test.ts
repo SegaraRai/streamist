@@ -105,11 +105,17 @@ it("sends a large library in parts, the same from memory and from the cache", as
 it("backs up every table as one gzip file", async () => {
   const { db, lib, trackId } = await largeLibrary();
   try {
+    db.exec(`
+      CREATE TABLE _cf_KV (key TEXT PRIMARY KEY, value BLOB);
+      CREATE INDEX internal_value ON _cf_KV (value);
+      CREATE TABLE __cf_kv (key TEXT PRIMARY KEY, value BLOB);
+    `);
     const response = await lib.backup();
     const backup = JSON.parse(
       gunzipSync(Buffer.from(await response.arrayBuffer())).toString("utf8"),
     ) as {
       kind: string;
+      schema: { tbl_name: string }[];
       revision: number;
       tables: { name: string; sql: string; rows: Record<string, unknown>[] }[];
     };
@@ -118,6 +124,10 @@ it("backs up every table as one gzip file", async () => {
       revision: lib.revision(),
       pitrBookmark: "bookmark",
     });
+    for (const internal of ["_cf_KV", "__cf_kv"]) {
+      expect(backup.schema.map(({ tbl_name }) => tbl_name)).not.toContain(internal);
+      expect(backup.tables.map(({ name }) => name)).not.toContain(internal);
+    }
     for (const { name, rows } of backup.tables) {
       const { count } = db.prepare(`SELECT COUNT(*) AS count FROM "${name}"`).get() as {
         count: number;

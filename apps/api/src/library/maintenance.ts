@@ -40,7 +40,9 @@ export async function backup(lib: LibraryDurableObject): Promise<Response> {
     }>(
       `SELECT type, name, tbl_name, sql
          FROM sqlite_schema
-        WHERE name NOT LIKE 'sqlite_%' AND name <> '__cf_kv'
+        WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
+          AND tbl_name NOT LIKE '\\_cf\\_%' ESCAPE '\\'
+          AND tbl_name NOT LIKE '\\_\\_cf\\_%' ESCAPE '\\'
         ORDER BY type, name`,
     ),
   ];
