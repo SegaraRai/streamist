@@ -1,6 +1,5 @@
-import { AwsClient } from "aws4fetch";
-
 import type { Env } from "../env.ts";
+import { encodeRfc3986, presignS3Url } from "./sigv4.ts";
 
 function requireR2Credentials(env: Env): {
   accountId: string;
@@ -25,7 +24,7 @@ function requireR2Credentials(env: Env): {
 }
 
 function objectUrl(accountId: string, bucket: string, key: string): URL {
-  const encodedKey = key.split("/").map(encodeURIComponent).join("/");
+  const encodedKey = key.split("/").map(encodeRfc3986).join("/");
   return new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodedKey}`);
 }
 
@@ -33,19 +32,17 @@ export async function signR2Object(
   env: Env,
   key: string,
   method: "GET" | "PUT",
-  options: { uploadId?: string; partNumber?: number; expiresSeconds?: number } = {},
+  options: {
+    uploadId?: string;
+    partNumber?: number;
+    expiresSeconds?: number;
+  } = {},
 ): Promise<string> {
   return createR2Signer(env)(key, method, options);
 }
 
 export function createR2Signer(env: Env) {
   const credentials = requireR2Credentials(env);
-  const aws = new AwsClient({
-    accessKeyId: credentials.accessKeyId,
-    secretAccessKey: credentials.secretAccessKey,
-    service: "s3",
-    region: "auto",
-  });
   return async (
     key: string,
     method: "GET" | "PUT",
@@ -55,10 +52,10 @@ export function createR2Signer(env: Env) {
       expiresSeconds?: number;
       responseContentDisposition?: string;
       responseContentType?: string;
+      now?: Date;
     } = {},
   ): Promise<string> => {
     const url = objectUrl(credentials.accountId, credentials.bucket, key);
-    url.searchParams.set("X-Amz-Expires", String(options.expiresSeconds ?? 900));
     if (options.uploadId) {
       url.searchParams.set("uploadId", options.uploadId);
     }
@@ -71,7 +68,15 @@ export function createR2Signer(env: Env) {
     if (options.responseContentType) {
       url.searchParams.set("response-content-type", options.responseContentType);
     }
-    return (await aws.sign(url, { method, aws: { signQuery: true } })).url;
+    return presignS3Url({
+      method,
+      url,
+      accessKeyId: credentials.accessKeyId,
+      secretAccessKey: credentials.secretAccessKey,
+      region: "auto",
+      expiresSeconds: options.expiresSeconds ?? 900,
+      now: options.now,
+    });
   };
 }
 

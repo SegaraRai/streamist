@@ -10,7 +10,6 @@ import {
 } from "@simplewebauthn/server";
 import { LIMITS } from "@streamist/core";
 import { Hono, type Context } from "hono";
-import { ulid } from "ulid";
 import { z } from "zod";
 
 import { limitByAddress } from "../ops/rate-limit.ts";
@@ -158,7 +157,7 @@ auth.post(
         userVerification: "required",
       },
     });
-    const id = ulid();
+    const id = crypto.randomUUID();
     const now = Date.now();
     await context.env.ACCOUNTS.prepare(
       `INSERT INTO auth_challenges
@@ -272,7 +271,7 @@ auth.post(
       }),
       json.mode,
     );
-    const id = ulid();
+    const id = crypto.randomUUID();
     const now = Date.now();
     await context.env.ACCOUNTS.prepare(
       `INSERT INTO auth_challenges
@@ -375,7 +374,7 @@ auth.post("/passkeys/options", authenticate, requireScope("passkeys:write"), asy
       transports: JSON.parse(credential.transports) as AuthenticatorTransport[],
     })),
   });
-  const id = ulid();
+  const id = crypto.randomUUID();
   const now = Date.now();
   await context.env.ACCOUNTS.prepare(
     `INSERT INTO auth_challenges
