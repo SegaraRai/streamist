@@ -1,14 +1,4 @@
-use tauri::AppHandle;
-
 use super::{PlaybackError, PlaybackMedia, PlaybackSnapshot};
-
-pub fn install_windows_taskbar_controls(_: &AppHandle) -> tauri::Result<()> {
-    Ok(())
-}
-
-pub fn install_windows_media_controls(_: &AppHandle) -> tauri::Result<()> {
-    Ok(())
-}
 
 pub(super) struct PlatformPlayer;
 

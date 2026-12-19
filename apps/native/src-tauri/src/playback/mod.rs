@@ -21,5 +21,3 @@ pub use manager::PlaybackManager;
 pub use model::{PlaybackError, PlaybackMedia, PlaybackSnapshot};
 #[cfg(target_os = "windows")]
 pub use taskbar::{install_windows_media_controls, install_windows_taskbar_controls};
-#[cfg(not(target_os = "windows"))]
-pub use unsupported::{install_windows_media_controls, install_windows_taskbar_controls};

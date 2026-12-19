@@ -95,8 +95,11 @@ pub fn run() {
                     }
                 })
                 .build()?;
-            playback::install_windows_taskbar_controls(app.handle())?;
-            playback::install_windows_media_controls(app.handle())?;
+            #[cfg(target_os = "windows")]
+            {
+                playback::install_windows_taskbar_controls(app.handle())?;
+                playback::install_windows_media_controls(app.handle())?;
+            }
             // The scheme's responses reach the window whole, so the host reloads it on a new build.
             #[cfg(feature = "dev")]
             {
