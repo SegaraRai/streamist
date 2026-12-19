@@ -7,6 +7,7 @@ mod base64;
 mod loudness;
 mod silence;
 mod source;
+mod spectrum;
 mod true_peak;
 mod waveform;
 
@@ -16,12 +17,13 @@ pub use loudness::{
 };
 pub use silence::{Gap, Silence};
 pub use source::{SourceAnalysis, SourceAnalyzer};
+pub use spectrum::{SPECTRUM_BINS, SPECTRUM_CEIL_DB, SPECTRUM_FLOOR_DB, Spectrum};
 pub use waveform::Waveform;
 
 pub(crate) use base64::base64;
 
 /// Names the measurements; a change to any of them that alters results takes a new name.
-pub const ALGORITHM: &str = "streamist-audio-analysis/1";
+pub const ALGORITHM: &str = "streamist-audio-analysis/2";
 
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +34,8 @@ pub struct Analysis {
     pub silence: Silence,
     pub waveform: Waveform,
     pub signal: Signal,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spectrum: Option<Spectrum>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

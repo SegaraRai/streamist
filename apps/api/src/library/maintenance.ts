@@ -7,6 +7,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
 import { outdatedImages, queueImageRefreshes } from "./image-refresh.ts";
 import { reconcileIngestIntegrity } from "./ingest.ts";
+import { outdatedMetadata, queueMetadataBackfills } from "./metadata-backfill.ts";
 import countJobsByStatus from "./queries/maintenance/count-jobs-by-status.sql";
 import countLiveEntitiesByType from "./queries/maintenance/count-live-entities-by-type.sql";
 import countPendingDeletions from "./queries/maintenance/count-pending-deletions.sql";
@@ -253,6 +254,11 @@ export async function repair(lib: LibraryDurableObject, apply: boolean, userId: 
   // Images rendered before the sizes changed are rendered again from their originals.
   const outdated = outdatedImages(lib);
   const queuedImageRefreshes = apply ? await queueImageRefreshes(lib, outdated) : 0;
+  // Sources missing placeholders, source technical info, or current audio analysis are inspected
+  // without re-encoding their media variants.
+  const outdatedImageIds = new Set(outdated.map(({ imageId }) => imageId));
+  const outdatedMeta = outdatedMetadata(lib, outdatedImageIds);
+  const queuedMetadataBackfills = apply ? await queueMetadataBackfills(lib, outdatedMeta) : 0;
   return ok({
     revision: currentRevision(lib),
     danglingPlaylistEntries,
@@ -265,5 +271,7 @@ export async function repair(lib: LibraryDurableObject, apply: boolean, userId: 
     ...integrity,
     outdatedImages: outdated.length,
     queuedImageRefreshes,
+    outdatedMetadata: outdatedMeta.length,
+    queuedMetadataBackfills,
   });
 }

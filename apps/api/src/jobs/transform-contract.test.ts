@@ -465,4 +465,132 @@ describe("container batch contract", () => {
       bpm: 128.5,
     });
   });
+
+  it("maps inspect requests and results for image placeholders and audio spectrum analysis", () => {
+    const imageCmd = TransformCommandSchema.parse({
+      schemaVersion: 1,
+      idempotencyKey: "metadata-backfill:user-1:img-1:job-1",
+      userId: "0195f1b2-7b4d-71a1-a8d0-000000000000",
+      jobId: "0195f1b2-7b4d-71a1-a8d0-000000000001",
+      itemId: "0195f1b2-7b4d-71a1-a8d0-000000000002",
+      sourceFileId: "0195f1b2-7b4d-71a1-a8d0-000000000003",
+      sourceObjectKey: "sources/user-1/cover.jpg",
+      executor: "cloud",
+      artifacts: [],
+      inspectPlan: {
+        kind: "image",
+        imageId: "0195f1b2-7b4d-71a1-a8d0-000000000004",
+      },
+    });
+    expect(toContainerBatchRequest(imageCmd, "https://r2/in", new Map()).operation).toEqual({
+      type: "inspect",
+      kind: "image",
+    });
+    const placeholder = `v1:${"A".repeat(54)}`;
+    expect(
+      mapContainerResult(imageCmd, {
+        job_id: `${imageCmd.jobId}:${imageCmd.itemId}`,
+        status: "completed",
+        input: { bytes: 100, sha256: digest, crc32: 1 },
+        outputs: [
+          {
+            name: "image",
+            bytes: 0,
+            content_type: "application/octet-stream",
+            sha256: digest,
+            crc32: 0,
+            width: 1000,
+            height: 1000,
+            placeholder,
+          },
+        ],
+      }),
+    ).toEqual([
+      {
+        outcome: "ready",
+        artifactId: "0195f1b2-7b4d-71a1-a8d0-000000000004",
+        objectKey: "",
+        byteSize: 0,
+        sha256: digest,
+        crc32: 0,
+        width: 1000,
+        height: 1000,
+        placeholder,
+      },
+    ]);
+
+    const trackId = "0195f1b2-7b4d-71a1-a8d0-000000000005";
+    const audioCmd = TransformCommandSchema.parse({
+      ...imageCmd,
+      inspectPlan: {
+        kind: "audio",
+        tracks: [{ trackId, cueRange: null }],
+      },
+    });
+    expect(toContainerBatchRequest(audioCmd, "https://r2/in", new Map()).operation).toEqual({
+      type: "inspect",
+      kind: "audio",
+      ranges: [{ name: trackId }],
+    });
+    expect(
+      mapContainerResult(audioCmd, {
+        job_id: `${audioCmd.jobId}:${audioCmd.itemId}`,
+        status: "completed",
+        input: { bytes: 100, sha256: digest, crc32: 1 },
+        outputs: [
+          {
+            name: trackId,
+            bytes: 0,
+            content_type: "application/octet-stream",
+            sha256: digest,
+            crc32: 0,
+            analysis: {
+              algorithm: "streamist-audio-analysis/2",
+              loudness: {
+                integrated_lufs: -12,
+                true_peak_dbtp: -0.5,
+                loudness_range_lu: 4.5,
+                max_momentary_lufs: -9,
+                max_short_term_lufs: -10,
+                histogram: [[580, 10]],
+              },
+              silence: { audible_start_ms: 0, audible_end_ms: 1000, gaps: [] },
+              waveform: { points: 2, peak: "gP8=", rms: "QIA=" },
+              signal: {
+                mono: false,
+                sample_rate: 44_100,
+                channels: 2,
+                pcm_sha256: digest,
+                sample_peak_dbfs: -0.5,
+                clipped_samples: 0,
+                clip_events: 0,
+              },
+              spectrum: {
+                bins: 96,
+                nyquist_hz: 22_050,
+                mean: "AAAA",
+                p95: "////",
+                effective_cutoff_hz: 16_000,
+                rolloff_99_hz: 14_200,
+                shelf_drop_db: 38.5,
+              },
+            },
+          },
+        ],
+      })[0],
+    ).toMatchObject({
+      outcome: "ready",
+      artifactId: trackId,
+      analysis: {
+        algorithm: "streamist-audio-analysis/2",
+        spectrum: {
+          bins: 96,
+          nyquistHz: 22_050,
+          effectiveCutoffHz: 16_000,
+          rolloff99Hz: 14_200,
+          shelfDropDb: 38.5,
+        },
+      },
+    });
+  });
 });

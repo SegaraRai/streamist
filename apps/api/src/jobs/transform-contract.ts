@@ -53,17 +53,36 @@ type ContainerBatchOutput =
       output: { url: string };
     };
 
+export type ContainerOperation =
+  | {
+      type: "batch";
+      outputs: ContainerBatchOutput[];
+      allow_embedded_cue?: boolean;
+    }
+  | {
+      type: "inspect";
+      kind: "image";
+    }
+  | {
+      type: "inspect";
+      kind: "audio";
+      ranges: {
+        name: string;
+        start_frame?: number;
+        end_frame?: number;
+        time_base?: number;
+        prepend_silence_frames?: number;
+        append_silence_frames?: number;
+      }[];
+    };
+
 export interface ContainerBatchRequest {
   job_id: string;
   input: {
     url: string;
     expected_sha256?: string;
   };
-  operation: {
-    type: "batch";
-    outputs: ContainerBatchOutput[];
-    allow_embedded_cue?: boolean;
-  };
+  operation: ContainerOperation;
 }
 
 export interface ContainerResult {
@@ -186,11 +205,20 @@ export interface ContainerAudioAnalysis {
     clipped_samples: number;
     clip_events: number;
   };
+  spectrum?: {
+    bins: number;
+    nyquist_hz: number;
+    mean: string;
+    p95: string;
+    effective_cutoff_hz: number | null;
+    rolloff_99_hz: number | null;
+    shelf_drop_db: number | null;
+  };
 }
 
 /** Validate a transcoder analysis; serde omits no field, so a missing one is an error. */
 export function mapContainerAnalysis(raw: ContainerAudioAnalysis): AudioAnalysis {
-  const { loudness, silence, waveform, signal } = raw;
+  const { loudness, silence, waveform, signal, spectrum } = raw;
   return AudioAnalysisSchema.parse({
     algorithm: raw.algorithm,
     loudness: {
@@ -223,6 +251,19 @@ export function mapContainerAnalysis(raw: ContainerAudioAnalysis): AudioAnalysis
       clippedSamples: signal?.clipped_samples,
       clipEvents: signal?.clip_events,
     },
+    ...(spectrum === undefined
+      ? {}
+      : {
+          spectrum: {
+            bins: spectrum.bins,
+            nyquistHz: spectrum.nyquist_hz,
+            mean: spectrum.mean,
+            p95: spectrum.p95,
+            effectiveCutoffHz: spectrum.effective_cutoff_hz,
+            rolloff99Hz: spectrum.rolloff_99_hz,
+            shelfDropDb: spectrum.shelf_drop_db,
+          },
+        }),
   });
 }
 
@@ -288,6 +329,35 @@ export function toContainerBatchRequest(
   inputUrl: string,
   outputUrls: ReadonlyMap<string, string>,
 ): ContainerBatchRequest {
+  if (command.inspectPlan) {
+    const operation: ContainerOperation =
+      command.inspectPlan.kind === "image"
+        ? { type: "inspect", kind: "image" }
+        : {
+            type: "inspect",
+            kind: "audio",
+            ranges: command.inspectPlan.tracks.map(({ trackId, cueRange }) => ({
+              name: trackId,
+              ...(cueRange
+                ? {
+                    start_frame: cueRange.startFrame,
+                    ...(cueRange.endFrame === null ? {} : { end_frame: cueRange.endFrame }),
+                    time_base: CUE_FRAMES_PER_SECOND,
+                    prepend_silence_frames: cueRange.prependSilenceFrames,
+                    append_silence_frames: cueRange.appendSilenceFrames,
+                  }
+                : {}),
+            })),
+          };
+    return {
+      job_id: `${command.jobId}:${command.itemId}`,
+      input: {
+        url: inputUrl,
+        ...(command.expectedSourceSha256 ? { expected_sha256: command.expectedSourceSha256 } : {}),
+      },
+      operation,
+    };
+  }
   return {
     job_id: `${command.jobId}:${command.itemId}`,
     input: {
@@ -360,6 +430,64 @@ export function mapContainerResult(
   const expectedJobId = `${command.jobId}:${command.itemId}`;
   if (result.job_id !== expectedJobId || result.status !== "completed") {
     throw new Error("Transcoder result identity or status did not match the request");
+  }
+  if (command.inspectPlan) {
+    if (command.inspectPlan.kind === "image") {
+      const output = result.outputs[0];
+      if (!output) {
+        throw new Error("Missing transcoder image inspect output");
+      }
+      if (output.palette !== undefined && !ImagePaletteSchema.safeParse(output.palette).success) {
+        throw new Error("Invalid transcoder image palette for inspect");
+      }
+      if (
+        output.placeholder !== undefined &&
+        !ImagePlaceholderSchema.safeParse(output.placeholder).success
+      ) {
+        throw new Error("Invalid transcoder image placeholder for inspect");
+      }
+      return [
+        {
+          outcome: "ready" as const,
+          artifactId: command.inspectPlan.imageId,
+          objectKey: "",
+          byteSize: 0,
+          sha256: output.sha256,
+          crc32: 0,
+          ...(output.width === undefined ? {} : { width: output.width }),
+          ...(output.height === undefined ? {} : { height: output.height }),
+          ...(output.palette === undefined
+            ? {}
+            : { palette: ImagePaletteSchema.parse(output.palette) }),
+          ...(output.placeholder === undefined
+            ? {}
+            : { placeholder: ImagePlaceholderSchema.parse(output.placeholder) }),
+        },
+      ];
+    }
+    const byName = new Map(result.outputs.map((output) => [output.name, output]));
+    return command.inspectPlan.tracks.map(({ trackId }) => {
+      const output = byName.get(trackId);
+      if (!output?.analysis) {
+        throw new Error(`Missing transcoder audio inspect analysis for ${trackId}`);
+      }
+      let analysis: AudioAnalysis;
+      try {
+        analysis = mapContainerAnalysis(output.analysis);
+      } catch {
+        throw new Error(`Invalid transcoder audio analysis for ${trackId}`);
+      }
+      return {
+        outcome: "ready" as const,
+        artifactId: trackId,
+        objectKey: "",
+        byteSize: 0,
+        sha256: output.sha256,
+        crc32: 0,
+        ...(output.duration_ms === undefined ? {} : { durationMs: output.duration_ms }),
+        analysis,
+      };
+    });
   }
   const planned = plannedArtifacts(command);
   const discarded = new Set(result.discarded_outputs ?? []);

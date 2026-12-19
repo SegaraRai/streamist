@@ -3,6 +3,7 @@ import {
   TransformCommandSchema,
   imageRenditionWidths,
   mediaTypeForFormat,
+  type SourceImageInfo,
   type TransformCommand,
 } from "@streamist/core";
 
@@ -220,10 +221,7 @@ export function refreshImage(
   command: TransformCommand,
   artifacts: readonly CompletedArtifact[],
   now: string,
-  sourceImage?: {
-    width: number;
-    height: number;
-  },
+  sourceImage?: SourceImageInfo,
 ): void {
   const { imageId } = command.imageRefreshPlan!;
   const results = new Map(artifacts.map((artifact) => [artifact.artifactId, artifact]));
@@ -248,6 +246,7 @@ export function refreshImage(
               crc32: result.crc32,
               width: result.width,
               height: result.height,
+              placeholder: result.placeholder,
             },
           },
         ]
@@ -321,14 +320,26 @@ export function refreshImage(
     .reduce((largest, result) =>
       result.width * result.height > largest.width * largest.height ? result : largest,
     );
+  const sourceRow = [
+    ...lib.sql.exec<EntityRow>(
+      `SELECT entity_type, entity_id, payload, revision, updated_at
+         FROM entities WHERE entity_type = 'sourceFile' AND entity_id = ? AND deleted = 0`,
+      command.sourceFileId,
+    ),
+  ][0];
+  const sourceFile = sourceRow ? projectEntity(lib, sourceRow) : null;
   materializeEntities(
     lib,
     command,
     [
+      ...(sourceFile?.entityType === "sourceFile" && sourceImage && !sourceFile.image
+        ? [{ ...sourceFile, image: sourceImage, updatedAt: now }]
+        : []),
       {
         ...image,
         width: sourceImage?.width ?? widest.width,
         height: sourceImage?.height ?? widest.height,
+        ...(widest.placeholder ? { placeholder: widest.placeholder } : {}),
         updatedAt: now,
       },
       ...[...keptRenditions].map(({ planned, spec, result }) => ({

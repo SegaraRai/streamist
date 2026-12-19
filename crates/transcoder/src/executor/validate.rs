@@ -4,7 +4,8 @@ use std::collections::HashSet;
 
 use crate::{
     contract::{
-        BatchOutput, CueTrack, ImageOutput, ImageSource, JobRequest, Operation, OutputObject,
+        BatchOutput, CueTrack, ImageOutput, ImageSource, InspectAudioRange, InspectKind,
+        JobRequest, Operation, OutputObject,
     },
     error::AppError,
     http_io,
@@ -78,6 +79,44 @@ pub fn validate_job(request: &JobRequest, allow_http_localhost: bool) -> Result<
         } => {
             validate_bitrate(*bitrate_kbps)?;
             validate_tracks(tracks, allow_http_localhost)?;
+        }
+        Operation::Inspect { kind } => validate_inspect(kind)?,
+    }
+    Ok(())
+}
+
+fn validate_inspect(kind: &InspectKind) -> Result<(), AppError> {
+    match kind {
+        InspectKind::Image => Ok(()),
+        InspectKind::Audio { ranges } => validate_inspect_ranges(ranges),
+    }
+}
+
+fn validate_inspect_ranges(ranges: &[InspectAudioRange]) -> Result<(), AppError> {
+    if ranges.is_empty() || ranges.len() > 256 {
+        return Err(AppError::Invalid("inspect audio needs 1-256 ranges".into()));
+    }
+    let mut names = HashSet::new();
+    for range in ranges {
+        if range.name.is_empty() || range.name.len() > 128 {
+            return Err(AppError::Invalid("output name must be 1-128 bytes".into()));
+        }
+        if !names.insert(range.name.as_str()) {
+            return Err(AppError::Invalid(format!(
+                "duplicate output name '{}'",
+                range.name
+            )));
+        }
+        if range.time_base == 0 {
+            return Err(AppError::Invalid("time_base must be positive".into()));
+        }
+        if let Some(end) = range.end_frame {
+            let start = range.start_frame.unwrap_or(0);
+            if end <= start {
+                return Err(AppError::Invalid(
+                    "end_frame must exceed start_frame".into(),
+                ));
+            }
         }
     }
     Ok(())

@@ -270,7 +270,7 @@ fn encode_job(
     sink.silence(range.prepend)?;
     decoder.seek(range.start);
     let end = range.end.unwrap_or(u64::MAX);
-    let mut source = SourceAnalyzer::new(decoder.source_channels());
+    let mut source = SourceAnalyzer::new(decoder.source_channels(), rate);
     let mut chunk = Vec::new();
     let mut reached = 0u64;
     loop {

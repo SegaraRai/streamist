@@ -7,6 +7,22 @@ export const LOUDNESS_HISTOGRAM_FLOOR = -70;
 export const LOUDNESS_HISTOGRAM_STEP = 0.1;
 export const LOUDNESS_HISTOGRAM_BINS = 750;
 
+// Mirrors crates/media/src/audio/analysis/spectrum.rs: linear bins from 0 Hz to Nyquist.
+export const SPECTRUM_FLOOR_DB = -120;
+export const SPECTRUM_CEIL_DB = 0;
+export const CURRENT_AUDIO_ANALYSIS_ALGORITHM = "streamist-audio-analysis/2";
+
+export const AudioSpectrumSchema = z.object({
+  bins: z.int().positive().max(256),
+  nyquistHz: z.int().nonnegative().max(768_000),
+  // One byte per bin, linear dBFS: 0 = <= -120 dBFS, 255 = 0 dBFS.
+  mean: z.base64().max(352),
+  p95: z.base64().max(352),
+  effectiveCutoffHz: z.int().nonnegative().nullable(),
+  rolloff99Hz: z.int().nonnegative().nullable(),
+  shelfDropDb: z.number().nonnegative().nullable(),
+});
+
 const Level = z.number().nullable();
 
 export const LoudnessHistogramSchema = z
@@ -62,6 +78,7 @@ export const AudioAnalysisSchema = z.object({
     clippedSamples: z.int().nonnegative(),
     clipEvents: z.int().nonnegative(),
   }),
+  spectrum: AudioSpectrumSchema.optional(),
 });
 
 /** The part of a track's analysis that travels with the library snapshot. */
@@ -89,6 +106,7 @@ export const TrackAnalysisResponseSchema = z.object({
 });
 
 export type AudioAnalysis = z.infer<typeof AudioAnalysisSchema>;
+export type AudioSpectrum = z.infer<typeof AudioSpectrumSchema>;
 export type LoudnessHistogram = z.infer<typeof LoudnessHistogramSchema>;
 export type TrackAnalysisSummary = z.infer<typeof TrackAnalysisSummarySchema>;
 export type AlbumAnalysisSummary = z.infer<typeof AlbumAnalysisSummarySchema>;

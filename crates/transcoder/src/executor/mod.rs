@@ -41,8 +41,8 @@ use tracing::{info, warn};
 use crate::{
     config::Config,
     contract::{
-        AudioCodec, BatchOutput, EmbeddedPicture, ImageSource, InputResult, JobRequest, JobResult,
-        JobStatus, Operation, OutputObject, OutputResult,
+        AudioCodec, BatchOutput, EmbeddedPicture, ImageSource, InputResult, InspectKind,
+        JobRequest, JobResult, JobStatus, Operation, OutputObject, OutputResult,
     },
     error::AppError,
     http_io,
@@ -270,6 +270,12 @@ impl Executor {
             ));
         }
 
+        if let Operation::Inspect { kind } = &request.operation {
+            return self
+                .run_inspect(&request.job_id, &input, downloaded, kind, &cancel.0)
+                .await;
+        }
+
         let plan = Plan::new(&request.operation, temp.path());
         let allow_embedded_cue = matches!(
             request.operation,
@@ -482,6 +488,154 @@ impl Executor {
             embedded_cue: None,
             audio_duration_ms: None,
         })
+    }
+
+    /// Measure source metadata, image placeholder, or audio analysis without encoding outputs.
+    async fn run_inspect(
+        &self,
+        job_id: &str,
+        input: &Path,
+        downloaded: http_io::TransferResult,
+        kind: &InspectKind,
+        cancel: &Arc<AtomicBool>,
+    ) -> Result<JobResult, AppError> {
+        let zero_sha = "0".repeat(64);
+        match kind {
+            InspectKind::Image => {
+                let input = input.to_path_buf();
+                let cancel = cancel.clone();
+                let (info, width, height, palette, placeholder) = blocking(move || {
+                    let (source, info) = image::decode_file_with_info(&input)?;
+                    let rendition =
+                        image::render(source, &[], IMAGE_FORMAT, ResizeSpace::Linear, &cancel)?;
+                    let palette = image::palette(&rendition.thumbnail);
+                    let placeholder = image::placeholder(&rendition.thumbnail);
+                    Ok((
+                        info,
+                        rendition.width,
+                        rendition.height,
+                        palette,
+                        placeholder,
+                    ))
+                })
+                .await?;
+                Ok(JobResult {
+                    job_id: job_id.to_owned(),
+                    status: JobStatus::Completed,
+                    input: InputResult {
+                        bytes: downloaded.bytes,
+                        sha256: downloaded.sha256,
+                        crc32: downloaded.crc32,
+                        audio_info: None,
+                        image_info: Some(info),
+                    },
+                    outputs: vec![OutputResult {
+                        name: "image".to_owned(),
+                        bytes: 0,
+                        content_type: "application/octet-stream".to_owned(),
+                        sha256: zero_sha,
+                        crc32: 0,
+                        duration_ms: None,
+                        width: Some(u64::from(width)),
+                        height: Some(u64::from(height)),
+                        palette: Some(palette),
+                        placeholder: Some(placeholder),
+                        analysis: None,
+                    }],
+                    discarded_outputs: Vec::new(),
+                    source_metadata: None,
+                    embedded_pictures: Vec::new(),
+                    skipped_pictures: 0,
+                    embedded_cue: None,
+                    audio_duration_ms: None,
+                })
+            }
+            InspectKind::Audio { ranges } => {
+                let input = input.to_path_buf();
+                let file_bytes = downloaded.bytes;
+                let range_specs: Vec<(String, RangeSpec)> = ranges
+                    .iter()
+                    .map(|r| {
+                        let spec = match (r.start_frame, r.end_frame) {
+                            (None, None)
+                                if r.prepend_silence_frames == 0
+                                    && r.append_silence_frames == 0 =>
+                            {
+                                RangeSpec::Whole
+                            }
+                            (start, end) => RangeSpec::Frames {
+                                start: start.unwrap_or(0),
+                                end,
+                                time_base: r.time_base,
+                                prepend: r.prepend_silence_frames,
+                                append: r.append_silence_frames,
+                            },
+                        };
+                        (r.name.clone(), spec)
+                    })
+                    .collect();
+                let limits = Limits {
+                    workers: self.config.audio_workers,
+                    max_source_ms: self
+                        .config
+                        .max_audio_duration
+                        .map(|duration| duration.as_millis() as u64),
+                };
+                let cancel = cancel.clone();
+                let (audio_info, outputs) = blocking(move || {
+                    let source = audio::Input::open(&input)?;
+                    let sample_rate = source.sample_rate();
+                    let audio_info = source.audio_info(file_bytes);
+                    let jobs: Vec<Job> = range_specs
+                        .iter()
+                        .map(|(_, spec)| Job {
+                            range: spec.resolve(sample_rate),
+                            variants: Vec::new(),
+                        })
+                        .collect();
+                    let encoded = audio::encode(source, &jobs, &limits, &cancel)?;
+                    let outputs = range_specs
+                        .into_iter()
+                        .zip(encoded)
+                        .map(|((name, _), item)| OutputResult {
+                            name,
+                            bytes: 0,
+                            content_type: "application/octet-stream".to_owned(),
+                            sha256: zero_sha.clone(),
+                            crc32: 0,
+                            duration_ms: Some(
+                                (item.samples * 1_000) / u64::from(audio::SAMPLE_RATE),
+                            ),
+                            width: None,
+                            height: None,
+                            palette: None,
+                            placeholder: None,
+                            analysis: Some(item.analysis),
+                        })
+                        .collect::<Vec<_>>();
+                    Ok((audio_info, outputs))
+                })
+                .await?;
+                Ok(JobResult {
+                    job_id: job_id.to_owned(),
+                    status: JobStatus::Completed,
+                    input: InputResult {
+                        bytes: downloaded.bytes,
+                        sha256: downloaded.sha256,
+                        crc32: downloaded.crc32,
+                        audio_info: Some(audio_info),
+                        image_info: None,
+                    },
+                    outputs,
+                    discarded_outputs: Vec::new(),
+                    source_metadata: None,
+                    embedded_pictures: Vec::new(),
+                    skipped_pictures: 0,
+                    embedded_cue: None,
+                    audio_duration_ms: None,
+                })
+            }
+        }
     }
 
     /// Encode every audio target, one decode per distinct range shared by its bitrates.
@@ -896,6 +1050,7 @@ impl<'a> Plan<'a> {
                     );
                 }
             }
+            Operation::Inspect { .. } => {}
         }
         plan
     }
@@ -929,6 +1084,7 @@ fn fingerprint(request: &JobRequest) -> Result<u64, AppError> {
                 strip_url_credentials(&mut track.output.url);
             }
         }
+        Operation::Inspect { .. } => {}
     }
     let bytes = serde_json::to_vec(&canonical).map_err(|e| AppError::Internal(e.to_string()))?;
     let mut hasher = DefaultHasher::new();

@@ -528,6 +528,10 @@ export const RepairReportSchema = z.object({
   outdatedImages: z.int().nonnegative().default(0),
   /** Of those, the images queued to be rendered again. */
   queuedImageRefreshes: z.int().nonnegative().default(0),
+  /** Sources missing current image placeholders, source technical info, or audio analysis. */
+  outdatedMetadata: z.int().nonnegative().default(0),
+  /** Of those, the inspect jobs queued to backfill their metadata without re-encoding. */
+  queuedMetadataBackfills: z.int().nonnegative().default(0),
   /** Some objects in the bucket were not looked at; older servers looked at 500 at most. */
   objectScanTruncated: z.boolean(),
   /** Only the most recently finished jobs were checked for what they should have made, as older servers did. */

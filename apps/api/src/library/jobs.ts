@@ -862,27 +862,37 @@ export function completeJobItem(
   }
   const command = TransformCommandSchema.parse(JSON.parse(jobRow.command));
   // Besides what was planned, a result holds the outputs of the pictures the file embeds.
+  const isInspect = command.inspectPlan !== undefined;
   const planned = new Map(
     plannedArtifacts(command).map((artifact) => [artifact.artifactId as string, artifact]),
   );
   const resultIds = new Set<string>(body.result.artifacts?.map(({ artifactId }) => artifactId));
-  const pictureOutputs = (body.result.artifacts ?? []).filter(
-    ({ artifactId }) => !artifactIds.has(artifactId),
-  );
+  const pictureOutputs = isInspect
+    ? []
+    : (body.result.artifacts ?? []).filter(({ artifactId }) => !artifactIds.has(artifactId));
+  const inspectExpectedIds =
+    command.inspectPlan?.kind === "image"
+      ? [command.inspectPlan.imageId]
+      : (command.inspectPlan?.tracks.map(({ trackId }) => trackId) ?? []);
   if (
     !body.result.artifacts ||
     resultIds.size !== body.result.artifacts.length ||
-    [...artifactIds].some((artifactId) => !resultIds.has(artifactId)) ||
-    pictureOutputs.some(
-      ({ artifactId, outcome }) => outcome !== "ready" || !planned.has(artifactId),
-    )
+    (isInspect
+      ? resultIds.size !== inspectExpectedIds.length ||
+        inspectExpectedIds.some((id) => !resultIds.has(id))
+      : [...artifactIds].some((artifactId) => !resultIds.has(artifactId)) ||
+        pictureOutputs.some(
+          ({ artifactId, outcome }) => outcome !== "ready" || !planned.has(artifactId),
+        ))
   ) {
     return fail(400, "Transform result does not match planned artifacts");
   }
-  const allReady = allPlannedArtifactsReady(
-    body.result.artifacts.map(({ artifactId }) => planned.get(artifactId)!),
-    body.result.artifacts,
-  );
+  const allReady = isInspect
+    ? body.result.artifacts.every((artifact) => artifact.outcome === "ready")
+    : allPlannedArtifactsReady(
+        body.result.artifacts.map(({ artifactId }) => planned.get(artifactId)!),
+        body.result.artifacts,
+      );
   const itemStatus = allReady ? "succeeded" : "failed";
   // Failed and discarded artifacts carry no object; only their outcome is stored.
   const artifacts: CompletedArtifact[] = body.result.artifacts.map((artifact) =>
@@ -925,17 +935,19 @@ export function completeJobItem(
         storeSourceFileTags(lib, command.sourceFileId, body.result.rawSourceTags);
         recordSourceDigests(lib, command, body.result.source);
       }
-      for (const artifact of artifacts) {
-        completeArtifact.runSync(lib.sql, {
-          status: artifact.outcome,
-          objectKey: artifact.objectKey ?? null,
-          checksum: artifact.sha256 ?? null,
-          objectKeyJson: JSON.stringify(artifact.objectKey ?? null),
-          updatedAtIso: new Date().toISOString(),
-          updatedAt: Date.now(),
-          artifactId: artifact.artifactId,
-          itemId: body.itemId,
-        });
+      if (!isInspect) {
+        for (const artifact of artifacts) {
+          completeArtifact.runSync(lib.sql, {
+            status: artifact.outcome,
+            objectKey: artifact.objectKey ?? null,
+            checksum: artifact.sha256 ?? null,
+            objectKeyJson: JSON.stringify(artifact.objectKey ?? null),
+            updatedAtIso: new Date().toISOString(),
+            updatedAt: Date.now(),
+            artifactId: artifact.artifactId,
+            itemId: body.itemId,
+          });
+        }
       }
       completeJobItemQuery.runSync(lib.sql, {
         status: itemStatus,

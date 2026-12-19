@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 
 pub use crate::audio::analysis::{
-    Analysis as AudioAnalysis, Gap, Loudness, Signal, Silence, Waveform,
+    Analysis as AudioAnalysis, Gap, Loudness, Signal, Silence, Spectrum, Waveform,
 };
 
 /// A file's tags by meaning. Names that a file gives more than once are listed in the plural

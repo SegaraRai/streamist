@@ -50,6 +50,34 @@ pub enum Operation {
         bitrate_kbps: u16,
         tracks: Vec<CueTrack>,
     },
+    /// Measure source metadata, image placeholder, or audio analysis without encoding outputs.
+    Inspect {
+        #[serde(flatten)]
+        kind: InspectKind,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum InspectKind {
+    Image,
+    Audio { ranges: Vec<InspectAudioRange> },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct InspectAudioRange {
+    pub name: String,
+    #[serde(default)]
+    pub start_frame: Option<u64>,
+    #[serde(default)]
+    pub end_frame: Option<u64>,
+    #[serde(default = "default_time_base")]
+    pub time_base: u16,
+    #[serde(default)]
+    pub prepend_silence_frames: u64,
+    #[serde(default)]
+    pub append_silence_frames: u64,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

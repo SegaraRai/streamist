@@ -33,6 +33,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
 import { refreshImage } from "./image-refresh.ts";
 import { recomputeJob } from "./jobs.ts";
+import { applyInspectResult } from "./metadata-backfill.ts";
 import countOwnerImages from "./queries/ingest/count-owner-images.sql";
 import enqueueDiscardedObject from "./queries/ingest/enqueue-discarded-object.sql";
 import enqueueUnreferencedArtifactDeletion from "./queries/ingest/enqueue-unreferenced-artifact-deletion.sql";
@@ -751,6 +752,10 @@ export function materializeIngest(
 ): void {
   if (command.imageRefreshPlan) {
     refreshImage(lib, command, artifacts, new Date().toISOString(), source?.image);
+    return;
+  }
+  if (command.inspectPlan) {
+    applyInspectResult(lib, command, artifacts, source, new Date().toISOString());
     return;
   }
   if (!command.ingestPlan && !command.imageIngestPlan) {

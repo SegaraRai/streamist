@@ -69,6 +69,7 @@ impl OutputAnalyzer {
                 clipped_samples: source.clipped_samples,
                 clip_events: source.clip_events,
             },
+            spectrum: Some(source.spectrum),
         }
     }
 }
@@ -87,7 +88,7 @@ mod tests {
             })
             .collect();
         analyzer.push(&samples);
-        let analysis = analyzer.finish(48_000, SourceAnalyzer::new(1).finish());
+        let analysis = analyzer.finish(48_000, SourceAnalyzer::new(1, 48_000).finish());
         assert!(analysis.signal.mono);
         assert_eq!(analysis.algorithm, ALGORITHM);
     }

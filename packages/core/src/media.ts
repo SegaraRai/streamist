@@ -336,22 +336,22 @@ export const RawSourceTagSchema = z.object({
 
 export type RawSourceTag = z.infer<typeof RawSourceTagSchema>;
 
-export const TransformCommandSchema = z.object({
-  schemaVersion: z.literal(1),
-  idempotencyKey: z.string().min(16).max(256),
-  userId: UserIdSchema,
-  jobId: JobIdSchema,
-  itemId: JobItemIdSchema,
-  sourceFileId: SourceFileIdSchema,
-  sourceObjectKey: z.string().min(1).max(2048),
-  /** What the upload declared, if anything; the transcoder measures the source either way. */
-  expectedSourceSha256: Sha256Schema.optional(),
-  // Local commands are claimed by a client-side transcoder and must never reach Containers.
-  executor: z.enum(["cloud", "local"]).default("cloud"),
-  /** When true, the transcoder returns any embedded CUE sheet instead of encoding immediately. */
-  allowEmbeddedCue: z.boolean().default(false),
-  artifacts: z
-    .array(
+export const TransformCommandSchema = z
+  .object({
+    schemaVersion: z.literal(1),
+    idempotencyKey: z.string().min(16).max(256),
+    userId: UserIdSchema,
+    jobId: JobIdSchema,
+    itemId: JobItemIdSchema,
+    sourceFileId: SourceFileIdSchema,
+    sourceObjectKey: z.string().min(1).max(2048),
+    /** What the upload declared, if anything; the transcoder measures the source either way. */
+    expectedSourceSha256: Sha256Schema.optional(),
+    // Local commands are claimed by a client-side transcoder and must never reach Containers.
+    executor: z.enum(["cloud", "local"]).default("cloud"),
+    /** When true, the transcoder returns any embedded CUE sheet instead of encoding immediately. */
+    allowEmbeddedCue: z.boolean().default(false),
+    artifacts: z.array(
       z.object({
         artifactId: ArtifactIdSchema,
         variantId: z.union([AudioVariantIdSchema, ImageVariantIdSchema]),
@@ -359,72 +359,96 @@ export const TransformCommandSchema = z.object({
         optional: z.boolean().default(false),
         spec: TransformSpecSchema,
       }),
-    )
-    .min(1),
-  ingestPlan: z
-    .object({
-      useSourceMetadata: z.boolean().default(false),
-      targetAlbumId: AlbumIdSchema.optional(),
-      discNumber: z.int().positive().optional(),
-      // Artists are named, not identified: the library matches each name to an artist when it
-      // imports the result, so ingests planned side by side cannot create one name twice.
-      album: z.object({
-        id: AlbumIdSchema,
-        title: z.string().trim().min(1).max(512),
-        // The first artist is the primary one.
-        artistNames: z.array(IngestArtistNameSchema).min(1),
-      }),
-      // The catalog number of the disc the tracks land on: a CUE sheet's CATALOG.
-      discCatalog: z.string().trim().min(1).max(128).nullable().default(null),
-      tracks: z.array(
-        z.object({
-          id: TrackIdSchema,
+    ),
+    ingestPlan: z
+      .object({
+        useSourceMetadata: z.boolean().default(false),
+        targetAlbumId: AlbumIdSchema.optional(),
+        discNumber: z.int().positive().optional(),
+        // Artists are named, not identified: the library matches each name to an artist when it
+        // imports the result, so ingests planned side by side cannot create one name twice.
+        album: z.object({
+          id: AlbumIdSchema,
           title: z.string().trim().min(1).max(512),
+          // The first artist is the primary one.
           artistNames: z.array(IngestArtistNameSchema).min(1),
-          trackNumber: z.int().nonnegative(),
-          discNumber: z.int().positive(),
-          durationMs: z.int().nonnegative(),
-          artifactIds: z.array(ArtifactIdSchema).min(1),
-          genre: z.string().trim().max(256).nullable().default(null),
-          releaseDate: ReleaseDateSchema.nullable().default(null),
-          comment: z.string().max(20_000).nullable().default(null),
-          isrc: z.string().trim().max(128).nullable().default(null),
-          contributors: z.array(IngestContributorSchema).max(100).default([]),
-          cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
-          pregapFrames: z.int().nonnegative().nullable().default(null),
-          postgapFrames: z.int().nonnegative().nullable().default(null),
         }),
-      ),
-    })
-    .optional(),
-  /**
-   * Room for the pictures an audio file embeds, and how they are rendered. Each one the file has
-   * becomes an image, stored as a source file of its own; see `embeddedPicturePlan`.
-   */
-  embeddedPictures: z
-    .object({
-      limit: z.int().nonnegative().max(LIMITS.embeddedPictures),
-      format: ImageTransformSpecSchema.shape.format,
-      quality: z.int().min(1).max(100),
-      widths: z.array(z.int().positive().max(16_384)).min(1).max(8),
-    })
-    .optional(),
-  imageIngestPlan: z
-    .object({
-      imageId: ImageIdSchema,
-      artifactIds: z.array(ArtifactIdSchema).min(1).optional(),
-      owner: ImageOwnerSchema.optional(),
-      name: z.string().trim().min(1).max(512),
-      role: ImageRoleSchema.nullable().default(null),
-    })
-    .optional(),
-  /** Renders an image the library has again from its original; the new variants replace its old ones. */
-  imageRefreshPlan: z
-    .object({
-      imageId: ImageIdSchema,
-    })
-    .optional(),
-});
+        // The catalog number of the disc the tracks land on: a CUE sheet's CATALOG.
+        discCatalog: z.string().trim().min(1).max(128).nullable().default(null),
+        tracks: z.array(
+          z.object({
+            id: TrackIdSchema,
+            title: z.string().trim().min(1).max(512),
+            artistNames: z.array(IngestArtistNameSchema).min(1),
+            trackNumber: z.int().nonnegative(),
+            discNumber: z.int().positive(),
+            durationMs: z.int().nonnegative(),
+            artifactIds: z.array(ArtifactIdSchema).min(1),
+            genre: z.string().trim().max(256).nullable().default(null),
+            releaseDate: ReleaseDateSchema.nullable().default(null),
+            comment: z.string().max(20_000).nullable().default(null),
+            isrc: z.string().trim().max(128).nullable().default(null),
+            contributors: z.array(IngestContributorSchema).max(100).default([]),
+            cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
+            pregapFrames: z.int().nonnegative().nullable().default(null),
+            postgapFrames: z.int().nonnegative().nullable().default(null),
+          }),
+        ),
+      })
+      .optional(),
+    /**
+     * Room for the pictures an audio file embeds, and how they are rendered. Each one the file has
+     * becomes an image, stored as a source file of its own; see `embeddedPicturePlan`.
+     */
+    embeddedPictures: z
+      .object({
+        limit: z.int().nonnegative().max(LIMITS.embeddedPictures),
+        format: ImageTransformSpecSchema.shape.format,
+        quality: z.int().min(1).max(100),
+        widths: z.array(z.int().positive().max(16_384)).min(1).max(8),
+      })
+      .optional(),
+    imageIngestPlan: z
+      .object({
+        imageId: ImageIdSchema,
+        artifactIds: z.array(ArtifactIdSchema).min(1).optional(),
+        owner: ImageOwnerSchema.optional(),
+        name: z.string().trim().min(1).max(512),
+        role: ImageRoleSchema.nullable().default(null),
+      })
+      .optional(),
+    /** Renders an image the library has again from its original; the new variants replace its old ones. */
+    imageRefreshPlan: z
+      .object({
+        imageId: ImageIdSchema,
+      })
+      .optional(),
+    /** Re-measures source metadata, image placeholders, or audio analysis without re-encoding. */
+    inspectPlan: z
+      .discriminatedUnion("kind", [
+        z.object({
+          kind: z.literal("image"),
+          imageId: ImageIdSchema,
+        }),
+        z.object({
+          kind: z.literal("audio"),
+          tracks: z
+            .array(
+              z.object({
+                trackId: TrackIdSchema,
+                cueRange: FrameCueRangeSchema.nullable().default(null),
+              }),
+            )
+            .min(1)
+            .max(256),
+        }),
+      ])
+      .optional(),
+  })
+  .refine(
+    (command) => command.artifacts.length > 0 || command.inspectPlan !== undefined,
+    "Transform command requires at least one artifact or an inspectPlan",
+  );
 
 export const TransformQueueMessageSchema = TransformCommandSchema;
 
@@ -471,7 +495,7 @@ export const TransformResultSchema = z.object({
       z.object({
         outcome: z.literal("ready"),
         artifactId: ArtifactIdSchema,
-        objectKey: z.string().min(1).max(2048),
+        objectKey: z.string().max(2048),
         byteSize: ByteSizeSchema,
         sha256: Sha256Schema,
         crc32: Crc32Schema,
