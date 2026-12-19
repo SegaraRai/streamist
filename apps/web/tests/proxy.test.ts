@@ -1,6 +1,12 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { handle, isApiPath, isProtectedRoute, proxyApiRequest } from "../src/hooks.server";
+import {
+  handleApplication,
+  isApiPath,
+  isProtectedRoute,
+  proxyApiRequest,
+} from "../src/hooks.server";
 import { platformResponse } from "../src/platform/web/server";
 
 describe("API proxy", () => {
@@ -19,7 +25,7 @@ describe("API proxy", () => {
   });
 
   it("prevents Cloudflare from retaining SSR HTML across releases", async () => {
-    const response = await handle({
+    const response = await handleApplication({
       event: {
         url: new URL("https://music.example.com/login"),
         locals: {},
@@ -34,9 +40,26 @@ describe("API proxy", () => {
           },
         }),
       ),
-    } as unknown as Parameters<typeof handle>[0]);
+    } as unknown as Parameters<typeof handleApplication>[0]);
 
     expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("renders the account language before the browser loads the page fonts", async () => {
+    const html = await readFile(new URL("../src/app.html", import.meta.url), "utf8");
+    const resolve: Parameters<typeof handleApplication>[0]["resolve"] = async (_, options) =>
+      new Response(await options?.transformPageChunk?.({ html, done: true }));
+    const response = await handleApplication({
+      event: {
+        url: new URL("https://music.example.com/"),
+        locals: {
+          bootstrap: Promise.resolve({ session: { user: { locale: "ja-JP" } } }),
+        },
+        route: { id: "/(app)" },
+      },
+      resolve,
+    } as unknown as Parameters<typeof handleApplication>[0]);
+    expect(await response.text()).toContain('<html lang="ja">');
   });
 
   it("reports the active Web release from the runtime binding", async () => {

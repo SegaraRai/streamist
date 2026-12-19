@@ -58,7 +58,7 @@ msgstr "キャンセル"
 msgid "Choose another folder"
 msgstr "別のフォルダーを選ぶ"
 
-#: src/lib/i18n.ts:124
+#: src/lib/i18n.ts:127
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "続行するには埋め込みCUEシートの文字コードを選択してください。"
 
@@ -208,12 +208,12 @@ msgstr "読み込み中…"
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
-#: src/lib/i18n.ts:136
+#: src/lib/i18n.ts:139
 msgid "Media processing failed."
 msgstr "メディア処理に失敗しました。"
 
-#: src/lib/i18n.ts:74
-#: src/lib/i18n.ts:106
+#: src/lib/i18n.ts:77
+#: src/lib/i18n.ts:109
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
@@ -321,7 +321,7 @@ msgid "Repeat"
 msgstr "リピート"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:100
+#: src/lib/i18n.ts:103
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
@@ -389,8 +389,8 @@ msgstr "サインイン"
 msgid "Skip to content"
 msgstr "本文へ移動"
 
-#: src/lib/i18n.ts:92
-#: src/lib/i18n.ts:133
+#: src/lib/i18n.ts:95
+#: src/lib/i18n.ts:136
 msgid "Some submitted information is invalid."
 msgstr "入力内容に誤りがあります。"
 
@@ -426,15 +426,15 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
-#: src/lib/i18n.ts:138
+#: src/lib/i18n.ts:141
 msgid "The change was rejected."
 msgstr "変更が拒否されました。"
 
-#: src/lib/i18n.ts:130
+#: src/lib/i18n.ts:133
 msgid "The embedded CUE sheet could not be read."
 msgstr "埋め込みCUEシートを読み込めませんでした。"
 
-#: src/lib/i18n.ts:127
+#: src/lib/i18n.ts:130
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "埋め込みCUEシートの位置が音声の長さを超えています。"
 
@@ -446,8 +446,8 @@ msgstr "選んだ場所の「Streamist Offline」フォルダーには、すで�
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "保存した音楽のフォルダーが見つかりません。ドライブを接続するか、設定で別のフォルダーを選んでください。"
 
-#: src/lib/i18n.ts:89
-#: src/lib/i18n.ts:121
+#: src/lib/i18n.ts:92
+#: src/lib/i18n.ts:124
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
@@ -463,12 +463,12 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/i18n.ts:86
-#: src/lib/i18n.ts:118
+#: src/lib/i18n.ts:89
+#: src/lib/i18n.ts:121
 msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
 
-#: src/lib/i18n.ts:98
+#: src/lib/i18n.ts:101
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
@@ -489,8 +489,8 @@ msgstr "端末の空き容量がなくなったため、残りの曲はオフラ
 msgid "This folder cannot be reached. Connect its drive, or choose another folder to download the music again."
 msgstr "このフォルダーが見つかりません。ドライブを接続してください。別のフォルダーを選ぶと、音楽をもう一度ダウンロードします。"
 
-#: src/lib/i18n.ts:77
-#: src/lib/i18n.ts:109
+#: src/lib/i18n.ts:80
+#: src/lib/i18n.ts:112
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "Streamistを安定して動かすための上限を超えています。"
 
@@ -510,7 +510,7 @@ msgstr "このStreamistに参加するには、受け取った招待リンクを
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
-#: src/lib/i18n.ts:95
+#: src/lib/i18n.ts:98
 msgid "Too many requests. Try again shortly."
 msgstr "リクエストが多すぎます。しばらくしてから再試行してください。"
 
@@ -580,8 +580,8 @@ msgstr "オフラインです"
 msgid "You cannot open this page"
 msgstr "このページは開けません"
 
-#: src/lib/i18n.ts:83
-#: src/lib/i18n.ts:115
+#: src/lib/i18n.ts:86
+#: src/lib/i18n.ts:118
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
@@ -593,8 +593,8 @@ msgstr "あなたの音楽ライブラリを、どこでも。"
 msgid "Your music. Still yours."
 msgstr "あなたの音楽は、あなたのもの。"
 
-#: src/lib/i18n.ts:80
-#: src/lib/i18n.ts:112
+#: src/lib/i18n.ts:83
+#: src/lib/i18n.ts:115
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 

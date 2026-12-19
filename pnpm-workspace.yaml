@@ -93,3 +93,6 @@ minimumReleaseAgeExclude:
   - stillwind
   - svelte@5.62.0
   - vite-plus@1.11.1
+
+patchedDependencies:
+  "@stillwind/integration@0.17.0": patches/@stillwind__integration@0.17.0.patch

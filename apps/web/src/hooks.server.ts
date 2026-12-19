@@ -1,9 +1,11 @@
 import { version } from "$app/env";
+import { handle as stillwind } from "@stillwind/integration/sveltekit/handle";
 import { error, redirect } from "@sveltejs/kit";
-import type { Handle } from "@sveltejs/kit/hooks";
+import { sequence, type Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";
 
 import { prepareFixtureRequest } from "#fixtures/server";
+import { localeFrom } from "#lib/i18n/locale.ts";
 import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
 import { bootstrapFor, pageUrlOf } from "#lib/server/bootstrap.ts";
 import { scopeFromPath } from "#platform/scope";
@@ -21,16 +23,6 @@ const API_PATHS = new Set([
   "/oauth/token",
   "/oauth/revoke",
 ]);
-// Development SSR has no emitted stylesheet; Stillwind's Vite plugin serves the CSS of the
-// rendered modules here (as its SvelteKit handle does). The app has no base path.
-function withDevelopmentStyles(html: string) {
-  return import.meta.env.DEV
-    ? html.replace(
-        "</head>",
-        '<link rel="stylesheet" href="/__stillwind/style.css?environment=ssr"></head>',
-      )
-    : html;
-}
 
 const THEME_PRELUDE_MARKER = "<script data-streamist-theme-prelude></script>";
 
@@ -60,7 +52,7 @@ export function isApiPath(pathname: string): boolean {
   return API_PATHS.has(pathname) || API_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
-export const handle: Handle = async ({ event, resolve }) => {
+export const handleApplication: Handle = async ({ event, resolve }) => {
   prepareFixtureRequest(event);
   event.locals.pageUrl = pageUrlOf(event);
   const early = await platformResponse(event);
@@ -75,24 +67,27 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   // A native page outside any account opens the last one instead; the host answers `/`.
-  if (isProtectedRoute(event.route.id) && !scopeFromPath(event.url.pathname)) {
+  const protectedRoute = isProtectedRoute(event.route.id);
+  if (protectedRoute && !scopeFromPath(event.url.pathname)) {
     redirect(303, "/");
   }
 
   // Remote functions read the same bootstrap; resolving it here only adds the redirect.
-  if (isProtectedRoute(event.route.id) && !(await bootstrapFor(event))) {
+  const bootstrap = protectedRoute ? await bootstrapFor(event) : null;
+  if (protectedRoute && !bootstrap) {
     const returnTo = `${event.url.pathname}${event.url.search}`;
     redirect(303, `/login?returnTo=${encodeURIComponent(returnTo)}`);
   }
 
+  const language = localeFrom(bootstrap?.session.user.locale);
   const response = await resolve(event, {
     transformPageChunk: ({ html }) =>
-      withDevelopmentStyles(
-        html.replace(
+      html
+        .replace('<html lang="en">', `<html lang="${language}">`)
+        .replace(
           THEME_PRELUDE_MARKER,
-          `<script data-streamist-theme-prelude>${themePrelude}</script>`,
+          () => `<script data-streamist-theme-prelude>${themePrelude}</script>`,
         ),
-      ),
   });
   if (response.headers.get("content-type")?.startsWith("text/html")) {
     addThemePreludeCspHash(response);
@@ -105,3 +100,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 };
 
 // In development, adds the styles of the rendered modules to server-rendered pages.
+export const handle = import.meta.env.DEV
+  ? sequence(handleApplication, stillwind)
+  : handleApplication;

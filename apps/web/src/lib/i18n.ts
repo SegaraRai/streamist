@@ -1,26 +1,29 @@
 import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
+import { localeFrom, type Locale } from "./i18n/locale.ts";
 import { messages as en } from "./i18n/locales/en";
 import { messages as ja } from "./i18n/locales/ja";
 
-export type Locale = "en" | "ja";
+export { localeFrom, type Locale };
 
-export const catalogs = { en, ja } satisfies Record<Locale, Messages>;
+export const catalogs = {
+  en,
+  ja,
+} satisfies Record<Locale, Messages>;
 
 const localeI18n = {
   en: setupI18n({ locale: "en", messages: { en } }),
   ja: setupI18n({ locale: "ja", messages: { ja } }),
 } satisfies Record<Locale, I18n>;
 
-export const appI18n = setupI18n({ locale: "en", messages: catalogs });
+export const appI18n = setupI18n({
+  locale: "en",
+  messages: catalogs,
+});
 
 export function activateLocale(locale: Locale): void {
   appI18n.activate(locale);
-}
-
-export function localeFrom(value: string | null | undefined): Locale {
-  return value?.toLowerCase().startsWith("ja") ? "ja" : "en";
 }
 
 export function translate(

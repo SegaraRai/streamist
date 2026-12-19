@@ -37,6 +37,16 @@ export default defineConfig(({ command, mode }) => {
   ];
   // The CI release ID keeps every config load belonging to one release on the same version.
   const releaseId = process.env.STREAMIST_WEB_RELEASE_ID?.trim() || "local";
+  // Transforms and fixture routes introduce these imports after Vite's initial scan.
+  // Discovering them mid-render restarts the optimizer during the first request.
+  const developmentImports =
+    command === "serve" && mode !== "test" && !process.env.VITEST
+      ? [
+          "lingui-for-svelte/runtime",
+          "stillwind/runtime/development",
+          ...(fixturesEnabled ? ["hono", "hono/utils/http-status"] : []),
+        ]
+      : [];
 
   return {
     define: {
@@ -45,7 +55,9 @@ export default defineConfig(({ command, mode }) => {
     resolve: {
       conditions: [...conditions, ...defaultClientConditions],
     },
+    optimizeDeps: { include: developmentImports },
     ssr: {
+      optimizeDeps: { include: developmentImports },
       resolve: {
         conditions: [...conditions, ...defaultServerConditions],
       },
