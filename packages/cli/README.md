@@ -135,7 +135,7 @@ streamist playback transfer DEVICE_ID
 ```
 
 The music plays on your signed-in devices, not in the terminal. `pause`, `next`, `previous`, `seek`,
-`volume`, `queue`, `shuffle` and `repeat` work the same way.
+`volume`, `queue`, `enqueue`, `shuffle` and `repeat` work the same way.
 
 ## Accounts and invitations
 

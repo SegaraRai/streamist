@@ -1,6 +1,7 @@
 import type { MediaDownloadItem, PublicLibraryEntity } from "@streamist/core";
 import { expect, it } from "vite-plus/test";
 
+import { createProgram } from "../src/bin/program.ts";
 import { safeName, targetPath } from "../src/library/download.ts";
 import { buildPatch, collectSet } from "../src/shared/options.ts";
 import { displayWidth } from "../src/shared/output.ts";
@@ -57,4 +58,12 @@ it("places files under artist and album folders", () => {
 it("counts wide characters as two columns", () => {
   expect(displayWidth("abc")).toBe(3);
   expect(displayWidth("日本")).toBe(4);
+});
+
+it("registers all CLI commands without conflicts", () => {
+  const program = createProgram();
+  const playback = program.commands.find((cmd) => cmd.name() === "playback");
+  const subcommands = playback?.commands.map((cmd) => cmd.name()) ?? [];
+  expect(subcommands).toContain("queue");
+  expect(subcommands).toContain("enqueue");
 });

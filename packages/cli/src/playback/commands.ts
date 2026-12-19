@@ -238,7 +238,7 @@ export function registerPlayback(program: Command) {
     });
 
   playback
-    .command("queue")
+    .command("enqueue")
     .description("Add tracks to the queue")
     .argument("<trackId...>")
     .option("--next", "Right after the current track")

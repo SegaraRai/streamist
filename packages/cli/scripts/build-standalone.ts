@@ -6,10 +6,65 @@
 //   vp run @streamist/cli#build:standalone --transcoder <path> --out <directory>
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { basename, dirname, join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+
+function findNodeLicense(repository: string): string {
+  const execPath = realpathSync(process.execPath);
+  const execDir = dirname(execPath);
+  for (const candidate of [
+    join(execDir, "LICENSE"),
+    resolve(execDir, "../LICENSE"),
+    join(repository, "node_modules/node/LICENSE"),
+  ]) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+
+  // pnpm 12 installs devEngines.runtime into its global store under links/@/node/<version>/<hash>/
+  // node_modules/node/. On Unix, node_modules/.bin/node is a symlink into that directory so the
+  // check above finds ../LICENSE; on Windows it is a hardlink, so look up the store directory.
+  const storePath = execFileSync("pnpm", ["store", "path"], { encoding: "utf8" }).trim();
+  const linksDir = join(storePath, "links", "@", "node", process.versions.node);
+  if (existsSync(linksDir)) {
+    const execStat = statSync(execPath, { bigint: true });
+    let fallback: string | undefined;
+    for (const entry of readdirSync(linksDir)) {
+      const packageDir = join(linksDir, entry, "node_modules", "node");
+      const license = join(packageDir, "LICENSE");
+      if (!existsSync(license)) {
+        continue;
+      }
+      const binary = join(packageDir, process.platform === "win32" ? "node.exe" : "bin/node");
+      if (existsSync(binary)) {
+        const binaryStat = statSync(binary, { bigint: true });
+        if (binaryStat.dev === execStat.dev && binaryStat.ino === execStat.ino) {
+          return license;
+        }
+      }
+      fallback ??= license;
+    }
+    if (fallback) {
+      return fallback;
+    }
+  }
+
+  throw new Error(
+    `Could not find Node.js LICENSE for ${process.execPath} (v${process.versions.node})`,
+  );
+}
 
 const KEYRING_FILENAME = "streamist-keyring.node";
 const KEYRING_TRIPLES: Record<string, string> = {
@@ -68,8 +123,7 @@ copyFileSync(
 copyFileSync(values.transcoder, join(out, basename(values.transcoder)));
 
 const repository = resolve(root, "../..");
-// pnpm installs the Node.js that package.json names, which runs this script, with its license.
-const nodeLicense = join(repository, "node_modules/node/LICENSE");
+const nodeLicense = findNodeLicense(repository);
 copyFileSync(join(repository, "LICENSE"), join(out, "LICENSE"));
 copyFileSync(join(root, "LICENSES.txt"), join(out, "LICENSES.txt"));
 copyFileSync(
