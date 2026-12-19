@@ -24,13 +24,14 @@
   import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import type { Track } from "#lib/types.ts";
+  import ActionMenu from "#lib/ui/ActionMenu.svelte";
+  import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
+  import Combobox from "#lib/ui/Combobox.svelte";
+  import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
+  import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
-  import ActionMenu from "../ui/ActionMenu.svelte";
-  import ActionSubmenu from "../ui/ActionSubmenu.svelte";
-  import Combobox from "../ui/Combobox.svelte";
-  import DestructiveConfirmDialog from "../ui/DestructiveConfirmDialog.svelte";
-  import ModalDialog from "../ui/ModalDialog.svelte";
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import CreditList from "./CreditList.svelte";
@@ -494,16 +495,9 @@
   <ModalDialog bind:element={detail} labelledby={`track-dialog-title-${instanceId}`} wide>
     {#if detailMode === "view"}
       <div {...style("modal-form")}>
-        <header {...style("modal-header")}>
-          <div>
-            <span {...style("section-eyebrow")}>
-              {$t`Track`}
-            </span>
-            <h2 id={`track-dialog-title-${instanceId}`} {...style("select-text")}>
-              {track.title}
-            </h2>
-          </div>
-        </header>
+        <ModalHeader id={`track-dialog-title-${instanceId}`}>
+          {track.title}
+        </ModalHeader>
         <dl {...style("definition-list")}>
           {#if track.credits?.length}
             <CreditList
@@ -754,29 +748,19 @@
           void save();
         }}
       >
-        <header {...style("modal-header")}>
-          <div>
-            <span {...style("section-eyebrow")}>
-              {$t`Edit track`}
-            </span>
-            <h2 id={`track-dialog-title-${instanceId}`} {...style("select-text")}>
-              {track.title}
-            </h2>
-          </div>
-        </header>
+        <ModalHeader id={`track-dialog-title-${instanceId}`}>
+          {$t`Edit ${track.title}`}
+        </ModalHeader>
         <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
           <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
             <label {...style("form-field")}>
               {$t`Title`}
               <input {...style("form-control")} maxlength="512" required bind:value={title} />
             </label>
-            <label {...style("form-field")}
-              >{$t`Sort title`}<input
-                {...style("form-control")}
-                bind:value={sortTitle}
-                maxlength="512"
-              /></label
-            >
+            <label {...style("form-field")}>
+              {$t`Sort title`}
+              <input {...style("form-control")} maxlength="512" bind:value={sortTitle} />
+            </label>
             <label {...style("form-field")}>
               {$t`Album`}
               <Combobox
@@ -913,7 +897,7 @@
         {$t`This track will be removed from your library and from every playlist, and moved to the trash, where you can restore it for ${TRASH_RETENTION_DAYS} days.`}
       </p>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Album`}
         </span>
         <strong>
@@ -921,12 +905,12 @@
         </strong>
       </section>
       <section {...style("action-details-card")}>
-        <h3 {...style("text-sm font-semibold")}>
+        <span {...style("detail-label")}>
           {$t`Track`}
-        </h3>
-        <p {...style("text-sm text-muted")}>
+        </span>
+        <strong>
           {track.title}
-        </p>
+        </strong>
       </section>
     {/snippet}
   </DestructiveConfirmDialog>

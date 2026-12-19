@@ -6,6 +6,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox, { type ComboboxOption } from "#lib/ui/Combobox.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   const app = useApp();
 
@@ -108,7 +109,9 @@
         void add();
       }}
     >
-      <h2 id={`${id}-title`}>{$t`Add to playlist`}</h2>
+      <ModalHeader id={`${id}-title`}>
+        {$t`Add to playlist`}
+      </ModalHeader>
       <p {...style("text-muted leading-relaxed")}>
         {$plural(trackIds.length, {
           one: "Find a playlist for this track, or type a new name to create one.",

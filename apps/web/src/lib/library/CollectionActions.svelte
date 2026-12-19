@@ -27,6 +27,7 @@
   import Combobox from "#lib/ui/Combobox.svelte";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
@@ -489,9 +490,9 @@
       void save();
     }}
   >
-    <h2 id={`collection-dialog-title-${instanceId}`}>
+    <ModalHeader id={`collection-dialog-title-${instanceId}`}>
       {collection.kind === "artist" ? $t`Edit artist` : $t`Edit album`}
-    </h2>
+    </ModalHeader>
     <label {...style("form-field")}>
       {$t`Title`}
       <input {...style("form-control")} required maxlength="512" bind:value={title} />
@@ -542,9 +543,9 @@
       void confirmMerge();
     }}
   >
-    <h2 id={`collection-merge-title-${instanceId}`}>
+    <ModalHeader id={`collection-merge-title-${instanceId}`}>
       {$t`Merge into`}
-    </h2>
+    </ModalHeader>
     {#if !selectedMergeTarget}
       <label {...style("form-field")}>
         {collection.kind === "album" ? $t`Album` : $t`Artist`}
@@ -569,7 +570,7 @@
       </p>
       <div {...style("grid gap-3 sm:grid-cols-2")}>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
-          <span {...style("section-eyebrow")}>
+          <span {...style("detail-label")}>
             {$t`Source`}
           </span>
           <strong {...style("block truncate mt-1")}>
@@ -577,7 +578,7 @@
           </strong>
         </article>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
-          <span {...style("section-eyebrow")}>
+          <span {...style("detail-label")}>
             {$t`Target`}
           </span>
           <strong {...style("block truncate mt-1")}>
@@ -723,9 +724,9 @@
       void submitMoveTags();
     }}
   >
-    <h2 id={`collection-move-tags-title-${instanceId}`}>
+    <ModalHeader id={`collection-move-tags-title-${instanceId}`}>
       {$t`Move tags to tracks`}
-    </h2>
+    </ModalHeader>
     <p {...style("text-muted leading-relaxed")}>
       {$t`Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks.`}
     </p>
@@ -787,7 +788,7 @@
       </p>
     {/if}
     <section {...style("action-details-card")}>
-      <span {...style("section-eyebrow")}>
+      <span {...style("detail-label")}>
         {collection.kind === "album" ? $t`Album` : $t`Artist`}
       </span>
       <strong>

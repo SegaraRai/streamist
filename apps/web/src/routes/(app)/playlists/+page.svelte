@@ -9,6 +9,7 @@
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   const app = useApp();
 
@@ -77,9 +78,9 @@
       void create();
     }}
   >
-    <h2 id="new-playlist-title">
+    <ModalHeader id="new-playlist-title">
       {$t`New playlist`}
-    </h2>
+    </ModalHeader>
     <label {...style("form-field")}>
       {$t`Title`}
       <input {...style("form-control")} required maxlength="512" bind:value={title} />

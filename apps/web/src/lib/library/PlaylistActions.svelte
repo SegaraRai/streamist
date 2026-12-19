@@ -12,6 +12,7 @@
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
@@ -173,9 +174,9 @@
       void save();
     }}
   >
-    <h2 id={`edit-playlist-title-${instanceId}`}>
+    <ModalHeader id={`edit-playlist-title-${instanceId}`}>
       {$t`Edit playlist`}
-    </h2>
+    </ModalHeader>
     <label {...style("form-field")}>
       {$t`Title`}
       <input {...style("form-control")} required maxlength="512" bind:value={title} />

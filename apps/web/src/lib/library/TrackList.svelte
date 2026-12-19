@@ -21,10 +21,10 @@
     placeIn,
     type Place,
   } from "#lib/ui/arrow-focus.ts";
+  import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
 
-  import Artwork from "../ui/Artwork.svelte";
   import TrackActions from "./TrackActions.svelte";
 
   const app = useApp();

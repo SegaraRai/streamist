@@ -27,7 +27,7 @@
     ></span>
   {/snippet}
   <div {...style("grid w-72 gap-1")}>
-    <p {...style("px-2 pt-1 pb-2 text-xs text-muted font-bold tracking-widest uppercase")}>
+    <p {...style("px-2 pt-1 pb-2 text-xs text-muted font-semibold")}>
       {$t`Play on`}
     </p>
     <button

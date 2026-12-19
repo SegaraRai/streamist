@@ -136,7 +136,7 @@
     </p>
     {#if pendingDelete}
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Tag`}
         </span>
         <strong>

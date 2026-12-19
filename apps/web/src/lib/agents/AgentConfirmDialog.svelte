@@ -208,7 +208,7 @@
     </p>
     {#if shown?.name === "merge_artists"}
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Deleted artist`}
         </span>
         <strong>
@@ -216,7 +216,7 @@
         </strong>
       </section>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Receives its credits, aliases and images`}
         </span>
         <strong>
@@ -230,7 +230,7 @@
         </p>
       {/if}
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {deletions.eyebrow}
         </span>
         <strong>
@@ -239,7 +239,7 @@
       </section>
     {:else if shown?.name === "merge_albums"}
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Deleted album`}
         </span>
         <strong>
@@ -247,7 +247,7 @@
         </strong>
       </section>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Receives its tracks and images`}
         </span>
         <strong>
@@ -263,7 +263,7 @@
         {$t`The tag will be removed from every album and track. Profile rules for it stop applying.`}
       </p>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Tag`}
         </span>
         <strong>
@@ -275,7 +275,7 @@
         {$t`The app can no longer use your account. You can connect it again later.`}
       </p>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Connected app`}
         </span>
         <strong>
@@ -287,7 +287,7 @@
         {$t`You will need to sign in again on this browser with a passkey.`}
       </p>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Browser`}
         </span>
         <strong>
@@ -299,7 +299,7 @@
         {$t`One person with the link can join this Streamist within 7 days.`}
       </p>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Username`}
         </span>
         <strong>
@@ -311,7 +311,7 @@
         {$t`The link stops working, and no one can join with it.`}
       </p>
       <section {...style("action-details-card")}>
-        <span {...style("section-eyebrow")}>
+        <span {...style("detail-label")}>
           {$t`Invitation`}
         </span>
         <strong>

@@ -8,6 +8,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import { openActionMenuFrom } from "#lib/ui/context-menu.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   import { shortcutFor, type Shortcut } from "./shortcuts.ts";
 
@@ -290,21 +291,9 @@
 
 <ModalDialog bind:element={dialog} labelledby="shortcuts-title">
   <div {...style("modal-form")}>
-    <header {...style("items-center modal-header")}>
-      <h2 id="shortcuts-title">
-        {$t`Keyboard shortcuts`}
-      </h2>
-      <button
-        {...style("button-icon")}
-        type="button"
-        aria-label={$t`Close`}
-        onclick={() => {
-          dialog?.close();
-        }}
-      >
-        <span {...style("icon-lucide--x")}></span>
-      </button>
-    </header>
+    <ModalHeader id="shortcuts-title">
+      {$t`Keyboard shortcuts`}
+    </ModalHeader>
     {#each groups as group}
       <section>
         <h3 {...style("mb-1 text-sm text-muted font-semibold")}>

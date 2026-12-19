@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
+  import ModalHeader from "#lib/ui/ModalHeader.svelte";
 
   let {
     element = $bindable(),
@@ -80,9 +81,9 @@
       element?.close();
     }}
   >
-    <h2 {...style("select-text")} id="cue-encoding-title">
+    <ModalHeader id="cue-encoding-title">
       {$t`Choose the text encoding of ${filename}`}
-    </h2>
+    </ModalHeader>
     <p {...style("text-muted leading-relaxed")}>
       {$t`The CUE sheet reads differently in several encodings. Choose the one whose titles look right.`}
     </p>

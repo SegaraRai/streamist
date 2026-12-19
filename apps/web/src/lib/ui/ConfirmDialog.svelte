@@ -6,6 +6,7 @@
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 
   import ModalDialog from "./ModalDialog.svelte";
+  import ModalHeader from "./ModalHeader.svelte";
 
   let {
     element = $bindable(),
@@ -62,9 +63,9 @@
       void confirmAction();
     }}
   >
-    <h2 {...style("select-text")} id={labelledby}>
+    <ModalHeader id={labelledby}>
       {title}
-    </h2>
+    </ModalHeader>
     <p {...style("text-muted leading-relaxed select-text")}>
       {#if typeof message === "string"}
         {message}

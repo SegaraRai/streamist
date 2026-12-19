@@ -159,11 +159,13 @@ export const scrollbar: Action<HTMLElement, boolean | undefined> = (node, enable
     }
     const { rail, y, x } = parts;
     const style = getComputedStyle(node);
-    // Undo the padding to reach the scrollport's edges, and a gap that would follow the rail.
-    rail.style.marginTop = `-${style.paddingTop}`;
-    rail.style.marginInlineStart = `-${style.paddingInlineStart}`;
+    // The rail sits where the content starts, inside the padding, and sticks there: a sticky box
+    // keeps clear of its scroll container's padding. The thumbs reach back over the padding to
+    // the scrollport's edges. Nothing about it takes room, so the content lays out as without it.
+    const top = pixels(style.paddingTop);
+    const left = pixels(style.paddingLeft);
     rail.style.marginBottom = style.rowGap === "normal" ? "" : `-${style.rowGap}`;
-    rail.style.marginInlineEnd = style.columnGap === "normal" ? "" : `-${style.columnGap}`;
+    rail.style.marginRight = style.columnGap === "normal" ? "" : `-${style.columnGap}`;
     // Content clipped along an axis overflows it too, but only an axis that scrolls gets a thumb.
     const vertical = /auto|scroll/.test(style.overflowY) && y.scrollable;
     const horizontal = /auto|scroll/.test(style.overflowX) && x.scrollable;
@@ -171,11 +173,11 @@ export const scrollbar: Action<HTMLElement, boolean | undefined> = (node, enable
     // Scroll padding marks what sticky bars cover, such as a panel's tabs; the track stays clear.
     const start = pixels(style.scrollPaddingTop);
     const end = pixels(style.scrollPaddingBottom);
-    y.element.style.top = `${String(start + INSET)}px`;
-    y.element.style.left = `${String(node.clientWidth - INSET - THICKNESS)}px`;
+    y.element.style.top = `${String(start + INSET - top)}px`;
+    y.element.style.left = `${String(node.clientWidth - INSET - THICKNESS - left)}px`;
     y.place(vertical ? node.clientHeight - start - end - INSET * 2 - corner : 0);
-    x.element.style.left = `${String(INSET)}px`;
-    x.element.style.top = `${String(node.clientHeight - INSET - THICKNESS)}px`;
+    x.element.style.left = `${String(INSET - left)}px`;
+    x.element.style.top = `${String(node.clientHeight - INSET - THICKNESS - top)}px`;
     x.place(horizontal ? node.clientWidth - INSET * 2 - corner : 0);
   }
 

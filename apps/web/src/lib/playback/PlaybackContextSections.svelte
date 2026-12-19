@@ -25,10 +25,7 @@
   aria-labelledby="current-track-context"
 >
   <header {...style("mb-5 pb-4 border-line border-b")}>
-    <small {...style("text-xs text-accent-text font-bold tracking-[0.14em] uppercase")}>
-      {$t`About this track`}
-    </small>
-    <h2 {...style("mt-1 text-xl font-bold")} id="current-track-context">
+    <h2 {...style("text-xl font-bold")} id="current-track-context">
       {$t`Lyrics`}
     </h2>
   </header>
