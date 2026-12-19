@@ -1,3 +1,5 @@
+const fallbackAccents = ["#5b8def", "#e879a9", "#f2b45b", "#53c7a2", "#9a7bea"] as const;
+
 interface PaletteSwatchLike {
   hex: string;
   population: number;
@@ -24,20 +26,81 @@ export function paletteBackdrop({
   swatches = [],
 }: Pick<PaletteLike, "dominant"> & Partial<PaletteLike>): string {
   const base = validHex(dominant) ?? "#808080";
-  const blobs = swatches
-    .filter((swatch) => validHex(swatch.hex))
-    // The first layer is on top: small areas of color go over large ones.
-    .toSorted((left, right) => left.population - right.population)
-    .map((swatch) => {
-      const x = Math.round(swatch.x * 100);
-      const y = Math.round(swatch.y * 100);
-      const radius = Math.round(35 + Math.sqrt(Math.max(0, swatch.population)) * 60);
-      return `radial-gradient(circle at ${x}% ${y}%, ${swatch.hex}, transparent ${radius}%)`;
-    });
-  return [...blobs, `linear-gradient(${base}, ${base})`].join(", ");
-}
+  const valid = swatches.filter((swatch) => validHex(swatch.hex) && swatch.population >= 0.02);
+  if (valid.length === 0) {
+    return `linear-gradient(${base}, ${base})`;
+  }
 
-const fallbackAccents = ["#5b8def", "#e879a9", "#f2b45b", "#53c7a2", "#9a7bea"] as const;
+  // Anchor the directional base on the pair of major swatches with the strongest combined spatial
+  // separation and lightness contrast so bright and dark poles survive beneath the radial washes.
+  const major = valid.slice(0, 5);
+  let pairA = major[0];
+  let pairB = major[1] ?? major[0];
+  let bestScore = -1;
+  for (let i = 0; i < major.length; i++) {
+    for (let j = i + 1; j < major.length; j++) {
+      const a = major[i];
+      const b = major[j];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      const lightnessDiff = Math.abs(hexLightness(a.hex) - hexLightness(b.hex));
+      const score =
+        (dist + 0.22) *
+        (0.45 + lightnessDiff * 1.4) *
+        Math.sqrt(Math.max(0, a.population * b.population));
+      if (score > bestScore) {
+        bestScore = score;
+        pairA = a;
+        pairB = b;
+      }
+    }
+  }
+  const angle = Math.round((Math.atan2(pairB.y - pairA.y, pairB.x - pairA.x) * 180) / Math.PI + 90);
+  const directionalBase =
+    pairA === pairB
+      ? `linear-gradient(${base}, ${base})`
+      : `linear-gradient(${angle}deg in oklab, ${pairA.hex} 22%, ${pairB.hex} 78%)`;
+
+  // Pick up to 5 impactful swatches by area and chroma, skipping near-duplicate overlays.
+  const ranked = valid.toSorted(
+    (left, right) =>
+      right.population * (0.65 + right.chroma * 3.5) - left.population * (0.65 + left.chroma * 3.5),
+  );
+  const picked: PaletteSwatchLike[] = [];
+  for (const swatch of ranked) {
+    if (picked.length >= 5) {
+      break;
+    }
+    const redundant = picked.some(
+      (existing) =>
+        Math.hypot(existing.x - swatch.x, existing.y - swatch.y) < 0.14 &&
+        Math.abs(hexLightness(existing.hex) - hexLightness(swatch.hex)) < 0.18,
+    );
+    if (!redundant) {
+      picked.push(swatch);
+    }
+  }
+
+  // Higher-chroma accents sit above larger neutral washes, with centroids pushed outward past the
+  // edges and tighter radii so each artwork keeps a distinct composition instead of center haze.
+  const layers = picked
+    .toSorted((left, right) => right.chroma - left.chroma || left.population - right.population)
+    .map((swatch) => {
+      const cx = expandFromCenter(swatch.x, 1.42);
+      const cy = expandFromCenter(swatch.y, 1.42);
+      const x = Math.round((0.5 + (cx - 0.5) * 1.8) * 100);
+      const y = Math.round((0.5 + (cy - 0.5) * 1.8) * 100);
+      const popRoot = Math.sqrt(Math.max(0, swatch.population));
+      const rx = Math.round((44 + popRoot * 44) * 0.88);
+      const ry = Math.round((42 + popRoot * 40) * 0.88);
+      const chromaBoost = Math.min(18, swatch.chroma * 90);
+      const peak = Math.round(Math.min(96, 44 + popRoot * 52 + chromaBoost));
+      const mid = Math.round(peak * 0.56);
+      const soft = Math.round(peak * 0.16);
+      return `radial-gradient(${rx}% ${ry}% at ${x}% ${y}%, color-mix(in oklab, ${swatch.hex} ${peak}%, transparent) 0%, color-mix(in oklab, ${swatch.hex} ${mid}%, transparent) 38%, color-mix(in oklab, ${swatch.hex} ${soft}%, transparent) 70%, transparent 100%)`;
+    });
+
+  return [...layers, directionalBase].join(", ");
+}
 
 /**
  * The colors of an artwork's glow, as the custom properties that the `ambient-*` utilities paint
@@ -46,7 +109,10 @@ const fallbackAccents = ["#5b8def", "#e879a9", "#f2b45b", "#53c7a2", "#9a7bea"] 
  */
 export function ambientPaletteStyle(
   options: VisualPaletteOptions,
-  toward?: { options: VisualPaletteOptions; amount: number } | null,
+  toward?: {
+    options: VisualPaletteOptions;
+    amount: number;
+  } | null,
 ): string {
   const from = ambientColors(options);
   const to = toward ? ambientColors(toward.options) : from;
@@ -132,6 +198,15 @@ function mixHex(left: string, right: string, rightWeight: number): string {
 
 function channels(value: string): number[] {
   return [1, 3, 5].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
+}
+
+function hexLightness(value: string): number {
+  const [r, g, b] = channels(value);
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
+function expandFromCenter(coord: number, factor: number): number {
+  return Math.max(0, Math.min(1, 0.5 + (coord - 0.5) * factor));
 }
 
 function hash(value: string): number {

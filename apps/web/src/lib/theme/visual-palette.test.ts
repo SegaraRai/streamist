@@ -50,7 +50,7 @@ describe("ambient artwork palettes", () => {
 });
 
 describe("palette backdrops", () => {
-  it("lays smaller areas of color over larger ones, and the dominant color under all", () => {
+  it("lays vivid swatches over neutral ones on top of a directional oklab base", () => {
     const backdrop = paletteBackdrop({
       dominant: "#102030",
       swatches: [
@@ -58,11 +58,22 @@ describe("palette backdrops", () => {
         { hex: "#ff0000", population: 0.1, x: 0.25, y: 0.75, chroma: 0.2 },
       ],
     });
-    expect(backdrop.indexOf("25% 75%, #ff0000")).toBeLessThan(backdrop.indexOf("#111111"));
-    expect(backdrop.endsWith("linear-gradient(#102030, #102030)")).toBe(true);
+    expect(backdrop.indexOf("at -14% 114%, color-mix(in oklab, #ff0000")).toBeGreaterThan(-1);
+    expect(backdrop.indexOf("#ff0000")).toBeLessThan(backdrop.indexOf("#111111"));
+    expect(backdrop.endsWith("linear-gradient(225deg in oklab, #111111 22%, #ff0000 78%)")).toBe(
+      true,
+    );
   });
 
   it("is the dominant color alone without swatches", () => {
     expect(paletteBackdrop({ dominant: "#102030" })).toBe("linear-gradient(#102030, #102030)");
+  });
+
+  it("falls back to the dominant color when only a single swatch is present", () => {
+    const backdrop = paletteBackdrop({
+      dominant: "#102030",
+      swatches: [{ hex: "#203040", population: 0.8, x: 0.5, y: 0.5, chroma: 0.05 }],
+    });
+    expect(backdrop.endsWith("linear-gradient(#102030, #102030)")).toBe(true);
   });
 });
