@@ -1,6 +1,18 @@
-import type { BackupStatus, Profile, PublicJobDetail, Session } from "@streamist/core";
+import {
+  TRASH_RETENTION_DAYS,
+  type BackupStatus,
+  type InvitationSummarySchema,
+  type MemberSummarySchema,
+  type PendingUploadSchema,
+  type Profile,
+  type ProfileVisibilityRule,
+  type PublicJobDetail,
+  type Session,
+  type TrashEntry,
+} from "@streamist/core";
 import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import type { z } from "zod";
 
 import { fixtureAccount, type FixtureAccount } from "../account.ts";
 import { fixtureUuid } from "../entities.ts";
@@ -9,12 +21,27 @@ import type { PreviewScenario } from "../scenarios.ts";
 
 export const FIXTURE_EPOCH = "2026-07-31T12:00:00.000Z";
 
+const HOUR = 60 * 60_000;
+const DAY = 24 * HOUR;
+
+const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+const ahead = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+export type FixtureMember = z.infer<typeof MemberSummarySchema>;
+export type FixtureInvitation = z.infer<typeof InvitationSummarySchema>;
+export type FixturePendingUpload = z.infer<typeof PendingUploadSchema>;
+
 export interface FixtureProfileState {
   session: Session;
   profiles: Profile[];
   activeProfileId: Profile["id"];
+  profileRules: Map<string, ProfileVisibilityRule[]>;
   jobs: Map<string, PublicJobDetail>;
+  pendingUploads: FixturePendingUpload[];
+  members: FixtureMember[];
+  invitations: FixtureInvitation[];
   backups: BackupStatus;
+  trash: TrashEntry[];
   revision: number;
 }
 
@@ -27,13 +54,19 @@ export interface FixtureEnv {
   };
 }
 
-const profileStates = new Map<FixtureProfileId, FixtureProfileState>();
+const stateCache = new Map<string, FixtureProfileState>();
 
-function createProfileState(profile: FixtureProfileId): FixtureProfileState {
-  const userId = fixtureUuid("user", profile) as Session["user"]["id"];
-  const ownerProfileId = fixtureUuid("profile", `${profile}:owner`) as Profile["id"];
-  const ownerProfile: Profile = {
-    id: ownerProfileId,
+function buildProfiles(
+  profile: FixtureProfileId,
+  mode: PreviewScenario["profiles"],
+): {
+  profiles: Profile[];
+  activeProfileId: Profile["id"];
+  profileRules: Map<string, ProfileVisibilityRule[]>;
+} {
+  const ownerId = fixtureUuid("profile", `${profile}:owner`) as Profile["id"];
+  const owner: Profile = {
+    id: ownerId,
     name: "Owner",
     kind: "owner",
     defaultVisibility: "visible",
@@ -41,6 +74,281 @@ function createProfileState(profile: FixtureProfileId): FixtureProfileState {
     createdAt: FIXTURE_EPOCH,
     updatedAt: FIXTURE_EPOCH,
   };
+  const profileRules = new Map<string, ProfileVisibilityRule[]>();
+
+  if (!mode || mode === "empty") {
+    return { profiles: [owner], activeProfileId: ownerId, profileRules };
+  }
+
+  const managedSpecs: { key: string; name: string; defaultVisibility: "visible" | "hidden" }[] =
+    mode === "busy"
+      ? [
+          { key: "work", name: "Work BGM", defaultVisibility: "hidden" },
+          { key: "kids", name: "Kids Room", defaultVisibility: "hidden" },
+          { key: "living", name: "Living Room Speaker", defaultVisibility: "visible" },
+          { key: "car", name: "Car Audio", defaultVisibility: "visible" },
+          { key: "sleep", name: "Late Night & Ambient", defaultVisibility: "hidden" },
+          { key: "guests", name: "Guest Mode", defaultVisibility: "hidden" },
+          { key: "studio", name: "Studio Reference", defaultVisibility: "visible" },
+          { key: "commute", name: "Commute Offline Set", defaultVisibility: "hidden" },
+        ]
+      : [
+          { key: "work", name: "Work BGM", defaultVisibility: "hidden" },
+          { key: "living", name: "Living Room", defaultVisibility: "visible" },
+        ];
+
+  const managed: Profile[] = managedSpecs.map((spec, index) => ({
+    id: fixtureUuid("profile", `${profile}:${spec.key}`) as Profile["id"],
+    name: spec.name,
+    kind: "managed",
+    defaultVisibility: spec.defaultVisibility,
+    policyRevision: index + 1,
+    createdAt: ago((index + 1) * DAY),
+    updatedAt: ago((index + 1) * HOUR),
+  }));
+
+  const firstManaged = managed[0];
+  if (firstManaged) {
+    profileRules.set(firstManaged.id, [
+      {
+        profileId: firstManaged.id,
+        subjectType: "tag",
+        subjectId: fixtureUuid("tag", "g1") as ProfileVisibilityRule["subjectId"],
+        effect: "include",
+      } as ProfileVisibilityRule,
+    ]);
+  }
+
+  return {
+    profiles: [owner, ...managed],
+    activeProfileId: mode === "managed" && firstManaged ? firstManaged.id : ownerId,
+    profileRules,
+  };
+}
+
+function buildJobs(mode: PreviewScenario["uploads"]): Map<string, PublicJobDetail> {
+  if (mode === "empty") {
+    return new Map();
+  }
+  const map = new Map<string, PublicJobDetail>(
+    Object.entries(fixtureJobDetails).map(([id, detail]) => [id, structuredClone(detail)]),
+  );
+  if (mode === "busy") {
+    const template = [...map.values()][0]!;
+    for (let index = 1; index <= 18; index += 1) {
+      const id = fixtureUuid("job", `busy-${String(index)}`) as PublicJobDetail["id"];
+      const status =
+        index % 5 === 0
+          ? "failed"
+          : index % 4 === 0
+            ? "partially_succeeded"
+            : index % 3 === 0
+              ? "running"
+              : "succeeded";
+      map.set(id, {
+        ...structuredClone(template),
+        id,
+        label: `Archive Disc ${String(index).padStart(2, "0")}.flac + 6 more`,
+        status,
+        progress: {
+          processed: status === "running" ? 3 : 7,
+          total: 7,
+          percent: status === "running" ? 43 : 100,
+        },
+        requestedAt: ago(index * HOUR),
+        updatedAt: ago(index * HOUR - 5 * 60_000),
+      });
+    }
+  }
+  return map;
+}
+
+function buildPendingUploads(mode: PreviewScenario["uploads"]): FixturePendingUpload[] {
+  if (!mode || mode === "empty") {
+    return [];
+  }
+  const names =
+    mode === "busy"
+      ? [
+          "01-harbor-fog.flac",
+          "02-night-ferry.flac",
+          "03-distant-bell.wav",
+          "04-rain-on-glass.flac",
+          "cover-scan-600dpi.png",
+        ]
+      : ["01-harbor-fog.flac", "cover-scan.jpg"];
+  return names.map((filename, index) => ({
+    sourceId: fixtureUuid("source", `pending-${String(index)}`) as FixturePendingUpload["sourceId"],
+    sourceFileId: fixtureUuid(
+      "source-file",
+      `pending-${String(index)}`,
+    ) as FixturePendingUpload["sourceFileId"],
+    mode: "multipart",
+    uploadId: `fixture-upload-${String(index + 1)}`,
+    filename,
+    kind: filename.endsWith(".png") || filename.endsWith(".jpg") ? "image" : "audio",
+    cueBinding: null,
+    mediaType: filename.endsWith(".png")
+      ? "image/png"
+      : filename.endsWith(".jpg")
+        ? "image/jpeg"
+        : "audio/flac",
+    byteSize: 42_000_000 + index * 11_500_000,
+    createdAt: ago((index + 2) * HOUR),
+    lastActivityAt: ago((index + 1) * HOUR),
+    uploadUrl: null,
+    expiresAt: null,
+    checkpointedParts: [],
+  }));
+}
+
+function buildInstance(
+  userId: Session["user"]["id"],
+  mode: PreviewScenario["instance"],
+): {
+  instanceOwner: boolean;
+  members: FixtureMember[];
+  invitations: FixtureInvitation[];
+  backups: BackupStatus;
+} {
+  const instanceOwner = mode !== undefined && mode !== "non-owner";
+  const ownerMember: FixtureMember = {
+    id: userId,
+    username: "preview",
+    displayName: "Local preview",
+    owner: true,
+    createdAt: ago(180 * DAY),
+    lastActiveAt: ago(5 * 60_000),
+  };
+
+  if (!mode || mode === "empty" || mode === "non-owner") {
+    return {
+      instanceOwner,
+      members: [ownerMember],
+      invitations: [],
+      backups: {
+        latest: {
+          startedAt: ago(4 * HOUR),
+          finishedAt: ago(4 * HOUR - 62_000),
+          outcome: "succeeded",
+          libraries: 1,
+          failures: [],
+          error: null,
+        },
+        lastSucceededAt: ago(4 * HOUR - 62_000),
+        nextRunAt: ahead(20 * HOUR),
+      },
+    };
+  }
+
+  const extraMemberCount = mode === "busy" ? 11 : 2;
+  const members: FixtureMember[] = [
+    ownerMember,
+    ...Array.from({ length: extraMemberCount }, (_, index) => ({
+      id: fixtureUuid("member", String(index + 1)),
+      username: index === 0 ? "mira" : index === 1 ? "nacre" : `listener${String(index + 1)}`,
+      displayName:
+        index === 0 ? "Mira Vale" : index === 1 ? "Nacre" : `Listener ${String(index + 1)}`,
+      owner: false,
+      createdAt: ago((120 - index * 7) * DAY),
+      lastActiveAt: index === 1 ? null : ago((index + 1) * 3 * HOUR),
+    })),
+  ];
+
+  const invitationCount = mode === "busy" ? 6 : 2;
+  const invitations: FixtureInvitation[] = Array.from({ length: invitationCount }, (_, index) => ({
+    id: fixtureUuid("invitation", String(index + 1)),
+    username: index % 2 === 0 ? `guest-${String(index + 1)}` : null,
+    createdAt: ago((index + 1) * DAY),
+    expiresAt: ahead((7 - index) * DAY),
+  }));
+
+  let backups: BackupStatus = structuredClone(fixtureBackups);
+  if (mode === "backup-failed") {
+    backups = {
+      latest: {
+        startedAt: ago(2 * HOUR),
+        finishedAt: ago(2 * HOUR - 18_000),
+        outcome: "failed",
+        libraries: 0,
+        failures: [],
+        error: "R2 bucket write failed: access denied",
+      },
+      lastSucceededAt: ago(3 * DAY),
+      nextRunAt: ahead(22 * HOUR),
+    };
+  } else if (mode === "backup-running") {
+    backups = {
+      latest: {
+        startedAt: ago(45_000),
+        finishedAt: null,
+        outcome: "running",
+        libraries: 1,
+        failures: [],
+        error: null,
+      },
+      lastSucceededAt: ago(24 * HOUR),
+      nextRunAt: ahead(24 * HOUR),
+    };
+  } else if (mode === "backup-ok") {
+    backups = {
+      latest: {
+        startedAt: ago(3 * HOUR),
+        finishedAt: ago(3 * HOUR - 80_000),
+        outcome: "succeeded",
+        libraries: members.length,
+        failures: [],
+        error: null,
+      },
+      lastSucceededAt: ago(3 * HOUR - 80_000),
+      nextRunAt: ahead(21 * HOUR),
+    };
+  }
+
+  return { instanceOwner, members, invitations, backups };
+}
+
+function buildTrash(account: FixtureAccount, mode: PreviewScenario["trash"]): TrashEntry[] {
+  if (mode === "empty") {
+    return [];
+  }
+  const base = structuredClone(account.trash);
+  if (mode !== "busy") {
+    return base;
+  }
+  const kinds: TrashEntry["kind"][] = ["track", "album", "playlist", "image", "tag"];
+  const extra: TrashEntry[] = Array.from({ length: 19 }, (_, index) => {
+    const deletedAt = Date.now() - (index + 1) * DAY;
+    const kind = kinds[index % kinds.length]!;
+    return {
+      id: `trash-busy-${String(index + 1)}`,
+      kind,
+      name:
+        kind === "album"
+          ? `Deleted Album Volume ${String(index + 1)}`
+          : kind === "track"
+            ? `Deleted Recording ${String(index + 1)}`
+            : kind === "playlist"
+              ? `Old Mix ${String(index + 1)}`
+              : kind === "image"
+                ? `scan-${String(index + 1)}.jpg`
+                : `Unused Tag ${String(index + 1)}`,
+      trackCount: kind === "album" ? 10 : kind === "track" ? 1 : 0,
+      imageCount: kind === "image" || kind === "album" ? 1 : 0,
+      byteSize: kind === "tag" ? 0 : 18_400_000 * ((index % 5) + 1),
+      deletedAt: new Date(deletedAt).toISOString(),
+      purgeAt: new Date(deletedAt + TRASH_RETENTION_DAYS * DAY).toISOString(),
+    };
+  });
+  return [...base, ...extra];
+}
+
+function createState(profile: FixtureProfileId, scenario: PreviewScenario): FixtureProfileState {
+  const userId = fixtureUuid("user", profile) as Session["user"]["id"];
+  const account = fixtureAccount(scenario.account ?? "typical");
+  const { profiles, activeProfileId, profileRules } = buildProfiles(profile, scenario.profiles);
+  const { instanceOwner, members, invitations, backups } = buildInstance(userId, scenario.instance);
+
   return {
     session: {
       user: {
@@ -54,23 +362,30 @@ function createProfileState(profile: FixtureProfileId): FixtureProfileState {
         updatedAt: FIXTURE_EPOCH,
       },
       revision: 1,
-      instanceOwner: false,
+      instanceOwner,
     },
-    profiles: [ownerProfile],
-    activeProfileId: ownerProfileId,
-    jobs: new Map(
-      Object.entries(fixtureJobDetails).map(([id, detail]) => [id, structuredClone(detail)]),
-    ),
-    backups: structuredClone(fixtureBackups),
+    profiles,
+    activeProfileId,
+    profileRules,
+    jobs: buildJobs(scenario.uploads),
+    pendingUploads: buildPendingUploads(scenario.uploads),
+    members,
+    invitations,
+    backups,
+    trash: buildTrash(account, scenario.trash),
     revision: 1,
   };
 }
 
-export function getFixtureProfileState(profile: FixtureProfileId): FixtureProfileState {
-  let state = profileStates.get(profile);
+export function getFixtureProfileState(
+  profile: FixtureProfileId,
+  scenario: PreviewScenario,
+): FixtureProfileState {
+  const key = `${profile}:${scenario.id}`;
+  let state = stateCache.get(key);
   if (!state) {
-    state = createProfileState(profile);
-    profileStates.set(profile, state);
+    state = createState(profile, scenario);
+    stateCache.set(key, state);
   }
   return state;
 }
@@ -81,17 +396,11 @@ export function getFixtureAccountState(scenario: PreviewScenario): FixtureAccoun
 
 /** Resets all in-memory fixture mutations back to their initial state. */
 export function resetFixtureStore(): void {
-  profileStates.clear();
+  stateCache.clear();
 }
 
 export function ok<T>(c: Context<FixtureEnv>, data: T, status: ContentfulStatusCode = 200) {
-  return c.json(
-    {
-      ok: true,
-      data,
-    },
-    status,
-  );
+  return c.json({ ok: true, data }, status);
 }
 
 export function fail(
@@ -99,17 +408,9 @@ export function fail(
   status: ContentfulStatusCode,
   code: string,
   message: string,
+  extra?: Record<string, unknown>,
 ) {
-  return c.json(
-    {
-      ok: false,
-      error: {
-        code,
-        message,
-      },
-    },
-    status,
-  );
+  return c.json({ ok: false, error: { code, message, ...extra } }, status);
 }
 
 export async function readJsonBody(c: Context<FixtureEnv>): Promise<Record<string, unknown>> {

@@ -1,8 +1,13 @@
-import { encodeBase64UrlJson, type PublicJobDetail, type PublicJobSummary } from "@streamist/core";
+import {
+  createUuidV7,
+  encodeBase64UrlJson,
+  type PublicJobDetail,
+  type PublicJobSummary,
+} from "@streamist/core";
 import { Hono } from "hono";
 
 import { fixtureEntitiesFor, fixtureTrackTextForId } from "../../entities.ts";
-import { FIXTURE_EPOCH, fail, ok, type FixtureEnv } from "../store.ts";
+import { FIXTURE_EPOCH, fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";
 
 function toJobSummary(detail: PublicJobDetail): PublicJobSummary {
   const { files: _files, ...summary } = detail;
@@ -11,6 +16,9 @@ function toJobSummary(detail: PublicJobDetail): PublicJobSummary {
 
 export const libraryRoutes = new Hono<FixtureEnv>()
   .get("/bootstrap", (c) => {
+    if (c.get("scenario").signedOut) {
+      return fail(c, 401, "UNAUTHORIZED", "Not signed in");
+    }
     const profile = c.get("profile");
     const state = c.get("state");
     c.header("x-streamist-session", encodeBase64UrlJson(state.session));
@@ -20,7 +28,12 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       revision: state.revision,
     });
   })
-  .get("/session", (c) => ok(c, c.get("state").session))
+  .get("/session", (c) => {
+    if (c.get("scenario").signedOut) {
+      return fail(c, 401, "UNAUTHORIZED", "Not signed in");
+    }
+    return ok(c, c.get("state").session);
+  })
   .get("/library/sync", (c) => {
     const profile = c.get("profile");
     const state = c.get("state");
@@ -33,8 +46,41 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       changed: after < state.revision,
     });
   })
-  .get("/system/readiness", (c) =>
-    ok(c, {
+  .get("/system/readiness", (c) => {
+    const mode = c.get("scenario").uploads;
+    if (mode === "degraded") {
+      return ok(c, {
+        releaseId: "fixture",
+        ready: false,
+        capabilities: {
+          mediaTransform: {
+            available: false,
+            state: "degraded",
+            message: "Media processing containers are temporarily unavailable.",
+            startedAt: FIXTURE_EPOCH,
+            readyAt: null,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      });
+    }
+    if (mode === "deploying") {
+      return ok(c, {
+        releaseId: "fixture",
+        ready: false,
+        capabilities: {
+          mediaTransform: {
+            available: false,
+            state: "deploying",
+            message: "Media processing is starting up after an update.",
+            startedAt: new Date().toISOString(),
+            readyAt: null,
+            updatedAt: new Date().toISOString(),
+          },
+        },
+      });
+    }
+    return ok(c, {
       releaseId: "fixture",
       ready: true,
       capabilities: {
@@ -47,8 +93,17 @@ export const libraryRoutes = new Hono<FixtureEnv>()
           updatedAt: FIXTURE_EPOCH,
         },
       },
-    }),
-  )
+    });
+  })
+  .get("/uploads", (c) => ok(c, { uploads: [...c.get("state").pendingUploads] }))
+  .delete("/uploads/:sourceFileId", (c) => {
+    const id = c.req.param("sourceFileId");
+    const state = c.get("state");
+    state.pendingUploads = state.pendingUploads.filter((item) => item.sourceFileId !== id);
+    return ok(c, {
+      aborted: true,
+    });
+  })
   .get("/library/jobs", (c) =>
     ok(c, {
       jobs: [...c.get("state").jobs.values()].map(toJobSummary),
@@ -65,6 +120,15 @@ export const libraryRoutes = new Hono<FixtureEnv>()
   .post("/library/jobs/:id/retry", (c) =>
     c.get("state").jobs.has(c.req.param("id")) ? ok(c, {}) : fail(c, 404, "NOT_FOUND", "Not found"),
   )
+  .post("/library/jobs/:id/cloud", (c) => {
+    const detail = c.get("state").jobs.get(c.req.param("id"));
+    if (!detail) {
+      return fail(c, 404, "NOT_FOUND", "Not found");
+    }
+    detail.executor = "cloud";
+    detail.status = "running";
+    return ok(c, {});
+  })
   .delete("/library/jobs/:id", (c) => {
     c.get("state").jobs.delete(c.req.param("id"));
     return ok(c, {});
@@ -79,4 +143,96 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       sourceTags: null,
       revision: c.get("state").revision,
     });
-  });
+  })
+  .post("/manage/library/commands", async (c) => {
+    const body = await readJsonBody(c);
+    const state = c.get("state");
+    const commandId = typeof body.commandId === "string" ? body.commandId : createUuidV7();
+    state.revision += 1;
+    return ok(c, {
+      commandId,
+      outcome: "applied",
+      revision: state.revision,
+      eventIds: [createUuidV7()],
+      errorCode: null,
+    });
+  })
+  .get("/manage/library/artist-merge-preview", (c) => {
+    const sourceId = c.req.query("sourceArtistId") ?? "";
+    const targetId = c.req.query("targetArtistId") ?? "";
+    const entities = fixtureEntitiesFor(c.get("profile"));
+    const artists = entities.filter((entity) => entity.entityType === "artist");
+    const source = artists.find((artist) => artist.id === sourceId);
+    const target = artists.find((artist) => artist.id === targetId);
+    if (!source || !target) {
+      return fail(c, 404, "NOT_FOUND", "Artist not found");
+    }
+    const albums = entities
+      .filter((entity) => entity.entityType === "album")
+      .filter((album) => album.credits.some((credit) => credit.artistId === source.id))
+      .map((album) => ({
+        id: album.id,
+        title: album.title,
+        before: { credits: album.credits },
+        after: {
+          credits: album.credits.map((credit) =>
+            credit.artistId === source.id ? { ...credit, artistId: target.id } : credit,
+          ),
+        },
+      }));
+    const tracks = entities
+      .filter((entity) => entity.entityType === "track")
+      .filter((track) => track.credits.some((credit) => credit.artistId === source.id))
+      .map((track) => ({
+        id: track.id,
+        title: track.title,
+        before: {
+          credits: track.credits,
+        },
+        after: {
+          credits: track.credits.map((credit) =>
+            credit.artistId === source.id ? { ...credit, artistId: target.id } : credit,
+          ),
+        },
+      }));
+    return ok(c, {
+      revision: c.get("state").revision,
+      removedArtist: {
+        id: source.id,
+        name: source.name,
+        description: source.description,
+        sortName: source.sortName,
+        aliases: source.aliases,
+      },
+      retainedArtist: {
+        id: target.id,
+        name: target.name,
+        previousAliases: target.aliases,
+        aliases: [...new Set([...target.aliases, source.name])],
+      },
+      albums,
+      tracks,
+      images: [],
+    });
+  })
+  .post("/manage/library/repair", (c) =>
+    ok(c, {
+      revision: c.get("state").revision,
+      danglingPlaylistEntries: 0,
+      danglingImageOwners: 0,
+      danglingTrackAlbumIds: 0,
+      danglingTrackArtistIds: 0,
+      orphanVariants: 0,
+      terminalJobsMissingEntities: 0,
+      missingVariantObjects: 0,
+      missingSourceObjects: 0,
+      unreferencedArtifactObjects: 2,
+      requeuedJobs: 0,
+      queuedArtifactDeletions: 2,
+      outdatedImages: 0,
+      queuedImageRefreshes: 0,
+      objectScanTruncated: false,
+      applied: true,
+      eventIds: [],
+    }),
+  );

@@ -7,6 +7,7 @@
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";
 
+  import DevDock from "#fixtures/DevDock.svelte";
   import { clientContextFor, setClientContext } from "#lib/client-context.svelte.ts";
   import { applyLocale, catalogs, localeFrom, storedLocale } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
@@ -23,6 +24,7 @@
   // The document belongs to the scope its URL names: native pages name an account and profile,
   // browser pages belong to the origin's session. Everything below receives it from context.
   const client = setClientContext(untrack(() => clientContextFor(page.url)));
+
   const app = setAppState(new AppState(client));
 
   let {
@@ -41,7 +43,9 @@
 
   // Only signed-in pages share the app data query; public and error pages have no session.
   const data = $derived(page.route.id?.startsWith("/(app)") ? await getAppData() : null);
+
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? "en")));
+
   // The first render, on the server too, already knows the account and its profiles.
   untrack(() => {
     if (data) {
@@ -113,4 +117,5 @@
 >
   {@render children()}
   <Tooltips />
+  <DevDock />
 </div>

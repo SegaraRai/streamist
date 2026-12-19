@@ -13,7 +13,7 @@ export const fixturesEnabled = true as const;
 export function previewScenarioHref(scenario: PreviewScenario): string {
   const url = new URL(scenario.href, "http://fixture.invalid");
   url.searchParams.set(SCENARIO_PARAM, scenario.id);
-  return `${url.pathname}${url.search}`;
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function currentPreviewScenario(): PreviewScenario {

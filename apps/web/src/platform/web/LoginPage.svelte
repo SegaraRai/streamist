@@ -73,8 +73,10 @@
           {...style("underline underline-offset-2")}
           href="https://github.com/SegaraRai/streamist"
           rel="noreferrer"
-          target="_blank">Streamist on GitHub</a
-        >.
+          target="_blank"
+        >
+          Streamist on GitHub
+        </a>.
       </Trans>
     </p>
   </form>

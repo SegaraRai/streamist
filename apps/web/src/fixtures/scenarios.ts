@@ -25,6 +25,18 @@ export interface PreviewPlayback {
   state: PlaybackState;
 }
 
+export type PreviewCategory =
+  | "playback"
+  | "settings"
+  | "trash"
+  | "profiles"
+  | "instance"
+  | "upload"
+  | "auth"
+  | "errors";
+
+export type PreviewDensity = "empty" | "typical" | "busy";
+
 export interface PreviewFault {
   /** HTTP method to match, or omit to match any method. */
   method?: string;
@@ -39,6 +51,8 @@ export interface PreviewFault {
 
 export interface PreviewScenario {
   id: string;
+  category: PreviewCategory;
+  density?: PreviewDensity;
   title: string;
   description: string;
   /** Where the scenario opens. */
@@ -50,9 +64,30 @@ export interface PreviewScenario {
   playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
   /** How full the account's lists in Settings are; typical when left out. */
   account?: PreviewAccount;
+  /** How full the Trash list is, or whether restore is blocked by a deleted parent. */
+  trash?: PreviewDensity | "restore-blocked";
+  /** Profile management density, or viewing the app as a managed profile. */
+  profiles?: PreviewDensity | "managed";
+  /** Instance management density and backup outcome; implies instanceOwner unless non-owner. */
+  instance?: PreviewDensity | "backup-failed" | "backup-running" | "backup-ok" | "non-owner";
+  /** Upload queue, import jobs, interrupted uploads, and mediaTransform readiness. */
+  uploads?: PreviewDensity | "degraded" | "deploying";
+  /** Whether the fixture server acts as signed out (401 on session/bootstrap) for `/login`. */
+  signedOut?: boolean;
   /** Simulated API failures or latency for testing error and retry UI states. */
   faults?: readonly PreviewFault[];
 }
+
+export const previewCategories: readonly { id: PreviewCategory; label: string }[] = [
+  { id: "playback", label: "Playback" },
+  { id: "settings", label: "Settings" },
+  { id: "trash", label: "Trash" },
+  { id: "profiles", label: "Profiles" },
+  { id: "instance", label: "Instance" },
+  { id: "upload", label: "Upload & Imports" },
+  { id: "auth", label: "Auth & OAuth" },
+  { id: "errors", label: "Errors & Faults" },
+];
 
 const livingRoom: PreviewDevice = {
   deviceId: "0198ad68-0e00-7000-8000-00000000a001" as DeviceId,
@@ -99,8 +134,11 @@ function playing(deviceIndex: number, trackIds: readonly TrackId[]): PreviewPlay
 
 /** The states worth seeing, each one URL away. */
 export const previewScenarios: readonly PreviewScenario[] = [
+  // Playback
   {
     id: "alone",
+    category: "playback",
+    density: "typical",
     title: "Only this device",
     description: "Connected, with no other device open.",
     href: "/tracks",
@@ -109,6 +147,8 @@ export const previewScenarios: readonly PreviewScenario[] = [
   },
   {
     id: "devices",
+    category: "playback",
+    density: "typical",
     title: "Other devices, nothing playing",
     description: "Pick a device from the player's device menu, or play here.",
     href: "/tracks",
@@ -117,6 +157,8 @@ export const previewScenarios: readonly PreviewScenario[] = [
   },
   {
     id: "remote",
+    category: "playback",
+    density: "typical",
     title: "Another device plays",
     description: "Living room plays; this page is its remote.",
     href: "/tracks",
@@ -126,6 +168,8 @@ export const previewScenarios: readonly PreviewScenario[] = [
   },
   {
     id: "tab",
+    category: "playback",
+    density: "typical",
     title: "Another tab plays",
     description: "Another tab of this browser plays; this page controls it.",
     href: "/tracks",
@@ -135,32 +179,316 @@ export const previewScenarios: readonly PreviewScenario[] = [
   },
   {
     id: "offline",
+    category: "playback",
+    density: "empty",
     title: "Hub unreachable",
     description: "The page plays on its own and shows that it is not connected.",
     href: "/tracks",
     online: false,
     devices: [],
   },
-  {
-    id: "settings-busy",
-    title: "Settings: many sign-ins",
-    description: "Six browsers, five connected apps and three passkeys, one with a long name.",
-    href: "/settings#signins",
-    online: true,
-    devices: [],
-    account: "busy",
-  },
+
+  // Settings
   {
     id: "settings-empty",
-    title: "Settings: a new account",
-    description: "Only this browser, with no connected app, passkey or deletion.",
+    category: "settings",
+    density: "empty",
+    title: "New account",
+    description: "Only this browser, with no connected app, passkey, or deletion.",
     href: "/settings#signins",
     online: true,
     devices: [],
     account: "empty",
   },
   {
+    id: "settings-typical",
+    category: "settings",
+    density: "typical",
+    title: "Typical account",
+    description: "Three browsers, three connected apps, and two passkeys.",
+    href: "/settings#signins",
+    online: true,
+    devices: [],
+    account: "typical",
+  },
+  {
+    id: "settings-busy",
+    category: "settings",
+    density: "busy",
+    title: "Many sign-ins",
+    description: "Six browsers, five connected apps, and three passkeys, one with a long name.",
+    href: "/settings#signins",
+    online: true,
+    devices: [],
+    account: "busy",
+  },
+
+  // Trash
+  {
+    id: "trash-empty",
+    category: "trash",
+    density: "empty",
+    title: "Empty trash",
+    description: "No deleted items waiting for purge.",
+    href: "/trash",
+    online: true,
+    devices: [],
+    trash: "empty",
+  },
+  {
+    id: "trash-typical",
+    category: "trash",
+    density: "typical",
+    title: "Typical trash",
+    description: "One deletion of each kind at different ages.",
+    href: "/trash",
+    online: true,
+    devices: [],
+    trash: "typical",
+  },
+  {
+    id: "trash-busy",
+    category: "trash",
+    density: "busy",
+    title: "Many deleted items",
+    description: "24 deleted entries across tracks, albums, playlists, images, and tags.",
+    href: "/trash",
+    online: true,
+    devices: [],
+    trash: "busy",
+  },
+  {
+    id: "trash-restore-blocked",
+    category: "trash",
+    density: "typical",
+    title: "Restore blocked by parent",
+    description: "Restoring an item reports required parent deletions first.",
+    href: "/trash",
+    online: true,
+    devices: [],
+    trash: "restore-blocked",
+  },
+
+  // Profiles
+  {
+    id: "profiles-empty",
+    category: "profiles",
+    density: "empty",
+    title: "Owner profile only",
+    description: "No managed profiles created yet.",
+    href: "/profiles",
+    online: true,
+    devices: [],
+    profiles: "empty",
+  },
+  {
+    id: "profiles-typical",
+    category: "profiles",
+    density: "typical",
+    title: "Owner + 2 managed profiles",
+    description: "Work BGM and Kids Room profiles with visibility rules.",
+    href: "/profiles",
+    online: true,
+    devices: [],
+    profiles: "typical",
+  },
+  {
+    id: "profiles-busy",
+    category: "profiles",
+    density: "busy",
+    title: "Many managed profiles",
+    description: "Owner plus 8 managed profiles with varied defaults and rules.",
+    href: "/profiles",
+    online: true,
+    devices: [],
+    profiles: "busy",
+  },
+  {
+    id: "profiles-managed-view",
+    category: "profiles",
+    density: "typical",
+    title: "Viewing as managed profile",
+    description: "Read-only navigation with Upload, Settings, Trash, and Profiles hidden.",
+    href: "/",
+    online: true,
+    devices: [],
+    profiles: "managed",
+  },
+
+  // Instance
+  {
+    id: "instance-empty",
+    category: "instance",
+    density: "empty",
+    title: "Owner only, clean backup",
+    description: "Single owner member, no open invitations, backup succeeded.",
+    href: "/instance",
+    online: true,
+    devices: [],
+    instance: "empty",
+  },
+  {
+    id: "instance-typical",
+    category: "instance",
+    density: "typical",
+    title: "Members, invitations & partial backup",
+    description: "3 members, 2 open invitations, and a partial backup warning.",
+    href: "/instance",
+    online: true,
+    devices: [],
+    instance: "typical",
+  },
+  {
+    id: "instance-busy",
+    category: "instance",
+    density: "busy",
+    title: "Many members & invitations",
+    description: "12 members and 6 open invitations.",
+    href: "/instance",
+    online: true,
+    devices: [],
+    instance: "busy",
+  },
+  {
+    id: "instance-backup-failed",
+    category: "instance",
+    density: "typical",
+    title: "Backup failed",
+    description: "Latest backup failed with an error message.",
+    href: "/instance",
+    online: true,
+    devices: [],
+    instance: "backup-failed",
+  },
+  {
+    id: "instance-backup-running",
+    category: "instance",
+    density: "typical",
+    title: "Backup running",
+    description: "A daily backup is currently in progress.",
+    href: "/instance",
+    online: true,
+    devices: [],
+    instance: "backup-running",
+  },
+  {
+    id: "instance-non-owner",
+    category: "instance",
+    density: "empty",
+    title: "Non-owner view",
+    description: "Regular member opening /instance sees the owner-only notice.",
+    href: "/instance",
+    online: true,
+    devices: [],
+    instance: "non-owner",
+  },
+
+  // Upload & Imports
+  {
+    id: "upload-empty",
+    category: "upload",
+    density: "empty",
+    title: "Empty import history",
+    description: "No queued uploads, no jobs, and no interrupted uploads.",
+    href: "/upload",
+    online: true,
+    devices: [],
+    uploads: "empty",
+  },
+  {
+    id: "upload-typical",
+    category: "upload",
+    density: "typical",
+    title: "Active queue, jobs & interrupted uploads",
+    description: "Mixed running/failed/local jobs, active queue, and interrupted uploads.",
+    href: "/upload",
+    online: true,
+    devices: [],
+    uploads: "typical",
+  },
+  {
+    id: "upload-busy",
+    category: "upload",
+    density: "busy",
+    title: "Many jobs & interrupted uploads",
+    description: "24 import jobs and 5 interrupted uploads from another device.",
+    href: "/upload",
+    online: true,
+    devices: [],
+    uploads: "busy",
+  },
+  {
+    id: "upload-degraded",
+    category: "upload",
+    density: "typical",
+    title: "Media processing unavailable",
+    description: "Shows the degraded readiness banner and disables cloud upload.",
+    href: "/upload",
+    online: true,
+    devices: [],
+    uploads: "degraded",
+  },
+  {
+    id: "upload-deploying",
+    category: "upload",
+    density: "typical",
+    title: "Media processing deploying",
+    description: "Shows the deploying readiness banner while containers start.",
+    href: "/upload",
+    online: true,
+    devices: [],
+    uploads: "deploying",
+  },
+
+  // Auth & OAuth
+  {
+    id: "login",
+    category: "auth",
+    density: "typical",
+    title: "Sign-in page",
+    description: "Signed-out view of /login with passkey sign-in.",
+    href: "/login",
+    online: false,
+    devices: [],
+    signedOut: true,
+  },
+  {
+    id: "register-open",
+    category: "auth",
+    density: "typical",
+    title: "Register: open invitation",
+    description: "Invitation link that lets the invitee choose a username.",
+    href: "/register#code=fixture-open",
+    online: false,
+    devices: [],
+    signedOut: true,
+  },
+  {
+    id: "register-fixed",
+    category: "auth",
+    density: "typical",
+    title: "Register: fixed username",
+    description: "Invitation link pre-bound to a specific username.",
+    href: "/register#code=fixture-fixed",
+    online: false,
+    devices: [],
+    signedOut: true,
+  },
+  {
+    id: "register-expired",
+    category: "auth",
+    density: "empty",
+    title: "Register: expired link",
+    description: "Invalid or expired invitation code error state.",
+    href: "/register#code=fixture-expired",
+    online: false,
+    devices: [],
+    signedOut: true,
+  },
+  {
     id: "consent-mcp",
+    category: "auth",
+    density: "typical",
     title: "Consent: MCP agent",
     description: "An agent asks for every scope; reads and playback start checked.",
     href: "/oauth/consent?request=fixture-mcp",
@@ -169,6 +497,8 @@ export const previewScenarios: readonly PreviewScenario[] = [
   },
   {
     id: "consent-cli",
+    category: "auth",
+    density: "typical",
     title: "Consent: CLI",
     description: "The CLI asks for its usual scopes, all checked.",
     href: "/oauth/consent?request=fixture-cli",
@@ -177,18 +507,144 @@ export const previewScenarios: readonly PreviewScenario[] = [
   },
   {
     id: "consent-metadata",
-    title: "Consent: MCP client by metadata document",
-    description:
-      "A third-party agent named by its URL; its host shows, with a note that it runs on this computer.",
+    category: "auth",
+    density: "typical",
+    title: "Consent: third-party MCP client",
+    description: "Metadata-document client with host verification and localhost note.",
     href: "/oauth/consent?request=fixture-metadata",
     online: true,
     devices: [],
   },
   {
     id: "consent-app",
+    category: "auth",
+    density: "typical",
     title: "Consent: Windows app",
-    description: "An app gets every scope; nothing to choose.",
+    description: "First-party app gets every scope with nothing optional.",
     href: "/oauth/consent?request=fixture-windows",
+    online: true,
+    devices: [],
+  },
+  {
+    id: "consent-expired",
+    category: "auth",
+    density: "empty",
+    title: "Consent: expired request (404)",
+    description: "Expired authorization request error state.",
+    href: "/oauth/consent?request=fixture-expired",
+    online: true,
+    devices: [],
+  },
+  {
+    id: "consent-answered",
+    category: "auth",
+    density: "empty",
+    title: "Consent: already answered (409)",
+    description: "Duplicate authorization attempt error state.",
+    href: "/oauth/consent?request=fixture-answered",
+    online: true,
+    devices: [],
+  },
+  {
+    id: "offline-page",
+    category: "auth",
+    density: "empty",
+    title: "Offline fallback page",
+    description: "Dedicated /offline screen shown when navigation fails offline.",
+    href: "/offline",
+    online: false,
+    devices: [],
+  },
+
+  // Errors & Faults
+  {
+    id: "fault-rate-limited",
+    category: "errors",
+    density: "typical",
+    title: "Rate limited (429)",
+    description: "Simulates 429 Too Many Requests on account/library actions.",
+    href: "/settings",
+    online: true,
+    devices: [],
+    faults: [
+      {
+        path: /^\/api\/manage\//u,
+        status: 429,
+        code: "RATE_LIMITED",
+        message: "Too many requests",
+      },
+    ],
+  },
+  {
+    id: "fault-unavailable",
+    category: "errors",
+    density: "typical",
+    title: "Service unavailable (503)",
+    description: "Simulates 503 Service Unavailable on settings and repair.",
+    href: "/settings",
+    online: true,
+    devices: [],
+    faults: [
+      {
+        path: /^\/api\/manage\/account/u,
+        status: 503,
+        code: "SERVICE_UNAVAILABLE",
+        message: "Service temporarily unavailable",
+      },
+    ],
+  },
+  {
+    id: "fault-command-conflict",
+    category: "errors",
+    density: "typical",
+    title: "Library edit conflict (409)",
+    description: "Simulates a revision conflict when editing library metadata.",
+    href: "/albums",
+    online: true,
+    devices: [],
+    faults: [
+      {
+        method: "POST",
+        path: "/api/manage/library/commands",
+        status: 409,
+        code: "CONFLICT",
+        message: "Library revision conflict",
+      },
+    ],
+  },
+  {
+    id: "fault-server-error",
+    category: "errors",
+    density: "typical",
+    title: "Server error on save (500)",
+    description: "Simulates a 500 error when saving account or running repair.",
+    href: "/settings",
+    online: true,
+    devices: [],
+    faults: [
+      {
+        method: "PATCH",
+        path: "/api/manage/account",
+        status: 500,
+        code: "INTERNAL_ERROR",
+        message: "Simulated server failure",
+      },
+      {
+        method: "POST",
+        path: "/api/manage/library/repair",
+        status: 500,
+        code: "INTERNAL_ERROR",
+        message: "Simulated repair failure",
+      },
+    ],
+  },
+  {
+    id: "error-404",
+    category: "errors",
+    density: "empty",
+    title: "Not found page (404)",
+    description: "Opens +error.svelte in its 404 state.",
+    href: "/non-existent-fixture-page",
     online: true,
     devices: [],
   },

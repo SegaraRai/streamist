@@ -82,7 +82,11 @@ function authorizationRequestFor(token: string): FixtureAuthorizationRequest | n
 
 export const oauthRoutes = new Hono<FixtureEnv>()
   .get("/request/:token", (c) => {
-    const details = authorizationRequestFor(c.req.param("token"));
+    const token = c.req.param("token");
+    if (token === "fixture-answered") {
+      return fail(c, 409, "CONFLICT", "Request already answered");
+    }
+    const details = authorizationRequestFor(token);
     return details ? ok(c, details) : fail(c, 404, "NOT_FOUND", "Not found");
   })
   .post("/request/:token/decision", (c) =>

@@ -9,6 +9,10 @@
       "streamist-fixtures": "./src/fixtures/AccountMenu.svelte",
       "default": "./src/fixtures/disabled/AccountMenu.svelte"
     },
+    "#fixtures/DevDock.svelte": {
+      "streamist-fixtures": "./src/fixtures/DevDock.svelte",
+      "default": "./src/fixtures/disabled/DevDock.svelte"
+    },
     "#fixtures/playback": {
       "streamist-fixtures": "./src/fixtures/playback.ts",
       "default": "./src/fixtures/disabled/playback.ts"

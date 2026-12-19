@@ -1,7 +1,9 @@
 import type { UploadIntent } from "#lib/offline/db.ts";
 
+import { currentPreviewScenario } from "./playback.ts";
 import { fixtureUploadIntents } from "./profiles.ts";
 
 export function seedFixtureUploadIntents(apply: (intents: UploadIntent[]) => void): void {
-  apply(fixtureUploadIntents);
+  const mode = currentPreviewScenario().uploads;
+  apply(mode === "empty" ? [] : fixtureUploadIntents);
 }

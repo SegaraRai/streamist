@@ -1,6 +1,7 @@
+import { createUuidV7, type Profile, type ProfileVisibilityRule } from "@streamist/core";
 import { Hono } from "hono";
 
-import { ok, readJsonBody, type FixtureEnv } from "../store.ts";
+import { fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";
 
 export const accountRoutes = new Hono<FixtureEnv>()
   .get("/profiles", (c) => {
@@ -8,6 +9,96 @@ export const accountRoutes = new Hono<FixtureEnv>()
     return ok(c, {
       profiles: state.profiles,
       activeProfileId: state.activeProfileId,
+    });
+  })
+  .post("/profiles", async (c) => {
+    const state = c.get("state");
+    const body = await readJsonBody(c);
+    const name =
+      typeof body.name === "string" && body.name.trim() ? body.name.trim() : "New profile";
+    const defaultVisibility = body.defaultVisibility === "hidden" ? "hidden" : "visible";
+    const now = new Date().toISOString();
+    const created: Profile = {
+      id: createUuidV7() as Profile["id"],
+      name,
+      kind: "managed",
+      defaultVisibility,
+      policyRevision: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    state.profiles = [...state.profiles, created];
+    return ok(c, { profile: created }, 201);
+  })
+  .patch("/profiles/:id", async (c) => {
+    const id = c.req.param("id");
+    const state = c.get("state");
+    const body = await readJsonBody(c);
+    let updated: Profile | null = null;
+    state.profiles = state.profiles.map((profile) => {
+      if (profile.id !== id) {
+        return profile;
+      }
+      updated = {
+        ...profile,
+        name: typeof body.name === "string" && body.name.trim() ? body.name.trim() : profile.name,
+        defaultVisibility:
+          body.defaultVisibility === "hidden" || body.defaultVisibility === "visible"
+            ? body.defaultVisibility
+            : profile.defaultVisibility,
+        policyRevision: profile.policyRevision + 1,
+        updatedAt: new Date().toISOString(),
+      };
+      return updated;
+    });
+    return updated ? ok(c, { profile: updated }) : fail(c, 404, "NOT_FOUND", "Profile not found");
+  })
+  .delete("/profiles/:id", (c) => {
+    const id = c.req.param("id");
+    const state = c.get("state");
+    state.profiles = state.profiles.filter(
+      (profile) => profile.id !== id || profile.kind === "owner",
+    );
+    state.profileRules.delete(id);
+    if (state.activeProfileId === id) {
+      const owner = state.profiles.find((profile) => profile.kind === "owner");
+      if (owner) {
+        state.activeProfileId = owner.id;
+      }
+    }
+    return ok(c, {});
+  })
+  .get("/profiles/:id/rules", (c) => {
+    const id = c.req.param("id");
+    const rules = c.get("state").profileRules.get(id) ?? [];
+    return ok(c, {
+      rules,
+    });
+  })
+  .put("/profiles/:id/rules", async (c) => {
+    const id = c.req.param("id") as Profile["id"];
+    const body = await readJsonBody(c);
+    const incoming = Array.isArray(body.rules) ? body.rules : [];
+    const rules = incoming.map((rule) => ({
+      ...(rule as Record<string, unknown>),
+      profileId: id,
+    })) as ProfileVisibilityRule[];
+    c.get("state").profileRules.set(id, rules);
+    return ok(c, {
+      rules,
+    });
+  })
+  .post("/profiles/active", async (c) => {
+    const body = await readJsonBody(c);
+    const state = c.get("state");
+    const profileId = typeof body.profileId === "string" ? body.profileId : null;
+    const target = state.profiles.find((profile) => profile.id === profileId);
+    if (!target) {
+      return fail(c, 404, "NOT_FOUND", "Profile not found");
+    }
+    state.activeProfileId = target.id;
+    return ok(c, {
+      activeProfileId: target.id,
     });
   })
   .patch("/account", async (c) => {

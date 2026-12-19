@@ -8,9 +8,10 @@ import {
   type PreviewScenario,
 } from "../scenarios.ts";
 import { accountRoutes } from "./routes/account.ts";
+import { authRoutes } from "./routes/auth.ts";
 import { instanceRoutes } from "./routes/instance.ts";
 import { libraryRoutes } from "./routes/library.ts";
-import { mediaRoutes } from "./routes/media.ts";
+import { mediaApiRoutes, mediaRoutes } from "./routes/media.ts";
 import { oauthRoutes } from "./routes/oauth.ts";
 import { trashRoutes } from "./routes/trash.ts";
 import {
@@ -68,7 +69,7 @@ export function createFixtureApp() {
     const scenario = resolveScenario(cookieHeader);
     c.set("profile", profile);
     c.set("scenario", scenario);
-    c.set("state", getFixtureProfileState(profile));
+    c.set("state", getFixtureProfileState(profile, scenario));
     c.set("account", getFixtureAccountState(scenario));
 
     const matchedFault = scenario.faults?.find((fault) =>
@@ -91,6 +92,8 @@ export function createFixtureApp() {
 
   app.route("/media", mediaRoutes);
   app.route("/oauth", oauthRoutes);
+  app.route("/api/auth", authRoutes);
+  app.route("/api/media", mediaApiRoutes);
   app.route("/api", libraryRoutes);
   app.route("/api/manage", accountRoutes);
   app.route("/api/manage/library", trashRoutes);

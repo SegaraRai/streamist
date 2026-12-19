@@ -299,8 +299,10 @@
                 <span
                   {...style("absolute truncate text-xs text-muted", {
                     "playback-player:": playbackTransition.for("text-album"),
-                  })}><!-- Intentionally empty. Only for view transition. --></span
+                  })}
                 >
+                  <!-- Intentionally empty. Only for view transition. -->
+                </span>
               {/if}
               <PlaybackRemoteNotice
                 {...style(

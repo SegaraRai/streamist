@@ -166,8 +166,10 @@
                 type="button"
                 onclick={() => {
                   query = item;
-                }}>{item}</button
+                }}
               >
+                {item}
+              </button>
               <button
                 {...style("button-icon")}
                 type="button"

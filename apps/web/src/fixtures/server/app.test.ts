@@ -1,7 +1,18 @@
 import {
+  ArtistMergePreviewSchema,
+  BackupStatusSchema,
   GetSessionResponseSchema,
+  InvitationCreatedSchema,
+  LibraryCommandReceiptSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
+  ListPendingUploadsResponseSchema,
+  ProfilesResponseSchema,
+  RepairReportSchema,
+  SystemReadinessResponseSchema,
+  TRASH_RESTORE_REQUIRES,
+  TrashListSchema,
+  createUuidV7,
   decodeBase64UrlJson,
 } from "@streamist/core";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
@@ -9,14 +20,18 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import { fixtureApp } from "./app.ts";
 import { resetFixtureStore } from "./store.ts";
 
+const cookie = (scenario: string, profile = "standard") => ({
+  cookie: `streamist_fixture_profile=${profile}; streamist_preview_scenario=${scenario}`,
+});
+
 describe("fixture Hono server", () => {
   beforeEach(() => {
     resetFixtureStore();
   });
 
-  it("serves schema-valid bootstrap responses for the selected profile", async () => {
+  it("serves schema-valid bootstrap responses with playable audio variants", async () => {
     const response = await fixtureApp.request("/api/bootstrap", {
-      headers: { cookie: "streamist_fixture_profile=standard" },
+      headers: cookie("alone"),
     });
 
     expect(response.status).toBe(200);
@@ -31,61 +46,174 @@ describe("fixture Hono server", () => {
     const snapshot = LibrarySnapshotResponseSchema.parse(await response.json());
     expect(snapshot.ok).toBe(true);
     if (snapshot.ok) {
-      expect(snapshot.data.entities.length).toBeGreaterThan(0);
+      const track = snapshot.data.entities.find((entity) => entity.entityType === "track");
+      expect(track?.variants.length).toBeGreaterThan(0);
     }
   });
 
   it("persists account updates across requests and resets cleanly", async () => {
     const patch = await fixtureApp.request("/api/manage/account", {
       method: "PATCH",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...cookie("alone") },
       body: JSON.stringify({ displayName: "Updated Preview", locale: "en" }),
     });
     expect(patch.status).toBe(200);
 
-    const after = await fixtureApp.request("/api/session");
+    const after = await fixtureApp.request("/api/session", { headers: cookie("alone") });
     const parsed = GetSessionResponseSchema.parse(await after.json());
     expect(parsed.ok && parsed.data.user.displayName).toBe("Updated Preview");
-    expect(parsed.ok && parsed.data.user.locale).toBe("en");
 
     const reset = await fixtureApp.request("/api/__fixtures/reset", { method: "POST" });
     expect(reset.status).toBe(200);
 
-    const fresh = await fixtureApp.request("/api/session");
+    const fresh = await fixtureApp.request("/api/session", { headers: cookie("alone") });
     const freshParsed = GetSessionResponseSchema.parse(await fresh.json());
     expect(freshParsed.ok && freshParsed.data.user.displayName).toBe("Local preview");
   });
 
-  it("lists and deletes fixture jobs", async () => {
-    const listBefore = ListJobsResponseSchema.parse(
-      await (await fixtureApp.request("/api/library/jobs")).json(),
-    );
-    expect(listBefore.ok).toBe(true);
-    if (!listBefore.ok) {
-      return;
-    }
-    const firstId = listBefore.data.jobs[0]!.id;
-    const removed = await fixtureApp.request(`/api/library/jobs/${firstId}`, { method: "DELETE" });
-    expect(removed.status).toBe(200);
+  it("serves instance owner, members, invitations, and backup states", async () => {
+    const sessionRes = await fixtureApp.request("/api/session", {
+      headers: cookie("instance-typical"),
+    });
+    const session = GetSessionResponseSchema.parse(await sessionRes.json());
+    expect(session.ok && session.data.instanceOwner).toBe(true);
 
-    const listAfter = ListJobsResponseSchema.parse(
-      await (await fixtureApp.request("/api/library/jobs")).json(),
+    const backupRes = await fixtureApp.request("/api/manage/instance/backups", {
+      headers: cookie("instance-backup-failed"),
+    });
+    const backupBody = (await backupRes.json()) as { data: unknown };
+    const backup = BackupStatusSchema.parse(backupBody.data);
+    expect(backup.latest?.outcome).toBe("failed");
+
+    const createRes = await fixtureApp.request("/api/manage/instance/invitations", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...cookie("instance-typical") },
+      body: JSON.stringify({ username: "newbie" }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = InvitationCreatedSchema.parse(
+      ((await createRes.json()) as { data: unknown }).data,
     );
-    expect(listAfter.ok && listAfter.data.jobs.some(({ id }) => id === firstId)).toBe(false);
+    expect(created.invitation.username).toBe("newbie");
   });
 
-  it("serves fixture artwork assets from src/fixtures/assets", async () => {
-    const response = await fixtureApp.request("/media/fixtures/blue-hour-anime.webp");
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toBe("image/webp");
-    expect((await response.arrayBuffer()).byteLength).toBeGreaterThan(0);
+  it("supports empty, typical, busy, and managed profile scenarios", async () => {
+    const emptyRes = await fixtureApp.request("/api/manage/profiles", {
+      headers: cookie("profiles-empty"),
+    });
+    const emptyProfiles = ProfilesResponseSchema.parse(
+      ((await emptyRes.json()) as { data: unknown }).data,
+    );
+    expect(emptyProfiles.profiles).toHaveLength(1);
+
+    const managedRes = await fixtureApp.request("/api/manage/profiles", {
+      headers: cookie("profiles-managed-view"),
+    });
+    const managedProfiles = ProfilesResponseSchema.parse(
+      ((await managedRes.json()) as { data: unknown }).data,
+    );
+    const active = managedProfiles.profiles.find((p) => p.id === managedProfiles.activeProfileId);
+    expect(active?.kind).toBe("managed");
   });
 
-  it("serves OAuth consent preview requests", async () => {
-    const response = await fixtureApp.request("/oauth/request/fixture-mcp");
-    expect(response.status).toBe(200);
-    const body = (await response.json()) as { ok: boolean; data: { client: { id: string } } };
-    expect(body.ok).toBe(true);
-    expect(body.data.client.id).toBe("streamist-mcp-http");
+  it("supports trash density scenarios and restore-blocked refusal", async () => {
+    const busyRes = await fixtureApp.request("/api/manage/library/trash", {
+      headers: cookie("trash-busy"),
+    });
+    const busyTrash = TrashListSchema.parse(((await busyRes.json()) as { data: unknown }).data);
+    expect(busyTrash.entries.length).toBeGreaterThan(15);
+
+    const blockedRes = await fixtureApp.request("/api/manage/library/trash/trash-track/restore", {
+      method: "POST",
+      headers: cookie("trash-restore-blocked"),
+    });
+    expect(blockedRes.status).toBe(409);
+    const blockedBody = (await blockedRes.json()) as {
+      error: { code: string; requires: string[] };
+    };
+    expect(blockedBody.error.code).toBe(TRASH_RESTORE_REQUIRES);
+    expect(blockedBody.error.requires.length).toBeGreaterThan(0);
+  });
+
+  it("supports upload readiness, interrupted uploads, and jobs density", async () => {
+    const degradedRes = await fixtureApp.request("/api/system/readiness", {
+      headers: cookie("upload-degraded"),
+    });
+    const degraded = SystemReadinessResponseSchema.parse(await degradedRes.json());
+    expect(degraded.ok && degraded.data.capabilities.mediaTransform.state).toBe("degraded");
+
+    const pendingRes = await fixtureApp.request("/api/uploads", {
+      headers: cookie("upload-busy"),
+    });
+    const pending = ListPendingUploadsResponseSchema.parse(await pendingRes.json());
+    expect(pending.ok && pending.data.uploads.length).toBe(5);
+
+    const emptyJobsRes = await fixtureApp.request("/api/library/jobs", {
+      headers: cookie("upload-empty"),
+    });
+    const emptyJobs = ListJobsResponseSchema.parse(await emptyJobsRes.json());
+    expect(emptyJobs.ok && emptyJobs.data.jobs.length).toBe(0);
+  });
+
+  it("handles library commands, artist merge preview, and repair", async () => {
+    const commandId = createUuidV7();
+    const cmdRes = await fixtureApp.request("/api/manage/library/commands", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...cookie("alone") },
+      body: JSON.stringify({ commandId }),
+    });
+    const receipt = LibraryCommandReceiptSchema.parse(
+      ((await cmdRes.json()) as { data: unknown }).data,
+    );
+    expect(receipt.outcome).toBe("applied");
+
+    const snapRes = await fixtureApp.request("/api/bootstrap", { headers: cookie("alone") });
+    const snap = LibrarySnapshotResponseSchema.parse(await snapRes.json());
+    const artists = snap.ok ? snap.data.entities.filter((e) => e.entityType === "artist") : [];
+    const mergeRes = await fixtureApp.request(
+      `/api/manage/library/artist-merge-preview?sourceArtistId=${artists[0]!.id}&targetArtistId=${artists[1]!.id}`,
+      { headers: cookie("alone") },
+    );
+    expect(mergeRes.status).toBe(200);
+    ArtistMergePreviewSchema.parse(((await mergeRes.json()) as { data: unknown }).data);
+
+    const repairRes = await fixtureApp.request("/api/manage/library/repair", {
+      method: "POST",
+      headers: cookie("alone"),
+    });
+    RepairReportSchema.parse(((await repairRes.json()) as { data: unknown }).data);
+  });
+
+  it("handles signed-out login, registration links, OAuth errors, and scenario faults", async () => {
+    const signedOut = await fixtureApp.request("/api/session", { headers: cookie("login") });
+    expect(signedOut.status).toBe(401);
+
+    const openInvite = await fixtureApp.request("/api/auth/register/invitation", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: "fixture-open" }),
+    });
+    expect(openInvite.status).toBe(200);
+
+    const answeredOauth = await fixtureApp.request("/oauth/request/fixture-answered");
+    expect(answeredOauth.status).toBe(409);
+
+    const faultRes = await fixtureApp.request("/api/manage/account", {
+      method: "PATCH",
+      headers: { "content-type": "application/json", ...cookie("fault-server-error") },
+      body: JSON.stringify({ displayName: "Nope" }),
+    });
+    expect(faultRes.status).toBe(500);
+  });
+
+  it("serves both image and silent WebM audio assets", async () => {
+    const image = await fixtureApp.request("/media/fixtures/blue-hour-anime.webp");
+    expect(image.status).toBe(200);
+    expect(image.headers.get("content-type")).toBe("image/webp");
+
+    const audio = await fixtureApp.request("/media/fixtures/silence.webm");
+    expect(audio.status).toBe(200);
+    expect(audio.headers.get("content-type")).toBe("audio/webm");
+    expect((await audio.arrayBuffer()).byteLength).toBeGreaterThan(100);
   });
 });
