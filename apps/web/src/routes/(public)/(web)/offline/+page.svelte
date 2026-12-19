@@ -31,7 +31,9 @@
       }
       held = getAppData();
       held.set(data);
-      await goto(target(), { replaceState: true });
+      await goto(target(), {
+        replace: true,
+      });
     })();
   });
 </script>
@@ -45,8 +47,12 @@
 >
   {#if unavailable}
     <section {...style("empty-state")}>
-      <h1 {...style("text-ink display-title")}>{$t`You are offline`}</h1>
-      <p>{$t`Open Streamist once with a connection to keep your library on this device.`}</p>
+      <h1 {...style("text-ink display-title")}>
+        {$t`You are offline`}
+      </h1>
+      <p>
+        {$t`Open Streamist once with a connection to keep your library on this device.`}
+      </p>
       <div {...style("flex mt-6 flex-wrap gap-2.5")}>
         <button
           {...style("button-primary")}

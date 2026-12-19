@@ -25,7 +25,7 @@ msgstr "アルバム"
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "アルバム、トラック、プレイリスト、タグ、プロファイル、取り込み履歴。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:133
+#: src/routes/(public)/(web)/register/+page.svelte:142
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
 
@@ -53,7 +53,7 @@ msgstr "メタデータ、プレイリスト、プロファイルの変更と、
 msgid "Change your display name and language."
 msgstr "表示名と言語の変更。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:96
+#: src/routes/(public)/(web)/register/+page.svelte:105
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "ユーザー名を決めて、パスキーを登録してください。パスワードは不要です。"
 
@@ -61,7 +61,7 @@ msgstr "ユーザー名を決めて、パスキーを登録してください。
 msgid "Choose what this app can do. You can disconnect it in Settings at any time."
 msgstr "このアプリに許可する操作を選んでください。連携は設定からいつでも解除できます。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:113
+#: src/routes/(public)/(web)/register/+page.svelte:122
 msgid "Code"
 msgstr "コード"
 
@@ -91,7 +91,7 @@ msgstr "連携中のアプリ"
 msgid "Connecting…"
 msgstr "接続しています…"
 
-#: src/routes/(public)/(web)/register/+page.svelte:130
+#: src/routes/(public)/(web)/register/+page.svelte:139
 msgid "Continue"
 msgstr "続ける"
 
@@ -129,7 +129,7 @@ msgstr "招待リンクの作成と取り消し。"
 msgid "Create link"
 msgstr "リンクを作成"
 
-#: src/routes/(public)/(web)/register/+page.svelte:92
+#: src/routes/(public)/(web)/register/+page.svelte:101
 msgid "Create your library"
 msgstr "ライブラリを作成"
 
@@ -168,7 +168,7 @@ msgstr "アカウント情報の編集"
 msgid "Edit your library"
 msgstr "ライブラリの編集"
 
-#: src/routes/(public)/(web)/register/+page.svelte:97
+#: src/routes/(public)/(web)/register/+page.svelte:106
 msgid "Enter the code from the link you received."
 msgstr "受け取ったリンクに含まれるコードを入力してください。"
 
@@ -224,7 +224,7 @@ msgstr "曲はライブラリに残ります。"
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:92
+#: src/routes/(public)/(web)/register/+page.svelte:101
 msgid "Join this Streamist"
 msgstr "このStreamistに参加"
 
@@ -288,7 +288,7 @@ msgstr "エージェントにブラウザのサインアウトを許可します
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:66
+#: src/routes/(public)/(web)/offline/+page.svelte:72
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
@@ -329,7 +329,7 @@ msgstr "名前"
 msgid "One person with the link can join this Streamist within 7 days."
 msgstr "リンクを受け取った1人が、7日以内にこのStreamistに参加できます。"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:49
+#: src/routes/(public)/(web)/offline/+page.svelte:54
 msgid "Open Streamist once with a connection to keep your library on this device."
 msgstr "一度オンラインでStreamistを開くと、ライブラリがこの端末に保存されます。"
 
@@ -345,7 +345,7 @@ msgstr "再生"
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/routes/(public)/(web)/register/+page.svelte:130
+#: src/routes/(public)/(web)/register/+page.svelte:139
 msgid "Please wait…"
 msgstr "お待ちください…"
 
@@ -377,15 +377,15 @@ msgstr "曲と画像の移動先"
 msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
 msgstr "なくなったものへの参照を取り除き、どこからも使われていないファイルを削除し、止まった取り込みをやり直します。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:71
+#: src/routes/(public)/(web)/register/+page.svelte:80
 msgid "Register"
 msgstr "登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:130
+#: src/routes/(public)/(web)/register/+page.svelte:139
 msgid "Register passkey"
 msgstr "パスキーを登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:55
+#: src/routes/(public)/(web)/register/+page.svelte:61
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
@@ -499,7 +499,7 @@ msgstr "この画面の有効期限が切れました。アプリからもう一
 msgid "Track"
 msgstr "トラック"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:58
+#: src/routes/(public)/(web)/offline/+page.svelte:64
 msgid "Try again"
 msgstr "再試行"
 
@@ -516,7 +516,7 @@ msgid "Upload files"
 msgstr "ファイルのアップロード"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:303
-#: src/routes/(public)/(web)/register/+page.svelte:101
+#: src/routes/(public)/(web)/register/+page.svelte:110
 msgid "Username"
 msgstr "ユーザー名"
 
@@ -528,7 +528,7 @@ msgstr "このStreamistのメンバーと、有効な招待。"
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "この連携の確認は終わっています。もう一度連携するには、アプリからやり直してください。"
 
-#: src/routes/(public)/(web)/offline/+page.svelte:48
+#: src/routes/(public)/(web)/offline/+page.svelte:51
 msgid "You are offline"
 msgstr "オフラインです"
 

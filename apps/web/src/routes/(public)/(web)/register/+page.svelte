@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { goto, replaceState } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -49,8 +49,14 @@
     pending = true;
     error = null;
     try {
-      await registerPasskey(client, { username, code: code.trim() });
-      await goto("/", { replaceState: true, invalidateAll: true });
+      await registerPasskey(client, {
+        username,
+        code: code.trim(),
+      });
+      await goto("/", {
+        replace: true,
+        refreshAll: true,
+      });
     } catch (reason) {
       error = failure(reason, msg`Registration failed`);
     } finally {
@@ -62,7 +68,10 @@
     const fromLink = new URLSearchParams(location.hash.slice(1)).get("code");
     if (fromLink) {
       code = fromLink;
-      replaceState(new URL(page.url.pathname, location.origin), {});
+      goto(new URL(page.url.pathname, location.origin), {
+        replace: true,
+        shallow: true,
+      });
       void lookup();
     }
   });

@@ -29,6 +29,8 @@
   import { TrackSwipe } from "./track-swipe.svelte.ts";
   import TrackSwiper from "./TrackSwiper.svelte";
 
+  const SWIPE_THRESHOLD = 72;
+
   let {
     preview = false,
     sheet,
@@ -41,10 +43,10 @@
 
   const app = useApp();
   const client = app.client;
-
   const playback = app.player.presentation;
-  const swipeThreshold = 72;
+
   const swipe = new TrackSwipe(app.player);
+
   let previousMode = playback.mode;
   let swipeStartX: number | null = null;
   let swipeStartY: number | null = null;
@@ -58,6 +60,7 @@
   let scroller = $state<HTMLElement>();
   let activePage = $state(0);
   let detailView = $state<"lyrics" | "credits" | "file">("lyrics");
+
   // Chosen by width alone, so a sheet that opens on a wide screen is never the narrow layout first.
   const showcase = $derived(wide.current);
   const pages = $derived([
@@ -122,7 +125,11 @@
     app.player.viewTransitionTarget = returnToSidebar ? "sidebar" : "player";
     await tick();
     const returnUrl = app.player.returnUrl ?? client.href("/");
-    await runPlaybackViewTransition(() => goto(returnUrl, { replaceState: true }));
+    await runPlaybackViewTransition(() =>
+      goto(returnUrl, {
+        replace: true,
+      }),
+    );
     app.player.viewTransitionTarget = null;
     app.player.returnUrl = null;
   }
@@ -165,9 +172,13 @@
     }
     if (sheet && sheetPull) {
       event.preventDefault();
-      sheetPull = [...sheetPull, { y: touch.clientY, time: event.timeStamp }].filter(
-        (sample) => event.timeStamp - sample.time < 100,
-      );
+      sheetPull = [
+        ...sheetPull,
+        {
+          y: touch.clientY,
+          time: event.timeStamp,
+        },
+      ].filter((sample) => event.timeStamp - sample.time < 100);
       sheet.drag(Math.max(0, deltaY));
     }
   }
@@ -193,7 +204,7 @@
         // A flick puts it away from anywhere, and so does a pull past a quarter of the way.
         sheet.release(velocity > 0.4 || (velocity > -0.3 && travelled > 0.25));
       } else if (
-        isVerticalSwipe(swipeStartX, swipeStartY, swipeLastX, swipeLastY, "down", swipeThreshold)
+        isVerticalSwipe(swipeStartX, swipeStartY, swipeLastX, swipeLastY, "down", SWIPE_THRESHOLD)
       ) {
         void dismiss();
       }
@@ -211,11 +222,22 @@
     if (preview || sheet) {
       return;
     }
-    const before = untrack(() => playback.mode);
-    previousMode = before;
-    playback.transition({ type: "show", mode: "expanded" });
+    const before = untrack(() => {
+      const current = playback.mode;
+      previousMode = current;
+      playback.transition({
+        type: "show",
+        mode: "expanded",
+      });
+      return current;
+    });
     return () => {
-      playback.transition({ type: "show", mode: before });
+      untrack(() => {
+        playback.transition({
+          type: "show",
+          mode: before,
+        });
+      });
     };
   });
 

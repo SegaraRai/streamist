@@ -23,8 +23,8 @@
       await loginWithPasskey(client);
       const requested = page.url.searchParams.get("returnTo");
       await goto(safeReturnTo(requested), {
-        replaceState: true,
-        invalidateAll: true,
+        replace: true,
+        refreshAll: true,
       });
     } catch (reason) {
       error = errorMessage(reason, msg`Authentication failed`);
