@@ -514,7 +514,7 @@
               <dt {...style("definition-term")}>
                 {$t`Artist`}
               </dt>
-              <dd {...style("select-text definition-value")}>
+              <dd {...style("definition-value")}>
                 {track.artist}
               </dd>
             </div>
@@ -523,7 +523,7 @@
             <dt {...style("definition-term")}>
               {$t`Album`}
             </dt>
-            <dd {...style("select-text definition-value")}>
+            <dd {...style("definition-value")}>
               {#if track.albumId}
                 <a
                   {...style("link-muted")}
@@ -544,7 +544,7 @@
               <dt {...style("definition-term")}>
                 {$t`Release date`}
               </dt>
-              <dd {...style("tabular-nums select-text definition-value")}>
+              <dd {...style("tabular-nums definition-value")}>
                 {formatReleaseDay(effectiveReleaseDate, app.user?.locale)}
               </dd>
             </div>
@@ -553,7 +553,7 @@
             <dt {...style("definition-term")}>
               {$t`Duration`}
             </dt>
-            <dd {...style("tabular-nums select-text definition-value")}>
+            <dd {...style("tabular-nums definition-value")}>
               {formatDuration(track.duration)}
             </dd>
           </div>
@@ -562,7 +562,7 @@
               <dt {...style("definition-term")}>
                 {$t`Genre`}
               </dt>
-              <dd {...style("select-text definition-value")}>
+              <dd {...style("definition-value")}>
                 {track.genre}
               </dd>
             </div>
@@ -572,7 +572,7 @@
               <dt {...style("definition-term")}>
                 {$t`BPM`}
               </dt>
-              <dd {...style("tabular-nums select-text definition-value")}>
+              <dd {...style("tabular-nums definition-value")}>
                 {track.bpm}
               </dd>
             </div>
@@ -599,7 +599,7 @@
               <dt {...style("definition-term")}>
                 {$t`Comment`}
               </dt>
-              <dd {...style("whitespace-pre-wrap select-text definition-value")}>
+              <dd {...style("whitespace-pre-wrap definition-value")}>
                 {comment}
               </dd>
             </div>
@@ -611,9 +611,7 @@
               </dt>
               <dd
                 {@attach scrollbar()}
-                {...style(
-                  "overflow-y-auto max-h-72 whitespace-pre-wrap select-text definition-value",
-                )}
+                {...style("overflow-y-auto max-h-72 whitespace-pre-wrap definition-value")}
               >
                 {lyrics}
               </dd>
@@ -623,7 +621,7 @@
             <dt {...style("definition-term")}>
               {$t`Source`}
             </dt>
-            <dd {...style("select-text definition-value")}>
+            <dd {...style("definition-value")}>
               {#if track.sourceFile}
                 <span {...style("block wrap-break-word")}>
                   {track.sourceFile.filename}
@@ -663,7 +661,7 @@
               <dt {...style("definition-term")}>
                 {$t`CUE sheet`}
               </dt>
-              <dd {...style("select-text definition-value")}>
+              <dd {...style("definition-value")}>
                 <span {...style("block wrap-break-word")}>
                   {cueSheet.filename}
                 </span>

@@ -101,7 +101,7 @@
           <dt {...style("definition-term")}>
             {$t`Title`}
           </dt>
-          <dd {...style("wrap-break-word select-text")}>
+          <dd {...style("wrap-break-word")}>
             {preview.title ?? "—"}
           </dd>
         </div>
@@ -109,7 +109,7 @@
           <dt {...style("definition-term")}>
             {$t`Artist`}
           </dt>
-          <dd {...style("wrap-break-word select-text")}>
+          <dd {...style("wrap-break-word")}>
             {preview.performer ?? "—"}
           </dd>
         </div>
@@ -118,7 +118,7 @@
             <dt {...style("definition-term")}>
               {$t`File`}
             </dt>
-            <dd {...style("wrap-break-word select-text")}>
+            <dd {...style("wrap-break-word")}>
               {file.filename}
               {#if file.tracks.length}
                 <span {...style("block text-muted")}>

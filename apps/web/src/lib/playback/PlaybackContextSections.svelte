@@ -20,7 +20,7 @@
 
 <section
   {...style(
-    "min-w-0 p-context-section bg-surface/65 rounded-2xl border border-line context-split:min-h-128",
+    "min-w-0 p-context-section bg-surface/65 rounded-2xl border border-line select-text context-split:min-h-128",
   )}
   aria-labelledby="current-track-context"
 >
@@ -38,7 +38,7 @@
     <h3 {...style("mb-3 font-semibold")}>
       {$t`Track details`}
     </h3>
-    <dl {...style("grid gap-2.5 text-sm select-text")}>
+    <dl {...style("grid gap-2.5 text-sm")}>
       <div {...style("grid grid-cols-[7rem_minmax(0,1fr)] gap-3")}>
         <dt {...style("text-muted")}>
           {$t`Source`}
@@ -68,7 +68,7 @@
     <h3 {...style("mt-6 mb-3 font-semibold")}>
       {$t`Credits`}
     </h3>
-    <div {...style("grid gap-2 text-sm select-text")}>
+    <div {...style("grid gap-2 text-sm")}>
       {#each playback.credits as credit}
         <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
           <span {...style("truncate")}>

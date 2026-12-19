@@ -151,12 +151,12 @@
     {#if subtitle}
       <p
         {...style(
-          "flex mt-4 flex-wrap items-baseline gap-x-5 gap-y-1 text-[1.05rem] max-sm:justify-center",
+          "flex mt-4 flex-wrap items-baseline gap-x-5 gap-y-1 text-[1.05rem] select-text max-sm:justify-center",
           { "collection-target:": collectionTransition.for("subtitle") },
         )}
       >
         {#if subtitleHref}
-          <a {...style("select-text link-muted")} href={client.href(subtitleHref)}>
+          <a {...style("link-muted")} href={client.href(subtitleHref)}>
             {subtitle}
           </a>
         {:else}

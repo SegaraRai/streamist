@@ -24,7 +24,7 @@
 </script>
 
 {#if intents.length}
-  <section {...style("mt-15")}>
+  <section {...style("mt-15 select-text")}>
     <header {...style("section-heading-row")}>
       <h2>
         {$t`Upload queue`}
@@ -42,7 +42,7 @@
           <span {...style("upload-kind-icon")}>
             <FileKindIcon kind={intent.kind} />
           </span>
-          <div {...style("select-text upload-item-copy")}>
+          <div {...style("upload-item-copy")}>
             <strong>
               {intent.filename}
             </strong>
@@ -70,7 +70,7 @@
               ></div>
             {/if}
             {#if intent.error}
-              <small {...style("text-danger select-text")}>
+              <small {...style("text-danger")}>
                 {typeof intent.error === "string" ? intent.error : $t(intent.error)}
               </small>
             {/if}

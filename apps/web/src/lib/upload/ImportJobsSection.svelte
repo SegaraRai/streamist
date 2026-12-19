@@ -239,7 +239,7 @@
   }
 </script>
 
-<section {...style("mt-15")}>
+<section {...style("mt-15 select-text")}>
   <header {...style("section-heading-row")}>
     <h2>
       {$t`Import jobs`}
@@ -282,7 +282,7 @@
         </span>
         <!-- Only the words keep their clicks; the space around them opens the row too. -->
         <div {...style("justify-items-start upload-item-copy")}>
-          <strong {...style("cursor-auto select-text")} data-row-text>
+          <strong {...style("cursor-auto")} data-row-text>
             {job.filename}
             {#if job.otherFiles}
               <span {...style("font-normal text-muted")}>
@@ -291,7 +291,7 @@
             {/if}
           </strong>
           {#if jobDate}
-            <span {...style("cursor-auto select-text upload-item-meta")} data-row-text>
+            <span {...style("cursor-auto upload-item-meta")} data-row-text>
               {jobDate}
             </span>
           {/if}
@@ -312,7 +312,7 @@
         <span
           data-row-text
           {...style(
-            "flex-none text-muted cursor-auto select-text max-sm:hidden",
+            "flex-none text-muted cursor-auto max-sm:hidden",
             "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=running]:text-warning data-[status=succeeded]:text-success",
           )}
           data-status={job.status}
@@ -394,7 +394,7 @@
       {:else if jobDetails[job.id]}
         {const detail = $derived(jobDetails[job.id]!)}
         <ul
-          {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b select-text max-sm:pl-0")}
+          {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b max-sm:pl-0")}
           id={`job-details-${job.id}`}
           aria-label={$t`Files of ${job.filename}`}
         >

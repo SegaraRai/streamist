@@ -66,7 +66,7 @@
     <ModalHeader id={labelledby}>
       {title}
     </ModalHeader>
-    <p {...style("text-muted leading-relaxed select-text")}>
+    <p {...style("text-muted leading-relaxed")}>
       {#if typeof message === "string"}
         {message}
       {:else}

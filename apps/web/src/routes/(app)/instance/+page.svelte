@@ -126,18 +126,18 @@
   />
 
   {#if !app.instanceOwner}
-    <p {...style("text-muted")}>
+    <p {...style("text-muted select-text")}>
       {$t`Only the owner of this Streamist can use this page.`}
     </p>
   {:else}
     {#if loadError}
-      <p {...style("mb-4 text-danger")} role="alert">
+      <p {...style("mb-4 text-danger select-text")} role="alert">
         {$t(loadError)}
       </p>
     {/if}
 
     <SettingsSection id="members" title={$t`Members`}>
-      <div {...style("item-list")}>
+      <div {...style("select-text item-list")}>
         {#if !members && !loadError}
           <p {...style("item-list-empty")}>
             {$t`Loading…`}
@@ -182,14 +182,16 @@
       description={$t`Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days.`}
     >
       {#if backupsError}
-        <p {...style("px-1 pb-5 text-sm text-danger")} role="alert">
+        <p {...style("px-1 pb-5 text-sm text-danger select-text")} role="alert">
           {$t`Could not load backup status.`}
         </p>
       {:else if backups}
         {const latest = $derived(backups.latest)}
         {#if backupsNeedAttention(backups, Date.now())}
           <p
-            {...style("mb-4 p-4 text-sm text-danger bg-raised rounded-ui-sm border border-line")}
+            {...style(
+              "mb-4 p-4 text-sm text-danger bg-raised rounded-ui-sm border border-line select-text",
+            )}
             role="alert"
           >
             {#if backups.lastSucceededAt}
@@ -199,7 +201,7 @@
             {/if}
           </p>
         {/if}
-        <div {...style("item-list")}>
+        <div {...style("select-text item-list")}>
           {#if latest}
             <div {...style("item-row")}>
               <span {...style("item-row-icon")}>
@@ -280,14 +282,16 @@
           {$t`Create link`}
         </button>
         {#if createError}
-          <p {...style("text-sm text-danger sm:col-span-2")} role="alert">
+          <p {...style("text-sm text-danger select-text sm:col-span-2")} role="alert">
             {$t(createError)}
           </p>
         {/if}
       </form>
 
       {#if created}
-        <div {...style("grid mb-5 p-4 gap-3 bg-raised rounded-ui-sm border border-line")}>
+        <div
+          {...style("grid mb-5 p-4 gap-3 bg-raised rounded-ui-sm border border-line select-text")}
+        >
           <p {...style("text-sm")}>
             {#if created.invitation.username}
               <Trans>
@@ -326,7 +330,7 @@
         </div>
       {/if}
 
-      <div {...style("item-list")}>
+      <div {...style("select-text item-list")}>
         {#each invitations ?? [] as invitation (invitation.id)}
           <div {...style("item-row")}>
             <span {...style("item-row-icon")}>
@@ -358,7 +362,7 @@
           </div>
         {:else}
           {#if invitations}
-            <p {...style("item-list-empty")}>
+            <p {...style("select-text item-list-empty")}>
               {$t`No open invitations.`}
             </p>
           {/if}

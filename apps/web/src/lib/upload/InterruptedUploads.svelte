@@ -8,7 +8,7 @@
 </script>
 
 {#if uploads.elsewhere.length}
-  <section {...style("mt-15")}>
+  <section {...style("mt-15 select-text")}>
     <header {...style("section-heading-row")}>
       <h2>
         {$t`Interrupted uploads`}

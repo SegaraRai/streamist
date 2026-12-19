@@ -129,7 +129,7 @@ msgstr "すべてのアイテム"
 msgid "Amber"
 msgstr "アンバー"
 
-#: src/routes/(app)/instance/+page.svelte:340
+#: src/routes/(app)/instance/+page.svelte:344
 msgid "Any username"
 msgstr "ユーザー名の指定なし"
 
@@ -229,15 +229,15 @@ msgstr "この端末で、キーひとつで再生を操作したりページを
 msgid "Converted"
 msgstr "変換済み"
 
-#: src/routes/(app)/instance/+page.svelte:320
+#: src/routes/(app)/instance/+page.svelte:324
 msgid "Copied"
 msgstr "コピーしました"
 
-#: src/routes/(app)/instance/+page.svelte:320
+#: src/routes/(app)/instance/+page.svelte:324
 msgid "Copy"
 msgstr "コピー"
 
-#: src/routes/(app)/instance/+page.svelte:324
+#: src/routes/(app)/instance/+page.svelte:328
 msgid "Copy it now. The link is not shown again."
 msgstr "リンクはあとから表示できません。いまコピーしてください。"
 
@@ -253,7 +253,7 @@ msgstr "バックアップの状況を読み込めませんでした。"
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
-#: src/routes/(app)/instance/+page.svelte:280
+#: src/routes/(app)/instance/+page.svelte:282
 msgid "Create link"
 msgstr "リンクを作成"
 
@@ -262,7 +262,7 @@ msgid "Create profile"
 msgstr "プロファイルを作成"
 
 #. placeholder {0}: day(invitation.createdAt)
-#: src/routes/(app)/instance/+page.svelte:346
+#: src/routes/(app)/instance/+page.svelte:350
 msgid "Created {0}"
 msgstr "作成 {0}"
 
@@ -329,7 +329,7 @@ msgstr "未接続"
 msgid "Display name"
 msgstr "表示名"
 
-#: src/routes/(app)/instance/+page.svelte:259
+#: src/routes/(app)/instance/+page.svelte:261
 msgid "Each link lets one person join within 7 days."
 msgstr "1つのリンクにつき1人が参加できます。期限は7日間です。"
 
@@ -346,7 +346,7 @@ msgid "Every day the accounts and every library are copied to the backup bucket,
 msgstr "毎日、アカウントとすべてのライブラリをバックアップ用のバケットにコピーします。各コピーは90日間保管されます。"
 
 #. placeholder {0}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:345
+#: src/routes/(app)/instance/+page.svelte:349
 msgid "Expires {0}"
 msgstr "期限 {0}"
 
@@ -393,7 +393,7 @@ msgstr "インスタンス"
 msgid "Invalid management API response"
 msgstr "管理APIから不正な応答を受信しました"
 
-#: src/routes/(app)/instance/+page.svelte:258
+#: src/routes/(app)/instance/+page.svelte:260
 msgid "Invitations"
 msgstr "招待"
 
@@ -428,11 +428,11 @@ msgid "Last active {0}"
 msgstr "最終利用 {0}"
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:235
+#: src/routes/(app)/instance/+page.svelte:237
 msgid "Last complete {0}"
 msgstr "最後に完了 {0}"
 
-#: src/routes/(app)/instance/+page.svelte:274
+#: src/routes/(app)/instance/+page.svelte:276
 msgid "Leave empty to let them choose"
 msgstr "本人に設定してもらう場合は空欄にします"
 
@@ -450,7 +450,7 @@ msgid "Light"
 msgstr "ライト"
 
 #: src/routes/(app)/instance/+page.svelte:143
-#: src/routes/(app)/instance/+page.svelte:251
+#: src/routes/(app)/instance/+page.svelte:253
 #: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "読み込み中…"
@@ -488,16 +488,16 @@ msgid "New profile"
 msgstr "新しいプロファイル"
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:239
+#: src/routes/(app)/instance/+page.svelte:241
 msgid "Next {0}"
 msgstr "次回 {0}"
 
-#: src/routes/(app)/instance/+page.svelte:198
+#: src/routes/(app)/instance/+page.svelte:200
 msgid "No backup has finished completely yet."
 msgstr "完了したバックアップはまだありません。"
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:245
+#: src/routes/(app)/instance/+page.svelte:247
 msgid "No backup has run yet. The first runs {0}."
 msgstr "バックアップはまだ実行されていません。初回は{0}に実行されます。"
 
@@ -517,7 +517,7 @@ msgstr "条件に一致するアイテムはありません"
 msgid "No items to manage"
 msgstr "アイテムはありません"
 
-#: src/routes/(app)/instance/+page.svelte:362
+#: src/routes/(app)/instance/+page.svelte:366
 msgid "No open invitations."
 msgstr "有効な招待はありません。"
 
@@ -664,12 +664,12 @@ msgstr "名前を変更"
 msgid "Rename {0}"
 msgstr "{0}の名前を変更"
 
-#: src/routes/(app)/instance/+page.svelte:356
-#: src/routes/(app)/instance/+page.svelte:375
+#: src/routes/(app)/instance/+page.svelte:360
+#: src/routes/(app)/instance/+page.svelte:379
 msgid "Revoke"
 msgstr "取り消す"
 
-#: src/routes/(app)/instance/+page.svelte:374
+#: src/routes/(app)/instance/+page.svelte:378
 msgid "Revoke this invitation?"
 msgstr "招待を取り消しますか？"
 
@@ -707,12 +707,12 @@ msgstr "このStreamistのメンバーを確認したり、新しい人を招待
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:293
+#: src/routes/(app)/instance/+page.svelte:297
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 msgstr "招待する人にこのリンクを送ってください。{1}まで、<0>@{0}</0>として参加できます。"
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:300
+#: src/routes/(app)/instance/+page.svelte:304
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "招待する人にこのリンクを送ってください。{0}まで参加でき、ユーザー名は本人が決めます。"
 
@@ -778,7 +778,7 @@ msgid "Standard (96 kbps)"
 msgstr "標準（96 kbps）"
 
 #. placeholder {0}: date(latest.startedAt)
-#: src/routes/(app)/instance/+page.svelte:231
+#: src/routes/(app)/instance/+page.svelte:233
 msgid "Started {0}"
 msgstr "開始 {0}"
 
@@ -827,16 +827,16 @@ msgstr "タグ"
 msgid "Teal"
 msgstr "ティール"
 
-#: src/routes/(app)/instance/+page.svelte:303
+#: src/routes/(app)/instance/+page.svelte:307
 msgid "The earlier link for this username no longer works."
 msgstr "このユーザー名で前に作ったリンクは使えなくなりました。"
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:196
+#: src/routes/(app)/instance/+page.svelte:198
 msgid "The library has not been backed up completely since {0}."
 msgstr "{0}以降、バックアップが完了していません。"
 
-#: src/routes/(app)/instance/+page.svelte:394
+#: src/routes/(app)/instance/+page.svelte:398
 msgid "The link stops working, and no one can join with it."
 msgstr "リンクが使えなくなり、参加できなくなります。"
 
@@ -907,7 +907,7 @@ msgstr "ゴミ箱"
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
-#: src/routes/(app)/instance/+page.svelte:269
+#: src/routes/(app)/instance/+page.svelte:271
 msgid "Username"
 msgstr "ユーザー名"
 
