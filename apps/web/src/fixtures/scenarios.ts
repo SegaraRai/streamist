@@ -25,6 +25,18 @@ export interface PreviewPlayback {
   state: PlaybackState;
 }
 
+export interface PreviewFault {
+  /** HTTP method to match, or omit to match any method. */
+  method?: string;
+  /** Exact API pathname or pattern to match (e.g. `/api/manage/account`). */
+  path: string | RegExp;
+  status: 400 | 401 | 403 | 404 | 409 | 429 | 500 | 503;
+  code: string;
+  message: string;
+  /** Optional simulated latency in milliseconds before responding. */
+  delayMs?: number;
+}
+
 export interface PreviewScenario {
   id: string;
   title: string;
@@ -38,6 +50,8 @@ export interface PreviewScenario {
   playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
   /** How full the account's lists in Settings are; typical when left out. */
   account?: PreviewAccount;
+  /** Simulated API failures or latency for testing error and retry UI states. */
+  faults?: readonly PreviewFault[];
 }
 
 const livingRoom: PreviewDevice = {

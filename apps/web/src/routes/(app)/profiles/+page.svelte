@@ -25,7 +25,7 @@
     description={$t`Choose which albums, playlists, and tracks each profile can see.`}
   />
 
-  {#if app.canManageLibrary && app.library.source !== "fixture"}
+  {#if app.canManageLibrary}
     <ProfileManager />
   {/if}
 </div>

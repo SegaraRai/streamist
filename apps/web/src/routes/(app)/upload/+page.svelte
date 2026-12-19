@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { dev } from "$app/env";
   import { goto } from "$app/navigation";
   import type { CueSheetDecoding, CueTextEncoding } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";
 
-  import { fixturesEnabled } from "#lib/api.ts";
+  import { seedFixtureUploadIntents } from "#fixtures/upload";
   import { dateDisplay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
@@ -41,15 +40,13 @@
   const canImport = $derived(mediaTransformAvailable || app.imports.convertsLocally);
 
   onMount(() => {
-    if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
-      void import("#fixtures").then(({ fixtureUploadIntents }) => {
-        uploads.intents = fixtureUploadIntents;
-      });
-    }
+    seedFixtureUploadIntents((intents) => {
+      uploads.intents = intents;
+    });
   });
 
   $effect(() => {
-    if (!app.user || fixturesEnabled) {
+    if (!app.user) {
       return;
     }
     return app.watchReadiness();

@@ -1,15 +1,9 @@
-import {
-  compareLibraryTracks,
-  type LibraryPart,
-  type LibraryView,
-  type PublicLibraryEntity,
-} from "@streamist/core";
+import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
 
-import { fixtureLibraryFor } from "#fixtures";
 import type { LibrarySnapshot } from "#lib/types.ts";
 
 import { collectionDetail, collectionsOf, imagesFor } from "./library-query";
-import { orderCollections, viewLibrary } from "./library-view";
+import { viewLibrary } from "./library-view";
 import type { LayoutRouteData } from "./route-data";
 
 // Page data is a pure projection of the app data query. The projection is memoized by the
@@ -44,17 +38,7 @@ export function libraryOf(data: LayoutRouteData): LibrarySnapshot {
   if (cached) {
     return cached;
   }
-  const library =
-    import.meta.env.DEV && data.fixtureProfile
-      ? (() => {
-          const fixture = fixtureLibraryFor(data.fixtureProfile);
-          return {
-            ...fixture,
-            tracks: fixture.tracks.toSorted(compareLibraryTracks),
-            collections: orderCollections(fixture.collections),
-          };
-        })()
-      : withTrackCounts(viewLibrary(entities), data.librarySnapshot?.part);
+  const library = withTrackCounts(viewLibrary(entities), data.librarySnapshot?.part);
   projectedLibraries.set(entities, library);
   return library;
 }

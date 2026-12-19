@@ -3,6 +3,7 @@ import { error, redirect } from "@sveltejs/kit";
 import type { Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";
 
+import { prepareFixtureRequest } from "#fixtures/server";
 import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
 import { bootstrapFor, pageUrlOf } from "#lib/server/bootstrap.ts";
 import { scopeFromPath } from "#platform/scope";
@@ -60,6 +61,7 @@ export function isApiPath(pathname: string): boolean {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+  prepareFixtureRequest(event);
   event.locals.pageUrl = pageUrlOf(event);
   const early = await platformResponse(event);
   if (early) {

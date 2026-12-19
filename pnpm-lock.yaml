@@ -491,6 +491,9 @@ importers:
       fetchlet:
         specifier: 'catalog:'
         version: 0.1.1(@noble/hashes@2.5.0)(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.3(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@6.0.3))(svelte@5.60.2))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@6.0.3))(svelte@5.60.2)(typescript@6.0.3))(@voidzero-dev/vite-plus-core@8.4.2000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@6.0.3))
+      hono:
+        specifier: 'catalog:'
+        version: 5.0.2
       stillwind:
         specifier: 'catalog:'
         version: 0.16.0(svelte2tsx@0.7.65(svelte@5.60.2)(typescript@6.0.3))(svelte@5.60.2)(typescript@6.0.3)

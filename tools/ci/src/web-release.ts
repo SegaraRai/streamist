@@ -2,6 +2,12 @@ import { readdir, readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const clientGlobalPattern = /__sveltekit_([a-z0-9]+)/g;
+const forbiddenFixtureMarkers = [
+  "/media/fixtures/",
+  "streamist_fixture_profile",
+  "streamist_preview_scenario",
+  "Preview scenarios",
+];
 
 function matches(source: string, pattern: RegExp): Set<string> {
   return new Set([...source.matchAll(pattern)].map((match) => match[1] ?? ""));
@@ -29,11 +35,25 @@ async function javascriptFiles(directory: string): Promise<string[]> {
 
 async function verifyLocal(directory: string): Promise<string> {
   const serverFiles = await javascriptFiles(resolve(directory, "bundle/server"));
+  const clientFiles = await javascriptFiles(resolve(directory, "assets"));
   const serverHashes = new Set<string>();
   for (const file of serverFiles) {
     const source = await readFile(file, "utf8");
+    for (const marker of forbiddenFixtureMarkers) {
+      if (source.includes(marker)) {
+        throw new Error(`Product server bundle contains fixture marker "${marker}": ${file}`);
+      }
+    }
     for (const hash of matches(source, clientGlobalPattern)) {
       serverHashes.add(hash);
+    }
+  }
+  for (const file of clientFiles) {
+    const source = await readFile(file, "utf8");
+    for (const marker of forbiddenFixtureMarkers) {
+      if (source.includes(marker)) {
+        throw new Error(`Product client bundle contains fixture marker "${marker}": ${file}`);
+      }
     }
   }
 

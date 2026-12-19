@@ -1,19 +1,19 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { fixtureEntitiesFor } from "../src/fixtures/entities";
+import { fixtureLibraryFor } from "../src/fixtures/profiles";
 import { collectionDetail, collectionsOf } from "../src/lib/library/library-query";
 import { collectionDetailPageData, libraryOf } from "../src/lib/library/page-loads";
 import { layoutRouteData } from "../src/lib/library/route-data";
-import { fixtureLibraryFor } from "../src/lib/profiles/fixtures";
 
 const fixtureData = () =>
   layoutRouteData({
     session: null,
-    fixtureProfile: "standard",
-    librarySnapshot: { entities: [], revision: 0 },
+    librarySnapshot: { entities: fixtureEntitiesFor("standard"), revision: 1 },
   });
 
 describe("library page data", () => {
-  it("projects fixture libraries without an API snapshot", () => {
+  it("projects fixture entities through the production library view", () => {
     const library = libraryOf(fixtureData());
 
     expect(library.tracks.length).toBe(fixtureLibraryFor("standard").tracks.length);

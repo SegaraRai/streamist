@@ -19,9 +19,7 @@
   const feedback = usePageFeedback();
 
   const viewer = $derived(app.user ?? session?.user ?? null);
-  const accountId = $derived(
-    app.library.source === "fixture" ? `fixture:${app.fixtureProfile}` : (viewer?.id ?? "account"),
-  );
+  const accountId = $derived(viewer?.id ?? "account");
 
   let displayName = $state(untrack(() => session?.user.displayName ?? ""));
   let locale = $state(
@@ -41,12 +39,10 @@
   async function save() {
     feedback.clear();
     try {
-      if (app.library.source !== "fixture") {
-        await updateAccount(client, {
-          displayName,
-          locale,
-        });
-      }
+      await updateAccount(client, {
+        displayName,
+        locale,
+      });
       if (app.user) {
         app.user = {
           ...app.user,
@@ -83,13 +79,7 @@
   >
     <label {...style("form-field")}>
       {$t`Display name`}
-      <input
-        {...style("form-control")}
-        required
-        maxlength="512"
-        placeholder={app.library.source === "fixture" ? $t`Local preview` : undefined}
-        bind:value={displayName}
-      />
+      <input {...style("form-control")} required maxlength="512" bind:value={displayName} />
     </label>
     <label {...style("form-field")}>
       {$t`Language`}

@@ -1,4 +1,4 @@
-import { browser, dev, version } from "$app/env";
+import { browser, version } from "$app/env";
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
@@ -29,8 +29,6 @@ import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts"
 import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { purgeOfflineFiles } from "#platform/offline-store";
-
-export const fixturesEnabled = dev && import.meta.env.VITE_USE_FIXTURES === "true";
 
 export class ApiRequestError extends LocalizedError {
   readonly status: number;
@@ -321,13 +319,6 @@ export async function getJobs(
 }
 
 export async function retryJob(client: ClientContext, jobId: string): Promise<void> {
-  if (
-    dev &&
-    import.meta.env.VITE_USE_FIXTURES === "true" &&
-    (await import("#fixtures")).fixtureJobDetails[jobId]
-  ) {
-    return;
-  }
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}/retry`, {
     method: "POST",
   });
@@ -342,9 +333,6 @@ export async function convertJobInCloud(client: ClientContext, jobId: string): P
 
 /** Removes a job from the import history, deleting the files it did not import. */
 export async function removeJob(client: ClientContext, jobId: string): Promise<void> {
-  if (fixturesEnabled && (await import("#fixtures")).fixtureJobDetails[jobId]) {
-    return;
-  }
   await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}`, {
     method: "DELETE",
   });
@@ -357,10 +345,6 @@ export interface TrackText {
 }
 
 export async function getTrackText(client: ClientContext, trackId: string): Promise<TrackText> {
-  if (fixturesEnabled) {
-    const { fixtureTrackText } = await import("#fixtures");
-    return fixtureTrackText[trackId] ?? { comment: null, lyrics: null };
-  }
   const { comment, lyrics } = unwrap(
     TrackDetailsResponseSchema.parse(
       await requestJson(client, `/library/tracks/${encodeURIComponent(trackId)}/details`),
@@ -370,14 +354,6 @@ export async function getTrackText(client: ClientContext, trackId: string): Prom
 }
 
 export async function getJob(client: ClientContext, jobId: string) {
-  if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
-    const { fixtureJobDetails } = await import("#fixtures");
-    const detail = fixtureJobDetails[jobId];
-    if (detail) {
-      return detail;
-    }
-    throw new ApiRequestError(404, msg`The requested item was not found.`);
-  }
   return unwrap(
     GetJobResponseSchema.parse(
       await requestJson(client, `/library/jobs/${encodeURIComponent(jobId)}`),

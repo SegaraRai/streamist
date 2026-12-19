@@ -1,0 +1,541 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-07-31 18:53+0900\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#: src/lib/oauth/permissions.ts:99
+msgid "Account"
+msgstr "Account"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:68
+msgid "Album"
+msgstr "Album"
+
+#: src/lib/oauth/permissions.ts:17
+msgid "Albums, tracks, playlists, tags, profiles, and import history."
+msgstr "Albums, tracks, playlists, tags, profiles, and import history."
+
+#: src/routes/(public)/(web)/register/+page.svelte:133
+msgid "Already have an account?"
+msgstr "Already have an account?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:207
+msgid "An agent on this page wants to do the following."
+msgstr "An agent on this page wants to do the following."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:74
+msgid "Artist"
+msgstr "Artist"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:291
+msgid "Browser"
+msgstr "Browser"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:283
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/lib/oauth/permissions.ts:21
+msgid "Change metadata, playlists, and profiles, and delete music."
+msgstr "Change metadata, playlists, and profiles, and delete music."
+
+#: src/lib/oauth/permissions.ts:13
+msgid "Change your display name and language."
+msgstr "Change your display name and language."
+
+#: src/routes/(public)/(web)/register/+page.svelte:96
+msgid "Choose a username and register a passkey. No password needed."
+msgstr "Choose a username and register a passkey. No password needed."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:225
+msgid "Choose what this app can do. You can disconnect it in Settings at any time."
+msgstr "Choose what this app can do. You can disconnect it in Settings at any time."
+
+#: src/routes/(public)/(web)/register/+page.svelte:113
+msgid "Code"
+msgstr "Code"
+
+#: src/lib/agents/ConnectAgent.svelte:80
+msgid "Command line"
+msgstr "Command line"
+
+#. placeholder {0}: details.client.name
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:195
+msgid "Connect <0>{0}</0>?"
+msgstr "Connect <0>{0}</0>?"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:140
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:170
+msgid "Connect an app"
+msgstr "Connect an app"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:293
+msgid "Connect app"
+msgstr "Connect app"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:279
+msgid "Connected app"
+msgstr "Connected app"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:293
+msgid "Connecting…"
+msgstr "Connecting…"
+
+#: src/routes/(public)/(web)/register/+page.svelte:130
+msgid "Continue"
+msgstr "Continue"
+
+#: src/lib/oauth/permissions.ts:79
+msgid "Control"
+msgstr "Control"
+
+#: src/lib/oauth/permissions.ts:24
+msgid "Control playback"
+msgstr "Control playback"
+
+#: src/lib/agents/ConnectAgent.svelte:47
+msgid "Copied"
+msgstr "Copied"
+
+#: src/lib/agents/ConnectAgent.svelte:47
+msgid "Copy"
+msgstr "Copy"
+
+#: src/routes/(public)/(web)/register/+page.svelte:42
+msgid "Could not check the link"
+msgstr "Could not check the link"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:80
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:103
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:134
+msgid "Could not connect the app. Try again."
+msgstr "Could not connect the app. Try again."
+
+#: src/lib/oauth/permissions.ts:41
+msgid "Create and revoke invitation links."
+msgstr "Create and revoke invitation links."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:187
+msgid "Create link"
+msgstr "Create link"
+
+#: src/routes/(public)/(web)/register/+page.svelte:92
+msgid "Create your library"
+msgstr "Create your library"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:176
+#: src/lib/agents/AgentConfirmDialog.svelte:178
+#: src/lib/agents/AgentConfirmDialog.svelte:179
+#: src/lib/agents/AgentConfirmDialog.svelte:180
+#: src/lib/agents/AgentConfirmDialog.svelte:181
+#: src/lib/agents/AgentConfirmDialog.svelte:182
+#: src/lib/agents/AgentConfirmDialog.svelte:183
+msgid "Delete"
+msgstr "Delete"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:243
+msgid "Deleted album"
+msgstr "Deleted album"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:212
+msgid "Deleted artist"
+msgstr "Deleted artist"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:185
+msgid "Disconnect"
+msgstr "Disconnect"
+
+#: src/lib/oauth/permissions.ts:72
+#: src/lib/oauth/permissions.ts:100
+msgid "Edit"
+msgstr "Edit"
+
+#: src/lib/oauth/permissions.ts:12
+msgid "Edit your account details"
+msgstr "Edit your account details"
+
+#: src/lib/oauth/permissions.ts:20
+msgid "Edit your library"
+msgstr "Edit your library"
+
+#: src/routes/(public)/(web)/register/+page.svelte:97
+msgid "Enter the code from the link you received."
+msgstr "Enter the code from the link you received."
+
+#: src/lib/agents/ConnectAgent.svelte:67
+msgid "For agents that connect to remote MCP servers. Add this URL to the agent."
+msgstr "For agents that connect to remote MCP servers. Add this URL to the agent."
+
+#: src/lib/agents/ConnectAgent.svelte:83
+msgid "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
+msgstr "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:266
+msgid "Helps you recognize it in Settings, for example “Work PC”."
+msgstr "Helps you recognize it in Settings, for example “Work PC”."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:94
+msgid "Image"
+msgstr "Image"
+
+#: src/lib/oauth/permissions.ts:45
+msgid "Import music and images into your library."
+msgstr "Import music and images into your library."
+
+#: src/lib/agents/ConnectAgent.svelte:85
+msgid "Install it"
+msgstr "Install it"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:315
+msgid "Invitation"
+msgstr "Invitation"
+
+#: src/lib/oauth/permissions.ts:86
+msgid "Invite"
+msgstr "Invite"
+
+#: src/lib/oauth/permissions.ts:40
+msgid "Invite members"
+msgstr "Invite members"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:84
+msgid "Its files are deleted, and it leaves every playlist."
+msgstr "Its files are deleted, and it leaves every playlist."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:104
+msgid "Its rules are deleted. The library is not changed."
+msgstr "Its rules are deleted. The library is not changed."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:90
+msgid "Its tracks stay in the library."
+msgstr "Its tracks stay in the library."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:70
+msgid "Its tracks, images and files are deleted too."
+msgstr "Its tracks, images and files are deleted too."
+
+#: src/routes/(public)/(web)/register/+page.svelte:92
+msgid "Join this Streamist"
+msgstr "Join this Streamist"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:170
+msgid "Let the agent create an invitation?"
+msgstr "Let the agent create an invitation?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:164
+msgid "Let the agent delete a playlist?"
+msgstr "Let the agent delete a playlist?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:166
+msgid "Let the agent delete a profile?"
+msgstr "Let the agent delete a profile?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:159
+msgid "Let the agent delete a tag?"
+msgstr "Let the agent delete a tag?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:163
+msgid "Let the agent delete a track?"
+msgstr "Let the agent delete a track?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:161
+msgid "Let the agent delete an album?"
+msgstr "Let the agent delete an album?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:162
+msgid "Let the agent delete an artist?"
+msgstr "Let the agent delete an artist?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:165
+msgid "Let the agent delete an image?"
+msgstr "Let the agent delete an image?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:168
+msgid "Let the agent disconnect an app?"
+msgstr "Let the agent disconnect an app?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:160
+msgid "Let the agent merge albums?"
+msgstr "Let the agent merge albums?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:158
+msgid "Let the agent merge artists?"
+msgstr "Let the agent merge artists?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:167
+msgid "Let the agent repair the library?"
+msgstr "Let the agent repair the library?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:171
+msgid "Let the agent revoke an invitation?"
+msgstr "Let the agent revoke an invitation?"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:169
+msgid "Let the agent sign out a browser?"
+msgstr "Let the agent sign out a browser?"
+
+#: src/lib/oauth/permissions.ts:69
+msgid "Library"
+msgstr "Library"
+
+#: src/routes/(public)/(web)/offline/+page.svelte:66
+msgid "Loading your library"
+msgstr "Loading your library"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:314
+msgid "Loading…"
+msgstr "Loading…"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:219
+msgid "Make sure this is the app you want to connect."
+msgstr "Make sure this is the app you want to connect."
+
+#: src/lib/oauth/permissions.ts:94
+msgid "Manage"
+msgstr "Manage"
+
+#: src/lib/oauth/permissions.ts:32
+msgid "Manage sign-ins"
+msgstr "Manage sign-ins"
+
+#: src/lib/agents/ConnectAgent.svelte:64
+msgid "MCP server"
+msgstr "MCP server"
+
+#: src/lib/oauth/permissions.ts:83
+msgid "Members"
+msgstr "Members"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:175
+#: src/lib/agents/AgentConfirmDialog.svelte:177
+msgid "Merge"
+msgstr "Merge"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:256
+msgid "Name"
+msgstr "Name"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:299
+msgid "One person with the link can join this Streamist within 7 days."
+msgstr "One person with the link can join this Streamist within 7 days."
+
+#: src/routes/(public)/(web)/offline/+page.svelte:49
+msgid "Open Streamist once with a connection to keep your library on this device."
+msgstr "Open Streamist once with a connection to keep your library on this device."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:86
+msgid "Open this page from the app you want to connect."
+msgstr "Open this page from the app you want to connect."
+
+#: src/lib/oauth/permissions.ts:78
+msgid "Playback"
+msgstr "Playback"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:88
+msgid "Playlist"
+msgstr "Playlist"
+
+#: src/routes/(public)/(web)/register/+page.svelte:130
+msgid "Please wait…"
+msgstr "Please wait…"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:100
+msgid "Profile"
+msgstr "Profile"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:203
+msgid "Published by"
+msgstr "Published by"
+
+#: src/lib/oauth/permissions.ts:71
+msgid "Read"
+msgstr "Read"
+
+#: src/lib/oauth/permissions.ts:16
+msgid "Read your library"
+msgstr "Read your library"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:220
+msgid "Receives its credits, aliases and images"
+msgstr "Receives its credits, aliases and images"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:251
+msgid "Receives its tracks and images"
+msgstr "Receives its tracks and images"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:259
+msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
+msgstr "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
+
+#: src/routes/(public)/(web)/register/+page.svelte:71
+msgid "Register"
+msgstr "Register"
+
+#: src/routes/(public)/(web)/register/+page.svelte:130
+msgid "Register passkey"
+msgstr "Register passkey"
+
+#: src/routes/(public)/(web)/register/+page.svelte:55
+msgid "Registration failed"
+msgstr "Registration failed"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:184
+msgid "Repair"
+msgstr "Repair"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:233
+msgid "Required"
+msgstr "Required"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:310
+msgid "Return to Streamist"
+msgstr "Return to Streamist"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:209
+msgid "Returns to"
+msgstr "Returns to"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:188
+msgid "Revoke"
+msgstr "Revoke"
+
+#: src/lib/oauth/permissions.ts:85
+#: src/lib/oauth/permissions.ts:93
+msgid "See"
+msgstr "See"
+
+#: src/lib/oauth/permissions.ts:36
+msgid "See members"
+msgstr "See members"
+
+#: src/lib/oauth/permissions.ts:28
+msgid "See sign-ins"
+msgstr "See sign-ins"
+
+#: src/lib/oauth/permissions.ts:25
+msgid "See which devices are playing and control what they play."
+msgstr "See which devices are playing and control what they play."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:186
+msgid "Sign out"
+msgstr "Sign out"
+
+#: src/lib/oauth/permissions.ts:33
+msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
+msgstr "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
+
+#: src/lib/oauth/permissions.ts:91
+msgid "Sign-ins"
+msgstr "Sign-ins"
+
+#: src/lib/oauth/permissions.ts:29
+msgid "Signed-in browsers, connected apps, and the names of your passkeys."
+msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:267
+msgid "Tag"
+msgstr "Tag"
+
+#: src/routes/(public)/(web)/register/+page.svelte:29
+msgid "That username is already taken."
+msgstr "That username is already taken."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:275
+msgid "The app can no longer use your account. You can connect it again later."
+msgstr "The app can no longer use your account. You can connect it again later."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:311
+msgid "The link stops working, and no one can join with it."
+msgstr "The link stops working, and no one can join with it."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:263
+msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
+msgstr "The tag will be removed from every album and track. Profile rules for it stop applying."
+
+#: src/lib/agents/ConnectAgent.svelte:87
+msgid "Then sign in"
+msgstr "Then sign in"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:150
+#: src/lib/agents/AgentConfirmDialog.svelte:306
+msgid "They choose a username"
+msgstr "They choose a username"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:298
+msgid "This app can't be connected"
+msgstr "This app can't be connected"
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:226
+msgid "This app needs to do the following. You can disconnect it in Settings at any time."
+msgstr "This app needs to do the following. You can disconnect it in Settings at any time."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:217
+msgid "This app runs on your computer. Connect it if you just started it."
+msgstr "This app runs on your computer. Connect it if you just started it."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:135
+msgid "This device"
+msgstr "This device"
+
+#: src/routes/(public)/(web)/register/+page.svelte:26
+msgid "This link does not work or has expired. Ask for a new one."
+msgstr "This link does not work or has expired. Ask for a new one."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:76
+msgid "This page has expired. Start again from the app."
+msgstr "This page has expired. Start again from the app."
+
+#: src/lib/agents/AgentConfirmDialog.svelte:80
+msgid "Track"
+msgstr "Track"
+
+#: src/routes/(public)/(web)/offline/+page.svelte:58
+msgid "Try again"
+msgstr "Try again"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:138
+msgid "Unknown browser"
+msgstr "Unknown browser"
+
+#: src/lib/oauth/permissions.ts:73
+msgid "Upload"
+msgstr "Upload"
+
+#: src/lib/oauth/permissions.ts:44
+msgid "Upload files"
+msgstr "Upload files"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:303
+#: src/routes/(public)/(web)/register/+page.svelte:101
+msgid "Username"
+msgstr "Username"
+
+#: src/lib/oauth/permissions.ts:37
+msgid "Who uses this Streamist, and its open invitations."
+msgstr "Who uses this Streamist, and its open invitations."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:78
+msgid "You already answered this request. To connect again, start from the app."
+msgstr "You already answered this request. To connect again, start from the app."
+
+#: src/routes/(public)/(web)/offline/+page.svelte:48
+msgid "You are offline"
+msgstr "You are offline"
+
+#: src/lib/agents/AgentConfirmDialog.svelte:287
+msgid "You will need to sign in again on this browser with a passkey."
+msgstr "You will need to sign in again on this browser with a passkey."
+
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:74
+msgid "Your session has expired. Sign in again."
+msgstr "Your session has expired. Sign in again."

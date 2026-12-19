@@ -1,6 +1,8 @@
 import { dev } from "$app/env";
 import type { RequestEvent } from "@sveltejs/kit";
 
+import { fixtureApiRequest } from "#fixtures/server";
+
 const DECODED_RESPONSE_HEADERS = ["content-encoding", "content-length", "transfer-encoding"];
 
 export type WebBindings = (typeof import("cloudflare:workers"))["env"];
@@ -27,6 +29,11 @@ export async function proxyApiRequest(
   url: URL,
   bindings?: WebBindings,
 ): Promise<Response> {
+  const fixture = await fixtureApiRequest(request, url);
+  if (fixture) {
+    return fixture;
+  }
+
   const env = bindings ?? (await workerBindings());
   const target = new URL(`${url.pathname}${url.search}`, "https://streamist-api.internal");
   const forwarded = new Request(target, request);

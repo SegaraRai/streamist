@@ -54,7 +54,7 @@ export class LibraryState {
     updatedAt: new Date().toISOString(),
   });
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
-  source = $state<"network" | "cache" | "fixture">("network");
+  source = $state<"network" | "cache">("network");
 
   readonly #host: LibraryHost;
   #entities: PublicLibraryEntity[] = [];
@@ -97,14 +97,6 @@ export class LibraryState {
   load(entities: PublicLibraryEntity[], source: "network" | "cache"): void {
     this.source = source;
     this.#show(entities);
-  }
-
-  /** Shows a fixture library, which has no account behind it. */
-  loadFixture(snapshot: LibrarySnapshot, entities: PublicLibraryEntity[]): void {
-    this.snapshot = snapshot;
-    this.#entities = entities;
-    this.source = "fixture";
-    this.status = "ready";
   }
 
   /** Marks the library failed, unless it already shows one. */

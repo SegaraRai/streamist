@@ -1,16 +1,13 @@
-import { dev } from "$app/env";
 import {
   GetSessionResponseSchema,
   LibrarySnapshotResponseSchema,
   ProfilesResponseSchema,
-  UserIdSchema,
   decodeBase64UrlJson,
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
 import { viewOfPage } from "#lib/library/page-view.ts";
 import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/library/route-data.ts";
-import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import { scopeFromPath, unscopedPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
 
@@ -18,49 +15,9 @@ export type Bootstrap = {
   session: NonNullable<SessionData>;
   librarySnapshot: LibrarySnapshotData | null;
   profiles: ProfilesData | null;
-  fixtureProfile: FixtureProfileId | null;
 };
 
-function fixtureSession(): NonNullable<SessionData> {
-  const now = new Date(0).toISOString();
-  return {
-    user: {
-      id: UserIdSchema.parse("0198f4ec-7bb9-7000-8000-000000000001"),
-      username: "preview",
-      displayName: "Local preview",
-      locale: "ja-JP",
-      closedAt: null,
-      revision: 0,
-      createdAt: now,
-      updatedAt: now,
-    },
-    revision: 0,
-    instanceOwner: false,
-  };
-}
-
-async function fixtureBootstrap(event: RequestEvent): Promise<Bootstrap> {
-  const candidate = event.cookies.get("streamist_fixture_profile");
-  const fixtureProfile: FixtureProfileId =
-    candidate === "empty" || candidate === "large" || candidate === "standard"
-      ? candidate
-      : "standard";
-  const { fixtureImageEntities, fixtureLibraryFor } = await import("#fixtures");
-  return {
-    session: fixtureSession(),
-    librarySnapshot: {
-      entities: fixtureImageEntities(fixtureLibraryFor(fixtureProfile)),
-      revision: 0,
-    },
-    profiles: null,
-    fixtureProfile,
-  };
-}
-
 async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
-  if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
-    return fixtureBootstrap(event);
-  }
   // Remote queries may not read `event.url`; the server hook records the page instead.
   const pageUrl = event.locals.pageUrl ?? event.url;
   const scope = scopeFromPath(pageUrl.pathname);
@@ -102,7 +59,6 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
           profileId: response.headers.get("x-streamist-profile-id"),
         },
         profiles: await profilesFrom(profilesResponse),
-        fixtureProfile: null,
       }
     : null;
 }

@@ -7,7 +7,6 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
-  import { fixturesEnabled } from "#lib/api.ts";
   import { permissions } from "#lib/oauth/permissions.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
@@ -87,17 +86,6 @@
       error = msg`Open this page from the app you want to connect.`;
       return;
     }
-    if (fixturesEnabled) {
-      // Fixture builds have no API; preview scenarios name canned requests.
-      const fixture = (await import("#preview")).fixtureAuthorizationRequest(requestToken);
-      if (!fixture) {
-        error = authorizationError(404);
-        return;
-      }
-      details = fixture;
-      chosen = [...fixture.suggested];
-      return;
-    }
     try {
       const response = await fetch(`/oauth/request/${encodeURIComponent(requestToken)}`, {
         credentials: "include",
@@ -118,10 +106,6 @@
 
   async function decide(accept: boolean) {
     if (!requestToken || pending) {
-      return;
-    }
-    if (fixturesEnabled) {
-      await goto("/preview");
       return;
     }
     pending = true;

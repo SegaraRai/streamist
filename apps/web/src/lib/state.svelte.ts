@@ -1,4 +1,4 @@
-import { browser, dev } from "$app/env";
+import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { LibraryPart, Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
 import { getContext, setContext, untrack } from "svelte";
@@ -6,7 +6,6 @@ import { getContext, setContext, untrack } from "svelte";
 import {
   ApiRequestError,
   cacheLibrarySnapshot,
-  fixturesEnabled,
   flushLibraryCommands,
   getJobs,
   getSession,
@@ -24,7 +23,6 @@ import { LibraryState } from "#lib/library/library-state.svelte.ts";
 import type { ProfilesData } from "#lib/library/route-data.ts";
 import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { PlayerState } from "#lib/playback/player-state.svelte.ts";
-import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
 import type { Job } from "#lib/types.ts";
@@ -79,9 +77,8 @@ export class AppState {
   error = $state<UiMessage | null>(null);
   jobsNextCursor = $state<string | null>(null);
   jobsHaveMore = $state(false);
-  fixtureProfile = $state<FixtureProfileId>("standard");
   online = $state(true);
-  mediaTransformAvailable = $state(fixturesEnabled);
+  mediaTransformAvailable = $state(false);
   /** Why the server cannot convert media now, when it says. */
   mediaTransformMessage = $state<UiMessage | null>(null);
   collectionViewTransitionTarget = $state<string | null>(null);
@@ -163,7 +160,6 @@ export class AppState {
 
   initialise(
     session: Session | null = null,
-    fixtureProfile: FixtureProfileId | null = null,
     initialLibrary: {
       entities: PublicLibraryEntity[];
       revision: number;
@@ -171,12 +167,11 @@ export class AppState {
       part?: LibraryPart;
     } | null = null,
   ): Promise<void> {
-    return (this.#initialising ??= this.#start(session, fixtureProfile, initialLibrary));
+    return (this.#initialising ??= this.#start(session, initialLibrary));
   }
 
   async #start(
     initialSession: Session | null,
-    initialFixtureProfile: FixtureProfileId | null,
     initialLibrary: {
       entities: PublicLibraryEntity[];
       revision: number;
@@ -215,7 +210,7 @@ export class AppState {
     $effect.root(() => {
       $effect(() => {
         const timer =
-          this.user && !fixturesEnabled && this.#visible && this.#readinessPolling
+          this.user && this.#visible && this.#readinessPolling
             ? setInterval(() => void this.refreshMediaReadiness(), this.#readinessInterval)
             : undefined;
         return () => {
@@ -224,19 +219,6 @@ export class AppState {
       });
     });
     try {
-      if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
-        const { fixtureStorageKey, fixtureImageEntities, fixtureLibraryFor, isFixtureProfileId } =
-          await import("#fixtures");
-        const storedProfile = localStorage.getItem(fixtureStorageKey);
-        this.fixtureProfile =
-          initialFixtureProfile ?? (isFixtureProfileId(storedProfile) ? storedProfile : "standard");
-        localStorage.setItem(fixtureStorageKey, this.fixtureProfile);
-        const snapshot = fixtureLibraryFor(this.fixtureProfile);
-        library.loadFixture(snapshot, fixtureImageEntities(snapshot));
-        player.restoreStatus = "ready";
-        await player.connect();
-        return;
-      }
       const session = initialSession ?? (await getSession(this.client));
       if (!session) {
         return;
@@ -429,7 +411,7 @@ export class AppState {
   }
 
   async refreshMediaReadiness(): Promise<boolean> {
-    if (!this.user || fixturesEnabled) {
+    if (!this.user) {
       return this.mediaTransformAvailable;
     }
     try {
@@ -485,7 +467,7 @@ export class AppState {
       const revision = this.#libraryNotice;
       this.#libraryNotice = null;
       const user = this.user;
-      if (!user || fixturesEnabled || !this.loaded) {
+      if (!user || !this.loaded) {
         return;
       }
       try {
@@ -550,21 +532,6 @@ export class AppState {
     this.offline.stop();
     this.user = null;
     this.instanceOwner = false;
-  }
-
-  async switchFixtureProfile(profile: FixtureProfileId) {
-    if (!dev || import.meta.env.VITE_USE_FIXTURES !== "true" || profile === this.fixtureProfile) {
-      return;
-    }
-    const { fixtureStorageKey, fixtureImageEntities, fixtureLibraryFor } =
-      await import("#fixtures");
-    this.player.reset();
-    this.fixtureProfile = profile;
-    const snapshot = fixtureLibraryFor(profile);
-    this.library.loadFixture(snapshot, fixtureImageEntities(snapshot));
-    this.player.restoreStatus = "ready";
-    localStorage.setItem(fixtureStorageKey, profile);
-    await this.player.connect();
   }
 
   dismissError() {

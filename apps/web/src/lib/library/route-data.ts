@@ -14,7 +14,6 @@ export type LibrarySnapshotData = {
 
 export type LayoutRouteData = {
   session: SessionData;
-  fixtureProfile: "standard" | "empty" | "large" | null;
   activeAccount: {
     id: User["id"];
     displayName: string;
@@ -40,7 +39,6 @@ export type ProfilesData = {
 
 export function layoutRouteData(input: {
   session: SessionData;
-  fixtureProfile?: LayoutRouteData["fixtureProfile"];
   librarySnapshot: LayoutRouteData["librarySnapshot"];
   profiles?: ProfilesData | null;
   timeZone?: string;
@@ -54,7 +52,6 @@ export function layoutRouteData(input: {
     : null;
   return {
     session: input.session,
-    fixtureProfile: input.fixtureProfile ?? null,
     activeAccount,
     accounts: activeAccount ? [activeAccount] : [],
     librarySnapshot: input.librarySnapshot,

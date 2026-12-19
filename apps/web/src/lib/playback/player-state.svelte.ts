@@ -39,6 +39,7 @@ import {
 } from "@streamist/core";
 import { untrack } from "svelte";
 
+import { createFixturePlaybackLink, fixturesEnabled } from "#fixtures/playback";
 import { getTrackText, deviceId as storedDeviceId, type TrackText } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
@@ -62,7 +63,6 @@ import type { Track } from "#lib/types.ts";
 import { platform } from "#platform/client";
 
 const DEVICE_NAME_KEY = "streamist:playback-device-name";
-const FIXTURE_DEVICE_ID = "0198ad68-0e00-7000-8000-00000000f001";
 /** How often the playing device re-anchors its position while nothing else changes. */
 const POSITION_REPORT_MILLIS = 30_000;
 /** Previous restarts the track rather than going back once it has played this long. */
@@ -345,23 +345,18 @@ export class PlayerState {
   async connect(): Promise<void> {
     const library = this.#host.library;
     const user = this.#host.user;
-    const fixture = library.source === "fixture";
-    if (!fixture && !user) {
+    if (!user) {
       return;
     }
-    // Fixture pages have no account; one fixed device stands for the browser.
-    const deviceId = (
-      user ? storedDeviceId(this.#host.client, user.id) : FIXTURE_DEVICE_ID
-    ) as DeviceId;
-    await this.hub.connect(deviceId, async (handlers) =>
-      fixture
-        ? (await import("#preview")).fixturePlaybackLink(
-            handlers,
-            library.tracks.map(({ id }) => id as TrackId),
-            this.#resolve,
-          )
-        : new PlaybackConnect(this.#host.client, handlers),
-    );
+    const deviceId = storedDeviceId(this.#host.client, user.id) as DeviceId;
+    await this.hub.connect(deviceId, (handlers) => {
+      const fixtureLink = createFixturePlaybackLink(
+        handlers,
+        library.tracks.map(({ id }) => id as TrackId),
+        this.#resolve,
+      );
+      return Promise.resolve(fixtureLink ?? new PlaybackConnect(this.#host.client, handlers));
+    });
   }
 
   /** Stops playing and forgets the queue: the user signed out. */
@@ -372,20 +367,6 @@ export class PlayerState {
     }
     this.#shared = EMPTY_SHARED_QUEUE;
     this.restoreStatus = "ready";
-  }
-
-  /** Starts over with nothing played, for another fixture library. */
-  reset(): void {
-    if (this.#audio) {
-      void this.#audio.clear();
-    }
-    this.hub.disconnect();
-    this.#shared = EMPTY_SHARED_QUEUE;
-    this.playing = false;
-    this.position = 0;
-    this.selectedVariantId = null;
-    this.presentationMode = "compact";
-    this.panelView = "now-playing";
   }
 
   // Controls. Each acts on this page's audio, or asks the device that plays.
@@ -923,7 +904,7 @@ export class PlayerState {
 
   /** Moves past a track that cannot play, until several in a row have failed. */
   async #skipFailed() {
-    if (this.#host.library.source === "fixture") {
+    if (fixturesEnabled) {
       // Preview libraries have no audio: the track waits paused, as a real one would play.
       this.playing = false;
       this.#updateMediaSession();

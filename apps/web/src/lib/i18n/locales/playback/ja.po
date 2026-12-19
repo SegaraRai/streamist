@@ -1,0 +1,369 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-07-31 18:53+0900\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#. placeholder {0}: allItems.length
+#: src/lib/playback/PlaybackQueue.svelte:72
+msgid "{0, plural, one {# track} other {# tracks}}"
+msgstr "{0, plural, other {#曲}}"
+
+#. placeholder {0}: item.track.title
+#: src/lib/playback/PlaybackQueue.svelte:110
+msgid "Actions for {0}"
+msgstr "{0}の操作"
+
+#: src/lib/playback/PlaybackContextSections.svelte:52
+msgid "Availability"
+msgstr "利用状況"
+
+#: src/lib/playback/PlaybackContextSections.svelte:55
+msgid "Cached on device"
+msgstr "端末内キャッシュ"
+
+#: src/lib/playback/FullPlayer.svelte:639
+#: src/lib/playback/FullPlayerShowcase.svelte:265
+msgid "Choose a track from your library to begin."
+msgstr "ライブラリから曲を選んで再生を始めてください。"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:78
+#: src/lib/playback/NowPlayingSidePanel.svelte:121
+msgid "Close"
+msgstr "閉じる"
+
+#: src/lib/playback/FullPlayerShowcase.svelte:110
+msgid "Close (Esc)"
+msgstr "閉じる (Esc)"
+
+#: src/lib/playback/FullPlayer.svelte:283
+#: src/lib/playback/FullPlayerShowcase.svelte:109
+msgid "Close Now Playing"
+msgstr "再生中画面を閉じる"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:98
+msgid "Connecting to your other devices…"
+msgstr "ほかの端末に接続中…"
+
+#: src/lib/playback/FullPlayer.svelte:70
+#: src/lib/playback/FullPlayerShowcase.svelte:72
+#: src/lib/playback/NowPlayingSidePanel.svelte:206
+#: src/lib/playback/PlaybackContextSections.svelte:69
+msgid "Credits"
+msgstr "クレジット"
+
+#: src/lib/playback/PlaybackContextSections.svelte:83
+msgid "Credits are not available for this track."
+msgstr "この曲のクレジット情報はありません。"
+
+#: src/lib/playback/NowPlayingDetails.svelte:73
+msgid "CUE sheet"
+msgstr "CUEシート"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:24
+msgid "Devices"
+msgstr "端末"
+
+#: src/lib/playback/FullPlayer.svelte:470
+#: src/lib/playback/FullPlayerShowcase.svelte:351
+#: src/lib/playback/Player.svelte:325
+msgid "Disable shuffle"
+msgstr "シャッフルを解除"
+
+#: src/lib/playback/FullPlayer.svelte:470
+#: src/lib/playback/FullPlayerShowcase.svelte:351
+#: src/lib/playback/Player.svelte:325
+msgid "Enable shuffle"
+msgstr "シャッフルを有効化"
+
+#: src/lib/playback/FullPlayer.svelte:71
+#: src/lib/playback/FullPlayerShowcase.svelte:73
+msgid "File"
+msgstr "ファイル"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:115
+#: src/lib/playback/NowPlayingSidePanel.svelte:245
+msgid "Listening activity"
+msgstr "再生アクティビティ"
+
+#: src/lib/playback/FullPlayer.svelte:69
+#: src/lib/playback/FullPlayer.svelte:550
+#: src/lib/playback/FullPlayerShowcase.svelte:71
+#: src/lib/playback/NowPlayingSidePanel.svelte:196
+#: src/lib/playback/PlaybackContextSections.svelte:29
+msgid "Lyrics"
+msgstr "歌詞"
+
+#: src/lib/playback/FullPlayer.svelte:65
+#: src/lib/playback/FullPlayer.svelte:570
+msgid "Lyrics and details"
+msgstr "歌詞と詳細"
+
+#: src/lib/playback/FullPlayer.svelte:599
+#: src/lib/playback/FullPlayerShowcase.svelte:216
+#: src/lib/playback/PlaybackContextSections.svelte:34
+msgid "Lyrics are not available for this track."
+msgstr "この曲の歌詞はありません。"
+
+#: src/lib/playback/PlaybackQueue.svelte:153
+msgid "Move track down"
+msgstr "トラックを下へ移動"
+
+#: src/lib/playback/PlaybackQueue.svelte:138
+msgid "Move track up"
+msgstr "トラックを上へ移動"
+
+#: src/lib/playback/Player.svelte:434
+msgid "Mute"
+msgstr "ミュート"
+
+#: src/lib/playback/FullPlayer.svelte:508
+#: src/lib/playback/FullPlayerShowcase.svelte:385
+#: src/lib/playback/Player.svelte:358
+msgid "Next"
+msgstr "次へ"
+
+#: src/lib/playback/FullPlayerShowcase.svelte:218
+#: src/lib/playback/NowPlayingDetails.svelte:51
+msgid "No credits for this track."
+msgstr "この曲のクレジットはありません。"
+
+#: src/lib/playback/player-state.svelte.ts:1142
+msgid "No device is playing."
+msgstr "再生中の端末がありません。"
+
+#: src/lib/playback/PlaybackHistory.svelte:83
+msgid "No playback history yet."
+msgstr "再生履歴はまだありません。"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:99
+msgid "Not connected to your other devices."
+msgstr "ほかの端末に接続していません。"
+
+#: src/lib/playback/PlaybackQueue.svelte:171
+msgid "Nothing is queued after this track."
+msgstr "この曲の後に再生する曲はありません。"
+
+#: src/lib/playback/PlaybackQueue.svelte:171
+msgid "Nothing is queued."
+msgstr "キューは空です。"
+
+#: src/lib/playback/FullPlayer.svelte:636
+#: src/lib/playback/FullPlayerShowcase.svelte:262
+msgid "Nothing playing"
+msgstr "再生中の曲はありません"
+
+#: src/lib/playback/FullPlayer.svelte:64
+#: src/lib/playback/FullPlayer.svelte:265
+#: src/lib/playback/FullPlayerShowcase.svelte:89
+#: src/lib/playback/Player.svelte:406
+msgid "Now Playing"
+msgstr "再生中"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:97
+msgid "Now Playing overview"
+msgstr "再生中の概要"
+
+#: src/lib/playback/FullPlayer.svelte:318
+msgid "Now Playing pages"
+msgstr "再生中画面のページ"
+
+#: src/lib/playback/FullPlayerShowcase.svelte:123
+msgid "Now Playing views"
+msgstr "再生中画面の表示"
+
+#. placeholder {0}: track.album
+#: src/lib/playback/Player.svelte:249
+msgid "Open {0}"
+msgstr "{0}を開く"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:235
+msgid "Open full player"
+msgstr "フルプレイヤーを開く"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:135
+msgid "Open Now Playing"
+msgstr "再生中画面を開く"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:103
+msgid "Open Streamist on another device to play there or control it from here."
+msgstr "ほかの端末でStreamistを開くと、そちらで再生したり、ここから操作したりできます。"
+
+#: src/lib/playback/FullPlayerShowcase.svelte:219
+#: src/lib/playback/NowPlayingDetails.svelte:82
+msgid "Original file unavailable"
+msgstr "元ファイルを利用できません"
+
+#: src/lib/playback/PlaybackContextSections.svelte:60
+msgid "Output device"
+msgstr "出力先"
+
+#: src/lib/playback/FullPlayer.svelte:495
+#: src/lib/playback/FullPlayerShowcase.svelte:373
+#: src/lib/playback/NowPlayingMini.svelte:53
+#: src/lib/playback/Player.svelte:348
+msgid "Pause"
+msgstr "一時停止"
+
+#: src/lib/playback/FullPlayer.svelte:495
+#: src/lib/playback/FullPlayerShowcase.svelte:373
+#: src/lib/playback/NowPlayingMini.svelte:53
+#: src/lib/playback/Player.svelte:348
+msgid "Play"
+msgstr "再生"
+
+#. placeholder {0}: track.title
+#: src/lib/playback/PlaybackTrackRow.svelte:35
+msgid "Play {0}"
+msgstr "{0}を再生"
+
+#: src/lib/playback/PlaybackQueue.svelte:124
+msgid "Play next"
+msgstr "次に再生"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:31
+msgid "Play on"
+msgstr "再生する端末"
+
+#: src/lib/playback/PlaybackQueue.svelte:59
+msgid "Play queue"
+msgstr "再生キュー"
+
+#: src/lib/playback/FullPlayer.svelte:462
+#: src/lib/playback/FullPlayerShowcase.svelte:344
+msgid "Playback controls"
+msgstr "再生コントロール"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:271
+#: src/lib/playback/PlaybackHistory.svelte:55
+msgid "Playback history"
+msgstr "再生履歴"
+
+#: src/lib/playback/PlaybackProgress.svelte:55
+#: src/lib/playback/PlaybackProgress.svelte:70
+msgid "Playback position"
+msgstr "再生位置"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:89
+msgid "Playing"
+msgstr "再生中"
+
+#: src/lib/playback/PlaybackDevicePicker.svelte:54
+#: src/lib/playback/PlaybackRemoteNotice.svelte:21
+msgid "Playing in another tab on this device"
+msgstr "この端末の別のタブで再生中"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:115
+msgid "Playing now"
+msgstr "再生中"
+
+#. placeholder {0}: app.player.hub.remoteDevice.name
+#: src/lib/playback/PlaybackRemoteNotice.svelte:33
+msgid "Playing on <0>{0}</0>"
+msgstr "<0>{0}</0>で再生中"
+
+#: src/lib/playback/FullPlayer.svelte:483
+#: src/lib/playback/FullPlayerShowcase.svelte:363
+#: src/lib/playback/Player.svelte:335
+msgid "Previous"
+msgstr "前へ"
+
+#: src/lib/playback/FullPlayer.svelte:66
+#: src/lib/playback/FullPlayer.svelte:562
+#: src/lib/playback/FullPlayer.svelte:610
+#: src/lib/playback/FullPlayerShowcase.svelte:155
+#: src/lib/playback/FullPlayerShowcase.svelte:157
+#: src/lib/playback/FullPlayerShowcase.svelte:252
+#: src/lib/playback/NowPlayingSidePanel.svelte:258
+#: src/lib/playback/Player.svelte:417
+msgid "Queue"
+msgstr "キュー"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:98
+msgid "Queue and playback history"
+msgstr "キューと再生履歴"
+
+#: src/lib/playback/PlaybackHistory.svelte:57
+msgid "Recent activity"
+msgstr "最近のアクティビティ"
+
+#: src/lib/playback/PlaybackQueue.svelte:163
+msgid "Remove"
+msgstr "削除"
+
+#: src/lib/playback/FullPlayer.svelte:525
+#: src/lib/playback/FullPlayerShowcase.svelte:400
+#: src/lib/playback/Player.svelte:376
+msgid "Repeat all tracks"
+msgstr "全曲リピート"
+
+#: src/lib/playback/FullPlayer.svelte:522
+#: src/lib/playback/FullPlayerShowcase.svelte:397
+#: src/lib/playback/Player.svelte:373
+msgid "Repeat off"
+msgstr "リピートオフ"
+
+#: src/lib/playback/FullPlayer.svelte:524
+#: src/lib/playback/FullPlayerShowcase.svelte:399
+#: src/lib/playback/Player.svelte:375
+msgid "Repeat one track"
+msgstr "1曲リピート"
+
+#: src/lib/playback/FullPlayer.svelte:574
+msgid "Show"
+msgstr "表示"
+
+#: src/lib/playback/PlaybackContextSections.svelte:44
+msgid "Source"
+msgstr "ソース"
+
+#: src/lib/playback/PlaybackContextSections.svelte:55
+msgid "Streaming"
+msgstr "ストリーミング"
+
+#: src/lib/playback/player-state.svelte.ts:1140
+msgid "The playing device could not be reached."
+msgstr "再生中の端末に接続できませんでした。"
+
+#: src/lib/playback/PlaybackContextSections.svelte:17
+#: src/lib/playback/PlaybackDevicePicker.svelte:50
+msgid "This device"
+msgstr "この端末"
+
+#: src/lib/playback/player-state.svelte.ts:918
+msgid "This track could not be played."
+msgstr "この曲を再生できませんでした。"
+
+#: src/lib/playback/PlaybackContextSections.svelte:39
+msgid "Track details"
+msgstr "曲の詳細"
+
+#: src/lib/playback/Player.svelte:434
+msgid "Unmute"
+msgstr "ミュート解除"
+
+#: src/lib/playback/PlaybackQueue.svelte:69
+msgid "Up next"
+msgstr "次に再生"
+
+#: src/lib/playback/PlaybackQueue.svelte:86
+msgid "Upcoming tracks"
+msgstr "次に再生する曲"
+
+#: src/lib/playback/Player.svelte:452
+msgid "Volume"
+msgstr "音量"
+
+#: src/lib/playback/PlaybackContextSections.svelte:13
+#: src/lib/playback/PlaybackContextSections.svelte:14
+msgid "Your library"
+msgstr "あなたのライブラリ"

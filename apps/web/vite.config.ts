@@ -24,8 +24,7 @@ const cacheExcludes = [
 
 export default defineConfig(({ mode }) => {
   const target = mode === "native" ? "native" : "web";
-  const fixturesEnabled =
-    target === "web" && (process.env.VITE_USE_FIXTURES === "true" || process.env.VITEST === "true");
+  const fixturesEnabled = target === "web" && process.env.VITE_USE_FIXTURES === "true";
   const conditions = [
     ...(target === "native" ? ["native"] : []),
     ...(fixturesEnabled ? ["streamist-fixtures"] : []),
@@ -36,13 +35,6 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       "import.meta.env.VITE_APP_VERSION": JSON.stringify(packageJson.version),
-      // Native packages are distributable applications. Preview fixtures must never be enabled in
-      // them, including debug packages built by CI.
-      ...(target === "native"
-        ? {
-            "import.meta.env.VITE_USE_FIXTURES": JSON.stringify("false"),
-          }
-        : {}),
     },
     resolve: {
       conditions: [...conditions, ...defaultClientConditions],
@@ -91,13 +83,15 @@ export default defineConfig(({ mode }) => {
         // Native builds write beside the Worker build so the two never replace each other.
         outDir: target === "native" ? ".svelte-kit-native" : ".svelte-kit",
         // kit.files is deprecated in favor of separate packages, but one app serves both targets:
-        // only the folders differ, so splitting it would duplicate the whole app.
+        // native builds exclude the web service worker.
         // oxlint-disable typescript/no-deprecated
-        files: {
-          assets:
-            target === "native" ? "static-product" : fixturesEnabled ? "static" : "static-product",
-          ...(target === "native" ? { serviceWorker: "src/service-worker.web-only" } : {}),
-        },
+        ...(target === "native"
+          ? {
+              files: {
+                serviceWorker: "src/service-worker.web-only",
+              },
+            }
+          : {}),
         // oxlint-enable typescript/no-deprecated
         csp: {
           mode: "hash",

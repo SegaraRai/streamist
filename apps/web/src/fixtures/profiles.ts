@@ -19,8 +19,11 @@ const previewTitles = [
   "Open Window",
   "Parallel Lines",
 ] as const;
+
 const previewArtists = ["Nacre", "Mira Vale", "June Archive", "Color Index"] as const;
+
 const previewAlbums = ["Soft Circuits", "Glass Hours", "Field Notes", "Shapes at Night"] as const;
+
 type FixtureSwatch = [
   hex: string,
   population: number,
@@ -40,7 +43,7 @@ const fixtureArtwork = (
   id: `fixture:${filename}`,
   sources: [
     {
-      src: `/fixtures/albums/${filename}`,
+      src: `/media/fixtures/${filename}`,
       width: 768,
       height: 768,
     },

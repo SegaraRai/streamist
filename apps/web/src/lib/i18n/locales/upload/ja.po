@@ -1,0 +1,400 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-07-31 18:53+0900\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ja\n"
+"Project-Id-Version: \n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: \n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Plural-Forms: \n"
+
+#. placeholder {0}: file.skippedPictures
+#: src/lib/upload/ImportJobsSection.svelte:351
+msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
+msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
+
+#. placeholder {0}: job.otherFiles
+#: src/lib/upload/ImportJobsSection.svelte:230
+msgid "{0, plural, one {and # more file} other {and # more files}}"
+msgstr "{0, plural, other {ほか#件}}"
+
+#: src/lib/upload/UploadQueueSection.svelte:151
+msgid "{hiddenCompletedUploads, plural, one {Show # older completed upload} other {Show # older completed uploads}}"
+msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップロード#件を表示}}"
+
+#: src/lib/upload/UploadQueueSection.svelte:134
+msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
+msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待っています}}"
+
+#: src/routes/(app)/upload/+page.svelte:132
+msgid "A deployment is still completing. This page will enable automatically when it is ready."
+msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
+
+#: src/lib/upload/CueEncodingDialog.svelte:110
+msgid "Artist"
+msgstr "アーティスト"
+
+#: src/lib/upload/UploadDropZone.svelte:100
+msgid "Audio, artwork, CUE, LOG, and notes"
+msgstr "音声、アートワーク、CUE、LOG、ノート"
+
+#: src/lib/upload/CueEncodingDialog.svelte:139
+msgid "Cancel"
+msgstr "キャンセル"
+
+#: src/lib/upload/status-label.ts:31
+msgid "Cancelled"
+msgstr "キャンセル済み"
+
+#: src/lib/upload/status-label.ts:12
+msgid "Checking file"
+msgstr "ファイルを確認中"
+
+#: src/lib/upload/upload.ts:36
+msgid "Checking file… {percent}%"
+msgstr "ファイルを確認中… {percent}%"
+
+#: src/lib/upload/UploadDropZone.svelte:85
+msgid "Choose files"
+msgstr "ファイルを選択"
+
+#: src/lib/upload/UploadDropZone.svelte:96
+msgid "Choose folder"
+msgstr "フォルダーを選択"
+
+#: src/lib/upload/CueEncodingDialog.svelte:85
+msgid "Choose the text encoding of {filename}"
+msgstr "{filename}の文字コードを選択"
+
+#: src/routes/(app)/upload/+page.svelte:161
+msgid "Close"
+msgstr "閉じる"
+
+#: src/lib/upload/status-label.ts:25
+msgid "Completed"
+msgstr "完了"
+
+#: src/lib/upload/CueEncodingDialog.svelte:142
+msgid "Continue"
+msgstr "続ける"
+
+#. placeholder {0}: job.filename
+#: src/lib/upload/ImportJobsSection.svelte:283
+msgid "Convert {0} on the server"
+msgstr "{0}をサーバーで変換"
+
+#: src/lib/upload/ImportJobsSection.svelte:416
+msgid "Convert on the server"
+msgstr "サーバーで変換"
+
+#: src/lib/upload/ImportJobsSection.svelte:414
+msgid "Convert this import on the server?"
+msgstr "サーバーで変換しますか？"
+
+#: src/lib/upload/status-label.ts:44
+msgid "Converting on a computer"
+msgstr "パソコンで変換中"
+
+#: src/lib/upload/upload-queue.svelte.ts:340
+msgid "Could not abort the previous upload"
+msgstr "以前のアップロードを中止できませんでした"
+
+#: src/lib/upload/upload-queue.svelte.ts:371
+msgid "Could not abort the server upload"
+msgstr "サーバー上のアップロードを中止できませんでした"
+
+#: src/lib/upload/ImportJobsSection.svelte:164
+msgid "Could not load the details of this import."
+msgstr "この取り込みの詳細を読み込めませんでした。"
+
+#: src/lib/upload/ImportJobsSection.svelte:113
+msgid "Could not remove the import"
+msgstr "取り込みを削除できませんでした"
+
+#. placeholder {0}: section.filename
+#: src/lib/upload/plan-selection.ts:47
+msgid "CUE references an unselected file: {0}"
+msgstr "CUEシートが参照するファイルが選択されていません：{0}"
+
+#. placeholder {0}: pending.filename
+#: src/lib/upload/InterruptedUploads.svelte:37
+msgid "Discard {0}"
+msgstr "{0}を破棄"
+
+#: src/lib/upload/UploadDropZone.svelte:73
+msgid "Drop your music here"
+msgstr "音楽をここにドロップ"
+
+#: src/lib/upload/status-label.ts:34
+msgid "Failed"
+msgstr "失敗"
+
+#: src/lib/upload/CueEncodingDialog.svelte:119
+msgid "File"
+msgstr "ファイル"
+
+#. placeholder {0}: job.filename
+#: src/lib/upload/ImportJobsSection.svelte:340
+msgid "Files of {0}"
+msgstr "{0}のファイル"
+
+#: src/lib/upload/status-label.ts:16
+msgid "Finalizing"
+msgstr "完了処理中"
+
+#: src/lib/upload/upload.ts:40
+msgid "Finalizing… {percent}%"
+msgstr "完了処理中… {percent}%"
+
+#: src/lib/upload/ImportJobsSection.svelte:310
+msgid "Hide details"
+msgstr "詳細を隠す"
+
+#: src/lib/upload/UploadQueueSection.svelte:150
+msgid "Hide older completed uploads"
+msgstr "完了済みの古いアップロードを隠す"
+
+#: src/lib/upload/plan-selection.ts:35
+msgid "Import cancelled"
+msgstr "取り込みを取り消しました"
+
+#: src/lib/upload/upload-queue.svelte.ts:302
+msgid "Import commit failed"
+msgstr "取り込みを完了できませんでした"
+
+#: src/lib/upload/ImportFailures.svelte:19
+#: src/lib/upload/ImportJobsSection.svelte:186
+msgid "Import jobs"
+msgstr "取り込み状況"
+
+#: src/routes/(app)/upload/+page.svelte:111
+#: src/routes/(app)/upload/+page.svelte:115
+msgid "Import music"
+msgstr "音楽を追加"
+
+#: src/lib/upload/ImportJobsSection.svelte:381
+msgid "Imports you start appear here."
+msgstr "取り込みを始めると、ここに表示されます。"
+
+#: src/lib/upload/InterruptedUploads.svelte:14
+msgid "Interrupted uploads"
+msgstr "中断されたアップロード"
+
+#: src/lib/upload/ImportJobsSection.svelte:394
+msgid "Load older jobs"
+msgstr "過去の取り込みを読み込む"
+
+#: src/routes/(app)/upload/+page.svelte:125
+msgid "Media processing is temporarily unavailable"
+msgstr "メディア処理は一時的に利用できません"
+
+#: src/routes/(app)/upload/+page.svelte:58
+msgid "Media processing is temporarily unavailable."
+msgstr "メディア処理は一時的に利用できません。"
+
+#. placeholder {0}: section.filename
+#. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
+#: src/lib/upload/plan-selection.ts:51
+msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
+msgstr "CUEシートが参照する「{0}」の候補が複数あります：{1}"
+
+#: src/lib/upload/upload-queue.svelte.ts:135
+msgid "Not enough browser storage to save this upload so it can resume later"
+msgstr "再開用アップロードを保存する端末容量が不足しています"
+
+#: src/lib/upload/InterruptedUploads.svelte:31
+msgid "Original file required to continue"
+msgstr "続行するには元のファイルが必要です"
+
+#: src/lib/upload/status-label.ts:27
+msgid "Partly completed"
+msgstr "一部完了"
+
+#. placeholder {0}: intent.filename
+#: src/lib/upload/UploadQueueSection.svelte:86
+msgid "Pause {0}"
+msgstr "{0}を一時停止"
+
+#: src/lib/upload/status-label.ts:18
+msgid "Paused"
+msgstr "一時停止"
+
+#: src/lib/upload/status-label.ts:22
+msgid "Processing"
+msgstr "処理中"
+
+#. placeholder {0}: intent.filename
+#. placeholder {0}: job.filename
+#: src/lib/upload/ImportJobsSection.svelte:246
+#: src/lib/upload/UploadQueueSection.svelte:61
+msgid "Processing {0}"
+msgstr "{0}の処理状況"
+
+#: src/lib/upload/status-label.ts:10
+msgid "Queued"
+msgstr "待機中"
+
+#: src/lib/upload/ImportJobsSection.svelte:406
+msgid "Remove"
+msgstr "削除"
+
+#. placeholder {0}: intent.filename
+#: src/lib/upload/UploadQueueSection.svelte:121
+msgid "Remove {0}"
+msgstr "{0}をキューから削除"
+
+#. placeholder {0}: job.filename
+#: src/lib/upload/ImportJobsSection.svelte:297
+msgid "Remove {0} from the history"
+msgstr "{0}を履歴から削除"
+
+#: src/lib/upload/ImportJobsSection.svelte:402
+msgid "Remove this import from the history?"
+msgstr "この取り込みを履歴から削除しますか？"
+
+#. placeholder {0}: intent.filename
+#: src/lib/upload/UploadQueueSection.svelte:109
+msgid "Restart {0}"
+msgstr "{0}を最初からアップロード"
+
+#. placeholder {0}: intent.filename
+#: src/lib/upload/UploadQueueSection.svelte:98
+msgid "Resume {0}"
+msgstr "{0}を再開"
+
+#. placeholder {0}: job.filename
+#: src/lib/upload/ImportJobsSection.svelte:268
+msgid "Retry {0}"
+msgstr "{0}を再試行"
+
+#: src/lib/upload/ImportJobsSection.svelte:131
+msgid "Retry failed"
+msgstr "再試行に失敗しました"
+
+#: src/lib/upload/upload.ts:411
+msgid "Saved upload checksum no longer matches"
+msgstr "保存済みアップロードのチェックサムが一致しません"
+
+#: src/lib/upload/plan-selection.ts:96
+#: src/routes/(app)/upload/+page.svelte:65
+msgid "Select at least one audio file with artwork and notes."
+msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
+
+#: src/routes/(app)/upload/+page.svelte:116
+msgid "Select files together or choose a folder to import each album directory separately."
+msgstr "ファイルをまとめて選択するか、フォルダーを選んでアルバムごとに取り込めます。"
+
+#: src/routes/(app)/upload/+page.svelte:155
+msgid "Select the CUE sheet and every audio file it references in the same file picker."
+msgstr "CUEシートと、そこに記載されたすべての音声ファイルを同時に選択してください。"
+
+#: src/lib/upload/InterruptedUploads.svelte:18
+msgid "Select the original files again to continue, or discard these items."
+msgstr "続けるには元のファイルを選び直すか、不要な項目を破棄してください。"
+
+#: src/lib/upload/ImportJobsSection.svelte:311
+msgid "Show details"
+msgstr "詳細を表示"
+
+#: src/lib/upload/upload-queue.svelte.ts:73
+msgid "Sign in before uploading"
+msgstr "アップロードする前にサインインしてください"
+
+#: src/lib/upload/status-label.ts:29
+msgid "Skipped"
+msgstr "スキップ"
+
+#: src/routes/(app)/upload/+page.svelte:149
+msgid "Something went wrong"
+msgstr "問題が発生しました"
+
+#: src/lib/upload/plan-selection.ts:91
+msgid "Supplemental files must be 1 MB or smaller"
+msgstr "補足ファイルは1 MB以下にしてください"
+
+#: src/lib/upload/CueEncodingDialog.svelte:91
+msgid "Text encoding"
+msgstr "文字コード"
+
+#: src/lib/upload/CueEncodingDialog.svelte:88
+msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
+msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
+
+#: src/lib/upload/ImportJobsSection.svelte:405
+msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
+msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
+
+#: src/lib/upload/ImportJobsSection.svelte:404
+msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
+msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
+
+#: src/lib/upload/upload-queue.svelte.ts:203
+msgid "The local file is no longer available. Remove this entry and select the file again."
+msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
+
+#. placeholder {0}: String(part.partNumber)
+#: src/lib/upload/upload.ts:524
+msgid "The server did not confirm part {0} of the upload."
+msgstr "パート{0}のアップロード完了を確認できませんでした。"
+
+#. placeholder {0}: String(part.partNumber)
+#: src/lib/upload/upload.ts:512
+msgid "The server did not return an upload link for part {0}."
+msgstr "パート{0}のアップロードURLを取得できませんでした。"
+
+#: src/lib/upload/upload.ts:379
+msgid "The server returned an invalid response."
+msgstr "サーバーから不正な応答を受信しました。"
+
+#: src/lib/upload/ImportJobsSection.svelte:415
+msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
+msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
+
+#: src/lib/upload/CueEncodingDialog.svelte:134
+msgid "This encoding does not read the file as a CUE sheet."
+msgstr "この文字コードではCUEシートとして読み込めません。"
+
+#: src/lib/upload/CueEncodingDialog.svelte:102
+msgid "Title"
+msgstr "タイトル"
+
+#: src/lib/upload/ImportJobsSection.svelte:176
+msgid "Unable to load jobs"
+msgstr "取り込み履歴を読み込めませんでした"
+
+#: src/lib/upload/upload-queue.svelte.ts:250
+#: src/lib/upload/upload.ts:238
+#: src/routes/(app)/upload/+page.svelte:72
+#: src/routes/(app)/upload/+page.svelte:77
+msgid "Upload failed"
+msgstr "アップロードに失敗しました"
+
+#. placeholder {0}: String(status)
+#: src/lib/upload/upload.ts:216
+msgid "Upload failed ({0})"
+msgstr "アップロードに失敗しました（{0}）"
+
+#: src/lib/upload/UploadQueueSection.svelte:30
+msgid "Upload queue"
+msgstr "アップロードキュー"
+
+#: src/lib/upload/status-label.ts:14
+msgid "Uploading"
+msgstr "アップロード中"
+
+#: src/lib/upload/upload.ts:38
+msgid "Uploading… {percent}%"
+msgstr "アップロード中… {percent}%"
+
+#: src/lib/upload/status-label.ts:20
+msgid "Waiting"
+msgstr "処理待ち"
+
+#: src/lib/upload/status-label.ts:41
+msgid "Waiting for its computer"
+msgstr "パソコンでの変換待ち"

@@ -70,6 +70,18 @@ describe("architecture boundaries", () => {
     ).toEqual([]);
   });
 
+  it("keeps production web sources isolated from fixture internals", () => {
+    const offenders = sourceFiles("apps/web/src")
+      .map((path) => relative(root, path).replaceAll("\\", "/"))
+      .filter((path) => !path.startsWith("apps/web/src/fixtures/") && !path.endsWith(".test.ts"))
+      .filter((path) =>
+        /(?:from|import\s*\()\s*["'][^"']*\/fixtures\//u.test(
+          readFileSync(join(root, path), "utf8"),
+        ),
+      );
+    expect(offenders).toEqual([]);
+  });
+
   it("does not allow package scripts to create a second task graph", () => {
     const packages = filesBelow(".", (name) => name === "package.json");
     const offenders = packages.flatMap((path) => {

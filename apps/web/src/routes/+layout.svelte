@@ -44,7 +44,7 @@
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? "en")));
   // The first render, on the server too, already knows the account and its profiles.
   untrack(() => {
-    if (data && !data.fixtureProfile) {
+    if (data) {
       app.seedSession(data.session, data.profiles);
     }
   });
@@ -96,7 +96,7 @@
   });
 
   $effect(() => {
-    if (browser && data && !data.fixtureProfile) {
+    if (browser && data) {
       app.seedSession(data.session, data.profiles);
     }
     const locale = app.user?.locale ?? data?.session?.user.locale ?? storedLocale();

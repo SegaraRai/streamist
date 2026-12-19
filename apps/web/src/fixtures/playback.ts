@@ -1,0 +1,44 @@
+import type { ContextResolver, TrackId } from "@streamist/core";
+
+import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
+
+import { FixturePlaybackLink } from "./fixture-playback.ts";
+import { defaultPreviewScenarioId, previewScenarios, type PreviewScenario } from "./scenarios.ts";
+
+const SCENARIO_KEY = "streamist:preview-scenario";
+const SCENARIO_PARAM = "preview";
+
+export const fixturesEnabled = true as const;
+
+export function previewScenarioHref(scenario: PreviewScenario): string {
+  const url = new URL(scenario.href, "http://fixture.invalid");
+  url.searchParams.set(SCENARIO_PARAM, scenario.id);
+  return `${url.pathname}${url.search}`;
+}
+
+export function currentPreviewScenario(): PreviewScenario {
+  const chosen = new URL(location.href).searchParams.get(SCENARIO_PARAM);
+  if (chosen && previewScenarios.some((scenario) => scenario.id === chosen)) {
+    sessionStorage.setItem(SCENARIO_KEY, chosen);
+  }
+  const id = sessionStorage.getItem(SCENARIO_KEY) ?? defaultPreviewScenarioId;
+  return (
+    previewScenarios.find((scenario) => scenario.id === id) ??
+    previewScenarios.find((scenario) => scenario.id === defaultPreviewScenarioId)!
+  );
+}
+
+/** The playback hub of the current scenario, run in the page. */
+export function createFixturePlaybackLink(
+  handlers: PlaybackConnectHandlers,
+  trackIds: readonly TrackId[],
+  resolve: ContextResolver,
+): PlaybackLink {
+  const scenario = currentPreviewScenario();
+  return new FixturePlaybackLink(handlers, {
+    resolve,
+    online: scenario.online,
+    devices: scenario.devices,
+    playback: scenario.playback?.(trackIds) ?? null,
+  });
+}

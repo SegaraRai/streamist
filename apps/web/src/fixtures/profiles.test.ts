@@ -1,12 +1,13 @@
-import { ImagePaletteSchema, LIMITS } from "@streamist/core";
+import { ImagePaletteSchema, LIMITS, PublicLibraryEntitySchema } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
+import { fixtureEntitiesFor } from "./entities.ts";
 import {
   fixtureImageEntities,
   fixtureLibraryFor,
   fixtureProfileCounts,
   fixtureProfileIds,
-} from "./fixtures";
+} from "./profiles.ts";
 
 describe("fixture library profiles", () => {
   it("provides standard, empty, and large deterministic profiles", () => {
@@ -84,6 +85,16 @@ describe("fixture library profiles", () => {
     expect(first).not.toBe(second);
     expect(first.tracks).not.toBe(second.tracks);
   });
+
+  it.each(["standard", "empty"] as const)(
+    "produces schema-valid public library entities for %s",
+    (profile) => {
+      const entities = fixtureEntitiesFor(profile);
+      for (const entity of entities) {
+        expect(() => PublicLibraryEntitySchema.parse(entity)).not.toThrow();
+      }
+    },
+  );
 });
 
 describe("fixture images", () => {
@@ -94,9 +105,8 @@ describe("fixture images", () => {
       if (parsed.entityType !== "image") {
         throw new Error("not an image");
       }
-      // Fixture previews are static files, which the public schema does not accept as media.
       expect(parsed.preview.id).toBe(parsed.id);
-      expect(parsed.preview.sources[0]?.src).toMatch(/^\/fixtures\//u);
+      expect(parsed.preview.sources[0]?.src).toMatch(/^\/media\/fixtures\//u);
       expect(ImagePaletteSchema.parse(parsed.palette)).toEqual(parsed.palette);
       if (parsed.role) {
         const role = `${parsed.owner.type}:${parsed.owner.id}:${parsed.role}`;

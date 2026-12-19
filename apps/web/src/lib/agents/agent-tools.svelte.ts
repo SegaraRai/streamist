@@ -1,4 +1,4 @@
-import { fixturesEnabled, uuidV7 } from "#lib/api.ts";
+import { uuidV7 } from "#lib/api.ts";
 import type { AppState } from "#lib/state.svelte.ts";
 
 import type { AgentConfirmations } from "./agent-confirmations.svelte.ts";
@@ -15,7 +15,7 @@ export function offerAgentTools(app: AppState, confirmations: AgentConfirmations
     const canManageLibrary = app.canManageLibrary;
     const instanceOwner = app.instanceOwner;
     const controller = new AbortController();
-    if (context && user && !fixturesEnabled) {
+    if (context && user) {
       registerWebMcpTools(
         context,
         {

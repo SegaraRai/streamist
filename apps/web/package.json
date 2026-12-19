@@ -5,9 +5,21 @@
   "type": "module",
   "imports": {
     "#lib/*": "./src/lib/*",
-    "#fixtures": {
-      "streamist-fixtures": "./src/lib/profiles/fixtures.ts",
-      "default": "./src/lib/profiles/fixtures-disabled.ts"
+    "#fixtures/AccountMenu.svelte": {
+      "streamist-fixtures": "./src/fixtures/AccountMenu.svelte",
+      "default": "./src/fixtures/disabled/AccountMenu.svelte"
+    },
+    "#fixtures/playback": {
+      "streamist-fixtures": "./src/fixtures/playback.ts",
+      "default": "./src/fixtures/disabled/playback.ts"
+    },
+    "#fixtures/server": {
+      "streamist-fixtures": "./src/fixtures/server.ts",
+      "default": "./src/fixtures/disabled/server.ts"
+    },
+    "#fixtures/upload": {
+      "streamist-fixtures": "./src/fixtures/upload.ts",
+      "default": "./src/fixtures/disabled/upload.ts"
     },
     "#platform/client": {
       "native": "./src/platform/native/client.ts",
@@ -28,10 +40,6 @@
     "#platform/LoginPage.svelte": {
       "native": "./src/platform/native/LoginPage.svelte",
       "default": "./src/platform/web/LoginPage.svelte"
-    },
-    "#preview": {
-      "streamist-fixtures": "./src/lib/preview/preview.ts",
-      "default": "./src/lib/preview/preview-disabled.ts"
     }
   },
   "dependencies": {
@@ -63,6 +71,7 @@
     "@types/node": "catalog:",
     "cf": "catalog:",
     "fetchlet": "catalog:",
+    "hono": "catalog:",
     "stillwind": "catalog:",
     "svelte": "catalog:",
     "svelte-check": "catalog:",

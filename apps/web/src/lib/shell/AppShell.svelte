@@ -8,11 +8,12 @@
   import { onMount, untrack } from "svelte";
   import { fly } from "svelte/transition";
 
+  import FixtureAccountMenu from "#fixtures/AccountMenu.svelte";
+  import { fixturesEnabled } from "#fixtures/playback";
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
   import Player from "#lib/playback/Player.svelte";
-  import type { FixtureProfileId } from "#lib/profiles/fixtures.ts";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
@@ -56,13 +57,11 @@
   let {
     children,
     session,
-    fixtureProfile: serverFixtureProfile,
     librarySnapshot,
   }: {
     children: import("svelte").Snippet;
     session: Session | null;
-    fixtureProfile: FixtureProfileId | null;
-    librarySnapshot: Parameters<typeof app.initialise>[2];
+    librarySnapshot: Parameters<typeof app.initialise>[1];
   } = $props();
 
   // The first render, on the server too, already shows what only the instance owner sees.
@@ -104,9 +103,6 @@
   let playbackSidebarResizing = $state(false);
   let playbackSidebarGestureSettling = false;
   let observedPlaybackSidebarOpen = false;
-  let FixtureAccountMenu = $state<
-    typeof import("../profiles/FixtureAccountMenu.svelte").default | null
-  >(null);
 
   function initialPanelSize(
     key: "sidebarWidth" | "playbackSidebarWidth",
@@ -238,15 +234,10 @@
 
   onMount(() => {
     updateHeaderCover();
-    if (dev && import.meta.env.VITE_USE_FIXTURES === "true") {
-      void import("../profiles/FixtureAccountMenu.svelte").then(({ default: component }) => {
-        FixtureAccountMenu = component;
-      });
-    }
     void app
-      .initialise(session, serverFixtureProfile, librarySnapshot)
+      .initialise(session, librarySnapshot)
       .then(() => {
-        if (!app.user && app.library.source !== "fixture") {
+        if (!app.user) {
           void goto("/login");
         }
       })
@@ -532,9 +523,8 @@
         {/if}
       </nav>
     {/if}
-    {#if FixtureAccountMenu && (serverFixtureProfile || app.library.source === "fixture")}
+    {#if fixturesEnabled}
       <FixtureAccountMenu
-        {serverFixtureProfile}
         onNavigate={() => {
           setMobileNav(false);
         }}

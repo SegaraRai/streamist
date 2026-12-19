@@ -16,7 +16,7 @@ import {
   SessionSummarySchema,
 } from "@streamist/core";
 
-import { fixturesEnabled, requestJson } from "#lib/api.ts";
+import { requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 
@@ -152,25 +152,12 @@ export async function selectProfile(client: ClientContext, profileId: string): P
   });
 }
 
-/** The account's lists of a fixture build, which the page changes in place. */
-async function fixtureLists() {
-  return (await import("#preview")).fixtureAccountLists();
-}
-
 export async function getSessions(client: ClientContext): Promise<AccountSession[]> {
-  if (fixturesEnabled) {
-    return [...(await fixtureLists()).sessions];
-  }
   const body = data<{ sessions: unknown[] }>(await requestJson(client, "/manage/account/sessions"));
   return SessionSummarySchema.array().parse(body.sessions);
 }
 
 export async function revokeSession(client: ClientContext, id: string): Promise<boolean> {
-  if (fixturesEnabled) {
-    const lists = await fixtureLists();
-    lists.sessions = lists.sessions.filter((session) => session.id !== id);
-    return false;
-  }
   return SessionRevokeResultSchema.parse(
     data(
       await requestJson(client, `/manage/account/sessions/${encodeURIComponent(id)}`, {
@@ -181,9 +168,6 @@ export async function revokeSession(client: ClientContext, id: string): Promise<
 }
 
 export async function getGrants(client: ClientContext): Promise<AccountGrant[]> {
-  if (fixturesEnabled) {
-    return [...(await fixtureLists()).grants];
-  }
   const body = data<{ grants: unknown[] }>(await requestJson(client, "/manage/account/grants"));
   return GrantSummarySchema.array().parse(body.grants);
 }
@@ -195,11 +179,6 @@ export async function renameGrant(
   name: string | null,
 ): Promise<void> {
   const body = GrantRenameRequestSchema.parse({ name });
-  if (fixturesEnabled) {
-    const lists = await fixtureLists();
-    lists.grants = lists.grants.map((grant) => (grant.id === id ? { ...grant, ...body } : grant));
-    return;
-  }
   await requestJson(client, `/manage/account/grants/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(body),
@@ -207,11 +186,6 @@ export async function renameGrant(
 }
 
 export async function revokeGrant(client: ClientContext, id: string): Promise<boolean> {
-  if (fixturesEnabled) {
-    const lists = await fixtureLists();
-    lists.grants = lists.grants.filter((grant) => grant.id !== id);
-    return false;
-  }
   return GrantRevokeResultSchema.parse(
     data(
       await requestJson(client, `/manage/account/grants/${encodeURIComponent(id)}`, {
@@ -222,9 +196,6 @@ export async function revokeGrant(client: ClientContext, id: string): Promise<bo
 }
 
 export async function getPasskeys(client: ClientContext): Promise<AccountPasskey[]> {
-  if (fixturesEnabled) {
-    return [...(await fixtureLists()).passkeys];
-  }
   const body = data<{ passkeys: unknown[] }>(await requestJson(client, "/manage/account/passkeys"));
   return PasskeySummarySchema.array().parse(body.passkeys);
 }
@@ -234,13 +205,6 @@ export async function renamePasskey(
   id: string,
   name: string,
 ): Promise<void> {
-  if (fixturesEnabled) {
-    const lists = await fixtureLists();
-    lists.passkeys = lists.passkeys.map((passkey) =>
-      passkey.id === id ? { ...passkey, name } : passkey,
-    );
-    return;
-  }
   await requestJson(client, `/manage/account/passkeys/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify({ name }),
@@ -248,20 +212,12 @@ export async function renamePasskey(
 }
 
 export async function deletePasskey(client: ClientContext, id: string): Promise<void> {
-  if (fixturesEnabled) {
-    const lists = await fixtureLists();
-    lists.passkeys = lists.passkeys.filter((passkey) => passkey.id !== id);
-    return;
-  }
   await requestJson(client, `/manage/account/passkeys/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
 
 export async function getUsage(client: ClientContext): Promise<AccountUsage> {
-  if (fixturesEnabled) {
-    return (await fixtureLists()).usage;
-  }
   return LibraryUsageSchema.parse(data(await requestJson(client, "/manage/library/usage")));
 }
 

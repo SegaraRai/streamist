@@ -373,7 +373,10 @@ export class FixturePlaybackLink implements PlaybackLink {
     for (const [index, device] of this.#devices.entries()) {
       const info: PlaybackDeviceInfo =
         device.sameDevice === true
-          ? { ...self, name: self.name }
+          ? {
+              ...self,
+              name: self.name,
+            }
           : {
               deviceId: device.deviceId,
               name: device.name,
@@ -393,7 +396,10 @@ export class FixturePlaybackLink implements PlaybackLink {
         simulated.play(this.#playback.state);
       }
     }
-    hub.message(page, { type: "hello", device: self });
+    hub.message(page, {
+      type: "hello",
+      device: self,
+    });
   }
 
   stop(): void {
@@ -404,7 +410,11 @@ export class FixturePlaybackLink implements PlaybackLink {
   }
 
   reportState(state: PlaybackState, claim = false): void {
-    this.#send({ type: "state", state, claim });
+    this.#send({
+      type: "state",
+      state,
+      claim,
+    });
   }
 
   command(command: PlaybackCommand): Promise<Awaited<ReturnType<PlaybackLink["command"]>>> {
@@ -414,20 +424,33 @@ export class FixturePlaybackLink implements PlaybackLink {
     const commandId = String(++this.#commandId);
     return new Promise((resolve) => {
       this.#pending.set(commandId, resolve);
-      this.#send({ type: "command", commandId, command });
+      this.#send({
+        type: "command",
+        commandId,
+        command,
+      });
     });
   }
 
   transfer(deviceId: DeviceId, play?: boolean): void {
-    this.#send({ type: "transfer", deviceId, ...(play === undefined ? {} : { play }) });
+    this.#send({
+      type: "transfer",
+      deviceId,
+      ...(play === undefined ? {} : { play }),
+    });
   }
 
   updateDevice(change: { name?: string; volume?: number }): void {
-    this.#send({ type: "device", ...change });
+    this.#send({
+      type: "device",
+      ...change,
+    });
   }
 
   focus(): void {
-    this.#send({ type: "focus" });
+    this.#send({
+      type: "focus",
+    });
   }
 
   #send(message: PlaybackClientMessage): void {

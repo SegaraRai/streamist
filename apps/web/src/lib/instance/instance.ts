@@ -8,7 +8,7 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
-import { fixturesEnabled, requestJson } from "#lib/api.ts";
+import { requestJson } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
 
@@ -17,7 +17,11 @@ export type Member = z.infer<typeof MemberSummarySchema>;
 export type Invitation = z.infer<typeof InvitationSummarySchema>;
 export type CreatedInvitation = z.infer<typeof InvitationCreatedSchema>;
 
-const ok = <T extends z.ZodType>(data: T) => z.object({ ok: z.literal(true), data });
+const ok = <T extends z.ZodType>(data: T) =>
+  z.object({
+    ok: z.literal(true),
+    data,
+  });
 
 export async function getMembers(client: ClientContext): Promise<Member[]> {
   return ok(z.object({ members: z.array(MemberSummarySchema) })).parse(
@@ -26,10 +30,6 @@ export async function getMembers(client: ClientContext): Promise<Member[]> {
 }
 
 export async function getBackups(client: ClientContext): Promise<BackupStatus> {
-  const fixture = fixturesEnabled ? (await import("#fixtures")).fixtureBackups : null;
-  if (fixture) {
-    return fixture;
-  }
   return ok(BackupStatusSchema).parse(await requestJson(client, "/manage/instance/backups")).data;
 }
 
@@ -49,9 +49,11 @@ export function backupsNeedAttention(status: BackupStatus, now: number): boolean
 }
 
 export async function getInvitations(client: ClientContext): Promise<Invitation[]> {
-  return ok(z.object({ invitations: z.array(InvitationSummarySchema) })).parse(
-    await requestJson(client, "/manage/instance/invitations"),
-  ).data.invitations;
+  return ok(
+    z.object({
+      invitations: z.array(InvitationSummarySchema),
+    }),
+  ).parse(await requestJson(client, "/manage/instance/invitations")).data.invitations;
 }
 
 /**
@@ -67,13 +69,21 @@ export async function createInvitation(
     headers: {
       "content-type": "application/json",
     },
-    body: JSON.stringify({ username }),
+    body: JSON.stringify({
+      username,
+    }),
   });
   const body: unknown = await response.json().catch(() => null);
   if (response.ok) {
     return ok(InvitationCreatedSchema).parse(body).data;
   }
-  const code = z.object({ error: z.object({ code: z.string() }) }).safeParse(body).data?.error.code;
+  const code = z
+    .object({
+      error: z.object({
+        code: z.string(),
+      }),
+    })
+    .safeParse(body).data?.error.code;
   if (code === "limit_exceeded") {
     throw new LocalizedError(
       msg`You already have ${LIMITS.openInvitations} open invitations. Revoke one to create another.`,
