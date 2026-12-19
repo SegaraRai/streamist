@@ -1,0 +1,413 @@
+<script lang="ts">
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import TrackActions from "#lib/library/TrackActions.svelte";
+  import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import Artwork from "#lib/ui/Artwork.svelte";
+  import { isolateFocus } from "#lib/ui/focus-isolation.ts";
+  import { overlayScrollbar } from "#lib/ui/overlay-scrollbar.ts";
+
+  import NowPlayingDetails from "./NowPlayingDetails.svelte";
+  import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
+  import PlaybackProgress from "./PlaybackProgress.svelte";
+  import PlaybackQueue from "./PlaybackQueue.svelte";
+  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
+  import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
+  import { trackAmbienceStyle } from "./track-ambience.ts";
+
+  let {
+    preview = false,
+    returnToSidebar,
+    ondismiss,
+  }: {
+    /** Shown while it opens, before it takes over: looks only. */
+    preview?: boolean;
+    /** Closing goes back into the sidebar rather than down into the bar. */
+    returnToSidebar: boolean;
+    ondismiss: () => void;
+  } = $props();
+
+  const IDLE_MS = 3000;
+
+  const app = useApp();
+  const client = app.client;
+  const playback = app.player.presentation;
+
+  let view = $state<"artwork" | "lyrics" | "credits" | "file">("artwork");
+  let queueOpen = $state(false);
+  let idle = $state(false);
+  let root = $state<HTMLElement>();
+
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  // The controls stay out of the picture until the pointer or the keyboard asks for them, and
+  // stay while focus or the pointer is on them.
+  function wake() {
+    idle = false;
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => {
+      if (!root?.querySelector("[data-chrome]:is(:hover,:focus-within)")) {
+        idle = true;
+      }
+    }, IDLE_MS);
+  }
+
+  $effect(() => {
+    wake();
+    return () => {
+      clearTimeout(idleTimer);
+    };
+  });
+
+  const emptyView = $derived(
+    (view === "lyrics" && !playback.lyrics) ||
+      (view === "credits" && playback.credits.length === 0) ||
+      (view === "file" && !playback.current?.sourceFile),
+  );
+
+  const views = $derived([
+    { id: "lyrics", label: $t`Lyrics` },
+    { id: "credits", label: $t`Credits` },
+    { id: "file", label: $t`File` },
+  ] as const);
+</script>
+
+<article
+  bind:this={root}
+  use:isolateFocus={!preview}
+  {...style(
+    "fixed inset-0 z-80 grid overflow-hidden bg-canvas ambient-stage",
+    "data-[idle=true]:cursor-none",
+    playbackTransition.for("surface"),
+    style.forward({ style: playback.current && trackAmbienceStyle(playback.current) }),
+  )}
+  inert={preview}
+  tabindex="-1"
+  role={preview ? undefined : "dialog"}
+  aria-label={$t`Now Playing`}
+  aria-modal={preview ? undefined : "true"}
+  aria-hidden={preview || undefined}
+  data-idle={idle}
+  data-playback-transition-active="true"
+  onpointermove={wake}
+  onpointerdown={wake}
+  onkeydown={wake}
+  onfocusin={wake}
+>
+  <header
+    {...style(
+      "absolute inset-x-0 top-0 z-10 flex px-6 py-5 items-center justify-between gap-4 transition-opacity duration-500",
+      "in-data-[idle=true]:opacity-0",
+    )}
+    data-chrome
+  >
+    <button
+      {...style("text-inherit bg-surface/60 backdrop-blur-xl button-icon-shape button-size-lg")}
+      type="button"
+      aria-label={$t`Close Now Playing`}
+      data-tooltip={$t`Close (Esc)`}
+      onclick={ondismiss}
+    >
+      <span
+        {...style("icon-lucide--chevron-down text-2xl data-[return-to-sidebar=true]:-rotate-90")}
+        data-return-to-sidebar={returnToSidebar}
+      ></span>
+    </button>
+    <PlaybackRemoteNotice {...style("min-h-8 px-3 bg-surface/60 rounded-full backdrop-blur-xl")} />
+    {#if playback.current}
+      <div
+        {...style("flex p-1 items-center gap-1 bg-surface/60 rounded-full backdrop-blur-xl")}
+        role="toolbar"
+        aria-label={$t`Now Playing views`}
+      >
+        {#each views as option (option.id)}
+          <button
+            {...style(
+              "text-inherit button-icon-shape button-size-md aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:bg-hover",
+            )}
+            type="button"
+            aria-label={option.label}
+            aria-pressed={view === option.id}
+            data-tooltip={option.label}
+            onclick={() => {
+              view = view === option.id ? "artwork" : option.id;
+            }}
+          >
+            <span
+              {...style(
+                "text-lg",
+                {
+                  lyrics: "icon-lucide--mic-vocal",
+                  credits: "icon-lucide--users",
+                  file: "icon-lucide--file-audio",
+                }[option.id],
+              )}
+            ></span>
+          </button>
+        {/each}
+        <button
+          {...style(
+            "text-inherit button-icon-shape button-size-md aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:bg-hover",
+          )}
+          type="button"
+          aria-label={$t`Queue`}
+          aria-pressed={queueOpen}
+          data-tooltip={$t`Queue`}
+          onclick={() => {
+            queueOpen = !queueOpen;
+          }}
+        >
+          <span {...style("icon-lucide--list-music text-lg")}></span>
+        </button>
+        <span {...style("mx-1 h-5 w-px bg-line")}></span>
+        <PlaybackDevicePicker id="showcase-playback-devices" />
+        <TrackActions
+          track={playback.current}
+          context="full-player"
+          triggerStyle={style("text-inherit")}
+        />
+      </div>
+    {:else}
+      <span></span>
+    {/if}
+  </header>
+
+  {#if playback.current}
+    {#if view === "artwork"}
+      <div
+        {...style(
+          "grid min-h-0 px-16 py-24 grid-cols-[auto_minmax(0,clamp(34rem,30vw,52rem))] items-center justify-center gap-16",
+        )}
+      >
+        {@render cover("showcase")}
+        <div {...style("min-w-0")}>
+          {@render meta("large")}
+        </div>
+      </div>
+    {:else}
+      <!-- The words take the stage: the cover and the controls step aside into a column. -->
+      <div
+        {...style(
+          "grid mx-auto min-h-0 w-full max-w-[150rem] ps-16 pe-8 grid-cols-[minmax(0,var(--full-player-column))_minmax(0,1fr)] items-center gap-16 full-player-columns",
+        )}
+      >
+        <div {...style("grid gap-6")}>
+          {@render cover("sidebar")}
+          {@render meta("small")}
+        </div>
+        {#if emptyView}
+          <!-- Nothing to read: a quiet note in the middle of the stage, not a line at its top. -->
+          <div {...style("grid h-svh place-items-center text-center text-muted")}>
+            <div {...style("grid justify-items-center gap-4")}>
+              <span
+                {...style(
+                  "text-[clamp(2.5rem,3vw,4rem)] opacity-60",
+                  {
+                    lyrics: "icon-lucide--mic-vocal",
+                    credits: "icon-lucide--users",
+                    file: "icon-lucide--file-question",
+                  }[view],
+                )}
+              ></span>
+              <p {...style("text-[clamp(1.125rem,1.2vw,1.75rem)]")}>
+                {view === "lyrics"
+                  ? $t`Lyrics are not available for this track.`
+                  : view === "credits"
+                    ? $t`No credits for this track.`
+                    : $t`Original file unavailable`}
+              </p>
+            </div>
+          </div>
+        {:else}
+          <div
+            use:overlayScrollbar
+            {...style("overflow-y-auto overscroll-contain h-svh min-h-0 pe-8 full-player-lyrics")}
+          >
+            {#if view === "lyrics"}
+              <p
+                {...style(
+                  "max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold tracking-tight whitespace-pre-wrap select-text",
+                )}
+              >
+                {playback.lyrics}
+              </p>
+            {:else}
+              <NowPlayingDetails
+                {...style("max-w-[40em] text-[clamp(1rem,1.15vw,1.75rem)]")}
+                {view}
+              />
+            {/if}
+          </div>
+        {/if}
+      </div>
+    {/if}
+
+    {#if queueOpen}
+      <aside
+        {...style(
+          "absolute top-20 right-6 bottom-6 z-10 flex w-[min(26rem,36vw)] p-4 flex-col bg-surface/75 rounded-ui-lg shadow-soft backdrop-blur-2xl",
+        )}
+        aria-label={$t`Queue`}
+        data-chrome
+      >
+        <PlaybackQueue mode="player" />
+      </aside>
+    {/if}
+  {:else if app.player.restoreStatus === "ready"}
+    <div {...style("grid place-items-center text-center")}>
+      <div>
+        <h1 {...style("text-2xl font-bold")}>
+          {$t`Nothing playing`}
+        </h1>
+        <p {...style("mt-2 text-muted")}>
+          {$t`Choose a track from your library to begin.`}
+        </p>
+      </div>
+    </div>
+  {/if}
+</article>
+
+{#snippet cover(size: "showcase" | "sidebar")}
+  {#if playback.current}
+    {@const track = playback.current}
+    <a
+      {...style(
+        "block overflow-hidden rounded-artwork shadow-(shadow:--shadow-artwork-stage)",
+        size === "sidebar" ? "w-full" : "w-fit",
+        { "playback-active:": playbackArtworkTransition.for("artwork") },
+      )}
+      href={client.href(track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/albums")}
+      aria-label={track.album}
+    >
+      <Artwork id={track.albumId ?? track.id} title={track.album} artwork={track.artwork} {size} />
+    </a>
+  {/if}
+{/snippet}
+
+{#snippet meta(scale: "large" | "small")}
+  {#if playback.current}
+    {@const track = playback.current}
+    <div {...style("min-w-0")}>
+      <h1
+        {...style(
+          "line-clamp-3 font-bold tracking-tight text-balance select-text",
+          scale === "large"
+            ? "text-[clamp(2.25rem,3.6vw,6.5rem)]/tight"
+            : "text-[clamp(1.5rem,1.8vw,3rem)]/tight",
+        )}
+      >
+        <span {...style({ "playback-active:": playbackTransition.for("text-title") })}>
+          {track.title}
+        </span>
+      </h1>
+      {#if track.primaryArtistId}
+        <a
+          {...style("block truncate mt-3 text-[clamp(1.25rem,1.2vw,2rem)] link-muted")}
+          href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
+        >
+          <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
+            {track.artist}
+          </span>
+        </a>
+      {:else}
+        <p {...style("truncate mt-3 text-[clamp(1.25rem,1.2vw,2rem)] text-muted")}>
+          <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
+            {track.artist}
+          </span>
+        </p>
+      {/if}
+      {#if scale === "large" && track.album}
+        <p {...style("truncate mt-1 text-[clamp(1rem,0.9vw,1.5rem)] text-muted")}>
+          <span {...style({ "playback-active:": playbackTransition.for("text-album") })}>
+            {track.album}
+          </span>
+        </p>
+      {/if}
+
+      <PlaybackProgress
+        {...style("mt-8 max-w-md")}
+        value={playback.positionSeconds}
+        duration={playback.durationSeconds}
+        transition="active"
+        onseek={(value) => {
+          playback.seek(value);
+        }}
+      />
+
+      <div
+        {...style(
+          "flex mt-3 items-center gap-2 transition-opacity duration-500 in-data-[idle=true]:opacity-0",
+        )}
+        role="group"
+        aria-label={$t`Playback controls`}
+        data-chrome
+      >
+        <button
+          {...style("button-icon button-size-md aria-pressed:text-accent-text")}
+          type="button"
+          aria-pressed={playback.shuffle}
+          aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
+          onclick={() => {
+            playback.toggleShuffle();
+          }}
+        >
+          <span {...style("icon-lucide--shuffle")}></span>
+        </button>
+        <button
+          {...style(
+            "text-inherit bg-transparent button-icon-shape button-size-lg actionable:ah:bg-hover",
+          )}
+          type="button"
+          aria-label={$t`Previous`}
+          onclick={() => {
+            playback.playPrevious();
+          }}
+        >
+          <span {...style("icon-lucide--skip-back text-xl")}></span>
+        </button>
+        <button
+          {...style("button-playback button-size-xl")}
+          type="button"
+          aria-label={playback.playing ? $t`Pause` : $t`Play`}
+          onclick={() => {
+            playback.toggle();
+          }}
+        >
+          <PlaybackToggleIcon {...style("size-6")} playing={playback.playing} />
+        </button>
+        <button
+          {...style(
+            "text-inherit bg-transparent button-icon-shape button-size-lg actionable:ah:bg-hover",
+          )}
+          type="button"
+          aria-label={$t`Next`}
+          onclick={() => {
+            playback.playNext();
+          }}
+        >
+          <span {...style("icon-lucide--skip-forward text-xl")}></span>
+        </button>
+        <button
+          {...style("relative button-icon button-size-md aria-pressed:text-accent-text", {
+            "data-[repeat=one]:after:": "absolute right-1 bottom-0.5 content-['1'] text-xs",
+          })}
+          type="button"
+          aria-pressed={playback.repeat !== "off"}
+          aria-label={playback.repeat === "off"
+            ? $t`Repeat off`
+            : playback.repeat === "one"
+              ? $t`Repeat one track`
+              : $t`Repeat all tracks`}
+          data-repeat={playback.repeat}
+          onclick={() => {
+            playback.cycleRepeat();
+          }}
+        >
+          <span {...style("icon-lucide--repeat-2")}></span>
+        </button>
+      </div>
+    </div>
+  {/if}
+{/snippet}

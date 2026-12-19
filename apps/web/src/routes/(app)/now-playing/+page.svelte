@@ -1,5 +1,5 @@
 <script lang="ts">
-  import MobileNowPlaying from "#lib/playback/MobileNowPlaying.svelte";
+  import FullPlayer from "#lib/playback/FullPlayer.svelte";
 </script>
 
-<MobileNowPlaying />
+<FullPlayer />

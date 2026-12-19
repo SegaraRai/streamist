@@ -16,9 +16,9 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import Slider from "#lib/ui/Slider.svelte";
 
-  import DesktopNowPlayingPanel from "./DesktopNowPlayingPanel.svelte";
-  import MobileNowPlaying from "./MobileNowPlaying.svelte";
+  import FullPlayer from "./FullPlayer.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
+  import NowPlayingSidePanel from "./NowPlayingSidePanel.svelte";
   import { runPlaybackViewTransition } from "./playback-view-transition";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
@@ -49,6 +49,7 @@
   /** The sheet's distance from the top of the screen while it moves; null at rest. */
   let sheetOffset = $state<number | null>(null);
   let sheetSettling = $state(false);
+  let sheetElement = $state<HTMLElement>();
   // Set from putting the sheet away until the history entry it had is gone.
   let sheetClosing = $state(false);
   const sheetVisible = $derived(sheetOffset !== null || (sheetOpen && !sheetClosing));
@@ -103,8 +104,9 @@
     }
     event?.preventDefault();
     sheetOffset = innerHeight;
-    // One frame at the bottom first, so that it slides up from there.
-    requestAnimationFrame(() => {
+    // The sheet must be laid out at the bottom before it settles, or it starts where it ends up.
+    void tick().then(() => {
+      sheetElement?.getBoundingClientRect();
       void settleSheet("open");
     });
   }
@@ -180,6 +182,8 @@
       sheetClosing = true;
       history.back();
     }
+    // Let the history state arrive first, so that the sheet is not dropped and built again.
+    await tick();
     sheetOffset = null;
     sheetSettling = false;
   }
@@ -187,10 +191,11 @@
   const playerBar = style.ref("player");
 </script>
 
-<DesktopNowPlayingPanel />
+<NowPlayingSidePanel />
 
 {#if sheetVisible}
   <div
+    bind:this={sheetElement}
     use:scrollLock={sheetOpen}
     {...style(
       "fixed inset-0 z-90 will-change-transform translate-y-(--sheet-offset)",
@@ -201,7 +206,7 @@
     )}
     data-sideways-swipe
   >
-    <MobileNowPlaying preview={!sheetOpen} sheet={sheetControl} />
+    <FullPlayer preview={!sheetOpen} sheet={sheetControl} />
   </div>
 {/if}
 

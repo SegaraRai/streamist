@@ -511,7 +511,35 @@ const multiDiscTracks = Array.from({ length: 42 }, (_, index) => {
     discNumber,
     artwork: fixtureArtworks.stillLife,
   });
-});
+}).map((track, index) =>
+  index === 0
+    ? {
+        ...track,
+        // One track with everything the full player can show: many credits and a CUE-cut source.
+        credits: [
+          ...(track.credits ?? []),
+          { artistId: "r6", artistName: "Paper Harbor", role: "featured" as const },
+          { artistId: "r5", artistName: "Night Census", role: "composer" as const },
+          { artistId: "r7", artistName: "Northbound Library", role: "producer" as const },
+        ],
+        sourceFile: {
+          filename: "Meridian Archives (Disc 1).flac",
+          kind: "audio" as const,
+          mediaType: "audio/flac",
+          byteSize: 284_311_552,
+          downloadPath: null,
+          audio: null,
+          cueSheet: {
+            filename: "Meridian Archives (Disc 1).cue",
+            byteSize: 2_048,
+            downloadPath: null,
+          },
+          createdAt: dated(0),
+          updatedAt: dated(0),
+        },
+      }
+    : track,
+);
 
 const baseTracks = [...baseFixtureLibrary.tracks, ...longAlbumTracks, ...multiDiscTracks];
 const tracksForAlbum = (albumId: string) =>
@@ -870,6 +898,11 @@ export const fixtureTrackText: Record<string, { comment: string | null; lyrics: 
     comment: null,
     lyrics:
       "Light through the wires\nA signal starts to bloom\nWe follow every echo\nUntil the room turns blue",
+  },
+  "standard-multi-1-01": {
+    comment: null,
+    lyrics:
+      "The lamps along the harbour hum a note I almost know\nA tape left in the window warms and slowly starts to glow\nWe count the ferries leaving like the pages of a book\nAnd every one says later, every one says look\n\nHold the signal, hold it steady\nKeep the static in your hands\nWhen the morning finds us ready\nWe will learn to understand\n\nDust is drifting in the sunbeam where the table meets the wall\nThe stones we brought from summer are the heaviest of all\nI write your name in pencil on the margin of the map\nSo the rain can never take it, so the tide can't wash it back\n\nHold the signal, hold it steady\nKeep the static in your hands\nWhen the morning finds us ready\nWe will learn to understand\n\n窓辺のテープが回るたび\n知らない季節が近づいてくる\n遠くの汽笛を数えながら\nほどけた言葉を結び直す\n\nAnd if the archive closes and the lights go out at nine\nI'll keep a copy of the evening folded up in mine\nHold the signal, hold it steady\nUntil the blue turns into gold",
   },
 };
 

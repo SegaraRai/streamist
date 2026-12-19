@@ -73,7 +73,8 @@
 }
 
 @utility now-playing-actions {
-  top: calc(1rem + var(--safe-area-top));
+  padding-top: calc(1rem + var(--safe-area-top));
+  padding-bottom: 0.75rem;
   padding-right: max(1rem, var(--safe-area-right));
   padding-left: max(1rem, var(--safe-area-left));
 }
@@ -242,4 +243,40 @@
       transition: var(--ambient-transition);
     }
   }
+}
+
+/* Lines scroll through the middle of the stage and fade out toward its edges; the strip along
+   the right edge stays whole, so that the scrollbar thumb there does not fade with them. */
+@utility full-player-lyrics {
+  padding-block: 30svh;
+  mask-image:
+    linear-gradient(transparent, black 22%, black 78%, transparent),
+    linear-gradient(to left, black 0.75rem, transparent 0.75rem);
+}
+
+/* A page that grows with its content past one screen, leaving room for the dock below it. */
+@utility now-playing-grow {
+  @apply now-playing-docked;
+  height: auto;
+}
+
+@utility now-playing-docked {
+  @apply now-playing-section;
+  padding-bottom: calc(7rem + var(--safe-area-bottom));
+}
+
+@utility now-playing-dock {
+  padding-right: max(1rem, var(--safe-area-right));
+  padding-bottom: max(1rem, var(--safe-area-bottom));
+  padding-left: max(1rem, var(--safe-area-left));
+}
+
+/* The column the cover and the controls step into grows with the screen. */
+@utility full-player-columns {
+  --full-player-column: clamp(18rem, 22vw, 34rem);
+}
+
+/* Room for two lines of the largest title text-fit.ts allows at this width. */
+@utility now-playing-title-slot {
+  height: calc(clamp(1.8rem, 7cqw, 3.25rem) * 2.5);
 }

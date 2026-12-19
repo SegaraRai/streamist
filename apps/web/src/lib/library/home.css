@@ -75,7 +75,7 @@
 @utility home-title {
   font-size: clamp(2rem, 6cqi, 5.5rem);
   font-weight: 660;
-  line-height: 1.08;
+  line-height: 1.25;
   letter-spacing: -0.05em;
   text-wrap: balance;
   overflow-wrap: anywhere;

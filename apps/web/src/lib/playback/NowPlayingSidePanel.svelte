@@ -205,9 +205,12 @@
           <div {...style("grid mt-3 gap-2 text-sm")}>
             {#each playback.credits.slice(0, 3) as credit}
               <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
-                <span {...style("truncate")}>
+                <a
+                  {...style("truncate link")}
+                  href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
+                >
                   {credit.artistName}
-                </span>
+                </a>
                 <span {...style("text-muted")}>
                   {credit.roleLabel ?? $t(creditRoleNames[credit.role])}
                 </span>

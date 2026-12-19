@@ -5,6 +5,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
+  import { overlayScrollbar } from "#lib/ui/overlay-scrollbar.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
   import { virtualScrollViewport } from "#lib/ui/virtual-scroll.ts";
 
@@ -74,6 +75,7 @@
 
   <div
     use:arrowKeysBetween={"[role=listitem]"}
+    use:overlayScrollbar={mode === "player"}
     use:virtualScrollViewport={virtualOptions}
     {...style("relative", {
       [queueRoot("data-[mode=player]")]: "overflow-y-auto min-h-0 flex-1",

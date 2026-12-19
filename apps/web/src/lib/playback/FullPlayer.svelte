@@ -1,0 +1,642 @@
+<script lang="ts">
+  import { goto } from "$app/navigation";
+  import { t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { onMount, tick, untrack } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+
+  import TrackActions from "#lib/library/TrackActions.svelte";
+  import { isVerticalSwipe } from "#lib/shell/swipe.ts";
+  import { touchMove } from "#lib/shell/touch-move.ts";
+  import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+  import { nowPlayingTitleStyle } from "#lib/theme/text-fit.ts";
+  import Artwork from "#lib/ui/Artwork.svelte";
+  import { isolateFocus } from "#lib/ui/focus-isolation.ts";
+  import { overlayScrollbar } from "#lib/ui/overlay-scrollbar.ts";
+
+  import FullPlayerShowcase from "./FullPlayerShowcase.svelte";
+  import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
+  import NowPlayingDetails from "./NowPlayingDetails.svelte";
+  import NowPlayingMini from "./NowPlayingMini.svelte";
+  import { runPlaybackViewTransition } from "./playback-view-transition";
+  import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
+  import PlaybackProgress from "./PlaybackProgress.svelte";
+  import PlaybackQueue from "./PlaybackQueue.svelte";
+  import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";
+  import PlaybackToggleIcon from "./PlaybackToggleIcon.svelte";
+  import { trackAmbienceStyle } from "./track-ambience.ts";
+  import { TrackSwipe } from "./track-swipe.svelte.ts";
+  import TrackSwiper from "./TrackSwiper.svelte";
+
+  let {
+    preview = false,
+    sheet,
+  }: {
+    /** Shown while the player bar is pulled up, before it opens: looks only. */
+    preview?: boolean;
+    /** Set when this lies over a page as a sheet, which a pull down puts away under the finger. */
+    sheet?: NowPlayingSheetControl;
+  } = $props();
+
+  const app = useApp();
+  const client = app.client;
+
+  const playback = app.player.presentation;
+  const swipeThreshold = 72;
+  const swipe = new TrackSwipe(app.player);
+  let previousMode = playback.mode;
+  let swipeStartX: number | null = null;
+  let swipeStartY: number | null = null;
+  let swipeLastX: number | null = null;
+  let swipeLastY: number | null = null;
+  let sheetPull: { y: number; time: number }[] | null = null;
+
+  // A wide screen shows the player to look at rather than to work, as a page of its own.
+  const wide = new MediaQuery("(min-width: 64rem) and (min-height: 36rem)");
+
+  let scroller = $state<HTMLElement>();
+  let activePage = $state(0);
+  let detailView = $state<"lyrics" | "credits" | "file">("lyrics");
+  // Chosen by width alone, so a sheet that opens on a wide screen is never the narrow layout first.
+  const showcase = $derived(wide.current);
+  const pages = $derived([
+    { id: "now-playing", label: $t`Now Playing` },
+    { id: "lyrics", label: $t`Lyrics and details` },
+    { id: "queue", label: $t`Queue` },
+  ] as const);
+  const options = $derived([
+    { id: "lyrics", label: $t`Lyrics` },
+    { id: "credits", label: $t`Credits` },
+    { id: "file", label: $t`File` },
+  ] as const);
+
+  function pageElements() {
+    return scroller ? [...scroller.querySelectorAll<HTMLElement>("[data-page]")] : [];
+  }
+
+  function showPage(index: number) {
+    const page = pageElements()[index];
+    if (page) {
+      scroller?.scrollTo({
+        top: page.offsetTop,
+        behavior: "smooth",
+      });
+    }
+  }
+  // Where closing goes, which the close button points to: a sheet always goes down, back over the
+  // page it lies on; the page of its own goes back into the sidebar when it came from there.
+  const returnToSidebar = $derived(
+    !sheet && previousMode === "desktop-panel" && app.player.panelView === "now-playing",
+  );
+
+  function updateActivePage() {
+    if (!scroller?.clientHeight) {
+      return;
+    }
+    // The lyrics page grows with its words, so pages are found by where they start.
+    const middle = scroller.scrollTop + scroller.clientHeight / 2;
+    activePage = Math.max(
+      0,
+      pageElements().findLastIndex((page) => page.offsetTop <= middle),
+    );
+  }
+
+  $effect(() => {
+    if (preview) {
+      return;
+    }
+    app.player.dismissFullPlayer = () => {
+      void dismiss();
+    };
+    return () => {
+      app.player.dismissFullPlayer = null;
+    };
+  });
+
+  async function dismiss() {
+    if (sheet) {
+      sheet.close();
+      return;
+    }
+    app.player.viewTransitionTarget = returnToSidebar ? "sidebar" : "player";
+    await tick();
+    const returnUrl = app.player.returnUrl ?? client.href("/");
+    await runPlaybackViewTransition(() => goto(returnUrl, { replaceState: true }));
+    app.player.viewTransitionTarget = null;
+    app.player.returnUrl = null;
+  }
+
+  function resetDismissSwipe() {
+    swipeStartX = null;
+    swipeStartY = null;
+    swipeLastX = null;
+    swipeLastY = null;
+    if (sheetPull) {
+      sheetPull = null;
+      sheet?.release(false);
+    }
+  }
+
+  function beginDismissSwipe(event: TouchEvent) {
+    const scrollElement = event.currentTarget as HTMLElement;
+    const onBand = (event.target as Element).closest("[data-dismiss-band]") !== null;
+    if (event.touches.length !== 1 || (scrollElement.scrollTop > 1 && !onBand)) {
+      resetDismissSwipe();
+      return;
+    }
+    const touch = event.touches[0];
+    swipeStartX = swipeLastX = touch.clientX;
+    swipeStartY = swipeLastY = touch.clientY;
+  }
+
+  function trackDismissSwipe(event: TouchEvent) {
+    if (swipeStartX === null || swipeStartY === null || event.touches.length !== 1) {
+      return;
+    }
+    const touch = event.touches[0];
+    swipeLastX = touch.clientX;
+    swipeLastY = touch.clientY;
+    const deltaX = swipeLastX - swipeStartX;
+    const deltaY = swipeLastY - swipeStartY;
+    if (!sheetPull && deltaY > 8 && Math.abs(deltaY) > Math.abs(deltaX)) {
+      sheetPull = sheet ? [] : null;
+      event.preventDefault();
+    }
+    if (sheet && sheetPull) {
+      event.preventDefault();
+      sheetPull = [...sheetPull, { y: touch.clientY, time: event.timeStamp }].filter(
+        (sample) => event.timeStamp - sample.time < 100,
+      );
+      sheet.drag(Math.max(0, deltaY));
+    }
+  }
+
+  function finishDismissSwipe(event: TouchEvent) {
+    if (event.changedTouches.length === 1) {
+      swipeLastX = event.changedTouches[0].clientX;
+      swipeLastY = event.changedTouches[0].clientY;
+    }
+    if (
+      swipeStartX !== null &&
+      swipeStartY !== null &&
+      swipeLastX !== null &&
+      swipeLastY !== null
+    ) {
+      if (sheet && sheetPull) {
+        const first = sheetPull[0];
+        const last = sheetPull.at(-1) ?? first;
+        const velocity =
+          first && last ? (last.y - first.y) / Math.max(1, last.time - first.time) : 0;
+        const travelled = (swipeLastY - swipeStartY) / innerHeight;
+        sheetPull = null;
+        // A flick puts it away from anywhere, and so does a pull past a quarter of the way.
+        sheet.release(velocity > 0.4 || (velocity > -0.3 && travelled > 0.25));
+      } else if (
+        isVerticalSwipe(swipeStartX, swipeStartY, swipeLastX, swipeLastY, "down", swipeThreshold)
+      ) {
+        void dismiss();
+      }
+    }
+    resetDismissSwipe();
+  }
+
+  onMount(() => {
+    requestAnimationFrame(updateActivePage);
+  });
+
+  // As a page of its own, this takes the place of the bar and the sidebar. As a sheet it lies
+  // over them and leaves them as they are, since they show again while it is pulled away.
+  $effect(() => {
+    if (preview || sheet) {
+      return;
+    }
+    const before = untrack(() => playback.mode);
+    previousMode = before;
+    playback.transition({ type: "show", mode: "expanded" });
+    return () => {
+      playback.transition({ type: "show", mode: before });
+    };
+  });
+
+  // The title sizes itself in container units of this box (see text-fit.ts).
+  const titleBox = style.ref("title");
+</script>
+
+<svelte:window
+  onkeydown={(event) => {
+    // Escape on an open menu or dialog closes only that.
+    if (
+      event.key === "Escape" &&
+      !preview &&
+      !document.querySelector(':popover-open:not([popover="manual"]), dialog[open]')
+    ) {
+      void dismiss();
+    }
+  }}
+/>
+
+{#if showcase}
+  <FullPlayerShowcase
+    {preview}
+    {returnToSidebar}
+    ondismiss={() => {
+      void dismiss();
+    }}
+  />
+{:else}
+  <article
+    bind:this={scroller}
+    use:isolateFocus={!preview}
+    use:touchMove={trackDismissSwipe}
+    use:overlayScrollbar
+    {...style(
+      "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
+      // A sideways swipe of the cover holds the pages still, so they cannot drift under it.
+      "data-[following=true]:overflow-y-hidden",
+      !preview && playbackTransition.for("surface"),
+      style.forward({
+        style: playback.current && trackAmbienceStyle(playback.current, swipe.toward),
+      }),
+    )}
+    inert={preview}
+    tabindex="-1"
+    role={preview ? undefined : "dialog"}
+    aria-label={$t`Now Playing`}
+    aria-modal={preview ? undefined : "true"}
+    aria-hidden={preview || undefined}
+    data-following={swipe.following}
+    ontouchstart={beginDismissSwipe}
+    ontouchend={finishDismissSwipe}
+    ontouchcancel={resetDismissSwipe}
+    onscroll={updateActivePage}
+  >
+    <!-- Pulling down on the band along the top puts the player away from any page, like the handle
+    of a sheet; elsewhere only the first page does, so the pages under it can scroll back up. -->
+    <div
+      {...style("fixed inset-x-0 top-0 z-10 flex items-start justify-between now-playing-actions")}
+      data-dismiss-band
+    >
+      <button
+        {...style("text-inherit button-icon-shape button-size-lg actionable:ah:bg-hover")}
+        type="button"
+        aria-label={$t`Close Now Playing`}
+        onclick={() => {
+          void dismiss();
+        }}
+      >
+        <span
+          {...style(
+            "icon-lucide--chevron-down text-2xl transition-transform data-[return-to-sidebar=true]:-rotate-90",
+          )}
+          data-return-to-sidebar={returnToSidebar}
+        ></span>
+      </button>
+
+      <PlaybackRemoteNotice
+        {...style(
+          "mx-2 min-h-8 px-3 self-center bg-surface/80 rounded-full backdrop-blur-xl pointer-events-auto",
+        )}
+      />
+      {#if playback.current}
+        <div {...style("flex items-center gap-1 pointer-events-auto")}>
+          <PlaybackDevicePicker id="mobile-playback-devices" />
+          <TrackActions
+            track={playback.current}
+            context="full-player"
+            triggerStyle={style("text-inherit")}
+          />
+        </div>
+      {/if}
+    </div>
+
+    {#if playback.current}
+      <nav
+        {...style(
+          "fixed top-1/2 right-[max(0.25rem,var(--safe-area-right))] z-10 flex flex-col gap-1 -translate-y-1/2",
+        )}
+        aria-label={$t`Now Playing pages`}
+      >
+        {#each pages as page, index (page.id)}
+          <button
+            {...style(
+              "grid h-7 w-6 place-items-center rounded-full",
+              "after:block after:size-1 after:bg-current after:rounded-full after:opacity-35 after:transition-all",
+              "aria-current:after:h-3.5 aria-current:after:opacity-100",
+            )}
+            type="button"
+            aria-label={page.label}
+            aria-current={activePage === index ? "true" : undefined}
+            data-tooltip={page.label}
+            onclick={() => {
+              showPage(index);
+            }}
+          ></button>
+        {/each}
+      </nav>
+      <div
+        {...style(
+          "flex mx-auto max-w-5xl flex-col items-center justify-center snap-start snap-always now-playing-section",
+        )}
+        id="now-playing"
+        data-page
+        data-playback-transition-active={activePage === 0}
+      >
+        <!-- Only the cover and its words change tracks sideways; the controls below keep their taps. -->
+        <div use:swipe.gesture {...style("w-full touch-pan-y")}>
+          <TrackSwiper {...style("w-full")} {swipe} track={playback.current} wide>
+            {#snippet pane(track, current)}
+              <div {...style("flex min-w-0 flex-col items-center")}>
+                <a
+                  {...style(
+                    "block overflow-hidden w-fit max-w-full flex-none rounded-artwork shadow-(shadow:--shadow-artwork-stage) transition-transform",
+                    "motion-reduce:transition-none actionable:ah:scale-[1.01]",
+                    current && { "playback-active:": playbackArtworkTransition.for("artwork") },
+                  )}
+                  href={client.href(
+                    track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/albums",
+                  )}
+                  aria-label={track.album}
+                >
+                  <Artwork
+                    id={track.albumId ?? track.id}
+                    title={track.album}
+                    artwork={track.artwork}
+                    size="stage"
+                  />
+                </a>
+
+                <div
+                  {...style(
+                    titleBox,
+                    titleBox.asContainer("inline-size"),
+                    "mt-7 w-full min-w-0 text-center select-text now-playing-primary-meta",
+                  )}
+                >
+                  <!-- Two lines are always kept for the title, so a short one moves nothing below it. -->
+                  <div {...style("flex items-end justify-center now-playing-title-slot")}>
+                    <h1
+                      {...style(
+                        "line-clamp-2 mx-auto max-w-[24ch] text-[length:clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))] leading-tight font-bold tracking-tight text-balance",
+                        style.forward({ style: nowPlayingTitleStyle(track.title) }),
+                      )}
+                    >
+                      <span
+                        {...style(
+                          current && { "playback-active:": playbackTransition.for("text-title") },
+                        )}
+                      >
+                        {track.title}
+                      </span>
+                    </h1>
+                  </div>
+                  {#if track.primaryArtistId}
+                    <a
+                      {...style("block truncate mt-2 text-lg link-muted")}
+                      href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
+                    >
+                      <span
+                        {...style(
+                          current && { "playback-active:": playbackTransition.for("text-artist") },
+                        )}
+                      >
+                        {track.artist}
+                      </span>
+                    </a>
+                  {:else}
+                    <span {...style("truncate mt-2 text-lg text-muted")}>
+                      <span
+                        {...style(
+                          current && { "playback-active:": playbackTransition.for("text-artist") },
+                        )}
+                      >
+                        {track.artist}
+                      </span>
+                    </span>
+                  {/if}
+                  {#if track.albumId}
+                    <a
+                      {...style("block truncate mt-1 text-sm link-muted")}
+                      href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+                    >
+                      <span
+                        {...style(
+                          current && { "playback-active:": playbackTransition.for("text-album") },
+                        )}
+                      >
+                        {track.album}
+                      </span>
+                    </a>
+                  {:else}
+                    <span {...style("truncate mt-1 text-sm text-muted")}>
+                      <span
+                        {...style(
+                          current && { "playback-active:": playbackTransition.for("text-album") },
+                        )}
+                      >
+                        {track.album}
+                      </span>
+                    </span>
+                  {/if}
+                </div>
+              </div>
+            {/snippet}
+          </TrackSwiper>
+        </div>
+
+        <PlaybackProgress
+          {...style("mt-8 w-full max-w-2xl now-playing-primary-progress")}
+          value={playback.positionSeconds}
+          duration={playback.durationSeconds}
+          transition="active"
+          onseek={(value) => {
+            playback.seek(value);
+          }}
+        />
+
+        <section
+          {...style(
+            "flex mt-4 w-full max-w-xl items-center justify-between now-playing-primary-controls",
+            { "playback-active:": playbackTransition.for("controls") },
+          )}
+          aria-label={$t`Playback controls`}
+        >
+          <button
+            {...style("button-icon button-size-lg aria-pressed:text-accent-text", {
+              "playback-active:": playbackTransition.for("controls-shuffle"),
+            })}
+            type="button"
+            aria-pressed={playback.shuffle}
+            aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
+            onclick={() => {
+              playback.toggleShuffle();
+            }}
+          >
+            <span {...style("icon-lucide--shuffle text-xl")}></span>
+          </button>
+          <button
+            {...style(
+              "text-inherit bg-transparent button-icon-shape button-size-xl actionable:ah:bg-hover",
+              { "playback-active:": playbackTransition.for("controls-previous") },
+            )}
+            type="button"
+            aria-label={$t`Previous`}
+            onclick={() => {
+              playback.playPrevious();
+            }}
+          >
+            <span {...style("icon-lucide--skip-back text-2xl")}></span>
+          </button>
+          <button
+            {...style("button-playback button-size-2xl", {
+              "playback-active:": playbackTransition.for("controls-play-pause"),
+            })}
+            type="button"
+            aria-label={playback.playing ? $t`Pause` : $t`Play`}
+            onclick={() => {
+              playback.toggle();
+            }}
+          >
+            <PlaybackToggleIcon {...style("size-8")} playing={playback.playing} />
+          </button>
+          <button
+            {...style(
+              "text-inherit bg-transparent button-icon-shape button-size-xl actionable:ah:bg-hover",
+              { "playback-active:": playbackTransition.for("controls-next") },
+            )}
+            type="button"
+            aria-label={$t`Next`}
+            onclick={() => {
+              playback.playNext();
+            }}
+          >
+            <span {...style("icon-lucide--skip-forward text-2xl")}></span>
+          </button>
+          <button
+            {...style("relative button-icon button-size-lg aria-pressed:text-accent-text", {
+              "data-[repeat=one]:after:": "absolute right-1.5 bottom-1 content-['1']",
+              "playback-active:": playbackTransition.for("controls-repeat"),
+            })}
+            type="button"
+            aria-pressed={playback.repeat !== "off"}
+            aria-label={playback.repeat === "off"
+              ? $t`Repeat off`
+              : playback.repeat === "one"
+                ? $t`Repeat one track`
+                : $t`Repeat all tracks`}
+            data-repeat={playback.repeat}
+            onclick={() => {
+              playback.cycleRepeat();
+            }}
+          >
+            <span {...style("icon-lucide--repeat-2 text-xl")}></span>
+          </button>
+        </section>
+
+        <div {...style("flex mt-8 justify-center gap-2 now-playing-primary-next")}>
+          <button
+            {...style(
+              "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
+            )}
+            type="button"
+            onclick={() => {
+              showPage(1);
+            }}
+          >
+            <span {...style("icon-lucide--mic-vocal")}></span>
+            {$t`Lyrics`}
+          </button>
+          <button
+            {...style(
+              "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
+            )}
+            type="button"
+            onclick={() => {
+              showPage(2);
+            }}
+          >
+            <span {...style("icon-lucide--list-music")}></span>
+            {$t`Queue`}
+          </button>
+        </div>
+      </div>
+
+      <section
+        {...style("flex mx-auto max-w-3xl flex-col gap-5 snap-start now-playing-grow")}
+        id="lyrics"
+        aria-label={$t`Lyrics and details`}
+        data-page
+        data-playback-transition-active={activePage === 1}
+      >
+        <div {...style("flex gap-2")} role="group" aria-label={$t`Show`}>
+          {#each options as option (option.id)}
+            <button
+              {...style("min-h-9 px-4 text-sm font-semibold rounded-full border border-line", {
+                "aria-pressed:": "text-canvas bg-ink border-transparent",
+              })}
+              type="button"
+              aria-pressed={detailView === option.id}
+              onclick={() => {
+                detailView = option.id;
+              }}
+            >
+              {option.label}
+            </button>
+          {/each}
+        </div>
+        <div {...style("pe-6")}>
+          {#if detailView === "lyrics"}
+            <p
+              {...style(
+                "text-[clamp(1.35rem,3vw,2.25rem)]/[1.6] font-semibold whitespace-pre-wrap select-text",
+                { "data-[no-lyrics=true]:": "pt-10 text-center font-normal text-base text-muted" },
+              )}
+              data-no-lyrics={!playback.lyrics}
+            >
+              {playback.lyrics ?? $t`Lyrics are not available for this track.`}
+            </p>
+          {:else}
+            <NowPlayingDetails view={detailView} />
+          {/if}
+        </div>
+      </section>
+
+      <section
+        {...style("flex mx-auto max-w-4xl flex-col snap-start snap-always now-playing-docked")}
+        id="queue"
+        aria-label={$t`Queue`}
+        data-page
+        data-playback-transition-active={activePage === 2}
+      >
+        <PlaybackQueue mode="player" />
+      </section>
+
+      <!-- One player for the pages under the first, which has its own controls. -->
+      <div
+        {...style(
+          "fixed inset-x-0 bottom-0 z-10 transition-[opacity,translate] duration-300 now-playing-dock",
+          { "data-[hidden=true]:": "opacity-0 translate-y-4 pointer-events-none" },
+        )}
+        inert={activePage === 0}
+        data-hidden={activePage === 0}
+      >
+        <NowPlayingMini
+          {...style(
+            "mx-auto max-w-3xl p-2 bg-surface/85 rounded-ui-lg shadow-soft backdrop-blur-xl",
+          )}
+        />
+      </div>
+    {:else if app.player.restoreStatus === "ready"}
+      <div {...style("grid min-h-[60svh] place-items-center text-center")}>
+        <div>
+          <h1 {...style("text-2xl font-bold")}>
+            {$t`Nothing playing`}
+          </h1>
+          <p {...style("mt-2 text-muted")}>
+            {$t`Choose a track from your library to begin.`}
+          </p>
+        </div>
+      </div>
+    {/if}
+  </article>
+{/if}
