@@ -45,7 +45,7 @@ msgstr "アーティスト"
 msgid "Authentication failed"
 msgstr "認証に失敗しました"
 
-#: src/lib/shell/Shortcuts.svelte:213
+#: src/lib/shell/Shortcuts.svelte:223
 msgid "Back or forward 5 seconds"
 msgstr "5秒戻る・進む"
 
@@ -67,7 +67,7 @@ msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
 #: src/lib/shell/AppShell.svelte:722
-#: src/lib/shell/Shortcuts.svelte:278
+#: src/lib/shell/Shortcuts.svelte:288
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
 msgid "Close"
@@ -77,8 +77,8 @@ msgstr "閉じる"
 msgid "Close anyway"
 msgstr "そのまま閉じる"
 
-#: src/lib/shell/AppShell.svelte:425
-#: src/lib/shell/AppShell.svelte:451
+#: src/lib/shell/AppShell.svelte:426
+#: src/lib/shell/AppShell.svelte:452
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
@@ -142,7 +142,7 @@ msgstr "エラー {0}"
 msgid "Error {0} · {detail}"
 msgstr "エラー {0} · {detail}"
 
-#: src/lib/shell/Shortcuts.svelte:274
+#: src/lib/shell/Shortcuts.svelte:284
 msgid "First or last item"
 msgstr "最初・最後の項目へ"
 
@@ -164,7 +164,7 @@ msgstr "ホーム"
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "いま閉じるとアップロードが一時停止します。次にStreamistを開いたときに続きから再開します。"
 
-#: src/lib/shell/AppShell.svelte:489
+#: src/lib/shell/AppShell.svelte:490
 msgid "Import"
 msgstr "音楽を追加"
 
@@ -172,7 +172,7 @@ msgstr "音楽を追加"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/shell/AppShell.svelte:523
+#: src/lib/shell/AppShell.svelte:524
 msgid "Instance"
 msgstr "インスタンス"
 
@@ -180,7 +180,7 @@ msgstr "インスタンス"
 msgid "Keep uploading"
 msgstr "アップロードを続ける"
 
-#: src/lib/shell/Shortcuts.svelte:295
+#: src/lib/shell/Shortcuts.svelte:305
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -188,7 +188,7 @@ msgstr "キーボードショートカット"
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/lib/shell/AppShell.svelte:479
+#: src/lib/shell/AppShell.svelte:480
 msgid "Library tools"
 msgstr "ライブラリツール"
 
@@ -196,7 +196,7 @@ msgstr "ライブラリツール"
 msgid "Licenses"
 msgstr "ライセンス"
 
-#: src/lib/shell/Shortcuts.svelte:266
+#: src/lib/shell/Shortcuts.svelte:276
 msgid "Lists and menus"
 msgstr "リストとメニュー"
 
@@ -204,7 +204,7 @@ msgstr "リストとメニュー"
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: src/lib/shell/AppShell.svelte:459
+#: src/lib/shell/AppShell.svelte:460
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
@@ -221,7 +221,7 @@ msgstr "メディア処理は一時的に利用できません。"
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
-#: src/lib/shell/Shortcuts.svelte:270
+#: src/lib/shell/Shortcuts.svelte:280
 msgid "Move between items"
 msgstr "項目の間を移動"
 
@@ -239,7 +239,7 @@ msgstr "移動中…"
 msgid "Music is still being uploaded"
 msgstr "音楽をアップロードしています"
 
-#: src/lib/shell/Shortcuts.svelte:224
+#: src/lib/shell/Shortcuts.svelte:234
 msgid "Mute"
 msgstr "ミュート"
 
@@ -247,7 +247,7 @@ msgstr "ミュート"
 msgid "Not enough space to save offline: {neededSize} needed, {freeSize} available"
 msgstr "オフライン保存の空き容量が足りません。必要な容量は{neededSize}、空きは{freeSize}です"
 
-#: src/lib/shell/Shortcuts.svelte:245
+#: src/lib/shell/Shortcuts.svelte:255
 msgid "Now Playing"
 msgstr "再生中"
 
@@ -259,11 +259,11 @@ msgstr "オフライン"
 msgid "Open navigation"
 msgstr "ナビゲーションを開く"
 
-#: src/lib/shell/Shortcuts.svelte:249
+#: src/lib/shell/Shortcuts.svelte:259
 msgid "Open or close the full player"
 msgstr "フルプレイヤーを開く・閉じる"
 
-#: src/lib/shell/Shortcuts.svelte:257
+#: src/lib/shell/Shortcuts.svelte:267
 msgid "Open the menu of what has the focus"
 msgstr "フォーカス中の項目のメニューを開く"
 
@@ -279,11 +279,11 @@ msgstr "一時停止"
 msgid "Play"
 msgstr "再生"
 
-#: src/lib/shell/Shortcuts.svelte:202
+#: src/lib/shell/Shortcuts.svelte:212
 msgid "Play or pause"
 msgstr "再生・一時停止"
 
-#: src/lib/shell/Shortcuts.svelte:198
+#: src/lib/shell/Shortcuts.svelte:208
 msgid "Playback"
 msgstr "再生"
 
@@ -291,7 +291,7 @@ msgstr "再生"
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/lib/shell/Shortcuts.svelte:206
+#: src/lib/shell/Shortcuts.svelte:216
 msgid "Previous or next track"
 msgstr "前の曲・次の曲"
 
@@ -304,7 +304,7 @@ msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
 #: src/lib/shell/AppShell.svelte:678
-#: src/lib/shell/Shortcuts.svelte:253
+#: src/lib/shell/Shortcuts.svelte:263
 msgid "Queue"
 msgstr "キュー"
 
@@ -316,7 +316,7 @@ msgstr "最近追加"
 msgid "Remove offline copy"
 msgstr "オフラインから削除"
 
-#: src/lib/shell/Shortcuts.svelte:232
+#: src/lib/shell/Shortcuts.svelte:242
 msgid "Repeat"
 msgstr "リピート"
 
@@ -325,11 +325,11 @@ msgstr "リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
-#: src/lib/shell/AppShell.svelte:557
+#: src/lib/shell/AppShell.svelte:558
 msgid "Resize navigation"
 msgstr "ナビゲーションの幅を変更"
 
-#: src/lib/shell/AppShell.svelte:571
+#: src/lib/shell/AppShell.svelte:572
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
@@ -361,7 +361,7 @@ msgstr "オフラインに保存中：{1}曲中{0}曲"
 
 #: src/lib/shell/AppShell.svelte:134
 #: src/lib/shell/MobilePrimaryNavigation.svelte:21
-#: src/lib/shell/Shortcuts.svelte:241
+#: src/lib/shell/Shortcuts.svelte:251
 msgid "Search"
 msgstr "検索"
 
@@ -369,15 +369,15 @@ msgstr "検索"
 msgid "Server URL"
 msgstr "サーバーのURL"
 
-#: src/lib/shell/AppShell.svelte:511
+#: src/lib/shell/AppShell.svelte:512
 msgid "Settings"
 msgstr "設定"
 
-#: src/lib/shell/Shortcuts.svelte:261
+#: src/lib/shell/Shortcuts.svelte:271
 msgid "Show this list"
 msgstr "この一覧を表示"
 
-#: src/lib/shell/Shortcuts.svelte:228
+#: src/lib/shell/Shortcuts.svelte:238
 msgid "Shuffle"
 msgstr "シャッフル"
 
@@ -385,7 +385,7 @@ msgstr "シャッフル"
 msgid "Sign in"
 msgstr "サインイン"
 
-#: src/lib/shell/AppShell.svelte:419
+#: src/lib/shell/AppShell.svelte:420
 msgid "Skip to content"
 msgstr "本文へ移動"
 
@@ -402,7 +402,7 @@ msgstr "ファイルがないため、一部の曲をオフラインに保存で
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
-#: src/lib/shell/Shortcuts.svelte:201
+#: src/lib/shell/Shortcuts.svelte:211
 msgid "Space"
 msgstr "スペース"
 
@@ -518,7 +518,7 @@ msgstr "リクエストが多すぎます。しばらくしてから再試行し
 msgid "Tracks"
 msgstr "トラック"
 
-#: src/lib/shell/AppShell.svelte:500
+#: src/lib/shell/AppShell.svelte:501
 msgid "Trash"
 msgstr "ゴミ箱"
 
@@ -543,7 +543,7 @@ msgstr "パスワードは不要です。パスキーでライブラリを開き
 msgid "Version"
 msgstr "バージョン"
 
-#: src/lib/shell/Shortcuts.svelte:237
+#: src/lib/shell/Shortcuts.svelte:247
 msgid "View"
 msgstr "表示"
 
@@ -552,7 +552,7 @@ msgstr "表示"
 msgid "View all"
 msgstr "すべて表示"
 
-#: src/lib/shell/Shortcuts.svelte:220
+#: src/lib/shell/Shortcuts.svelte:230
 msgid "Volume up or down"
 msgstr "音量を上げる・下げる"
 

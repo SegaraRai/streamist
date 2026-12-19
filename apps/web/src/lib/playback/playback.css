@@ -157,7 +157,8 @@
   &[data-hero-background="true"]::after {
     position: absolute;
     inset-block: -8rem -7rem;
-    inset-inline: calc((100vw - var(--sidebar-width) - 100%) / -2);
+    /* Follow the actual page width throughout the panel transition. */
+    inset-inline: calc((100% - 100cqi) / 2);
     pointer-events: none;
     content: "";
     filter: saturate(1.08);
@@ -186,20 +187,6 @@
     background-size: cover;
     opacity: 0.3;
     mask-image: linear-gradient(to bottom, black 0 64%, transparent 100%);
-  }
-
-  @variant max-shell {
-    &::before,
-    &[data-hero-background="true"]::after {
-      inset-inline: calc((100vw - 100%) / -2);
-    }
-  }
-
-  @variant wide-shell {
-    [data-queue-open="true"] &::before,
-    [data-queue-open="true"] &[data-hero-background="true"]::after {
-      inset-inline: calc((100vw - var(--sidebar-width) - var(--queue-drawer-width) - 100%) / -2);
-    }
   }
 
   @variant motion-safe {

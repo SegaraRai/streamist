@@ -235,8 +235,6 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
 export interface PageScrollbarOptions {
   /** The player bar is showing, so the track ends above it. */
   player: boolean;
-  /** A side panel lies at the right, so the track runs along its left edge. */
-  panel: boolean;
 }
 
 /**
@@ -252,7 +250,6 @@ export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLEle
     track.className = "page-scrollbar-track";
     track.setAttribute("aria-hidden", "true");
     track.dataset.player = String(options.player);
-    track.dataset.panel = String(options.panel);
 
     const thumb = new Thumb("y", root);
     thumb.element.dataset.page = "";

@@ -325,6 +325,7 @@
           <PlaybackDevicePicker id="mobile-playback-devices" />
           <TrackActions
             track={playback.current}
+            defaultMenu
             context="full-player"
             triggerStyle={style("text-inherit")}
           />

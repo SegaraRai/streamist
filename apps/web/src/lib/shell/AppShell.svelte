@@ -396,6 +396,7 @@
   {...style(
     "min-h-svh [--queue-drawer-width:var(--playback-sidebar-desktop-width)] [--sidebar-width:var(--sidebar-desktop-width)] max-shell:[--queue-drawer-width:min(24rem,100vw)] max-shell:[--sidebar-width:min(18rem,calc(100vw-3rem))]",
     {
+      "--panel-motion": "var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1)",
       "--sidebar-progress": sidebarProgress,
       "--sidebar-settle-duration": `${sidebarSettleDuration}ms`,
       "--playback-sidebar-progress": playbackSidebarProgress,
@@ -576,10 +577,9 @@
   <section
     {@attach pageScrollbar({
       player: Boolean(app.player.current) && !playbackRoute,
-      panel: app.player.queueOpen && Boolean(app.player.current),
     })}
     {...style(
-      "overflow-x-clip min-h-screen pb-28 bg-canvas transition-[margin] duration-200 data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
+      "overflow-x-clip min-h-screen pb-28 bg-canvas shell-page data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
     )}
     data-nav-open={mobileNav}
     data-queue-open={app.player.queueOpen && Boolean(app.player.current)}

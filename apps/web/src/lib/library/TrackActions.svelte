@@ -57,6 +57,7 @@
     playlistLength,
     triggerStyle,
     contextMenu = false,
+    defaultMenu = false,
   }: {
     track: Track;
     context?: string;
@@ -68,6 +69,7 @@
     triggerStyle?: StyleProps;
     /** Opens only at the pointer, from a right click on the track, without a button. */
     contextMenu?: boolean;
+    defaultMenu?: boolean;
   } = $props();
 
   const instanceId = $derived([context, playlistEntryId ?? track.id].filter(Boolean).join("-"));
@@ -325,8 +327,9 @@
   id={`track-actions-${instanceId}`}
   label={$t`Actions for ${track.title}`}
   plain
-  {triggerStyle}
   trigger={contextMenu ? undefined : ellipsis}
+  {triggerStyle}
+  {defaultMenu}
 >
   <button
     {...style("action-menu-item")}
@@ -337,7 +340,7 @@
     }}
   >
     <span {...style("icon-lucide--step-forward")}></span>
-    {$t`Play next`}
+    {app.player.current?.id === track.id ? $t`Play again next` : $t`Play next`}
   </button>
   {#if app.canManageLibrary}
     <ActionSubmenu

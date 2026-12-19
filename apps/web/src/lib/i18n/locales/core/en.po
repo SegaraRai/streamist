@@ -45,7 +45,7 @@ msgstr "Artists"
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
-#: src/lib/shell/Shortcuts.svelte:213
+#: src/lib/shell/Shortcuts.svelte:223
 msgid "Back or forward 5 seconds"
 msgstr "Back or forward 5 seconds"
 
@@ -67,7 +67,7 @@ msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
 #: src/lib/shell/AppShell.svelte:722
-#: src/lib/shell/Shortcuts.svelte:278
+#: src/lib/shell/Shortcuts.svelte:288
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
 msgid "Close"
@@ -77,8 +77,8 @@ msgstr "Close"
 msgid "Close anyway"
 msgstr "Close anyway"
 
-#: src/lib/shell/AppShell.svelte:425
-#: src/lib/shell/AppShell.svelte:451
+#: src/lib/shell/AppShell.svelte:426
+#: src/lib/shell/AppShell.svelte:452
 msgid "Close navigation"
 msgstr "Close navigation"
 
@@ -142,7 +142,7 @@ msgstr "Error {0}"
 msgid "Error {0} · {detail}"
 msgstr "Error {0} · {detail}"
 
-#: src/lib/shell/Shortcuts.svelte:274
+#: src/lib/shell/Shortcuts.svelte:284
 msgid "First or last item"
 msgstr "First or last item"
 
@@ -164,7 +164,7 @@ msgstr "Home"
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 
-#: src/lib/shell/AppShell.svelte:489
+#: src/lib/shell/AppShell.svelte:490
 msgid "Import"
 msgstr "Import"
 
@@ -172,7 +172,7 @@ msgstr "Import"
 msgid "Import music"
 msgstr "Import music"
 
-#: src/lib/shell/AppShell.svelte:523
+#: src/lib/shell/AppShell.svelte:524
 msgid "Instance"
 msgstr "Instance"
 
@@ -180,7 +180,7 @@ msgstr "Instance"
 msgid "Keep uploading"
 msgstr "Keep uploading"
 
-#: src/lib/shell/Shortcuts.svelte:295
+#: src/lib/shell/Shortcuts.svelte:305
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
@@ -188,7 +188,7 @@ msgstr "Keyboard shortcuts"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:479
+#: src/lib/shell/AppShell.svelte:480
 msgid "Library tools"
 msgstr "Library tools"
 
@@ -196,7 +196,7 @@ msgstr "Library tools"
 msgid "Licenses"
 msgstr "Licenses"
 
-#: src/lib/shell/Shortcuts.svelte:266
+#: src/lib/shell/Shortcuts.svelte:276
 msgid "Lists and menus"
 msgstr "Lists and menus"
 
@@ -204,7 +204,7 @@ msgstr "Lists and menus"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/shell/AppShell.svelte:459
+#: src/lib/shell/AppShell.svelte:460
 msgid "Main navigation"
 msgstr "Main navigation"
 
@@ -221,7 +221,7 @@ msgstr "Media processing is temporarily unavailable."
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
-#: src/lib/shell/Shortcuts.svelte:270
+#: src/lib/shell/Shortcuts.svelte:280
 msgid "Move between items"
 msgstr "Move between items"
 
@@ -239,7 +239,7 @@ msgstr "Moving…"
 msgid "Music is still being uploaded"
 msgstr "Music is still being uploaded"
 
-#: src/lib/shell/Shortcuts.svelte:224
+#: src/lib/shell/Shortcuts.svelte:234
 msgid "Mute"
 msgstr "Mute"
 
@@ -247,7 +247,7 @@ msgstr "Mute"
 msgid "Not enough space to save offline: {neededSize} needed, {freeSize} available"
 msgstr "Not enough space to save offline: {neededSize} needed, {freeSize} available"
 
-#: src/lib/shell/Shortcuts.svelte:245
+#: src/lib/shell/Shortcuts.svelte:255
 msgid "Now Playing"
 msgstr "Now Playing"
 
@@ -259,11 +259,11 @@ msgstr "Offline"
 msgid "Open navigation"
 msgstr "Open navigation"
 
-#: src/lib/shell/Shortcuts.svelte:249
+#: src/lib/shell/Shortcuts.svelte:259
 msgid "Open or close the full player"
 msgstr "Open or close the full player"
 
-#: src/lib/shell/Shortcuts.svelte:257
+#: src/lib/shell/Shortcuts.svelte:267
 msgid "Open the menu of what has the focus"
 msgstr "Open the menu of what has the focus"
 
@@ -279,11 +279,11 @@ msgstr "Pause"
 msgid "Play"
 msgstr "Play"
 
-#: src/lib/shell/Shortcuts.svelte:202
+#: src/lib/shell/Shortcuts.svelte:212
 msgid "Play or pause"
 msgstr "Play or pause"
 
-#: src/lib/shell/Shortcuts.svelte:198
+#: src/lib/shell/Shortcuts.svelte:208
 msgid "Playback"
 msgstr "Playback"
 
@@ -291,7 +291,7 @@ msgstr "Playback"
 msgid "Playlists"
 msgstr "Playlists"
 
-#: src/lib/shell/Shortcuts.svelte:206
+#: src/lib/shell/Shortcuts.svelte:216
 msgid "Previous or next track"
 msgstr "Previous or next track"
 
@@ -304,7 +304,7 @@ msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
 #: src/lib/shell/AppShell.svelte:678
-#: src/lib/shell/Shortcuts.svelte:253
+#: src/lib/shell/Shortcuts.svelte:263
 msgid "Queue"
 msgstr "Queue"
 
@@ -316,7 +316,7 @@ msgstr "Recently added"
 msgid "Remove offline copy"
 msgstr "Remove offline copy"
 
-#: src/lib/shell/Shortcuts.svelte:232
+#: src/lib/shell/Shortcuts.svelte:242
 msgid "Repeat"
 msgstr "Repeat"
 
@@ -325,11 +325,11 @@ msgstr "Repeat"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
-#: src/lib/shell/AppShell.svelte:557
+#: src/lib/shell/AppShell.svelte:558
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:571
+#: src/lib/shell/AppShell.svelte:572
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
@@ -361,7 +361,7 @@ msgstr "Saving offline: {0} of {1}"
 
 #: src/lib/shell/AppShell.svelte:134
 #: src/lib/shell/MobilePrimaryNavigation.svelte:21
-#: src/lib/shell/Shortcuts.svelte:241
+#: src/lib/shell/Shortcuts.svelte:251
 msgid "Search"
 msgstr "Search"
 
@@ -369,15 +369,15 @@ msgstr "Search"
 msgid "Server URL"
 msgstr "Server URL"
 
-#: src/lib/shell/AppShell.svelte:511
+#: src/lib/shell/AppShell.svelte:512
 msgid "Settings"
 msgstr "Settings"
 
-#: src/lib/shell/Shortcuts.svelte:261
+#: src/lib/shell/Shortcuts.svelte:271
 msgid "Show this list"
 msgstr "Show this list"
 
-#: src/lib/shell/Shortcuts.svelte:228
+#: src/lib/shell/Shortcuts.svelte:238
 msgid "Shuffle"
 msgstr "Shuffle"
 
@@ -385,7 +385,7 @@ msgstr "Shuffle"
 msgid "Sign in"
 msgstr "Sign in"
 
-#: src/lib/shell/AppShell.svelte:419
+#: src/lib/shell/AppShell.svelte:420
 msgid "Skip to content"
 msgstr "Skip to content"
 
@@ -402,7 +402,7 @@ msgstr "Some tracks could not be saved offline because their files are not avail
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
-#: src/lib/shell/Shortcuts.svelte:201
+#: src/lib/shell/Shortcuts.svelte:211
 msgid "Space"
 msgstr "Space"
 
@@ -518,7 +518,7 @@ msgstr "Too many requests. Try again shortly."
 msgid "Tracks"
 msgstr "Tracks"
 
-#: src/lib/shell/AppShell.svelte:500
+#: src/lib/shell/AppShell.svelte:501
 msgid "Trash"
 msgstr "Trash"
 
@@ -543,7 +543,7 @@ msgstr "Use your passkey to open your library. No password needed."
 msgid "Version"
 msgstr "Version"
 
-#: src/lib/shell/Shortcuts.svelte:237
+#: src/lib/shell/Shortcuts.svelte:247
 msgid "View"
 msgstr "View"
 
@@ -552,7 +552,7 @@ msgstr "View"
 msgid "View all"
 msgstr "View all"
 
-#: src/lib/shell/Shortcuts.svelte:220
+#: src/lib/shell/Shortcuts.svelte:230
 msgid "Volume up or down"
 msgstr "Volume up or down"
 

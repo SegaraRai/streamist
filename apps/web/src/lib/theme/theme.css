@@ -356,15 +356,24 @@
     bottom: 0.25rem;
     width: 0.375rem;
     pointer-events: none;
-    transition-duration: 0.2s;
-    transition-property: right, bottom;
+    transition:
+      right var(--panel-motion),
+      bottom 0.2s;
+
+    [data-playback-sidebar-resizing="true"] & {
+      transition: none;
+    }
+
+    @variant motion-reduce {
+      transition: none;
+    }
   }
 
   .page-scrollbar-track[data-player="true"] {
     bottom: calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.25rem);
   }
 
-  .page-scrollbar-track[data-panel="true"] {
+  [data-queue-open="true"] > .page-scrollbar-track {
     right: calc(var(--queue-drawer-width) + 0.375rem);
   }
 

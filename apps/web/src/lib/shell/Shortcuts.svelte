@@ -154,9 +154,19 @@
       if (scope.matches("main, body, [role=list], [role=grid], table, tbody")) {
         return false;
       }
-      const menu = scope.querySelector("[data-action-menu]");
+      const menu = scope.matches("[data-action-menu]")
+        ? scope
+        : (scope.querySelector('[data-action-menu="default"]') ??
+          scope.querySelector("[data-action-menu]"));
       if (menu) {
-        openActionMenuFrom(menu, focused);
+        const trigger = menu.matches('[data-action-menu="default"]')
+          ? menu.querySelector<HTMLButtonElement>(":scope > button[popovertarget]")
+          : null;
+        if (trigger) {
+          trigger.click();
+        } else {
+          openActionMenuFrom(menu, focused);
+        }
         return true;
       }
       // A grid of cards shares one menu, which its card's button renders on demand.

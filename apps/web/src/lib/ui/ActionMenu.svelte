@@ -9,6 +9,7 @@
   let {
     id,
     label,
+    defaultMenu = false,
     bordered = false,
     plain = false,
     placement = "below",
@@ -18,6 +19,7 @@
   }: {
     id: string;
     label: string;
+    defaultMenu?: boolean;
     bordered?: boolean;
     /** Never gives the button a background, for rows that highlight as a whole. */
     plain?: boolean;
@@ -84,7 +86,7 @@
     void openAt(target);
   })}
   {...style(menu, style.anchorScope([menuButton]), "relative flex-none")}
-  data-action-menu
+  data-action-menu={defaultMenu ? "default" : ""}
 >
   {#if trigger}
     <button

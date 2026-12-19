@@ -51,10 +51,18 @@
   }
 }
 
+@utility shell-page {
+  transition: margin-right var(--panel-motion);
+
+  & > main {
+    container-type: inline-size;
+  }
+}
+
 @utility playback-sidebar {
   bottom: calc(var(--player-bar-height) + var(--safe-area-bottom));
   transform: translate3d(calc((1 - var(--playback-sidebar-progress, 0)) * 100%), 0, 0);
-  transition: transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1);
+  transition: transform var(--panel-motion);
   will-change: transform;
 
   &[data-has-player="false"] {
@@ -71,7 +79,7 @@
 
   @variant motion-safe {
     transition:
-      transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+      transform var(--panel-motion),
       var(--ambient-transition);
   }
 
@@ -97,7 +105,7 @@
   visibility: hidden;
   transform: translate3d(var(--queue-drawer-width), 0, 0);
   transition:
-    transform var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+    transform var(--panel-motion),
     visibility 0s linear var(--playback-sidebar-settle-duration, 220ms);
 
   &[data-open="true"] {
@@ -116,7 +124,7 @@
   opacity: var(--playback-sidebar-progress, 0);
   pointer-events: none;
   transition:
-    opacity var(--playback-sidebar-settle-duration, 220ms) cubic-bezier(0.2, 0, 0, 1),
+    opacity var(--panel-motion),
     visibility 0s linear var(--playback-sidebar-settle-duration, 220ms);
 
   [data-playback-sidebar-active="true"] & {
