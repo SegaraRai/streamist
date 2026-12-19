@@ -14,6 +14,7 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
 import type { CompletedArtifact } from "./ingest.ts";
 import { createJob } from "./jobs.ts";
+import { bumpLibraryRevision } from "./store.ts";
 import type { EntityRow } from "./types.ts";
 
 /** Inspect items queued by one repair; a later repair queues the rest. */
@@ -79,7 +80,7 @@ export function outdatedMetadata(
         AND source_entity.entity_id = source.source_file_id
         AND source_entity.deleted = 0
       WHERE source.blob_object_key IS NOT NULL
-        AND (image.placeholder IS NULL OR json_extract(source_entity.payload, '$.image') IS NULL)
+        AND (image.placeholder IS NULL OR json_extract(source.media_info_json, '$.image') IS NULL)
       ORDER BY image.image_id`,
   );
   for (const row of imageRows) {
@@ -111,7 +112,7 @@ export function outdatedMetadata(
   }>(
     `SELECT source.source_file_id, source.user_id, source.filename,
             source.blob_object_key AS object_key,
-            (json_extract(source_entity.payload, '$.audio') IS NOT NULL) AS source_has_audio_info,
+            (json_extract(source.media_info_json, '$.audio') IS NOT NULL) AS source_has_audio_info,
             track.entity_id AS track_id,
             json_extract(track.payload, '$.cueRange') AS cue_range_json,
             analysis.algorithm AS algorithm,
@@ -144,7 +145,10 @@ export function outdatedMetadata(
       objectKey: string;
       needsBackfill: boolean;
       queued: boolean;
-      tracks: { trackId: string; cueRange: FrameCueRange | null }[];
+      tracks: {
+        trackId: string;
+        cueRange: FrameCueRange | null;
+      }[];
     }
   >();
   for (const row of audioRows) {
@@ -166,7 +170,10 @@ export function outdatedMetadata(
     const parsedCueRange = row.cue_range_json
       ? FrameCueRangeSchema.parse(JSON.parse(row.cue_range_json))
       : null;
-    entry.tracks.push({ trackId: row.track_id, cueRange: parsedCueRange });
+    entry.tracks.push({
+      trackId: row.track_id,
+      cueRange: parsedCueRange,
+    });
   }
   for (const [sourceFileId, entry] of bySource) {
     if (!entry.needsBackfill || entry.tracks.length === 0) {
@@ -344,22 +351,29 @@ export function applyInspectResult(
         updatedAt: now,
       });
     }
-  } else {
+  }
+
+  if (updates.length > 0) {
+    materializeEntities(lib, command, updates, now);
+  }
+
+  if (plan.kind === "audio") {
     const byTrack = new Map(
       artifacts
         .filter((artifact) => artifact.outcome === "ready" && artifact.analysis !== undefined)
         .map((artifact) => [artifact.artifactId, artifact.analysis!]),
     );
-    for (const { trackId } of plan.tracks) {
+    const toStore = plan.tracks.flatMap(({ trackId }) => {
       const analysis = byTrack.get(trackId);
-      if (!analysis) {
-        continue;
+      return analysis ? [{ trackId, analysis }] : [];
+    });
+    if (toStore.length > 0) {
+      if (updates.length === 0) {
+        bumpLibraryRevision(lib);
       }
-      storeTrackAnalysis(lib, trackId, analysis);
+      for (const { trackId, analysis } of toStore) {
+        storeTrackAnalysis(lib, trackId, analysis);
+      }
     }
-  }
-
-  if (updates.length > 0) {
-    materializeEntities(lib, command, updates, now);
   }
 }

@@ -116,7 +116,7 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
     `SELECT source.source_file_id, source.kind, source.filename,
             source.blob_object_key AS object_key,
             COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
-            COALESCE(blob.byte_size, 0) AS byte_size, source.created_at,
+            COALESCE(blob.byte_size, 0) AS byte_size, source.media_info_json, source.created_at,
             entity.updated_at, entity.payload,
             cue.source_file_id AS cue_id, cue.filename AS cue_filename,
             cue.blob_object_key AS cue_object_key, COALESCE(cue_blob.byte_size, 0) AS cue_byte_size
@@ -135,8 +135,8 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
       )}`,
     ...only.bindings,
   )) {
-    const stored = row.payload
-      ? (JSON.parse(row.payload) as {
+    const stored = row.media_info_json
+      ? (JSON.parse(row.media_info_json) as {
           audio?: NonNullable<PublicTrack["sourceFile"]>["audio"];
           image?: NonNullable<PublicTrack["sourceFile"]>["image"];
         })

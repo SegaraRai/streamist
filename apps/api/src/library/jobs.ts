@@ -349,8 +349,10 @@ export function createJob(lib: LibraryDurableObject, request: unknown): LibraryR
     candidate.idempotencyKey.length > 256 ||
     parsedItems.length === 0 ||
     parsedItems.some((result) => !result.success) ||
-    parsedArtifacts.length === 0 ||
-    parsedArtifacts.some((result) => !result.success)
+    parsedArtifacts.some((result) => !result.success) ||
+    // Only an inspection, which measures a file without producing media, plans no artifact.
+    (parsedArtifacts.length === 0 &&
+      !parsedCommands.every((result) => result.success && result.data.inspectPlan !== undefined))
   ) {
     return fail(400, "Invalid job definition");
   }

@@ -61,6 +61,7 @@ export interface SourceFileRow {
   byte_size: number;
   sha256: string | null;
   crc32: number | null;
+  media_info_json?: string | null;
   created_at: string;
 }
 

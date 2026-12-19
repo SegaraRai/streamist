@@ -5,7 +5,7 @@ import { PublicJobSummarySchema, type ImagePalette, type TransformCommand } from
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
-import { materializeIngest } from "../src/library/ingest.ts";
+import { materializeIngest, recordSourceDigests } from "../src/library/ingest.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
 
@@ -133,7 +133,24 @@ async function ingestArtistImage(
     };
   }
   const artifacts = render(command, width, height);
-  library.ctx.storage.transactionSync(() => materializeIngest(library, command, artifacts));
+  const source = {
+    byteSize: 4,
+    sha256: "a".repeat(64),
+    crc32: 0,
+    image: {
+      width,
+      height,
+      format: "png",
+      bitDepth: 8,
+      colorFormat: "rgb",
+      colorSpace: "srgb",
+      hasAlpha: false,
+    },
+  };
+  library.ctx.storage.transactionSync(() => {
+    materializeIngest(library, command, artifacts, undefined, source);
+    recordSourceDigests(library, command, source);
+  });
   return {
     db,
     library,
@@ -161,6 +178,7 @@ function render(command: TransformCommand, width: number, height: number) {
       width: fitted,
       height: Math.max(1, Math.round((height * fitted) / width)),
       palette,
+      placeholder: `v1:${"A".repeat(54)}`,
     };
   });
 }

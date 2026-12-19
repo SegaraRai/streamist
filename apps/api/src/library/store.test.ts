@@ -49,6 +49,7 @@ it("lets a library of the first release hide jobs from the import history", () =
       DROP INDEX artifacts_item;
       DROP TABLE ingest_expectations;
       ALTER TABLE images DROP COLUMN placeholder;
+      ALTER TABLE source_files DROP COLUMN media_info_json;
       DELETE FROM schema_migrations WHERE version > 16;
     `);
     migrate(lib);
@@ -64,6 +65,13 @@ it("lets a library of the first release hide jobs from the import history", () =
     expect(
       db.prepare("SELECT name FROM pragma_table_info('images') WHERE name = 'placeholder'").all(),
     ).toEqual([{ name: "placeholder" }]);
+    expect(
+      db
+        .prepare(
+          "SELECT name FROM pragma_table_info('source_files') WHERE name = 'media_info_json'",
+        )
+        .all(),
+    ).toEqual([{ name: "media_info_json" }]);
   } finally {
     db.close();
   }

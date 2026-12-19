@@ -53,9 +53,12 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       )`,
   },
   {
-    // Compact spatial placeholder (`v1:<54-char base64url>` Oklab DCT hash) for image loading.
+    // Compact spatial placeholder (`v1:<54-char base64url>` Oklab DCT hash) and source technical info.
     version: 21,
-    sql: "ALTER TABLE images ADD COLUMN placeholder TEXT",
+    sql: `
+      ALTER TABLE images ADD COLUMN placeholder TEXT;
+      ALTER TABLE source_files ADD COLUMN media_info_json TEXT
+        CHECK (media_info_json IS NULL OR json_valid(media_info_json))`,
   },
 ];
 

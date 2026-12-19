@@ -71,9 +71,12 @@ describe("container batch contract", () => {
       url: "https://storage.example/input?signature=one",
       expected_sha256: digest,
     });
-    expect(request.operation.type).toBe("batch");
-    expect(request.operation.outputs).toHaveLength(2);
-    expect(request.operation.outputs[0]).toMatchObject({
+    const { operation } = request;
+    if (operation.type !== "batch") {
+      throw new Error("Expected a batch operation");
+    }
+    expect(operation.outputs).toHaveLength(2);
+    expect(operation.outputs[0]).toMatchObject({
       type: "audio",
       output: { content_type: "audio/webm; codecs=opus" },
       start_frame: 75,
@@ -83,7 +86,7 @@ describe("container batch contract", () => {
       append_silence_frames: 20,
       name: command.artifacts[0]!.artifactId,
     });
-    expect(request.operation.outputs[1]).toMatchObject({
+    expect(operation.outputs[1]).toMatchObject({
       type: "image",
       width: 480,
       source: "embedded_artwork",

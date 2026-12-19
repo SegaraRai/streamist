@@ -1,4 +1,5 @@
 import {
+  ArtifactIdSchema,
   AudioAnalysisSchema,
   CUE_FRAMES_PER_SECOND,
   DEFAULT_IMAGE_PRESET,
@@ -457,7 +458,8 @@ export function mapContainerResult(
       return [
         {
           outcome: "ready" as const,
-          artifactId: command.inspectPlan.imageId,
+          // An inspection produces no artifact; its result names the image it measured.
+          artifactId: ArtifactIdSchema.parse(command.inspectPlan.imageId),
           objectKey: "",
           byteSize: 0,
           sha256: output.sha256,
@@ -487,7 +489,7 @@ export function mapContainerResult(
       }
       return {
         outcome: "ready" as const,
-        artifactId: trackId,
+        artifactId: ArtifactIdSchema.parse(trackId),
         objectKey: "",
         byteSize: 0,
         sha256: output.sha256,

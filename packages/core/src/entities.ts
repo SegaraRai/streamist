@@ -119,6 +119,8 @@ export const FrameCueRangeSchema = z
     "Invalid cue range",
   );
 
+export type FrameCueRange = z.infer<typeof FrameCueRangeSchema>;
+
 const SourceTagNamesSchema = z.array(z.string().trim().min(1).max(512)).min(2).max(100).optional();
 
 /**
