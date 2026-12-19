@@ -4,11 +4,11 @@
 
 `main` is the only long-lived branch. Deployment is `vp run @streamist/deploy#deploy`
 everywhere: the Deploy workflow runs it for every push to `main`, and self-hosters may run it from
-a computer. It copies the transcoder image to the account's Cloudflare registry, runs
-`deploy/src/bin/setup.ts`, deploys the API Worker with the transcoder Container, deploys the web
-Worker, and smoke-tests the hostname. Only after the
-authenticated `/internal/transcoder/healthz` passes is media processing marked ready for the new
-API release; API and web health alone do not prove that transcoding can start. Instance
+a computer. It copies the transcoder image to the account's Cloudflare registry, builds and
+verifies both Workers locally, runs `deploy/src/bin/setup.ts`, deploys the prebuilt API Worker
+with the transcoder Container, deploys the prebuilt web Worker, and smoke-tests the hostname. Only
+after the authenticated `/internal/transcoder/healthz` passes is media processing marked ready for
+the new API release; API and web health alone do not prove that transcoding can start. Instance
 settings, secrets, and token permissions are in [deploy/README.md](../deploy/README.md).
 
 Workflows act only where repository variables opt in, so forks never run upstream's

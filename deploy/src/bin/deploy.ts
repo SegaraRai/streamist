@@ -186,11 +186,45 @@ async function deploy(): Promise<void> {
     }
     return value;
   };
+
+  const r2AccountId = required("CLOUDFLARE_ACCOUNT_ID");
+  const r2AccessKeyId = required("STREAMIST_R2_ACCESS_KEY_ID");
+  const r2SecretAccessKey = required("STREAMIST_R2_SECRET_ACCESS_KEY");
+
+  const api = join(ROOT, "apps/api");
+  const web = join(ROOT, "apps/web");
+
   const apiRelease = hash("api");
-  const image = await transcoderImage(hash("transcoder"));
+  const transcoderRelease = hash("transcoder");
+  const webRelease = hash("web");
+
+  const image = await transcoderImage(transcoderRelease);
   console.info(
     image ? "Transcoder image: published" : "Transcoder image: built from the Dockerfile",
   );
+
+  // Build and verify both Workers before touching any live resource, so the deploy phase only
+  // uploads prebuilt artifacts and keeps the window between the API and web releases short.
+  console.info("Building the API Worker");
+  cf(["build"], {
+    cwd: api,
+    inherit: true,
+    env: {
+      STREAMIST_API_RELEASE_ID: apiRelease,
+      STREAMIST_TRANSCODER_RELEASE_ID: transcoderRelease,
+      STREAMIST_TRANSCODER_IMAGE: image ?? "",
+    },
+  });
+
+  console.info("Building the web Worker");
+  cf(["build"], {
+    cwd: web,
+    inherit: true,
+    env: {
+      STREAMIST_WEB_RELEASE_ID: webRelease,
+    },
+  });
+  await verifyWebRelease(join(web, ".cloudflare/output/v1/workers/default"));
 
   run(process.execPath, [join(import.meta.dirname, "setup.ts")]);
 
@@ -202,21 +236,16 @@ async function deploy(): Promise<void> {
       JSON.stringify({
         BOOTSTRAP_TOKEN: bootstrapToken,
         MIGRATION_IMPORT_TOKEN: process.env.STREAMIST_MIGRATION_IMPORT_TOKEN?.trim() || undefined,
-        R2_ACCOUNT_ID: required("CLOUDFLARE_ACCOUNT_ID"),
-        R2_ACCESS_KEY_ID: required("STREAMIST_R2_ACCESS_KEY_ID"),
-        R2_SECRET_ACCESS_KEY: required("STREAMIST_R2_SECRET_ACCESS_KEY"),
+        R2_ACCOUNT_ID: r2AccountId,
+        R2_ACCESS_KEY_ID: r2AccessKeyId,
+        R2_SECRET_ACCESS_KEY: r2SecretAccessKey,
       }),
       { mode: 0o600 },
     );
     console.info("Deploying the API Worker and the transcoder");
-    cf(["deploy", "--secrets-file", secretsFile], {
-      cwd: join(ROOT, "apps/api"),
+    cf(["deploy", "--prebuilt", "--secrets-file", secretsFile], {
+      cwd: api,
       inherit: true,
-      env: {
-        STREAMIST_API_RELEASE_ID: apiRelease,
-        STREAMIST_TRANSCODER_RELEASE_ID: hash("transcoder"),
-        STREAMIST_TRANSCODER_IMAGE: image ?? "",
-      },
     });
   } finally {
     rmSync(secretsDirectory, { recursive: true, force: true });
@@ -224,9 +253,10 @@ async function deploy(): Promise<void> {
 
   try {
     console.info("Deploying the web Worker");
-    const web = join(ROOT, "apps/web");
-    cf(["deploy"], { cwd: web, inherit: true, env: { STREAMIST_WEB_RELEASE_ID: hash("web") } });
-    await verifyWebRelease(join(web, ".cloudflare/output/v1/workers/default"));
+    cf(["deploy", "--prebuilt"], {
+      cwd: web,
+      inherit: true,
+    });
 
     console.info("Checking the instance");
     for (const path of ["/healthz", "/", "/register", "/oauth/consent?request=smoke-test"]) {
