@@ -2,6 +2,76 @@
   dir: apps/api
   intents:
     - first-release
+"@streamist/api@0.3.0":
+  dir: apps/api
+  intents:
+    - agent-and-cli-coverage
+    - album-from-all-tags
+    - ancient-fireants-occur
+    - android-custom-scheme
+    - audio-signal-and-inspect-tags
+    - audio-spectrum-and-metadata-backfill
+    - backup-status
+    - breezy-lions-pull
+    - busy-transcoder-waits
+    - check-during-imports
+    - check-large-library
+    - check-recorded-expectations
+    - credited-as-aliases-and-merge-redirects
+    - cue-sheet-source-info
+    - daily-backup
+    - delete-albums-with-tracks
+    - discard-late-local-uploads
+    - durable-object-containers
+    - embedded-pictures
+    - empty-cue-values
+    - famous-dodos-perform
+    - faster-library-parts
+    - fewer-background-requests
+    - full-library-check
+    - funny-knives-dress
+    - gapless-aac-opus-input
+    - hungry-rice-crash
+    - image-sizes
+    - import-progress-notices
+    - integrity-check-artwork
+    - job-history-names
+    - kind-clocks-grow
+    - kind-grapes-cough
+    - large-libraries
+    - large-library-pages
+    - large-play-contexts
+    - large-repairs-and-deletes
+    - lazy-tigers-leave
+    - lenient-cue-sheets
+    - library-change-notices
+    - library-maintenance-ui-and-recovery
+    - library-sql-query
+    - licenses
+    - local-metadata-backfill
+    - local-result-outputs
+    - lucky-pens-drum
+    - managed-profiles-read-only
+    - mcp-redirect
+    - move-import-to-server
+    - number-files-by-name
+    - oklab-dct-placeholders
+    - one-image-per-picture
+    - play-queue-entries
+    - query-refuses-writes
+    - query-stopped-not-500
+    - refresh-job-files
+    - remove-finished-imports
+    - remove-uncredited-artists
+    - signed-in-browsers
+    - silent-lamps-guess
+    - tall-snakes-relax
+    - trash
+    - trash-originals
+    - uploads-from-pages
+    - usage-records
+    - wicked-elephants-serve
+    - wise-houses-compare
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -10,11 +80,236 @@
   dir: packages/cli
   intents:
     - trusted-publishing
+"@streamist/cli@0.3.0":
+  dir: packages/cli
+  intents:
+    - agent-and-cli-coverage
+    - backup-status
+    - breezy-lions-pull
+    - cli-delete-help
+    - cli-query-truncation
+    - concurrent-cli-sign-in
+    - credited-as-aliases-and-merge-redirects
+    - embedded-pictures
+    - empty-cue-values
+    - full-library-check
+    - gapless-aac-opus-input
+    - image-sizes
+    - job-history-names
+    - kind-grapes-cough
+    - large-play-contexts
+    - lenient-cue-sheets
+    - library-sql-query
+    - licenses
+    - local-metadata-backfill
+    - move-import-to-server
+    - play-queue-entries
+    - remove-finished-imports
+    - tall-snakes-relax
+    - tough-jobs-judge
+    - trash
+    - trash-originals
+    - usage-records
+    - wait-through-updates
+"@streamist/client@0.3.0":
+  dir: packages/client
+  intents:
+    - credited-as-aliases-and-merge-redirects
+    - follow-track-metadata
+    - large-library-pages
+    - large-play-contexts
+    - managed-profiles-read-only
+    - native-playback-windows
+    - oklab-dct-placeholders
+    - play-queue-entries
+    - wait-through-updates
+"@streamist/core@0.3.0":
+  dir: packages/core
+  intents:
+    - agent-and-cli-coverage
+    - audio-signal-and-inspect-tags
+    - audio-spectrum-and-metadata-backfill
+    - backup-status
+    - credited-as-aliases-and-merge-redirects
+    - cue-sheet-source-info
+    - delete-albums-with-tracks
+    - embedded-pictures
+    - empty-cue-values
+    - full-library-check
+    - giant-jokes-switch
+    - image-sizes
+    - import-progress-notices
+    - job-history-names
+    - kind-clocks-grow
+    - kind-grapes-cough
+    - large-library-pages
+    - large-play-contexts
+    - lenient-cue-sheets
+    - library-change-notices
+    - library-maintenance-ui-and-recovery
+    - library-sql-query
+    - licenses
+    - local-metadata-backfill
+    - oklab-dct-placeholders
+    - play-queue-entries
+    - query-refuses-writes
+    - remove-finished-imports
+    - trash
+    - trash-originals
+    - usage-records
+    - wait-through-updates
+    - wise-houses-compare
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
     - first-release
+"@streamist/native@0.3.0":
+  dir: apps/native
+  intents:
+    - agent-guide
+    - album-page-and-rows
+    - ask-before-closing
+    - breezy-lions-pull
+    - bright-birds-live
+    - bright-images-zoom
+    - cards-and-tooltips
+    - chilly-beds-win
+    - combobox-and-playlist-dialog
+    - combobox-mouse-select-and-trans
+    - convert-on-windows
+    - cue-sheet-source-info
+    - curly-spiders-smell
+    - default-volume
+    - dialog-headers
+    - dry-poets-care
+    - famous-dodos-perform
+    - follow-track-metadata
+    - full-first-screen
+    - full-player-keyboard
+    - full-player-redesign
+    - funny-knives-dress
+    - hungry-owls-drop
+    - iconaut-playback-icons
+    - keep-waiting-uploads
+    - keyboard-control
+    - kind-clocks-grow
+    - kind-grapes-cough
+    - large-library-pages
+    - large-play-contexts
+    - library-maintenance-ui-and-recovery
+    - licenses
+    - light-track-rows
+    - little-poets-call
+    - local-image-conversion
+    - metadata-editing
+    - move-import-to-server
+    - native-context-menu
+    - native-playback-windows
+    - offline-folder
+    - oklab-dct-placeholders
+    - overlay-scrollbars
+    - play-queue-entries
+    - player-links-and-menu-keys
+    - quiet-menus-align
+    - silent-lamps-guess
+    - soft-mesh-backdrop
+    - tall-snakes-relax
+    - thin-doors-try
+    - track-list-keys-and-playing-bars
+    - track-row-numbers
+    - uploads-from-pages
+    - wicked-elephants-serve
+    - windows-media-artwork
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
     - first-release
+"@streamist/web@0.3.0":
+  dir: apps/web
+  intents:
+    - agent-and-cli-coverage
+    - agent-guide
+    - album-page-and-rows
+    - android-custom-scheme
+    - ask-before-closing
+    - backup-status
+    - breezy-lions-pull
+    - bright-birds-live
+    - bright-hats-hear
+    - bright-images-zoom
+    - cards-and-tooltips
+    - chilly-beds-win
+    - clever-onions-add
+    - combobox-and-playlist-dialog
+    - combobox-mouse-select-and-trans
+    - connected-apps-permissions
+    - credited-as-aliases-and-merge-redirects
+    - cue-sheet-source-info
+    - default-volume
+    - delete-albums-with-tracks
+    - dialog-headers
+    - dry-poets-care
+    - embedded-pictures
+    - error-page
+    - famous-dodos-perform
+    - fewer-background-requests
+    - follow-track-metadata
+    - friendly-elephants-listen
+    - full-first-screen
+    - full-player-keyboard
+    - full-player-redesign
+    - funny-knives-dress
+    - giant-jokes-switch
+    - hungry-owls-drop
+    - iconaut-playback-icons
+    - import-list-flicker
+    - import-progress-notices
+    - instance-link-focus
+    - job-history-names
+    - keep-waiting-uploads
+    - keyboard-control
+    - kind-clocks-grow
+    - kind-grapes-cough
+    - large-library-pages
+    - large-play-contexts
+    - lenient-cue-sheets
+    - library-change-notices
+    - library-maintenance-ui-and-recovery
+    - licenses
+    - light-track-rows
+    - little-poets-call
+    - local-image-conversion
+    - managed-profiles-read-only
+    - metadata-editing
+    - move-import-to-server
+    - native-context-menu
+    - native-playback-windows
+    - oklab-dct-placeholders
+    - overlay-scrollbars
+    - play-queue-entries
+    - playback-handle-slide
+    - playback-history-ssr
+    - player-links-and-menu-keys
+    - quiet-menus-align
+    - remove-finished-imports
+    - server-rendered-pages
+    - settings-library-offline
+    - signed-in-browsers
+    - silent-lamps-guess
+    - soft-mesh-backdrop
+    - stage5-ui
+    - status-colors
+    - status-colors-cvd
+    - tall-snakes-relax
+    - thin-doors-try
+    - track-list-keys-and-playing-bars
+    - track-row-numbers
+    - trash
+    - trash-originals
+    - upload-readiness-loop
+    - upload-row-controls
+    - uploads-from-pages
+    - usage-auto-refresh
+    - wait-through-updates
+    - wicked-elephants-serve
+    - wise-houses-compare
