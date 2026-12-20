@@ -116,7 +116,7 @@
   <FeedbackBanner />
   <AccountSection session={data.session} />
   <DeviceSection />
-  <LibrarySection {usage} />
+  <LibrarySection bind:usage {dates} />
   <OfflineSection />
   {#if app.canManageLibrary}
     <SettingsSection

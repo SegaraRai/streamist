@@ -1,4 +1,10 @@
-import { EntitySchema, type Entity, type PlannedEntityWrite } from "@streamist/core";
+import {
+  EntitySchema,
+  RepairReportSchema,
+  RepairStatusSchema,
+  type Entity,
+  type PlannedEntityWrite,
+} from "@streamist/core";
 
 import { encodeBackupRow } from "../ops/backups.ts";
 import { GzipText } from "../ops/gzip-text.ts";
@@ -14,10 +20,13 @@ import countPendingDeletions from "./queries/maintenance/count-pending-deletions
 import deleteOrderedRelationGroupsForOwner from "./queries/maintenance/delete-ordered-relation-groups-for-owner.sql";
 import deleteOrderedRelationsForOwner from "./queries/maintenance/delete-ordered-relations-for-owner.sql";
 import enqueueOrphanVariantDeletion from "./queries/maintenance/enqueue-orphan-variant-deletion.sql";
+import getActiveRepairJob from "./queries/maintenance/get-active-repair-job.sql";
 import getDeletionOutboxSummary from "./queries/maintenance/get-deletion-outbox-summary.sql";
+import getLastRepair from "./queries/maintenance/get-last-repair.sql";
 import getRecordCounts from "./queries/maintenance/get-record-counts.sql";
 import insertSyncEvent from "./queries/maintenance/insert-sync-event.sql";
 import markEntityDeleted from "./queries/maintenance/mark-entity-deleted.sql";
+import setLastRepair from "./queries/maintenance/set-last-repair.sql";
 import sumLiveSourceBytes from "./queries/maintenance/sum-live-source-bytes.sql";
 import sumLiveVariantBytes from "./queries/maintenance/sum-live-variant-bytes.sql";
 import { ok } from "./result.ts";
@@ -92,6 +101,30 @@ export function usage(lib: LibraryDurableObject) {
     now: Date.now(),
   });
   const records = getRecordCounts.runSync(lib.sql);
+  const lastRepairRow = getLastRepair.runSync(lib.sql);
+  let lastRepair = null;
+  if (lastRepairRow?.last_repair_json) {
+    try {
+      const parsed = RepairStatusSchema.safeParse(JSON.parse(lastRepairRow.last_repair_json));
+      if (parsed.success) {
+        lastRepair = parsed.data;
+      }
+    } catch {
+      // Ignore corrupt stored summary; the next check overwrites it.
+    }
+  }
+  const activeRepairRow = getActiveRepairJob.runSync(lib.sql);
+  const activeRepairJob =
+    activeRepairRow?.jobId && activeRepairRow.totalItems > 0
+      ? {
+          jobId: activeRepairRow.jobId,
+          totalItems: activeRepairRow.totalItems,
+          completedItems: activeRepairRow.completedItems ?? 0,
+          failedItems: activeRepairRow.failedItems ?? 0,
+          runningItems: activeRepairRow.runningItems ?? 0,
+          pendingItems: activeRepairRow.pendingItems ?? 0,
+        }
+      : null;
   return ok({
     revision: currentRevision(lib),
     entities: entityCounts,
@@ -113,6 +146,8 @@ export function usage(lib: LibraryDurableObject) {
       commandBytes: records.commandBytes ?? 0,
       syncEvents: records.syncEvents ?? 0,
     },
+    lastRepair,
+    activeRepairJob,
   });
 }
 
@@ -122,6 +157,7 @@ export async function repair(
   apply: boolean,
   userId: string,
   executor: "cloud" | "local" = "cloud",
+  trigger: "manual" | "scheduled" = "manual",
 ) {
   const entities = activeEntities(lib);
   const ids = new Set(entities.map((entity) => `${entity.entityType}:${entity.id}`));
@@ -284,7 +320,7 @@ export async function repair(
                    FROM job_items AS item
                    JOIN job_commands AS command ON command.item_id = item.item_id
                    JOIN jobs AS job ON job.job_id = item.job_id
-                  WHERE job.kind = 'repair'
+                  WHERE json_extract(job.payload, '$.kind') = 'repair'
                     AND item.status = 'pending'
                     AND json_extract(command.command, '$.executor') = 'local'
                   ORDER BY item.job_id`,
@@ -295,7 +331,7 @@ export async function repair(
           ]),
         ]
       : [];
-  return ok({
+  const report = RepairReportSchema.parse({
     revision: currentRevision(lib),
     danglingPlaylistEntries,
     danglingImageOwners,
@@ -311,4 +347,15 @@ export async function repair(
     queuedMetadataBackfills: metadataBackfill.count,
     localRepairJobIds,
   });
+  setLastRepair.runSync(lib.sql, {
+    lastRepairJson: JSON.stringify(
+      RepairStatusSchema.parse({
+        checkedAt: new Date().toISOString(),
+        applied: apply,
+        trigger,
+        report,
+      }),
+    ),
+  });
+  return ok(report);
 }

@@ -55,6 +55,7 @@ export interface FixtureEnv {
 }
 
 const stateCache = new Map<string, FixtureProfileState>();
+const accountCache = new Map<string, FixtureAccount>();
 
 function buildProfiles(
   profile: FixtureProfileId,
@@ -556,13 +557,161 @@ export function getFixtureProfileState(
   return state;
 }
 
+function buildRepairReport(
+  revision: number,
+  mode: PreviewScenario["repair"],
+  applied: boolean,
+): NonNullable<FixtureAccount["usage"]["lastRepair"]>["report"] {
+  if (mode === "clean") {
+    return {
+      revision,
+      danglingPlaylistEntries: 0,
+      danglingImageOwners: 0,
+      danglingTrackAlbumIds: 0,
+      danglingTrackArtistIds: 0,
+      orphanVariants: 0,
+      terminalJobsMissingEntities: 0,
+      missingVariantObjects: 0,
+      missingSourceObjects: 0,
+      unreferencedArtifactObjects: 0,
+      requeuedJobs: 0,
+      queuedArtifactDeletions: 0,
+      outdatedImages: 0,
+      queuedImageRefreshes: 0,
+      outdatedMetadata: 0,
+      queuedMetadataBackfills: 0,
+      localRepairJobIds: [],
+      objectScanTruncated: false,
+      jobScanTruncated: false,
+      applied,
+      eventIds: [],
+    };
+  }
+  if (mode === "large-backfill" || mode === "running") {
+    return {
+      revision,
+      danglingPlaylistEntries: 0,
+      danglingImageOwners: 0,
+      danglingTrackAlbumIds: 0,
+      danglingTrackArtistIds: 0,
+      orphanVariants: 0,
+      terminalJobsMissingEntities: 0,
+      missingVariantObjects: 0,
+      missingSourceObjects: 0,
+      unreferencedArtifactObjects: 0,
+      requeuedJobs: 0,
+      queuedArtifactDeletions: 0,
+      outdatedImages: 6,
+      queuedImageRefreshes: applied ? 6 : 0,
+      outdatedMetadata: 42,
+      queuedMetadataBackfills: applied ? 42 : 0,
+      localRepairJobIds: [],
+      objectScanTruncated: false,
+      jobScanTruncated: false,
+      applied,
+      eventIds: [],
+    };
+  }
+  if (mode === "issues") {
+    return {
+      revision,
+      danglingPlaylistEntries: 2,
+      danglingImageOwners: 0,
+      danglingTrackAlbumIds: 0,
+      danglingTrackArtistIds: 0,
+      orphanVariants: 1,
+      terminalJobsMissingEntities: 0,
+      missingVariantObjects: 0,
+      missingSourceObjects: 0,
+      unreferencedArtifactObjects: 3,
+      requeuedJobs: 0,
+      queuedArtifactDeletions: applied ? 3 : 0,
+      outdatedImages: 2,
+      queuedImageRefreshes: applied ? 2 : 0,
+      outdatedMetadata: 4,
+      queuedMetadataBackfills: applied ? 4 : 0,
+      localRepairJobIds: [],
+      objectScanTruncated: false,
+      jobScanTruncated: false,
+      applied,
+      eventIds: [],
+    };
+  }
+  return {
+    revision,
+    danglingPlaylistEntries: 0,
+    danglingImageOwners: 0,
+    danglingTrackAlbumIds: 0,
+    danglingTrackArtistIds: 0,
+    orphanVariants: 0,
+    terminalJobsMissingEntities: 0,
+    missingVariantObjects: 0,
+    missingSourceObjects: 0,
+    unreferencedArtifactObjects: 2,
+    requeuedJobs: 0,
+    queuedArtifactDeletions: applied ? 2 : 0,
+    outdatedImages: 0,
+    queuedImageRefreshes: 0,
+    outdatedMetadata: 0,
+    queuedMetadataBackfills: 0,
+    localRepairJobIds: [],
+    objectScanTruncated: false,
+    jobScanTruncated: false,
+    applied,
+    eventIds: [],
+  };
+}
+
+export function buildFixtureRepairReport(
+  scenario: PreviewScenario,
+  revision: number,
+  applied: boolean,
+): NonNullable<FixtureAccount["usage"]["lastRepair"]>["report"] {
+  return buildRepairReport(revision, scenario.repair, applied);
+}
+
 export function getFixtureAccountState(scenario: PreviewScenario): FixtureAccount {
-  return fixtureAccount(scenario.account ?? "typical");
+  const existing = accountCache.get(scenario.id);
+  if (existing) {
+    return existing;
+  }
+  const base = fixtureAccount(scenario.account ?? "typical");
+  const usage: FixtureAccount["usage"] = {
+    ...base.usage,
+    lastRepair:
+      scenario.repair !== undefined
+        ? {
+            checkedAt: ago(scenario.repair === "running" ? 5 * 60_000 : 12 * HOUR),
+            applied: scenario.repair === "running",
+            trigger: scenario.repair === "clean" ? "scheduled" : "manual",
+            report: buildRepairReport(
+              base.usage.revision,
+              scenario.repair,
+              scenario.repair === "running",
+            ),
+          }
+        : null,
+    activeRepairJob:
+      scenario.repair === "running"
+        ? {
+            jobId: fixtureUuid("job", "fixture-repair-running"),
+            totalItems: 48,
+            completedItems: 18,
+            failedItems: 0,
+            runningItems: 2,
+            pendingItems: 28,
+          }
+        : null,
+  };
+  const created: FixtureAccount = { ...base, usage };
+  accountCache.set(scenario.id, created);
+  return created;
 }
 
 /** Resets all in-memory fixture mutations back to their initial state. */
 export function resetFixtureStore(): void {
   stateCache.clear();
+  accountCache.clear();
 }
 
 export function ok<T>(c: Context<FixtureEnv>, data: T, status: ContentfulStatusCode = 200) {

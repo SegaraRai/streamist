@@ -12,6 +12,7 @@ import {
   getSystemReadiness,
   loadSnapshot,
   pullChanges,
+  refreshSnapshot,
   rememberSession,
   savedLibraryIsCurrent,
   savedLibraryRevision,
@@ -316,6 +317,28 @@ export class AppState {
       }
       this.online = false;
     }
+    await this.library.reload();
+    if (this.online) {
+      await this.offline.update();
+    }
+    await this.refreshJobs();
+  }
+
+  /**
+   * Fetches a fresh full snapshot from the server and atomically replaces the cached library on
+   * this device. If the network request fails, existing cached data remains intact.
+   * Offline audio files remain untouched.
+   */
+  async reloadLibraryFromServer(): Promise<void> {
+    if (!this.user) {
+      return;
+    }
+    const userId = this.user.id;
+    await flushLibraryCommands(this.client, userId);
+    const policyRevision = this.activeProfile?.policyRevision ?? null;
+    const result = await refreshSnapshot(this.client, userId, policyRevision);
+    this.library.load(result.entities, result.source);
+    this.publishLibrary(result);
     await this.library.reload();
     if (this.online) {
       await this.offline.update();

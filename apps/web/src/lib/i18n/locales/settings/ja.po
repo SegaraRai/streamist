@@ -28,23 +28,43 @@ msgstr "「<0>{0}</0>」からアカウントを使えなくなります。あ�
 msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, other {#枚のアルバム}}"
 
+#. placeholder {0}: summary.referenceIssues
+#: src/lib/settings/LibrarySection.svelte:99
+msgid "{0, plural, one {# broken reference} other {# broken references}}"
+msgstr "{0, plural, other {壊れた参照 #件}}"
+
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:58
+#: src/lib/settings/LibrarySection.svelte:207
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, other {#件 · {trashSize}}}"
+
+#. placeholder {0}: summary.outdatedMetadata
+#: src/lib/settings/LibrarySection.svelte:123
+msgid "{0, plural, one {# file to backfill} other {# files to backfill}}"
+msgstr "{0, plural, other {補完対象 #件}}"
 
 #. placeholder {0}: subjects.length
 #: src/lib/profiles/ProfileManager.svelte:674
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, other {#件}}"
 
+#. placeholder {0}: summary.outdatedImages
+#: src/lib/settings/LibrarySection.svelte:115
+msgid "{0, plural, one {# outdated image} other {# outdated images}}"
+msgstr "{0, plural, other {古い画像 #件}}"
+
+#. placeholder {0}: summary.storageIssues
+#: src/lib/settings/LibrarySection.svelte:107
+msgid "{0, plural, one {# storage file} other {# storage files}}"
+msgstr "{0, plural, other {ストレージ上のファイル #件}}"
+
 #. placeholder {0}: app.offline.count
-#: src/lib/settings/OfflineSection.svelte:70
+#: src/lib/settings/OfflineSection.svelte:72
 msgid "{0, plural, one {# track saved offline · {size} · {free} free} other {# tracks saved offline · {size} · {free} free}}"
 msgstr "{0, plural, other {オフライン保存 #曲 · {size} · 空き {free}}}"
 
 #. placeholder {0}: app.offline.count
-#: src/lib/settings/OfflineSection.svelte:63
+#: src/lib/settings/OfflineSection.svelte:65
 msgid "{0, plural, one {# track saved offline · {size}} other {# tracks saved offline · {size}}}"
 msgstr "{0, plural, other {オフライン保存 #曲 · {size}}}"
 
@@ -52,6 +72,11 @@ msgstr "{0, plural, other {オフライン保存 #曲 · {size}}}"
 #: src/lib/profiles/ProfileManager.svelte:104
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
+
+#. placeholder {0}: activeRepairJob.totalItems
+#: src/lib/settings/LibrarySection.svelte:230
+msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
+msgstr "{0, plural, other {修復中… #件中{doneCount}件完了}}"
 
 #. placeholder {0}: app.formatCount(hiddenCount)
 #: src/lib/profiles/ProfileManager.svelte:682
@@ -67,11 +92,11 @@ msgstr "表示：{0}件"
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, other {個別設定：#件}}"
 
-#: src/lib/settings/OfflineSection.svelte:108
+#: src/lib/settings/OfflineSection.svelte:110
 msgid "{total, plural, one {{doneCount} of # track saved. The rest follow when you are online.} other {{doneCount} of # tracks saved. The rest follow when you are online.}}"
 msgstr "{total, plural, other {#曲中{doneCount}曲を保存しました。残りはオンラインに戻ると保存します。}}"
 
-#: src/lib/settings/OfflineSection.svelte:104
+#: src/lib/settings/OfflineSection.svelte:106
 msgid "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of # tracks saved}}"
 msgstr "{total, plural, other {#曲中{doneCount}曲を保存しました}}"
 
@@ -113,7 +138,7 @@ msgid "Album, playlist, or track"
 msgstr "アルバム、プレイリスト、またはトラック"
 
 #: src/lib/profiles/ProfileManager.svelte:268
-#: src/lib/settings/LibrarySection.svelte:23
+#: src/lib/settings/LibrarySection.svelte:79
 msgid "Albums"
 msgstr "アルバム"
 
@@ -149,7 +174,7 @@ msgstr "アプリの名前を変更しました"
 msgid "Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically."
 msgstr "あなたのアカウントを使えるアプリやエージェントです。30日間使わないと自動で解除されます。"
 
-#: src/lib/settings/LibrarySection.svelte:25
+#: src/lib/settings/LibrarySection.svelte:81
 msgid "Artists"
 msgstr "アーティスト"
 
@@ -181,6 +206,10 @@ msgstr "あなたのアカウントでサインインしているブラウザで
 msgid "Cancel"
 msgstr "キャンセル"
 
+#: src/lib/settings/LibrarySection.svelte:277
+msgid "Check library"
+msgstr "ライブラリをチェック"
+
 #: src/lib/settings/DeviceSection.svelte:132
 msgid "Choose how Streamist looks on this device."
 msgstr "この端末でのStreamistの表示を選びます。"
@@ -189,7 +218,7 @@ msgstr "この端末でのStreamistの表示を選びます。"
 msgid "Choose the default stream for playback on this device."
 msgstr "この端末で再生に使用する音質を選びます。"
 
-#: src/lib/settings/OfflineSection.svelte:133
+#: src/lib/settings/OfflineSection.svelte:135
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "オフライン再生用にこの端末へ保存する音質を選びます。"
 
@@ -197,7 +226,7 @@ msgstr "オフライン再生用にこの端末へ保存する音質を選びま
 msgid "Choose which albums, playlists, and tracks each profile can see."
 msgstr "各プロファイルに表示するアルバム、プレイリスト、トラックを選択します。"
 
-#: src/lib/settings/OfflineSection.svelte:200
+#: src/lib/settings/OfflineSection.svelte:231
 msgid "Clear"
 msgstr "消去"
 
@@ -225,7 +254,7 @@ msgstr "接続しています…"
 msgid "Control playback and open pages with single keys on this device."
 msgstr "この端末で、キーひとつで再生を操作したりページを開いたりできます。"
 
-#: src/lib/settings/LibrarySection.svelte:22
+#: src/lib/settings/LibrarySection.svelte:78
 msgid "Converted"
 msgstr "変換済み"
 
@@ -337,7 +366,7 @@ msgstr "1つのリンクにつき1人が参加できます。期限は7日間で
 msgid "Emerald"
 msgstr "エメラルド"
 
-#: src/lib/settings/LibrarySection.svelte:57
+#: src/lib/settings/LibrarySection.svelte:206
 msgid "Empty"
 msgstr "空です"
 
@@ -359,7 +388,7 @@ msgid "Find music"
 msgstr "音楽を検索"
 
 #. placeholder {0}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:177
+#: src/lib/settings/OfflineSection.svelte:208
 msgid "Frees {0}. Your library stays on this device."
 msgstr "{0}の空き容量が増えます。ライブラリの情報は残ります。"
 
@@ -380,7 +409,7 @@ msgstr "非表示"
 msgid "Hide"
 msgstr "非表示"
 
-#: src/lib/settings/OfflineSection.svelte:144
+#: src/lib/settings/OfflineSection.svelte:146
 msgid "High (192 kbps)"
 msgstr "高音質（192 kbps）"
 
@@ -389,7 +418,7 @@ msgstr "高音質（192 kbps）"
 msgid "Instance"
 msgstr "インスタンス"
 
-#: src/lib/settings/settings.ts:39
+#: src/lib/settings/settings.ts:90
 msgid "Invalid management API response"
 msgstr "管理APIから不正な応答を受信しました"
 
@@ -427,6 +456,14 @@ msgstr "言語"
 msgid "Last active {0}"
 msgstr "最終利用 {0}"
 
+#: src/lib/settings/LibrarySection.svelte:238
+msgid "Last checked {lastCheckedText} · {issueDetails}"
+msgstr "最終チェック {lastCheckedText} · {issueDetails}"
+
+#: src/lib/settings/LibrarySection.svelte:236
+msgid "Last checked {lastCheckedText} · No issues found"
+msgstr "最終チェック {lastCheckedText} · 問題なし"
+
 #. placeholder {0}: date(backups.lastSucceededAt)
 #: src/routes/(app)/instance/+page.svelte:237
 msgid "Last complete {0}"
@@ -436,9 +473,29 @@ msgstr "最後に完了 {0}"
 msgid "Leave empty to let them choose"
 msgstr "本人に設定してもらう場合は空欄にします"
 
-#: src/lib/settings/LibrarySection.svelte:32
+#: src/lib/settings/LibrarySection.svelte:181
 msgid "Library"
 msgstr "ライブラリ"
+
+#: src/lib/settings/LibrarySection.svelte:224
+msgid "Library check"
+msgstr "ライブラリのチェック"
+
+#: src/lib/settings/LibrarySection.svelte:142
+msgid "Library check finished"
+msgstr "ライブラリのチェックが完了しました"
+
+#: src/lib/settings/LibrarySection.svelte:142
+msgid "Library check found no issues"
+msgstr "問題は見つかりませんでした"
+
+#: src/lib/settings/OfflineSection.svelte:190
+msgid "Library reloaded"
+msgstr "ライブラリを再読み込みしました"
+
+#: src/lib/settings/LibrarySection.svelte:169
+msgid "Library repair finished"
+msgstr "ライブラリの修復が完了しました"
 
 #: src/routes/(app)/settings/licenses/+page.svelte:25
 #: src/routes/(app)/settings/licenses/+page.svelte:29
@@ -455,6 +512,10 @@ msgstr "ライト"
 msgid "Loading…"
 msgstr "読み込み中…"
 
+#: src/lib/settings/LibrarySection.svelte:243
+msgid "Looks for broken links, unused files, and outdated metadata."
+msgstr "壊れた参照、使われていないファイル、古いメタデータを確認します。"
+
 #: src/lib/profiles/ProfileSwitcher.svelte:93
 msgid "Manage profiles"
 msgstr "プロファイルを管理"
@@ -463,7 +524,7 @@ msgstr "プロファイルを管理"
 msgid "Managed profile"
 msgstr "管理対象プロファイル"
 
-#: src/lib/settings/OfflineSection.svelte:153
+#: src/lib/settings/OfflineSection.svelte:155
 msgid "Maximum artwork width kept on this device. Smaller sizes use less storage."
 msgstr "この端末に保存するアートワークの最大幅です。小さいほど容量を抑えられます。"
 
@@ -521,7 +582,7 @@ msgstr "アイテムはありません"
 msgid "No open invitations."
 msgstr "有効な招待はありません。"
 
-#: src/lib/settings/LibrarySection.svelte:42
+#: src/lib/settings/LibrarySection.svelte:191
 msgid "Not loaded"
 msgstr "未読み込み"
 
@@ -529,19 +590,19 @@ msgstr "未読み込み"
 msgid "Off"
 msgstr "オフ"
 
-#: src/lib/settings/OfflineSection.svelte:48
+#: src/lib/settings/OfflineSection.svelte:50
 msgid "Offline & storage"
 msgstr "オフラインとストレージ"
 
-#: src/lib/settings/OfflineSection.svelte:150
+#: src/lib/settings/OfflineSection.svelte:152
 msgid "Offline artwork size"
 msgstr "オフラインのアートワーク解像度"
 
-#: src/lib/settings/OfflineSection.svelte:130
+#: src/lib/settings/OfflineSection.svelte:132
 msgid "Offline audio quality"
 msgstr "オフラインの音質"
 
-#: src/lib/settings/OfflineSection.svelte:203
+#: src/lib/settings/OfflineSection.svelte:234
 msgid "Offline copies removed"
 msgstr "オフライン保存をすべて削除しました"
 
@@ -553,7 +614,7 @@ msgstr "オン"
 msgid "Only the owner of this Streamist can use this page."
 msgstr "この画面を使えるのは、このStreamistのオーナーだけです。"
 
-#: src/lib/settings/LibrarySection.svelte:21
+#: src/lib/settings/LibrarySection.svelte:77
 msgid "Originals"
 msgstr "元ファイル"
 
@@ -611,7 +672,7 @@ msgid "Playlist"
 msgstr "プレイリスト"
 
 #: src/lib/profiles/ProfileManager.svelte:271
-#: src/lib/settings/LibrarySection.svelte:26
+#: src/lib/settings/LibrarySection.svelte:82
 msgid "Playlists"
 msgstr "プレイリスト"
 
@@ -644,12 +705,21 @@ msgstr "プロファイル"
 msgid "Read only"
 msgstr "閲覧のみ"
 
-#: src/lib/settings/OfflineSection.svelte:174
-#: src/lib/settings/OfflineSection.svelte:183
+#: src/lib/settings/OfflineSection.svelte:179
+msgid "Reads the library again from the server. Saved offline music stays on this device."
+msgstr "サーバーからライブラリの情報を読み込み直します。オフライン保存した曲はこの端末に残ります。"
+
+#: src/lib/settings/OfflineSection.svelte:176
+#: src/lib/settings/OfflineSection.svelte:185
+msgid "Reload library"
+msgstr "ライブラリを再読み込み"
+
+#: src/lib/settings/OfflineSection.svelte:205
+#: src/lib/settings/OfflineSection.svelte:214
 msgid "Remove all offline copies"
 msgstr "オフライン保存をすべて削除"
 
-#: src/lib/settings/OfflineSection.svelte:198
+#: src/lib/settings/OfflineSection.svelte:229
 msgid "Remove offline copies?"
 msgstr "オフライン保存をすべて削除しますか？"
 
@@ -663,6 +733,18 @@ msgstr "名前を変更"
 #: src/lib/settings/PasskeysSection.svelte:115
 msgid "Rename {0}"
 msgstr "{0}の名前を変更"
+
+#: src/lib/settings/LibrarySection.svelte:265
+msgid "Repair library"
+msgstr "ライブラリを修復"
+
+#: src/lib/settings/LibrarySection.svelte:253
+msgid "Repair on this computer"
+msgstr "このパソコンで修復"
+
+#: src/lib/settings/LibrarySection.svelte:168
+msgid "Repair started on this computer"
+msgstr "このパソコンで修復を開始しました"
 
 #: src/routes/(app)/instance/+page.svelte:360
 #: src/routes/(app)/instance/+page.svelte:379
@@ -693,7 +775,7 @@ msgstr "アカウント情報を保存"
 msgid "Save visibility"
 msgstr "表示設定を保存"
 
-#: src/lib/settings/OfflineSection.svelte:100
+#: src/lib/settings/OfflineSection.svelte:102
 msgid "Saving offline"
 msgstr "オフラインに保存中"
 
@@ -773,7 +855,7 @@ msgstr "単一の端末でのみ使えるパスキー"
 msgid "Some libraries were not backed up"
 msgstr "一部のライブラリをバックアップできませんでした"
 
-#: src/lib/settings/OfflineSection.svelte:143
+#: src/lib/settings/OfflineSection.svelte:145
 msgid "Standard (96 kbps)"
 msgstr "標準（96 kbps）"
 
@@ -782,7 +864,7 @@ msgstr "標準（96 kbps）"
 msgid "Started {0}"
 msgstr "開始 {0}"
 
-#: src/lib/settings/OfflineSection.svelte:117
+#: src/lib/settings/OfflineSection.svelte:119
 msgid "Stop saving offline"
 msgstr "オフライン保存を中止"
 
@@ -869,7 +951,7 @@ msgid "This computer does it without using the server's resources, and takes fil
 msgstr "このパソコンで変換すると、サーバーの処理能力を使わず、4時間を超えるファイルも扱えます。Streamistを開いている間に変換し、閉じても次に開いたときに再開します。"
 
 #: src/lib/settings/DeviceSection.svelte:80
-#: src/lib/settings/OfflineSection.svelte:58
+#: src/lib/settings/OfflineSection.svelte:60
 #: src/lib/settings/SigninsSection.svelte:63
 msgid "This device"
 msgstr "この端末"
@@ -891,15 +973,15 @@ msgid "This track is shown because one of its tags is set to show."
 msgstr "表示に設定されたタグが付いているため、このトラックは表示されます。"
 
 #: src/lib/profiles/ProfileManager.svelte:276
-#: src/lib/settings/LibrarySection.svelte:24
+#: src/lib/settings/LibrarySection.svelte:80
 msgid "Tracks"
 msgstr "トラック"
 
-#: src/lib/settings/OfflineSection.svelte:199
+#: src/lib/settings/OfflineSection.svelte:230
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 
-#: src/lib/settings/LibrarySection.svelte:53
+#: src/lib/settings/LibrarySection.svelte:202
 msgid "Trash"
 msgstr "ゴミ箱"
 
@@ -934,11 +1016,11 @@ msgstr "表示状態"
 msgid "Visible"
 msgstr "表示"
 
-#: src/lib/settings/LibrarySection.svelte:62
+#: src/lib/settings/LibrarySection.svelte:211
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ゴミ箱に残ります。"
 
-#: src/lib/settings/LibrarySection.svelte:33
+#: src/lib/settings/LibrarySection.svelte:182
 msgid "What your library holds on the server."
 msgstr "サーバーにあるライブラリの中身です。"
 
@@ -976,7 +1058,7 @@ msgstr "「<0>{0}</0>」で使い続けるには、パスキーでもう一度�
 msgid "Your account, this device, and offline storage."
 msgstr "アカウント、この端末、オフライン保存の設定です。"
 
-#: src/lib/settings/OfflineSection.svelte:49
+#: src/lib/settings/OfflineSection.svelte:51
 msgid "Your library is always kept on this device. Save music offline from its action menu."
 msgstr "ライブラリの情報はいつもこの端末に保存されます。音楽は操作メニューからオフラインに保存できます。"
 

@@ -60,6 +60,11 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       ALTER TABLE source_files ADD COLUMN media_info_json TEXT
         CHECK (media_info_json IS NULL OR json_valid(media_info_json))`,
   },
+  {
+    version: 22,
+    sql: `ALTER TABLE library_state ADD COLUMN last_repair_json TEXT
+      CHECK (last_repair_json IS NULL OR json_valid(last_repair_json))`,
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {

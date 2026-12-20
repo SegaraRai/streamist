@@ -488,3 +488,43 @@ it("deletes what was rendered for an image deleted before its refresh ended", as
     db.close();
   }
 });
+
+it("records the last repair summary and active local repair job progress in usage", async () => {
+  const { env } = refreshEnv();
+  const { db, library, userId } = await ingestArtistImage(600, 300, {
+    widths: OLD_WIDTHS,
+    env,
+  });
+  try {
+    const checkReport = data(await library.repair(false, userId, "cloud", "scheduled"));
+    expect(checkReport.outdatedImages).toBe(1);
+    const afterCheck = data(library.usage());
+    expect(afterCheck.lastRepair).toMatchObject({
+      applied: false,
+      trigger: "scheduled",
+      report: {
+        outdatedImages: 1,
+      },
+    });
+    expect(afterCheck.activeRepairJob).toBeNull();
+
+    const localReport = data(await library.repair(true, userId, "local", "manual"));
+    expect(localReport.localRepairJobIds).toHaveLength(1);
+    const afterLocal = data(library.usage());
+    expect(afterLocal.lastRepair).toMatchObject({
+      applied: true,
+      trigger: "manual",
+      report: {
+        queuedImageRefreshes: 1,
+      },
+    });
+    expect(afterLocal.activeRepairJob).toMatchObject({
+      jobId: localReport.localRepairJobIds[0],
+      totalItems: 1,
+      pendingItems: 1,
+      completedItems: 0,
+    });
+  } finally {
+    db.close();
+  }
+});

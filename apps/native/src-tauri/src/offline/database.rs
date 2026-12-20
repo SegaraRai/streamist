@@ -138,12 +138,62 @@ fn put_images(
     Ok(())
 }
 
+fn is_corrupt(error: &rusqlite::Error) -> bool {
+    matches!(
+        error.sqlite_error_code(),
+        Some(rusqlite::ErrorCode::DatabaseCorrupt | rusqlite::ErrorCode::NotADatabase)
+    )
+}
+
+fn quarantine_corrupt(path: &Path) {
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs());
+    for suffix in ["", "-wal", "-shm"] {
+        let source = if suffix.is_empty() {
+            path.to_path_buf()
+        } else {
+            let mut os = path.as_os_str().to_os_string();
+            os.push(suffix);
+            std::path::PathBuf::from(os)
+        };
+        if !source.exists() {
+            continue;
+        }
+        let mut target_os = source.as_os_str().to_os_string();
+        target_os.push(format!(".corrupt.{stamp}"));
+        let target = std::path::PathBuf::from(target_os);
+        if std::fs::rename(&source, &target).is_err() {
+            let _ = std::fs::remove_file(&source);
+        }
+    }
+}
+
 impl Database {
     pub fn open(path: &Path) -> Result<Self> {
-        Self::prepare(Connection::open(path)?)
+        match Connection::open(path).and_then(Self::prepare) {
+            Ok(database) => Ok(database),
+            Err(error) if is_corrupt(&error) => {
+                eprintln!(
+                    "offline database at {} is corrupt ({error}); recreating",
+                    path.display()
+                );
+                quarantine_corrupt(path);
+                Self::prepare(Connection::open(path)?)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     fn prepare(mut connection: Connection) -> Result<Self> {
+        let check: String =
+            connection.pragma_query_value(None, "quick_check", |row| row.get(0))?;
+        if check != "ok" {
+            return Err(rusqlite::Error::SqliteFailure(
+                rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
+                Some(format!("quick_check returned: {check}")),
+            ));
+        }
         connection.pragma_update(None, "journal_mode", "WAL")?;
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
@@ -611,5 +661,35 @@ mod tests {
             [("a".into(), "owner".into())]
         );
         assert_eq!(waiting(&database, "owner"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn recreates_a_corrupt_database_file() {
+        let folder = std::env::temp_dir().join(format!(
+            "streamist-corrupt-db-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("offline.db");
+        std::fs::write(&path, b"not a valid sqlite database file at all").unwrap();
+
+        let database = Database::open(&path).unwrap();
+        database
+            .choose("a", "owner", &[track("1", "f1", &[])])
+            .unwrap();
+        assert_eq!(waiting(&database, "owner"), ["1"]);
+
+        let quarantined = std::fs::read_dir(&folder)
+            .unwrap()
+            .filter_map(std::result::Result::ok)
+            .any(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("offline.db.corrupt.")
+            });
+        assert!(quarantined);
+        let _ = std::fs::remove_dir_all(&folder);
     }
 }

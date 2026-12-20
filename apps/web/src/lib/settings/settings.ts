@@ -7,11 +7,13 @@ import {
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
   LibraryUsageSchema,
+  ObjectReconciliationReportSchema,
   PasskeySummarySchema,
   ProfileSchema,
   ProfileVisibilityRuleSchema,
   ProfilesResponseSchema,
   RepairReportSchema,
+  RepairStatusSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
 } from "@streamist/core";
@@ -25,6 +27,55 @@ export type AccountPasskey = ReturnType<typeof PasskeySummarySchema.parse>;
 export type AccountSession = ReturnType<typeof SessionSummarySchema.parse>;
 export type AccountUsage = ReturnType<typeof LibraryUsageSchema.parse>;
 export type LibraryProfile = ReturnType<typeof ProfileSchema.parse>;
+export type RepairReport = ReturnType<typeof RepairReportSchema.parse>;
+export type RepairStatus = ReturnType<typeof RepairStatusSchema.parse>;
+export type ObjectReconciliationReport = ReturnType<typeof ObjectReconciliationReportSchema.parse>;
+
+export interface RepairIssueSummary {
+  referenceIssues: number;
+  storageIssues: number;
+  outdatedImages: number;
+  outdatedMetadata: number;
+  total: number;
+}
+
+/**
+ * Counts remaining actionable issues in a repair report.
+ * When `report.applied` is true, items already repaired or queued are excluded so only
+ * unresolved findings stay highlighted.
+ */
+export function repairIssueSummary(report: RepairReport): RepairIssueSummary {
+  const referenceIssues = report.applied
+    ? report.danglingTrackAlbumIds + report.danglingTrackArtistIds
+    : report.danglingPlaylistEntries +
+      report.danglingImageOwners +
+      report.danglingTrackAlbumIds +
+      report.danglingTrackArtistIds +
+      report.orphanVariants;
+  const storageIssues = report.applied
+    ? report.missingSourceObjects
+    : report.terminalJobsMissingEntities +
+      report.missingVariantObjects +
+      report.missingSourceObjects +
+      report.unreferencedArtifactObjects;
+  const outdatedImages = report.applied
+    ? Math.max(0, report.outdatedImages - report.queuedImageRefreshes)
+    : report.outdatedImages;
+  const outdatedMetadata = report.applied
+    ? Math.max(0, report.outdatedMetadata - report.queuedMetadataBackfills)
+    : report.outdatedMetadata;
+  return {
+    referenceIssues,
+    storageIssues,
+    outdatedImages,
+    outdatedMetadata,
+    total: referenceIssues + storageIssues + outdatedImages + outdatedMetadata,
+  };
+}
+
+export function repairIssueCount(report: RepairReport): number {
+  return repairIssueSummary(report).total;
+}
 
 // The generic describes the endpoint-specific payload validated by each public caller.
 // oxlint-disable-next-line typescript/no-unnecessary-type-parameters
@@ -221,12 +272,39 @@ export async function getUsage(client: ClientContext): Promise<AccountUsage> {
   return LibraryUsageSchema.parse(data(await requestJson(client, "/manage/library/usage")));
 }
 
+export async function checkLibrary(client: ClientContext): Promise<RepairReport> {
+  return RepairReportSchema.parse(data(await requestJson(client, "/manage/library/repair")));
+}
+
 export async function requestRepair(
   client: ClientContext,
-): Promise<ReturnType<typeof RepairReportSchema.parse>> {
+  options?: {
+    transcode?: "cloud" | "local";
+  },
+): Promise<RepairReport> {
   return RepairReportSchema.parse(
     data(
       await requestJson(client, "/manage/library/repair", {
+        method: "POST",
+        ...(options
+          ? {
+              headers: {
+                "content-type": "application/json",
+              },
+              body: JSON.stringify(options),
+            }
+          : {}),
+      }),
+    ),
+  );
+}
+
+export async function reconcileDeletions(
+  client: ClientContext,
+): Promise<ObjectReconciliationReport> {
+  return ObjectReconciliationReportSchema.parse(
+    data(
+      await requestJson(client, "/manage/library/reconcile/deletions", {
         method: "POST",
       }),
     ),

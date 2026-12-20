@@ -21,11 +21,13 @@
   const bytes = (value: number) => formatBytes(value, app.user?.locale);
 
   let clearDialog = $state<HTMLDialogElement>();
+  let reloadingLibrary = $state(false);
   /**
    * What this browser may still store, as it estimates it; the apps keep music in a folder whose
    * free space the page does not read, so they show none.
    */
   let deviceFree = $state<number | null>(null);
+
   $effect(() => {
     // Saving or removing music changes it.
     void app.offline.bytes;
@@ -165,6 +167,35 @@
         {/each}
       </select>
     </label>
+    <div {...style("item-row")}>
+      <span {...style("item-row-icon")}>
+        <span {...style("icon-lucide--refresh-cw")}></span>
+      </span>
+      <div {...style("item-row-content")}>
+        <strong>
+          {$t`Reload library`}
+        </strong>
+        <p {...style("item-row-description")}>
+          {$t`Reads the library again from the server. Saved offline music stays on this device.`}
+        </p>
+      </div>
+      <button
+        {...style("button-icon")}
+        type="button"
+        aria-label={$t`Reload library`}
+        disabled={!app.online || reloadingLibrary}
+        onclick={async () => {
+          reloadingLibrary = true;
+          try {
+            await feedback.run(() => app.reloadLibraryFromServer(), msg`Library reloaded`);
+          } finally {
+            reloadingLibrary = false;
+          }
+        }}
+      >
+        <span {...style("icon-lucide--refresh-cw")}></span>
+      </button>
+    </div>
     <div {...style("item-row")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--trash-2")}></span>

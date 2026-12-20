@@ -465,6 +465,53 @@ export const InvitationCreatedSchema = z.object({
   replaced: z.boolean(),
 });
 
+export const RepairReportSchema = z.object({
+  revision: RevisionSchema,
+  danglingPlaylistEntries: z.int().nonnegative(),
+  danglingImageOwners: z.int().nonnegative(),
+  danglingTrackAlbumIds: z.int().nonnegative(),
+  danglingTrackArtistIds: z.int().nonnegative(),
+  orphanVariants: z.int().nonnegative(),
+  terminalJobsMissingEntities: z.int().nonnegative(),
+  missingVariantObjects: z.int().nonnegative(),
+  missingSourceObjects: z.int().nonnegative(),
+  unreferencedArtifactObjects: z.int().nonnegative(),
+  requeuedJobs: z.int().nonnegative(),
+  queuedArtifactDeletions: z.int().nonnegative(),
+  /** Images rendered at sizes other than the current ones; older servers do not report them. */
+  outdatedImages: z.int().nonnegative().default(0),
+  /** Of those, the images queued to be rendered again. */
+  queuedImageRefreshes: z.int().nonnegative().default(0),
+  /** Sources missing current image placeholders, source technical info, or audio analysis. */
+  outdatedMetadata: z.int().nonnegative().default(0),
+  /** Of those, the inspect jobs queued to backfill their metadata without re-encoding. */
+  queuedMetadataBackfills: z.int().nonnegative().default(0),
+  /** Repair jobs created for local execution when `transcode: "local"` is requested. */
+  localRepairJobIds: z.array(z.string()).default([]),
+  /** Some objects in the bucket were not looked at; older servers looked at 500 at most. */
+  objectScanTruncated: z.boolean(),
+  /** Only the most recently finished jobs were checked for what they should have made, as older servers did. */
+  jobScanTruncated: z.boolean().default(false),
+  applied: z.boolean(),
+  eventIds: z.array(z.string().min(1)),
+});
+
+export const RepairStatusSchema = z.object({
+  checkedAt: z.iso.datetime(),
+  applied: z.boolean(),
+  trigger: z.enum(["manual", "scheduled"]).default("manual"),
+  report: RepairReportSchema,
+});
+
+export const ActiveRepairJobSchema = z.object({
+  jobId: z.string(),
+  totalItems: z.int().nonnegative(),
+  completedItems: z.int().nonnegative(),
+  failedItems: z.int().nonnegative(),
+  runningItems: z.int().nonnegative(),
+  pendingItems: z.int().nonnegative(),
+});
+
 export const LibraryUsageSchema = z.object({
   revision: RevisionSchema,
   entities: z.record(z.string(), z.int().nonnegative()),
@@ -509,37 +556,10 @@ export const LibraryUsageSchema = z.object({
       commandBytes: 0,
       syncEvents: 0,
     }),
-});
-
-export const RepairReportSchema = z.object({
-  revision: RevisionSchema,
-  danglingPlaylistEntries: z.int().nonnegative(),
-  danglingImageOwners: z.int().nonnegative(),
-  danglingTrackAlbumIds: z.int().nonnegative(),
-  danglingTrackArtistIds: z.int().nonnegative(),
-  orphanVariants: z.int().nonnegative(),
-  terminalJobsMissingEntities: z.int().nonnegative(),
-  missingVariantObjects: z.int().nonnegative(),
-  missingSourceObjects: z.int().nonnegative(),
-  unreferencedArtifactObjects: z.int().nonnegative(),
-  requeuedJobs: z.int().nonnegative(),
-  queuedArtifactDeletions: z.int().nonnegative(),
-  /** Images rendered at sizes other than the current ones; older servers do not report them. */
-  outdatedImages: z.int().nonnegative().default(0),
-  /** Of those, the images queued to be rendered again. */
-  queuedImageRefreshes: z.int().nonnegative().default(0),
-  /** Sources missing current image placeholders, source technical info, or audio analysis. */
-  outdatedMetadata: z.int().nonnegative().default(0),
-  /** Of those, the inspect jobs queued to backfill their metadata without re-encoding. */
-  queuedMetadataBackfills: z.int().nonnegative().default(0),
-  /** Repair jobs created for local execution when `transcode: "local"` is requested. */
-  localRepairJobIds: z.array(z.string()).default([]),
-  /** Some objects in the bucket were not looked at; older servers looked at 500 at most. */
-  objectScanTruncated: z.boolean(),
-  /** Only the most recently finished jobs were checked for what they should have made, as older servers did. */
-  jobScanTruncated: z.boolean().default(false),
-  applied: z.boolean(),
-  eventIds: z.array(z.string().min(1)),
+  /** Most recent check or repair summary stored by the library; older servers report null. */
+  lastRepair: RepairStatusSchema.nullable().default(null),
+  /** Progress of currently running or queued repair jobs, if any. */
+  activeRepairJob: ActiveRepairJobSchema.nullable().default(null),
 });
 
 export const ObjectReconciliationReportSchema = z.object({

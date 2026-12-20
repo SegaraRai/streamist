@@ -64,6 +64,8 @@ export interface PreviewScenario {
   playback?: (trackIds: readonly TrackId[]) => PreviewPlayback | null;
   /** How full the account's lists in Settings are; typical when left out. */
   account?: PreviewAccount;
+  /** Library check / repair state shown in Settings → Library. */
+  repair?: "clean" | "issues" | "large-backfill" | "running";
   /** How full the Trash list is, or whether restore is blocked by a deleted parent. */
   trash?: PreviewDensity | "restore-blocked";
   /** Profile management density, or viewing the app as a managed profile. */
@@ -221,6 +223,55 @@ export const previewScenarios: readonly PreviewScenario[] = [
     online: true,
     devices: [],
     account: "busy",
+  },
+  {
+    id: "settings-repair-clean",
+    category: "settings",
+    density: "typical",
+    title: "Library check: healthy",
+    description: "Last weekly check completed with no issues found.",
+    href: "/settings#library",
+    online: true,
+    devices: [],
+    account: "typical",
+    repair: "clean",
+  },
+  {
+    id: "settings-repair-issues",
+    category: "settings",
+    density: "typical",
+    title: "Library check: issues found",
+    description:
+      "Broken references, unused files, outdated images, and metadata backfill ready to repair.",
+    href: "/settings#library",
+    online: true,
+    devices: [],
+    account: "typical",
+    repair: "issues",
+  },
+  {
+    id: "settings-repair-large-backfill",
+    category: "settings",
+    density: "busy",
+    title: "Library check: large backfill",
+    description: "Many files needing metadata backfill, showing the local CLI tip on web.",
+    href: "/settings#library",
+    online: true,
+    devices: [],
+    account: "typical",
+    repair: "large-backfill",
+  },
+  {
+    id: "settings-repair-running",
+    category: "settings",
+    density: "busy",
+    title: "Library repair in progress",
+    description: "An active repair/backfill job is running and polling progress in Settings.",
+    href: "/settings#library",
+    online: true,
+    devices: [],
+    account: "typical",
+    repair: "running",
   },
 
   // Trash

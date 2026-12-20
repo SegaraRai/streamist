@@ -164,6 +164,8 @@ function account(kind: PreviewAccount): FixtureAccount {
       commandBytes: 4_800_000,
       syncEvents: 1_250,
     },
+    lastRepair: null,
+    activeRepairJob: null,
   };
   if (kind === "empty") {
     return {

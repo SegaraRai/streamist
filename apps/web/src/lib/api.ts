@@ -185,6 +185,31 @@ export async function loadSnapshot(
   }
 }
 
+/**
+ * Reads the whole library from the server without falling back to the local cache, replacing the
+ * cached copy only once the new snapshot succeeds.
+ */
+export async function refreshSnapshot(
+  client: ClientContext,
+  userId: string,
+  policyRevision: number | null,
+): Promise<{
+  entities: PublicLibraryEntity[];
+  revision: number;
+  source: "network";
+}> {
+  const parsed = LibrarySnapshotResponseSchema.parse(
+    // As the pages ask for it, so that the native host replaces its own copy too.
+    await requestJson(client, "/bootstrap"),
+  );
+  const snapshot = unwrap(parsed);
+  await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
+  return {
+    ...snapshot,
+    source: "network",
+  };
+}
+
 export async function cacheLibrarySnapshot(
   client: ClientContext,
   userId: string,

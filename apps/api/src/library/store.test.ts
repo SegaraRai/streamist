@@ -31,6 +31,7 @@ it("creates a library once, at the first release and with every later migration"
       { version: 19 },
       { version: 20 },
       { version: 21 },
+      { version: 22 },
     ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {
@@ -50,6 +51,7 @@ it("lets a library of the first release hide jobs from the import history", () =
       DROP TABLE ingest_expectations;
       ALTER TABLE images DROP COLUMN placeholder;
       ALTER TABLE source_files DROP COLUMN media_info_json;
+      ALTER TABLE library_state DROP COLUMN last_repair_json;
       DELETE FROM schema_migrations WHERE version > 16;
     `);
     migrate(lib);
@@ -72,6 +74,13 @@ it("lets a library of the first release hide jobs from the import history", () =
         )
         .all(),
     ).toEqual([{ name: "media_info_json" }]);
+    expect(
+      db
+        .prepare(
+          "SELECT name FROM pragma_table_info('library_state') WHERE name = 'last_repair_json'",
+        )
+        .all(),
+    ).toEqual([{ name: "last_repair_json" }]);
   } finally {
     db.close();
   }

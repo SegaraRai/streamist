@@ -79,6 +79,8 @@ export function apiWorker() {
     triggers.scheduled({ schedule: "15 * * * *" }),
     // The daily backup is the one at 03:15; `BACKUP_SCHEDULE` in ops/backups.ts must match.
     triggers.scheduled({ schedule: "15 3 * * *" }),
+    // Weekly dry-run library check at Sunday 03:30 UTC; `WEEKLY_CHECK_SCHEDULE` in ops/scheduled.ts must match.
+    triggers.scheduled({ schedule: "30 3 * * 0" }),
     triggers.queue({
       name: names.transformQueue,
       deadLetterQueue: names.transformDeadLetterQueue,

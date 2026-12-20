@@ -45,12 +45,18 @@ export type Account = {
 };
 
 export async function accounts() {
-  return invoke<{ lastOpened: string | null; accounts: Account[] }>("native_accounts");
+  return invoke<{
+    lastOpened: string | null;
+    accounts: Account[];
+  }>("native_accounts");
 }
 
 /** Records that `account` opens as `profile` and returns the path of that scope. */
 export async function openAccount(account: string, profile: string | null): Promise<string> {
-  return invoke<string>("native_account_open", { account, profile });
+  return invoke<string>("native_account_open", {
+    account,
+    profile,
+  });
 }
 
 /** The path that opens `profile` of the page's account. */
@@ -157,7 +163,9 @@ export interface CloseQuestion {
 
 /** Makes the window ask before it closes, or nothing again. Android has no window to close. */
 export async function askBeforeClosing(question: CloseQuestion | null): Promise<void> {
-  await invoke("close_guard", { question }).catch(() => {});
+  await invoke("close_guard", {
+    question,
+  }).catch(() => {});
 }
 
 export async function switchAccount(): Promise<void> {

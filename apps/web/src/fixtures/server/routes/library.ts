@@ -7,7 +7,14 @@ import {
 import { Hono } from "hono";
 
 import { fixtureEntitiesFor, fixtureTrackTextForId } from "../../entities.ts";
-import { FIXTURE_EPOCH, fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";
+import {
+  FIXTURE_EPOCH,
+  buildFixtureRepairReport,
+  fail,
+  ok,
+  readJsonBody,
+  type FixtureEnv,
+} from "../store.ts";
 
 function toJobSummary(detail: PublicJobDetail): PublicJobSummary {
   const { files: _files, ...summary } = detail;
@@ -247,24 +254,52 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       images: [],
     });
   })
-  .post("/manage/library/repair", (c) =>
+  .get("/manage/library/repair", (c) => {
+    const account = c.get("account");
+    const report = buildFixtureRepairReport(c.get("scenario"), c.get("state").revision, false);
+    account.usage = {
+      ...account.usage,
+      lastRepair: {
+        checkedAt: new Date().toISOString(),
+        applied: false,
+        trigger: "manual",
+        report,
+      },
+    };
+    return ok(c, report);
+  })
+  .post("/manage/library/repair", (c) => {
+    const account = c.get("account");
+    const report = buildFixtureRepairReport(c.get("scenario"), c.get("state").revision, true);
+    const mediaWork = report.outdatedImages + report.outdatedMetadata;
+    account.usage = {
+      ...account.usage,
+      lastRepair: {
+        checkedAt: new Date().toISOString(),
+        applied: true,
+        trigger: "manual",
+        report,
+      },
+      activeRepairJob:
+        mediaWork > 0
+          ? {
+              jobId: "0198ad68-0e00-7000-8000-00000000r001",
+              totalItems: mediaWork,
+              completedItems: 0,
+              failedItems: 0,
+              runningItems: Math.min(2, mediaWork),
+              pendingItems: Math.max(0, mediaWork - 2),
+            }
+          : null,
+    };
+    return ok(c, report);
+  })
+  .post("/manage/library/reconcile/deletions", (c) =>
     ok(c, {
-      revision: c.get("state").revision,
-      danglingPlaylistEntries: 0,
-      danglingImageOwners: 0,
-      danglingTrackAlbumIds: 0,
-      danglingTrackArtistIds: 0,
-      orphanVariants: 0,
-      terminalJobsMissingEntities: 0,
-      missingVariantObjects: 0,
-      missingSourceObjects: 0,
-      unreferencedArtifactObjects: 2,
-      requeuedJobs: 0,
-      queuedArtifactDeletions: 2,
-      outdatedImages: 0,
-      queuedImageRefreshes: 0,
-      objectScanTruncated: false,
-      applied: true,
-      eventIds: [],
+      attempted: 2,
+      deleted: 2,
+      failed: 0,
+      protected: 0,
+      remaining: 0,
     }),
   );

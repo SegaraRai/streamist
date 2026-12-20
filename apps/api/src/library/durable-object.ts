@@ -352,8 +352,13 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return usage(this);
   }
 
-  repair(apply: boolean, userId: string, executor: "cloud" | "local" = "cloud") {
-    return repair(this, apply, userId, executor);
+  repair(
+    apply: boolean,
+    userId: string,
+    executor: "cloud" | "local" = "cloud",
+    trigger: "manual" | "scheduled" = "manual",
+  ) {
+    return repair(this, apply, userId, executor, trigger);
   }
 
   reconcileDeletions() {
