@@ -59,9 +59,6 @@
 
 {#if folder}
   <div {...style("item-row")}>
-    <span {...style("item-row-icon")}>
-      <span {...style("icon-lucide--folder")}></span>
-    </span>
     <div {...style("item-row-content")}>
       <strong>
         {$t`Folder for saved music`}

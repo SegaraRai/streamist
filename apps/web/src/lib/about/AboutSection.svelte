@@ -19,11 +19,16 @@
 
 <SettingsSection id="about" title={$t`About Streamist`}>
   <div {...style("item-list")}>
-    <div {...style("justify-between item-row")}>
-      <strong>
-        {$t`Version`}
-      </strong>
-      <span {...style("pr-3 text-right text-muted tabular-nums select-text")}>
+    <div {...style("item-row")}>
+      <span {...style("item-row-icon")}>
+        <span {...style("icon-lucide--info")}></span>
+      </span>
+      <div {...style("item-row-content")}>
+        <strong>
+          {$t`Version`}
+        </strong>
+      </div>
+      <span {...style("pr-2.5 text-right text-muted tabular-nums select-text")}>
         {#if serverVersion && serverVersion !== appVersion}
           {$t`This app ${appVersion} · Server ${serverVersion}`}
         {:else}
@@ -32,6 +37,9 @@
       </span>
     </div>
     <a {...style("item-row hover:bg-current/5")} href={client.href("/settings/licenses")}>
+      <span {...style("item-row-icon")}>
+        <span {...style("icon-lucide--scale")}></span>
+      </span>
       <span {...style("item-row-content")}>
         <strong>
           {$t`Licenses`}

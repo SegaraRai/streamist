@@ -73,42 +73,48 @@
             }}
           />
         {:else}
-          <div {...style("item-row-content")}>
-            <a {...style("font-bold")} href={client.href(searchPath(tagQuery(tag.name)))}>
-              {tag.name}
-            </a>
+          {const usageText = $derived.by(() => {
+            const parts: string[] = [];
+            if (count.albums) {
+              parts.push($plural(count.albums, { one: "# album", other: "# albums" }));
+            }
+            if (count.tracks) {
+              parts.push($plural(count.tracks, { one: "# track", other: "# tracks" }));
+            }
+            return parts.length > 0 ? parts.join(" · ") : $t`Not used`;
+          })}
+          <div {...style("item-row-body")}>
+            <div {...style("item-row-content")}>
+              <a {...style("font-bold")} href={client.href(searchPath(tagQuery(tag.name)))}>
+                {tag.name}
+              </a>
+            </div>
+            <div {...style("item-row-aside")}>
+              <span>{usageText}</span>
+            </div>
           </div>
-          <div {...style("item-row-aside")}>
-            {#if count.albums}
-              <span>{$plural(count.albums, { one: "# album", other: "# albums" })}</span>
-            {/if}
-            {#if count.tracks}
-              <span>{$plural(count.tracks, { one: "# track", other: "# tracks" })}</span>
-            {/if}
-            {#if !count.albums && !count.tracks}
-              <span>{$t`Not used`}</span>
-            {/if}
+          <div {...style("item-row-actions")}>
+            <button
+              {...style("button-icon")}
+              type="button"
+              aria-label={$t`Rename ${tag.name}`}
+              onclick={() => {
+                beginRename(tag);
+              }}
+            >
+              <span {...style("icon-lucide--pencil")}></span>
+            </button>
+            <button
+              {...style("text-danger button-icon")}
+              type="button"
+              aria-label={$t`Delete ${tag.name}`}
+              onclick={() => {
+                openDelete(tag);
+              }}
+            >
+              <span {...style("icon-lucide--trash-2")}></span>
+            </button>
           </div>
-          <button
-            {...style("button-icon")}
-            type="button"
-            aria-label={$t`Rename ${tag.name}`}
-            onclick={() => {
-              beginRename(tag);
-            }}
-          >
-            <span {...style("icon-lucide--pencil")}></span>
-          </button>
-          <button
-            {...style("text-danger button-icon")}
-            type="button"
-            aria-label={$t`Delete ${tag.name}`}
-            onclick={() => {
-              openDelete(tag);
-            }}
-          >
-            <span {...style("icon-lucide--trash-2")}></span>
-          </button>
         {/if}
       </div>
     {/each}

@@ -147,30 +147,32 @@
         {#each members ?? [] as member (member.id)}
           <div {...style("item-row")}>
             <Avatar {...style("size-10 flex-none")} id={member.id} />
-            <div {...style("item-row-content")}>
-              <span {...style("flex flex-wrap items-center gap-2")}>
-                <strong>
-                  {member.displayName}
-                </strong>
-                {#if member.owner}
-                  <span {...style("chip")}>
-                    {$t`Owner`}
+            <div {...style("item-row-body")}>
+              <div {...style("item-row-content")}>
+                <span {...style("flex flex-wrap items-center gap-2")}>
+                  <strong>
+                    {member.displayName}
+                  </strong>
+                  {#if member.owner}
+                    <span {...style("chip")}>
+                      {$t`Owner`}
+                    </span>
+                  {/if}
+                </span>
+                <p {...style("item-row-description")}>
+                  @{member.username}
+                </p>
+              </div>
+              <div {...style("item-row-aside")}>
+                {#if member.lastActiveAt}
+                  <span>
+                    {$t`Last active ${date(member.lastActiveAt)}`}
                   </span>
                 {/if}
-              </span>
-              <p {...style("item-row-description")}>
-                @{member.username}
-              </p>
-            </div>
-            <div {...style("item-row-aside max-sm:pl-13.5")}>
-              {#if member.lastActiveAt}
                 <span>
-                  {$t`Last active ${date(member.lastActiveAt)}`}
+                  {$t`Joined ${day(member.createdAt)}`}
                 </span>
-              {/if}
-              <span>
-                {$t`Joined ${day(member.createdAt)}`}
-              </span>
+              </div>
             </div>
           </div>
         {/each}
@@ -216,33 +218,35 @@
                   )}
                 ></span>
               </span>
-              <div {...style("item-row-content")}>
-                <strong>
-                  {$t(backupOutcomes[latest.outcome])}
-                </strong>
-                {#if latest.error}
-                  <p {...style("break-all item-row-description")}>
-                    {latest.error}
-                  </p>
-                {/if}
-                {#each latest.failures as failure (failure)}
-                  <p {...style("break-all item-row-description")}>
-                    {failure}
-                  </p>
-                {/each}
-              </div>
-              <div {...style("item-row-aside")}>
-                <span>
-                  {$t`Started ${date(latest.startedAt)}`}
-                </span>
-                {#if backups.lastSucceededAt}
+              <div {...style("item-row-body")}>
+                <div {...style("item-row-content")}>
+                  <strong>
+                    {$t(backupOutcomes[latest.outcome])}
+                  </strong>
+                  {#if latest.error}
+                    <p {...style("break-all item-row-description")}>
+                      {latest.error}
+                    </p>
+                  {/if}
+                  {#each latest.failures as failure (failure)}
+                    <p {...style("break-all item-row-description")}>
+                      {failure}
+                    </p>
+                  {/each}
+                </div>
+                <div {...style("item-row-aside")}>
                   <span>
-                    {$t`Last complete ${date(backups.lastSucceededAt)}`}
+                    {$t`Started ${date(latest.startedAt)}`}
                   </span>
-                {/if}
-                <span>
-                  {$t`Next ${date(backups.nextRunAt)}`}
-                </span>
+                  {#if backups.lastSucceededAt}
+                    <span>
+                      {$t`Last complete ${date(backups.lastSucceededAt)}`}
+                    </span>
+                  {/if}
+                  <span>
+                    {$t`Next ${date(backups.nextRunAt)}`}
+                  </span>
+                </div>
               </div>
             </div>
           {:else}
@@ -339,18 +343,20 @@
             <span {...style("item-row-icon")}>
               <span {...style("icon-lucide--link")}></span>
             </span>
-            <div {...style("item-row-content")}>
-              {#if invitation.username}
-                <strong>@{invitation.username}</strong>
-              {:else}
-                <span {...style("text-muted")}>
-                  {$t`Any username`}
-                </span>
-              {/if}
-            </div>
-            <div {...style("item-row-aside")}>
-              <span>{$t`Expires ${date(invitation.expiresAt)}`}</span>
-              <span>{$t`Created ${day(invitation.createdAt)}`}</span>
+            <div {...style("item-row-body")}>
+              <div {...style("item-row-content")}>
+                {#if invitation.username}
+                  <strong>@{invitation.username}</strong>
+                {:else}
+                  <span {...style("text-muted")}>
+                    {$t`Any username`}
+                  </span>
+                {/if}
+              </div>
+              <div {...style("item-row-aside")}>
+                <span>{$t`Expires ${date(invitation.expiresAt)}`}</span>
+                <span>{$t`Created ${day(invitation.createdAt)}`}</span>
+              </div>
             </div>
             <button
               {...style("button-danger button-fit")}

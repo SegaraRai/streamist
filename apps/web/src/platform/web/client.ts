@@ -1,3 +1,4 @@
+import { fixtureCanConvertLocally } from "#fixtures/upload";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
 
@@ -45,9 +46,9 @@ export async function resetMediaFolder(): Promise<void> {
   // Native only.
 }
 
-/** Only the native host has a transcoder. */
+/** Only the native host has a transcoder; fixture scenarios may opt in to preview its UI. */
 export async function canConvertLocally(): Promise<boolean> {
-  return false;
+  return fixtureCanConvertLocally();
 }
 
 export async function handOverOriginal(

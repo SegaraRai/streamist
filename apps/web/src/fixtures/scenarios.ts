@@ -66,6 +66,8 @@ export interface PreviewScenario {
   account?: PreviewAccount;
   /** Library check / repair state shown in Settings → Library. */
   repair?: "clean" | "issues" | "large-backfill" | "running";
+  /** Whether this fixture scenario simulates native local conversion availability. */
+  localConversion?: boolean;
   /** How full the Trash list is, or whether restore is blocked by a deleted parent. */
   trash?: PreviewDensity | "restore-blocked";
   /** Profile management density, or viewing the app as a managed profile. */
@@ -248,6 +250,20 @@ export const previewScenarios: readonly PreviewScenario[] = [
     devices: [],
     account: "typical",
     repair: "issues",
+  },
+  {
+    id: "settings-repair-local",
+    category: "settings",
+    density: "typical",
+    title: "Library check: issues (local conversion)",
+    description:
+      "Issues found with local conversion available, showing the repair split button and local import setting.",
+    href: "/settings#library",
+    online: true,
+    devices: [],
+    account: "typical",
+    repair: "issues",
+    localConversion: true,
   },
   {
     id: "settings-repair-large-backfill",

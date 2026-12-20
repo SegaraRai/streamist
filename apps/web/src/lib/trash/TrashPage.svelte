@@ -216,62 +216,66 @@
               )}
             ></span>
           </span>
-          <div {...style("item-row-content")}>
-            <strong>
-              {entry.name || kindLabel(entry.kind)}
-            </strong>
-            <p {...style("item-row-description")}>
-              {details(entry)}
-            </p>
+          <div {...style("item-row-body")}>
+            <div {...style("item-row-content")}>
+              <strong>
+                {entry.name || kindLabel(entry.kind)}
+              </strong>
+              <p {...style("item-row-description")}>
+                {details(entry)}
+              </p>
+            </div>
+            <div {...style("item-row-aside")}>
+              <span
+                {...style(days <= URGENT_DAYS && "text-danger font-semibold")}
+                data-tooltip={$t`Deletes for good on ${formatMoment(entry.purgeAt, dates)}`}
+              >
+                {days === 0
+                  ? $t`Deletes for good today`
+                  : $plural(days, { one: "# day left", other: "# days left" })}
+              </span>
+            </div>
           </div>
-          <div {...style("item-row-aside")}>
-            <span
-              {...style(days <= URGENT_DAYS && "text-danger font-semibold")}
-              data-tooltip={$t`Deletes for good on ${formatMoment(entry.purgeAt, dates)}`}
-            >
-              {days === 0
-                ? $t`Deletes for good today`
-                : $plural(days, { one: "# day left", other: "# days left" })}
-            </span>
-          </div>
-          <button
-            {...style("button-icon")}
-            type="button"
-            aria-label={$t`Restore ${entry.name}`}
-            onclick={() => {
-              void restore(entry);
-            }}
-          >
-            <span {...style("icon-lucide--undo-2")}></span>
-          </button>
-          {#if entry.kind === "track" || entry.kind === "album" || entry.kind === "image"}
+          <div {...style("item-row-actions")}>
             <button
               {...style("button-icon")}
               type="button"
-              aria-label={$t`Download the originals of ${entry.name}`}
+              aria-label={$t`Restore ${entry.name}`}
               onclick={() => {
-                void download(entry);
+                void restore(entry);
               }}
             >
-              <span {...style("icon-lucide--download")}></span>
+              <span {...style("icon-lucide--undo-2")}></span>
             </button>
-          {:else}
-            <!-- Keeps the other actions in line with the rows that have a download. -->
-            <span {...style("button-icon-shape")} aria-hidden="true"></span>
-          {/if}
-          {#if !nativeClient}
-            <button
-              {...style("text-danger button-icon")}
-              type="button"
-              aria-label={$t`Delete ${entry.name} now`}
-              onclick={() => {
-                purging = entry;
-                purgeDialog?.showModal();
-              }}
-            >
-              <span {...style("icon-lucide--trash-2")}></span>
-            </button>
-          {/if}
+            {#if entry.kind === "track" || entry.kind === "album" || entry.kind === "image"}
+              <button
+                {...style("button-icon")}
+                type="button"
+                aria-label={$t`Download the originals of ${entry.name}`}
+                onclick={() => {
+                  void download(entry);
+                }}
+              >
+                <span {...style("icon-lucide--download")}></span>
+              </button>
+            {:else}
+              <!-- Keeps the other actions in line with the rows that have a download. -->
+              <span {...style("button-icon-shape")} aria-hidden="true"></span>
+            {/if}
+            {#if !nativeClient}
+              <button
+                {...style("text-danger button-icon")}
+                type="button"
+                aria-label={$t`Delete ${entry.name} now`}
+                onclick={() => {
+                  purging = entry;
+                  purgeDialog?.showModal();
+                }}
+              >
+                <span {...style("icon-lucide--trash-2")}></span>
+              </button>
+            {/if}
+          </div>
         </div>
       {:else}
         <p {...style("item-list-empty")}>

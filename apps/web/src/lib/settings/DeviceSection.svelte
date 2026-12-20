@@ -238,26 +238,28 @@
           {$t`Control playback and open pages with single keys on this device.`}
         </small>
       </label>
-      <button
-        {...style("button-secondary")}
-        type="button"
-        onclick={() => {
-          app.shortcuts.listOpen = true;
-        }}
-      >
-        {$t`View list`}
-      </button>
-      <select
-        {...style("settings-preference-control")}
-        id="keyboard-shortcuts"
-        value={app.shortcuts.enabled ? "on" : "off"}
-        onchange={(event) => {
-          app.shortcuts.enabled = event.currentTarget.value === "on";
-        }}
-      >
-        <option value="on">{$t`On`}</option>
-        <option value="off">{$t`Off`}</option>
-      </select>
+      <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
+        <button
+          {...style("button-secondary")}
+          type="button"
+          onclick={() => {
+            app.shortcuts.listOpen = true;
+          }}
+        >
+          {$t`View list`}
+        </button>
+        <select
+          {...style("w-28 flex-none form-control max-sm:w-auto max-sm:flex-1")}
+          id="keyboard-shortcuts"
+          value={app.shortcuts.enabled ? "on" : "off"}
+          onchange={(event) => {
+            app.shortcuts.enabled = event.currentTarget.value === "on";
+          }}
+        >
+          <option value="on">{$t`On`}</option>
+          <option value="off">{$t`Off`}</option>
+        </select>
+      </span>
     </div>
   </div>
 </SettingsSection>

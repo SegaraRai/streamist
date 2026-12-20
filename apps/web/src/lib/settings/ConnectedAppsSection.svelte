@@ -76,36 +76,38 @@
               }}
             />
           {:else}
-            <div {...style("item-row-content")}>
-              <span {...style("flex flex-wrap items-baseline gap-x-2 gap-y-1")}>
-                <strong>
-                  {grant.name ?? grant.client.name}
-                </strong>
-                {#if grant.name}
-                  <span {...style("text-sm text-muted")}>
-                    {grant.client.name}
-                  </span>
-                {/if}
-                {#if grant.client.host}
-                  <span {...style("text-sm text-muted")}>
-                    {grant.client.host}
-                  </span>
-                {/if}
-                {#if grant.current}
-                  <span {...style("chip")}>
-                    {$t`This app`}
-                  </span>
-                {/if}
-              </span>
-              <div {...style("mt-1.5")}>
-                <GrantPermissions id={`grant-permissions-${grant.id}`} scopes={grant.scopes} />
+            <div {...style("item-row-body")}>
+              <div {...style("item-row-content")}>
+                <span {...style("flex flex-wrap items-baseline gap-x-2 gap-y-1")}>
+                  <strong>
+                    {grant.name ?? grant.client.name}
+                  </strong>
+                  {#if grant.name}
+                    <span {...style("text-sm text-muted")}>
+                      {grant.client.name}
+                    </span>
+                  {/if}
+                  {#if grant.client.host}
+                    <span {...style("text-sm text-muted")}>
+                      {grant.client.host}
+                    </span>
+                  {/if}
+                  {#if grant.current}
+                    <span {...style("chip")}>
+                      {$t`This app`}
+                    </span>
+                  {/if}
+                </span>
+                <div {...style("mt-1.5")}>
+                  <GrantPermissions id={`grant-permissions-${grant.id}`} scopes={grant.scopes} />
+                </div>
               </div>
+              {#if !grant.current}
+                <div {...style("item-row-aside")}>
+                  {$t`Last active ${formatMoment(grant.lastUsedAt, dates)}`}
+                </div>
+              {/if}
             </div>
-            {#if !grant.current}
-              <div {...style("item-row-aside")}>
-                {$t`Last active ${formatMoment(grant.lastUsedAt, dates)}`}
-              </div>
-            {/if}
             <div {...style("item-row-actions")}>
               <button
                 {...style("button-icon")}

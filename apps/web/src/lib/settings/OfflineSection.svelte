@@ -94,9 +94,6 @@
       {const { done, total } = $derived(app.offline.progress)}
       {const doneCount = $derived(app.formatCount(done))}
       <div {...style("item-row")}>
-        <span {...style("item-row-icon")}>
-          <span {...style("icon-lucide--download")}></span>
-        </span>
         <div {...style("item-row-content")}>
           <strong>
             {$t`Saving offline`}
@@ -168,50 +165,42 @@
       </select>
     </label>
     {#if app.offline.outdatedCount > 0}
-      <div {...style("item-row")}>
-        <span {...style("item-row-icon")}>
-          <span {...style("icon-lucide--download")}></span>
-        </span>
-        <div {...style("item-row-content")}>
+      <div {...style("settings-preference")}>
+        <div {...style("settings-preference-copy")}>
           <strong>
             {$t`Redownload offline copies`}
           </strong>
-          <p {...style("tabular-nums item-row-description")}>
+          <small {...style("tabular-nums settings-preference-description")}>
             {$plural(app.offline.outdatedCount, {
               one: "# saved track uses different audio quality or artwork settings.",
               other: "# saved tracks use different audio quality or artwork settings.",
             })}
-          </p>
+          </small>
         </div>
         <button
-          {...style("button-icon")}
+          {...style("button-secondary button-fit max-sm:self-start")}
           type="button"
-          aria-label={$t`Redownload offline copies`}
           disabled={!app.online || Boolean(app.offline.progress)}
           onclick={() => {
             void app.offline.redownload();
           }}
         >
-          <span {...style("icon-lucide--download")}></span>
+          {$t`Redownload`}
         </button>
       </div>
     {/if}
-    <div {...style("item-row")}>
-      <span {...style("item-row-icon")}>
-        <span {...style("icon-lucide--refresh-cw")}></span>
-      </span>
-      <div {...style("item-row-content")}>
+    <div {...style("settings-preference")}>
+      <div {...style("settings-preference-copy")}>
         <strong>
           {$t`Reload library`}
         </strong>
-        <p {...style("item-row-description")}>
+        <small {...style("settings-preference-description")}>
           {$t`Reads the library again from the server. Saved offline music stays on this device.`}
-        </p>
+        </small>
       </div>
       <button
-        {...style("button-icon")}
+        {...style("button-secondary button-fit max-sm:self-start")}
         type="button"
-        aria-label={$t`Reload library`}
         disabled={!app.online || reloadingLibrary}
         onclick={async () => {
           reloadingLibrary = true;
@@ -222,31 +211,27 @@
           }
         }}
       >
-        <span {...style("icon-lucide--refresh-cw")}></span>
+        {$t`Reload`}
       </button>
     </div>
-    <div {...style("item-row")}>
-      <span {...style("item-row-icon")}>
-        <span {...style("icon-lucide--trash-2")}></span>
-      </span>
-      <div {...style("item-row-content")}>
+    <div {...style("settings-preference")}>
+      <div {...style("settings-preference-copy")}>
         <strong>
           {$t`Remove all offline copies`}
         </strong>
-        <p {...style("item-row-description")}>
+        <small {...style("settings-preference-description")}>
           {$t`Frees ${bytes(app.offline.bytes)}. Your library stays on this device.`}
-        </p>
+        </small>
       </div>
       <button
-        {...style("text-danger button-icon")}
+        {...style("button-danger button-fit max-sm:self-start")}
         type="button"
-        aria-label={$t`Remove all offline copies`}
         disabled={app.offline.count === 0 && app.offline.bytes === 0}
         onclick={() => {
           clearDialog?.showModal();
         }}
       >
-        <span {...style("icon-lucide--trash-2")}></span>
+        {$t`Clear`}
       </button>
     </div>
   </div>

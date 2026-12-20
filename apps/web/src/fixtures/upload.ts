@@ -7,3 +7,7 @@ export function seedFixtureUploadIntents(apply: (intents: UploadIntent[]) => voi
   const mode = currentPreviewScenario().uploads;
   apply(mode === "empty" || mode === "embedded-cue" ? [] : fixtureUploadIntents);
 }
+
+export function fixtureCanConvertLocally(): boolean {
+  return Boolean(currentPreviewScenario().localConversion);
+}

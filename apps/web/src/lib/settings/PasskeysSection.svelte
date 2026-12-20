@@ -96,16 +96,18 @@
               }}
             />
           {:else}
-            <div {...style("item-row-content")}>
-              <strong>
-                {passkey.name}
-              </strong>
-              <p {...style("item-row-description")}>
-                {device}
-              </p>
-            </div>
-            <div {...style("item-row-aside")}>
-              {$t`Added ${formatDay(passkey.createdAt, dates)}`}
+            <div {...style("item-row-body")}>
+              <div {...style("item-row-content")}>
+                <strong>
+                  {passkey.name}
+                </strong>
+                <p {...style("item-row-description")}>
+                  {device}
+                </p>
+              </div>
+              <div {...style("item-row-aside")}>
+                {$t`Added ${formatDay(passkey.createdAt, dates)}`}
+              </div>
             </div>
             {#if !nativeClient}
               <div {...style("item-row-actions")}>

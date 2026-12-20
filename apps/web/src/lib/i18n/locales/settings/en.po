@@ -19,7 +19,7 @@ msgid ", "
 msgstr ", "
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/lib/settings/ConnectedAppsSection.svelte:172
+#: src/lib/settings/ConnectedAppsSection.svelte:174
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 
@@ -29,17 +29,17 @@ msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, one {# album} other {# albums}}"
 
 #. placeholder {0}: summary.referenceIssues
-#: src/lib/settings/LibrarySection.svelte:99
+#: src/lib/settings/LibrarySection.svelte:100
 msgid "{0, plural, one {# broken reference} other {# broken references}}"
 msgstr "{0, plural, one {# broken reference} other {# broken references}}"
 
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:213
+#: src/lib/settings/LibrarySection.svelte:218
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 
 #. placeholder {0}: summary.outdatedMetadata
-#: src/lib/settings/LibrarySection.svelte:123
+#: src/lib/settings/LibrarySection.svelte:124
 msgid "{0, plural, one {# file to backfill} other {# files to backfill}}"
 msgstr "{0, plural, one {# file to backfill} other {# files to backfill}}"
 
@@ -49,17 +49,17 @@ msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
 #. placeholder {0}: summary.outdatedImages
-#: src/lib/settings/LibrarySection.svelte:115
+#: src/lib/settings/LibrarySection.svelte:116
 msgid "{0, plural, one {# outdated image} other {# outdated images}}"
 msgstr "{0, plural, one {# outdated image} other {# outdated images}}"
 
 #. placeholder {0}: app.offline.outdatedCount
-#: src/lib/settings/OfflineSection.svelte:180
+#: src/lib/settings/OfflineSection.svelte:174
 msgid "{0, plural, one {# saved track uses different audio quality or artwork settings.} other {# saved tracks use different audio quality or artwork settings.}}"
 msgstr "{0, plural, one {# saved track uses different audio quality or artwork settings.} other {# saved tracks use different audio quality or artwork settings.}}"
 
 #. placeholder {0}: summary.storageIssues
-#: src/lib/settings/LibrarySection.svelte:107
+#: src/lib/settings/LibrarySection.svelte:108
 msgid "{0, plural, one {# storage file} other {# storage files}}"
 msgstr "{0, plural, one {# storage file} other {# storage files}}"
 
@@ -79,7 +79,7 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: activeRepairJob.totalItems
-#: src/lib/settings/LibrarySection.svelte:238
+#: src/lib/settings/LibrarySection.svelte:243
 msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 msgstr "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 
@@ -97,11 +97,11 @@ msgstr "{0} visible"
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, one {# override} other {# overrides}}"
 
-#: src/lib/settings/OfflineSection.svelte:110
+#: src/lib/settings/OfflineSection.svelte:107
 msgid "{total, plural, one {{doneCount} of # track saved. The rest follow when you are online.} other {{doneCount} of # tracks saved. The rest follow when you are online.}}"
 msgstr "{total, plural, one {{doneCount} of # track saved. The rest follow when you are online.} other {{doneCount} of # tracks saved. The rest follow when you are online.}}"
 
-#: src/lib/settings/OfflineSection.svelte:106
+#: src/lib/settings/OfflineSection.svelte:103
 msgid "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of # tracks saved}}"
 msgstr "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of # tracks saved}}"
 
@@ -130,7 +130,7 @@ msgid "Add, rename, and delete passkeys from the Streamist website in your syste
 msgstr "Add, rename, and delete passkeys from the Streamist website in your system browser."
 
 #. placeholder {0}: formatDay(passkey.createdAt, dates)
-#: src/lib/settings/PasskeysSection.svelte:108
+#: src/lib/settings/PasskeysSection.svelte:109
 msgid "Added {0}"
 msgstr "Added {0}"
 
@@ -143,7 +143,7 @@ msgid "Album, playlist, or track"
 msgstr "Album, playlist, or track"
 
 #: src/lib/profiles/ProfileManager.svelte:268
-#: src/lib/settings/LibrarySection.svelte:79
+#: src/lib/settings/LibrarySection.svelte:80
 msgid "Albums"
 msgstr "Albums"
 
@@ -159,11 +159,11 @@ msgstr "All items"
 msgid "Amber"
 msgstr "Amber"
 
-#: src/routes/(app)/instance/+page.svelte:347
+#: src/routes/(app)/instance/+page.svelte:352
 msgid "Any username"
 msgstr "Any username"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:166
+#: src/lib/settings/ConnectedAppsSection.svelte:168
 msgid "App disconnected"
 msgstr "App disconnected"
 
@@ -179,7 +179,7 @@ msgstr "App renamed"
 msgid "Apps and agents that can use your account. One that goes unused for {CONNECTED_APP_IDLE_DAYS} days is disconnected automatically."
 msgstr "Apps and agents that can use your account. One that goes unused for {CONNECTED_APP_IDLE_DAYS} days is disconnected automatically."
 
-#: src/lib/settings/LibrarySection.svelte:81
+#: src/lib/settings/LibrarySection.svelte:82
 msgid "Artists"
 msgstr "Artists"
 
@@ -187,7 +187,7 @@ msgstr "Artists"
 msgid "Auto"
 msgstr "Auto"
 
-#: src/routes/(app)/instance/+page.svelte:182
+#: src/routes/(app)/instance/+page.svelte:184
 msgid "Backups"
 msgstr "Backups"
 
@@ -199,7 +199,7 @@ msgstr "Best quality"
 msgid "Blue"
 msgstr "Blue"
 
-#: src/lib/settings/SigninsSection.svelte:115
+#: src/lib/settings/SigninsSection.svelte:117
 msgid "Browser signed out"
 msgstr "Browser signed out"
 
@@ -211,9 +211,9 @@ msgstr "Browsers signed in to your account."
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/settings/LibrarySection.svelte:285
-msgid "Check library"
-msgstr "Check library"
+#: src/lib/settings/LibrarySection.svelte:360
+msgid "Check"
+msgstr "Check"
 
 #: src/lib/settings/DeviceSection.svelte:132
 msgid "Choose how Streamist looks on this device."
@@ -223,15 +223,20 @@ msgstr "Choose how Streamist looks on this device."
 msgid "Choose the default stream for playback on this device."
 msgstr "Choose the default stream for playback on this device."
 
-#: src/lib/settings/OfflineSection.svelte:135
+#: src/lib/settings/OfflineSection.svelte:132
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "Choose the sound quality saved on this device for offline listening."
+
+#: src/lib/settings/LibrarySection.svelte:297
+msgid "Choose where to repair"
+msgstr "Choose where to repair"
 
 #: src/routes/(app)/profiles/+page.svelte:25
 msgid "Choose which albums, playlists, and tracks each profile can see."
 msgstr "Choose which albums, playlists, and tracks each profile can see."
 
-#: src/lib/settings/OfflineSection.svelte:260
+#: src/lib/settings/OfflineSection.svelte:234
+#: src/lib/settings/OfflineSection.svelte:245
 msgid "Clear"
 msgstr "Clear"
 
@@ -259,19 +264,19 @@ msgstr "Connecting…"
 msgid "Control playback and open pages with single keys on this device."
 msgstr "Control playback and open pages with single keys on this device."
 
-#: src/lib/settings/LibrarySection.svelte:78
+#: src/lib/settings/LibrarySection.svelte:79
 msgid "Converted"
 msgstr "Converted"
 
-#: src/routes/(app)/instance/+page.svelte:327
+#: src/routes/(app)/instance/+page.svelte:331
 msgid "Copied"
 msgstr "Copied"
 
-#: src/routes/(app)/instance/+page.svelte:327
+#: src/routes/(app)/instance/+page.svelte:331
 msgid "Copy"
 msgstr "Copy"
 
-#: src/routes/(app)/instance/+page.svelte:331
+#: src/routes/(app)/instance/+page.svelte:335
 msgid "Copy it now. The link is not shown again."
 msgstr "Copy it now. The link is not shown again."
 
@@ -279,7 +284,7 @@ msgstr "Copy it now. The link is not shown again."
 msgid "Could not create the link."
 msgstr "Could not create the link."
 
-#: src/routes/(app)/instance/+page.svelte:187
+#: src/routes/(app)/instance/+page.svelte:189
 msgid "Could not load backup status."
 msgstr "Could not load backup status."
 
@@ -287,7 +292,7 @@ msgstr "Could not load backup status."
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
-#: src/routes/(app)/instance/+page.svelte:285
+#: src/routes/(app)/instance/+page.svelte:289
 msgid "Create link"
 msgstr "Create link"
 
@@ -296,7 +301,7 @@ msgid "Create profile"
 msgstr "Create profile"
 
 #. placeholder {0}: day(invitation.createdAt)
-#: src/routes/(app)/instance/+page.svelte:353
+#: src/routes/(app)/instance/+page.svelte:358
 msgid "Created {0}"
 msgstr "Created {0}"
 
@@ -316,21 +321,21 @@ msgstr "Data saver"
 msgid "Default visibility"
 msgstr "Default visibility"
 
-#: src/lib/settings/PasskeysSection.svelte:148
+#: src/lib/settings/PasskeysSection.svelte:150
 msgid "Delete"
 msgstr "Delete"
 
 #. placeholder {0}: selectedPasskey.name
-#: src/lib/settings/PasskeysSection.svelte:166
+#: src/lib/settings/PasskeysSection.svelte:168
 msgid "Delete “<0>{0}</0>”?"
 msgstr "Delete “<0>{0}</0>”?"
 
 #. placeholder {0}: passkey.name
-#: src/lib/settings/PasskeysSection.svelte:125
+#: src/lib/settings/PasskeysSection.svelte:127
 msgid "Delete {0}"
 msgstr "Delete {0}"
 
-#: src/lib/settings/PasskeysSection.svelte:147
+#: src/lib/settings/PasskeysSection.svelte:149
 msgid "Delete passkey?"
 msgstr "Delete passkey?"
 
@@ -342,16 +347,16 @@ msgstr "Delete profile"
 msgid "Device name"
 msgstr "Device name"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:153
+#: src/lib/settings/ConnectedAppsSection.svelte:155
 msgid "Disconnect"
 msgstr "Disconnect"
 
 #. placeholder {0}: grant.name ?? grant.client.name
-#: src/lib/settings/ConnectedAppsSection.svelte:124
+#: src/lib/settings/ConnectedAppsSection.svelte:126
 msgid "Disconnect {0}"
 msgstr "Disconnect {0}"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:152
+#: src/lib/settings/ConnectedAppsSection.svelte:154
 msgid "Disconnect this app?"
 msgstr "Disconnect this app?"
 
@@ -363,7 +368,7 @@ msgstr "Disconnected"
 msgid "Display name"
 msgstr "Display name"
 
-#: src/routes/(app)/instance/+page.svelte:264
+#: src/routes/(app)/instance/+page.svelte:268
 msgid "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 
@@ -371,16 +376,16 @@ msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgid "Emerald"
 msgstr "Emerald"
 
-#: src/lib/settings/LibrarySection.svelte:212
+#: src/lib/settings/LibrarySection.svelte:217
 msgid "Empty"
 msgstr "Empty"
 
-#: src/routes/(app)/instance/+page.svelte:183
+#: src/routes/(app)/instance/+page.svelte:185
 msgid "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for {BACKUP_RETENTION_DAYS} days."
 msgstr "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for {BACKUP_RETENTION_DAYS} days."
 
 #. placeholder {0}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:352
+#: src/routes/(app)/instance/+page.svelte:357
 msgid "Expires {0}"
 msgstr "Expires {0}"
 
@@ -393,7 +398,7 @@ msgid "Find music"
 msgstr "Find music"
 
 #. placeholder {0}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:237
+#: src/lib/settings/OfflineSection.svelte:223
 msgid "Frees {0}. Your library stays on this device."
 msgstr "Frees {0}. Your library stays on this device."
 
@@ -414,7 +419,7 @@ msgstr "Hidden"
 msgid "Hide"
 msgstr "Hide"
 
-#: src/lib/settings/OfflineSection.svelte:146
+#: src/lib/settings/OfflineSection.svelte:143
 msgid "High (192 kbps)"
 msgstr "High (192 kbps)"
 
@@ -427,7 +432,7 @@ msgstr "Instance"
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
-#: src/routes/(app)/instance/+page.svelte:263
+#: src/routes/(app)/instance/+page.svelte:267
 msgid "Invitations"
 msgstr "Invitations"
 
@@ -440,7 +445,7 @@ msgid "Item visibility"
 msgstr "Item visibility"
 
 #. placeholder {0}: day(member.createdAt)
-#: src/routes/(app)/instance/+page.svelte:172
+#: src/routes/(app)/instance/+page.svelte:173
 msgid "Joined {0}"
 msgstr "Joined {0}"
 
@@ -455,54 +460,54 @@ msgstr "Language"
 #. placeholder {0}: date(member.lastActiveAt)
 #. placeholder {0}: formatMoment(grant.lastUsedAt, dates)
 #. placeholder {0}: formatMoment(session.lastSeenAt, dates)
-#: src/lib/settings/ConnectedAppsSection.svelte:106
-#: src/lib/settings/SigninsSection.svelte:69
-#: src/routes/(app)/instance/+page.svelte:168
+#: src/lib/settings/ConnectedAppsSection.svelte:107
+#: src/lib/settings/SigninsSection.svelte:70
+#: src/routes/(app)/instance/+page.svelte:169
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
-#: src/lib/settings/LibrarySection.svelte:246
+#: src/lib/settings/LibrarySection.svelte:251
 msgid "Last checked {lastCheckedText} · {issueDetails}"
 msgstr "Last checked {lastCheckedText} · {issueDetails}"
 
-#: src/lib/settings/LibrarySection.svelte:244
+#: src/lib/settings/LibrarySection.svelte:249
 msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:240
+#: src/routes/(app)/instance/+page.svelte:243
 msgid "Last complete {0}"
 msgstr "Last complete {0}"
 
-#: src/routes/(app)/instance/+page.svelte:279
+#: src/routes/(app)/instance/+page.svelte:283
 msgid "Leave empty to let them choose"
 msgstr "Leave empty to let them choose"
 
-#: src/lib/settings/LibrarySection.svelte:185
+#: src/lib/settings/LibrarySection.svelte:190
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/settings/LibrarySection.svelte:231
+#: src/lib/settings/LibrarySection.svelte:236
 msgid "Library check"
 msgstr "Library check"
 
-#: src/lib/settings/LibrarySection.svelte:142
+#: src/lib/settings/LibrarySection.svelte:144
 msgid "Library check finished"
 msgstr "Library check finished"
 
-#: src/lib/settings/LibrarySection.svelte:142
+#: src/lib/settings/LibrarySection.svelte:144
 msgid "Library check found no issues"
 msgstr "Library check found no issues"
 
-#: src/lib/settings/OfflineSection.svelte:219
+#: src/lib/settings/OfflineSection.svelte:208
 msgid "Library reloaded"
 msgstr "Library reloaded"
 
-#: src/lib/settings/LibrarySection.svelte:173
+#: src/lib/settings/LibrarySection.svelte:175
 msgid "Library repair finished"
 msgstr "Library repair finished"
 
-#: src/lib/settings/LibrarySection.svelte:172
+#: src/lib/settings/LibrarySection.svelte:174
 msgid "Library repair started"
 msgstr "Library repair started"
 
@@ -516,12 +521,12 @@ msgid "Light"
 msgstr "Light"
 
 #: src/routes/(app)/instance/+page.svelte:144
-#: src/routes/(app)/instance/+page.svelte:256
+#: src/routes/(app)/instance/+page.svelte:260
 #: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/settings/LibrarySection.svelte:251
+#: src/lib/settings/LibrarySection.svelte:256
 msgid "Looks for broken links, unused files, and outdated metadata."
 msgstr "Looks for broken links, unused files, and outdated metadata."
 
@@ -533,7 +538,7 @@ msgstr "Manage profiles"
 msgid "Managed profile"
 msgstr "Managed profile"
 
-#: src/lib/settings/OfflineSection.svelte:155
+#: src/lib/settings/OfflineSection.svelte:152
 msgid "Maximum artwork width kept on this device. Smaller sizes use less storage."
 msgstr "Maximum artwork width kept on this device. Smaller sizes use less storage."
 
@@ -558,24 +563,24 @@ msgid "New profile"
 msgstr "New profile"
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:244
+#: src/routes/(app)/instance/+page.svelte:247
 msgid "Next {0}"
 msgstr "Next {0}"
 
-#: src/routes/(app)/instance/+page.svelte:201
+#: src/routes/(app)/instance/+page.svelte:203
 msgid "No backup has finished completely yet."
 msgstr "No backup has finished completely yet."
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:250
+#: src/routes/(app)/instance/+page.svelte:254
 msgid "No backup has run yet. The first runs {0}."
 msgstr "No backup has run yet. The first runs {0}."
 
-#: src/lib/settings/SigninsSection.svelte:90
+#: src/lib/settings/SigninsSection.svelte:92
 msgid "No browsers are signed in."
 msgstr "No browsers are signed in."
 
-#: src/lib/settings/ConnectedAppsSection.svelte:140
+#: src/lib/settings/ConnectedAppsSection.svelte:142
 msgid "No connected apps."
 msgstr "No connected apps."
 
@@ -587,15 +592,15 @@ msgstr "No items match these filters"
 msgid "No items to manage"
 msgstr "No items to manage"
 
-#: src/routes/(app)/instance/+page.svelte:369
+#: src/routes/(app)/instance/+page.svelte:375
 msgid "No open invitations."
 msgstr "No open invitations."
 
-#: src/lib/settings/LibrarySection.svelte:195
+#: src/lib/settings/LibrarySection.svelte:200
 msgid "Not loaded"
 msgstr "Not loaded"
 
-#: src/lib/settings/DeviceSection.svelte:259
+#: src/lib/settings/DeviceSection.svelte:260
 msgid "Off"
 msgstr "Off"
 
@@ -603,19 +608,19 @@ msgstr "Off"
 msgid "Offline & storage"
 msgstr "Offline & storage"
 
-#: src/lib/settings/OfflineSection.svelte:152
+#: src/lib/settings/OfflineSection.svelte:149
 msgid "Offline artwork size"
 msgstr "Offline artwork size"
 
-#: src/lib/settings/OfflineSection.svelte:132
+#: src/lib/settings/OfflineSection.svelte:129
 msgid "Offline audio quality"
 msgstr "Offline audio quality"
 
-#: src/lib/settings/OfflineSection.svelte:263
+#: src/lib/settings/OfflineSection.svelte:248
 msgid "Offline copies removed"
 msgstr "Offline copies removed"
 
-#: src/lib/settings/DeviceSection.svelte:258
+#: src/lib/settings/DeviceSection.svelte:259
 msgid "On"
 msgstr "On"
 
@@ -623,7 +628,7 @@ msgstr "On"
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
-#: src/lib/settings/LibrarySection.svelte:77
+#: src/lib/settings/LibrarySection.svelte:78
 msgid "Originals"
 msgstr "Originals"
 
@@ -631,7 +636,7 @@ msgstr "Originals"
 msgid "Overrides only"
 msgstr "Overrides only"
 
-#: src/routes/(app)/instance/+page.svelte:157
+#: src/routes/(app)/instance/+page.svelte:158
 msgid "Owner"
 msgstr "Owner"
 
@@ -647,7 +652,7 @@ msgstr "Passkey"
 msgid "Passkey added"
 msgstr "Passkey added"
 
-#: src/lib/settings/PasskeysSection.svelte:160
+#: src/lib/settings/PasskeysSection.svelte:162
 msgid "Passkey deleted"
 msgstr "Passkey deleted"
 
@@ -681,7 +686,7 @@ msgid "Playlist"
 msgstr "Playlist"
 
 #: src/lib/profiles/ProfileManager.svelte:271
-#: src/lib/settings/LibrarySection.svelte:82
+#: src/lib/settings/LibrarySection.svelte:83
 msgid "Playlists"
 msgstr "Playlists"
 
@@ -714,26 +719,31 @@ msgstr "Profiles"
 msgid "Read only"
 msgstr "Read only"
 
-#: src/lib/settings/OfflineSection.svelte:208
+#: src/lib/settings/OfflineSection.svelte:198
 msgid "Reads the library again from the server. Saved offline music stays on this device."
 msgstr "Reads the library again from the server. Saved offline music stays on this device."
 
-#: src/lib/settings/OfflineSection.svelte:177
-#: src/lib/settings/OfflineSection.svelte:189
+#: src/lib/settings/OfflineSection.svelte:188
+msgid "Redownload"
+msgstr "Redownload"
+
+#: src/lib/settings/OfflineSection.svelte:171
 msgid "Redownload offline copies"
 msgstr "Redownload offline copies"
 
-#: src/lib/settings/OfflineSection.svelte:205
 #: src/lib/settings/OfflineSection.svelte:214
+msgid "Reload"
+msgstr "Reload"
+
+#: src/lib/settings/OfflineSection.svelte:195
 msgid "Reload library"
 msgstr "Reload library"
 
-#: src/lib/settings/OfflineSection.svelte:234
-#: src/lib/settings/OfflineSection.svelte:243
+#: src/lib/settings/OfflineSection.svelte:220
 msgid "Remove all offline copies"
 msgstr "Remove all offline copies"
 
-#: src/lib/settings/OfflineSection.svelte:258
+#: src/lib/settings/OfflineSection.svelte:243
 msgid "Remove offline copies?"
 msgstr "Remove offline copies?"
 
@@ -743,29 +753,34 @@ msgstr "Rename"
 
 #. placeholder {0}: grant.name ?? grant.client.name
 #. placeholder {0}: passkey.name
-#: src/lib/settings/ConnectedAppsSection.svelte:113
-#: src/lib/settings/PasskeysSection.svelte:115
+#: src/lib/settings/ConnectedAppsSection.svelte:115
+#: src/lib/settings/PasskeysSection.svelte:117
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/settings/LibrarySection.svelte:273
-msgid "Repair library"
-msgstr "Repair library"
+#: src/lib/settings/LibrarySection.svelte:283
+#: src/lib/settings/LibrarySection.svelte:348
+msgid "Repair"
+msgstr "Repair"
 
-#: src/lib/settings/LibrarySection.svelte:261
+#: src/lib/settings/LibrarySection.svelte:311
+msgid "Repair on server"
+msgstr "Repair on server"
+
+#: src/lib/settings/LibrarySection.svelte:330
 msgid "Repair on this computer"
 msgstr "Repair on this computer"
 
-#: src/lib/settings/LibrarySection.svelte:170
+#: src/lib/settings/LibrarySection.svelte:172
 msgid "Repair started on this computer"
 msgstr "Repair started on this computer"
 
-#: src/routes/(app)/instance/+page.svelte:363
-#: src/routes/(app)/instance/+page.svelte:382
+#: src/routes/(app)/instance/+page.svelte:369
+#: src/routes/(app)/instance/+page.svelte:388
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/routes/(app)/instance/+page.svelte:381
+#: src/routes/(app)/instance/+page.svelte:387
 msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
@@ -789,7 +804,7 @@ msgstr "Save account information"
 msgid "Save visibility"
 msgstr "Save visibility"
 
-#: src/lib/settings/OfflineSection.svelte:102
+#: src/lib/settings/OfflineSection.svelte:99
 msgid "Saving offline"
 msgstr "Saving offline"
 
@@ -803,12 +818,12 @@ msgstr "See who uses this Streamist, invite someone new, and check its backups."
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:300
+#: src/routes/(app)/instance/+page.svelte:304
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 msgstr "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:307
+#: src/routes/(app)/instance/+page.svelte:311
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 
@@ -838,14 +853,14 @@ msgstr "Show the whole library"
 msgid "Sign in with these instead of a password."
 msgstr "Sign in with these instead of a password."
 
-#: src/lib/settings/SigninsSection.svelte:103
+#: src/lib/settings/SigninsSection.svelte:105
 #: src/lib/settings/SignOutActions.svelte:60
 #: src/lib/settings/SignOutActions.svelte:69
 msgid "Sign out"
 msgstr "Sign out"
 
 #. placeholder {0}: browserName(session)
-#: src/lib/settings/SigninsSection.svelte:75
+#: src/lib/settings/SigninsSection.svelte:77
 msgid "Sign out {0}"
 msgstr "Sign out {0}"
 
@@ -853,7 +868,7 @@ msgstr "Sign out {0}"
 msgid "Sign out of Streamist?"
 msgstr "Sign out of Streamist?"
 
-#: src/lib/settings/SigninsSection.svelte:102
+#: src/lib/settings/SigninsSection.svelte:104
 msgid "Sign out this browser?"
 msgstr "Sign out this browser?"
 
@@ -869,16 +884,16 @@ msgstr "Single-device passkey"
 msgid "Some libraries were not backed up"
 msgstr "Some libraries were not backed up"
 
-#: src/lib/settings/OfflineSection.svelte:145
+#: src/lib/settings/OfflineSection.svelte:142
 msgid "Standard (96 kbps)"
 msgstr "Standard (96 kbps)"
 
 #. placeholder {0}: date(latest.startedAt)
-#: src/routes/(app)/instance/+page.svelte:236
+#: src/routes/(app)/instance/+page.svelte:239
 msgid "Started {0}"
 msgstr "Started {0}"
 
-#: src/lib/settings/OfflineSection.svelte:119
+#: src/lib/settings/OfflineSection.svelte:116
 msgid "Stop saving offline"
 msgstr "Stop saving offline"
 
@@ -923,16 +938,16 @@ msgstr "Tags"
 msgid "Teal"
 msgstr "Teal"
 
-#: src/routes/(app)/instance/+page.svelte:310
+#: src/routes/(app)/instance/+page.svelte:314
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:199
+#: src/routes/(app)/instance/+page.svelte:201
 msgid "The library has not been backed up completely since {0}."
 msgstr "The library has not been backed up completely since {0}."
 
-#: src/routes/(app)/instance/+page.svelte:401
+#: src/routes/(app)/instance/+page.svelte:407
 msgid "The link stops working, and no one can join with it."
 msgstr "The link stops working, and no one can join with it."
 
@@ -952,7 +967,7 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/lib/settings/ConnectedAppsSection.svelte:96
+#: src/lib/settings/ConnectedAppsSection.svelte:97
 msgid "This app"
 msgstr "This app"
 
@@ -966,7 +981,7 @@ msgstr "This computer does it without using the server's resources, and takes fi
 
 #: src/lib/settings/DeviceSection.svelte:80
 #: src/lib/settings/OfflineSection.svelte:60
-#: src/lib/settings/SigninsSection.svelte:63
+#: src/lib/settings/SigninsSection.svelte:64
 msgid "This device"
 msgstr "This device"
 
@@ -987,15 +1002,15 @@ msgid "This track is shown because one of its tags is set to show."
 msgstr "This track is shown because one of its tags is set to show."
 
 #: src/lib/profiles/ProfileManager.svelte:276
-#: src/lib/settings/LibrarySection.svelte:80
+#: src/lib/settings/LibrarySection.svelte:81
 msgid "Tracks"
 msgstr "Tracks"
 
-#: src/lib/settings/OfflineSection.svelte:259
+#: src/lib/settings/OfflineSection.svelte:244
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
-#: src/lib/settings/LibrarySection.svelte:207
+#: src/lib/settings/LibrarySection.svelte:212
 msgid "Trash"
 msgstr "Trash"
 
@@ -1003,11 +1018,19 @@ msgstr "Trash"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/routes/(app)/instance/+page.svelte:274
+#: src/routes/(app)/instance/+page.svelte:278
 msgid "Username"
 msgstr "Username"
 
-#: src/lib/settings/DeviceSection.svelte:248
+#: src/lib/settings/LibrarySection.svelte:314
+msgid "Uses the server to refresh images and metadata."
+msgstr "Uses the server to refresh images and metadata."
+
+#: src/lib/settings/LibrarySection.svelte:333
+msgid "Uses this computer instead of the server's resources."
+msgstr "Uses this computer instead of the server's resources."
+
+#: src/lib/settings/DeviceSection.svelte:249
 msgid "View list"
 msgstr "View list"
 
@@ -1030,11 +1053,11 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/settings/LibrarySection.svelte:217
+#: src/lib/settings/LibrarySection.svelte:222
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/settings/LibrarySection.svelte:186
+#: src/lib/settings/LibrarySection.svelte:191
 msgid "What your library holds on the server."
 msgstr "What your library holds on the server."
 
@@ -1064,7 +1087,7 @@ msgid "You already have {0} open invitations. Revoke one to create another."
 msgstr "You already have {0} open invitations. Revoke one to create another."
 
 #. placeholder {0}: browserName(selectedSession)
-#: src/lib/settings/SigninsSection.svelte:121
+#: src/lib/settings/SigninsSection.svelte:123
 msgid "You will need to sign in again on “<0>{0}</0>” with a passkey."
 msgstr "You will need to sign in again on “<0>{0}</0>” with a passkey."
 

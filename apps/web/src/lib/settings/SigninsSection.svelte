@@ -53,20 +53,22 @@
               )}
             ></span>
           </span>
-          <div {...style("item-row-content")}>
-            <span {...style("flex flex-wrap items-center gap-2")}>
-              <strong title={session.userAgent}>
-                {browserName(session)}
-              </strong>
-              {#if session.current}
-                <span {...style("chip")}>
-                  {$t`This device`}
-                </span>
-              {/if}
-            </span>
-          </div>
-          <div {...style("item-row-aside")}>
-            {$t`Last active ${formatMoment(session.lastSeenAt, dates)}`}
+          <div {...style("item-row-body")}>
+            <div {...style("item-row-content")}>
+              <span {...style("flex flex-wrap items-center gap-2")}>
+                <strong title={session.userAgent}>
+                  {browserName(session)}
+                </strong>
+                {#if session.current}
+                  <span {...style("chip")}>
+                    {$t`This device`}
+                  </span>
+                {/if}
+              </span>
+            </div>
+            <div {...style("item-row-aside")}>
+              {$t`Last active ${formatMoment(session.lastSeenAt, dates)}`}
+            </div>
           </div>
           {#if !session.current}
             <button

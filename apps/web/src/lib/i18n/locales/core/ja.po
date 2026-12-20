@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:523
+#: src/lib/api.ts:553
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -54,7 +54,7 @@ msgstr "5秒戻る・進む"
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/lib/offline/MediaFolderRow.svelte:106
+#: src/lib/offline/MediaFolderRow.svelte:103
 msgid "Choose another folder"
 msgstr "別のフォルダーを選ぶ"
 
@@ -62,7 +62,7 @@ msgstr "別のフォルダーを選ぶ"
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "続行するには埋め込みCUEシートの文字コードを選択してください。"
 
-#: src/lib/offline/MediaFolderRow.svelte:109
+#: src/lib/offline/MediaFolderRow.svelte:106
 msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
@@ -146,7 +146,7 @@ msgstr "エラー {0} · {detail}"
 msgid "First or last item"
 msgstr "最初・最後の項目へ"
 
-#: src/lib/offline/MediaFolderRow.svelte:67
+#: src/lib/offline/MediaFolderRow.svelte:64
 msgid "Folder for saved music"
 msgstr "保存した音楽のフォルダー"
 
@@ -192,7 +192,7 @@ msgstr "ライブラリ"
 msgid "Library tools"
 msgstr "ライブラリツール"
 
-#: src/lib/about/AboutSection.svelte:37
+#: src/lib/about/AboutSection.svelte:45
 msgid "Licenses"
 msgstr "ライセンス"
 
@@ -227,11 +227,11 @@ msgstr "項目の間を移動"
 
 #. placeholder {0}: bytes(folder.moving.done)
 #. placeholder {1}: bytes(folder.moving.total)
-#: src/lib/offline/MediaFolderRow.svelte:75
+#: src/lib/offline/MediaFolderRow.svelte:72
 msgid "Moving: {0} of {1}"
 msgstr "移動中：{0} / {1}"
 
-#: src/lib/offline/MediaFolderRow.svelte:76
+#: src/lib/offline/MediaFolderRow.svelte:73
 msgid "Moving…"
 msgstr "移動中…"
 
@@ -414,7 +414,7 @@ msgstr "オフライン保存を中止"
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
 
-#: src/lib/about/AboutSection.svelte:40
+#: src/lib/about/AboutSection.svelte:48
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 
@@ -472,12 +472,12 @@ msgstr "要求された項目が見つかりません。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/lib/api.ts:67
-#: src/lib/api.ts:407
+#: src/lib/api.ts:69
+#: src/lib/api.ts:413
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/about/AboutSection.svelte:28
+#: src/lib/about/AboutSection.svelte:33
 msgid "This app {appVersion} · Server {serverVersion}"
 msgstr "このアプリ {appVersion} · サーバー {serverVersion}"
 
@@ -485,7 +485,7 @@ msgstr "このアプリ {appVersion} · サーバー {serverVersion}"
 msgid "This device is out of storage, so the remaining tracks were not saved offline"
 msgstr "端末の空き容量がなくなったため、残りの曲はオフラインに保存されませんでした"
 
-#: src/lib/offline/MediaFolderRow.svelte:80
+#: src/lib/offline/MediaFolderRow.svelte:77
 msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 msgstr "このフォルダーが見つかりません。ドライブを接続するか、別のフォルダーを選んでオフライン保存をやり直してください。"
 
@@ -531,7 +531,7 @@ msgstr "再試行"
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
-#: src/lib/offline/MediaFolderRow.svelte:94
+#: src/lib/offline/MediaFolderRow.svelte:91
 msgid "Use the default folder"
 msgstr "既定のフォルダーに戻す"
 
@@ -539,7 +539,7 @@ msgstr "既定のフォルダーに戻す"
 msgid "Use your passkey to open your library. No password needed."
 msgstr "パスワードは不要です。パスキーでライブラリを開きます。"
 
-#: src/lib/about/AboutSection.svelte:24
+#: src/lib/about/AboutSection.svelte:28
 msgid "Version"
 msgstr "バージョン"
 

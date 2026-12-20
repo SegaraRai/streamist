@@ -7,6 +7,7 @@
   import { formatBytes } from "#lib/format.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import { menuPopover } from "#lib/ui/popover.ts";
   import { canConvertLocally, convertLocally } from "#platform/client";
 
   import {
@@ -130,6 +131,7 @@
   });
 
   const busy = $derived(!app.online || checking || repairing !== null);
+  const canRepairLocally = $derived(localAvailable && mediaWorkCount > 0);
 
   async function runCheck() {
     checking = true;
@@ -178,6 +180,9 @@
       repairing = null;
     }
   }
+
+  const repairGroup = style.ref("repair-group");
+  const repairAnchor = style.ref("repair-anchor");
 </script>
 
 <SettingsSection
@@ -197,7 +202,7 @@
       </div>
     {/each}
   </dl>
-  <div {...style("item-list")}>
+  <div {...style("border-t-0 item-list")}>
     <a {...style("item-row hover:bg-current/5")} href={app.client.href("/trash")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--trash-2")}></span>
@@ -224,7 +229,7 @@
     {#if app.canManageLibrary}
       <div {...style("item-row")}>
         <span {...style("item-row-icon")}>
-          <span {...style("icon-lucide--shield-check")}></span>
+          <span {...style("icon-lucide--search-check")}></span>
         </span>
         <div {...style("item-row-content")}>
           <strong>
@@ -252,43 +257,107 @@
             {/if}
           </p>
         </div>
-        <div {...style("item-row-actions")}>
+        <div
+          {...style(
+            "flex flex-none flex-wrap items-center gap-2 max-sm:mt-1 max-sm:pl-10.5 max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-end",
+          )}
+        >
           {#if currentReport && issueCount > 0}
-            {#if localAvailable && mediaWorkCount > 0}
+            {#if canRepairLocally}
+              <div
+                {...style(repairGroup, style.anchorScope([repairAnchor]), "relative inline-flex")}
+              >
+                <button
+                  {...style(
+                    repairAnchor,
+                    repairAnchor.asAnchor(),
+                    "[--button-gap:1rem] button-secondary button-fit",
+                    {
+                      [repairGroup("has-[>[popover]:popover-open]")]: "bg-hover",
+                    },
+                  )}
+                  type="button"
+                  popovertarget="library-repair-menu"
+                  disabled={busy || !!activeRepairJob}
+                >
+                  {$t`Repair`}
+                  <span {...style("icon-lucide--chevron-down text-muted")} aria-hidden="true"
+                  ></span>
+                </button>
+                <div
+                  {@attach menuPopover}
+                  {...style(
+                    repairAnchor.positionAnchor(),
+                    "fixed inset-auto z-30 grid my-1.5 w-max max-w-[min(20rem,calc(100vw-1rem))] p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
+                    "action-menu-flip not-[:popover-open]:hidden backdrop:bg-transparent",
+                    "[position-area:block-end_span-inline-start] max-sm:[position-area:block-end_span-inline-end]",
+                  )}
+                  id="library-repair-menu"
+                  popover="auto"
+                  aria-label={$t`Choose where to repair`}
+                >
+                  <button
+                    {...style("items-start action-menu-item")}
+                    type="button"
+                    onclick={() => {
+                      void runRepair("cloud");
+                    }}
+                  >
+                    <span {...style("grid h-5 w-4 flex-none place-items-center text-muted")}>
+                      <span {...style("icon-lucide--server")} aria-hidden="true"></span>
+                    </span>
+                    <span {...style("grid gap-0.5")}>
+                      <span {...style("font-medium")}>
+                        {$t`Repair on server`}
+                      </span>
+                      <span {...style("text-xs text-muted")}>
+                        {$t`Uses the server to refresh images and metadata.`}
+                      </span>
+                    </span>
+                  </button>
+                  <button
+                    {...style("items-start action-menu-item")}
+                    type="button"
+                    onclick={() => {
+                      void runRepair("local");
+                    }}
+                  >
+                    <span {...style("grid h-5 w-4 flex-none place-items-center text-muted")}>
+                      <span {...style("icon-lucide--laptop")} aria-hidden="true"></span>
+                    </span>
+                    <span {...style("grid gap-0.5")}>
+                      <span {...style("font-medium")}>
+                        {$t`Repair on this computer`}
+                      </span>
+                      <span {...style("text-xs text-muted")}>
+                        {$t`Uses this computer instead of the server's resources.`}
+                      </span>
+                    </span>
+                  </button>
+                </div>
+              </div>
+            {:else}
               <button
-                {...style("button-icon")}
+                {...style("button-secondary button-fit")}
                 type="button"
-                aria-label={$t`Repair on this computer`}
                 disabled={busy || !!activeRepairJob}
                 onclick={() => {
-                  void runRepair("local");
+                  void runRepair("cloud");
                 }}
               >
-                <span {...style("icon-lucide--laptop")}></span>
+                {$t`Repair`}
               </button>
             {/if}
-            <button
-              {...style("button-icon")}
-              type="button"
-              aria-label={$t`Repair library`}
-              disabled={busy || !!activeRepairJob}
-              onclick={() => {
-                void runRepair("cloud");
-              }}
-            >
-              <span {...style("icon-lucide--wrench")}></span>
-            </button>
           {/if}
           <button
-            {...style("button-icon")}
+            {...style("button-secondary button-fit")}
             type="button"
-            aria-label={$t`Check library`}
             disabled={busy || !!activeRepairJob}
             onclick={() => {
               void runCheck();
             }}
           >
-            <span {...style("icon-lucide--refresh-cw")}></span>
+            {$t`Check`}
           </button>
         </div>
       </div>
