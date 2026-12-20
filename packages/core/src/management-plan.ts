@@ -337,11 +337,24 @@ function replaceCreditArtist<
     creditedAs?: string | null | undefined;
     leadingJoin?: string | null | undefined;
   },
->(credits: readonly T[], sourceId: string, targetId: string): T[] {
+>(
+  credits: readonly T[],
+  sourceId: string,
+  targetId: string,
+  preservedCreditedAs: string | null,
+): T[] {
   const seen = new Set<string>();
   return credits
     .map((credit) =>
-      credit.artistId === sourceId ? { ...credit, artistId: targetId } : { ...credit },
+      credit.artistId === sourceId
+        ? {
+            ...credit,
+            artistId: targetId,
+            ...(credit.creditedAs == null && preservedCreditedAs !== null
+              ? { creditedAs: preservedCreditedAs }
+              : {}),
+          }
+        : { ...credit },
     )
     .filter((credit) => {
       const creditKey = JSON.stringify([
@@ -780,6 +793,8 @@ export function planLibraryCommand(
     case "artist.merge": {
       const source = get("artist", command.sourceArtistId);
       const target = get("artist", command.targetArtistId);
+      const preservedCreditedAs =
+        (command.preserveCreditedAs ?? true) && source.name !== target.name ? source.name : null;
       put({
         ...target,
         aliases: unique([...target.aliases, source.name, ...source.aliases]).filter(
@@ -803,7 +818,12 @@ export function planLibraryCommand(
         ) {
           put({
             ...entity,
-            credits: replaceCreditArtist(entity.credits, source.id, command.targetArtistId),
+            credits: replaceCreditArtist(
+              entity.credits,
+              source.id,
+              command.targetArtistId,
+              preservedCreditedAs,
+            ),
           });
         } else if (
           entity.entityType === "image" &&

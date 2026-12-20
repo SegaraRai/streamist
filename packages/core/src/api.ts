@@ -25,11 +25,6 @@ import {
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "./public-library.ts";
 import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "./sync.ts";
 
-export const PageInfoSchema = z.object({
-  nextCursor: z.string().min(1).nullable(),
-  hasMore: z.boolean(),
-});
-
 const success = <T extends z.ZodType>(data: T) =>
   z.object({
     ok: z.literal(true),
@@ -41,6 +36,11 @@ const failure = z.object({
 });
 export const apiResult = <T extends z.ZodType>(data: T) =>
   z.discriminatedUnion("ok", [success(data), failure]);
+
+export const PageInfoSchema = z.object({
+  nextCursor: z.string().min(1).nullable(),
+  hasMore: z.boolean(),
+});
 
 export const SessionSchema = z.object({
   user: UserSchema,
@@ -91,6 +91,7 @@ export const PullChangesResponseSchema = apiResult(
 export const PushMutationsRequestSchema = z.object({
   mutations: z.array(OfflineMutationEnvelopeSchema).min(1).max(100),
 });
+
 export const PushMutationsResponseSchema = apiResult(
   z.object({
     receipts: z.array(MutationReceiptSchema),
@@ -106,12 +107,15 @@ export const ListLibraryRequestSchema = z.object({
 export const ListArtistsResponseSchema = apiResult(
   z.object({ items: z.array(ArtistSchema), page: PageInfoSchema }),
 );
+
 export const ListAlbumsResponseSchema = apiResult(
   z.object({ items: z.array(AlbumSchema), page: PageInfoSchema }),
 );
+
 export const ListTracksResponseSchema = apiResult(
   z.object({ items: z.array(TrackSchema), page: PageInfoSchema }),
 );
+
 export const ListPlaylistsResponseSchema = apiResult(
   z.object({ items: z.array(PlaylistSchema), page: PageInfoSchema }),
 );
@@ -125,6 +129,7 @@ export const EntityIdParamsSchema = z.discriminatedUnion("entityType", [
 ]);
 
 export const CreateUploadApiResponseSchema = apiResult(CreateUploadResponseSchema);
+
 export const SignUploadPartsResponseSchema = apiResult(
   z.object({
     parts: z.array(
@@ -135,21 +140,25 @@ export const SignUploadPartsResponseSchema = apiResult(
     ),
   }),
 );
+
 export const CompleteUploadResponseSchema = apiResult(
   z.discriminatedUnion("outcome", [
     z.object({ outcome: z.literal("queued"), job: PublicJobSummarySchema }),
     z.object({ outcome: z.literal("stored") }),
   ]),
 );
+
 export const CommitUploadSourceRequestSchema = z.object({
   targetAlbumId: AlbumIdSchema.optional(),
   discNumber: z.int().positive().optional(),
   sourceFileIds: z.array(z.uuid()).min(1).max(256),
   transcode: z.enum(["cloud", "local"]).optional(),
 });
+
 export const CommitUploadSourceResponseSchema = apiResult(
   z.object({ job: PublicJobSummarySchema }),
 );
+
 export const LocalTransformItemsResponseSchema = apiResult(
   z.object({
     items: z.array(
@@ -161,10 +170,12 @@ export const LocalTransformItemsResponseSchema = apiResult(
     ),
   }),
 );
+
 const LocalTransformLeaseSchema = z.object({
   owner: z.string().regex(/^local:[\da-f-]{36}$/u),
   fence: z.int().positive(),
 });
+
 export const LocalTransformClaimResponseSchema = apiResult(
   LocalTransformLeaseSchema.extend({
     leaseExpiresAt: z.int().positive(),
@@ -172,6 +183,7 @@ export const LocalTransformClaimResponseSchema = apiResult(
     request: z.looseObject({ job_id: z.string().min(1) }),
   }),
 );
+
 export const LocalTransformResultRequestSchema = LocalTransformLeaseSchema.extend({
   result: z.looseObject({
     job_id: z.string().min(1),
@@ -185,9 +197,11 @@ export const LocalTransformResultRequestSchema = LocalTransformLeaseSchema.exten
       .max(LIMITS.transformOutputs),
   }),
 });
+
 export const LocalTransformFailureRequestSchema = LocalTransformLeaseSchema.extend({
   message: z.string().trim().min(1).max(4000),
 });
+
 export const SystemReadinessResponseSchema = apiResult(
   z.object({
     releaseId: z.string().min(1),
@@ -204,13 +218,26 @@ export const SystemReadinessResponseSchema = apiResult(
     }),
   }),
 );
+
+export const EntityRedirectTypeSchema = z.enum(["album", "artist"]);
+
+export type EntityRedirectType = z.infer<typeof EntityRedirectTypeSchema>;
+
+export const EntityRedirectResponseSchema = apiResult(
+  z.object({
+    targetId: z.string().min(1).max(128).nullable(),
+  }),
+);
+
 export const ListJobsResponseSchema = apiResult(
   z.object({
     jobs: z.array(PublicJobSummarySchema),
     page: PageInfoSchema,
   }),
 );
+
 export const GetJobResponseSchema = apiResult(PublicJobDetailSchema);
+
 /**
  * Internal observability contract. This must never be mounted on a user-facing
  * API route because it contains storage and workflow implementation details.
@@ -220,12 +247,15 @@ export const ListPendingUploadsResponseSchema = apiResult(
     uploads: z.array(PendingUploadSchema),
   }),
 );
+
 export const GetPendingUploadResponseSchema = apiResult(PendingUploadSchema);
+
 export const CheckpointUploadPartsResponseSchema = apiResult(
   z.object({
     checkpointedParts: z.array(UploadCheckpointPartSchema),
   }),
 );
+
 export const AbortUploadResponseSchema = apiResult(
   z.object({
     aborted: z.literal(true),

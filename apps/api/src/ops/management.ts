@@ -162,10 +162,14 @@ management.delete(
 );
 
 management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {
+  const preserveParam = context.req.query("preserveCreditedAs");
+  const preserveCreditedAs =
+    preserveParam === "false" ? false : preserveParam === "true" ? true : undefined;
   const result = await callerLibrary(context).previewArtistMerge(
     libraryCaller(context),
     context.req.query("sourceArtistId") ?? null,
     context.req.query("targetArtistId") ?? null,
+    preserveCreditedAs,
   );
   if (!result.ok) {
     return failureResponse(result);

@@ -1,9 +1,11 @@
 import {
   ArtistMergeCommandSchema,
+  EntityRedirectTypeSchema,
   LibraryCommandPlanError,
   UserIdSchema,
   previewArtistMerge,
   type ContextTrack,
+  type EntityRedirectType,
   type LibraryView,
   type RetryJobRequest,
 } from "@streamist/core";
@@ -51,6 +53,7 @@ import {
 import { publicLibrarySnapshot, readTrackDetails, servePublicMedia } from "./public-library.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
+import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
 import { fail, ok } from "./result.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
@@ -99,6 +102,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     void state.blockConcurrencyWhile(async () => {
       migrate(this);
       pruneSyncHistory(this);
+      pruneEntityRedirects(this);
       await scheduleDeletionAlarm(this);
     });
   }
@@ -245,6 +249,14 @@ export class LibraryDurableObject extends DurableObject<Env> {
       : fail(404, "Track not found");
   }
 
+  entityRedirect(caller: LibraryCaller, entityType: EntityRedirectType, entityId: string) {
+    const parsed = EntityRedirectTypeSchema.safeParse(entityType);
+    if (!parsed.success) {
+      return fail(400, "Invalid entity type");
+    }
+    return resolveEntityRedirect(this, caller, parsed.data, entityId);
+  }
+
   media(caller: LibraryCaller, path: string, range: string | null): Promise<Response> {
     return servePublicMedia(this, caller, path, range);
   }
@@ -269,11 +281,13 @@ export class LibraryDurableObject extends DurableObject<Env> {
     caller: LibraryCaller,
     sourceArtistId: string | null,
     targetArtistId: string | null,
+    preserveCreditedAs?: boolean,
   ) {
     const parsed = ArtistMergeCommandSchema.safeParse({
       type: "artist.merge",
       sourceArtistId,
       targetArtistId,
+      ...(preserveCreditedAs === undefined ? {} : { preserveCreditedAs }),
     });
     if (!parsed.success) {
       return fail(400, "Invalid merge");

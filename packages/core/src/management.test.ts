@@ -341,7 +341,14 @@ describe("library management contracts", () => {
           type: "put",
           entity: expect.objectContaining({
             entityType: "album",
-            credits: [{ artistId: artistB.id, role: "primary", ...noCreditText }],
+            credits: [
+              {
+                artistId: artistB.id,
+                role: "primary",
+                ...noCreditText,
+                creditedAs: source.name,
+              },
+            ],
           }),
         }),
         expect.objectContaining({
@@ -349,7 +356,7 @@ describe("library management contracts", () => {
           entity: expect.objectContaining({
             entityType: "track",
             credits: [
-              { artistId: artistB.id, role: "primary", ...noCreditText },
+              { artistId: artistB.id, role: "primary", ...noCreditText, creditedAs: source.name },
               { artistId: artistB.id, role: "featured", ...noCreditText },
             ],
           }),
@@ -358,6 +365,54 @@ describe("library management contracts", () => {
           type: "delete",
           entityType: "artist",
           entityId: artistA.id,
+        }),
+      ]),
+    );
+
+    const dropCreditedAs = planLibraryCommand(
+      [
+        source,
+        target,
+        entity({
+          ...album,
+          credits: [{ artistId: source.id, role: "primary" }],
+        }),
+        entity({
+          ...track,
+          credits: [{ artistId: source.id, role: "primary", creditedAs: "Custom Name" }],
+        }),
+      ],
+      {
+        type: "artist.merge",
+        sourceArtistId: artistA.id,
+        targetArtistId: artistB.id,
+        preserveCreditedAs: false,
+      },
+      userId,
+      timestamp,
+    );
+    expect(dropCreditedAs.writes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "put",
+          entity: expect.objectContaining({
+            entityType: "album",
+            credits: [{ artistId: artistB.id, role: "primary", ...noCreditText }],
+          }),
+        }),
+        expect.objectContaining({
+          type: "put",
+          entity: expect.objectContaining({
+            entityType: "track",
+            credits: [
+              {
+                artistId: artistB.id,
+                role: "primary",
+                ...noCreditText,
+                creditedAs: "Custom Name",
+              },
+            ],
+          }),
         }),
       ]),
     );
@@ -393,7 +448,15 @@ describe("library management contracts", () => {
         dominant: "#112233",
         accent: "#84ccaf",
         swatches: [
-          { hex: "#84ccaf", population: 1, x: 0.5, y: 0.5, lightness: 0.8, chroma: 0.12, hue: 165 },
+          {
+            hex: "#84ccaf",
+            population: 1,
+            x: 0.5,
+            y: 0.5,
+            lightness: 0.8,
+            chroma: 0.12,
+            hue: 165,
+          },
         ],
       },
       ...metadata,
@@ -402,11 +465,18 @@ describe("library management contracts", () => {
       ...sourceImage,
       id: targetImageId,
       name: "Target artwork",
-      owner: { type: "album", id: target.id },
+      owner: {
+        type: "album",
+        id: target.id,
+      },
     });
     const plan = planLibraryCommand(
       [source, target, sourceImage, targetImage, { ...track, albumId: source.id }],
-      { type: "album.merge", sourceAlbumId: source.id, targetAlbumId: target.id },
+      {
+        type: "album.merge",
+        sourceAlbumId: source.id,
+        targetAlbumId: target.id,
+      },
       userId,
       timestamp,
     );
@@ -442,7 +512,10 @@ describe("library management contracts", () => {
     const kept = entity({ ...track, id: id("82"), albumId: other.id });
     const { writes } = planLibraryCommand(
       [artistA, album, track, other, kept],
-      { type: "album.delete", albumId: album.id },
+      {
+        type: "album.delete",
+        albumId: album.id,
+      },
       userId,
       timestamp,
     );
@@ -500,7 +573,10 @@ describe("library management contracts", () => {
     });
     const plan = planLibraryCommand(
       [album, image, artworkVariant],
-      { type: "artwork.clear", owner: { type: "album", id: album.id } },
+      {
+        type: "artwork.clear",
+        owner: { type: "album", id: album.id },
+      },
       userId,
       timestamp,
     );
@@ -522,7 +598,10 @@ describe("library management contracts", () => {
       [album, current, replacement],
       {
         type: "image.role.replace",
-        owner: { type: "album", id: album.id },
+        owner: {
+          type: "album",
+          id: album.id,
+        },
         role: "artwork",
         imageId: replacement.id,
       },
@@ -587,7 +666,9 @@ describe("release and artist management", () => {
       LibraryCommandSchema.safeParse({
         type: "track.update",
         trackId: track.id,
-        patch: { credits },
+        patch: {
+          credits,
+        },
       });
     expect(update([{ artistId: artistB.id, role: "composer" }]).success).toBe(false);
     expect(update([{ artistId: artistB.id, role: "guest" }]).success).toBe(false);
@@ -604,7 +685,9 @@ describe("release and artist management", () => {
     });
     const { writes } = planLibraryCommand([track, artistA, artistB], command, userId, timestamp);
     expect(writes[0]).toMatchObject({
-      entity: { credits: [{ artistId: artistB.id }, { role: "other", roleLabel: "Strings" }] },
+      entity: {
+        credits: [{ artistId: artistB.id }, { role: "other", roleLabel: "Strings" }],
+      },
     });
   });
 });
@@ -617,43 +700,81 @@ it("keeps source tags, exact CD frame offsets and silence after retitling", () =
     prependSilenceFrames: 0,
     appendSilenceFrames: 150,
   };
-  const sourceTags = { artist: "Original", albumArtist: "Various Artists", title: "Initial" };
-  const saved = EntitySchema.parse({ ...track, cueRange, sourceTags });
+  const sourceTags = {
+    artist: "Original",
+    albumArtist: "Various Artists",
+    title: "Initial",
+  };
+  const saved = EntitySchema.parse({
+    ...track,
+    cueRange,
+    sourceTags,
+  });
   const command = LibraryCommandSchema.parse({
     type: "track.update",
     trackId: track.id,
-    patch: { title: "Edited" },
+    patch: {
+      title: "Edited",
+    },
   });
   expect(planLibraryCommand([saved], command, userId, timestamp).writes[0]).toMatchObject({
-    entity: { title: "Edited", sourceTags, cueRange },
+    entity: {
+      title: "Edited",
+      sourceTags,
+      cueRange,
+    },
   });
-  expect(EntitySchema.safeParse({ ...track, cueRange: { ...cueRange, endFrame: 1 } }).success).toBe(
-    false,
-  );
+  expect(
+    EntitySchema.safeParse({
+      ...track,
+      cueRange: {
+        ...cueRange,
+        endFrame: 1,
+      },
+    }).success,
+  ).toBe(false);
 });
 
 describe("tags", () => {
   const tag = (suffix: string, name: string) =>
-    entity({ entityType: "tag", id: id(suffix), name, ...metadata }) as Extract<
-      Entity,
-      { entityType: "tag" }
-    >;
+    entity({
+      entityType: "tag",
+      id: id(suffix),
+      name,
+      ...metadata,
+    }) as Extract<Entity, { entityType: "tag" }>;
   const bgm = tag("70", "BGM");
   const vocal = tag("71", "Vocal");
 
   it("creates tags with names unique regardless of case and width", () => {
     const { writes } = planLibraryCommand(
       [bgm],
-      LibraryCommandSchema.parse({ type: "tag.create", tagId: id("72"), name: "ASMR" }),
+      LibraryCommandSchema.parse({
+        type: "tag.create",
+        tagId: id("72"),
+        name: "ASMR",
+      }),
       userId,
       timestamp,
     );
-    expect(writes).toMatchObject([{ type: "put", entity: { entityType: "tag", name: "ASMR" } }]);
+    expect(writes).toMatchObject([
+      {
+        type: "put",
+        entity: {
+          entityType: "tag",
+          name: "ASMR",
+        },
+      },
+    ]);
 
     expect(() =>
       planLibraryCommand(
         [bgm],
-        LibraryCommandSchema.parse({ type: "tag.create", tagId: id("72"), name: "ｂｇｍ" }),
+        LibraryCommandSchema.parse({
+          type: "tag.create",
+          tagId: id("72"),
+          name: "ｂｇｍ",
+        }),
         userId,
         timestamp,
       ),
@@ -661,7 +782,11 @@ describe("tags", () => {
     expect(() =>
       planLibraryCommand(
         [bgm, vocal],
-        LibraryCommandSchema.parse({ type: "tag.update", tagId: vocal.id, patch: { name: "bgm" } }),
+        LibraryCommandSchema.parse({
+          type: "tag.update",
+          tagId: vocal.id,
+          patch: { name: "bgm" },
+        }),
         userId,
         timestamp,
       ),
@@ -679,16 +804,29 @@ describe("tags", () => {
       userId,
       timestamp,
     );
-    expect(writes).toMatchObject([{ type: "put", entity: { id: track.id, tagIds: [bgm.id] } }]);
+    expect(writes).toMatchObject([
+      {
+        type: "put",
+        entity: {
+          id: track.id,
+          tagIds: [bgm.id],
+        },
+      },
+    ]);
     expect(
       libraryCommandReadScope(
         LibraryCommandSchema.parse({
           type: "album.update",
           albumId: album.id,
-          patch: { tagIds: [bgm.id] },
+          patch: {
+            tagIds: [bgm.id],
+          },
         }),
       ).keys,
-    ).toContainEqual({ entityType: "tag", entityId: bgm.id });
+    ).toContainEqual({
+      entityType: "tag",
+      entityId: bgm.id,
+    });
 
     expect(() =>
       planLibraryCommand(
@@ -696,7 +834,9 @@ describe("tags", () => {
         LibraryCommandSchema.parse({
           type: "album.update",
           albumId: album.id,
-          patch: { tagIds: [bgm.id] },
+          patch: {
+            tagIds: [bgm.id],
+          },
         }),
         userId,
         timestamp,
@@ -706,7 +846,9 @@ describe("tags", () => {
       LibraryCommandSchema.safeParse({
         type: "track.update",
         trackId: track.id,
-        patch: { tagIds: [bgm.id, bgm.id] },
+        patch: {
+          tagIds: [bgm.id, bgm.id],
+        },
       }).success,
     ).toBe(false);
   });
@@ -716,7 +858,10 @@ describe("tags", () => {
     const taggedTrack = { ...track, tagIds: [bgm.id] };
     const { writes } = planLibraryCommand(
       [taggedAlbum, taggedTrack, bgm, vocal],
-      LibraryCommandSchema.parse({ type: "tag.delete", tagId: bgm.id }),
+      LibraryCommandSchema.parse({
+        type: "tag.delete",
+        tagId: bgm.id,
+      }),
       userId,
       timestamp,
     );
@@ -768,15 +913,27 @@ describe("tags", () => {
     expect(undated).toContainEqual(expect.objectContaining({ id: own.id, releaseDate: null }));
 
     // A target with its own date keeps it; the moved tracks keep the date they had.
-    const datedTarget = merge({ ...album, releaseDate: year("2005") });
+    const datedTarget = merge({
+      ...album,
+      releaseDate: year("2005"),
+    });
     expect(datedTarget).toContainEqual(
-      expect.objectContaining({ id: album.id, releaseDate: year("2005") }),
+      expect.objectContaining({
+        id: album.id,
+        releaseDate: year("2005"),
+      }),
     );
     expect(datedTarget).toContainEqual(
-      expect.objectContaining({ id: own.id, releaseDate: year("1999") }),
+      expect.objectContaining({
+        id: own.id,
+        releaseDate: year("1999"),
+      }),
     );
     expect(datedTarget).toContainEqual(
-      expect.objectContaining({ id: dated.id, releaseDate: year("1990") }),
+      expect.objectContaining({
+        id: dated.id,
+        releaseDate: year("1990"),
+      }),
     );
   });
 
@@ -796,7 +953,10 @@ describe("tags", () => {
     expect(writes).toContainEqual(
       expect.objectContaining({
         type: "put",
-        entity: expect.objectContaining({ id: target.id, tagIds: [vocal.id, bgm.id] }),
+        entity: expect.objectContaining({
+          id: target.id,
+          tagIds: [vocal.id, bgm.id],
+        }),
       }),
     );
   });
@@ -824,24 +984,35 @@ describe("tags", () => {
     expect(writes).toContainEqual(
       expect.objectContaining({
         type: "put",
-        entity: expect.objectContaining({ id: taggedAlbum.id, tagIds: [vocal.id] }),
+        entity: expect.objectContaining({
+          id: taggedAlbum.id,
+          tagIds: [vocal.id],
+        }),
       }),
     );
     expect(writes).toContainEqual(
       expect.objectContaining({
         type: "put",
-        entity: expect.objectContaining({ id: firstTrack.id, tagIds: [vocal.id, bgm.id] }),
+        entity: expect.objectContaining({
+          id: firstTrack.id,
+          tagIds: [vocal.id, bgm.id],
+        }),
       }),
     );
     expect(writes).toContainEqual(
       expect.objectContaining({
         type: "put",
-        entity: expect.objectContaining({ id: secondTrack.id, tagIds: [bgm.id] }),
+        entity: expect.objectContaining({
+          id: secondTrack.id,
+          tagIds: [bgm.id],
+        }),
       }),
     );
     expect(writes).not.toContainEqual(
       expect.objectContaining({
-        entity: expect.objectContaining({ id: otherAlbumTrack.id }),
+        entity: expect.objectContaining({
+          id: otherAlbumTrack.id,
+        }),
       }),
     );
   });

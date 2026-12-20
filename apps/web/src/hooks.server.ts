@@ -8,7 +8,7 @@ import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude"
 import { prepareFixtureRequest } from "#fixtures/server";
 import { localeFrom } from "#lib/i18n/locale.ts";
 import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
-import { bootstrapFor, pageUrlOf } from "#lib/server/bootstrap.ts";
+import { bootstrapFor, pageUrlOf, resolveCollectionRedirect } from "#lib/server/bootstrap.ts";
 import { scopeFromPath } from "#platform/scope";
 import { isRouteAvailable, platformResponse, proxyApiRequest } from "#platform/server";
 
@@ -61,6 +61,12 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
   if (protectedRoute && !bootstrap) {
     const returnTo = `${event.url.pathname}${event.url.search}`;
     redirect(303, `/login?returnTo=${encodeURIComponent(returnTo)}`);
+  }
+  if (protectedRoute && bootstrap) {
+    const destination = await resolveCollectionRedirect(event, bootstrap);
+    if (destination) {
+      redirect(303, destination);
+    }
   }
 
   const language = localeFrom(bootstrap?.session.user.locale);

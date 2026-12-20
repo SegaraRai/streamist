@@ -196,9 +196,15 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       errorCode: null,
     });
   })
+  .get("/library/redirects/:entityType/:entityId", (c) =>
+    ok(c, {
+      targetId: null,
+    }),
+  )
   .get("/manage/library/artist-merge-preview", (c) => {
     const sourceId = c.req.query("sourceArtistId") ?? "";
     const targetId = c.req.query("targetArtistId") ?? "";
+    const preserveCreditedAs = c.req.query("preserveCreditedAs") !== "false";
     const entities = fixtureEntitiesFor(c.get("profile"));
     const artists = entities.filter((entity) => entity.entityType === "artist");
     const source = artists.find((artist) => artist.id === sourceId);
@@ -206,6 +212,15 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     if (!source || !target) {
       return fail(c, 404, "NOT_FOUND", "Artist not found");
     }
+    const preservedName = preserveCreditedAs && source.name !== target.name ? source.name : null;
+    const rewriteCredit = <T extends { artistId: string; creditedAs?: string | null }>(credit: T) =>
+      credit.artistId === source.id
+        ? {
+            ...credit,
+            artistId: target.id,
+            ...(credit.creditedAs == null && preservedName ? { creditedAs: preservedName } : {}),
+          }
+        : credit;
     const albums = entities
       .filter((entity) => entity.entityType === "album")
       .filter((album) => album.credits.some((credit) => credit.artistId === source.id))
@@ -214,9 +229,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
         title: album.title,
         before: { credits: album.credits },
         after: {
-          credits: album.credits.map((credit) =>
-            credit.artistId === source.id ? { ...credit, artistId: target.id } : credit,
-          ),
+          credits: album.credits.map(rewriteCredit),
         },
       }));
     const tracks = entities
@@ -229,9 +242,7 @@ export const libraryRoutes = new Hono<FixtureEnv>()
           credits: track.credits,
         },
         after: {
-          credits: track.credits.map((credit) =>
-            credit.artistId === source.id ? { ...credit, artistId: target.id } : credit,
-          ),
+          credits: track.credits.map(rewriteCredit),
         },
       }));
     return ok(c, {

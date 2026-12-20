@@ -20,6 +20,7 @@ export type PlaybackArtwork = ArtworkSource;
 export interface PlaybackCredit {
   artistId: string;
   artistName: string;
+  creditedAs?: string | null | undefined;
   role: CreditRole;
   roleLabel?: string | null | undefined;
 }

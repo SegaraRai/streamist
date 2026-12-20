@@ -1,4 +1,5 @@
 import {
+  EntityRedirectTypeSchema,
   LibraryQueryRequestSchema,
   LibraryViewSchema,
   RetryJobRequestSchema,
@@ -184,6 +185,17 @@ library.get("/tracks/:trackId/details", requireScope("library:read"), async (con
     await callerLibrary(context).trackDetails(libraryCaller(context), context.req.param("trackId")),
   ),
 );
+
+library.get("/redirects/:entityType/:entityId", requireScope("library:read"), async (context) => {
+  const parsed = EntityRedirectTypeSchema.safeParse(context.req.param("entityType"));
+  const entityId = context.req.param("entityId");
+  if (!parsed.success || !entityId || entityId.length > 128) {
+    return jsonError("Invalid redirect lookup", 400);
+  }
+  return resultResponse(
+    await callerLibrary(context).entityRedirect(libraryCaller(context), parsed.data, entityId),
+  );
+});
 
 library.get("/jobs/:jobId", requireScope("library:read"), async (context) =>
   resultResponse(

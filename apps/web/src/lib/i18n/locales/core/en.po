@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:553
+#: src/lib/api.ts:555
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 

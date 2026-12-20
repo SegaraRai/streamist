@@ -1,8 +1,10 @@
 import {
+  EntityRedirectResponseSchema,
   GetSessionResponseSchema,
   LibrarySnapshotResponseSchema,
   ProfilesResponseSchema,
   decodeBase64UrlJson,
+  type EntityRedirectType,
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
@@ -99,4 +101,56 @@ export function pageUrlOf(event: RequestEvent): URL {
  */
 export function bootstrapFor(event: RequestEvent): Promise<Bootstrap | null> {
   return (event.locals.bootstrap ??= fetchBootstrap(event));
+}
+
+const REDIRECTABLE_COLLECTION_PATH = /^\/(album|artist)s\/([^/]+?)(\/images)?$/u;
+
+/**
+ * Resolves a merged album or artist URL on the server when the requested ID is absent from the
+ * bootstrap snapshot. Returns the new scoped path (with query string) or `null`.
+ */
+export async function resolveCollectionRedirect(
+  event: RequestEvent,
+  bootstrap: Bootstrap,
+): Promise<string | null> {
+  const scope = scopeFromPath(event.url.pathname);
+  if (!scope) {
+    return null;
+  }
+  const path = unscopedPath(event.url.pathname) ?? event.url.pathname;
+  const match = REDIRECTABLE_COLLECTION_PATH.exec(path);
+  if (!match) {
+    return null;
+  }
+  const entityType = match[1] as EntityRedirectType;
+  let entityId: string;
+  try {
+    entityId = decodeURIComponent(match[2]);
+  } catch {
+    return null;
+  }
+  const suffix = match[3] ?? "";
+  const present = bootstrap.librarySnapshot?.entities.some(
+    (entity) => entity.entityType === entityType && entity.id === entityId,
+  );
+  if (present) {
+    return null;
+  }
+  const request = new Request(
+    new URL(
+      `${scope.prefix}/api/library/redirects/${entityType}/${encodeURIComponent(entityId)}`,
+      event.url,
+    ),
+    { headers: event.request.headers },
+  );
+  const response = await proxyApiRequest(request, new URL(request.url)).catch(() => null);
+  if (!response?.ok) {
+    return null;
+  }
+  const parsed = EntityRedirectResponseSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success || !parsed.data.ok || !parsed.data.data.targetId) {
+    return null;
+  }
+  const targetId = parsed.data.data.targetId;
+  return `${scope.prefix}/${entityType}s/${encodeURIComponent(targetId)}${suffix}${event.url.search}`;
 }

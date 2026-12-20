@@ -29,6 +29,7 @@ import insertMutationReceiptIgnore from "./queries/commands/insert-mutation-rece
 import insertMutationReceipt from "./queries/commands/insert-mutation-receipt.sql";
 import insertSyncEvent from "./queries/commands/insert-sync-event.sql";
 import markEntityDeleted from "./queries/commands/mark-entity-deleted.sql";
+import { recordEntityRedirect } from "./redirects.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { sourceFilesLeftUnused } from "./source-cleanup.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
@@ -159,6 +160,19 @@ export function commitCommandPlan(
     }
     if (envelope.command.type === "album.merge") {
       keepMergedAlbumRules(lib, envelope.command.sourceAlbumId, envelope.command.targetAlbumId);
+      recordEntityRedirect(
+        lib,
+        "album",
+        envelope.command.sourceAlbumId,
+        envelope.command.targetAlbumId,
+      );
+    } else if (envelope.command.type === "artist.merge") {
+      recordEntityRedirect(
+        lib,
+        "artist",
+        envelope.command.sourceArtistId,
+        envelope.command.targetArtistId,
+      );
     }
     for (const write of writes) {
       revision += 1;

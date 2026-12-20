@@ -155,7 +155,8 @@
 
   /** Creates the album that was typed, credited to the track's primary artists, and files it there. */
   async function createAlbum(albumTitle: string) {
-    const primary = creditPayload(credits).filter(({ role }) => role === "primary");
+    const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
+    const primary = creditPayload(credits, artistNames).filter(({ role }) => role === "primary");
     if (!primary.length) {
       error = msg`Credit a primary artist first; a new album takes the track's primary artists.`;
       return;
@@ -237,11 +238,12 @@
           msg`Choose an artist for every contributor and credit a primary artist`,
         );
       }
+      const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
       await app.library.updateTrack(track.id, {
         title: title.trim(),
         sortTitle: sortTitle.trim() || null,
         albumId,
-        credits: creditPayload(credits),
+        credits: creditPayload(credits, artistNames),
         discNumber: Number(discNumber),
         trackNumber: Number(trackNumber),
         releaseDate: ownReleaseDate(),

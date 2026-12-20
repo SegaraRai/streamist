@@ -211,3 +211,155 @@ it("does not give a CUE sheet's tracks the lyrics of the whole file", async () =
   expect(credits(track)).toEqual([["Planned", "primary"]]);
   expect(tags).toHaveLength(1);
 });
+
+it("resolves an artist alias on ingest and keeps the tag wording in creditedAs", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const now = new Date().toISOString();
+    const userId = randomUUIDv7();
+    const existingArtistId = randomUUIDv7();
+    const sourceId = randomUUIDv7();
+    const sourceFileId = randomUUIDv7();
+    const artifactId = randomUUIDv7();
+    const record = { userId, revision: 0, createdAt: now, updatedAt: now };
+    library.execute(
+      { userId, ownerName: "Owner", profileId: null, mediaOrigin: null },
+      {
+        commandId: randomUUIDv7(),
+        userId,
+        baseRevision: 0,
+        createdAt: now,
+        command: {
+          type: "artist.create",
+          artistId: existingArtistId,
+          name: "Hearts",
+          aliases: ["Hearts / AMUSE CRAFT"],
+        },
+      },
+    );
+    const command = TransformCommandSchema.parse({
+      schemaVersion: 1,
+      idempotencyKey: "ingest-alias-test",
+      userId,
+      jobId: randomUUIDv7(),
+      itemId: randomUUIDv7(),
+      sourceFileId,
+      sourceObjectKey: "source.flac",
+      expectedSourceSha256: sha256,
+      artifacts: [
+        {
+          artifactId,
+          variantId: randomUUIDv7(),
+          destinationObjectKey: "track.opus",
+          spec: {
+            kind: "audio",
+            format: "opus",
+            bitrateKbps: 128,
+            qualityTier: "mobile",
+          },
+        },
+      ],
+      ingestPlan: {
+        useSourceMetadata: true,
+        album: {
+          id: randomUUIDv7(),
+          title: "Soundtrack",
+          artistNames: ["Hearts / AMUSE CRAFT"],
+        },
+        tracks: [
+          {
+            id: randomUUIDv7(),
+            title: "Opening",
+            artistNames: ["Hearts / AMUSE CRAFT"],
+            trackNumber: 1,
+            discNumber: 1,
+            durationMs: 1_000,
+            artifactIds: [artifactId],
+          },
+        ],
+      },
+    });
+    library.ctx.storage.transactionSync(() => {
+      materializeEntities(
+        library,
+        command,
+        [
+          {
+            entityType: "source",
+            ...SourceSchema.parse({
+              id: sourceId,
+              kind: "upload",
+              ...record,
+            }),
+          },
+          {
+            entityType: "sourceFile",
+            ...SourceFileSchema.parse({
+              id: sourceFileId,
+              sourceId,
+              kind: "audio",
+              filename: "source.flac",
+              mediaType: "audio/flac",
+              objectKey: "source.flac",
+              byteSize: 4,
+              sha256,
+              ...record,
+            }),
+          },
+        ],
+        now,
+      );
+      materializeIngest(
+        library,
+        command,
+        [
+          {
+            artifactId,
+            outcome: "ready",
+            objectKey: "track.opus",
+            byteSize: 4,
+            sha256,
+            crc32: 0,
+            durationMs: 1_000,
+            analysis: audioAnalysis(),
+          },
+        ],
+        {
+          artist: "Hearts / AMUSE CRAFT",
+          albumArtist: "Hearts / AMUSE CRAFT",
+        },
+      );
+    });
+    const entities = db
+      .prepare(
+        "SELECT payload FROM entities WHERE deleted = 0 AND entity_type IN ('artist', 'album', 'track')",
+      )
+      .all()
+      .map(({ payload }) => EntitySchema.parse(JSON.parse(String(payload))));
+    const artists = entities.filter((entity) => entity.entityType === "artist");
+    const album = entities.find((entity) => entity.entityType === "album");
+    const track = entities.find((entity) => entity.entityType === "track");
+    expect(artists).toHaveLength(1);
+    expect(artists[0]?.id).toBe(existingArtistId);
+    expect(album?.credits).toEqual([
+      {
+        artistId: existingArtistId,
+        creditedAs: "Hearts / AMUSE CRAFT",
+        leadingJoin: null,
+        role: "primary",
+        roleLabel: null,
+      },
+    ]);
+    expect(track?.credits).toEqual([
+      {
+        artistId: existingArtistId,
+        creditedAs: "Hearts / AMUSE CRAFT",
+        leadingJoin: null,
+        role: "primary",
+        roleLabel: null,
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});

@@ -58,11 +58,22 @@ import { applyMutationInTransaction } from "./sync.ts";
 import type { EntityRow } from "./types.ts";
 
 /** Drops repeats: names that differ only in width or case are one artist. */
-function uniqueCredits<T extends { artistId: string; role: string }>(credits: readonly T[]): T[] {
+function uniqueCredits<
+  T extends {
+    artistId: string;
+    role: string;
+    creditedAs?: string | null | undefined;
+    roleLabel?: string | null | undefined;
+  },
+>(credits: readonly T[]): T[] {
   return credits.filter(
     (credit, index) =>
       credits.findIndex(
-        ({ artistId, role }) => artistId === credit.artistId && role === credit.role,
+        ({ artistId, role, creditedAs, roleLabel }) =>
+          artistId === credit.artistId &&
+          role === credit.role &&
+          (creditedAs ?? null) === (credit.creditedAs ?? null) &&
+          (roleLabel ?? null) === (credit.roleLabel ?? null),
       ) === index,
   );
 }
@@ -734,15 +745,20 @@ function importedTracks(lib: LibraryDurableObject, sourceId: string, albumId: st
 /** The credits earlier files of an import gave the album; a name no artist has matches nothing. */
 function knownCredits(lib: LibraryDurableObject, artistNames: readonly string[]) {
   return uniqueCredits(
-    [...resolveLibraryArtistNames(lib, artistNames).values()].map((artistId) => ({
-      artistId,
+    [...resolveLibraryArtistNames(lib, artistNames).values()].map(({ id, creditedAs }) => ({
+      artistId: id,
+      ...(creditedAs ? { creditedAs } : {}),
       role: "primary",
     })),
   );
 }
 
-const creditKey = (credits: readonly { artistId: string; role: string }[]) =>
-  JSON.stringify(credits.map(({ artistId, role }) => [artistId, role]));
+const creditKey = (
+  credits: readonly { artistId: string; role: string; creditedAs?: string | null | undefined }[],
+) =>
+  JSON.stringify(
+    credits.map(({ artistId, role, creditedAs }) => [artistId, role, creditedAs ?? null]),
+  );
 
 export function materializeIngest(
   lib: LibraryDurableObject,
@@ -1013,7 +1029,7 @@ export function materializeIngest(
     ingestPlan.tracks.length > 0 &&
     Boolean(sourceId) &&
     importedTracks(lib, sourceId!, ingestPlan.album.id).length === 0;
-  const artistIds = resolveLibraryArtistNames(lib, [
+  const resolvedArtists = resolveLibraryArtistNames(lib, [
     ...(after?.artistNames ??
       (!existingAlbumRow || replacePlaceholderAlbum ? ingestPlan.album.artistNames : [])),
     ...ingestPlan.tracks.flatMap((track) => [
@@ -1021,9 +1037,15 @@ export function materializeIngest(
       ...track.contributors.map(({ name }) => name),
     ]),
   ]);
-  const artistId = (name: string) => ArtistIdSchema.parse(artistIds.get(name));
+  const creditFor = (name: string) => {
+    const resolved = resolvedArtists.get(name);
+    return {
+      artistId: ArtistIdSchema.parse(resolved?.id),
+      ...(resolved?.creditedAs ? { creditedAs: resolved.creditedAs } : {}),
+    };
+  };
   const newArtists = new Map<string, string>();
-  for (const [name, id] of artistIds) {
+  for (const [name, { id }] of resolvedArtists) {
     if (!newArtists.has(id) && !entityExists(lib, "artist", id)) {
       newArtists.set(id, name);
     }
@@ -1050,7 +1072,7 @@ export function materializeIngest(
   const primaryCredits = (names: readonly string[]) =>
     uniqueCredits(
       names.map((name) => ({
-        artistId: artistId(name),
+        ...creditFor(name),
         role: "primary",
       })),
     );
@@ -1144,11 +1166,11 @@ export function materializeIngest(
       albumId: ingestPlan.album.id,
       credits: uniqueCredits([
         ...track.artistNames.map((name) => ({
-          artistId: artistId(name),
+          ...creditFor(name),
           role: "primary",
         })),
         ...track.contributors.map(({ name, role, roleLabel }) => ({
-          artistId: artistId(name),
+          ...creditFor(name),
           role,
           ...(roleLabel ? { roleLabel } : {}),
         })),

@@ -791,12 +791,13 @@ it("adopts the four stopped pre-scheduler Workflows on upgrade without resending
   const { db, library, command, sent, check } = await scheduledImport();
   try {
     db.exec(`
+    DROP TABLE entity_redirects;
     DROP INDEX cloud_ready;
     DROP INDEX job_items_progress;
     DROP TABLE cloud_dispatch;
     ALTER TABLE job_items DROP COLUMN cloud_priority;
     ALTER TABLE job_items DROP COLUMN cloud_retries;
-    DELETE FROM schema_migrations WHERE version=23;
+    DELETE FROM schema_migrations WHERE version>=23;
     UPDATE jobs SET status='running',payload=json_set(payload,'$.kind','repair');
     UPDATE job_items SET status='succeeded';
   `);

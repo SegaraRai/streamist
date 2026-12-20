@@ -468,12 +468,17 @@ function registerArtists(program: Command) {
     .description("Delete <source> and move its credits, aliases and images to <target>")
     .argument("<sourceArtistId>")
     .argument("<targetArtistId>")
+    .option(
+      "--no-preserve-credited-as",
+      "Do not keep the source name as creditedAs on migrated credits",
+    )
     .option("-y, --yes", "Merge after the preview without asking")
     .option("--dry-run", "Only show the preview")
     .action(async (sourceArtistId, targetArtistId, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
-      const preview = await client.mergePreview(sourceArtistId, targetArtistId);
+      const preserveCreditedAs = options.preserveCreditedAs;
+      const preview = await client.mergePreview(sourceArtistId, targetArtistId, preserveCreditedAs);
       const counts = {
         albums: preview.albums.length,
         tracks: preview.tracks.length,
@@ -506,6 +511,7 @@ function registerArtists(program: Command) {
           type: "artist.merge",
           sourceArtistId,
           targetArtistId,
+          preserveCreditedAs,
         },
         preview.revision,
       );

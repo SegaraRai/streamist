@@ -32,6 +32,7 @@
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
 
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
+  import AliasEditor from "./AliasEditor.svelte";
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
@@ -65,9 +66,12 @@
   let sortName = $state("");
   let description = $state("");
   let releaseDate = $state("");
+  let aliases = $state<string[]>([]);
+  let aliasDraft = $state("");
   let credits = $state<CreditDraft[]>([]);
   let tagNames = $state<string[]>([]);
   let mergeTarget = $state("");
+  let preserveCreditedAs = $state(true);
   let addingToPlaylist = $state(false);
   let artworkStatus = $state<UiMessage | null>(null);
 
@@ -159,6 +163,8 @@
     sortName = collection.sortTitle ?? collection.sortName ?? "";
     description = collection.description ?? "";
     releaseDate = collection.releaseDate ? formatReleaseDate(collection.releaseDate) : "";
+    aliases = [...(collection.aliases ?? [])];
+    aliasDraft = "";
     credits = creditDrafts(collection.credits ?? []);
     tagNames = (collection.tags ?? []).map((tag) => tag.name);
     dialog?.showModal();
@@ -168,7 +174,7 @@
     if (saving) {
       return;
     }
-    if (!creditsAreValid(credits)) {
+    if (collection.kind === "album" && !creditsAreValid(credits)) {
       invalidCredits = true;
       return;
     }
@@ -182,6 +188,7 @@
   }
 
   async function saveCollection() {
+    const artistNames = new Map(app.library.artists().map((artist) => [artist.id, artist.title]));
     await app.library.editCollection(
       collection.id,
       collection.kind === "album"
@@ -190,15 +197,22 @@
             sortTitle: sortName.trim() || null,
             description: description.trim() || undefined,
             releaseDate: releaseDateFromText(releaseDate),
-            credits: creditPayload(credits),
+            credits: creditPayload(credits, artistNames),
             tagIds: await app.library.resolveTagIds(tagNames),
           }
         : {
             name: title.trim(),
+            aliases: [...aliases, aliasDraft]
+              .map((alias) => alias.trim())
+              .filter(
+                (alias, index, list) =>
+                  alias && alias !== title.trim() && list.indexOf(alias) === index,
+              ),
             sortName: sortName.trim() || null,
             description: description.trim() || undefined,
           },
     );
+    aliasDraft = "";
   }
 
   async function selectTarget(id: string) {
@@ -210,7 +224,7 @@
       return;
     }
     try {
-      const result = await getArtistMergePreview(client, collection.id, id);
+      const result = await getArtistMergePreview(client, collection.id, id, preserveCreditedAs);
       if (current === generation) {
         preview = result;
       }
@@ -225,6 +239,7 @@
     if (submitting) {
       return;
     }
+    preserveCreditedAs = true;
     void selectTarget(targetId);
     mergeDialog?.showModal();
   }
@@ -244,7 +259,7 @@
         if (!preview) {
           return;
         }
-        if (!(await applyArtistMerge(client, app.user.id, preview))) {
+        if (!(await applyArtistMerge(client, app.user.id, preview, preserveCreditedAs))) {
           preview = undefined;
           mergeError = msg`Your library changed. Review the updated preview before merging.`;
           return;
@@ -517,6 +532,13 @@
         </p>
       {/if}
       <TagEditor bind:names={tagNames} id={`album-${instanceId}`} />
+    {:else if collection.kind === "artist"}
+      <AliasEditor
+        bind:aliases
+        bind:draft={aliasDraft}
+        id={`artist-${instanceId}-alias`}
+        artistName={title}
+      />
     {/if}
     <div {...style("modal-actions")}>
       <button
@@ -586,6 +608,25 @@
           </strong>
         </article>
       </div>
+      {#if collection.kind === "artist"}
+        <label {...style("flex items-start gap-2.5 text-sm")}>
+          <input
+            type="checkbox"
+            {...style("mt-0.5")}
+            checked={preserveCreditedAs}
+            disabled={submitting}
+            onchange={(event) => {
+              preserveCreditedAs = event.currentTarget.checked;
+              void selectTarget(mergeTarget);
+            }}
+          />
+          <span>
+            <Trans>
+              Keep <strong>{collection.title}</strong> as the credited name on migrated albums and tracks
+            </Trans>
+          </span>
+        </label>
+      {/if}
       {#if mergeError}
         <p role="alert" {...style("text-sm text-danger")}>
           {typeof mergeError === "string" ? mergeError : $t(mergeError)}

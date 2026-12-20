@@ -11,6 +11,7 @@
   import CreditList from "#lib/library/CreditList.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
+  import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
@@ -18,7 +19,8 @@
   const app = useApp();
   const client = app.client;
 
-  const data = $derived(collectionDetailPageData(await getAppData(), page.params.id ?? ""));
+  const albumId = $derived(page.params.id ?? "");
+  const data = $derived(collectionDetailPageData(await getAppData(), albumId));
   const collection = $derived(data.detail?.collection);
   const tracks = $derived(data.detail?.tracks ?? []);
   const otherCredits = $derived(
@@ -46,6 +48,12 @@
       .filter(Boolean)
       .join(" · "),
   );
+
+  const redirectState = useCollectionRedirect(app, {
+    entityType: "album",
+    id: () => albumId,
+    missing: () => !collection && !data.pending,
+  });
 </script>
 
 <svelte:head><title>{collection?.title ?? $t`Album`} · Streamist</title></svelte:head>
@@ -112,7 +120,7 @@
       <TrackList {tracks} showAlbum={false} />
     {/if}
   </div>
-{:else if data.pending}
+{:else if data.pending || redirectState.checking}
   <LibraryLoading />
 {:else}
   <div {...style("page-container empty-state")}>

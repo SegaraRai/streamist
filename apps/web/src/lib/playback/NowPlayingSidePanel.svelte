@@ -213,7 +213,7 @@
                   {...style("truncate link")}
                   href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
                 >
-                  {credit.artistName}
+                  {credit.creditedAs ?? credit.artistName}
                 </a>
                 <span {...style("text-muted")}>
                   {credit.roleLabel ?? $t(creditRoleNames[credit.role])}

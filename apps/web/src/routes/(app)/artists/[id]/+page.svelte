@@ -11,6 +11,7 @@
   import { formatCreditRoles } from "#lib/library/credits.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData, libraryOf } from "#lib/library/page-loads.ts";
+  import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -44,6 +45,12 @@
           other: "# credited tracks in your library",
         }),
   );
+
+  const redirectState = useCollectionRedirect(app, {
+    entityType: "artist",
+    id: () => artistId,
+    missing: () => !collection && !data.pending,
+  });
 </script>
 
 <svelte:head><title>{collection?.title ?? $t`Artist`} · Streamist</title></svelte:head>
@@ -73,6 +80,11 @@
         <CollectionActions {collection} />
       {/snippet}
     </CollectionHero>
+    {#if collection.aliases?.length}
+      <p {...style("mb-6 text-sm text-muted")}>
+        {$t`Also known as: ${collection.aliases.join(", ")}`}
+      </p>
+    {/if}
     {#if sections.albums.length}
       <section {...style("mt-15")}>
         <header {...style("section-heading-row")}>
@@ -123,7 +135,7 @@
       </section>
     {/if}
   </div>
-{:else if data.pending}
+{:else if data.pending || redirectState.checking}
   <LibraryLoading />
 {:else}
   <div {...style("page-container empty-state")}>

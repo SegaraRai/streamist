@@ -1,0 +1,81 @@
+import type { EntityRedirectType } from "@streamist/core";
+
+import type { LibraryDurableObject } from "./durable-object.ts";
+import { projectedLibrary, requestedProfile } from "./profiles.ts";
+import getEntityRedirect from "./queries/redirects/get-entity-redirect.sql";
+import pruneEntityRedirectsQuery from "./queries/redirects/prune-entity-redirects.sql";
+import repointEntityRedirects from "./queries/redirects/repoint-entity-redirects.sql";
+import upsertEntityRedirect from "./queries/redirects/upsert-entity-redirect.sql";
+import { ok, type LibraryResult } from "./result.ts";
+import { entityExists } from "./snapshot.ts";
+import type { LibraryCaller } from "./types.ts";
+
+/** Cap stored merge redirects so the table stays bounded even over years of merges. */
+const MAX_ENTITY_REDIRECTS = 10_000;
+
+/**
+ * Records that `sourceId` was merged into `targetId`, compressing any earlier redirects that
+ * pointed to `sourceId` so lookups always take one hop.
+ */
+export function recordEntityRedirect(
+  lib: LibraryDurableObject,
+  entityType: EntityRedirectType,
+  sourceId: string,
+  targetId: string,
+  now = Date.now(),
+): void {
+  repointEntityRedirects.runSync(lib.sql, {
+    entityType,
+    sourceId,
+    targetId,
+  });
+  upsertEntityRedirect.runSync(lib.sql, {
+    entityType,
+    sourceId,
+    targetId,
+    createdAt: now,
+  });
+}
+
+export function pruneEntityRedirects(
+  lib: LibraryDurableObject,
+  limit = MAX_ENTITY_REDIRECTS,
+): void {
+  pruneEntityRedirectsQuery.runSync(lib.sql, {
+    limit,
+  });
+}
+
+export function resolveEntityRedirect(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+  entityType: EntityRedirectType,
+  sourceId: string,
+): LibraryResult<{
+  targetId: string | null;
+}> {
+  const row = getEntityRedirect.runSync(lib.sql, {
+    entityType,
+    sourceId,
+  });
+  const targetId = row?.target_id ?? null;
+  if (!targetId || !entityExists(lib, entityType, targetId)) {
+    return ok({
+      targetId: null,
+    });
+  }
+  const profile = requestedProfile(lib, caller);
+  if (profile.kind === "managed") {
+    const visible = projectedLibrary(lib, profile).some(
+      (entity) => entity.entityType === entityType && entity.id === targetId,
+    );
+    if (!visible) {
+      return ok({
+        targetId: null,
+      });
+    }
+  }
+  return ok({
+    targetId,
+  });
+}

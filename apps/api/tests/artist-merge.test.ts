@@ -6,8 +6,9 @@ import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
 import { LibraryDurableObject } from "../src/library/durable-object.ts";
+import { pruneEntityRedirects } from "../src/library/redirects.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
-import { data } from "./library-fixtures.ts";
+import { data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
@@ -29,6 +30,8 @@ it("previews artist merges without database writes and commits only at the revie
         return ready;
       },
       storage: {
+        getAlarm: async () => null,
+        setAlarm: async () => {},
         deleteAlarm: async () => {},
         transactionSync<T>(fn: () => T): T {
           db.exec("BEGIN");
@@ -108,7 +111,138 @@ it("previews artist merges without database writes and commits only at the revie
         )
         .all(),
     ).toEqual([{ alias: "Changed" }]);
+
+    // Merged artist redirects to the target, and chained merges compress to the final target.
+    expect(data(library.entityRedirect(caller, "artist", sourceArtistId))).toEqual({
+      targetId: targetArtistId,
+    });
   } finally {
     db.close();
+  }
+});
+
+it("compresses chained merge redirects and clears them when the final target is deleted", async () => {
+  const opened = await openLibrary();
+  try {
+    const { library } = opened;
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const apply = (command: unknown) => {
+      const receipt = LibraryCommandReceiptSchema.parse(
+        data(
+          library.execute(caller, {
+            commandId: randomUUIDv7(),
+            userId,
+            baseRevision: library.revision(),
+            createdAt: new Date().toISOString(),
+            command,
+          }),
+        ),
+      );
+      expect(receipt).toMatchObject({ outcome: "applied" });
+    };
+    const artistA = randomUUIDv7();
+    const artistB = randomUUIDv7();
+    const artistC = randomUUIDv7();
+    apply({ type: "artist.create", artistId: artistA, name: "A" });
+    apply({ type: "artist.create", artistId: artistB, name: "B" });
+    apply({ type: "artist.create", artistId: artistC, name: "C" });
+    apply({ type: "artist.merge", sourceArtistId: artistA, targetArtistId: artistB });
+    apply({ type: "artist.merge", sourceArtistId: artistB, targetArtistId: artistC });
+
+    expect(data(library.entityRedirect(caller, "artist", artistA))).toEqual({ targetId: artistC });
+    expect(data(library.entityRedirect(caller, "artist", artistB))).toEqual({ targetId: artistC });
+
+    apply({ type: "artist.delete", artistId: artistC });
+    expect(data(library.entityRedirect(caller, "artist", artistA))).toEqual({ targetId: null });
+    expect(data(library.entityRedirect(caller, "artist", artistB))).toEqual({ targetId: null });
+  } finally {
+    opened.db.close();
+  }
+});
+
+it("redirects merged albums, hides redirects to invisible targets on managed profiles, and prunes old entries", async () => {
+  const opened = await openLibrary();
+  try {
+    const { library, db } = opened;
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const apply = (command: unknown) => {
+      const receipt = LibraryCommandReceiptSchema.parse(
+        data(
+          library.execute(caller, {
+            commandId: randomUUIDv7(),
+            userId,
+            baseRevision: library.revision(),
+            createdAt: new Date().toISOString(),
+            command,
+          }),
+        ),
+      );
+      expect(receipt).toMatchObject({ outcome: "applied" });
+    };
+    const artistId = randomUUIDv7();
+    const albumA = randomUUIDv7();
+    const albumB = randomUUIDv7();
+    const albumC = randomUUIDv7();
+    apply({ type: "artist.create", artistId, name: "Artist" });
+    apply({
+      type: "album.create",
+      albumId: albumA,
+      title: "Album A",
+      credits: [{ artistId, role: "primary" }],
+      releaseDate: null,
+      discs: [],
+    });
+    apply({
+      type: "album.create",
+      albumId: albumB,
+      title: "Album B",
+      credits: [{ artistId, role: "primary" }],
+      releaseDate: null,
+      discs: [],
+    });
+    apply({
+      type: "album.create",
+      albumId: albumC,
+      title: "Album C",
+      credits: [{ artistId, role: "primary" }],
+      releaseDate: null,
+      discs: [],
+    });
+    apply({ type: "album.merge", sourceAlbumId: albumA, targetAlbumId: albumB });
+    expect(data(library.entityRedirect(caller, "album", albumA))).toEqual({ targetId: albumB });
+
+    // A managed profile that hides the target album does not receive a redirect to it.
+    const createdProfile = data(
+      library.createProfile(caller, {
+        name: "Managed",
+        defaultVisibility: "hidden",
+      }),
+    );
+    const managedCaller: LibraryCaller = { ...caller, profileId: createdProfile.id };
+    expect(data(library.entityRedirect(managedCaller, "album", albumA))).toEqual({
+      targetId: null,
+    });
+
+    // Pruning keeps the newest redirects and drops older ones.
+    db.prepare("UPDATE entity_redirects SET created_at = 1000 WHERE source_id = ?").run(albumA);
+    apply({ type: "album.merge", sourceAlbumId: albumC, targetAlbumId: albumB });
+    db.prepare("UPDATE entity_redirects SET created_at = 2000 WHERE source_id = ?").run(albumC);
+    pruneEntityRedirects(library, 1);
+    expect(data(library.entityRedirect(caller, "album", albumA))).toEqual({ targetId: null });
+    expect(data(library.entityRedirect(caller, "album", albumC))).toEqual({ targetId: albumB });
+  } finally {
+    opened.db.close();
   }
 });

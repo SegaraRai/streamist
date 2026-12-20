@@ -89,6 +89,20 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
         SELECT item_id, lease_owner, COALESCE(lease_expires_at, 0) FROM job_items
         WHERE status = 'running' AND lease_owner LIKE 'workflow:%'`,
   },
+  {
+    // Merged albums and artists keep a pointer to their target so old links redirect.
+    version: 24,
+    sql: `
+      CREATE TABLE entity_redirects (
+        entity_type TEXT NOT NULL CHECK (entity_type IN ('album', 'artist')),
+        source_id TEXT NOT NULL,
+        target_id TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY(entity_type, source_id)
+      );
+      CREATE INDEX entity_redirects_target ON entity_redirects(entity_type, target_id);
+      CREATE INDEX entity_redirects_created ON entity_redirects(created_at)`,
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {

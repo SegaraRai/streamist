@@ -111,8 +111,22 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
   const snapshot = async () =>
     data(LibrarySnapshotResponseSchema.parse(await request("/library/snapshot")));
 
-  const mergeKey = (source: string, target: string, revision: number) =>
-    digest(JSON.stringify(["artist.merge", source, target, revision, runtime.previewSecret]));
+  const mergeKey = (
+    source: string,
+    target: string,
+    revision: number,
+    preserveCreditedAs: boolean,
+  ) =>
+    digest(
+      JSON.stringify([
+        "artist.merge",
+        source,
+        target,
+        revision,
+        preserveCreditedAs,
+        runtime.previewSecret,
+      ]),
+    );
 
   const PlaybackOverviewSchema = z.object({
     ok: z.literal(true),
@@ -420,8 +434,20 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       });
     },
 
-    async preview_artist_merge({ sourceArtistId, targetArtistId, offset = 0, limit = 25 }) {
-      const params = new URLSearchParams({ sourceArtistId, targetArtistId });
+    async preview_artist_merge({
+      sourceArtistId,
+      targetArtistId,
+      preserveCreditedAs = true,
+      offset = 0,
+      limit = 25,
+    }) {
+      const params = new URLSearchParams({
+        sourceArtistId,
+        targetArtistId,
+      });
+      if (!preserveCreditedAs) {
+        params.set("preserveCreditedAs", "false");
+      }
       const impact = ArtistMergePreviewSchema.parse(
         await request("/manage/library/artist-merge-preview?" + params),
       );
@@ -441,11 +467,22 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
         revision,
         removedArtist,
         retainedArtist,
-        counts: { albums: albums.length, tracks: tracks.length, images: images.length },
+        counts: {
+          albums: albums.length,
+          tracks: tracks.length,
+          images: images.length,
+        },
         changes: changes.slice(offset, offset + limit),
         nextOffset: offset + limit < changes.length ? offset + limit : null,
         ...(runtime.scopes.has("library:write")
-          ? { previewKey: await mergeKey(sourceArtistId, targetArtistId, revision) }
+          ? {
+              previewKey: await mergeKey(
+                sourceArtistId,
+                targetArtistId,
+                revision,
+                preserveCreditedAs,
+              ),
+            }
           : {}),
       });
     },
@@ -492,14 +529,24 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
       });
     },
 
-    async merge_artists({ sourceArtistId, targetArtistId, baseRevision, previewKey }) {
-      if (previewKey !== (await mergeKey(sourceArtistId, targetArtistId, baseRevision))) {
+    async merge_artists({
+      sourceArtistId,
+      targetArtistId,
+      preserveCreditedAs = true,
+      baseRevision,
+      previewKey,
+    }) {
+      if (
+        previewKey !==
+        (await mergeKey(sourceArtistId, targetArtistId, baseRevision, preserveCreditedAs))
+      ) {
         return result({ outcome: "preview_required" }, true);
       }
       return apply(baseRevision, {
         type: "artist.merge",
         sourceArtistId,
         targetArtistId,
+        preserveCreditedAs,
       });
     },
 

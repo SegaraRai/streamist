@@ -225,9 +225,10 @@ export const AGENT_TOOLS = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. Page through changes before confirming.",
+      "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. By default preserveCreditedAs keeps the source artist name on migrated credits that had no creditedAs. Page through changes before confirming.",
     input: {
       ...artistPair,
+      preserveCreditedAs: z.boolean().optional(),
       offset: z.int().nonnegative().optional(),
       limit: pageLimit,
     },
@@ -280,9 +281,10 @@ export const AGENT_TOOLS = {
     effect: "destructive",
     confirm: true,
     description:
-      "Delete the source artist and transfer credits, aliases and images to the target. Confirm the preview with the user first. Preview again on conflict.",
+      "Delete the source artist and transfer credits, aliases and images to the target. Confirm the preview with the user first. Pass the same preserveCreditedAs value as preview_artist_merge. Preview again on conflict.",
     input: {
       ...artistPair,
+      preserveCreditedAs: z.boolean().optional(),
       baseRevision: RevisionSchema,
       previewKey: z.string().length(43),
     },

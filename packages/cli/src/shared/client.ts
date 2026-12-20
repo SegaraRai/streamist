@@ -277,8 +277,11 @@ export class StreamistClient {
     });
   }
 
-  async mergePreview(sourceArtistId: string, targetArtistId: string) {
+  async mergePreview(sourceArtistId: string, targetArtistId: string, preserveCreditedAs = true) {
     const params = new URLSearchParams({ sourceArtistId, targetArtistId });
+    if (!preserveCreditedAs) {
+      params.set("preserveCreditedAs", "false");
+    }
     return ArtistMergePreviewSchema.parse(
       await this.api.json("/api/manage/library/artist-merge-preview?" + params),
     );

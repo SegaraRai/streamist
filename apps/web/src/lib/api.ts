@@ -5,6 +5,7 @@ import {
   ArtistMergePreviewSchema,
   CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
+  EntityRedirectResponseSchema,
   GetJobResponseSchema,
   GetSessionResponseSchema,
   LibraryCommandEnvelopeSchema,
@@ -17,6 +18,7 @@ import {
   TrackDetailsResponseSchema,
   type ArtistMergePreview,
   type CreateMediaArchiveRequest,
+  type EntityRedirectType,
   type LibraryCommandEnvelope,
   type MediaArchiveLink,
   type MediaLink,
@@ -396,8 +398,12 @@ export async function getArtistMergePreview(
   client: ClientContext,
   sourceArtistId: string,
   targetArtistId: string,
+  preserveCreditedAs = true,
 ) {
   const params = new URLSearchParams({ sourceArtistId, targetArtistId });
+  if (!preserveCreditedAs) {
+    params.set("preserveCreditedAs", "false");
+  }
   const preview = ArtistMergePreviewSchema.parse(
     await requestJson(client, "/manage/library/artist-merge-preview?" + params, {
       cache: "no-store",
@@ -414,6 +420,7 @@ export async function applyArtistMerge(
   client: ClientContext,
   userId: string,
   preview: ArtistMergePreview,
+  preserveCreditedAs = true,
 ) {
   const envelope = LibraryCommandEnvelopeSchema.parse({
     commandId: uuidV7(),
@@ -424,6 +431,7 @@ export async function applyArtistMerge(
       type: "artist.merge",
       sourceArtistId: preview.removedArtist.id,
       targetArtistId: preview.retainedArtist.id,
+      preserveCreditedAs,
     },
   });
   const receipt = LibraryCommandReceiptSchema.parse(
@@ -441,6 +449,30 @@ export async function applyArtistMerge(
     throw new LocalizedError(errorCodeMessage(receipt.errorCode));
   }
   return true;
+}
+
+export async function lookupEntityRedirect(
+  client: ClientContext,
+  entityType: EntityRedirectType,
+  entityId: string,
+): Promise<string | null> {
+  if (!entityId) {
+    return null;
+  }
+  try {
+    const response = EntityRedirectResponseSchema.parse(
+      await requestJson(
+        client,
+        `/library/redirects/${entityType}/${encodeURIComponent(entityId)}`,
+        {
+          cache: "no-store",
+        },
+      ),
+    );
+    return response.ok ? response.data.targetId : null;
+  } catch {
+    return null;
+  }
 }
 
 let lastQueuedAt = 0;

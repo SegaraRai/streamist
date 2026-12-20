@@ -72,7 +72,7 @@
       {#each playback.credits as credit}
         <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
           <span {...style("truncate")}>
-            {credit.artistName}
+            {credit.creditedAs ?? credit.artistName}
           </span>
           <span {...style("text-muted")}>
             {credit.roleLabel ?? $t(creditRoleNames[credit.role])}

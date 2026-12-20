@@ -40,7 +40,7 @@
                 {...style("link")}
                 href={app.client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
               >
-                {credit.artistName}
+                {credit.creditedAs ?? credit.artistName}
               </a>
             </dt>
           </div>

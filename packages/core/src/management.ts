@@ -198,6 +198,8 @@ export const ArtistMergeCommandSchema = z
     type: z.literal("artist.merge"),
     sourceArtistId: ArtistIdSchema,
     targetArtistId: ArtistIdSchema,
+    /** Keep the source artist's name as `creditedAs` on credits that had none (default true). */
+    preserveCreditedAs: z.boolean().optional(),
   })
   .refine((value) => value.sourceArtistId !== value.targetArtistId, "Artists must differ");
 

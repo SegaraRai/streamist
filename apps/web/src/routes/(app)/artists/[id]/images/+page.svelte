@@ -7,11 +7,21 @@
   import ImageManager from "#lib/library/ImageManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionImagesPageData } from "#lib/library/page-loads.ts";
+  import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
+  import { useApp } from "#lib/state.svelte.ts";
 
-  const data = $derived(
-    collectionImagesPageData(await getAppData(), "artist", page.params.id ?? ""),
-  );
+  const app = useApp();
+
+  const artistId = $derived(page.params.id ?? "");
+  const data = $derived(collectionImagesPageData(await getAppData(), "artist", artistId));
   const collection = $derived(data.collection);
+
+  const redirectState = useCollectionRedirect(app, {
+    entityType: "artist",
+    id: () => artistId,
+    missing: () => !collection && !data.pending,
+    suffix: "/images",
+  });
 </script>
 
 {#if collection}
@@ -21,7 +31,7 @@
     backHref={`/artists/${encodeURIComponent(collection.id)}`}
     initialImages={data.images}
   />
-{:else if data.pending}
+{:else if data.pending || redirectState.checking}
   <LibraryLoading />
 {:else}
   <p {...style("p-8 text-center text-muted")}>

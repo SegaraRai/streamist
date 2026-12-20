@@ -38,14 +38,24 @@ export function creditDrafts(credits: readonly CreditPayload[]): CreditDraft[] {
   }));
 }
 
-export function creditPayload(drafts: readonly CreditDraft[]): CreditPayload[] {
-  return drafts.map(({ artistId, role, roleLabel, creditedAs, leadingJoin }) => ({
-    artistId: artistId.trim(),
-    role,
-    ...(roleLabel?.trim() && { roleLabel: roleLabel.trim() }),
-    ...(creditedAs?.trim() && { creditedAs: creditedAs.trim() }),
-    ...(leadingJoin && { leadingJoin }),
-  }));
+export function creditPayload(
+  drafts: readonly CreditDraft[],
+  artistNames?: ReadonlyMap<string, string>,
+): CreditPayload[] {
+  return drafts.map(({ artistId, role, roleLabel, creditedAs, leadingJoin }) => {
+    const id = artistId.trim();
+    const trimmedCreditedAs = creditedAs?.trim();
+    const canonicalName = artistNames?.get(id);
+    const effectiveCreditedAs =
+      trimmedCreditedAs && trimmedCreditedAs !== canonicalName ? trimmedCreditedAs : undefined;
+    return {
+      artistId: id,
+      role,
+      ...(roleLabel?.trim() && { roleLabel: roleLabel.trim() }),
+      ...(effectiveCreditedAs && { creditedAs: effectiveCreditedAs }),
+      ...(leadingJoin && { leadingJoin }),
+    };
+  });
 }
 
 export function creditsAreValid(drafts: readonly CreditDraft[]): boolean {

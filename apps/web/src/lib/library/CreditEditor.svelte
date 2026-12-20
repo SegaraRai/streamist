@@ -80,83 +80,98 @@
     {const isRequiredCredit = $derived(
       credit.role === "primary" && credits.filter(({ role }) => role === "primary").length === 1,
     )}
-    <div
-      {...style(
-        "grid grid-cols-[6rem_minmax(10rem,1fr)_minmax(8rem,0.7fr)_minmax(8rem,0.7fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.5rem]",
-      )}
-    >
-      {#if isPerformingCredit(credit) && previousPerformers.has(credit.key)}
-        <label {...style("form-field max-md:col-span-full")}>
-          <span>
-            {$t`Separator`}
-          </span>
-          <input
-            {...style("form-control")}
-            maxlength="64"
-            placeholder={defaultLeadingJoin(credit, previousPerformers.get(credit.key)!)}
-            bind:value={credit.leadingJoin}
+    {const showSeparator = $derived(
+      isPerformingCredit(credit) && previousPerformers.has(credit.key),
+    )}
+    <div {...style("grid p-3 gap-2.5 bg-raised/50 rounded-ui-sm border border-line/70")}>
+      <div
+        {...style(
+          "grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_2.5rem]",
+        )}
+      >
+        {#if showSeparator}
+          <label {...style("form-field max-md:col-span-full")}>
+            <span>
+              {$t`Separator`}
+            </span>
+            <input
+              {...style("form-control")}
+              maxlength="64"
+              placeholder={defaultLeadingJoin(credit, previousPerformers.get(credit.key)!)}
+              bind:value={credit.leadingJoin}
+            />
+          </label>
+        {/if}
+        <!-- With nothing before it to join, the artist takes the join's place. -->
+        <label {...style("form-field", !showSeparator && "md:col-span-2")}>
+          <span>{$t`Artist`}</span>
+          <Combobox
+            id={`${credit.key}-artist`}
+            label={$t`Artist`}
+            placeholder={$t`Search or create an artist`}
+            maxlength={512}
+            required
+            options={artistOptions}
+            selected={credit.artistId || null}
+            onselect={(option) => {
+              credit.artistId = option.id;
+            }}
+            oncreate={(name) => {
+              void createArtist(credit, name);
+            }}
           />
         </label>
-      {/if}
-      <!-- With nothing before it to join, the artist takes the join's place. -->
-      <label
+        <button
+          {...style(
+            "mb-px text-muted bg-transparent button-icon-shape disabled:opacity-40 disabled:cursor-not-allowed actionable:ah:text-danger actionable:ah:bg-hover",
+          )}
+          type="button"
+          disabled={isRequiredCredit}
+          title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
+          aria-label={artistTitle
+            ? $t`Remove ${artistTitle} from credits`
+            : $t`Remove contributor from credits`}
+          onclick={() => {
+            removeCredit(credit.key);
+          }}
+        >
+          <span {...style("icon-lucide--trash-2")} aria-hidden="true"></span>
+        </button>
+      </div>
+      <div
         {...style(
-          "form-field max-md:col-span-full",
-          !(isPerformingCredit(credit) && previousPerformers.has(credit.key)) && "md:col-span-2",
+          "grid grid-cols-[minmax(10rem,1fr)_minmax(8rem,0.8fr)_minmax(8rem,0.8fr)] items-end gap-3 max-md:grid-cols-2",
         )}
       >
-        <span>{$t`Artist`}</span>
-        <Combobox
-          id={`${credit.key}-artist`}
-          label={$t`Artist`}
-          placeholder={$t`Search or create an artist`}
-          maxlength={512}
-          required
-          options={artistOptions}
-          selected={credit.artistId || null}
-          onselect={(option) => {
-            credit.artistId = option.id;
-          }}
-          oncreate={(name) => {
-            void createArtist(credit, name);
-          }}
-        />
-      </label>
-      <label {...style("form-field")}>
-        <span>{$t`Role`}</span>
-        <select {...style("form-control")} required bind:value={credit.role}>
-          {#each CREDIT_ROLES as role}
-            <option value={role}>{$t(creditRoleNames[role])}</option>
-          {/each}
-        </select>
-      </label>
-      <label {...style("form-field")}>
-        <span>{$t`Role label`}</span>
-        <input
-          {...style("form-control")}
-          maxlength="128"
-          placeholder={credit.role === "other"
-            ? $t`Strings, vocals…`
-            : $t(creditRoleNames[credit.role])}
-          bind:value={credit.roleLabel}
-        />
-      </label>
-      <button
-        {...style(
-          "mb-px text-muted bg-transparent button-icon-shape disabled:opacity-40 disabled:cursor-not-allowed actionable:ah:text-danger actionable:ah:bg-hover",
-        )}
-        type="button"
-        disabled={isRequiredCredit}
-        title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
-        aria-label={artistTitle
-          ? $t`Remove ${artistTitle} from credits`
-          : $t`Remove contributor from credits`}
-        onclick={() => {
-          removeCredit(credit.key);
-        }}
-      >
-        <span {...style("icon-lucide--trash-2")} aria-hidden="true"></span>
-      </button>
+        <label {...style("form-field max-md:col-span-full")}>
+          <span>{$t`Credited as`}</span>
+          <input
+            {...style("form-control")}
+            maxlength="512"
+            placeholder={artistTitle ?? $t`Same as artist name`}
+            bind:value={credit.creditedAs}
+          />
+        </label>
+        <label {...style("form-field")}>
+          <span>{$t`Role`}</span>
+          <select {...style("form-control")} required bind:value={credit.role}>
+            {#each CREDIT_ROLES as role}
+              <option value={role}>{$t(creditRoleNames[role])}</option>
+            {/each}
+          </select>
+        </label>
+        <label {...style("form-field")}>
+          <span>{$t`Role label`}</span>
+          <input
+            {...style("form-control")}
+            maxlength="128"
+            placeholder={credit.role === "other"
+              ? $t`Strings, vocals…`
+              : $t(creditRoleNames[credit.role])}
+            bind:value={credit.roleLabel}
+          />
+        </label>
+      </div>
     </div>
   {/each}
   <button

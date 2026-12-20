@@ -11,8 +11,39 @@ describe("artist name resolution", () => {
       () => `generated-${++generated}`,
     );
 
-    expect(resolved.get("  BJÖRK  ")).toBe("artist-existing");
+    expect(resolved.get("  BJÖRK  ")).toEqual({ id: "artist-existing", creditedAs: null });
     expect(generated).toBe(0);
+  });
+
+  it("matches an existing artist by unique alias and keeps the tag wording as creditedAs", () => {
+    let generated = 0;
+    const resolved = resolveArtistNames(
+      [{ id: "artist-hearts", name: "Hearts", aliases: ["Hearts / AMUSE CRAFT"] }],
+      ["Hearts / AMUSE CRAFT", "Hearts"],
+      () => `generated-${++generated}`,
+    );
+
+    expect(resolved.get("Hearts / AMUSE CRAFT")).toEqual({
+      id: "artist-hearts",
+      creditedAs: "Hearts / AMUSE CRAFT",
+    });
+    expect(resolved.get("Hearts")).toEqual({ id: "artist-hearts", creditedAs: null });
+    expect(generated).toBe(0);
+  });
+
+  it("does not match when an alias is shared by multiple artists", () => {
+    let generated = 0;
+    const resolved = resolveArtistNames(
+      [
+        { id: "artist-1", name: "Alpha", aliases: ["Shared Alias"] },
+        { id: "artist-2", name: "Beta", aliases: ["Shared Alias"] },
+      ],
+      ["Shared Alias"],
+      () => `generated-${++generated}`,
+    );
+
+    expect(resolved.get("Shared Alias")).toEqual({ id: "generated-1", creditedAs: null });
+    expect(generated).toBe(1);
   });
 
   it("creates one identity per distinct name, shared by names that match", () => {
@@ -22,9 +53,9 @@ describe("artist name resolution", () => {
     );
 
     expect([...resolved]).toEqual([
-      ["One", "1"],
-      ["Two", "2"],
-      ["ONE", "1"],
+      ["One", { id: "1", creditedAs: null }],
+      ["Two", { id: "2", creditedAs: null }],
+      ["ONE", { id: "1", creditedAs: null }],
     ]);
   });
 });
