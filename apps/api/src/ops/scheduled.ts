@@ -20,7 +20,7 @@ import { diagnosticError } from "./diagnostics.ts";
 import { structuredLog } from "./observability.ts";
 
 /** Weekly dry-run integrity check; matches `apps/api/cloudflare.config.ts`. */
-export const WEEKLY_CHECK_SCHEDULE = "30 3 * * 0";
+export const WEEKLY_CHECK_SCHEDULE = "30 3 * * SUN";
 
 async function runScheduledLibraryChecks(env: Env): Promise<void> {
   const users = await listBackupUsers.run(env.ACCOUNTS);
