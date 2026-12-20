@@ -112,7 +112,7 @@
 
 <div
   {...style("min-h-svh font-sans text-sm text-ink antialiased bg-canvas")}
-  data-playback-view-transition-target={app.player.viewTransitionTarget}
+  data-playback-view-transition-target={app.player.ui.viewTransitionTarget}
   data-collection-view-transition-target={app.collectionViewTransitionTarget}
 >
   {@render children()}

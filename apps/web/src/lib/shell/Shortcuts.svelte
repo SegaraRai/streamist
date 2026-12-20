@@ -121,10 +121,10 @@
         playback.cycleRepeat();
         break;
       case "full-player":
-        if (app.player.dismissFullPlayer) {
-          app.player.dismissFullPlayer();
-        } else if (app.player.openFullPlayer) {
-          app.player.openFullPlayer();
+        if (app.player.ui.dismissFullPlayer) {
+          app.player.ui.dismissFullPlayer();
+        } else if (app.player.ui.openFullPlayer) {
+          app.player.ui.openFullPlayer();
         } else {
           return false;
         }
@@ -135,7 +135,7 @@
         if (client.route(page.url.pathname) === "/now-playing" || page.state.nowPlayingSheet) {
           return false;
         }
-        app.player.togglePanel(shortcut);
+        app.player.ui.togglePanel(shortcut);
         break;
     }
     return true;
@@ -192,8 +192,8 @@
   }
 
   async function openSearch() {
-    if (panelCoversPage && app.player.queueOpen) {
-      app.player.queueOpen = false;
+    if (panelCoversPage && app.player.ui.queueOpen) {
+      app.player.ui.queueOpen = false;
       // Closing hands the focus back to where it was, which must not come after the search field.
       await tick();
     }

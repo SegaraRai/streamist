@@ -73,6 +73,11 @@
     { id: "credits", label: $t`Credits` },
     { id: "file", label: $t`File` },
   ] as const);
+  // Where closing goes, which the close button points to: a sheet always goes down, back over the
+  // page it lies on; the page of its own goes back into the sidebar when it came from there.
+  const returnToSidebar = $derived(
+    !sheet && previousMode === "desktop-panel" && app.player.ui.panelView === "now-playing",
+  );
 
   function pageElements() {
     return scroller ? [...scroller.querySelectorAll<HTMLElement>("[data-page]")] : [];
@@ -87,11 +92,6 @@
       });
     }
   }
-  // Where closing goes, which the close button points to: a sheet always goes down, back over the
-  // page it lies on; the page of its own goes back into the sidebar when it came from there.
-  const returnToSidebar = $derived(
-    !sheet && previousMode === "desktop-panel" && app.player.panelView === "now-playing",
-  );
 
   function updateActivePage() {
     if (!scroller?.clientHeight) {
@@ -105,34 +105,34 @@
     );
   }
 
-  $effect(() => {
-    if (preview) {
-      return;
-    }
-    app.player.dismissFullPlayer = () => {
-      void dismiss();
-    };
-    return () => {
-      app.player.dismissFullPlayer = null;
-    };
-  });
-
   async function dismiss() {
     if (sheet) {
       sheet.close();
       return;
     }
-    app.player.viewTransitionTarget = returnToSidebar ? "sidebar" : "player";
+    app.player.ui.viewTransitionTarget = returnToSidebar ? "sidebar" : "player";
     await tick();
-    const returnUrl = app.player.returnUrl ?? client.href("/");
+    const returnUrl = app.player.ui.returnUrl ?? client.href("/");
     await runPlaybackViewTransition(() =>
       goto(returnUrl, {
         replace: true,
       }),
     );
-    app.player.viewTransitionTarget = null;
-    app.player.returnUrl = null;
+    app.player.ui.viewTransitionTarget = null;
+    app.player.ui.returnUrl = null;
   }
+
+  $effect(() => {
+    if (preview) {
+      return;
+    }
+    app.player.ui.dismissFullPlayer = () => {
+      void dismiss();
+    };
+    return () => {
+      app.player.ui.dismissFullPlayer = null;
+    };
+  });
 
   function resetDismissSwipe() {
     swipeStartX = null;

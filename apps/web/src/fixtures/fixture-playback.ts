@@ -122,7 +122,7 @@ class SimulatedDevice implements HubConnection {
         queue: shared.wire,
         playing: true,
         positionMs: 0,
-        repeat: state?.repeat ?? "off",
+        repeat: state?.repeat === "one" ? "all" : (state?.repeat ?? "off"),
         shuffled: state?.shuffled ?? false,
         anchorAt: now,
       };
@@ -182,7 +182,14 @@ class SimulatedDevice implements HubConnection {
           shuffle: state.shuffled,
           resolve,
         });
-        at({ positionMs: 0, playing: state.playing && !ended }, next);
+        at(
+          {
+            positionMs: 0,
+            playing: state.playing && !ended,
+            repeat: state.repeat === "one" ? "all" : state.repeat,
+          },
+          next,
+        );
         return;
       }
       case "previous": {
@@ -190,6 +197,7 @@ class SimulatedDevice implements HubConnection {
         at(
           {
             positionMs: 0,
+            repeat: previous && state.repeat === "one" ? "all" : state.repeat,
           },
           previous,
         );
@@ -202,6 +210,7 @@ class SimulatedDevice implements HubConnection {
             {
               positionMs: 0,
               playing: true,
+              repeat: state.repeat === "one" ? "all" : state.repeat,
             },
             next,
           );

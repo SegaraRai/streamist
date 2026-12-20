@@ -160,4 +160,11 @@ describe("shuffle", () => {
     expect(now(restored)).toBe("c");
     expect(tracks(restored).slice(restored.current + 1)).toEqual(["d", "e", "a", "b"]);
   });
+
+  it("rotates an unchanged shuffle permutation when at least two entries remain", () => {
+    const queue = startQueue(ids("a", "b", "c"), 0, { shuffle: false });
+    // Picking the current slot at each Fisher-Yates step yields the original order before rotation.
+    const shuffled = setQueueShuffle(queue, true, () => 0.999);
+    expect(tracks(shuffled).slice(1)).toEqual(["c", "b"]);
+  });
 });

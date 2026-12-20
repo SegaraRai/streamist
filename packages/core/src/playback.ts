@@ -70,7 +70,9 @@ export const PlaybackSessionSchema = z.object({
   revision: z.int().nonnegative(),
   /** The device that plays, also while it reconnects. */
   activeDeviceId: DeviceIdSchema.nullable(),
+  /** Incremented whenever playback ownership changes so stale reports are ignored. */
   generation: z.int().nonnegative().optional(),
+  /** The most recent distinct track starts recorded by this account's session. */
   history: z
     .array(
       z.object({
@@ -198,7 +200,10 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
     started: z.string().min(1).max(64).optional(),
     claim: z.boolean().default(false),
   }),
-  /** A playable sender starts locally when idle. Controllers can use the last device. */
+  /**
+   * Sends a playback command. When no device is active, a sender that can play takes over
+   * locally; a controller-only client falls back to the last active device.
+   */
   z.object({
     type: z.literal("command"),
     commandId: CommandIdSchema,

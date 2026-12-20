@@ -28,15 +28,16 @@
   import { TrackSwipe } from "./track-swipe.svelte.ts";
   import TrackSwiper from "./TrackSwiper.svelte";
 
+  // Now Playing opens from here as a sheet over the page, which stays beneath it, so that the
+  // sheet can follow a finger both up and down. The URL still names Now Playing.
+  const SHEET_SETTLE_MS = 280;
+
   const app = useApp();
   const client = app.client;
   const playback = app.player.presentation;
 
   const swipe = new TrackSwipe(app.player);
 
-  // Now Playing opens from here as a sheet over the page, which stays beneath it, so that the
-  // sheet can follow a finger both up and down. The URL still names Now Playing.
-  const SHEET_SETTLE_MS = 280;
   let pull: {
     startX: number;
     startY: number;
@@ -45,13 +46,15 @@
     locked: "up" | "other" | null;
     samples: { y: number; time: number }[];
   } | null = null;
-  const sheetOpen = $derived(Boolean(page.state.nowPlayingSheet));
+
   /** The sheet's distance from the top of the screen while it moves; null at rest. */
   let sheetOffset = $state<number | null>(null);
   let sheetSettling = $state(false);
   let sheetElement = $state<HTMLElement>();
   // Set from putting the sheet away until the history entry it had is gone.
   let sheetClosing = $state(false);
+
+  const sheetOpen = $derived(Boolean(page.state.nowPlayingSheet));
   const sheetVisible = $derived(sheetOffset !== null || (sheetOpen && !sheetClosing));
 
   $effect(() => {
@@ -86,15 +89,6 @@
     playback.setVolume(Math.min(1, Math.max(0, playback.volume - pixels / 2_000)));
   }
 
-  $effect(() => {
-    app.player.openFullPlayer = () => {
-      openFullPlayer();
-    };
-    return () => {
-      app.player.openFullPlayer = null;
-    };
-  });
-
   function openFullPlayer(event?: MouseEvent) {
     if (
       event &&
@@ -110,6 +104,15 @@
       void settleSheet("open");
     });
   }
+
+  $effect(() => {
+    app.player.ui.openFullPlayer = () => {
+      openFullPlayer();
+    };
+    return () => {
+      app.player.ui.openFullPlayer = null;
+    };
+  });
 
   function resetOpenSwipe() {
     pull = null;
@@ -176,7 +179,7 @@
       await new Promise((resolve) => setTimeout(resolve, SHEET_SETTLE_MS));
     }
     if (target === "open" && !sheetOpen) {
-      app.player.returnUrl = `${location.pathname}${location.search}${location.hash}`;
+      app.player.ui.returnUrl = `${location.pathname}${location.search}${location.hash}`;
       pushState(client.href("/now-playing"), { nowPlayingSheet: true });
     } else if (target === "closed" && sheetOpen) {
       sheetClosing = true;
@@ -406,9 +409,10 @@
         {...style("button-icon aria-expanded:text-accent-text")}
         type="button"
         aria-label={$t`Now Playing`}
-        aria-expanded={playback.mode === "desktop-panel" && app.player.panelView === "now-playing"}
+        aria-expanded={playback.mode === "desktop-panel" &&
+          app.player.ui.panelView === "now-playing"}
         onclick={() => {
-          app.player.togglePanel("now-playing");
+          app.player.ui.togglePanel("now-playing");
         }}
       >
         <span {...style("icon-lucide--panel-right-open text-xl")}></span>
@@ -417,9 +421,10 @@
         {...style("button-icon aria-expanded:text-accent-text")}
         type="button"
         aria-label={$t`Queue`}
-        aria-expanded={playback.mode === "desktop-panel" && app.player.panelView !== "now-playing"}
+        aria-expanded={playback.mode === "desktop-panel" &&
+          app.player.ui.panelView !== "now-playing"}
         onclick={() => {
-          app.player.togglePanel("queue");
+          app.player.ui.togglePanel("queue");
         }}
       >
         <span {...style("icon-lucide--list-music text-xl")}></span>

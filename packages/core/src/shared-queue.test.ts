@@ -225,4 +225,23 @@ describe("replaying edits", () => {
     expect(next.wire.ops).toEqual([]);
     expect(now(elsewhere(next))).toBe("a");
   });
+
+  it("produces the same shuffled next pass on every device", () => {
+    const shared = startSharedQueue(
+      { context: null, trackIds: ["a", "b", "c", "d"] as TrackId[] },
+      { index: 3 },
+      { shuffle: false, resolve, now: at },
+    );
+    const local = nextSharedQueue(shared, {
+      repeat: "all",
+      shuffle: true,
+      resolve,
+    }).shared;
+    const mirror = nextSharedQueue(elsewhere(shared), {
+      repeat: "all",
+      shuffle: true,
+      resolve,
+    }).shared;
+    expect(tracks(mirror.queue)).toEqual(tracks(local.queue));
+  });
 });

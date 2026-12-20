@@ -326,6 +326,10 @@ export function setQueueShuffle(
   let ordered: QueueEntry[];
   if (shuffle) {
     ordered = shuffledCopy(context, random);
+    // A valid random permutation can be the original order, especially with two tracks.
+    if (ordered.length > 1 && ordered.every((entry, index) => entry.id === context[index]?.id)) {
+      ordered.push(ordered.shift()!);
+    }
   } else {
     const rank = new Map(queue.natural.map((id, position) => [id, position]));
     // Where the current track stands in the natural order; a queued track counts as the last

@@ -38,8 +38,13 @@ entries. Beside the queue the state has `playing`, `positionMs`, `repeat` and `s
 
 ## Next, previous, end of track
 
-- Next plays the following entry. Repeat one replays the track only at its natural end; Next
-  pressed by the user still moves on.
+- Repeat one replays the current entry when it finishes on its own, without advancing the queue.
+  Skipping manually — with Next, by picking another entry, or with Previous when it moves to an
+  earlier track — drops back to repeat all. Turning repeat off leaves the rest of the queue and
+  its order untouched.
+- Up next shows what will play if you skip forward. When repeat is on, it continues into the next
+  pass up to the current track (or the first entry already shown), leaving out user-queued tracks
+  that have already played. Swipe previews follow the same list.
 - Previous restarts the track after 3 s of it, and otherwise plays the entry before; at the first
   entry it restarts the track.
 - A track that the library lost, that has no audio, or that fails to load or play is skipped.
@@ -54,8 +59,9 @@ that does not start with the track that just ended.
 
 ## Shuffle
 
-- Turning shuffle on shuffles the context entries still to come. Played entries and upcoming user
-  entries keep their place; upcoming user entries stay first.
+- Turning shuffle on shuffles the context entries still to come. When at least two entries remain,
+  a shuffle that happens to land on the same order is rotated so the order visibly changes. Played
+  entries and upcoming user entries keep their place; upcoming user entries stay first.
 - Turning it off puts the upcoming context entries back in natural order, starting after the
   current track's place in it and wrapping around to the tracks before it.
 
@@ -77,15 +83,17 @@ that does not start with the track that just ended.
 
 ## Persistence and devices
 
-- One account has one durable session. Every connected page follows it even while paused or
-  without a player. IndexedDB holds a local fallback and device preferences.
-- The hub sends playback commands to the connection playing audio, including across tabs.
-  Starting while paused or disconnected selects the requesting playable connection. Explicit
-  transfers select a device. Each ownership change advances a generation so late reports from
-  a previous grant cannot overwrite the session.
-- The session retains the last 50 successful track starts. A resume, transfer or reconnect
-  continues the same play. Home shows the current track followed by distinct recent tracks,
-  resolved against the active profile both on the server and in the browser.
+- Each account shares one durable playback session across all connected pages, even while paused
+  or when no device is actively playing. IndexedDB keeps local device preferences and an offline
+  fallback copy of the queue.
+- The hub routes playback commands to whichever connection currently owns audio, including across
+  browser tabs. Starting playback while nothing is playing activates the tab or device that sent
+  the command; explicit transfers move playback to the chosen device. Every ownership change
+  increments a generation counter so delayed reports from a previous player cannot overwrite the
+  session.
+- The session keeps the last 50 successful track starts; resuming, transferring, or reconnecting
+  does not record a duplicate play. Home lists the current track followed by distinct recent
+  tracks, resolved against the active profile on both the server and the browser.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 
@@ -116,6 +124,9 @@ the context starts afresh without its edits.
 
 ## References
 
+- [Spotify Community on skipping in repeat one](https://community.spotify.com/forum/en/discussion/4761431/spotify-is-changing-back-to-repeat-all-when-i-change-songs-even-though-i-put-it-on-repeat-all):
+  skipping manually leaves repeat one and returns to repeat all. Streamist keeps the upcoming
+  entries visible while repeat one is active so you can see what a manual skip will play.
 - Spotify, "How does the Play Queue work?": the user queue plays before the context and is not
   shuffled.
 - Android Media3 playlists: shuffle is a precomputed order over stable indices; removing the

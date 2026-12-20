@@ -5,7 +5,7 @@ import type { Attachment } from "svelte/attachments";
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
 import type { Track } from "#lib/types.ts";
 
-import type { PlayerState } from "./player-state.svelte.ts";
+import type { PlayerState } from "./player/player-state.svelte.ts";
 import { queueNeighbors } from "./queue-neighbors.ts";
 
 /** How far a drag moves the tracks when there is none on that side. */
@@ -25,10 +25,7 @@ export class TrackSwipe {
   /** How long they take to get to `offset`, in milliseconds; 0 while they follow the finger. */
   duration = $state(0);
   readonly neighbors = $derived.by(() =>
-    queueNeighbors(this.#player.queue, this.#player.currentIndex, {
-      repeat: this.#player.repeat,
-      shuffle: this.#player.shuffle,
-    }),
+    queueNeighbors(this.#player.queue, this.#player.currentIndex, this.#player.upcoming),
   );
   /** The width from one track to the next. */
   distance: () => number = () => innerWidth;
@@ -223,7 +220,10 @@ export class TrackSwipe {
       : drawerSettleDuration(remaining, false, velocity, distance);
     this.duration = duration;
     this.offset = end;
-    this.#settling = { target, timer: setTimeout(() => this.#finish(), duration) };
+    this.#settling = {
+      target,
+      timer: setTimeout(() => this.#finish(), duration),
+    };
   }
 
   /** Ends the move that is under way, and plays the track it led to. */

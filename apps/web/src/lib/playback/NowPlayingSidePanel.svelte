@@ -18,14 +18,15 @@
 
   const app = useApp();
   const client = app.client;
-
   const playback = app.player.presentation;
-  const currentView = $derived(app.player.panelView === "now-playing");
-  const queueView = $derived(app.player.panelView === "queue");
 
   let restoreFocus: HTMLElement | null = null;
   let wasOpen = false;
+
   let panel = $state<HTMLElement>();
+
+  const currentView = $derived(app.player.ui.panelView === "now-playing");
+  const queueView = $derived(app.player.ui.panelView === "queue");
 
   function close() {
     playback.transition({ type: "collapse" });
@@ -36,8 +37,8 @@
       return;
     }
     event.preventDefault();
-    app.player.returnUrl = `${location.pathname}${location.search}${location.hash}`;
-    app.player.viewTransitionTarget = "sidebar";
+    app.player.ui.returnUrl = `${location.pathname}${location.search}${location.hash}`;
+    app.player.ui.viewTransitionTarget = "sidebar";
     await tick();
     await runPlaybackViewTransition(() => goto(client.href("/now-playing")));
   }
@@ -100,7 +101,7 @@
   data-open={playback.mode === "desktop-panel"}
   data-has-player={Boolean(playback.current)}
   data-ambient={currentView && Boolean(playback.current)}
-  data-view={app.player.panelView}
+  data-view={app.player.ui.panelView}
 >
   <header
     {...style(
@@ -254,7 +255,7 @@
           role="tab"
           aria-selected={queueView}
           onclick={() => {
-            app.player.panelView = "queue";
+            app.player.ui.panelView = "queue";
           }}
         >
           {$t`Queue`}
@@ -267,7 +268,7 @@
           role="tab"
           aria-selected={!queueView}
           onclick={() => {
-            app.player.panelView = "history";
+            app.player.ui.panelView = "history";
           }}
         >
           {$t`Playback history`}

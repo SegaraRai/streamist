@@ -130,7 +130,7 @@ export class PlaybackConnect implements PlaybackLink {
     this.#handlers.onConnection("disconnected");
   }
 
-  /** Reports only for the current grant. */
+  /** Reports this player's current state, tagged with the active session generation. */
   reportState(state: PlaybackState, started?: string): void {
     this.#send({
       type: "state",
@@ -152,20 +152,33 @@ export class PlaybackConnect implements PlaybackLink {
         resolve("offline");
       }, COMMAND_TIMEOUT_MILLIS);
       this.#pending.set(commandId, { resolve, timer });
-      this.#send({ type: "command", commandId, command });
+      this.#send({
+        type: "command",
+        commandId,
+        command,
+      });
     });
   }
 
   transfer(deviceId: DeviceId, play?: boolean): void {
-    this.#send({ type: "transfer", deviceId, ...(play === undefined ? {} : { play }) });
+    this.#send({
+      type: "transfer",
+      deviceId,
+      ...(play === undefined ? {} : { play }),
+    });
   }
 
   updateDevice(change: { name?: string; volume?: number }): void {
-    this.#send({ type: "device", ...change });
+    this.#send({
+      type: "device",
+      ...change,
+    });
   }
 
   focus(): void {
-    this.#send({ type: "focus" });
+    this.#send({
+      type: "focus",
+    });
   }
 
   async #connect(): Promise<void> {
@@ -175,7 +188,9 @@ export class PlaybackConnect implements PlaybackLink {
     this.#handlers.onConnection("connecting");
     let url: string;
     try {
-      const response = await this.#client.api.request("/playback/tickets", { method: "POST" });
+      const response = await this.#client.api.request("/playback/tickets", {
+        method: "POST",
+      });
       const body = (await response.json().catch(() => null)) as { data?: { url?: string } } | null;
       if (!response.ok || !body?.data?.url) {
         throw new Error("No playback ticket");

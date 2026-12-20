@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title}のアートワーク"
 
-#: src/lib/api.ts:555
+#: src/lib/api.ts:564
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
@@ -66,7 +66,7 @@ msgstr "続行するには埋め込みCUEシートの文字コードを選択し
 msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
-#: src/lib/shell/AppShell.svelte:724
+#: src/lib/shell/AppShell.svelte:722
 #: src/lib/shell/Shortcuts.svelte:288
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
@@ -156,7 +156,7 @@ msgstr "前のページに戻る"
 
 #: src/lib/shell/AppShell.svelte:133
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:59
+#: src/routes/(app)/+page.svelte:43
 msgid "Home"
 msgstr "ホーム"
 
@@ -217,7 +217,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:458
+#: src/lib/state.svelte.ts:466
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -271,11 +271,11 @@ msgstr "フォーカス中の項目のメニューを開く"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/+page.svelte:112
+#: src/routes/(app)/+page.svelte:96
 msgid "Pause"
 msgstr "一時停止"
 
-#: src/routes/(app)/+page.svelte:115
+#: src/routes/(app)/+page.svelte:99
 msgid "Play"
 msgstr "再生"
 
@@ -308,7 +308,7 @@ msgstr "プライベート、ロスレス、そしてどこからでも。"
 msgid "Queue"
 msgstr "キュー"
 
-#: src/routes/(app)/+page.svelte:182
+#: src/routes/(app)/+page.svelte:166
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -333,7 +333,7 @@ msgstr "ナビゲーションの幅を変更"
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/+page.svelte:114
+#: src/routes/(app)/+page.svelte:98
 msgid "Resume listening"
 msgstr "再生を再開"
 
@@ -410,7 +410,7 @@ msgstr "スペース"
 msgid "Stop saving offline"
 msgstr "オフライン保存を中止"
 
-#: src/lib/shell/AppShell.svelte:703
+#: src/lib/shell/AppShell.svelte:701
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
 
@@ -422,7 +422,7 @@ msgstr "Streamistはオープンソースです。使用しているライブラ
 msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "選んだファイルを読み込んでいます。いま閉じると、一部のファイルは追加されません。"
 
-#: src/lib/state.svelte.ts:386
+#: src/lib/state.svelte.ts:394
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -472,8 +472,8 @@ msgstr "要求された項目が見つかりません。"
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
-#: src/lib/api.ts:69
-#: src/lib/api.ts:413
+#: src/lib/api.ts:70
+#: src/lib/api.ts:422
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -506,7 +506,7 @@ msgstr "この曲にはオフライン保存できる再生用ファイルがあ
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
-#: src/lib/shell/AppShell.svelte:705
+#: src/lib/shell/AppShell.svelte:703
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -526,8 +526,8 @@ msgstr "ゴミ箱"
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/state.svelte.ts:264
-#: src/lib/state.svelte.ts:293
+#: src/lib/state.svelte.ts:272
+#: src/lib/state.svelte.ts:301
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
@@ -547,8 +547,8 @@ msgstr "バージョン"
 msgid "View"
 msgstr "表示"
 
+#: src/routes/(app)/+page.svelte:172
 #: src/routes/(app)/+page.svelte:188
-#: src/routes/(app)/+page.svelte:204
 msgid "View all"
 msgstr "すべて表示"
 
@@ -598,6 +598,6 @@ msgstr "あなたの音楽は、あなたのもの。"
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:198
+#: src/routes/(app)/+page.svelte:182
 msgid "Your tracks"
 msgstr "あなたのトラック"

@@ -344,8 +344,8 @@ async fn saved_library(
     .ok()?
     .inspect_err(|error| eprintln!("could not read the library kept for offline use: {error}"))
     .ok()??;
-    // JSON metadata is kept separately from the entity rows. Offline playback state
-    // comes from the device, never from an old live connection.
+    // Session and profiles are stored separately from the library entities. Offline playback state
+    // always comes from the device's own IndexedDB cache, never from a stale live session.
     let aggregate = saved.session.starts_with('{');
     let body = if aggregate {
         let fields = saved.session.strip_suffix('}')?;

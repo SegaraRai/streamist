@@ -222,14 +222,15 @@ function partsBody(
     pull(controller) {
       let part = parts[next++];
       if (!part) {
-        // The original snapshot already closes the library and one outer object.
+        // Close the outer envelope opened in `start`; the cached snapshot already closes `library`.
         if (metadata) {
           controller.enqueue(encoder.encode("}"));
         }
         controller.close();
         return;
       }
-      // snapshotParts writes this fixed ASCII envelope wholly on the first line.
+      // Strip the cached snapshot's `{"ok":true,"data":` prefix when wrapping it inside the
+      // aggregate bootstrap envelope (`snapshotParts` always emits the prefix in the first chunk).
       if (metadata && next === 1) {
         part = part.subarray(SNAPSHOT_PREFIX.length);
       }

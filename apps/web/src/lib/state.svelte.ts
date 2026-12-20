@@ -23,7 +23,7 @@ import { getAppData } from "#lib/library/app-data.remote.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
 import type { ProfilesData } from "#lib/library/route-data.ts";
 import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
-import { PlayerState } from "#lib/playback/player-state.svelte.ts";
+import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
 import type { Job } from "#lib/types.ts";

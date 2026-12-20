@@ -449,6 +449,15 @@ export function editSharedQueue(
   return withCurrent(wire, applyOp(shared.queue, op));
 }
 
+/** Deterministic seed for a queue's next pass, so mirror devices preview the same shuffle. */
+function rewindSeed(wire: PlaybackQueueWire): number {
+  let seed = wire.ops.length;
+  for (const char of wire.id) {
+    seed = Math.imul(seed, 31) + char.charCodeAt(0);
+  }
+  return seed >>> 0;
+}
+
 /** Moves to the next entry; past the end the queue starts over (`ended` with repeat off). */
 export function nextSharedQueue(
   shared: SharedQueue,
@@ -460,7 +469,7 @@ export function nextSharedQueue(
   },
 ): { shared: SharedQueue; ended: boolean } {
   const { queue } = shared;
-  const random = options.random ?? Math.random;
+  const random = options.random ?? seededRandom(rewindSeed(shared.wire));
   const ended = options.repeat === "off";
   if (queue.entries.length === 0) {
     return {

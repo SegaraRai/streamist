@@ -36,14 +36,13 @@
     root: scrollRoot,
     onMeasure: handleMeasurement,
   });
-  // What plays after the current track; the tracks that played are the history's.
-  const allItems = $derived(playback.queue.slice(playback.snapshot.currentIndex + 1));
-  const renderedItems = $derived(allItems);
+  const allItems = $derived(app.player.upcoming);
+  const currentIndex = $derived(playback.queue[playback.snapshot.currentIndex]?.index ?? -1);
   const visibleWindow = $derived(
-    virtualWindow(renderedItems.length, scrollTop, viewportHeight, rowHeight, 3),
+    virtualWindow(allItems.length, scrollTop, viewportHeight, rowHeight, 3),
   );
   const visible = $derived(
-    renderedItems.slice(visibleWindow.start, visibleWindow.end).map((item, offset) => ({
+    allItems.slice(visibleWindow.start, visibleWindow.end).map((item, offset) => ({
       ...item,
       visualIndex: visibleWindow.start + offset,
     })),
@@ -80,14 +79,14 @@
     {...style("relative", {
       [queueRoot("data-[mode=player]")]: "overflow-y-auto min-h-0 flex-1",
       [queueRoot("data-scroll-root")]: "h-(--container-height)",
-      "--container-height": `${Math.max(rowHeight, renderedItems.length * rowHeight)}px`,
+      "--container-height": `${Math.max(rowHeight, allItems.length * rowHeight)}px`,
     })}
     role="list"
     aria-label={$t`Upcoming tracks`}
   >
     <div
       {...style("relative h-(--vv-total) min-h-px", {
-        "--vv-total": `${renderedItems.length * rowHeight}px`,
+        "--vv-total": `${allItems.length * rowHeight}px`,
       })}
     >
       {#each visible as item (item.entryId)}
@@ -126,7 +125,7 @@
                 <button
                   {...style("action-menu-item")}
                   type="button"
-                  disabled={item.visualIndex === 0}
+                  disabled={item.visualIndex === 0 || item.index <= currentIndex}
                   onclick={() => {
                     const above = allItems[item.visualIndex - 1];
                     if (above) {
@@ -140,7 +139,8 @@
                 <button
                   {...style("action-menu-item")}
                   type="button"
-                  disabled={item.visualIndex === allItems.length - 1}
+                  disabled={item.visualIndex === allItems.length - 1 ||
+                    (allItems[item.visualIndex + 1]?.index ?? -1) <= currentIndex}
                   onclick={() => {
                     const below = allItems[item.visualIndex + 1];
                     if (below) {

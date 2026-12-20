@@ -1,0 +1,535 @@
+import { msg } from "@lingui/core/macro";
+import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
+import type {
+  DeviceId,
+  PlayQueue,
+  PlaybackCommand,
+  PlaybackContext,
+  TrackId,
+  User,
+} from "@streamist/core";
+
+import type { TrackText } from "#lib/api.ts";
+import type { ClientContext } from "#lib/client-context.svelte.ts";
+import type { UiMessage } from "#lib/i18n.ts";
+import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
+import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
+import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
+import type { Track } from "#lib/types.ts";
+
+import { PlayerAudio } from "./audio.svelte.ts";
+import {
+  COMMAND_TRACKS,
+  buildPlayCommand,
+  executePlaybackCommand,
+  onTrackEnded,
+  playNextLocal,
+  type CommandContext,
+} from "./commands.ts";
+import { PlayerDevice } from "./device.svelte.ts";
+import { PlayerMetadata } from "./metadata.svelte.ts";
+import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
+import { PlayerPresentation } from "./presentation.svelte.ts";
+import { PlayerQueue, type RepeatMode } from "./queue.svelte.ts";
+import { PlayerSession } from "./session.svelte.ts";
+
+/** What the player needs from the app it belongs to. */
+export interface PlayerHost {
+  readonly client: ClientContext;
+  readonly user: User | null;
+  readonly library: LibraryState;
+  readonly offline: OfflineState;
+  error: UiMessage | null;
+  /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
+  libraryChanged(revision: number | null): void;
+  /** The account's imports moved on; see `PlaybackConnectHandlers.onJobs`. */
+  jobsChanged(): void;
+}
+
+/**
+ * The account's playback as this page shows and controls it. This page either plays audio itself
+ * or mirrors and steers whichever device is playing.
+ */
+export class PlayerState {
+  restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
+  readonly ui: PlayerPresentation;
+
+  readonly #host: PlayerHost;
+  readonly #queue: PlayerQueue;
+  readonly #device = new PlayerDevice();
+  readonly #metadata: PlayerMetadata;
+  readonly #audio: PlayerAudio;
+  readonly #session: PlayerSession;
+  readonly #commandContext: CommandContext;
+
+  constructor(host: PlayerHost) {
+    this.#host = host;
+    this.#queue = new PlayerQueue(() => this.#host.library);
+    this.#metadata = new PlayerMetadata(host);
+    this.#audio = new PlayerAudio({
+      current: () => this.current,
+      playQueue: () => this.playQueue,
+      media: (track) => this.#media(track),
+      ownsAudio: () => this.#session.ownsAudio,
+      lastPositionReport: () => this.#session.lastPositionReport,
+      broadcast: (started) => this.#session.broadcast(started),
+      persist: () => this.#persist(),
+      syncMediaSession: () => this.#updateMediaSession(),
+      onEnded: () => void this.#session.schedule(() => onTrackEnded(this.#commandContext)),
+      onNextTrack: () => void this.playNext(),
+      onPreviousTrack: () => void this.playPrevious(),
+      onSkipFailed: () => playNextLocal(this.#commandContext),
+      onGiveUp: async () => {
+        await this.#audio.stopAtCurrent();
+        this.#host.error = msg`This track could not be played.`;
+      },
+    });
+    this.#commandContext = {
+      queue: this.#queue,
+      audio: this.#audio,
+      libraryTracks: () => this.#host.library.tracks,
+      markReady: () => {
+        this.restoreStatus = "ready";
+      },
+      onTrackChanged: () => this.#showCurrentText(),
+      persist: () => this.#persist(),
+      broadcast: () => this.#session.broadcast(),
+      setLocalVolume: (volume) => this.#setLocalVolume(volume),
+    };
+    this.#session = new PlayerSession(this.#queue, this.#device, this.#audio, {
+      client: () => this.#host.client,
+      userId: () => this.#host.user?.id ?? null,
+      library: () => this.#host.library,
+      setError: (error) => {
+        this.#host.error = error;
+      },
+      onLibraryChanged: (revision) => this.#host.libraryChanged(revision),
+      onJobsChanged: () => this.#host.jobsChanged(),
+      onTrackChanged: () => this.#showCurrentText(),
+      execute: (command) => executePlaybackCommand(this.#commandContext, command),
+      restore: () => this.#restore(),
+    });
+    this.ui = new PlayerPresentation(
+      () => {
+        const current = this.current;
+        return {
+          current,
+          queue: this.queue,
+          currentIndex: this.currentIndex,
+          artwork: current?.artwork ?? null,
+          positionSeconds: this.position,
+          durationSeconds: current?.duration ?? 0,
+          playing: this.playing,
+          volume: this.volume,
+          lyrics: this.#metadata.lyricsFor(current),
+          credits: current?.credits ?? [],
+          offline: Boolean(current && this.#metadata.offlineUrl(current)),
+          outputDevice: {
+            id: "default",
+            label: "This device",
+            kind: this.#audio.outputKind,
+          },
+          shuffle: this.shuffle,
+          repeat: this.repeat,
+        };
+      },
+      {
+        play: (track, context) => this.play(track, context),
+        toggle: () => this.toggle(),
+        playNext: () => this.playNext(),
+        playPrevious: () => this.playPrevious(),
+        seek: (positionSeconds) => this.seek(positionSeconds),
+        setVolume: (volume) => this.setVolume(volume),
+        toggleShuffle: () => this.toggleShuffle(),
+        cycleRepeat: () => this.cycleRepeat(),
+        moveInQueue: (entryId, to) => this.moveInQueue(entryId, to),
+        removeFromQueue: (entryId) => this.removeFromQueue(entryId),
+        playNextAfterCurrent: (track) => this.playNextAfterCurrent(track),
+      },
+    );
+  }
+
+  get presentation() {
+    return this.ui.model;
+  }
+
+  get hub(): PlaybackHub {
+    return this.#session.hub;
+  }
+
+  get playing(): boolean {
+    return this.#audio.playing;
+  }
+
+  get position(): number {
+    return this.#audio.position;
+  }
+
+  get playQueue(): PlayQueue {
+    return this.#queue.playQueue;
+  }
+
+  /** The current track, as the library has it now. */
+  get current(): Track | null {
+    return this.#queue.current;
+  }
+
+  get queue(): readonly PlaybackQueueItem<Track>[] {
+    return this.#queue.queue;
+  }
+
+  /** The index of the current entry in `queue`, or -1. */
+  get currentIndex(): number {
+    return this.#queue.currentIndex;
+  }
+
+  /** The entries that follow the current one, including the next pass while repeating. */
+  get upcoming(): readonly PlaybackQueueItem<Track>[] {
+    return this.#queue.upcoming;
+  }
+
+  get shuffle(): boolean {
+    return this.#queue.shuffle;
+  }
+
+  get repeat(): RepeatMode {
+    return this.#queue.repeat;
+  }
+
+  get quality(): PlaybackQuality {
+    return this.#device.quality;
+  }
+
+  get selectedVariantId(): string | null {
+    return this.#device.selectedVariantId;
+  }
+
+  set selectedVariantId(value: string | null) {
+    this.#device.selectedVariantId = value;
+  }
+
+  get deviceName(): string {
+    return this.#device.deviceName;
+  }
+
+  get volume(): number {
+    return this.#device.volume;
+  }
+
+  /** Sets up this page's audio backend. Playback starts paused, with nothing loaded. */
+  async start(): Promise<void> {
+    this.#session.beginStart(navigator.onLine);
+    this.restoreStatus = "restoring";
+    this.#device.init(this.#host.client);
+    await this.#audio.start(this.#host.client.scope, this.#device.localVolume);
+    this.#metadata.watch({
+      current: () => this.current,
+      queue: () => this.queue,
+      currentIndex: () => this.currentIndex,
+      upcoming: () => this.upcoming,
+      audio: () => this.#audio.backend,
+      ownsAudio: () => this.#session.ownsAudio,
+      media: (track) => this.#media(track),
+      syncMediaSession: () => this.#updateMediaSession(),
+    });
+  }
+
+  /** Restores device preferences; the cached queue is only used while offline. */
+  async restore(): Promise<void> {
+    await this.#restore();
+    this.restoreStatus = "ready";
+  }
+
+  /** Joins the account's playback hub. */
+  connect(): Promise<void> {
+    return this.#session.connect(this.#queue.resolve);
+  }
+
+  /** Stops playing and forgets the queue when the user signs out. */
+  clear(): void {
+    this.#metadata.stop();
+    this.#audio.clear();
+    this.#session.clear();
+    this.#queue.clear();
+    this.restoreStatus = "ready";
+  }
+
+  // Controls. Each acts on this page's audio, or forwards a command to the playing device.
+
+  /**
+   * Plays a list from one of its tracks: the list becomes the queue, and the tracks after this
+   * one follow it. `index` picks a specific occurrence when a track appears more than once.
+   */
+  async play(
+    track: Track,
+    context: readonly Track[] = this.#host.library.tracks,
+    options: { index?: number; source?: PlaybackContext | null } = {},
+  ) {
+    if (this.#session.whenReady(() => this.play(track, context, options))) {
+      return;
+    }
+    await this.#dispatch(buildPlayCommand(track, context, options));
+  }
+
+  async toggleTrack(
+    track: Track,
+    context: readonly Track[] = this.#host.library.tracks,
+    options: { source?: PlaybackContext | null } = {},
+  ) {
+    if (this.#session.whenReady(() => this.toggleTrack(track, context, options))) {
+      return;
+    }
+    if (this.current?.id !== track.id) {
+      await this.play(track, context, options);
+      return;
+    }
+    await this.toggle();
+  }
+
+  playNext() {
+    return this.#dispatch({
+      type: "next",
+    });
+  }
+
+  playPrevious() {
+    return this.#dispatch({
+      type: "previous",
+    });
+  }
+
+  /** Plays an entry of the queue without changing the queue's order. */
+  skipTo(entryId: number) {
+    return this.#dispatch({
+      type: "skipToEntry",
+      entryId,
+    });
+  }
+
+  toggleShuffle() {
+    void this.#dispatch({
+      type: "setShuffle",
+      shuffled: !this.shuffle,
+    });
+  }
+
+  cycleRepeat() {
+    const repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
+    void this.#dispatch({
+      type: "setRepeat",
+      repeat,
+    });
+  }
+
+  async setQuality(value: string) {
+    if (this.#device.setQuality(value)) {
+      await this.#audio.reloadCurrent();
+    }
+  }
+
+  /** Transfers playback to another device, keeping the current queue and position. */
+  async transfer(deviceId: DeviceId) {
+    this.hub.transfer(deviceId);
+  }
+
+  /** Sets a device's own volume, whether local or remote. */
+  setDeviceVolume(deviceId: DeviceId, volume: number) {
+    if (deviceId === this.hub.deviceId) {
+      this.#setLocalVolume(volume);
+      return;
+    }
+    this.#device.sendRemoteVolume(deviceId, volume, (id, level) => {
+      this.#session.remote({
+        type: "setVolume",
+        deviceId: id,
+        volume: level,
+      });
+    });
+  }
+
+  renameDevice(name: string) {
+    const trimmed = this.#device.rename(this.#host.client, name);
+    if (trimmed) {
+      this.hub.updateDevice({
+        name: trimmed,
+      });
+    }
+  }
+
+  removeFromQueue(entryId: number) {
+    void this.#dispatch({
+      type: "removeEntries",
+      entryIds: [entryId],
+    });
+  }
+
+  /** Moves an entry to an index of the queue as it stands without it. */
+  moveInQueue(entryId: number, to: number) {
+    void this.#dispatch({
+      type: "moveEntry",
+      entryId,
+      to,
+    });
+  }
+
+  /** Removes everything after the current track. */
+  clearQueue() {
+    void this.#dispatch({
+      type: "clearQueue",
+    });
+  }
+
+  playNextAfterCurrent(track: Track) {
+    this.enqueue([track], true);
+  }
+
+  /** Adds tracks right after the current one, or at the end of the user queue. */
+  enqueue(tracks: readonly Track[], next: boolean) {
+    if (!tracks.length) {
+      return;
+    }
+    void this.#dispatch({
+      type: "enqueue",
+      trackIds: tracks.slice(0, COMMAND_TRACKS).map(({ id }) => id as TrackId),
+      next,
+    });
+  }
+
+  /** Turns shuffle on and starts playing the tracks from a random track. */
+  async playShuffled(tracks: readonly Track[], source: PlaybackContext | null = null) {
+    if (this.#session.whenReady(() => this.playShuffled(tracks, source))) {
+      return;
+    }
+    const index = Math.floor(Math.random() * tracks.length);
+    const first = tracks[index];
+    if (!first) {
+      return;
+    }
+    if (!this.shuffle) {
+      this.toggleShuffle();
+    }
+    await this.play(first, tracks, {
+      index,
+      source,
+    });
+  }
+
+  async toggle() {
+    if (this.#session.whenReady(() => this.toggle())) {
+      return;
+    }
+    await this.#dispatch({
+      type: this.playing ? "pause" : "play",
+    });
+  }
+
+  seek(value: number) {
+    this.#audio.position = value;
+    void this.#dispatch({
+      type: "seek",
+      positionMs: Math.max(0, Math.round(value * 1000)),
+    });
+  }
+
+  setVolume(value: number) {
+    const local = this.#device.setSliderVolume(
+      value,
+      this.hub.remoteDevice?.deviceId ?? null,
+      (deviceId, level) => {
+        this.#session.remote({
+          type: "setVolume",
+          deviceId,
+          volume: level,
+        });
+      },
+    );
+    if (local !== null) {
+      this.#setLocalVolume(local);
+    }
+  }
+
+  toggleMute() {
+    this.setVolume(this.#device.nextMuteVolume());
+  }
+
+  /** Reads a track's comment and lyrics, cached per track version. */
+  trackText(track: Track): Promise<TrackText> {
+    return this.#metadata.trackText(track);
+  }
+
+  async #dispatch(command: PlaybackCommand) {
+    if (this.#session.controlled) {
+      this.#session.remote(command);
+      return;
+    }
+    await this.#session.schedule(() => executePlaybackCommand(this.#commandContext, command));
+  }
+
+  #showCurrentText() {
+    this.#metadata.loadCurrentText(this.current, (trackId) => this.current?.id === trackId);
+  }
+
+  #media(track: Track) {
+    return this.#metadata.media(track, {
+      selectedVariantId: this.#device.selectedVariantId,
+      quality: this.#device.quality,
+    });
+  }
+
+  #updateMediaSession() {
+    this.#metadata.syncMediaSession(this.current, {
+      isPlaying: () => this.playing,
+      toggle: () => void this.toggle(),
+      playNext: () => void this.playNext(),
+      playPrevious: () => void this.playPrevious(),
+      seek: (seconds) => this.seek(seconds),
+    });
+  }
+
+  async #restore() {
+    const user = this.#host.user;
+    if (!user) {
+      return;
+    }
+    const saved = await loadSavedPlayer(this.#host.client, user.id, this.#queue.resolve);
+    if (!saved) {
+      return;
+    }
+    this.#device.applyRestoredVolume(saved.volume);
+    await this.#audio.setVolume(saved.volume);
+    if (this.#session.waitingForSession || this.#session.controlled) {
+      return;
+    }
+    this.#queue.setShared(saved.shared);
+    this.#queue.repeat = saved.repeat;
+    this.#queue.shuffle = saved.shuffled;
+    this.#showCurrentText();
+    this.#audio.position = saved.position;
+    await this.#audio.loadRestored(this.current, saved.position);
+  }
+
+  async #persist() {
+    const user = this.#host.user;
+    // Mirror updates must never overwrite the local volume or the offline cache.
+    if (!user || !this.#session.ownsAudio) {
+      return;
+    }
+    await savePlayerState(this.#host.client, user.id, {
+      queue: this.#queue.wire,
+      repeat: this.repeat,
+      shuffled: this.shuffle,
+      position: this.position,
+      volume: this.#device.localVolume,
+    });
+  }
+
+  #setLocalVolume(value: number) {
+    this.#device.setLocalVolume(value, {
+      isLocalTarget: this.hub.target === "local",
+      onReport: (volume) => this.hub.updateDevice({ volume }),
+    });
+    void this.#audio.setVolume(value);
+    void this.#persist();
+  }
+}

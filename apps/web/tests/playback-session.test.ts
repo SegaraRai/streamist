@@ -2,13 +2,13 @@ import {
   EMPTY_SESSION,
   startSharedQueue,
   type DeviceId,
-  type TrackId,
   type PlaybackSession,
+  type TrackId,
 } from "@streamist/core";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
-import { PlayerState, type PlayerHost } from "#lib/playback/player-state.svelte.ts";
+import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -108,3 +108,102 @@ it("adopts the idle account queue, then controls the playing tab without claimin
     player.clear();
   }
 });
+
+it.each(["tab", "remote"])(
+  "reflects repeat and shuffle edits from a %s on the audio owner and mirror",
+  async (target) => {
+    const device = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
+    const ids = ["a", "b", "c", "d"] as TrackId[];
+    const tracks = ids.map((id) => ({
+      id,
+      duration: 100,
+    }));
+    const host = {
+      library: {
+        tracks,
+        track: (id: string) => tracks.find((t) => t.id === id),
+      },
+      offline: {
+        urlFor: () => undefined,
+      },
+    } as unknown as PlayerHost;
+    const owner = new PlayerState(host);
+    const mirror = new PlayerState(host);
+    let active!: PlaybackConnectHandlers;
+    let remote!: PlaybackConnectHandlers;
+    let session: PlaybackSession = {
+      ...EMPTY_SESSION,
+      activeDeviceId: device,
+      activeConnectionId: "owner",
+      revision: 1,
+      state: {
+        queue: startSharedQueue(
+          { context: null, trackIds: ids },
+          { index: 1 },
+          { shuffle: false, resolve: () => [] },
+        ).wire,
+        positionMs: 5000,
+        playing: false,
+        repeat: "off",
+        shuffled: false,
+        anchorAt: 1000,
+      },
+    };
+    const link = (id: string, handler: PlaybackConnectHandlers): PlaybackLink => ({
+      connectionId: id,
+      serverNow: () => 1000,
+      start() {
+        handler.onConnection("connected");
+        handler.onSession(session);
+        if (id === "owner") {
+          handler.onActivate(session, null);
+        }
+      },
+      command: async (command) => {
+        active.onCommand(command);
+        return null;
+      },
+      reportState(state) {
+        session = {
+          ...session,
+          revision: session.revision + 1,
+          state: { ...state, anchorAt: 1000 },
+        };
+        active.onSession(session);
+        remote.onSession(session);
+      },
+      transfer: vi.fn(),
+      updateDevice: vi.fn(),
+      focus: vi.fn(),
+      stop: vi.fn(),
+    });
+    try {
+      await mirror.hub.connect(
+        target === "tab" ? device : ("0198ad68-0e00-7000-8000-00000000000f" as DeviceId),
+        (h) => {
+          remote = h;
+          return link("mirror", h);
+        },
+      );
+      await owner.hub.connect(device, (h) => {
+        active = h;
+        return link("owner", h);
+      });
+      expect(mirror.hub.target).toBe(target);
+      const order = (player: PlayerState) => player.upcoming.map((item) => item.track.id);
+      expect(order(mirror)).toEqual(["c", "d"]);
+      mirror.presentation.cycleRepeat();
+      await vi.waitFor(() => expect(order(mirror)).toEqual(["c", "d", "a"]));
+      mirror.presentation.toggleShuffle();
+      await vi.waitFor(() => expect(order(mirror).slice(0, 2)).toEqual(["d", "c"]));
+      expect(order(owner)).toEqual(order(mirror));
+      expect(owner.position).toBe(5);
+      expect(owner.current?.id).toBe("b");
+      mirror.presentation.toggleShuffle();
+      await vi.waitFor(() => expect(order(mirror)).toEqual(["c", "d", "a"]));
+    } finally {
+      mirror.clear();
+      owner.clear();
+    }
+  },
+);

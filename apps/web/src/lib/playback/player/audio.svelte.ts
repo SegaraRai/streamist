@@ -1,0 +1,324 @@
+import { createPlaybackBackend, type PlaybackBackend } from "@streamist/client/playback";
+import { currentEntry, type PlayQueue, type PlaybackState } from "@streamist/core";
+
+import { fixturesEnabled } from "#fixtures/playback";
+import type { ClientContext } from "#lib/client-context.svelte.ts";
+import type { playbackMedia } from "#lib/playback/playback-media.ts";
+import type { Track } from "#lib/types.ts";
+
+/** How often the playing device re-anchors its position while nothing else changes. */
+const POSITION_REPORT_MILLIS = 30_000;
+/** Tracks that fail one after another before playback gives up rather than skipping on. */
+const MAX_CONSECUTIVE_FAILURES = 3;
+
+export interface AudioCallbacks {
+  readonly current: () => Track | null;
+  readonly playQueue: () => PlayQueue;
+  readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
+  readonly ownsAudio: () => boolean;
+  readonly lastPositionReport: () => number;
+  readonly broadcast: (started?: string) => void;
+  readonly persist: () => Promise<void>;
+  readonly syncMediaSession: () => void;
+  readonly onEnded: () => void;
+  readonly onNextTrack: () => void;
+  readonly onPreviousTrack: () => void;
+  readonly onSkipFailed: () => Promise<void>;
+  readonly onGiveUp: () => Promise<void>;
+}
+
+/**
+ * Owns this page's `PlaybackBackend`, transport state (`playing`, `position`), failure skipping,
+ * and the cancellation epoch shared with session synchronization.
+ */
+export class PlayerAudio {
+  playing = $state(false);
+  position = $state(0);
+
+  readonly #callbacks: AudioCallbacks;
+  #backend: PlaybackBackend | null = null;
+  #failures = 0;
+  #lastPersist = 0;
+  /** Incremented whenever playback ownership changes or audio is cleared, canceling in-flight loads. */
+  #epoch = 0;
+
+  constructor(callbacks: AudioCallbacks) {
+    this.#callbacks = callbacks;
+  }
+
+  get backend(): PlaybackBackend | null {
+    return this.#backend;
+  }
+
+  get epoch(): number {
+    return this.#epoch;
+  }
+
+  get outputKind(): "browser" | "native" {
+    return this.#backend?.kind ?? "browser";
+  }
+
+  /** Invalidates any in-flight audio load or operation and pauses local playback. */
+  cancel() {
+    this.#epoch++;
+    if (this.#backend && !this.#backend.paused) {
+      void this.#backend.pause();
+    }
+  }
+
+  bumpEpoch() {
+    this.#epoch++;
+  }
+
+  async start(scope: ClientContext["scope"], initialVolume: number): Promise<void> {
+    const audio = await createPlaybackBackend(scope);
+    this.#backend = audio;
+    await audio.setVolume(initialVolume);
+    // While another device plays, this page mirrors that device rather than its own audio.
+    audio.addEventListener("timeupdate", () => {
+      if (!this.#callbacks.ownsAudio()) {
+        return;
+      }
+      this.position = audio.positionSeconds;
+      if (audio.positionSeconds > 0) {
+        this.#failures = 0;
+      }
+      if (Date.now() - this.#lastPersist > 5_000) {
+        this.#lastPersist = Date.now();
+        void this.#callbacks.persist();
+      }
+      if (Date.now() - this.#callbacks.lastPositionReport() > POSITION_REPORT_MILLIS) {
+        this.#callbacks.broadcast();
+      }
+    });
+    audio.addEventListener("ended", () => {
+      if (this.#callbacks.ownsAudio()) {
+        this.#callbacks.onEnded();
+      }
+    });
+    audio.addEventListener("nexttrack", () => {
+      this.#callbacks.onNextTrack();
+    });
+    audio.addEventListener("previoustrack", () => {
+      this.#callbacks.onPreviousTrack();
+    });
+    audio.addEventListener("play", () => {
+      if (!this.#callbacks.ownsAudio()) {
+        void audio.pause();
+        return;
+      }
+      if (!audio.paused) {
+        this.playing = true;
+        this.#callbacks.broadcast();
+      }
+    });
+    const stopped = () => {
+      if (this.#callbacks.ownsAudio() && audio.paused) {
+        this.playing = false;
+        void this.#callbacks.persist();
+        this.#callbacks.broadcast();
+      }
+    };
+    audio.addEventListener("pause", stopped);
+    audio.addEventListener("error", () => {
+      if (this.#callbacks.ownsAudio() && this.playing) {
+        // A track that cannot play is skipped, just like one that fails to load.
+        void this.#skipFailed();
+        return;
+      }
+      stopped();
+    });
+  }
+
+  clear() {
+    this.cancel();
+    if (this.#backend) {
+      void this.#backend.clear();
+    }
+    this.playing = false;
+    this.position = 0;
+  }
+
+  async setVolume(volume: number) {
+    await this.#backend?.setVolume(volume);
+  }
+
+  async loadRestored(track: Track | null, position: number) {
+    if (!this.#backend || !track) {
+      return;
+    }
+    const media = this.#callbacks.media(track);
+    if (media) {
+      await this.#backend.load(media, position);
+    }
+  }
+
+  /** Reloads the current track at its current position after a quality change. */
+  async reloadCurrent() {
+    const track = this.#callbacks.current();
+    if (!track || !this.#backend || !this.#callbacks.ownsAudio()) {
+      return;
+    }
+    const wasPlaying = !this.#backend.paused;
+    const position = this.#backend.positionSeconds;
+    const media = this.#callbacks.media(track);
+    if (!media) {
+      return;
+    }
+    const epoch = this.#epoch;
+    await this.#backend.load(media, position);
+    if (epoch !== this.#epoch) {
+      return;
+    }
+    if (wasPlaying) {
+      await this.#backend.play();
+    }
+  }
+
+  /** Plays the current entry from its start. */
+  async startCurrent() {
+    const track = this.#callbacks.current();
+    this.position = 0;
+    const media = track ? this.#callbacks.media(track) : undefined;
+    if (!track || !media || !this.#backend) {
+      // A track the library lost or that has no audio yet is skipped.
+      if (track || currentEntry(this.#callbacks.playQueue())) {
+        await this.#skipFailed();
+      } else {
+        this.playing = false;
+      }
+      return;
+    }
+    const epoch = this.#epoch;
+    try {
+      await this.#backend.load(media);
+      if (epoch !== this.#epoch || track.id !== this.#callbacks.current()?.id) {
+        return;
+      }
+      await this.#backend.play();
+    } catch {
+      if (epoch === this.#epoch) {
+        await this.#skipFailed();
+      }
+      return;
+    }
+    if (epoch !== this.#epoch || track.id !== this.#callbacks.current()?.id) {
+      return;
+    }
+    this.playing = !this.#backend.paused;
+    this.#callbacks.syncMediaSession();
+    this.#callbacks.broadcast(crypto.randomUUID());
+    await this.#callbacks.persist();
+  }
+
+  /** Waits paused at the start of the current entry, ready to play. */
+  async stopAtCurrent() {
+    this.playing = false;
+    this.position = 0;
+    const track = this.#callbacks.current();
+    const media = track ? this.#callbacks.media(track) : undefined;
+    if (this.#backend) {
+      const epoch = this.#epoch;
+      await this.#backend.pause();
+      if (epoch !== this.#epoch) {
+        return;
+      }
+      if (media) {
+        await this.#backend.load(media, 0).catch(() => {});
+      }
+    }
+    this.#callbacks.syncMediaSession();
+    await this.#callbacks.persist();
+    this.#callbacks.broadcast();
+  }
+
+  async toggle(play?: boolean) {
+    const track = this.#callbacks.current();
+    if (!track || !this.#backend) {
+      return;
+    }
+    if (this.#backend.paused && play !== false) {
+      const media = this.#callbacks.media(track);
+      if (!media) {
+        return;
+      }
+      const epoch = this.#epoch;
+      if (this.#backend.source !== new URL(media.source, location.href).href) {
+        await this.#backend.load(media, this.position);
+      }
+      if (epoch !== this.#epoch) {
+        return;
+      }
+      await this.#backend.play();
+      if (epoch === this.#epoch) {
+        this.playing = !this.#backend.paused;
+        this.#callbacks.broadcast();
+      }
+    } else if (!this.#backend.paused && play !== true) {
+      await this.#backend.pause();
+    }
+  }
+
+  seek(value: number) {
+    if (this.#backend) {
+      void this.#backend.seek(value);
+    }
+    this.position = value;
+    this.#callbacks.broadcast();
+  }
+
+  /** Loads and aligns local audio to a state received when taking over playback. */
+  async applyState(state: PlaybackState) {
+    const epoch = this.#epoch;
+    this.position = state.positionMs / 1000;
+    this.playing = state.playing;
+    if (this.#backend) {
+      const track = this.#callbacks.current();
+      const media = track ? this.#callbacks.media(track) : undefined;
+      if (!media) {
+        this.playing = false;
+        await this.#backend.clear();
+        return;
+      }
+      if (this.#backend.source !== new URL(media.source, location.href).href) {
+        await this.#backend.load(media, this.position);
+      } else {
+        await this.#backend.seek(this.position);
+      }
+      if (epoch !== this.#epoch) {
+        return;
+      }
+      if (state.playing) {
+        // A browser may refuse to start without a user gesture: other devices should see this
+        // one paused rather than assuming it resumed.
+        await this.#backend.play().catch(() => {
+          this.playing = false;
+        });
+      } else {
+        await this.#backend.pause();
+      }
+    }
+    this.#callbacks.syncMediaSession();
+  }
+
+  /** Moves past a track that cannot play, until several in a row have failed. */
+  async #skipFailed() {
+    if (fixturesEnabled) {
+      // Preview libraries have no audio: the track waits paused, as a real one would play.
+      this.playing = false;
+      this.#callbacks.syncMediaSession();
+      this.#callbacks.broadcast();
+      return;
+    }
+    this.#failures++;
+    if (
+      this.#failures >= MAX_CONSECUTIVE_FAILURES ||
+      this.#callbacks.playQueue().entries.length <= 1
+    ) {
+      this.#failures = 0;
+      await this.#callbacks.onGiveUp();
+      return;
+    }
+    await this.#callbacks.onSkipFailed();
+  }
+}

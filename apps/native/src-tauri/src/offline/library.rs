@@ -60,7 +60,7 @@ const NO_PART: &str =
 /// A saved answer of `GET /api/bootstrap`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SavedBootstrap {
-    /// Aggregate session and profiles as JSON, or the legacy base64url session.
+    /// Stored session and profiles JSON (or a legacy base64url-encoded session header).
     pub session: String,
     /// The `x-streamist-profile-id` header.
     pub profile_id: Option<String>,
@@ -91,7 +91,8 @@ fn put(
 }
 
 impl Database {
-    /// Cache complete aggregate responses only. A page projection must not replace the library.
+    /// Saves a full bootstrap response for offline use, ignoring partial page responses so they
+    /// never overwrite the cached library.
     pub fn save_aggregate(&self, account: &str, profile: &str, body: &[u8]) -> Result<()> {
         #[derive(Deserialize)]
         struct Aggregate {

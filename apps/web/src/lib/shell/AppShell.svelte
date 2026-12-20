@@ -197,8 +197,8 @@
   }
 
   function showMobilePlaybackActivity() {
-    if (mobileViewport && app.player.panelView === "now-playing") {
-      app.player.panelView = "queue";
+    if (mobileViewport && app.player.ui.panelView === "now-playing") {
+      app.player.ui.panelView = "queue";
     }
   }
 
@@ -317,7 +317,7 @@
     }
   });
   $effect(() => {
-    const open = app.player.queueOpen;
+    const open = app.player.ui.queueOpen;
     if (open !== observedPlaybackSidebarOpen) {
       if (!playbackSidebarGestureSettling) {
         playbackSidebarSettleDuration = 220;
@@ -340,7 +340,7 @@
 
 <div
   {@attach drawerGesture({
-    enabled: mobileViewport && !playbackRoute && !app.player.queueOpen,
+    enabled: mobileViewport && !playbackRoute && !app.player.ui.queueOpen,
     open: mobileNav,
     edgeSize: Number.POSITIVE_INFINITY,
     nativeEdgeSize: nativeGestureEdgeSize,
@@ -362,7 +362,7 @@
   })}
   {@attach playbackDrawerGesture({
     enabled: mobileViewport && !playbackRoute && !mobileNav,
-    open: app.player.queueOpen,
+    open: app.player.ui.queueOpen,
     side: "right",
     edgeSize: Number.POSITIVE_INFINITY,
     nativeEdgeSize: nativeGestureEdgeSize,
@@ -383,7 +383,7 @@
       if (open) {
         showMobilePlaybackActivity();
       }
-      app.player.queueOpen = open;
+      app.player.ui.queueOpen = open;
       playbackSidebarDragging = false;
     },
   })}
@@ -391,7 +391,7 @@
     !playbackRoute &&
       ((mobileViewport && (mobileNav || sidebarDragging || sidebarProgress > 0)) ||
         (playbackSidebarOverlay &&
-          (app.player.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0))),
+          (app.player.ui.queueOpen || playbackSidebarDragging || playbackSidebarProgress > 0))),
   )}
   {...style(
     "min-h-svh [--queue-drawer-width:var(--playback-sidebar-desktop-width)] [--sidebar-width:var(--sidebar-desktop-width)] max-shell:[--queue-drawer-width:min(24rem,100vw)] max-shell:[--sidebar-width:min(18rem,calc(100vw-3rem))]",
@@ -403,7 +403,7 @@
       "--playback-sidebar-settle-duration": `${playbackSidebarSettleDuration}ms`,
     },
   )}
-  data-playback-sidebar-active={app.player.queueOpen ||
+  data-playback-sidebar-active={app.player.ui.queueOpen ||
     playbackSidebarDragging ||
     playbackSidebarProgress > 0}
   data-playback-sidebar-dragging={playbackSidebarDragging}
@@ -564,7 +564,7 @@
         {...style(
           "fixed inset-y-0 right-[calc(var(--queue-drawer-width)-.25rem)] z-65 hidden w-2 outline-none cursor-col-resize playback-sidebar-handle before:absolute before:inset-y-0 before:left-1/2 before:w-px before:bg-line before:-translate-x-1/2 before:transition-colors focus-visible:before:w-0.5 shell:block actionable:afvh:before:bg-accent",
         )}
-        open={app.player.queueOpen}
+        open={app.player.ui.queueOpen}
         value={playbackSidebarWidth}
         min={minimumPlaybackSidebarWidth}
         max={maximumPlaybackSidebarWidth}
@@ -582,7 +582,7 @@
       "overflow-x-clip min-h-screen pb-28 bg-canvas shell-page data-[playback-sidebar-resizing=true]:transition-none data-[sidebar-resizing=true]:transition-none motion-reduce:transition-none max-shell:pb-40 shell:ml-(--sidebar-width) wide-shell:data-[queue-open=true]:mr-(--queue-drawer-width)",
     )}
     data-nav-open={mobileNav}
-    data-queue-open={app.player.queueOpen && Boolean(app.player.current)}
+    data-queue-open={app.player.ui.queueOpen && Boolean(app.player.current)}
     data-sidebar-resizing={sidebarResizing}
     data-playback-sidebar-resizing={playbackSidebarResizing}
   >
@@ -600,7 +600,7 @@
         {...style("button-icon shell:hidden")}
         aria-label={$t`Open navigation`}
         onclick={() => {
-          app.player.queueOpen = false;
+          app.player.ui.queueOpen = false;
           setMobileNav(true);
         }}
       >
@@ -678,12 +678,10 @@
         <button
           {...style("button-icon aria-expanded:text-accent-text shell:hidden")}
           aria-label={$t`Queue`}
-          aria-expanded={app.player.queueOpen}
+          aria-expanded={app.player.ui.queueOpen}
           onclick={() => {
             setMobileNav(false);
-            const closing = app.player.queueOpen && app.player.panelView === "queue";
-            app.player.panelView = "queue";
-            app.player.queueOpen = !closing;
+            app.player.ui.togglePanel("queue");
           }}
         >
           <span {...style("icon-lucide--list-music text-xl")}></span>
