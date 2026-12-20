@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { addPasskey } from "#lib/auth.ts";

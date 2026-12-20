@@ -1,6 +1,6 @@
 <script lang="ts">
   import { parseCueSheet, type CueSheetDecoding, type CueTextEncoding } from "@streamist/core";
-  import { t } from "lingui-for-svelte/macro";
+  import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
@@ -82,7 +82,9 @@
     }}
   >
     <ModalHeader id="cue-encoding-title">
-      {$t`Choose the text encoding of ${filename}`}
+      <Trans>
+        Choose the text encoding of <strong>{filename}</strong>
+      </Trans>
     </ModalHeader>
     <p {...style("text-muted leading-relaxed")}>
       {$t`The CUE sheet reads differently in several encodings. Choose the one whose titles look right.`}

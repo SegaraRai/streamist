@@ -8,7 +8,7 @@
     releaseDateFromText,
   } from "@streamist/core";
   import type { ArtistMergePreview } from "@streamist/core";
-  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { getArtistMergePreview, applyArtistMerge } from "#lib/api.ts";

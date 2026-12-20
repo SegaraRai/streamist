@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { plural, t } from "lingui-for-svelte/macro";
+  import { Trans, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
@@ -82,7 +82,9 @@
     </CollectionHero>
     {#if collection.aliases?.length}
       <p {...style("mb-6 text-sm text-muted")}>
-        {$t`Also known as: ${collection.aliases.join(", ")}`}
+        <Trans>
+          Also known as: <strong>{collection.aliases.join(", ")}</strong>
+        </Trans>
       </p>
     {/if}
     {#if sections.albums.length}

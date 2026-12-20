@@ -35,7 +35,7 @@ msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待って
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
-#: src/lib/upload/CueEncodingDialog.svelte:110
+#: src/lib/upload/CueEncodingDialog.svelte:112
 msgid "Artist"
 msgstr "アーティスト"
 
@@ -43,7 +43,7 @@ msgstr "アーティスト"
 msgid "Audio, artwork, CUE, LOG, and notes"
 msgstr "音声、アートワーク、CUE、LOG、ノート"
 
-#: src/lib/upload/CueEncodingDialog.svelte:139
+#: src/lib/upload/CueEncodingDialog.svelte:141
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -72,8 +72,8 @@ msgid "Choose folder"
 msgstr "フォルダーを選択"
 
 #: src/lib/upload/CueEncodingDialog.svelte:85
-msgid "Choose the text encoding of {filename}"
-msgstr "{filename}の文字コードを選択"
+msgid "Choose the text encoding of <0>{filename}</0>"
+msgstr "<0>{filename}</0> の文字コードを選択"
 
 #: src/routes/(app)/upload/+page.svelte:161
 msgid "Close"
@@ -83,7 +83,7 @@ msgstr "閉じる"
 msgid "Completed"
 msgstr "完了"
 
-#: src/lib/upload/CueEncodingDialog.svelte:142
+#: src/lib/upload/CueEncodingDialog.svelte:144
 msgid "Continue"
 msgstr "続ける"
 
@@ -138,7 +138,7 @@ msgstr "音楽をここにドロップ"
 msgid "Failed"
 msgstr "失敗"
 
-#: src/lib/upload/CueEncodingDialog.svelte:119
+#: src/lib/upload/CueEncodingDialog.svelte:121
 msgid "File"
 msgstr "ファイル"
 
@@ -325,11 +325,11 @@ msgstr "問題が発生しました"
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "補足ファイルは1 MB以下にしてください"
 
-#: src/lib/upload/CueEncodingDialog.svelte:91
+#: src/lib/upload/CueEncodingDialog.svelte:93
 msgid "Text encoding"
 msgstr "文字コード"
 
-#: src/lib/upload/CueEncodingDialog.svelte:88
+#: src/lib/upload/CueEncodingDialog.svelte:90
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
@@ -363,11 +363,11 @@ msgstr "サーバーから不正な応答を受信しました。"
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 
-#: src/lib/upload/CueEncodingDialog.svelte:134
+#: src/lib/upload/CueEncodingDialog.svelte:136
 msgid "This encoding does not read the file as a CUE sheet."
 msgstr "この文字コードではCUEシートとして読み込めません。"
 
-#: src/lib/upload/CueEncodingDialog.svelte:102
+#: src/lib/upload/CueEncodingDialog.svelte:104
 msgid "Title"
 msgstr "タイトル"
 

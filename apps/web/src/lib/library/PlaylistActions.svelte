@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { TRASH_RETENTION_DAYS } from "@streamist/core";
-  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";

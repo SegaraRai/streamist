@@ -8,7 +8,7 @@
 </script>
 
 <script lang="ts">
-  import { t } from "lingui-for-svelte/macro";
+  import { Trans } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
   import { scrollbar } from "./scrollbar.ts";
@@ -60,6 +60,8 @@
 
   const normalized = (text: string) => text.trim().toLocaleLowerCase();
   const optionId = (index: number) => `${id}-option-${String(index)}`;
+
+  let suppressFocusOpen = false;
 
   let input = $state<HTMLInputElement>();
   let open = $state(false);
@@ -162,6 +164,10 @@
       active = 0;
     }}
     onfocus={() => {
+      if (suppressFocusOpen) {
+        suppressFocusOpen = false;
+        return;
+      }
       open = true;
     }}
     onclick={() => {
@@ -228,9 +234,14 @@
           onmousemove={() => {
             active = index;
           }}
-          onclick={() => {
+          onclick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
             choose(index);
-            input?.focus();
+            if (document.activeElement !== input) {
+              suppressFocusOpen = true;
+              input?.focus();
+            }
           }}
         >
           <span {...style("truncate")}>
@@ -258,14 +269,21 @@
           onmousemove={() => {
             active = matches.length;
           }}
-          onclick={() => {
+          onclick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
             choose(matches.length);
-            input?.focus();
+            if (document.activeElement !== input) {
+              suppressFocusOpen = true;
+              input?.focus();
+            }
           }}
         >
           <span {...style("icon-lucide--plus")} aria-hidden="true"></span>
           <span {...style("truncate")}>
-            {$t`Create “${query.trim()}”`}
+            <Trans>
+              Create <strong>{query.trim()}</strong>
+            </Trans>
           </span>
         </li>
       {/if}

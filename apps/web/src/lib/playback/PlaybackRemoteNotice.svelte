@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { msg, plural, t } from "lingui-for-svelte/macro";
+  import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -139,7 +139,9 @@
       {#if target && "title" in target}
         <p {...style("flex items-center gap-2 text-sm")}>
           <span {...style("icon-lucide--list-plus text-accent-text")} aria-hidden="true"></span>
-          {$t`A new playlist, “${target.title}”, will hold these tracks.`}
+          <Trans>
+            A new playlist, <strong>{target.title}</strong>, will hold these tracks.
+          </Trans>
         </p>
       {:else if playlist}
         <section {...style("grid gap-2")} aria-label={$t`Tracks in ${playlist.title}`}>

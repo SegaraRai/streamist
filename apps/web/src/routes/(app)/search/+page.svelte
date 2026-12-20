@@ -1,7 +1,7 @@
 <script lang="ts">
   import { page } from "$app/state";
   import { matchesTagFilters, parseLibraryQuery, tagNameKey } from "@streamist/core";
-  import { t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { getAppData } from "#lib/library/app-data.remote.ts";

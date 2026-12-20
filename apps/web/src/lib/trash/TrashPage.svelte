@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
   import { TRASH_RETENTION_DAYS, type TrashEntry } from "@streamist/core";
-  import { msg, plural, t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 

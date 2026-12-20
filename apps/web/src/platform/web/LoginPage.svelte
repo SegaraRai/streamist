@@ -1,7 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { msg, t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { loginWithPasskey } from "#lib/auth.ts";

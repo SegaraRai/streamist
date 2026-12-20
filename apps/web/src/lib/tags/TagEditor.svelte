@@ -1,6 +1,6 @@
 <script lang="ts">
   import { MAX_TAGS_PER_ITEM, TAG_NAME_MAX_LENGTH, tagNameKey } from "@streamist/core";
-  import { t, Trans } from "lingui-for-svelte/macro";
+  import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";

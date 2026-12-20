@@ -5,7 +5,7 @@
     releaseDateFromText,
     sameReleaseDate,
   } from "@streamist/core";
-  import { msg, t } from "lingui-for-svelte/macro";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick } from "svelte";
 
@@ -752,7 +752,9 @@
         }}
       >
         <ModalHeader id={`track-dialog-title-${instanceId}`}>
-          {$t`Edit ${track.title}`}
+          <Trans>
+            Edit <strong>{track.title}</strong>
+          </Trans>
         </ModalHeader>
         <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
           <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>

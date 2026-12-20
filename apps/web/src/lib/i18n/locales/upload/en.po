@@ -35,7 +35,7 @@ msgstr "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# mor
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "A deployment is still completing. This page will enable automatically when it is ready."
 
-#: src/lib/upload/CueEncodingDialog.svelte:110
+#: src/lib/upload/CueEncodingDialog.svelte:112
 msgid "Artist"
 msgstr "Artist"
 
@@ -43,7 +43,7 @@ msgstr "Artist"
 msgid "Audio, artwork, CUE, LOG, and notes"
 msgstr "Audio, artwork, CUE, LOG, and notes"
 
-#: src/lib/upload/CueEncodingDialog.svelte:139
+#: src/lib/upload/CueEncodingDialog.svelte:141
 msgid "Cancel"
 msgstr "Cancel"
 
@@ -72,8 +72,8 @@ msgid "Choose folder"
 msgstr "Choose folder"
 
 #: src/lib/upload/CueEncodingDialog.svelte:85
-msgid "Choose the text encoding of {filename}"
-msgstr "Choose the text encoding of {filename}"
+msgid "Choose the text encoding of <0>{filename}</0>"
+msgstr "Choose the text encoding of <0>{filename}</0>"
 
 #: src/routes/(app)/upload/+page.svelte:161
 msgid "Close"
@@ -83,7 +83,7 @@ msgstr "Close"
 msgid "Completed"
 msgstr "Completed"
 
-#: src/lib/upload/CueEncodingDialog.svelte:142
+#: src/lib/upload/CueEncodingDialog.svelte:144
 msgid "Continue"
 msgstr "Continue"
 
@@ -138,7 +138,7 @@ msgstr "Drop your music here"
 msgid "Failed"
 msgstr "Failed"
 
-#: src/lib/upload/CueEncodingDialog.svelte:119
+#: src/lib/upload/CueEncodingDialog.svelte:121
 msgid "File"
 msgstr "File"
 
@@ -325,11 +325,11 @@ msgstr "Something went wrong"
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "Supplemental files must be 1 MB or smaller"
 
-#: src/lib/upload/CueEncodingDialog.svelte:91
+#: src/lib/upload/CueEncodingDialog.svelte:93
 msgid "Text encoding"
 msgstr "Text encoding"
 
-#: src/lib/upload/CueEncodingDialog.svelte:88
+#: src/lib/upload/CueEncodingDialog.svelte:90
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 
@@ -363,11 +363,11 @@ msgstr "The server returned an invalid response."
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 
-#: src/lib/upload/CueEncodingDialog.svelte:134
+#: src/lib/upload/CueEncodingDialog.svelte:136
 msgid "This encoding does not read the file as a CUE sheet."
 msgstr "This encoding does not read the file as a CUE sheet."
 
-#: src/lib/upload/CueEncodingDialog.svelte:102
+#: src/lib/upload/CueEncodingDialog.svelte:104
 msgid "Title"
 msgstr "Title"
 
