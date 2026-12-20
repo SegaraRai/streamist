@@ -139,7 +139,6 @@ pub fn run() {
             offline::commands::offline_snapshot,
             offline::commands::offline_save,
             offline::commands::offline_remove,
-            offline::commands::offline_update,
             playback::commands::playback_state,
             playback::commands::playback_load,
             playback::commands::playback_play,

@@ -6,7 +6,7 @@ import { errorMessage } from "#lib/i18n.ts";
 import { databaseFor, type UserDatabase } from "#lib/offline/db.ts";
 import {
   chosenRecords,
-  followLibrary,
+  removedTracks,
   unneededFiles,
   type OfflineRecord,
 } from "#lib/offline/offline-records.ts";
@@ -47,15 +47,23 @@ const named = (error: unknown, name: string) =>
 
 function snapshotOf(records: readonly OfflineRecord[]): OfflineSnapshot {
   return {
-    saved: records.filter(({ waitingSince }) => waitingSince === null),
+    saved: records
+      .filter(({ waitingSince }) => waitingSince === null)
+      .map(({ id, url, images, bytes }) => ({
+        id,
+        url,
+        mediaPath: url,
+        images: [...images].toSorted(),
+        bytes,
+      })),
     waiting: records.flatMap(({ id, waitingSince }) => (waitingSince === null ? [] : [id])),
   };
 }
 
 /**
  * Keeps the files in Cache Storage, where the service worker finds them, and the record of them
- * in the profile's database. A record is there before its files, so that a page closed meanwhile
- * goes on when it opens again. One tab at a time downloads, under a lock.
+ * in the profile's database. Downloads run only when explicitly requested via `save`. One tab at
+ * a time downloads, under a lock.
  */
 class WebOfflineStore implements OfflineStore {
   readonly #db: UserDatabase;
@@ -66,7 +74,6 @@ class WebOfflineStore implements OfflineStore {
   #subscription: Subscription | null = null;
   #running = false;
   #runAgain = false;
-  #checked = false;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #download: { id: string; abort: AbortController } | null = null;
   /** Artwork the server did not give, which is not asked for again until the page reloads. */
@@ -82,6 +89,7 @@ class WebOfflineStore implements OfflineStore {
     this.#listener = listener;
     // Earlier releases shared one cache among the profiles, which no record describes now.
     await caches.delete(`${cachePrefix}${this.#userId}`);
+    await this.#reconcileWhenIdle();
     listener.changed(snapshotOf(await this.#db.offline.toArray()));
     this.#subscription = liveQuery(() => this.#db.offline.toArray()).subscribe({
       next: (records) => {
@@ -104,11 +112,19 @@ class WebOfflineStore implements OfflineStore {
     // Asks the browser not to clear this site's storage when the device runs short of it.
     void navigator.storage.persist().catch(() => false);
     const { quota, usage } = await navigator.storage.estimate();
-    await this.#db.transaction("rw", this.#db.offline, async () => {
+    const queued = await this.#db.transaction("rw", this.#db.offline, async () => {
       const records = await this.#db.offline.toArray();
       const chosen = chosenRecords(records, tracks, Date.now());
+      if (chosen.length === 0) {
+        return 0;
+      }
       const replaced = new Set(chosen.map(({ id }) => id));
-      const needed = chosen.reduce((sum, { bytes }) => sum + bytes, 0);
+      const savedUrls = new Set(
+        records.filter(({ waitingSince }) => waitingSince === null).map(({ url }) => url),
+      );
+      const needed = chosen
+        .filter(({ url }) => !savedUrls.has(url))
+        .reduce((sum, { bytes }) => sum + bytes, 0);
       const promised = records
         .filter(({ id, waitingSince }) => waitingSince !== null && !replaced.has(id))
         .reduce((sum, { bytes }) => sum + bytes, 0);
@@ -119,8 +135,11 @@ class WebOfflineStore implements OfflineStore {
         }
       }
       await this.#db.offline.bulkPut(chosen);
+      return chosen.length;
     });
-    this.#run();
+    if (queued > 0) {
+      this.#run();
+    }
   }
 
   async remove(ids: readonly string[]): Promise<void> {
@@ -140,17 +159,46 @@ class WebOfflineStore implements OfflineStore {
     await this.remove((await this.#db.offline.toArray()).map(({ id }) => id));
   }
 
-  async update(track: (id: string) => OfflineTrack | undefined): Promise<void> {
+  async update(hasTrack: (id: string) => boolean): Promise<void> {
     const removed = await this.#db.transaction("rw", this.#db.offline, async () => {
-      const plan = followLibrary(await this.#db.offline.toArray(), track, Date.now());
-      await this.#db.offline.bulkDelete(plan.removed);
-      await this.#db.offline.bulkPut(plan.changed);
-      return plan.removed.length + plan.changed.length;
+      const gone = removedTracks(await this.#db.offline.toArray(), hasTrack);
+      if (gone.length > 0) {
+        await this.#db.offline.bulkDelete(gone);
+      }
+      return gone.length;
     });
     if (removed > 0) {
       await this.#removeUnneeded();
     }
-    this.#run();
+  }
+
+  async #reconcileWhenIdle(): Promise<void> {
+    await navigator.locks.request(
+      `streamist-offline:${this.#cacheName}`,
+      {
+        ifAvailable: true,
+      },
+      async (lock) => {
+        if (!lock) {
+          return;
+        }
+        const cache = await caches.open(this.#cacheName);
+        const stored = new Set((await cache.keys()).map(path));
+        const dropped = await this.#db.transaction("rw", this.#db.offline, async () => {
+          const records = await this.#db.offline.toArray();
+          const stale = records
+            .filter(({ url, waitingSince }) => waitingSince !== null || !stored.has(url))
+            .map(({ id }) => id);
+          if (stale.length > 0) {
+            await this.#db.offline.bulkDelete(stale);
+          }
+          return stale.length;
+        });
+        if (dropped > 0) {
+          await this.#removeUnneeded();
+        }
+      },
+    );
   }
 
   async #removeUnneeded(): Promise<void> {
@@ -182,14 +230,10 @@ class WebOfflineStore implements OfflineStore {
         `streamist-offline:${this.#cacheName}`,
         { signal: this.#stopped.signal },
         async () => {
-          if (!this.#checked) {
-            await this.#check();
-            this.#checked = true;
-          }
           while (this.#runAgain) {
             this.#runAgain = false;
             await this.#downloadWaiting();
-            await this.#downloadImages();
+            await this.#removeUnneeded();
           }
         },
       );
@@ -212,16 +256,6 @@ class WebOfflineStore implements OfflineStore {
           : errorMessage(error, msg`Could not save offline`),
       );
     }
-  }
-
-  /** Makes the record and the files agree, which a page closed in between leaves apart. */
-  async #check(): Promise<void> {
-    const cache = await caches.open(this.#cacheName);
-    const stored = new Set((await cache.keys()).map(path));
-    await this.#db.offline
-      .filter(({ url, waitingSince }) => waitingSince === null && !stored.has(url))
-      .modify({ waitingSince: Date.now() });
-    await this.#removeUnneeded();
   }
 
   async #downloadWaiting(): Promise<void> {
@@ -277,18 +311,6 @@ class WebOfflineStore implements OfflineStore {
       await this.#removeUnneeded();
     }
     return true;
-  }
-
-  /** Stores artwork that changed after its track was saved. */
-  async #downloadImages(): Promise<void> {
-    const cache = await caches.open(this.#cacheName);
-    const stored = new Set((await cache.keys()).map(path));
-    const records = await this.#db.offline.toArray();
-    for (const image of new Set(records.flatMap(({ images }) => images))) {
-      if (!stored.has(image)) {
-        await this.#storeImage(cache, image, this.#stopped.signal);
-      }
-    }
   }
 
   /** A track is saved even if one of its images is not there. */

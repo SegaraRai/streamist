@@ -106,18 +106,11 @@ class NativeOfflineStore implements OfflineStore {
     await this.remove(this.#ids());
   }
 
-  async update(track: (id: string) => OfflineTrack | undefined): Promise<void> {
-    const gone: string[] = [];
-    const current: ReturnType<typeof hostTrack>[] = [];
-    for (const id of this.#ids()) {
-      const found = track(id);
-      if (found) {
-        current.push(hostTrack(found));
-      } else {
-        gone.push(id);
-      }
+  async update(hasTrack: (id: string) => boolean): Promise<void> {
+    const gone = this.#ids().filter((id) => !hasTrack(id));
+    if (gone.length > 0) {
+      await this.remove(gone);
     }
-    await this.#invoke("offline_update", { gone, current });
   }
 
   #ids(): string[] {

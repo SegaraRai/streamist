@@ -232,9 +232,13 @@ impl Database {
             if row.get::<_, Option<i64>>(3)?.is_some() {
                 snapshot.waiting.push(id);
             } else {
+                let path: String = row.get(1)?;
+                let images = images_of(&connection, account, profile, &id)?;
                 snapshot.saved.push(SavedTrack {
+                    url: url(&path),
+                    media_path: path,
+                    images,
                     id,
-                    url: url(&row.get::<_, String>(1)?),
                     bytes: row.get::<_, i64>(2)?.cast_unsigned(),
                 });
             }
@@ -253,7 +257,7 @@ impl Database {
             .map(i64::cast_unsigned)
     }
 
-    /// The tracks among `tracks` that are neither saved nor waiting with the same file.
+    /// The tracks among `tracks` that are neither saved nor waiting with the exact same files.
     pub fn new_tracks(
         &self,
         account: &str,
@@ -267,9 +271,13 @@ impl Database {
         let mut seen = HashSet::new();
         let mut new = Vec::new();
         for track in tracks {
-            if seen.insert(track.id.clone())
-                && !known.exists([account, profile, &track.id, &track.path])?
-            {
+            if !seen.insert(track.id.clone()) {
+                continue;
+            }
+            let same_audio = known.exists([account, profile, &track.id, &track.path])?;
+            let same_images =
+                same_audio && images_of(&connection, account, profile, &track.id)? == track.images;
+            if !same_images {
                 new.push(track);
             }
         }
@@ -297,43 +305,6 @@ impl Database {
                 .execute([account, profile, id])?;
         }
         transaction.commit()
-    }
-
-    /// Follows the library: removes the tracks it no longer has, queues those whose playback file
-    /// was replaced, and takes over their artwork. It tells whether anything changed.
-    pub fn follow(
-        &self,
-        account: &str,
-        profile: &str,
-        gone: &[String],
-        current: &[OfflineTrack],
-    ) -> Result<bool> {
-        self.remove(account, profile, gone)?;
-        let mut changed = !gone.is_empty();
-        let mut connection = self.lock();
-        let transaction = connection.transaction()?;
-        let mut next = next_queued(&transaction)?;
-        for track in current {
-            let path: Option<String> = transaction
-                .prepare_cached(
-                    "SELECT path FROM track WHERE account = ?1 AND profile = ?2 AND id = ?3",
-                )?
-                .query_row([account, profile, &track.id], |row| row.get(0))
-                .optional()?;
-            let Some(path) = path else {
-                continue;
-            };
-            if path != track.path {
-                put_track(&transaction, account, profile, track, Some(next))?;
-                next += 1;
-                changed = true;
-            } else if images_of(&transaction, account, profile, &track.id)? != track.images {
-                put_images(&transaction, account, profile, track)?;
-                changed = true;
-            }
-        }
-        transaction.commit()?;
-        Ok(changed)
     }
 
     /// The next track to fetch, of an account that is not in `skipped`.
@@ -384,20 +355,6 @@ impl Database {
             .collect::<Result<_>>()?;
         connection.execute("DELETE FROM track WHERE queued IS NOT NULL", [])?;
         Ok(profiles)
-    }
-
-    /// Artwork of chosen tracks that is not stored, with a profile that shows it.
-    pub fn missing_images(&self) -> Result<Vec<(String, String, String)>> {
-        self.lock()
-            .prepare(
-                "SELECT account, MIN(profile), path FROM track_image
-                 WHERE NOT EXISTS (
-                   SELECT 1 FROM file
-                   WHERE file.account = track_image.account AND file.path = track_image.path)
-                 GROUP BY account, path",
-            )?
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
-            .collect()
     }
 
     pub fn put_file(
@@ -465,10 +422,11 @@ impl Database {
         Ok(())
     }
 
-    /// Queues saved tracks whose playback file is gone.
-    pub fn queue_lost(&self) -> Result<()> {
+    /// Drops interrupted waiting tracks and saved tracks whose playback file is gone.
+    /// Downloads are only started by explicit user actions, never silently re-queued.
+    pub fn drop_unbacked(&self) -> Result<()> {
         self.lock().execute(
-            "UPDATE track SET queued = 0 WHERE queued IS NULL AND NOT EXISTS (
+            "DELETE FROM track WHERE queued IS NOT NULL OR NOT EXISTS (
                SELECT 1 FROM file WHERE file.account = track.account AND file.path = track.path)",
             [],
         )?;
@@ -613,53 +571,50 @@ mod tests {
     }
 
     #[test]
-    fn follows_the_library() {
+    fn redownloads_when_audio_or_artwork_changes() {
         let database = Database::in_memory();
         database
             .choose(
                 "a",
                 "owner",
                 &[
-                    track("gone", "f0", &[]),
+                    track("same", "f0", &["old"]),
                     track("replaced", "f1", &["old"]),
                     track("covered", "f2", &["old"]),
                 ],
             )
             .unwrap();
         save(&database, "a");
-        let current = [
-            track("replaced", "f9", &["old"]),
-            track("covered", "f2", &["new"]),
-            track("never chosen", "f3", &[]),
-        ];
-        let follow = |gone: &[String]| database.follow("a", "owner", gone, &current).unwrap();
-        assert!(follow(&["gone".into()]));
-        assert!(!follow(&[]));
-        let snapshot = database.snapshot("a", "owner", str::to_owned).unwrap();
-        assert_eq!(snapshot.waiting, ["replaced"]);
-        assert_eq!(snapshot.saved.len(), 1);
-        assert_eq!(snapshot.saved[0].id, "covered");
-        assert_eq!(
-            database.missing_images().unwrap(),
-            [("a".into(), "owner".into(), "/media/image/new".into())]
-        );
+        let chosen = database
+            .new_tracks(
+                "a",
+                "owner",
+                vec![
+                    track("same", "f0", &["old"]),
+                    track("replaced", "f9", &["old"]),
+                    track("covered", "f2", &["new"]),
+                ],
+            )
+            .unwrap();
+        let ids: Vec<_> = chosen.iter().map(|track| track.id.as_str()).collect();
+        assert_eq!(ids, ["replaced", "covered"]);
     }
 
     #[test]
-    fn queues_a_saved_track_again_when_its_file_is_lost() {
+    fn drops_unbacked_and_abandoned_tracks_without_requeuing() {
         let database = Database::in_memory();
         database
             .choose("a", "owner", &[track("1", "f1", &[])])
             .unwrap();
         save(&database, "a");
+        database
+            .choose("a", "owner", &[track("2", "f2", &[])])
+            .unwrap();
         database.forget_file("a", "/media/audio/f1").unwrap();
-        database.queue_lost().unwrap();
-        assert_eq!(waiting(&database, "owner"), ["1"]);
-        assert_eq!(
-            database.drop_waiting().unwrap(),
-            [("a".into(), "owner".into())]
-        );
-        assert_eq!(waiting(&database, "owner"), Vec::<String>::new());
+        database.drop_unbacked().unwrap();
+        let snapshot = database.snapshot("a", "owner", str::to_owned).unwrap();
+        assert!(snapshot.saved.is_empty());
+        assert!(snapshot.waiting.is_empty());
     }
 
     #[test]

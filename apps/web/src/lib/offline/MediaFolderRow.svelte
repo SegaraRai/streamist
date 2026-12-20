@@ -77,7 +77,7 @@
         </p>
       {:else if !folder.available}
         <p {...style("mt-1 text-danger")}>
-          {$t`This folder cannot be reached. Connect its drive, or choose another folder to download the music again.`}
+          {$t`This folder cannot be reached. Connect its drive, or choose another folder and save music offline again.`}
         </p>
       {/if}
       {#if error}

@@ -135,7 +135,6 @@ impl<S: Source> Offline<S> {
                 .map_err(OfflineError::failed)
                 .flatten();
         *self.folder.moving.lock().expect("no move panics") = None;
-        self.wake.notify_one();
         result
     }
 
@@ -179,7 +178,7 @@ impl<S: Source> Offline<S> {
                 _ => self.database.forget_file(&account, &path)?,
             }
         }
-        self.database.queue_lost()?;
+        self.database.drop_unbacked()?;
         for account in std::fs::read_dir(self.folder.path())? {
             for entry in std::fs::read_dir(account?.path()).into_iter().flatten() {
                 let entry = entry?.path();
@@ -252,7 +251,15 @@ impl<S: Source> Offline<S> {
     ) -> Result<(), OfflineError> {
         check(&tracks)?;
         let tracks = self.database.new_tracks(account, profile, tracks)?;
-        let needed: u64 = tracks.iter().map(|track| track.bytes).sum();
+        if tracks.is_empty() {
+            return Ok(());
+        }
+        let mut needed = 0_u64;
+        for track in &tracks {
+            if self.database.file(account, &track.path)?.is_none() {
+                needed = needed.saturating_add(track.bytes);
+            }
+        }
         let free = free
             .saturating_sub(RESERVED_BYTES)
             .saturating_sub(self.database.waiting_bytes()?);
@@ -272,23 +279,6 @@ impl<S: Source> Offline<S> {
         });
         (self.tell)(account, profile, Notice::Changed);
         self.remove_unneeded()
-    }
-
-    /// Follows the library after a sync and resumes downloads.
-    pub fn update(
-        &self,
-        account: &str,
-        profile: &str,
-        gone: &[String],
-        current: &[OfflineTrack],
-    ) -> Result<(), OfflineError> {
-        check(current)?;
-        if self.database.follow(account, profile, gone, current)? {
-            (self.tell)(account, profile, Notice::Changed);
-            self.remove_unneeded()?;
-        }
-        self.wake.notify_one();
-        Ok(())
     }
 
     /// Removes everything of an account that signed out.
@@ -516,7 +506,7 @@ mod tests {
     }
 
     #[test]
-    fn goes_on_when_the_server_is_back_or_the_app_starts_again() {
+    fn cleans_up_abandoned_and_missing_files_on_restart_without_redownloading() {
         tauri::async_runtime::block_on(async {
             let device = Device::new();
             device.server.away.store(true, Ordering::SeqCst);
@@ -528,7 +518,8 @@ mod tests {
             let snapshot = device.offline.snapshot("a", "owner").unwrap();
             assert_eq!(snapshot.waiting, ["1"]);
 
-            // What a killed app and earlier releases left behind goes.
+            // What a killed app and earlier releases left behind goes, and waiting tracks are not
+            // silently resumed on restart.
             let directory = device.data.join("offline/a");
             std::fs::create_dir_all(directory.join("user")).unwrap();
             std::fs::write(directory.join("user/track.media"), "old").unwrap();
@@ -536,13 +527,23 @@ mod tests {
             device.server.away.store(false, Ordering::SeqCst);
             let restarted = Device::open(&device.data, &device.server, &device.notices);
             assert_eq!(device.files(), NOTHING);
+            assert!(restarted.snapshot("a", "owner").unwrap().waiting.is_empty());
+            assert!(!restarted.pass().await.unwrap());
+            assert_eq!(device.files(), NOTHING);
+
+            // An explicit save downloads the track.
+            restarted
+                .save("a", "owner", vec![track("1", "f1")], FREE)
+                .unwrap();
             assert!(!restarted.pass().await.unwrap());
             assert_eq!(device.files(), ["cover.image", "f1.media"]);
 
-            // A file that disappeared is fetched again.
+            // A file that disappeared is forgotten rather than silently fetched again.
             std::fs::remove_file(directory.join("f1.media")).unwrap();
             let restarted = Device::open(&device.data, &device.server, &device.notices);
-            assert_eq!(restarted.snapshot("a", "owner").unwrap().waiting, ["1"]);
+            let snapshot = restarted.snapshot("a", "owner").unwrap();
+            assert!(snapshot.saved.is_empty());
+            assert!(snapshot.waiting.is_empty());
         });
     }
 
@@ -630,13 +631,14 @@ mod tests {
             assert!(!offline.pass().await.unwrap());
             assert_eq!(offline.snapshot("a", "owner").unwrap().saved.len(), 1);
 
-            // Moving on without the drive downloads the music again.
+            // Moving on without the drive forgets the unreachable files without redownloading.
             std::fs::rename(&drive, &unplugged).unwrap();
             let offline = Device::open(&device.data, &device.server, &device.notices);
             offline.move_to(None).await.unwrap();
-            assert_eq!(offline.snapshot("a", "owner").unwrap().waiting, ["1"]);
-            offline.pass().await.unwrap();
-            assert_eq!(device.files(), ["cover.image", "f1.media"]);
+            let snapshot = offline.snapshot("a", "owner").unwrap();
+            assert!(snapshot.saved.is_empty());
+            assert!(snapshot.waiting.is_empty());
+            assert_eq!(device.files(), NOTHING);
         });
     }
 

@@ -17,8 +17,25 @@ import type { Track } from "#lib/types.ts";
 import { createOfflineStore } from "#platform/offline-store";
 
 import { nextProgress, type OfflineProgress } from "./offline-progress";
-import type { OfflineSnapshot, OfflineStore, SavedTrack } from "./offline-store";
+import type { OfflineSnapshot, OfflineStore, OfflineTrack, SavedTrack } from "./offline-store";
 import { offlineTracks } from "./offline-tracks";
+
+function canonicalMediaPath(url: string): string {
+  const pathname = url.startsWith("/") ? url : new URL(url).pathname;
+  const index = pathname.lastIndexOf("/media/");
+  return index === -1 ? pathname : pathname.slice(index);
+}
+
+function matchesCurrent(saved: SavedTrack, current: OfflineTrack): boolean {
+  if (saved.mediaPath !== canonicalMediaPath(current.url)) {
+    return false;
+  }
+  const currentImages = current.images.map(canonicalMediaPath).toSorted();
+  if (saved.images.length !== currentImages.length) {
+    return false;
+  }
+  return saved.images.every((image, index) => image === currentImages[index]);
+}
 
 /** What saving offline needs from the app it belongs to. */
 export interface OfflineHost {
@@ -33,14 +50,39 @@ export class OfflineState {
   progress = $state.raw<OfflineProgress | null>(null);
   audioQuality = $state<OfflineAudioQuality>(DEFAULT_OFFLINE_AUDIO_QUALITY);
   imageMaxWidth = $state<OfflineImageMaxWidth>(DEFAULT_OFFLINE_IMAGE_MAX_WIDTH);
+
   #store = $state.raw<OfflineStore | null>(null);
   #saved = $state.raw<ReadonlyMap<string, SavedTrack>>(new Map());
   #waiting = $state.raw<ReadonlySet<string>>(new Set());
   readonly #host: OfflineHost;
   /** The saved files for the player, which must not start over when another track is saved. */
   #urls: ReadonlyMap<string, string> = new Map();
+  #unlistenStorage: (() => void) | null = null;
 
   readonly bytes = $derived([...this.#saved.values()].reduce((sum, track) => sum + track.bytes, 0));
+
+  /** Saved tracks whose stored audio or artwork no longer matches the current offline settings. */
+  readonly #outdated = $derived.by(() => {
+    if (this.#saved.size === 0 || this.#host.library.status !== "ready") {
+      return [] as OfflineTrack[];
+    }
+    const find = offlineTracks(this.#host.library, {
+      audioQuality: this.audioQuality,
+      imageMaxWidth: this.imageMaxWidth,
+    });
+    const outdated: OfflineTrack[] = [];
+    for (const saved of this.#saved.values()) {
+      const current = find(saved.id);
+      if (current && !matchesCurrent(saved, current)) {
+        outdated.push(current);
+      }
+    }
+    return outdated;
+  });
+
+  get outdatedCount(): number {
+    return this.#outdated.length;
+  }
 
   constructor(host: OfflineHost) {
     this.#host = host;
@@ -73,6 +115,17 @@ export class OfflineState {
       this.audioQuality = storedOfflineAudioQuality();
       this.imageMaxWidth = storedOfflineImageMaxWidth();
     }
+    if (typeof window !== "undefined") {
+      const onStorage = () => {
+        this.audioQuality = storedOfflineAudioQuality();
+        this.imageMaxWidth = storedOfflineImageMaxWidth();
+      };
+      window.addEventListener("storage", onStorage);
+      this.#unlistenStorage?.();
+      this.#unlistenStorage = () => {
+        window.removeEventListener("storage", onStorage);
+      };
+    }
     const store = createOfflineStore(this.#host.client, userId);
     if (!store) {
       return;
@@ -94,6 +147,8 @@ export class OfflineState {
   }
 
   stop(): void {
+    this.#unlistenStorage?.();
+    this.#unlistenStorage = null;
     this.#store?.stop();
     this.#store = null;
     this.#show({
@@ -107,7 +162,6 @@ export class OfflineState {
     if (typeof localStorage !== "undefined") {
       storeOfflineAudioQuality(quality);
     }
-    void this.update();
   }
 
   setImageMaxWidth(width: OfflineImageMaxWidth): void {
@@ -115,7 +169,6 @@ export class OfflineState {
     if (typeof localStorage !== "undefined") {
       storeOfflineImageMaxWidth(width);
     }
-    void this.update();
   }
 
   #options() {
@@ -136,6 +189,15 @@ export class OfflineState {
     });
   }
 
+  /** Explicitly redownloads saved tracks whose files differ from the current offline settings. */
+  async redownload(): Promise<void> {
+    const outdated = this.#outdated;
+    if (outdated.length === 0) {
+      return;
+    }
+    await this.#change((store) => store.save(outdated));
+  }
+
   async remove(tracks: readonly Track[]): Promise<void> {
     await this.#change((store) => store.remove(tracks.map(({ id }) => id)));
   }
@@ -148,9 +210,13 @@ export class OfflineState {
     await this.#store?.clear();
   }
 
-  /** Follows the library once it is in step with the server. */
+  /** Removes offline copies of tracks that are no longer in the library. Never starts downloads. */
   async update(): Promise<void> {
-    await this.#store?.update(offlineTracks(this.#host.library, this.#options()));
+    if (this.#host.library.status !== "ready") {
+      return;
+    }
+    const ids = new Set(this.#host.library.tracks.map(({ id }) => id));
+    await this.#store?.update((id) => ids.has(id));
   }
 
   async #change(action: (store: OfflineStore) => Promise<void>): Promise<void> {

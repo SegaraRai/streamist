@@ -167,6 +167,35 @@
         {/each}
       </select>
     </label>
+    {#if app.offline.outdatedCount > 0}
+      <div {...style("item-row")}>
+        <span {...style("item-row-icon")}>
+          <span {...style("icon-lucide--download")}></span>
+        </span>
+        <div {...style("item-row-content")}>
+          <strong>
+            {$t`Redownload offline copies`}
+          </strong>
+          <p {...style("tabular-nums item-row-description")}>
+            {$plural(app.offline.outdatedCount, {
+              one: "# saved track uses different audio quality or artwork settings.",
+              other: "# saved tracks use different audio quality or artwork settings.",
+            })}
+          </p>
+        </div>
+        <button
+          {...style("button-icon")}
+          type="button"
+          aria-label={$t`Redownload offline copies`}
+          disabled={!app.online || Boolean(app.offline.progress)}
+          onclick={() => {
+            void app.offline.redownload();
+          }}
+        >
+          <span {...style("icon-lucide--download")}></span>
+        </button>
+      </div>
+    {/if}
     <div {...style("item-row")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--refresh-cw")}></span>

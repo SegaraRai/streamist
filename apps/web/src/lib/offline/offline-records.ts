@@ -6,47 +6,33 @@ export interface OfflineRecord extends OfflineTrack {
   waitingSince: number | null;
 }
 
-/** Records for newly chosen tracks; those saved or waiting already stay as they are. */
+/** Key identifying the exact audio file and artwork set stored for a track. */
+function trackKey(track: Pick<OfflineTrack, "id" | "url" | "images">): string {
+  return `${track.id}\0${track.url}\0${track.images.join("\0")}`;
+}
+
+/** Records for newly chosen tracks; those saved or waiting with the same files stay as they are. */
 export function chosenRecords(
   records: readonly OfflineRecord[],
   tracks: readonly OfflineTrack[],
   now: number,
 ): OfflineRecord[] {
-  const known = new Set(records.map(({ id, url }) => `${id} ${url}`));
+  const known = new Set(records.map(trackKey));
   const chosen = new Map(tracks.map((track) => [track.id, track]));
   return [...chosen.values()]
-    .filter(({ id, url }) => !known.has(`${id} ${url}`))
+    .filter((track) => !known.has(trackKey(track)))
     .map((track, index) => ({
       ...track,
       waitingSince: now + index,
     }));
 }
 
-/** What changes in the records so that they follow the library. */
-export function followLibrary(
+/** Saved or waiting track IDs that are no longer present in the library. */
+export function removedTracks(
   records: readonly OfflineRecord[],
-  track: (id: string) => OfflineTrack | undefined,
-  now: number,
-): { removed: string[]; changed: OfflineRecord[] } {
-  const removed: string[] = [];
-  const changed: OfflineRecord[] = [];
-  for (const record of records) {
-    const current = track(record.id);
-    if (!current) {
-      removed.push(record.id);
-    } else if (current.url !== record.url) {
-      changed.push({
-        ...current,
-        waitingSince: record.waitingSince ?? now,
-      });
-    } else if (current.images.join() !== record.images.join()) {
-      changed.push({
-        ...record,
-        images: current.images,
-      });
-    }
-  }
-  return { removed, changed };
+  hasTrack: (id: string) => boolean,
+): string[] {
+  return records.filter(({ id }) => !hasTrack(id)).map(({ id }) => id);
 }
 
 /** The paths of stored files that no record needs. */

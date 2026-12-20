@@ -92,6 +92,7 @@ impl<S: Source> Offline<S> {
 
     pub async fn run(self) {
         let mut failures = 0;
+        self.wake.notified().await;
         loop {
             let interrupted = self.pass().await.unwrap_or_else(|error| {
                 eprintln!("offline downloads stopped: {error}");
@@ -167,16 +168,7 @@ impl<S: Source> Offline<S> {
         for (account, profile) in incomplete {
             (self.tell)(&account, &profile, Notice::Missing);
         }
-        for (account, profile, path) in self.database.missing_images()? {
-            if !self.is_moving()
-                && !skipped.contains(&account)
-                && let Err(DownloadError::Interrupted) =
-                    self.download_file(&account, &profile, &path).await
-            {
-                skipped.insert(account);
-            }
-        }
-        // Artwork may have been given up while it was fetched.
+        // Files replaced or removed while downloading may no longer be needed.
         self.remove_unneeded()?;
         Ok(!skipped.is_empty())
     }

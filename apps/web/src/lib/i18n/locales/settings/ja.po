@@ -53,6 +53,11 @@ msgstr "{0, plural, other {#件}}"
 msgid "{0, plural, one {# outdated image} other {# outdated images}}"
 msgstr "{0, plural, other {古い画像 #件}}"
 
+#. placeholder {0}: app.offline.outdatedCount
+#: src/lib/settings/OfflineSection.svelte:180
+msgid "{0, plural, one {# saved track uses different audio quality or artwork settings.} other {# saved tracks use different audio quality or artwork settings.}}"
+msgstr "{0, plural, other {保存済みの#曲が現在の音質またはアートワーク設定と異なります。}}"
+
 #. placeholder {0}: summary.storageIssues
 #: src/lib/settings/LibrarySection.svelte:107
 msgid "{0, plural, one {# storage file} other {# storage files}}"
@@ -226,7 +231,7 @@ msgstr "オフライン再生用にこの端末へ保存する音質を選びま
 msgid "Choose which albums, playlists, and tracks each profile can see."
 msgstr "各プロファイルに表示するアルバム、プレイリスト、トラックを選択します。"
 
-#: src/lib/settings/OfflineSection.svelte:231
+#: src/lib/settings/OfflineSection.svelte:260
 msgid "Clear"
 msgstr "消去"
 
@@ -388,7 +393,7 @@ msgid "Find music"
 msgstr "音楽を検索"
 
 #. placeholder {0}: bytes(app.offline.bytes)
-#: src/lib/settings/OfflineSection.svelte:208
+#: src/lib/settings/OfflineSection.svelte:237
 msgid "Frees {0}. Your library stays on this device."
 msgstr "{0}の空き容量が増えます。ライブラリの情報は残ります。"
 
@@ -489,7 +494,7 @@ msgstr "ライブラリのチェックが完了しました"
 msgid "Library check found no issues"
 msgstr "問題は見つかりませんでした"
 
-#: src/lib/settings/OfflineSection.svelte:190
+#: src/lib/settings/OfflineSection.svelte:219
 msgid "Library reloaded"
 msgstr "ライブラリを再読み込みしました"
 
@@ -606,7 +611,7 @@ msgstr "オフラインのアートワーク解像度"
 msgid "Offline audio quality"
 msgstr "オフラインの音質"
 
-#: src/lib/settings/OfflineSection.svelte:234
+#: src/lib/settings/OfflineSection.svelte:263
 msgid "Offline copies removed"
 msgstr "オフライン保存をすべて削除しました"
 
@@ -709,21 +714,26 @@ msgstr "プロファイル"
 msgid "Read only"
 msgstr "閲覧のみ"
 
-#: src/lib/settings/OfflineSection.svelte:179
+#: src/lib/settings/OfflineSection.svelte:208
 msgid "Reads the library again from the server. Saved offline music stays on this device."
 msgstr "サーバーからライブラリの情報を読み込み直します。オフライン保存した曲はこの端末に残ります。"
 
-#: src/lib/settings/OfflineSection.svelte:176
-#: src/lib/settings/OfflineSection.svelte:185
-msgid "Reload library"
-msgstr "ライブラリを再読み込み"
+#: src/lib/settings/OfflineSection.svelte:177
+#: src/lib/settings/OfflineSection.svelte:189
+msgid "Redownload offline copies"
+msgstr "オフライン保存を再ダウンロード"
 
 #: src/lib/settings/OfflineSection.svelte:205
 #: src/lib/settings/OfflineSection.svelte:214
+msgid "Reload library"
+msgstr "ライブラリを再読み込み"
+
+#: src/lib/settings/OfflineSection.svelte:234
+#: src/lib/settings/OfflineSection.svelte:243
 msgid "Remove all offline copies"
 msgstr "オフライン保存をすべて削除"
 
-#: src/lib/settings/OfflineSection.svelte:229
+#: src/lib/settings/OfflineSection.svelte:258
 msgid "Remove offline copies?"
 msgstr "オフライン保存をすべて削除しますか？"
 
@@ -981,7 +991,7 @@ msgstr "表示に設定されたタグが付いているため、このトラッ
 msgid "Tracks"
 msgstr "トラック"
 
-#: src/lib/settings/OfflineSection.svelte:230
+#: src/lib/settings/OfflineSection.svelte:259
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "この端末にオフライン保存した曲を削除します。ライブラリからは消えません。"
 

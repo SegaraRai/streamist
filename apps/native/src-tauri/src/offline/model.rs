@@ -14,6 +14,9 @@ pub struct OfflineTrack {
 pub struct SavedTrack {
     pub id: String,
     pub url: String,
+    #[serde(rename = "mediaPath")]
+    pub media_path: String,
+    pub images: Vec<String>,
     pub bytes: u64,
 }
 

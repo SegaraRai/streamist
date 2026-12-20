@@ -16,6 +16,10 @@ export interface SavedTrack {
   id: string;
   /** What a player opens to play the saved file. */
   url: string;
+  /** The canonical `/media/audio/...` path of the saved playback file. */
+  mediaPath: string;
+  /** The canonical `/media/image/...` paths saved with this track, in ascending order. */
+  images: string[];
   bytes: number;
 }
 
@@ -50,10 +54,10 @@ export interface OfflineStore {
   cancel(): Promise<void>;
   clear(): Promise<void>;
   /**
-   * Follows the library after a sync: drops tracks it no longer has, fetches files and artwork
-   * that were replaced, and resumes waiting downloads.
+   * Follows the library after a sync by removing tracks that are no longer in the library.
+   * Never queues or starts downloads.
    */
-  update(track: (id: string) => OfflineTrack | undefined): Promise<void>;
+  update(hasTrack: (id: string) => boolean): Promise<void>;
 }
 
 export type CreateOfflineStore = (client: ClientContext, userId: string) => OfflineStore | null;

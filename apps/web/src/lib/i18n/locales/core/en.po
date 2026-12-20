@@ -102,7 +102,7 @@ msgstr "Continue in browser"
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
-#: src/lib/offline/offline-state.svelte.ts:163
+#: src/lib/offline/offline-state.svelte.ts:229
 msgid "Could not change the music saved offline"
 msgstr "Could not change the music saved offline"
 
@@ -119,7 +119,7 @@ msgstr "Could not load this list."
 msgid "Could not move the saved music"
 msgstr "Could not move the saved music"
 
-#: src/platform/web/offline-store.ts:212
+#: src/platform/web/offline-store.ts:256
 msgid "Could not save offline"
 msgstr "Could not save offline"
 
@@ -486,8 +486,8 @@ msgid "This device is out of storage, so the remaining tracks were not saved off
 msgstr "This device is out of storage, so the remaining tracks were not saved offline"
 
 #: src/lib/offline/MediaFolderRow.svelte:80
-msgid "This folder cannot be reached. Connect its drive, or choose another folder to download the music again."
-msgstr "This folder cannot be reached. Connect its drive, or choose another folder to download the music again."
+msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
+msgstr "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 
 #: src/lib/i18n.ts:80
 #: src/lib/i18n.ts:112
@@ -498,7 +498,7 @@ msgstr "This goes past a limit that keeps Streamist running smoothly."
 msgid "This profile or account does not have access to it."
 msgstr "This profile or account does not have access to it."
 
-#: src/lib/offline/offline-state.svelte.ts:133
+#: src/lib/offline/offline-state.svelte.ts:186
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 

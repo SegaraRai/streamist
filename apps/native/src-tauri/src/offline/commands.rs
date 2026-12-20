@@ -130,22 +130,3 @@ pub async fn offline_remove(
     )
     .await
 }
-
-#[tauri::command]
-pub async fn offline_update(
-    offline: State<'_, Offline>,
-    accounts: State<'_, Accounts>,
-    account: String,
-    profile: String,
-    gone: Vec<String>,
-    current: Vec<OfflineTrack>,
-) -> Result<(), OfflineError> {
-    run(
-        &offline,
-        &accounts,
-        account,
-        profile,
-        move |offline, account, profile| offline.update(account, profile, &gone, &current),
-    )
-    .await
-}
