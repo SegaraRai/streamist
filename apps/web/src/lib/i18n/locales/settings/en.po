@@ -34,7 +34,7 @@ msgid "{0, plural, one {# broken reference} other {# broken references}}"
 msgstr "{0, plural, one {# broken reference} other {# broken references}}"
 
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:207
+#: src/lib/settings/LibrarySection.svelte:211
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 
@@ -74,7 +74,7 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: activeRepairJob.totalItems
-#: src/lib/settings/LibrarySection.svelte:230
+#: src/lib/settings/LibrarySection.svelte:234
 msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 msgstr "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 
@@ -206,7 +206,7 @@ msgstr "Browsers signed in to your account."
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/settings/LibrarySection.svelte:277
+#: src/lib/settings/LibrarySection.svelte:281
 msgid "Check library"
 msgstr "Check library"
 
@@ -366,7 +366,7 @@ msgstr "Each link lets one person join within 7 days."
 msgid "Emerald"
 msgstr "Emerald"
 
-#: src/lib/settings/LibrarySection.svelte:206
+#: src/lib/settings/LibrarySection.svelte:210
 msgid "Empty"
 msgstr "Empty"
 
@@ -456,11 +456,11 @@ msgstr "Language"
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
-#: src/lib/settings/LibrarySection.svelte:238
+#: src/lib/settings/LibrarySection.svelte:242
 msgid "Last checked {lastCheckedText} · {issueDetails}"
 msgstr "Last checked {lastCheckedText} · {issueDetails}"
 
-#: src/lib/settings/LibrarySection.svelte:236
+#: src/lib/settings/LibrarySection.svelte:240
 msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
@@ -473,11 +473,11 @@ msgstr "Last complete {0}"
 msgid "Leave empty to let them choose"
 msgstr "Leave empty to let them choose"
 
-#: src/lib/settings/LibrarySection.svelte:181
+#: src/lib/settings/LibrarySection.svelte:185
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/settings/LibrarySection.svelte:224
+#: src/lib/settings/LibrarySection.svelte:228
 msgid "Library check"
 msgstr "Library check"
 
@@ -493,9 +493,13 @@ msgstr "Library check found no issues"
 msgid "Library reloaded"
 msgstr "Library reloaded"
 
-#: src/lib/settings/LibrarySection.svelte:169
+#: src/lib/settings/LibrarySection.svelte:173
 msgid "Library repair finished"
 msgstr "Library repair finished"
+
+#: src/lib/settings/LibrarySection.svelte:172
+msgid "Library repair started"
+msgstr "Library repair started"
 
 #: src/routes/(app)/settings/licenses/+page.svelte:25
 #: src/routes/(app)/settings/licenses/+page.svelte:29
@@ -512,7 +516,7 @@ msgstr "Light"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/settings/LibrarySection.svelte:243
+#: src/lib/settings/LibrarySection.svelte:247
 msgid "Looks for broken links, unused files, and outdated metadata."
 msgstr "Looks for broken links, unused files, and outdated metadata."
 
@@ -582,7 +586,7 @@ msgstr "No items to manage"
 msgid "No open invitations."
 msgstr "No open invitations."
 
-#: src/lib/settings/LibrarySection.svelte:191
+#: src/lib/settings/LibrarySection.svelte:195
 msgid "Not loaded"
 msgstr "Not loaded"
 
@@ -734,15 +738,15 @@ msgstr "Rename"
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/settings/LibrarySection.svelte:265
+#: src/lib/settings/LibrarySection.svelte:269
 msgid "Repair library"
 msgstr "Repair library"
 
-#: src/lib/settings/LibrarySection.svelte:253
+#: src/lib/settings/LibrarySection.svelte:257
 msgid "Repair on this computer"
 msgstr "Repair on this computer"
 
-#: src/lib/settings/LibrarySection.svelte:168
+#: src/lib/settings/LibrarySection.svelte:170
 msgid "Repair started on this computer"
 msgstr "Repair started on this computer"
 
@@ -981,7 +985,7 @@ msgstr "Tracks"
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
-#: src/lib/settings/LibrarySection.svelte:202
+#: src/lib/settings/LibrarySection.svelte:206
 msgid "Trash"
 msgstr "Trash"
 
@@ -1016,11 +1020,11 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/settings/LibrarySection.svelte:211
+#: src/lib/settings/LibrarySection.svelte:215
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/settings/LibrarySection.svelte:182
+#: src/lib/settings/LibrarySection.svelte:186
 msgid "What your library holds on the server."
 msgstr "What your library holds on the server."
 

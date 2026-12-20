@@ -163,10 +163,14 @@
       }
       usage = await getUsage(client).catch(() => usage);
       await app.sync().catch(() => {});
+      const queuedWork =
+        report.queuedImageRefreshes + report.queuedMetadataBackfills + report.requeuedJobs > 0;
       feedback.succeed(
         mode === "local" && report.localRepairJobIds.length > 0
           ? msg`Repair started on this computer`
-          : msg`Library repair finished`,
+          : queuedWork
+            ? msg`Library repair started`
+            : msg`Library repair finished`,
       );
     } catch {
       feedback.fail();
