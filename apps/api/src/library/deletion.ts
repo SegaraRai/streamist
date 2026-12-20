@@ -4,6 +4,7 @@ import {
   deletionFailureTransition,
   nextDeletionAlarm,
 } from "../ops/deletion-outbox.ts";
+import { cloudAlarm } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import clearDeletedSourceFileBlobs from "./queries/deletion/clear-deleted-source-file-blobs.sql";
 import countPendingDeletions from "./queries/deletion/count-pending-deletions.sql";
@@ -84,6 +85,13 @@ export async function scheduleDeletionAlarm(lib: LibraryDurableObject): Promise<
   if (purge !== null) {
     rows.push({
       nextAttemptAt: purge,
+      leaseExpiresAt: null,
+    });
+  }
+  const cloud = cloudAlarm(lib);
+  if (cloud !== null) {
+    rows.push({
+      nextAttemptAt: cloud,
       leaseExpiresAt: null,
     });
   }

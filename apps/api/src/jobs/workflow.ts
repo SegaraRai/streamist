@@ -14,6 +14,8 @@ import { signR2Object } from "../media/storage.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { mediaTransformReadiness } from "../ops/readiness.ts";
+import { CLOUD_LEASE } from "./job-lease.ts";
+import { persistResult } from "./persist-result.ts";
 import { postTranscoderJob, transcoderWaitSeconds } from "./transcoder.ts";
 import {
   producedArtifacts,
@@ -26,7 +28,7 @@ import {
   type ContainerResult,
 } from "./transform-contract.ts";
 
-/** About a day, asking for a free Container once a minute. */
+/** Bound the wait even when no Container becomes available. */
 const MAX_TRANSFORM_ATTEMPTS = 1_440;
 
 export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand> {
@@ -55,7 +57,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
     }
     const library = this.env.LIBRARIES.getByName(name);
     let mediaReady = false;
-    for (let attempt = 0; attempt < 1_440; attempt += 1) {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
       const readiness = await step.do(`check media readiness ${String(attempt + 1)}`, () =>
         mediaTransformReadiness(this.env),
       );
@@ -66,16 +68,17 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
       await step.sleep(`wait for media readiness ${String(attempt + 1)}`, "1 minute");
     }
     if (!mediaReady) {
-      throw new Error("media transform remained unavailable for 24 hours");
+      throw new Error("media transform unavailable during dispatch reservation");
     }
     const claim = await step.do("claim job item", async () => {
       const response = await library.claimJobItem(command.jobId, {
         itemId: command.itemId,
         owner,
-        leaseMillis: 21_600_000,
+        leaseMillis: CLOUD_LEASE,
+        dispatchToken: event.instanceId,
       });
       if (!response.ok) {
-        throw new Error(`claim failed with ${response.status}: ${response.message}`);
+        throw new NonRetryableError(`claim failed with ${response.status}: ${response.message}`);
       }
       return response.data;
     });
@@ -99,6 +102,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
       }),
     );
 
+    let saving = false;
     try {
       const runTransform = async (prefix: string, activeCommand: TransformCommand) => {
         const transform = (attempt: number) =>
@@ -113,6 +117,25 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
               timeout: "20 minutes",
             },
             async () => {
+              const slot = await this.env.LIBRARIES.getByName(name)
+                .takeSlot(command.itemId, owner, claim.fence)
+                .catch((error: unknown) => {
+                  if (
+                    error &&
+                    typeof error === "object" &&
+                    "overloaded" in error &&
+                    error.overloaded
+                  ) {
+                    return null;
+                  }
+                  throw error;
+                });
+              if (slot === null) {
+                return null;
+              }
+              if (slot < 0) {
+                throw new NonRetryableError("Cloud lease lost");
+              }
               // Sign inside the retryable step so credentials are neither persisted as
               // Workflow step output nor reused after they expire.
               const inputUrl = await signR2Object(this.env, activeCommand.sourceObjectKey, "GET", {
@@ -135,6 +158,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
               const response = await postTranscoderJob(
                 this.env,
                 activeCommand.userId,
+                slot,
                 JSON.stringify(containerRequest),
               );
               if (!response) {
@@ -152,13 +176,29 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         for (let attempt = 2; !outcome && attempt <= MAX_TRANSFORM_ATTEMPTS; attempt += 1) {
           await step.sleep(
             `wait for ${prefix} ${String(attempt)}`,
-            transcoderWaitSeconds(attempt - 1) * 1_000,
+            await step.do(
+              "delay " + prefix + " " + String(attempt),
+              async () => transcoderWaitSeconds(attempt - 1) * 1_000,
+            ),
           );
           outcome = await transform(attempt);
         }
         if (!outcome) {
-          throw new Error("the transcoders remained busy for 24 hours");
+          throw new Error("the transcoders remained busy");
         }
+        await step.do("release " + prefix, async () => {
+          // Completion or recovery also frees the slot. A lost release must not discard the output.
+          await this.env.LIBRARIES.getByName(name)
+            .releaseSlot(command.itemId, owner, claim.fence)
+            .catch((error: unknown) => {
+              console.warn(
+                structuredLog("warn", "workflow.release_failed", {
+                  itemId: command.itemId,
+                  ...diagnosticError(error),
+                }),
+              );
+            });
+        });
         return outcome;
       };
 
@@ -220,17 +260,15 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
         ...mapContainerPictures(result),
         artifacts,
       });
-      await step.do("persist result", async () => {
-        const response = await library.completeJobItem(command.jobId, {
+      saving = true;
+      await persistResult(step, () =>
+        this.env.LIBRARIES.getByName(name).completeJobItem(command.jobId, {
           itemId: command.itemId,
           owner,
           fence: claim.fence,
           result: completed,
-        });
-        if (!response.ok) {
-          throw new Error(`persist result failed with ${response.status}: ${response.message}`);
-        }
-      });
+        }),
+      );
       console.info(
         structuredLog("info", "workflow.completed", {
           workflowInstanceId: event.instanceId,
@@ -250,19 +288,34 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
           ...diagnostic,
         }),
       );
-      await step.do("persist failure", async () => {
-        await library.failJobItem(command.jobId, {
-          itemId: command.itemId,
-          owner,
-          fence: claim.fence,
-          retryable: false,
-          error: {
-            code: "transform_failed",
-            message: diagnostic.errorMessage,
-            retryable: false,
+      if (saving) {
+        throw error;
+      }
+      await step.do(
+        "persist failure",
+        {
+          retries: {
+            limit: 0,
+            delay: "1 second",
           },
-        });
-      });
+        },
+        async () => {
+          const response = await this.env.LIBRARIES.getByName(name).failJobItem(command.jobId, {
+            itemId: command.itemId,
+            owner,
+            fence: claim.fence,
+            retryable: false,
+            error: {
+              code: "transform_failed",
+              message: diagnostic.errorMessage,
+              retryable: false,
+            },
+          });
+          if (!response.ok) {
+            throw new NonRetryableError(response.message);
+          }
+        },
+      );
       throw error;
     }
   }

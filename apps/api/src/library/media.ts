@@ -16,6 +16,14 @@ import { jsonError } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
+import getArchiveAudio from "./queries/media/get-archive-audio.sql";
+import getArchiveImage from "./queries/media/get-archive-image.sql";
+import getArchiveSource from "./queries/media/get-archive-source.sql";
+import getVariantImage from "./queries/media/get-variant-image.sql";
+import getVariantTrack from "./queries/media/get-variant-track.sql";
+import listCueTracks from "./queries/media/list-cue-tracks.sql";
+import listSourceImages from "./queries/media/list-source-images.sql";
+import listSourceTracks from "./queries/media/list-source-tracks.sql";
 import { fail, ok } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
 
@@ -115,84 +123,30 @@ function storedMediaObject(
   id: string,
 ) {
   if (resource === "source") {
-    return [
-      ...lib.sql.exec<{
-        object_key: string;
-        media_type: string;
-        byte_size: number;
-        crc32: number | null;
-        created_at: string;
-        filename: string;
-      }>(
-        `SELECT blob.object_key, blob.media_type, blob.byte_size, blob.crc32, blob.created_at,
-                media.filename
-              FROM source_files AS media
-              JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-              JOIN entities AS entity
-                ON entity.entity_type = 'sourceFile' AND entity.entity_id = media.source_file_id
-            WHERE media.source_file_id = ? AND entity.deleted = 0`,
-        id,
-      ),
-    ][0];
+    return getArchiveSource.runSync(lib.sql, { id });
   }
   if (resource === "audio") {
-    return [
-      ...lib.sql.exec<{
-        object_key: string;
-        media_type: string;
-        byte_size: number;
-        crc32: number | null;
-        created_at: string;
-        owner_id: string;
-        format: string;
-      }>(
-        `SELECT blob.object_key, blob.media_type, blob.byte_size, blob.crc32, blob.created_at,
-                media.track_id AS owner_id, media.format
-            FROM audio_variants AS media
-            JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-            JOIN entities AS entity
-              ON entity.entity_type = 'audioVariant' AND entity.entity_id = media.variant_id
-          WHERE media.variant_id = ? AND entity.deleted = 0`,
-        id,
-      ),
-    ].map((value) => {
-      const track = entities.get(value.owner_id);
-      const title = track?.entityType === "track" ? track.title : value.owner_id;
-      return {
-        ...value,
-        filename: `${title}.${extensionForFormat(value.format)}`,
-      };
-    })[0];
-  }
-  return [
-    ...lib.sql.exec<{
-      object_key: string;
-      media_type: string;
-      byte_size: number;
-      crc32: number | null;
-      created_at: string;
-      owner_id: string;
-      format: string;
-      width: number;
-    }>(
-      `SELECT blob.object_key, blob.media_type, blob.byte_size, blob.crc32, blob.created_at,
-              media.image_id AS owner_id, media.format, media.width
-          FROM image_variants AS media
-          JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-          JOIN entities AS entity
-            ON entity.entity_type = 'imageVariant' AND entity.entity_id = media.variant_id
-        WHERE media.variant_id = ? AND entity.deleted = 0`,
-      id,
-    ),
-  ].map((value) => {
-    const image = entities.get(value.owner_id);
-    const name =
-      image?.entityType === "image" ? image.name.replace(/\.[^.]*$/u, "") : value.owner_id;
+    const value = getArchiveAudio.runSync(lib.sql, { id });
+    if (!value) {
+      return null;
+    }
+    const track = entities.get(value.owner_id);
+    const title = track?.entityType === "track" ? track.title : value.owner_id;
     return {
       ...value,
-      filename: `${name}-${String(value.width)}.${extensionForFormat(value.format)}`,
+      filename: `${title}.${extensionForFormat(value.format)}`,
     };
-  })[0];
+  }
+  const value = getArchiveImage.runSync(lib.sql, { id });
+  if (!value) {
+    return null;
+  }
+  const image = entities.get(value.owner_id);
+  const name = image?.entityType === "image" ? image.name.replace(/\.[^.]*$/u, "") : value.owner_id;
+  return {
+    ...value,
+    filename: `${name}-${String(value.width)}.${extensionForFormat(value.format)}`,
+  };
 }
 
 /**
@@ -249,19 +203,9 @@ export function profileCanAccessMedia(
     projected.filter((entity) => entity.entityType === "image").map(({ id }) => id),
   );
   const audioTrack = (variantId: string) =>
-    [
-      ...lib.sql.exec<{ track_id: string }>(
-        "SELECT track_id FROM audio_variants WHERE variant_id = ? LIMIT 1",
-        variantId,
-      ),
-    ][0]?.track_id;
+    getVariantTrack.runSync(lib.sql, { id: variantId })?.track_id;
   const imageOwner = (variantId: string) =>
-    [
-      ...lib.sql.exec<{ image_id: string }>(
-        "SELECT image_id FROM image_variants WHERE variant_id = ? LIMIT 1",
-        variantId,
-      ),
-    ][0]?.image_id;
+    getVariantImage.runSync(lib.sql, { id: variantId })?.image_id;
   if (resource === "audio") {
     const trackId = audioTrack(mediaId);
     return Boolean(trackId && visibleTrackIds.has(trackId));
@@ -271,37 +215,18 @@ export function profileCanAccessMedia(
     return Boolean(imageId && visibleImageIds.has(imageId));
   }
   if (resource === "source") {
-    const tracks = lib.sql.exec<{ id: string }>(
-      `SELECT entity_id AS id FROM entities
-        WHERE entity_type = 'track' AND deleted = 0
-          AND json_extract(payload, '$.sourceFileId') = ?`,
-      mediaId,
-    );
+    const tracks = listSourceTracks.runSync(lib.sql, { sourceFileId: mediaId });
     if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
       return true;
     }
     // A CUE sheet opens with any visible track cut from the audio file it describes.
-    const cueTracks = lib.sql.exec<{ id: string }>(
-      `SELECT entity.entity_id AS id
-         FROM source_files AS audio
-         JOIN entities AS entity
-           ON entity.entity_type = 'track' AND entity.deleted = 0
-          AND json_extract(entity.payload, '$.sourceFileId') = audio.source_file_id
-        WHERE audio.cue_sheet_file_id = ?`,
-      mediaId,
-    );
+    const cueTracks = listCueTracks.runSync(lib.sql, { sourceFileId: mediaId });
     if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
       return true;
     }
     // Artwork embedded in an audio file names that file as its source; seeing the artwork
     // does not open the audio, which only its tracks do.
-    const images = lib.sql.exec<{ id: string }>(
-      `SELECT image.image_id AS id
-         FROM images AS image
-         JOIN source_files AS source ON source.source_file_id = image.source_file_id
-        WHERE image.source_file_id = ? AND source.kind = 'image'`,
-      mediaId,
-    );
+    const images = listSourceImages.runSync(lib.sql, { sourceFileId: mediaId });
     return [...images].some(({ id }) => visibleImageIds.has(id));
   }
   const trackId = audioTrack(mediaId);

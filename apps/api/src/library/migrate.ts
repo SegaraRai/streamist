@@ -65,6 +65,30 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
     sql: `ALTER TABLE library_state ADD COLUMN last_repair_json TEXT
       CHECK (last_repair_json IS NULL OR json_valid(last_repair_json))`,
   },
+  {
+    version: 23,
+    sql: `
+      ALTER TABLE job_items ADD COLUMN cloud_retries INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE job_items ADD COLUMN cloud_priority INTEGER;
+      UPDATE job_items SET cloud_priority=(
+        SELECT json_extract(j.payload,'$.kind')='repair'
+        FROM jobs j JOIN job_commands c ON c.job_id=j.job_id
+        WHERE c.item_id=job_items.item_id AND COALESCE(json_extract(c.command,'$.executor'),'cloud')='cloud'
+      );
+      CREATE INDEX cloud_ready ON job_items(cloud_priority,item_id) WHERE status='pending' AND cloud_priority IS NOT NULL;
+      CREATE INDEX job_items_progress ON job_items(job_id,status);
+      CREATE TABLE cloud_dispatch (
+        item_id TEXT PRIMARY KEY REFERENCES job_items(item_id) ON DELETE CASCADE,
+        token TEXT NOT NULL,
+        expires_at INTEGER NOT NULL,
+        slot INTEGER UNIQUE,
+        waiting_since INTEGER,
+        checked_at INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT INTO cloud_dispatch(item_id, token, expires_at)
+        SELECT item_id, lease_owner, COALESCE(lease_expires_at, 0) FROM job_items
+        WHERE status = 'running' AND lease_owner LIKE 'workflow:%'`,
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {

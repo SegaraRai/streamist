@@ -15,6 +15,17 @@ import {
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
+import deleteFingerprint from "../sandbox-db/delete-fingerprint.sql";
+import getFingerprint from "../sandbox-db/get-fingerprint.sql";
+import getSandboxRevision from "../sandbox-db/get-sandbox-revision.sql";
+import getSandboxVersion from "../sandbox-db/get-sandbox-version.sql";
+import hasSandboxState from "../sandbox-db/has-sandbox-state.sql";
+import initSandboxState from "../sandbox-db/init-sandbox-state.sql";
+import listFingerprintKeys from "../sandbox-db/list-fingerprint-keys.sql";
+import listSandboxObjects from "../sandbox-db/list-sandbox-objects.sql";
+import { SANDBOX_STATE_SCHEMA } from "../sandbox-db/schema.ts";
+import updateSandboxRevision from "../sandbox-db/update-sandbox-revision.sql";
+import upsertFingerprint from "../sandbox-db/upsert-fingerprint.sql";
 import { SYNC_DELTA_LIMIT } from "../sync/sync-history.ts";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -92,37 +103,22 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
 
   /** Creates the tables, or builds them again when they are of another version. */
   #prepare(): void {
-    const state = this.#sql
-      .exec<{ name: string }>(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sandbox_state'",
-      )
-      .toArray();
-    if (state.length) {
-      const version = this.#sql
-        .exec<{ version: number }>("SELECT version FROM sandbox_state")
-        .toArray()[0]?.version;
-      if (version === LIBRARY_SQL_VERSION) {
-        return;
-      }
+    if (
+      hasSandboxState.runSync(this.#sql) &&
+      getSandboxVersion.runSync(this.#sql)?.version === LIBRARY_SQL_VERSION
+    ) {
+      return;
     }
     this.ctx.storage.transactionSync(() => {
-      for (const { name, type } of this.#sql
-        .exec<{ name: string; type: string }>(
-          "SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE '\\_cf\\_%' ESCAPE '\\' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
-        )
-        .toArray()) {
+      for (const { name, type } of listSandboxObjects.runSync(this.#sql)) {
         this.#sql.exec(`DROP ${type === "view" ? "VIEW" : "TABLE"} IF EXISTS "${name}"`);
       }
-      this.#sql.exec(
-        "CREATE TABLE sandbox_state (version INTEGER NOT NULL, revision INTEGER NOT NULL)",
-      );
-      this.#sql.exec(
-        "INSERT INTO sandbox_state (version, revision) VALUES (?, 0)",
-        LIBRARY_SQL_VERSION,
-      );
-      this.#sql.exec(
-        "CREATE TABLE sandbox_fingerprints (key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL) WITHOUT ROWID",
-      );
+      for (const statement of SANDBOX_STATE_SCHEMA) {
+        this.#sql.exec(statement);
+      }
+      initSandboxState.runSync(this.#sql, {
+        version: LIBRARY_SQL_VERSION,
+      });
       for (const statement of librarySqlSchema()) {
         this.#sql.exec(statement);
       }
@@ -130,10 +126,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   #revision(): number {
-    return (
-      this.#sql.exec<{ revision: number }>("SELECT revision FROM sandbox_state").toArray()[0]
-        ?.revision ?? 0
-    );
+    return getSandboxRevision.runSync(this.#sql)?.revision ?? 0;
   }
 
   /** Applies what changed in the library since this copy's revision. */
@@ -161,11 +154,9 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         incoming.add(key);
         const rows = librarySqlRows(entity);
         const fingerprint = librarySqlFingerprint(rows);
-        const stored = this.#sql
-          .exec<{
-            fingerprint: string;
-          }>("SELECT fingerprint FROM sandbox_fingerprints WHERE key = ?", key)
-          .toArray()[0]?.fingerprint;
+        const stored = getFingerprint.runSync(this.#sql, {
+          key,
+        })?.fingerprint;
         if (stored === fingerprint) {
           continue;
         }
@@ -173,17 +164,15 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         for (const [table, tableRows] of Object.entries(rows)) {
           this.#insert(table as LibrarySqlTableName, tableRows);
         }
-        this.#sql.exec(
-          "INSERT OR REPLACE INTO sandbox_fingerprints (key, fingerprint) VALUES (?, ?)",
+        upsertFingerprint.runSync(this.#sql, {
           key,
           fingerprint,
-        );
+        });
       }
       const gone =
         changes.mode === "snapshot"
-          ? this.#sql
-              .exec<{ key: string }>("SELECT key FROM sandbox_fingerprints")
-              .toArray()
+          ? listFingerprintKeys
+              .runSync(this.#sql)
               .map(({ key }) => key)
               .filter((key) => !incoming.has(key))
           : changes.deleted.map(({ entityType, id }) => `${entityType}:${id}`);
@@ -191,7 +180,9 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         const separator = key.indexOf(":");
         this.#remove(key.slice(0, separator), key.slice(separator + 1));
       }
-      this.#sql.exec("UPDATE sandbox_state SET revision = ?", changes.revision);
+      updateSandboxRevision.runSync(this.#sql, {
+        revision: changes.revision,
+      });
     });
     return ok(changes.revision);
   }
@@ -202,7 +193,9 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     ] ?? []) {
       this.#sql.exec(`DELETE FROM ${table} WHERE ${key} = ?`, id);
     }
-    this.#sql.exec("DELETE FROM sandbox_fingerprints WHERE key = ?", `${entityType}:${id}`);
+    deleteFingerprint.runSync(this.#sql, {
+      key: `${entityType}:${id}`,
+    });
   }
 
   #insert(table: LibrarySqlTableName, rows: readonly Record<string, SqlValue>[]): void {

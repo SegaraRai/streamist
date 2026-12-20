@@ -16,6 +16,7 @@ export default defineConfig({
         cache: {
           input: [
             "scripts/prepare-db.ts",
+            "src/sandbox-db/schema.ts",
             "migrations/**/*.sql",
             "src/playback/schema.ts",
             "src/library/schema.ts",

@@ -42,7 +42,6 @@ import touchUploadActivity from "../accounts-db/uploads/touch-upload-activity.sq
 import upsertUploadPart from "../accounts-db/uploads/upsert-upload-part.sql";
 import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
-import { sendTransforms } from "../jobs/queue-send.ts";
 import { ownerCaller, requireOwnerView } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
@@ -768,7 +767,9 @@ uploads.post(
       userId: user.id,
       sourceId,
     });
-    await sendTransforms(context.env, queue);
+    if (queue.length) {
+      await context.env.LIBRARIES.getByName(user.durableObjectName).dispatchCloud();
+    }
     if (created) {
       console.info(
         structuredLog("info", "upload.bundle_committed", {

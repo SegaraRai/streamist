@@ -26,11 +26,23 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity, projectEntity, storedImages } from "./entities.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
+import getLegacyMedia from "./queries/public/get-legacy-media.sql";
+import getPublicAudio from "./queries/public/get-public-audio.sql";
+import getPublicImage from "./queries/public/get-public-image.sql";
+import getPublicSource from "./queries/public/get-public-source.sql";
+import listPublicAudioVariants from "./queries/public/list-public-audio-variants.sql";
+import listPublicEntities from "./queries/public/list-public-entities.sql";
+import listPublicImageSizes from "./queries/public/list-public-image-sizes.sql";
+import listPublicIndex from "./queries/public/list-public-index.sql";
+import listPublicSourceFiles from "./queries/public/list-public-source-files.sql";
+import listSelectedAudioVariants from "./queries/public/list-selected-audio-variants.sql";
+import listSelectedEntities from "./queries/public/list-selected-entities.sql";
+import listSelectedImageSizes from "./queries/public/list-selected-image-sizes.sql";
+import listSelectedSourceFiles from "./queries/public/list-selected-source-files.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type {
   AudioVariantRow,
-  EntityRow,
   ImageVariantRow,
   LibraryCaller,
   PublicSnapshotCache,
@@ -66,24 +78,17 @@ const isoTime = (milliseconds: number) => new Date(milliseconds).toISOString();
 /** What clients learn of each track's encoded files. */
 function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
   const byTrack = new Map<string, PublicTrack["variants"]>();
-  for (const row of lib.sql.exec<AudioVariantRow & { updated_at: number; payload: string | null }>(
-    `SELECT variant.variant_id, variant.track_id, variant.purpose, variant.format,
-            variant.duration_ms, variant.blob_object_key AS object_key, blob.media_type,
-            blob.byte_size, variant.created_at, entity.updated_at, entity.payload
-       FROM audio_variants AS variant
-       CROSS JOIN entities AS entity
-         ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
-       JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-      WHERE entity.deleted = 0 ${only.where("variant.track_id")}
-      ORDER BY variant.track_id, variant.purpose, variant.variant_id`,
-    ...only.bindings,
-  )) {
+  for (const row of only === null
+    ? listPublicAudioVariants.runSync(lib.sql)
+    : listSelectedAudioVariants.runSync(lib.sql, {
+        idsJson: only,
+      })) {
     const stored = row.payload
       ? (JSON.parse(row.payload) as { bitrateKbps?: number | null })
       : null;
     const variants = byTrack.get(row.track_id) ?? [];
     variants.push({
-      purpose: row.purpose,
+      purpose: row.purpose as AudioVariantRow["purpose"],
       format: row.format,
       mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
       byteSize: row.byte_size,
@@ -103,38 +108,11 @@ type PublicTrack = Extract<PublicLibraryEntity, { entityType: "track" }>;
 /** What clients learn of the files that tracks and images come from. */
 function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
   const byId = new Map<string, NonNullable<PublicTrack["sourceFile"]>>();
-  for (const row of lib.sql.exec<
-    SourceFileRow & {
-      updated_at: number;
-      payload: string | null;
-      cue_id: string | null;
-      cue_filename: string | null;
-      cue_object_key: string | null;
-      cue_byte_size: number;
-    }
-  >(
-    `SELECT source.source_file_id, source.kind, source.filename,
-            source.blob_object_key AS object_key,
-            COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
-            COALESCE(blob.byte_size, 0) AS byte_size, source.media_info_json, source.created_at,
-            entity.updated_at, entity.payload,
-            cue.source_file_id AS cue_id, cue.filename AS cue_filename,
-            cue.blob_object_key AS cue_object_key, COALESCE(cue_blob.byte_size, 0) AS cue_byte_size
-       FROM source_files AS source
-       CROSS JOIN entities AS entity
-         ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
-       LEFT JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
-       LEFT JOIN source_files AS cue ON cue.source_file_id = source.cue_sheet_file_id
-       LEFT JOIN media_blobs AS cue_blob ON cue_blob.object_key = cue.blob_object_key
-      WHERE entity.deleted = 0 ${only.where(
-        `source.source_file_id`,
-        `SELECT json_extract(payload, '$.sourceFileId') FROM entities
-          WHERE entity_type = 'track' AND entity_id IN (SELECT value FROM json_each(?1))
-         UNION ALL
-         SELECT source_file_id FROM images WHERE owner_id IN (SELECT value FROM json_each(?1))`,
-      )}`,
-    ...only.bindings,
-  )) {
+  for (const row of only === null
+    ? listPublicSourceFiles.runSync(lib.sql)
+    : listSelectedSourceFiles.runSync(lib.sql, {
+        idsJson: only,
+      })) {
     const stored = row.media_info_json
       ? (JSON.parse(row.media_info_json) as {
           audio?: NonNullable<PublicTrack["sourceFile"]>["audio"];
@@ -143,7 +121,7 @@ function publicSourceFiles(lib: LibraryDurableObject, only: Only) {
       : null;
     byId.set(row.source_file_id, {
       filename: row.filename,
-      kind: row.kind,
+      kind: row.kind as SourceFileRow["kind"],
       mediaType: row.media_type,
       byteSize: row.byte_size,
       downloadPath: row.object_key ? `/media/source/${row.source_file_id}` : null,
@@ -175,21 +153,14 @@ interface ImageSize {
 /** The renditions of each image, smallest first. */
 function imageSizes(lib: LibraryDurableObject, only: Only) {
   const byImage = new Map<string, ImageSize[]>();
-  for (const row of lib.sql.exec<ImageVariantRow>(
-    `SELECT variant.variant_id, variant.image_id, variant.purpose, variant.width, variant.height
-       FROM image_variants AS variant
-       CROSS JOIN entities AS entity
-         ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
-      WHERE entity.deleted = 0 ${only.where(
-        "variant.image_id",
-        "SELECT image_id FROM images WHERE owner_id IN (SELECT value FROM json_each(?1))",
-      )}
-      ORDER BY variant.image_id, variant.width, entity.revision, variant.variant_id`,
-    ...only.bindings,
-  )) {
+  for (const row of only === null
+    ? listPublicImageSizes.runSync(lib.sql)
+    : listSelectedImageSizes.runSync(lib.sql, {
+        idsJson: only,
+      })) {
     const size: ImageSize = {
       id: row.variant_id,
-      purpose: row.purpose,
+      purpose: row.purpose as ImageVariantRow["purpose"],
       width: row.width,
       height: row.height,
     };
@@ -207,27 +178,12 @@ function imageSizes(lib: LibraryDurableObject, only: Only) {
   return byImage;
 }
 
-/** Limits a query to the entities of a selection, whose IDs it binds as JSON; or to nothing. */
-interface Only {
-  where(column: string, ids?: string): string;
-  bindings: string[];
-}
-
-const EVERYTHING: Only = { where: () => "", bindings: [] };
-
-const onlyOf = ({ ids }: LibrarySelection): Only => ({
-  where: (column, selected = "SELECT value FROM json_each(?1)") => `AND ${column} IN (${selected})`,
-  bindings: [JSON.stringify([...ids])],
-});
+type Only = string | null;
 
 /** What decides which entities a view shows, read without building any of them. */
 function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
   const entities = { album: [], artist: [], playlist: [], track: [] } as Record<string, unknown[]>;
-  for (const row of lib.sql.exec<EntityRow>(
-    `SELECT entity_type, entity_id, payload, revision, updated_at
-       FROM entities
-      WHERE deleted = 0 AND entity_type IN ('album', 'artist', 'playlist', 'track')`,
-  )) {
+  for (const row of listPublicIndex.runSync(lib.sql)) {
     entities[row.entity_type]!.push(
       // The order of a playlist is kept apart from it.
       row.entity_type === "playlist" ? projectEntity(lib, row) : indexed(row.payload!),
@@ -302,7 +258,7 @@ function publicLibraryEntities(
   lib: LibraryDurableObject,
   selection?: LibrarySelection,
 ): PublicLibraryEntity[] {
-  const only = selection ? onlyOf(selection) : EVERYTHING;
+  const only = selection ? JSON.stringify([...selection.ids]) : null;
   const variantsByTrack = publicAudioVariants(lib, only);
   const sourceFiles = publicSourceFiles(lib, only);
   // Album analysis is derived lazily. Every write that marks an album also bumps the
@@ -442,15 +398,11 @@ function publicLibraryEntities(
       }
     }
   }
-  for (const row of lib.sql.exec<EntityRow>(
-    `SELECT entity_type, entity_id, payload, revision, updated_at
-       FROM entities
-      WHERE deleted = 0
-        AND entity_type IN ('album', 'artist', 'image', 'playlist', 'tag', 'track')
-        ${only.where("entity_id")}
-      ORDER BY revision, entity_id`,
-    ...only.bindings,
-  )) {
+  for (const row of only === null
+    ? listPublicEntities.runSync(lib.sql)
+    : listSelectedEntities.runSync(lib.sql, {
+        idsJson: only,
+      })) {
     const entity =
       row.entity_type === "image" ? images.get(row.entity_id) : projectEntity(lib, row);
     if (entity) {
@@ -482,49 +434,20 @@ export async function servePublicMedia(
     return jsonError("Not found", 404);
   }
   if (resource === "variant") {
-    const legacyRow = [
-      ...lib.sql.exec<{ object_key: string; media_type: string }>(
-        `SELECT blob.object_key, blob.media_type
-           FROM audio_variants AS variant
-           JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-           JOIN entities AS entity
-             ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
-          WHERE variant.variant_id = ? AND entity.deleted = 0
-          UNION ALL
-         SELECT blob.object_key, blob.media_type
-           FROM image_variants AS variant
-           JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-           JOIN entities AS entity
-             ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
-          WHERE variant.variant_id = ? AND entity.deleted = 0
-          LIMIT 1`,
-        id,
-        id,
-      ),
-    ][0];
+    const legacyRow = getLegacyMedia.runSync(lib.sql, {
+      id,
+    });
     if (!legacyRow) {
       return jsonError("Not found", 404);
     }
     return serveMediaObject(lib, range, legacyRow.object_key, legacyRow.media_type, true);
   }
-  const table =
+  const row =
     resource === "source"
-      ? { name: "source_files", id: "source_file_id", entityType: "sourceFile" }
+      ? getPublicSource.runSync(lib.sql, { id })
       : resource === "audio"
-        ? { name: "audio_variants", id: "variant_id", entityType: "audioVariant" }
-        : { name: "image_variants", id: "variant_id", entityType: "imageVariant" };
-  const row = [
-    ...lib.sql.exec<{ object_key: string; media_type: string; filename: string | null }>(
-      `SELECT blob.object_key, blob.media_type,
-              ${resource === "source" ? "media.filename" : "NULL"} AS filename
-         FROM ${table.name} AS media
-         JOIN media_blobs AS blob ON blob.object_key = media.blob_object_key
-         JOIN entities AS entity
-           ON entity.entity_type = '${table.entityType}' AND entity.entity_id = media.${table.id}
-        WHERE media.${table.id} = ? AND entity.deleted = 0`,
-      id,
-    ),
-  ][0];
+        ? getPublicAudio.runSync(lib.sql, { id })
+        : getPublicImage.runSync(lib.sql, { id });
   if (!row) {
     console.warn(
       structuredLog("warn", "media.entity_missing", {
@@ -544,7 +467,7 @@ export async function servePublicMedia(
       isUploadMediaType(row.media_type) ? row.media_type : UNKNOWN_MEDIA_TYPE,
       false,
       {
-        filename: row.filename ?? id,
+        filename: typeof row.filename === "string" ? row.filename : id,
       },
     );
   }

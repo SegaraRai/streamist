@@ -2,6 +2,7 @@ import type { CueAudioBinding, MutationReceipt, SourceFileKind } from "@streamis
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import getSourceCreatedAt from "./queries/uploads/get-source-created-at.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import { pushMutations } from "./sync.ts";
@@ -44,21 +45,21 @@ export function storeUploadedFile(
 ) {
   const revision = currentRevision(lib);
   const now = new Date().toISOString();
-  const existing = [
-    ...lib.sql.exec<{ created_at: string | null }>(
-      `SELECT json_extract(payload, '$.createdAt') AS created_at
-         FROM entities
-        WHERE entity_type = 'source' AND entity_id = ? AND deleted = 0`,
-      file.sourceId,
-    ),
-  ][0];
+  const existing = getSourceCreatedAt.runSync(lib.sql, {
+    sourceId: file.sourceId,
+  });
   const mutation = (baseRevision: number, entityType: string, entityId: string, value: object) => ({
     mutationId: uuidV7(),
     deviceId: uuidV7(),
     userId: caller.userId,
     baseRevision,
     createdAt: now,
-    operation: { type: "put", entityType, entityId, value },
+    operation: {
+      type: "put",
+      entityType,
+      entityId,
+      value,
+    },
   });
   const result = pushMutations(lib, caller, {
     mutations: [

@@ -27,6 +27,13 @@ export async function dispatchTransforms(
       message.ack();
       continue;
     }
+    const id = message.body.dispatchToken;
+    // Older pending commands are adopted by the library on migration. A delayed delivery
+    // must never create a second Workflow after the reservation has been replaced.
+    if (!id || (message.body.dispatchExpiresAt ?? 0) <= Date.now()) {
+      message.ack();
+      continue;
+    }
     const readiness = await mediaTransformReadiness(env);
     if (!readiness.available) {
       console.warn(
@@ -41,12 +48,13 @@ export async function dispatchTransforms(
     }
     try {
       const workflow = await env.TRANSFORM_WORKFLOW.create({
-        // A redelivered queue message may legitimately start another workflow.
-        // The Durable Object lease is the idempotency boundary; a fixed Workflow
-        // instance id would make duplicate deliveries retry forever.
-        id: crypto.randomUUID(),
+        // One Workflow per reservation. Recovery allocates a fresh ID.
+        id,
         params: parsed.data,
-        retention: { successRetention: "7 days", errorRetention: "30 days" },
+        retention: {
+          successRetention: "7 days",
+          errorRetention: "30 days",
+        },
       });
       console.info(
         structuredLog("info", "queue.dispatched", {
@@ -58,6 +66,14 @@ export async function dispatchTransforms(
       );
       message.ack();
     } catch (error) {
+      // Creation may have succeeded before the producer lost its response.
+      const existing = await env.TRANSFORM_WORKFLOW.get(id)
+        .then((instance) => instance.status())
+        .catch(() => null);
+      if (existing && existing.status !== "unknown") {
+        message.ack();
+        continue;
+      }
       console.error(
         structuredLog("error", "queue.dispatch_failed", {
           ...diagnosticError(error),
@@ -65,7 +81,9 @@ export async function dispatchTransforms(
           itemId: parsed.data.itemId,
         }),
       );
-      message.retry({ delaySeconds: 60 });
+      message.retry({
+        delaySeconds: 60,
+      });
     }
   }
 }

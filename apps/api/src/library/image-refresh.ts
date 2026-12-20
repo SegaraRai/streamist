@@ -7,21 +7,21 @@ import {
   type TransformCommand,
 } from "@streamist/core";
 
-import { sendTransforms } from "../jobs/queue-send.ts";
 import { planImageVariants } from "../uploads/transform-variants.ts";
 import { uuidV7 } from "../utils.ts";
+import { dispatchCloud } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
 import { discardObjects, type CompletedArtifact } from "./ingest.ts";
 import { createJob } from "./jobs.ts";
+import listLiveVariants from "./queries/images/list-live-variants.sql";
+import listRefreshCandidates from "./queries/images/list-refresh-candidates.sql";
+import getLiveEntity from "./queries/ingest/get-live-entity.sql";
 import { currentRevision } from "./store.ts";
 import { applyMutationInTransaction } from "./sync.ts";
-import type { EntityRow } from "./types.ts";
 
 /** Images queued by one repair; a later repair queues the rest. */
 const REFRESHES_PER_REPAIR = 500;
-/** A refresh nothing has started for this long may have lost its message. */
-const STALLED_AFTER_MS = 60 * 60 * 1000;
 
 interface OutdatedImage {
   imageId: string;
@@ -34,57 +34,15 @@ interface OutdatedImage {
 }
 
 /**
- * That `variant` is not deleted. As a join, SQLite may read every image variant entity for each
- * image instead of the image's own variants.
- */
-const LIVE_VARIANT = `EXISTS (
-  SELECT 1 FROM entities AS variant_entity
-   WHERE variant_entity.entity_type = 'imageVariant'
-     AND variant_entity.entity_id = variant.variant_id AND variant_entity.deleted = 0
-)`;
-
-/**
  * Images whose variants have other widths than the current preset gives them: they were rendered
  * before the preset changed. An image is as wide as its widest variant, which is no wider than its
  * original, so that width stands in for the original's.
  */
 export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
-  const rows = lib.sql.exec<{
-    image_id: string;
-    user_id: string;
-    name: string;
-    width: number;
-    source_file_id: string;
-    object_key: string;
-    widths: string;
-    queued: number;
-  }>(
-    `SELECT image.image_id, source.user_id, image.name,
-            image.width, image.source_file_id, source.blob_object_key AS object_key,
-            (SELECT json_group_array(variant.width)
-               FROM image_variants AS variant
-              WHERE variant.image_id = image.image_id AND ${LIVE_VARIANT}) AS widths,
-            EXISTS (
-              SELECT 1 FROM job_commands AS command
-                JOIN job_items AS item ON item.item_id = command.item_id
-               WHERE item.status IN ('pending', 'running')
-                 AND json_extract(command.command, '$.imageRefreshPlan.imageId') = image.image_id
-            ) AS queued
-       FROM images AS image
-       JOIN entities AS entity
-         ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-        AND entity.deleted = 0
-       JOIN source_files AS source ON source.source_file_id = image.source_file_id
-       JOIN entities AS source_entity
-         ON source_entity.entity_type = 'sourceFile'
-        AND source_entity.entity_id = source.source_file_id
-        AND source_entity.deleted = 0
-      WHERE source.blob_object_key IS NOT NULL
-      ORDER BY image.image_id`,
-  );
+  const rows = listRefreshCandidates.runSync(lib.sql);
   const outdated: OutdatedImage[] = [];
   for (const row of rows) {
-    const widths = [...new Set(JSON.parse(row.widths) as number[])].toSorted((a, b) => a - b);
+    const widths = [...new Set(row.widths)].toSorted((a, b) => a - b);
     const expected = imageRenditionWidths(row.width);
     if (widths.length === expected.length && widths.every((width, i) => width === expected[i])) {
       continue;
@@ -95,31 +53,10 @@ export function outdatedImages(lib: LibraryDurableObject): OutdatedImage[] {
       name: row.name,
       sourceFileId: row.source_file_id,
       objectKey: row.object_key,
-      queued: row.queued === 1,
+      queued: row.queued,
     });
   }
   return outdated;
-}
-
-/**
- * Sends the refreshes again that have waited for long: their message may never have reached the
- * queue. One that still waits there only runs once, because an item is claimed before it runs.
- */
-async function resendStalledRefreshes(lib: LibraryDurableObject): Promise<number> {
-  const commands = [
-    ...lib.sql.exec<{ command: string }>(
-      `SELECT command.command
-         FROM job_commands AS command
-         JOIN job_items AS item ON item.item_id = command.item_id
-        WHERE item.status = 'pending' AND item.updated_at < ?
-          AND json_extract(command.command, '$.imageRefreshPlan.imageId') IS NOT NULL
-        ORDER BY command.item_id LIMIT ?`,
-      Date.now() - STALLED_AFTER_MS,
-      REFRESHES_PER_REPAIR,
-    ),
-  ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
-  await sendTransforms(lib.env, commands);
-  return commands.length;
 }
 
 /**
@@ -132,10 +69,9 @@ export async function queueImageRefreshes(
   executor: "cloud" | "local" = "cloud",
 ): Promise<{ count: number; jobId: string | null }> {
   const waiting = images.filter(({ queued }) => !queued).slice(0, REFRESHES_PER_REPAIR);
-  const resent = executor === "cloud" ? await resendStalledRefreshes(lib) : 0;
   if (waiting.length === 0) {
     return {
-      count: resent,
+      count: 0,
       jobId: null,
     };
   }
@@ -212,10 +148,10 @@ export async function queueImageRefreshes(
     throw new Error(`Image refresh job was not created: ${created.message}`);
   }
   if (executor === "cloud") {
-    await sendTransforms(lib.env, commands);
+    await dispatchCloud(lib);
   }
   return {
-    count: resent + waiting.length,
+    count: waiting.length,
     jobId,
   };
 }
@@ -262,13 +198,7 @@ export function refreshImage(
       : [];
   });
   const rendered = renditions.map(({ result }) => result.objectKey);
-  const imageRow = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE entity_type = 'image' AND entity_id = ? AND deleted = 0`,
-      imageId,
-    ),
-  ][0];
+  const imageRow = getLiveEntity.runSync(lib.sql, { entityType: "image", entityId: imageId });
   const image = imageRow ? projectEntity(lib, imageRow) : null;
   if (image?.entityType !== "image" || renditions.length === 0) {
     discardObjects(lib, rendered, "replaced_variant");
@@ -290,14 +220,9 @@ export function refreshImage(
       .map(({ result }) => result.objectKey),
     "duplicate_variant",
   );
-  const old = [
-    ...lib.sql.exec<{ variant_id: string; object_key: string }>(
-      `SELECT variant.variant_id, variant.blob_object_key AS object_key
-         FROM image_variants AS variant
-        WHERE variant.image_id = ? AND ${LIVE_VARIANT}`,
-      imageId,
-    ),
-  ];
+  const old = listLiveVariants.runSync(lib.sql, {
+    imageId,
+  });
   for (const { variant_id } of old) {
     const receipt = applyMutationInTransaction(
       lib,
@@ -329,13 +254,10 @@ export function refreshImage(
     .reduce((largest, result) =>
       result.width * result.height > largest.width * largest.height ? result : largest,
     );
-  const sourceRow = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE entity_type = 'sourceFile' AND entity_id = ? AND deleted = 0`,
-      command.sourceFileId,
-    ),
-  ][0];
+  const sourceRow = getLiveEntity.runSync(lib.sql, {
+    entityType: "sourceFile",
+    entityId: command.sourceFileId,
+  });
   const sourceFile = sourceRow ? projectEntity(lib, sourceRow) : null;
   materializeEntities(
     lib,

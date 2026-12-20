@@ -1,8 +1,9 @@
+import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 
 import { expect, it } from "vite-plus/test";
 
-import { importedTracksQuery, trackSourceIndex } from "./job-tracks.ts";
+import { trackSourceIndex } from "./job-tracks.ts";
 
 it("resolves a CUE job by source identity and returns current live tracks once in play order", () => {
   const db = new DatabaseSync(":memory:");
@@ -21,22 +22,26 @@ it("resolves a CUE job by source identity and returns current live tracks once i
         ('track','z','{"sourceFileId":"b","albumId":"other","trackNumber":1}');
     `);
     db.exec(trackSourceIndex);
-    const plan = db.prepare("EXPLAIN QUERY PLAN " + importedTracksQuery).all("j");
+    const importedTracksQuery = readFileSync(
+      new URL("../library/queries/jobs/list-job-tracks.sql", import.meta.url),
+      "utf8",
+    );
+    const plan = db.prepare("EXPLAIN QUERY PLAN " + importedTracksQuery).all({ jobId: "j" });
     expect(
       plan.some((row) =>
         String(row.detail).includes("SEARCH track USING INDEX tracks_by_source_file"),
       ),
     ).toBe(true);
     const query = db.prepare(importedTracksQuery);
-    expect(query.all("j").map((row) => row.trackId)).toEqual(["y", "x"]);
+    expect(query.all({ jobId: "j" }).map((row) => row.trackId)).toEqual(["y", "x"]);
     db.exec(`UPDATE entities SET deleted=1 WHERE entity_id='x';
       UPDATE entities SET payload=json_set(payload,'$.albumId','moved'), revision=3 WHERE entity_id='y';`);
-    expect(query.all("j")).toEqual([
+    expect(query.all({ jobId: "j" })).toEqual([
       { sourceId: "one", sourceFileId: "a", trackId: "y", albumId: "moved", revision: 3 },
     ]);
     db.exec("UPDATE entities SET deleted=1 WHERE entity_id='a'");
-    expect(query.all("j")).toEqual([]);
-    expect(query.all("unknown")).toEqual([]);
+    expect(query.all({ jobId: "j" })).toEqual([]);
+    expect(query.all({ jobId: "unknown" })).toEqual([]);
   } finally {
     db.close();
   }

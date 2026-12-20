@@ -17,9 +17,17 @@ export interface SessionUser {
   owner: boolean;
 }
 
-export type TransformQueueMessage = TransformCommand;
+export type TransformQueueMessage = TransformCommand & {
+  dispatchToken?: string;
+  dispatchExpiresAt?: number;
+};
 
 export interface TransformWorkflowBinding {
+  get(id: string): Promise<{
+    status(): Promise<{
+      status: string;
+    }>;
+  }>;
   create(options: {
     id?: string;
     params: TransformQueueMessage;
@@ -43,6 +51,7 @@ export interface Env {
   TRANSCODERS: DurableObjectNamespace<TranscoderContainer>;
   STAGE: "local" | "production";
   RELEASE_ID: string;
+  TRANSCODER_CONCURRENCY?: string;
   TRANSCODER_RELEASE_ID?: string;
   APP_ORIGIN: string;
   DEVELOPMENT_ORIGIN?: string;

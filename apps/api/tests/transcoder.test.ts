@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
 import {
-  CONTAINERS_PER_ACCOUNT,
   TranscoderContainer,
   postTranscoderJob,
   transcoderWaitSeconds,
@@ -128,7 +127,7 @@ it("replaces a Container of an earlier image, but keeps one of the current image
   expect(current.started).toEqual([]);
 });
 
-it("sends a job to the account's first free Container", async () => {
+it("sends a job to the account's assigned Container", async () => {
   const asked: string[] = [];
   const env = (free: number) =>
     ({
@@ -143,12 +142,16 @@ it("sends a job to the account's first free Container", async () => {
         }),
       },
     }) as unknown as Env;
-  expect((await postTranscoderJob(env(1), "user", "{}"))?.status).toBe(200);
-  expect(asked).toEqual(["user/0", "user/1"]);
-  expect(await postTranscoderJob(env(-1), "user", "{}")).toBeNull();
-  expect(asked).toHaveLength(2 + CONTAINERS_PER_ACCOUNT);
+  expect((await postTranscoderJob(env(1), "user", 1, "{}"))?.status).toBe(200);
+  expect(asked).toEqual(["user/1"]);
+  expect(await postTranscoderJob(env(-1), "user", 3, "{}")).toBeNull();
+  expect(asked).toEqual(["user/1", "user/3"]);
 });
 
 it("asks for a free Container often at first, and then once a minute", () => {
-  expect([1, 30, 31, 1_439].map(transcoderWaitSeconds)).toEqual([10, 10, 60, 60]);
+  for (const n of [1, 30, 31, 1439]) {
+    const delay = transcoderWaitSeconds(n);
+    expect(delay).toBeGreaterThanOrEqual(n <= 30 ? 5 : 30);
+    expect(delay).toBeLessThan(n <= 30 ? 10 : 60);
+  }
 });

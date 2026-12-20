@@ -7,20 +7,20 @@ import {
   type TransformResult,
 } from "@streamist/core";
 
-import { sendTransforms } from "../jobs/queue-send.ts";
 import { uuidV7 } from "../utils.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
+import { dispatchCloud } from "./cloud-jobs.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
 import type { CompletedArtifact } from "./ingest.ts";
 import { createJob } from "./jobs.ts";
+import getLiveEntity from "./queries/ingest/get-live-entity.sql";
+import listAudioBackfills from "./queries/maintenance/list-audio-backfills.sql";
+import listImageBackfills from "./queries/maintenance/list-image-backfills.sql";
 import { bumpLibraryRevision } from "./store.ts";
-import type { EntityRow } from "./types.ts";
 
 /** Inspect items queued by one repair; a later repair queues the rest. */
 const BACKFILLS_PER_REPAIR = 500;
-/** An inspect item nothing has started for this long may have lost its queue message. */
-const STALLED_AFTER_MS = 60 * 60 * 1000;
 
 export type OutdatedMetadataItem =
   | {
@@ -53,36 +53,7 @@ export function outdatedMetadata(
   const items: OutdatedMetadataItem[] = [];
 
   // 1. Live images missing `placeholder` or `sourceFile.image` whose original is still stored.
-  const imageRows = lib.sql.exec<{
-    image_id: string;
-    user_id: string;
-    name: string;
-    source_file_id: string;
-    object_key: string;
-    queued: number;
-  }>(
-    `SELECT image.image_id, source.user_id, image.name,
-            image.source_file_id, source.blob_object_key AS object_key,
-            EXISTS (
-              SELECT 1 FROM job_commands AS command
-                JOIN job_items AS item ON item.item_id = command.item_id
-               WHERE item.status IN ('pending', 'running')
-                 AND json_extract(command.command, '$.inspectPlan.kind') = 'image'
-                 AND json_extract(command.command, '$.inspectPlan.imageId') = image.image_id
-            ) AS queued
-       FROM images AS image
-       JOIN entities AS entity
-         ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-        AND entity.deleted = 0
-       JOIN source_files AS source ON source.source_file_id = image.source_file_id
-       JOIN entities AS source_entity
-         ON source_entity.entity_type = 'sourceFile'
-        AND source_entity.entity_id = source.source_file_id
-        AND source_entity.deleted = 0
-      WHERE source.blob_object_key IS NOT NULL
-        AND (image.placeholder IS NULL OR json_extract(source.media_info_json, '$.image') IS NULL)
-      ORDER BY image.image_id`,
-  );
+  const imageRows = listImageBackfills.runSync(lib.sql);
   for (const row of imageRows) {
     if (excludeImageIds.has(row.image_id)) {
       continue;
@@ -94,48 +65,12 @@ export function outdatedMetadata(
       name: row.name,
       sourceFileId: row.source_file_id,
       objectKey: row.object_key,
-      queued: row.queued === 1,
+      queued: row.queued,
     });
   }
 
   // 2. Live audio source files with tracks missing `sourceFile.audio` or current audio analysis.
-  const audioRows = lib.sql.exec<{
-    source_file_id: string;
-    user_id: string;
-    filename: string;
-    object_key: string;
-    source_has_audio_info: number;
-    track_id: string;
-    cue_range_json: string | null;
-    algorithm: string | null;
-    queued: number;
-  }>(
-    `SELECT source.source_file_id, source.user_id, source.filename,
-            source.blob_object_key AS object_key,
-            (json_extract(source.media_info_json, '$.audio') IS NOT NULL) AS source_has_audio_info,
-            track.entity_id AS track_id,
-            json_extract(track.payload, '$.cueRange') AS cue_range_json,
-            analysis.algorithm AS algorithm,
-            EXISTS (
-              SELECT 1 FROM job_commands AS command
-                JOIN job_items AS item ON item.item_id = command.item_id
-               WHERE item.status IN ('pending', 'running')
-                 AND json_extract(command.command, '$.inspectPlan.kind') = 'audio'
-                 AND json_extract(command.command, '$.sourceFileId') = source.source_file_id
-            ) AS queued
-       FROM entities AS track
-       JOIN source_files AS source
-         ON source.source_file_id = json_extract(track.payload, '$.sourceFileId')
-       JOIN entities AS source_entity
-         ON source_entity.entity_type = 'sourceFile'
-        AND source_entity.entity_id = source.source_file_id
-        AND source_entity.deleted = 0
-       LEFT JOIN track_analysis AS analysis
-         ON analysis.track_id = track.entity_id
-      WHERE track.entity_type = 'track' AND track.deleted = 0
-        AND source.blob_object_key IS NOT NULL
-      ORDER BY source.source_file_id, track.entity_id`,
-  );
+  const audioRows = listAudioBackfills.runSync(lib.sql);
 
   const bySource = new Map<
     string,
@@ -158,8 +93,8 @@ export function outdatedMetadata(
         userId: row.user_id,
         name: row.filename,
         objectKey: row.object_key,
-        needsBackfill: row.source_has_audio_info === 0,
-        queued: row.queued === 1,
+        needsBackfill: !row.source_has_audio_info,
+        queued: row.queued,
         tracks: [],
       };
       bySource.set(row.source_file_id, entry);
@@ -193,23 +128,6 @@ export function outdatedMetadata(
   return items;
 }
 
-async function resendStalledBackfills(lib: LibraryDurableObject): Promise<number> {
-  const commands = [
-    ...lib.sql.exec<{ command: string }>(
-      `SELECT command.command
-         FROM job_commands AS command
-         JOIN job_items AS item ON item.item_id = command.item_id
-        WHERE item.status = 'pending' AND item.updated_at < ?
-          AND json_extract(command.command, '$.inspectPlan') IS NOT NULL
-        ORDER BY command.item_id LIMIT ?`,
-      Date.now() - STALLED_AFTER_MS,
-      BACKFILLS_PER_REPAIR,
-    ),
-  ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
-  await sendTransforms(lib.env, commands);
-  return commands.length;
-}
-
 /**
  * Queues inspect-only backfill jobs for sources missing placeholders, source technical info, or
  * current-algorithm audio analysis. When `executor` is `"local"`, the job is not sent to the cloud
@@ -224,10 +142,9 @@ export async function queueMetadataBackfills(
   jobId: string | null;
 }> {
   const waiting = targets.filter(({ queued }) => !queued).slice(0, BACKFILLS_PER_REPAIR);
-  const resent = executor === "cloud" ? await resendStalledBackfills(lib) : 0;
   if (waiting.length === 0) {
     return {
-      count: resent,
+      count: 0,
       jobId: null,
     };
   }
@@ -290,10 +207,10 @@ export async function queueMetadataBackfills(
     throw new Error(`Metadata backfill job was not created: ${created.message}`);
   }
   if (executor === "cloud") {
-    await sendTransforms(lib.env, commands);
+    await dispatchCloud(lib);
   }
   return {
-    count: resent + waiting.length,
+    count: waiting.length,
     jobId,
   };
 }
@@ -314,19 +231,24 @@ export function applyInspectResult(
   const updates: unknown[] = [];
 
   // Update the sourceFile entity with technical info if newly measured.
-  const sourceRow = [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at
-         FROM entities WHERE entity_type = 'sourceFile' AND entity_id = ? AND deleted = 0`,
-      command.sourceFileId,
-    ),
-  ][0];
+  const sourceRow = getLiveEntity.runSync(lib.sql, {
+    entityType: "sourceFile",
+    entityId: command.sourceFileId,
+  });
   const sourceFile = sourceRow ? projectEntity(lib, sourceRow) : null;
   if (sourceFile?.entityType === "sourceFile") {
     if (plan.kind === "image" && source?.image && !sourceFile.image) {
-      updates.push({ ...sourceFile, image: source.image, updatedAt: now });
+      updates.push({
+        ...sourceFile,
+        image: source.image,
+        updatedAt: now,
+      });
     } else if (plan.kind === "audio" && source?.audio && !sourceFile.audio) {
-      updates.push({ ...sourceFile, audio: source.audio, updatedAt: now });
+      updates.push({
+        ...sourceFile,
+        audio: source.audio,
+        updatedAt: now,
+      });
     }
   }
 
@@ -334,13 +256,10 @@ export function applyInspectResult(
     const result = artifacts.find(
       (artifact) => artifact.outcome === "ready" && artifact.artifactId === plan.imageId,
     );
-    const imageRow = [
-      ...lib.sql.exec<EntityRow>(
-        `SELECT entity_type, entity_id, payload, revision, updated_at
-           FROM entities WHERE entity_type = 'image' AND entity_id = ? AND deleted = 0`,
-        plan.imageId,
-      ),
-    ][0];
+    const imageRow = getLiveEntity.runSync(lib.sql, {
+      entityType: "image",
+      entityId: plan.imageId,
+    });
     const image = imageRow ? projectEntity(lib, imageRow) : null;
     if (image?.entityType === "image" && result) {
       updates.push({

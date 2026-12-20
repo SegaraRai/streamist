@@ -150,6 +150,9 @@ async function ingestArtistImage(
   library.ctx.storage.transactionSync(() => {
     materializeIngest(library, command, artifacts, undefined, source);
     recordSourceDigests(library, command, source);
+    // The fixture materializes the original directly, bypassing completeJobItem.
+    db.prepare("UPDATE job_items SET status='succeeded' WHERE item_id=?").run(command.itemId);
+    db.prepare("UPDATE jobs SET status='succeeded' WHERE job_id=?").run(job.id);
   });
   return {
     db,
@@ -385,13 +388,8 @@ it("sends a refresh again that never reached the queue", async () => {
       new Error("Queue sendBatch failed: Payload Too Large"),
     );
     await expect(library.repair(true, userId)).rejects.toThrow("Payload Too Large");
-    db.prepare("UPDATE job_items SET updated_at = ? WHERE status = 'pending'").run(
-      Date.now() - 2 * 60 * 60 * 1000,
-    );
-    expect(data(await library.repair(true, userId))).toMatchObject({
-      outdatedImages: 1,
-      queuedImageRefreshes: 1,
-    });
+    db.exec("UPDATE cloud_dispatch SET checked_at=0, expires_at=0");
+    await library.alarm();
     expect(queued).toHaveLength(1);
   } finally {
     db.close();

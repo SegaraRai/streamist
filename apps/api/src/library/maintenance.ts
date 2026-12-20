@@ -25,6 +25,8 @@ import getDeletionOutboxSummary from "./queries/maintenance/get-deletion-outbox-
 import getLastRepair from "./queries/maintenance/get-last-repair.sql";
 import getRecordCounts from "./queries/maintenance/get-record-counts.sql";
 import insertSyncEvent from "./queries/maintenance/insert-sync-event.sql";
+import listBackupSchema from "./queries/maintenance/list-backup-schema.sql";
+import listLocalRepairJobs from "./queries/maintenance/list-local-repair-jobs.sql";
 import markEntityDeleted from "./queries/maintenance/mark-entity-deleted.sql";
 import setLastRepair from "./queries/maintenance/set-last-repair.sql";
 import sumLiveSourceBytes from "./queries/maintenance/sum-live-source-bytes.sql";
@@ -41,21 +43,7 @@ import { trashUsage } from "./trash.ts";
 export async function backup(lib: LibraryDurableObject): Promise<Response> {
   const pitrBookmark = await lib.ctx.storage.getCurrentBookmark();
   const gzip = new GzipText();
-  const schema = [
-    ...lib.sql.exec<{
-      type: string;
-      name: string;
-      tbl_name: string;
-      sql: string | null;
-    }>(
-      `SELECT type, name, tbl_name, sql
-         FROM sqlite_schema
-        WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'
-          AND tbl_name NOT LIKE '\\_cf\\_%' ESCAPE '\\'
-          AND tbl_name NOT LIKE '\\_\\_cf\\_%' ESCAPE '\\'
-        ORDER BY type, name`,
-    ),
-  ];
+  const schema = listBackupSchema.runSync(lib.sql);
   const head = JSON.stringify({
     kind: "streamist.library-backup",
     schemaVersion: 1,
@@ -314,18 +302,7 @@ export async function repair(
     apply && executor === "local"
       ? [
           ...new Set([
-            ...[
-              ...lib.sql.exec<{ job_id: string }>(
-                `SELECT DISTINCT item.job_id
-                   FROM job_items AS item
-                   JOIN job_commands AS command ON command.item_id = item.item_id
-                   JOIN jobs AS job ON job.job_id = item.job_id
-                  WHERE json_extract(job.payload, '$.kind') = 'repair'
-                    AND item.status = 'pending'
-                    AND json_extract(command.command, '$.executor') = 'local'
-                  ORDER BY item.job_id`,
-              ),
-            ].map((row) => row.job_id),
+            ...listLocalRepairJobs.runSync(lib.sql).map((row) => row.job_id),
             ...(imageRefresh.jobId ? [imageRefresh.jobId] : []),
             ...(metadataBackfill.jobId ? [metadataBackfill.jobId] : []),
           ]),

@@ -22,6 +22,8 @@ import { planImageVariants, planUploadTracks } from "../uploads/transform-varian
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { createJob, jobFiles, publicJob } from "./jobs.ts";
+import getJobByIdempotencyKey from "./queries/jobs/get-job-by-idempotency-key.sql";
+import listJobCommands from "./queries/jobs/list-job-commands.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import type { LibraryCaller } from "./types.ts";
@@ -92,19 +94,15 @@ export function commitSource(
     .map((file) => file.sourceFileId)
     .toSorted();
 
-  const existing = [
-    ...lib.sql.exec<{ job_id: string; payload: string; status: string }>(
-      "SELECT job_id, payload, status FROM jobs WHERE idempotency_key = ?",
-      idempotencyKey,
-    ),
-  ][0];
+  const existing = getJobByIdempotencyKey.runSync(lib.sql, {
+    idempotencyKey,
+  });
   if (existing) {
-    const commands = [
-      ...lib.sql.exec<{ command: string }>(
-        "SELECT command FROM job_commands WHERE job_id = ? ORDER BY item_id",
-        existing.job_id,
-      ),
-    ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
+    const commands = listJobCommands
+      .runSync(lib.sql, {
+        jobId: existing.job_id,
+      })
+      .map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
     const committedIds = commands.map((command) => command.sourceFileId).toSorted();
     if (
       committedIds.length !== transformable.length ||
@@ -119,8 +117,15 @@ export function commitSource(
     if (commands.some((command) => command.executor !== commit.executor)) {
       return fail(409, "this source was already committed for another transcoder");
     }
-    const job = JobSchema.parse({ ...JSON.parse(existing.payload), status: existing.status });
-    return ok({ created: false, job: jobSummary(lib, job), queue: [] });
+    const job = JobSchema.parse({
+      ...JSON.parse(existing.payload),
+      status: existing.status,
+    });
+    return ok({
+      created: false,
+      job: jobSummary(lib, job),
+      queue: [],
+    });
   }
 
   const audioFiles = commit.files.filter((file) => file.kind === "audio");
@@ -336,7 +341,13 @@ export function commitSource(
     revision: 0,
     updatedAt: now,
   };
-  const created = createJob(lib, { job, items, artifacts, commands, idempotencyKey });
+  const created = createJob(lib, {
+    job,
+    items,
+    artifacts,
+    commands,
+    idempotencyKey,
+  });
   if (!created.ok) {
     return created;
   }

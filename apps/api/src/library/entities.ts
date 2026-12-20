@@ -21,6 +21,7 @@ import listActive from "./queries/entities/list-active.sql";
 import listByKeys from "./queries/entities/list-by-keys.sql";
 import listImagesByOwners from "./queries/entities/list-images-by-owners.sql";
 import listImages from "./queries/entities/list-images.sql";
+import listLiveEntitiesByType from "./queries/entities/list-live-entities-by-type.sql";
 import upsertAudioVariant from "./queries/entities/upsert-audio-variant.sql";
 import upsertEntity from "./queries/entities/upsert-entity.sql";
 import upsertImageVariant from "./queries/entities/upsert-image-variant.sql";
@@ -68,51 +69,10 @@ export function entitiesByTypes(
   if (types.length === 0) {
     return [];
   }
-  const placeholders = types.map(() => "?").join(", ");
-  return [
-    ...lib.sql.exec<EntityRow>(
-      `SELECT entity_type, entity_id, payload, revision, updated_at FROM entities
-        WHERE deleted = 0 AND entity_type IN (${placeholders})`,
-      ...types,
-    ),
-  ].map((row) => projectEntity(lib, row));
-}
 
-export function sourceFileSelect(lib: LibraryDurableObject, where = ""): string {
-  return `SELECT source.source_file_id, source.source_id, source.user_id, source.kind,
-                 source.filename, source.parent_source_file_id, source.cue_sheet_file_id,
-                 source.cue_file_index, source.cue_file_name, source.blob_object_key AS object_key,
-                 COALESCE(blob.media_type, 'application/octet-stream') AS media_type,
-                 COALESCE(blob.byte_size, 0) AS byte_size, blob.sha256, blob.crc32,
-                 source.media_info_json, source.created_at
-            FROM source_files AS source
-            JOIN entities AS entity
-              ON entity.entity_type = 'sourceFile' AND entity.entity_id = source.source_file_id
-            LEFT JOIN media_blobs AS blob ON blob.object_key = source.blob_object_key
-           WHERE 1 = 1 ${where}`;
-}
-
-export function audioVariantSelect(lib: LibraryDurableObject, where = ""): string {
-  return `SELECT variant.variant_id, variant.user_id, variant.track_id, variant.purpose,
-                 variant.format, variant.duration_ms, variant.blob_object_key AS object_key,
-                 blob.media_type, blob.byte_size, blob.sha256, blob.crc32, variant.created_at
-            FROM audio_variants AS variant
-            JOIN entities AS entity
-              ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id
-            JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-           WHERE 1 = 1 ${where}`;
-}
-
-export function imageVariantSelect(lib: LibraryDurableObject, where = ""): string {
-  return `SELECT variant.variant_id, variant.user_id, variant.image_id, variant.purpose,
-                 variant.format, variant.width, variant.height,
-                 variant.blob_object_key AS object_key,
-                 blob.media_type, blob.byte_size, blob.sha256, blob.crc32, variant.created_at
-            FROM image_variants AS variant
-            JOIN entities AS entity
-              ON entity.entity_type = 'imageVariant' AND entity.entity_id = variant.variant_id
-            JOIN media_blobs AS blob ON blob.object_key = variant.blob_object_key
-           WHERE 1 = 1 ${where}`;
+  return listLiveEntitiesByType
+    .runSync(lib.sql, { typesJson: JSON.stringify(types) })
+    .map((row) => projectEntity(lib, row));
 }
 
 export function sourceFileEntity(

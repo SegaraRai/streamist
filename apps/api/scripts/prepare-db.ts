@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 
 import { migrate as migrateLibrary } from "../src/library/migrate.ts";
 import { PLAYBACK_SCHEMA } from "../src/playback/schema.ts";
+import { SANDBOX_STATE_SCHEMA } from "../src/sandbox-db/schema.ts";
 
 const API_DIR = resolve(import.meta.dirname, "..");
 const DEV_DB_DIR = join(API_DIR, ".reylo-dev");
@@ -36,6 +37,12 @@ resetDatabase("accounts.sqlite", (db) => {
 
 resetDatabase("playback.sqlite", (db) => {
   db.exec(PLAYBACK_SCHEMA);
+});
+
+resetDatabase("sandbox.sqlite", (db) => {
+  for (const statement of SANDBOX_STATE_SCHEMA) {
+    db.exec(statement);
+  }
 });
 
 resetDatabase("library.sqlite", (db) => {

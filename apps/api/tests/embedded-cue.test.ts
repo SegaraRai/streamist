@@ -2,13 +2,16 @@ import { randomUUIDv7 } from "node:crypto";
 
 import { expect, it, vi } from "vite-plus/test";
 
+import type { Env, TransformQueueMessage } from "../src/env.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
   DurableObject: class {
     readonly ctx: DurableObjectState;
-    constructor(ctx: DurableObjectState) {
+    readonly env: Env;
+    constructor(ctx: DurableObjectState, env: Env) {
+      this.env = env;
       this.ctx = ctx;
     }
   },
@@ -37,7 +40,26 @@ FILE "CDImage.wav" WAVE
 `;
 
 it("replans an embedded CUE item on cue_detected and resolves ambiguous/invalid CUE on retry", async () => {
-  const { db, library } = await openLibrary();
+  const tokens = new Map<string, string>();
+  const { db, library } = await openLibrary({
+    env: {
+      TRANSFORM_QUEUE: {
+        sendBatch: async (
+          messages: {
+            body: TransformQueueMessage;
+          }[],
+        ) => {
+          for (const { body } of messages) {
+            tokens.set(body.itemId, body.dispatchToken!);
+          }
+        },
+      } as unknown as Env["TRANSFORM_QUEUE"],
+    },
+  });
+  const reserve = async (itemId: string) => {
+    await library.dispatchCloud();
+    return tokens.get(itemId);
+  };
   try {
     const userId = randomUUIDv7();
     const caller: LibraryCaller = {
@@ -89,6 +111,7 @@ it("replans an embedded CUE item on cue_detected and resolves ambiguous/invalid 
 
     const claim = data(
       library.claimJobItem(committed.job.id, {
+        dispatchToken: await reserve(initial.itemId),
         itemId: initial.itemId,
         owner: "workflow:1",
       }),
@@ -149,7 +172,11 @@ it("replans an embedded CUE item on cue_detected and resolves ambiguous/invalid 
     );
     const item2 = committed2.queue[0]!.itemId;
     const claim2 = data(
-      library.claimJobItem(committed2.job.id, { itemId: item2, owner: "workflow:2" }),
+      library.claimJobItem(committed2.job.id, {
+        dispatchToken: await reserve(item2),
+        itemId: item2,
+        owner: "workflow:2",
+      }),
     );
     const prefix = new TextEncoder().encode('TITLE "');
     const sjis = Uint8Array.from([0x93, 0xfa, 0x96, 0x7b]);
@@ -225,7 +252,11 @@ it("replans an embedded CUE item on cue_detected and resolves ambiguous/invalid 
     );
     const item3 = committed3.queue[0]!.itemId;
     const claim3 = data(
-      library.claimJobItem(committed3.job.id, { itemId: item3, owner: "workflow:3" }),
+      library.claimJobItem(committed3.job.id, {
+        dispatchToken: await reserve(item3),
+        itemId: item3,
+        owner: "workflow:3",
+      }),
     );
     const invalid = data(
       library.handleEmbeddedCue(committed3.job.id, {

@@ -19,8 +19,6 @@ import {
   requireScope,
   type AppEnv,
 } from "../auth/principal.ts";
-import type { Env } from "../env.ts";
-import { sendTransforms } from "../jobs/queue-send.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -221,7 +219,7 @@ library.post(
     if (!result.ok) {
       return failureResponse(result);
     }
-    return queueCommands(context.env, result.data.commands, "Retry produced no transform commands");
+    return queueCommands(context, result.data.commands, "Retry produced no transform commands");
   },
 );
 
@@ -239,19 +237,27 @@ library.post(
     if (!result.ok) {
       return failureResponse(result);
     }
-    return queueCommands(context.env, result.data.commands, "Nothing of the job remains");
+    return queueCommands(context, result.data.commands, "Nothing of the job remains");
   },
 );
 
-async function queueCommands(env: Env, items: readonly unknown[], none: string): Promise<Response> {
+async function queueCommands(
+  context: Context<AppEnv>,
+  items: readonly unknown[],
+  none: string,
+): Promise<Response> {
   const commands = items.map((command) => TransformQueueMessageSchema.parse(command));
   if (commands.length === 0) {
     return jsonError(none, 409);
   }
   // Local items wait for the client-side transcoder; they never fall back to Containers.
   const queued = commands.filter((command) => command.executor === "cloud");
-  await sendTransforms(env, queued);
-  return Response.json({ ok: true });
+  if (queued.length) {
+    await callerLibrary(context).dispatchCloud();
+  }
+  return Response.json({
+    ok: true,
+  });
 }
 
 // Removes a job from the import history that is finished or waits for a computer, deleting the

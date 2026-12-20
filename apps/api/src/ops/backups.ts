@@ -12,6 +12,7 @@ import finishBackupRun from "../accounts-db/ops/finish-backup-run.sql";
 import forgetBackupRuns from "../accounts-db/ops/forget-backup-runs.sql";
 import lastSucceededBackup from "../accounts-db/ops/last-succeeded-backup.sql";
 import latestBackupRun from "../accounts-db/ops/latest-backup-run.sql";
+import listBackupSchema from "../accounts-db/ops/list-backup-schema.sql";
 import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
 import startBackupRun from "../accounts-db/ops/start-backup-run.sql";
 import type { Env } from "../env.ts";
@@ -26,13 +27,6 @@ export interface BackupObject {
   body: ArrayBuffer;
   sha256: string;
   size: number;
-}
-
-interface D1SchemaRow {
-  type: string;
-  name: string;
-  tbl_name: string;
-  sql: string | null;
 }
 
 interface D1ColumnRow {
@@ -123,15 +117,8 @@ export async function exportD1Backup(
   createdAt: string,
 ): Promise<BackupObject> {
   // D1 refuses to read its own `_cf_` tables, and a restored database gets them anew.
-  const schema = await database
-    .prepare(
-      `SELECT type, name, tbl_name, sql
-         FROM sqlite_schema
-        WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND tbl_name NOT LIKE '\\_cf\\_%' ESCAPE '\\'
-        ORDER BY CASE type WHEN 'table' THEN 0 ELSE 1 END, name`,
-    )
-    .all<D1SchemaRow>();
-  const tables = schema.results.filter((entry) => entry.type === "table" && entry.sql);
+  const schema = await listBackupSchema.run(database);
+  const tables = schema.filter((entry) => entry.type === "table" && entry.sql);
   const statements = [
     "-- Streamist D1 accounts backup",
     `-- stage: ${stage}`,
@@ -153,7 +140,7 @@ export async function exportD1Backup(
       );
     }
   }
-  for (const entry of schema.results.filter((item) => item.type !== "table" && item.sql)) {
+  for (const entry of schema.filter((item) => item.type !== "table" && item.sql)) {
     statements.push(sqlStatement(entry.sql!));
   }
   statements.push("COMMIT;", "PRAGMA foreign_keys=ON;", "");

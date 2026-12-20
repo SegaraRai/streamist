@@ -123,6 +123,9 @@ export function apiWorker() {
         }),
         STAGE: bindings.text(deployed ? "production" : "local"),
         RELEASE_ID: bindings.text(process.env.STREAMIST_API_RELEASE_ID?.trim() || "local"),
+        TRANSCODER_CONCURRENCY: bindings.text(
+          process.env.STREAMIST_TRANSCODER_CONCURRENCY?.trim() || "8",
+        ),
         TRANSCODER_RELEASE_ID: bindings.text(
           process.env.STREAMIST_TRANSCODER_RELEASE_ID?.trim() || "local",
         ),

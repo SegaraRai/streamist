@@ -11,6 +11,8 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
+import type { TransformQueueMessage } from "../src/env.ts";
+import { dispatchTransforms } from "../src/jobs/queue.ts";
 import { activeEntities, materializeEntities } from "../src/library/entities.ts";
 import {
   materializeIngest,
@@ -18,6 +20,7 @@ import {
   recordIngestExpectations,
   recordSourceDigests,
 } from "../src/library/ingest.ts";
+import { migrate } from "../src/library/migrate.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 import {
   audioAnalysis,
@@ -605,4 +608,194 @@ it("deletes the artists only a deleted album credited, unless someone described 
       .map(({ name }) => name)
       .toSorted(),
   ).toEqual(["Guest", "Solo"]);
+});
+
+async function scheduledImport() {
+  const { db, library, command } = await importFiles("01.flac");
+  const sent: TransformQueueMessage[] = [];
+  let status = "running";
+  Object.assign(library.env, {
+    TRANSFORM_QUEUE: {
+      sendBatch: async (messages: { body: TransformQueueMessage }[]) => {
+        sent.push(...messages.map((m) => m.body));
+      },
+    },
+    TRANSFORM_WORKFLOW: { get: async () => ({ status: async () => ({ status }) }) },
+  });
+  const claim = (message: TransformQueueMessage, owner = "workflow:one") =>
+    library.claimJobItem(message.jobId, {
+      owner,
+      itemId: message.itemId,
+      dispatchToken: message.dispatchToken,
+      leaseMillis: 1800000,
+    });
+  const check = async (next: string) => {
+    status = next;
+    db.exec("UPDATE cloud_dispatch SET checked_at=0");
+    await library.alarm();
+  };
+  return { db, library, command: command("01.flac"), sent, claim, check };
+}
+
+it.each([8, 16, 32])(
+  "limits 500 queued items with %i Containers and preserves a repair slot",
+  async (size) => {
+    const { db, library, command, sent, claim } = await scheduledImport();
+    if (size !== 8) {
+      library.env.TRANSCODER_CONCURRENCY = String(size);
+    }
+    const limit = size * 4;
+    try {
+      const job = randomUUIDv7();
+      db.prepare(`INSERT INTO jobs(job_id,payload,command,status,idempotency_key,created_at,updated_at)
+      SELECT ?,json_set(payload,'$.kind','repair','$.id',?),command,status,?,created_at,updated_at FROM jobs`).run(
+        job,
+        job,
+        job,
+      );
+      const insert =
+        db.prepare(`INSERT INTO job_items(item_id,job_id,cloud_priority,payload,status,updated_at)
+      SELECT ?,?,?,payload,status,updated_at FROM job_items WHERE item_id=?`);
+      const plan = db.prepare("INSERT INTO job_commands VALUES(?,?,?,?)");
+      for (let i = 0; i < 500; i++) {
+        const itemId = randomUUIDv7();
+        const jobId = i < 350 ? job : command.jobId;
+        insert.run(itemId, jobId, i === 499 ? null : Number(jobId === job), command.itemId);
+        plan.run(
+          itemId,
+          jobId,
+          JSON.stringify({ ...command, jobId, itemId, executor: i === 499 ? "local" : "cloud" }),
+          itemId,
+        );
+      }
+      await Promise.all([library.dispatchCloud(), library.dispatchCloud()]);
+      expect(sent).toHaveLength(limit);
+      expect(sent.filter((m) => m.jobId === job)).toHaveLength(1);
+      expect(sent.every((m) => m.executor === "cloud")).toBe(true);
+      const slots = sent.map((m, i) => {
+        const owner = "workflow:" + String(i);
+        const { fence } = data(claim(m, owner));
+        return library.takeSlot(m.itemId, owner, fence);
+      });
+      expect(slots.slice(0, size)).toEqual(Array.from({ length: size }, (_, i) => i));
+      expect(slots.slice(size)).toEqual(Array(limit - size).fill(null));
+      const first = sent[0]!;
+      library.releaseSlot(first.itemId, "workflow:0", 1);
+      expect(library.takeSlot(sent[size]!.itemId, "workflow:" + String(size), 1)).toBe(0);
+      const background: Promise<unknown>[] = [];
+      vi.spyOn(library.ctx, "waitUntil").mockImplementation((task) => {
+        background.push(task);
+      });
+      data(
+        library.failJobItem(first.jobId, {
+          itemId: first.itemId,
+          owner: "workflow:0",
+          fence: 1,
+          retryable: false,
+          error: { code: "transform_failed", message: "test", retryable: false },
+        }),
+      );
+      await Promise.all(background);
+      expect(sent).toHaveLength(limit + 1);
+      expect(sent[limit]?.jobId).toBe(job);
+    } finally {
+      db.close();
+    }
+  },
+);
+
+it("recovers dead Workflows, fences late results and stops after three automatic restarts", async () => {
+  const { db, library, sent, claim, check } = await scheduledImport();
+  try {
+    await library.dispatchCloud();
+    const first = sent[0]!;
+    expect(data(claim(first)).claimed).toBe(true);
+    expect(data(claim(first, "workflow:duplicate")).claimed).toBe(false);
+    db.exec("UPDATE job_items SET lease_expires_at=0");
+    await check("running");
+    expect(sent).toHaveLength(1);
+    await check("errored");
+    expect(claim(first).ok).toBe(false);
+    for (let i = 1; i <= 3; i++) {
+      expect(data(claim(sent[i]!, "workflow:" + String(i))).fence).toBe(i + 1);
+      expect(library.takeSlot(first.itemId, "workflow:one", 1)).toBe(-1);
+      await check("errored");
+    }
+    expect(sent).toHaveLength(4);
+    expect(db.prepare("SELECT status FROM jobs").get()).toEqual({ status: "failed" });
+    expect(db.prepare("SELECT * FROM cloud_dispatch").all()).toHaveLength(0);
+  } finally {
+    db.close();
+  }
+});
+
+it("adopts the four stopped pre-scheduler Workflows on upgrade without resending completed items", async () => {
+  const { db, library, command, sent, check } = await scheduledImport();
+  try {
+    db.exec(`
+    DROP INDEX cloud_ready;
+    DROP INDEX job_items_progress;
+    DROP TABLE cloud_dispatch;
+    ALTER TABLE job_items DROP COLUMN cloud_priority;
+    ALTER TABLE job_items DROP COLUMN cloud_retries;
+    DELETE FROM schema_migrations WHERE version=23;
+    UPDATE jobs SET status='running',payload=json_set(payload,'$.kind','repair');
+    UPDATE job_items SET status='succeeded';
+  `);
+    const insert =
+      db.prepare(`INSERT INTO job_items(item_id,job_id,payload,status,attempt,lease_owner,lease_expires_at,updated_at)
+    SELECT ?,job_id,payload,?,1,?,0,updated_at FROM job_items WHERE item_id=?`);
+    const plan = db.prepare("INSERT INTO job_commands VALUES(?,?,?,?)");
+    for (let i = 1; i < 500; i++) {
+      const itemId = randomUUIDv7();
+      insert.run(
+        itemId,
+        i <= 4 ? "running" : "succeeded",
+        i <= 4 ? "workflow:" + String(i) : null,
+        command.itemId,
+      );
+      plan.run(itemId, command.jobId, JSON.stringify({ ...command, itemId }), itemId);
+    }
+    migrate(library);
+    await check("errored");
+    expect(sent).toHaveLength(4);
+    expect(
+      db.prepare("SELECT count(*) AS n FROM job_items WHERE status='succeeded'").get(),
+    ).toEqual({ n: 496 });
+    await library.dispatchCloud();
+    expect(sent).toHaveLength(4);
+  } finally {
+    db.close();
+  }
+});
+
+it("uses one Workflow ID per reservation even if Queue delivery repeats after a lost response", async () => {
+  const { db, library, sent } = await scheduledImport();
+  try {
+    await library.dispatchCloud();
+    const body = sent[0]!;
+    const ack = vi.fn(),
+      retry = vi.fn();
+    const create = vi.fn().mockRejectedValue(new Error("response lost"));
+    const get = vi.fn().mockResolvedValue({ status: async () => ({ status: "running" }) });
+    Object.assign(library.env, { STAGE: "local", TRANSFORM_WORKFLOW: { create, get } });
+    const messages = [body, body, { ...body, dispatchExpiresAt: 0 }].map((message) => ({
+      body: message,
+      ack,
+      retry,
+    }));
+    await dispatchTransforms(
+      { messages } as unknown as MessageBatch<TransformQueueMessage>,
+      library.env,
+    );
+    expect(create.mock.calls.map(([options]) => options.id)).toEqual([
+      body.dispatchToken,
+      body.dispatchToken,
+    ]);
+    expect(get).toHaveBeenCalledWith(body.dispatchToken);
+    expect(ack).toHaveBeenCalledTimes(3);
+    expect(retry).not.toHaveBeenCalled();
+  } finally {
+    db.close();
+  }
 });

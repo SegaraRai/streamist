@@ -3,13 +3,14 @@ import { DatabaseSync } from "node:sqlite";
 
 import { expect, it } from "vite-plus/test";
 
-import {
-  findGrant,
-  forgetExpiredGrants,
-  listGrants,
-  recordGrant,
-  renameGrant,
-} from "../src/auth/grants.ts";
+const accountQuery = (name: string) =>
+  readFileSync(new URL("../src/accounts-db/" + name + ".sql", import.meta.url), "utf8");
+
+const findGrant = accountQuery("ops/find-grant");
+const forgetExpiredGrants = accountQuery("ops/forget-expired-grants");
+const listGrants = accountQuery("ops/list-grants");
+const renameGrant = accountQuery("ops/rename-grant");
+const recordGrant = accountQuery("auth/record-grant");
 
 const folder = new URL("../migrations/", import.meta.url);
 const migrations = readdirSync(folder)
@@ -76,7 +77,7 @@ it("lists an account's live grants with the name chosen when it was accepted", (
       ["other", "b", null],
     ] as const) {
       code.run(family, `request-${family}`, user, name);
-      db.prepare(recordGrant).run(5, family);
+      db.prepare(recordGrant).run({ now: 5, codeHash: family });
     }
     refresh(db, "n0", "named", 0, "a", { created: 30 });
     refresh(db, "o0", "rotated", 0, "a", { created: 10, revoked: 40, replaced: "o1" });
@@ -85,7 +86,7 @@ it("lists an account's live grants with the name chosen when it was accepted", (
     refresh(db, "e0", "expired", 0, "a", { created: 10, expires: 90 });
     refresh(db, "b0", "other", 0, "b", { created: 10 });
 
-    expect(db.prepare(listGrants).all("a", 100)).toEqual([
+    expect(db.prepare(listGrants).all({ userId: "a", now: 100 })).toEqual([
       {
         family_id: "rotated",
         client_id: "streamist-mcp-http",
@@ -109,15 +110,19 @@ it("lists an account's live grants with the name chosen when it was accepted", (
     ]);
 
     // An account names and finds only its own grants.
-    expect(db.prepare(renameGrant).run("Mine", "other", "a").changes).toBe(0);
-    expect(db.prepare(findGrant).get("other", "a")).toBeUndefined();
-    expect(db.prepare(renameGrant).run("Desktop", "rotated", "a").changes).toBe(1);
+    expect(
+      db.prepare(renameGrant).run({ name: "Mine", familyId: "other", userId: "a" }).changes,
+    ).toBe(0);
+    expect(db.prepare(findGrant).get({ familyId: "other", userId: "a" })).toBeUndefined();
+    expect(
+      db.prepare(renameGrant).run({ name: "Desktop", familyId: "rotated", userId: "a" }).changes,
+    ).toBe(1);
     expect(db.prepare("SELECT name FROM oauth_grants WHERE family_id='rotated'").get()).toEqual({
       name: "Desktop",
     });
 
     // A code starts one grant: using it twice fails.
-    expect(() => db.prepare(recordGrant).run(6, "named")).toThrow();
+    expect(() => db.prepare(recordGrant).run({ now: 6, codeHash: "named" })).toThrow();
 
     db.prepare("DELETE FROM oauth_refresh_tokens WHERE expires_at <= ?").run(100);
     db.exec(forgetExpiredGrants);

@@ -15,7 +15,6 @@ import {
 } from "@streamist/core";
 
 import { LOCAL_UPLOAD_URL_SECONDS, finalizeLeaseDecision } from "../jobs/job-lease.ts";
-import { importedTracksQuery } from "../jobs/job-tracks.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import {
@@ -47,6 +46,7 @@ import deleteJobCommands from "./queries/jobs/delete-job-commands.sql";
 import deleteJob from "./queries/jobs/delete-job.sql";
 import disableEmbeddedCue from "./queries/jobs/disable-embedded-cue.sql";
 import failJobItemQuery from "./queries/jobs/fail-job-item.sql";
+import getCloudReservation from "./queries/jobs/get-cloud-reservation.sql";
 import getFailedItemId from "./queries/jobs/get-failed-item-id.sql";
 import getFailedItemWithCommand from "./queries/jobs/get-failed-item-with-command.sql";
 import getItemAttempt from "./queries/jobs/get-item-attempt.sql";
@@ -72,10 +72,15 @@ import listJobCommands from "./queries/jobs/list-job-commands.sql";
 import listJobFilesByJobs from "./queries/jobs/list-job-files-by-jobs.sql";
 import listJobFiles from "./queries/jobs/list-job-files.sql";
 import listJobItemsWithCommands from "./queries/jobs/list-job-items-with-commands.sql";
+import listJobTracks from "./queries/jobs/list-job-tracks.sql";
 import listJobsBeforeCursor from "./queries/jobs/list-jobs-before-cursor.sql";
 import listJobsQuery from "./queries/jobs/list-jobs.sql";
+import listPendingCommands from "./queries/jobs/list-pending-commands.sql";
 import listRelatedSourceFiles from "./queries/jobs/list-related-source-files.sql";
 import listUnfinishedItems from "./queries/jobs/list-unfinished-items.sql";
+import restartJobArtifacts from "./queries/jobs/restart-job-artifacts.sql";
+import restartJobItems from "./queries/jobs/restart-job-items.sql";
+import setCloudPriority from "./queries/jobs/set-cloud-priority.sql";
 import setItemSkippedPictures from "./queries/jobs/set-item-skipped-pictures.sql";
 import setJobExecutorCloud from "./queries/jobs/set-job-executor-cloud.sql";
 import updateJobStatus from "./queries/jobs/update-job-status.sql";
@@ -312,7 +317,7 @@ export function getJob(lib: LibraryDurableObject, caller: LibraryCaller, jobId: 
   if (profile.kind !== "owner") {
     return ok(detail);
   }
-  const importedTracks = [...lib.sql.exec(importedTracksQuery, jobId)];
+  const importedTracks = listJobTracks.runSync(lib.sql, { jobId });
   return ok(PublicJobDetailSchema.parse({ ...detail, importedTracks }));
 }
 
@@ -423,9 +428,11 @@ export function createJob(lib: LibraryDurableObject, request: unknown): LibraryR
       createdAt: now,
       updatedAt: now,
     });
+    const local = new Set(body.commands.filter((c) => c.executor === "local").map((c) => c.itemId));
     for (const item of body.items) {
       insertJobItem.runSync(lib.sql, {
         itemId: item.id,
+        cloudPriority: local.has(item.id) ? null : Number(body.job.kind === "repair"),
         jobId: item.jobId,
         payload: JSON.stringify(item),
         updatedAt: now,
@@ -530,7 +537,9 @@ export function retryJob(lib: LibraryDurableObject, jobId: string, options?: Ret
         keepRunning: false,
       });
     });
-    return ok({ commands: pendingCommands(lib, jobId, [target.itemId]) });
+    return ok({
+      commands: pendingCommands(lib, jobId, [target.itemId]),
+    });
   }
 
   if (resolution?.mode === "ignore") {
@@ -595,10 +604,17 @@ export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
     return fail(409, "The job is finished");
   }
   lib.ctx.storage.transactionSync(() => {
-    setJobExecutorCloud.runSync(lib.sql, { jobId });
+    setJobExecutorCloud.runSync(lib.sql, {
+      jobId,
+    });
+    setCloudPriority.runSync(lib.sql, {
+      jobId,
+    });
     restartItems(lib, jobId, ["pending", "running", "failed"]);
   });
-  return ok({ commands: pendingCommands(lib, jobId) });
+  return ok({
+    commands: pendingCommands(lib, jobId),
+  });
 }
 
 /** Returns the items in `statuses` to pending, without what earlier attempts left. */
@@ -609,41 +625,17 @@ function restartItems(
   itemIds?: readonly string[],
 ) {
   const now = Date.now();
-  const itemFilter = itemIds?.length
-    ? ` AND item_id IN (${itemIds.map(() => "?").join(", ")})`
-    : "";
-  const itemBindings = itemIds?.length ? itemIds : [];
-  lib.sql.exec(
-    `UPDATE job_items
-        SET status = 'pending',
-            payload = json_set(
-              payload, '$.status', 'pending', '$.error', json('null'),
-              '$.updatedAt', ?
-            ),
-            lease_owner = NULL, lease_expires_at = NULL, updated_at = ?
-      WHERE job_id = ? AND status IN (${statuses.map(() => "?").join(", ")})${itemFilter}`,
-    new Date(now).toISOString(),
-    now,
+  const params = {
     jobId,
-    ...statuses,
-    ...itemBindings,
-  );
-  lib.sql.exec(
-    `UPDATE artifacts
-        SET status = 'planned', object_key = NULL, checksum = NULL,
-            payload = json_set(
-              payload, '$.status', 'planned', '$.objectKey', json('null'),
-              '$.error', json('null'), '$.updatedAt', ?
-            ),
-            updated_at = ?
-      WHERE item_id IN (
-        SELECT item_id FROM job_items WHERE job_id = ? AND status = 'pending'${itemFilter}
-      )`,
-    new Date(now).toISOString(),
     now,
-    jobId,
-    ...itemBindings,
-  );
+    updatedAtIso: new Date(now).toISOString(),
+    itemIdsJson: JSON.stringify(itemIds ?? []),
+  };
+  restartJobItems.runSync(lib.sql, {
+    ...params,
+    statusesJson: JSON.stringify(statuses),
+  });
+  restartJobArtifacts.runSync(lib.sql, params);
   recomputeJob(lib, jobId);
 }
 
@@ -652,20 +644,12 @@ function pendingCommands(
   jobId: string,
   itemIds?: readonly string[],
 ): TransformCommand[] {
-  const itemFilter = itemIds?.length
-    ? ` AND commands.item_id IN (${itemIds.map(() => "?").join(", ")})`
-    : "";
-  return [
-    ...lib.sql.exec<{ command: string }>(
-      `SELECT commands.command
-           FROM job_commands commands
-           JOIN job_items items ON items.item_id = commands.item_id
-          WHERE commands.job_id = ? AND items.status = 'pending'${itemFilter}
-          ORDER BY commands.item_id`,
+  return listPendingCommands
+    .runSync(lib.sql, {
       jobId,
-      ...(itemIds?.length ? itemIds : []),
-    ),
-  ].map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
+      itemIdsJson: JSON.stringify(itemIds ?? []),
+    })
+    .map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
 }
 
 /**
@@ -775,6 +759,7 @@ export function removeJob(lib: LibraryDurableObject, jobId: string) {
 export interface JobItemClaim {
   itemId: string;
   owner: string;
+  dispatchToken?: string | undefined;
   leaseMillis?: number;
 }
 
@@ -785,6 +770,16 @@ export function claimJobItem(lib: LibraryDurableObject, jobId: string, claim: Jo
     return fail(400, "Invalid claim request");
   }
   const now = Date.now();
+  if (
+    body.owner.startsWith("workflow:") &&
+    !getCloudReservation.runSync(lib.sql, {
+      itemId: body.itemId,
+      token: body.dispatchToken ?? "",
+      now,
+    })
+  ) {
+    return fail(409, "Cloud reservation expired");
+  }
   const requestedLease = body.leaseMillis ?? 21_600_000;
   if (!Number.isSafeInteger(requestedLease) || requestedLease < 60_000) {
     return fail(400, "Invalid lease duration");

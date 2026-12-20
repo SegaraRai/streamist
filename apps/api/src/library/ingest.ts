@@ -22,12 +22,12 @@ import {
   type TransformResult,
 } from "@streamist/core";
 
-import { sendTransforms } from "../jobs/queue-send.ts";
 import { uuidV7 } from "../utils.ts";
 import { albumFromTags } from "./album-tags.ts";
 import { storeTrackAnalysis } from "./analysis.ts";
 import { unusedArtistIds } from "./artist-cleanup.ts";
 import { resolveLibraryArtistNames } from "./artist-names.ts";
+import { dispatchCloud } from "./cloud-jobs.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { materializeEntities, projectEntity } from "./entities.ts";
@@ -299,7 +299,9 @@ export async function reconcileIngestIntegrity(
         queuedArtifactDeletions += 1;
       }
     });
-    await sendTransforms(lib.env, [...commandsToRequeue.values()]);
+    if (commandsToRequeue.size) {
+      await dispatchCloud(lib);
+    }
     if (deletionKeys.length > 0) {
       wakeDeletionConsumer(lib);
     }

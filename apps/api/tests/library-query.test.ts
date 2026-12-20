@@ -114,7 +114,10 @@ function sandboxState(db: DatabaseSync) {
   const state = {
     blockConcurrencyWhile: (init: () => Promise<void>) => init(),
     storage: {
-      sql: { exec },
+      sql: {
+        databaseSize: 0,
+        exec,
+      },
       transactionSync<T>(fn: () => T): T {
         db.exec("BEGIN");
         try {
@@ -227,7 +230,7 @@ describe("library query sandbox", () => {
     await rows("SELECT 1");
     await rows("SELECT 2");
     expect(sync).toHaveBeenLastCalledWith(caller, { after: "5", limit: "1000" });
-    expect(writes.filter((sql) => sql.startsWith("UPDATE sandbox_state"))).toHaveLength(1);
+    expect(writes.filter((sql) => sql.includes("UPDATE sandbox_state"))).toHaveLength(1);
   });
 
   it("refuses a WITH statement that writes and keeps the tables", async () => {

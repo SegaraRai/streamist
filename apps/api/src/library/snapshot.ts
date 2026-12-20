@@ -4,6 +4,9 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
 import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { partOfLibrary, publicLibraryPart, publicLibrarySnapshot } from "./public-library.ts";
+import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
+import getLibraryState from "./queries/snapshot/get-library-state.sql";
+import hasLiveEntity from "./queries/snapshot/has-live-entity.sql";
 import {
   KV_VALUE_SAFE_BYTES,
   SNAPSHOT_CACHE_TTL_SECONDS,
@@ -24,12 +27,11 @@ export function currentSnapshotState(lib: LibraryDurableObject): {
   revision: number;
   updatedAt: number;
 } {
-  const row = [
-    ...lib.sql.exec<{ revision: number; updated_at: number }>(
-      "SELECT revision, updated_at FROM library_state WHERE singleton = 1",
-    ),
-  ][0];
-  return { revision: row?.revision ?? 0, updatedAt: row?.updated_at ?? 0 };
+  const row = getLibraryState.runSync(lib.sql);
+  return {
+    revision: row?.revision ?? 0,
+    updatedAt: row?.updated_at ?? 0,
+  };
 }
 
 /**
@@ -120,16 +122,9 @@ async function loadDeliveredSnapshot(
 }
 
 function isLarge(lib: LibraryDurableObject): boolean {
-  const [{ count }] = [
-    ...lib.sql.exec<{ count: number }>(
-      `SELECT COUNT(*) AS count FROM (
-         SELECT 1 FROM entities
-          WHERE deleted = 0
-            AND entity_type IN ('album', 'artist', 'image', 'playlist', 'tag', 'track')
-          LIMIT ?)`,
-      WHOLE_LIBRARY_ENTITIES + 1,
-    ),
-  ] as [{ count: number }];
+  const { count } = countLibraryEntities.runSync(lib.sql, {
+    maxRows: WHOLE_LIBRARY_ENTITIES + 1,
+  });
   return count > WHOLE_LIBRARY_ENTITIES;
 }
 
@@ -201,14 +196,9 @@ export function entityExists(
   entityId: string,
 ): boolean {
   return (
-    [
-      ...lib.sql.exec<{ present: number }>(
-        `SELECT 1 AS present FROM entities
-          WHERE entity_type = ? AND entity_id = ? AND deleted = 0
-          LIMIT 1`,
-        entityType,
-        entityId,
-      ),
-    ][0]?.present === 1
+    hasLiveEntity.runSync(lib.sql, {
+      entityType,
+      entityId,
+    })?.present === 1
   );
 }

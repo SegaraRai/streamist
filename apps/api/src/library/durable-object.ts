@@ -13,6 +13,7 @@ import type { Env } from "../env.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { readTrackAnalysis } from "./analysis.ts";
+import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
   processDeletionOutbox,
@@ -48,6 +49,8 @@ import {
   type ProfileOperation,
 } from "./profiles.ts";
 import { publicLibrarySnapshot, readTrackDetails, servePublicMedia } from "./public-library.ts";
+import countOwnerImages from "./queries/images/count-owner-images.sql";
+import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { fail, ok } from "./result.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
@@ -101,7 +104,30 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
-    await processDeletionOutbox(this);
+    try {
+      await checkCloud(this);
+    } finally {
+      await processDeletionOutbox(this);
+    }
+  }
+
+  scheduleMaintenance() {
+    return scheduleDeletionAlarm(this);
+  }
+  dispatchCloud() {
+    return dispatchCloud(this);
+  }
+  takeSlot(itemId: string, owner: string, fence: number) {
+    return this.ctx.storage.transactionSync(() => takeSlot(this, itemId, owner, fence));
+  }
+  releaseSlot(itemId: string, owner: string, fence: number) {
+    releaseSlot(this, itemId, owner, fence);
+  }
+
+  private refill(itemId: string) {
+    if (releaseFinishedDispatch.runSync(this.sql, { itemId })) {
+      this.ctx.waitUntil(dispatchCloud(this));
+    }
   }
 
   /**
@@ -347,17 +373,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   /** Images an owner has, for the ceiling an image upload checks. */
   imageCount(owner: { type: string; id: string }): number {
-    const [row] = [
-      ...this.sql.exec<{ count: number }>(
-        `SELECT COUNT(*) AS count
-           FROM images AS image
-           JOIN entities AS entity
-             ON entity.entity_type = 'image' AND entity.entity_id = image.image_id
-          WHERE image.owner_type = ? AND image.owner_id = ? AND entity.deleted = 0`,
-        owner.type,
-        owner.id,
-      ),
-    ];
+    const row = countOwnerImages.runSync(this.sql, { ownerType: owner.type, ownerId: owner.id });
     return row?.count ?? 0;
   }
 
@@ -394,15 +410,27 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   moveJobToCloud(jobId: string) {
-    return moveJobToCloud(this, jobId);
+    const result = moveJobToCloud(this, jobId);
+    if (result.ok) {
+      this.ctx.waitUntil(this.scheduleMaintenance());
+    }
+    return result;
   }
 
   retryJob(jobId: string, options?: RetryJobRequest) {
-    return retryJob(this, jobId, options);
+    const result = retryJob(this, jobId, options);
+    if (result.ok) {
+      this.ctx.waitUntil(this.scheduleMaintenance());
+    }
+    return result;
   }
 
   handleEmbeddedCue(jobId: string, report: EmbeddedCueReport) {
-    return handleEmbeddedCue(this, jobId, report);
+    const result = handleEmbeddedCue(this, jobId, report);
+    if (result.ok) {
+      this.refill(report.itemId);
+    }
+    return result;
   }
 
   removeJob(jobId: string) {
@@ -414,11 +442,19 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   completeJobItem(jobId: string, completion: JobItemCompletion) {
-    return completeJobItem(this, jobId, completion);
+    const result = completeJobItem(this, jobId, completion);
+    if (result.ok) {
+      this.refill(completion.itemId);
+    }
+    return result;
   }
 
   failJobItem(jobId: string, failure: JobItemFailure) {
-    return failJobItem(this, jobId, failure);
+    const result = failJobItem(this, jobId, failure);
+    if (result.ok) {
+      this.refill(failure.itemId);
+    }
+    return result;
   }
 
   // Uploads.
@@ -428,7 +464,11 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   commitSource(caller: LibraryCaller, commit: SourceCommit) {
-    return commitSource(this, caller, commit);
+    const result = commitSource(this, caller, commit);
+    if (result.ok && result.data.queue.length) {
+      this.ctx.waitUntil(this.scheduleMaintenance());
+    }
+    return result;
   }
 
   /** Discards a source uploaded by `userId` that was never committed. */

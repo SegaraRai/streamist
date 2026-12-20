@@ -97,6 +97,10 @@ source files.
 | `STREAMIST_LOCATION`               | no       | D1 and R2 location hint (default `apac`).                                                      |
 | `STREAMIST_MIGRATION_IMPORT_TOKEN` | no       | Enables the library import endpoint ([docs/IMPORT.md](../docs/IMPORT.md)).                     |
 | `STREAMIST_TRANSCODER_IMAGE`       | no       | `build` to build the transcoder from its Dockerfile (needs Docker) instead of copying it.      |
+| `STREAMIST_TRANSCODER_CONCURRENCY` | no       | Maximum concurrent transcoder Containers per account (default 8).                              |
+
+Containers start on demand. Higher concurrency can shorten large imports and repairs.
+While idle Containers wait to shut down, their memory and disk still count toward usage.
 
 Resources are named `<prefix>-accounts`, `<prefix>-media`, `<prefix>-backups`,
 `<prefix>-transform`, `<prefix>-transform-dlq`, `<prefix>-transcoder-v2`, `<prefix>-api`, and

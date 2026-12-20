@@ -1,5 +1,6 @@
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import listArtistNames from "./queries/entities/list-artist-names.sql";
 
 /** What two artist names share when they name the same artist: width, case and edge spaces do not count. */
 export function artistNameKey(name: string): string {
@@ -37,10 +38,6 @@ export function resolveLibraryArtistNames(
   lib: LibraryDurableObject,
   artistNames: Iterable<string>,
 ): Map<string, string> {
-  const existing = lib.sql.exec<{ id: string; name: string }>(
-    `SELECT entity_id AS id, json_extract(payload, '$.name') AS name
-       FROM entities
-      WHERE entity_type = 'artist' AND deleted = 0 AND payload IS NOT NULL`,
-  );
+  const existing = listArtistNames.runSync(lib.sql);
   return resolveArtistNames(existing, artistNames, uuidV7);
 }

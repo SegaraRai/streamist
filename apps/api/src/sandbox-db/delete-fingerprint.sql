@@ -1,0 +1,1 @@
+DELETE FROM sandbox_fingerprints WHERE key = :key;

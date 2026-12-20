@@ -21,9 +21,6 @@ const INSTANCE = {
   diskMb: 6000,
 };
 
-/** Containers one account may keep busy at once; each transcodes one file at a time. */
-export const CONTAINERS_PER_ACCOUNT = 4;
-
 const busy = () =>
   Response.json(
     {
@@ -147,31 +144,27 @@ export class TranscoderContainer extends DurableObject<Env> {
   }
 }
 
-/**
- * Sends a job to the first free Container of the account, or returns null when all are busy. The
- * order is fixed, so a small import stays on one warm Container.
- */
+/** The library assigns one slot. A busy Container may still be finishing an earlier lease. */
 export async function postTranscoderJob(
   env: Env,
   userId: string,
+  slot: number,
   body: string,
 ): Promise<Response | null> {
-  for (let slot = 0; slot < CONTAINERS_PER_ACCOUNT; slot += 1) {
-    const response = await env.TRANSCODERS.getByName(`${userId}/${String(slot)}`).fetch(
-      "http://container/v1/jobs",
-      {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-        },
-        body,
+  const response = await env.TRANSCODERS.getByName(`${userId}/${String(slot)}`).fetch(
+    "http://container/v1/jobs",
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
       },
-    );
-    if (response.status !== 429) {
-      return response;
-    }
-    await response.body?.cancel();
+      body,
+    },
+  );
+  if (response.status !== 429) {
+    return response;
   }
+  await response.body?.cancel();
   return null;
 }
 
@@ -181,7 +174,7 @@ export async function postTranscoderJob(
  * a large import ask for over five minutes, and enough of them do to fill one at a longer interval.
  */
 export function transcoderWaitSeconds(asked: number): number {
-  return asked <= 30 ? 10 : 60;
+  return Math.floor((asked <= 30 ? 5 : 30) * (1 + Math.random()));
 }
 
 /**

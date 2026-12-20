@@ -4,6 +4,8 @@
  */
 export const LOCAL_UPLOAD_URL_SECONDS = 6 * 60 * 60;
 
+export const CLOUD_LEASE = 30 * 60_000;
+
 export function jobItemCanBeClaimed(
   status: string,
   leaseExpiresAt: number | null,
@@ -13,7 +15,13 @@ export function jobItemCanBeClaimed(
 }
 
 export function finalizeLeaseDecision(
-  item: { status: string; leaseOwner: string | null; attempt: number } | undefined,
+  item:
+    | {
+        status: string;
+        leaseOwner: string | null;
+        attempt: number;
+      }
+    | undefined,
   owner: string,
   fence: number,
 ): "apply" | "duplicate" | "reject" {
