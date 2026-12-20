@@ -223,7 +223,7 @@ async fn offline_answer(
     path_and_query: &str,
     message: &str,
 ) -> Response {
-    let saved = if path_and_query == LIBRARY_PATH {
+    let saved = if matches!(path_and_query, LIBRARY_PATH | AGGREGATE_PATH) {
         saved_library(offline, account, profile, false).await
     } else if path_and_query.starts_with(PAGE_LIBRARY_PREFIX) {
         saved_library(offline, account, profile, true).await
@@ -241,6 +241,7 @@ const SESSION_HEADER: &str = "x-streamist-session";
 const PROFILE_HEADER: &str = "x-streamist-profile-id";
 /// The whole library, and as much of it as one page shows.
 const LIBRARY_PATH: &str = "/api/bootstrap";
+const AGGREGATE_PATH: &str = "/api/bootstrap?format=aggregate";
 const PAGE_LIBRARY_PREFIX: &str = "/api/bootstrap?";
 const SYNC_PREFIX: &str = "/api/library/sync?after=";
 
@@ -249,7 +250,7 @@ async fn read_library(offline: Offline, scope: Scope, account: String, profile: 
     let answer = scope
         .api_response(
             &http::Method::GET,
-            LIBRARY_PATH,
+            AGGREGATE_PATH,
             &http::HeaderMap::new(),
             Vec::new(),
         )
@@ -261,7 +262,7 @@ async fn read_library(offline: Offline, scope: Scope, account: String, profile: 
             offline,
             account,
             profile,
-            LIBRARY_PATH.to_owned(),
+            AGGREGATE_PATH.to_owned(),
             &headers,
             body,
         )
@@ -290,8 +291,12 @@ async fn keep_library(
     let after = path_and_query
         .strip_prefix(SYNC_PREFIX)
         .and_then(|after| after.parse::<i64>().ok());
-    let bootstrap = session.filter(|_| path_and_query == LIBRARY_PATH);
-    if bootstrap.is_none() && after.is_none() {
+    let aggregate = session.is_none()
+        && (path_and_query == AGGREGATE_PATH
+            || path_and_query.starts_with("/api/bootstrap?format=aggregate&view="));
+    let bootstrap =
+        session.filter(|_| matches!(path_and_query.as_str(), LIBRARY_PATH | AGGREGATE_PATH));
+    if !aggregate && bootstrap.is_none() && after.is_none() {
         return (body, true);
     }
     // Finished before the page sees the answer, so that its next one finds this one applied.
@@ -299,6 +304,11 @@ async fn keep_library(
     let answer = body.clone();
     let kept = tauri::async_runtime::spawn_blocking(move || {
         let database = &offline.database;
+        if aggregate {
+            return database
+                .save_aggregate(&account, &profile, &answer)
+                .map(|()| true);
+        }
         match (bootstrap, after) {
             (Some(session), _) => database
                 .save_bootstrap(&account, &profile, &session, profile_id.as_deref(), &answer)
@@ -334,13 +344,25 @@ async fn saved_library(
     .ok()?
     .inspect_err(|error| eprintln!("could not read the library kept for offline use: {error}"))
     .ok()??;
-    let mut response = Response::new(Body::from(saved.body));
+    // JSON metadata is kept separately from the entity rows. Offline playback state
+    // comes from the device, never from an old live connection.
+    let aggregate = saved.session.starts_with('{');
+    let body = if aggregate {
+        let fields = saved.session.strip_suffix('}')?;
+        let library = saved.body.strip_prefix(r#"{"ok":true,"data":"#)?;
+        format!(r#"{{"ok":true,"data":{fields},"playback":null,"library":{library}}}"#)
+    } else {
+        saved.body
+    };
+    let mut response = Response::new(Body::from(body));
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json"),
     );
-    headers.insert(SESSION_HEADER, saved.session.parse().ok()?);
+    if !aggregate {
+        headers.insert(SESSION_HEADER, saved.session.parse().ok()?);
+    }
     if let Some(profile_id) = saved.profile_id {
         headers.insert(PROFILE_HEADER, profile_id.parse().ok()?);
     }
@@ -595,6 +617,32 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(body, library);
+
+            let aggregate = serde_json::json!({"ok":true,"data":{
+                "session":{"revision":3}, "profiles":{"activeProfileId":"owner","profiles":[]},
+                "playback":null,"library":{"revision":3,"entities":[]}
+            }});
+            keep_library(
+                host.offline.clone(),
+                account.clone(),
+                "owner".into(),
+                AGGREGATE_PATH.into(),
+                &http::HeaderMap::new(),
+                serde_json::to_vec(&aggregate).unwrap(),
+            )
+            .await;
+            let response =
+                saved_library(host.offline.clone(), account.clone(), "owner".into(), true)
+                    .await
+                    .unwrap();
+            assert!(!response.headers().contains_key(SESSION_HEADER));
+            let body = axum::body::to_bytes(response.into_body(), 1024)
+                .await
+                .unwrap();
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+                aggregate
+            );
 
             let response = get("library/jobs").await;
             assert_eq!(response.status(), StatusCode::BAD_GATEWAY);

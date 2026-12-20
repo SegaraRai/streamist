@@ -13,6 +13,7 @@ import {
   SignUploadPartsRequestSchema,
   UploadCheckpointPartSchema,
 } from "./media.ts";
+import { PlaybackSummarySchema } from "./playback.ts";
 import {
   AlbumIdSchema,
   ApiErrorSchema,
@@ -22,6 +23,7 @@ import {
   RevisionSchema,
   TrackIdSchema,
 } from "./primitives.ts";
+import { ProfilesResponseSchema } from "./profiles.ts";
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "./public-library.ts";
 import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "./sync.ts";
 
@@ -55,12 +57,21 @@ export type Session = z.infer<typeof SessionSchema>;
 
 export const GetSessionResponseSchema = apiResult(SessionSchema);
 
-export const LibrarySnapshotResponseSchema = apiResult(
+const LibrarySnapshotSchema = z.object({
+  revision: RevisionSchema,
+  entities: z.array(PublicLibraryEntitySchema),
+  /** Present when the entities are only those that one view shows. */
+  part: LibraryPartSchema.optional(),
+});
+
+export const LibrarySnapshotResponseSchema = apiResult(LibrarySnapshotSchema);
+
+export const BootstrapResponseSchema = apiResult(
   z.object({
-    revision: RevisionSchema,
-    entities: z.array(PublicLibraryEntitySchema),
-    /** Present when the entities are only those that one view shows. */
-    part: LibraryPartSchema.optional(),
+    session: SessionSchema,
+    profiles: ProfilesResponseSchema,
+    playback: PlaybackSummarySchema.nullable(),
+    library: LibrarySnapshotSchema,
   }),
 );
 
@@ -70,6 +81,7 @@ export const PullChangesRequestSchema = z.object({
   afterRevision: RevisionSchema,
   limit: z.int().min(1).max(1000).default(250),
 });
+
 export const PullChangesResponseSchema = apiResult(
   z.object({
     mode: z.enum(["delta", "snapshot"]),

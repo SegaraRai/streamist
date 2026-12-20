@@ -1,7 +1,9 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import {
+  BootstrapResponseSchema,
   LibrarySnapshotResponseSchema,
+  type TrackId,
   PART_LIST_LENGTH,
   type LibraryView,
   type PublicLibraryEntity,
@@ -152,7 +154,7 @@ it("answers a page of a large library with what it shows, as the whole library h
 });
 
 it("leaves out of a part what the profile hides", async () => {
-  const { db, lib, caller, albums, read } = await libraryOf(100);
+  const { db, lib, caller, albums, tracks, read } = await libraryOf(100);
   try {
     const hidden = albums.at(-1)!.id;
     const profile = data(
@@ -164,6 +166,32 @@ it("leaves out of a part what the profile hides", async () => {
         body: { rules: [{ subjectType: "album", subjectId: hidden, effect: "exclude" }] },
       }),
     );
+    const hiddenTrack = tracks.at(-1)!.id as TrackId;
+    const visibleTrack = tracks[135]!.id as TrackId;
+    const response = await lib.snapshot(
+      { ...caller, profileId: profile.id },
+      "home",
+      [hiddenTrack, visibleTrack],
+      {
+        session: bootstrapSession(caller.userId),
+        playback: {
+          revision: 10,
+          currentTrackId: hiddenTrack,
+          playing: true,
+          trackIds: [hiddenTrack, visibleTrack],
+        },
+      },
+    );
+    const aggregate = parseBootstrap(await response.json());
+    expect(aggregate.profiles.activeProfileId).toBe(profile.id);
+    expect(aggregate.playback).toEqual({
+      revision: 10,
+      currentTrackId: null,
+      playing: false,
+      trackIds: [visibleTrack],
+    });
+    expect(ids(aggregate.library.entities, "track")).toContain(visibleTrack);
+    expect(ids(aggregate.library.entities, "track")).not.toContain(hiddenTrack);
     const listed = await read("albums", profile.id);
     expect(listed.part?.counts).toMatchObject({ album: 99, track: 198 });
     expect(ids(listed.entities, "album")).not.toContain(hidden);
@@ -179,6 +207,61 @@ it("answers a small library whole, whatever the page shows", async () => {
     const answer = await read("albums");
     expect(answer.part).toBeUndefined();
     expect(ids(answer.entities, "track")).toHaveLength(6);
+  } finally {
+    db.close();
+  }
+});
+
+function parseBootstrap(body: unknown) {
+  const answer = BootstrapResponseSchema.parse(body);
+  if (!answer.ok) {
+    throw new Error("Bootstrap failed");
+  }
+  return answer.data;
+}
+
+function bootstrapSession(id: string) {
+  const date = "2024-01-01T00:00:00.000Z";
+  return {
+    user: {
+      id,
+      username: "owner",
+      displayName: '音楽 "Owner"',
+      locale: "ja-JP",
+      createdAt: date,
+      updatedAt: date,
+      revision: 0,
+      closedAt: null,
+    },
+    revision: 0,
+    instanceOwner: true,
+    serverVersion: "1.0.0",
+  };
+}
+
+it("streams metadata separately and reuses the original full library for legacy readers", async () => {
+  const { db, lib, caller, read } = await libraryOf(3);
+  try {
+    const response = await lib.snapshot(caller, "home", undefined, {
+      session: bootstrapSession(caller.userId),
+      playback: null,
+    });
+    const reader = response.body!.getReader();
+    const prefix = new TextDecoder().decode((await reader.read()).value);
+    expect(prefix.endsWith('"library":')).toBe(true);
+    let json = prefix;
+    for (;;) {
+      const chunk = await reader.read();
+      if (chunk.done) {
+        break;
+      }
+      json += new TextDecoder().decode(chunk.value);
+    }
+    const result = parseBootstrap(JSON.parse(json));
+    expect(result.library).toEqual(await read());
+    expect(result.session.revision).toBe(result.library.revision);
+    expect(result.session.user.revision).toBe(result.library.revision);
+    expect(result.library.part).toBeUndefined();
   } finally {
     db.close();
   }

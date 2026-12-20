@@ -28,6 +28,20 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     }
     const profile = c.get("profile");
     const state = c.get("state");
+    if (c.req.query("format") === "aggregate") {
+      return ok(c, {
+        session: state.session,
+        profiles: {
+          profiles: state.profiles,
+          activeProfileId: state.activeProfileId,
+        },
+        playback: null,
+        library: {
+          entities: fixtureEntitiesFor(profile),
+          revision: state.revision,
+        },
+      });
+    }
     c.header("x-streamist-session", encodeBase64UrlJson(state.session));
     c.header("x-streamist-profile-id", state.activeProfileId);
     return ok(c, {

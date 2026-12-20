@@ -5,6 +5,7 @@ import {
   RetryJobRequestSchema,
   TransformQueueMessageSchema,
   encodeBase64UrlJson,
+  type PlaybackSummary,
   type RetryJobRequest,
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
@@ -57,7 +58,13 @@ session.get("/session", authenticate, requireIdentity, async (context) => {
   });
 });
 
+export type BootstrapMetadata = {
+  session: ReturnType<typeof sessionData>;
+  playback: PlaybackSummary | null;
+};
+
 const BootstrapQuerySchema = z.object({
+  format: z.literal("aggregate").optional(),
   view: LibraryViewSchema.optional(),
 });
 
@@ -68,7 +75,7 @@ session.get(
   defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
     const startedAt = performance.now();
     const summary =
-      query.view === "home" && context.var.principal.scopes.has("playback")
+      query.format && query.view === "home" && context.var.principal.scopes.has("playback")
         ? await context.env.PLAYBACK.getByName(context.var.principal.user.durableObjectName)
             .summary()
             .catch(() => null)
@@ -77,6 +84,12 @@ session.get(
       libraryCaller(context),
       query.view,
       summary?.trackIds,
+      query.format
+        ? {
+            session: sessionData(context, 0),
+            playback: summary,
+          }
+        : undefined,
     );
     if (!snapshotResponse.ok) {
       return snapshotResponse;
@@ -84,10 +97,10 @@ session.get(
     const finishedAt = performance.now();
     const revision = Number(snapshotResponse.headers.get("x-streamist-revision") ?? 0);
     const headers = new Headers(snapshotResponse.headers);
-    if (summary) {
-      headers.set("x-streamist-playback", encodeBase64UrlJson(summary));
+    // Installed clients predating the aggregate format expect the snapshot itself.
+    if (!query.format) {
+      headers.set("x-streamist-session", encodeBase64UrlJson(sessionData(context, revision)));
     }
-    headers.set("x-streamist-session", encodeBase64UrlJson(sessionData(context, revision)));
     const snapshotTiming = headers.get("server-timing");
     const libraryTiming = `library;dur=${(finishedAt - startedAt).toFixed(1)}`;
     headers.set(

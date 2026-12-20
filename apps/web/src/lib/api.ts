@@ -3,6 +3,7 @@ import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import {
   ArtistMergePreviewSchema,
+  BootstrapResponseSchema,
   CreateMediaArchiveResponseSchema,
   CreateMediaLinksResponseSchema,
   EntityRedirectResponseSchema,
@@ -149,6 +150,22 @@ export async function savedLibraryIsCurrent(
   return state?.release === version && state.policyRevision === policyRevision;
 }
 
+async function fetchLibrary(client: ClientContext) {
+  const body = await requestJson(client, "/bootstrap?format=aggregate");
+  // Servers predating the format parameter return the legacy snapshot.
+  if (
+    typeof body === "object" &&
+    body &&
+    "data" in body &&
+    body.data &&
+    typeof body.data === "object" &&
+    "entities" in body.data
+  ) {
+    return unwrap(LibrarySnapshotResponseSchema.parse(body));
+  }
+  return unwrap(BootstrapResponseSchema.parse(body)).library;
+}
+
 /** Reads the whole library, and keeps it on this device. */
 export async function loadSnapshot(
   client: ClientContext,
@@ -161,11 +178,7 @@ export async function loadSnapshot(
 }> {
   const db = databaseFor(client, userId);
   try {
-    const parsed = LibrarySnapshotResponseSchema.parse(
-      // As the pages ask for it, so that the native host keeps its own copy too.
-      await requestJson(client, "/bootstrap"),
-    );
-    const snapshot = unwrap(parsed);
+    const snapshot = await fetchLibrary(client);
     await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
     return { ...snapshot, source: "network" };
   } catch (error) {
@@ -200,11 +213,7 @@ export async function refreshSnapshot(
   revision: number;
   source: "network";
 }> {
-  const parsed = LibrarySnapshotResponseSchema.parse(
-    // As the pages ask for it, so that the native host replaces its own copy too.
-    await requestJson(client, "/bootstrap"),
-  );
-  const snapshot = unwrap(parsed);
+  const snapshot = await fetchLibrary(client);
   await cacheLibrarySnapshot(client, userId, snapshot, policyRevision);
   return {
     ...snapshot,

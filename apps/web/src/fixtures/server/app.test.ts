@@ -1,6 +1,7 @@
 import {
   ArtistMergePreviewSchema,
   BackupStatusSchema,
+  BootstrapResponseSchema,
   GetSessionResponseSchema,
   InvitationCreatedSchema,
   LibraryCommandReceiptSchema,
@@ -27,6 +28,15 @@ const cookie = (scenario: string, profile = "standard") => ({
 describe("fixture Hono server", () => {
   beforeEach(() => {
     resetFixtureStore();
+  });
+
+  it("returns session, profiles and library in a single page response", async () => {
+    const response = await fixtureApp.request("/api/bootstrap?format=aggregate&view=home", {
+      headers: cookie("alone"),
+    });
+    expect(response.headers.has("x-streamist-session")).toBe(false);
+    const result = BootstrapResponseSchema.parse(await response.json());
+    expect(result.ok && result.data.library.entities.length).toBeGreaterThan(0);
   });
 
   it("serves schema-valid bootstrap responses with playable audio variants", async () => {

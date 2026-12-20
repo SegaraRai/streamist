@@ -1,9 +1,8 @@
 import {
+  BootstrapResponseSchema,
   EntityRedirectResponseSchema,
   GetSessionResponseSchema,
   LibrarySnapshotResponseSchema,
-  PlaybackSummarySchema,
-  ProfilesResponseSchema,
   decodeBase64UrlJson,
   type EntityRedirectType,
   type PlaybackSummary,
@@ -35,50 +34,49 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
     });
     return proxyApiRequest(request, new URL(request.url));
   };
-  // The profiles are read alongside, so that the first render already shows the profile switcher.
-  const [response, profilesResponse] = await Promise.all([
-    // A large library answers with what this page shows; the browser reads the rest.
-    api(`/bootstrap?view=${viewOfPage(unscopedPath(pageUrl.pathname) ?? pageUrl.pathname)}`),
-    api("/manage/profiles").catch(() => null),
-  ]);
+  const view = viewOfPage(unscopedPath(pageUrl.pathname) ?? pageUrl.pathname);
+  const response = await api(`/bootstrap?format=aggregate&view=${view}`);
   if (response.status === 401) {
     return null;
   }
   if (!response.ok) {
     throw new Error(`Session request failed (${String(response.status)})`);
   }
-  const encodedSession = response.headers.get("x-streamist-session");
-  if (!encodedSession) {
-    throw new Error("Bootstrap response did not include the session");
+  const body: unknown = await response.json();
+  // Older servers and Native's pre-upgrade offline cache return the library alone.
+  const legacy = response.headers.get("x-streamist-session");
+  if (legacy) {
+    const session = GetSessionResponseSchema.parse({
+      ok: true,
+      data: decodeBase64UrlJson(legacy),
+    });
+    const snapshot = LibrarySnapshotResponseSchema.parse(body);
+    return session.ok && snapshot.ok
+      ? {
+          session: session.data,
+          profiles: null,
+          playback: null,
+          librarySnapshot: {
+            ...snapshot.data,
+            profileId: response.headers.get("x-streamist-profile-id"),
+          },
+        }
+      : null;
   }
-  const session = GetSessionResponseSchema.parse({
-    ok: true,
-    data: decodeBase64UrlJson(encodedSession),
-  });
-  const encodedPlayback = response.headers.get("x-streamist-playback");
-  const snapshot = LibrarySnapshotResponseSchema.parse(await response.json());
-  return session.ok && snapshot.ok
-    ? {
-        session: session.data,
-        playback: encodedPlayback
-          ? PlaybackSummarySchema.parse(decodeBase64UrlJson(encodedPlayback))
-          : null,
-        librarySnapshot: {
-          ...snapshot.data,
-          profileId: response.headers.get("x-streamist-profile-id"),
-        },
-        profiles: await profilesFrom(profilesResponse),
-      }
-    : null;
-}
-
-async function profilesFrom(response: Response | null): Promise<ProfilesData | null> {
-  if (!response?.ok) {
+  const result = BootstrapResponseSchema.parse(body);
+  if (!result.ok) {
     return null;
   }
-  const body = (await response.json().catch(() => null)) as { data?: unknown } | null;
-  const parsed = ProfilesResponseSchema.safeParse(body?.data);
-  return parsed.success ? parsed.data : null;
+  const { session, profiles, playback, library } = result.data;
+  return {
+    session,
+    profiles,
+    playback,
+    librarySnapshot: {
+      ...library,
+      profileId: profiles.activeProfileId,
+    },
+  };
 }
 
 /**

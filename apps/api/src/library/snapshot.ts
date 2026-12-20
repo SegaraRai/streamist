@@ -2,11 +2,12 @@ import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/c
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
-import { projectedLibrary, requestedProfile } from "./profiles.ts";
+import { listProfiles, projectedLibrary, requestedProfile } from "./profiles.ts";
 import { partOfLibrary, publicLibraryPart, publicLibrarySnapshot } from "./public-library.ts";
 import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
 import getLibraryState from "./queries/snapshot/get-library-state.sql";
 import hasLiveEntity from "./queries/snapshot/has-live-entity.sql";
+import type { BootstrapMetadata } from "./routes.ts";
 import {
   KV_VALUE_SAFE_BYTES,
   SNAPSHOT_CACHE_TTL_SECONDS,
@@ -22,6 +23,8 @@ const PART_CHARACTERS = 512 * 1024;
 const WHOLE_LIBRARY_ENTITIES = 300;
 
 const NEWLINE = "\n".charCodeAt(0);
+
+const SNAPSHOT_PREFIX = '{"ok":true,"data":';
 
 export function currentSnapshotState(lib: LibraryDurableObject): {
   revision: number;
@@ -43,14 +46,30 @@ export async function serveSnapshot(
   caller: LibraryCaller,
   view?: LibraryView,
   recent?: string[],
+  bootstrap?: BootstrapMetadata,
 ): Promise<Response> {
   const startedAt = performance.now();
   const { userId } = caller;
   const profile = requestedProfile(lib, caller);
   const state = currentSnapshotState(lib);
   const revision = state.revision;
+  // Capture profiles before awaiting KV, on the same revision as the selected profile.
+  const metadata = bootstrap
+    ? {
+        session: {
+          ...bootstrap.session,
+          revision,
+          user: {
+            ...bootstrap.session.user,
+            revision,
+          },
+        },
+        profiles: listProfiles(lib, caller).data,
+        playback: bootstrap.playback,
+      }
+    : null;
   const respond = (parts: SnapshotParts, source: string) =>
-    new Response(partsBody(parts, nativeMediaOrigin(caller)), {
+    new Response(partsBody(parts, nativeMediaOrigin(caller), metadata), {
       headers: {
         "cache-control": "private, no-store",
         "content-type": "application/json; charset=utf-8",
@@ -62,6 +81,19 @@ export async function serveSnapshot(
     });
   if (profile.kind === "managed") {
     const entities = projectedLibrary(lib, profile);
+    if (metadata?.playback) {
+      const visible = new Set(
+        entities.filter((entity) => entity.entityType === "track").map((track) => track.id),
+      );
+      const { currentTrackId, playing, trackIds } = metadata.playback;
+      const current = currentTrackId && visible.has(currentTrackId) ? currentTrackId : null;
+      metadata.playback = {
+        ...metadata.playback,
+        currentTrackId: current,
+        playing: current !== null && playing,
+        trackIds: trackIds.filter((id) => visible.has(id)),
+      };
+    }
     if (view && entities.length > WHOLE_LIBRARY_ENTITIES) {
       const shown = partOfLibrary(entities, view, recent);
       return respond(snapshotParts(revision, shown.entities, shown.part), "part");
@@ -137,7 +169,7 @@ function snapshotParts(
 ): SnapshotParts {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [];
-  let text = `{"ok":true,"data":{"revision":${String(revision)},"entities":[\n`;
+  let text = `${SNAPSHOT_PREFIX}{"revision":${String(revision)},"entities":[\n`;
   for (const [index, entity] of entities.entries()) {
     text += `${JSON.stringify(entity)}${index < entities.length - 1 ? "," : ""}\n`;
     if (text.length >= PART_CHARACTERS) {
@@ -172,16 +204,34 @@ function joinParts(parts: SnapshotParts, byteLength: number): ArrayBuffer {
 }
 
 /** Sends the parts one by one, with media paths made absolute for a native app. */
-function partsBody(parts: SnapshotParts, origin: string | null): ReadableStream<Uint8Array> {
+function partsBody(
+  parts: SnapshotParts,
+  origin: string | null,
+  metadata: object | null,
+): ReadableStream<Uint8Array> {
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
   let next = 0;
   return new ReadableStream<Uint8Array>({
+    start(controller) {
+      if (metadata) {
+        const fields = JSON.stringify(metadata).slice(1, -1);
+        controller.enqueue(encoder.encode(`${SNAPSHOT_PREFIX}{${fields},"library":`));
+      }
+    },
     pull(controller) {
-      const part = parts[next++];
+      let part = parts[next++];
       if (!part) {
+        // The original snapshot already closes the library and one outer object.
+        if (metadata) {
+          controller.enqueue(encoder.encode("}"));
+        }
         controller.close();
         return;
+      }
+      // snapshotParts writes this fixed ASCII envelope wholly on the first line.
+      if (metadata && next === 1) {
+        part = part.subarray(SNAPSHOT_PREFIX.length);
       }
       // The cache keeps the part, so what is sent is a copy.
       controller.enqueue(

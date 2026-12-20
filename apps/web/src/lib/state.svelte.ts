@@ -183,6 +183,7 @@ export class AppState {
     if (!browser) {
       return;
     }
+
     const { library, player } = this;
     library.status = "loading";
     this.online = navigator.onLine;
@@ -231,7 +232,14 @@ export class AppState {
         // Where the URL names the profile, saved music plays before the server is asked anything.
         await this.offline.start(session.user.id);
       }
-      const profileData = await getProfiles(this.client);
+      const profileData =
+        this.activeProfileId && this.profiles.length
+          ? {
+              profiles: this.profiles,
+              activeProfileId: this.activeProfileId,
+            }
+          : await getProfiles(this.client);
+      localStorage.setItem(this.client.key("streamist:profiles"), JSON.stringify(profileData));
       this.profiles = profileData.profiles;
       this.activeProfileId = profileData.activeProfileId;
       this.client.chooseProfile(profileData.activeProfileId);

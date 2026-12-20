@@ -60,7 +60,7 @@ const NO_PART: &str =
 /// A saved answer of `GET /api/bootstrap`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SavedBootstrap {
-    /// The `x-streamist-session` header.
+    /// Aggregate session and profiles as JSON, or the legacy base64url session.
     pub session: String,
     /// The `x-streamist-profile-id` header.
     pub profile_id: Option<String>,
@@ -91,6 +91,41 @@ fn put(
 }
 
 impl Database {
+    /// Cache complete aggregate responses only. A page projection must not replace the library.
+    pub fn save_aggregate(&self, account: &str, profile: &str, body: &[u8]) -> Result<()> {
+        #[derive(Deserialize)]
+        struct Aggregate {
+            session: serde_json::Value,
+            profiles: serde_json::Value,
+            library: Library,
+        }
+        #[derive(Deserialize)]
+        struct Library {
+            revision: i64,
+            entities: Vec<Box<RawValue>>,
+            part: Option<serde::de::IgnoredAny>,
+        }
+        let Answer { data } = serde_json::from_slice::<Answer<Aggregate>>(body)?;
+        if data.library.part.is_some() {
+            return Ok(());
+        }
+        let profile_id = data.profiles["activeProfileId"].as_str();
+        let metadata = serde_json::json!({
+            "session": data.session,
+            "profiles": data.profiles,
+        });
+        self.store_library(
+            account,
+            profile,
+            &metadata.to_string(),
+            profile_id,
+            Bootstrap {
+                revision: data.library.revision,
+                entities: data.library.entities,
+            },
+        )
+    }
+
     /// Keeps the answer of `GET /api/bootstrap`.
     pub fn save_bootstrap(
         &self,
@@ -101,6 +136,17 @@ impl Database {
         body: &[u8],
     ) -> Result<()> {
         let Answer { data } = serde_json::from_slice::<Answer<Bootstrap>>(body)?;
+        self.store_library(account, profile, session, profile_id, data)
+    }
+
+    fn store_library(
+        &self,
+        account: &str,
+        profile: &str,
+        session: &str,
+        profile_id: Option<&str>,
+        data: Bootstrap,
+    ) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
         clear(&transaction, account, profile)?;

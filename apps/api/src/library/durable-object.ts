@@ -55,6 +55,7 @@ import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
 import { fail, ok } from "./result.ts";
+import type { BootstrapMetadata } from "./routes.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
@@ -191,11 +192,22 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return currentRevision(this);
   }
 
-  snapshot(caller: LibraryCaller, view?: LibraryView, recent?: string[]): Promise<Response> {
-    return serveSnapshot(this, caller, view, recent);
+  snapshot(
+    caller: LibraryCaller,
+    view?: LibraryView,
+    recent?: string[],
+    bootstrap?: BootstrapMetadata,
+  ): Promise<Response> {
+    return serveSnapshot(this, caller, view, recent, bootstrap);
   }
 
-  sync(caller: LibraryCaller, cursor: { after?: string | undefined; limit?: string | undefined }) {
+  sync(
+    caller: LibraryCaller,
+    cursor: {
+      after?: string | undefined;
+      limit?: string | undefined;
+    },
+  ) {
     return pullChanges(this, caller, cursor);
   }
 
@@ -299,7 +311,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
         UserIdSchema.parse(caller.userId),
         new Date().toISOString(),
       );
-      return ok({ revision: currentRevision(this), ...impact });
+      return ok({
+        revision: currentRevision(this),
+        ...impact,
+      });
     } catch (error) {
       if (error instanceof LibraryCommandPlanError) {
         return fail(422, error.code);
