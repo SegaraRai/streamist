@@ -186,8 +186,7 @@ impl Database {
     }
 
     fn prepare(mut connection: Connection) -> Result<Self> {
-        let check: String =
-            connection.pragma_query_value(None, "quick_check", |row| row.get(0))?;
+        let check: String = connection.pragma_query_value(None, "quick_check", |row| row.get(0))?;
         if check != "ok" {
             return Err(rusqlite::Error::SqliteFailure(
                 rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_CORRUPT),
@@ -665,10 +664,8 @@ mod tests {
 
     #[test]
     fn recreates_a_corrupt_database_file() {
-        let folder = std::env::temp_dir().join(format!(
-            "streamist-corrupt-db-test-{}",
-            std::process::id()
-        ));
+        let folder =
+            std::env::temp_dir().join(format!("streamist-corrupt-db-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&folder);
         std::fs::create_dir_all(&folder).unwrap();
         let path = folder.join("offline.db");
