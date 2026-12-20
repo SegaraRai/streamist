@@ -96,9 +96,13 @@ export async function scheduleDeletionAlarm(lib: LibraryDurableObject): Promise<
     });
   }
   const alarm = nextDeletionAlarm(rows, now);
+  // On a cold wake the constructor runs before alarm(). Leave a due or earlier
+  // alarm alone, even if its work has already finished. Alarms are one-shot.
   if (alarm === null) {
-    await lib.ctx.storage.deleteAlarm();
-  } else {
+    return;
+  }
+  const existing = await lib.ctx.storage.getAlarm();
+  if (existing === null || alarm < existing) {
     await lib.ctx.storage.setAlarm(alarm);
   }
 }

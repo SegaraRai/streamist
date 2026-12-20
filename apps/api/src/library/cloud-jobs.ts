@@ -9,6 +9,7 @@ import assignCloudSlot from "./queries/jobs/assign-cloud-slot.sql";
 import countCloudDispatches from "./queries/jobs/count-cloud-dispatches.sql";
 import deleteCloudDispatch from "./queries/jobs/delete-cloud-dispatch.sql";
 import deleteFinishedDispatches from "./queries/jobs/delete-finished-dispatches.sql";
+import expireCloudReservation from "./queries/jobs/expire-cloud-reservation.sql";
 import getCloudCheckTime from "./queries/jobs/get-cloud-check-time.sql";
 import hasReadyCloudItem from "./queries/jobs/has-ready-cloud-item.sql";
 import insertCloudDispatch from "./queries/jobs/insert-cloud-dispatch.sql";
@@ -48,7 +49,10 @@ function reserve(lib: Library): TransformQueueMessage[] {
     return [];
   }
   const take = (repair: boolean, count: number) =>
-    listReadyCloudCommands.runSync(lib.sql, { priority: Number(repair), count });
+    listReadyCloudCommands.runSync(lib.sql, {
+      priority: Number(repair),
+      count,
+    });
   const first = active?.repairs ? [] : take(true, 1);
   const imports = take(false, limit - first.length);
   const remaining = limit - imports.length;
@@ -116,34 +120,36 @@ export function takeSlot(lib: Library, itemId: string, owner: string, fence: num
   if (slot === undefined) {
     return null;
   }
-  assignCloudSlot.runSync(lib.sql, { slot, itemId });
+  assignCloudSlot.runSync(lib.sql, {
+    slot,
+    itemId,
+  });
   return slot;
 }
 
 export function releaseSlot(lib: Library, itemId: string, owner: string, fence: number) {
-  releaseCloudSlot.runSync(lib.sql, { itemId, owner, fence });
+  releaseCloudSlot.runSync(lib.sql, {
+    itemId,
+    owner,
+    fence,
+  });
 }
 
 type Check = ReturnType<typeof listDueCloudChecks.runSync>[number];
 
-async function stopped(lib: Library, row: Check, now: number) {
-  if (!row.lease_owner) {
-    return row.expires_at <= now;
-  }
+async function stopped(lib: Library, owner: string, leaseExpiresAt: number | null, now: number) {
   try {
-    const instance = await lib.env.TRANSFORM_WORKFLOW.get(
-      row.lease_owner.slice("workflow:".length),
-    );
+    const instance = await lib.env.TRANSFORM_WORKFLOW.get(owner.slice("workflow:".length));
     const { status } = await instance.status();
     if (["errored", "terminated", "complete"].includes(status)) {
       return true;
     }
     if (status === "unknown") {
-      return (row.lease_expires_at ?? 0) <= now;
+      return (leaseExpiresAt ?? 0) <= now;
     }
     return false;
   } catch {
-    return (row.lease_expires_at ?? 0) <= now;
+    return (leaseExpiresAt ?? 0) <= now;
   }
 }
 
@@ -164,7 +170,6 @@ function recover(lib: Library, row: Check, now: number) {
     updatedAtIso: new Date(now).toISOString(),
     errorJson: error ?? "null",
     itemId: row.item_id,
-    previousStatus: row.lease_owner ? "running" : "pending",
     leaseJson: JSON.stringify({
       owner: row.lease_owner,
       expiresAt: row.lease_expires_at,
@@ -192,7 +197,18 @@ export async function checkCloud(lib: Library) {
         now,
         itemId: row.item_id,
       });
-      if (await stopped(lib, row, now)) {
+      // A reservation can expire while a release is still deploying. Only a
+      // Workflow that acquired a lease can spend the recovery budget.
+      if (row.lease_owner === null) {
+        if (row.expires_at <= now) {
+          expireCloudReservation.runSync(lib.sql, {
+            itemId: row.item_id,
+            token: row.token,
+          });
+        }
+        return;
+      }
+      if (await stopped(lib, row.lease_owner, row.lease_expires_at, now)) {
         lib.ctx.storage.transactionSync(() => recover(lib, row, now));
       }
     }),

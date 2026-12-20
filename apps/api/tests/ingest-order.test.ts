@@ -704,6 +704,64 @@ it.each([8, 16, 32])(
   },
 );
 
+it("preserves a due alarm on wake and advances a later alarm for cloud work", async () => {
+  const { db, library } = await scheduledImport();
+  try {
+    const storage = library.ctx.storage;
+    const get = vi.spyOn(storage, "getAlarm").mockResolvedValue(Date.now() - 1000);
+    const set = vi.spyOn(storage, "setAlarm");
+    const clear = vi.spyOn(storage, "deleteAlarm");
+    await library.scheduleMaintenance();
+    expect(get).toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+    expect(clear).not.toHaveBeenCalled();
+
+    get.mockResolvedValue(Date.now() + 10_000);
+    await library.scheduleMaintenance();
+    expect(set).not.toHaveBeenCalled();
+
+    get.mockResolvedValue(Date.now() + 3_600_000);
+    await library.scheduleMaintenance();
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(Number(set.mock.calls[0]![0])).toBeLessThanOrEqual(Date.now() + 60_000);
+
+    get.mockResolvedValue(null);
+    await library.scheduleMaintenance();
+    expect(set).toHaveBeenCalledTimes(2);
+  } finally {
+    db.close();
+  }
+});
+
+it("keeps retry capacity through a long deployment and rejects expired deliveries", async () => {
+  const { db, library, sent, claim, check } = await scheduledImport();
+  try {
+    await library.dispatchCloud();
+    await check("running");
+    expect(sent).toHaveLength(1);
+    for (let i = 0; i < 5; i++) {
+      db.exec("UPDATE cloud_dispatch SET expires_at=0");
+      await check("running");
+      expect(sent).toHaveLength(i + 2);
+      expect(claim(sent[i]!).ok).toBe(false);
+    }
+    expect(db.prepare("SELECT status, attempt, cloud_retries FROM job_items").get()).toEqual({
+      status: "pending",
+      attempt: 0,
+      cloud_retries: 0,
+    });
+    expect(data(claim(sent[5]!)).claimed).toBe(true);
+    db.exec("UPDATE cloud_dispatch SET expires_at=0");
+    await check("running");
+    expect(sent).toHaveLength(6);
+    await check("errored");
+    expect(sent).toHaveLength(7);
+    expect(db.prepare("SELECT cloud_retries FROM job_items").get()).toEqual({ cloud_retries: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 it("recovers dead Workflows, fences late results and stops after three automatic restarts", async () => {
   const { db, library, sent, claim, check } = await scheduledImport();
   try {
