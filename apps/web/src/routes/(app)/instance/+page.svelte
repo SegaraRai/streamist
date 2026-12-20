@@ -235,26 +235,28 @@
                   {/each}
                 </div>
                 <div {...style("item-row-aside")}>
-                  <span>
-                    {$t`Started ${date(latest.startedAt)}`}
-                  </span>
+                  {#if !backups.lastSucceededAt || latest.outcome !== "succeeded"}
+                    <span>
+                      {$t`Started ${date(latest.startedAt)}`}
+                    </span>
+                  {/if}
                   {#if backups.lastSucceededAt}
                     <span>
                       {$t`Last complete ${date(backups.lastSucceededAt)}`}
                     </span>
                   {/if}
-                  <span>
-                    {$t`Next ${date(backups.nextRunAt)}`}
-                  </span>
                 </div>
               </div>
             </div>
           {:else}
             <p {...style("item-list-empty")}>
-              {$t`No backup has run yet. The first runs ${date(backups.nextRunAt)}.`}
+              {$t`No backup has run yet.`}
             </p>
           {/if}
         </div>
+        <p {...style("mt-3 px-1 text-sm text-muted tabular-nums select-text")}>
+          {$t`Next backup runs ${date(backups.nextRunAt)}.`}
+        </p>
       {:else}
         <p {...style("px-1 pb-5 text-sm text-muted")}>
           {$t`Loading…`}

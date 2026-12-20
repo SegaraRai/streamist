@@ -159,7 +159,7 @@ msgstr "All items"
 msgid "Amber"
 msgstr "Amber"
 
-#: src/routes/(app)/instance/+page.svelte:352
+#: src/routes/(app)/instance/+page.svelte:354
 msgid "Any username"
 msgstr "Any username"
 
@@ -268,15 +268,15 @@ msgstr "Control playback and open pages with single keys on this device."
 msgid "Converted"
 msgstr "Converted"
 
-#: src/routes/(app)/instance/+page.svelte:331
+#: src/routes/(app)/instance/+page.svelte:333
 msgid "Copied"
 msgstr "Copied"
 
-#: src/routes/(app)/instance/+page.svelte:331
+#: src/routes/(app)/instance/+page.svelte:333
 msgid "Copy"
 msgstr "Copy"
 
-#: src/routes/(app)/instance/+page.svelte:335
+#: src/routes/(app)/instance/+page.svelte:337
 msgid "Copy it now. The link is not shown again."
 msgstr "Copy it now. The link is not shown again."
 
@@ -292,7 +292,7 @@ msgstr "Could not load backup status."
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
-#: src/routes/(app)/instance/+page.svelte:289
+#: src/routes/(app)/instance/+page.svelte:291
 msgid "Create link"
 msgstr "Create link"
 
@@ -301,7 +301,7 @@ msgid "Create profile"
 msgstr "Create profile"
 
 #. placeholder {0}: day(invitation.createdAt)
-#: src/routes/(app)/instance/+page.svelte:358
+#: src/routes/(app)/instance/+page.svelte:360
 msgid "Created {0}"
 msgstr "Created {0}"
 
@@ -368,7 +368,7 @@ msgstr "Disconnected"
 msgid "Display name"
 msgstr "Display name"
 
-#: src/routes/(app)/instance/+page.svelte:268
+#: src/routes/(app)/instance/+page.svelte:270
 msgid "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 
@@ -385,7 +385,7 @@ msgid "Every day the accounts and every library are copied to the backup bucket,
 msgstr "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for {BACKUP_RETENTION_DAYS} days."
 
 #. placeholder {0}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:357
+#: src/routes/(app)/instance/+page.svelte:359
 msgid "Expires {0}"
 msgstr "Expires {0}"
 
@@ -432,7 +432,7 @@ msgstr "Instance"
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
-#: src/routes/(app)/instance/+page.svelte:267
+#: src/routes/(app)/instance/+page.svelte:269
 msgid "Invitations"
 msgstr "Invitations"
 
@@ -475,11 +475,11 @@ msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:243
+#: src/routes/(app)/instance/+page.svelte:245
 msgid "Last complete {0}"
 msgstr "Last complete {0}"
 
-#: src/routes/(app)/instance/+page.svelte:283
+#: src/routes/(app)/instance/+page.svelte:285
 msgid "Leave empty to let them choose"
 msgstr "Leave empty to let them choose"
 
@@ -521,7 +521,7 @@ msgid "Light"
 msgstr "Light"
 
 #: src/routes/(app)/instance/+page.svelte:144
-#: src/routes/(app)/instance/+page.svelte:260
+#: src/routes/(app)/instance/+page.svelte:262
 #: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "Loading…"
@@ -563,18 +563,17 @@ msgid "New profile"
 msgstr "New profile"
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:247
-msgid "Next {0}"
-msgstr "Next {0}"
+#: src/routes/(app)/instance/+page.svelte:258
+msgid "Next backup runs {0}."
+msgstr "Next backup runs {0}."
 
 #: src/routes/(app)/instance/+page.svelte:203
 msgid "No backup has finished completely yet."
 msgstr "No backup has finished completely yet."
 
-#. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:254
-msgid "No backup has run yet. The first runs {0}."
-msgstr "No backup has run yet. The first runs {0}."
+#: src/routes/(app)/instance/+page.svelte:253
+msgid "No backup has run yet."
+msgstr "No backup has run yet."
 
 #: src/lib/settings/SigninsSection.svelte:92
 msgid "No browsers are signed in."
@@ -592,7 +591,7 @@ msgstr "No items match these filters"
 msgid "No items to manage"
 msgstr "No items to manage"
 
-#: src/routes/(app)/instance/+page.svelte:375
+#: src/routes/(app)/instance/+page.svelte:377
 msgid "No open invitations."
 msgstr "No open invitations."
 
@@ -775,12 +774,12 @@ msgstr "Repair on this computer"
 msgid "Repair started on this computer"
 msgstr "Repair started on this computer"
 
-#: src/routes/(app)/instance/+page.svelte:369
-#: src/routes/(app)/instance/+page.svelte:388
+#: src/routes/(app)/instance/+page.svelte:371
+#: src/routes/(app)/instance/+page.svelte:390
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/routes/(app)/instance/+page.svelte:387
+#: src/routes/(app)/instance/+page.svelte:389
 msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
@@ -818,12 +817,12 @@ msgstr "See who uses this Streamist, invite someone new, and check its backups."
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:304
+#: src/routes/(app)/instance/+page.svelte:306
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 msgstr "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:311
+#: src/routes/(app)/instance/+page.svelte:313
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 
@@ -889,7 +888,7 @@ msgid "Standard (96 kbps)"
 msgstr "Standard (96 kbps)"
 
 #. placeholder {0}: date(latest.startedAt)
-#: src/routes/(app)/instance/+page.svelte:239
+#: src/routes/(app)/instance/+page.svelte:240
 msgid "Started {0}"
 msgstr "Started {0}"
 
@@ -938,7 +937,7 @@ msgstr "Tags"
 msgid "Teal"
 msgstr "Teal"
 
-#: src/routes/(app)/instance/+page.svelte:314
+#: src/routes/(app)/instance/+page.svelte:316
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
@@ -947,7 +946,7 @@ msgstr "The earlier link for this username no longer works."
 msgid "The library has not been backed up completely since {0}."
 msgstr "The library has not been backed up completely since {0}."
 
-#: src/routes/(app)/instance/+page.svelte:407
+#: src/routes/(app)/instance/+page.svelte:409
 msgid "The link stops working, and no one can join with it."
 msgstr "The link stops working, and no one can join with it."
 
@@ -1018,7 +1017,7 @@ msgstr "Trash"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/routes/(app)/instance/+page.svelte:278
+#: src/routes/(app)/instance/+page.svelte:280
 msgid "Username"
 msgstr "Username"
 
