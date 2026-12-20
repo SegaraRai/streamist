@@ -27,6 +27,7 @@
 </script>
 
 <script lang="ts">
+  import { resolveMediaUrl } from "@streamist/client/media";
   import { largestArtworkSource, mediaPath } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -43,7 +44,6 @@
     type View,
   } from "#lib/images/image-viewer.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
-  import { resolveMediaUrl } from "#lib/offline/media-url.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();

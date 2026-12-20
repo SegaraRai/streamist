@@ -1,4 +1,5 @@
 import {
+  CONNECTED_APP_IDLE_DAYS,
   GrantNameSchema,
   heldScopes,
   isScope,
@@ -42,7 +43,7 @@ import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope } from "./scopes.ts";
 
 const ACCESS_TOKEN_SECONDS = 10 * 60;
-const REFRESH_TOKEN_SECONDS = 30 * 24 * 60 * 60;
+const REFRESH_TOKEN_SECONDS = CONNECTED_APP_IDLE_DAYS * 24 * 60 * 60;
 const AUTHORIZATION_CODE_MILLIS = 90 * 1_000;
 const AUTHORIZATION_REQUEST_MILLIS = 10 * 60 * 1_000;
 

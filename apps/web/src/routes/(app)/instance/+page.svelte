@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
+  import { BACKUP_RETENTION_DAYS, INVITATION_EXPIRY_DAYS } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
@@ -179,7 +180,7 @@
     <SettingsSection
       id="backups"
       title={$t`Backups`}
-      description={$t`Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days.`}
+      description={$t`Every day the accounts and every library are copied to the backup bucket, which keeps each copy for ${BACKUP_RETENTION_DAYS} days.`}
     >
       {#if backupsError}
         <p {...style("px-1 pb-5 text-sm text-danger select-text")} role="alert">
@@ -260,7 +261,7 @@
     <SettingsSection
       id="invitations"
       title={$t`Invitations`}
-      description={$t`Each link lets one person join within 7 days.`}
+      description={$t`Each link lets one person join within ${INVITATION_EXPIRY_DAYS} days.`}
     >
       <form
         {...style("grid px-1 pb-5 items-end gap-3 sm:grid-cols-[1fr_auto]")}

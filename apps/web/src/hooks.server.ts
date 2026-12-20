@@ -1,5 +1,6 @@
 import { version } from "$app/env";
 import { handle as stillwind } from "@stillwind/integration/sveltekit/handle";
+import { isApiPath } from "@streamist/core";
 import { error, redirect } from "@sveltejs/kit";
 import { sequence, type Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";
@@ -10,19 +11,6 @@ import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
 import { bootstrapFor, pageUrlOf } from "#lib/server/bootstrap.ts";
 import { scopeFromPath } from "#platform/scope";
 import { isRouteAvailable, platformResponse, proxyApiRequest } from "#platform/server";
-
-export { proxyApiRequest };
-
-const API_PATH_PREFIXES = ["/api/", "/media/", "/oauth/request/", "/internal/"];
-const API_PATHS = new Set([
-  "/mcp",
-  "/.well-known/oauth-protected-resource/mcp",
-  "/.well-known/oauth-authorization-server",
-  "/healthz",
-  "/oauth/authorize",
-  "/oauth/token",
-  "/oauth/revoke",
-]);
 
 const THEME_PRELUDE_MARKER = "<script data-streamist-theme-prelude></script>";
 
@@ -46,10 +34,6 @@ export function isProtectedRoute(routeId: string | null): boolean {
   // Actual pages are private by default. Public pages must opt out structurally
   // by living in the (public) route group, which does not affect their URLs.
   return routeId !== null && !routeId.startsWith("/(public)");
-}
-
-export function isApiPath(pathname: string): boolean {
-  return API_PATHS.has(pathname) || API_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 export const handleApplication: Handle = async ({ event, resolve }) => {

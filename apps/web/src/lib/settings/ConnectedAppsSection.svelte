@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CONNECTED_APP_IDLE_DAYS } from "@streamist/core";
   import { msg, t, Trans } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -36,7 +37,7 @@
 <SettingsSection
   id="connected-apps"
   title={$t`Connected apps`}
-  description={$t`Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically.`}
+  description={$t`Apps and agents that can use your account. One that goes unused for ${CONNECTED_APP_IDLE_DAYS} days is disconnected automatically.`}
 >
   <div {...style("item-list")}>
     {#if grants}

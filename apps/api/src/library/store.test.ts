@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { expect, it } from "vite-plus/test";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
-import { migrate } from "./store.ts";
+import { migrate } from "./migrate.ts";
 
 function library() {
   const db = new DatabaseSync(":memory:");

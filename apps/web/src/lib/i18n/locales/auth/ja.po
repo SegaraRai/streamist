@@ -17,7 +17,7 @@ msgstr ""
 msgid "Account"
 msgstr "アカウント"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:68
+#: src/lib/agents/AgentConfirmDialog.svelte:69
 msgid "Album"
 msgstr "アルバム"
 
@@ -29,15 +29,15 @@ msgstr "アルバム、トラック、プレイリスト、タグ、プロファ
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:207
+#: src/lib/agents/AgentConfirmDialog.svelte:208
 msgid "An agent on this page wants to do the following."
 msgstr "このページのエージェントが、次の操作をしようとしています。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:74
+#: src/lib/agents/AgentConfirmDialog.svelte:75
 msgid "Artist"
 msgstr "アーティスト"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:291
+#: src/lib/agents/AgentConfirmDialog.svelte:292
 msgid "Browser"
 msgstr "ブラウザ"
 
@@ -83,7 +83,7 @@ msgstr "アプリとの連携"
 msgid "Connect app"
 msgstr "連携する"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:279
+#: src/lib/agents/AgentConfirmDialog.svelte:280
 msgid "Connected app"
 msgstr "連携中のアプリ"
 
@@ -125,7 +125,7 @@ msgstr "連携できませんでした。もう一度お試しください。"
 msgid "Create and revoke invitation links."
 msgstr "招待リンクの作成と取り消し。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:187
+#: src/lib/agents/AgentConfirmDialog.svelte:188
 msgid "Create link"
 msgstr "リンクを作成"
 
@@ -133,25 +133,25 @@ msgstr "リンクを作成"
 msgid "Create your library"
 msgstr "ライブラリを作成"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:176
-#: src/lib/agents/AgentConfirmDialog.svelte:178
+#: src/lib/agents/AgentConfirmDialog.svelte:177
 #: src/lib/agents/AgentConfirmDialog.svelte:179
 #: src/lib/agents/AgentConfirmDialog.svelte:180
 #: src/lib/agents/AgentConfirmDialog.svelte:181
 #: src/lib/agents/AgentConfirmDialog.svelte:182
 #: src/lib/agents/AgentConfirmDialog.svelte:183
+#: src/lib/agents/AgentConfirmDialog.svelte:184
 msgid "Delete"
 msgstr "削除"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:243
+#: src/lib/agents/AgentConfirmDialog.svelte:244
 msgid "Deleted album"
 msgstr "削除されるアルバム"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:212
+#: src/lib/agents/AgentConfirmDialog.svelte:213
 msgid "Deleted artist"
 msgstr "削除されるアーティスト"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:185
+#: src/lib/agents/AgentConfirmDialog.svelte:186
 msgid "Disconnect"
 msgstr "連携を解除"
 
@@ -184,7 +184,7 @@ msgstr "パソコンでコマンドを実行するエージェントや、スク
 msgid "Helps you recognize it in Settings, for example “Work PC”."
 msgstr "設定の一覧で見分けるための名前です。例：仕事用PC"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:94
+#: src/lib/agents/AgentConfirmDialog.svelte:95
 msgid "Image"
 msgstr "画像"
 
@@ -196,7 +196,7 @@ msgstr "音楽と画像のライブラリへの追加。"
 msgid "Install it"
 msgstr "インストール"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:315
+#: src/lib/agents/AgentConfirmDialog.svelte:316
 msgid "Invitation"
 msgstr "招待"
 
@@ -208,19 +208,19 @@ msgstr "招待"
 msgid "Invite members"
 msgstr "メンバーの招待"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:84
+#: src/lib/agents/AgentConfirmDialog.svelte:85
 msgid "Its files are deleted, and it leaves every playlist."
 msgstr "ファイルも削除され、すべてのプレイリストから外れます。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:104
+#: src/lib/agents/AgentConfirmDialog.svelte:105
 msgid "Its rules are deleted. The library is not changed."
 msgstr "ルールも削除されます。ライブラリは変わりません。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:90
+#: src/lib/agents/AgentConfirmDialog.svelte:91
 msgid "Its tracks stay in the library."
 msgstr "曲はライブラリに残ります。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:70
+#: src/lib/agents/AgentConfirmDialog.svelte:71
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
@@ -228,59 +228,59 @@ msgstr "曲や画像、ファイルもあわせて削除されます。"
 msgid "Join this Streamist"
 msgstr "このStreamistに参加"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:170
+#: src/lib/agents/AgentConfirmDialog.svelte:171
 msgid "Let the agent create an invitation?"
 msgstr "エージェントに招待の作成を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:164
+#: src/lib/agents/AgentConfirmDialog.svelte:165
 msgid "Let the agent delete a playlist?"
 msgstr "エージェントにプレイリストの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:166
+#: src/lib/agents/AgentConfirmDialog.svelte:167
 msgid "Let the agent delete a profile?"
 msgstr "エージェントにプロファイルの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:159
+#: src/lib/agents/AgentConfirmDialog.svelte:160
 msgid "Let the agent delete a tag?"
 msgstr "エージェントにタグの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:163
+#: src/lib/agents/AgentConfirmDialog.svelte:164
 msgid "Let the agent delete a track?"
 msgstr "エージェントにトラックの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:161
+#: src/lib/agents/AgentConfirmDialog.svelte:162
 msgid "Let the agent delete an album?"
 msgstr "エージェントにアルバムの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:162
+#: src/lib/agents/AgentConfirmDialog.svelte:163
 msgid "Let the agent delete an artist?"
 msgstr "エージェントにアーティストの削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:165
+#: src/lib/agents/AgentConfirmDialog.svelte:166
 msgid "Let the agent delete an image?"
 msgstr "エージェントに画像の削除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:168
+#: src/lib/agents/AgentConfirmDialog.svelte:169
 msgid "Let the agent disconnect an app?"
 msgstr "エージェントにアプリの連携解除を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:160
+#: src/lib/agents/AgentConfirmDialog.svelte:161
 msgid "Let the agent merge albums?"
 msgstr "エージェントにアルバムの統合を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:158
+#: src/lib/agents/AgentConfirmDialog.svelte:159
 msgid "Let the agent merge artists?"
 msgstr "エージェントにアーティストの統合を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:167
+#: src/lib/agents/AgentConfirmDialog.svelte:168
 msgid "Let the agent repair the library?"
 msgstr "エージェントにライブラリの修復を許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:171
+#: src/lib/agents/AgentConfirmDialog.svelte:172
 msgid "Let the agent revoke an invitation?"
 msgstr "エージェントに招待の取り消しを許可しますか？"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:169
+#: src/lib/agents/AgentConfirmDialog.svelte:170
 msgid "Let the agent sign out a browser?"
 msgstr "エージェントにブラウザのサインアウトを許可しますか？"
 
@@ -316,8 +316,8 @@ msgstr "MCPサーバー"
 msgid "Members"
 msgstr "メンバー"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:175
-#: src/lib/agents/AgentConfirmDialog.svelte:177
+#: src/lib/agents/AgentConfirmDialog.svelte:176
+#: src/lib/agents/AgentConfirmDialog.svelte:178
 msgid "Merge"
 msgstr "統合"
 
@@ -325,9 +325,9 @@ msgstr "統合"
 msgid "Name"
 msgstr "名前"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:299
-msgid "One person with the link can join this Streamist within 7 days."
-msgstr "リンクを受け取った1人が、7日以内にこのStreamistに参加できます。"
+#: src/lib/agents/AgentConfirmDialog.svelte:300
+msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
+msgstr "リンクを受け取った1人が、{INVITATION_EXPIRY_DAYS}日以内にこのStreamistに参加できます。"
 
 #: src/routes/(public)/(web)/offline/+page.svelte:54
 msgid "Open Streamist once with a connection to keep your library on this device."
@@ -341,7 +341,7 @@ msgstr "この画面は、連携したいアプリから開いてください。
 msgid "Playback"
 msgstr "再生"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:88
+#: src/lib/agents/AgentConfirmDialog.svelte:89
 msgid "Playlist"
 msgstr "プレイリスト"
 
@@ -349,7 +349,7 @@ msgstr "プレイリスト"
 msgid "Please wait…"
 msgstr "お待ちください…"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:100
+#: src/lib/agents/AgentConfirmDialog.svelte:101
 msgid "Profile"
 msgstr "プロファイル"
 
@@ -365,15 +365,15 @@ msgstr "閲覧"
 msgid "Read your library"
 msgstr "ライブラリの閲覧"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:220
+#: src/lib/agents/AgentConfirmDialog.svelte:221
 msgid "Receives its credits, aliases and images"
 msgstr "クレジット・別名・画像の移動先"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:251
+#: src/lib/agents/AgentConfirmDialog.svelte:252
 msgid "Receives its tracks and images"
 msgstr "曲と画像の移動先"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:259
+#: src/lib/agents/AgentConfirmDialog.svelte:260
 msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
 msgstr "なくなったものへの参照を取り除き、どこからも使われていないファイルを削除し、止まった取り込みをやり直します。"
 
@@ -389,7 +389,7 @@ msgstr "パスキーを登録"
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:184
+#: src/lib/agents/AgentConfirmDialog.svelte:185
 msgid "Repair"
 msgstr "修復"
 
@@ -405,7 +405,7 @@ msgstr "Streamistに戻る"
 msgid "Returns to"
 msgstr "戻り先"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:188
+#: src/lib/agents/AgentConfirmDialog.svelte:189
 msgid "Revoke"
 msgstr "取り消す"
 
@@ -426,7 +426,7 @@ msgstr "サインイン状況の確認"
 msgid "See which devices are playing and control what they play."
 msgstr "再生中の端末の確認と、再生の操作。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:186
+#: src/lib/agents/AgentConfirmDialog.svelte:187
 msgid "Sign out"
 msgstr "サインアウト"
 
@@ -442,7 +442,7 @@ msgstr "サインイン"
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "サインイン中のブラウザ、連携中のアプリ、パスキーの名前。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:267
+#: src/lib/agents/AgentConfirmDialog.svelte:268
 msgid "Tag"
 msgstr "タグ"
 
@@ -450,15 +450,15 @@ msgstr "タグ"
 msgid "That username is already taken."
 msgstr "このユーザー名はすでに使われています。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:275
+#: src/lib/agents/AgentConfirmDialog.svelte:276
 msgid "The app can no longer use your account. You can connect it again later."
 msgstr "このアプリからアカウントを使えなくなります。あとでもう一度連携できます。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:311
+#: src/lib/agents/AgentConfirmDialog.svelte:312
 msgid "The link stops working, and no one can join with it."
 msgstr "リンクが使えなくなり、参加できなくなります。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:263
+#: src/lib/agents/AgentConfirmDialog.svelte:264
 msgid "The tag will be removed from every album and track. Profile rules for it stop applying."
 msgstr "このタグはすべてのアルバムとトラックから外れます。このタグに対するプロファイルのルールも効かなくなります。"
 
@@ -466,8 +466,8 @@ msgstr "このタグはすべてのアルバムとトラックから外れます
 msgid "Then sign in"
 msgstr "サインイン"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:150
-#: src/lib/agents/AgentConfirmDialog.svelte:306
+#: src/lib/agents/AgentConfirmDialog.svelte:151
+#: src/lib/agents/AgentConfirmDialog.svelte:307
 msgid "They choose a username"
 msgstr "ユーザー名は本人が決める"
 
@@ -483,7 +483,7 @@ msgstr "このアプリは次の操作を必要とします。連携は設定か
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "このパソコンで動いているアプリです。自分で起動した場合のみ連携してください。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:135
+#: src/lib/agents/AgentConfirmDialog.svelte:136
 msgid "This device"
 msgstr "この端末"
 
@@ -495,7 +495,7 @@ msgstr "このリンクは使えないか、期限が切れています。新し
 msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:80
+#: src/lib/agents/AgentConfirmDialog.svelte:81
 msgid "Track"
 msgstr "トラック"
 
@@ -503,7 +503,7 @@ msgstr "トラック"
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:138
+#: src/lib/agents/AgentConfirmDialog.svelte:139
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
@@ -515,7 +515,7 @@ msgstr "アップロード"
 msgid "Upload files"
 msgstr "ファイルのアップロード"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:303
+#: src/lib/agents/AgentConfirmDialog.svelte:304
 #: src/routes/(public)/(web)/register/+page.svelte:110
 msgid "Username"
 msgstr "ユーザー名"
@@ -532,7 +532,7 @@ msgstr "この連携の確認は終わっています。もう一度連携する
 msgid "You are offline"
 msgstr "オフラインです"
 
-#: src/lib/agents/AgentConfirmDialog.svelte:287
+#: src/lib/agents/AgentConfirmDialog.svelte:288
 msgid "You will need to sign in again on this browser with a passkey."
 msgstr "このブラウザで使い続けるには、パスキーでもう一度サインインする必要があります。"
 

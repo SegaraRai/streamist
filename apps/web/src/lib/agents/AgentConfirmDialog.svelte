@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { INVITATION_EXPIRY_DAYS } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -296,7 +297,7 @@
       </section>
     {:else if shown?.name === "create_invitation"}
       <p {...style("text-muted leading-relaxed")}>
-        {$t`One person with the link can join this Streamist within 7 days.`}
+        {$t`One person with the link can join this Streamist within ${INVITATION_EXPIRY_DAYS} days.`}
       </p>
       <section {...style("action-details-card")}>
         <span {...style("detail-label")}>

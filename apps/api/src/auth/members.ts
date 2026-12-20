@@ -2,6 +2,7 @@
 // went. The routes require the `members` scopes, which only the instance owner holds.
 
 import {
+  INVITATION_EXPIRY_DAYS,
   InvitationCreateRequestSchema,
   InvitationCreatedSchema,
   InvitationSummarySchema,
@@ -34,7 +35,7 @@ export {
   revokeInvitation,
 };
 
-export const INVITATION_MILLIS = 7 * 24 * 60 * 60 * 1_000;
+export const INVITATION_MILLIS = INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1_000;
 
 interface InvitationRow {
   id: string | null;

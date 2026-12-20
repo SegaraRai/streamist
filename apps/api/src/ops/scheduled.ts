@@ -15,12 +15,10 @@ import {
 } from "../auth/client-metadata.ts";
 import type { Env } from "../env.ts";
 import { cleanupStaleUploads } from "../uploads/uploads.ts";
-import { BACKUP_SCHEDULE, runScheduledBackups } from "./backups.ts";
+import { runScheduledBackups } from "./backups.ts";
 import { diagnosticError } from "./diagnostics.ts";
 import { structuredLog } from "./observability.ts";
-
-/** Weekly dry-run integrity check; matches `apps/api/cloudflare.config.ts`. */
-export const WEEKLY_CHECK_SCHEDULE = "30 3 * * SUN";
+import { SCHEDULES } from "./schedules.config.ts";
 
 async function runScheduledLibraryChecks(env: Env): Promise<void> {
   const users = await listBackupUsers.run(env.ACCOUNTS);
@@ -65,10 +63,10 @@ export async function runScheduledMaintenance(
     forgetUnusedClientMetadataQuery.bindParams({ cutoff: unusedClientMetadataCutoff(now) }),
   ]);
   await cleanupStaleUploads(env);
-  if (controller.cron === BACKUP_SCHEDULE) {
+  if (controller.cron === SCHEDULES.backup) {
     await runScheduledBackups(env, controller.scheduledTime);
   }
-  if (controller.cron === WEEKLY_CHECK_SCHEDULE) {
+  if (controller.cron === SCHEDULES.weeklyCheck) {
     await runScheduledLibraryChecks(env);
   }
 }

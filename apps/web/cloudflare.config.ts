@@ -1,4 +1,9 @@
-import { COMPATIBILITY_DATE, instance, resourceNames } from "@streamist/deploy/instance";
+import {
+  COMPATIBILITY_DATE,
+  WORKER_OBSERVABILITY,
+  instance,
+  resourceNames,
+} from "@streamist/deploy/instance";
 import { bindings, defineConfig } from "cf/config";
 
 export default defineConfig(() => {
@@ -39,17 +44,7 @@ export default defineConfig(() => {
         htmlHandling: "auto-trailing-slash",
         notFoundHandling: "404-page",
       },
-      observability: {
-        enabled: true,
-        logs: {
-          enabled: true,
-          invocationLogs: true,
-        },
-        traces: {
-          enabled: true,
-          headSamplingRate: 0.1,
-        },
-      },
+      observability: WORKER_OBSERVABILITY,
       env: {
         // Bound by name so the web app does not depend on the API source.
         API: bindings.worker({ worker: names.api }),

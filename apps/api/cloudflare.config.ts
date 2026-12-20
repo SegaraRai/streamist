@@ -1,5 +1,7 @@
+import { API_ROUTE_PATTERNS } from "@streamist/core";
 import {
   COMPATIBILITY_DATE,
+  WORKER_OBSERVABILITY,
   instance,
   rateLimitNamespaces,
   resourceNames,
@@ -15,22 +17,8 @@ import {
 } from "cf/config";
 
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
-import { RATE_LIMITS } from "./src/ops/rate-limits.config.ts";
-
-/** Paths on the public hostname that reach this Worker; everything else goes to the web Worker. */
-const API_PATHS = [
-  "/api/*",
-  "/media/*",
-  "/oauth/authorize*",
-  "/oauth/token*",
-  "/oauth/revoke*",
-  "/oauth/request/*",
-  "/mcp",
-  "/.well-known/oauth-protected-resource/mcp",
-  "/.well-known/oauth-authorization-server*",
-  "/healthz*",
-  "/internal/*",
-];
+import { RATE_LIMIT_PERIOD_SECONDS, RATE_LIMITS } from "./src/ops/rate-limits.config.ts";
+import { SCHEDULES } from "./src/ops/schedules.config.ts";
 
 export function apiWorker() {
   const site = instance();
@@ -41,7 +29,7 @@ export function apiWorker() {
       namespace: namespaces[name],
       simple: {
         limit: RATE_LIMITS[name],
-        period: 60,
+        period: RATE_LIMIT_PERIOD_SECONDS,
       },
     });
   const deployed = site.hostname !== undefined;
@@ -74,13 +62,9 @@ export function apiWorker() {
   // Annotated so the routes spread does not narrow the list to a tuple.
   const workerTriggers: WorkerConfig["triggers"] = [
     ...(deployed
-      ? API_PATHS.map((path) => triggers.fetch({ pattern: `${site.hostname}${path}` }))
+      ? API_ROUTE_PATTERNS.map((path) => triggers.fetch({ pattern: `${site.hostname}${path}` }))
       : []),
-    triggers.scheduled({ schedule: "15 * * * *" }),
-    // The daily backup is the one at 03:15; `BACKUP_SCHEDULE` in ops/backups.ts must match.
-    triggers.scheduled({ schedule: "15 3 * * *" }),
-    // Weekly dry-run library check at Sunday 03:30 UTC; `WEEKLY_CHECK_SCHEDULE` in ops/scheduled.ts must match.
-    triggers.scheduled({ schedule: "30 3 * * SUN" }),
+    ...Object.values(SCHEDULES).map((schedule) => triggers.scheduled({ schedule })),
     triggers.queue({
       name: names.transformQueue,
       deadLetterQueue: names.transformDeadLetterQueue,
@@ -101,17 +85,7 @@ export function apiWorker() {
       entrypoint,
       workersDev: !deployed,
       triggers: workerTriggers,
-      observability: {
-        enabled: true,
-        logs: {
-          enabled: true,
-          invocationLogs: true,
-        },
-        traces: {
-          enabled: true,
-          headSamplingRate: 0.1,
-        },
-      },
+      observability: WORKER_OBSERVABILITY,
       exports: {
         LibraryDurableObject: exports.durableObject({ storage: "sqlite" }),
         PlaybackDurableObject: exports.durableObject({ storage: "sqlite" }),

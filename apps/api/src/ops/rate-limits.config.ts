@@ -1,3 +1,6 @@
+/** Every rate limiting binding counts a 60-second window. */
+export const RATE_LIMIT_PERIOD_SECONDS = 60;
+
 /**
  * Requests a minute that each rate limiting namespace allows a key. The Worker config reads this;
  * a change takes effect on the next deploy.

@@ -11,6 +11,22 @@ export const TRANSCODER_IMAGE_REPOSITORY = "segarai/streamist-transcoder";
 /** Shared by both Workers; update it only in a change of its own. */
 export const COMPATIBILITY_DATE = "2026-12-17";
 
+/** R2 key prefix for scheduled backups, shared by the backup runner and the bucket lifecycle rule. */
+export const BACKUP_PREFIX = "backups/";
+
+/** Observability settings shared by the API and web Workers. */
+export const WORKER_OBSERVABILITY = {
+  enabled: true,
+  logs: {
+    enabled: true,
+    invocationLogs: true,
+  },
+  traces: {
+    enabled: true,
+    headSamplingRate: 0.1,
+  },
+};
+
 export interface Instance {
   /** Public hostname that serves the web app and the API, such as `streamist.example.com`. */
   hostname: string | undefined;

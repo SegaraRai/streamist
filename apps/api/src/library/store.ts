@@ -3,8 +3,6 @@ import bumpRevision from "./queries/store/bump-revision.sql";
 import getRevision from "./queries/store/get-revision.sql";
 import setRevision from "./queries/store/set-revision.sql";
 
-export { migrate } from "./migrate.ts";
-
 export function currentRevision(lib: LibraryDurableObject): number {
   return getRevision.runSync(lib.sql)?.revision ?? 0;
 }

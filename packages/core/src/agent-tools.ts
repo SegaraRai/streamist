@@ -15,6 +15,7 @@ import {
   ArtistCreateCommandSchema,
   ArtistUpdateCommandSchema,
   GrantNameSchema,
+  INVITATION_EXPIRY_DAYS,
   ImageMoveCommandSchema,
   ImageRoleReplaceCommandSchema,
   ImageUpdateCommandSchema,
@@ -23,12 +24,12 @@ import {
   PlaylistEntriesReorderCommandSchema,
   PlaylistTracksAddCommandSchema,
   PlaylistUpdateCommandSchema,
+  TRASH_RETENTION_DAYS,
   TagCreateCommandSchema,
   TagUpdateCommandSchema,
   TrackBatchPatchSchema,
   TrackBatchUpdateCommandSchema,
   TrackUpdateCommandSchema,
-  TRASH_RETENTION_DAYS,
 } from "./management.ts";
 import { CueAudioBindingSchema, EmbeddedCueResolutionSchema } from "./media.ts";
 import { PlaybackCommandSchema } from "./playback.ts";
@@ -758,8 +759,7 @@ export const AGENT_TOOLS = {
     scopes: ["members:read", "members:write"],
     effect: "destructive",
     confirm: true,
-    description:
-      "Make a link that registers one new member of this Streamist instance. It works once and expires in 7 days. A null username lets the invitee choose; a link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.",
+    description: `Make a link that registers one new member of this Streamist instance. It works once and expires in ${String(INVITATION_EXPIRY_DAYS)} days. A null username lets the invitee choose; a link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.`,
     input: {
       username: z.string().trim().min(1).max(64).nullable(),
     },

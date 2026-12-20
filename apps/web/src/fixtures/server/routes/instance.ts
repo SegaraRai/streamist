@@ -1,4 +1,4 @@
-import { createUuidV7 } from "@streamist/core";
+import { INVITATION_EXPIRY_DAYS, createUuidV7 } from "@streamist/core";
 import { Hono } from "hono";
 
 import { ok, readJsonBody, type FixtureEnv, type FixtureInvitation } from "../store.ts";
@@ -24,7 +24,7 @@ export const instanceRoutes = new Hono<FixtureEnv>()
       id: createUuidV7(),
       username,
       createdAt: now.toISOString(),
-      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60_000).toISOString(),
+      expiresAt: new Date(now.getTime() + INVITATION_EXPIRY_DAYS * 24 * 60 * 60_000).toISOString(),
     };
     const state = c.get("state");
     state.invitations = [invitation, ...state.invitations];

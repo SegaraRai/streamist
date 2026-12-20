@@ -527,6 +527,9 @@ importers:
 
   deploy:
     devDependencies:
+      '@streamist/core':
+        specifier: workspace:*
+        version: link:../packages/core
       '@streamist/tool-ci':
         specifier: workspace:*
         version: link:../tools/ci

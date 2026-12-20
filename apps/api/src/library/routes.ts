@@ -21,6 +21,8 @@ import {
 } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { sendTransforms } from "../jobs/queue-send.ts";
+import { diagnosticError } from "../ops/diagnostics.ts";
+import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
@@ -145,7 +147,13 @@ library.post(
     } catch (error) {
       // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
       // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
-      console.error("library query stopped", error);
+      console.error(
+        structuredLog("error", "library.query_failed", {
+          correlationId: context.get("operation")?.correlationId,
+          userId: context.var.principal.user.id,
+          ...diagnosticError(error),
+        }),
+      );
       return jsonError(
         "The query took too long or used too much memory. Narrow it with WHERE or LIMIT, give a recursive WITH an end, or avoid joining large tables without a condition.",
         422,

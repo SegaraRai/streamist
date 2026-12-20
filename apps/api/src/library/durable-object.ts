@@ -10,6 +10,8 @@ import {
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
+import { diagnosticError } from "../ops/diagnostics.ts";
+import { structuredLog } from "../ops/observability.ts";
 import { readTrackAnalysis } from "./analysis.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
@@ -36,6 +38,7 @@ import {
 } from "./jobs.ts";
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaArchive, resolveMediaLinks } from "./media.ts";
+import { migrate } from "./migrate.ts";
 import {
   changeProfile,
   createProfile,
@@ -49,7 +52,7 @@ import { fail, ok } from "./result.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
-import { currentRevision, migrate } from "./store.ts";
+import { currentRevision } from "./store.ts";
 import { pruneSyncHistory, pullChanges, pushMutations } from "./sync.ts";
 import { listTrash, purgeTrash, restoreTrash, trashOriginals } from "./trash.ts";
 import type {
@@ -116,7 +119,12 @@ export class LibraryDurableObject extends DurableObject<Env> {
       this.env.PLAYBACK.getByName(name)
         .libraryChanged(currentRevision(this))
         .catch((error: unknown) => {
-          console.warn("Could not announce a library change", error);
+          console.warn(
+            structuredLog("warn", "library.announce_change_failed", {
+              libraryName: name,
+              ...diagnosticError(error),
+            }),
+          );
         });
     }, ANNOUNCE_DELAY_MILLIS);
   }
@@ -136,7 +144,12 @@ export class LibraryDurableObject extends DurableObject<Env> {
       this.env.PLAYBACK.getByName(name)
         .jobsChanged()
         .catch((error: unknown) => {
-          console.warn("Could not announce a change of the imports", error);
+          console.warn(
+            structuredLog("warn", "library.announce_jobs_failed", {
+              libraryName: name,
+              ...diagnosticError(error),
+            }),
+          );
         });
     }, ANNOUNCE_JOBS_DELAY_MILLIS);
   }

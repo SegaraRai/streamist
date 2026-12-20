@@ -8,6 +8,7 @@
     "./package.json": "./package.json"
   },
   "devDependencies": {
+    "@streamist/core": "workspace:*",
     "@streamist/tool-ci": "workspace:*",
     "@types/node": "catalog:",
     "cf": "catalog:",

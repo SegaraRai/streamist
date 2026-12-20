@@ -436,6 +436,15 @@ export const BackupRunSchema = z.object({
   error: z.string().nullable(),
 });
 
+/** How long the backup bucket and run history keep each daily backup generation. */
+export const BACKUP_RETENTION_DAYS = 90;
+
+/** How long an invitation link remains valid before it expires. */
+export const INVITATION_EXPIRY_DAYS = 7;
+
+/** Days of inactivity before a connected app or agent is disconnected automatically. */
+export const CONNECTED_APP_IDLE_DAYS = 30;
+
 export const BackupStatusSchema = z.object({
   /** The most recent run, or null before the first. */
   latest: BackupRunSchema.nullable(),

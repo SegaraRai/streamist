@@ -1,4 +1,10 @@
-import { BackupRunSchema, BackupStatusSchema, type BackupStatus } from "@streamist/core";
+import {
+  BACKUP_RETENTION_DAYS,
+  BackupRunSchema,
+  BackupStatusSchema,
+  type BackupStatus,
+} from "@streamist/core";
+import { BACKUP_PREFIX } from "@streamist/deploy/instance";
 import { batch } from "reylo";
 import type { z } from "zod";
 
@@ -9,9 +15,9 @@ import latestBackupRun from "../accounts-db/ops/latest-backup-run.sql";
 import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
 import startBackupRun from "../accounts-db/ops/start-backup-run.sql";
 import type { Env } from "../env.ts";
+import { sha256Hex } from "../utils.ts";
 import { diagnosticError } from "./diagnostics.ts";
-
-export { finishBackupRun, forgetBackupRuns, lastSucceededBackup, latestBackupRun, startBackupRun };
+import { BACKUP_TIME_UTC } from "./schedules.config.ts";
 
 /** A run that has not finished after this long was stopped; a scheduled Worker runs 15 minutes. */
 const RUN_DEADLINE_MILLIS = 60 * 60 * 1_000;
@@ -100,15 +106,10 @@ export function encodeBackupRow(row: Record<string, unknown>): Record<string, un
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, encodeBinary(value)]));
 }
 
-async function sha256Hex(body: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", body);
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
-
 export async function encodeBackupDocument(document: unknown): Promise<BackupObject> {
   const encoded = new TextEncoder().encode(JSON.stringify(document));
   const body = encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength);
-  return { body, sha256: await sha256Hex(body), size: body.byteLength };
+  return { body, sha256: await sha256Hex(new Uint8Array(body)), size: body.byteLength };
 }
 
 export function backupGeneration(scheduledTime: number): string {
@@ -160,7 +161,7 @@ export async function exportD1Backup(
   const body = encoded.buffer.slice(encoded.byteOffset, encoded.byteOffset + encoded.byteLength);
   return {
     body,
-    sha256: await sha256Hex(body),
+    sha256: await sha256Hex(new Uint8Array(body)),
     size: body.byteLength,
   };
 }
@@ -190,16 +191,13 @@ export async function writeBackupManifest(
   return backup;
 }
 
-/** How long the bucket keeps a backup; the lifecycle rule that `setup.ts` sets agrees. */
-export const BACKUP_RETENTION_MILLIS = 90 * 24 * 60 * 60 * 1_000;
-
-/** When the backup runs: every day at 03:15 UTC. `cloudflare.config.ts` schedules it. */
-export const BACKUP_SCHEDULE = "15 3 * * *";
+/** How long the bucket keeps a backup; matches the lifecycle rule in `setup.ts`. */
+export const BACKUP_RETENTION_MILLIS = BACKUP_RETENTION_DAYS * 24 * 60 * 60 * 1_000;
 
 /** The next time the backup runs after `now`. */
 export function nextBackupAt(now: number): number {
   const today = new Date(now);
-  today.setUTCHours(3, 15, 0, 0);
+  today.setUTCHours(BACKUP_TIME_UTC.hour, BACKUP_TIME_UTC.minute, 0, 0);
   const at = today.getTime();
   return at > now ? at : at + 24 * 60 * 60 * 1_000;
 }
@@ -248,7 +246,7 @@ async function backUpEverything(
   },
 ): Promise<void> {
   const createdAt = new Date(scheduledTime).toISOString();
-  const root = `backups/${env.STAGE}`;
+  const root = `${BACKUP_PREFIX}${env.STAGE}`;
   const d1Key = `${root}/global/d1/accounts/${generation}.sql`;
   const d1Backup = await exportD1Backup(env.ACCOUNTS, env.STAGE, createdAt);
   await writeBackupObject(env.BACKUPS, d1Key, d1Backup, "application/sql");
@@ -273,7 +271,11 @@ async function backUpEverything(
     try {
       const response = await env.LIBRARIES.getByName(user.durable_object_name).backup();
       const body = await response.arrayBuffer();
-      const backup: BackupObject = { body, sha256: await sha256Hex(body), size: body.byteLength };
+      const backup: BackupObject = {
+        body,
+        sha256: await sha256Hex(new Uint8Array(body)),
+        size: body.byteLength,
+      };
       const key = `${root}/users/${userId}/library/${generation}.json.gz`;
       await writeBackupObject(env.BACKUPS, key, backup, "application/gzip");
       objects.push({

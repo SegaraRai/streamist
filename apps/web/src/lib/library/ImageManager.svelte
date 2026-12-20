@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolveMediaUrl } from "@streamist/client/media";
   import {
     TRASH_RETENTION_DAYS,
     artworkSrcset,
@@ -13,7 +14,6 @@
   import ImageViewer from "#lib/images/ImageViewer.svelte";
   import { sortImages } from "#lib/library/image-order.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
-  import { resolveMediaUrl } from "#lib/offline/media-url.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";

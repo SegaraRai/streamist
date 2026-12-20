@@ -19,7 +19,7 @@ msgid ", "
 msgstr ", "
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/lib/settings/ConnectedAppsSection.svelte:171
+#: src/lib/settings/ConnectedAppsSection.svelte:172
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 
@@ -159,25 +159,25 @@ msgstr "All items"
 msgid "Amber"
 msgstr "Amber"
 
-#: src/routes/(app)/instance/+page.svelte:346
+#: src/routes/(app)/instance/+page.svelte:347
 msgid "Any username"
 msgstr "Any username"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:165
+#: src/lib/settings/ConnectedAppsSection.svelte:166
 msgid "App disconnected"
 msgstr "App disconnected"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:60
+#: src/lib/settings/ConnectedAppsSection.svelte:61
 msgid "App name"
 msgstr "App name"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:71
+#: src/lib/settings/ConnectedAppsSection.svelte:72
 msgid "App renamed"
 msgstr "App renamed"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:39
-msgid "Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically."
-msgstr "Apps and agents that can use your account. One that goes unused for 30 days is disconnected automatically."
+#: src/lib/settings/ConnectedAppsSection.svelte:40
+msgid "Apps and agents that can use your account. One that goes unused for {CONNECTED_APP_IDLE_DAYS} days is disconnected automatically."
+msgstr "Apps and agents that can use your account. One that goes unused for {CONNECTED_APP_IDLE_DAYS} days is disconnected automatically."
 
 #: src/lib/settings/LibrarySection.svelte:81
 msgid "Artists"
@@ -187,7 +187,7 @@ msgstr "Artists"
 msgid "Auto"
 msgstr "Auto"
 
-#: src/routes/(app)/instance/+page.svelte:181
+#: src/routes/(app)/instance/+page.svelte:182
 msgid "Backups"
 msgstr "Backups"
 
@@ -247,7 +247,7 @@ msgstr "Connect an AI agent of your choice to search and organize your library. 
 msgid "Connected"
 msgstr "Connected"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:38
+#: src/lib/settings/ConnectedAppsSection.svelte:39
 msgid "Connected apps"
 msgstr "Connected apps"
 
@@ -263,15 +263,15 @@ msgstr "Control playback and open pages with single keys on this device."
 msgid "Converted"
 msgstr "Converted"
 
-#: src/routes/(app)/instance/+page.svelte:326
+#: src/routes/(app)/instance/+page.svelte:327
 msgid "Copied"
 msgstr "Copied"
 
-#: src/routes/(app)/instance/+page.svelte:326
+#: src/routes/(app)/instance/+page.svelte:327
 msgid "Copy"
 msgstr "Copy"
 
-#: src/routes/(app)/instance/+page.svelte:330
+#: src/routes/(app)/instance/+page.svelte:331
 msgid "Copy it now. The link is not shown again."
 msgstr "Copy it now. The link is not shown again."
 
@@ -279,7 +279,7 @@ msgstr "Copy it now. The link is not shown again."
 msgid "Could not create the link."
 msgstr "Could not create the link."
 
-#: src/routes/(app)/instance/+page.svelte:186
+#: src/routes/(app)/instance/+page.svelte:187
 msgid "Could not load backup status."
 msgstr "Could not load backup status."
 
@@ -287,7 +287,7 @@ msgstr "Could not load backup status."
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
-#: src/routes/(app)/instance/+page.svelte:284
+#: src/routes/(app)/instance/+page.svelte:285
 msgid "Create link"
 msgstr "Create link"
 
@@ -296,7 +296,7 @@ msgid "Create profile"
 msgstr "Create profile"
 
 #. placeholder {0}: day(invitation.createdAt)
-#: src/routes/(app)/instance/+page.svelte:352
+#: src/routes/(app)/instance/+page.svelte:353
 msgid "Created {0}"
 msgstr "Created {0}"
 
@@ -342,16 +342,16 @@ msgstr "Delete profile"
 msgid "Device name"
 msgstr "Device name"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:152
+#: src/lib/settings/ConnectedAppsSection.svelte:153
 msgid "Disconnect"
 msgstr "Disconnect"
 
 #. placeholder {0}: grant.name ?? grant.client.name
-#: src/lib/settings/ConnectedAppsSection.svelte:123
+#: src/lib/settings/ConnectedAppsSection.svelte:124
 msgid "Disconnect {0}"
 msgstr "Disconnect {0}"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:151
+#: src/lib/settings/ConnectedAppsSection.svelte:152
 msgid "Disconnect this app?"
 msgstr "Disconnect this app?"
 
@@ -363,9 +363,9 @@ msgstr "Disconnected"
 msgid "Display name"
 msgstr "Display name"
 
-#: src/routes/(app)/instance/+page.svelte:263
-msgid "Each link lets one person join within 7 days."
-msgstr "Each link lets one person join within 7 days."
+#: src/routes/(app)/instance/+page.svelte:264
+msgid "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
+msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 
 #: src/lib/settings/DeviceSection.svelte:38
 msgid "Emerald"
@@ -375,16 +375,16 @@ msgstr "Emerald"
 msgid "Empty"
 msgstr "Empty"
 
-#: src/routes/(app)/instance/+page.svelte:182
-msgid "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
-msgstr "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
+#: src/routes/(app)/instance/+page.svelte:183
+msgid "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for {BACKUP_RETENTION_DAYS} days."
+msgstr "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for {BACKUP_RETENTION_DAYS} days."
 
 #. placeholder {0}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:351
+#: src/routes/(app)/instance/+page.svelte:352
 msgid "Expires {0}"
 msgstr "Expires {0}"
 
-#: src/routes/(app)/instance/+page.svelte:91
+#: src/routes/(app)/instance/+page.svelte:92
 msgid "Failed"
 msgstr "Failed"
 
@@ -418,8 +418,8 @@ msgstr "Hide"
 msgid "High (192 kbps)"
 msgstr "High (192 kbps)"
 
-#: src/routes/(app)/instance/+page.svelte:120
-#: src/routes/(app)/instance/+page.svelte:124
+#: src/routes/(app)/instance/+page.svelte:121
+#: src/routes/(app)/instance/+page.svelte:125
 msgid "Instance"
 msgstr "Instance"
 
@@ -427,7 +427,7 @@ msgstr "Instance"
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
-#: src/routes/(app)/instance/+page.svelte:262
+#: src/routes/(app)/instance/+page.svelte:263
 msgid "Invitations"
 msgstr "Invitations"
 
@@ -440,7 +440,7 @@ msgid "Item visibility"
 msgstr "Item visibility"
 
 #. placeholder {0}: day(member.createdAt)
-#: src/routes/(app)/instance/+page.svelte:171
+#: src/routes/(app)/instance/+page.svelte:172
 msgid "Joined {0}"
 msgstr "Joined {0}"
 
@@ -455,9 +455,9 @@ msgstr "Language"
 #. placeholder {0}: date(member.lastActiveAt)
 #. placeholder {0}: formatMoment(grant.lastUsedAt, dates)
 #. placeholder {0}: formatMoment(session.lastSeenAt, dates)
-#: src/lib/settings/ConnectedAppsSection.svelte:105
+#: src/lib/settings/ConnectedAppsSection.svelte:106
 #: src/lib/settings/SigninsSection.svelte:69
-#: src/routes/(app)/instance/+page.svelte:167
+#: src/routes/(app)/instance/+page.svelte:168
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
@@ -470,11 +470,11 @@ msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:239
+#: src/routes/(app)/instance/+page.svelte:240
 msgid "Last complete {0}"
 msgstr "Last complete {0}"
 
-#: src/routes/(app)/instance/+page.svelte:278
+#: src/routes/(app)/instance/+page.svelte:279
 msgid "Leave empty to let them choose"
 msgstr "Leave empty to let them choose"
 
@@ -515,8 +515,8 @@ msgstr "Licenses"
 msgid "Light"
 msgstr "Light"
 
-#: src/routes/(app)/instance/+page.svelte:143
-#: src/routes/(app)/instance/+page.svelte:255
+#: src/routes/(app)/instance/+page.svelte:144
+#: src/routes/(app)/instance/+page.svelte:256
 #: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "Loading…"
@@ -537,7 +537,7 @@ msgstr "Managed profile"
 msgid "Maximum artwork width kept on this device. Smaller sizes use less storage."
 msgstr "Maximum artwork width kept on this device. Smaller sizes use less storage."
 
-#: src/routes/(app)/instance/+page.svelte:139
+#: src/routes/(app)/instance/+page.svelte:140
 msgid "Members"
 msgstr "Members"
 
@@ -558,16 +558,16 @@ msgid "New profile"
 msgstr "New profile"
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:243
+#: src/routes/(app)/instance/+page.svelte:244
 msgid "Next {0}"
 msgstr "Next {0}"
 
-#: src/routes/(app)/instance/+page.svelte:200
+#: src/routes/(app)/instance/+page.svelte:201
 msgid "No backup has finished completely yet."
 msgstr "No backup has finished completely yet."
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:249
+#: src/routes/(app)/instance/+page.svelte:250
 msgid "No backup has run yet. The first runs {0}."
 msgstr "No backup has run yet. The first runs {0}."
 
@@ -575,7 +575,7 @@ msgstr "No backup has run yet. The first runs {0}."
 msgid "No browsers are signed in."
 msgstr "No browsers are signed in."
 
-#: src/lib/settings/ConnectedAppsSection.svelte:139
+#: src/lib/settings/ConnectedAppsSection.svelte:140
 msgid "No connected apps."
 msgstr "No connected apps."
 
@@ -587,7 +587,7 @@ msgstr "No items match these filters"
 msgid "No items to manage"
 msgstr "No items to manage"
 
-#: src/routes/(app)/instance/+page.svelte:368
+#: src/routes/(app)/instance/+page.svelte:369
 msgid "No open invitations."
 msgstr "No open invitations."
 
@@ -619,7 +619,7 @@ msgstr "Offline copies removed"
 msgid "On"
 msgstr "On"
 
-#: src/routes/(app)/instance/+page.svelte:130
+#: src/routes/(app)/instance/+page.svelte:131
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
@@ -631,7 +631,7 @@ msgstr "Originals"
 msgid "Overrides only"
 msgstr "Overrides only"
 
-#: src/routes/(app)/instance/+page.svelte:156
+#: src/routes/(app)/instance/+page.svelte:157
 msgid "Owner"
 msgstr "Owner"
 
@@ -743,7 +743,7 @@ msgstr "Rename"
 
 #. placeholder {0}: grant.name ?? grant.client.name
 #. placeholder {0}: passkey.name
-#: src/lib/settings/ConnectedAppsSection.svelte:112
+#: src/lib/settings/ConnectedAppsSection.svelte:113
 #: src/lib/settings/PasskeysSection.svelte:115
 msgid "Rename {0}"
 msgstr "Rename {0}"
@@ -760,12 +760,12 @@ msgstr "Repair on this computer"
 msgid "Repair started on this computer"
 msgstr "Repair started on this computer"
 
-#: src/routes/(app)/instance/+page.svelte:362
-#: src/routes/(app)/instance/+page.svelte:381
+#: src/routes/(app)/instance/+page.svelte:363
+#: src/routes/(app)/instance/+page.svelte:382
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/routes/(app)/instance/+page.svelte:380
+#: src/routes/(app)/instance/+page.svelte:381
 msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
@@ -773,7 +773,7 @@ msgstr "Revoke this invitation?"
 msgid "Rose"
 msgstr "Rose"
 
-#: src/routes/(app)/instance/+page.svelte:88
+#: src/routes/(app)/instance/+page.svelte:89
 msgid "Running"
 msgstr "Running"
 
@@ -797,18 +797,18 @@ msgstr "Saving offline"
 msgid "See who uses this Streamist and invite someone new."
 msgstr "See who uses this Streamist and invite someone new."
 
-#: src/routes/(app)/instance/+page.svelte:125
+#: src/routes/(app)/instance/+page.svelte:126
 msgid "See who uses this Streamist, invite someone new, and check its backups."
 msgstr "See who uses this Streamist, invite someone new, and check its backups."
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:299
+#: src/routes/(app)/instance/+page.svelte:300
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 msgstr "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:306
+#: src/routes/(app)/instance/+page.svelte:307
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 
@@ -865,7 +865,7 @@ msgstr "Signed-in browsers"
 msgid "Single-device passkey"
 msgstr "Single-device passkey"
 
-#: src/routes/(app)/instance/+page.svelte:90
+#: src/routes/(app)/instance/+page.svelte:91
 msgid "Some libraries were not backed up"
 msgstr "Some libraries were not backed up"
 
@@ -874,7 +874,7 @@ msgid "Standard (96 kbps)"
 msgstr "Standard (96 kbps)"
 
 #. placeholder {0}: date(latest.startedAt)
-#: src/routes/(app)/instance/+page.svelte:235
+#: src/routes/(app)/instance/+page.svelte:236
 msgid "Started {0}"
 msgstr "Started {0}"
 
@@ -882,7 +882,7 @@ msgstr "Started {0}"
 msgid "Stop saving offline"
 msgstr "Stop saving offline"
 
-#: src/routes/(app)/instance/+page.svelte:92
+#: src/routes/(app)/instance/+page.svelte:93
 msgid "Stopped before it finished"
 msgstr "Stopped before it finished"
 
@@ -894,7 +894,7 @@ msgstr "Streamist is open source, and so are the libraries it is built with."
 msgid "Streamist user"
 msgstr "Streamist user"
 
-#: src/routes/(app)/instance/+page.svelte:89
+#: src/routes/(app)/instance/+page.svelte:90
 msgid "Succeeded"
 msgstr "Succeeded"
 
@@ -923,20 +923,20 @@ msgstr "Tags"
 msgid "Teal"
 msgstr "Teal"
 
-#: src/routes/(app)/instance/+page.svelte:309
+#: src/routes/(app)/instance/+page.svelte:310
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:198
+#: src/routes/(app)/instance/+page.svelte:199
 msgid "The library has not been backed up completely since {0}."
 msgstr "The library has not been backed up completely since {0}."
 
-#: src/routes/(app)/instance/+page.svelte:400
+#: src/routes/(app)/instance/+page.svelte:401
 msgid "The link stops working, and no one can join with it."
 msgstr "The link stops working, and no one can join with it."
 
-#: src/routes/(app)/instance/+page.svelte:51
+#: src/routes/(app)/instance/+page.svelte:52
 msgid "The operation failed"
 msgstr "The operation failed"
 
@@ -952,7 +952,7 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/lib/settings/ConnectedAppsSection.svelte:95
+#: src/lib/settings/ConnectedAppsSection.svelte:96
 msgid "This app"
 msgstr "This app"
 
@@ -1003,7 +1003,7 @@ msgstr "Trash"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/routes/(app)/instance/+page.svelte:273
+#: src/routes/(app)/instance/+page.svelte:274
 msgid "Username"
 msgstr "Username"
 

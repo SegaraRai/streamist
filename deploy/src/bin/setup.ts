@@ -6,8 +6,10 @@
 
 import { join } from "node:path";
 
+import { BACKUP_RETENTION_DAYS } from "@streamist/core";
+
 import { cf, items, loadLocalEnv, ROOT } from "../cf.ts";
-import { instance, resourceNames } from "../instance.ts";
+import { BACKUP_PREFIX, instance, resourceNames } from "../instance.ts";
 
 loadLocalEnv();
 
@@ -85,17 +87,17 @@ const abortIncompleteUploads = {
     },
   },
 };
-// Daily backup generations are kept for 90 days.
+// Daily backup generations are kept for BACKUP_RETENTION_DAYS.
 const expireBackups = {
   id: "expire-backups",
   enabled: true,
   conditions: {
-    prefix: "backups/",
+    prefix: BACKUP_PREFIX,
   },
   deleteObjectsTransition: {
     condition: {
       type: "Age",
-      maxAge: 90 * 24 * 60 * 60,
+      maxAge: BACKUP_RETENTION_DAYS * 24 * 60 * 60,
     },
   },
 };

@@ -5,16 +5,13 @@ import { defineMiddleware } from "hono/handler";
 import type { AppEnv, Principal } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { structuredLog } from "./observability.ts";
-import { DAILY_REQUESTS } from "./rate-limits.config.ts";
+import { DAILY_REQUESTS, RATE_LIMIT_PERIOD_SECONDS } from "./rate-limits.config.ts";
 
 /*
  * Rate limits keep a leaked credential or a runaway client from exhausting the instance. Each
  * binding has its own window (see cloudflare.config.ts); a key names who is counted. Limits are
  * the same for every account: they protect the instance, they are not plans.
  */
-
-/** Every binding counts a 60-second window, so a refused client waits at most that long. */
-const WINDOW_SECONDS = 60;
 
 export type RateLimitBinding =
   /** Sign-in, registration and invitation checks, per IP: 20 a minute. */
@@ -108,7 +105,7 @@ export async function withinRateLimit(
   return success;
 }
 
-export function rateLimitedResponse(retryAfterSeconds = WINDOW_SECONDS): Response {
+export function rateLimitedResponse(retryAfterSeconds = RATE_LIMIT_PERIOD_SECONDS): Response {
   return Response.json(
     {
       error: {
@@ -204,7 +201,7 @@ export async function recordUnauthenticatedFailure(
       }
     }
   }
-  blockedUnauthenticated.set(address, now + WINDOW_SECONDS * 1_000);
+  blockedUnauthenticated.set(address, now + RATE_LIMIT_PERIOD_SECONDS * 1_000);
   logRefusal(request, "RATE_LIMIT_PUBLIC");
   return rateLimitedResponse();
 }
