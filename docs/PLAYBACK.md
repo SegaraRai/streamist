@@ -77,9 +77,15 @@ that does not start with the track that just ended.
 
 ## Persistence and devices
 
-- The queue, repeat and shuffle are saved locally and on the hub, so a reload or another device
-  resumes exactly, including user entries and the shuffled order.
-- Only the playing device changes the state; remotes send commands naming entries.
+- One account has one durable session. Every connected page follows it even while paused or
+  without a player. IndexedDB holds a local fallback and device preferences.
+- The hub sends playback commands to the connection playing audio, including across tabs.
+  Starting while paused or disconnected selects the requesting playable connection. Explicit
+  transfers select a device. Each ownership change advances a generation so late reports from
+  a previous grant cannot overwrite the session.
+- The session retains the last 50 successful track starts. A resume, transfer or reconnect
+  continues the same play. Home shows the current track followed by distinct recent tracks,
+  resolved against the active profile both on the server and in the browser.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 

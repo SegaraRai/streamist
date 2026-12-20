@@ -44,7 +44,7 @@ export interface PlaybackLink {
   serverNow(): number;
   start(): void;
   stop(): void;
-  reportState(state: PlaybackState, claim?: boolean): void;
+  reportState(state: PlaybackState, started?: string): void;
   command(command: PlaybackCommand): Promise<PlaybackCommandError | "offline" | null>;
   transfer(deviceId: DeviceId, play?: boolean): void;
   updateDevice(change: { name?: string; volume?: number }): void;
@@ -130,12 +130,13 @@ export class PlaybackConnect implements PlaybackLink {
     this.#handlers.onConnection("disconnected");
   }
 
-  /** Reports the state this connection plays; `claim` makes it the player if it was not. */
-  reportState(state: PlaybackState, claim = false): void {
+  /** Reports only for the current grant. */
+  reportState(state: PlaybackState, started?: string): void {
     this.#send({
       type: "state",
       state,
-      ...(claim ? { claim: true } : {}),
+      generation: this.#session?.generation ?? 0,
+      ...(started ? { started } : {}),
     });
   }
 
@@ -181,6 +182,9 @@ export class PlaybackConnect implements PlaybackLink {
       }
       url = body.data.url;
     } catch {
+      if (!this.#closed) {
+        this.#handlers.onConnection("disconnected");
+      }
       this.#scheduleReconnect();
       return;
     }
@@ -197,7 +201,11 @@ export class PlaybackConnect implements PlaybackLink {
       });
       this.#pingTimer = setInterval(() => this.#ping(), PING_MILLIS);
     });
-    socket.addEventListener("message", (event) => this.#receive(event.data));
+    socket.addEventListener("message", (event) => {
+      if (this.#socket === socket) {
+        this.#receive(event.data);
+      }
+    });
     socket.addEventListener("close", () => {
       if (this.#socket === socket) {
         this.#dropped();

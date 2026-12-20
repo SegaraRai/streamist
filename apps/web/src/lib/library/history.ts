@@ -2,8 +2,6 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 
 const searchKey = (client: ClientContext, userId: string) =>
   `streamist:search-history:${client.profileKey(userId)}`;
-const recentKey = (client: ClientContext, userId: string) =>
-  `streamist:recent-tracks:${client.profileKey(userId)}`;
 
 function read(key: string, storage: Pick<Storage, "getItem">): string[] {
   try {
@@ -60,23 +58,4 @@ export function clearSearches(
   storage: Pick<Storage, "setItem"> = localStorage,
 ): void {
   storage.setItem(searchKey(client, userId), "[]");
-}
-
-export function recentTrackIds(
-  client: ClientContext,
-  userId: string,
-  storage: Pick<Storage, "getItem"> = localStorage,
-): string[] {
-  return read(recentKey(client, userId), storage);
-}
-
-export function rememberTrack(
-  client: ClientContext,
-  trackId: string,
-  userId: string,
-  storage: Pick<Storage, "getItem" | "setItem"> = localStorage,
-): string[] {
-  const next = addHistoryItem(read(recentKey(client, userId), storage), trackId, 50);
-  storage.setItem(recentKey(client, userId), JSON.stringify(next));
-  return next;
 }

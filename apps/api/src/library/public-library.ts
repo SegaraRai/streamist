@@ -221,8 +221,9 @@ function indexed(payload: string) {
 export function publicLibraryPart(
   lib: LibraryDurableObject,
   view: LibraryView,
+  recent?: string[],
 ): { entities: PublicLibraryEntity[]; part: LibraryPart } {
-  const { part, selection } = selectLibraryPart(libraryIndex(lib), view);
+  const { part, selection } = selectLibraryPart(libraryIndex(lib), view, recent);
   return {
     entities: selection.ids.size > 0 ? publicLibraryEntities(lib, selection) : [],
     part,
@@ -233,6 +234,7 @@ export function publicLibraryPart(
 export function partOfLibrary(
   entities: readonly PublicLibraryEntity[],
   view: LibraryView,
+  recent?: string[],
 ): { entities: PublicLibraryEntity[]; part: LibraryPart } {
   const { part, selection } = selectLibraryPart(
     {
@@ -242,6 +244,7 @@ export function partOfLibrary(
       tracks: entities.filter((entity) => entity.entityType === "track"),
     },
     view,
+    recent,
   );
   return {
     entities: entities.filter((entity) =>

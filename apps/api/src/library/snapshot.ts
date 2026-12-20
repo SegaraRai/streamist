@@ -42,6 +42,7 @@ export async function serveSnapshot(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
   view?: LibraryView,
+  recent?: string[],
 ): Promise<Response> {
   const startedAt = performance.now();
   const { userId } = caller;
@@ -62,13 +63,13 @@ export async function serveSnapshot(
   if (profile.kind === "managed") {
     const entities = projectedLibrary(lib, profile);
     if (view && entities.length > WHOLE_LIBRARY_ENTITIES) {
-      const shown = partOfLibrary(entities, view);
+      const shown = partOfLibrary(entities, view, recent);
       return respond(snapshotParts(revision, shown.entities, shown.part), "part");
     }
     return respond(snapshotParts(revision, entities), "profile");
   }
   if (view && isLarge(lib)) {
-    const shown = publicLibraryPart(lib, view);
+    const shown = publicLibraryPart(lib, view, recent);
     return respond(snapshotParts(revision, shown.entities, shown.part), "part");
   }
   // The stored JSON is sent unparsed, so only the release that wrote it may read it back.

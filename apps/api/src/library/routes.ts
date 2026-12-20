@@ -67,9 +67,16 @@ session.get(
   requireScope("library:read"),
   defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
     const startedAt = performance.now();
+    const summary =
+      query.view === "home" && context.var.principal.scopes.has("playback")
+        ? await context.env.PLAYBACK.getByName(context.var.principal.user.durableObjectName)
+            .summary()
+            .catch(() => null)
+        : null;
     const snapshotResponse = await callerLibrary(context).snapshot(
       libraryCaller(context),
       query.view,
+      summary?.trackIds,
     );
     if (!snapshotResponse.ok) {
       return snapshotResponse;
@@ -77,6 +84,9 @@ session.get(
     const finishedAt = performance.now();
     const revision = Number(snapshotResponse.headers.get("x-streamist-revision") ?? 0);
     const headers = new Headers(snapshotResponse.headers);
+    if (summary) {
+      headers.set("x-streamist-playback", encodeBase64UrlJson(summary));
+    }
     headers.set("x-streamist-session", encodeBase64UrlJson(sessionData(context, revision)));
     const snapshotTiming = headers.get("server-timing");
     const libraryTiming = `library;dur=${(finishedAt - startedAt).toFixed(1)}`;
@@ -84,7 +94,10 @@ session.get(
       "server-timing",
       snapshotTiming ? `${libraryTiming}, ${snapshotTiming}` : libraryTiming,
     );
-    return new Response(snapshotResponse.body, { status: snapshotResponse.status, headers });
+    return new Response(snapshotResponse.body, {
+      status: snapshotResponse.status,
+      headers,
+    });
   }),
 );
 

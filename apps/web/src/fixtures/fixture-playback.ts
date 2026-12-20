@@ -409,11 +409,12 @@ export class FixturePlaybackLink implements PlaybackLink {
     this.#handlers.onConnection("disconnected");
   }
 
-  reportState(state: PlaybackState, claim = false): void {
+  reportState(state: PlaybackState, started?: string): void {
     this.#send({
       type: "state",
       state,
-      claim,
+      claim: false,
+      ...(started ? { started } : {}),
     });
   }
 

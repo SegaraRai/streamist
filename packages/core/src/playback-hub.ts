@@ -1,6 +1,7 @@
 import type { z } from "zod";
 
 import {
+  PLAYBACK_HISTORY_LIMIT,
   anchorPlaybackState,
   pausedPlaybackState,
   playbackPositionMs,
@@ -43,6 +44,17 @@ export interface HubStore {
 /** A client message as the hub reads it, with its defaults applied. */
 export type ParsedPlaybackClientMessage = z.output<typeof PlaybackClientMessageSchema>;
 
+export function playbackSummary(session: PlaybackSession) {
+  const current = session.state?.queue.currentTrackId;
+  const ids = session.history?.map((item) => item.trackId) ?? [];
+  return {
+    currentTrackId: current ?? null,
+    playing: Boolean(session.activeConnectionId && session.state?.playing),
+    revision: session.revision,
+    trackIds: [...new Set(current ? [current, ...ids] : ids)],
+  };
+}
+
 export const EMPTY_SESSION: PlaybackSession = {
   revision: 0,
   activeDeviceId: null,
@@ -78,7 +90,11 @@ export class PlaybackHub {
   }
 
   overview() {
-    return { serverTime: this.#now(), devices: this.devices(), session: this.#store.session() };
+    return {
+      serverTime: this.#now(),
+      devices: this.devices(),
+      session: this.#store.session(),
+    };
   }
 
   message(connection: HubConnection, message: ParsedPlaybackClientMessage): void {
@@ -93,11 +109,21 @@ export class PlaybackHub {
         connection.remember(connection.deviceId, this.#now());
         return;
       case "state":
-        this.#reportState(connection, message.state, message.claim);
+        this.#reportState(
+          connection,
+          message.state,
+          message.claim,
+          message.generation,
+          message.started,
+        );
         return;
       case "command": {
-        const error = this.#command(message.command);
-        connection.send({ type: "result", commandId: message.commandId, error });
+        const error = this.#command(message.command, undefined, connection);
+        connection.send({
+          type: "result",
+          commandId: message.commandId,
+          error,
+        });
         return;
       }
       case "transfer":
@@ -118,7 +144,10 @@ export class PlaybackHub {
     const session = this.#store.session();
     if (session.activeConnectionId === connection.id) {
       // A reload or a dropped network reconnects; pause only when the device does not return.
-      this.#save({ ...session, activeConnectionId: null }, connection);
+      this.#save(
+        { ...session, activeConnectionId: null, generation: (session.generation ?? 0) + 1 },
+        connection,
+      );
       this.#store.setAlarm(this.#now() + RECONNECT_GRACE_MILLIS);
     }
     if (connection.deviceId) {
@@ -209,25 +238,49 @@ export class PlaybackHub {
     this.#broadcastDevices();
   }
 
-  #reportState(connection: HubConnection, state: PlaybackState, claim: boolean): void {
+  #reportState(
+    connection: HubConnection,
+    state: PlaybackState,
+    claim: boolean,
+    generation?: number,
+    started?: string,
+  ): void {
     const session = this.#store.session();
+    if (generation !== undefined && generation !== (session.generation ?? 0)) {
+      return;
+    }
+    const now = this.#now();
+    const trackId = state.queue.currentTrackId;
+    const history = session.history ?? [];
+    const report = {
+      ...session,
+      state: anchorPlaybackState(state, now),
+      ...(started && state.playing && trackId && !history.some((item) => item.id === started)
+        ? {
+            history: [{ id: started, trackId, startedAt: now }, ...history].slice(
+              0,
+              PLAYBACK_HISTORY_LIMIT,
+            ),
+          }
+        : {}),
+    };
     if (session.activeConnectionId === connection.id) {
-      this.#save({ ...session, state: anchorPlaybackState(state, this.#now()) });
+      this.#save(report);
       return;
     }
     // Otherwise only a claim counts; a stale player that lost a transfer is ignored.
     const device = connection.deviceId ? this.#store.device(connection.deviceId) : null;
-    if (!claim || !device?.canPlay) {
+    if (!claim || !device?.canPlay || (session.activeConnectionId && session.state?.playing)) {
       return;
     }
     const previous = this.#connection(session.activeConnectionId);
     this.#save(
       {
-        ...session,
+        ...report,
         activeDeviceId: device.deviceId,
         activeConnectionId: connection.id,
+        generation: (session.generation ?? 0) + 1,
         lastActiveDeviceId: device.deviceId,
-        state: anchorPlaybackState(state, this.#now()),
       },
       connection,
     );
@@ -238,7 +291,11 @@ export class PlaybackHub {
     }
   }
 
-  #command(command: PlaybackCommand, preferredDeviceId?: DeviceId): PlaybackCommandError | null {
+  #command(
+    command: PlaybackCommand,
+    preferredDeviceId?: DeviceId,
+    from?: HubConnection,
+  ): PlaybackCommandError | null {
     if (command.type === "setVolume") {
       const target = this.#volumeTarget(command.deviceId);
       if (!target) {
@@ -249,6 +306,15 @@ export class PlaybackHub {
     }
     const session = this.#store.session();
     const playing = this.#connection(session.activeConnectionId);
+    const starts = ["play", "playTracks", "playContext", "skipToEntry"].includes(command.type);
+    const local = from?.deviceId && this.#store.device(from.deviceId)?.canPlay ? from : null;
+    if (local && (!playing || (starts && !session.state?.playing && playing.id !== local.id))) {
+      if (!playing && command.type === "pause") {
+        return "no_active_device";
+      }
+      this.#activate(local, command);
+      return null;
+    }
     if (playing) {
       playing.send({ type: "command", command });
       return null;
@@ -284,6 +350,7 @@ export class PlaybackHub {
         ...session,
         activeDeviceId: target.deviceId,
         activeConnectionId: target.id,
+        generation: (session.generation ?? 0) + 1,
         lastActiveDeviceId: target.deviceId,
         state: session.state && {
           ...session.state,
@@ -305,10 +372,13 @@ export class PlaybackHub {
 
   /** Stores a session with the next revision and sends it to every device. */
   #save(session: PlaybackSession, except?: HubConnection): PlaybackSession {
-    const next = { ...session, revision: session.revision + 1 };
+    const next = {
+      ...session,
+      revision: session.revision + 1,
+    };
     this.#store.saveSession(next);
     for (const connection of this.#identified()) {
-      if (connection !== except) {
+      if (connection.id !== except?.id) {
         connection.send({ type: "session", session: next });
       }
     }
@@ -332,7 +402,7 @@ export class PlaybackHub {
   #broadcastDevices(except?: HubConnection): void {
     const devices = this.devices();
     for (const connection of this.#identified()) {
-      if (connection !== except) {
+      if (connection.id !== except?.id) {
         connection.send({ type: "devices", devices });
       }
     }

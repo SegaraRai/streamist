@@ -191,8 +191,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return currentRevision(this);
   }
 
-  snapshot(caller: LibraryCaller, view?: LibraryView): Promise<Response> {
-    return serveSnapshot(this, caller, view);
+  snapshot(caller: LibraryCaller, view?: LibraryView, recent?: string[]): Promise<Response> {
+    return serveSnapshot(this, caller, view, recent);
   }
 
   sync(caller: LibraryCaller, cursor: { after?: string | undefined; limit?: string | undefined }) {

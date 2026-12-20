@@ -8,6 +8,8 @@ import { PlaybackQueueSchema } from "./shared-queue.ts";
 /** A device's volume until someone sets it: full, since the device has a volume of its own. */
 export const DEFAULT_VOLUME = 1;
 
+export const PLAYBACK_HISTORY_LIMIT = 50;
+
 /*
  * Playback control across an account's devices. Every open client connects to the account's
  * playback hub; one connection plays and the others are remotes. Remotes send commands, the hub
@@ -54,11 +56,31 @@ export const PlaybackDeviceSchema = PlaybackDeviceInfoSchema.extend({
   active: z.boolean(),
 });
 
+export const PlaybackSummarySchema = z.object({
+  currentTrackId: TrackIdSchema.nullable(),
+  playing: z.boolean(),
+  revision: z.int().nonnegative(),
+  trackIds: z.array(TrackIdSchema).max(PLAYBACK_HISTORY_LIMIT + 1),
+});
+
+export type PlaybackSummary = z.infer<typeof PlaybackSummarySchema>;
+
 export const PlaybackSessionSchema = z.object({
   /** Increases with every change of the session. */
   revision: z.int().nonnegative(),
   /** The device that plays, also while it reconnects. */
   activeDeviceId: DeviceIdSchema.nullable(),
+  generation: z.int().nonnegative().optional(),
+  history: z
+    .array(
+      z.object({
+        id: z.string().max(64),
+        trackId: TrackIdSchema,
+        startedAt: z.int().nonnegative(),
+      }),
+    )
+    .max(PLAYBACK_HISTORY_LIMIT)
+    .optional(),
   /** The connection of that device that plays; null while it reconnects. */
   activeConnectionId: z.string().nullable(),
   /** The device that played last, where a play command goes when no device plays. */
@@ -172,9 +194,11 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("state"),
     state: PlaybackStateSchema,
+    generation: z.int().nonnegative().optional(),
+    started: z.string().min(1).max(64).optional(),
     claim: z.boolean().default(false),
   }),
-  /** Goes to the playing device; with none, a play command starts the device that played last. */
+  /** A playable sender starts locally when idle. Controllers can use the last device. */
   z.object({
     type: z.literal("command"),
     commandId: CommandIdSchema,

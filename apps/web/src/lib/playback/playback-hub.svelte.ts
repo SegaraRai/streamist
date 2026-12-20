@@ -25,6 +25,7 @@ export type PlaybackHubEvents = Pick<
 > & {
   /** The connection, the devices or the session changed: the target may have moved. */
   onChange(): void;
+  onDevicesChanged(): void;
 };
 
 /** This page's view of the account's playback hub: the devices, the session and who plays. */
@@ -91,11 +92,13 @@ export class PlaybackHub {
       onConnection: (state) => {
         this.connection = state;
         this.#connectionId = this.#link?.connectionId ?? null;
-        events.onChange();
+        if (state !== "connected") {
+          events.onChange();
+        }
       },
       onDevices: (devices) => {
         this.devices = devices;
-        events.onChange();
+        events.onDevicesChanged();
       },
       onSession: (session) => {
         this.session = session;
@@ -138,7 +141,7 @@ export class PlaybackHub {
     this.#link?.updateDevice(change);
   }
 
-  reportState(state: PlaybackState, claim: boolean): void {
-    this.#link?.reportState(state, claim);
+  reportState(state: PlaybackState, started?: string): void {
+    this.#link?.reportState(state, started);
   }
 }

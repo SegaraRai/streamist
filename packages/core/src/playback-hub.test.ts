@@ -4,6 +4,7 @@ import {
   EMPTY_SESSION,
   PlaybackHub,
   RECONNECT_GRACE_MILLIS,
+  playbackSummary,
   type HubConnection,
   type ParsedPlaybackClientMessage,
 } from "./playback-hub.ts";
@@ -118,6 +119,73 @@ function claim(connection: FakeConnection, state: Partial<PlaybackState> = {}) {
 }
 
 describe("playback hub", () => {
+  it("routes starts to the caller when idle, keeps live audio on its tab and moves paused audio", () => {
+    const first = connect("one", desk);
+    const second = connect("two", desk);
+    const mobile = connect("phone", phone);
+    command(first, "play");
+    expect(first.last("activate")?.command?.type).toBe("play");
+    claim(first);
+    command(second, "play");
+    expect(first.last("command")?.command.type).toBe("play");
+    expect(second.last("activate")).toBeUndefined();
+    claim(first, { playing: false, positionMs: 8000 });
+    command(mobile, "play");
+    expect(mobile.last("activate")?.session.state?.positionMs).toBe(8000);
+    expect(first.last("deactivate")).toBeDefined();
+    disconnect(mobile);
+    command(second, "play");
+    expect(session.activeConnectionId).toBe("two");
+    expect(alarm).toBeNull();
+  });
+
+  it("rejects a delayed report after a round trip to another player", () => {
+    const player = connect("desk", desk);
+    connect("phone", phone);
+    command(player, "play");
+    const generation = session.generation!;
+    hub.transfer(phone, undefined, null);
+    hub.transfer(desk, undefined, null);
+    send(player, {
+      type: "state",
+      state: playing,
+      claim: false,
+      generation,
+      started: "late",
+    });
+    expect(session.state).toBeNull();
+    expect(session.history).toBeUndefined();
+  });
+
+  it("bounds successful starts, deduplicates retries and projects distinct tracks for home", () => {
+    const player = connect("desk", desk);
+    command(player, "play");
+    const report = (started: string) =>
+      send(player, {
+        type: "state",
+        state: playing,
+        claim: false,
+        started,
+      });
+    for (let i = 0; i < 55; i++) {
+      report(String(i));
+    }
+    report("54");
+    send(player, {
+      type: "state",
+      state: { ...playing, playing: false },
+      claim: false,
+      started: "paused",
+    });
+    expect(session.history).toHaveLength(50);
+    expect(session.history?.at(-1)?.id).toBe("5");
+    expect(session.history?.[0]?.id).toBe("54");
+    expect(playbackSummary(session).trackIds).toEqual([track]);
+    disconnect(player);
+    hub.alarm();
+    expect(connect("new", phone).last("welcome")?.session.history).toHaveLength(50);
+  });
+
   it("lists connected devices once, however many connections each has", () => {
     connect("desk-1", desk);
     connect("desk-2", desk);

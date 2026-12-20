@@ -1,10 +1,11 @@
 import {
-  LIMITS,
   EMPTY_SESSION,
+  LIMITS,
   PlaybackClientMessageSchema,
   PlaybackDeviceInfoSchema,
   PlaybackHub,
   PlaybackSessionSchema,
+  playbackSummary,
   type DeviceId,
   type HubConnection,
   type HubStore,
@@ -129,6 +130,10 @@ export class PlaybackDurableObject extends DurableObject<Env> {
       status: 101,
       webSocket: client,
     });
+  }
+
+  summary() {
+    return playbackSummary(this.#store().session());
   }
 
   /** The devices and the session, for clients without a connection. */

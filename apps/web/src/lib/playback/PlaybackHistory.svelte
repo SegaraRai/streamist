@@ -1,9 +1,7 @@
 <script lang="ts">
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
 
-  import { recentTrackIds } from "#lib/library/history.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
@@ -12,13 +10,16 @@
 
   import PlaybackTrackRow from "./PlaybackTrackRow.svelte";
 
+  const ROW_HEIGHT = 64;
+
+  let {
+    scrollRoot,
+  }: {
+    scrollRoot?: HTMLElement;
+  } = $props();
+
   const app = useApp();
-  const client = app.client;
-
-  let { scrollRoot }: { scrollRoot?: HTMLElement } = $props();
-
   const playback = app.player.presentation;
-  const rowHeight = 64;
 
   let viewportHeight = $state(256);
   let scrollTop = $state(0);
@@ -28,21 +29,19 @@
     viewportHeight = measurement.viewportHeight;
   }
 
-  const virtualOptions = $derived({ root: scrollRoot, onMeasure: handleMeasurement });
-  // The history lives in this browser's storage: the server, and so the first render, has none.
-  let mounted = $state(false);
-  onMount(() => {
-    mounted = true;
+  const virtualOptions = $derived({
+    root: scrollRoot,
+    onMeasure: handleMeasurement,
   });
   const tracks = $derived.by(() => {
-    const ids = mounted && app.user ? recentTrackIds(client, app.user.id) : [];
-    const currentId = playback.current?.id;
-    const orderedIds = currentId ? [currentId, ...ids.filter((id) => id !== currentId)] : ids;
+    const orderedIds = [
+      ...new Set(app.player.hub.session?.history?.map((item) => item.trackId) ?? []),
+    ];
     const byId = new Map(app.library.tracks.map((track) => [track.id, track]));
     return orderedIds.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : []));
   });
   const visibleWindow = $derived(
-    virtualWindow(tracks.length, scrollTop, viewportHeight, rowHeight, 3),
+    virtualWindow(tracks.length, scrollTop, viewportHeight, ROW_HEIGHT, 3),
   );
   const visible = $derived(
     tracks.slice(visibleWindow.start, visibleWindow.end).map((track, offset) => ({
@@ -63,7 +62,7 @@
     {@attach arrowKeysBetween("[role=listitem]")}
     {@attach virtualScrollViewport(virtualOptions)}
     {...style("relative h-(--vv-total)", {
-      "--vv-total": `${Math.max(rowHeight, tracks.length * rowHeight)}px`,
+      "--vv-total": `${Math.max(ROW_HEIGHT, tracks.length * ROW_HEIGHT)}px`,
     })}
     role="list"
   >
@@ -71,7 +70,7 @@
       <div
         {...style(
           "absolute inset-x-0 top-0 h-16 translate-y-(--vv-item-offset) now-playing-panel-inset",
-          { "--vv-item-offset": `${item.visualIndex * rowHeight}px` },
+          { "--vv-item-offset": `${item.visualIndex * ROW_HEIGHT}px` },
         )}
         role="listitem"
       >

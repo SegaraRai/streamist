@@ -1,4 +1,11 @@
-import type { LibraryPart, Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
+import type {
+  LibraryPart,
+  PlaybackSummary,
+  Profile,
+  PublicLibraryEntity,
+  Session,
+  User,
+} from "@streamist/core";
 
 import type { Collection, Track } from "#lib/types.ts";
 
@@ -13,6 +20,7 @@ export type LibrarySnapshotData = {
 };
 
 export type LayoutRouteData = {
+  playback?: PlaybackSummary | null;
   session: SessionData;
   activeAccount: {
     id: User["id"];
@@ -38,6 +46,7 @@ export type ProfilesData = {
 };
 
 export function layoutRouteData(input: {
+  playback?: PlaybackSummary | null;
   session: SessionData;
   librarySnapshot: LayoutRouteData["librarySnapshot"];
   profiles?: ProfilesData | null;
@@ -52,6 +61,7 @@ export function layoutRouteData(input: {
     : null;
   return {
     session: input.session,
+    playback: input.playback ?? null,
     activeAccount,
     accounts: activeAccount ? [activeAccount] : [],
     librarySnapshot: input.librarySnapshot,

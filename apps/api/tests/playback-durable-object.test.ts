@@ -82,3 +82,75 @@ it("issues and consumes single-use playback tickets via Reylo SQL queries", asyn
     db.close();
   }
 });
+
+it("persists the account history and serves the same summary after hibernation", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const deviceId = "0198ad68-0e00-7000-8000-00000000000d";
+    const trackId = "0198ad68-0e00-7000-8000-000000000001";
+    const socket = {
+      deserializeAttachment: () => ({
+        id: "player",
+        deviceId,
+        focusedAt: 0,
+      }),
+      send: vi.fn(),
+    } as unknown as WebSocket;
+    const state = {
+      storage: { sql: createSqlStorage(db) },
+      getWebSockets: () => [],
+      setWebSocketAutoResponse() {},
+    } as unknown as DurableObjectState;
+    const hub = new PlaybackDurableObject(state, {} as never);
+    // A grant saved by a release before generations and history were added.
+    db.prepare("INSERT INTO playback_session VALUES (1, ?)").run(
+      JSON.stringify({
+        revision: 12,
+        activeConnectionId: "player",
+        activeDeviceId: deviceId,
+        lastActiveDeviceId: deviceId,
+        state: null,
+      }),
+    );
+    hub.webSocketMessage(
+      socket,
+      JSON.stringify({
+        type: "state",
+        generation: 0,
+        started: "play-1",
+        state: {
+          playing: true,
+          positionMs: 500,
+          repeat: "off",
+          shuffled: false,
+          queue: {
+            id: "q",
+            context: null,
+            trackIds: [trackId],
+            startedAt: "2026-01-01T00:00:00.000Z",
+            start: 0,
+            seed: null,
+            ops: [],
+            current: 0,
+            currentTrackId: trackId,
+          },
+        },
+      }),
+    );
+    const restored = new PlaybackDurableObject(state, {} as never);
+    expect(restored.summary()).toEqual({
+      revision: 13,
+      currentTrackId: trackId,
+      trackIds: [trackId],
+      playing: true,
+    });
+    expect(restored.overview().session.history).toMatchObject([
+      {
+        id: "play-1",
+        trackId,
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});

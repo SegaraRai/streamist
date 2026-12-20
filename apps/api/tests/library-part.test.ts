@@ -78,8 +78,15 @@ async function libraryOf(count: number) {
       },
     }),
   );
-  const read = async (view?: LibraryView, profileId: string | null = null) => {
-    const response = await lib.snapshot({ ...caller, profileId }, view);
+  const read = async (view?: LibraryView, profileId: string | null = null, recent?: string[]) => {
+    const response = await lib.snapshot(
+      {
+        ...caller,
+        profileId,
+      },
+      view,
+      recent,
+    );
     const parsed = LibrarySnapshotResponseSchema.parse(await response.json());
     if (!parsed.ok) {
       throw new Error("The snapshot was refused");
@@ -123,8 +130,13 @@ it("answers a page of a large library with what it shows, as the whole library h
     expect(artist.part?.trackCounts[artists[3]!.id]).toBe(4);
     expect(artist.part?.trackCounts[albums[3]!.id]).toBe(2);
 
+    const resume = await read("home", null, ["missing", tracks[133]!.id]);
+    expect(ids(resume.entities, "track")).toContain(tracks[133]!.id);
     const home = await read("home");
     expect(ids(home.entities, "track")).toHaveLength(5);
+    expect(ids(resume.entities, "track")).toEqual(
+      expect.arrayContaining(ids(home.entities, "track")),
+    );
     expect(ids(home.entities, "album")).toContain(albums.at(-1)!.id);
     expect((await read("none")).entities).toEqual([]);
     expect((await read("collection:missing")).entities).toEqual([]);

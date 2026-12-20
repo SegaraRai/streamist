@@ -43,7 +43,6 @@ import { createFixturePlaybackLink, fixturesEnabled } from "#fixtures/playback";
 import { getTrackText, deviceId as storedDeviceId, type TrackText } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
-import { rememberTrack } from "#lib/library/history.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
@@ -90,9 +89,10 @@ export interface PlayerHost {
  * steers the device that plays.
  */
 export class PlayerState {
-  restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
   /** The queue this page plays, or the playing device's while another one plays. */
   #shared = $state.raw<SharedQueue>(EMPTY_SHARED_QUEUE);
+
+  restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
   playing = $state(false);
   presentationMode = $state<PlaybackPresentationMode>("compact");
   panelView = $state<"now-playing" | "queue" | "history">("now-playing");
@@ -118,14 +118,25 @@ export class PlayerState {
       canPlay: true,
       volume: this.#localVolume,
     }),
-    onChange: () => this.#followTarget(),
-    onActivate: (session, command) => void this.#activated(session, command),
+    onDevicesChanged: () => {
+      if (this.hub.remoteDevice && Date.now() >= this.#remoteVolumeLeadsUntil) {
+        this.volume = this.hub.remoteDevice.volume ?? this.volume;
+      }
+    },
+    onChange: () => {
+      this.#followTarget();
+    },
+    onActivate: (session, command) => {
+      this.#schedule(() => this.#activated(session, command));
+    },
     onDeactivate: () => {
       if (this.#audio && !this.#audio.paused) {
         void this.#audio.pause();
       }
     },
-    onCommand: (command) => void this.#runCommand(command),
+    onCommand: (command) => {
+      this.#schedule(() => this.#runCommand(command), command.type === "setVolume");
+    },
     onLibrary: (revision) => {
       this.#host.libraryChanged(revision);
     },
@@ -171,11 +182,20 @@ export class PlayerState {
         if (index === this.playQueue.current) {
           currentIndex = items.length;
         }
-        items.push({ entryId: entry.id, track, user: entry.user, index });
+        items.push({
+          entryId: entry.id,
+          track,
+          user: entry.user,
+          index,
+        });
       }
     });
-    return { items, currentIndex };
+    return {
+      items,
+      currentIndex,
+    };
   });
+
   #failures = 0;
   /** The track whose metadata the system controls show, as last shown. */
   #shownMetadata: {
@@ -198,7 +218,44 @@ export class PlayerState {
    */
   #remoteVolumeLeadsUntil = 0;
   #lastPositionReport = 0;
-  #previousTarget: PlaybackHub["target"] = "local";
+  #operations = Promise.resolve();
+  #pendingStart: (() => Promise<void>) | null = null;
+  #waitingForSession = true;
+  #whenReady(start: () => Promise<void>) {
+    if (!this.#waitingForSession || !navigator.onLine) {
+      return false;
+    }
+    this.#pendingStart = start;
+    return true;
+  }
+
+  #epoch = 0;
+
+  #schedule(operation: () => Promise<void>, deviceOnly = false) {
+    const epoch = this.#epoch;
+    this.#operations = this.#operations
+      .then(async () => {
+        if (epoch !== this.#epoch || (!deviceOnly && !this.hub.isPlayer)) {
+          return;
+        }
+        await operation();
+      })
+      .catch(() => {
+        if (epoch !== this.#epoch) {
+          return;
+        }
+        this.playing = false;
+        this.#broadcast();
+        this.#host.error = msg`This track could not be played.`;
+      });
+  }
+
+  get #controlled() {
+    return this.hub.connection === "connected";
+  }
+  get #ownsAudio() {
+    return !this.#controlled || this.hub.isPlayer;
+  }
   #trackTexts = new Map<string, Promise<TrackText>>();
   #currentText = $state<(TrackText & { trackId: string }) | null>(null);
   readonly #artworkPrefetcher = new ArtworkPrefetcher();
@@ -236,6 +293,7 @@ export class PlayerState {
 
   /** Sets up this page's audio. Playback starts paused, with nothing loaded. */
   async start(): Promise<void> {
+    this.#waitingForSession = navigator.onLine;
     this.restoreStatus = "restoring";
     this.quality = storedPlaybackQuality();
     this.deviceName =
@@ -255,7 +313,7 @@ export class PlayerState {
     await audio.setVolume(this.#localVolume);
     // While another device plays, this page shows that device's playback, not its own audio.
     audio.addEventListener("timeupdate", () => {
-      if (this.hub.target === "local") {
+      if (this.#ownsAudio) {
         this.position = audio.positionSeconds;
         if (audio.positionSeconds > 0) {
           this.#failures = 0;
@@ -270,7 +328,9 @@ export class PlayerState {
       }
     });
     audio.addEventListener("ended", () => {
-      void this.#onEnded();
+      if (this.#ownsAudio) {
+        void this.#onEnded();
+      }
     });
     audio.addEventListener("nexttrack", () => {
       void this.playNext();
@@ -279,13 +339,17 @@ export class PlayerState {
       void this.playPrevious();
     });
     audio.addEventListener("play", () => {
-      if (this.hub.target === "local") {
+      if (!this.#ownsAudio) {
+        void audio.pause();
+        return;
+      }
+      if (!audio.paused) {
         this.playing = true;
         this.#broadcast();
       }
     });
     const stopped = () => {
-      if (this.hub.target === "local") {
+      if (this.#ownsAudio && audio.paused) {
         this.playing = false;
         void this.#persist();
         this.#broadcast();
@@ -293,7 +357,7 @@ export class PlayerState {
     };
     audio.addEventListener("pause", stopped);
     audio.addEventListener("error", () => {
-      if (this.hub.target === "local" && this.playing) {
+      if (this.#ownsAudio && this.playing) {
         // A track that cannot play is skipped, as when it fails to load.
         void this.#skipFailed();
         return;
@@ -302,7 +366,7 @@ export class PlayerState {
     });
   }
 
-  /** Brings back the queue, track and position this page last had, then marks the player ready. */
+  /** Restore device preferences. A cached queue is only authoritative offline. */
   async restore(): Promise<void> {
     await this.#restore();
     this.restoreStatus = "ready";
@@ -317,6 +381,12 @@ export class PlayerState {
     if (!saved) {
       return;
     }
+    this.volume = saved.volume;
+    this.#localVolume = saved.volume;
+    await this.#audio?.setVolume(saved.volume);
+    if (this.#waitingForSession || this.#controlled) {
+      return;
+    }
     const wire = PlaybackQueueSchema.safeParse(saved.queue);
     this.#shared = wire.success
       ? sharedQueueFromWire(wire.data, this.#resolve)
@@ -329,10 +399,7 @@ export class PlayerState {
     this.shuffle = saved.shuffled ?? false;
     this.#showCurrentText();
     this.position = saved.position;
-    this.volume = saved.volume;
-    this.#localVolume = saved.volume;
     if (this.#audio) {
-      await this.#audio.setVolume(saved.volume);
       const current = this.current;
       const media = current ? this.#media(current) : undefined;
       if (media) {
@@ -361,6 +428,9 @@ export class PlayerState {
 
   /** Stops playing and forgets the queue: the user signed out. */
   clear(): void {
+    this.#epoch++;
+    this.#stopMirror();
+    this.#pendingStart = null;
     this.hub.disconnect();
     if (this.#audio) {
       void this.#audio.clear();
@@ -383,6 +453,9 @@ export class PlayerState {
       source?: PlaybackContext | null;
     } = {},
   ) {
+    if (this.#whenReady(() => this.play(track, context, options))) {
+      return;
+    }
     let tracks = context;
     let index = options.index ?? context.findIndex(({ id }) => id === track.id);
     if (context[index]?.id !== track.id) {
@@ -392,7 +465,7 @@ export class PlayerState {
     const source = options.source ?? null;
     if (isReferencedContext(source) && source) {
       // Every device builds this context from its library: only its name and the track go.
-      if (this.hub.target === "remote") {
+      if (this.#controlled) {
         this.#remote({
           type: "playContext",
           context: source,
@@ -415,8 +488,13 @@ export class PlayerState {
     // A command carries a limited number of tracks: the ones from this track on if need be.
     const start = index < COMMAND_TRACKS ? 0 : index;
     const trackIds = tracks.slice(start, start + COMMAND_TRACKS).map(({ id }) => id as TrackId);
-    if (this.hub.target === "remote") {
-      this.#remote({ type: "playTracks", trackIds, index: index - start, context: source });
+    if (this.#controlled) {
+      this.#remote({
+        type: "playTracks",
+        trackIds,
+        index: index - start,
+        context: source,
+      });
       return;
     }
     this.restoreStatus = "ready";
@@ -437,6 +515,9 @@ export class PlayerState {
       source?: PlaybackContext | null;
     } = {},
   ) {
+    if (this.#whenReady(() => this.toggleTrack(track, context, options))) {
+      return;
+    }
     if (this.current?.id !== track.id) {
       await this.play(track, context, options);
       return;
@@ -445,7 +526,7 @@ export class PlayerState {
   }
 
   async playNext() {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({
         type: "next",
       });
@@ -455,7 +536,7 @@ export class PlayerState {
   }
 
   async playPrevious() {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({
         type: "previous",
       });
@@ -466,7 +547,7 @@ export class PlayerState {
 
   /** Plays an entry of the queue and leaves the order of the queue as it is. */
   async skipTo(entryId: number) {
-    if (this.hub.target === "remote") {
+    if (this.#controlled) {
       this.#remote({ type: "skipToEntry", entryId });
       return;
     }
@@ -478,7 +559,7 @@ export class PlayerState {
   }
 
   toggleShuffle() {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({
         type: "setShuffle",
         shuffled: !this.shuffle,
@@ -490,7 +571,7 @@ export class PlayerState {
 
   cycleRepeat() {
     const repeat = this.repeat === "off" ? "all" : this.repeat === "all" ? "one" : "off";
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({
         type: "setRepeat",
         repeat,
@@ -506,7 +587,7 @@ export class PlayerState {
     }
     this.quality = value;
     storePlaybackQuality(value);
-    if (!this.current || !this.#audio || this.hub.target !== "local") {
+    if (!this.current || !this.#audio || !this.#ownsAudio) {
       return;
     }
     const wasPlaying = !this.#audio.paused;
@@ -523,13 +604,7 @@ export class PlayerState {
 
   /** Plays on a device: this one keeps the queue and position of the device that played. */
   async transfer(deviceId: DeviceId) {
-    if (deviceId !== this.hub.deviceId) {
-      this.hub.transfer(deviceId);
-      return;
-    }
-    if (this.hub.target !== "local") {
-      await this.#takeOver(this.playing);
-    }
+    this.hub.transfer(deviceId);
   }
 
   /** Sets a device's own volume, wherever it is. */
@@ -577,7 +652,7 @@ export class PlayerState {
   }
 
   removeFromQueue(entryId: number) {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({ type: "removeEntries", entryIds: [entryId] });
       return;
     }
@@ -586,7 +661,7 @@ export class PlayerState {
 
   /** Moves an entry to an index of the queue as it stands without it. */
   moveInQueue(entryId: number, to: number) {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({ type: "moveEntry", entryId, to });
       return;
     }
@@ -599,7 +674,7 @@ export class PlayerState {
 
   /** Removes everything after the current track. */
   clearQueue() {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({ type: "clearQueue" });
       return;
     }
@@ -617,7 +692,7 @@ export class PlayerState {
     if (!tracks.length) {
       return;
     }
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.#remote({
         type: "enqueue",
         trackIds: tracks.slice(0, COMMAND_TRACKS).map(({ id }) => id as TrackId),
@@ -634,6 +709,9 @@ export class PlayerState {
 
   /** Turns shuffle on and plays the tracks in a random order. */
   async playShuffled(tracks: readonly Track[], source: PlaybackContext | null = null) {
+    if (this.#whenReady(() => this.playShuffled(tracks, source))) {
+      return;
+    }
     const index = Math.floor(Math.random() * tracks.length);
     const first = tracks[index];
     if (!first) {
@@ -646,23 +724,18 @@ export class PlayerState {
   }
 
   async toggle() {
-    const target = this.hub.target;
-    if (target === "remote" || (target === "tab" && this.playing)) {
-      this.#remote({
-        type: this.playing ? "pause" : "play",
-      });
+    if (this.#whenReady(() => this.toggle())) {
       return;
     }
-    if (target === "tab") {
-      // Pressing play in a tab plays in that tab.
-      await this.#takeOver(true);
+    if (this.#controlled) {
+      this.#remote({ type: this.playing ? "pause" : "play" });
       return;
     }
     await this.#toggleLocal();
   }
 
   seek(value: number) {
-    if (this.hub.target !== "local") {
+    if (this.#controlled) {
       this.position = value;
       this.#remote({
         type: "seek",
@@ -737,8 +810,8 @@ export class PlayerState {
 
   async #persist() {
     const user = this.#host.user;
-    // While another device plays, this page keeps the playback it last had itself.
-    if (!user || this.hub.target !== "local") {
+    // Mirror updates must never overwrite the local volume or the offline cache.
+    if (!user || !this.#ownsAudio) {
       return;
     }
     await databaseFor(this.#host.client, user.id).player.put({
@@ -794,7 +867,7 @@ export class PlayerState {
         convertForSmtc,
         onConverted: (convertedId) => {
           const active = this.current;
-          if (!active || this.hub.target !== "local" || active.artwork?.id !== convertedId) {
+          if (!active || !this.#ownsAudio || active.artwork?.id !== convertedId) {
             return;
           }
           const media = this.#media(active);
@@ -809,7 +882,7 @@ export class PlayerState {
       return;
     }
     untrack(() => {
-      if (this.hub.target !== "local") {
+      if (!this.#ownsAudio) {
         return;
       }
       this.#updateMediaSession();
@@ -826,10 +899,14 @@ export class PlayerState {
       return;
     }
     updateMediaSession(this.current, {
-      play: () => void this.#audio?.play(),
+      play: () => {
+        if (!this.playing) {
+          void this.toggle();
+        }
+      },
       pause: () => {
-        if (this.#audio) {
-          void this.#audio.pause();
+        if (this.playing) {
+          void this.toggle();
         }
       },
       nextTrack: () => void this.playNext(),
@@ -886,20 +963,26 @@ export class PlayerState {
       }
       return;
     }
+    const epoch = this.#epoch;
     try {
       await this.#audio.load(media);
+      if (epoch !== this.#epoch || track.id !== this.current?.id) {
+        return;
+      }
       await this.#audio.play();
     } catch {
-      await this.#skipFailed();
+      if (epoch === this.#epoch) {
+        await this.#skipFailed();
+      }
       return;
     }
-    this.#updateMediaSession();
-    const user = this.#host.user;
-    if (user) {
-      rememberTrack(this.#host.client, track.id, user.id);
+    if (epoch !== this.#epoch || track.id !== this.current?.id) {
+      return;
     }
+    this.playing = !this.#audio.paused;
+    this.#updateMediaSession();
+    this.#broadcast(crypto.randomUUID());
     await this.#persist();
-    this.#broadcast();
   }
 
   /** Moves past a track that cannot play, until several in a row have failed. */
@@ -1012,7 +1095,22 @@ export class PlayerState {
       }
     } else if (this.#audio) {
       if (this.#audio.paused && play !== false) {
+        const media = this.#media(this.current);
+        if (!media) {
+          return;
+        }
+        const epoch = this.#epoch;
+        if (this.#audio.source !== new URL(media.source, location.href).href) {
+          await this.#audio.load(media, this.position);
+        }
+        if (epoch !== this.#epoch) {
+          return;
+        }
         await this.#audio.play();
+        if (epoch === this.#epoch) {
+          this.playing = !this.#audio.paused;
+          this.#broadcast();
+        }
       } else if (!this.#audio.paused && play !== true) {
         await this.#audio.pause();
       }
@@ -1144,64 +1242,63 @@ export class PlayerState {
     });
   }
 
-  /** Plays the account's playback on this page from where it stands, and claims it. */
-  async #takeOver(play: boolean) {
-    const state = this.hub.session?.state;
-    if (!state || !this.hub.linked) {
-      await this.#toggleLocal(play);
-      return;
-    }
-    const positionMs = playbackPositionMs(state, this.hub.serverNow());
-    this.#previousTarget = "local";
-    this.#stopMirror();
-    await this.#applyPlaybackState({ ...state, positionMs, playing: play });
-    this.hub.reportState(this.#playbackState(), true);
-  }
-
-  /** The hub made this page the player: take the session's playback, then run the command. */
   async #activated(session: PlaybackSession, command: PlaybackCommand | null) {
+    const epoch = this.#epoch;
     const state = session.state;
     this.#stopMirror();
-    this.#previousTarget = "local";
-    // After a dropped connection this page still plays what the session holds: keep it.
-    const resumed =
-      command === null &&
-      state !== null &&
-      state.queue.id === this.#shared.wire.id &&
-      state.queue.current === this.#shared.wire.current;
-    if (state && this.hub.linked && !resumed) {
+    this.volume = this.#localVolume;
+    if (state && command?.type !== "playTracks" && command?.type !== "playContext") {
       await this.#applyPlaybackState({
         ...state,
+        playing: command ? false : state.playing,
         positionMs: playbackPositionMs(state, this.hub.serverNow()),
       });
+    } else if (!state) {
+      this.#setShared(EMPTY_SHARED_QUEUE);
+      this.position = 0;
+      this.playing = false;
+    } else {
+      this.repeat = state.repeat;
+      this.shuffle = state.shuffled;
     }
-    this.volume = this.#localVolume;
+    if (epoch !== this.#epoch) {
+      return;
+    }
     if (command) {
       await this.#runCommand(command);
     }
-    this.#broadcast();
+    if (epoch === this.#epoch) {
+      this.#broadcast();
+    }
   }
 
-  /** Shows the playing device's playback while another one plays, and this page's otherwise. */
   #followTarget() {
-    const target = this.hub.target;
-    if (target !== "local") {
-      this.#mirror();
-    } else if (this.#previousTarget !== "local") {
-      // The other device stopped playing: this page shows its own playback again, paused where
-      // the account's playback stood.
-      this.#stopMirror();
-      this.volume = this.#localVolume;
-      const state = this.hub.session?.state;
-      if (state && this.hub.linked && !this.hub.isPlayer) {
-        void this.#applyPlaybackState({
-          ...state,
-          positionMs: playbackPositionMs(state, this.hub.serverNow()),
-          playing: false,
-        });
+    if (this.hub.connection === "connecting") {
+      return;
+    }
+    if (this.#waitingForSession && this.hub.linked) {
+      this.#waitingForSession = false;
+      const pending = this.#pendingStart;
+      this.#pendingStart = null;
+      if (!this.#controlled && !pending) {
+        void this.#restore().catch(() => {});
+      }
+      if (pending) {
+        queueMicrotask(() => void pending());
       }
     }
-    this.#previousTarget = target;
+    if (this.#controlled && this.hub.isPlayer) {
+      this.#stopMirror();
+      return;
+    }
+    this.#epoch++;
+    this.#stopMirror();
+    if (this.#controlled) {
+      this.#mirror();
+    } else if (this.hub.session && this.hub.linked) {
+      this.playing = false;
+      void this.#audio?.pause();
+    }
   }
 
   #mirror() {
@@ -1210,15 +1307,17 @@ export class PlayerState {
       void this.#audio.pause();
     }
     if (Date.now() >= this.#remoteVolumeLeadsUntil) {
-      this.volume = this.hub.remoteDevice?.volume ?? this.volume;
+      this.volume = this.hub.remoteDevice?.volume ?? this.#localVolume;
     }
     if (!state || !this.hub.linked) {
+      this.#setShared(EMPTY_SHARED_QUEUE);
+      this.position = 0;
       this.playing = false;
       this.#stopMirror();
       return;
     }
     this.#setShared(sharedQueueFromWire(state.queue, this.#resolve, this.#shared));
-    this.playing = state.playing;
+    this.playing = Boolean(this.hub.session?.activeConnectionId && state.playing);
     this.repeat = state.repeat;
     this.shuffle = state.shuffled;
     const tick = () => {
@@ -1227,7 +1326,7 @@ export class PlayerState {
     };
     tick();
     this.#stopMirror();
-    if (state.playing) {
+    if (this.playing) {
       this.#mirrorTimer = setInterval(tick, 500);
     }
   }
@@ -1250,6 +1349,7 @@ export class PlayerState {
   }
 
   async #applyPlaybackState(state: PlaybackState) {
+    const epoch = this.#epoch;
     this.#applyingRemotePlayback = true;
     try {
       this.#setShared(sharedQueueFromWire(state.queue, this.#resolve, this.#shared));
@@ -1259,10 +1359,18 @@ export class PlayerState {
       this.playing = state.playing;
       if (this.#audio) {
         const media = this.current ? this.#media(this.current) : undefined;
-        if (media && this.#audio.source !== new URL(media.source, location.href).href) {
+        if (!media) {
+          this.playing = false;
+          await this.#audio.clear();
+          return;
+        }
+        if (this.#audio.source !== new URL(media.source, location.href).href) {
           await this.#audio.load(media, this.position);
         } else {
           await this.#audio.seek(this.position);
+        }
+        if (epoch !== this.#epoch) {
+          return;
         }
         if (state.playing) {
           // A browser may refuse to start without a gesture here: the other devices must then
@@ -1280,19 +1388,12 @@ export class PlayerState {
     }
   }
 
-  /**
-   * Tells the other devices what this page plays. A page that is not the player speaks only when
-   * it starts playing by itself, which makes it the player.
-   */
-  #broadcast() {
-    if (!this.hub.linked || this.#applyingRemotePlayback || this.hub.target === "remote") {
-      return;
-    }
-    if (!this.hub.isPlayer && !this.playing) {
+  #broadcast(started?: string) {
+    if (!this.hub.isPlayer || this.#applyingRemotePlayback) {
       return;
     }
     this.#lastPositionReport = Date.now();
-    this.hub.reportState(this.#playbackState(), !this.hub.isPlayer);
+    this.hub.reportState(this.#playbackState(), started);
   }
 
   #presentationSnapshot(): PlaybackPresentationSnapshot<Track> {

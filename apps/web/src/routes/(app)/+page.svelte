@@ -1,19 +1,17 @@
 <script lang="ts">
+  import { playbackSummary } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
 
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
-  import { recentTrackIds } from "#lib/library/history.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { Track } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
 
@@ -21,34 +19,20 @@
   const client = app.client;
 
   const data = $derived(homePageData(await getAppData()));
-
-  let mounted = $state(false);
-  let recentlyPlayed = $state<Track[] | null>(null);
-
-  onMount(() => {
-    mounted = true;
+  const summary = $derived.by(() => {
+    const live = app.player.hub.session;
+    return live && live.revision >= (data.playback?.revision ?? 0)
+      ? playbackSummary(live)
+      : data.playback;
   });
-
-  $effect(() => {
-    if (!mounted || app.library.status === "idle" || app.library.status === "loading") {
-      return;
-    }
-    if (app.library.status !== "ready" || !app.user) {
-      recentlyPlayed = data.tracks;
-      return;
-    }
-    const tracksById = new Map(app.library.tracks.map((track) => [track.id, track]));
-    const recent = recentTrackIds(client, app.user.id)
-      .flatMap((id) => {
-        const track = tracksById.get(id);
-        return track ? [track] : [];
-      })
-      .slice(0, 5);
-    recentlyPlayed = recent.length ? recent : data.tracks;
+  const byId = $derived(new Map(data.tracks.map((track) => [track.id, track])));
+  const recentlyPlayed = $derived.by(() => {
+    const tracks = summary?.trackIds.flatMap((id) => byId.get(id) ?? []).slice(0, 5);
+    return tracks?.length ? tracks : data.tracks.slice(0, 5);
   });
-
-  const resumeTrack = $derived(app.player.current ?? recentlyPlayed?.[0] ?? data.tracks[0]);
-  const remainingTracks = $derived(recentlyPlayed?.filter((track) => track.id !== resumeTrack?.id));
+  const resumeTrack = $derived(recentlyPlayed[0]);
+  const playing = $derived(summary?.playing && summary.currentTrackId === resumeTrack?.id);
+  const remainingTracks = $derived(recentlyPlayed.slice(1));
 
   const recentTrack = style.ref("item");
   const home = style.ref("home");
@@ -104,13 +88,13 @@
               {...style("home-play", { [homeCompact]: "home-play-compact" })}
               type="button"
               onclick={() => {
-                app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
+                app.player.toggleTrack(track, recentlyPlayed);
               }}
             >
-              <span {...style(app.player.playing ? "icon-ui--pause" : "icon-ui--play")}></span>
-              {app.player.playing
+              <span {...style(playing ? "icon-ui--pause" : "icon-ui--play")}></span>
+              {playing
                 ? $t`Pause`
-                : app.player.current
+                : summary?.currentTrackId === track.id
                   ? $t`Resume listening`
                   : $t`Play`}
             </button>
@@ -145,7 +129,7 @@
               )}
               type="button"
               onclick={() => {
-                app.player.toggleTrack(track, recentlyPlayed ?? data.tracks);
+                app.player.toggleTrack(track, recentlyPlayed);
               }}
             >
               <Artwork
@@ -205,7 +189,7 @@
           <span {...style("icon-lucide--arrow-right")}></span>
         </a>
       </header>
-      <TrackList tracks={data.tracks} compact />
+      <TrackList tracks={data.tracks.slice(0, 5)} compact />
     </section>
   {:else}
     <EmptyLibrary hero />

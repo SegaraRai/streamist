@@ -35,6 +35,7 @@ export function recordEntityRedirect(
     targetId,
     createdAt: now,
   });
+  pruneEntityRedirects(lib);
 }
 
 export function pruneEntityRedirects(

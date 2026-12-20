@@ -48,7 +48,8 @@ export function homePageData(data: LayoutRouteData) {
   const part = data.librarySnapshot?.part;
   return {
     pending: shownOf(data, "home") === "pending",
-    tracks: library.tracks.slice(0, 5),
+    playback: data.playback,
+    tracks: library.tracks,
     recentlyAdded: collectionsOf(library, "album")
       .toSorted((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""))
       // As many as fill a row of the widest screen; the grid shows the ones that fit.

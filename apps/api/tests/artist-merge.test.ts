@@ -237,7 +237,18 @@ it("redirects merged albums, hides redirects to invisible targets on managed pro
 
     // Pruning keeps the newest redirects and drops older ones.
     db.prepare("UPDATE entity_redirects SET created_at = 1000 WHERE source_id = ?").run(albumA);
+    // Fill the shared cap with equally old artist redirects. The next merge must evict
+    // the first inserted row immediately, without waiting for maintenance.
+    db.exec(`
+      WITH RECURSIVE old(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM old WHERE n < 9999)
+      INSERT INTO entity_redirects(entity_type, source_id, target_id, created_at)
+      SELECT 'artist', 'old-' || n, 'target', 1 FROM old
+    `);
     apply({ type: "album.merge", sourceAlbumId: albumC, targetAlbumId: albumB });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM entity_redirects").get()).toEqual({ n: 10000 });
+    expect(
+      db.prepare("SELECT 1 FROM entity_redirects WHERE source_id = 'old-1'").get(),
+    ).toBeUndefined();
     db.prepare("UPDATE entity_redirects SET created_at = 2000 WHERE source_id = ?").run(albumC);
     pruneEntityRedirects(library, 1);
     expect(data(library.entityRedirect(caller, "album", albumA))).toEqual({ targetId: null });

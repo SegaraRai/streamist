@@ -112,6 +112,7 @@ function first<T>(items: readonly T[], count: number, compare: (left: T, right: 
 export function selectLibraryPart(
   library: LibraryIndex,
   view: LibraryView,
+  recent: readonly string[] = [],
 ): {
   part: LibraryPart;
   selection: LibrarySelection;
@@ -161,10 +162,15 @@ export function selectLibraryPart(
   let imageOwnerId: string | null = null;
 
   if (view === "home") {
-    const albums = newestAlbums(4);
+    const albums = newestAlbums(16);
     albums.forEach(addAlbum);
     countAlbumTracks(albums);
+    const byId = new Map<string, LibraryIndex["tracks"][number]>(
+      library.tracks.map((track) => [track.id, track]),
+    );
+    const resume = recent.flatMap((id) => byId.get(id) ?? []).slice(0, 5);
     addTracks(first(library.tracks, 5, compareTracks));
+    addTracks(resume);
   } else if (view === "albums") {
     const albums = newestAlbums(PART_LIST_LENGTH);
     albums.forEach(addAlbum);

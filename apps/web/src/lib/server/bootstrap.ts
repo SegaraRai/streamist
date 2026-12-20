@@ -2,9 +2,11 @@ import {
   EntityRedirectResponseSchema,
   GetSessionResponseSchema,
   LibrarySnapshotResponseSchema,
+  PlaybackSummarySchema,
   ProfilesResponseSchema,
   decodeBase64UrlJson,
   type EntityRedirectType,
+  type PlaybackSummary,
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
@@ -15,6 +17,7 @@ import { proxyApiRequest } from "#platform/server";
 
 export type Bootstrap = {
   session: NonNullable<SessionData>;
+  playback?: PlaybackSummary | null;
   librarySnapshot: LibrarySnapshotData | null;
   profiles: ProfilesData | null;
 };
@@ -52,10 +55,14 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
     ok: true,
     data: decodeBase64UrlJson(encodedSession),
   });
+  const encodedPlayback = response.headers.get("x-streamist-playback");
   const snapshot = LibrarySnapshotResponseSchema.parse(await response.json());
   return session.ok && snapshot.ok
     ? {
         session: session.data,
+        playback: encodedPlayback
+          ? PlaybackSummarySchema.parse(decodeBase64UrlJson(encodedPlayback))
+          : null,
         librarySnapshot: {
           ...snapshot.data,
           profileId: response.headers.get("x-streamist-profile-id"),
