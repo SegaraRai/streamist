@@ -70,6 +70,7 @@
       </p>
     </div>
   </header>
+
   <form
     {...style("grid px-1 pb-5 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]")}
     onsubmit={(event) => {
@@ -94,14 +95,11 @@
   </form>
 
   {#if app.instanceOwner}
-    <a
-      {...style(
-        "flex p-5 items-center gap-3 border-line border-t select-none hover:bg-current/5 focus-visible:-outline-offset-2",
-      )}
-      href={client.href("/instance")}
-    >
-      <span {...style("icon-lucide--users flex-none text-lg text-muted")}></span>
-      <span {...style("flex-1")}>
+    <a {...style("item-row hover:bg-current/5")} href={client.href("/instance")}>
+      <span {...style("item-row-icon")}>
+        <span {...style("icon-lucide--users-2")}></span>
+      </span>
+      <span {...style("item-row-content")}>
         <strong>
           {$t`Members and invitations`}
         </strong>

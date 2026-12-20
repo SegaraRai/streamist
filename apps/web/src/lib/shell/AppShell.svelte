@@ -657,7 +657,9 @@
           aria-label={$t`Saving offline: ${app.offline.progress.done} of ${app.offline.progress.total}`}
         >
           <span {...style("icon-lucide--download text-sm")} aria-hidden="true"></span>
-          <span {...style("max-sm:hidden")}>{$t`Saving offline`}</span>
+          <span {...style("max-sm:hidden")}>
+            {$t`Saving offline`}
+          </span>
           {app.offline.progress.done}/{app.offline.progress.total}
         </a>
       {/if}

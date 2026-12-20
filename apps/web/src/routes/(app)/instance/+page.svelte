@@ -216,7 +216,9 @@
                 ></span>
               </span>
               <div {...style("item-row-content")}>
-                <strong>{$t(backupOutcomes[latest.outcome])}</strong>
+                <strong>
+                  {$t(backupOutcomes[latest.outcome])}
+                </strong>
                 {#if latest.error}
                   <p {...style("break-all item-row-description")}>
                     {latest.error}

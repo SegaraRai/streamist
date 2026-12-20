@@ -54,7 +54,9 @@
 
 <section aria-label={$t`Playback history`}>
   <header {...style("mb-3 now-playing-panel-inset")}>
-    <h2 {...style("font-semibold")}>{$t`Recent activity`}</h2>
+    <h2 {...style("font-semibold")}>
+      {$t`Recent activity`}
+    </h2>
   </header>
 
   <div
@@ -80,7 +82,9 @@
         </PlaybackTrackRow>
       </div>
     {:else}
-      <p {...style("p-4 text-sm text-muted")}>{$t`No playback history yet.`}</p>
+      <p {...style("p-4 text-sm text-muted")}>
+        {$t`No playback history yet.`}
+      </p>
     {/each}
   </div>
 </section>

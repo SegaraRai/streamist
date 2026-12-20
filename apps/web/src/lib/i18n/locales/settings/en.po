@@ -34,7 +34,7 @@ msgid "{0, plural, one {# broken reference} other {# broken references}}"
 msgstr "{0, plural, one {# broken reference} other {# broken references}}"
 
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:211
+#: src/lib/settings/LibrarySection.svelte:213
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 
@@ -79,7 +79,7 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: activeRepairJob.totalItems
-#: src/lib/settings/LibrarySection.svelte:234
+#: src/lib/settings/LibrarySection.svelte:238
 msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 msgstr "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 
@@ -159,7 +159,7 @@ msgstr "All items"
 msgid "Amber"
 msgstr "Amber"
 
-#: src/routes/(app)/instance/+page.svelte:344
+#: src/routes/(app)/instance/+page.svelte:346
 msgid "Any username"
 msgstr "Any username"
 
@@ -211,7 +211,7 @@ msgstr "Browsers signed in to your account."
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/settings/LibrarySection.svelte:281
+#: src/lib/settings/LibrarySection.svelte:285
 msgid "Check library"
 msgstr "Check library"
 
@@ -263,15 +263,15 @@ msgstr "Control playback and open pages with single keys on this device."
 msgid "Converted"
 msgstr "Converted"
 
-#: src/routes/(app)/instance/+page.svelte:324
+#: src/routes/(app)/instance/+page.svelte:326
 msgid "Copied"
 msgstr "Copied"
 
-#: src/routes/(app)/instance/+page.svelte:324
+#: src/routes/(app)/instance/+page.svelte:326
 msgid "Copy"
 msgstr "Copy"
 
-#: src/routes/(app)/instance/+page.svelte:328
+#: src/routes/(app)/instance/+page.svelte:330
 msgid "Copy it now. The link is not shown again."
 msgstr "Copy it now. The link is not shown again."
 
@@ -287,7 +287,7 @@ msgstr "Could not load backup status."
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
-#: src/routes/(app)/instance/+page.svelte:282
+#: src/routes/(app)/instance/+page.svelte:284
 msgid "Create link"
 msgstr "Create link"
 
@@ -296,7 +296,7 @@ msgid "Create profile"
 msgstr "Create profile"
 
 #. placeholder {0}: day(invitation.createdAt)
-#: src/routes/(app)/instance/+page.svelte:350
+#: src/routes/(app)/instance/+page.svelte:352
 msgid "Created {0}"
 msgstr "Created {0}"
 
@@ -359,11 +359,11 @@ msgstr "Disconnect this app?"
 msgid "Disconnected"
 msgstr "Disconnected"
 
-#: src/lib/settings/AccountSection.svelte:81
+#: src/lib/settings/AccountSection.svelte:82
 msgid "Display name"
 msgstr "Display name"
 
-#: src/routes/(app)/instance/+page.svelte:261
+#: src/routes/(app)/instance/+page.svelte:263
 msgid "Each link lets one person join within 7 days."
 msgstr "Each link lets one person join within 7 days."
 
@@ -371,7 +371,7 @@ msgstr "Each link lets one person join within 7 days."
 msgid "Emerald"
 msgstr "Emerald"
 
-#: src/lib/settings/LibrarySection.svelte:210
+#: src/lib/settings/LibrarySection.svelte:212
 msgid "Empty"
 msgstr "Empty"
 
@@ -380,7 +380,7 @@ msgid "Every day the accounts and every library are copied to the backup bucket,
 msgstr "Every day the accounts and every library are copied to the backup bucket, which keeps each copy for 90 days."
 
 #. placeholder {0}: date(invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:349
+#: src/routes/(app)/instance/+page.svelte:351
 msgid "Expires {0}"
 msgstr "Expires {0}"
 
@@ -427,7 +427,7 @@ msgstr "Instance"
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
-#: src/routes/(app)/instance/+page.svelte:260
+#: src/routes/(app)/instance/+page.svelte:262
 msgid "Invitations"
 msgstr "Invitations"
 
@@ -448,7 +448,7 @@ msgstr "Joined {0}"
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
-#: src/lib/settings/AccountSection.svelte:85
+#: src/lib/settings/AccountSection.svelte:86
 msgid "Language"
 msgstr "Language"
 
@@ -461,20 +461,20 @@ msgstr "Language"
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
-#: src/lib/settings/LibrarySection.svelte:242
+#: src/lib/settings/LibrarySection.svelte:246
 msgid "Last checked {lastCheckedText} · {issueDetails}"
 msgstr "Last checked {lastCheckedText} · {issueDetails}"
 
-#: src/lib/settings/LibrarySection.svelte:240
+#: src/lib/settings/LibrarySection.svelte:244
 msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
 #. placeholder {0}: date(backups.lastSucceededAt)
-#: src/routes/(app)/instance/+page.svelte:237
+#: src/routes/(app)/instance/+page.svelte:239
 msgid "Last complete {0}"
 msgstr "Last complete {0}"
 
-#: src/routes/(app)/instance/+page.svelte:276
+#: src/routes/(app)/instance/+page.svelte:278
 msgid "Leave empty to let them choose"
 msgstr "Leave empty to let them choose"
 
@@ -482,7 +482,7 @@ msgstr "Leave empty to let them choose"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/settings/LibrarySection.svelte:228
+#: src/lib/settings/LibrarySection.svelte:231
 msgid "Library check"
 msgstr "Library check"
 
@@ -516,12 +516,12 @@ msgid "Light"
 msgstr "Light"
 
 #: src/routes/(app)/instance/+page.svelte:143
-#: src/routes/(app)/instance/+page.svelte:253
+#: src/routes/(app)/instance/+page.svelte:255
 #: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/settings/LibrarySection.svelte:247
+#: src/lib/settings/LibrarySection.svelte:251
 msgid "Looks for broken links, unused files, and outdated metadata."
 msgstr "Looks for broken links, unused files, and outdated metadata."
 
@@ -541,7 +541,7 @@ msgstr "Maximum artwork width kept on this device. Smaller sizes use less storag
 msgid "Members"
 msgstr "Members"
 
-#: src/lib/settings/AccountSection.svelte:106
+#: src/lib/settings/AccountSection.svelte:104
 msgid "Members and invitations"
 msgstr "Members and invitations"
 
@@ -558,7 +558,7 @@ msgid "New profile"
 msgstr "New profile"
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:241
+#: src/routes/(app)/instance/+page.svelte:243
 msgid "Next {0}"
 msgstr "Next {0}"
 
@@ -567,7 +567,7 @@ msgid "No backup has finished completely yet."
 msgstr "No backup has finished completely yet."
 
 #. placeholder {0}: date(backups.nextRunAt)
-#: src/routes/(app)/instance/+page.svelte:247
+#: src/routes/(app)/instance/+page.svelte:249
 msgid "No backup has run yet. The first runs {0}."
 msgstr "No backup has run yet. The first runs {0}."
 
@@ -587,7 +587,7 @@ msgstr "No items match these filters"
 msgid "No items to manage"
 msgstr "No items to manage"
 
-#: src/routes/(app)/instance/+page.svelte:366
+#: src/routes/(app)/instance/+page.svelte:368
 msgid "No open invitations."
 msgstr "No open invitations."
 
@@ -748,11 +748,11 @@ msgstr "Rename"
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/settings/LibrarySection.svelte:269
+#: src/lib/settings/LibrarySection.svelte:273
 msgid "Repair library"
 msgstr "Repair library"
 
-#: src/lib/settings/LibrarySection.svelte:257
+#: src/lib/settings/LibrarySection.svelte:261
 msgid "Repair on this computer"
 msgstr "Repair on this computer"
 
@@ -760,12 +760,12 @@ msgstr "Repair on this computer"
 msgid "Repair started on this computer"
 msgstr "Repair started on this computer"
 
-#: src/routes/(app)/instance/+page.svelte:360
-#: src/routes/(app)/instance/+page.svelte:379
+#: src/routes/(app)/instance/+page.svelte:362
+#: src/routes/(app)/instance/+page.svelte:381
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/routes/(app)/instance/+page.svelte:378
+#: src/routes/(app)/instance/+page.svelte:380
 msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
@@ -781,7 +781,7 @@ msgstr "Running"
 msgid "Save"
 msgstr "Save"
 
-#: src/lib/settings/AccountSection.svelte:92
+#: src/lib/settings/AccountSection.svelte:93
 msgid "Save account information"
 msgstr "Save account information"
 
@@ -793,7 +793,7 @@ msgstr "Save visibility"
 msgid "Saving offline"
 msgstr "Saving offline"
 
-#: src/lib/settings/AccountSection.svelte:109
+#: src/lib/settings/AccountSection.svelte:107
 msgid "See who uses this Streamist and invite someone new."
 msgstr "See who uses this Streamist and invite someone new."
 
@@ -803,12 +803,12 @@ msgstr "See who uses this Streamist, invite someone new, and check its backups."
 
 #. placeholder {0}: created.invitation.username
 #. placeholder {1}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:297
+#: src/routes/(app)/instance/+page.svelte:299
 msgid "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 msgstr "Send this link to the person you are inviting. They can join as <0>@{0}</0> until {1}."
 
 #. placeholder {0}: date(created.invitation.expiresAt)
-#: src/routes/(app)/instance/+page.svelte:304
+#: src/routes/(app)/instance/+page.svelte:306
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 
@@ -874,7 +874,7 @@ msgid "Standard (96 kbps)"
 msgstr "Standard (96 kbps)"
 
 #. placeholder {0}: date(latest.startedAt)
-#: src/routes/(app)/instance/+page.svelte:233
+#: src/routes/(app)/instance/+page.svelte:235
 msgid "Started {0}"
 msgstr "Started {0}"
 
@@ -923,7 +923,7 @@ msgstr "Tags"
 msgid "Teal"
 msgstr "Teal"
 
-#: src/routes/(app)/instance/+page.svelte:307
+#: src/routes/(app)/instance/+page.svelte:309
 msgid "The earlier link for this username no longer works."
 msgstr "The earlier link for this username no longer works."
 
@@ -932,7 +932,7 @@ msgstr "The earlier link for this username no longer works."
 msgid "The library has not been backed up completely since {0}."
 msgstr "The library has not been backed up completely since {0}."
 
-#: src/routes/(app)/instance/+page.svelte:398
+#: src/routes/(app)/instance/+page.svelte:400
 msgid "The link stops working, and no one can join with it."
 msgstr "The link stops working, and no one can join with it."
 
@@ -995,7 +995,7 @@ msgstr "Tracks"
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
-#: src/lib/settings/LibrarySection.svelte:206
+#: src/lib/settings/LibrarySection.svelte:207
 msgid "Trash"
 msgstr "Trash"
 
@@ -1003,7 +1003,7 @@ msgstr "Trash"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/routes/(app)/instance/+page.svelte:271
+#: src/routes/(app)/instance/+page.svelte:273
 msgid "Username"
 msgstr "Username"
 
@@ -1030,7 +1030,7 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/settings/LibrarySection.svelte:215
+#: src/lib/settings/LibrarySection.svelte:217
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 

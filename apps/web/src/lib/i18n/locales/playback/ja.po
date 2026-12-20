@@ -56,7 +56,7 @@ msgstr "ほかの端末に接続中…"
 
 #: src/lib/playback/FullPlayer.svelte:73
 #: src/lib/playback/FullPlayerShowcase.svelte:72
-#: src/lib/playback/NowPlayingSidePanel.svelte:206
+#: src/lib/playback/NowPlayingSidePanel.svelte:207
 #: src/lib/playback/PlaybackContextSections.svelte:69
 msgid "Credits"
 msgstr "クレジット"
@@ -91,7 +91,7 @@ msgid "File"
 msgstr "ファイル"
 
 #: src/lib/playback/NowPlayingSidePanel.svelte:115
-#: src/lib/playback/NowPlayingSidePanel.svelte:245
+#: src/lib/playback/NowPlayingSidePanel.svelte:247
 msgid "Listening activity"
 msgstr "再生アクティビティ"
 
@@ -141,7 +141,7 @@ msgstr "この曲のクレジットはありません。"
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
-#: src/lib/playback/PlaybackHistory.svelte:83
+#: src/lib/playback/PlaybackHistory.svelte:86
 msgid "No playback history yet."
 msgstr "再生履歴はまだありません。"
 
@@ -186,7 +186,7 @@ msgstr "再生中画面の表示"
 msgid "Open {0}"
 msgstr "{0}を開く"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:235
+#: src/lib/playback/NowPlayingSidePanel.svelte:237
 msgid "Open full player"
 msgstr "フルプレイヤーを開く"
 
@@ -243,7 +243,7 @@ msgstr "再生キュー"
 msgid "Playback controls"
 msgstr "再生コントロール"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:271
+#: src/lib/playback/NowPlayingSidePanel.svelte:273
 #: src/lib/playback/PlaybackHistory.svelte:55
 msgid "Playback history"
 msgstr "再生履歴"
@@ -283,7 +283,7 @@ msgstr "前へ"
 #: src/lib/playback/FullPlayerShowcase.svelte:155
 #: src/lib/playback/FullPlayerShowcase.svelte:157
 #: src/lib/playback/FullPlayerShowcase.svelte:253
-#: src/lib/playback/NowPlayingSidePanel.svelte:258
+#: src/lib/playback/NowPlayingSidePanel.svelte:260
 #: src/lib/playback/Player.svelte:419
 msgid "Queue"
 msgstr "キュー"
@@ -292,7 +292,7 @@ msgstr "キュー"
 msgid "Queue and playback history"
 msgstr "キューと再生履歴"
 
-#: src/lib/playback/PlaybackHistory.svelte:57
+#: src/lib/playback/PlaybackHistory.svelte:58
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 

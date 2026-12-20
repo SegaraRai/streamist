@@ -56,7 +56,7 @@ msgstr "Connecting to your other devices…"
 
 #: src/lib/playback/FullPlayer.svelte:73
 #: src/lib/playback/FullPlayerShowcase.svelte:72
-#: src/lib/playback/NowPlayingSidePanel.svelte:206
+#: src/lib/playback/NowPlayingSidePanel.svelte:207
 #: src/lib/playback/PlaybackContextSections.svelte:69
 msgid "Credits"
 msgstr "Credits"
@@ -91,7 +91,7 @@ msgid "File"
 msgstr "File"
 
 #: src/lib/playback/NowPlayingSidePanel.svelte:115
-#: src/lib/playback/NowPlayingSidePanel.svelte:245
+#: src/lib/playback/NowPlayingSidePanel.svelte:247
 msgid "Listening activity"
 msgstr "Listening activity"
 
@@ -141,7 +141,7 @@ msgstr "No credits for this track."
 msgid "No device is playing."
 msgstr "No device is playing."
 
-#: src/lib/playback/PlaybackHistory.svelte:83
+#: src/lib/playback/PlaybackHistory.svelte:86
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
@@ -186,7 +186,7 @@ msgstr "Now Playing views"
 msgid "Open {0}"
 msgstr "Open {0}"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:235
+#: src/lib/playback/NowPlayingSidePanel.svelte:237
 msgid "Open full player"
 msgstr "Open full player"
 
@@ -243,7 +243,7 @@ msgstr "Play queue"
 msgid "Playback controls"
 msgstr "Playback controls"
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:271
+#: src/lib/playback/NowPlayingSidePanel.svelte:273
 #: src/lib/playback/PlaybackHistory.svelte:55
 msgid "Playback history"
 msgstr "Playback history"
@@ -283,7 +283,7 @@ msgstr "Previous"
 #: src/lib/playback/FullPlayerShowcase.svelte:155
 #: src/lib/playback/FullPlayerShowcase.svelte:157
 #: src/lib/playback/FullPlayerShowcase.svelte:253
-#: src/lib/playback/NowPlayingSidePanel.svelte:258
+#: src/lib/playback/NowPlayingSidePanel.svelte:260
 #: src/lib/playback/Player.svelte:419
 msgid "Queue"
 msgstr "Queue"
@@ -292,7 +292,7 @@ msgstr "Queue"
 msgid "Queue and playback history"
 msgstr "Queue and playback history"
 
-#: src/lib/playback/PlaybackHistory.svelte:57
+#: src/lib/playback/PlaybackHistory.svelte:58
 msgid "Recent activity"
 msgstr "Recent activity"
 

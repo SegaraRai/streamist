@@ -203,7 +203,9 @@
         <span {...style("icon-lucide--trash-2")}></span>
       </span>
       <span {...style("item-row-content")}>
-        <strong>{$t`Trash`}</strong>
+        <strong>
+          {$t`Trash`}
+        </strong>
         <span {...style("block item-row-description")}>
           {usage
             ? usage.trash.entries === 0
@@ -225,7 +227,9 @@
           <span {...style("icon-lucide--shield-check")}></span>
         </span>
         <div {...style("item-row-content")}>
-          <strong>{$t`Library check`}</strong>
+          <strong>
+            {$t`Library check`}
+          </strong>
           <p {...style("tabular-nums item-row-description")}>
             {#if activeRepairJob}
               {const doneCount = $derived(

@@ -53,9 +53,13 @@
     <LibraryLoading />
   {:else}
     <section {...style("empty-state")}>
-      <h2>{$t`No playlists yet.`}</h2>
+      <h2>
+        {$t`No playlists yet.`}
+      </h2>
       {#if app.canManageLibrary}
-        <p>{$t`Gather tracks for a moment, a mood, or a trip.`}</p>
+        <p>
+          {$t`Gather tracks for a moment, a mood, or a trip.`}
+        </p>
         <button
           {...style("button-primary")}
           type="button"

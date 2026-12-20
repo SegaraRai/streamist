@@ -124,7 +124,9 @@
     {#if collections.length}
       <section {...style("mt-15")}>
         <header {...style("section-heading-row")}>
-          <h2>{$t`Collections`}</h2>
+          <h2>
+            {$t`Collections`}
+          </h2>
         </header>
         <CollectionGrid {collections} />
       </section>
@@ -132,14 +134,18 @@
     {#if tracks.length}
       <section {...style("mt-15")}>
         <header {...style("section-heading-row")}>
-          <h2>{$t`Tracks`}</h2>
+          <h2>
+            {$t`Tracks`}
+          </h2>
         </header>
         <TrackList {tracks} />
       </section>
     {/if}
     {#if !tracks.length && !collections.length}
       <div {...style("empty-state")}>
-        <h2>{$t`Nothing found`}</h2>
+        <h2>
+          {$t`Nothing found`}
+        </h2>
         <p>
           {$t`Try a title, artist, or album name, or a tag such as tag:BGM.`}
         </p>

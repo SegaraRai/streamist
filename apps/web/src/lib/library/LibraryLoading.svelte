@@ -16,7 +16,11 @@
 >
   <span {...style("icon-lucide--disc-3 text-3xl text-accent-text animate-spin")}></span>
   <div>
-    <h1 {...style("text-2xl font-semibold tracking-tight")}>{$t`Loading your library`}</h1>
-    <p>{$t`Getting everything ready…`}</p>
+    <h1 {...style("text-2xl font-semibold tracking-tight")}>
+      {$t`Loading your library`}
+    </h1>
+    <p>
+      {$t`Getting everything ready…`}
+    </p>
   </div>
 </div>

@@ -24,5 +24,7 @@
 {:else if data.pending}
   <LibraryLoading />
 {:else}
-  <p {...style("p-8 text-center text-muted")}>{$t`Album not found`}</p>
+  <p {...style("p-8 text-center text-muted")}>
+    {$t`Album not found`}
+  </p>
 {/if}

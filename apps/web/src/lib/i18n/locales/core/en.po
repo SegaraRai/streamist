@@ -25,7 +25,7 @@ msgstr "A change made offline could not be saved because Streamist was updated. 
 msgid "A quiet home for everything you listen to."
 msgstr "A quiet home for everything you listen to."
 
-#: src/lib/about/AboutSection.svelte:16
+#: src/lib/about/AboutSection.svelte:20
 msgid "About Streamist"
 msgstr "About Streamist"
 
@@ -66,7 +66,7 @@ msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
-#: src/lib/shell/AppShell.svelte:722
+#: src/lib/shell/AppShell.svelte:724
 #: src/lib/shell/Shortcuts.svelte:288
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
@@ -168,7 +168,7 @@ msgstr "If you close Streamist now, the upload will pause and resume the next ti
 msgid "Import"
 msgstr "Import"
 
-#: src/lib/shell/AppShell.svelte:672
+#: src/lib/shell/AppShell.svelte:674
 msgid "Import music"
 msgstr "Import music"
 
@@ -192,7 +192,7 @@ msgstr "Library"
 msgid "Library tools"
 msgstr "Library tools"
 
-#: src/lib/about/AboutSection.svelte:30
+#: src/lib/about/AboutSection.svelte:37
 msgid "Licenses"
 msgstr "Licenses"
 
@@ -303,7 +303,7 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/lib/shell/AppShell.svelte:678
+#: src/lib/shell/AppShell.svelte:680
 #: src/lib/shell/Shortcuts.svelte:263
 msgid "Queue"
 msgstr "Queue"
@@ -349,7 +349,7 @@ msgstr "Save offline"
 msgid "Saved offline"
 msgstr "Saved offline"
 
-#: src/lib/shell/AppShell.svelte:660
+#: src/lib/shell/AppShell.svelte:661
 msgid "Saving offline"
 msgstr "Saving offline"
 
@@ -410,11 +410,11 @@ msgstr "Space"
 msgid "Stop saving offline"
 msgstr "Stop saving offline"
 
-#: src/lib/shell/AppShell.svelte:701
+#: src/lib/shell/AppShell.svelte:703
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
 
-#: src/lib/about/AboutSection.svelte:32
+#: src/lib/about/AboutSection.svelte:40
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamist is open source, and so are the libraries it is built with."
 
@@ -477,7 +477,7 @@ msgstr "The server could not complete the request."
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/lib/about/AboutSection.svelte:22
+#: src/lib/about/AboutSection.svelte:28
 msgid "This app {appVersion} · Server {serverVersion}"
 msgstr "This app {appVersion} · Server {serverVersion}"
 
@@ -506,7 +506,7 @@ msgstr "This track has no playback version to save offline"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:703
+#: src/lib/shell/AppShell.svelte:705
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -539,7 +539,7 @@ msgstr "Use the default folder"
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
-#: src/lib/about/AboutSection.svelte:19
+#: src/lib/about/AboutSection.svelte:24
 msgid "Version"
 msgstr "Version"
 

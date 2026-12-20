@@ -203,7 +203,9 @@
 
       {#if playback.credits.length}
         <section {...style("mt-5 pt-5 text-left border-line border-t")}>
-          <h2 {...style("font-semibold")}>{$t`Credits`}</h2>
+          <h2 {...style("font-semibold")}>
+            {$t`Credits`}
+          </h2>
           <div {...style("grid mt-3 gap-2 text-sm")}>
             {#each playback.credits.slice(0, 3) as credit}
               <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
