@@ -52,16 +52,17 @@ pub enum Operation {
     },
     /// Measure source metadata, image placeholder, or audio analysis without encoding outputs.
     Inspect {
-        #[serde(flatten)]
         kind: InspectKind,
+        #[serde(default)]
+        ranges: Vec<InspectAudioRange>,
     },
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum InspectKind {
     Image,
-    Audio { ranges: Vec<InspectAudioRange> },
+    Audio,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -247,4 +248,65 @@ fn default_avif_quality() -> u8 {
 
 fn default_time_base() -> u16 {
     75
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deserializes_image_inspect_request_json() {
+        let json = r#"{
+            "job_id": "job:item",
+            "input": { "url": "https://example.invalid/source" },
+            "operation": { "type": "inspect", "kind": "image" }
+        }"#;
+        let request: JobRequest = serde_json::from_str(json).expect("image inspect JSON");
+        match request.operation {
+            Operation::Inspect { kind, ranges } => {
+                assert_eq!(kind, InspectKind::Image);
+                assert!(ranges.is_empty());
+            }
+            other => panic!("expected Inspect, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn deserializes_audio_inspect_request_json() {
+        let json = r#"{
+            "job_id": "job:item",
+            "input": { "url": "https://example.invalid/source" },
+            "operation": {
+                "type": "inspect",
+                "kind": "audio",
+                "ranges": [
+                    { "name": "track-1", "start_frame": 0, "end_frame": 7500, "time_base": 75 },
+                    { "name": "track-2" }
+                ]
+            }
+        }"#;
+        let request: JobRequest = serde_json::from_str(json).expect("audio inspect JSON");
+        match request.operation {
+            Operation::Inspect { kind, ranges } => {
+                assert_eq!(kind, InspectKind::Audio);
+                assert_eq!(ranges.len(), 2);
+                assert_eq!(ranges[0].name, "track-1");
+                assert_eq!(ranges[0].start_frame, Some(0));
+                assert_eq!(ranges[0].end_frame, Some(7500));
+                assert_eq!(ranges[1].name, "track-2");
+                assert_eq!(ranges[1].time_base, 75);
+            }
+            other => panic!("expected Inspect, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn rejects_unknown_fields_in_inspect_operation() {
+        let json = r#"{
+            "job_id": "job:item",
+            "input": { "url": "https://example.invalid/source" },
+            "operation": { "type": "inspect", "kind": "image", "unexpected": true }
+        }"#;
+        assert!(serde_json::from_str::<JobRequest>(json).is_err());
+    }
 }

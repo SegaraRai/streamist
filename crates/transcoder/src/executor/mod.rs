@@ -41,8 +41,8 @@ use tracing::{info, warn};
 use crate::{
     config::Config,
     contract::{
-        AudioCodec, BatchOutput, EmbeddedPicture, ImageSource, InputResult, InspectKind,
-        JobRequest, JobResult, JobStatus, Operation, OutputObject, OutputResult,
+        AudioCodec, BatchOutput, EmbeddedPicture, ImageSource, InputResult, InspectAudioRange,
+        InspectKind, JobRequest, JobResult, JobStatus, Operation, OutputObject, OutputResult,
     },
     error::AppError,
     http_io,
@@ -277,9 +277,16 @@ impl Executor {
             ));
         }
 
-        if let Operation::Inspect { kind } = &request.operation {
+        if let Operation::Inspect { kind, ranges } = &request.operation {
             return self
-                .run_inspect(&request.job_id, &input, downloaded, kind, &cancel.0)
+                .run_inspect(
+                    &request.job_id,
+                    &input,
+                    downloaded,
+                    *kind,
+                    ranges,
+                    &cancel.0,
+                )
                 .await;
         }
 
@@ -503,7 +510,8 @@ impl Executor {
         job_id: &str,
         input: &Path,
         downloaded: http_io::TransferResult,
-        kind: &InspectKind,
+        kind: InspectKind,
+        ranges: &[InspectAudioRange],
         cancel: &Arc<AtomicBool>,
     ) -> Result<JobResult, AppError> {
         let zero_sha = "0".repeat(64);
@@ -557,7 +565,7 @@ impl Executor {
                     audio_duration_ms: None,
                 })
             }
-            InspectKind::Audio { ranges } => {
+            InspectKind::Audio => {
                 let input = input.to_path_buf();
                 let file_bytes = downloaded.bytes;
                 let range_specs: Vec<(String, RangeSpec)> = ranges

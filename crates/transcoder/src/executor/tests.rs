@@ -817,3 +817,55 @@ async fn rejects_work_instead_of_building_an_unbounded_queue() {
     assert!(matches!(executor.execute(job).await, Err(AppError::Busy)));
     assert!(executor.jobs.lock().await.is_empty());
 }
+
+#[tokio::test]
+async fn inspect_image_measures_metadata_and_placeholder_without_uploading() {
+    let server = Server::start(png(120, 80)).await;
+    let executor = Executor::new(config()).unwrap();
+    let body = serde_json::json!({
+        "job_id": "inspect-img-1",
+        "input": { "url": format!("http://{}/input", server.address) },
+        "operation": { "type": "inspect", "kind": "image" },
+    });
+    let job: JobRequest = serde_json::from_value(body).unwrap();
+
+    let result = executor.execute(job).await.unwrap();
+    assert_eq!(server.storage.count(), 0);
+    let info = result.input.image_info.expect("source image info");
+    assert_eq!((info.width, info.height), (120, 80));
+    assert_eq!(result.outputs.len(), 1);
+    assert_eq!(result.outputs[0].name, "image");
+    assert!(result.outputs[0].palette.is_some());
+    assert!(
+        result.outputs[0]
+            .placeholder
+            .as_deref()
+            .is_some_and(|value| value.starts_with("v1:"))
+    );
+}
+
+#[tokio::test]
+async fn inspect_audio_measures_metadata_and_spectrum_without_uploading() {
+    let server = Server::start(sine_wav(1.5, 48_000)).await;
+    let executor = Executor::new(config()).unwrap();
+    let body = serde_json::json!({
+        "job_id": "inspect-audio-1",
+        "input": { "url": format!("http://{}/input", server.address) },
+        "operation": {
+            "type": "inspect",
+            "kind": "audio",
+            "ranges": [{ "name": "track-1" }],
+        },
+    });
+    let job: JobRequest = serde_json::from_value(body).unwrap();
+
+    let result = executor.execute(job).await.unwrap();
+    assert_eq!(server.storage.count(), 0);
+    let info = result.input.audio_info.expect("source audio info");
+    assert_eq!(info.sample_rate, 48_000);
+    assert_eq!(result.outputs.len(), 1);
+    assert_eq!(result.outputs[0].name, "track-1");
+    let analysis = result.outputs[0].analysis.as_ref().expect("audio analysis");
+    assert_eq!(analysis.algorithm, "streamist-audio-analysis/2");
+    assert!(analysis.spectrum.is_some());
+}

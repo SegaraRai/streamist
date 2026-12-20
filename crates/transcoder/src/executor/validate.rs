@@ -80,15 +80,22 @@ pub fn validate_job(request: &JobRequest, allow_http_localhost: bool) -> Result<
             validate_bitrate(*bitrate_kbps)?;
             validate_tracks(tracks, allow_http_localhost)?;
         }
-        Operation::Inspect { kind } => validate_inspect(kind)?,
+        Operation::Inspect { kind, ranges } => validate_inspect(*kind, ranges)?,
     }
     Ok(())
 }
 
-fn validate_inspect(kind: &InspectKind) -> Result<(), AppError> {
+fn validate_inspect(kind: InspectKind, ranges: &[InspectAudioRange]) -> Result<(), AppError> {
     match kind {
-        InspectKind::Image => Ok(()),
-        InspectKind::Audio { ranges } => validate_inspect_ranges(ranges),
+        InspectKind::Image => {
+            if !ranges.is_empty() {
+                return Err(AppError::Invalid(
+                    "inspect image does not accept ranges".into(),
+                ));
+            }
+            Ok(())
+        }
+        InspectKind::Audio => validate_inspect_ranges(ranges),
     }
 }
 
