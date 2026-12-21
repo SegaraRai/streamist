@@ -17,6 +17,7 @@
     localeStorageKey,
     storedLocale,
   } from "#lib/i18n.ts";
+  import { getRequestLocale } from "#lib/i18n/locale.remote.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import {
     collectionHistoryTransitionTarget,
@@ -34,30 +35,35 @@
   import Tooltips from "#lib/ui/Tooltips.svelte";
   import { installPlatform } from "#platform/client";
 
-  // The document belongs to the scope its URL names: native pages name an account and profile,
-  // browser pages belong to the origin's session. Everything below receives it from context.
-  const client = setClientContext(untrack(() => clientContextFor(page.url)));
-
-  const app = setAppState(new AppState(client));
-
   let {
     children,
   }: {
     children: import("svelte").Snippet;
   } = $props();
 
+  // The document belongs to the scope its URL names: native pages name an account and profile,
+  // browser pages belong to the origin's session. Everything below receives it from context.
+  const client = setClientContext(untrack(() => clientContextFor(page.url)));
+
+  const app = setAppState(new AppState(client));
+
   if (browser) {
     installPlatform(client);
   }
 
   // Context must be set before the component awaits anything.
-  const layoutI18n = setupI18n({ locale: "en", messages: catalogs });
+  const layoutI18n = setupI18n({
+    locale: "en",
+    messages: catalogs,
+  });
   setLinguiContext(layoutI18n);
 
   // Only signed-in pages share the app data query; public and error pages have no session.
   const data = $derived(page.route.id?.startsWith("/(app)") ? await getAppData() : null);
+  // Pages without an account render in the language the request asks for, on the server too.
+  const requested = $derived(data ? null : await getRequestLocale());
 
-  layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? "en")));
+  layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? requested)));
 
   // The first render, on the server too, already knows the account and its profiles.
   untrack(() => {

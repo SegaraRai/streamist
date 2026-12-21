@@ -25,6 +25,7 @@ describe("API proxy", () => {
     const response = await handleApplication({
       event: {
         url: new URL("https://music.example.com/login"),
+        request: new Request("https://music.example.com/login"),
         locals: {},
         route: {
           id: "/(public)/login",
@@ -53,6 +54,24 @@ describe("API proxy", () => {
           bootstrap: Promise.resolve({ session: { user: { locale: "ja-JP" } } }),
         },
         route: { id: "/(app)" },
+      },
+      resolve,
+    } as unknown as Parameters<typeof handleApplication>[0]);
+    expect(await response.text()).toContain('<html lang="ja">');
+  });
+
+  it("renders a page without an account in the language the browser asks for", async () => {
+    const html = await readFile(new URL("../src/app.html", import.meta.url), "utf8");
+    const resolve: Parameters<typeof handleApplication>[0]["resolve"] = async (_, options) =>
+      new Response(await options?.transformPageChunk?.({ html, done: true }));
+    const response = await handleApplication({
+      event: {
+        url: new URL("https://music.example.com/login"),
+        request: new Request("https://music.example.com/login", {
+          headers: { "accept-language": "fr-FR, ja;q=0.8, en;q=0.5" },
+        }),
+        locals: {},
+        route: { id: "/(public)/login" },
       },
       resolve,
     } as unknown as Parameters<typeof handleApplication>[0]);
