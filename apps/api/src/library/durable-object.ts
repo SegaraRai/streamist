@@ -14,6 +14,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { Env } from "../env.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
+import { playbackHubName } from "../playback/hub-name.ts";
 import { readTrackAnalysis } from "./analysis.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
@@ -46,6 +47,7 @@ import {
   changeProfile,
   createProfile,
   listProfiles,
+  ownerProfiles,
   projectedLibrary,
   requestedProfile,
   type ProfileOperation,
@@ -55,7 +57,7 @@ import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
 import { fail, ok } from "./result.ts";
-import type { BootstrapMetadata } from "./routes.ts";
+import type { BootstrapMetadata, BootstrapSession } from "./routes.ts";
 import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
@@ -136,8 +138,24 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * Tells the account's open pages, through its playback hub, that the library changed, so that
-   * they pull the change. One notice covers the changes of a moment.
+   * The playback hubs of the library's profiles: the owner's and each managed profile's. Every
+   * open page is connected to one of them.
+   */
+  #playbackHubs() {
+    const name = this.ctx.id.name;
+    if (!name) {
+      return [];
+    }
+    return ownerProfiles(this).map((profile) =>
+      this.env.PLAYBACK.getByName(
+        playbackHubName(name, profile.kind === "owner" ? null : profile.id),
+      ),
+    );
+  }
+
+  /**
+   * Tells the account's open pages, through its profiles' playback hubs, that the library
+   * changed, so that they pull the change. One notice covers the changes of a moment.
    */
   announceChange(): void {
     const name = this.ctx.id.name;
@@ -147,9 +165,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
     this.#announcing = true;
     setTimeout(() => {
       this.#announcing = false;
-      this.env.PLAYBACK.getByName(name)
-        .libraryChanged(currentRevision(this))
-        .catch((error: unknown) => {
+      const revision = currentRevision(this);
+      for (const hub of this.#playbackHubs()) {
+        hub.libraryChanged(revision).catch((error: unknown) => {
           console.warn(
             structuredLog("warn", "library.announce_change_failed", {
               libraryName: name,
@@ -157,12 +175,13 @@ export class LibraryDurableObject extends DurableObject<Env> {
             }),
           );
         });
+      }
     }, ANNOUNCE_DELAY_MILLIS);
   }
 
   /**
-   * Tells the account's open pages, through its playback hub, that its imports moved on, so that
-   * they read them again instead of asking over and over.
+   * Tells the account's open pages, through its profiles' playback hubs, that its imports moved
+   * on, so that they read them again instead of asking over and over.
    */
   announceJobs(): void {
     const name = this.ctx.id.name;
@@ -172,9 +191,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     this.#announcingJobs = true;
     setTimeout(() => {
       this.#announcingJobs = false;
-      this.env.PLAYBACK.getByName(name)
-        .jobsChanged()
-        .catch((error: unknown) => {
+      for (const hub of this.#playbackHubs()) {
+        hub.jobsChanged().catch((error: unknown) => {
           console.warn(
             structuredLog("warn", "library.announce_jobs_failed", {
               libraryName: name,
@@ -182,6 +200,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
             }),
           );
         });
+      }
     }, ANNOUNCE_JOBS_DELAY_MILLIS);
   }
 
@@ -199,6 +218,41 @@ export class LibraryDurableObject extends DurableObject<Env> {
     bootstrap?: BootstrapMetadata,
   ): Promise<Response> {
     return serveSnapshot(this, caller, view, recent, bootstrap);
+  }
+
+  /**
+   * The snapshot of a bootstrap, with the session and, when `playback` asks for it, the summary
+   * of the playback hub of the caller's profile, whose recent tracks the part of a large library
+   * then includes. Only the library knows which hub that is.
+   */
+  async bootstrap(
+    caller: LibraryCaller,
+    view: LibraryView | undefined,
+    session: BootstrapSession,
+    playback: boolean,
+  ): Promise<Response> {
+    const name = this.ctx.id.name;
+    const summary =
+      playback && name
+        ? await this.env.PLAYBACK.getByName(playbackHubName(name, this.playbackProfile(caller)))
+            .summary()
+            .catch(() => null)
+        : null;
+    return serveSnapshot(this, caller, view, summary?.trackIds, { session, playback: summary });
+  }
+
+  /**
+   * The managed profile whose playback hub the caller plays in, or null for the owner's. A page
+   * that names the owner's profile by its ID plays in the owner's hub, as one that names none.
+   */
+  playbackProfile(caller: LibraryCaller): string | null {
+    const profile = requestedProfile(this, caller);
+    return profile.kind === "owner" ? null : profile.id;
+  }
+
+  /** Whether `profileId` names a managed profile of the library, which has a playback hub. */
+  hasManagedProfile(profileId: string): boolean {
+    return ownerProfiles(this).some(({ id, kind }) => id === profileId && kind === "managed");
   }
 
   sync(

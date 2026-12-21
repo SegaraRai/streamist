@@ -58,8 +58,10 @@ session.get("/session", authenticate, requireIdentity, async (context) => {
   });
 });
 
+export type BootstrapSession = ReturnType<typeof sessionData>;
+
 export type BootstrapMetadata = {
-  session: ReturnType<typeof sessionData>;
+  session: BootstrapSession;
   playback: PlaybackSummary | null;
 };
 
@@ -74,23 +76,16 @@ session.get(
   requireScope("library:read"),
   defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
     const startedAt = performance.now();
-    const summary =
-      query.format && query.view === "home" && context.var.principal.scopes.has("playback")
-        ? await context.env.PLAYBACK.getByName(context.var.principal.user.durableObjectName)
-            .summary()
-            .catch(() => null)
-        : null;
-    const snapshotResponse = await callerLibrary(context).snapshot(
-      libraryCaller(context),
-      query.view,
-      summary?.trackIds,
-      query.format
-        ? {
-            session: sessionData(context, 0),
-            playback: summary,
-          }
-        : undefined,
-    );
+    const caller = libraryCaller(context);
+    // The library reads the playback summary from the hub of the profile it serves.
+    const snapshotResponse = query.format
+      ? await callerLibrary(context).bootstrap(
+          caller,
+          query.view,
+          sessionData(context, 0),
+          query.view === "home" && context.var.principal.scopes.has("playback"),
+        )
+      : await callerLibrary(context).snapshot(caller, query.view);
     if (!snapshotResponse.ok) {
       return snapshotResponse;
     }

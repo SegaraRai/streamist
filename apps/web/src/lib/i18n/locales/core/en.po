@@ -156,7 +156,7 @@ msgstr "Go back"
 
 #: src/lib/shell/AppShell.svelte:133
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:43
+#: src/routes/(app)/+page.svelte:47
 msgid "Home"
 msgstr "Home"
 
@@ -271,11 +271,11 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:96
+#: src/routes/(app)/+page.svelte:100
 msgid "Pause"
 msgstr "Pause"
 
-#: src/routes/(app)/+page.svelte:99
+#: src/routes/(app)/+page.svelte:103
 msgid "Play"
 msgstr "Play"
 
@@ -308,7 +308,7 @@ msgstr "Private, lossless, and available wherever you happen to be."
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:166
+#: src/routes/(app)/+page.svelte:170
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -333,7 +333,7 @@ msgstr "Resize navigation"
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:98
+#: src/routes/(app)/+page.svelte:102
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -547,8 +547,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:172
-#: src/routes/(app)/+page.svelte:188
+#: src/routes/(app)/+page.svelte:176
+#: src/routes/(app)/+page.svelte:192
 msgid "View all"
 msgstr "View all"
 
@@ -598,6 +598,6 @@ msgstr "Your music. Still yours."
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:182
+#: src/routes/(app)/+page.svelte:186
 msgid "Your tracks"
 msgstr "Your tracks"

@@ -8,9 +8,10 @@
   routing.
 - **Library Durable Object**: one SQLite-backed object per account holding library metadata,
   sessions, monotonic sync events, mutations, jobs, artifacts, and tombstones.
-- **Playback Durable Object**: one per account, the hub its devices connect to. Every open client
-  holds a hibernatable WebSocket there; one connection plays and the others control it, and the
-  hub keeps the queue, the position anchored to its clock, and each device's name and volume.
+- **Playback Durable Object**: one per account and profile, the hub the profile's devices connect
+  to. Every open client holds a hibernatable WebSocket there; one connection plays and the others
+  control it, and the hub keeps the queue, the position anchored to its clock, and each device's
+  name and volume.
 - **Query sandbox Durable Object**: one per account and profile. It holds a copy of what that
   profile shows and nothing else, and runs the read-only SQL of `streamist library query` and the
   `query_library` agent tool, so a query cannot reach or slow down the library itself.
@@ -141,18 +142,23 @@ profiles share the same cache keys. Profiles are not a security boundary.
 ## Playback across devices
 
 Playback works like a remote control, not a shared room: every signed-in client connects to the
-account's playback hub without joining anything, and the hub lists the connected devices. One
+playback hub of its account and active profile without joining anything, and the hub lists the
+connected devices. Each profile plays on its own, so a page never shows or steers what another
+profile plays, which may include tracks it hides. The owner's hub keeps the library's name, as
+every hub did before they were per profile; a managed profile's hub is named after the library
+and the profile, and the library tells each hub when it changes. One
 connection plays. Any other one shows what plays and sends commands, which the hub forwards to
 the player; only the player reports state. A client that starts playing while no device plays,
 or in another tab of the playing device, claims the player role with its state. Moving playback
 to another device hands it the queue and the position. Tabs of one browser share a device ID and
-appear as one device; a device chosen from elsewhere plays in its tab last in the foreground.
+appear as one device in each hub they connect to; a device chosen from elsewhere plays in its tab
+last in the foreground.
 Volume belongs to each device. When the player disconnects, the hub waits 15 seconds for it to
 return before it pauses playback.
 
 A client opens its WebSocket with a single-use ticket from `POST /api/playback/tickets`. The
 handshake cannot carry a bearer token, and a browser would attach its cookie to a handshake from
-any site. The CLI and MCP read and control playback over plain HTTP.
+any site. The ticket names the account and any managed profile, to find the hub that issued it. The CLI and MCP read and control playback over plain HTTP.
 
 ## Invariants
 

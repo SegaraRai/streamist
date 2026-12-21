@@ -20,10 +20,14 @@
 
   const data = $derived(homePageData(await getAppData()));
   const summary = $derived.by(() => {
+    // The server read the hub of the profile its page came for, which another tab may have
+    // switched away from this one's: hubs are per profile, and their revisions do not compare.
+    const rendered =
+      app.activeProfileId === null || !data.profileId || data.profileId === app.activeProfileId
+        ? data.playback
+        : null;
     const live = app.player.hub.session;
-    return live && live.revision >= (data.playback?.revision ?? 0)
-      ? playbackSummary(live)
-      : data.playback;
+    return live && live.revision >= (rendered?.revision ?? 0) ? playbackSummary(live) : rendered;
   });
   const byId = $derived(new Map(data.tracks.map((track) => [track.id, track])));
   const recentlyPlayed = $derived.by(() => {

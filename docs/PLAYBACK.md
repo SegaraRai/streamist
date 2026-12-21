@@ -83,9 +83,9 @@ that does not start with the track that just ended.
 
 ## Persistence and devices
 
-- Each account shares one durable playback session across all connected pages, even while paused
-  or when no device is actively playing. IndexedDB keeps local device preferences and an offline
-  fallback copy of the queue.
+- Each profile of an account shares one durable playback session across all its connected pages,
+  even while paused or when no device is actively playing. IndexedDB keeps local device
+  preferences and an offline fallback copy of the queue.
 - The hub routes playback commands to whichever connection currently owns audio, including across
   browser tabs. Starting playback while nothing is playing activates the tab or device that sent
   the command; explicit transfers move playback to the chosen device. Every ownership change

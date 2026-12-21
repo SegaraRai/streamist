@@ -52,8 +52,9 @@ export interface PlaybackOverview {
 }
 
 /**
- * The playback hub of one account. Every open client keeps a hibernatable WebSocket here; the
- * object sleeps between messages, so an idle connection costs nothing but the connection.
+ * The playback hub of one profile of an account. Every open client of the profile keeps a
+ * hibernatable WebSocket here; the object sleeps between messages, so an idle connection costs
+ * nothing but the connection.
  */
 export class PlaybackDurableObject extends DurableObject<Env> {
   /** Messages each connection sent in its current second; forgotten on hibernation. */

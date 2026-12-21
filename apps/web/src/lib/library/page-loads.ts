@@ -49,6 +49,8 @@ export function homePageData(data: LayoutRouteData) {
   return {
     pending: shownOf(data, "home") === "pending",
     playback: data.playback,
+    /** The profile the server read the library and the playback summary for. */
+    profileId: data.librarySnapshot?.profileId ?? null,
     tracks: library.tracks,
     recentlyAdded: collectionsOf(library, "album")
       .toSorted((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""))

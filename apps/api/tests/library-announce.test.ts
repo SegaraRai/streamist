@@ -22,7 +22,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it("tells the account's playback hub once about the changes of a moment", async () => {
+it("tells the account's playback hubs once about the changes of a moment", async () => {
   vi.useFakeTimers();
   const libraryChanged = vi.fn(async (_revision: number) => {});
   const getByName = vi.fn((_name: string) => ({ libraryChanged }));
@@ -58,6 +58,30 @@ it("tells the account's playback hub once about the changes of a moment", async 
     expect(getByName).toHaveBeenCalledWith("account-1");
     expect(libraryChanged).toHaveBeenCalledTimes(1);
     expect(libraryChanged).toHaveBeenCalledWith(library.revision());
+
+    // Every profile plays in a hub of its own, and its pages hear of the change there.
+    const kids = data(
+      library.createProfile(caller, {
+        name: "Kids",
+        defaultVisibility: "visible",
+      }),
+    ) as { id: string };
+    await vi.runAllTimersAsync();
+    getByName.mockClear();
+    libraryChanged.mockClear();
+    apply({
+      type: "artist.update",
+      artistId,
+      patch: {
+        name: "Again",
+      },
+    });
+    await vi.runAllTimersAsync();
+    expect(getByName.mock.calls.map(([name]) => name).toSorted()).toEqual([
+      "account-1",
+      `account-1/${kids.id}`,
+    ]);
+    expect(libraryChanged).toHaveBeenCalledTimes(2);
   } finally {
     db.close();
   }
@@ -84,6 +108,36 @@ it("tells the playback hub once in a while that the imports moved on", async () 
     recomputeJob(library, jobId);
     await vi.runAllTimersAsync();
     expect(jobsChanged).toHaveBeenCalledTimes(2);
+  } finally {
+    db.close();
+  }
+});
+
+it("plays a profile in its own hub, and the owner in the account's, however a page names it", async () => {
+  const { db, library } = await openLibrary({ name: "account-1" });
+  try {
+    const caller: LibraryCaller = {
+      userId: randomUUIDv7(),
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const { profiles } = data(library.profiles(caller)) as { profiles: { id: string }[] };
+    const ownerId = profiles[0]!.id;
+    const kids = data(
+      library.createProfile(caller, {
+        name: "Kids",
+        defaultVisibility: "visible",
+      }),
+    ) as { id: string };
+
+    expect(library.playbackProfile(caller)).toBeNull();
+    expect(library.playbackProfile({ ...caller, profileId: ownerId })).toBeNull();
+    expect(library.playbackProfile({ ...caller, profileId: kids.id })).toBe(kids.id);
+
+    expect(library.hasManagedProfile(kids.id)).toBe(true);
+    expect(library.hasManagedProfile(ownerId)).toBe(false);
+    expect(library.hasManagedProfile(randomUUIDv7())).toBe(false);
   } finally {
     db.close();
   }
