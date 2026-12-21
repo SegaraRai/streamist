@@ -181,7 +181,10 @@ mod tests {
             (" Streamist.Example/ ", "https://streamist.example/"),
             ("streamist.example:8443", "https://streamist.example:8443/"),
         ] {
-            assert_eq!(profile.for_server(input).unwrap().api_origin.as_str(), origin);
+            assert_eq!(
+                profile.for_server(input).unwrap().api_origin.as_str(),
+                origin
+            );
         }
         for bad in ["streamist.example/api", "user@streamist.example", ""] {
             assert!(profile.for_server(bad).is_err(), "{bad}");

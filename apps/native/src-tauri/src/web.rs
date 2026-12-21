@@ -543,9 +543,7 @@ fn follow_redirect_in_page(response: &mut http::Response<Vec<u8>>) {
         .replace('"', "&quot;")
         .replace('<', "&lt;")
         .replace('>', "&gt;");
-    let body = format!(
-        "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url={location}\">"
-    );
+    let body = format!("<!doctype html><meta http-equiv=\"refresh\" content=\"0;url={location}\">");
     let mut page = http::Response::new(body.into_bytes());
     page.headers_mut().insert(
         header::CONTENT_TYPE,
@@ -554,7 +552,8 @@ fn follow_redirect_in_page(response: &mut http::Response<Vec<u8>>) {
     page.headers_mut()
         .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     for cookie in response.headers().get_all(header::SET_COOKIE) {
-        page.headers_mut().append(header::SET_COOKIE, cookie.clone());
+        page.headers_mut()
+            .append(header::SET_COOKIE, cookie.clone());
     }
     *response = page;
 }
