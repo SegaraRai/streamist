@@ -83,6 +83,8 @@ export class AppState {
   /** Why the server cannot convert media now, when it says. */
   mediaTransformMessage = $state<UiMessage | null>(null);
   collectionViewTransitionTarget = $state<string | null>(null);
+  /** What was searched last, which the search page shows again when it opens without a query. */
+  lastSearch = $state("");
   /** How many times the hub said the imports moved on; screens that show them read them again. */
   jobsNotices = $state(0);
 

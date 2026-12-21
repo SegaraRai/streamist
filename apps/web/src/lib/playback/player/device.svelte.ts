@@ -3,10 +3,12 @@ import { DEFAULT_VOLUME, type DeviceId } from "@streamist/core";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
 import {
+  playbackQualityKey,
   storePlaybackQuality,
   storedPlaybackQuality,
   type PlaybackQuality,
 } from "#lib/settings/device-settings.ts";
+import { watchStorage } from "#lib/storage-sync.ts";
 import { platform } from "#platform/client";
 
 const DEVICE_NAME_KEY = "streamist:playback-device-name";
@@ -39,12 +41,32 @@ export class PlayerDevice {
 
   init(client: ClientContext) {
     this.quality = storedPlaybackQuality();
-    this.deviceName =
+    this.deviceName = this.#storedName(client);
+  }
+
+  /**
+   * Follows the quality and name that another tab of this browser chooses: the tabs are one
+   * device. Calls `qualityChanged` when the quality does change.
+   */
+  watch(client: ClientContext, qualityChanged: () => void): () => void {
+    return watchStorage([playbackQualityKey, client.key(DEVICE_NAME_KEY)], () => {
+      this.deviceName = this.#storedName(client);
+      const quality = storedPlaybackQuality();
+      if (quality !== this.quality) {
+        this.quality = quality;
+        qualityChanged();
+      }
+    });
+  }
+
+  #storedName(client: ClientContext): string {
+    return (
       localStorage.getItem(client.key(DEVICE_NAME_KEY)) ??
       defaultPlaybackDeviceName(
         playbackDeviceKind(platform, navigator.userAgent),
         navigator.userAgent,
-      );
+      )
+    );
   }
 
   applyRestoredVolume(volume: number) {

@@ -2,6 +2,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -303,22 +304,15 @@
           {track.title}
         </span>
       </h1>
-      {#if track.primaryArtistId}
-        <a
-          {...style("block truncate mt-3 text-[clamp(1.25rem,1.2vw,2rem)] link-muted")}
-          href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
-        >
-          <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
-            {track.artist}
-          </span>
-        </a>
-      {:else}
-        <p {...style("truncate mt-3 text-[clamp(1.25rem,1.2vw,2rem)] text-muted")}>
-          <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
-            {track.artist}
-          </span>
-        </p>
-      {/if}
+      <p {...style("truncate mt-3 text-[clamp(1.25rem,1.2vw,2rem)] text-muted")}>
+        <span {...style({ "playback-active:": playbackTransition.for("text-artist") })}>
+          <ArtistLine
+            text={track.artist}
+            credits={track.credits}
+            artistId={track.primaryArtistId}
+          />
+        </span>
+      </p>
       {#if scale === "large" && track.album}
         <p {...style("truncate mt-1 text-[clamp(1rem,0.9vw,1.5rem)] text-muted")}>
           <span {...style({ "playback-active:": playbackTransition.for("text-album") })}>

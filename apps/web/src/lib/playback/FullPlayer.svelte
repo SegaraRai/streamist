@@ -5,6 +5,7 @@
   import { onMount, tick, untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { isVerticalSwipe } from "#lib/shell/swipe.ts";
   import { touchMove } from "#lib/shell/touch-move.ts";
@@ -413,30 +414,19 @@
                       </span>
                     </h1>
                   </div>
-                  {#if track.primaryArtistId}
-                    <a
-                      {...style("block truncate mt-2 text-lg link-muted")}
-                      href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
+                  <p {...style("truncate mt-2 text-lg text-muted")}>
+                    <span
+                      {...style(
+                        current && { "playback-active:": playbackTransition.for("text-artist") },
+                      )}
                     >
-                      <span
-                        {...style(
-                          current && { "playback-active:": playbackTransition.for("text-artist") },
-                        )}
-                      >
-                        {track.artist}
-                      </span>
-                    </a>
-                  {:else}
-                    <span {...style("truncate mt-2 text-lg text-muted")}>
-                      <span
-                        {...style(
-                          current && { "playback-active:": playbackTransition.for("text-artist") },
-                        )}
-                      >
-                        {track.artist}
-                      </span>
+                      <ArtistLine
+                        text={track.artist}
+                        credits={track.credits}
+                        artistId={track.primaryArtistId}
+                      />
                     </span>
-                  {/if}
+                  </p>
                   {#if track.albumId}
                     <a
                       {...style("block truncate mt-1 text-sm link-muted")}

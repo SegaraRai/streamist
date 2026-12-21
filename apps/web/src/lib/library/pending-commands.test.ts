@@ -87,6 +87,26 @@ it("leaves the library alone for changes only the server can work out", () => {
   expect([...merged.values()]).toEqual(library);
 });
 
+it("shows an artist and an album made in an editor before the server has them", () => {
+  const made = apply(
+    { type: "artist.create", artistId: "r1", name: "New Artist", aliases: [] },
+    {
+      type: "album.create",
+      albumId: "al3",
+      title: "New Album",
+      credits: [{ artistId: "r1", role: "primary" }],
+      releaseDate: null,
+      discs: [],
+    },
+  );
+  expect(made.get("r1")).toMatchObject({ entityType: "artist", name: "New Artist" });
+  expect(made.get("al3")).toMatchObject({
+    entityType: "album",
+    title: "New Album",
+    credits: [{ artistId: "r1", role: "primary" }],
+  });
+});
+
 it("leaves out queued changes whose form this version does not know", () => {
   const id = (n: number) => `019fb612-839d-7704-b54e-e95567e5380${String(n)}`;
   const queued = (command: object) => ({

@@ -1,5 +1,5 @@
-const playbackQualityKey = "streamist:device:playback-quality";
-const shortcutsKey = "streamist:device:shortcuts";
+export const playbackQualityKey = "streamist:device:playback-quality";
+export const shortcutsKey = "streamist:device:shortcuts";
 
 export type PlaybackQuality = "auto" | "low" | "high";
 
@@ -33,7 +33,7 @@ export function storeShortcutsEnabled(
 /** Where this device has its imports converted. */
 export type ConversionPlace = "cloud" | "local";
 
-const conversionKey = "streamist:device:conversion";
+export const conversionKey = "streamist:device:conversion";
 
 export function storedConversionPlace(
   storage: Pick<Storage, "getItem"> = localStorage,

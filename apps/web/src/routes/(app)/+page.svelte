@@ -189,7 +189,7 @@
           <span {...style("icon-lucide--arrow-right")}></span>
         </a>
       </header>
-      <TrackList tracks={data.tracks.slice(0, 5)} compact />
+      <TrackList tracks={data.tracks.slice(0, 5)} />
     </section>
   {:else}
     <EmptyLibrary hero />

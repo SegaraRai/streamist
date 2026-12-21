@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import { matchesTagFilters, parseLibraryQuery, tagNameKey } from "@streamist/core";
   import { Trans, t } from "lingui-for-svelte/macro";
@@ -12,12 +13,14 @@
     rememberSearch,
     removeSearch,
     searchHistory,
+    searchKey,
   } from "#lib/library/history.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { libraryOf } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import { watchStorage } from "#lib/storage-sync.ts";
 
   const app = useApp();
   const client = app.client;
@@ -34,12 +37,39 @@
   );
   const libraryReady = $derived(app.library.status === "ready" || rendered);
 
-  let query = $state(page.url.searchParams.get("q") ?? "");
+  let query = $state(page.url.searchParams.get("q") ?? app.lastSearch);
   let history = $state<string[]>([]);
 
-  // A tag link opens this page with `?q=`; follow it when the page is already open.
+  // A tag link opens this page with `?q=`, also when it is already open; a link without one, such
+  // as the navigation's, comes back to what was searched last.
+  afterNavigate(() => {
+    query = page.url.searchParams.get("q") ?? app.lastSearch;
+  });
+
+  // The address keeps the query too, so that going back to this page or reloading it finds it.
   $effect(() => {
-    query = page.url.searchParams.get("q") ?? "";
+    const current = query;
+    app.lastSearch = current;
+    // Waits for a pause in typing: browsers limit how often a page may replace its address.
+    const timer = setTimeout(() => {
+      const url = new URL(page.url.href);
+      if ((url.searchParams.get("q") ?? "") === current) {
+        return;
+      }
+      if (current) {
+        url.searchParams.set("q", current);
+      } else {
+        url.searchParams.delete("q");
+      }
+      goto(url, {
+        state: page.state,
+        shallow: true,
+        replace: true,
+      });
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+    };
   });
 
   const parsed = $derived(parseLibraryQuery(query));
@@ -78,8 +108,17 @@
     }
   }
 
+  // What was searched in another tab joins the history here too.
   $effect(() => {
-    history = app.user ? searchHistory(client, app.user.id) : [];
+    const userId = app.user?.id;
+    if (!userId) {
+      history = [];
+      return;
+    }
+    history = searchHistory(client, userId);
+    return watchStorage(searchKey(client, userId), () => {
+      history = searchHistory(client, userId);
+    });
   });
 </script>
 

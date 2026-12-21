@@ -1,6 +1,6 @@
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 
-const searchKey = (client: ClientContext, userId: string) =>
+export const searchKey = (client: ClientContext, userId: string) =>
   `streamist:search-history:${client.profileKey(userId)}`;
 
 function read(key: string, storage: Pick<Storage, "getItem">): string[] {

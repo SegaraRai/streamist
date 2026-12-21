@@ -68,26 +68,43 @@
   let typing = $state(false);
   /** The option the arrow keys are on, by index into the shown rows. */
   let active = $state(0);
+  /**
+   * What was just created, shown until the new option arrives: creating is asynchronous, and
+   * the field would otherwise fall back to the option chosen before.
+   */
+  let created = $state<string | null>(null);
 
+  /**
+   * A field that chooses one option keeps it shown while it is not being typed in; a field that
+   * only adds, such as tags, empties after each choice.
+   */
+  const choosing = $derived(selected !== undefined);
   const selectedOption = $derived(options.find((option) => option.id === selected) ?? null);
 
-  /** Options matching what is typed, those that start with it first; all of them before typing. */
+  /**
+   * Options matching the text, exact matches first, then those that start with it. A field that
+   * chooses matches what it shows, the chosen option included, so that reopening it offers the
+   * same options as typing did; a field that only adds offers everything until something is typed.
+   */
   const matches = $derived.by(() => {
-    const typed = typing ? normalized(query) : "";
+    const typed = typing || choosing ? normalized(query) : "";
     const offered = options.filter((option) => !exclude?.has(option.id));
     if (!typed) {
       return offered.slice(0, LIMIT);
     }
+    const rank = (option: ComboboxOption) => {
+      const name = normalized(option.label);
+      return name === typed ? 0 : name.startsWith(typed) ? 1 : 2;
+    };
     return offered
       .filter((option) => normalized(option.label).includes(typed))
-      .toSorted(
-        (left, right) =>
-          Number(!normalized(left.label).startsWith(typed)) -
-            Number(!normalized(right.label).startsWith(typed)) ||
-          left.label.localeCompare(right.label),
-      )
+      .toSorted((left, right) => rank(left) - rank(right) || left.label.localeCompare(right.label))
       .slice(0, LIMIT);
   });
+  /** The option whose name is exactly what is typed. */
+  const exactMatch = $derived(
+    matches.find((option) => normalized(option.label) === normalized(query)) ?? null,
+  );
   /** What is typed can be created when nothing has exactly that name. */
   const creatable = $derived(
     Boolean(oncreate) &&
@@ -101,26 +118,56 @@
 
   // Away from the field, it shows the chosen option.
   $effect(() => {
-    if (!typing && selected !== undefined) {
-      query = selectedOption?.label ?? "";
+    if (selectedOption) {
+      created = null;
+    }
+    if (!typing && choosing) {
+      query = selectedOption?.label ?? created ?? "";
     }
   });
 
   function choose(index: number) {
     const option = matches[index];
     if (option) {
+      created = null;
       onselect(option);
     } else if (creatable && index === matches.length) {
-      oncreate?.(query.trim());
+      const name = query.trim();
+      created = choosing ? name : null;
+      oncreate?.(name);
     } else {
       return;
     }
     typing = false;
     open = false;
     active = 0;
-    if (selected === undefined) {
+    if (!choosing) {
       query = "";
     }
+  }
+
+  /** Opens the options with the arrow keys on the chosen one, if it is shown. */
+  function openOptions() {
+    if (!open && !typing) {
+      active = Math.max(
+        0,
+        matches.findIndex((option) => option.id === selected),
+      );
+    }
+    open = true;
+  }
+
+  /**
+   * Leaving a field that chooses settles what was typed: a name that is exactly an option's
+   * chooses it, as Enter would; anything else goes back to the chosen option.
+   */
+  function settle() {
+    if (choosing && typing && exactMatch && exactMatch.id !== selected) {
+      created = null;
+      onselect(exactMatch);
+    }
+    open = false;
+    typing = false;
   }
 
   function move(step: number) {
@@ -159,6 +206,7 @@
     {disabled}
     bind:value={query}
     oninput={() => {
+      created = null;
       typing = true;
       open = true;
       active = 0;
@@ -168,14 +216,13 @@
         suppressFocusOpen = false;
         return;
       }
-      open = true;
+      openOptions();
     }}
     onclick={() => {
-      open = true;
+      openOptions();
     }}
     onblur={() => {
-      open = false;
-      typing = false;
+      settle();
     }}
     onkeydown={(event) => {
       if (event.isComposing) {
@@ -194,11 +241,15 @@
           }
           break;
         case "Escape":
-          if (expanded) {
-            // Closes the options, not the dialog around the field.
+          if (expanded || (choosing && typing)) {
+            // Closes the options, not the dialog around the field; a field that chooses also
+            // puts its chosen option back.
             event.preventDefault();
             event.stopPropagation();
             open = false;
+            if (choosing) {
+              typing = false;
+            }
           }
           break;
       }

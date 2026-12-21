@@ -34,15 +34,21 @@
           </dt>
           <dd {...style("select-text")}>
             {#each group.credits as credit, index (`${credit.artistId}-${index}`)}
-              {#if index > 0}<span aria-hidden="true">, </span>{/if}<a
+              {#if index > 0}
+                <span>{credit.leadingJoin ?? ", "}</span>
+              {/if}
+              <a
                 {...style("link-muted")}
                 href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
                 onclick={onnavigate}
               >
                 {credit.creditedAs ?? credit.artistName}
-              </a>{#if credit.roleLabel}<span {...style("text-xs text-muted")}>
+              </a>
+              {#if credit.roleLabel}
+                <span {...style("text-xs text-muted")}>
                   {" "}({credit.roleLabel})
-                </span>{/if}
+                </span>
+              {/if}
             {/each}
           </dd>
         </div>
@@ -56,7 +62,7 @@
         </dt>
         <dd {...style("select-text definition-value")}>
           {#each group.credits as credit, index (`${credit.artistId}-${index}`)}
-            {#if index > 0}<span aria-hidden="true">, </span>{/if}<a
+            {#if index > 0}<span>{credit.leadingJoin ?? ", "}</span>{/if}<a
               {...style("link-muted")}
               href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
               onclick={onnavigate}

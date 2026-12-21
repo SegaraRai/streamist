@@ -25,6 +25,7 @@ import deleteOrderedRelationGroupsForOwner from "./queries/commands/delete-order
 import deleteOrderedRelationsForOwner from "./queries/commands/delete-ordered-relations-for-owner.sql";
 import enqueueEntityDeletion from "./queries/commands/enqueue-entity-deletion.sql";
 import getMutationReceipt from "./queries/commands/get-mutation-receipt.sql";
+import hasEntityRow from "./queries/commands/has-entity-row.sql";
 import insertMutationReceiptIgnore from "./queries/commands/insert-mutation-receipt-ignore.sql";
 import insertMutationReceipt from "./queries/commands/insert-mutation-receipt.sql";
 import insertSyncEvent from "./queries/commands/insert-sync-event.sql";
@@ -85,6 +86,7 @@ export function executeLibraryCommand(
     return ok(LibraryCommandReceiptSchema.parse(receipt));
   }
   try {
+    assertCreatedIdUnused(lib, envelope.command);
     const plan = planLibraryCommand(
       entitiesForCommand(lib, envelope.command),
       envelope.command,
@@ -112,6 +114,26 @@ export function executeLibraryCommand(
     };
     storeCommandReceipt(lib, envelope.commandId, receipt);
     return ok(LibraryCommandReceiptSchema.parse(receipt));
+  }
+}
+
+/**
+ * The client names what it creates. The plan sees only live entities, so a deleted one's ID would
+ * pass it and bring the row back with new contents, leaving its trash entry unable to restore it.
+ */
+function assertCreatedIdUnused(lib: LibraryDurableObject, command: LibraryCommand): void {
+  const created =
+    command.type === "artist.create"
+      ? { entityType: "artist", entityId: command.artistId }
+      : command.type === "album.create"
+        ? { entityType: "album", entityId: command.albumId }
+        : command.type === "playlist.create"
+          ? { entityType: "playlist", entityId: command.playlistId }
+          : command.type === "tag.create"
+            ? { entityType: "tag", entityId: command.tagId }
+            : null;
+  if (created && hasEntityRow.runSync(lib.sql, created) !== null) {
+    throw new LibraryCommandPlanError("already_exists");
   }
 }
 

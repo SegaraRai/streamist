@@ -5,6 +5,7 @@
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { creditRoleNames } from "#lib/library/credits.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -158,22 +159,15 @@
           {playback.current.title}
         </span>
       </a>
-      {#if playback.current.primaryArtistId}
-        <a
-          {...style("block truncate mt-2 link-muted")}
-          href={client.href(`/artists/${encodeURIComponent(playback.current.primaryArtistId)}`)}
-        >
-          <span {...style({ "playback-sidebar:": playbackTransition.for("text-artist") })}>
-            {playback.current.artist}
-          </span>
-        </a>
-      {:else}
-        <span {...style("block truncate mt-2 text-muted")}>
-          <span {...style({ "playback-sidebar:": playbackTransition.for("text-artist") })}>
-            {playback.current.artist}
-          </span>
+      <span {...style("block truncate mt-2 text-muted")}>
+        <span {...style({ "playback-sidebar:": playbackTransition.for("text-artist") })}>
+          <ArtistLine
+            text={playback.current.artist}
+            credits={playback.current.credits}
+            artistId={playback.current.primaryArtistId}
+          />
         </span>
-      {/if}
+      </span>
       {#if playback.current.albumId}
         <a
           {...style("block truncate mt-1 text-sm link-muted")}

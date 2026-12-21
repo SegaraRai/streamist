@@ -16,6 +16,7 @@
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import { watchStorage } from "#lib/storage-sync.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
@@ -57,6 +58,13 @@
     typeof localStorage !== "undefined" && localStorage.getItem(VIEW_KEY) === "list"
       ? "list"
       : "grid",
+  );
+
+  // The view chosen in another tab applies here too.
+  $effect(() =>
+    watchStorage(VIEW_KEY, () => {
+      view = localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
+    }),
   );
 
   function setView(next: "grid" | "list") {

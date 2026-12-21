@@ -5,6 +5,7 @@
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { scrollLock } from "#lib/shell/scroll-lock.ts";
   import { touchMove } from "#lib/shell/touch-move.ts";
   import {
@@ -287,16 +288,12 @@
                   current && { "playback-player:": playbackTransition.for("text-artist") },
                 )}
               >
-                {#if track.primaryArtistId}
-                  <a
-                    {...style("pointer-events-auto link-muted")}
-                    href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
-                  >
-                    {track.artist}
-                  </a>
-                {:else}
-                  {track.artist}
-                {/if}
+                <ArtistLine
+                  {...style("pointer-events-auto")}
+                  text={track.artist}
+                  credits={track.credits}
+                  artistId={track.primaryArtistId}
+                />
               </span>
               {#if current}
                 <span

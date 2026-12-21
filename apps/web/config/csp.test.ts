@@ -10,4 +10,9 @@ describe.each(["web", "native"] as const)("the policy of the %s pages", (target)
     expect(directives["script-src"]).toContain("wasm-unsafe-eval");
     expect(directives["connect-src"]).toContain("https://*.r2.cloudflarestorage.com");
   });
+
+  // Fixtures store no originals, so nothing else notices when the viewer cannot show one.
+  it("lets the image viewer show an original from the bucket", () => {
+    expect(directives["img-src"]).toContain("https://*.r2.cloudflarestorage.com");
+  });
 });

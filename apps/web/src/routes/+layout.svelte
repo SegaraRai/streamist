@@ -9,7 +9,14 @@
 
   import DevDock from "#fixtures/DevDock.svelte";
   import { clientContextFor, setClientContext } from "#lib/client-context.svelte.ts";
-  import { applyLocale, catalogs, localeFrom, storedLocale } from "#lib/i18n.ts";
+  import {
+    activateLocale,
+    applyLocale,
+    catalogs,
+    localeFrom,
+    localeStorageKey,
+    storedLocale,
+  } from "#lib/i18n.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import {
     collectionHistoryTransitionTarget,
@@ -17,7 +24,13 @@
   } from "#lib/library/collection-view-transition.ts";
   import { isPlaybackViewTransitionRunning } from "#lib/playback/playback-view-transition.ts";
   import { AppState, setAppState } from "#lib/state.svelte.ts";
-  import { applyTheme, storedTheme } from "#lib/theme/theme.ts";
+  import { watchStorage } from "#lib/storage-sync.ts";
+  import {
+    accentColorStorageKey,
+    applyTheme,
+    colorSchemeStorageKey,
+    storedTheme,
+  } from "#lib/theme/theme.ts";
   import Tooltips from "#lib/ui/Tooltips.svelte";
   import { installPlatform } from "#platform/client";
 
@@ -61,7 +74,22 @@
       }
     };
     systemScheme.addEventListener("change", updateSystemTheme);
-    return () => systemScheme.removeEventListener("change", updateSystemTheme);
+    // The look and language chosen in another tab apply here too; applying the theme also applies
+    // the stored accent color.
+    const unwatchTheme = watchStorage([colorSchemeStorageKey, accentColorStorageKey], () => {
+      applyTheme(storedTheme());
+    });
+    const unwatchLocale = watchStorage(localeStorageKey, () => {
+      const locale = storedLocale();
+      activateLocale(locale);
+      layoutI18n.activate(locale);
+      document.documentElement.lang = locale;
+    });
+    return () => {
+      systemScheme.removeEventListener("change", updateSystemTheme);
+      unwatchTheme();
+      unwatchLocale();
+    };
   });
 
   onNavigate((navigation) => {

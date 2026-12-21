@@ -112,12 +112,27 @@
             <h2 {...style("mb-3 text-lg font-semibold tracking-tight")} id={`disc-${discNumber}`}>
               {$t`Disc ${String(discNumber)}`}
             </h2>
-            <TrackList tracks={discTracks} showAlbum={false} />
+            <TrackList
+              tracks={discTracks}
+              queue={tracks}
+              source={{
+                kind: "album",
+                id: collection.id,
+              }}
+              showAlbum={false}
+            />
           </section>
         {/each}
       </div>
     {:else}
-      <TrackList {tracks} showAlbum={false} />
+      <TrackList
+        {tracks}
+        source={{
+          kind: "album",
+          id: collection.id,
+        }}
+        showAlbum={false}
+      />
     {/if}
   </div>
 {:else if data.pending || redirectState.checking}

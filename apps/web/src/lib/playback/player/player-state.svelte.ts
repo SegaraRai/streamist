@@ -53,6 +53,7 @@ export interface PlayerHost {
  */
 export class PlayerState {
   restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
+
   readonly ui: PlayerPresentation;
 
   readonly #host: PlayerHost;
@@ -62,6 +63,7 @@ export class PlayerState {
   readonly #audio: PlayerAudio;
   readonly #session: PlayerSession;
   readonly #commandContext: CommandContext;
+  #unwatchDevice: (() => void) | null = null;
 
   constructor(host: PlayerHost) {
     this.#host = host;
@@ -222,6 +224,10 @@ export class PlayerState {
     this.#session.beginStart(navigator.onLine);
     this.restoreStatus = "restoring";
     this.#device.init(this.#host.client);
+    this.#unwatchDevice?.();
+    this.#unwatchDevice = this.#device.watch(this.#host.client, () => {
+      void this.#audio.reloadCurrent();
+    });
     await this.#audio.start(this.#host.client.scope, this.#device.localVolume);
     this.#metadata.watch({
       current: () => this.current,
@@ -406,8 +412,12 @@ export class PlayerState {
     if (!first) {
       return;
     }
+    // Shuffled before it starts, so that the queue it starts is a shuffled one.
     if (!this.shuffle) {
-      this.toggleShuffle();
+      await this.#dispatch({
+        type: "setShuffle",
+        shuffled: true,
+      });
     }
     await this.play(first, tracks, {
       index,

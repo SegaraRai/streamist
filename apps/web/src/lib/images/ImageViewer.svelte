@@ -317,14 +317,16 @@
       return;
     }
     const step = event.shiftKey ? 200 : 60;
+    // Left and right pan an image wider than the stage, and otherwise go to its neighbours.
+    const pansAcross = natural.width * view.scale > stage.width + 0.5;
     const handlers: Record<string, () => void> = {
       "+": () => zoomBy(1.25),
       "=": () => zoomBy(1.25),
       "-": () => zoomBy(1 / 1.25),
       "0": fit,
       "1": () => actualSize(),
-      ArrowLeft: () => panBy(step, 0),
-      ArrowRight: () => panBy(-step, 0),
+      ArrowLeft: () => (pansAcross ? panBy(step, 0) : go(-1)),
+      ArrowRight: () => (pansAcross ? panBy(-step, 0) : go(1)),
       ArrowUp: () => panBy(0, step),
       ArrowDown: () => panBy(0, -step),
       "[": () => go(-1),

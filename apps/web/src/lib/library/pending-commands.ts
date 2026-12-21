@@ -160,6 +160,48 @@ function applyCommand(
           ),
         ),
       );
+    // Made from an editor's field, which shows what it chose at once.
+    case "artist.create":
+      return [
+        ...without(command.artistId),
+        {
+          entityType: "artist",
+          id: command.artistId,
+          name: command.name,
+          aliases: command.aliases,
+          sortName: null,
+          description: command.description ?? "",
+          artwork: null,
+          heroBackground: null,
+          revision: baseRevision,
+          createdAt,
+          updatedAt: createdAt,
+        },
+      ];
+    case "album.create":
+      return [
+        ...without(command.albumId),
+        {
+          entityType: "album",
+          id: command.albumId,
+          title: command.title,
+          sortTitle: null,
+          description: "",
+          releaseDate: command.releaseDate,
+          discs: command.discs,
+          credits: command.credits,
+          tagIds: [],
+          artwork: null,
+          analysis: {
+            integratedLufs: null,
+            truePeakDbtp: null,
+            trackCount: 0,
+          },
+          revision: baseRevision,
+          createdAt,
+          updatedAt: createdAt,
+        },
+      ];
     case "artist.update":
       return patch(command.artistId, command.patch);
     case "tag.create":

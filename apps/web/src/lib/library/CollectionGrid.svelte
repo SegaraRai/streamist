@@ -9,6 +9,7 @@
   import { style } from "stillwind/svelte";
   import { onMount, tick } from "svelte";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import type { Collection } from "#lib/types.ts";
@@ -326,18 +327,13 @@
                 })}
               </span>
             {:else}
-              {#if item.primaryArtistId}
-                <a
-                  {...style("truncate min-w-0 link-muted")}
-                  href={client.href(`/artists/${encodeURIComponent(item.primaryArtistId)}`)}
-                >
-                  {item.artist}
-                </a>
-              {:else}
-                <span {...style("truncate min-w-0 text-muted")}>
-                  {item.artist}
-                </span>
-              {/if}
+              <span {...style("truncate min-w-0 text-muted")}>
+                <ArtistLine
+                  text={item.artist ?? ""}
+                  credits={item.credits}
+                  artistId={item.primaryArtistId}
+                />
+              </span>
               {#if item.year}
                 <span {...style("flex-none text-muted tabular-nums")}>
                   {item.year}

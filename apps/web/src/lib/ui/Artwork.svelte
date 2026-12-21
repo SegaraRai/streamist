@@ -42,13 +42,17 @@
   // The colors stand in only until the image is there: left behind it, they would show around its
   // edges as a border.
   let loadedId = $state<string | null>(null);
-  // Offline, artwork that is not saved cannot load; the placeholder is better than a broken image.
+  // Offline, artwork that is not saved cannot load. Its colors stay in place of a broken image,
+  // rather than the generated placeholder: they are the artwork's own, and nothing jumps when it
+  // loads again.
   let failedId = $state<string | null>(null);
+
   $effect(() => {
     if (app.online) {
       failedId = null;
     }
   });
+
   const backdrop = $derived(
     artwork && loadedId !== artwork.id
       ? (placeholderBackdrop(artwork.placeholder) ?? paletteBackdrop(artwork.palette))
@@ -126,22 +130,24 @@
   data-size={size}
   aria-label={$t`${title} artwork`}
 >
-  {#if artwork && fallbackSource && failedId !== artwork.id}
-    <img
-      {@attach whenLoaded(artwork.id)}
-      {...style("object-cover size-full")}
-      src={fallbackSource.src}
-      srcset={effectiveSrcset}
-      sizes={responsiveSizes[size]}
-      width={artwork.width}
-      height={artwork.height}
-      alt=""
-      loading={eagerSizes.has(size) ? "eager" : "lazy"}
-      decoding="async"
-      ondragstart={(event) => {
-        event.preventDefault();
-      }}
-    />
+  {#if artwork && fallbackSource}
+    {#if failedId !== artwork.id}
+      <img
+        {@attach whenLoaded(artwork.id)}
+        {...style("object-cover size-full")}
+        src={fallbackSource.src}
+        srcset={effectiveSrcset}
+        sizes={responsiveSizes[size]}
+        width={artwork.width}
+        height={artwork.height}
+        alt=""
+        loading={eagerSizes.has(size) ? "eager" : "lazy"}
+        decoding="async"
+        ondragstart={(event) => {
+          event.preventDefault();
+        }}
+      />
+    {/if}
   {:else}
     <img
       {...style("object-cover size-full")}

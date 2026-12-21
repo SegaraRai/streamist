@@ -30,14 +30,21 @@
       })),
   );
 
-  // Joins only appear between performers, so each one follows the performer before it.
-  const previousPerformers = $derived(
+  /*
+   * What each credit's separator follows. A performer follows the performer before it, as the
+   * artist line joins them ("A & B feat. C"); any other credit follows the one before it in the
+   * same role, as the credits list them ("Composer: A & B").
+   */
+  const previousCredits = $derived(
     new Map(
-      credits
-        .filter(isPerformingCredit)
-        .flatMap((credit, index, performers) =>
-          index === 0 ? [] : [[credit.key, performers[index - 1]!] as const],
-        ),
+      credits.flatMap((credit, index) => {
+        const previous = credits
+          .slice(0, index)
+          .findLast((other) =>
+            isPerformingCredit(credit) ? isPerformingCredit(other) : other.role === credit.role,
+          );
+        return previous ? [[credit.key, previous] as const] : [];
+      }),
     ),
   );
 
@@ -58,7 +65,7 @@
       ...credits,
       {
         key: `${id}-credit-${nextKey++}`,
-        artistId: app.library.artists()[0]?.id ?? "",
+        artistId: "",
         role: credits.some(({ role }) => role === "primary") ? "featured" : "primary",
       },
     ];
@@ -80,9 +87,8 @@
     {const isRequiredCredit = $derived(
       credit.role === "primary" && credits.filter(({ role }) => role === "primary").length === 1,
     )}
-    {const showSeparator = $derived(
-      isPerformingCredit(credit) && previousPerformers.has(credit.key),
-    )}
+    {const previousCredit = $derived(previousCredits.get(credit.key))}
+    {const showSeparator = $derived(Boolean(previousCredit))}
     <div {...style("grid p-3 gap-2.5 bg-raised/50 rounded-ui-sm border border-line/70")}>
       <div
         {...style(
@@ -97,7 +103,9 @@
             <input
               {...style("form-control")}
               maxlength="64"
-              placeholder={defaultLeadingJoin(credit, previousPerformers.get(credit.key)!)}
+              placeholder={previousCredit && isPerformingCredit(credit)
+                ? defaultLeadingJoin(credit, previousCredit)
+                : ", "}
               bind:value={credit.leadingJoin}
             />
           </label>

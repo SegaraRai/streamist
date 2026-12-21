@@ -5,6 +5,7 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { formatDuration } from "#lib/library/duration.ts";
   import { playlistDropPosition, type PlaylistDropEdge } from "#lib/library/playlist-order.ts";
   import OfflineMark from "#lib/offline/OfflineMark.svelte";
@@ -32,7 +33,7 @@
 
   let {
     tracks,
-    compact = false,
+    queue,
     showAlbum = true,
     playlistId,
     entryIds,
@@ -40,9 +41,13 @@
     trackNotes,
   }: {
     tracks: Track[];
+    /**
+     * What plays when one of the tracks is played, when it is more than this list: the whole
+     * album for the list of one of its discs.
+     */
+    queue?: Track[];
     /** What the tracks are, so the player can say where it plays from. */
     source?: PlaybackContext | null;
-    compact?: boolean;
     /** Off where every track is from the album the page is about. */
     showAlbum?: boolean;
     playlistId?: string;
@@ -365,7 +370,7 @@
             aria-label={playLabel}
             data-tooltip={playLabel}
             onclick={() => {
-              void app.player.toggleTrack(track, tracks, {
+              void app.player.toggleTrack(track, queue ?? tracks, {
                 source,
               });
             }}
@@ -408,7 +413,7 @@
             aria-label={playLabel}
             data-tooltip={playLabel}
             onclick={() => {
-              void app.player.toggleTrack(track, tracks, {
+              void app.player.toggleTrack(track, queue ?? tracks, {
                 source,
               });
             }}
@@ -454,7 +459,7 @@
             type="button"
             tabindex="-1"
             onclick={() => {
-              void app.player.toggleTrack(track, tracks, {
+              void app.player.toggleTrack(track, queue ?? tracks, {
                 source,
               });
             }}
@@ -463,16 +468,13 @@
           </button>
           <div {...style("flex min-w-0 items-center gap-2")}>
             <OfflineMark trackId={track.id} />
-            {#if track.primaryArtistId}
-              <a
-                {...style("truncate text-xs link-muted")}
-                href={client.href(`/artists/${encodeURIComponent(track.primaryArtistId)}`)}
-              >
-                {track.artist}
-              </a>
-            {:else}
-              <span {...style("truncate text-xs text-muted")}>{track.artist}</span>
-            {/if}
+            <span {...style("truncate text-xs text-muted")}>
+              <ArtistLine
+                text={track.artist}
+                credits={track.credits}
+                artistId={track.primaryArtistId}
+              />
+            </span>
             {#if trackNotes?.get(track.id)}
               <span
                 {...style(

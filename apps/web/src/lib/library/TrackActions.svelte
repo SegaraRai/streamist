@@ -497,7 +497,12 @@
 </ActionMenu>
 
 {#if opened === "detail"}
-  <ModalDialog bind:element={detail} labelledby={`track-dialog-title-${instanceId}`} wide>
+  <ModalDialog
+    bind:element={detail}
+    labelledby={`track-dialog-title-${instanceId}`}
+    wide
+    dismissible={detailMode === "view"}
+  >
     {#if detailMode === "view"}
       <div {...style("modal-form")}>
         <ModalHeader id={`track-dialog-title-${instanceId}`}>

@@ -63,10 +63,36 @@ export function defaultLeadingJoin(
   return credit.role === "featured" && previous.role !== "featured" ? " feat. " : ", ";
 }
 
+/** One performer of an artist line, with the join shown before it ("" for the first). */
+export interface ArtistLinePart<T> {
+  credit: T;
+  join: string;
+  name: string;
+}
+
 /**
- * The artist line of an album or track, from its performing credits in order: "A & B feat. C".
- * The first credit's join is never shown.
+ * The performers of an artist line in order, each with the join before it, so that a page can
+ * link each name on its own. The first credit's join is never shown.
  */
+export function artistLineParts<
+  T extends {
+    artistName: string;
+    creditedAs?: string | null | undefined;
+    leadingJoin?: string | null | undefined;
+    role: ArtistCredit["role"];
+  },
+>(credits: readonly T[]): ArtistLinePart<T>[] {
+  return credits.filter(isPerformingCredit).map((credit, index, performers) => {
+    const previous = performers[index - 1];
+    return {
+      credit,
+      join: previous ? (credit.leadingJoin ?? defaultLeadingJoin(credit, previous)) : "",
+      name: credit.creditedAs ?? credit.artistName,
+    };
+  });
+}
+
+/** The artist line of an album or track, from its performing credits in order: "A & B feat. C". */
 export function formatArtistCredits(
   credits: readonly {
     artistName: string;
@@ -75,12 +101,7 @@ export function formatArtistCredits(
     role: ArtistCredit["role"];
   }[],
 ): string {
-  return credits
-    .filter(isPerformingCredit)
-    .map((credit, index, performers) => {
-      const previous = performers[index - 1];
-      const join = previous ? (credit.leadingJoin ?? defaultLeadingJoin(credit, previous)) : "";
-      return join + (credit.creditedAs ?? credit.artistName);
-    })
+  return artistLineParts(credits)
+    .map(({ join, name }) => join + name)
     .join("");
 }

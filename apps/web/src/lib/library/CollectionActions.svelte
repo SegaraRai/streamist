@@ -497,6 +497,7 @@
   bind:element={dialog}
   labelledby={`collection-dialog-title-${instanceId}`}
   wide={collection.kind === "album"}
+  dismissible={false}
 >
   <form
     {...style("modal-form")}

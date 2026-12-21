@@ -11,7 +11,6 @@
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
-  const client = app.client;
 
   const data = $derived(tracksPageData(await getAppData()));
   const tracks = $derived(data.tracks);
@@ -33,18 +32,10 @@
         type="button"
         disabled={!tracks.length || !data.complete}
         onclick={() => {
-          if (!app.player.shuffle) {
-            app.player.toggleShuffle();
-          }
-          const first = tracks[0];
-          if (first) {
-            app.player.play(first, tracks, {
-              source: {
-                kind: "library",
-                id: null,
-              },
-            });
-          }
+          void app.player.playShuffled(tracks, {
+            kind: "library",
+            id: null,
+          });
         }}
       >
         <span {...style("icon-lucide--shuffle")}></span>

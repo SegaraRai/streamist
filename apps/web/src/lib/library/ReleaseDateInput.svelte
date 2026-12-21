@@ -31,7 +31,7 @@
   {...style("form-control")}
   inputmode="numeric"
   maxlength="10"
-  pattern={"\\d{4}([\\-/.]\\d{1,2}([\\-/.]\\d{1,2})?)?"}
+  pattern={"\\d{4}([\\-\\/.]\\d{1,2}([\\-\\/.]\\d{1,2})?)?"}
   {placeholder}
   bind:value
 />

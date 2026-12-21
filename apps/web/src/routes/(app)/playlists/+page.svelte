@@ -74,7 +74,7 @@
   {/if}
 </div>
 
-<ModalDialog bind:element={dialog} labelledby="new-playlist-title">
+<ModalDialog bind:element={dialog} labelledby="new-playlist-title" dismissible={false}>
   <form
     {...style("modal-form")}
     onsubmit={(event) => {

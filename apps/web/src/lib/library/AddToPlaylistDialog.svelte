@@ -28,10 +28,13 @@
   const PREVIEW = 8;
 
   let element = $state<HTMLDialogElement>();
+  /** Counts the openings, so that the field forgets what it showed the last time. */
+  let opening = $state(0);
 
   // Each opening starts afresh.
   $effect(() => {
     if (open && element && !element.open) {
+      opening += 1;
       target = null;
       error = null;
       element.addEventListener(
@@ -118,24 +121,26 @@
           other: "Find a playlist for these # tracks, or type a new name to create one.",
         })}
       </p>
-      <Combobox
-        id={`${id}-playlist`}
-        label={$t`Playlist`}
-        placeholder={$t`Search playlists`}
-        maxlength={512}
-        {options}
-        selected={target && "playlistId" in target ? target.playlistId : null}
-        onselect={(option) => {
-          target = {
-            playlistId: option.id,
-          };
-        }}
-        oncreate={(title) => {
-          target = {
-            title,
-          };
-        }}
-      />
+      {#key opening}
+        <Combobox
+          id={`${id}-playlist`}
+          label={$t`Playlist`}
+          placeholder={$t`Search playlists`}
+          maxlength={512}
+          {options}
+          selected={target && "playlistId" in target ? target.playlistId : null}
+          onselect={(option) => {
+            target = {
+              playlistId: option.id,
+            };
+          }}
+          oncreate={(title) => {
+            target = {
+              title,
+            };
+          }}
+        />
+      {/key}
       {#if target && "title" in target}
         <p {...style("flex items-center gap-2 text-sm")}>
           <span {...style("icon-lucide--list-plus text-accent-text")} aria-hidden="true"></span>

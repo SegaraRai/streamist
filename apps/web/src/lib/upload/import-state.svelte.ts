@@ -3,10 +3,12 @@ import type { PublicJobSummary } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import {
+  conversionKey,
   storeConversionPlace,
   storedConversionPlace,
   type ConversionPlace,
 } from "#lib/settings/device-settings.ts";
+import { watchStorage } from "#lib/storage-sync.ts";
 import { canConvertLocally, convertLocally, handOverOriginal } from "#platform/client";
 
 import { commitUploadSource } from "./upload.ts";
@@ -26,6 +28,10 @@ export class ImportState {
           this.#canConvertLocally = can;
         })
       : Promise.resolve();
+    // Lives as long as the page, as the app state that holds it does.
+    watchStorage(conversionKey, () => {
+      this.#place = storedConversionPlace();
+    });
   }
 
   /** Whether closing the page now would break off an upload, or lose files that wait for one. */

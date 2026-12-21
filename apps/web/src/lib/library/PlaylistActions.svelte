@@ -166,7 +166,11 @@
   excludePlaylistId={collection.kind === "playlist" ? collection.id : undefined}
 />
 
-<ModalDialog bind:element={editDialog} labelledby={`edit-playlist-title-${instanceId}`}>
+<ModalDialog
+  bind:element={editDialog}
+  labelledby={`edit-playlist-title-${instanceId}`}
+  dismissible={false}
+>
   <form
     {...style("modal-form")}
     onsubmit={(event) => {

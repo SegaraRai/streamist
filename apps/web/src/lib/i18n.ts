@@ -33,15 +33,17 @@ export function translate(
   return localeI18n[localeFrom(locale)]._(descriptor);
 }
 
+export const localeStorageKey = "streamist:locale";
+
 export function applyLocale(locale: string): void {
   const normalized = localeFrom(locale);
   activateLocale(normalized);
   document.documentElement.lang = normalized;
-  localStorage.setItem("streamist:locale", normalized);
+  localStorage.setItem(localeStorageKey, normalized);
 }
 
 export function storedLocale(storage: Pick<Storage, "getItem"> = localStorage): Locale {
-  return localeFrom(storage.getItem("streamist:locale"));
+  return localeFrom(storage.getItem(localeStorageKey));
 }
 
 export function currentLocale(): Locale {
