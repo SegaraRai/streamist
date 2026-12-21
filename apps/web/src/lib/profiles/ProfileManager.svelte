@@ -653,7 +653,7 @@
       <section {...style("grid gap-4")} aria-label={$t`Item visibility`}>
         <div
           {@attach scrollbar()}
-          {...style("flex overflow-x-auto gap-1 border-line border-b")}
+          {...style("flex overflow-x-auto overscroll-x-contain gap-1 border-line border-b")}
           role="tablist"
           aria-label={$t`Item type`}
         >
