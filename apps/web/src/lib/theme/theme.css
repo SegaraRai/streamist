@@ -164,6 +164,9 @@
     /* What focus or a link scrolls to must not end up under the header or the player. */
     scroll-padding-block: calc(var(--app-header-height) + 0.5rem)
       calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.5rem);
+    /* Pulling down at the top of the page does not reload it, which would stop what is playing. The
+       page still bounces or glows at its ends, and a sideways swipe still goes back. */
+    overscroll-behavior-y: contain;
   }
 
   /* The page behind an open dialog stays where it is. */
