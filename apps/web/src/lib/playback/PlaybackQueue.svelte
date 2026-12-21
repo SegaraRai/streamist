@@ -77,7 +77,8 @@
     {@attach scrollbar(mode === "player")}
     {@attach virtualScrollViewport(virtualOptions)}
     {...style("relative", {
-      [queueRoot("data-[mode=player]")]: "overflow-y-auto min-h-0 flex-1",
+      [queueRoot("data-[mode=player]")]:
+        "overflow-y-auto [overscroll-behavior:var(--queue-overscroll-behavior,auto)] min-h-0 flex-1",
       [queueRoot("data-scroll-root")]: "h-(--container-height)",
       "--container-height": `${Math.max(rowHeight, allItems.length * rowHeight)}px`,
     })}

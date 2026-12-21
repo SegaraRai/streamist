@@ -79,7 +79,7 @@
   bind:this={root}
   {@attach isolateFocus(!preview)}
   {...style(
-    "fixed inset-0 z-80 grid overflow-hidden bg-canvas ambient-stage",
+    "fixed inset-0 z-80 grid overflow-hidden overscroll-contain bg-canvas ambient-stage",
     "data-[idle=true]:cursor-none",
     playbackTransition.for("surface"),
     style.forward({ style: playback.current && trackAmbienceStyle(playback.current) }),
@@ -250,6 +250,7 @@
       <aside
         {...style(
           "absolute top-20 right-6 bottom-6 z-10 flex w-[min(26rem,36vw)] p-4 flex-col bg-surface/75 rounded-ui-lg shadow-soft backdrop-blur-2xl",
+          "[--queue-overscroll-behavior:contain]",
         )}
         aria-label={$t`Queue`}
         data-chrome
