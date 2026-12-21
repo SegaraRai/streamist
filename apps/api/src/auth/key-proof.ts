@@ -5,20 +5,73 @@ import { base64Url } from "../utils.ts";
  * Device Bound Session Credentials (`dbsc+jwt`) and DPoP (`dpop+jwt`) send them.
  */
 
-export type KeyAlgorithm = "ES256" | "RS256";
+export type KeyAlgorithm = "ML-DSA-65" | "ES384" | "ES256" | "RS256";
+
+/** Public JWK members kept for verification, including RFC 9964 AKP (`pub`). */
+export type PublicJwk = JsonWebKey & { pub?: string };
 
 /** The public members of a client's key, as stored. */
 export interface PublicKey {
   alg: KeyAlgorithm;
-  jwk: JsonWebKey;
+  jwk: PublicJwk;
 }
 
 export interface KeyProof {
-  header: { typ?: unknown; alg?: unknown; jwk?: unknown };
+  header: {
+    typ?: unknown;
+    alg?: unknown;
+    jwk?: unknown;
+  };
   payload: Record<string, unknown>;
   signingInput: Uint8Array;
   signature: Uint8Array;
 }
+
+const PRIVATE_JWK_MEMBERS = ["d", "priv", "p", "q", "dp", "dq", "qi"] as const;
+
+const ML_DSA_65_PUBLIC_KEY_BYTES = 1_952;
+const ML_DSA_65_SIGNATURE_BYTES = 3_309;
+
+const VERIFY_ALGORITHMS = {
+  __proto__: null,
+  "ML-DSA-65": {
+    import: {
+      name: "ML-DSA-65" as const,
+    },
+    verify: {
+      name: "ML-DSA-65" as const,
+    },
+  },
+  ES384: {
+    import: {
+      name: "ECDSA" as const,
+      namedCurve: "P-384" as const,
+    },
+    verify: {
+      name: "ECDSA" as const,
+      hash: "SHA-384" as const,
+    },
+  },
+  ES256: {
+    import: {
+      name: "ECDSA" as const,
+      namedCurve: "P-256" as const,
+    },
+    verify: {
+      name: "ECDSA" as const,
+      hash: "SHA-256" as const,
+    },
+  },
+  RS256: {
+    import: {
+      name: "RSASSA-PKCS1-v1_5" as const,
+      hash: "SHA-256" as const,
+    },
+    verify: {
+      name: "RSASSA-PKCS1-v1_5" as const,
+    },
+  },
+};
 
 export function decodeBase64Url(value: string): Uint8Array | null {
   if (!/^[A-Za-z0-9_-]*$/u.test(value)) {
@@ -73,14 +126,60 @@ function byteLength(value: unknown): number {
 }
 
 /**
- * The public members of a key a client offers, or null when Streamist does not accept it: a P-256
- * key for ES256, or one of at least 2048 bits for RS256.
+ * The public members of a key a client offers, or null when the protocol does not accept it:
+ * an AKP key for ML-DSA-65, P-384 for ES384, P-256 for ES256, or RSA >= 2048 bits for RS256.
+ * Rejects JWKs carrying any private key material.
  */
-export function publicKey(alg: unknown, jwk: unknown): PublicKey | null {
-  if (!jwk || typeof jwk !== "object") {
+export function publicKey(
+  alg: unknown,
+  jwk: unknown,
+  allowed: readonly KeyAlgorithm[],
+): PublicKey | null {
+  if (
+    typeof alg !== "string" ||
+    !(allowed as readonly string[]).includes(alg) ||
+    !jwk ||
+    typeof jwk !== "object" ||
+    Array.isArray(jwk)
+  ) {
     return null;
   }
   const key = jwk as Record<string, unknown>;
+  if (PRIVATE_JWK_MEMBERS.some((member) => member in key)) {
+    return null;
+  }
+  if (
+    alg === "ML-DSA-65" &&
+    key.kty === "AKP" &&
+    key.alg === "ML-DSA-65" &&
+    byteLength(key.pub) === ML_DSA_65_PUBLIC_KEY_BYTES
+  ) {
+    return {
+      alg,
+      jwk: {
+        alg: "ML-DSA-65",
+        kty: "AKP",
+        pub: key.pub as string,
+      },
+    };
+  }
+  if (
+    alg === "ES384" &&
+    key.kty === "EC" &&
+    key.crv === "P-384" &&
+    byteLength(key.x) === 48 &&
+    byteLength(key.y) === 48
+  ) {
+    return {
+      alg,
+      jwk: {
+        kty: "EC",
+        crv: "P-384",
+        x: key.x as string,
+        y: key.y as string,
+      },
+    };
+  }
   if (
     alg === "ES256" &&
     key.kty === "EC" &&
@@ -88,22 +187,40 @@ export function publicKey(alg: unknown, jwk: unknown): PublicKey | null {
     byteLength(key.x) === 32 &&
     byteLength(key.y) === 32
   ) {
-    return { alg, jwk: { kty: "EC", crv: "P-256", x: key.x as string, y: key.y as string } };
+    return {
+      alg,
+      jwk: {
+        kty: "EC",
+        crv: "P-256",
+        x: key.x as string,
+        y: key.y as string,
+      },
+    };
   }
   if (alg === "RS256" && key.kty === "RSA" && byteLength(key.n) >= 256 && byteLength(key.e) > 0) {
-    return { alg, jwk: { kty: "RSA", n: key.n as string, e: key.e as string } };
+    return {
+      alg,
+      jwk: {
+        kty: "RSA",
+        n: key.n as string,
+        e: key.e as string,
+      },
+    };
   }
   return null;
 }
 
-/** A key stored as JSON by `publicKey`, or null when it no longer reads as one. */
-export function storedPublicKey(value: string | null): PublicKey | null {
+/** A key stored as JSON by `publicKey`, or null when it no longer reads as an allowed key. */
+export function storedPublicKey(
+  value: string | null,
+  allowed: readonly KeyAlgorithm[],
+): PublicKey | null {
   if (!value) {
     return null;
   }
   try {
     const stored = JSON.parse(value) as { alg?: unknown; jwk?: unknown };
-    return publicKey(stored.alg, stored.jwk);
+    return publicKey(stored.alg, stored.jwk, allowed);
   } catch {
     return null;
   }
@@ -114,16 +231,17 @@ export async function verifyProof(proof: KeyProof, key: PublicKey): Promise<bool
   if (proof.header.alg !== key.alg) {
     return false;
   }
-  const algorithm =
-    key.alg === "ES256"
-      ? {
-          import: { name: "ECDSA", namedCurve: "P-256" },
-          verify: { name: "ECDSA", hash: "SHA-256" },
-        }
-      : {
-          import: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-          verify: { name: "RSASSA-PKCS1-v1_5" },
-        };
+  if (
+    (key.alg === "ML-DSA-65" && proof.signature.length !== ML_DSA_65_SIGNATURE_BYTES) ||
+    (key.alg === "ES384" && proof.signature.length !== 96) ||
+    (key.alg === "ES256" && proof.signature.length !== 64)
+  ) {
+    return false;
+  }
+  const algorithm = VERIFY_ALGORITHMS[key.alg];
+  if (!algorithm) {
+    return false;
+  }
   try {
     const cryptoKey = await crypto.subtle.importKey("jwk", key.jwk, algorithm.import, false, [
       "verify",
@@ -139,14 +257,35 @@ export async function verifyProof(proof: KeyProof, key: PublicKey): Promise<bool
   }
 }
 
-/** The key's JWK SHA-256 thumbprint (RFC 7638), which DPoP names a key by. */
+/**
+ * The key's JWK SHA-256 thumbprint (RFC 7638 / RFC 9964 §5.2 for AKP), which DPoP names a key by.
+ */
 export async function jwkThumbprint(key: PublicKey): Promise<string> {
   const { jwk } = key;
   // Required members only, in lexicographic order, without whitespace.
-  const members =
-    jwk.kty === "EC"
-      ? { crv: jwk.crv, kty: jwk.kty, x: jwk.x, y: jwk.y }
-      : { e: jwk.e, kty: jwk.kty, n: jwk.n };
+  const members = {
+    __proto__: null,
+    AKP: {
+      alg: jwk.alg,
+      kty: jwk.kty,
+      pub: jwk.pub,
+    },
+    EC: {
+      crv: jwk.crv,
+      kty: jwk.kty,
+      x: jwk.x,
+      y: jwk.y,
+    },
+    RSA: {
+      e: jwk.e,
+      kty: jwk.kty,
+      n: jwk.n,
+    },
+  }[jwk.kty ?? ""];
+  if (!members) {
+    // unreachable
+    throw new TypeError("Unknown key type");
+  }
   const digest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(JSON.stringify(members)),

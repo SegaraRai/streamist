@@ -9,7 +9,10 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tauri::State;
 
-use super::{AuthError, AuthManager, NativeProfile};
+use super::{
+    AuthError, AuthManager, NativeProfile,
+    dpop::{DeviceKey, DpopKeyRef},
+};
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +24,8 @@ pub struct Account {
     pub username: String,
     #[serde(default)]
     pub profile_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dpop_key: Option<DpopKeyRef>,
 }
 
 pub fn account_id(origin: &str, user_id: &str) -> String {
@@ -298,9 +303,14 @@ impl Accounts {
         }
         let mut account = flow.account.get().ok_or(AuthError::Cancelled)?.clone();
         let mut registry = inner.registry.clone();
-        if let Some(old) = registry.accounts.iter().find(|a| a.id == account.id) {
+        let replaced_key = if let Some(old) = registry.accounts.iter().find(|a| a.id == account.id)
+        {
             account.profile_id = old.profile_id.clone();
-        }
+            old.dpop_key.clone()
+        } else {
+            None
+        };
+        let next_key = account.dpop_key.clone();
         registry.accounts.retain(|a| a.id != account.id);
         registry.last_opened = Some(account.id.clone());
         registry.pending = None;
@@ -310,6 +320,12 @@ impl Accounts {
         registry.accounts.push(account);
         inner.save(registry)?;
         inner.login = None;
+        drop(inner);
+        if let Some(old_key) = replaced_key
+            && next_key.as_ref() != Some(&old_key)
+        {
+            DeviceKey::delete(&old_key);
+        }
         Ok(path)
     }
 
@@ -344,6 +360,7 @@ impl Accounts {
     /// Signs `account` out and forgets it. Other accounts are not affected.
     pub async fn logout(&self, account: &str) -> Result<(), AuthError> {
         let session = self.session(account)?;
+        let dpop_key = session.account.get().and_then(|a| a.dpop_key.clone());
         session.logout().await?;
         let mut inner = self.write()?;
         inner.sessions.remove(account);
@@ -352,7 +369,12 @@ impl Accounts {
         if registry.last_opened.as_deref() == Some(account) {
             registry.last_opened = None;
         }
-        inner.save(registry)
+        inner.save(registry)?;
+        drop(inner);
+        if let Some(key_ref) = dpop_key {
+            DeviceKey::delete(&key_ref);
+        }
+        Ok(())
     }
 }
 
@@ -388,6 +410,15 @@ mod tests {
     use super::*;
 
     fn signed_in(accounts: &Accounts, origin: &str, user: &str) -> String {
+        signed_in_with_key(accounts, origin, user, None)
+    }
+
+    fn signed_in_with_key(
+        accounts: &Accounts,
+        origin: &str,
+        user: &str,
+        dpop_key: Option<DpopKeyRef>,
+    ) -> String {
         let login = accounts.begin(origin.into()).unwrap();
         let id = account_id(origin, user);
         login
@@ -399,6 +430,7 @@ mod tests {
                 display_name: user.into(),
                 username: user.into(),
                 profile_id: None,
+                dpop_key,
             })
             .ok()
             .unwrap();
@@ -453,5 +485,84 @@ mod tests {
             account_id("https://one.example", "a"),
             account_id("https://one.example", "b")
         );
+    }
+
+    #[test]
+    fn isolates_dpop_keys_across_accounts_restarts_and_aborted_relogins() {
+        use super::super::dpop::DpopAlgorithm;
+
+        let directory = std::env::temp_dir().join(oauth2::CsrfToken::new_random().secret());
+        let accounts = Accounts::open(NativeProfile::test(), directory.clone()).unwrap();
+        let key_a = DpopKeyRef {
+            name: "test.key.a".into(),
+            algorithm: DpopAlgorithm::MlDsa65,
+        };
+        let key_b = DpopKeyRef {
+            name: "test.key.b".into(),
+            algorithm: DpopAlgorithm::Es256,
+        };
+        let a = signed_in_with_key(&accounts, "https://a.example", "alice", Some(key_a.clone()));
+        let b = signed_in_with_key(&accounts, "https://b.example", "alice", Some(key_b.clone()));
+
+        // An aborted re-login leaves the existing account's key intact.
+        let _aborted = accounts.begin("https://a.example".into()).unwrap();
+        assert_eq!(
+            accounts
+                .session(&a)
+                .unwrap()
+                .account
+                .get()
+                .unwrap()
+                .dpop_key,
+            Some(key_a.clone())
+        );
+
+        // Reloading from disk preserves each account's dedicated key reference.
+        let restored = Accounts::open(NativeProfile::test(), directory.clone()).unwrap();
+        assert_eq!(
+            restored
+                .session(&a)
+                .unwrap()
+                .account
+                .get()
+                .unwrap()
+                .dpop_key,
+            Some(key_a)
+        );
+        assert_eq!(
+            restored
+                .session(&b)
+                .unwrap()
+                .account
+                .get()
+                .unwrap()
+                .dpop_key,
+            Some(key_b)
+        );
+
+        // Completing a re-login replaces the account's key reference.
+        let key_a2 = DpopKeyRef {
+            name: "test.key.a2".into(),
+            algorithm: DpopAlgorithm::Es384,
+        };
+        signed_in_with_key(
+            &restored,
+            "https://a.example",
+            "alice",
+            Some(key_a2.clone()),
+        );
+        assert_eq!(
+            restored
+                .session(&a)
+                .unwrap()
+                .account
+                .get()
+                .unwrap()
+                .dpop_key,
+            Some(key_a2)
+        );
+
+        std::fs::remove_file(directory.join("accounts.json")).unwrap();
+        std::fs::remove_dir(directory).unwrap();
     }
 }

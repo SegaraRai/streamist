@@ -13,7 +13,7 @@ const PROOF_MAX_AGE_SECONDS = 5 * 60;
 
 const PROOF_MAX_SKEW_SECONDS = 60;
 
-export const DPOP_ALGORITHMS = ["ES256", "RS256"] as const;
+export const DPOP_ALGORITHMS = ["ML-DSA-65", "ES384", "ES256", "RS256"] as const;
 
 export type DpopProof =
   | {
@@ -50,9 +50,8 @@ export async function dpopProof(request: Request, now = Date.now()): Promise<Dpo
   }
   // Repeated headers arrive joined by commas, which a compact JWS never holds.
   const proof = parseProof(value, "dpop+jwt");
-  const jwk = proof?.header.jwk;
-  const key = proof && publicKey(proof.header.alg, jwk);
-  if (!proof || !key || (jwk && typeof jwk === "object" && "d" in jwk)) {
+  const key = proof && publicKey(proof.header.alg, proof.header.jwk, DPOP_ALGORITHMS);
+  if (!proof || !key) {
     return {
       kind: "invalid",
     };

@@ -1,36 +1,78 @@
+import { createHash } from "node:crypto";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { base64Url } from "../utils.ts";
-import { parseProof, publicKey, verifyProof } from "./key-proof.ts";
+import { DBSC_ALGORITHMS } from "./device-session.ts";
+import { DPOP_ALGORITHMS } from "./dpop.ts";
+import {
+  jwkThumbprint,
+  parseProof,
+  publicKey,
+  storedPublicKey,
+  verifyProof,
+  type KeyAlgorithm,
+  type PublicJwk,
+} from "./key-proof.ts";
 
 const encode = (value: unknown) => base64Url(new TextEncoder().encode(JSON.stringify(value)));
 
-async function es256Key() {
-  const pair = await crypto.subtle.generateKey(
-    {
-      name: "ECDSA",
-      namedCurve: "P-256",
+async function generateTestKey(alg: KeyAlgorithm) {
+  const genParams = {
+    "ML-DSA-65": {
+      name: "ML-DSA-65" as const,
     },
-    true,
-    ["sign", "verify"],
-  );
+    ES384: {
+      name: "ECDSA" as const,
+      namedCurve: "P-384" as const,
+    },
+    ES256: {
+      name: "ECDSA",
+      namedCurve: "P-256" as const,
+    },
+    RS256: {
+      name: "RSASSA-PKCS1-v1_5" as const,
+      modulusLength: 2048,
+      publicExponent: new Uint8Array([1, 0, 1]),
+      hash: "SHA-256",
+    },
+  }[alg];
+  const pair = (await crypto.subtle.generateKey(genParams, true, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
   return {
     pair,
-    jwk: await crypto.subtle.exportKey("jwk", pair.publicKey),
+    jwk: (await crypto.subtle.exportKey("jwk", pair.publicKey)) as PublicJwk,
+    privateJwk: (await crypto.subtle.exportKey("jwk", pair.privateKey)) as Record<string, unknown>,
   };
 }
 
 async function sign(
+  alg: KeyAlgorithm,
   privateKey: CryptoKey,
   header: Record<string, unknown>,
   payload: Record<string, unknown>,
 ) {
+  const signParams = {
+    "ML-DSA-65": {
+      name: "ML-DSA-65" as const,
+    },
+    ES384: {
+      name: "ECDSA" as const,
+      hash: "SHA-384" as const,
+    },
+    ES256: {
+      name: "ECDSA" as const,
+      hash: "SHA-256" as const,
+    },
+    RS256: {
+      name: "RSASSA-PKCS1-v1_5" as const,
+    },
+  }[alg];
   const input = `${encode(header)}.${encode(payload)}`;
   const signature = await crypto.subtle.sign(
-    {
-      name: "ECDSA",
-      hash: "SHA-256",
-    },
+    signParams,
     privateKey,
     new TextEncoder().encode(input),
   );
@@ -38,73 +80,162 @@ async function sign(
 }
 
 describe("device key proofs", () => {
-  it("verifies a proof signed by the key it carries", async () => {
-    const { pair, jwk } = await es256Key();
-    const jwt = await sign(
-      pair.privateKey,
-      {
-        typ: "dbsc+jwt",
-        alg: "ES256",
+  it.each<KeyAlgorithm>(["ML-DSA-65", "ES384", "ES256", "RS256"])(
+    "verifies a %s proof signed by the key it carries",
+    async (alg) => {
+      const { pair, jwk } = await generateTestKey(alg);
+      const jwt = await sign(
+        alg,
+        pair.privateKey,
+        {
+          typ: "dpop+jwt",
+          alg,
+          jwk,
+        },
+        {
+          jti: "challenge",
+        },
+      );
+      const proof = parseProof(jwt, "dpop+jwt");
+      const key = proof && publicKey(proof.header.alg, proof.header.jwk, DPOP_ALGORITHMS);
+      expect(proof?.payload.jti).toBe("challenge");
+      expect(key?.alg).toBe(alg);
+      expect(await verifyProof(proof!, key!)).toBe(true);
+    },
+  );
+
+  it("refuses a proof from another key, a tampered payload, wrong signature length, or another algorithm", async () => {
+    for (const alg of ["ML-DSA-65", "ES384", "ES256"] as const) {
+      const { pair, jwk } = await generateTestKey(alg);
+      const other = await generateTestKey(alg);
+      const header = {
+        typ: "dpop+jwt",
+        alg,
         jwk,
-      },
-      {
-        jti: "challenge",
-      },
-    );
-    const proof = parseProof(jwt, "dbsc+jwt");
-    const key = proof && publicKey(proof.header.alg, proof.header.jwk);
-    expect(proof?.payload.jti).toBe("challenge");
-    expect(key).toEqual({
-      alg: "ES256",
-      jwk: {
-        kty: "EC",
-        crv: "P-256",
-        x: jwk.x,
-        y: jwk.y,
-      },
-    });
-    expect(await verifyProof(proof!, key!)).toBe(true);
+      };
+      const key = publicKey(alg, jwk, DPOP_ALGORITHMS)!;
+
+      const foreign = parseProof(
+        await sign(alg, other.pair.privateKey, header, { jti: "c" }),
+        "dpop+jwt",
+      )!;
+      expect(await verifyProof(foreign, key)).toBe(false);
+
+      const [h, , s] = (await sign(alg, pair.privateKey, header, { jti: "c" })).split(".");
+      const tampered = parseProof(`${h}.${encode({ jti: "other" })}.${s}`, "dpop+jwt")!;
+      expect(await verifyProof(tampered, key)).toBe(false);
+
+      const truncatedSig = parseProof(
+        `${h}.${encode({ jti: "c" })}.${s!.slice(0, -4)}`,
+        "dpop+jwt",
+      )!;
+      expect(await verifyProof(truncatedSig, key)).toBe(false);
+
+      const relabeled = parseProof(
+        await sign(alg, pair.privateKey, { ...header, alg: "RS256" }, { jti: "c" }),
+        "dpop+jwt",
+      )!;
+      expect(await verifyProof(relabeled, key)).toBe(false);
+    }
   });
 
-  it("refuses a proof from another key, a tampered payload, or another algorithm", async () => {
-    const { pair, jwk } = await es256Key();
-    const other = await es256Key();
-    const header = {
-      typ: "dbsc+jwt",
-      alg: "ES256",
-      jwk,
-    };
-    const key = publicKey("ES256", jwk)!;
+  it("accepts only well-formed proofs and keys allowed by the protocol", async () => {
+    const es256 = await generateTestKey("ES256");
+    const es384 = await generateTestKey("ES384");
+    const mldsa = await generateTestKey("ML-DSA-65");
 
-    const foreign = parseProof(
-      await sign(other.pair.privateKey, header, { jti: "c" }),
-      "dbsc+jwt",
-    )!;
-    expect(await verifyProof(foreign, key)).toBe(false);
-
-    const [h, , s] = (await sign(pair.privateKey, header, { jti: "c" })).split(".");
-    const tampered = parseProof(`${h}.${encode({ jti: "other" })}.${s}`, "dbsc+jwt")!;
-    expect(await verifyProof(tampered, key)).toBe(false);
-
-    const relabeled = parseProof(
-      await sign(pair.privateKey, { ...header, alg: "RS256" }, { jti: "c" }),
-      "dbsc+jwt",
-    )!;
-    expect(await verifyProof(relabeled, key)).toBe(false);
-  });
-
-  it("accepts only dbsc+jwt proofs and keys Streamist supports", async () => {
-    const { jwk } = await es256Key();
     expect(parseProof(undefined, "dbsc+jwt")).toBeNull();
     expect(parseProof("a.b", "dbsc+jwt")).toBeNull();
     expect(
       parseProof(`${encode({ typ: "JWT", alg: "ES256" })}.${encode({})}.AA`, "dbsc+jwt"),
     ).toBeNull();
-    expect(publicKey("ES384", jwk)).toBeNull();
-    expect(publicKey("ES256", { ...jwk, crv: "P-384" })).toBeNull();
-    expect(publicKey("RS256", { kty: "RSA", n: base64Url(new Uint8Array(128)), e: "AQAB" })).toBe(
-      null,
-    );
-    expect(publicKey("ES256", { ...jwk, d: "secret" })).not.toHaveProperty("jwk.d");
+
+    // Algorithm and curve/parameter mismatches and "none".
+    expect(publicKey("none", es256.jwk, DPOP_ALGORITHMS)).toBeNull();
+    expect(publicKey("ES384", es256.jwk, DPOP_ALGORITHMS)).toBeNull();
+    expect(publicKey("ES256", es384.jwk, DPOP_ALGORITHMS)).toBeNull();
+    expect(publicKey("ES256", { ...es256.jwk, crv: "P-384" }, DPOP_ALGORITHMS)).toBeNull();
+    expect(
+      publicKey("ES384", { ...es384.jwk, x: base64Url(new Uint8Array(32)) }, DPOP_ALGORITHMS),
+    ).toBeNull();
+    expect(
+      publicKey("ML-DSA-65", { kty: "AKP", alg: "ML-DSA-44", pub: mldsa.jwk.pub }, DPOP_ALGORITHMS),
+    ).toBeNull();
+    expect(
+      publicKey(
+        "ML-DSA-65",
+        { kty: "AKP", alg: "ML-DSA-65", pub: base64Url(new Uint8Array(1951)) },
+        DPOP_ALGORITHMS,
+      ),
+    ).toBeNull();
+    expect(
+      publicKey(
+        "RS256",
+        { kty: "RSA", n: base64Url(new Uint8Array(128)), e: "AQAB" },
+        DPOP_ALGORITHMS,
+      ),
+    ).toBeNull();
+
+    // Private key material is rejected across all key types.
+    expect(publicKey("ES256", es256.privateJwk, DPOP_ALGORITHMS)).toBeNull();
+    expect(publicKey("ES384", es384.privateJwk, DPOP_ALGORITHMS)).toBeNull();
+    expect(publicKey("ML-DSA-65", mldsa.privateJwk, DPOP_ALGORITHMS)).toBeNull();
+    expect(publicKey("ML-DSA-65", { ...mldsa.jwk, priv: "secret" }, DPOP_ALGORITHMS)).toBeNull();
+
+    // DBSC rejects ML-DSA-65 both on registration and when loading a stored key.
+    expect(publicKey("ML-DSA-65", mldsa.jwk, DBSC_ALGORITHMS)).toBeNull();
+    const storedMldsa = JSON.stringify(publicKey("ML-DSA-65", mldsa.jwk, DPOP_ALGORITHMS));
+    expect(storedPublicKey(storedMldsa, DBSC_ALGORITHMS)).toBeNull();
+    expect(storedPublicKey(storedMldsa, DPOP_ALGORITHMS)?.alg).toBe("ML-DSA-65");
+
+    // Existing stored ES256 and new ES384 keys remain readable under DBSC.
+    const storedEs256 = JSON.stringify(publicKey("ES256", es256.jwk, DBSC_ALGORITHMS));
+    const storedEs384 = JSON.stringify(publicKey("ES384", es384.jwk, DBSC_ALGORITHMS));
+    expect(storedPublicKey(storedEs256, DBSC_ALGORITHMS)?.alg).toBe("ES256");
+    expect(storedPublicKey(storedEs384, DBSC_ALGORITHMS)?.alg).toBe("ES384");
+  });
+
+  it("computes RFC 7638 EC thumbprints and RFC 9964 AKP thumbprints with SHA-256", async () => {
+    const ec = publicKey(
+      "ES256",
+      {
+        kty: "EC",
+        crv: "P-256",
+        x: base64Url(new Uint8Array(32).fill(0x11)),
+        y: base64Url(new Uint8Array(32).fill(0x22)),
+      },
+      DPOP_ALGORITHMS,
+    )!;
+    const expectedEc = createHash("sha256")
+      .update(
+        JSON.stringify({
+          crv: "P-256",
+          kty: "EC",
+          x: ec.jwk.x,
+          y: ec.jwk.y,
+        }),
+      )
+      .digest("base64url");
+    expect(await jwkThumbprint(ec)).toBe(expectedEc);
+
+    const akp = publicKey(
+      "ML-DSA-65",
+      {
+        kty: "AKP",
+        alg: "ML-DSA-65",
+        pub: base64Url(new Uint8Array(1952).fill(0x33)),
+      },
+      DPOP_ALGORITHMS,
+    )!;
+    const expectedAkp = createHash("sha256")
+      .update(
+        JSON.stringify({
+          alg: "ML-DSA-65",
+          kty: "AKP",
+          pub: akp.jwk.pub,
+        }),
+      )
+      .digest("base64url");
+    expect(await jwkThumbprint(akp)).toBe(expectedAkp);
   });
 });

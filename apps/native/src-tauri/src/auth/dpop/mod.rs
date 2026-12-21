@@ -1,4 +1,4 @@
-//! DPoP proofs (RFC 9449) backed by a non-exportable P-256 key kept in the platform's keystore.
+//! DPoP proofs (RFC 9449) backed by a non-exportable key kept in the platform's keystore.
 
 #[cfg(target_os = "android")]
 mod android;
@@ -7,19 +7,116 @@ mod windows;
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use super::AuthError;
 
-#[cfg(any(target_os = "windows", target_os = "android", test))]
-pub(super) struct PublicCoordinates {
-    pub(super) x: [u8; 32],
-    pub(super) y: [u8; 32],
+/// Algorithms the native apps can generate and sign with, in preference order within one tier.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum DpopAlgorithm {
+    #[serde(rename = "ML-DSA-65")]
+    MlDsa65,
+    #[serde(rename = "ES384")]
+    Es384,
+    #[serde(rename = "ES256")]
+    Es256,
 }
 
-/// The device's DPoP signing key for one app channel (production or debug).
+impl DpopAlgorithm {
+    pub const PREFERENCE: [Self; 3] = [Self::MlDsa65, Self::Es384, Self::Es256];
+
+    pub fn as_jwa(self) -> &'static str {
+        match self {
+            Self::MlDsa65 => "ML-DSA-65",
+            Self::Es384 => "ES384",
+            Self::Es256 => "ES256",
+        }
+    }
+
+    pub fn from_jwa(value: &str) -> Option<Self> {
+        match value {
+            "ML-DSA-65" => Some(Self::MlDsa65),
+            "ES384" => Some(Self::Es384),
+            "ES256" => Some(Self::Es256),
+            _ => None,
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "android", test))]
+    pub(super) fn signature_len(self) -> usize {
+        match self {
+            Self::MlDsa65 => 3_309,
+            Self::Es384 => 96,
+            Self::Es256 => 64,
+        }
+    }
+}
+
+/// Identifies a persisted DPoP key stored in the platform keystore for one account.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DpopKeyRef {
+    pub name: String,
+    pub algorithm: DpopAlgorithm,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ProtectionTier {
+    Hardware,
+    Software,
+}
+
+/// Public key material exported from the platform keystore for the DPoP JWK header.
+#[cfg(any(target_os = "windows", target_os = "android", test))]
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) enum PublicKeyMaterial {
+    MlDsa65(Vec<u8>),
+    Es384 { x: [u8; 48], y: [u8; 48] },
+    Es256 { x: [u8; 32], y: [u8; 32] },
+}
+
+#[cfg(any(target_os = "windows", target_os = "android", test))]
+impl PublicKeyMaterial {
+    pub(super) fn algorithm(&self) -> DpopAlgorithm {
+        match self {
+            Self::MlDsa65(_) => DpopAlgorithm::MlDsa65,
+            Self::Es384 { .. } => DpopAlgorithm::Es384,
+            Self::Es256 { .. } => DpopAlgorithm::Es256,
+        }
+    }
+}
+
+/// Filters server-advertised JWA algorithm names into our supported set in preference order,
+/// ignoring the server's array order per RFC 9449 §5.1.
+pub(super) fn supported_algorithms(advertised: &[String]) -> Vec<DpopAlgorithm> {
+    DpopAlgorithm::PREFERENCE
+        .into_iter()
+        .filter(|alg| {
+            advertised
+                .iter()
+                .any(|name| DpopAlgorithm::from_jwa(name) == Some(*alg))
+        })
+        .collect()
+}
+
+/// Ordered `(tier, algorithm)` attempts: every hardware-backed option before any non-exportable
+/// software keystore option.
+pub(super) fn candidate_order(allowed: &[DpopAlgorithm]) -> Vec<(ProtectionTier, DpopAlgorithm)> {
+    let mut order = Vec::with_capacity(allowed.len() * 2);
+    for tier in [ProtectionTier::Hardware, ProtectionTier::Software] {
+        for alg in DpopAlgorithm::PREFERENCE {
+            if allowed.contains(&alg) {
+                order.push((tier, alg));
+            }
+        }
+    }
+    order
+}
+
+/// The DPoP signing key bound to an account (or legacy app-channel key for older sign-ins).
 pub(super) struct DeviceKey {
+    key_ref: DpopKeyRef,
     #[cfg(target_os = "windows")]
     inner: windows::Key,
     #[cfg(target_os = "android")]
@@ -29,19 +126,89 @@ pub(super) struct DeviceKey {
 }
 
 impl DeviceKey {
-    /// Opens or creates the persistent non-exportable P-256 key for `service`.
-    pub(super) fn open(service: &str) -> Result<Self, AuthError> {
-        let name = format!("{service}.oauth-dpop");
+    /// Opens an existing persisted key by its recorded name and algorithm. Never re-selects or
+    /// silently generates a replacement key.
+    pub(super) fn open_existing(key_ref: &DpopKeyRef) -> Result<Self, AuthError> {
         #[cfg(target_os = "windows")]
         {
             Ok(Self {
-                inner: windows::Key::open(&name)?,
+                key_ref: key_ref.clone(),
+                inner: windows::Key::open_existing(&key_ref.name, key_ref.algorithm)?,
             })
         }
         #[cfg(target_os = "android")]
         {
             Ok(Self {
-                inner: android::Key::open(&name)?,
+                key_ref: key_ref.clone(),
+                inner: android::Key::open_existing(&key_ref.name, key_ref.algorithm)?,
+            })
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "android")))]
+        {
+            let _ = key_ref;
+            Err(AuthError::Unsupported)
+        }
+    }
+
+    /// Opens or creates the legacy shared P-256 key (`{service}.oauth-dpop`) used by sign-ins
+    /// saved before per-account DPoP keys were introduced.
+    pub(super) fn open_legacy(service: &str) -> Result<Self, AuthError> {
+        let name = format!("{service}.oauth-dpop");
+        let key_ref = DpopKeyRef {
+            name: name.clone(),
+            algorithm: DpopAlgorithm::Es256,
+        };
+        #[cfg(target_os = "windows")]
+        {
+            Ok(Self {
+                key_ref,
+                inner: windows::Key::open_or_create_legacy(&name)?,
+            })
+        }
+        #[cfg(target_os = "android")]
+        {
+            Ok(Self {
+                key_ref,
+                inner: android::Key::open_or_create_legacy(&name)?,
+            })
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "android")))]
+        {
+            let _ = key_ref;
+            Err(AuthError::Unsupported)
+        }
+    }
+
+    /// Creates a fresh dedicated key for a new sign-in, choosing the strongest `(tier, algorithm)`
+    /// supported by both the server and this device.
+    pub(super) fn create_for_server(
+        service: &str,
+        allowed: &[DpopAlgorithm],
+    ) -> Result<Self, AuthError> {
+        let candidates = candidate_order(allowed);
+        if candidates.is_empty() {
+            return Err(AuthError::InvalidResponse(
+                "Server does not support any compatible DPoP signing algorithm".into(),
+            ));
+        }
+        let name = format!(
+            "{service}.oauth-dpop.{}",
+            oauth2::CsrfToken::new_random().secret()
+        );
+        #[cfg(target_os = "windows")]
+        {
+            let (algorithm, inner) = windows::Key::create_best(&name, &candidates)?;
+            Ok(Self {
+                key_ref: DpopKeyRef { name, algorithm },
+                inner,
+            })
+        }
+        #[cfg(target_os = "android")]
+        {
+            let (algorithm, inner) = android::Key::create_best(&name, &candidates)?;
+            Ok(Self {
+                key_ref: DpopKeyRef { name, algorithm },
+                inner,
             })
         }
         #[cfg(not(any(target_os = "windows", target_os = "android")))]
@@ -49,6 +216,20 @@ impl DeviceKey {
             let _ = name;
             Err(AuthError::Unsupported)
         }
+    }
+
+    /// Best-effort deletion of a dedicated key from the platform keystore.
+    pub(super) fn delete(key_ref: &DpopKeyRef) {
+        #[cfg(target_os = "windows")]
+        windows::delete_key(&key_ref.name);
+        #[cfg(target_os = "android")]
+        android::delete_key(&key_ref.name);
+        #[cfg(not(any(target_os = "windows", target_os = "android")))]
+        let _ = key_ref;
+    }
+
+    pub(super) fn key_ref(&self) -> &DpopKeyRef {
+        &self.key_ref
     }
 
     /// Creates a fresh DPoP proof JWT for an HTTP request to `url`.
@@ -79,11 +260,20 @@ impl DeviceKey {
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 #[derive(Serialize)]
-struct EcJwk {
-    kty: &'static str,
-    crv: &'static str,
-    x: String,
-    y: String,
+#[serde(untagged)]
+enum PublicJwk {
+    Akp {
+        alg: &'static str,
+        kty: &'static str,
+        #[serde(rename = "pub")]
+        pub_key: String,
+    },
+    Ec {
+        kty: &'static str,
+        crv: &'static str,
+        x: String,
+        y: String,
+    },
 }
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
@@ -91,7 +281,7 @@ struct EcJwk {
 struct DpopHeader {
     typ: &'static str,
     alg: &'static str,
-    jwk: EcJwk,
+    jwk: PublicJwk,
 }
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
@@ -105,22 +295,37 @@ struct DpopPayload<'a> {
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 fn build_proof(
-    public: &PublicCoordinates,
+    public: &PublicKeyMaterial,
     method: &str,
     url: &Url,
     jti: &str,
     iat: u64,
-    sign: impl FnOnce(&[u8]) -> Result<[u8; 64], AuthError>,
+    sign: impl FnOnce(&[u8]) -> Result<Vec<u8>, AuthError>,
 ) -> Result<String, AuthError> {
-    let header = DpopHeader {
-        typ: "dpop+jwt",
-        alg: "ES256",
-        jwk: EcJwk {
+    let alg = public.algorithm();
+    let jwk = match public {
+        PublicKeyMaterial::MlDsa65(bytes) => PublicJwk::Akp {
+            alg: "ML-DSA-65",
+            kty: "AKP",
+            pub_key: base64url(bytes),
+        },
+        PublicKeyMaterial::Es384 { x, y } => PublicJwk::Ec {
+            kty: "EC",
+            crv: "P-384",
+            x: base64url(x),
+            y: base64url(y),
+        },
+        PublicKeyMaterial::Es256 { x, y } => PublicJwk::Ec {
             kty: "EC",
             crv: "P-256",
-            x: base64url(&public.x),
-            y: base64url(&public.y),
+            x: base64url(x),
+            y: base64url(y),
         },
+    };
+    let header = DpopHeader {
+        typ: "dpop+jwt",
+        alg: alg.as_jwa(),
+        jwk,
     };
     let payload = DpopPayload {
         jti,
@@ -134,6 +339,13 @@ fn build_proof(
         serde_json::to_vec(&payload).map_err(|error| AuthError::Credential(error.to_string()))?;
     let signing_input = format!("{}.{}", base64url(&header_json), base64url(&payload_json));
     let signature = sign(signing_input.as_bytes())?;
+    if signature.len() != alg.signature_len() {
+        return Err(AuthError::Credential(format!(
+            "unexpected {} signature length: {}",
+            alg.as_jwa(),
+            signature.len()
+        )));
+    }
     Ok(format!("{signing_input}.{}", base64url(&signature)))
 }
 
@@ -167,9 +379,9 @@ fn base64url(bytes: &[u8]) -> String {
 }
 
 /// Converts an ASN.1 DER ECDSA signature (`SEQUENCE { INTEGER r, INTEGER s }`) into the fixed
-/// 64-byte IEEE P1363 `r || s` representation required by JWS `ES256`.
+/// IEEE P1363 `r || s` representation required by JWS (`coord_len * 2` bytes).
 #[cfg(any(target_os = "android", test))]
-pub(super) fn der_ecdsa_to_p1363(der: &[u8]) -> Result<[u8; 64], AuthError> {
+pub(super) fn der_ecdsa_to_p1363(der: &[u8], coord_len: usize) -> Result<Vec<u8>, AuthError> {
     let invalid = || AuthError::Credential("invalid ECDSA DER signature".into());
     let (tag, body, rest) = read_der_tlv(der).ok_or_else(invalid)?;
     if tag != 0x30 || !rest.is_empty() {
@@ -180,9 +392,9 @@ pub(super) fn der_ecdsa_to_p1363(der: &[u8]) -> Result<[u8; 64], AuthError> {
     if r_tag != 0x02 || s_tag != 0x02 || !after_s.is_empty() {
         return Err(invalid());
     }
-    let mut out = [0_u8; 64];
-    copy_der_uint32(r_bytes, &mut out[..32]).ok_or_else(invalid)?;
-    copy_der_uint32(s_bytes, &mut out[32..]).ok_or_else(invalid)?;
+    let mut out = vec![0_u8; coord_len * 2];
+    copy_der_uint(r_bytes, &mut out[..coord_len]).ok_or_else(invalid)?;
+    copy_der_uint(s_bytes, &mut out[coord_len..]).ok_or_else(invalid)?;
     Ok(out)
 }
 
@@ -212,7 +424,7 @@ fn read_der_tlv(input: &[u8]) -> Option<(u8, &[u8], &[u8])> {
 }
 
 #[cfg(any(target_os = "android", test))]
-fn copy_der_uint32(bytes: &[u8], dest: &mut [u8]) -> Option<()> {
+fn copy_der_uint(bytes: &[u8], dest: &mut [u8]) -> Option<()> {
     if bytes.is_empty() {
         return None;
     }
@@ -221,36 +433,63 @@ fn copy_der_uint32(bytes: &[u8], dest: &mut [u8]) -> Option<()> {
     } else {
         bytes
     };
-    if trimmed.len() > 32 {
+    if trimmed.len() > dest.len() {
         return None;
     }
-    let offset = 32 - trimmed.len();
+    let offset = dest.len() - trimmed.len();
     dest[offset..].copy_from_slice(trimmed);
     Some(())
 }
 
-/// Extracts uncompressed P-256 `(x, y)` coordinates from a DER X.509 SubjectPublicKeyInfo.
+/// Extracts public key material from a DER X.509 SubjectPublicKeyInfo for `algorithm`.
 #[cfg(any(target_os = "android", test))]
-pub(super) fn spki_p256_coordinates(spki: &[u8]) -> Result<PublicCoordinates, AuthError> {
-    let invalid = || AuthError::Credential("invalid P-256 public key encoding".into());
+pub(super) fn spki_public_key(
+    spki: &[u8],
+    algorithm: DpopAlgorithm,
+) -> Result<PublicKeyMaterial, AuthError> {
+    let invalid = || AuthError::Credential("invalid SubjectPublicKeyInfo encoding".into());
     let (seq_tag, seq_body, seq_rest) = read_der_tlv(spki).ok_or_else(invalid)?;
     if seq_tag != 0x30 || !seq_rest.is_empty() {
         return Err(invalid());
     }
     let (alg_tag, _alg_body, after_alg) = read_der_tlv(seq_body).ok_or_else(invalid)?;
     let (bit_tag, bit_body, after_bit) = read_der_tlv(after_alg).ok_or_else(invalid)?;
-    if alg_tag != 0x30 || bit_tag != 0x03 || !after_bit.is_empty() {
+    if alg_tag != 0x30 || bit_tag != 0x03 || !after_bit.is_empty() || bit_body.is_empty() {
         return Err(invalid());
     }
-    // BIT STRING starts with 0 unused bits, followed by 0x04 || x(32) || y(32).
-    if bit_body.len() != 66 || bit_body[0] != 0x00 || bit_body[1] != 0x04 {
+    // First byte of BIT STRING is the number of unused bits (must be 0).
+    if bit_body[0] != 0x00 {
         return Err(invalid());
     }
-    let mut x = [0_u8; 32];
-    let mut y = [0_u8; 32];
-    x.copy_from_slice(&bit_body[2..34]);
-    y.copy_from_slice(&bit_body[34..66]);
-    Ok(PublicCoordinates { x, y })
+    let raw = &bit_body[1..];
+    match algorithm {
+        DpopAlgorithm::MlDsa65 => {
+            if raw.len() != 1_952 {
+                return Err(invalid());
+            }
+            Ok(PublicKeyMaterial::MlDsa65(raw.to_vec()))
+        }
+        DpopAlgorithm::Es384 => {
+            if raw.len() != 97 || raw[0] != 0x04 {
+                return Err(invalid());
+            }
+            let mut x = [0_u8; 48];
+            let mut y = [0_u8; 48];
+            x.copy_from_slice(&raw[1..49]);
+            y.copy_from_slice(&raw[49..97]);
+            Ok(PublicKeyMaterial::Es384 { x, y })
+        }
+        DpopAlgorithm::Es256 => {
+            if raw.len() != 65 || raw[0] != 0x04 {
+                return Err(invalid());
+            }
+            let mut x = [0_u8; 32];
+            let mut y = [0_u8; 32];
+            x.copy_from_slice(&raw[1..33]);
+            y.copy_from_slice(&raw[33..65]);
+            Ok(PublicKeyMaterial::Es256 { x, y })
+        }
+    }
 }
 
 #[cfg(test)]
@@ -267,54 +506,140 @@ mod tests {
     }
 
     #[test]
-    fn builds_compact_dpop_jwt_without_query_or_fragment() {
-        let public = PublicCoordinates {
-            x: [0x11; 32],
-            y: [0x22; 32],
-        };
+    fn ignores_server_array_order_and_prefers_hardware_before_software() {
+        let server_old = supported_algorithms(&["RS256".into(), "ES256".into()]);
+        assert_eq!(server_old, vec![DpopAlgorithm::Es256]);
+        assert_eq!(
+            candidate_order(&server_old),
+            vec![
+                (ProtectionTier::Hardware, DpopAlgorithm::Es256),
+                (ProtectionTier::Software, DpopAlgorithm::Es256),
+            ]
+        );
+
+        let server_new = supported_algorithms(&[
+            "RS256".into(),
+            "ES256".into(),
+            "ES384".into(),
+            "ML-DSA-65".into(),
+        ]);
+        assert_eq!(
+            server_new,
+            vec![
+                DpopAlgorithm::MlDsa65,
+                DpopAlgorithm::Es384,
+                DpopAlgorithm::Es256,
+            ]
+        );
+        assert_eq!(
+            candidate_order(&server_new),
+            vec![
+                (ProtectionTier::Hardware, DpopAlgorithm::MlDsa65),
+                (ProtectionTier::Hardware, DpopAlgorithm::Es384),
+                (ProtectionTier::Hardware, DpopAlgorithm::Es256),
+                (ProtectionTier::Software, DpopAlgorithm::MlDsa65),
+                (ProtectionTier::Software, DpopAlgorithm::Es384),
+                (ProtectionTier::Software, DpopAlgorithm::Es256),
+            ]
+        );
+
+        assert!(supported_algorithms(&["RS256".into(), "none".into()]).is_empty());
+    }
+
+    #[test]
+    fn builds_compact_dpop_jwt_for_all_algorithms() {
         let url = Url::parse("https://music.example/oauth/token?ignored=1#frag").unwrap();
-        let jwt = build_proof(&public, "POST", &url, "nonce-1", 1_700_000_000, |input| {
-            assert!(input.contains(&b'.'));
-            Ok([0x33; 64])
-        })
-        .unwrap();
-
-        let parts: Vec<&str> = jwt.split('.').collect();
-        assert_eq!(parts.len(), 3);
-        assert_eq!(parts[2], base64url(&[0x33; 64]));
-        assert!(!jwt.contains('='));
-        assert!(parts[0].len() > 20);
-        assert!(parts[1].len() > 20);
+        for (public, sig_len) in [
+            (PublicKeyMaterial::MlDsa65(vec![0x11; 1_952]), 3_309),
+            (
+                PublicKeyMaterial::Es384 {
+                    x: [0x22; 48],
+                    y: [0x33; 48],
+                },
+                96,
+            ),
+            (
+                PublicKeyMaterial::Es256 {
+                    x: [0x44; 32],
+                    y: [0x55; 32],
+                },
+                64,
+            ),
+        ] {
+            let jwt = build_proof(&public, "POST", &url, "nonce-1", 1_700_000_000, |input| {
+                assert!(input.contains(&b'.'));
+                Ok(vec![0x66; sig_len])
+            })
+            .unwrap();
+            let parts: Vec<&str> = jwt.split('.').collect();
+            assert_eq!(parts.len(), 3);
+            assert_eq!(parts[2], base64url(&vec![0x66; sig_len]));
+            assert!(!jwt.contains('='));
+        }
     }
 
     #[test]
-    fn converts_der_ecdsa_signature_with_leading_zero_and_short_scalar() {
-        let mut der = vec![0x30, 0x43];
-        // r: 33 bytes with leading 0x00 sign byte
-        der.extend_from_slice(&[0x02, 0x21, 0x00]);
-        der.extend_from_slice(&[0xaa; 32]);
-        // s: 30 bytes (left-padded with two zeros)
-        der.extend_from_slice(&[0x02, 0x1e]);
-        der.extend_from_slice(&[0xbb; 30]);
+    fn converts_der_ecdsa_signatures_for_p256_and_p384() {
+        let mut der_256 = vec![0x30, 0x43, 0x02, 0x21, 0x00];
+        der_256.extend_from_slice(&[0xaa; 32]);
+        der_256.extend_from_slice(&[0x02, 0x1e]);
+        der_256.extend_from_slice(&[0xbb; 30]);
+        let raw_256 = der_ecdsa_to_p1363(&der_256, 32).unwrap();
+        assert_eq!(raw_256.len(), 64);
+        assert_eq!(&raw_256[..32], &[0xaa; 32]);
+        assert_eq!(&raw_256[32..34], &[0x00, 0x00]);
+        assert_eq!(&raw_256[34..], &[0xbb; 30]);
 
-        let raw = der_ecdsa_to_p1363(&der).unwrap();
-        assert_eq!(&raw[..32], &[0xaa; 32]);
-        assert_eq!(&raw[32..34], &[0x00, 0x00]);
-        assert_eq!(&raw[34..], &[0xbb; 30]);
+        let mut der_384 = vec![0x30, 0x65, 0x02, 0x31, 0x00];
+        der_384.extend_from_slice(&[0xcc; 48]);
+        der_384.extend_from_slice(&[0x02, 0x30]);
+        der_384.extend_from_slice(&[0xdd; 48]);
+        let raw_384 = der_ecdsa_to_p1363(&der_384, 48).unwrap();
+        assert_eq!(raw_384.len(), 96);
+        assert_eq!(&raw_384[..48], &[0xcc; 48]);
+        assert_eq!(&raw_384[48..], &[0xdd; 48]);
     }
 
     #[test]
-    fn extracts_p256_coordinates_from_spki() {
-        // Standard P-256 SPKI prefix (26 bytes) + 0x04 + x(32) + y(32) = 91 bytes.
-        let mut spki = vec![
+    fn extracts_public_keys_from_spki_for_p256_p384_and_mldsa65() {
+        let mut spki_256 = vec![
             0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06,
             0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03, 0x42, 0x00, 0x04,
         ];
-        spki.extend_from_slice(&[0x44; 32]);
-        spki.extend_from_slice(&[0x55; 32]);
+        spki_256.extend_from_slice(&[0x44; 32]);
+        spki_256.extend_from_slice(&[0x55; 32]);
+        assert_eq!(
+            spki_public_key(&spki_256, DpopAlgorithm::Es256).unwrap(),
+            PublicKeyMaterial::Es256 {
+                x: [0x44; 32],
+                y: [0x55; 32],
+            }
+        );
 
-        let coords = spki_p256_coordinates(&spki).unwrap();
-        assert_eq!(coords.x, [0x44; 32]);
-        assert_eq!(coords.y, [0x55; 32]);
+        let mut spki_384 = vec![
+            0x30, 0x76, 0x30, 0x10, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02, 0x01, 0x06,
+            0x05, 0x2b, 0x81, 0x04, 0x00, 0x22, 0x03, 0x62, 0x00, 0x04,
+        ];
+        spki_384.extend_from_slice(&[0x12; 48]);
+        spki_384.extend_from_slice(&[0x34; 48]);
+        assert_eq!(
+            spki_public_key(&spki_384, DpopAlgorithm::Es384).unwrap(),
+            PublicKeyMaterial::Es384 {
+                x: [0x12; 48],
+                y: [0x34; 48],
+            }
+        );
+
+        // ML-DSA-65 SPKI: SEQUENCE { AlgorithmIdentifier(13 bytes), BIT STRING(1953 bytes) }.
+        let mut spki_mldsa = vec![
+            0x30, 0x82, 0x07, 0xb2, // SEQUENCE len = 1970 (13 + 4 + 1953)
+            0x30, 0x0b, 0x06, 0x09, 0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x03, 0x12, 0x03,
+            0x82, 0x07, 0xa1, 0x00, // BIT STRING len = 1953, 0 unused bits
+        ];
+        spki_mldsa.extend_from_slice(&[0x77; 1_952]);
+        assert_eq!(
+            spki_public_key(&spki_mldsa, DpopAlgorithm::MlDsa65).unwrap(),
+            PublicKeyMaterial::MlDsa65(vec![0x77; 1_952])
+        );
     }
 }

@@ -3,7 +3,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { auth } from "../src/auth/auth.ts";
-import { DEVICE_TOKEN_SECONDS } from "../src/auth/device-session.ts";
+import { DEVICE_TOKEN_SECONDS, registrationHeader } from "../src/auth/device-session.ts";
 import { requestPrincipal } from "../src/auth/principal.ts";
 import type { Env } from "../src/env.ts";
 import { base64Url, sha256 } from "../src/utils.ts";
@@ -12,19 +12,43 @@ import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 const encode = (value: unknown) => base64Url(new TextEncoder().encode(JSON.stringify(value)));
 
 /** A browser's device key, signing proofs as DBSC does. */
-async function browserKey() {
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
+async function browserKey(alg: "ES256" | "ES384" | "ML-DSA-65" = "ES256") {
+  const genParams = {
+    "ML-DSA-65": {
+      name: "ML-DSA-65" as const,
+    },
+    ES384: {
+      name: "ECDSA" as const,
+      namedCurve: "P-384" as const,
+    },
+    ES256: {
+      name: "ECDSA" as const,
+      namedCurve: "P-256" as const,
+    },
+  }[alg];
+  const signParams = {
+    "ML-DSA-65": {
+      name: "ML-DSA-65" as const,
+    },
+    ES384: {
+      name: "ECDSA" as const,
+      hash: "SHA-384" as const,
+    },
+    ES256: {
+      name: "ECDSA" as const,
+      hash: "SHA-256" as const,
+    },
+  }[alg];
+  const pair = (await crypto.subtle.generateKey(genParams, true, [
     "sign",
     "verify",
-  ]);
+  ])) as CryptoKeyPair;
   const jwk = await crypto.subtle.exportKey("jwk", pair.publicKey);
   return async (challenge: string, withKey: boolean) => {
-    const header = withKey
-      ? { typ: "dbsc+jwt", alg: "ES256", jwk }
-      : { typ: "dbsc+jwt", alg: "ES256" };
+    const header = withKey ? { typ: "dbsc+jwt", alg, jwk } : { typ: "dbsc+jwt", alg };
     const input = `${encode(header)}.${encode({ jti: challenge })}`;
     const signature = await crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" },
+      signParams,
       pair.privateKey,
       new TextEncoder().encode(input),
     );
@@ -191,6 +215,36 @@ describe("device-bound sessions", () => {
       const bound = cookieToken(await register(env, await prove("registration-challenge", true)))!;
       vi.useFakeTimers({ now: Date.now() + (DEVICE_TOKEN_SECONDS + 120) * 1_000 });
       expect(await principalFor(env, bound)).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("advertises ES384, ES256 and RS256 and refuses ML-DSA-65 for DBSC", async () => {
+    expect(registrationHeader("c1")).toBe(
+      '(ES384 ES256 RS256);path="/api/auth/device-session";challenge="c1"',
+    );
+    const { db, env } = accounts();
+    try {
+      await signIn(db);
+      const mldsa = await browserKey("ML-DSA-65");
+      expect((await register(env, await mldsa("registration-challenge", true))).status).toBe(400);
+      expect(await principalFor(env, longToken)).not.toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("binds and renews a session with ES384", async () => {
+    const { db, env } = accounts();
+    try {
+      await signIn(db);
+      const prove = await browserKey("ES384");
+      const registered = await register(env, await prove("registration-challenge", true));
+      expect(registered.status).toBe(200);
+      const renewed = await refresh(env, await prove(challengeOf(registered)!, false));
+      expect(renewed.status).toBe(200);
+      expect(await principalFor(env, cookieToken(renewed)!)).not.toBeNull();
     } finally {
       db.close();
     }

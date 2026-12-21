@@ -11,7 +11,12 @@ use url::Url;
 use super::accounts::{Account, account_id};
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 use super::manager::PendingAuthorization;
-use super::{AuthError, dpop::DeviceKey, manager::AuthManager, network_error};
+use super::{
+    AuthError,
+    dpop::{DeviceKey, DpopAlgorithm, supported_algorithms},
+    manager::AuthManager,
+    network_error,
+};
 
 #[derive(Deserialize)]
 pub(super) struct TokenResponse {
@@ -26,14 +31,84 @@ struct OAuthError {
     error_description: Option<String>,
 }
 
+#[cfg(any(target_os = "windows", target_os = "android", test))]
+#[derive(Deserialize)]
+struct AuthorizationServerMetadata {
+    dpop_signing_alg_values_supported: Option<Vec<String>>,
+}
+
+#[cfg(any(target_os = "windows", target_os = "android", test))]
+fn parse_dpop_metadata(status: StatusCode, body: &str) -> Result<Vec<DpopAlgorithm>, AuthError> {
+    if status == StatusCode::NOT_FOUND {
+        // Older instances without OAuth discovery metadata still accept ES256 or ignore DPoP.
+        return Ok(vec![DpopAlgorithm::Es256]);
+    }
+    if status.is_server_error() {
+        return Err(AuthError::Network(format!(
+            "the server answered with status {status}"
+        )));
+    }
+    if !status.is_success() {
+        return Err(AuthError::InvalidResponse(format!(
+            "OAuth metadata request failed with status {status}"
+        )));
+    }
+    let metadata: AuthorizationServerMetadata = serde_json::from_str(body)
+        .map_err(|error| AuthError::InvalidResponse(error.to_string()))?;
+    match metadata.dpop_signing_alg_values_supported {
+        None => Ok(vec![DpopAlgorithm::Es256]),
+        Some(advertised) => {
+            let common = supported_algorithms(&advertised);
+            if common.is_empty() {
+                Err(AuthError::InvalidResponse(
+                    "Server does not support any compatible DPoP signing algorithm".into(),
+                ))
+            } else {
+                Ok(common)
+            }
+        }
+    }
+}
+
 impl AuthManager {
-    pub(super) async fn exchange(&self, form: &[(&str, &str)]) -> Result<TokenResponse, AuthError> {
+    #[cfg(any(target_os = "windows", target_os = "android"))]
+    async fn discover_dpop_algorithms(&self) -> Result<Vec<DpopAlgorithm>, AuthError> {
+        let response = self
+            .client
+            .get(
+                self.profile
+                    .endpoint(".well-known/oauth-authorization-server"),
+            )
+            .send()
+            .await
+            .map_err(network_error)?;
+        let status = response.status();
+        let body = response
+            .text()
+            .await
+            .map_err(|error| AuthError::Network(error.to_string()))?;
+        parse_dpop_metadata(status, &body)
+    }
+
+    async fn dpop_key(&self) -> Result<&DeviceKey, AuthError> {
+        self.dpop
+            .get_or_try_init(|| async {
+                let account = self.account.get().ok_or(AuthError::Cancelled)?;
+                match &account.dpop_key {
+                    Some(key_ref) => DeviceKey::open_existing(key_ref),
+                    None => DeviceKey::open_legacy(self.profile.credential_service()),
+                }
+            })
+            .await
+    }
+
+    pub(super) async fn exchange_with_key(
+        &self,
+        form: &[(&str, &str)],
+        key: &DeviceKey,
+    ) -> Result<TokenResponse, AuthError> {
         let endpoint = self.profile.endpoint("oauth/token");
-        let proof = self
-            .dpop
-            .get_or_try_init(|| async { DeviceKey::open(self.profile.credential_service()) })
-            .await?
-            .prove("POST", &endpoint)?;
+        let proof = key.prove("POST", &endpoint)?;
         let response = self
             .client
             .post(endpoint)
@@ -90,66 +165,87 @@ impl AuthManager {
         code: &str,
         pending: &PendingAuthorization,
     ) -> Result<(), AuthError> {
-        let response = self
-            .exchange(&[
-                ("grant_type", "authorization_code"),
-                ("client_id", self.profile.client_id()),
-                ("code", code),
-                ("code_verifier", &pending.verifier),
-                ("redirect_uri", &pending.redirect_uri),
-            ])
-            .await?;
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Identity {
-            id: String,
-            display_name: String,
-            username: String,
+        let allowed = self.discover_dpop_algorithms().await?;
+        let key = DeviceKey::create_for_server(self.profile.credential_service(), &allowed)?;
+        let key_ref = key.key_ref().clone();
+        let result: Result<(), AuthError> = async {
+            let response = self
+                .exchange_with_key(
+                    &[
+                        ("grant_type", "authorization_code"),
+                        ("client_id", self.profile.client_id()),
+                        ("code", code),
+                        ("code_verifier", &pending.verifier),
+                        ("redirect_uri", &pending.redirect_uri),
+                    ],
+                    &key,
+                )
+                .await?;
+            #[derive(Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Identity {
+                id: String,
+                display_name: String,
+                username: String,
+            }
+            #[derive(Deserialize)]
+            struct Data {
+                user: Identity,
+            }
+            #[derive(Deserialize)]
+            struct Session {
+                data: Data,
+            }
+            let user = self
+                .client
+                .get(self.profile.endpoint("api/session"))
+                .bearer_auth(&response.access_token)
+                .send()
+                .await
+                .map_err(network_error)?
+                .error_for_status()
+                .map_err(network_error)?
+                .json::<Session>()
+                .await
+                .map_err(network_error)?
+                .data
+                .user;
+            let origin = self.profile.origin().ascii_serialization();
+            self.account
+                .set(Account {
+                    id: account_id(&origin, &user.id),
+                    origin,
+                    user_id: user.id,
+                    display_name: user.display_name,
+                    username: user.username,
+                    profile_id: None,
+                    dpop_key: Some(key_ref.clone()),
+                })
+                .map_err(|_| AuthError::Cancelled)?;
+            self.accept_token_response(response).await
         }
-        #[derive(Deserialize)]
-        struct Data {
-            user: Identity,
+        .await;
+        if let Err(error) = result {
+            drop(key);
+            DeviceKey::delete(&key_ref);
+            return Err(error);
         }
-        #[derive(Deserialize)]
-        struct Session {
-            data: Data,
-        }
-        let user = self
-            .client
-            .get(self.profile.endpoint("api/session"))
-            .bearer_auth(&response.access_token)
-            .send()
-            .await
-            .map_err(network_error)?
-            .error_for_status()
-            .map_err(network_error)?
-            .json::<Session>()
-            .await
-            .map_err(network_error)?
-            .data
-            .user;
-        let origin = self.profile.origin().ascii_serialization();
-        self.account
-            .set(Account {
-                id: account_id(&origin, &user.id),
-                origin,
-                user_id: user.id,
-                display_name: user.display_name,
-                username: user.username,
-                profile_id: None,
-            })
-            .map_err(|_| AuthError::Cancelled)?;
-        self.accept_token_response(response).await
+        let _ = self.dpop.set(key);
+        Ok(())
     }
 
     pub(super) async fn refresh(&self) -> Result<String, AuthError> {
         let refresh_token = self.stored_refresh_token()?.ok_or(AuthError::Cancelled)?;
+        let key = self.dpop_key().await?;
         let response = self
-            .exchange(&[
-                ("grant_type", "refresh_token"),
-                ("client_id", self.profile.client_id()),
-                ("refresh_token", &refresh_token),
-            ])
+            .exchange_with_key(
+                &[
+                    ("grant_type", "refresh_token"),
+                    ("client_id", self.profile.client_id()),
+                    ("refresh_token", &refresh_token),
+                ],
+                key,
+            )
             .await;
         match response {
             Ok(response) => {
@@ -244,5 +340,53 @@ mod tests {
 
         assert_ne!(first.state, second.state);
         assert_ne!(first.verifier, second.verifier);
+    }
+
+    #[test]
+    fn resolves_server_dpop_metadata_and_distinguishes_errors() {
+        // Newer server advertising all four algorithms in arbitrary order.
+        assert_eq!(
+            parse_dpop_metadata(
+                StatusCode::OK,
+                r#"{"dpop_signing_alg_values_supported":["RS256","ES256","ES384","ML-DSA-65"]}"#,
+            )
+            .unwrap(),
+            vec![
+                DpopAlgorithm::MlDsa65,
+                DpopAlgorithm::Es384,
+                DpopAlgorithm::Es256,
+            ]
+        );
+        // Older server advertising only ES256 and RS256.
+        assert_eq!(
+            parse_dpop_metadata(
+                StatusCode::OK,
+                r#"{"dpop_signing_alg_values_supported":["ES256","RS256"]}"#,
+            )
+            .unwrap(),
+            vec![DpopAlgorithm::Es256]
+        );
+        // Legacy server without DPoP metadata or without discovery endpoint.
+        assert_eq!(
+            parse_dpop_metadata(StatusCode::OK, r#"{"issuer":"https://music.example"}"#).unwrap(),
+            vec![DpopAlgorithm::Es256]
+        );
+        assert_eq!(
+            parse_dpop_metadata(StatusCode::NOT_FOUND, "").unwrap(),
+            vec![DpopAlgorithm::Es256]
+        );
+        // Explicit empty intersection fails with InvalidResponse, not silent fallback.
+        assert!(matches!(
+            parse_dpop_metadata(
+                StatusCode::OK,
+                r#"{"dpop_signing_alg_values_supported":["RS256"]}"#,
+            ),
+            Err(AuthError::InvalidResponse(_))
+        ));
+        // Server error is classified as Network.
+        assert!(matches!(
+            parse_dpop_metadata(StatusCode::BAD_GATEWAY, ""),
+            Err(AuthError::Network(_))
+        ));
     }
 }

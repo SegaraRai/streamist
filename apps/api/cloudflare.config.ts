@@ -81,7 +81,7 @@ export function apiWorker() {
     worker: defineWorker({
       name: names.api,
       compatibilityDate: COMPATIBILITY_DATE,
-      compatibilityFlags: ["nodejs_compat"],
+      compatibilityFlags: ["nodejs_compat", "webcrypto_modern_algorithms"],
       entrypoint,
       workersDev: !deployed,
       triggers: workerTriggers,

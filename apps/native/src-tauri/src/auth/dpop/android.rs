@@ -1,4 +1,5 @@
-//! Android Keystore non-exportable EC P-256 key, preferring StrongBox with TEE fallback.
+//! Android Keystore non-exportable keys (`ML-DSA-65`, `ES384`, `ES256`), preferring StrongBox
+//! then TEE hardware backing, and verifying hardware protection via `KeyInfo`.
 
 use std::sync::Mutex;
 
@@ -10,9 +11,11 @@ use jni::{
 
 use crate::auth::AuthError;
 
-use super::{PublicCoordinates, der_ecdsa_to_p1363, spki_p256_coordinates};
+use super::{
+    DpopAlgorithm, ProtectionTier, PublicKeyMaterial, der_ecdsa_to_p1363, spki_public_key,
+};
 
-/// Serializes first-time key creation across `AuthManager` instances in the same process.
+/// Serializes first-time legacy key creation across `AuthManager` instances in the same process.
 static KEY_INIT: Mutex<()> = Mutex::new(());
 
 /// `android.security.keystore.KeyProperties.PURPOSE_SIGN`.
@@ -35,6 +38,12 @@ fn jvm() -> Result<JavaVM, AuthError> {
     Ok(unsafe { JavaVM::from_raw(vm_ptr.cast()) })
 }
 
+fn clear_exception(env: &Env<'_>) {
+    if env.exception_check() {
+        env.exception_clear();
+    }
+}
+
 fn load_keystore<'local>(env: &mut Env<'local>) -> Result<JObject<'local>, AuthError> {
     let provider = env.new_string("AndroidKeyStore")?;
     let keystore = env
@@ -55,12 +64,29 @@ fn load_keystore<'local>(env: &mut Env<'local>) -> Result<JObject<'local>, AuthE
     Ok(keystore)
 }
 
+fn delete_entry(env: &mut Env<'_>, keystore: &JObject<'_>, alias: &str) {
+    if let Ok(j_alias) = env.new_string(alias) {
+        let _ = env.call_method(
+            keystore,
+            jni_str!("deleteEntry"),
+            jni_sig!("(Ljava/lang/String;)V"),
+            &[JValue::Object(&j_alias)],
+        );
+    }
+    clear_exception(env);
+}
+
 fn generate_keypair(
     env: &mut Env<'_>,
     alias: &str,
+    algorithm: DpopAlgorithm,
     strongbox: bool,
 ) -> Result<(), jni::errors::Error> {
-    let alg = env.new_string("EC")?;
+    let alg_name = match algorithm {
+        DpopAlgorithm::MlDsa65 => "ML-DSA-65",
+        DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => "EC",
+    };
+    let alg = env.new_string(alg_name)?;
     let provider = env.new_string("AndroidKeyStore")?;
     let kpg = env
         .call_static_method(
@@ -78,27 +104,39 @@ fn generate_keypair(
         &[JValue::Object(&j_alias), JValue::Int(PURPOSE_SIGN)],
     )?;
 
-    let curve = env.new_string("secp256r1")?;
-    let ec_spec = env.new_object(
-        jni_str!("java/security/spec/ECGenParameterSpec"),
-        jni_sig!("(Ljava/lang/String;)V"),
-        &[JValue::Object(&curve)],
-    )?;
-    let _ = env.call_method(
-        &builder,
-        jni_str!("setAlgorithmParameterSpec"),
-        jni_sig!("(Ljava/security/spec/AlgorithmParameterSpec;)Landroid/security/keystore/KeyGenParameterSpec$Builder;"),
-        &[JValue::Object(&ec_spec)],
-    )?;
+    match algorithm {
+        DpopAlgorithm::MlDsa65 => {}
+        DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => {
+            let (curve_name, digest_name) = match algorithm {
+                DpopAlgorithm::Es384 => ("secp384r1", "SHA-384"),
+                DpopAlgorithm::Es256 => ("secp256r1", "SHA-256"),
+                DpopAlgorithm::MlDsa65 => unreachable!(),
+            };
+            let curve = env.new_string(curve_name)?;
+            let ec_spec = env.new_object(
+                jni_str!("java/security/spec/ECGenParameterSpec"),
+                jni_sig!("(Ljava/lang/String;)V"),
+                &[JValue::Object(&curve)],
+            )?;
+            let _ = env.call_method(
+                &builder,
+                jni_str!("setAlgorithmParameterSpec"),
+                jni_sig!("(Ljava/security/spec/AlgorithmParameterSpec;)Landroid/security/keystore/KeyGenParameterSpec$Builder;"),
+                &[JValue::Object(&ec_spec)],
+            )?;
 
-    let sha256 = env.new_string("SHA-256")?;
-    let digests = env.new_object_array(1, jni_str!("java/lang/String"), &sha256)?;
-    let _ = env.call_method(
-        &builder,
-        jni_str!("setDigests"),
-        jni_sig!("([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;"),
-        &[JValue::Object(&digests)],
-    )?;
+            let digest = env.new_string(digest_name)?;
+            let digests = env.new_object_array(1, jni_str!("java/lang/String"), &digest)?;
+            let _ = env.call_method(
+                &builder,
+                jni_str!("setDigests"),
+                jni_sig!(
+                    "([Ljava/lang/String;)Landroid/security/keystore/KeyGenParameterSpec$Builder;"
+                ),
+                &[JValue::Object(&digests)],
+            )?;
+        }
+    }
 
     if strongbox {
         let _ = env.call_method(
@@ -133,11 +171,70 @@ fn generate_keypair(
     Ok(())
 }
 
+/// Checks via `android.security.keystore.KeyInfo` whether `alias` is actually inside secure
+/// hardware (TEE or StrongBox) rather than assuming from the keystore provider name.
+fn is_inside_secure_hardware(
+    env: &mut Env<'_>,
+    keystore: &JObject<'_>,
+    alias: &str,
+) -> Result<bool, jni::errors::Error> {
+    let j_alias = env.new_string(alias)?;
+    let null = JObject::null();
+    let private_key = env
+        .call_method(
+            keystore,
+            jni_str!("getKey"),
+            jni_sig!("(Ljava/lang/String;[C)Ljava/security/Key;"),
+            &[JValue::Object(&j_alias), JValue::Object(&null)],
+        )?
+        .l()?;
+    if private_key.is_null() {
+        return Ok(false);
+    }
+    let key_alg = env
+        .call_method(
+            &private_key,
+            jni_str!("getAlgorithm"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
+        .l()?;
+    let provider = env.new_string("AndroidKeyStore")?;
+    let factory = env
+        .call_static_method(
+            jni_str!("java/security/KeyFactory"),
+            jni_str!("getInstance"),
+            jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Ljava/security/KeyFactory;"),
+            &[JValue::Object(&key_alg), JValue::Object(&provider)],
+        )?
+        .l()?;
+    let key_info_class = env.find_class(jni_str!("android/security/keystore/KeyInfo"))?;
+    let key_info = env
+        .call_method(
+            &factory,
+            jni_str!("getKeySpec"),
+            jni_sig!("(Ljava/security/Key;Ljava/lang/Class;)Ljava/security/spec/KeySpec;"),
+            &[
+                JValue::Object(&private_key),
+                JValue::Object(&key_info_class),
+            ],
+        )?
+        .l()?;
+    env.call_method(
+        &key_info,
+        jni_str!("isInsideSecureHardware"),
+        jni_sig!("()Z"),
+        &[],
+    )?
+    .z()
+}
+
 fn export_public(
     env: &mut Env<'_>,
     keystore: &JObject<'_>,
     alias: &str,
-) -> Result<PublicCoordinates, AuthError> {
+    algorithm: DpopAlgorithm,
+) -> Result<PublicKeyMaterial, AuthError> {
     let j_alias = env.new_string(alias)?;
     let cert = env
         .call_method(
@@ -147,6 +244,11 @@ fn export_public(
             &[JValue::Object(&j_alias)],
         )?
         .l()?;
+    if cert.is_null() {
+        return Err(AuthError::Credential(
+            "DPoP certificate is missing from AndroidKeyStore".into(),
+        ));
+    }
     let public_key = env
         .call_method(
             &cert,
@@ -160,21 +262,29 @@ fn export_public(
         .l()?;
     let encoded_array = env.cast_local::<JByteArray>(encoded_obj)?;
     let encoded = env.convert_byte_array(encoded_array)?;
-    spki_p256_coordinates(&encoded)
+    spki_public_key(&encoded, algorithm)
+}
+
+pub(super) fn delete_key(alias: &str) {
+    let Ok(vm) = jvm() else {
+        return;
+    };
+    let _ = vm.attach_current_thread(|env| -> Result<(), AuthError> {
+        let keystore = load_keystore(env)?;
+        delete_entry(env, &keystore, alias);
+        Ok(())
+    });
 }
 
 pub(super) struct Key {
     alias: String,
-    public: PublicCoordinates,
+    public: PublicKeyMaterial,
 }
 
 impl Key {
-    pub(super) fn open(alias: &str) -> Result<Self, AuthError> {
-        let _guard = KEY_INIT
-            .lock()
-            .map_err(|error| AuthError::Credential(error.to_string()))?;
+    pub(super) fn open_existing(alias: &str, algorithm: DpopAlgorithm) -> Result<Self, AuthError> {
         let vm = jvm()?;
-        let public = vm.attach_current_thread(|env| -> Result<PublicCoordinates, AuthError> {
+        let public = vm.attach_current_thread(|env| -> Result<PublicKeyMaterial, AuthError> {
             let keystore = load_keystore(env)?;
             let j_alias = env.new_string(alias)?;
             let exists = env
@@ -185,13 +295,12 @@ impl Key {
                     &[JValue::Object(&j_alias)],
                 )?
                 .z()?;
-            if !exists && generate_keypair(env, alias, true).is_err() {
-                if env.exception_check() {
-                    env.exception_clear();
-                }
-                generate_keypair(env, alias, false)?;
+            if !exists {
+                return Err(AuthError::Credential(
+                    "persisted DPoP key is missing from AndroidKeyStore".into(),
+                ));
             }
-            export_public(env, &keystore, alias)
+            export_public(env, &keystore, alias, algorithm)
         })?;
         Ok(Self {
             alias: alias.to_owned(),
@@ -199,13 +308,87 @@ impl Key {
         })
     }
 
-    pub(super) fn public(&self) -> &PublicCoordinates {
+    pub(super) fn open_or_create_legacy(alias: &str) -> Result<Self, AuthError> {
+        let _guard = KEY_INIT
+            .lock()
+            .map_err(|error| AuthError::Credential(error.to_string()))?;
+        if let Ok(existing) = Self::open_existing(alias, DpopAlgorithm::Es256) {
+            return Ok(existing);
+        }
+        let (_, key) = Self::create_best(
+            alias,
+            &[
+                (ProtectionTier::Hardware, DpopAlgorithm::Es256),
+                (ProtectionTier::Software, DpopAlgorithm::Es256),
+            ],
+        )?;
+        Ok(key)
+    }
+
+    pub(super) fn create_best(
+        alias: &str,
+        candidates: &[(ProtectionTier, DpopAlgorithm)],
+    ) -> Result<(DpopAlgorithm, Self), AuthError> {
+        let vm = jvm()?;
+        let (algorithm, public) = vm.attach_current_thread(
+            |env| -> Result<(DpopAlgorithm, PublicKeyMaterial), AuthError> {
+                let keystore = load_keystore(env)?;
+                for &(tier, algorithm) in candidates {
+                    // Within the hardware tier, try StrongBox first for EC keys, then TEE.
+                    // Do not assume StrongBox supports ML-DSA-65 (KeyMint 5+ TEE).
+                    let strongbox_attempts: &[bool] = match (tier, algorithm) {
+                        (ProtectionTier::Hardware, DpopAlgorithm::Es256 | DpopAlgorithm::Es384) => {
+                            &[true, false]
+                        }
+                        _ => &[false],
+                    };
+                    for &strongbox in strongbox_attempts {
+                        if generate_keypair(env, alias, algorithm, strongbox).is_err() {
+                            clear_exception(env);
+                            continue;
+                        }
+                        if tier == ProtectionTier::Hardware {
+                            let hardware = is_inside_secure_hardware(env, &keystore, alias)
+                                .unwrap_or_else(|_| {
+                                    clear_exception(env);
+                                    false
+                                });
+                            if !hardware {
+                                delete_entry(env, &keystore, alias);
+                                continue;
+                            }
+                        }
+                        match export_public(env, &keystore, alias, algorithm) {
+                            Ok(public) => return Ok((algorithm, public)),
+                            Err(_) => {
+                                clear_exception(env);
+                                delete_entry(env, &keystore, alias);
+                            }
+                        }
+                    }
+                }
+                Err(AuthError::Credential(
+                    "AndroidKeyStore could not create a compatible DPoP key".into(),
+                ))
+            },
+        )?;
+        Ok((
+            algorithm,
+            Self {
+                alias: alias.to_owned(),
+                public,
+            },
+        ))
+    }
+
+    pub(super) fn public(&self) -> &PublicKeyMaterial {
         &self.public
     }
 
-    pub(super) fn sign(&self, message: &[u8]) -> Result<[u8; 64], AuthError> {
+    pub(super) fn sign(&self, message: &[u8]) -> Result<Vec<u8>, AuthError> {
         let vm = jvm()?;
-        vm.attach_current_thread(|env| -> Result<[u8; 64], AuthError> {
+        let algorithm = self.public.algorithm();
+        vm.attach_current_thread(|env| -> Result<Vec<u8>, AuthError> {
             let keystore = load_keystore(env)?;
             let j_alias = env.new_string(&self.alias)?;
             let null = JObject::null();
@@ -222,7 +405,12 @@ impl Key {
                     "DPoP key is missing from AndroidKeyStore".into(),
                 ));
             }
-            let alg = env.new_string("SHA256withECDSA")?;
+            let sig_alg = match algorithm {
+                DpopAlgorithm::MlDsa65 => "ML-DSA-65",
+                DpopAlgorithm::Es384 => "SHA384withECDSA",
+                DpopAlgorithm::Es256 => "SHA256withECDSA",
+            };
+            let alg = env.new_string(sig_alg)?;
             let sig = env
                 .call_static_method(
                     jni_str!("java/security/Signature"),
@@ -244,12 +432,16 @@ impl Key {
                 jni_sig!("([B)V"),
                 &[JValue::Object(&input)],
             )?;
-            let der_obj = env
+            let raw_obj = env
                 .call_method(&sig, jni_str!("sign"), jni_sig!("()[B"), &[])?
                 .l()?;
-            let der_array = env.cast_local::<JByteArray>(der_obj)?;
-            let der = env.convert_byte_array(der_array)?;
-            der_ecdsa_to_p1363(&der)
+            let raw_array = env.cast_local::<JByteArray>(raw_obj)?;
+            let raw = env.convert_byte_array(raw_array)?;
+            match algorithm {
+                DpopAlgorithm::MlDsa65 => Ok(raw),
+                DpopAlgorithm::Es384 => der_ecdsa_to_p1363(&raw, 48),
+                DpopAlgorithm::Es256 => der_ecdsa_to_p1363(&raw, 32),
+            }
         })
     }
 }

@@ -23,6 +23,8 @@ export const SESSION_COOKIE = "streamist_session";
 /** How long a bound session's cookie lasts in the browser. */
 export const DEVICE_TOKEN_SECONDS = 10 * 60;
 
+export const DBSC_ALGORITHMS = ["ES384", "ES256", "RS256"] as const;
+
 /** The server accepts a bound cookie a little past the browser's expiry, for clock skew. */
 const DEVICE_TOKEN_GRACE_MILLIS = 60 * 1_000;
 
@@ -49,7 +51,7 @@ export function sessionCookie(token: string, secure: boolean, maxAgeSeconds: num
 
 /** The header that asks a browser to bind the session it was just given. */
 export function registrationHeader(challenge: string): string {
-  return `(ES256 RS256);path="${REGISTRATION_PATH}";challenge="${challenge}"`;
+  return `(${DBSC_ALGORITHMS.join(" ")});path="${REGISTRATION_PATH}";challenge="${challenge}"`;
 }
 
 function challengeHeader(challenge: string, sessionId: string): string {
@@ -96,7 +98,7 @@ export const deviceSession = new Hono<AppEnv>();
 deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (context) => {
   const token = readCookie(context.req.raw, SESSION_COOKIE);
   const proof = parseProof(context.req.header("secure-session-response"), PROOF_TYPE);
-  const key = proof && publicKey(proof.header.alg, proof.header.jwk);
+  const key = proof && publicKey(proof.header.alg, proof.header.jwk, DBSC_ALGORITHMS);
   if (!token || !proof || !key) {
     return jsonError("A signed-in session and a device key are required", 400);
   }
@@ -161,7 +163,7 @@ deviceSession.post(
     }
     const now = Date.now();
     const session = await findBoundSession.run(context.env.ACCOUNTS, { id: sessionId, now });
-    const key = storedPublicKey(session?.device_key ?? null);
+    const key = storedPublicKey(session?.device_key ?? null, DBSC_ALGORITHMS);
     if (!session || !key) {
       // Signed out, expired or ended elsewhere: the browser forgets the session and its key.
       return context.json({ continue: false });
