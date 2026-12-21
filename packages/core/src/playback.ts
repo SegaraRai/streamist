@@ -87,6 +87,8 @@ export const PlaybackSessionSchema = z.object({
   activeConnectionId: z.string().nullable(),
   /** The device that played last, where a play command goes when no device plays. */
   lastActiveDeviceId: DeviceIdSchema.nullable(),
+  /** When the player stopped playing, on the hub's clock; absent while it plays. */
+  pausedAt: z.int().nonnegative().optional(),
   state: AnchoredPlaybackStateSchema.nullable(),
 });
 

@@ -5,6 +5,7 @@ import {
   anchorPlaybackState,
   pausedPlaybackState,
   playbackPositionMs,
+  type AnchoredPlaybackState,
   type PlaybackClientMessageSchema,
   type PlaybackCommand,
   type PlaybackCommandError,
@@ -19,6 +20,12 @@ import type { DeviceId } from "./primitives.ts";
 
 /** How long a playing device may reconnect before playback pauses. */
 export const RECONNECT_GRACE_MILLIS = 15_000;
+
+/**
+ * How long a paused player keeps playback: until then, starting playback on another device
+ * resumes it where it paused, and afterwards the device that starts it plays.
+ */
+export const PAUSED_PLAYER_MILLIS = 15 * 60_000;
 
 /** One client connection, as the hub sees it. */
 export interface HubConnection {
@@ -62,6 +69,27 @@ export const EMPTY_SESSION: PlaybackSession = {
   lastActiveDeviceId: null,
   state: null,
 };
+
+/** The session with `state`, remembering since when playback has been stopped. */
+function withState(
+  session: PlaybackSession,
+  state: AnchoredPlaybackState | null,
+  now: number,
+): PlaybackSession {
+  const { pausedAt, ...rest } = session;
+  if (!state || state.playing) {
+    return {
+      ...rest,
+      state,
+    };
+  }
+  const stopped = session.state && !session.state.playing;
+  return {
+    ...rest,
+    state,
+    pausedAt: stopped ? (pausedAt ?? session.state?.anchorAt ?? now) : now,
+  };
+}
 
 /**
  * The playback state machine of one account. It owns no connection: its host hands it the open
@@ -161,10 +189,10 @@ export class PlaybackHub {
     if (!session.activeDeviceId || session.activeConnectionId) {
       return;
     }
+    const now = this.#now();
     this.#save({
-      ...session,
+      ...withState(session, session.state && pausedPlaybackState(session.state, now), now),
       activeDeviceId: null,
-      state: session.state && pausedPlaybackState(session.state, this.#now()),
     });
     this.#broadcastDevices();
   }
@@ -253,8 +281,7 @@ export class PlaybackHub {
     const trackId = state.queue.currentTrackId;
     const history = session.history ?? [];
     const report = {
-      ...session,
-      state: anchorPlaybackState(state, now),
+      ...withState(session, anchorPlaybackState(state, now), now),
       ...(started && state.playing && trackId && !history.some((item) => item.id === started)
         ? {
             history: [{ id: started, trackId, startedAt: now }, ...history].slice(
@@ -308,7 +335,11 @@ export class PlaybackHub {
     const playing = this.#connection(session.activeConnectionId);
     const starts = ["play", "playTracks", "playContext", "skipToEntry"].includes(command.type);
     const local = from?.deviceId && this.#store.device(from.deviceId)?.canPlay ? from : null;
-    if (local && (!playing || (starts && !session.state?.playing && playing.id !== local.id))) {
+    // A player paused a while ago has been left; starting playback elsewhere takes it over.
+    const left =
+      !session.state?.playing &&
+      this.#now() - (session.pausedAt ?? session.state?.anchorAt ?? 0) >= PAUSED_PLAYER_MILLIS;
+    if (local && (!playing || (starts && left && playing.id !== local.id))) {
       if (!playing && command.type === "pause") {
         return "no_active_device";
       }
@@ -345,9 +376,12 @@ export class PlaybackHub {
     const now = this.#now();
     const previous = this.#connection(session.activeConnectionId);
     // The new player starts where the old one stands; it reports its own state once loaded.
+    // A device that takes over paused counts as paused from now; a reconnect changes nothing.
+    const moved = session.activeDeviceId !== target.deviceId && session.state?.playing === false;
     const next = this.#save(
       {
         ...session,
+        ...(moved ? { pausedAt: now } : {}),
         activeDeviceId: target.deviceId,
         activeConnectionId: target.id,
         generation: (session.generation ?? 0) + 1,

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   EMPTY_SESSION,
   PlaybackHub,
+  PAUSED_PLAYER_MILLIS,
   RECONNECT_GRACE_MILLIS,
   playbackSummary,
   type HubConnection,
@@ -119,7 +120,7 @@ function claim(connection: FakeConnection, state: Partial<PlaybackState> = {}) {
 }
 
 describe("playback hub", () => {
-  it("routes starts to the caller when idle, keeps live audio on its tab and moves paused audio", () => {
+  it("routes starts to the caller when idle, keeps live and recently paused audio, and moves audio paused long ago", () => {
     const first = connect("one", desk);
     const second = connect("two", desk);
     const mobile = connect("phone", phone);
@@ -130,13 +131,35 @@ describe("playback hub", () => {
     expect(first.last("command")?.command.type).toBe("play");
     expect(second.last("activate")).toBeUndefined();
     claim(first, { playing: false, positionMs: 8000 });
+    expect(session.pausedAt).toBe(now);
+    now += PAUSED_PLAYER_MILLIS - 1;
+    // Reports while paused, such as a seek, do not restart the clock.
+    claim(first, { playing: false, positionMs: 9000 });
     command(mobile, "play");
-    expect(mobile.last("activate")?.session.state?.positionMs).toBe(8000);
+    expect(first.last("command")?.command.type).toBe("play");
+    expect(mobile.last("activate")).toBeUndefined();
+    now += 1;
+    command(mobile, "play");
+    expect(mobile.last("activate")?.session.state?.positionMs).toBe(9000);
     expect(first.last("deactivate")).toBeDefined();
     disconnect(mobile);
     command(second, "play");
     expect(session.activeConnectionId).toBe("two");
     expect(alarm).toBeNull();
+  });
+
+  it("counts a paused transfer as a fresh pause and forgets the pause once playing", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    claim(player, { playing: false });
+    now += PAUSED_PLAYER_MILLIS;
+    hub.transfer(phone, false, null);
+    expect(session.pausedAt).toBe(now);
+    command(player, "play");
+    expect(remote.last("command")?.command.type).toBe("play");
+    expect(player.last("activate")).toBeUndefined();
+    claim(remote);
+    expect(session.pausedAt).toBeUndefined();
   });
 
   it("rejects a delayed report after a round trip to another player", () => {

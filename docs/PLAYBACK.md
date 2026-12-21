@@ -87,10 +87,13 @@ that does not start with the track that just ended.
   even while paused or when no device is actively playing. IndexedDB keeps local device
   preferences and an offline fallback copy of the queue.
 - The hub routes playback commands to whichever connection currently owns audio, including across
-  browser tabs. Starting playback while nothing is playing activates the tab or device that sent
-  the command; explicit transfers move playback to the chosen device. Every ownership change
-  increments a generation counter so delayed reports from a previous player cannot overwrite the
-  session.
+  browser tabs. A paused player keeps playback for 15 minutes (`PAUSED_PLAYER_MILLIS`): starting
+  playback anywhere, a new track included, plays there, as with Spotify Connect, whose paused
+  device stops being active after about 10 minutes. After that, or with no player connected,
+  starting playback activates the tab or device that sent the command; explicit transfers move
+  playback to the chosen device and restart the 15 minutes when it arrives paused. Every
+  ownership change increments a generation counter so delayed reports from a previous player
+  cannot overwrite the session.
 - The session keeps the last 50 successful track starts; resuming, transferring, or reconnecting
   does not record a duplicate play. Home lists the current track followed by distinct recent
   tracks, resolved against the active profile on both the server and the browser.
