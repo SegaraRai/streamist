@@ -74,6 +74,7 @@ vi.mock("#lib/playback/playback-media.ts", () => ({
 }));
 
 vi.mock("#lib/settings/device-settings.ts", () => ({
+  playbackQualityKey: "streamist:device:playback-quality",
   storedPlaybackQuality: () => "auto",
   storePlaybackQuality: () => {},
 }));
