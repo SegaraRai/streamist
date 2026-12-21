@@ -35,6 +35,7 @@
   import AddToPlaylistDialog from "./AddToPlaylistDialog.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import CreditList from "./CreditList.svelte";
+  import LanguageField from "./LanguageField.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -112,6 +113,7 @@
   let openedFromView = $state(false);
   let title = $state("");
   let sortTitle = $state("");
+  let language = $state("");
   let albumId = $state("");
   let credits = $state<CreditDraft[]>([]);
   let discNumber = $state("1");
@@ -201,6 +203,7 @@
   function beginEdit(fromView = false) {
     title = track.title;
     sortTitle = track.sortTitle ?? "";
+    language = track.language ?? "";
     albumId = track.albumId ?? "";
     credits = creditDrafts(track.credits ?? []);
     discNumber = String(track.discNumber ?? 1);
@@ -242,6 +245,7 @@
       await app.library.updateTrack(track.id, {
         title: title.trim(),
         sortTitle: sortTitle.trim() || null,
+        language: language.trim() || null,
         albumId,
         credits: creditPayload(credits, artistNames),
         discNumber: Number(discNumber),
@@ -771,6 +775,11 @@
               {$t`Sort title`}
               <input {...style("form-control")} maxlength="512" bind:value={sortTitle} />
             </label>
+            <LanguageField
+              id={`track-${instanceId}-language`}
+              bind:value={language}
+              inherited={albumId ? app.library.collectionById("album", albumId)?.language : null}
+            />
             <label {...style("form-field")}>
               {$t`Album`}
               <Combobox

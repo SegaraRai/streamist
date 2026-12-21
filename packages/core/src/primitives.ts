@@ -64,7 +64,19 @@ export const Sha256Schema = z
 export const Crc32Schema = z.int().nonnegative().max(0xffff_ffff);
 
 export const NonEmptyTextSchema = z.string().trim().min(1).max(512);
+
 export const DescriptionSchema = z.string().max(20_000).default("");
+
+/**
+ * A BCP 47 language tag, such as `ja`, `en-US` or `zh-Hant`: the language a title is written in,
+ * which chooses how it breaks into lines and which glyphs show it.
+ */
+export const LanguageTagSchema = z
+  .string()
+  .trim()
+  .max(35)
+  .regex(/^[A-Za-z]{2,3}(?:-[A-Za-z\d]{1,8})*$/u, "Not a language tag");
+
 export const ByteSizeSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 
 export const EntityTypeSchema = z.enum([

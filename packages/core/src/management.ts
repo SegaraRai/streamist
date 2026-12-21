@@ -17,6 +17,7 @@ import {
   ArtistIdSchema,
   DescriptionSchema,
   ImageIdSchema,
+  LanguageTagSchema,
   MutationIdSchema,
   NonEmptyTextSchema,
   PlaylistEntryIdSchema,
@@ -81,6 +82,7 @@ export const TrackUpdateCommandSchema = z.object({
     .object({
       title: NonEmptyTextSchema.optional(),
       sortTitle: nullableText.optional(),
+      language: LanguageTagSchema.nullable().optional(),
       albumId: AlbumIdSchema.optional(),
       credits: PrimaryArtistCreditsSchema.optional(),
       discNumber: z.int().positive().optional(),
@@ -148,6 +150,7 @@ export const AlbumUpdateCommandSchema = z.object({
     .object({
       title: NonEmptyTextSchema.optional(),
       sortTitle: nullableText.optional(),
+      language: LanguageTagSchema.nullable().optional(),
       releaseDate: AlbumSchema.shape.releaseDate.unwrap().optional(),
       discs: AlbumSchema.shape.discs.unwrap().optional(),
       description: DescriptionSchema.optional(),
@@ -184,6 +187,7 @@ export const ArtistUpdateCommandSchema = z.object({
       name: NonEmptyTextSchema.optional(),
       aliases: ArtistSchema.shape.aliases.unwrap().optional(),
       sortName: nullableText.optional(),
+      language: LanguageTagSchema.nullable().optional(),
       description: DescriptionSchema.optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),

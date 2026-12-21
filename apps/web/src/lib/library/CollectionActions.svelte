@@ -36,6 +36,7 @@
   import CollectionPlaybackItems from "./CollectionPlaybackItems.svelte";
   import CreditEditor from "./CreditEditor.svelte";
   import { deleteAndLeave } from "./delete-and-leave.ts";
+  import LanguageField from "./LanguageField.svelte";
   import ReleaseDateInput from "./ReleaseDateInput.svelte";
 
   const app = useApp();
@@ -64,6 +65,7 @@
   let moveTagsError = $state<UiMessage | null>(null);
   let title = $state("");
   let sortName = $state("");
+  let language = $state("");
   let description = $state("");
   let releaseDate = $state("");
   let aliases = $state<string[]>([]);
@@ -156,6 +158,7 @@
     invalidCredits = false;
     title = collection.title;
     sortName = collection.sortTitle ?? collection.sortName ?? "";
+    language = collection.language ?? "";
     description = collection.description ?? "";
     releaseDate = collection.releaseDate ? formatReleaseDate(collection.releaseDate) : "";
     aliases = [...(collection.aliases ?? [])];
@@ -190,6 +193,7 @@
         ? {
             title: title.trim(),
             sortTitle: sortName.trim() || null,
+            language: language.trim() || null,
             description: description.trim() || undefined,
             releaseDate: releaseDateFromText(releaseDate),
             credits: creditPayload(credits, artistNames),
@@ -204,6 +208,7 @@
                   alias && alias !== title.trim() && list.indexOf(alias) === index,
               ),
             sortName: sortName.trim() || null,
+            language: language.trim() || null,
             description: description.trim() || undefined,
           },
     );
@@ -512,6 +517,7 @@
       {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
       <input {...style("form-control")} maxlength="512" bind:value={sortName} />
     </label>
+    <LanguageField id={`collection-${instanceId}-language`} bind:value={language} />
     <label {...style("form-field")}>
       {$t`Description`}
       <textarea {...style("form-control")} maxlength="20000" bind:value={description}></textarea>

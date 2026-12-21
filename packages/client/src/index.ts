@@ -62,11 +62,13 @@ export interface TagView {
 export interface Track {
   id: string;
   title: string;
+  sortTitle?: string | null;
+  /** The language the user set on the track itself, if any; `lang` resolves the one shown. */
+  language?: string | null | undefined;
   /** The title's language as BCP 47, where it is not the page's; see `textLanguage`. */
   lang?: string | undefined;
   /** The album title's language, likewise. */
   albumLang?: string | undefined;
-  sortTitle?: string | null;
   artist: string;
   primaryArtistId?: string;
   credits?: ArtistCreditView[];
@@ -106,6 +108,8 @@ export interface Collection {
   id: string;
   kind: EntityKind;
   title: string;
+  /** The language the user set on an album or artist, if any; `lang` resolves the one shown. */
+  language?: string | null | undefined;
   /** The title's language as BCP 47, where it is not the page's; see `textLanguage`. */
   lang?: string | undefined;
   /** The artist credit of an album, as one name. */

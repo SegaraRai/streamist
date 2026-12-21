@@ -12,6 +12,7 @@ import {
   DescriptionSchema,
   ImageIdSchema,
   ImageVariantIdSchema,
+  LanguageTagSchema,
   NonEmptyTextSchema,
   PlaylistEntryIdSchema,
   PlaylistIdSchema,
@@ -57,6 +58,8 @@ export const ArtistSchema = z.object({
   id: ArtistIdSchema,
   name: NonEmptyTextSchema,
   sortName: z.string().trim().max(512).nullable().default(null),
+  /** The language its names are written in, where the user says; else it is guessed. */
+  language: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
   ...ownedRecordMetadata,
 });
@@ -104,6 +107,8 @@ export const AlbumSchema = z.object({
   id: AlbumIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(512).nullable().default(null),
+  /** The language its titles are written in, where the user says; else it is guessed. */
+  language: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
   credits: PrimaryArtistCreditsSchema,
   tagIds: TagIdsSchema.default([]),
@@ -157,6 +162,8 @@ export const TrackSchema = z.object({
   id: TrackIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(512).nullable().default(null),
+  /** The language of its title where it differs from the album's, as on a compilation. */
+  language: LanguageTagSchema.nullable().default(null),
   albumId: AlbumIdSchema,
   credits: PrimaryArtistCreditsSchema,
   sourceFileId: SourceFileIdSchema,

@@ -98,7 +98,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
   for (const track of coreTracks) {
     albumTexts.get(track.albumId)?.push(track.title);
   }
-  const language = (text: string, context: readonly string[] | undefined) =>
+  const guessLang = (text: string, context: readonly string[] | undefined) =>
     textLanguage(text, context) ?? undefined;
   const tracks: Track[] = coreTracks.map((track) => {
     const album = albumMap.get(track.albumId);
@@ -106,8 +106,10 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
     return {
       id: track.id,
       title: track.title,
-      lang: language(track.title, context),
-      albumLang: album ? language(album.title, context) : undefined,
+      language: track.language,
+      // The language the user set wins: the track's own, else its album's.
+      lang: track.language ?? album?.language ?? guessLang(track.title, context),
+      albumLang: album ? (album.language ?? guessLang(album.title, context)) : undefined,
       sortTitle: track.sortTitle,
       artist: displayCredits(credits(track.credits), "Unknown artist"),
       primaryArtistId: primaryArtistId(track.credits) ?? undefined,
@@ -174,7 +176,8 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: album.id,
       kind: "album" as const,
       title: album.title,
-      lang: language(album.title, albumTexts.get(album.id)),
+      language: album.language,
+      lang: album.language ?? guessLang(album.title, albumTexts.get(album.id)),
       artist: displayCredits(credits(album.credits), "Unknown artist"),
       year: releaseYear(album.releaseDate),
       description: album.description,
@@ -193,7 +196,10 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: artist.id,
       kind: "artist" as const,
       title: artist.name,
-      lang: language(artist.name, [...artist.aliases, ...(artistTexts.get(artist.id) ?? [])]),
+      language: artist.language,
+      lang:
+        artist.language ??
+        guessLang(artist.name, [...artist.aliases, ...(artistTexts.get(artist.id) ?? [])]),
       aliases: artist.aliases,
       description: artist.description,
       sortName: artist.sortName,
@@ -208,7 +214,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: playlist.id,
       kind: "playlist" as const,
       title: playlist.title,
-      lang: language(playlist.title, undefined),
+      lang: guessLang(playlist.title, undefined),
       description: playlist.description,
       accent: playlist.artwork?.palette?.accent ?? accent(playlist.id),
       artwork: publicArtwork(playlist.artwork),

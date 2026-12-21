@@ -154,6 +154,40 @@ describe("library management contracts", () => {
     ).toBe(false);
   });
 
+  it("sets and clears an album's language, and refuses what is not a language tag", () => {
+    const set = planLibraryCommand(
+      [artistA, album],
+      LibraryCommandSchema.parse({
+        type: "album.update",
+        albumId: album.id,
+        patch: { language: "zh-Hant" },
+      }),
+      userId,
+      timestamp,
+    );
+    expect(set.writes[0]).toMatchObject({ entity: { language: "zh-Hant" } });
+    const cleared = planLibraryCommand(
+      [artistA, { ...album, language: "ja" }],
+      LibraryCommandSchema.parse({
+        type: "album.update",
+        albumId: album.id,
+        patch: { language: null },
+      }),
+      userId,
+      timestamp,
+    );
+    expect(cleared.writes[0]).toMatchObject({ entity: { language: null } });
+    for (const language of ["Japanese", "ja_JP", "", "j"]) {
+      expect(
+        LibraryCommandSchema.safeParse({
+          type: "track.update",
+          trackId: track.id,
+          patch: { language },
+        }).success,
+      ).toBe(false);
+    }
+  });
+
   it("adds a track again as a new playlist entry", () => {
     const plan = planLibraryCommand(
       [artistA, artistB, album, track, playlist],
