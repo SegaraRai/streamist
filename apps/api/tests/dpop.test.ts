@@ -21,8 +21,18 @@ const encode = (value: unknown) => base64Url(new TextEncoder().encode(JSON.strin
 /** A device key, signing DPoP proofs as the native apps do. */
 async function deviceKey(alg: Exclude<KeyAlgorithm, "RS256"> = "ES256") {
   const genParams = {
+    "ML-DSA-87": {
+      name: "ML-DSA-87" as const,
+    },
     "ML-DSA-65": {
       name: "ML-DSA-65" as const,
+    },
+    "ML-DSA-44": {
+      name: "ML-DSA-44" as const,
+    },
+    ES512: {
+      name: "ECDSA" as const,
+      namedCurve: "P-521" as const,
     },
     ES384: {
       name: "ECDSA" as const,
@@ -34,8 +44,18 @@ async function deviceKey(alg: Exclude<KeyAlgorithm, "RS256"> = "ES256") {
     },
   }[alg];
   const signParams = {
+    "ML-DSA-87": {
+      name: "ML-DSA-87" as const,
+    },
     "ML-DSA-65": {
       name: "ML-DSA-65" as const,
+    },
+    "ML-DSA-44": {
+      name: "ML-DSA-44" as const,
+    },
+    ES512: {
+      name: "ECDSA" as const,
+      hash: "SHA-512" as const,
     },
     ES384: {
       name: "ECDSA" as const,
@@ -164,41 +184,53 @@ async function refreshTokenOf(response: Response): Promise<string> {
 describe("DPoP-bound grants", () => {
   it("advertises the algorithms it accepts", () => {
     expect(oauthAuthorizationServerMetadata(origin)).toMatchObject({
-      dpop_signing_alg_values_supported: ["ML-DSA-65", "ES384", "ES256", "RS256"],
+      dpop_signing_alg_values_supported: [
+        "ML-DSA-87",
+        "ML-DSA-65",
+        "ML-DSA-44",
+        "ES512",
+        "ES384",
+        "ES256",
+        "RS256",
+      ],
     });
   });
 
-  it.each<Exclude<KeyAlgorithm, "RS256">>(["ML-DSA-65", "ES384", "ES256"])(
-    "renews a %s-bound grant only with a proof from its key",
-    async (alg) => {
-      const { db, env } = accounts();
-      try {
-        const key = await deviceKey(alg);
-        const firstProof = await key.prove();
-        const first = await refreshTokenOf(
-          await exchange(env, await authorizationCode(db), firstProof),
-        );
-        expect(db.prepare("SELECT dpop_jkt FROM oauth_grants").get()).toEqual({
-          dpop_jkt: key.jkt,
-        });
+  it.each<Exclude<KeyAlgorithm, "RS256">>([
+    "ML-DSA-87",
+    "ML-DSA-65",
+    "ML-DSA-44",
+    "ES512",
+    "ES384",
+    "ES256",
+  ])("renews a %s-bound grant only with a proof from its key", async (alg) => {
+    const { db, env } = accounts();
+    try {
+      const key = await deviceKey(alg);
+      const firstProof = await key.prove();
+      const first = await refreshTokenOf(
+        await exchange(env, await authorizationCode(db), firstProof),
+      );
+      expect(db.prepare("SELECT dpop_jkt FROM oauth_grants").get()).toEqual({
+        dpop_jkt: key.jkt,
+      });
 
-        // Without the key the token is refused, and left usable for the device that holds it.
-        const missing = await renew(env, first);
-        expect(missing.status).toBe(400);
-        expect(await missing.json()).toMatchObject({ error: "invalid_grant" });
-        const stranger = await deviceKey(alg);
-        expect((await renew(env, first, await stranger.prove())).status).toBe(400);
-        // Switching to another algorithm's key is also refused.
-        const otherAlg = await deviceKey(alg === "ES256" ? "ES384" : "ES256");
-        expect((await renew(env, first, await otherAlg.prove())).status).toBe(400);
+      // Without the key the token is refused, and left usable for the device that holds it.
+      const missing = await renew(env, first);
+      expect(missing.status).toBe(400);
+      expect(await missing.json()).toMatchObject({ error: "invalid_grant" });
+      const stranger = await deviceKey(alg);
+      expect((await renew(env, first, await stranger.prove())).status).toBe(400);
+      // Switching to another algorithm's key is also refused.
+      const otherAlg = await deviceKey(alg === "ES256" ? "ES384" : "ES256");
+      expect((await renew(env, first, await otherAlg.prove())).status).toBe(400);
 
-        const second = await refreshTokenOf(await renew(env, first, await key.prove()));
-        await refreshTokenOf(await renew(env, second, await key.prove()));
-      } finally {
-        db.close();
-      }
-    },
-  );
+      const second = await refreshTokenOf(await renew(env, first, await key.prove()));
+      await refreshTokenOf(await renew(env, second, await key.prove()));
+    } finally {
+      db.close();
+    }
+  });
 
   it("refuses a proof for another request, an old one, or one carrying private key material", async () => {
     const { db, env } = accounts();

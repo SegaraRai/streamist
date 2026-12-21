@@ -12,11 +12,19 @@ use url::Url;
 
 use super::AuthError;
 
-/// Algorithms the native apps can generate and sign with, in preference order within one tier.
+/// Algorithms the native apps can generate and sign with.
+///
+/// Variant order is not significant; selection order is defined by [`Self::PREFERENCE`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DpopAlgorithm {
+    #[serde(rename = "ML-DSA-87")]
+    MlDsa87,
     #[serde(rename = "ML-DSA-65")]
     MlDsa65,
+    #[serde(rename = "ML-DSA-44")]
+    MlDsa44,
+    #[serde(rename = "ES512")]
+    Es512,
     #[serde(rename = "ES384")]
     Es384,
     #[serde(rename = "ES256")]
@@ -24,11 +32,23 @@ pub enum DpopAlgorithm {
 }
 
 impl DpopAlgorithm {
-    pub const PREFERENCE: [Self; 3] = [Self::MlDsa65, Self::Es384, Self::Es256];
+    /// Balanced selection preference order within one protection tier (`ML-DSA-65` before
+    /// `ML-DSA-87` / `ML-DSA-44`, and `ES384` before `ES512` / `ES256`).
+    pub const PREFERENCE: [Self; 6] = [
+        Self::MlDsa65,
+        Self::MlDsa87,
+        Self::MlDsa44,
+        Self::Es384,
+        Self::Es512,
+        Self::Es256,
+    ];
 
     pub fn as_jwa(self) -> &'static str {
         match self {
+            Self::MlDsa87 => "ML-DSA-87",
             Self::MlDsa65 => "ML-DSA-65",
+            Self::MlDsa44 => "ML-DSA-44",
+            Self::Es512 => "ES512",
             Self::Es384 => "ES384",
             Self::Es256 => "ES256",
         }
@@ -36,7 +56,10 @@ impl DpopAlgorithm {
 
     pub fn from_jwa(value: &str) -> Option<Self> {
         match value {
+            "ML-DSA-87" => Some(Self::MlDsa87),
             "ML-DSA-65" => Some(Self::MlDsa65),
+            "ML-DSA-44" => Some(Self::MlDsa44),
+            "ES512" => Some(Self::Es512),
             "ES384" => Some(Self::Es384),
             "ES256" => Some(Self::Es256),
             _ => None,
@@ -46,9 +69,42 @@ impl DpopAlgorithm {
     #[cfg(any(target_os = "windows", target_os = "android", test))]
     pub(super) fn signature_len(self) -> usize {
         match self {
+            Self::MlDsa87 => 4_627,
             Self::MlDsa65 => 3_309,
+            Self::MlDsa44 => 2_420,
+            Self::Es512 => 132,
             Self::Es384 => 96,
             Self::Es256 => 64,
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "android", test))]
+    pub(super) fn ml_dsa_public_key_len(self) -> Option<usize> {
+        match self {
+            Self::MlDsa87 => Some(2_592),
+            Self::MlDsa65 => Some(1_952),
+            Self::MlDsa44 => Some(1_312),
+            Self::Es512 | Self::Es384 | Self::Es256 => None,
+        }
+    }
+
+    #[cfg(any(target_os = "android", test))]
+    pub(super) fn ec_coord_len(self) -> Option<usize> {
+        match self {
+            Self::Es512 => Some(66),
+            Self::Es384 => Some(48),
+            Self::Es256 => Some(32),
+            Self::MlDsa87 | Self::MlDsa65 | Self::MlDsa44 => None,
+        }
+    }
+
+    #[cfg(any(target_os = "windows", target_os = "android", test))]
+    pub(super) fn ec_curve(self) -> Option<&'static str> {
+        match self {
+            Self::Es512 => Some("P-521"),
+            Self::Es384 => Some("P-384"),
+            Self::Es256 => Some("P-256"),
+            Self::MlDsa87 | Self::MlDsa65 | Self::MlDsa44 => None,
         }
     }
 }
@@ -71,18 +127,22 @@ pub(super) enum ProtectionTier {
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum PublicKeyMaterial {
-    MlDsa65(Vec<u8>),
-    Es384 { x: [u8; 48], y: [u8; 48] },
-    Es256 { x: [u8; 32], y: [u8; 32] },
+    Akp {
+        alg: DpopAlgorithm,
+        bytes: Vec<u8>,
+    },
+    Ec {
+        alg: DpopAlgorithm,
+        x: Vec<u8>,
+        y: Vec<u8>,
+    },
 }
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 impl PublicKeyMaterial {
     pub(super) fn algorithm(&self) -> DpopAlgorithm {
         match self {
-            Self::MlDsa65(_) => DpopAlgorithm::MlDsa65,
-            Self::Es384 { .. } => DpopAlgorithm::Es384,
-            Self::Es256 { .. } => DpopAlgorithm::Es256,
+            Self::Akp { alg, .. } | Self::Ec { alg, .. } => *alg,
         }
     }
 }
@@ -304,20 +364,14 @@ fn build_proof(
 ) -> Result<String, AuthError> {
     let alg = public.algorithm();
     let jwk = match public {
-        PublicKeyMaterial::MlDsa65(bytes) => PublicJwk::Akp {
-            alg: "ML-DSA-65",
+        PublicKeyMaterial::Akp { alg, bytes } => PublicJwk::Akp {
+            alg: alg.as_jwa(),
             kty: "AKP",
             pub_key: base64url(bytes),
         },
-        PublicKeyMaterial::Es384 { x, y } => PublicJwk::Ec {
+        PublicKeyMaterial::Ec { alg, x, y } => PublicJwk::Ec {
             kty: "EC",
-            crv: "P-384",
-            x: base64url(x),
-            y: base64url(y),
-        },
-        PublicKeyMaterial::Es256 { x, y } => PublicJwk::Ec {
-            kty: "EC",
-            crv: "P-256",
+            crv: alg.ec_curve().expect("EC algorithm has curve"),
             x: base64url(x),
             y: base64url(y),
         },
@@ -462,34 +516,24 @@ pub(super) fn spki_public_key(
         return Err(invalid());
     }
     let raw = &bit_body[1..];
-    match algorithm {
-        DpopAlgorithm::MlDsa65 => {
-            if raw.len() != 1_952 {
-                return Err(invalid());
-            }
-            Ok(PublicKeyMaterial::MlDsa65(raw.to_vec()))
+    if let Some(expected_len) = algorithm.ml_dsa_public_key_len() {
+        if raw.len() != expected_len {
+            return Err(invalid());
         }
-        DpopAlgorithm::Es384 => {
-            if raw.len() != 97 || raw[0] != 0x04 {
-                return Err(invalid());
-            }
-            let mut x = [0_u8; 48];
-            let mut y = [0_u8; 48];
-            x.copy_from_slice(&raw[1..49]);
-            y.copy_from_slice(&raw[49..97]);
-            Ok(PublicKeyMaterial::Es384 { x, y })
-        }
-        DpopAlgorithm::Es256 => {
-            if raw.len() != 65 || raw[0] != 0x04 {
-                return Err(invalid());
-            }
-            let mut x = [0_u8; 32];
-            let mut y = [0_u8; 32];
-            x.copy_from_slice(&raw[1..33]);
-            y.copy_from_slice(&raw[33..65]);
-            Ok(PublicKeyMaterial::Es256 { x, y })
-        }
+        return Ok(PublicKeyMaterial::Akp {
+            alg: algorithm,
+            bytes: raw.to_vec(),
+        });
     }
+    let coord_len = algorithm.ec_coord_len().ok_or_else(invalid)?;
+    if raw.len() != 1 + coord_len * 2 || raw[0] != 0x04 {
+        return Err(invalid());
+    }
+    Ok(PublicKeyMaterial::Ec {
+        alg: algorithm,
+        x: raw[1..1 + coord_len].to_vec(),
+        y: raw[1 + coord_len..1 + coord_len * 2].to_vec(),
+    })
 }
 
 #[cfg(test)]
@@ -521,13 +565,19 @@ mod tests {
             "RS256".into(),
             "ES256".into(),
             "ES384".into(),
+            "ES512".into(),
+            "ML-DSA-44".into(),
             "ML-DSA-65".into(),
+            "ML-DSA-87".into(),
         ]);
         assert_eq!(
             server_new,
             vec![
                 DpopAlgorithm::MlDsa65,
+                DpopAlgorithm::MlDsa87,
+                DpopAlgorithm::MlDsa44,
                 DpopAlgorithm::Es384,
+                DpopAlgorithm::Es512,
                 DpopAlgorithm::Es256,
             ]
         );
@@ -535,10 +585,16 @@ mod tests {
             candidate_order(&server_new),
             vec![
                 (ProtectionTier::Hardware, DpopAlgorithm::MlDsa65),
+                (ProtectionTier::Hardware, DpopAlgorithm::MlDsa87),
+                (ProtectionTier::Hardware, DpopAlgorithm::MlDsa44),
                 (ProtectionTier::Hardware, DpopAlgorithm::Es384),
+                (ProtectionTier::Hardware, DpopAlgorithm::Es512),
                 (ProtectionTier::Hardware, DpopAlgorithm::Es256),
                 (ProtectionTier::Software, DpopAlgorithm::MlDsa65),
+                (ProtectionTier::Software, DpopAlgorithm::MlDsa87),
+                (ProtectionTier::Software, DpopAlgorithm::MlDsa44),
                 (ProtectionTier::Software, DpopAlgorithm::Es384),
+                (ProtectionTier::Software, DpopAlgorithm::Es512),
                 (ProtectionTier::Software, DpopAlgorithm::Es256),
             ]
         );
@@ -550,18 +606,48 @@ mod tests {
     fn builds_compact_dpop_jwt_for_all_algorithms() {
         let url = Url::parse("https://music.example/oauth/token?ignored=1#frag").unwrap();
         for (public, sig_len) in [
-            (PublicKeyMaterial::MlDsa65(vec![0x11; 1_952]), 3_309),
             (
-                PublicKeyMaterial::Es384 {
-                    x: [0x22; 48],
-                    y: [0x33; 48],
+                PublicKeyMaterial::Akp {
+                    alg: DpopAlgorithm::MlDsa87,
+                    bytes: vec![0x10; 2_592],
+                },
+                4_627,
+            ),
+            (
+                PublicKeyMaterial::Akp {
+                    alg: DpopAlgorithm::MlDsa65,
+                    bytes: vec![0x11; 1_952],
+                },
+                3_309,
+            ),
+            (
+                PublicKeyMaterial::Akp {
+                    alg: DpopAlgorithm::MlDsa44,
+                    bytes: vec![0x12; 1_312],
+                },
+                2_420,
+            ),
+            (
+                PublicKeyMaterial::Ec {
+                    alg: DpopAlgorithm::Es512,
+                    x: vec![0x21; 66],
+                    y: vec![0x31; 66],
+                },
+                132,
+            ),
+            (
+                PublicKeyMaterial::Ec {
+                    alg: DpopAlgorithm::Es384,
+                    x: vec![0x22; 48],
+                    y: vec![0x33; 48],
                 },
                 96,
             ),
             (
-                PublicKeyMaterial::Es256 {
-                    x: [0x44; 32],
-                    y: [0x55; 32],
+                PublicKeyMaterial::Ec {
+                    alg: DpopAlgorithm::Es256,
+                    x: vec![0x44; 32],
+                    y: vec![0x55; 32],
                 },
                 64,
             ),
@@ -610,9 +696,10 @@ mod tests {
         spki_256.extend_from_slice(&[0x55; 32]);
         assert_eq!(
             spki_public_key(&spki_256, DpopAlgorithm::Es256).unwrap(),
-            PublicKeyMaterial::Es256 {
-                x: [0x44; 32],
-                y: [0x55; 32],
+            PublicKeyMaterial::Ec {
+                alg: DpopAlgorithm::Es256,
+                x: vec![0x44; 32],
+                y: vec![0x55; 32],
             }
         );
 
@@ -624,9 +711,10 @@ mod tests {
         spki_384.extend_from_slice(&[0x34; 48]);
         assert_eq!(
             spki_public_key(&spki_384, DpopAlgorithm::Es384).unwrap(),
-            PublicKeyMaterial::Es384 {
-                x: [0x12; 48],
-                y: [0x34; 48],
+            PublicKeyMaterial::Ec {
+                alg: DpopAlgorithm::Es384,
+                x: vec![0x12; 48],
+                y: vec![0x34; 48],
             }
         );
 
@@ -639,7 +727,10 @@ mod tests {
         spki_mldsa.extend_from_slice(&[0x77; 1_952]);
         assert_eq!(
             spki_public_key(&spki_mldsa, DpopAlgorithm::MlDsa65).unwrap(),
-            PublicKeyMaterial::MlDsa65(vec![0x77; 1_952])
+            PublicKeyMaterial::Akp {
+                alg: DpopAlgorithm::MlDsa65,
+                bytes: vec![0x77; 1_952],
+            }
         );
     }
 }

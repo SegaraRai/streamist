@@ -5,7 +5,14 @@ import { base64Url } from "../utils.ts";
  * Device Bound Session Credentials (`dbsc+jwt`) and DPoP (`dpop+jwt`) send them.
  */
 
-export type KeyAlgorithm = "ML-DSA-65" | "ES384" | "ES256" | "RS256";
+export type KeyAlgorithm =
+  | "ML-DSA-87"
+  | "ML-DSA-65"
+  | "ML-DSA-44"
+  | "ES512"
+  | "ES384"
+  | "ES256"
+  | "RS256";
 
 /** Public JWK members kept for verification, including RFC 9964 AKP (`pub`). */
 export type PublicJwk = JsonWebKey & { pub?: string };
@@ -29,17 +36,60 @@ export interface KeyProof {
 
 const PRIVATE_JWK_MEMBERS = ["d", "priv", "p", "q", "dp", "dq", "qi"] as const;
 
-const ML_DSA_65_PUBLIC_KEY_BYTES = 1_952;
-const ML_DSA_65_SIGNATURE_BYTES = 3_309;
+const ML_DSA_PUBLIC_KEY_BYTES = {
+  __proto__: null,
+  "ML-DSA-87": 2_592,
+  "ML-DSA-65": 1_952,
+  "ML-DSA-44": 1_312,
+} as const satisfies Readonly<Record<Extract<KeyAlgorithm, `ML-DSA-${number}`>, number>> & {
+  __proto__: null;
+};
+
+const SIGNATURE_BYTES = {
+  __proto__: null,
+  "ML-DSA-87": 4_627,
+  "ML-DSA-65": 3_309,
+  "ML-DSA-44": 2_420,
+  ES512: 132,
+  ES384: 96,
+  ES256: 64,
+  RS256: null,
+} as const satisfies Readonly<Record<KeyAlgorithm, number | null>> & { __proto__: null };
 
 const VERIFY_ALGORITHMS = {
   __proto__: null,
+  "ML-DSA-87": {
+    import: {
+      name: "ML-DSA-87" as const,
+    },
+    verify: {
+      name: "ML-DSA-87" as const,
+    },
+  },
   "ML-DSA-65": {
     import: {
       name: "ML-DSA-65" as const,
     },
     verify: {
       name: "ML-DSA-65" as const,
+    },
+  },
+  "ML-DSA-44": {
+    import: {
+      name: "ML-DSA-44" as const,
+    },
+    verify: {
+      name: "ML-DSA-44" as const,
+    },
+  },
+  ES512: {
+    import: {
+      name: "ECDSA" as const,
+      namedCurve: "P-521" as const,
+    },
+    verify: {
+      name: "ECDSA" as const,
+      hash: "SHA-512" as const,
     },
   },
   ES384: {
@@ -71,6 +121,16 @@ const VERIFY_ALGORITHMS = {
       name: "RSASSA-PKCS1-v1_5" as const,
     },
   },
+} as const satisfies Readonly<
+  Record<
+    KeyAlgorithm,
+    {
+      import: object;
+      verify: object;
+    }
+  >
+> & {
+  __proto__: null;
 };
 
 export function decodeBase64Url(value: string): Uint8Array | null {
@@ -149,17 +209,34 @@ export function publicKey(
     return null;
   }
   if (
-    alg === "ML-DSA-65" &&
+    (alg === "ML-DSA-87" || alg === "ML-DSA-65" || alg === "ML-DSA-44") &&
     key.kty === "AKP" &&
-    key.alg === "ML-DSA-65" &&
-    byteLength(key.pub) === ML_DSA_65_PUBLIC_KEY_BYTES
+    key.alg === alg &&
+    byteLength(key.pub) === ML_DSA_PUBLIC_KEY_BYTES[alg]
   ) {
     return {
       alg,
       jwk: {
-        alg: "ML-DSA-65",
+        alg,
         kty: "AKP",
         pub: key.pub as string,
+      },
+    };
+  }
+  if (
+    alg === "ES512" &&
+    key.kty === "EC" &&
+    key.crv === "P-521" &&
+    byteLength(key.x) === 66 &&
+    byteLength(key.y) === 66
+  ) {
+    return {
+      alg,
+      jwk: {
+        kty: "EC",
+        crv: "P-521",
+        x: key.x as string,
+        y: key.y as string,
       },
     };
   }
@@ -231,11 +308,8 @@ export async function verifyProof(proof: KeyProof, key: PublicKey): Promise<bool
   if (proof.header.alg !== key.alg) {
     return false;
   }
-  if (
-    (key.alg === "ML-DSA-65" && proof.signature.length !== ML_DSA_65_SIGNATURE_BYTES) ||
-    (key.alg === "ES384" && proof.signature.length !== 96) ||
-    (key.alg === "ES256" && proof.signature.length !== 64)
-  ) {
+  const expectedSignatureBytes = SIGNATURE_BYTES[key.alg];
+  if (expectedSignatureBytes != null && proof.signature.length !== expectedSignatureBytes) {
     return false;
   }
   const algorithm = VERIFY_ALGORITHMS[key.alg];

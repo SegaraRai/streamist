@@ -19,8 +19,18 @@ const encode = (value: unknown) => base64Url(new TextEncoder().encode(JSON.strin
 
 async function generateTestKey(alg: KeyAlgorithm) {
   const genParams = {
+    "ML-DSA-87": {
+      name: "ML-DSA-87" as const,
+    },
     "ML-DSA-65": {
       name: "ML-DSA-65" as const,
+    },
+    "ML-DSA-44": {
+      name: "ML-DSA-44" as const,
+    },
+    ES512: {
+      name: "ECDSA" as const,
+      namedCurve: "P-521" as const,
     },
     ES384: {
       name: "ECDSA" as const,
@@ -55,8 +65,18 @@ async function sign(
   payload: Record<string, unknown>,
 ) {
   const signParams = {
+    "ML-DSA-87": {
+      name: "ML-DSA-87" as const,
+    },
     "ML-DSA-65": {
       name: "ML-DSA-65" as const,
+    },
+    "ML-DSA-44": {
+      name: "ML-DSA-44" as const,
+    },
+    ES512: {
+      name: "ECDSA" as const,
+      hash: "SHA-512" as const,
     },
     ES384: {
       name: "ECDSA" as const,
@@ -80,29 +100,34 @@ async function sign(
 }
 
 describe("device key proofs", () => {
-  it.each<KeyAlgorithm>(["ML-DSA-65", "ES384", "ES256", "RS256"])(
-    "verifies a %s proof signed by the key it carries",
-    async (alg) => {
-      const { pair, jwk } = await generateTestKey(alg);
-      const jwt = await sign(
+  it.each<KeyAlgorithm>([
+    "ML-DSA-87",
+    "ML-DSA-65",
+    "ML-DSA-44",
+    "ES512",
+    "ES384",
+    "ES256",
+    "RS256",
+  ])("verifies a %s proof signed by the key it carries", async (alg) => {
+    const { pair, jwk } = await generateTestKey(alg);
+    const jwt = await sign(
+      alg,
+      pair.privateKey,
+      {
+        typ: "dpop+jwt",
         alg,
-        pair.privateKey,
-        {
-          typ: "dpop+jwt",
-          alg,
-          jwk,
-        },
-        {
-          jti: "challenge",
-        },
-      );
-      const proof = parseProof(jwt, "dpop+jwt");
-      const key = proof && publicKey(proof.header.alg, proof.header.jwk, DPOP_ALGORITHMS);
-      expect(proof?.payload.jti).toBe("challenge");
-      expect(key?.alg).toBe(alg);
-      expect(await verifyProof(proof!, key!)).toBe(true);
-    },
-  );
+        jwk,
+      },
+      {
+        jti: "challenge",
+      },
+    );
+    const proof = parseProof(jwt, "dpop+jwt");
+    const key = proof && publicKey(proof.header.alg, proof.header.jwk, DPOP_ALGORITHMS);
+    expect(proof?.payload.jti).toBe("challenge");
+    expect(key?.alg).toBe(alg);
+    expect(await verifyProof(proof!, key!)).toBe(true);
+  });
 
   it("refuses a proof from another key, a tampered payload, wrong signature length, or another algorithm", async () => {
     for (const alg of ["ML-DSA-65", "ES384", "ES256"] as const) {
@@ -182,8 +207,9 @@ describe("device key proofs", () => {
     expect(publicKey("ML-DSA-65", mldsa.privateJwk, DPOP_ALGORITHMS)).toBeNull();
     expect(publicKey("ML-DSA-65", { ...mldsa.jwk, priv: "secret" }, DPOP_ALGORITHMS)).toBeNull();
 
-    // DBSC rejects ML-DSA-65 both on registration and when loading a stored key.
+    // DBSC rejects ML-DSA-* and ES512 both on registration and when loading a stored key.
     expect(publicKey("ML-DSA-65", mldsa.jwk, DBSC_ALGORITHMS)).toBeNull();
+    expect(publicKey("ES512", (await generateTestKey("ES512")).jwk, DBSC_ALGORITHMS)).toBeNull();
     const storedMldsa = JSON.stringify(publicKey("ML-DSA-65", mldsa.jwk, DPOP_ALGORITHMS));
     expect(storedPublicKey(storedMldsa, DBSC_ALGORITHMS)).toBeNull();
     expect(storedPublicKey(storedMldsa, DPOP_ALGORITHMS)?.alg).toBe("ML-DSA-65");

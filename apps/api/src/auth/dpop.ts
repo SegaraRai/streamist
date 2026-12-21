@@ -13,7 +13,15 @@ const PROOF_MAX_AGE_SECONDS = 5 * 60;
 
 const PROOF_MAX_SKEW_SECONDS = 60;
 
-export const DPOP_ALGORITHMS = ["ML-DSA-65", "ES384", "ES256", "RS256"] as const;
+export const DPOP_ALGORITHMS = [
+  "ML-DSA-87",
+  "ML-DSA-65",
+  "ML-DSA-44",
+  "ES512",
+  "ES384",
+  "ES256",
+  "RS256",
+] as const;
 
 export type DpopProof =
   | {

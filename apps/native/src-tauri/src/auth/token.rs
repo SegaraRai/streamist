@@ -344,16 +344,19 @@ mod tests {
 
     #[test]
     fn resolves_server_dpop_metadata_and_distinguishes_errors() {
-        // Newer server advertising all four algorithms in arbitrary order.
+        // Newer server advertising all seven algorithms in arbitrary order.
         assert_eq!(
             parse_dpop_metadata(
                 StatusCode::OK,
-                r#"{"dpop_signing_alg_values_supported":["RS256","ES256","ES384","ML-DSA-65"]}"#,
+                r#"{"dpop_signing_alg_values_supported":["RS256","ES256","ES512","ES384","ML-DSA-44","ML-DSA-87","ML-DSA-65"]}"#,
             )
             .unwrap(),
             vec![
                 DpopAlgorithm::MlDsa65,
+                DpopAlgorithm::MlDsa87,
+                DpopAlgorithm::MlDsa44,
                 DpopAlgorithm::Es384,
+                DpopAlgorithm::Es512,
                 DpopAlgorithm::Es256,
             ]
         );

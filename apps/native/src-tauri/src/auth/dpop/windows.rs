@@ -3,17 +3,17 @@
 
 use std::sync::Mutex;
 
-use sha2::{Digest, Sha256, Sha384};
+use sha2::{Digest, Sha256, Sha384, Sha512};
 use windows::Win32::Security::{
     Cryptography::{
         BCRYPT_ECCKEY_BLOB, BCRYPT_ECCPUBLIC_BLOB, BCRYPT_ECDSA_P256_ALGORITHM,
-        BCRYPT_ECDSA_P384_ALGORITHM, BCRYPT_ECDSA_PUBLIC_P256_MAGIC,
-        BCRYPT_ECDSA_PUBLIC_P384_MAGIC, CERT_KEY_SPEC, MS_KEY_STORAGE_PROVIDER,
-        MS_PLATFORM_CRYPTO_PROVIDER, NCRYPT_FLAGS, NCRYPT_HANDLE, NCRYPT_IMPL_HARDWARE_FLAG,
-        NCRYPT_IMPL_TYPE_PROPERTY, NCRYPT_KEY_HANDLE, NCRYPT_PROV_HANDLE, NCRYPT_SILENT_FLAG,
-        NCryptCreatePersistedKey, NCryptDeleteKey, NCryptExportKey, NCryptFinalizeKey,
-        NCryptFreeObject, NCryptGetProperty, NCryptOpenKey, NCryptOpenStorageProvider,
-        NCryptSetProperty, NCryptSignHash,
+        BCRYPT_ECDSA_P384_ALGORITHM, BCRYPT_ECDSA_P521_ALGORITHM, BCRYPT_ECDSA_PUBLIC_P256_MAGIC,
+        BCRYPT_ECDSA_PUBLIC_P384_MAGIC, BCRYPT_ECDSA_PUBLIC_P521_MAGIC, CERT_KEY_SPEC,
+        MS_KEY_STORAGE_PROVIDER, MS_PLATFORM_CRYPTO_PROVIDER, NCRYPT_FLAGS, NCRYPT_HANDLE,
+        NCRYPT_IMPL_HARDWARE_FLAG, NCRYPT_IMPL_TYPE_PROPERTY, NCRYPT_KEY_HANDLE,
+        NCRYPT_PROV_HANDLE, NCRYPT_SILENT_FLAG, NCryptCreatePersistedKey, NCryptDeleteKey,
+        NCryptExportKey, NCryptFinalizeKey, NCryptFreeObject, NCryptGetProperty, NCryptOpenKey,
+        NCryptOpenStorageProvider, NCryptSetProperty, NCryptSignHash,
     },
     OBJECT_SECURITY_INFORMATION,
 };
@@ -31,7 +31,16 @@ const BCRYPT_MLDSA_ALGORITHM: PCWSTR = w!("ML-DSA");
 const NCRYPT_PARAMETER_SET_NAME_PROPERTY: PCWSTR = w!("ParameterSetName");
 const BCRYPT_PQDSA_PUBLIC_BLOB: PCWSTR = w!("PQDSAPUBLICBLOB");
 const BCRYPT_MLDSA_PUBLIC_MAGIC: u32 = 0x4B50_5344; // "DSPK"
-const MLDSA_65_PARAM_SET_UTF16: [u16; 3] = [b'6' as u16, b'5' as u16, 0];
+
+fn ml_dsa_param_set_bytes(algorithm: DpopAlgorithm) -> Option<Vec<u8>> {
+    let units: [u16; 3] = match algorithm {
+        DpopAlgorithm::MlDsa87 => [b'8' as u16, b'7' as u16, 0],
+        DpopAlgorithm::MlDsa65 => [b'6' as u16, b'5' as u16, 0],
+        DpopAlgorithm::MlDsa44 => [b'4' as u16, b'4' as u16, 0],
+        DpopAlgorithm::Es512 | DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => return None,
+    };
+    Some(units.iter().flat_map(|unit| unit.to_ne_bytes()).collect())
+}
 
 struct ProviderHandle(NCRYPT_PROV_HANDLE);
 
@@ -123,7 +132,10 @@ fn create_persisted(
     algorithm: DpopAlgorithm,
 ) -> windows_core::Result<KeyHandle> {
     let alg_id = match algorithm {
-        DpopAlgorithm::MlDsa65 => BCRYPT_MLDSA_ALGORITHM,
+        DpopAlgorithm::MlDsa87 | DpopAlgorithm::MlDsa65 | DpopAlgorithm::MlDsa44 => {
+            BCRYPT_MLDSA_ALGORITHM
+        }
+        DpopAlgorithm::Es512 => BCRYPT_ECDSA_P521_ALGORITHM,
         DpopAlgorithm::Es384 => BCRYPT_ECDSA_P384_ALGORITHM,
         DpopAlgorithm::Es256 => BCRYPT_ECDSA_P256_ALGORITHM,
     };
@@ -141,12 +153,8 @@ fn create_persisted(
         )?;
     }
     let handle = KeyHandle(key);
-    if algorithm == DpopAlgorithm::MlDsa65 {
-        let param_bytes: Vec<u8> = MLDSA_65_PARAM_SET_UTF16
-            .iter()
-            .flat_map(|unit| unit.to_ne_bytes())
-            .collect();
-        // SAFETY: Setting the ML-DSA parameter set to `"65"` before finalizing the key.
+    if let Some(param_bytes) = ml_dsa_param_set_bytes(algorithm) {
+        // SAFETY: Setting the ML-DSA parameter set before finalizing the key.
         unsafe {
             NCryptSetProperty(
                 NCRYPT_HANDLE(handle.0.0),
@@ -211,7 +219,12 @@ fn export_ecc_public(
     Ok(blob[header_size..].to_vec())
 }
 
-fn export_mldsa65_public(key: &KeyHandle) -> Result<Vec<u8>, AuthError> {
+fn export_mldsa_public(key: &KeyHandle, algorithm: DpopAlgorithm) -> Result<Vec<u8>, AuthError> {
+    let expected_len = algorithm
+        .ml_dsa_public_key_len()
+        .ok_or_else(|| AuthError::Credential("expected ML-DSA algorithm".into()))?;
+    let expected_param = ml_dsa_param_set_bytes(algorithm)
+        .ok_or_else(|| AuthError::Credential("expected ML-DSA algorithm".into()))?;
     let mut length = 0_u32;
     // SAFETY: Querying required buffer length for `BCRYPT_PQDSA_PUBLIC_BLOB`.
     unsafe {
@@ -246,18 +259,15 @@ fn export_mldsa65_public(key: &KeyHandle) -> Result<Vec<u8>, AuthError> {
     let magic = u32::from_ne_bytes(blob[0..4].try_into().expect("4 bytes"));
     let cb_param = u32::from_ne_bytes(blob[4..8].try_into().expect("4 bytes")) as usize;
     let cb_key = u32::from_ne_bytes(blob[8..12].try_into().expect("4 bytes")) as usize;
-    let expected_param: Vec<u8> = MLDSA_65_PARAM_SET_UTF16
-        .iter()
-        .flat_map(|unit| unit.to_ne_bytes())
-        .collect();
     if magic != BCRYPT_MLDSA_PUBLIC_MAGIC
-        || cb_key != 1_952
+        || cb_key != expected_len
         || blob.len() != 12 + cb_param + cb_key
         || &blob[12..12 + cb_param] != expected_param.as_slice()
     {
-        return Err(AuthError::Credential(
-            "unexpected CNG ML-DSA-65 public key blob".into(),
-        ));
+        return Err(AuthError::Credential(format!(
+            "unexpected CNG {} public key blob",
+            algorithm.as_jwa()
+        )));
     }
     Ok(blob[12 + cb_param..].to_vec())
 }
@@ -266,25 +276,24 @@ fn export_public(
     key: &KeyHandle,
     algorithm: DpopAlgorithm,
 ) -> Result<PublicKeyMaterial, AuthError> {
-    match algorithm {
-        DpopAlgorithm::MlDsa65 => Ok(PublicKeyMaterial::MlDsa65(export_mldsa65_public(key)?)),
-        DpopAlgorithm::Es384 => {
-            let coords = export_ecc_public(key, BCRYPT_ECDSA_PUBLIC_P384_MAGIC, 48)?;
-            let mut x = [0_u8; 48];
-            let mut y = [0_u8; 48];
-            x.copy_from_slice(&coords[..48]);
-            y.copy_from_slice(&coords[48..96]);
-            Ok(PublicKeyMaterial::Es384 { x, y })
-        }
-        DpopAlgorithm::Es256 => {
-            let coords = export_ecc_public(key, BCRYPT_ECDSA_PUBLIC_P256_MAGIC, 32)?;
-            let mut x = [0_u8; 32];
-            let mut y = [0_u8; 32];
-            x.copy_from_slice(&coords[..32]);
-            y.copy_from_slice(&coords[32..64]);
-            Ok(PublicKeyMaterial::Es256 { x, y })
-        }
+    if algorithm.ml_dsa_public_key_len().is_some() {
+        return Ok(PublicKeyMaterial::Akp {
+            alg: algorithm,
+            bytes: export_mldsa_public(key, algorithm)?,
+        });
     }
+    let (magic, coord_len) = match algorithm {
+        DpopAlgorithm::Es512 => (BCRYPT_ECDSA_PUBLIC_P521_MAGIC, 66),
+        DpopAlgorithm::Es384 => (BCRYPT_ECDSA_PUBLIC_P384_MAGIC, 48),
+        DpopAlgorithm::Es256 => (BCRYPT_ECDSA_PUBLIC_P256_MAGIC, 32),
+        DpopAlgorithm::MlDsa87 | DpopAlgorithm::MlDsa65 | DpopAlgorithm::MlDsa44 => unreachable!(),
+    };
+    let coords = export_ecc_public(key, magic, coord_len)?;
+    Ok(PublicKeyMaterial::Ec {
+        alg: algorithm,
+        x: coords[..coord_len].to_vec(),
+        y: coords[coord_len..coord_len * 2].to_vec(),
+    })
 }
 
 pub(super) fn delete_key(name: &str) {
@@ -400,7 +409,10 @@ impl Key {
         let alg = self.public.algorithm();
         let input: Vec<u8> = match alg {
             // RFC 9964 pure ML-DSA signs the JWS signing input directly with no pre-hash.
-            DpopAlgorithm::MlDsa65 => message.to_vec(),
+            DpopAlgorithm::MlDsa87 | DpopAlgorithm::MlDsa65 | DpopAlgorithm::MlDsa44 => {
+                message.to_vec()
+            }
+            DpopAlgorithm::Es512 => Sha512::digest(message).to_vec(),
             DpopAlgorithm::Es384 => Sha384::digest(message).to_vec(),
             DpopAlgorithm::Es256 => Sha256::digest(message).to_vec(),
         };
@@ -439,8 +451,12 @@ mod tests {
     use super::*;
 
     #[test]
-    fn creates_reopens_and_signs_es256_and_es384_with_windows_cng() {
-        for alg in [DpopAlgorithm::Es256, DpopAlgorithm::Es384] {
+    fn creates_reopens_and_signs_ecdsa_keys_with_windows_cng() {
+        for alg in [
+            DpopAlgorithm::Es512,
+            DpopAlgorithm::Es384,
+            DpopAlgorithm::Es256,
+        ] {
             let name = format!(
                 "app.streamist.test.dpop.{}",
                 oauth2::CsrfToken::new_random().secret()
@@ -469,35 +485,37 @@ mod tests {
     }
 
     #[test]
-    fn creates_reopens_and_signs_mldsa65_when_supported_by_host() {
-        let name = format!(
-            "app.streamist.test.dpop.mldsa.{}",
-            oauth2::CsrfToken::new_random().secret()
-        );
-        let (chosen, key) = match Key::create_best(
-            &name,
-            &[
-                (ProtectionTier::Hardware, DpopAlgorithm::MlDsa65),
-                (ProtectionTier::Software, DpopAlgorithm::MlDsa65),
-            ],
-        ) {
-            Ok(pair) => pair,
-            Err(error) => {
-                eprintln!("ML-DSA-65 skipped on this host: {error}");
-                return;
-            }
-        };
-        assert_eq!(chosen, DpopAlgorithm::MlDsa65);
-        let reopened = Key::open_existing(&name, DpopAlgorithm::MlDsa65).unwrap();
-        assert_eq!(key.public(), reopened.public());
+    fn creates_reopens_and_signs_mldsa_keys_when_supported_by_host() {
+        for alg in [
+            DpopAlgorithm::MlDsa87,
+            DpopAlgorithm::MlDsa65,
+            DpopAlgorithm::MlDsa44,
+        ] {
+            let name = format!(
+                "app.streamist.test.dpop.mldsa.{}",
+                oauth2::CsrfToken::new_random().secret()
+            );
+            let Ok((chosen, key)) = Key::create_best(
+                &name,
+                &[
+                    (ProtectionTier::Hardware, alg),
+                    (ProtectionTier::Software, alg),
+                ],
+            ) else {
+                continue;
+            };
+            assert_eq!(chosen, alg);
+            let reopened = Key::open_existing(&name, alg).unwrap();
+            assert_eq!(key.public(), reopened.public());
 
-        let sig = key.sign(b"dpop-mldsa-test-message").unwrap();
-        assert_eq!(sig.len(), 3_309);
-        assert!(sig.iter().any(|&b| b != 0));
+            let sig = key.sign(b"dpop-mldsa-test-message").unwrap();
+            assert_eq!(sig.len(), alg.signature_len());
+            assert!(sig.iter().any(|&b| b != 0));
 
-        drop(reopened);
-        drop(key);
-        delete_key(&name);
-        assert!(Key::open_existing(&name, DpopAlgorithm::MlDsa65).is_err());
+            drop(reopened);
+            drop(key);
+            delete_key(&name);
+            assert!(Key::open_existing(&name, alg).is_err());
+        }
     }
 }

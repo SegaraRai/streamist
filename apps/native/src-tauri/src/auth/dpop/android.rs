@@ -83,8 +83,10 @@ fn generate_keypair(
     strongbox: bool,
 ) -> Result<(), jni::errors::Error> {
     let alg_name = match algorithm {
+        DpopAlgorithm::MlDsa87 => "ML-DSA-87",
         DpopAlgorithm::MlDsa65 => "ML-DSA-65",
-        DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => "EC",
+        DpopAlgorithm::MlDsa44 => "ML-DSA-44",
+        DpopAlgorithm::Es512 | DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => "EC",
     };
     let alg = env.new_string(alg_name)?;
     let provider = env.new_string("AndroidKeyStore")?;
@@ -105,12 +107,15 @@ fn generate_keypair(
     )?;
 
     match algorithm {
-        DpopAlgorithm::MlDsa65 => {}
-        DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => {
+        DpopAlgorithm::MlDsa87 | DpopAlgorithm::MlDsa65 | DpopAlgorithm::MlDsa44 => {}
+        DpopAlgorithm::Es512 | DpopAlgorithm::Es384 | DpopAlgorithm::Es256 => {
             let (curve_name, digest_name) = match algorithm {
+                DpopAlgorithm::Es512 => ("secp521r1", "SHA-512"),
                 DpopAlgorithm::Es384 => ("secp384r1", "SHA-384"),
                 DpopAlgorithm::Es256 => ("secp256r1", "SHA-256"),
-                DpopAlgorithm::MlDsa65 => unreachable!(),
+                DpopAlgorithm::MlDsa87 | DpopAlgorithm::MlDsa65 | DpopAlgorithm::MlDsa44 => {
+                    unreachable!()
+                }
             };
             let curve = env.new_string(curve_name)?;
             let ec_spec = env.new_object(
@@ -337,9 +342,10 @@ impl Key {
                     // Within the hardware tier, try StrongBox first for EC keys, then TEE.
                     // Do not assume StrongBox supports ML-DSA-65 (KeyMint 5+ TEE).
                     let strongbox_attempts: &[bool] = match (tier, algorithm) {
-                        (ProtectionTier::Hardware, DpopAlgorithm::Es256 | DpopAlgorithm::Es384) => {
-                            &[true, false]
-                        }
+                        (
+                            ProtectionTier::Hardware,
+                            DpopAlgorithm::Es512 | DpopAlgorithm::Es384 | DpopAlgorithm::Es256,
+                        ) => &[true, false],
                         _ => &[false],
                     };
                     for &strongbox in strongbox_attempts {
@@ -406,7 +412,10 @@ impl Key {
                 ));
             }
             let sig_alg = match algorithm {
+                DpopAlgorithm::MlDsa87 => "ML-DSA-87",
                 DpopAlgorithm::MlDsa65 => "ML-DSA-65",
+                DpopAlgorithm::MlDsa44 => "ML-DSA-44",
+                DpopAlgorithm::Es512 => "SHA512withECDSA",
                 DpopAlgorithm::Es384 => "SHA384withECDSA",
                 DpopAlgorithm::Es256 => "SHA256withECDSA",
             };
@@ -438,7 +447,8 @@ impl Key {
             let raw_array = env.cast_local::<JByteArray>(raw_obj)?;
             let raw = env.convert_byte_array(raw_array)?;
             match algorithm {
-                DpopAlgorithm::MlDsa65 => Ok(raw),
+                DpopAlgorithm::MlDsa87 | DpopAlgorithm::MlDsa65 | DpopAlgorithm::MlDsa44 => Ok(raw),
+                DpopAlgorithm::Es512 => der_ecdsa_to_p1363(&raw, 66),
                 DpopAlgorithm::Es384 => der_ecdsa_to_p1363(&raw, 48),
                 DpopAlgorithm::Es256 => der_ecdsa_to_p1363(&raw, 32),
             }
