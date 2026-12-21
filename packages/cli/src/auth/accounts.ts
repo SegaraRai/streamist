@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
+import { ProfileIdSchema } from "@streamist/core";
 import { z } from "zod";
 
 import { STANDALONE_KEYRING_FILENAME, standaloneDirectory } from "../shared/standalone.ts";
@@ -30,10 +31,18 @@ export const accountName = z
   .min(1)
   .max(100)
   .regex(/^[\p{L}\p{N}_.-]+$/u);
+
 const schema = z.object({
   selected: accountName.optional(),
   accounts: z.array(
-    z.object({ name: accountName, origin: z.string(), userId: z.uuid(), displayName: z.string() }),
+    z.object({
+      name: accountName,
+      origin: z.string(),
+      userId: z.uuid(),
+      displayName: z.string(),
+      /** The profile commands use unless told otherwise; none for the owner's. */
+      profile: ProfileIdSchema.optional(),
+    }),
   ),
 });
 

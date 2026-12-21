@@ -71,6 +71,11 @@ it("describes tools with JSON Schema and WebMCP hints", async () => {
     inputSchema: { type: "object", required: ["query"] },
     annotations: { readOnlyHint: true, untrustedContentHint: true, consequentialHint: false },
   });
+  // The page's profile answers: a page offers no other.
+  expect(tools.get("search_library")?.inputSchema).toMatchObject({
+    properties: { query: {} },
+  });
+  expect(tools.get("search_library")?.inputSchema).not.toHaveProperty("properties.profile");
   expect(tools.get("delete_tag")?.annotations).toEqual({
     readOnlyHint: false,
     untrustedContentHint: false,

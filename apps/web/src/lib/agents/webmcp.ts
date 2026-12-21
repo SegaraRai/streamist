@@ -93,7 +93,10 @@ export async function registerWebMcpTools(
   await Promise.all(
     webMcpTools(host).map((name) => {
       const tool: AgentTool = AGENT_TOOLS[name];
-      const schema = z.object(tool.input);
+      // A page's tools act as the profile the page views; another one is a switch in the page.
+      // In the native app the page's path names its profile, which a request cannot replace.
+      const { profile: _, ...input } = tool.input;
+      const schema = z.object(input);
       const handler = handlers[name] as (input: unknown) => Promise<AgentToolResult>;
       return context.registerTool(
         {

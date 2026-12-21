@@ -21,12 +21,17 @@ export function createProgram() {
     .description("Manage a self-hosted Streamist library from the command line")
     .version(packageJson.version)
     .option("-a, --account <name>", "Saved account to use (default: the selected one)")
+    .option(
+      "-p, --profile <profile>",
+      "Profile to act as, by name or ID, or owner (default: the account's, see profile use)",
+    )
     .option("--json", "Print machine-readable JSON")
     .showHelpAfterError()
     .addHelpText(
       "after",
       `
-Environment: STREAMIST_ORIGIN, and optionally STREAMIST_ACCESS_TOKEN and STREAMIST_TRANSCODER.
+Environment: STREAMIST_ORIGIN, and optionally STREAMIST_ACCESS_TOKEN, STREAMIST_PROFILE and
+STREAMIST_TRANSCODER.
 Run streamist <command> --help for details.`,
     );
 

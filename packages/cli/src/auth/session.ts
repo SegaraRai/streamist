@@ -8,6 +8,7 @@ import {
   readAccounts,
   selected,
   serverOrigin,
+  type Account,
 } from "./accounts.ts";
 import { browserSession } from "./oauth.ts";
 
@@ -15,6 +16,8 @@ import { browserSession } from "./oauth.ts";
 export interface Api {
   json(path: string, init?: { method?: string; body?: unknown }): Promise<unknown>;
   put(url: string, body: Uint8Array<ArrayBuffer>): Promise<{ etag: string }>;
+  /** The same API, with requests made as a profile of the account. */
+  asProfile(profileId: string): Api;
 }
 
 export class HttpError extends Error {
@@ -31,15 +34,20 @@ export class HttpError extends Error {
   }
 }
 
-/** Signs in with the named account, the selected one, or STREAMIST_ORIGIN/STREAMIST_ACCESS_TOKEN. */
+/**
+ * Signs in with the named account, the selected one, or STREAMIST_ORIGIN/STREAMIST_ACCESS_TOKEN;
+ * the saved account, if any, says which profile it uses by default.
+ */
 export async function connect(name: string | undefined): Promise<{
   origin: URL;
   api: Api;
+  account: Account | null;
 }> {
-  const { origin, accessToken } = await credentials(name);
+  const { origin, accessToken, account } = await credentials(name);
   return {
     origin,
     api: createApi(origin, accessToken),
+    account,
   };
 }
 
@@ -52,6 +60,7 @@ async function credentials(name: string | undefined) {
       return {
         origin: server,
         accessToken: () => Promise.resolve(token),
+        account: null,
       };
     }
     const session = browserSession(server, fetch);
@@ -59,6 +68,7 @@ async function credentials(name: string | undefined) {
     return {
       origin: server,
       accessToken: () => session.access(),
+      account: null,
     };
   }
   const entry = selected(await readAccounts(), name);
@@ -72,11 +82,17 @@ async function credentials(name: string | undefined) {
   return {
     origin: server,
     accessToken: () => session.access(),
+    account: entry,
   };
 }
 
-export function createApi(origin: URL, accessToken: () => Promise<string>): Api {
+export function createApi(
+  origin: URL,
+  accessToken: () => Promise<string>,
+  profileId: string | null = null,
+): Api {
   return {
+    asProfile: (id) => createApi(origin, accessToken, id),
     async json(path, init = {}) {
       const url = new URL(path, origin);
       if (url.origin !== origin.origin) {
@@ -90,6 +106,7 @@ export function createApi(origin: URL, accessToken: () => Promise<string>): Api 
           redirect: "error",
           headers: {
             authorization: `Bearer ${await accessToken()}`,
+            ...(profileId === null ? {} : { "x-streamist-profile": profileId }),
             ...(init.body === undefined ? {} : { "content-type": "application/json" }),
           },
           ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),

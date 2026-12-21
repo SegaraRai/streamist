@@ -111,6 +111,13 @@ streamist profile rules set PROFILE_ID --include album:ALBUM_ID --exclude tag:TA
 - `--set key=text` sets a text, and `--set key:=json` a number, `null`, a list or an object.
 - Deleting, merging and `library repair` ask first; pass `--yes` in scripts.
 - `profile rules set` replaces all rules of the profile.
+
+Commands act as the owner, who sees the whole library. To read or play as a managed profile, pass
+`--profile NAME` (or its ID), set `STREAMIST_PROFILE`, or save one for the account with
+`streamist profile use NAME`; `streamist profile use owner` goes back. Each profile has playback of
+its own, and a managed profile only views the library. `streamist profile list` marks the profile
+in use.
+
 - Edits accept `--base-revision N`, which makes them fail if the library changed after you read it.
 
 `streamist library check` looks for inconsistencies, and `streamist library repair` fixes them.

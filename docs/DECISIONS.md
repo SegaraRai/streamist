@@ -150,6 +150,12 @@ changes, not because an alternative became popular.
   owner's library, so the owner decides on the consent page, where it starts unchecked. Scopes
   have no per-client ceiling: the CLI is run by people and agents alike. Removing a member is left
   for account deletion, which must also remove its library.
+- **Agents choose a profile per call; no token is bound to one.** The CLI and the MCP tools act as
+  the owner unless a call names a profile. Profiles are visibility policies, not a security
+  boundary: a token of the account reaches every profile anyway, so a token bound to one would
+  promise a restriction that nothing else keeps. Revisit together with whether profiles should
+  become a boundary. A page's WebMCP tools act as the page's profile, which a native page's path
+  names.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A

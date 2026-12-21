@@ -61,6 +61,49 @@ export const ProfilesResponseSchema = z.object({
 
 export type Profile = z.infer<typeof ProfileSchema>;
 
+/** The word that names the owner's profile wherever a profile is chosen by name. */
+export const OWNER_PROFILE_SELECTOR = "owner";
+
+/**
+ * The profile that `selector` names: `owner`, a profile ID, or a name, matched exactly or else
+ * ignoring case. A name that several profiles share names none of them.
+ */
+export function selectProfile(
+  profiles: readonly Profile[],
+  selector: string,
+): { profile: Profile } | { error: "not_found" | "ambiguous" } {
+  const wanted = selector.trim();
+  if (wanted === OWNER_PROFILE_SELECTOR) {
+    const owner = profiles.find(({ kind }) => kind === "owner");
+    return owner ? { profile: owner } : { error: "not_found" };
+  }
+  const byId = profiles.find(({ id }) => id === wanted);
+  if (byId) {
+    return {
+      profile: byId,
+    };
+  }
+  for (const matches of [
+    (name: string) => name === wanted,
+    (name: string) => name.toLocaleLowerCase() === wanted.toLocaleLowerCase(),
+  ]) {
+    const found = profiles.filter(({ name }) => matches(name));
+    if (found.length === 1) {
+      return {
+        profile: found[0]!,
+      };
+    }
+    if (found.length > 1) {
+      return {
+        error: "ambiguous",
+      };
+    }
+  }
+  return {
+    error: "not_found",
+  };
+}
+
 export type ProfileVisibilityRule = z.infer<typeof ProfileVisibilityRuleSchema>;
 
 export type ProfileVisibilitySubject = z.infer<typeof ProfileVisibilitySubjectSchema>;

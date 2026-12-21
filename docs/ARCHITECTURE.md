@@ -158,7 +158,9 @@ return before it pauses playback.
 
 A client opens its WebSocket with a single-use ticket from `POST /api/playback/tickets`. The
 handshake cannot carry a bearer token, and a browser would attach its cookie to a handshake from
-any site. The ticket names the account and any managed profile, to find the hub that issued it. The CLI and MCP read and control playback over plain HTTP.
+any site. The ticket names the account and any managed profile, to find the hub that issued it.
+The CLI and MCP read and control playback over plain HTTP, as the owner unless a command or tool
+call names a profile.
 
 ## Invariants
 

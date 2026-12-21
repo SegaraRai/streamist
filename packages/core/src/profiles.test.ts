@@ -8,6 +8,8 @@ import {
   effectiveTrackTagIds,
   effectiveTrackVisibility,
   projectProfileVisibility,
+  selectProfile,
+  type Profile,
 } from "./profiles.ts";
 
 describe("profile visibility", () => {
@@ -206,5 +208,35 @@ describe("profile visibility", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("selectProfile", () => {
+  const profile = (id: string, name: string, kind: Profile["kind"] = "managed"): Profile => ({
+    id: `019b2b6c-0000-7000-8000-00000000000${id}`,
+    name,
+    kind,
+    defaultVisibility: "visible",
+    policyRevision: 0,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const profiles = [
+    profile("1", "Me", "owner"),
+    profile("2", "Kids"),
+    profile("3", "kids"),
+    profile("4", "Guests"),
+  ];
+
+  it("finds the owner by its word, any profile by ID, and a name exactly or else ignoring case", () => {
+    expect(selectProfile(profiles, "owner")).toEqual({ profile: profiles[0] });
+    expect(selectProfile(profiles, profiles[3]!.id)).toEqual({ profile: profiles[3] });
+    expect(selectProfile(profiles, " Kids ")).toEqual({ profile: profiles[1] });
+    expect(selectProfile(profiles, "GUESTS")).toEqual({ profile: profiles[3] });
+  });
+
+  it("names no profile that is missing or that several share", () => {
+    expect(selectProfile(profiles, "KIDS")).toEqual({ error: "ambiguous" });
+    expect(selectProfile(profiles, "Work")).toEqual({ error: "not_found" });
   });
 });

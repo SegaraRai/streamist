@@ -1,7 +1,8 @@
 import { Option, type Command } from "@commander-js/extra-typings";
-import type { ProfileVisibilitySubjectType } from "@streamist/core";
+import { selectProfile, type ProfileVisibilitySubjectType } from "@streamist/core";
 import pc from "picocolors";
 
+import { readAccounts, saveAccounts } from "../auth/accounts.ts";
 import { confirm } from "../shared/confirm.ts";
 import { contextOf } from "../shared/context.ts";
 
@@ -33,21 +34,73 @@ const visibility = () =>
 export function registerProfiles(program: Command) {
   const profile = program
     .command("profile")
-    .description("Managed profiles, which see part of the library");
+    .description("Profiles: the owner's, which sees everything, and managed ones that see a part");
   profile
     .command("list")
     .alias("ls")
-    .description("List profiles")
+    .description("List profiles; * marks the one commands act as")
     .action(async (_options, command) => {
       const ctx = contextOf(command);
-      const profiles = await (await ctx.client()).profiles();
-      ctx.out.data({ profiles }, () =>
+      // As the owner, so that a saved profile that is gone can still be replaced.
+      const profiles = await (await ctx.ownerClient()).profiles();
+      const selection = await ctx.profileSelection();
+      const selected = selection ? selectProfile(profiles, selection.selector) : null;
+      const active =
+        selected === null
+          ? profiles.find(({ kind }) => kind === "owner")
+          : "profile" in selected
+            ? selected.profile
+            : undefined;
+      ctx.out.data({ profiles, activeProfileId: active?.id ?? null }, () =>
         ctx.out.table(profiles, [
+          { header: "", value: (p) => (p.id === active?.id ? pc.green("*") : " ") },
           { header: "ID", value: (p) => p.id },
           { header: "KIND", value: (p) => p.kind },
           { header: "DEFAULT", value: (p) => p.defaultVisibility },
           { header: "NAME", value: (p) => p.name },
         ]),
+      );
+    });
+  profile
+    .command("use")
+    .description(
+      "Act as a profile, by name or ID, in this account's later commands; owner for the whole library",
+    )
+    .argument("<profile>")
+    .action(async (selector, _options, command) => {
+      const ctx = contextOf(command);
+      const account = await ctx.savedAccount();
+      if (!account) {
+        throw new Error(
+          "STREAMIST_ORIGIN signs in without a saved account: set STREAMIST_PROFILE.",
+        );
+      }
+      const selected = selectProfile(await (await ctx.ownerClient()).profiles(), selector);
+      if ("error" in selected) {
+        throw new Error(
+          selected.error === "ambiguous"
+            ? `Several profiles are named ${selector}; give the ID from streamist profile list.`
+            : `No profile ${selector}. Run streamist profile list.`,
+        );
+      }
+      const { profile: chosen } = selected;
+      const data = await readAccounts();
+      const entry = data.accounts.find(({ name }) => name === account.name);
+      if (!entry) {
+        throw new Error(`Unknown account ${account.name}.`);
+      }
+      if (chosen.kind === "owner") {
+        delete entry.profile;
+      } else {
+        entry.profile = chosen.id;
+      }
+      await saveAccounts(data);
+      ctx.out.data(
+        {
+          account: entry.name,
+          profile: chosen,
+        },
+        () => ctx.out.success(`${entry.name} now acts as ${chosen.name}`),
       );
     });
   profile

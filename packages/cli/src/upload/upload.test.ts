@@ -99,6 +99,9 @@ describe("local transcoding", () => {
   const owner = `local:${randomUUIDv7()}`;
   function api(calls: Array<[string, unknown]>, status = "pending"): Api {
     return {
+      asProfile() {
+        return this;
+      },
       async json(path, init) {
         calls.push([path, init?.body]);
         if (path.endsWith(`/local-jobs/${jobId}`)) {
