@@ -8,6 +8,7 @@
   first, then the shared controls and the page, then the shell and the screens.
 */
 @import "./lib/theme/theme.css";
+@import "./lib/theme/i18n.css";
 @import "./lib/theme/variants.css";
 @import "./lib/ui/controls.css";
 @import "./lib/ui/rows.css";

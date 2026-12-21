@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { playbackSummary } from "@streamist/core";
+  import { playbackSummary, writesWithoutSpaces } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -69,7 +69,14 @@
             />
           </a>
           <div {...style("home-copy", { [homeCompact]: "home-copy-compact" })}>
-            <h1 {...style("line-clamp-2 home-title", { [homeCompact]: "home-title-compact" })}>
+            <h1
+              {...style(
+                "line-clamp-2 phrase-wrap home-title",
+                !writesWithoutSpaces(track.title) && "text-balance",
+                { [homeCompact]: "home-title-compact" },
+              )}
+              lang={track.lang}
+            >
               {track.title}
             </h1>
             <p

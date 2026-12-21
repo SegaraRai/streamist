@@ -5,6 +5,7 @@ import {
   isPerformingCredit,
   primaryArtistId,
   releaseYear,
+  textLanguage,
   type PublicArtwork,
   type PublicLibraryEntity,
   type PublicLibraryTrack,
@@ -81,11 +82,32 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       aliases: artistMap.get(credit.artistId)?.aliases,
       artistName: artistMap.get(credit.artistId)?.name ?? credit.artistId,
     }));
+  // An album's titles and names are written in one language more often than not: together they
+  // settle the language of a title in Han characters alone.
+  const albumTexts = new Map<string, string[]>();
+  const artistTexts = new Map<string, string[]>();
+  for (const album of albums) {
+    albumTexts.set(album.id, [
+      album.title,
+      ...album.credits.map((credit) => artistMap.get(credit.artistId)?.name ?? ""),
+    ]);
+    for (const credit of album.credits) {
+      artistTexts.set(credit.artistId, [...(artistTexts.get(credit.artistId) ?? []), album.title]);
+    }
+  }
+  for (const track of coreTracks) {
+    albumTexts.get(track.albumId)?.push(track.title);
+  }
+  const language = (text: string, context: readonly string[] | undefined) =>
+    textLanguage(text, context) ?? undefined;
   const tracks: Track[] = coreTracks.map((track) => {
     const album = albumMap.get(track.albumId);
+    const context = albumTexts.get(track.albumId);
     return {
       id: track.id,
       title: track.title,
+      lang: language(track.title, context),
+      albumLang: album ? language(album.title, context) : undefined,
       sortTitle: track.sortTitle,
       artist: displayCredits(credits(track.credits), "Unknown artist"),
       primaryArtistId: primaryArtistId(track.credits) ?? undefined,
@@ -152,6 +174,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: album.id,
       kind: "album" as const,
       title: album.title,
+      lang: language(album.title, albumTexts.get(album.id)),
       artist: displayCredits(credits(album.credits), "Unknown artist"),
       year: releaseYear(album.releaseDate),
       description: album.description,
@@ -170,6 +193,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: artist.id,
       kind: "artist" as const,
       title: artist.name,
+      lang: language(artist.name, [...artist.aliases, ...(artistTexts.get(artist.id) ?? [])]),
       aliases: artist.aliases,
       description: artist.description,
       sortName: artist.sortName,
@@ -184,6 +208,7 @@ export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
       id: playlist.id,
       kind: "playlist" as const,
       title: playlist.title,
+      lang: language(playlist.title, undefined),
       description: playlist.description,
       accent: playlist.artwork?.palette?.accent ?? accent(playlist.id),
       artwork: publicArtwork(playlist.artwork),

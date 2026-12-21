@@ -152,13 +152,6 @@
     --shadow-artwork-stage: 0 2px 8px rgb(40 50 65 / 0.14), 0 10px 36px -20px rgb(40 50 65 / 0.38);
   }
 
-  :root:lang(ja) {
-    --app-font-sans: "Gen Interface", "Noto Sans", sans-serif;
-
-    text-autospace: normal;
-    text-spacing-trim: normal;
-  }
-
   html {
     background-color: var(--canvas);
     /* What focus or a link scrolls to must not end up under the header or the player. */

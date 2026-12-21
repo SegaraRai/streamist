@@ -271,11 +271,11 @@ msgstr "フォーカス中の項目のメニューを開く"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/+page.svelte:100
+#: src/routes/(app)/+page.svelte:107
 msgid "Pause"
 msgstr "一時停止"
 
-#: src/routes/(app)/+page.svelte:103
+#: src/routes/(app)/+page.svelte:110
 msgid "Play"
 msgstr "再生"
 
@@ -308,7 +308,7 @@ msgstr "プライベート、ロスレス、そしてどこからでも。"
 msgid "Queue"
 msgstr "キュー"
 
-#: src/routes/(app)/+page.svelte:170
+#: src/routes/(app)/+page.svelte:177
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -333,7 +333,7 @@ msgstr "ナビゲーションの幅を変更"
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/+page.svelte:102
+#: src/routes/(app)/+page.svelte:109
 msgid "Resume listening"
 msgstr "再生を再開"
 
@@ -547,8 +547,8 @@ msgstr "バージョン"
 msgid "View"
 msgstr "表示"
 
-#: src/routes/(app)/+page.svelte:176
-#: src/routes/(app)/+page.svelte:192
+#: src/routes/(app)/+page.svelte:183
+#: src/routes/(app)/+page.svelte:199
 msgid "View all"
 msgstr "すべて表示"
 
@@ -598,6 +598,6 @@ msgstr "あなたの音楽は、あなたのもの。"
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:186
+#: src/routes/(app)/+page.svelte:193
 msgid "Your tracks"
 msgstr "あなたのトラック"

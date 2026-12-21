@@ -1,5 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
+  import { writesWithoutSpaces } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, tick, untrack } from "svelte";
@@ -401,7 +402,8 @@
                   <div {...style("flex items-end justify-center now-playing-title-slot")}>
                     <h1
                       {...style(
-                        "line-clamp-2 mx-auto max-w-[24ch] text-[length:clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))] leading-tight font-bold tracking-tight text-balance",
+                        "line-clamp-2 mx-auto max-w-[24ch] text-[length:clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))] leading-tight font-bold tracking-tight phrase-wrap",
+                        !writesWithoutSpaces(track.title) && "text-balance",
                         style.forward({ style: nowPlayingTitleStyle(track.title) }),
                       )}
                     >
@@ -409,6 +411,7 @@
                         {...style(
                           current && { "playback-active:": playbackTransition.for("text-title") },
                         )}
+                        lang={track.lang}
                       >
                         {track.title}
                       </span>

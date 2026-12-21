@@ -1,0 +1,27 @@
+/*
+ * What depends on a language: its fonts, spacing and line breaking. A page's language is its UI's
+ * (`<html lang>`); text in another language, such as a title, carries its own `lang` (see
+ * `textLanguage`), and the rules here follow it. A new language adds its block here.
+ */
+
+@layer base {
+  /* Japanese */
+
+  :root:lang(ja) {
+    --app-font-sans: "Gen Interface", "Noto Sans", sans-serif;
+  }
+
+  /* Japanese anywhere, such as a title in a page of another language, spaces like Japanese. */
+  :lang(ja) {
+    text-autospace: normal;
+    text-spacing-trim: normal;
+  }
+}
+
+/*
+ * Titles break between phrases where the language has them, rather than anywhere: Chromium does
+ * it for Japanese when the text's `lang` says so. Other languages break as they always do.
+ */
+@utility phrase-wrap {
+  word-break: auto-phrase;
+}

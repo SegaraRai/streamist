@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pickArtworkSource } from "@streamist/core";
+  import { pickArtworkSource, writesWithoutSpaces } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";
@@ -141,11 +141,15 @@
     </span>
     <h1
       {...style(
-        "max-w-[18ch] text-[length:clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))] leading-[1.08] font-semibold tracking-[-0.055em] text-balance select-text max-sm:text-[clamp(2.25rem,11vw,3.5rem)]",
+        "max-w-[18ch] text-[length:clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))] leading-[1.08] font-semibold tracking-[-0.055em] select-text phrase-wrap max-sm:text-[clamp(2.25rem,11vw,3.5rem)]",
+        !writesWithoutSpaces(collection.title) && "text-balance",
         style.forward({ style: heroTitleStyle(collection.title) }),
       )}
     >
-      <span {...style({ "collection-target:": collectionTransition.for("title") })}>
+      <span
+        {...style({ "collection-target:": collectionTransition.for("title") })}
+        lang={collection.lang}
+      >
         {collection.title}
       </span>
     </h1>

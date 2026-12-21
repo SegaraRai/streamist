@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { writesWithoutSpaces } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
@@ -148,14 +149,18 @@
       </a>
       <a
         {...style(
-          "line-clamp-2 mx-auto mt-5 max-w-[24ch] text-xl leading-snug font-bold text-balance link",
+          "line-clamp-2 mx-auto mt-5 max-w-[24ch] text-xl leading-snug font-bold phrase-wrap link",
+          !writesWithoutSpaces(playback.current.title) && "text-balance",
         )}
         href={client.href("/now-playing")}
         onclick={(event) => {
           void openFullPlayer(event);
         }}
       >
-        <span {...style({ "playback-sidebar:": playbackTransition.for("text-title") })}>
+        <span
+          {...style({ "playback-sidebar:": playbackTransition.for("text-title") })}
+          lang={playback.current.lang}
+        >
           {playback.current.title}
         </span>
       </a>

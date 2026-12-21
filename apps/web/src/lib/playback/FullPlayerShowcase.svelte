@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { writesWithoutSpaces } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -295,13 +296,17 @@
     <div {...style("min-w-0")}>
       <h1
         {...style(
-          "line-clamp-3 font-bold tracking-tight text-balance select-text",
+          "line-clamp-3 font-bold tracking-tight select-text phrase-wrap",
+          !writesWithoutSpaces(track.title) && "text-balance",
           scale === "large"
             ? "text-[clamp(2.25rem,3.6vw,6.5rem)]/tight"
             : "text-[clamp(1.5rem,1.8vw,3rem)]/tight",
         )}
       >
-        <span {...style({ "playback-active:": playbackTransition.for("text-title") })}>
+        <span
+          {...style({ "playback-active:": playbackTransition.for("text-title") })}
+          lang={track.lang}
+        >
           {track.title}
         </span>
       </h1>
