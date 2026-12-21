@@ -84,7 +84,11 @@ export function tagNameKey(name: string): string {
 
 /** A date known to the year, month or day; the parts beyond its precision are the first. */
 export const ReleaseDateSchema = z.object({
-  value: z.iso.date(),
+  value: z.iso
+    .date()
+    .describe(
+      "YYYY-MM-DD; write 01 for the parts beyond precision, such as 1999-01-01 for a year.",
+    ),
   precision: z.enum(["year", "month", "day"]),
 });
 

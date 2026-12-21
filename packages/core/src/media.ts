@@ -39,9 +39,15 @@ export const UploadPartSchema = z.object({
 });
 
 export const CueAudioBindingSchema = z.object({
-  cueSheetSourceFileId: SourceFileIdSchema,
-  cueFileIndex: z.int().nonnegative().max(999),
-  cueFileName: z.string().min(1).max(1024),
+  cueSheetSourceFileId: SourceFileIdSchema.describe(
+    "The sourceFileId of the CUE sheet, staged earlier in the same import.",
+  ),
+  cueFileIndex: z
+    .int()
+    .nonnegative()
+    .max(999)
+    .describe("Which FILE line of the CUE sheet names this audio, counted from 0."),
+  cueFileName: z.string().min(1).max(1024).describe("The file name that FILE line gives."),
 });
 
 export type CueAudioBinding = z.infer<typeof CueAudioBindingSchema>;

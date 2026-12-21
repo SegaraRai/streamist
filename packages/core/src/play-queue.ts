@@ -23,7 +23,11 @@ export const PlaybackContextKindSchema = z.enum([
 
 export const PlaybackContextSchema = z.object({
   kind: PlaybackContextKindSchema,
-  id: z.string().max(64).nullable(),
+  id: z
+    .string()
+    .max(64)
+    .nullable()
+    .describe("The album, artist, playlist or tag ID; null for library, search and tracks."),
 });
 
 /** Contexts that devices build from the library rather than share as a list of tracks. */

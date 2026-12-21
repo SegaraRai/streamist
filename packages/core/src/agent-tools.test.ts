@@ -23,6 +23,18 @@ it("converts every input to a JSON Schema object", () => {
   }
 });
 
+it("keeps field descriptions through optional, nullable and default wrappers", () => {
+  const schema = (name: keyof typeof AGENT_TOOLS) =>
+    JSON.stringify(z.toJSONSchema(z.object(AGENT_TOOLS[name].input), { io: "input" }));
+  expect(schema("update_track")).toContain("The library revision of the latest read");
+  expect(schema("update_album")).toContain("Text shown before this credit");
+  expect(schema("update_album")).toContain("write 01 for the parts beyond precision");
+  expect(schema("control_playback")).toContain("right after the current track");
+  expect(schema("control_playback")).toContain("Where play starts when no device plays");
+  expect(schema("prepare_import_upload")).toContain("Which FILE line of the CUE sheet");
+  expect(schema("set_profile_rules")).toContain("include shows the subject");
+});
+
 describe("agentToolsFor", () => {
   it("offers every tool to a caller with every scope", () => {
     expect(agentToolsFor(new Set(SCOPES))).toEqual(Object.keys(AGENT_TOOLS));

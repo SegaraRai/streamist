@@ -26,11 +26,30 @@ export const CreditRoleSchema = z.enum(CREDIT_ROLES);
 
 export const ArtistCreditSchema = z.object({
   artistId: ArtistIdSchema,
-  creditedAs: NonEmptyTextSchema.nullable().default(null),
-  /** Text shown before this credit when another precedes it, such as " & " or " feat. ". */
-  leadingJoin: z.string().max(64).nullable().default(null),
+  creditedAs: NonEmptyTextSchema.nullable()
+    .default(null)
+    .describe(
+      "The name this release credits the artist by, when it differs from the artist's own name; null shows the artist's name.",
+    ),
+  leadingJoin: z
+    .string()
+    .max(64)
+    .nullable()
+    .default(null)
+    .describe(
+      'Text shown before this credit when another precedes it, such as " & " or " feat. "; null picks one from the role.',
+    ),
   role: CreditRoleSchema.default("primary"),
-  roleLabel: z.string().trim().min(1).max(128).nullable().default(null),
+  roleLabel: z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .nullable()
+    .default(null)
+    .describe(
+      'The role in the credit\'s own words, such as "Strings arrangement" or "Vocals"; role only classifies it.',
+    ),
 });
 
 export const ArtistCreditsSchema = z.array(ArtistCreditSchema).max(100);

@@ -8,7 +8,9 @@ export const ProfileKindSchema = z.enum(["owner", "managed"]);
 
 export const ProfileDefaultVisibilitySchema = z.enum(["visible", "hidden"]);
 
-export const ProfileVisibilityEffectSchema = z.enum(["include", "exclude"]);
+export const ProfileVisibilityEffectSchema = z
+  .enum(["include", "exclude"])
+  .describe("include shows the subject although the default hides it; exclude hides it.");
 
 export const ProfileVisibilitySubjectSchema = z.discriminatedUnion("subjectType", [
   z.object({ subjectType: z.literal("album"), subjectId: AlbumIdSchema }),

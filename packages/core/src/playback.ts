@@ -20,7 +20,13 @@ export const RepeatModeSchema = z.enum(["off", "all", "one"]);
 export const PlaybackQualitySchema = z.enum(["auto", "low", "high"]);
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
-const VolumeSchema = z.number().min(0).max(1);
+const VolumeSchema = z.number().min(0).max(1).describe("From 0, silent, to 1, full.");
+
+/** These name entries of the player's queue, so a remote's stale view never hits a neighbour. */
+const QueueEntryIdSchema = z
+  .int()
+  .nonnegative()
+  .describe("A queue entry's entryId, as get_playback_queue lists it.");
 
 const QueueSchema = z.array(TrackIdSchema).max(LIMITS.playlistTracks);
 
@@ -100,7 +106,7 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
   }),
   z.object({
     type: z.literal("seek"),
-    positionMs: z.int().nonnegative(),
+    positionMs: z.int().nonnegative().describe("Milliseconds from the start of the track."),
   }),
   z.object({
     type: z.literal("next"),
@@ -111,20 +117,23 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("playTracks"),
     trackIds: QueueSchema.min(1),
-    index: z.int().nonnegative(),
-    /** What the tracks are, such as the album they come from. */
-    context: PlaybackContextSchema.nullish(),
+    index: z.int().nonnegative().describe("Which of trackIds to start at, counted from 0."),
+    context: PlaybackContextSchema.nullish().describe(
+      "What the tracks are, such as the album they come from.",
+    ),
   }),
-  /**
-   * Plays a context that devices build from the library, such as the whole library, at one of its
-   * tracks: `index` places it, and `trackId` wins if the player's library orders it elsewhere.
-   */
-  z.object({
-    type: z.literal("playContext"),
-    context: PlaybackContextSchema,
-    index: z.int().nonnegative(),
-    trackId: TrackIdSchema,
-  }),
+  z
+    .object({
+      type: z.literal("playContext"),
+      context: PlaybackContextSchema,
+      index: z.int().nonnegative().describe("The position of trackId in the context, from 0."),
+      trackId: TrackIdSchema.describe(
+        "The track to start at; it wins when the device's library orders it elsewhere.",
+      ),
+    })
+    .describe(
+      "Play a context that devices build from the library, such as the whole library or an artist, from one of its tracks.",
+    ),
   z.object({
     type: z.literal("setRepeat"),
     repeat: RepeatModeSchema,
@@ -136,33 +145,34 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("enqueue"),
     trackIds: QueueSchema.min(1),
-    /** Right after the current track rather than at the end. */
-    next: z.boolean(),
+    next: z.boolean().describe("true: right after the current track; false: at the end."),
   }),
-  /* These name entries of the player's queue, so a remote's stale view never hits a neighbour. */
   z.object({
     type: z.literal("skipToEntry"),
-    entryId: z.int().nonnegative(),
+    entryId: QueueEntryIdSchema,
   }),
   z.object({
     type: z.literal("removeEntries"),
-    entryIds: z.array(z.int().nonnegative()).min(1).max(LIMITS.playlistTracks),
+    entryIds: z.array(QueueEntryIdSchema).min(1).max(LIMITS.playlistTracks),
   }),
   z.object({
     type: z.literal("moveEntry"),
-    entryId: z.int().nonnegative(),
-    /** The index in the queue without the entry. */
-    to: z.int().nonnegative(),
+    entryId: QueueEntryIdSchema,
+    to: z
+      .int()
+      .nonnegative()
+      .describe("The index to move it to, counted in the queue without the entry."),
   }),
   z.object({
     type: z.literal("clearQueue"),
   }),
-  /** Goes to the named device, which need not be the one playing. */
-  z.object({
-    type: z.literal("setVolume"),
-    deviceId: DeviceIdSchema,
-    volume: VolumeSchema,
-  }),
+  z
+    .object({
+      type: z.literal("setVolume"),
+      deviceId: DeviceIdSchema,
+      volume: VolumeSchema,
+    })
+    .describe("Set the volume of the named device, which need not be the one playing."),
 ]);
 
 const CommandIdSchema = z.string().min(1).max(64);

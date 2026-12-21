@@ -87,9 +87,30 @@ function commandFields<Shape extends { type: z.ZodType }>(shape: Shape): Omit<Sh
 const pageLimit = z.int().min(1).max(100).optional();
 
 const artistPair = {
-  sourceArtistId: ArtistIdSchema,
-  targetArtistId: ArtistIdSchema,
+  sourceArtistId: ArtistIdSchema.describe("The artist to delete."),
+  targetArtistId: ArtistIdSchema.describe("The artist that keeps everything."),
 };
+
+const baseRevision = RevisionSchema.describe(
+  "The library revision of the latest read. Any change since is a conflict: read again.",
+);
+
+const preserveCreditedAs = z
+  .boolean()
+  .optional()
+  .describe(
+    "Keep the source artist's name as creditedAs on moved credits that had none. Default true.",
+  );
+
+const sha256 = Sha256Schema.optional().describe(
+  "Optional: the server measures the file itself, and checks it against this when given.",
+);
+
+const cursor = z.string().optional().describe("nextCursor from the previous page.");
+
+const trashId = z.string().min(1).describe("A deletion's ID, as list_trash lists it.");
+
+const appId = z.string().min(1).describe("A connected app's ID, as list_signins lists it.");
 
 /**
  * Reads or plays as another profile of the library for one call. Profiles are not a security
@@ -121,7 +142,7 @@ export const AGENT_TOOLS = {
     effect: "read",
     description: "Recent library jobs, newest first. Follow nextCursor for older imports.",
     input: {
-      cursor: z.string().optional(),
+      cursor,
       limit: pageLimit,
     },
   }),
@@ -156,11 +177,15 @@ export const AGENT_TOOLS = {
     scopes: ["library:write"],
     effect: "additive",
     description:
-      "Try the files of a failed or partly failed job again. Pass itemId and embeddedCue to resolve an embedded CUE sheet (choose a text encoding or ignore the CUE sheet and import as one track). A job for local transcoding waits for its computer again; transcode_job_in_cloud hands it to the server instead.",
+      "Try the files of a failed or partly failed job again, or resolve an embedded CUE sheet of one of its files. A job for local transcoding waits for its computer again; transcode_job_in_cloud hands it to the server instead.",
     input: {
       jobId: JobIdSchema,
-      itemId: JobItemIdSchema.optional(),
-      embeddedCue: EmbeddedCueResolutionSchema.optional(),
+      itemId: JobItemIdSchema.optional().describe(
+        "The file of the job whose embedded CUE sheet embeddedCue resolves.",
+      ),
+      embeddedCue: EmbeddedCueResolutionSchema.optional().describe(
+        "Read the embedded CUE sheet in a text encoding, or ignore it and import the file as one track.",
+      ),
     },
   }),
   search_library: tool({
@@ -244,11 +269,21 @@ export const AGENT_TOOLS = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Create temporary download URLs (about 15 minutes) for tracks, images, or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. quality original is the uploaded file, encoded is the transcoded download. Keep URLs private.",
+      "Create temporary download URLs (about 15 minutes) for tracks, images, or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. Keep URLs private.",
     input: {
-      ids: z.array(z.string().min(1).max(128)).min(1).max(100),
-      quality: z.enum(["original", "encoded"]).optional(),
-      includeArtwork: z.boolean().optional(),
+      ids: z
+        .array(z.string().min(1).max(128))
+        .min(1)
+        .max(100)
+        .describe("Track, image, album, artist or playlist IDs."),
+      quality: z
+        .enum(["original", "encoded"])
+        .optional()
+        .describe("original: the uploaded file (default); encoded: the transcoded download."),
+      includeArtwork: z
+        .boolean()
+        .optional()
+        .describe("Also link the artwork of each album or playlist asked for."),
       ...asProfile,
     },
   }),
@@ -256,10 +291,10 @@ export const AGENT_TOOLS = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. By default preserveCreditedAs keeps the source artist name on migrated credits that had no creditedAs. Page through changes before confirming.",
+      "Dry run only. Review the artist that would be deleted, resulting aliases, changed credits and moved images. Source description and sort name are not copied. Page through changes before confirming.",
     input: {
       ...artistPair,
-      preserveCreditedAs: z.boolean().optional(),
+      preserveCreditedAs,
       offset: z.int().nonnegative().optional(),
       limit: pageLimit,
     },
@@ -300,18 +335,22 @@ export const AGENT_TOOLS = {
       "Control the device that plays: play, pause, seek, skip, play tracks, change the queue, repeat or shuffle. setVolume goes to the device it names. When no device plays, play starts on deviceId, or else on the device that played last.",
     input: {
       command: PlaybackCommandSchema,
-      deviceId: DeviceIdSchema.optional(),
+      deviceId: DeviceIdSchema.optional().describe(
+        "Where play starts when no device plays. Ignored otherwise.",
+      ),
       ...asProfile,
     },
   }),
   transfer_playback: tool({
     scopes: ["playback"],
     effect: "additive",
-    description:
-      "Move playback to another connected device, keeping the queue and position. play starts or pauses it there.",
+    description: "Move playback to another connected device, keeping the queue and position.",
     input: {
       deviceId: DeviceIdSchema,
-      play: z.boolean().optional(),
+      play: z
+        .boolean()
+        .optional()
+        .describe("true plays there, false pauses there; omit to keep playing or paused."),
       ...asProfile,
     },
   }),
@@ -320,12 +359,17 @@ export const AGENT_TOOLS = {
     effect: "destructive",
     confirm: true,
     description:
-      "Delete the source artist and transfer credits, aliases and images to the target. Confirm the preview with the user first. Pass the same preserveCreditedAs value as preview_artist_merge. Preview again on conflict.",
+      "Delete the source artist and transfer credits, aliases and images to the target. Confirm the preview with the user first. Preview again on conflict.",
     input: {
       ...artistPair,
-      preserveCreditedAs: z.boolean().optional(),
-      baseRevision: RevisionSchema,
-      previewKey: z.string().length(43),
+      preserveCreditedAs,
+      baseRevision,
+      previewKey: z
+        .string()
+        .length(43)
+        .describe(
+          "previewKey from preview_artist_merge with the same artists and preserveCreditedAs.",
+        ),
     },
   }),
   create_playlist: tool({
@@ -334,7 +378,7 @@ export const AGENT_TOOLS = {
     description: "Create a playlist, optionally with ordered track IDs.",
     input: {
       ...PlaylistCreateCommandSchema.omit({ type: true, playlistId: true }).shape,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   update_playlist: tool({
@@ -343,7 +387,7 @@ export const AGENT_TOOLS = {
     description: "Edit the playlist title or description.",
     input: {
       ...commandFields(PlaylistUpdateCommandSchema.shape),
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   add_playlist_tracks: tool({
@@ -353,7 +397,7 @@ export const AGENT_TOOLS = {
       "Append tracks to a playlist. A track may appear more than once; each addition is a new entry.",
     input: {
       ...commandFields(PlaylistTracksAddCommandSchema.shape),
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   remove_playlist_entries: tool({
@@ -362,7 +406,7 @@ export const AGENT_TOOLS = {
     description: "Remove entries (by playlist entry ID) from a playlist without deleting music.",
     input: {
       ...commandFields(PlaylistEntriesRemoveCommandSchema.shape),
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   reorder_playlist_entry: tool({
@@ -371,7 +415,7 @@ export const AGENT_TOOLS = {
     description: "Move one entry within a playlist, before or after another entry.",
     input: {
       ...commandFields(PlaylistEntriesReorderCommandSchema.shape),
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   prepare_import_upload: tool({
@@ -379,20 +423,32 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage one file of a music import: audio, a CUE sheet, artwork or notes (kind supplemental, at most 1 MB). Files of one import share a sourceId: omit it for the first file and pass the answer's sourceId for the rest. Upload a CUE sheet first and give each of its audio files a cueBinding naming its sourceFileId. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_import_upload. Files of 64 MiB or more need the CLI (streamist upload). Keep the URL private.",
+      "Stage one file of a music import: audio, a CUE sheet, artwork or notes (kind supplemental, at most 1 MB). Upload the best source at hand as it is, with its tags and embedded artwork: Streamist keeps the original, reads its tags and makes its own streaming copies, and takes FLAC, ALAC, WAV, AIFF, APE, TAK, TTA and WavPack as well as lossy formats. Never convert, re-encode, split a disc image or shrink artwork first. Files of one import share a sourceId. Upload a CUE sheet first and give each of its audio files a cueBinding. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_import_upload. Files of 64 MiB or more need the CLI (streamist upload). Keep the URL private.",
     input: {
-      sourceId: SourceIdSchema.optional(),
+      sourceId: SourceIdSchema.optional().describe(
+        "Omit for the first file of an import; pass the sourceId its answer gave for the rest.",
+      ),
       filename: z.string().trim().min(1).max(1024),
-      mediaType: z.string().trim().min(1).max(255),
+      mediaType: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .describe(
+          "The file's media type, such as audio/flac. Only a hint: the server identifies the format from its bytes.",
+        ),
       byteSize: z
         .int()
         .positive()
         .max(64 * 1024 * 1024 - 1),
       kind: SourceFileKindSchema,
-      cueBinding: CueAudioBindingSchema.optional(),
-      textEncoding: CueTextEncodingSchema.optional(),
-      /** Optional: the server measures the file itself, and checks it against this when given. */
-      sha256: Sha256Schema.optional(),
+      cueBinding: CueAudioBindingSchema.optional().describe(
+        "For an audio file that a CUE sheet of this import splits into tracks.",
+      ),
+      textEncoding: CueTextEncodingSchema.optional().describe(
+        "The encoding a CUE sheet is read in; detected from its bytes when omitted.",
+      ),
+      sha256,
     },
   }),
   finish_import_upload: tool({
@@ -404,7 +460,7 @@ export const AGENT_TOOLS = {
     input: {
       sourceId: SourceIdSchema,
       sourceFileId: SourceFileIdSchema,
-      sha256: Sha256Schema.optional(),
+      sha256,
     },
   }),
   commit_import: tool({
@@ -412,12 +468,18 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Import the finished files of one sourceId together; the server transcodes them. Pass targetAlbumId (and discNumber) to add the tracks to an existing album. Poll get_job.",
+      "Import the finished files of one sourceId together, as a new album or into an existing one; the server transcodes them. Poll get_job.",
     input: {
       sourceId: SourceIdSchema,
       sourceFileIds: z.array(SourceFileIdSchema).min(1).max(256),
-      targetAlbumId: AlbumIdSchema.optional(),
-      discNumber: z.int().positive().optional(),
+      targetAlbumId: AlbumIdSchema.optional().describe(
+        "Add the tracks to this existing album instead of making one from the files' tags.",
+      ),
+      discNumber: z
+        .int()
+        .positive()
+        .optional()
+        .describe("The disc of targetAlbumId the tracks go on."),
     },
   }),
   prepare_image_upload: tool({
@@ -425,18 +487,22 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage a new image without replacing current artwork. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private. Use a distinct name to find the result.",
+      "Stage a new image, such as a cover or a booklet scan, without replacing current artwork. Upload the largest original as it is (JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF and more): Streamist renders the sizes it shows. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private.",
     input: {
       owner: ImageOwnerSchema,
-      name: z.string().trim().min(1).max(512),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(512)
+        .describe("A distinct name, to find the image by in list_images."),
       filename: z.string().trim().min(1).max(1024),
       mediaType: z.enum(imageMediaTypes),
       byteSize: z
         .int()
         .positive()
         .max(64 * 1024 * 1024 - 1),
-      /** Optional: the server measures the file itself, and checks it against this when given. */
-      sha256: Sha256Schema.optional(),
+      sha256,
     },
   }),
   finish_image_upload: tool({
@@ -448,7 +514,7 @@ export const AGENT_TOOLS = {
     input: {
       sourceId: SourceIdSchema,
       sourceFileId: SourceFileIdSchema,
-      sha256: Sha256Schema.optional(),
+      sha256,
     },
   }),
   set_image_role: tool({
@@ -457,7 +523,7 @@ export const AGENT_TOOLS = {
     description:
       "Assign an existing image of this owner as artwork or artist heroBackground. Use null to clear the role. Previous images are retained.",
     input: {
-      baseRevision: RevisionSchema,
+      baseRevision,
       ...ImageRoleReplaceCommandSchema.omit({ type: true }).shape,
     },
   }),
@@ -468,7 +534,7 @@ export const AGENT_TOOLS = {
       "Rename an image, or give it a role (artwork, artist heroBackground) or null for none. Another image with that role keeps its file but loses the role.",
     input: {
       imageId: ImageIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
       patch: ImageUpdateCommandSchema.shape.patch,
     },
   }),
@@ -479,7 +545,7 @@ export const AGENT_TOOLS = {
       "Move an image to another album, artist or playlist, optionally with a role there.",
     input: {
       ...commandFields(ImageMoveCommandSchema.shape),
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   delete_image: tool({
@@ -489,7 +555,7 @@ export const AGENT_TOOLS = {
     description: `Delete an image and its file. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       imageId: ImageIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   create_artist: tool({
@@ -497,7 +563,7 @@ export const AGENT_TOOLS = {
     effect: "additive",
     description: "Create a new artist with optional aliases.",
     input: ArtistCreateCommandSchema.omit({ type: true, artistId: true }).extend({
-      baseRevision: RevisionSchema,
+      baseRevision,
     }).shape,
   }),
   create_album: tool({
@@ -505,7 +571,7 @@ export const AGENT_TOOLS = {
     effect: "additive",
     description: "Create a separate edition. Include at least one primary credit.",
     input: AlbumCreateCommandSchema.omit({ type: true, albumId: true }).extend({
-      baseRevision: RevisionSchema,
+      baseRevision,
     }).shape,
   }),
   update_album: tool({
@@ -515,7 +581,7 @@ export const AGENT_TOOLS = {
       "Edit a release, including ordered credits, release date, discs and tagIds. tagIds replaces the album's tags, which its tracks inherit.",
     input: {
       albumId: AlbumIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
       patch: AlbumUpdateCommandSchema.shape.patch.strict(),
     },
   }),
@@ -527,7 +593,7 @@ export const AGENT_TOOLS = {
     input: {
       albumId: AlbumIdSchema,
       tagIds: AlbumTagsMoveToTracksCommandSchema.shape.tagIds,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   update_artist: tool({
@@ -536,7 +602,7 @@ export const AGENT_TOOLS = {
     description: "Edit an artist and their aliases.",
     input: {
       artistId: ArtistIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
       patch: ArtistUpdateCommandSchema.shape.patch.strict(),
     },
   }),
@@ -547,7 +613,7 @@ export const AGENT_TOOLS = {
       "Patch one track. tagIds replaces the track's own tags; album tags still apply. On conflict, read again and review the changes before retrying.",
     input: {
       trackId: TrackIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
       patch: TrackUpdateCommandSchema.shape.patch.strict(),
     },
   }),
@@ -558,8 +624,14 @@ export const AGENT_TOOLS = {
       "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query (same syntax as search_library, including tag: filters).",
     input: {
       trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
-      query: z.string().trim().min(1).max(512).optional(),
-      baseRevision: RevisionSchema,
+      query: z
+        .string()
+        .trim()
+        .min(1)
+        .max(512)
+        .optional()
+        .describe("Selects the tracks instead of trackIds, in search_library's syntax."),
+      baseRevision,
       patch: TrackBatchPatchSchema.strict(),
     },
   }),
@@ -572,7 +644,7 @@ export const AGENT_TOOLS = {
     input: {
       sourceAlbumId: AlbumIdSchema,
       targetAlbumId: AlbumIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   delete_album: tool({
@@ -582,7 +654,7 @@ export const AGENT_TOOLS = {
     description: `Delete an album with its tracks, images and their files. Artists that nothing credits any more are deleted too, unless they have a description. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       albumId: AlbumIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   delete_artist: tool({
@@ -592,7 +664,7 @@ export const AGENT_TOOLS = {
     description: `Delete an artist that no album or track credits, with its images. Merge or edit credits first otherwise. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       artistId: ArtistIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   delete_track: tool({
@@ -602,7 +674,7 @@ export const AGENT_TOOLS = {
     description: `Delete a track and its files, and remove it from every playlist. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       trackId: TrackIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   delete_playlist: tool({
@@ -612,14 +684,14 @@ export const AGENT_TOOLS = {
     description: `Delete a playlist and its images. Its tracks stay in the library. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       playlistId: PlaylistIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   create_tag: tool({
     scopes: ["library:read", "library:write"],
     effect: "additive",
     description: "Create a tag. Names are unique regardless of case and width.",
-    input: { name: TagCreateCommandSchema.shape.name, baseRevision: RevisionSchema },
+    input: { name: TagCreateCommandSchema.shape.name, baseRevision },
   }),
   rename_tag: tool({
     scopes: ["library:read", "library:write"],
@@ -627,7 +699,7 @@ export const AGENT_TOOLS = {
     description: "Rename a tag. Albums, tracks and profile rules keep it.",
     input: {
       tagId: TagIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
       name: TagUpdateCommandSchema.shape.patch.shape.name,
     },
   }),
@@ -638,7 +710,7 @@ export const AGENT_TOOLS = {
     description: `Delete a tag and remove it from every album and track. ${IN_THE_TRASH} Confirm with the user first.`,
     input: {
       tagId: TagIdSchema,
-      baseRevision: RevisionSchema,
+      baseRevision,
     },
   }),
   list_profiles: tool({
@@ -704,7 +776,7 @@ export const AGENT_TOOLS = {
     description:
       "Create a temporary download URL (about 15 minutes) for a ZIP of the uploaded originals a deletion in list_trash still holds, such as when it cannot be restored. GET it without Authorization; it downloads as an attachment and stops working once the deletion is purged. Keep the URL private.",
     input: {
-      trashId: z.string().min(1),
+      trashId,
     },
   }),
   restore_trash: tool({
@@ -713,7 +785,7 @@ export const AGENT_TOOLS = {
     description:
       "Restore a deletion from list_trash. If what it belonged to was deleted too, such as a track's album, the answer names the deletions to restore first.",
     input: {
-      trashId: z.string().min(1),
+      trashId,
     },
   }),
   get_library_usage: tool({
@@ -755,11 +827,10 @@ export const AGENT_TOOLS = {
   rename_app: tool({
     scopes: ["signins:read", "signins:write"],
     effect: "destructive",
-    description:
-      "Name a connected app so the account holder can tell it apart. A null name shows the app's own name.",
+    description: "Name a connected app so the account holder can tell it apart.",
     input: {
-      appId: z.string().min(1),
-      name: GrantNameSchema.nullable(),
+      appId,
+      name: GrantNameSchema.nullable().describe("null shows the app's own name."),
     },
   }),
   disconnect_app: tool({
@@ -769,7 +840,7 @@ export const AGENT_TOOLS = {
     description:
       "Disconnect a connected app at once; it must be connected again to return. Disconnecting the caller's own ends this connection. Confirm with the user first.",
     input: {
-      appId: z.string().min(1),
+      appId,
     },
   }),
   sign_out_browser: tool({
@@ -779,7 +850,7 @@ export const AGENT_TOOLS = {
     description:
       "Sign out a browser session at once; whoever uses it must sign in again with a passkey. Confirm with the user first.",
     input: {
-      sessionId: z.string().min(1),
+      sessionId: z.string().min(1).describe("A browser session's ID, as list_signins lists it."),
     },
   }),
   list_members: tool({
@@ -800,9 +871,15 @@ export const AGENT_TOOLS = {
     scopes: ["members:read", "members:write"],
     effect: "destructive",
     confirm: true,
-    description: `Make a link that registers one new member of this Streamist instance. It works once and expires in ${String(INVITATION_EXPIRY_DAYS)} days. A null username lets the invitee choose; a link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.`,
+    description: `Make a link that registers one new member of this Streamist instance. It works once and expires in ${String(INVITATION_EXPIRY_DAYS)} days. A link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.`,
     input: {
-      username: z.string().trim().min(1).max(64).nullable(),
+      username: z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .nullable()
+        .describe("The username the invitee registers; null lets them choose."),
     },
   }),
   revoke_invitation: tool({
@@ -812,7 +889,10 @@ export const AGENT_TOOLS = {
     description:
       "Revoke an open invitation link at once; whoever has it can no longer register. Only the instance owner may. Confirm with the user first.",
     input: {
-      invitationId: z.string().min(1),
+      invitationId: z
+        .string()
+        .min(1)
+        .describe("An open invitation's ID, as list_members lists it."),
     },
   }),
 } as const;
