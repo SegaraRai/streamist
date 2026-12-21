@@ -239,24 +239,30 @@ export interface PageScrollbarOptions {
 
 /**
  * The document keeps scrolling itself, so that the browser keeps its scroll restoration, find,
- * and keys; its thumb runs in a fixed track that CSS places clear of the header, the player bar,
- * and an open side panel.
+ * and keys. Its thumb runs in a track on a zero-height rail that sticks below the header at the
+ * top of the page's own box: the track sits at the page's right edge wherever the page is, beside
+ * a side panel that makes room or under one that lies over it, with no position of its own to keep
+ * in step. CSS ends it above the bars at the bottom.
  */
 export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLElement> {
   return (node) => {
     const root = document.documentElement;
 
+    const rail = document.createElement("div");
+    rail.className = "page-scrollbar-rail";
+    rail.setAttribute("aria-hidden", "true");
+
     const track = document.createElement("div");
     track.className = "page-scrollbar-track";
-    track.setAttribute("aria-hidden", "true");
     track.dataset.player = String(options.player);
+    rail.append(track);
 
     const thumb = new Thumb("y", root);
     thumb.element.dataset.page = "";
     track.append(thumb.element);
 
-    // Inside the shell, which defines the sizes CSS places it with, such as the side panel's width.
-    node.append(track);
+    // First in the page, so that it sticks from the top of the page's box; it takes no room.
+    node.prepend(rail);
 
     function place() {
       thumb.place(track.clientHeight);
@@ -280,7 +286,7 @@ export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLEle
       resize.disconnect();
       window.removeEventListener("scroll", onScroll);
       thumb.destroy();
-      track.remove();
+      rail.remove();
     };
   };
 }

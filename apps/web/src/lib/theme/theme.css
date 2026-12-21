@@ -347,22 +347,28 @@
     }
   }
 
-  /* The page's track: below the header, above the player bar, left of an open side panel. */
-  .page-scrollbar-track {
-    position: fixed;
+  /*
+   * The page's rail sticks below the header at the top of the page's box, so its track follows the
+   * page's right edge. The track ends above the bars at the bottom: the mobile navigation (the
+   * offset the player bar stands on) and the player bar when it shows.
+   */
+  .page-scrollbar-rail {
+    position: sticky;
     z-index: 30;
     top: calc(var(--app-header-height) + 0.25rem);
-    right: 0.25rem;
-    bottom: 0.25rem;
-    width: 0.375rem;
+    height: 0;
     pointer-events: none;
-    transition:
-      right var(--panel-motion),
-      bottom 0.2s;
+  }
 
-    [data-playback-sidebar-resizing="true"] & {
-      transition: none;
-    }
+  .page-scrollbar-track {
+    --page-scrollbar-cover: var(--player-bottom-offset);
+
+    position: absolute;
+    top: 0;
+    right: 0.25rem;
+    width: 0.375rem;
+    height: calc(100dvh - var(--app-header-height) - 0.5rem - var(--page-scrollbar-cover));
+    transition: height 0.2s;
 
     @variant motion-reduce {
       transition: none;
@@ -370,11 +376,7 @@
   }
 
   .page-scrollbar-track[data-player="true"] {
-    bottom: calc(var(--player-bottom-offset) + var(--player-bar-height) + 0.25rem);
-  }
-
-  [data-queue-open="true"] > .page-scrollbar-track {
-    right: calc(var(--queue-drawer-width) + 0.375rem);
+    --page-scrollbar-cover: calc(var(--player-bottom-offset) + var(--player-bar-height));
   }
 
   .page-scrollbar-track .scrollbar-thumb {
