@@ -70,13 +70,20 @@ impl NativeProfile {
         })
     }
 
+    /// A bare host such as `streamist.example.com` means its HTTPS origin.
     pub fn for_server(&self, value: &str) -> Result<Self, String> {
-        let url = Url::parse(value.trim()).map_err(|e| e.to_string())?;
+        let value = value.trim();
+        let url = if value.contains("://") {
+            Url::parse(value)
+        } else {
+            Url::parse(&format!("https://{value}"))
+        }
+        .map_err(|e| e.to_string())?;
         if url.scheme() != "https"
             || url.host_str().is_none()
             || url.as_str() != format!("{}/", url.origin().ascii_serialization())
         {
-            return Err("Enter an HTTPS server URL without a path or credentials".into());
+            return Err("Enter an HTTPS server URL or domain without a path or credentials".into());
         }
         Ok(Self {
             api_origin: url,
@@ -162,6 +169,22 @@ mod tests {
             assert_eq!(profile.credential_service(), expected_identifier);
             assert!(identifiers.insert(config.identifier));
             assert!(credential_services.insert(profile.credential_service));
+        }
+    }
+
+    #[test]
+    fn a_bare_domain_means_its_https_origin() {
+        let config: tauri::Config = serde_json::from_str(PROFILE_CONFIGS[0].0).unwrap();
+        let profile = NativeProfile::from_tauri(&config).unwrap();
+        for (input, origin) in [
+            ("streamist.example", "https://streamist.example/"),
+            (" Streamist.Example/ ", "https://streamist.example/"),
+            ("streamist.example:8443", "https://streamist.example:8443/"),
+        ] {
+            assert_eq!(profile.for_server(input).unwrap().api_origin.as_str(), origin);
+        }
+        for bad in ["streamist.example/api", "user@streamist.example", ""] {
+            assert!(profile.for_server(bad).is_err(), "{bad}");
         }
     }
 }

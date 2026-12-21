@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -21,14 +20,11 @@
     error = null;
     try {
       await loginWithPasskey(client);
-      const requested = page.url.searchParams.get("returnTo");
-      await goto(safeReturnTo(requested), {
-        replace: true,
-        refreshAll: true,
-      });
+      // The return path can be a server route the client router does not know, such as an
+      // OAuth authorization, so the browser loads it.
+      window.location.replace(safeReturnTo(page.url.searchParams.get("returnTo")));
     } catch (reason) {
       error = errorMessage(reason, msg`Authentication failed`);
-    } finally {
       pending = false;
     }
   }

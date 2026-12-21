@@ -155,9 +155,12 @@
         {$t`Server URL`}
         <input
           {...style("form-control")}
-          type="url"
+          type="text"
+          inputmode="url"
+          autocapitalize="off"
+          spellcheck="false"
           required
-          placeholder="https://streamist.example.com"
+          placeholder="streamist.example.com"
           autocomplete="url"
           disabled={pending}
           bind:value={server}
