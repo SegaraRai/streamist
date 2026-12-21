@@ -1,11 +1,11 @@
 import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 
-import { localeFrom, type Locale } from "./i18n/locale.ts";
+import { deviceLocale, localeFrom, type Locale } from "./i18n/locale.ts";
 import { messages as en } from "./i18n/locales/en";
 import { messages as ja } from "./i18n/locales/ja";
 
-export { localeFrom, type Locale };
+export { deviceLocale, localeFrom, type Locale };
 
 export const catalogs = {
   en,
@@ -42,12 +42,17 @@ export function applyLocale(locale: string): void {
   localStorage.setItem(localeStorageKey, normalized);
 }
 
-export function storedLocale(storage: Pick<Storage, "getItem"> = localStorage): Locale {
-  return localeFrom(storage.getItem(localeStorageKey));
+/** The language last shown on this device, or before any, the one the device asks for. */
+export function storedLocale(
+  storage: Pick<Storage, "getItem"> = localStorage,
+  languages?: readonly string[],
+): Locale {
+  const stored = storage.getItem(localeStorageKey);
+  return stored ? localeFrom(stored) : deviceLocale(languages);
 }
 
 export function currentLocale(): Locale {
-  return typeof window === "undefined" ? "ja" : storedLocale(window.localStorage);
+  return typeof window === "undefined" ? localeFrom(null) : storedLocale(window.localStorage);
 }
 
 export type UiMessage = MessageDescriptor | string;

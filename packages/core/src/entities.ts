@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { PrimaryArtistCreditsSchema } from "./credits.ts";
 import { LIMITS } from "./limits.ts";
+import { DEFAULT_LOCALE } from "./locale.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -43,7 +44,10 @@ export const UserSchema = z.object({
   id: UserIdSchema,
   username: z.string().trim().min(1).max(64),
   displayName: NonEmptyTextSchema,
-  locale: z.string().min(2).max(32).default("ja-JP"),
+  /** The language to show this device, resolved from the account's setting. */
+  locale: z.string().min(2).max(32).default(DEFAULT_LOCALE),
+  /** The account's setting: a language, or `auto`. Absent from instances that predate it. */
+  localeSetting: z.string().min(2).max(32).optional(),
   closedAt: TimestampSchema.nullable().default(null),
   ...recordMetadata,
 });

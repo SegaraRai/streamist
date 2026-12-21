@@ -1,4 +1,5 @@
 import {
+  AUTO_LOCALE,
   AccountUpdateRequestSchema,
   GrantRenameRequestSchema,
   GrantRevokeResultSchema,
@@ -19,6 +20,9 @@ import {
   TrashListSchema,
   TrashPurgeResultSchema,
   TrashRestoreResultSchema,
+  acceptedLanguages,
+  localeSetting,
+  resolveLocale,
 } from "@streamist/core";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -284,10 +288,10 @@ management.patch(
   defineAppHandler({ json: AccountUpdateRequestSchema })(async (context, { json }) => {
     const user = context.var.principal.user;
     const displayName = json.displayName ?? user.displayName;
-    const locale = json.locale ?? user.locale;
+    const setting = localeSetting(json.locale ?? user.locale) ?? AUTO_LOCALE;
     await updateUserAccount.run(context.env.ACCOUNTS, {
       displayName,
-      locale,
+      locale: setting,
       updatedAt: Date.now(),
       userId: user.id,
     });
@@ -295,7 +299,8 @@ management.patch(
       ok: true,
       data: {
         displayName,
-        locale,
+        locale: resolveLocale(setting, acceptedLanguages(context.req.header("accept-language"))),
+        localeSetting: setting,
       },
     });
   }),

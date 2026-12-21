@@ -98,11 +98,18 @@ export async function updateAccount(
     displayName: string;
     locale: string;
   },
-): Promise<void> {
-  await requestJson(client, "/manage/account", {
-    method: "PATCH",
-    body: JSON.stringify(input),
-  });
+): Promise<{ locale?: string; localeSetting?: string }> {
+  const result = data<{ locale?: unknown; localeSetting?: unknown }>(
+    await requestJson(client, "/manage/account", {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+  );
+  // The language this device shows, as the instance resolves it; older instances leave it out.
+  return {
+    ...(typeof result.locale === "string" ? { locale: result.locale } : {}),
+    ...(typeof result.localeSetting === "string" ? { localeSetting: result.localeSetting } : {}),
+  };
 }
 
 export async function getProfiles(client: ClientContext): Promise<{

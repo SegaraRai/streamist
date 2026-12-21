@@ -1,6 +1,6 @@
 import { version } from "$app/env";
 import { handle as stillwind } from "@stillwind/integration/sveltekit/handle";
-import { isApiPath } from "@streamist/core";
+import { acceptedLanguages, isApiPath, resolveLocale } from "@streamist/core";
 import { error, redirect } from "@sveltejs/kit";
 import { sequence, type Handle } from "@sveltejs/kit/hooks";
 import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude";
@@ -69,7 +69,10 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
     }
   }
 
-  const language = localeFrom(bootstrap?.session.user.locale);
+  // Pages without an account speak the language the browser asks for.
+  const language = bootstrap
+    ? localeFrom(bootstrap.session.user.locale)
+    : resolveLocale(null, acceptedLanguages(event.request.headers.get("accept-language")));
   const response = await resolve(event, {
     transformPageChunk: ({ html }) =>
       html

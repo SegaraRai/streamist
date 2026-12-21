@@ -1,4 +1,11 @@
-import { createUuidV7, type Profile, type ProfileVisibilityRule } from "@streamist/core";
+import {
+  acceptedLanguages,
+  createUuidV7,
+  localeSetting,
+  resolveLocale,
+  type Profile,
+  type ProfileVisibilityRule,
+} from "@streamist/core";
 import { Hono } from "hono";
 
 import { fail, ok, readJsonBody, type FixtureEnv } from "../store.ts";
@@ -107,8 +114,13 @@ export const accountRoutes = new Hono<FixtureEnv>()
     if (typeof body.displayName === "string" && body.displayName.trim()) {
       state.session.user.displayName = body.displayName.trim();
     }
-    if (typeof body.locale === "string" && body.locale.trim()) {
-      state.session.user.locale = body.locale.trim();
+    const setting = typeof body.locale === "string" ? localeSetting(body.locale) : null;
+    if (setting) {
+      state.session.user.localeSetting = setting;
+      state.session.user.locale = resolveLocale(
+        setting,
+        acceptedLanguages(c.req.header("accept-language")),
+      );
     }
     state.session.user.revision += 1;
     state.session.user.updatedAt = new Date().toISOString();

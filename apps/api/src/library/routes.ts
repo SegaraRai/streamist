@@ -1,10 +1,14 @@
 import {
+  AUTO_LOCALE,
   EntityRedirectTypeSchema,
   LibraryQueryRequestSchema,
   LibraryViewSchema,
   RetryJobRequestSchema,
   TransformQueueMessageSchema,
+  acceptedLanguages,
   encodeBase64UrlJson,
+  localeSetting,
+  resolveLocale,
   type PlaybackSummary,
   type RetryJobRequest,
 } from "@streamist/core";
@@ -35,7 +39,9 @@ function sessionData(context: Context<AppEnv>, revision: number) {
       id: user.id,
       username: user.username,
       displayName: user.displayName,
-      locale: user.locale,
+      // The language this device shows; `auto` follows the language its requests ask for.
+      locale: resolveLocale(user.locale, acceptedLanguages(context.req.header("accept-language"))),
+      localeSetting: localeSetting(user.locale) ?? AUTO_LOCALE,
       closedAt: null,
       revision,
       createdAt: new Date(user.createdAt).toISOString(),

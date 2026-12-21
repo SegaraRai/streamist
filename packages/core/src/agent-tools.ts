@@ -742,7 +742,7 @@ export const AGENT_TOOLS = {
     scopes: ["account:write"],
     effect: "destructive",
     description:
-      "Change the account's display name, or its language (locale, such as en or ja-JP).",
+      "Change the account's display name, or its language (locale: en, ja, or auto to follow each device's language).",
     input: AccountUpdateRequestSchema.shape,
   }),
   list_signins: tool({

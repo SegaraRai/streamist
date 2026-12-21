@@ -27,7 +27,9 @@ describe("i18n catalog", () => {
 
   it("reads persisted locale safely", () => {
     expect(storedLocale({ getItem: () => "ja" })).toBe("ja");
-    expect(storedLocale({ getItem: () => null })).toBe("en");
+    expect(storedLocale({ getItem: () => null }, ["fr", "en-US"])).toBe("en");
+    expect(storedLocale({ getItem: () => null }, ["ja-JP"])).toBe("ja");
+    expect(storedLocale({ getItem: () => "en" }, ["ja-JP"])).toBe("en");
   });
 
   it("loads extracted and compiled Lingui catalogs", () => {

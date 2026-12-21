@@ -1,9 +1,16 @@
 <script lang="ts">
+  import {
+    AUTO_LOCALE,
+    LOCALES,
+    LOCALE_NAME_MAP,
+    localeSetting,
+    resolveLocale,
+  } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
-  import { applyLocale, storedLocale } from "#lib/i18n.ts";
+  import { applyLocale, localeFrom } from "#lib/i18n.ts";
   import type { SessionData } from "#lib/library/route-data.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
@@ -12,7 +19,11 @@
   import { updateAccount } from "./settings.ts";
 
   /** The session the page rendered with, until the app knows the account. */
-  let { session }: { session: SessionData } = $props();
+  let {
+    session,
+  }: {
+    session: SessionData;
+  } = $props();
 
   const app = useApp();
   const client = app.client;
@@ -22,8 +33,11 @@
   const accountId = $derived(viewer?.id ?? "account");
 
   let displayName = $state(untrack(() => session?.user.displayName ?? ""));
-  let locale = $state(
-    untrack(() => session?.user.locale ?? (storedLocale() === "ja" ? "ja-JP" : "en")),
+  /** The account's setting; instances that predate `auto` only report a language. */
+  const settingOf = (user: { locale: string; localeSetting?: string | undefined }) =>
+    localeSetting(user.localeSetting) ?? localeFrom(user.locale);
+  let locale = $state<string>(
+    untrack(() => (session?.user ? settingOf(session.user) : AUTO_LOCALE)),
   );
   let loadedUserId = $state<string | null>(null);
 
@@ -33,24 +47,26 @@
       loadedUserId = app.user.id;
       displayName = app.user.displayName;
     }
-    locale = app.user?.locale ?? locale;
+    locale = app.user ? settingOf(app.user) : locale;
   });
 
   async function save() {
     feedback.clear();
     try {
-      await updateAccount(client, {
+      const updated = await updateAccount(client, {
         displayName,
         locale,
       });
+      const shown = updated.locale ?? resolveLocale(locale, navigator.languages);
       if (app.user) {
         app.user = {
           ...app.user,
           displayName,
-          locale,
+          locale: shown,
+          localeSetting: updated.localeSetting ?? locale,
         };
       }
-      applyLocale(locale);
+      applyLocale(shown);
       feedback.succeed(msg`Account updated`);
     } catch {
       feedback.fail();
@@ -85,8 +101,10 @@
     <label {...style("form-field")}>
       {$t`Language`}
       <select {...style("form-control")} bind:value={locale}>
-        <option value="ja-JP">日本語</option>
-        <option value="en">English</option>
+        <option value={AUTO_LOCALE}>{$t`Same as this device`}</option>
+        {#each LOCALES as localeOption}
+          <option value={localeOption}>{LOCALE_NAME_MAP[localeOption]}</option>
+        {/each}
       </select>
     </label>
     <button {...style("button-secondary")} type="submit">

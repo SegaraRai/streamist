@@ -1,5 +1,6 @@
 import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
 
+import { localeFrom } from "#lib/i18n/locale.ts";
 import type { LibrarySnapshot } from "#lib/types.ts";
 
 import { collectionDetail, collectionsOf, imagesFor } from "./library-query";
@@ -65,7 +66,7 @@ export function homePageData(data: LayoutRouteData) {
           tracks: library.tracks.length,
           collections: library.collections.length,
         },
-    formattedDate: new Intl.DateTimeFormat(data.session?.user.locale ?? "ja-JP", {
+    formattedDate: new Intl.DateTimeFormat(localeFrom(data.session?.user.locale), {
       weekday: "long",
       month: "long",
       day: "numeric",

@@ -121,7 +121,7 @@ msgstr "アクセントカラー"
 msgid "Accent presets"
 msgstr "アクセントカラーのプリセット"
 
-#: src/lib/settings/AccountSection.svelte:54
+#: src/lib/settings/AccountSection.svelte:70
 msgid "Account updated"
 msgstr "アカウント情報を更新しました"
 
@@ -372,7 +372,7 @@ msgstr "アプリの連携を解除しますか？"
 msgid "Disconnected"
 msgstr "未接続"
 
-#: src/lib/settings/AccountSection.svelte:82
+#: src/lib/settings/AccountSection.svelte:98
 msgid "Display name"
 msgstr "表示名"
 
@@ -461,7 +461,7 @@ msgstr "参加 {0}"
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
-#: src/lib/settings/AccountSection.svelte:86
+#: src/lib/settings/AccountSection.svelte:102
 msgid "Language"
 msgstr "言語"
 
@@ -554,7 +554,7 @@ msgstr "この端末に保存するアートワークの最大幅です。小さ
 msgid "Members"
 msgstr "メンバー"
 
-#: src/lib/settings/AccountSection.svelte:104
+#: src/lib/settings/AccountSection.svelte:122
 msgid "Members and invitations"
 msgstr "メンバーと招待"
 
@@ -799,11 +799,15 @@ msgstr "ローズ"
 msgid "Running"
 msgstr "実行中"
 
+#: src/lib/settings/AccountSection.svelte:104
+msgid "Same as this device"
+msgstr "この端末に合わせる"
+
 #: src/lib/settings/RenameForm.svelte:65
 msgid "Save"
 msgstr "保存"
 
-#: src/lib/settings/AccountSection.svelte:93
+#: src/lib/settings/AccountSection.svelte:111
 msgid "Save account information"
 msgstr "アカウント情報を保存"
 
@@ -815,7 +819,7 @@ msgstr "表示設定を保存"
 msgid "Saving offline"
 msgstr "オフラインに保存中"
 
-#: src/lib/settings/AccountSection.svelte:107
+#: src/lib/settings/AccountSection.svelte:125
 msgid "See who uses this Streamist and invite someone new."
 msgstr "このStreamistのメンバーを確認したり、新しい人を招待したりできます。"
 
@@ -912,7 +916,7 @@ msgstr "完了前に停止しました"
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 
-#: src/lib/settings/AccountSection.svelte:66
+#: src/lib/settings/AccountSection.svelte:82
 msgid "Streamist user"
 msgstr "Streamistユーザー"
 

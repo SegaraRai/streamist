@@ -255,7 +255,14 @@ export class StreamistClient {
   }
 
   async updateUser(body: { displayName?: string; locale?: string }) {
-    return success(z.object({ displayName: z.string(), locale: z.string() })).parse(
+    return success(
+      z.object({
+        displayName: z.string(),
+        locale: z.string(),
+        // Absent from instances that predate the setting.
+        localeSetting: z.string().optional(),
+      }),
+    ).parse(
       await this.api.json("/api/manage/account", {
         method: "PATCH",
         body,

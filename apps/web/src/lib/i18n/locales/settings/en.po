@@ -121,7 +121,7 @@ msgstr "Accent color"
 msgid "Accent presets"
 msgstr "Accent presets"
 
-#: src/lib/settings/AccountSection.svelte:54
+#: src/lib/settings/AccountSection.svelte:70
 msgid "Account updated"
 msgstr "Account updated"
 
@@ -372,7 +372,7 @@ msgstr "Disconnect this app?"
 msgid "Disconnected"
 msgstr "Disconnected"
 
-#: src/lib/settings/AccountSection.svelte:82
+#: src/lib/settings/AccountSection.svelte:98
 msgid "Display name"
 msgstr "Display name"
 
@@ -461,7 +461,7 @@ msgstr "Joined {0}"
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
-#: src/lib/settings/AccountSection.svelte:86
+#: src/lib/settings/AccountSection.svelte:102
 msgid "Language"
 msgstr "Language"
 
@@ -554,7 +554,7 @@ msgstr "Maximum artwork width kept on this device. Smaller sizes use less storag
 msgid "Members"
 msgstr "Members"
 
-#: src/lib/settings/AccountSection.svelte:104
+#: src/lib/settings/AccountSection.svelte:122
 msgid "Members and invitations"
 msgstr "Members and invitations"
 
@@ -799,11 +799,15 @@ msgstr "Rose"
 msgid "Running"
 msgstr "Running"
 
+#: src/lib/settings/AccountSection.svelte:104
+msgid "Same as this device"
+msgstr "Same as this device"
+
 #: src/lib/settings/RenameForm.svelte:65
 msgid "Save"
 msgstr "Save"
 
-#: src/lib/settings/AccountSection.svelte:93
+#: src/lib/settings/AccountSection.svelte:111
 msgid "Save account information"
 msgstr "Save account information"
 
@@ -815,7 +819,7 @@ msgstr "Save visibility"
 msgid "Saving offline"
 msgstr "Saving offline"
 
-#: src/lib/settings/AccountSection.svelte:107
+#: src/lib/settings/AccountSection.svelte:125
 msgid "See who uses this Streamist and invite someone new."
 msgstr "See who uses this Streamist and invite someone new."
 
@@ -912,7 +916,7 @@ msgstr "Stopped before it finished"
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamist is open source, and so are the libraries it is built with."
 
-#: src/lib/settings/AccountSection.svelte:66
+#: src/lib/settings/AccountSection.svelte:82
 msgid "Streamist user"
 msgstr "Streamist user"
 

@@ -6,7 +6,7 @@ export function registerUser(program: Command) {
   const user = program.command("user").description("The signed-in user's name and language");
   user
     .command("update")
-    .description("Change the display name or the language (such as en or ja-JP)")
+    .description("Change the display name or the language (en, ja, or auto to follow each device)")
     .option("--name <displayName>")
     .option("--locale <locale>")
     .action(async (options, command) => {
@@ -20,6 +20,8 @@ export function registerUser(program: Command) {
         ...(options.name ? { displayName: options.name } : {}),
         ...(options.locale ? { locale: options.locale } : {}),
       });
-      ctx.out.data(updated, () => ctx.out.success(`${updated.displayName} (${updated.locale})`));
+      ctx.out.data(updated, () =>
+        ctx.out.success(`${updated.displayName} (${updated.localeSetting ?? updated.locale})`),
+      );
     });
 }

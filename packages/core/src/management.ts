@@ -11,6 +11,7 @@ import {
   TagNameSchema,
 } from "./entities.ts";
 import { LIMITS } from "./limits.ts";
+import { localeSetting } from "./locale.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -336,7 +337,14 @@ export const LibraryCommandReceiptSchema = z.object({
 export const AccountUpdateRequestSchema = z
   .object({
     displayName: NonEmptyTextSchema.optional(),
-    locale: z.string().trim().min(2).max(32).optional(),
+    /** A supported language in any form, such as `ja` or `ja-JP`, or `auto` to follow each device. */
+    locale: z
+      .string()
+      .trim()
+      .min(2)
+      .max(32)
+      .refine((value) => localeSetting(value) !== null, "Unsupported language")
+      .optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty");
 
