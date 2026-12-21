@@ -7,6 +7,7 @@ import openDeviceChallenge from "../accounts-db/auth/open-device-challenge.sql";
 import renewBoundSession from "../accounts-db/auth/renew-bound-session.sql";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
+import { parseProof, publicKey, storedPublicKey, verifyProof } from "./key-proof.ts";
 import { readCookie, type AppEnv } from "./principal.ts";
 
 /**
@@ -28,23 +29,11 @@ const DEVICE_TOKEN_GRACE_MILLIS = 60 * 1_000;
 /** Challenges come with each cookie, so the next renewal needs one request. */
 const RENEWAL_CHALLENGE_MILLIS = 60 * 60 * 1_000;
 
+const PROOF_TYPE = "dbsc+jwt";
+
 const REGISTRATION_PATH = "/api/auth/device-session";
+
 const REFRESH_PATH = "/api/auth/device-session/refresh";
-
-type DeviceAlgorithm = "ES256" | "RS256";
-
-/** A bound session's public key, as stored. */
-export interface DeviceKey {
-  alg: DeviceAlgorithm;
-  jwk: JsonWebKey;
-}
-
-export interface DeviceProof {
-  header: { typ?: unknown; alg?: unknown; jwk?: unknown };
-  payload: { jti?: unknown };
-  signingInput: Uint8Array;
-  signature: Uint8Array;
-}
 
 type DeviceContext = Context<AppEnv>;
 
@@ -65,121 +54,6 @@ export function registrationHeader(challenge: string): string {
 
 function challengeHeader(challenge: string, sessionId: string): string {
   return `"${challenge}";id="${sessionId}"`;
-}
-
-function decodeBase64Url(value: string): Uint8Array | null {
-  if (!/^[A-Za-z0-9_-]*$/u.test(value)) {
-    return null;
-  }
-  try {
-    const binary = atob(value.replaceAll("-", "+").replaceAll("_", "/"));
-    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  } catch {
-    return null;
-  }
-}
-
-function decodeJson(value: string): Record<string, unknown> | null {
-  const bytes = decodeBase64Url(value);
-  if (!bytes) {
-    return null;
-  }
-  try {
-    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Splits a `dbsc+jwt` proof; null when it is not a well-formed one. */
-export function parseProof(jwt: string | undefined): DeviceProof | null {
-  const parts = jwt?.split(".");
-  if (parts?.length !== 3) {
-    return null;
-  }
-  const [headerPart, payloadPart, signaturePart] = parts as [string, string, string];
-  const header = decodeJson(headerPart);
-  const payload = decodeJson(payloadPart);
-  const signature = decodeBase64Url(signaturePart);
-  if (!header || !payload || !signature || header.typ !== "dbsc+jwt") {
-    return null;
-  }
-  return {
-    header,
-    payload,
-    signingInput: new TextEncoder().encode(`${headerPart}.${payloadPart}`),
-    signature,
-  };
-}
-
-function byteLength(value: unknown): number {
-  return typeof value === "string" ? (decodeBase64Url(value)?.length ?? 0) : 0;
-}
-
-/** The public members of a key the browser offers, or null when Streamist does not accept it. */
-export function deviceKey(alg: unknown, jwk: unknown): DeviceKey | null {
-  if (!jwk || typeof jwk !== "object") {
-    return null;
-  }
-  const key = jwk as Record<string, unknown>;
-  if (
-    alg === "ES256" &&
-    key.kty === "EC" &&
-    key.crv === "P-256" &&
-    byteLength(key.x) === 32 &&
-    byteLength(key.y) === 32
-  ) {
-    return { alg, jwk: { kty: "EC", crv: "P-256", x: key.x as string, y: key.y as string } };
-  }
-  if (alg === "RS256" && key.kty === "RSA" && byteLength(key.n) >= 256 && byteLength(key.e) > 0) {
-    return { alg, jwk: { kty: "RSA", n: key.n as string, e: key.e as string } };
-  }
-  return null;
-}
-
-function storedDeviceKey(value: string | null): DeviceKey | null {
-  if (!value) {
-    return null;
-  }
-  try {
-    const stored = JSON.parse(value) as { alg?: unknown; jwk?: unknown };
-    return deviceKey(stored.alg, stored.jwk);
-  } catch {
-    return null;
-  }
-}
-
-/** Whether the proof is signed by the key with the key's algorithm. */
-export async function verifyProof(proof: DeviceProof, key: DeviceKey): Promise<boolean> {
-  if (proof.header.alg !== key.alg) {
-    return false;
-  }
-  const algorithm =
-    key.alg === "ES256"
-      ? {
-          import: { name: "ECDSA", namedCurve: "P-256" },
-          verify: { name: "ECDSA", hash: "SHA-256" },
-        }
-      : {
-          import: { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
-          verify: { name: "RSASSA-PKCS1-v1_5" },
-        };
-  try {
-    const publicKey = await crypto.subtle.importKey("jwk", key.jwk, algorithm.import, false, [
-      "verify",
-    ]);
-    return await crypto.subtle.verify(
-      algorithm.verify,
-      publicKey,
-      proof.signature as Uint8Array<ArrayBuffer>,
-      proof.signingInput as Uint8Array<ArrayBuffer>,
-    );
-  } catch {
-    return false;
-  }
 }
 
 function secureCookies(context: DeviceContext): boolean {
@@ -221,8 +95,8 @@ export const deviceSession = new Hono<AppEnv>();
 // challenge that came with it.
 deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (context) => {
   const token = readCookie(context.req.raw, SESSION_COOKIE);
-  const proof = parseProof(context.req.header("secure-session-response"));
-  const key = proof && deviceKey(proof.header.alg, proof.header.jwk);
+  const proof = parseProof(context.req.header("secure-session-response"), PROOF_TYPE);
+  const key = proof && publicKey(proof.header.alg, proof.header.jwk);
   if (!token || !proof || !key) {
     return jsonError("A signed-in session and a device key are required", 400);
   }
@@ -287,7 +161,7 @@ deviceSession.post(
     }
     const now = Date.now();
     const session = await findBoundSession.run(context.env.ACCOUNTS, { id: sessionId, now });
-    const key = storedDeviceKey(session?.device_key ?? null);
+    const key = storedPublicKey(session?.device_key ?? null);
     if (!session || !key) {
       // Signed out, expired or ended elsewhere: the browser forgets the session and its key.
       return context.json({ continue: false });
@@ -296,7 +170,7 @@ deviceSession.post(
       session.device_challenge && (session.device_challenge_expires_at ?? 0) > now
         ? session.device_challenge
         : null;
-    const proof = parseProof(context.req.header("secure-session-response"));
+    const proof = parseProof(context.req.header("secure-session-response"), PROOF_TYPE);
     if (!open || !proof || proof.payload.jti !== open || !(await verifyProof(proof, key))) {
       return challengeResponse(context, sessionId, open, now);
     }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { base64Url } from "../utils.ts";
-import { deviceKey, parseProof, verifyProof } from "./device-session.ts";
+import { parseProof, publicKey, verifyProof } from "./key-proof.ts";
 
 const encode = (value: unknown) => base64Url(new TextEncoder().encode(JSON.stringify(value)));
 
@@ -51,8 +51,8 @@ describe("device key proofs", () => {
         jti: "challenge",
       },
     );
-    const proof = parseProof(jwt);
-    const key = proof && deviceKey(proof.header.alg, proof.header.jwk);
+    const proof = parseProof(jwt, "dbsc+jwt");
+    const key = proof && publicKey(proof.header.alg, proof.header.jwk);
     expect(proof?.payload.jti).toBe("challenge");
     expect(key).toEqual({
       alg: "ES256",
@@ -74,31 +74,37 @@ describe("device key proofs", () => {
       alg: "ES256",
       jwk,
     };
-    const key = deviceKey("ES256", jwk)!;
+    const key = publicKey("ES256", jwk)!;
 
-    const foreign = parseProof(await sign(other.pair.privateKey, header, { jti: "c" }))!;
+    const foreign = parseProof(
+      await sign(other.pair.privateKey, header, { jti: "c" }),
+      "dbsc+jwt",
+    )!;
     expect(await verifyProof(foreign, key)).toBe(false);
 
     const [h, , s] = (await sign(pair.privateKey, header, { jti: "c" })).split(".");
-    const tampered = parseProof(`${h}.${encode({ jti: "other" })}.${s}`)!;
+    const tampered = parseProof(`${h}.${encode({ jti: "other" })}.${s}`, "dbsc+jwt")!;
     expect(await verifyProof(tampered, key)).toBe(false);
 
     const relabeled = parseProof(
       await sign(pair.privateKey, { ...header, alg: "RS256" }, { jti: "c" }),
+      "dbsc+jwt",
     )!;
     expect(await verifyProof(relabeled, key)).toBe(false);
   });
 
   it("accepts only dbsc+jwt proofs and keys Streamist supports", async () => {
     const { jwk } = await es256Key();
-    expect(parseProof(undefined)).toBeNull();
-    expect(parseProof("a.b")).toBeNull();
-    expect(parseProof(`${encode({ typ: "JWT", alg: "ES256" })}.${encode({})}.AA`)).toBeNull();
-    expect(deviceKey("ES384", jwk)).toBeNull();
-    expect(deviceKey("ES256", { ...jwk, crv: "P-384" })).toBeNull();
-    expect(deviceKey("RS256", { kty: "RSA", n: base64Url(new Uint8Array(128)), e: "AQAB" })).toBe(
+    expect(parseProof(undefined, "dbsc+jwt")).toBeNull();
+    expect(parseProof("a.b", "dbsc+jwt")).toBeNull();
+    expect(
+      parseProof(`${encode({ typ: "JWT", alg: "ES256" })}.${encode({})}.AA`, "dbsc+jwt"),
+    ).toBeNull();
+    expect(publicKey("ES384", jwk)).toBeNull();
+    expect(publicKey("ES256", { ...jwk, crv: "P-384" })).toBeNull();
+    expect(publicKey("RS256", { kty: "RSA", n: base64Url(new Uint8Array(128)), e: "AQAB" })).toBe(
       null,
     );
-    expect(deviceKey("ES256", { ...jwk, d: "secret" })).not.toHaveProperty("jwk.d");
+    expect(publicKey("ES256", { ...jwk, d: "secret" })).not.toHaveProperty("jwk.d");
   });
 });

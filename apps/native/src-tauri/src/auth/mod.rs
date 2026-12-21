@@ -4,6 +4,7 @@
 pub mod accounts;
 pub mod commands;
 mod credentials;
+mod dpop;
 mod login;
 mod manager;
 mod relay;

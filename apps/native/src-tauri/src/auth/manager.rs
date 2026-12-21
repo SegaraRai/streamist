@@ -6,9 +6,9 @@ use std::{
 use reqwest::Client;
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 use serde::{Deserialize, Serialize};
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OnceCell};
 
-use super::{AuthError, NativeProfile, accounts::Account};
+use super::{AuthError, NativeProfile, accounts::Account, dpop::DeviceKey};
 
 #[derive(Clone, Deserialize, Serialize)]
 #[cfg(any(target_os = "windows", target_os = "android", test))]
@@ -33,6 +33,7 @@ pub struct AuthManager {
     pub(super) client: Client,
     pub(super) state: Arc<Mutex<AuthState>>,
     pub(super) refresh_lock: Arc<Mutex<()>>,
+    pub(super) dpop: Arc<OnceCell<DeviceKey>>,
     #[cfg(target_os = "android")]
     pub(super) callback_lock: Arc<Mutex<()>>,
 }
@@ -79,6 +80,7 @@ impl AuthManager {
                 pending: None,
             })),
             refresh_lock: Arc::new(Mutex::new(())),
+            dpop: Arc::new(OnceCell::new()),
             #[cfg(target_os = "android")]
             callback_lock: Arc::new(Mutex::new(())),
         })
@@ -152,6 +154,7 @@ impl AuthManager {
                 pending: None,
             })),
             refresh_lock: Arc::new(Mutex::new(())),
+            dpop: Arc::new(OnceCell::new()),
             #[cfg(target_os = "android")]
             callback_lock: Arc::new(Mutex::new(())),
         }

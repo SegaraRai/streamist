@@ -5103,6 +5103,7 @@ dependencies = [
  "ico",
  "jni 0.22.5",
  "keyring-core",
+ "ndk-context",
  "oauth2",
  "reqwest",
  "resvg",

@@ -161,6 +161,13 @@ changes, not because an alternative became popular.
   there to remove, and the browser session is the one credential that manages passkeys. A browser
   whose key stops working signs in again instead. Binding is offered only when signing in, so
   sessions from before it stay unbound until they end.
+- **DPoP binds refresh tokens, not access tokens.** The Windows and Android apps prove possession
+  of a non-exportable hardware-backed P-256 key at `/oauth/token`, binding their refresh tokens to
+  it so a token copied from the credential store cannot be renewed elsewhere. Access tokens stay
+  ten-minute bearer tokens because native media players cannot attach a per-request DPoP proof to
+  each media fetch, and `jti` values are not stored because every token request already consumes a
+  single-use authorization code or refresh token. Existing unbound sign-ins bind on their first
+  renewal with a proof; clients without hardware keys (such as the CLI) stay unbound.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A

@@ -11,7 +11,7 @@ use url::Url;
 use super::accounts::{Account, account_id};
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 use super::manager::PendingAuthorization;
-use super::{AuthError, manager::AuthManager, network_error};
+use super::{AuthError, dpop::DeviceKey, manager::AuthManager, network_error};
 
 #[derive(Deserialize)]
 pub(super) struct TokenResponse {
@@ -28,9 +28,16 @@ struct OAuthError {
 
 impl AuthManager {
     pub(super) async fn exchange(&self, form: &[(&str, &str)]) -> Result<TokenResponse, AuthError> {
+        let endpoint = self.profile.endpoint("oauth/token");
+        let proof = self
+            .dpop
+            .get_or_try_init(|| async { DeviceKey::open(self.profile.credential_service()) })
+            .await?
+            .prove("POST", &endpoint)?;
         let response = self
             .client
-            .post(self.profile.endpoint("oauth/token"))
+            .post(endpoint)
+            .header("DPoP", proof)
             .form(form)
             .send()
             .await

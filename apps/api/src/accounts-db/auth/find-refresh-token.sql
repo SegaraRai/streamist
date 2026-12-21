@@ -1,4 +1,8 @@
-SELECT token_hash, family_id, generation, user_id, client_id, scope, expires_at,
-       revoked_at, replaced_by_hash
+SELECT oauth_refresh_tokens.token_hash, oauth_refresh_tokens.family_id,
+       oauth_refresh_tokens.generation, oauth_refresh_tokens.user_id,
+       oauth_refresh_tokens.client_id, oauth_refresh_tokens.scope,
+       oauth_refresh_tokens.expires_at, oauth_refresh_tokens.revoked_at,
+       oauth_refresh_tokens.replaced_by_hash, oauth_grants.dpop_jkt
 FROM oauth_refresh_tokens
-WHERE token_hash = :tokenHash;
+LEFT JOIN oauth_grants ON oauth_grants.family_id = oauth_refresh_tokens.family_id
+WHERE oauth_refresh_tokens.token_hash = :tokenHash;

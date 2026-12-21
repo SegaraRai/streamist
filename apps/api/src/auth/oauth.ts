@@ -13,6 +13,7 @@ import { createFactory } from "hono/factory";
 import { batch } from "reylo";
 import { z } from "zod";
 
+import bindGrantKey from "../accounts-db/auth/bind-grant-key.sql";
 import consumeAuthorizationCode from "../accounts-db/auth/consume-authorization-code.sql";
 import consumeAuthorizationRequest from "../accounts-db/auth/consume-authorization-request.sql";
 import findAuthorizationCode from "../accounts-db/auth/find-authorization-code.sql";
@@ -39,6 +40,7 @@ import {
   resolveClientMetadata,
   type ClientMetadata,
 } from "./client-metadata.ts";
+import { DPOP_ALGORITHMS, dpopProof } from "./dpop.ts";
 import { sessionUser } from "./principal.ts";
 import { chosenScope, normalizedScope } from "./scopes.ts";
 
@@ -319,6 +321,8 @@ async function createTokenPair(
     generation: number;
     previousRefreshHash?: string;
     codeHash?: string;
+    /** The DPoP key the grant's refresh tokens are bound to, if the client sent a proof. */
+    dpopJkt?: string | null;
   },
 ): Promise<{
   access_token: string;
@@ -341,6 +345,7 @@ async function createTokenPair(
           recordGrant.bindParams({
             now,
             codeHash: input.codeHash,
+            dpopJkt: input.dpopJkt ?? null,
           }),
         ]
       : []),
@@ -351,6 +356,15 @@ async function createTokenPair(
             replacedByHash: refreshHash,
             tokenHash: input.previousRefreshHash,
           }),
+          // A grant from before its client sent proofs binds on its first renewal with one.
+          ...(input.dpopJkt
+            ? [
+                bindGrantKey.bindParams({
+                  dpopJkt: input.dpopJkt,
+                  familyId: input.familyId,
+                }),
+              ]
+            : []),
         ]
       : []),
     insertRefreshToken.bindParams({
@@ -678,6 +692,12 @@ oauth.post("/token", limitOAuth, async (context) => {
     return oauthError("invalid_client", "Public clients have no secret", 401);
   }
 
+  const dpop = await dpopProof(context.req.raw);
+  if (dpop.kind === "invalid") {
+    return oauthError("invalid_dpop_proof", "The DPoP proof is invalid");
+  }
+  const dpopJkt = dpop.kind === "valid" ? dpop.jkt : null;
+
   if (grantType === "authorization_code") {
     const code = body.get("code");
     const verifier = body.get("code_verifier");
@@ -713,6 +733,7 @@ oauth.post("/token", limitOAuth, async (context) => {
         familyId: row.token_hash,
         generation: 0,
         codeHash: row.token_hash,
+        dpopJkt,
       });
       return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
     } catch {
@@ -736,6 +757,11 @@ oauth.post("/token", limitOAuth, async (context) => {
       await revokeFamily(context.env, row.family_id);
       return oauthError("invalid_grant", "Refresh token reuse was detected");
     }
+    // A bound token renews only with its key. Without it the token is left as it is, so whoever
+    // copied it cannot sign the device out either.
+    if (row.dpop_jkt && row.dpop_jkt !== dpopJkt) {
+      return oauthError("invalid_grant", "Refresh token is bound to another DPoP key");
+    }
     try {
       const pair = await createTokenPair(context.env, {
         userId: row.user_id,
@@ -744,6 +770,7 @@ oauth.post("/token", limitOAuth, async (context) => {
         familyId: row.family_id,
         generation: row.generation + 1,
         previousRefreshHash: row.token_hash,
+        dpopJkt: row.dpop_jkt ? null : dpopJkt,
       });
       return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
     } catch {
@@ -795,6 +822,7 @@ export function oauthAuthorizationServerMetadata(appOrigin: string): Record<stri
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     client_id_metadata_document_supported: true,
+    dpop_signing_alg_values_supported: [...DPOP_ALGORITHMS],
     scopes_supported: [...TOKEN_SCOPES, "offline_access"],
   };
 }
