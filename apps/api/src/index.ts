@@ -39,6 +39,9 @@ app.use("*", async (context, next) => {
   context.set("operation", operation);
   if (
     (context.req.path.startsWith("/api/") || context.req.path.startsWith("/oauth/request/")) &&
+    // The browser itself binds and renews device-bound sessions, and a key's signature over a
+    // challenge, not the request's origin, is what lets them through.
+    !context.req.path.startsWith("/api/auth/device-session") &&
     !isTrustedWrite(
       context.req.raw,
       applicationOrigins(context.env.APP_ORIGIN, context.env.DEVELOPMENT_ORIGIN),

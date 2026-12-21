@@ -75,7 +75,14 @@ export async function currentSessionHash(request: Request): Promise<string | nul
   return token ? sha256(token) : null;
 }
 
-export async function sessionUser(request: Request, env: Env): Promise<SessionUser | null> {
+/** The browser session a request's cookie names: its account, and the session's ID. */
+async function browserSession(
+  request: Request,
+  env: Env,
+): Promise<{
+  user: SessionUser;
+  sessionId: string;
+} | null> {
   const token = readCookie(request, "streamist_session");
   if (!token) {
     return null;
@@ -96,7 +103,15 @@ export async function sessionUser(request: Request, env: Env): Promise<SessionUs
       cutoff: now - SESSION_TOUCH_MILLIS,
     });
   }
-  return userFromRow(row);
+  // A bound session's cookie changes every few minutes; its ID does not.
+  return {
+    user: userFromRow(row),
+    sessionId: row.session_id ?? tokenHash,
+  };
+}
+
+export async function sessionUser(request: Request, env: Env): Promise<SessionUser | null> {
+  return (await browserSession(request, env))?.user ?? null;
 }
 
 /** The principal of a bearer access token, or null when it is malformed, expired or revoked. */
@@ -129,17 +144,16 @@ export async function requestPrincipal(request: Request, env: Env): Promise<Prin
   if (request.headers.has("authorization")) {
     return tokenPrincipal(request, env);
   }
-  const user = await sessionUser(request, env);
-  const session = user && (await currentSessionHash(request));
-  return user && session
+  const session = await browserSession(request, env);
+  return session
     ? {
-        user,
+        user: session.user,
         scopes: heldScopes({
-          owner: user.owner,
+          owner: session.user.owner,
           browser: true,
         }),
         clientId: null,
-        credential: `session:${session}`,
+        credential: `session:${session.sessionId}`,
       }
     : null;
 }

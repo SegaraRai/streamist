@@ -156,6 +156,11 @@ changes, not because an alternative became popular.
   promise a restriction that nothing else keeps. Revisit together with whether profiles should
   become a boundary. A page's WebMCP tools act as the page's profile, which a native page's path
   names.
+- **A device-bound session keeps no long-lived cookie beside it.** Chrome's guide suggests one
+  for when renewal fails, but a copied fallback would be the long-lived bearer credential DBSC is
+  there to remove, and the browser session is the one credential that manages passkeys. A browser
+  whose key stops working signs in again instead. Binding is offered only when signing in, so
+  sessions from before it stay unbound until they end.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A

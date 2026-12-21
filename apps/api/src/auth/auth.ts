@@ -35,6 +35,12 @@ import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
 import {
+  SESSION_COOKIE,
+  deviceSession,
+  registrationHeader,
+  sessionCookie,
+} from "./device-session.ts";
+import {
   authenticate,
   defineAppHandler,
   readCookie,
@@ -43,15 +49,17 @@ import {
 } from "./principal.ts";
 import { applicationOrigins } from "./security.ts";
 
-type AuthContext = Context<AppEnv>;
-
-export const auth = new Hono<AppEnv>();
-
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const CHALLENGE_MILLIS = 5 * 60 * 1_000;
 const MAX_USERNAME_LENGTH = 64;
 
 type PasskeyAuthenticationMode = "default" | "hybrid";
+
+type AuthContext = Context<AppEnv>;
+
+export const auth = new Hono<AppEnv>();
+
+auth.route("/device-session", deviceSession);
 
 const InvitationLookupRequestSchema = z.object({
   code: z.string().trim().min(1),
@@ -103,19 +111,6 @@ export function authenticationOptionsForMode(
     hints: ["hybrid"],
     ...(allowCredentials ? { allowCredentials } : {}),
   };
-}
-
-function sessionCookie(token: string, secure: boolean): string {
-  return [
-    `streamist_session=${token}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Strict",
-    secure ? "Secure" : "",
-    `Max-Age=${SESSION_SECONDS}`,
-  ]
-    .filter(Boolean)
-    .join("; ");
 }
 
 /** Tells the registration page what a link allows, without consuming it. */
@@ -432,19 +427,20 @@ auth.post(
 );
 
 auth.post("/logout", async (context) => {
-  const token = readCookie(context.req.raw, "streamist_session");
+  const token = readCookie(context.req.raw, SESSION_COOKIE);
   if (token) {
     await deleteSessionByHash.run(context.env.ACCOUNTS, { tokenHash: await sha256(token) });
   }
-  context.header("Set-Cookie", "streamist_session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0");
+  context.header("Set-Cookie", sessionCookie("", context.env.STAGE !== "local", 0));
   return context.body(null, 204);
 });
 
 async function createSession(context: AuthContext, userId: string): Promise<Response> {
   const token = randomToken();
+  const deviceChallenge = randomToken();
   const now = Date.now();
   // A browser that signs in again replaces its session rather than adding one.
-  const previous = readCookie(context.req.raw, "streamist_session");
+  const previous = readCookie(context.req.raw, SESSION_COOKIE);
   if (previous) {
     await deleteSessionByHash.run(context.env.ACCOUNTS, { tokenHash: await sha256(previous) });
   }
@@ -456,12 +452,19 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
     createdAt: now,
     lastSeenAt: now,
     userAgent: context.req.header("user-agent") ?? null,
+    deviceChallenge,
+    deviceChallengeExpiresAt: now + CHALLENGE_MILLIS,
   });
   // An account keeps a bounded number of sessions: the oldest is signed out.
   await trimUserSessions.run(context.env.ACCOUNTS, {
     userId,
     limit: LIMITS.signedInDevices,
   });
-  context.header("Set-Cookie", sessionCookie(token, context.env.STAGE !== "local"));
+  context.header(
+    "Set-Cookie",
+    sessionCookie(token, context.env.STAGE !== "local", SESSION_SECONDS),
+  );
+  // A browser with Device Bound Session Credentials then trades this cookie for a short-lived one.
+  context.header("Secure-Session-Registration", registrationHeader(deviceChallenge));
   return context.json({ ok: true });
 }
