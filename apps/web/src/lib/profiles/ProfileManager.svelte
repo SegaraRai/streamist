@@ -1,6 +1,11 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
-  import { projectProfileVisibility, type ProfileVisibilitySubjectType } from "@streamist/core";
+  import {
+    isProfileNameTaken,
+    isReservedProfileName,
+    projectProfileVisibility,
+    type ProfileVisibilitySubjectType,
+  } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -61,6 +66,16 @@
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
+  // The CLI and agents name the owner's profile "owner"; a profile that has the name keeps it.
+  const reservedName = $derived(
+    isReservedProfileName(name) && (!selected || name.trim() !== selected.name),
+  );
+  // Names choose profiles in the CLI and agents, so each one is unique; an old twin keeps its own.
+  const takenName = $derived(
+    !!name.trim() &&
+      (!selected || name.trim() !== selected.name) &&
+      isProfileNameTaken(app.profiles, name, selected?.id),
+  );
   const tagUsage = $derived(app.library.tagUsage());
   const allSubjects = $derived.by(() => {
     const albums = new Map(
@@ -573,7 +588,21 @@
       <div {...style("grid gap-4 sm:grid-cols-2")}>
         <label {...style("form-field")}>
           {$t`Profile name`}
-          <input {...style("form-control")} maxlength="80" bind:value={name} />
+          <input
+            {...style("form-control")}
+            maxlength="80"
+            aria-invalid={reservedName || takenName}
+            bind:value={name}
+          />
+          {#if reservedName}
+            <span {...style("text-sm text-danger")}>
+              {$t`“owner” stands for your own profile. Choose another name.`}
+            </span>
+          {:else if takenName}
+            <span {...style("text-sm text-danger")}>
+              {$t`Another profile has this name. Choose another name.`}
+            </span>
+          {/if}
         </label>
         <label {...style("form-field")}>
           {$t`Default visibility`}
@@ -588,7 +617,7 @@
           <button
             {...style("button-primary")}
             type="button"
-            disabled={busy || !name.trim()}
+            disabled={busy || !name.trim() || reservedName || takenName}
             onclick={() => {
               void save();
             }}
@@ -610,7 +639,7 @@
         <button
           {...style("button-primary button-fit")}
           type="button"
-          disabled={busy || !name.trim()}
+          disabled={busy || !name.trim() || reservedName || takenName}
           onclick={() => {
             void createProfile();
           }}

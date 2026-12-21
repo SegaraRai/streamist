@@ -8,6 +8,8 @@ import {
   effectiveTrackTagIds,
   effectiveTrackVisibility,
   projectProfileVisibility,
+  isProfileNameTaken,
+  isReservedProfileName,
   selectProfile,
   type Profile,
 } from "./profiles.ts";
@@ -239,4 +241,20 @@ describe("selectProfile", () => {
     expect(selectProfile(profiles, "KIDS")).toEqual({ error: "ambiguous" });
     expect(selectProfile(profiles, "Work")).toEqual({ error: "not_found" });
   });
+});
+
+it("reserves the word that names the owner's profile, in any case", () => {
+  expect(isReservedProfileName("owner")).toBe(true);
+  expect(isReservedProfileName(" Owner ")).toBe(true);
+  expect(isReservedProfileName("Owners")).toBe(false);
+});
+
+it("finds a name another profile has, ignoring case", () => {
+  const profiles = [
+    { id: "a", name: "Kids" },
+    { id: "b", name: "Guests" },
+  ];
+  expect(isProfileNameTaken(profiles, " kids ")).toBe(true);
+  expect(isProfileNameTaken(profiles, "Kids", "a")).toBe(false);
+  expect(isProfileNameTaken(profiles, "Work")).toBe(false);
 });

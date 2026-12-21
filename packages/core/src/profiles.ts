@@ -65,6 +65,29 @@ export type Profile = z.infer<typeof ProfileSchema>;
 export const OWNER_PROFILE_SELECTOR = "owner";
 
 /**
+ * Whether a managed profile may not take `name`: the word that names the owner's profile, in any
+ * case, would name two profiles at once.
+ */
+export function isReservedProfileName(name: string): boolean {
+  return name.trim().toLocaleLowerCase() === OWNER_PROFILE_SELECTOR;
+}
+
+/**
+ * Whether another profile than `exceptId` has `name`, ignoring case: a name chooses a profile in
+ * the CLI and the agent tools, so no two may share one.
+ */
+export function isProfileNameTaken(
+  profiles: readonly Pick<Profile, "id" | "name">[],
+  name: string,
+  exceptId?: string,
+): boolean {
+  const wanted = name.trim().toLocaleLowerCase();
+  return profiles.some(
+    ({ id, name: other }) => id !== exceptId && other.trim().toLocaleLowerCase() === wanted,
+  );
+}
+
+/**
  * The profile that `selector` names: `owner`, a profile ID, or a name, matched exactly or else
  * ignoring case. A name that several profiles share names none of them.
  */

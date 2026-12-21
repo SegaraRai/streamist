@@ -3,7 +3,10 @@ import {
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
+  OWNER_PROFILE_SELECTOR,
   ProfileSchema,
+  isProfileNameTaken,
+  isReservedProfileName,
   projectProfileVisibility,
   type Profile,
   type ProfileVisibilityRule,
@@ -30,6 +33,9 @@ import { fail, limitExceeded, ok } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { bumpLibraryRevision } from "./store.ts";
 import type { LibraryCaller, ProfileRow } from "./types.ts";
+
+const RESERVED_NAME = `"${OWNER_PROFILE_SELECTOR}" names the owner's profile; choose another name`;
+const TAKEN_NAME = "Another profile has this name; choose another one";
 
 export function profileFromRow(lib: LibraryDurableObject, row: ProfileRow): Profile {
   return ProfileSchema.parse({
@@ -108,6 +114,12 @@ export function createProfile(lib: LibraryDurableObject, caller: LibraryCaller, 
   const parsed = LibraryProfileCreateRequestSchema.safeParse(body);
   if (!parsed.success) {
     return fail(400, "Invalid request", z.treeifyError(parsed.error));
+  }
+  if (isReservedProfileName(parsed.data.name)) {
+    return fail(400, RESERVED_NAME);
+  }
+  if (isProfileNameTaken(ownerProfiles(lib, caller.ownerName), parsed.data.name)) {
+    return fail(409, TAKEN_NAME);
   }
   const count = countProfiles.runSync(lib.sql)?.count ?? 0;
   if (count >= LIMITS.profiles) {
@@ -211,6 +223,23 @@ export function changeProfile(
     }
     if (row.kind === "owner" && parsed.data.defaultVisibility === "hidden") {
       return fail(409, "Owner visibility cannot be restricted");
+    }
+    // A profile that took the name before it was reserved may keep it.
+    if (
+      row.kind === "managed" &&
+      parsed.data.name !== undefined &&
+      parsed.data.name !== row.name &&
+      isReservedProfileName(parsed.data.name)
+    ) {
+      return fail(400, RESERVED_NAME);
+    }
+    // Profiles that shared a name before names were unique may keep it.
+    if (
+      parsed.data.name !== undefined &&
+      parsed.data.name !== row.name &&
+      isProfileNameTaken(ownerProfiles(lib), parsed.data.name, profileId)
+    ) {
+      return fail(409, TAKEN_NAME);
     }
     const name = parsed.data.name ?? row.name;
     const visibility = parsed.data.defaultVisibility ?? row.default_visibility;
