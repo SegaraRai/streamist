@@ -498,13 +498,65 @@ pub fn handle<R: Runtime>(
         .app_handle()
         .try_state::<Accounts>()
         .and_then(|accounts| socket_source(&accounts, request.uri().path()));
+    #[cfg(target_os = "android")]
+    let navigates = accepts_html(&request);
     tauri::async_runtime::spawn(async move {
         let mut response = webview.respond(request).await;
+        #[cfg(target_os = "android")]
+        if navigates {
+            follow_redirect_in_page(&mut response);
+        }
         if let Some(source) = source {
             allow_socket(&mut response, &source);
         }
         responder.respond(response);
     });
+}
+
+/// Whether a request is for a page rather than data.
+#[cfg(target_os = "android")]
+fn accepts_html(request: &http::Request<Vec<u8>>) -> bool {
+    request
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|accept| accept.to_str().ok())
+        .is_some_and(|accept| accept.contains("text/html"))
+}
+
+/// Android's WebView takes no redirect from an intercepted response, and wry drops one, so the
+/// WebView would fetch the page from the network instead. A page that moves to the target replaces
+/// the redirect.
+#[cfg(target_os = "android")]
+fn follow_redirect_in_page(response: &mut http::Response<Vec<u8>>) {
+    if !response.status().is_redirection() {
+        return;
+    }
+    let Some(location) = response
+        .headers()
+        .get(header::LOCATION)
+        .and_then(|location| location.to_str().ok())
+    else {
+        return;
+    };
+    let location = location
+        .replace('&', "&amp;")
+        .replace('"', "&quot;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    let body = format!(
+        "<!doctype html><meta http-equiv=\"refresh\" content=\"0;url={location}\">"
+    );
+    let mut page = http::Response::new(body.into_bytes());
+    page.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("text/html; charset=utf-8"),
+    );
+    page.headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    for cookie in response.headers().get_all(header::SET_COOKIE) {
+        page.headers_mut().append(header::SET_COOKIE, cookie.clone());
+    }
+    *response = page;
 }
 
 /// Shuts the application down when the app exits.

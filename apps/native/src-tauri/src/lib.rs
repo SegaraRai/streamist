@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android_log;
 mod auth;
 #[cfg(target_os = "windows")]
 mod close_guard;
@@ -18,6 +20,9 @@ use profile::NativeProfile;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "android")]
+    android_log::install_panic_hook();
+
     let builder = tauri::Builder::default();
     #[cfg(target_os = "windows")]
     let builder = {

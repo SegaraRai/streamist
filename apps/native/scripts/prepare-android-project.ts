@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -81,41 +81,15 @@ if (!mainActivityRelative) {
   throw new Error("Could not locate the generated Android MainActivity.kt");
 }
 
-const keyringPackageRoot = join(appJavaRoot, "io", "crates", "keyring");
-await mkdir(keyringPackageRoot, { recursive: true });
-await writeFile(
-  join(keyringPackageRoot, "Keyring.kt"),
-  `package io.crates.keyring
-
-import android.content.Context
-
-class Keyring {
-  companion object {
-    init {
-      System.loadLibrary("streamist_native_lib")
-    }
-
-    external fun initializeNdkContext(context: Context)
-  }
-}
-`,
-);
+// tao initializes ndk-context in the activity's onCreate, and the keyring store reads it from
+// there; initializing it again from Kotlin aborts the process.
+await rm(join(appJavaRoot, "io", "crates", "keyring"), { recursive: true, force: true });
 
 const mainActivityFile = join(appJavaRoot, mainActivityRelative);
 let mainActivity = await readFile(mainActivityFile, "utf8");
-mainActivity = mainActivity.replace("\n    Keyring.initializeTlsVerifier(applicationContext)", "");
-if (!mainActivity.includes("import io.crates.keyring.Keyring")) {
-  mainActivity = mainActivity.replace(
-    "import androidx.activity.enableEdgeToEdge",
-    "import androidx.activity.enableEdgeToEdge\nimport io.crates.keyring.Keyring",
-  );
-}
-if (!mainActivity.includes("Keyring.initializeNdkContext(applicationContext)")) {
-  mainActivity = mainActivity.replace(
-    "    enableEdgeToEdge()",
-    "    Keyring.initializeNdkContext(applicationContext)\n    enableEdgeToEdge()",
-  );
-}
+mainActivity = mainActivity
+  .replace("\nimport io.crates.keyring.Keyring", "")
+  .replace(/\n {4}Keyring\.\w+\(applicationContext\)/g, "");
 if (!mainActivity.includes("import androidx.core.view.ViewCompat")) {
   mainActivity = mainActivity.replace(
     "import androidx.activity.enableEdgeToEdge",
@@ -141,13 +115,12 @@ if (!mainActivity.includes("WindowInsetsCompat.Type.displayCutout()")) {
   );
 }
 if (
-  !mainActivity.includes("import io.crates.keyring.Keyring") ||
-  !mainActivity.includes("Keyring.initializeNdkContext(applicationContext)") ||
+  mainActivity.includes("Keyring") ||
   !mainActivity.includes("WindowInsetsCompat.Type.displayCutout()") ||
   !mainActivity.includes("WindowInsetsCompat.CONSUMED") ||
   !mainActivity.includes("android.graphics.Color.rgb(8, 11, 16)")
 ) {
-  throw new Error("Could not initialize Android keyring and safe-area handling");
+  throw new Error("Could not configure Android safe-area handling");
 }
 await writeFile(mainActivityFile, mainActivity);
 
