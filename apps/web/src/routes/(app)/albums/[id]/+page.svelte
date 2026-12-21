@@ -64,14 +64,12 @@
       {collection}
       eyebrow={$t`Album`}
       subtitle={collection.artist}
+      description={collection.description}
       released={collection.releaseDate
         ? formatReleaseDay(collection.releaseDate, app.user?.locale)
         : collection.year}
       {details}
-      subtitleHref={collection.primaryArtistId
-        ? `/artists/${encodeURIComponent(collection.primaryArtistId)}`
-        : undefined}
-      description={collection.description}
+      subtitleArtists
     >
       {#snippet actions()}
         <button

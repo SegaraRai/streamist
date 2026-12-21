@@ -222,7 +222,7 @@ msgid "Play"
 msgstr "Play"
 
 #. placeholder {0}: track.title
-#: src/lib/playback/PlaybackTrackRow.svelte:35
+#: src/lib/playback/PlaybackTrackRow.svelte:38
 msgid "Play {0}"
 msgstr "Play {0}"
 

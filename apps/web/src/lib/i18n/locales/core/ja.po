@@ -41,7 +41,7 @@ msgstr "アルバム"
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/platform/web/LoginPage.svelte:30
+#: src/platform/web/LoginPage.svelte:27
 msgid "Authentication failed"
 msgstr "認証に失敗しました"
 
@@ -58,7 +58,7 @@ msgstr "キャンセル"
 msgid "Choose another folder"
 msgstr "別のフォルダーを選ぶ"
 
-#: src/lib/i18n.ts:129
+#: src/lib/i18n.ts:134
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "続行するには埋め込みCUEシートの文字コードを選択してください。"
 
@@ -94,11 +94,11 @@ msgstr "Streamistに接続"
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "インターネットにつないで、もう一度お試しください。オフライン保存した音楽は再生できます。"
 
-#: src/platform/native/LoginPage.svelte:179
+#: src/platform/native/LoginPage.svelte:182
 msgid "Continue in browser"
 msgstr "ブラウザで続行"
 
-#: src/platform/web/LoginPage.svelte:66
+#: src/platform/web/LoginPage.svelte:62
 msgid "Continue with passkey"
 msgstr "パスキーで続行"
 
@@ -208,12 +208,12 @@ msgstr "読み込み中…"
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
-#: src/lib/i18n.ts:141
+#: src/lib/i18n.ts:146
 msgid "Media processing failed."
 msgstr "メディア処理に失敗しました。"
 
-#: src/lib/i18n.ts:79
-#: src/lib/i18n.ts:111
+#: src/lib/i18n.ts:84
+#: src/lib/i18n.ts:116
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
@@ -321,7 +321,7 @@ msgid "Repeat"
 msgstr "リピート"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:105
+#: src/lib/i18n.ts:110
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
@@ -381,7 +381,7 @@ msgstr "この一覧を表示"
 msgid "Shuffle"
 msgstr "シャッフル"
 
-#: src/platform/web/LoginPage.svelte:37
+#: src/platform/web/LoginPage.svelte:33
 msgid "Sign in"
 msgstr "サインイン"
 
@@ -389,8 +389,8 @@ msgstr "サインイン"
 msgid "Skip to content"
 msgstr "本文へ移動"
 
-#: src/lib/i18n.ts:97
-#: src/lib/i18n.ts:138
+#: src/lib/i18n.ts:102
+#: src/lib/i18n.ts:143
 msgid "Some submitted information is invalid."
 msgstr "入力内容に誤りがあります。"
 
@@ -426,15 +426,15 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
-#: src/lib/i18n.ts:143
+#: src/lib/i18n.ts:148
 msgid "The change was rejected."
 msgstr "変更が拒否されました。"
 
-#: src/lib/i18n.ts:135
+#: src/lib/i18n.ts:140
 msgid "The embedded CUE sheet could not be read."
 msgstr "埋め込みCUEシートを読み込めませんでした。"
 
-#: src/lib/i18n.ts:132
+#: src/lib/i18n.ts:137
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "埋め込みCUEシートの位置が音声の長さを超えています。"
 
@@ -446,8 +446,8 @@ msgstr "選んだ場所の「Streamist Offline」フォルダーには、すで�
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "保存した音楽のフォルダーが見つかりません。ドライブを接続するか、設定で別のフォルダーを選んでください。"
 
-#: src/lib/i18n.ts:94
-#: src/lib/i18n.ts:126
+#: src/lib/i18n.ts:99
+#: src/lib/i18n.ts:131
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "別の場所でライブラリが変更されました。更新して再試行してください。"
 
@@ -463,12 +463,12 @@ msgstr "操作に失敗しました"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "ページを読み込めませんでした。少し時間をおいてお試しください。"
 
-#: src/lib/i18n.ts:91
-#: src/lib/i18n.ts:123
+#: src/lib/i18n.ts:96
+#: src/lib/i18n.ts:128
 msgid "The requested item was not found."
 msgstr "要求された項目が見つかりません。"
 
-#: src/lib/i18n.ts:103
+#: src/lib/i18n.ts:108
 msgid "The server could not complete the request."
 msgstr "サーバーがリクエストを完了できませんでした。"
 
@@ -489,8 +489,8 @@ msgstr "端末の空き容量がなくなったため、残りの曲はオフラ
 msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 msgstr "このフォルダーが見つかりません。ドライブを接続するか、別のフォルダーを選んでオフライン保存をやり直してください。"
 
-#: src/lib/i18n.ts:82
-#: src/lib/i18n.ts:114
+#: src/lib/i18n.ts:87
+#: src/lib/i18n.ts:119
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "Streamistを安定して動かすための上限を超えています。"
 
@@ -502,7 +502,7 @@ msgstr "このプロファイルまたはアカウントでは開けません。
 msgid "This track has no playback version to save offline"
 msgstr "この曲にはオフライン保存できる再生用ファイルがありません"
 
-#: src/platform/web/LoginPage.svelte:69
+#: src/platform/web/LoginPage.svelte:65
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
@@ -510,7 +510,7 @@ msgstr "このStreamistに参加するには、受け取った招待リンクを
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
-#: src/lib/i18n.ts:100
+#: src/lib/i18n.ts:105
 msgid "Too many requests. Try again shortly."
 msgstr "リクエストが多すぎます。しばらくしてから再試行してください。"
 
@@ -535,7 +535,7 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Use the default folder"
 msgstr "既定のフォルダーに戻す"
 
-#: src/platform/web/LoginPage.svelte:57
+#: src/platform/web/LoginPage.svelte:53
 msgid "Use your passkey to open your library. No password needed."
 msgstr "パスワードは不要です。パスキーでライブラリを開きます。"
 
@@ -556,11 +556,11 @@ msgstr "すべて表示"
 msgid "Volume up or down"
 msgstr "音量を上げる・下げる"
 
-#: src/platform/native/LoginPage.svelte:179
+#: src/platform/native/LoginPage.svelte:182
 msgid "Waiting for browser…"
 msgstr "ブラウザでの操作を待っています…"
 
-#: src/platform/web/LoginPage.svelte:66
+#: src/platform/web/LoginPage.svelte:62
 msgid "Waiting for passkey…"
 msgstr "パスキーを待っています…"
 
@@ -568,7 +568,7 @@ msgstr "パスキーを待っています…"
 msgid "Waiting to be saved offline"
 msgstr "オフライン保存待ち"
 
-#: src/platform/web/LoginPage.svelte:54
+#: src/platform/web/LoginPage.svelte:50
 msgid "Welcome back"
 msgstr "おかえりなさい"
 
@@ -580,8 +580,8 @@ msgstr "オフラインです"
 msgid "You cannot open this page"
 msgstr "このページは開けません"
 
-#: src/lib/i18n.ts:88
-#: src/lib/i18n.ts:120
+#: src/lib/i18n.ts:93
+#: src/lib/i18n.ts:125
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
@@ -593,8 +593,8 @@ msgstr "あなたの音楽ライブラリを、どこでも。"
 msgid "Your music. Still yours."
 msgstr "あなたの音楽は、あなたのもの。"
 
-#: src/lib/i18n.ts:85
-#: src/lib/i18n.ts:117
+#: src/lib/i18n.ts:90
+#: src/lib/i18n.ts:122
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 

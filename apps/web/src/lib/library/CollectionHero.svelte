@@ -5,6 +5,7 @@
   import type { Snippet } from "svelte";
 
   import ImageViewer, { type ViewerImage } from "#lib/images/ImageViewer.svelte";
+  import ArtistLine from "#lib/library/ArtistLine.svelte";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -15,13 +16,12 @@
   import Artwork from "#lib/ui/Artwork.svelte";
 
   const app = useApp();
-  const client = app.client;
 
   let {
     collection,
     eyebrow,
     subtitle,
-    subtitleHref,
+    subtitleArtists = false,
     released,
     details,
     description,
@@ -30,7 +30,8 @@
     collection: Collection;
     eyebrow: string;
     subtitle?: string;
-    subtitleHref?: string;
+    /** The subtitle names the collection's artists, each linking to its own page. */
+    subtitleArtists?: boolean;
     /** When an album came out, as precisely as it is known. */
     released?: string | null;
     /** Facts beside the subtitle, such as how many tracks and how long. */
@@ -155,10 +156,14 @@
           { "collection-target:": collectionTransition.for("subtitle") },
         )}
       >
-        {#if subtitleHref}
-          <a {...style("link-muted")} href={client.href(subtitleHref)}>
-            {subtitle}
-          </a>
+        {#if subtitleArtists}
+          <span {...style("text-muted")}>
+            <ArtistLine
+              text={subtitle}
+              credits={collection.credits}
+              artistId={collection.primaryArtistId}
+            />
+          </span>
         {:else}
           <span {...style("text-muted")}>
             {subtitle}

@@ -77,17 +77,12 @@
 
   let artworkInput: HTMLInputElement;
 
-  const recentMergeTargets = $derived(
-    app.library.recentCollectionTargets(collection.kind as "album" | "artist", collection.id),
-  );
   const allMergeTargets = $derived(
     app.library.collectionTargets(collection.kind as "album" | "artist", collection.id),
   );
-  const otherMergeTargets = $derived(
-    allMergeTargets.filter(
-      (target) => !recentMergeTargets.some((recent) => recent.id === target.id),
-    ),
-  );
+  // The closest names are in the menu; the rest, in the same order, are a search away.
+  const nearMergeTargets = $derived(allMergeTargets.slice(0, 5));
+  const otherMergeTargets = $derived(allMergeTargets.slice(5));
   const selectedMergeTarget = $derived(
     mergeTarget
       ? app.library.collectionById(collection.kind as "album" | "artist", mergeTarget)
@@ -438,9 +433,9 @@
     label={$t`Merge`}
     shortcut="m"
     icon={style("icon-lucide--merge")}
-    disabled={!recentMergeTargets.length && !otherMergeTargets.length}
+    disabled={!nearMergeTargets.length && !otherMergeTargets.length}
   >
-    {#each recentMergeTargets as target}
+    {#each nearMergeTargets as target}
       <button
         {...style("action-menu-item")}
         type="button"
@@ -577,7 +572,7 @@
           label={collection.kind === "album" ? $t`Album` : $t`Artist`}
           placeholder={collection.kind === "album" ? $t`Search albums` : $t`Search artists`}
           required
-          options={otherMergeTargets.map((target) => ({
+          options={allMergeTargets.map((target) => ({
             id: target.id,
             label: target.title,
           }))}

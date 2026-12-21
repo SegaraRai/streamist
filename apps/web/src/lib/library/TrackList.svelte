@@ -24,6 +24,7 @@
   } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
+  import { tapToPlay } from "#lib/ui/row-tap.ts";
   import { virtualWindow } from "#lib/ui/virtual-list.ts";
 
   import TrackActions from "./TrackActions.svelte";
@@ -307,6 +308,9 @@
       {const playLabel = $derived(playing ? $t`Pause ${track.title}` : $t`Play ${track.title}`)}
       <div
         {@attach actionMenuOnContextMenu}
+        {@attach tapToPlay(() => {
+          void app.player.toggleTrack(track, queue ?? tracks, { source });
+        })}
         {...style(
           trackRow,
           "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
@@ -453,7 +457,8 @@
         <div {...style("grid min-w-0 gap-0.5 text-left bg-transparent")}>
           <button
             {...style(
-              "line-clamp-2 p-0 text-left text-ink leading-tight font-bold bg-transparent",
+              // As wide as the title, so that the space beside it is not a play button.
+              "line-clamp-2 max-w-full p-0 justify-self-start text-left text-ink leading-tight font-bold bg-transparent",
               { [trackRow("data-[current=true]")]: "text-accent-text" },
             )}
             type="button"

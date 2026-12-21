@@ -23,6 +23,7 @@ export * from "./media-download.ts";
 export * from "./media-types.ts";
 export * from "./media.ts";
 export * from "./name-order.ts";
+export * from "./name-similarity.ts";
 export * from "./ordering.ts";
 export * from "./play-queue.ts";
 export * from "./playback-hub.ts";

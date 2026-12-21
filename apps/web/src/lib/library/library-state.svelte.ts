@@ -1,7 +1,7 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
-import { tagNameKey, uploadKind } from "@streamist/core";
+import { sortByNameSimilarity, tagNameKey, uploadKind } from "@streamist/core";
 
 import { enqueueLibraryCommand, getJob, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -247,22 +247,17 @@ export class LibraryState {
     return usage;
   }
 
+  /** Albums or artists to merge a collection into, the likely duplicates by name first. */
   collectionTargets(kind: "album" | "artist", excludeId: string) {
-    return this.collections
+    const subject = this.collectionById(kind, excludeId);
+    const targets = this.collections
       .filter((collection) => collection.kind === kind && collection.id !== excludeId)
       .map((collection) => ({
         id: collection.id,
         title: collection.title,
+        aliases: collection.aliases,
       }));
-  }
-
-  recentCollectionTargets(kind: "album" | "artist", excludeId: string, limit = 5) {
-    return this.#recent(
-      this.collections.filter(
-        (collection) => collection.kind === kind && collection.id !== excludeId,
-      ),
-      limit,
-    );
+    return subject ? sortByNameSimilarity(subject, targets) : targets;
   }
 
   collectionById(kind: "album" | "artist", id: string) {

@@ -87,7 +87,7 @@
   {@attach scrollbar()}
   {...style(
     sidebarPanel,
-    "fixed top-0 right-0 z-60 overflow-y-auto w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel",
+    "fixed top-0 right-0 z-60 overflow-y-auto overscroll-contain w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel",
     { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
     style.forward({
       style: playback.current ? trackAmbienceStyle(playback.current) : undefined,

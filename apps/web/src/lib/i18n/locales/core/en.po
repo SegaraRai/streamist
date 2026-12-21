@@ -41,7 +41,7 @@ msgstr "Albums"
 msgid "Artists"
 msgstr "Artists"
 
-#: src/platform/web/LoginPage.svelte:30
+#: src/platform/web/LoginPage.svelte:27
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
@@ -58,7 +58,7 @@ msgstr "Cancel"
 msgid "Choose another folder"
 msgstr "Choose another folder"
 
-#: src/lib/i18n.ts:129
+#: src/lib/i18n.ts:134
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 
@@ -94,11 +94,11 @@ msgstr "Connect Streamist"
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "Connect to the internet and try again. Music saved offline still plays."
 
-#: src/platform/native/LoginPage.svelte:179
+#: src/platform/native/LoginPage.svelte:182
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
-#: src/platform/web/LoginPage.svelte:66
+#: src/platform/web/LoginPage.svelte:62
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
@@ -208,12 +208,12 @@ msgstr "Loading…"
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/lib/i18n.ts:141
+#: src/lib/i18n.ts:146
 msgid "Media processing failed."
 msgstr "Media processing failed."
 
-#: src/lib/i18n.ts:79
-#: src/lib/i18n.ts:111
+#: src/lib/i18n.ts:84
+#: src/lib/i18n.ts:116
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
@@ -321,7 +321,7 @@ msgid "Repeat"
 msgstr "Repeat"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:105
+#: src/lib/i18n.ts:110
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
@@ -381,7 +381,7 @@ msgstr "Show this list"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/platform/web/LoginPage.svelte:37
+#: src/platform/web/LoginPage.svelte:33
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -389,8 +389,8 @@ msgstr "Sign in"
 msgid "Skip to content"
 msgstr "Skip to content"
 
-#: src/lib/i18n.ts:97
-#: src/lib/i18n.ts:138
+#: src/lib/i18n.ts:102
+#: src/lib/i18n.ts:143
 msgid "Some submitted information is invalid."
 msgstr "Some submitted information is invalid."
 
@@ -426,15 +426,15 @@ msgstr "Streamist is still reading the files you chose. If you close it now, som
 msgid "Sync failed"
 msgstr "Sync failed"
 
-#: src/lib/i18n.ts:143
+#: src/lib/i18n.ts:148
 msgid "The change was rejected."
 msgstr "The change was rejected."
 
-#: src/lib/i18n.ts:135
+#: src/lib/i18n.ts:140
 msgid "The embedded CUE sheet could not be read."
 msgstr "The embedded CUE sheet could not be read."
 
-#: src/lib/i18n.ts:132
+#: src/lib/i18n.ts:137
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "The embedded CUE sheet points past the end of the audio."
 
@@ -446,8 +446,8 @@ msgstr "The folder “Streamist Offline” there already holds something else. C
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 
-#: src/lib/i18n.ts:94
-#: src/lib/i18n.ts:126
+#: src/lib/i18n.ts:99
+#: src/lib/i18n.ts:131
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
@@ -463,12 +463,12 @@ msgstr "The operation failed"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
-#: src/lib/i18n.ts:91
-#: src/lib/i18n.ts:123
+#: src/lib/i18n.ts:96
+#: src/lib/i18n.ts:128
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
-#: src/lib/i18n.ts:103
+#: src/lib/i18n.ts:108
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
@@ -489,8 +489,8 @@ msgstr "This device is out of storage, so the remaining tracks were not saved of
 msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 msgstr "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 
-#: src/lib/i18n.ts:82
-#: src/lib/i18n.ts:114
+#: src/lib/i18n.ts:87
+#: src/lib/i18n.ts:119
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "This goes past a limit that keeps Streamist running smoothly."
 
@@ -502,7 +502,7 @@ msgstr "This profile or account does not have access to it."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
-#: src/platform/web/LoginPage.svelte:69
+#: src/platform/web/LoginPage.svelte:65
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
@@ -510,7 +510,7 @@ msgstr "To join this Streamist, open the invitation link you received. You can a
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
-#: src/lib/i18n.ts:100
+#: src/lib/i18n.ts:105
 msgid "Too many requests. Try again shortly."
 msgstr "Too many requests. Try again shortly."
 
@@ -535,7 +535,7 @@ msgstr "Unable to load library"
 msgid "Use the default folder"
 msgstr "Use the default folder"
 
-#: src/platform/web/LoginPage.svelte:57
+#: src/platform/web/LoginPage.svelte:53
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
@@ -556,11 +556,11 @@ msgstr "View all"
 msgid "Volume up or down"
 msgstr "Volume up or down"
 
-#: src/platform/native/LoginPage.svelte:179
+#: src/platform/native/LoginPage.svelte:182
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
-#: src/platform/web/LoginPage.svelte:66
+#: src/platform/web/LoginPage.svelte:62
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
 
@@ -568,7 +568,7 @@ msgstr "Waiting for passkey…"
 msgid "Waiting to be saved offline"
 msgstr "Waiting to be saved offline"
 
-#: src/platform/web/LoginPage.svelte:54
+#: src/platform/web/LoginPage.svelte:50
 msgid "Welcome back"
 msgstr "Welcome back"
 
@@ -580,8 +580,8 @@ msgstr "You are offline"
 msgid "You cannot open this page"
 msgstr "You cannot open this page"
 
-#: src/lib/i18n.ts:88
-#: src/lib/i18n.ts:120
+#: src/lib/i18n.ts:93
+#: src/lib/i18n.ts:125
 msgid "You do not have permission to do that."
 msgstr "You do not have permission to do that."
 
@@ -593,8 +593,8 @@ msgstr "Your music library, everywhere."
 msgid "Your music. Still yours."
 msgstr "Your music. Still yours."
 
-#: src/lib/i18n.ts:85
-#: src/lib/i18n.ts:117
+#: src/lib/i18n.ts:90
+#: src/lib/i18n.ts:122
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
