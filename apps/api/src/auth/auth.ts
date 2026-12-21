@@ -35,11 +35,13 @@ import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
 import { findInvitation, registerAccount } from "./accounts.ts";
 import {
+  DBSC_ALGORITHMS,
   SESSION_COOKIE,
   deviceSession,
   registrationHeader,
   sessionCookie,
 } from "./device-session.ts";
+import { availableAlgorithms } from "./key-proof.ts";
 import {
   authenticate,
   defineAppHandler,
@@ -465,6 +467,9 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
     sessionCookie(token, context.env.STAGE !== "local", SESSION_SECONDS),
   );
   // A browser with Device Bound Session Credentials then trades this cookie for a short-lived one.
-  context.header("Secure-Session-Registration", registrationHeader(deviceChallenge));
+  context.header(
+    "Secure-Session-Registration",
+    registrationHeader(deviceChallenge, await availableAlgorithms(DBSC_ALGORITHMS)),
+  );
   return context.json({ ok: true });
 }

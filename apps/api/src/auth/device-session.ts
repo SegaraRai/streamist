@@ -7,7 +7,15 @@ import openDeviceChallenge from "../accounts-db/auth/open-device-challenge.sql";
 import renewBoundSession from "../accounts-db/auth/renew-bound-session.sql";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
-import { parseProof, publicKey, storedPublicKey, verifyProof } from "./key-proof.ts";
+import {
+  checkProof,
+  logProofRejection,
+  parseProof,
+  publicKey,
+  storedPublicKey,
+  type KeyProof,
+  type PublicKey,
+} from "./key-proof.ts";
 import { readCookie, type AppEnv } from "./principal.ts";
 
 /**
@@ -50,8 +58,23 @@ export function sessionCookie(token: string, secure: boolean, maxAgeSeconds: num
 }
 
 /** The header that asks a browser to bind the session it was just given. */
-export function registrationHeader(challenge: string): string {
-  return `(${DBSC_ALGORITHMS.join(" ")});path="${REGISTRATION_PATH}";challenge="${challenge}"`;
+export function registrationHeader(
+  challenge: string,
+  algorithms: readonly string[] = DBSC_ALGORITHMS,
+): string {
+  return `(${algorithms.join(" ")});path="${REGISTRATION_PATH}";challenge="${challenge}"`;
+}
+
+/** Checks a DBSC proof's signature, logging why it was refused. */
+async function signedBy(proof: KeyProof, key: PublicKey): Promise<boolean> {
+  const checked = await checkProof(proof, key);
+  if (!checked.ok) {
+    logProofRejection("dbsc", checked.reason, {
+      alg: proof.header.alg,
+      errorMessage: checked.errorMessage,
+    });
+  }
+  return checked.ok;
 }
 
 function challengeHeader(challenge: string, sessionId: string): string {
@@ -109,7 +132,7 @@ deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (contex
     !session?.device_challenge ||
     (session.device_challenge_expires_at ?? 0) <= now ||
     proof.payload.jti !== session.device_challenge ||
-    !(await verifyProof(proof, key))
+    !(await signedBy(proof, key))
   ) {
     return jsonError("The device key proof is invalid or expired", 400);
   }
@@ -172,7 +195,7 @@ deviceSession.post(
         ? session.device_challenge
         : null;
     const proof = parseProof(context.req.header("secure-session-response"), PROOF_TYPE);
-    if (!open || !proof || proof.payload.jti !== open || !(await verifyProof(proof, key))) {
+    if (!open || !proof || proof.payload.jti !== open || !(await signedBy(proof, key))) {
       return challengeResponse(context, sessionId, open, now);
     }
     const next = nextToken(now);

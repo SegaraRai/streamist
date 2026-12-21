@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 
 import packageJson from "../../package.json" with { type: "json" };
+import { advertisedDpopAlgorithms } from "../auth/dpop.ts";
 import { oauthAuthorizationServerMetadata } from "../auth/oauth.ts";
 import { authenticate, requireScope, type AppEnv } from "../auth/principal.ts";
 import { mediaTransformReadiness } from "./readiness.ts";
@@ -24,10 +25,14 @@ system.get("/healthz", (context) =>
   ),
 );
 
-system.get("/.well-known/oauth-authorization-server", (context) =>
-  context.json(oauthAuthorizationServerMetadata(context.env.APP_ORIGIN), 200, {
-    "cache-control": "public, max-age=3600",
-  }),
+system.get("/.well-known/oauth-authorization-server", async (context) =>
+  context.json(
+    oauthAuthorizationServerMetadata(context.env.APP_ORIGIN, await advertisedDpopAlgorithms()),
+    200,
+    {
+      "cache-control": "public, max-age=3600",
+    },
+  ),
 );
 
 system.get("/api/system/readiness", authenticate, requireScope("library:read"), async (context) => {

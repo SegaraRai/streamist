@@ -1,4 +1,12 @@
-import { jwkThumbprint, parseProof, publicKey, verifyProof } from "./key-proof.ts";
+import {
+  availableAlgorithms,
+  checkProof,
+  jwkThumbprint,
+  logProofRejection,
+  parseProof,
+  publicKey,
+  type ProofRejection,
+} from "./key-proof.ts";
 
 /**
  * DPoP proofs at the token endpoint (RFC 9449). A client that sends one binds its grant's refresh
@@ -29,6 +37,8 @@ export type DpopProof =
     }
   | {
       kind: "invalid";
+      reason: ProofRejection;
+      alg?: string;
     }
   | {
       kind: "valid";
@@ -58,11 +68,24 @@ export async function dpopProof(request: Request, now = Date.now()): Promise<Dpo
   }
   // Repeated headers arrive joined by commas, which a compact JWS never holds.
   const proof = parseProof(value, "dpop+jwt");
-  const key = proof && publicKey(proof.header.alg, proof.header.jwk, DPOP_ALGORITHMS);
-  if (!proof || !key) {
+  const alg = typeof proof?.header.alg === "string" ? proof.header.alg.slice(0, 32) : undefined;
+  const invalid = (reason: ProofRejection, errorMessage?: string): DpopProof => {
+    logProofRejection("dpop", reason, {
+      alg,
+      errorMessage,
+    });
     return {
       kind: "invalid",
+      reason,
+      ...(alg ? { alg } : {}),
     };
+  };
+  if (!proof) {
+    return invalid("malformed");
+  }
+  const key = publicKey(proof.header.alg, proof.header.jwk, DPOP_ALGORITHMS);
+  if (!key) {
+    return invalid("key");
   }
   const { jti, htm, htu, iat } = proof.payload;
   const age = now / 1_000 - (typeof iat === "number" ? iat : Number.NaN);
@@ -73,15 +96,21 @@ export async function dpopProof(request: Request, now = Date.now()): Promise<Dpo
     htm !== request.method ||
     typeof htu !== "string" ||
     withoutQuery(htu) !== withoutQuery(request.url) ||
-    !(age <= PROOF_MAX_AGE_SECONDS && age >= -PROOF_MAX_SKEW_SECONDS) ||
-    !(await verifyProof(proof, key))
+    !(age <= PROOF_MAX_AGE_SECONDS && age >= -PROOF_MAX_SKEW_SECONDS)
   ) {
-    return {
-      kind: "invalid",
-    };
+    return invalid("claims");
+  }
+  const checked = await checkProof(proof, key);
+  if (!checked.ok) {
+    return invalid(checked.reason, checked.errorMessage);
   }
   return {
     kind: "valid",
     jkt: await jwkThumbprint(key),
   };
+}
+
+/** The DPoP algorithms to advertise: those this runtime can verify. */
+export function advertisedDpopAlgorithms(): Promise<(typeof DPOP_ALGORITHMS)[number][]> {
+  return availableAlgorithms(DPOP_ALGORITHMS);
 }

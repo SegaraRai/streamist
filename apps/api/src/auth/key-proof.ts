@@ -1,3 +1,4 @@
+import { structuredLog } from "../ops/observability.ts";
 import { base64Url } from "../utils.ts";
 
 /**
@@ -303,32 +304,173 @@ export function storedPublicKey(
   }
 }
 
-/** Whether the proof is signed by the key with the key's algorithm. */
-export async function verifyProof(proof: KeyProof, key: PublicKey): Promise<boolean> {
+/**
+ * Why a proof was refused. `import-failed` and `verify-threw` mean the runtime could not check the
+ * signature at all, which is the server's fault rather than the client's: a runtime that drops or
+ * changes an algorithm (ML-DSA rests on a draft Web Crypto API) shows up as these.
+ */
+export type ProofRejection =
+  | "malformed"
+  | "key"
+  | "claims"
+  | "algorithm-mismatch"
+  | "signature-length"
+  | "signature"
+  | "import-failed"
+  | "verify-threw";
+
+export type ProofCheck =
+  | {
+      ok: true;
+    }
+  | {
+      ok: false;
+      reason: ProofRejection;
+      errorMessage?: string;
+    };
+
+const RUNTIME_REJECTIONS: ReadonlySet<ProofRejection> = new Set(["import-failed", "verify-threw"]);
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
+/** Checks that the proof is signed by the key with the key's algorithm, and why not. */
+export async function checkProof(proof: KeyProof, key: PublicKey): Promise<ProofCheck> {
   if (proof.header.alg !== key.alg) {
-    return false;
+    return {
+      ok: false,
+      reason: "algorithm-mismatch",
+    };
   }
   const expectedSignatureBytes = SIGNATURE_BYTES[key.alg];
   if (expectedSignatureBytes != null && proof.signature.length !== expectedSignatureBytes) {
-    return false;
+    return {
+      ok: false,
+      reason: "signature-length",
+    };
   }
   const algorithm = VERIFY_ALGORITHMS[key.alg];
-  if (!algorithm) {
-    return false;
+  let cryptoKey: CryptoKey;
+  try {
+    cryptoKey = await crypto.subtle.importKey("jwk", key.jwk, algorithm.import, false, ["verify"]);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "import-failed",
+      errorMessage: errorText(error),
+    };
   }
   try {
-    const cryptoKey = await crypto.subtle.importKey("jwk", key.jwk, algorithm.import, false, [
-      "verify",
-    ]);
-    return await crypto.subtle.verify(
+    const valid = await crypto.subtle.verify(
       algorithm.verify,
       cryptoKey,
       proof.signature as Uint8Array<ArrayBuffer>,
       proof.signingInput as Uint8Array<ArrayBuffer>,
     );
-  } catch {
-    return false;
+    if (!valid) {
+      return {
+        ok: false,
+        reason: "signature",
+      };
+    }
+    return {
+      ok: true,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: "verify-threw",
+      errorMessage: errorText(error),
+    };
   }
+}
+
+/** Whether the proof is signed by the key with the key's algorithm. */
+export async function verifyProof(proof: KeyProof, key: PublicKey): Promise<boolean> {
+  return (await checkProof(proof, key)).ok;
+}
+
+/**
+ * Logs a refused proof: as an error when the runtime could not check it, else as a warning. Keys,
+ * proofs and challenges stay out of the log.
+ */
+export function logProofRejection(
+  protocol: "dpop" | "dbsc",
+  reason: ProofRejection,
+  fields: {
+    alg?: unknown;
+    errorMessage?: string | undefined;
+    clientId?: string | null;
+  } = {},
+): void {
+  const runtime = RUNTIME_REJECTIONS.has(reason);
+  const line = structuredLog(runtime ? "error" : "warn", "auth.proof_rejected", {
+    protocol,
+    errorCode: reason,
+    alg: typeof fields.alg === "string" ? fields.alg.slice(0, 32) : undefined,
+    clientId: fields.clientId ?? undefined,
+    errorMessage: fields.errorMessage,
+  });
+  if (runtime) {
+    console.error(line);
+  } else {
+    console.warn(line);
+  }
+}
+
+let availability: Promise<ReadonlySet<KeyAlgorithm>> | undefined;
+
+async function algorithmAvailable(alg: KeyAlgorithm): Promise<boolean> {
+  const algorithm = VERIFY_ALGORITHMS[alg];
+  const subtle = crypto.subtle as SubtleCrypto & {
+    supports?: (operation: string, algorithm: object) => boolean;
+  };
+  if (typeof subtle.supports === "function") {
+    try {
+      return (
+        subtle.supports("importKey", algorithm.import) &&
+        subtle.supports("verify", algorithm.verify)
+      );
+    } catch {
+      return false;
+    }
+  }
+  // Without SubtleCrypto.supports, a runtime that does not know the algorithm refuses to
+  // generate a key for it either.
+  try {
+    await crypto.subtle.generateKey(algorithm.import as AlgorithmIdentifier, false, ["verify"]);
+    return true;
+  } catch (error) {
+    return !(error instanceof DOMException && error.name === "NotSupportedError");
+  }
+}
+
+/**
+ * The algorithms this runtime can verify, checked once per isolate, so that metadata never
+ * offers one whose proofs would all be refused. Each one missing is logged once, as an error.
+ */
+export async function availableAlgorithms<const T extends KeyAlgorithm>(
+  candidates: readonly T[],
+): Promise<T[]> {
+  availability ??= (async () => {
+    const all = Object.keys(VERIFY_ALGORITHMS) as KeyAlgorithm[];
+    const results = await Promise.all(
+      all.map(async (alg) => [alg, await algorithmAvailable(alg)] as const),
+    );
+    for (const [alg, available] of results) {
+      if (!available) {
+        console.error(
+          structuredLog("error", "auth.algorithm_unavailable", {
+            alg,
+          }),
+        );
+      }
+    }
+    return new Set(results.filter(([, available]) => available).map(([alg]) => alg));
+  })();
+  const available = await availability;
+  return candidates.filter((alg) => available.has(alg));
 }
 
 /**

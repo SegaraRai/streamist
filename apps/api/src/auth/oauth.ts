@@ -684,7 +684,11 @@ oauth.post("/token", limitOAuth, async (context) => {
 
   const dpop = await dpopProof(context.req.raw);
   if (dpop.kind === "invalid") {
-    return oauthError("invalid_dpop_proof", "The DPoP proof is invalid");
+    // The reason lets the app tell its own fault from a server that can no longer check its key.
+    return oauthError(
+      "invalid_dpop_proof",
+      `The DPoP proof is invalid: ${dpop.reason}${dpop.alg ? ` (${dpop.alg})` : ""}`,
+    );
   }
   const dpopJkt = dpop.kind === "valid" ? dpop.jkt : null;
 
@@ -800,7 +804,10 @@ oauth.post("/revoke", limitOAuth, async (context) => {
   return context.body(null, 200, { "cache-control": "no-store" });
 });
 
-export function oauthAuthorizationServerMetadata(appOrigin: string): Record<string, unknown> {
+export function oauthAuthorizationServerMetadata(
+  appOrigin: string,
+  dpopAlgorithms: readonly string[] = DPOP_ALGORITHMS,
+): Record<string, unknown> {
   return {
     issuer: appOrigin,
     authorization_endpoint: new URL("/oauth/authorize", appOrigin).href,
@@ -811,7 +818,7 @@ export function oauthAuthorizationServerMetadata(appOrigin: string): Record<stri
     token_endpoint_auth_methods_supported: ["none"],
     code_challenge_methods_supported: ["S256"],
     client_id_metadata_document_supported: true,
-    dpop_signing_alg_values_supported: [...DPOP_ALGORITHMS],
+    dpop_signing_alg_values_supported: [...dpopAlgorithms],
     scopes_supported: [...TOKEN_SCOPES, "offline_access"],
   };
 }

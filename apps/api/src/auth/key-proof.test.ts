@@ -6,6 +6,8 @@ import { base64Url } from "../utils.ts";
 import { DBSC_ALGORITHMS } from "./device-session.ts";
 import { DPOP_ALGORITHMS } from "./dpop.ts";
 import {
+  availableAlgorithms,
+  checkProof,
   jwkThumbprint,
   parseProof,
   publicKey,
@@ -162,6 +164,51 @@ describe("device key proofs", () => {
       )!;
       expect(await verifyProof(relabeled, key)).toBe(false);
     }
+  });
+
+  it("names why a proof was refused, telling a runtime failure from a bad proof", async () => {
+    const { pair, jwk } = await generateTestKey("ES256");
+    const other = await generateTestKey("ES256");
+    const header = {
+      typ: "dpop+jwt",
+      alg: "ES256",
+      jwk,
+    };
+    const key = publicKey("ES256", jwk, DPOP_ALGORITHMS)!;
+    const proof = parseProof(
+      await sign("ES256", pair.privateKey, header, { jti: "c" }),
+      "dpop+jwt",
+    )!;
+    expect(await checkProof(proof, key)).toEqual({ ok: true });
+
+    const foreign = parseProof(
+      await sign("ES256", other.pair.privateKey, header, { jti: "c" }),
+      "dpop+jwt",
+    )!;
+    expect(await checkProof(foreign, key)).toMatchObject({ ok: false, reason: "signature" });
+    expect(await checkProof({ ...proof, signature: proof.signature.slice(1) }, key)).toMatchObject({
+      ok: false,
+      reason: "signature-length",
+    });
+    expect(
+      await checkProof({ ...proof, header: { ...proof.header, alg: "ES384" } }, key),
+    ).toMatchObject({ ok: false, reason: "algorithm-mismatch" });
+
+    // A point off the curve cannot be imported: the server could not check the proof at all.
+    const offCurve = {
+      alg: "ES256" as const,
+      jwk: { ...key.jwk, x: base64Url(new Uint8Array(32)), y: base64Url(new Uint8Array(32)) },
+    };
+    expect(await checkProof(proof, offCurve)).toMatchObject({
+      ok: false,
+      reason: "import-failed",
+    });
+  });
+
+  it("offers only the algorithms the runtime can verify, in the protocol's order", async () => {
+    // Node verifies every algorithm Streamist accepts.
+    expect(await availableAlgorithms(DPOP_ALGORITHMS)).toEqual([...DPOP_ALGORITHMS]);
+    expect(await availableAlgorithms(DBSC_ALGORITHMS)).toEqual([...DBSC_ALGORITHMS]);
   });
 
   it("accepts only well-formed proofs and keys allowed by the protocol", async () => {
