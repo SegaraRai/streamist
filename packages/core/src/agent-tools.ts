@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 import { CueTextEncodingSchema } from "./cue-encoding.ts";
-import { ImageOwnerSchema, SourceFileKindSchema } from "./entities.ts";
+import { ImageOwnerSchema } from "./entities.ts";
 import {
   LIBRARY_QUERY_MAX_LENGTH,
   LIBRARY_QUERY_MAX_ROWS,
   librarySqlTableNames,
 } from "./library-sql.ts";
+import { LIMITS } from "./limits.ts";
 import {
   AccountUpdateRequestSchema,
   AlbumCreateCommandSchema,
@@ -31,7 +32,7 @@ import {
   TrackBatchUpdateCommandSchema,
   TrackUpdateCommandSchema,
 } from "./management.ts";
-import { CueAudioBindingSchema, EmbeddedCueResolutionSchema } from "./media.ts";
+import { EmbeddedCueResolutionSchema } from "./media.ts";
 import { PlaybackCommandSchema } from "./playback.ts";
 import {
   AlbumIdSchema,
@@ -56,7 +57,6 @@ import {
 } from "./profiles.ts";
 import type { Scope } from "./scopes.ts";
 import { MAX_QUEUE_PAGE } from "./shared-queue.ts";
-import { imageMediaTypes } from "./upload-formats.ts";
 
 export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   /**
@@ -105,6 +105,21 @@ const preserveCreditedAs = z
 const sha256 = Sha256Schema.optional().describe(
   "Optional: the server measures the file itself, and checks it against this when given.",
 );
+
+/** What finishing a file staged in parts takes: the parts sent and the ETag each PUT answered. */
+const multipartCompletion = {
+  uploadId: z.string().min(1).optional().describe("uploadId from the prepare answer, for parts."),
+  parts: z
+    .array(
+      z.object({
+        partNumber: z.int().min(1).max(10_000),
+        etag: z.string().min(1).describe("The ETag header the part's PUT answered."),
+      }),
+    )
+    .max(10_000)
+    .optional()
+    .describe("Every part sent, for a file staged in parts."),
+};
 
 const cursor = z.string().optional().describe("nextCursor from the previous page.");
 
@@ -423,32 +438,38 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage one file of a music import: audio, a CUE sheet, artwork or notes (kind supplemental, at most 1 MB). Upload the best source at hand as it is, with its tags and embedded artwork: Streamist keeps the original, reads its tags and makes its own streaming copies, and takes FLAC, ALAC, WAV, AIFF, APE, TAK, TTA and WavPack as well as lossy formats. Never convert, re-encode, split a disc image or shrink artwork first. Files of one import share a sourceId. Upload a CUE sheet first and give each of its audio files a cueBinding. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_import_upload. Files of 64 MiB or more need the CLI (streamist upload). Keep the URL private.",
+      "Stage one file of a music import. Upload the best source at hand as it is, with its tags and embedded artwork: Streamist keeps the original, reads its tags, makes its own streaming copies and splits a disc image by its CUE sheet, and takes FLAC, ALAC, WAV, AIFF, APE, TAK, TTA, WavPack and lossy formats. Never convert, re-encode, split or shrink anything first. Stage every file of one release under one sourceId, in any order: audio, CUE sheets, artwork, and rip logs (EAC, XLD) or notes of at most 1 MiB. PUT the raw file to uploadUrl, or each part to its parts[].uploadUrl keeping each response's ETag, without Authorization; mode existing needs no PUT. Then call finish_import_upload. URLs last about 15 minutes (renew_upload_urls) and must stay private.",
     input: {
       sourceId: SourceIdSchema.optional().describe(
         "Omit for the first file of an import; pass the sourceId its answer gave for the rest.",
       ),
-      filename: z.string().trim().min(1).max(1024),
-      mediaType: z
+      filename: z
         .string()
         .trim()
         .min(1)
-        .max(255)
-        .describe(
-          "The file's media type, such as audio/flac. Only a hint: the server identifies the format from its bytes.",
-        ),
-      byteSize: z
-        .int()
-        .positive()
-        .max(64 * 1024 * 1024 - 1),
-      kind: SourceFileKindSchema,
-      cueBinding: CueAudioBindingSchema.optional().describe(
-        "For an audio file that a CUE sheet of this import splits into tracks.",
-      ),
+        .max(1024)
+        .describe("The file's name with its extension, which tells its kind."),
+      byteSize: z.int().positive().max(LIMITS.uploadBytes),
       textEncoding: CueTextEncodingSchema.optional().describe(
         "The encoding a CUE sheet is read in; detected from its bytes when omitted.",
       ),
       sha256,
+    },
+  }),
+  renew_upload_urls: tool({
+    scopes: ["uploads"],
+    effect: "additive",
+    remoteOnly: true,
+    description:
+      "Sign fresh PUT URLs for a staged file whose URLs expired before it was sent: its uploadUrl, or the URLs of its parts.",
+    input: {
+      sourceFileId: SourceFileIdSchema,
+      partNumbers: z
+        .array(z.int().min(1).max(10_000))
+        .min(1)
+        .max(1000)
+        .optional()
+        .describe("The parts still to send; omit for every part."),
     },
   }),
   finish_import_upload: tool({
@@ -460,6 +481,7 @@ export const AGENT_TOOLS = {
     input: {
       sourceId: SourceIdSchema,
       sourceFileId: SourceFileIdSchema,
+      ...multipartCompletion,
       sha256,
     },
   }),
@@ -468,7 +490,7 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Import the finished files of one sourceId together, as a new album or into an existing one; the server transcodes them. Poll get_job.",
+      "Import the finished files of one sourceId together, as a new album or into an existing one; the server matches audio to its CUE sheet's FILE lines by name and transcodes it. Poll get_job.",
     input: {
       sourceId: SourceIdSchema,
       sourceFileIds: z.array(SourceFileIdSchema).min(1).max(256),
@@ -487,7 +509,7 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage a new image, such as a cover or a booklet scan, without replacing current artwork. Upload the largest original as it is (JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF and more): Streamist renders the sizes it shows. PUT the raw file to the temporary uploadUrl without Authorization, then call finish_image_upload. Keep the URL private.",
+      "Stage a new image, such as a cover or a booklet scan, without replacing current artwork. Upload the largest original as it is (JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF and more): Streamist renders the sizes it shows. PUT it as prepare_import_upload says, then call finish_image_upload. Keep the URLs private.",
     input: {
       owner: ImageOwnerSchema,
       name: z
@@ -495,13 +517,15 @@ export const AGENT_TOOLS = {
         .trim()
         .min(1)
         .max(512)
-        .describe("A distinct name, to find the image by in list_images."),
-      filename: z.string().trim().min(1).max(1024),
-      mediaType: z.enum(imageMediaTypes),
-      byteSize: z
-        .int()
-        .positive()
-        .max(64 * 1024 * 1024 - 1),
+        .optional()
+        .describe("The name list_images shows; the file name without its extension when omitted."),
+      filename: z
+        .string()
+        .trim()
+        .min(1)
+        .max(1024)
+        .describe("The file's name with its extension, which tells its format."),
+      byteSize: z.int().positive().max(LIMITS.uploadBytes),
       sha256,
     },
   }),
@@ -514,6 +538,7 @@ export const AGENT_TOOLS = {
     input: {
       sourceId: SourceIdSchema,
       sourceFileId: SourceFileIdSchema,
+      ...multipartCompletion,
       sha256,
     },
   }),

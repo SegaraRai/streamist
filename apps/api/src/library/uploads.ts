@@ -2,6 +2,8 @@ import type { CueAudioBinding, MutationReceipt, SourceFileKind } from "@streamis
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { projectEntity } from "./entities.ts";
+import getLiveEntity from "./queries/ingest/get-live-entity.sql";
 import getSourceCreatedAt from "./queries/uploads/get-source-created-at.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
@@ -101,4 +103,60 @@ export function storeUploadedFile(
   return mutationsApplied(result.data.receipts, 2)
     ? ok(null)
     : fail(409, "File metadata update failed");
+}
+
+/** A source file and the CUE FILE line the server bound it to at commit. */
+export interface CueBoundFile {
+  sourceFileId: string;
+  cueBinding: CueAudioBinding;
+}
+
+/** Records on the library's source files the CUE bindings the server made at commit. */
+export function recordCueBindings(
+  lib: LibraryDurableObject,
+  caller: LibraryCaller,
+  files: readonly CueBoundFile[],
+) {
+  const revision = currentRevision(lib);
+  const now = new Date().toISOString();
+  const mutations = [];
+  for (const [index, { sourceFileId, cueBinding }] of files.entries()) {
+    const row = getLiveEntity.runSync(lib.sql, {
+      entityType: "sourceFile",
+      entityId: sourceFileId,
+    });
+    const entity = row ? projectEntity(lib, row) : null;
+    if (entity?.entityType !== "sourceFile") {
+      return fail(409, "source file was not found");
+    }
+    mutations.push({
+      mutationId: uuidV7(),
+      deviceId: uuidV7(),
+      userId: caller.userId,
+      baseRevision: revision + index,
+      createdAt: now,
+      operation: {
+        type: "put",
+        entityType: "sourceFile",
+        entityId: sourceFileId,
+        value: {
+          ...entity,
+          cueSheetFileId: cueBinding.cueSheetSourceFileId,
+          cueFileIndex: cueBinding.cueFileIndex,
+          cueFileName: cueBinding.cueFileName,
+          revision: revision + index + 1,
+          updatedAt: now,
+        },
+      },
+    });
+  }
+  const result = pushMutations(lib, caller, {
+    mutations,
+  });
+  if (!result.ok) {
+    return result;
+  }
+  return mutationsApplied(result.data.receipts, files.length)
+    ? ok(null)
+    : fail(409, "CUE binding update failed");
 }

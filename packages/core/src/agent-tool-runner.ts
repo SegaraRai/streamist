@@ -7,9 +7,11 @@ import {
   CreateMediaLinksResponseSchema,
   CreateUploadApiResponseSchema,
   GetJobResponseSchema,
+  GetPendingUploadResponseSchema,
   LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
   MediaArchiveLinkSchema,
+  SignUploadPartsResponseSchema,
   TrackDetailsResponseSchema,
 } from "./api.ts";
 import { collectionTrackIds, searchLibrary } from "./library-query.ts";
@@ -35,13 +37,18 @@ import {
   TrashRestoreResultSchema,
 } from "./management.ts";
 import { planMediaDownloads } from "./media-download.ts";
-import { CreateUploadRequestSchema } from "./media.ts";
-import { PlaybackDeviceSchema, playbackPositionMs, PlaybackSessionSchema } from "./playback.ts";
+import {
+  CreateUploadRequestSchema,
+  UPLOAD_PART_BYTES,
+  planUploadParts,
+  type CreateUploadResponse,
+} from "./media.ts";
+import { PlaybackDeviceSchema, PlaybackSessionSchema, playbackPositionMs } from "./playback.ts";
 import { RevisionSchema } from "./primitives.ts";
 import {
   ProfileSchema,
-  ProfilesResponseSchema,
   ProfileVisibilityRuleSchema,
+  ProfilesResponseSchema,
   selectProfile,
 } from "./profiles.ts";
 import { PlaybackQueuePageSchema } from "./shared-queue.ts";
@@ -194,6 +201,69 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
 
   function result(value: unknown, isError = false): AgentToolResult {
     return { value, isError };
+  }
+
+  /** Signs a PUT URL for each part of a multipart upload, or for the parts named. */
+  async function signParts(
+    sourceFileId: string,
+    uploadId: string,
+    byteSize: number,
+    partSize: number,
+    partNumbers?: readonly number[],
+  ) {
+    const plan = planUploadParts(byteSize, partSize).filter(
+      ({ partNumber }) => !partNumbers || partNumbers.includes(partNumber),
+    );
+    const signed = data(
+      SignUploadPartsResponseSchema.parse(
+        await request("/uploads/parts", {
+          sourceFileId,
+          uploadId,
+          parts: plan.map(({ partNumber, byteSize: size }) => ({
+            partNumber,
+            byteSize: size,
+          })),
+        }),
+      ),
+    );
+    const urls = new Map(signed.parts.map((part) => [part.partNumber, part.uploadUrl]));
+    return plan.map((part) => ({
+      ...part,
+      uploadUrl: urls.get(part.partNumber),
+    }));
+  }
+
+  /** What a prepare tool answers: the upload, with every part's URL when it goes in parts. */
+  async function staged(created: CreateUploadResponse, byteSize: number) {
+    if (created.mode !== "multipart") {
+      return result(created);
+    }
+    return result({
+      ...created,
+      parts: await signParts(created.sourceFileId, created.uploadId, byteSize, created.partSize),
+    });
+  }
+
+  /** The request that finishes an upload, with the parts of a multipart one. */
+  function completion(
+    sourceFileId: string,
+    sha256: string | undefined,
+    multipart: {
+      uploadId?: string | undefined;
+      parts?:
+        | {
+            partNumber: number;
+            etag: string;
+          }[]
+        | undefined;
+    },
+  ) {
+    return {
+      sourceFileId,
+      sha256,
+      ...(multipart.uploadId ? { uploadId: multipart.uploadId } : {}),
+      parts: multipart.parts ?? [],
+    };
   }
 
   const snapshot = async () =>
@@ -681,18 +751,45 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
 
     async prepare_import_upload(file) {
       const body = CreateUploadRequestSchema.parse(file);
-      return result(data(CreateUploadApiResponseSchema.parse(await request("/uploads", body))));
+      return staged(
+        data(CreateUploadApiResponseSchema.parse(await request("/uploads", body))),
+        body.byteSize,
+      );
     },
 
-    async finish_import_upload({ sourceId, sourceFileId, sha256 }) {
+    async renew_upload_urls({ sourceFileId, partNumbers }) {
+      const pending = data(
+        GetPendingUploadResponseSchema.parse(await request("/uploads/" + sourceFileId)),
+      );
+      if (pending.mode === "single" || !pending.uploadId) {
+        return result({
+          mode: "single",
+          uploadUrl: pending.uploadUrl,
+          expiresAt: pending.expiresAt,
+        });
+      }
+      return result({
+        mode: "multipart",
+        uploadId: pending.uploadId,
+        // A pending upload does not say its part size, which is the same for every upload.
+        parts: await signParts(
+          sourceFileId,
+          pending.uploadId,
+          pending.byteSize,
+          UPLOAD_PART_BYTES,
+          partNumbers,
+        ),
+      });
+    },
+
+    async finish_import_upload({ sourceId, sourceFileId, sha256, ...multipart }) {
       return result(
         data(
           CompleteUploadResponseSchema.parse(
-            await request("/uploads/" + sourceId + "/" + sourceFileId + "/complete", {
-              sourceFileId,
-              sha256,
-              parts: [],
-            }),
+            await request(
+              "/uploads/" + sourceId + "/" + sourceFileId + "/complete",
+              completion(sourceFileId, sha256, multipart),
+            ),
           ),
         ),
       );
@@ -723,22 +820,24 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
         imageName: name,
         imageRole: null,
       });
-      return result(data(CreateUploadApiResponseSchema.parse(await request("/uploads", body))));
+      return staged(
+        data(CreateUploadApiResponseSchema.parse(await request("/uploads", body))),
+        body.byteSize,
+      );
     },
 
-    async finish_image_upload({ sourceId, sourceFileId, sha256 }) {
+    async finish_image_upload({ sourceId, sourceFileId, sha256, ...multipart }) {
       const path = "/uploads/" + sourceId;
-      const completion = data(
+      const completed = data(
         CompleteUploadResponseSchema.parse(
-          await request(path + "/" + sourceFileId + "/complete", {
-            sourceFileId,
-            sha256,
-            parts: [],
-          }),
+          await request(
+            path + "/" + sourceFileId + "/complete",
+            completion(sourceFileId, sha256, multipart),
+          ),
         ),
       );
-      if (completion.outcome === "queued") {
-        return result({ job: completion.job });
+      if (completed.outcome === "queued") {
+        return result({ job: completed.job });
       }
       return result(
         data(

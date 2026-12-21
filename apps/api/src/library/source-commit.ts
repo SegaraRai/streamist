@@ -5,8 +5,10 @@ import {
   PublicJobSummarySchema,
   TransformCommandSchema,
   cueFileForBinding,
+  imageNameFromFilename,
   ingestContributors,
   releaseDateFromText,
+  resolveCueReference,
   type CueAudioBinding,
   type CueFile,
   type CueSheet,
@@ -27,6 +29,7 @@ import listJobCommands from "./queries/jobs/list-job-commands.sql";
 import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import type { LibraryCaller } from "./types.ts";
+import { recordCueBindings } from "./uploads.ts";
 
 /** A finished upload of the source, as the Worker found it. */
 export interface CommittedFile {
@@ -43,6 +46,45 @@ export interface CommittedFile {
     name: string;
     role: "artwork" | "heroBackground" | null;
   } | null;
+}
+
+/**
+ * Binds audio uploaded without a CUE binding to the FILE line of the source's CUE sheets that
+ * names it, matching names as the web app does, so a client may upload a disc's files in any
+ * order and leave the binding to the server. Audio no FILE line names stays unbound.
+ */
+export function bindCueReferences(
+  audioFiles: readonly CommittedFile[],
+  cueSheets: SourceCommit["cueSheets"],
+): CommittedFile[] {
+  const bound = audioFiles.map((file) => ({ ...file }));
+  const taken = new Set(
+    bound.flatMap(({ cueBinding }) =>
+      cueBinding ? [`${cueBinding.cueSheetSourceFileId}:${String(cueBinding.cueFileIndex)}`] : [],
+    ),
+  );
+  for (const { sourceFileId, sheet } of cueSheets) {
+    for (const [cueFileIndex, section] of sheet.files.entries()) {
+      if (taken.has(`${sourceFileId}:${String(cueFileIndex)}`)) {
+        continue;
+      }
+      const unbound = bound
+        .filter((file) => !file.cueBinding)
+        .map((file) => ({
+          name: file.filename,
+          file,
+        }));
+      const resolution = resolveCueReference(section.filename, unbound);
+      if (resolution.status === "matched") {
+        resolution.file.file.cueBinding = {
+          cueSheetSourceFileId: sourceFileId as CueAudioBinding["cueSheetSourceFileId"],
+          cueFileIndex,
+          cueFileName: section.filename,
+        };
+      }
+    }
+  }
+  return bound;
 }
 
 /** Everything a source commit needs: its files, the CUE sheets they read, and where they go. */
@@ -128,7 +170,10 @@ export function commitSource(
     });
   }
 
-  const audioFiles = commit.files.filter((file) => file.kind === "audio");
+  const audioFiles = bindCueReferences(
+    commit.files.filter((file) => file.kind === "audio"),
+    commit.cueSheets,
+  );
   const imageFiles = commit.files.filter((file) => file.kind === "image");
   if (audioFiles.length === 0 && imageFiles.some((file) => file.imageOwner === null)) {
     return fail(422, "an import source must contain at least one audio file");
@@ -185,6 +230,19 @@ export function commitSource(
           `CUE references audio that was not uploaded: ${cue.files[fileIndex]!.filename}`,
         );
       }
+    }
+  }
+
+  const unboundIds = new Set(
+    commit.files.filter((file) => !file.cueBinding).map((file) => file.sourceFileId),
+  );
+  const serverBound = audioFiles.flatMap(({ sourceFileId, cueBinding }) =>
+    cueBinding && unboundIds.has(sourceFileId) ? [{ sourceFileId, cueBinding }] : [],
+  );
+  if (serverBound.length) {
+    const recorded = recordCueBindings(lib, caller, serverBound);
+    if (!recorded.ok) {
+      return recorded;
     }
   }
 
@@ -318,7 +376,7 @@ export function commitSource(
         imageId,
         artifactIds: variants.map(({ artifactId }) => artifactId),
         owner: owner ? { type: owner.type, id: owner.id } : { type: "album", id: album.id },
-        name: owner?.name ?? file.filename,
+        name: owner?.name ?? imageNameFromFilename(file.filename),
         role: owner ? owner.role : "artwork",
       },
     });

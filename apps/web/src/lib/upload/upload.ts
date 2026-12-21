@@ -8,6 +8,7 @@ import {
   GetPendingUploadResponseSchema,
   ListPendingUploadsResponseSchema,
   SignUploadPartsResponseSchema,
+  planUploadParts,
   uploadFormat,
   type CreateUploadResponse,
   type CueAudioBinding,
@@ -16,6 +17,7 @@ import {
   type SourceFileId,
   type SourceFileKind,
   type SourceId,
+  type UploadPart,
 } from "@streamist/core";
 import { createSHA256 } from "hash-wasm";
 
@@ -39,12 +41,6 @@ export function uploadProgressMessage({ phase, loaded, total }: UploadProgress) 
     default:
       return msg`Finalizing… ${percent}%`;
   }
-}
-
-export interface UploadPart {
-  partNumber: number;
-  offset: number;
-  byteSize: number;
 }
 
 const HASH_CHUNK_SIZE = 8 * 1024 * 1024;
@@ -168,25 +164,6 @@ export function createUploadSourceId(now = Date.now()): string {
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
   const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-export function planUploadParts(byteSize: number, partSize: number): UploadPart[] {
-  if (!Number.isSafeInteger(byteSize) || byteSize < 0) {
-    throw new RangeError("byteSize must be a non-negative safe integer");
-  }
-  if (!Number.isSafeInteger(partSize) || partSize <= 0) {
-    throw new RangeError("partSize must be a positive safe integer");
-  }
-
-  const parts: UploadPart[] = [];
-  for (let offset = 0, partNumber = 1; offset < byteSize; offset += partSize, partNumber++) {
-    parts.push({
-      partNumber,
-      offset,
-      byteSize: Math.min(partSize, byteSize - offset),
-    });
-  }
-  return parts;
 }
 
 export async function sha256Blob(

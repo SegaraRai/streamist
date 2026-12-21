@@ -9,9 +9,12 @@ import {
   LIMIT_EXCEEDED,
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
+  UPLOAD_MULTIPART_THRESHOLD_BYTES,
+  UPLOAD_PART_BYTES,
   crc32,
   decodeCueSheet,
   imageLimit,
+  imageNameFromFilename,
   parseCueSheet,
   uploadMediaType,
   validateCueSheet,
@@ -27,6 +30,7 @@ import abortStaleUpload from "../accounts-db/uploads/abort-stale-upload.sql";
 import commitSourceUploads from "../accounts-db/uploads/commit-source-uploads.sql";
 import completeUpload from "../accounts-db/uploads/complete-upload.sql";
 import countUploadLimits from "../accounts-db/uploads/count-upload-limits.sql";
+import declareUploadSha256 from "../accounts-db/uploads/declare-upload-sha256.sql";
 import findPendingMultipartUpload from "../accounts-db/uploads/find-pending-multipart-upload.sql";
 import findPendingUploadForComplete from "../accounts-db/uploads/find-pending-upload-for-complete.sql";
 import findPendingUploadObject from "../accounts-db/uploads/find-pending-upload-object.sql";
@@ -49,10 +53,6 @@ import { limitSigning } from "../ops/rate-limit.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError, safeObjectKey, sha256Hex, uuidV7 } from "../utils.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
-
-const MULTIPART_THRESHOLD = 64 * 1024 * 1024;
-
-const PART_SIZE = 64 * 1024 * 1024;
 
 const STALE_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000;
 
@@ -299,12 +299,12 @@ uploads.post(
     const imageOwner = json.imageOwner
       ? JSON.stringify({
           ...json.imageOwner,
-          name: json.imageName ?? json.filename,
+          name: json.imageName ?? imageNameFromFilename(json.filename),
           role: json.imageRole === undefined ? "artwork" : json.imageRole,
         })
       : null;
     const cueBinding = json.cueBinding ? JSON.stringify(json.cueBinding) : null;
-    if (json.byteSize < MULTIPART_THRESHOLD) {
+    if (json.byteSize < UPLOAD_MULTIPART_THRESHOLD_BYTES) {
       await insertUpload.run(context.env.ACCOUNTS, {
         sourceFileId,
         userId: user.id,
@@ -368,7 +368,7 @@ uploads.post(
         sourceId,
         sourceFileId,
         uploadId: upload.uploadId,
-        partSize: PART_SIZE,
+        partSize: UPLOAD_PART_BYTES,
         expiresAt: new Date(Date.now() + 900_000).toISOString(),
       },
     });
@@ -391,14 +391,14 @@ uploads.post(
     if (!safeObjectKey(user.id, pending.object_key)) {
       return context.json({ error: "invalid object key" }, 400);
     }
-    const expectedPartCount = Math.ceil(pending.byte_size / PART_SIZE);
+    const expectedPartCount = Math.ceil(pending.byte_size / UPLOAD_PART_BYTES);
     if (
       new Set(json.parts.map(({ partNumber }) => partNumber)).size !== json.parts.length ||
       json.parts.some(({ partNumber, byteSize }) => {
         const expectedByteSize =
           partNumber === expectedPartCount
-            ? pending.byte_size - PART_SIZE * (expectedPartCount - 1)
-            : PART_SIZE;
+            ? pending.byte_size - UPLOAD_PART_BYTES * (expectedPartCount - 1)
+            : UPLOAD_PART_BYTES;
         return partNumber > expectedPartCount || byteSize !== expectedByteSize;
       })
     ) {
@@ -544,7 +544,7 @@ uploads.post(
     let completionParts = json.parts;
     if (uploadRecord.upload_id && completionParts.length === 0) {
       const checkpointed = await loadCheckpointedParts(context.env, sourceFileId);
-      const expectedPartCount = Math.ceil(uploadRecord.byte_size / PART_SIZE);
+      const expectedPartCount = Math.ceil(uploadRecord.byte_size / UPLOAD_PART_BYTES);
       const completeCheckpoint =
         checkpointed.length === expectedPartCount &&
         checkpointed.every(
@@ -552,8 +552,8 @@ uploads.post(
             part.partNumber === index + 1 &&
             part.byteSize ===
               (part.partNumber === expectedPartCount
-                ? uploadRecord.byte_size - PART_SIZE * (expectedPartCount - 1)
-                : PART_SIZE),
+                ? uploadRecord.byte_size - UPLOAD_PART_BYTES * (expectedPartCount - 1)
+                : UPLOAD_PART_BYTES),
         );
       if (!completeCheckpoint) {
         return context.json({ error: "multipart checkpoint is incomplete" }, 409);
@@ -564,7 +564,7 @@ uploads.post(
       const normalizedParts = normalizeCompleteMultipartParts(
         completionParts,
         uploadRecord.byte_size,
-        PART_SIZE,
+        UPLOAD_PART_BYTES,
       );
       if (!normalizedParts) {
         return context.json({ error: "multipart upload parts are incomplete" }, 409);
@@ -639,6 +639,14 @@ uploads.post(
         }),
       );
       return context.json({ error: "file metadata update failed" }, 409);
+    }
+    if (json.sha256 && !uploadRecord.expected_sha256) {
+      // A digest first declared here is what the transcoder checks the file it reads against.
+      await declareUploadSha256.run(context.env.ACCOUNTS, {
+        expectedSha256: json.sha256,
+        sourceFileId,
+        userId: user.id,
+      });
     }
     await completeUpload.run(context.env.ACCOUNTS, {
       now: Date.now(),

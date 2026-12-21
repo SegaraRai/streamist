@@ -37,6 +37,21 @@ describe("wire schemas", () => {
     ).toBe(true);
   });
 
+  it("takes the kind from the filename, or else the media type, when it is not given", () => {
+    const { kind: _, mediaType: __, ...bare } = audioUpload;
+    expect(CreateUploadRequestSchema.parse(bare).kind).toBe("audio");
+    expect(CreateUploadRequestSchema.parse({ ...bare, filename: "rip.log" }).kind).toBe(
+      "supplemental",
+    );
+    expect(
+      CreateUploadRequestSchema.parse({ ...bare, filename: "cover", mediaType: "image/png" }).kind,
+    ).toBe("image");
+    expect(
+      CreateUploadRequestSchema.safeParse({ ...bare, filename: "notes.txt", byteSize: 2 << 20 })
+        .success,
+    ).toBe(false);
+  });
+
   it("requires a bounded non-empty source file set when committing an upload bundle", () => {
     expect(
       CommitUploadSourceRequestSchema.safeParse({ sourceFileIds: [cueSheetSourceFileId] }).success,

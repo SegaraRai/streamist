@@ -62,6 +62,16 @@ async function connect(edit = false) {
             imageRole: null,
             imageName: "Portrait",
           });
+          if (body.byteSize >= 64 * 1024 * 1024) {
+            return ok({
+              mode: "multipart",
+              sourceId: id,
+              sourceFileId: user,
+              uploadId: "upload-1",
+              partSize: 64 * 1024 * 1024,
+              expiresAt: date,
+            });
+          }
           return ok({
             mode: "single",
             sourceId: id,
@@ -70,8 +80,35 @@ async function connect(edit = false) {
             expiresAt: date,
           });
         }
+        if (url.endsWith("/uploads/parts")) {
+          expect(body).toEqual({
+            sourceFileId: user,
+            uploadId: "upload-1",
+            parts: [
+              { partNumber: 1, byteSize: 64 * 1024 * 1024 },
+              { partNumber: 2, byteSize: 1024 },
+            ],
+          });
+          return ok({
+            parts: body.parts.map(({ partNumber }: { partNumber: number }) => ({
+              partNumber,
+              uploadUrl: "https://storage.example/part/" + String(partNumber),
+            })),
+          });
+        }
         if (url.endsWith("/" + id + "/" + user + "/complete")) {
-          expect(body).toEqual({ sourceFileId: user, sha256: "a".repeat(64), parts: [] });
+          expect([
+            { sourceFileId: user, sha256: "a".repeat(64), parts: [] },
+            {
+              sourceFileId: user,
+              sha256: "a".repeat(64),
+              uploadId: "upload-1",
+              parts: [
+                { partNumber: 1, etag: "e1" },
+                { partNumber: 2, etag: "e2" },
+              ],
+            },
+          ]).toContainEqual(body);
           return ok({ outcome: "stored" });
         }
         expect(url).toBe(options.origin + "/api/uploads/" + id + "/commit");
@@ -257,11 +294,10 @@ it("stages artwork, submits stored files for conversion and revision-checks role
           crc32: 0,
           byteSize,
           name: "Portrait",
-          mediaType: "image/png",
           filename: "portrait.png",
         },
       });
-    expect((await prepare(64 * 1024 * 1024)).isError).toBe(true);
+    expect((await prepare(2 * 1024 * 1024 * 1024 + 1)).isError).toBe(true);
     expect(calls).toHaveLength(0);
     expect(JSON.stringify(await prepare(1024, user))).toContain("missing");
     expect(calls).toHaveLength(1);
@@ -272,6 +308,23 @@ it("stages artwork, submits stored files for conversion and revision-checks role
     });
     expect(JSON.stringify(finish)).toContain("queued");
     expect(calls).toHaveLength(5);
+    const multipart = JSON.stringify(await prepare(64 * 1024 * 1024 + 1024));
+    expect(multipart).toContain("https://storage.example/part/2");
+    expect(multipart).toContain("upload-1");
+    const finishParts = await client.callTool({
+      name: "finish_image_upload",
+      arguments: {
+        sourceId: id,
+        sourceFileId: user,
+        sha256,
+        uploadId: "upload-1",
+        parts: [
+          { partNumber: 1, etag: "e1" },
+          { partNumber: 2, etag: "e2" },
+        ],
+      },
+    });
+    expect(JSON.stringify(finishParts)).toContain("queued");
     const clear = (baseRevision: number) =>
       client.callTool({
         name: "set_image_role",

@@ -1,3 +1,4 @@
+import { planUploadParts } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -5,39 +6,10 @@ import {
   createUploadSourceId,
   createMultipartProgress,
   mapConcurrent,
-  planUploadParts,
   sha256Blob,
   uploadPartBatches,
   withUploadRetry,
 } from "./upload";
-
-describe("multipart upload planning", () => {
-  it("covers a file exactly without overlap or gaps", () => {
-    expect(planUploadParts(25, 10)).toEqual([
-      { partNumber: 1, offset: 0, byteSize: 10 },
-      { partNumber: 2, offset: 10, byteSize: 10 },
-      { partNumber: 3, offset: 20, byteSize: 5 },
-    ]);
-  });
-
-  it("does not create an empty trailing part for exact multiples", () => {
-    expect(planUploadParts(20, 10)).toHaveLength(2);
-  });
-
-  it("returns no parts for an empty file", () => {
-    expect(planUploadParts(0, 10)).toEqual([]);
-  });
-
-  it.each([
-    [-1, 10],
-    [10.5, 10],
-    [10, 0],
-    [10, -1],
-    [10, 2.5],
-  ])("rejects invalid byte and part sizes (%s, %s)", (byteSize, partSize) => {
-    expect(() => planUploadParts(byteSize, partSize)).toThrow(RangeError);
-  });
-});
 
 describe("upload source identity", () => {
   it("creates a UUIDv7 identifier for paired uploads", () => {

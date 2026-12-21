@@ -15,6 +15,7 @@ import {
   detectCueSheetEncoding,
   formatForFilename,
   parseCueSheet,
+  planUploadParts,
   resolveCueReference,
   uploadFormat,
   validateCueSheet,
@@ -211,8 +212,7 @@ async function uploadOne(
       await handle.read(body, 0, size, 0);
       await api.put(created.uploadUrl, body);
     } else if (created.mode === "multipart") {
-      for (let offset = 0, partNumber = 1; offset < size; offset += created.partSize) {
-        const byteSize = Math.min(created.partSize, size - offset);
+      for (const { partNumber, offset, byteSize } of planUploadParts(size, created.partSize)) {
         const signed = data(
           SignUploadPartsResponseSchema.parse(
             await api.json("/api/uploads/parts", {
@@ -232,7 +232,6 @@ async function uploadOne(
           throw new Error("Missing ETag for an uploaded part");
         }
         parts.push({ partNumber, etag });
-        partNumber += 1;
       }
     } else {
       throw new Error("Unexpected upload mode");

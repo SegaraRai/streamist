@@ -31,11 +31,17 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
+import { uploadKind } from "./upload-formats.ts";
+
+/** Files this large or larger upload in parts; smaller ones in one request. */
+export const UPLOAD_MULTIPART_THRESHOLD_BYTES = 64 * 1024 * 1024;
+
+/** The size of every part of a multipart upload but the last. */
+export const UPLOAD_PART_BYTES = 64 * 1024 * 1024;
 
 export const UploadPartSchema = z.object({
   partNumber: z.int().min(1).max(10_000),
   byteSize: ByteSizeSchema.positive(),
-  sha256: Sha256Schema.optional(),
 });
 
 export const CueAudioBindingSchema = z.object({
@@ -56,13 +62,15 @@ export const CreateUploadRequestSchema = z
   .object({
     sourceId: SourceIdSchema.optional(),
     filename: z.string().trim().min(1).max(1024),
-    mediaType: z.string().trim().min(1).max(255),
+    /** Only consulted when the filename's extension names no known format. */
+    mediaType: z.string().trim().min(1).max(255).optional(),
     byteSize: ByteSizeSchema.positive(),
     /**
      * Optional: the server measures every file itself. When given, the file must match it.
      */
     sha256: Sha256Schema.optional(),
-    kind: SourceFileKindSchema,
+    /** Taken from the filename, or else the media type, when absent. */
+    kind: SourceFileKindSchema.optional(),
     cueBinding: CueAudioBindingSchema.optional(),
     /** The encoding a CUE sheet is read in; detected from its bytes when absent. */
     textEncoding: CueTextEncodingSchema.optional(),
@@ -70,10 +78,15 @@ export const CreateUploadRequestSchema = z
     imageName: z.string().trim().min(1).max(512).optional(),
     imageRole: ImageRoleSchema.nullable().optional(),
   })
-  .refine((request) => request.kind === "image" || request.imageOwner === undefined, {
-    path: ["imageOwner"],
-    error: "imageOwner is only valid for image uploads",
-  })
+  .transform((request) => ({
+    ...request,
+    kind:
+      request.kind ??
+      uploadKind({
+        name: request.filename,
+        ...(request.mediaType ? { type: request.mediaType } : {}),
+      }),
+  }))
   .superRefine((request, context) => {
     if (request.kind !== "image") {
       for (const field of ["imageOwner", "imageName", "imageRole"] as const) {
@@ -149,6 +162,32 @@ export const CreateUploadResponseSchema = z.discriminatedUnion("mode", [
     sourceFileId: SourceFileIdSchema,
   }),
 ]);
+
+/** One part of a multipart upload: where it starts in the file and how long it is. */
+export interface UploadPart {
+  partNumber: number;
+  offset: number;
+  byteSize: number;
+}
+
+export function planUploadParts(byteSize: number, partSize: number): UploadPart[] {
+  if (!Number.isSafeInteger(byteSize) || byteSize < 0) {
+    throw new RangeError("byteSize must be a non-negative safe integer");
+  }
+  if (!Number.isSafeInteger(partSize) || partSize <= 0) {
+    throw new RangeError("partSize must be a positive safe integer");
+  }
+
+  const parts: UploadPart[] = [];
+  for (let offset = 0, partNumber = 1; offset < byteSize; offset += partSize, partNumber++) {
+    parts.push({
+      partNumber,
+      offset,
+      byteSize: Math.min(partSize, byteSize - offset),
+    });
+  }
+  return parts;
+}
 
 export const SignUploadPartsRequestSchema = z.object({
   sourceFileId: SourceFileIdSchema,

@@ -140,9 +140,7 @@ it("imports music in three steps: stage, finish, commit", async () => {
   );
   await tools.prepare_import_upload({
     filename: "a.flac",
-    mediaType: "audio/flac",
     byteSize: 4,
-    kind: "audio",
   });
   await tools.finish_import_upload({
     sourceId: sourceId as never,
@@ -166,6 +164,8 @@ it("imports music in three steps: stage, finish, commit", async () => {
     `/uploads/${sourceId}/${sourceFileId}/complete`,
     `/uploads/${sourceId}/commit`,
   ]);
+  // The server takes the kind from the extension, and its type only from known formats.
+  expect(requests[0]?.body).toEqual({ filename: "a.flac", byteSize: 4, kind: "audio" });
   expect(requests[2]?.body).toEqual({
     sourceFileIds: [sourceFileId],
     transcode: "cloud",

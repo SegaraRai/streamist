@@ -466,7 +466,7 @@ it("makes the folder image the artwork whether it finishes before or after embed
       .toSorted(([left], [right]) => String(left).localeCompare(String(right)));
     expect(roles).toEqual([
       ["01 front cover", null],
-      ["cover.jpg", "artwork"],
+      ["cover", "artwork"],
     ]);
   }
 });

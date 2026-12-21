@@ -121,16 +121,27 @@ export const UNKNOWN_MEDIA_TYPE = "application/octet-stream";
  * The media type an upload is stored and served with: the type of the format its name or its
  * declared type names within its kind, never a type the client made up.
  */
-export function uploadMediaType(kind: SourceFileKind, filename: string, declared: string): string {
+export function uploadMediaType(
+  kind: SourceFileKind,
+  filename: string,
+  declared: string | undefined,
+): string {
   const named = formatForFilename(filename);
   if (named?.kind === kind) {
     return named.mediaType;
   }
-  const claimed = byMediaType.get(declared.split(";", 1)[0]?.trim().toLowerCase() ?? "");
+  const claimed = byMediaType.get(declared?.split(";", 1)[0]?.trim().toLowerCase() ?? "");
   return claimed?.kind === kind ? claimed.mediaType : UNKNOWN_MEDIA_TYPE;
 }
 
 /** Whether a stored type is one an upload can have; older uploads kept the client's type. */
 export function isUploadMediaType(mediaType: string): boolean {
   return mediaType === UNKNOWN_MEDIA_TYPE || byMediaType.has(mediaType);
+}
+
+/** The name an image takes from its file when none is given: the file name without extension. */
+export function imageNameFromFilename(filename: string): string {
+  const leaf = filename.split(/[\\/]/u).at(-1) ?? filename;
+  const dot = leaf.lastIndexOf(".");
+  return (dot > 0 ? leaf.slice(0, dot) : leaf).trim() || leaf;
 }

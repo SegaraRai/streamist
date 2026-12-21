@@ -692,7 +692,7 @@ msgstr "画像 · {size}"
 msgid "Image actions"
 msgstr "画像の操作"
 
-#: src/lib/library/library-state.svelte.ts:674
+#: src/lib/library/library-state.svelte.ts:673
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -1242,11 +1242,11 @@ msgstr "このアーティストをゴミ箱に移します。{TRASH_RETENTION_D
 msgid "The credits need a primary artist"
 msgstr "クレジットにはメインアーティストが必要です"
 
-#: src/lib/library/library-state.svelte.ts:686
+#: src/lib/library/library-state.svelte.ts:685
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
-#: src/lib/library/library-state.svelte.ts:681
+#: src/lib/library/library-state.svelte.ts:680
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 

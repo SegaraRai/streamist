@@ -31,7 +31,7 @@ it("keeps field descriptions through optional, nullable and default wrappers", (
   expect(schema("update_album")).toContain("write 01 for the parts beyond precision");
   expect(schema("control_playback")).toContain("right after the current track");
   expect(schema("control_playback")).toContain("Where play starts when no device plays");
-  expect(schema("prepare_import_upload")).toContain("Which FILE line of the CUE sheet");
+  expect(schema("finish_import_upload")).toContain("The ETag header the part's PUT answered");
   expect(schema("set_profile_rules")).toContain("include shows the subject");
 });
 
@@ -49,6 +49,7 @@ describe("agentToolsFor", () => {
     ]);
     expect(agentToolsFor(new Set(["uploads"]))).toEqual([
       "prepare_import_upload",
+      "renew_upload_urls",
       "finish_import_upload",
       "commit_import",
       "finish_image_upload",

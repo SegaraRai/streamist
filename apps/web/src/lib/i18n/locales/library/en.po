@@ -692,7 +692,7 @@ msgstr "Image · {size}"
 msgid "Image actions"
 msgstr "Image actions"
 
-#: src/lib/library/library-state.svelte.ts:674
+#: src/lib/library/library-state.svelte.ts:673
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -1242,11 +1242,11 @@ msgstr "The artist will be moved to the trash, where you can restore it for {TRA
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:686
+#: src/lib/library/library-state.svelte.ts:685
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "The image is still being processed. It appears once processing finishes."
 
-#: src/lib/library/library-state.svelte.ts:681
+#: src/lib/library/library-state.svelte.ts:680
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 

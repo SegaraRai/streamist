@@ -1,6 +1,6 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { TransformCommandSchema, type TransformCommand } from "@streamist/core";
+import { TransformCommandSchema, parseCueSheet, type TransformCommand } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import { materializeIngest, recordSourceDigests } from "../src/library/ingest.ts";
@@ -225,4 +225,82 @@ it("commits a source once, and refuses another destination or transcoder", async
       targetAlbumId: randomUUIDv7(),
     }),
   ).toMatchObject({ ok: false, status: 404 });
+});
+
+it("binds audio uploaded without a CUE binding to the FILE line that names it", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const userId = randomUUIDv7();
+    const caller: LibraryCaller = {
+      userId,
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const sourceId = randomUUIDv7();
+    const sheet = parseCueSheet(
+      [
+        'TITLE "Record"',
+        'FILE "Disc 1.wav" WAVE',
+        "  TRACK 01 AUDIO",
+        "    INDEX 01 00:00:00",
+        'FILE "Disc 2.wav" WAVE',
+        "  TRACK 02 AUDIO",
+        "    INDEX 01 00:00:00",
+      ].join("\n"),
+    );
+    const stored = (filename: string, kind: "audio" | "cueSheet") => {
+      const sourceFileId = randomUUIDv7();
+      const objectKey = `users/${userId}/sources/${sourceId}/${sourceFileId}`;
+      data(
+        library.storeUploadedFile(caller, {
+          sourceId,
+          sourceFileId,
+          kind,
+          filename,
+          mediaType: kind === "audio" ? "audio/flac" : "application/x-cue",
+          byteSize: 4,
+          sha256: null,
+          crc32: null,
+          objectKey,
+          cueBinding: null,
+        }),
+      );
+      return {
+        sourceFileId,
+        objectKey,
+        filename,
+        kind,
+        sha256: null,
+        cueBinding: null,
+        imageOwner: null,
+      };
+    };
+    // Uploaded in any order, the audio taking its own extension rather than the sheet's.
+    const second = stored("Disc 2.flac", "audio");
+    const cue = stored("Record.cue", "cueSheet");
+    const first = stored("Disc 1.flac", "audio");
+    data(
+      library.commitSource(caller, {
+        sourceId,
+        executor: "cloud",
+        files: [second, cue, first],
+        cueSheets: [{ sourceFileId: cue.sourceFileId, sheet }],
+      }),
+    );
+    expect(
+      db
+        .prepare(
+          `SELECT filename, cue_sheet_file_id AS sheet, cue_file_index AS fileIndex,
+                  cue_file_name AS name
+             FROM source_files WHERE kind = 'audio' ORDER BY filename`,
+        )
+        .all(),
+    ).toEqual([
+      { filename: "Disc 1.flac", sheet: cue.sourceFileId, fileIndex: 0, name: "Disc 1.wav" },
+      { filename: "Disc 2.flac", sheet: cue.sourceFileId, fileIndex: 1, name: "Disc 2.wav" },
+    ]);
+  } finally {
+    db.close();
+  }
 });

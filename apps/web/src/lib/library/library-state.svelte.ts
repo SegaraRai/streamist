@@ -654,7 +654,6 @@ export class LibraryState {
       const result = await uploadFile(client, file, onProgress, undefined, {
         kind: "image",
         imageOwner: owner,
-        imageName: file.name,
         imageRole: role,
       });
       if (result.job) {
