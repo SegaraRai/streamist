@@ -33,7 +33,7 @@ pub struct AuthManager {
     pub(super) client: Client,
     pub(super) state: Arc<Mutex<AuthState>>,
     pub(super) refresh_lock: Arc<Mutex<()>>,
-    pub(super) dpop: Arc<OnceCell<DeviceKey>>,
+    pub(super) dpop: Arc<OnceCell<Arc<DeviceKey>>>,
     #[cfg(target_os = "android")]
     pub(super) callback_lock: Arc<Mutex<()>>,
 }
@@ -111,19 +111,25 @@ impl AuthManager {
         self.refresh().await
     }
 
+    /// Asks the server to end a sign-in, best effort: a device that cannot reach it forgets the
+    /// sign-in anyway.
+    pub(super) async fn revoke_refresh_token(&self, token: &str) {
+        let _ = self
+            .client
+            .post(self.profile.endpoint("oauth/revoke"))
+            .form(&[
+                ("client_id", self.profile.client_id()),
+                ("token", token),
+                ("token_type_hint", "refresh_token"),
+            ])
+            .send()
+            .await;
+    }
+
     pub(crate) async fn logout(&self) -> Result<(), AuthError> {
         let _refresh = self.refresh_lock.lock().await;
         if let Some(token) = self.stored_refresh_token()? {
-            let _ = self
-                .client
-                .post(self.profile.endpoint("oauth/revoke"))
-                .form(&[
-                    ("client_id", self.profile.client_id()),
-                    ("token", token.as_str()),
-                    ("token_type_hint", "refresh_token"),
-                ])
-                .send()
-                .await;
+            self.revoke_refresh_token(&token).await;
         }
         self.delete_refresh_token()?;
         #[cfg(target_os = "android")]

@@ -170,8 +170,9 @@ changes, not because an alternative became popular.
   account keeps its own key across restarts without re-selecting until the next sign-in. Access
   tokens stay ten-minute bearer tokens because native media players cannot attach a per-request
   DPoP proof to each media fetch, and `jti` values are not stored because every token request
-  already consumes a single-use authorization code or refresh token. Clients without hardware keys
-  (such as the CLI) stay unbound.
+  already consumes a single-use authorization code or refresh token. A software keystore key still
+  binds: it cannot be copied out as a file, only used by a process on the device. The CLI holds no
+  keystore key and sends no proof, so its sign-ins stay unbound.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A

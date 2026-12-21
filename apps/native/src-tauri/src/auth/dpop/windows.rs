@@ -4,6 +4,7 @@
 use std::sync::Mutex;
 
 use sha2::{Digest, Sha256, Sha384, Sha512};
+use windows::Win32::Foundation::NTE_BAD_KEYSET;
 use windows::Win32::Security::{
     Cryptography::{
         BCRYPT_ECCKEY_BLOB, BCRYPT_ECCPUBLIC_BLOB, BCRYPT_ECDSA_P256_ALGORITHM,
@@ -21,7 +22,10 @@ use windows_core::{HSTRING, PCWSTR, w};
 
 use crate::auth::AuthError;
 
-use super::{DpopAlgorithm, ProtectionTier, PublicKeyMaterial};
+use super::{
+    algorithm::{DpopAlgorithm, ProtectionTier},
+    proof::PublicKeyMaterial,
+};
 
 // Windows 11 24H2+ CNG PQC constants from Windows SDK 10.0.26100 `bcrypt.h` / `ncrypt.h`.
 const BCRYPT_MLDSA_ALGORITHM: PCWSTR = w!("ML-DSA");
@@ -305,23 +309,53 @@ pub(super) fn delete_key(name: &str) {
 }
 
 impl Key {
-    pub(super) fn open_existing(name: &str, algorithm: DpopAlgorithm) -> Result<Self, AuthError> {
+    /// Opens a persisted key, or `None` when neither provider holds it any more. A key that may
+    /// still exist but cannot be opened now is an error, so a passing failure never signs out.
+    pub(super) fn open_existing(
+        name: &str,
+        algorithm: DpopAlgorithm,
+    ) -> Result<Option<Self>, AuthError> {
         let key_name = HSTRING::from(name);
-        for provider_name in [MS_PLATFORM_CRYPTO_PROVIDER, MS_KEY_STORAGE_PROVIDER] {
-            if let Ok(provider) = open_provider(provider_name)
-                && let Ok(handle) = open_existing_in(&provider, &key_name)
-            {
-                let public = export_public(&handle, algorithm)?;
-                return Ok(Self {
-                    _provider: Mutex::new(provider),
-                    handle: Mutex::new(handle),
-                    public,
-                });
+        // A TPM key is out of reach once the TPM is cleared or turned off; the software provider
+        // is always there, so its answer settles whether the key is gone.
+        let mut gone = true;
+        let mut software_answered = false;
+        let mut last_error = None;
+        for (provider_name, software) in [
+            (MS_PLATFORM_CRYPTO_PROVIDER, false),
+            (MS_KEY_STORAGE_PROVIDER, true),
+        ] {
+            let provider = match open_provider(provider_name) {
+                Ok(provider) => provider,
+                Err(error) => {
+                    last_error = Some(error.to_string());
+                    continue;
+                }
+            };
+            software_answered |= software;
+            match open_existing_in(&provider, &key_name) {
+                Ok(handle) => {
+                    let public = export_public(&handle, algorithm)?;
+                    return Ok(Some(Self {
+                        _provider: Mutex::new(provider),
+                        handle: Mutex::new(handle),
+                        public,
+                    }));
+                }
+                Err(error) if error.code() == NTE_BAD_KEYSET => {}
+                Err(error) => {
+                    gone = false;
+                    last_error = Some(error.to_string());
+                }
             }
         }
-        Err(AuthError::Credential(
-            "persisted DPoP key is missing from Windows CNG".into(),
-        ))
+        if gone && software_answered {
+            return Ok(None);
+        }
+        Err(AuthError::Credential(format!(
+            "the DPoP key could not be opened from Windows CNG: {}",
+            last_error.unwrap_or_default()
+        )))
     }
 
     pub(super) fn create_best(
@@ -450,7 +484,7 @@ mod tests {
             )
             .unwrap();
             assert_eq!(chosen, alg);
-            let reopened = Key::open_existing(&name, alg).unwrap();
+            let reopened = Key::open_existing(&name, alg).unwrap().unwrap();
             assert_eq!(key.public(), reopened.public());
 
             let sig = key.sign(b"dpop-test-message").unwrap();
@@ -460,7 +494,8 @@ mod tests {
             drop(reopened);
             drop(key);
             delete_key(&name);
-            assert!(Key::open_existing(&name, alg).is_err());
+            // A deleted key reads as gone, which signs the account in again.
+            assert!(matches!(Key::open_existing(&name, alg), Ok(None)));
         }
     }
 
@@ -485,7 +520,7 @@ mod tests {
                 continue;
             };
             assert_eq!(chosen, alg);
-            let reopened = Key::open_existing(&name, alg).unwrap();
+            let reopened = Key::open_existing(&name, alg).unwrap().unwrap();
             assert_eq!(key.public(), reopened.public());
 
             let sig = key.sign(b"dpop-mldsa-test-message").unwrap();
@@ -495,7 +530,8 @@ mod tests {
             drop(reopened);
             drop(key);
             delete_key(&name);
-            assert!(Key::open_existing(&name, alg).is_err());
+            // A deleted key reads as gone, which signs the account in again.
+            assert!(matches!(Key::open_existing(&name, alg), Ok(None)));
         }
     }
 }

@@ -1,8 +1,6 @@
 //! Android Keystore non-exportable keys (`ML-DSA-65`, `ES384`, `ES256`), preferring StrongBox
 //! then TEE hardware backing, and verifying hardware protection via `KeyInfo`.
 
-use std::sync::Mutex;
-
 use jni::{
     Env, jni_sig, jni_str,
     objects::{JByteArray, JObject, JValue},
@@ -12,7 +10,9 @@ use jni::{
 use crate::auth::AuthError;
 
 use super::{
-    DpopAlgorithm, ProtectionTier, PublicKeyMaterial, der_ecdsa_to_p1363, spki_public_key,
+    algorithm::{DpopAlgorithm, ProtectionTier},
+    der::{der_ecdsa_to_p1363, spki_public_key},
+    proof::PublicKeyMaterial,
 };
 
 /// `android.security.keystore.KeyProperties.PURPOSE_SIGN`.
@@ -284,30 +284,34 @@ pub(super) struct Key {
 }
 
 impl Key {
-    pub(super) fn open_existing(alias: &str, algorithm: DpopAlgorithm) -> Result<Self, AuthError> {
+    /// Opens a persisted key, or `None` when the keystore no longer holds its alias, as after
+    /// the app's data is cleared.
+    pub(super) fn open_existing(
+        alias: &str,
+        algorithm: DpopAlgorithm,
+    ) -> Result<Option<Self>, AuthError> {
         let vm = jvm()?;
-        let public = vm.attach_current_thread(|env| -> Result<PublicKeyMaterial, AuthError> {
-            let keystore = load_keystore(env)?;
-            let j_alias = env.new_string(alias)?;
-            let exists = env
-                .call_method(
-                    &keystore,
-                    jni_str!("containsAlias"),
-                    jni_sig!("(Ljava/lang/String;)Z"),
-                    &[JValue::Object(&j_alias)],
-                )?
-                .z()?;
-            if !exists {
-                return Err(AuthError::Credential(
-                    "persisted DPoP key is missing from AndroidKeyStore".into(),
-                ));
-            }
-            export_public(env, &keystore, alias, algorithm)
-        })?;
-        Ok(Self {
+        let public =
+            vm.attach_current_thread(|env| -> Result<Option<PublicKeyMaterial>, AuthError> {
+                let keystore = load_keystore(env)?;
+                let j_alias = env.new_string(alias)?;
+                let exists = env
+                    .call_method(
+                        &keystore,
+                        jni_str!("containsAlias"),
+                        jni_sig!("(Ljava/lang/String;)Z"),
+                        &[JValue::Object(&j_alias)],
+                    )?
+                    .z()?;
+                if !exists {
+                    return Ok(None);
+                }
+                export_public(env, &keystore, alias, algorithm).map(Some)
+            })?;
+        Ok(public.map(|public| Self {
             alias: alias.to_owned(),
             public,
-        })
+        }))
     }
 
     pub(super) fn create_best(

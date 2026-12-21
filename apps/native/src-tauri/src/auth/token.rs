@@ -1,4 +1,7 @@
-use std::time::{Duration, Instant};
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 use oauth2::{AuthUrl, ClientId, CsrfToken, PkceCodeChallenge, RedirectUrl, basic::BasicClient};
@@ -13,7 +16,7 @@ use super::accounts::{Account, account_id};
 use super::manager::PendingAuthorization;
 use super::{
     AuthError,
-    dpop::{DeviceKey, DpopAlgorithm, supported_algorithms},
+    dpop::{DeviceKey, DpopAlgorithm, blocking, supported_algorithms},
     manager::AuthManager,
     network_error,
 };
@@ -86,23 +89,36 @@ impl AuthManager {
         parse_dpop_metadata(status, &body)
     }
 
-    async fn dpop_key(&self) -> Result<&DeviceKey, AuthError> {
+    /// The account's DPoP key. A sign-in saved without one, or whose key the keystore lost, can
+    /// never renew, so it is `Cancelled` and the app asks to sign in again.
+    async fn dpop_key(&self) -> Result<Arc<DeviceKey>, AuthError> {
         self.dpop
             .get_or_try_init(|| async {
-                let account = self.account.get().ok_or(AuthError::Cancelled)?;
-                let key_ref = account.dpop_key.as_ref().ok_or(AuthError::Cancelled)?;
-                DeviceKey::open_existing(key_ref)
+                let key_ref = self
+                    .account
+                    .get()
+                    .and_then(|account| account.dpop_key.clone())
+                    .ok_or(AuthError::Cancelled)?;
+                blocking(move || DeviceKey::open_existing(&key_ref))
+                    .await?
+                    .map(Arc::new)
+                    .ok_or(AuthError::Cancelled)
             })
             .await
+            .cloned()
     }
 
     pub(super) async fn exchange_with_key(
         &self,
         form: &[(&str, &str)],
-        key: &DeviceKey,
+        key: &Arc<DeviceKey>,
     ) -> Result<TokenResponse, AuthError> {
         let endpoint = self.profile.endpoint("oauth/token");
-        let proof = key.prove("POST", &endpoint)?;
+        let proof = {
+            let key = Arc::clone(key);
+            let endpoint = endpoint.clone();
+            blocking(move || key.prove("POST", &endpoint)).await?
+        };
         let response = self
             .client
             .post(endpoint)
@@ -160,7 +176,9 @@ impl AuthManager {
         pending: &PendingAuthorization,
     ) -> Result<(), AuthError> {
         let allowed = self.discover_dpop_algorithms().await?;
-        let key = DeviceKey::create_for_server(self.profile.credential_service(), &allowed)?;
+        let service = self.profile.credential_service().to_owned();
+        let key =
+            Arc::new(blocking(move || DeviceKey::create_for_server(&service, &allowed)).await?);
         let key_ref = key.key_ref().clone();
         let result: Result<(), AuthError> = async {
             let response = self
@@ -220,6 +238,8 @@ impl AuthManager {
         }
         .await;
         if let Err(error) = result {
+            // The flow may already name this key in its account, but a failed flow is never
+            // recorded (`Accounts::finish` runs only on success) and a new sign-in starts a new one.
             drop(key);
             DeviceKey::delete(&key_ref);
             return Err(error);
@@ -238,11 +258,16 @@ impl AuthManager {
                         ("client_id", self.profile.client_id()),
                         ("refresh_token", &refresh_token),
                     ],
-                    key,
+                    &key,
                 )
                 .await
             }
-            // A sign-in saved without its own key cannot renew; it is forgotten like a revoked one.
+            Err(AuthError::Cancelled) => {
+                // The token can no longer be renewed here; end it on the server too, rather than
+                // leave it until it expires unused.
+                self.revoke_refresh_token(&refresh_token).await;
+                Err(AuthError::Cancelled)
+            }
             Err(error) => Err(error),
         };
         match response {
@@ -254,6 +279,11 @@ impl AuthManager {
             Err(error) => {
                 if matches!(error, AuthError::Cancelled) {
                     self.delete_refresh_token()?;
+                    // Without its refresh token the key proves nothing; signing in again makes
+                    // a new one.
+                    if let Some(key_ref) = self.account.get().and_then(|a| a.dpop_key.as_ref()) {
+                        DeviceKey::delete(key_ref);
+                    }
                 }
                 let mut state = self.state.lock().await;
                 state.access_token = None;
