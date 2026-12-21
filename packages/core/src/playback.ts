@@ -71,7 +71,7 @@ export const PlaybackSessionSchema = z.object({
   /** The device that plays, also while it reconnects. */
   activeDeviceId: DeviceIdSchema.nullable(),
   /** Incremented whenever playback ownership changes so stale reports are ignored. */
-  generation: z.int().nonnegative().optional(),
+  generation: z.int().nonnegative(),
   /** The most recent distinct track starts recorded by this account's session. */
   history: z
     .array(
@@ -81,8 +81,7 @@ export const PlaybackSessionSchema = z.object({
         startedAt: z.int().nonnegative(),
       }),
     )
-    .max(PLAYBACK_HISTORY_LIMIT)
-    .optional(),
+    .max(PLAYBACK_HISTORY_LIMIT),
   /** The connection of that device that plays; null while it reconnects. */
   activeConnectionId: z.string().nullable(),
   /** The device that played last, where a play command goes when no device plays. */
@@ -198,7 +197,7 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("state"),
     state: PlaybackStateSchema,
-    generation: z.int().nonnegative().optional(),
+    generation: z.int().nonnegative(),
     started: z.string().min(1).max(64).optional(),
     claim: z.boolean().default(false),
   }),

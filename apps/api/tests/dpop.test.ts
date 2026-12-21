@@ -258,7 +258,7 @@ describe("DPoP-bound grants", () => {
     }
   });
 
-  it("keeps grants without proofs as bearer grants, and binds one on its first proof", async () => {
+  it("keeps grants without proofs as bearer grants", async () => {
     const { db, env } = accounts();
     try {
       const unbound = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
@@ -266,11 +266,9 @@ describe("DPoP-bound grants", () => {
       expect(db.prepare("SELECT dpop_jkt FROM oauth_grants").get()).toEqual({ dpop_jkt: null });
 
       const key = await deviceKey("ES256");
-      const bound = await refreshTokenOf(await renew(env, plain, await key.prove()));
-      expect(db.prepare("SELECT dpop_jkt FROM oauth_grants").get()).toEqual({
-        dpop_jkt: key.jkt,
-      });
-      expect((await renew(env, bound)).status).toBe(400);
+      const stillUnbound = await refreshTokenOf(await renew(env, plain, await key.prove()));
+      expect(db.prepare("SELECT dpop_jkt FROM oauth_grants").get()).toEqual({ dpop_jkt: null });
+      expect((await renew(env, stillUnbound)).status).toBe(200);
     } finally {
       db.close();
     }

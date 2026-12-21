@@ -223,7 +223,7 @@ async fn offline_answer(
     path_and_query: &str,
     message: &str,
 ) -> Response {
-    let saved = if matches!(path_and_query, LIBRARY_PATH | AGGREGATE_PATH) {
+    let saved = if path_and_query == LIBRARY_PATH {
         saved_library(offline, account, profile, false).await
     } else if path_and_query.starts_with(PAGE_LIBRARY_PREFIX) {
         saved_library(offline, account, profile, true).await
@@ -237,11 +237,9 @@ async fn offline_answer(
     response
 }
 
-const SESSION_HEADER: &str = "x-streamist-session";
 const PROFILE_HEADER: &str = "x-streamist-profile-id";
 /// The whole library, and as much of it as one page shows.
 const LIBRARY_PATH: &str = "/api/bootstrap";
-const AGGREGATE_PATH: &str = "/api/bootstrap?format=aggregate";
 const PAGE_LIBRARY_PREFIX: &str = "/api/bootstrap?";
 const SYNC_PREFIX: &str = "/api/library/sync?after=";
 
@@ -250,7 +248,7 @@ async fn read_library(offline: Offline, scope: Scope, account: String, profile: 
     let answer = scope
         .api_response(
             &http::Method::GET,
-            AGGREGATE_PATH,
+            LIBRARY_PATH,
             &http::HeaderMap::new(),
             Vec::new(),
         )
@@ -262,7 +260,7 @@ async fn read_library(offline: Offline, scope: Scope, account: String, profile: 
             offline,
             account,
             profile,
-            AGGREGATE_PATH.to_owned(),
+            LIBRARY_PATH.to_owned(),
             &headers,
             body,
         )
@@ -277,26 +275,15 @@ async fn keep_library(
     account: String,
     profile: String,
     path_and_query: String,
-    headers: &http::HeaderMap,
+    _headers: &http::HeaderMap,
     body: Vec<u8>,
 ) -> (Vec<u8>, bool) {
-    let header = |name| {
-        headers
-            .get(name)
-            .and_then(|value: &HeaderValue| value.to_str().ok())
-            .map(str::to_owned)
-    };
-    let session = header(SESSION_HEADER);
-    let profile_id = header(PROFILE_HEADER);
     let after = path_and_query
         .strip_prefix(SYNC_PREFIX)
         .and_then(|after| after.parse::<i64>().ok());
-    let aggregate = session.is_none()
-        && (path_and_query == AGGREGATE_PATH
-            || path_and_query.starts_with("/api/bootstrap?format=aggregate&view="));
-    let bootstrap =
-        session.filter(|_| matches!(path_and_query.as_str(), LIBRARY_PATH | AGGREGATE_PATH));
-    if !aggregate && bootstrap.is_none() && after.is_none() {
+    let aggregate =
+        path_and_query == LIBRARY_PATH || path_and_query.starts_with(PAGE_LIBRARY_PREFIX);
+    if !aggregate && after.is_none() {
         return (body, true);
     }
     // Finished before the page sees the answer, so that its next one finds this one applied.
@@ -309,12 +296,9 @@ async fn keep_library(
                 .save_aggregate(&account, &profile, &answer)
                 .map(|()| true);
         }
-        match (bootstrap, after) {
-            (Some(session), _) => database
-                .save_bootstrap(&account, &profile, &session, profile_id.as_deref(), &answer)
-                .map(|()| true),
-            (None, Some(after)) => database.save_changes(&account, &profile, after, &answer),
-            (None, None) => Ok(true),
+        match after {
+            Some(after) => database.save_changes(&account, &profile, after, &answer),
+            None => Ok(true),
         }
     })
     .await;
@@ -346,23 +330,18 @@ async fn saved_library(
     .ok()??;
     // Session and profiles are stored separately from the library entities. Offline playback state
     // always comes from the device's own IndexedDB cache, never from a stale live session.
-    let aggregate = saved.session.starts_with('{');
-    let body = if aggregate {
-        let fields = saved.session.strip_suffix('}')?;
-        let library = saved.body.strip_prefix(r#"{"ok":true,"data":"#)?;
-        format!(r#"{{"ok":true,"data":{fields},"playback":null,"library":{library}}}"#)
-    } else {
-        saved.body
-    };
+    if !saved.session.starts_with('{') {
+        return None;
+    }
+    let fields = saved.session.strip_suffix('}')?;
+    let library = saved.body.strip_prefix(r#"{"ok":true,"data":"#)?;
+    let body = format!(r#"{{"ok":true,"data":{fields},"playback":null,"library":{library}}}"#);
     let mut response = Response::new(Body::from(body));
     let headers = response.headers_mut();
     headers.insert(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json"),
     );
-    if !aggregate {
-        headers.insert(SESSION_HEADER, saved.session.parse().ok()?);
-    }
     if let Some(profile_id) = saved.profile_id {
         headers.insert(PROFILE_HEADER, profile_id.parse().ok()?);
     }
@@ -648,27 +627,6 @@ mod tests {
             assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
             assert!(response.headers().contains_key(OFFLINE_HEADER));
 
-            let mut headers = http::HeaderMap::new();
-            headers.insert(SESSION_HEADER, HeaderValue::from_static("session"));
-            let library = r#"{"ok":true,"data":{"revision":3,"entities":[]}}"#;
-            keep_library(
-                host.offline.clone(),
-                account.clone(),
-                "owner".into(),
-                "/api/bootstrap".into(),
-                &headers,
-                library.into(),
-            )
-            .await;
-            let response = get("bootstrap").await;
-            assert_eq!(response.status(), StatusCode::OK);
-            assert!(response.headers().contains_key(OFFLINE_HEADER));
-            assert_eq!(response.headers()[SESSION_HEADER], "session");
-            let body = axum::body::to_bytes(response.into_body(), 1024)
-                .await
-                .unwrap();
-            assert_eq!(body, library);
-
             let aggregate = serde_json::json!({"ok":true,"data":{
                 "session":{"revision":3}, "profiles":{"activeProfileId":"owner","profiles":[]},
                 "playback":null,"library":{"revision":3,"entities":[]}
@@ -677,16 +635,25 @@ mod tests {
                 host.offline.clone(),
                 account.clone(),
                 "owner".into(),
-                AGGREGATE_PATH.into(),
+                LIBRARY_PATH.into(),
                 &http::HeaderMap::new(),
                 serde_json::to_vec(&aggregate).unwrap(),
             )
             .await;
+            let response = get("bootstrap").await;
+            assert_eq!(response.status(), StatusCode::OK);
+            assert!(response.headers().contains_key(OFFLINE_HEADER));
+            let body = axum::body::to_bytes(response.into_body(), 1024)
+                .await
+                .unwrap();
+            assert_eq!(
+                serde_json::from_slice::<serde_json::Value>(&body).unwrap(),
+                aggregate
+            );
             let response =
                 saved_library(host.offline.clone(), account.clone(), "owner".into(), true)
                     .await
                     .unwrap();
-            assert!(!response.headers().contains_key(SESSION_HEADER));
             let body = axum::body::to_bytes(response.into_body(), 1024)
                 .await
                 .unwrap();

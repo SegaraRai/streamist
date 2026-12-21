@@ -841,10 +841,6 @@ enum RangeSpec {
         prepend: u64,
         append: u64,
     },
-    Milliseconds {
-        start: u64,
-        end: Option<u64>,
-    },
 }
 
 impl RangeSpec {
@@ -865,9 +861,6 @@ impl RangeSpec {
                 prepend,
                 append,
             )),
-            Self::Milliseconds { start, end } => {
-                Some(Range::from_milliseconds(sample_rate, start, end))
-            }
         }
     }
 }
@@ -1021,51 +1014,6 @@ impl<'a> Plan<'a> {
                     }
                 }
             }
-            Operation::Audio {
-                codec,
-                bitrate_kbps,
-                output,
-            } => add_audio(
-                &mut plan,
-                "audio".to_owned(),
-                *codec,
-                *bitrate_kbps,
-                RangeSpec::Whole,
-                output,
-            ),
-            Operation::Image { outputs, quality } => {
-                for spec in outputs {
-                    plan.input_images.push(ImageTarget {
-                        position: plan.outputs,
-                        name: spec.name.clone(),
-                        width: spec.width,
-                        quality: *quality,
-                        picture: 0,
-                        optional: false,
-                        output: &spec.output,
-                    });
-                    plan.outputs += 1;
-                }
-            }
-            Operation::CueSplit {
-                codec,
-                bitrate_kbps,
-                tracks,
-            } => {
-                for track in tracks {
-                    add_audio(
-                        &mut plan,
-                        format!("track-{}", track.index),
-                        *codec,
-                        *bitrate_kbps,
-                        RangeSpec::Milliseconds {
-                            start: track.start_ms,
-                            end: track.end_ms,
-                        },
-                        &track.output,
-                    );
-                }
-            }
             Operation::Inspect { .. } => {}
         }
         plan
@@ -1087,17 +1035,6 @@ fn fingerprint(request: &JobRequest) -> Result<u64, AppError> {
                     | BatchOutput::Picture { output, .. } => output,
                 };
                 strip_url_credentials(&mut destination.url);
-            }
-        }
-        Operation::Audio { output, .. } => strip_url_credentials(&mut output.url),
-        Operation::Image { outputs, .. } => {
-            for output in outputs {
-                strip_url_credentials(&mut output.output.url);
-            }
-        }
-        Operation::CueSplit { tracks, .. } => {
-            for track in tracks {
-                strip_url_credentials(&mut track.output.url);
             }
         }
         Operation::Inspect { .. } => {}

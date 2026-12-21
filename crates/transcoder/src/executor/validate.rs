@@ -4,8 +4,8 @@ use std::collections::HashSet;
 
 use crate::{
     contract::{
-        BatchOutput, CueTrack, ImageOutput, ImageSource, InspectAudioRange, InspectKind,
-        JobRequest, Operation, OutputObject,
+        BatchOutput, ImageSource, InspectAudioRange, InspectKind, JobRequest, Operation,
+        OutputObject,
     },
     error::AppError,
     http_io,
@@ -15,7 +15,6 @@ use crate::{
 pub(crate) const MAX_PICTURES: u8 = 48;
 
 // Resource and codec limits are independent of the presets chosen by the API.
-const MAX_IMAGE_OUTPUTS: usize = 16;
 const MAX_IMAGE_WIDTH: u16 = 16_384;
 
 // libopus documents 500..=512000 bits/s, and requests use whole kbps.
@@ -49,37 +48,6 @@ pub fn validate_job(request: &JobRequest, allow_http_localhost: bool) -> Result<
     }
     match &request.operation {
         Operation::Batch { outputs, .. } => validate_batch_outputs(outputs, allow_http_localhost)?,
-        Operation::Audio {
-            bitrate_kbps,
-            output,
-            ..
-        } => {
-            validate_bitrate(*bitrate_kbps)?;
-            validate_output(output, allow_http_localhost)?;
-        }
-        Operation::Image { outputs, quality } => {
-            validate_quality(*quality)?;
-            if !(1..=MAX_IMAGE_OUTPUTS).contains(&outputs.len()) {
-                return Err(AppError::Invalid(format!(
-                    "image needs 1-{MAX_IMAGE_OUTPUTS} outputs"
-                )));
-            }
-            let mut widths = HashSet::new();
-            for output in outputs {
-                validate_image(output, allow_http_localhost)?;
-                if !widths.insert(output.width) {
-                    return Err(AppError::Invalid("image widths must be unique".into()));
-                }
-            }
-        }
-        Operation::CueSplit {
-            bitrate_kbps,
-            tracks,
-            ..
-        } => {
-            validate_bitrate(*bitrate_kbps)?;
-            validate_tracks(tracks, allow_http_localhost)?;
-        }
         Operation::Inspect { kind, ranges } => validate_inspect(*kind, ranges)?,
     }
     Ok(())
@@ -271,40 +239,6 @@ fn validate_output(output: &OutputObject, allow_http_localhost: bool) -> Result<
     Ok(())
 }
 
-fn validate_image(output: &ImageOutput, allow_http_localhost: bool) -> Result<(), AppError> {
-    if output.name.is_empty() || output.name.len() > 64 {
-        return Err(AppError::Invalid("image output name is invalid".into()));
-    }
-    validate_width(output.width)?;
-    validate_output(&output.output, allow_http_localhost)
-}
-
-fn validate_tracks(tracks: &[CueTrack], allow_http_localhost: bool) -> Result<(), AppError> {
-    if tracks.is_empty() || tracks.len() > 256 {
-        return Err(AppError::Invalid("cue split needs 1-256 tracks".into()));
-    }
-    let mut indices = HashSet::new();
-    let mut previous_start = None;
-    for track in tracks {
-        if !indices.insert(track.index) {
-            return Err(AppError::Invalid("cue track indices must be unique".into()));
-        }
-        if track.end_ms.is_some_and(|end| end <= track.start_ms) {
-            return Err(AppError::Invalid(
-                "cue track end must be after its start".into(),
-            ));
-        }
-        if previous_start.is_some_and(|start| track.start_ms < start) {
-            return Err(AppError::Invalid(
-                "cue tracks must be ordered by start time".into(),
-            ));
-        }
-        previous_start = Some(track.start_ms);
-        validate_output(&track.output, allow_http_localhost)?;
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use url::Url;
@@ -337,29 +271,27 @@ mod tests {
         let check = |widths: Vec<u16>| {
             let outputs = widths
                 .into_iter()
-                .map(|width| ImageOutput {
+                .map(|width| BatchOutput::Image {
                     name: format!("w{width}"),
                     width,
+                    quality: 80,
+                    source: ImageSource::Input,
+                    picture: 0,
+                    optional: false,
                     output: output(&format!("{width}.avif")),
                 })
                 .collect();
             validate_job(
-                &request(Operation::Image {
+                &request(Operation::Batch {
                     outputs,
-                    quality: 80,
+                    allow_embedded_cue: false,
                 }),
                 false,
             )
         };
         assert!(check(vec![1, 320, 640, 960, 1024, 16_384]).is_ok());
         assert!(check((1..=16).collect()).is_ok());
-        for widths in [
-            vec![],
-            vec![0],
-            vec![16_385],
-            vec![960, 960],
-            (1..=17).collect(),
-        ] {
+        for widths in [vec![], vec![0], vec![16_385], vec![960, 960]] {
             assert!(check(widths).is_err());
         }
         for quality in [0, 101] {
@@ -379,38 +311,19 @@ mod tests {
 
     #[test]
     fn rejects_command_like_job_ids() {
-        let mut job = request(Operation::Image {
-            outputs: vec![ImageOutput {
+        let mut job = request(Operation::Batch {
+            outputs: vec![BatchOutput::Image {
                 name: "bad".into(),
                 width: 100,
+                quality: 85,
+                source: ImageSource::Input,
+                picture: 0,
+                optional: false,
                 output: output("bad.avif"),
             }],
-            quality: 85,
+            allow_embedded_cue: false,
         });
         job.job_id = "../../shell;rm".into();
-        assert!(validate_job(&job, false).is_err());
-    }
-
-    #[test]
-    fn cue_ranges_must_be_ordered_and_positive() {
-        let job = request(Operation::CueSplit {
-            codec: AudioCodec::Opus,
-            bitrate_kbps: 96,
-            tracks: vec![
-                CueTrack {
-                    index: 1,
-                    start_ms: 1_000,
-                    end_ms: Some(2_000),
-                    output: output("1.weba"),
-                },
-                CueTrack {
-                    index: 2,
-                    start_ms: 500,
-                    end_ms: None,
-                    output: output("2.weba"),
-                },
-            ],
-        });
         assert!(validate_job(&job, false).is_err());
     }
 
@@ -424,10 +337,19 @@ mod tests {
 
     #[test]
     fn validates_expected_input_digest() {
-        let mut job = request(Operation::Audio {
-            codec: AudioCodec::Opus,
-            bitrate_kbps: 96,
-            output: output("audio.weba"),
+        let mut job = request(Operation::Batch {
+            outputs: vec![BatchOutput::Audio {
+                name: "audio".into(),
+                codec: AudioCodec::Opus,
+                bitrate_kbps: 96,
+                start_frame: None,
+                end_frame: None,
+                time_base: 75,
+                prepend_silence_frames: 0,
+                append_silence_frames: 0,
+                output: output("audio.weba"),
+            }],
+            allow_embedded_cue: false,
         });
         job.input.expected_sha256 = Some("not-a-digest".into());
         assert!(validate_job(&job, false).is_err());

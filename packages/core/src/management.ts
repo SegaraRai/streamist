@@ -501,20 +501,20 @@ export const RepairReportSchema = z.object({
   unreferencedArtifactObjects: z.int().nonnegative(),
   requeuedJobs: z.int().nonnegative(),
   queuedArtifactDeletions: z.int().nonnegative(),
-  /** Images rendered at sizes other than the current ones; older servers do not report them. */
-  outdatedImages: z.int().nonnegative().default(0),
+  /** Images rendered at sizes other than the current ones. */
+  outdatedImages: z.int().nonnegative(),
   /** Of those, the images queued to be rendered again. */
-  queuedImageRefreshes: z.int().nonnegative().default(0),
+  queuedImageRefreshes: z.int().nonnegative(),
   /** Sources missing current image placeholders, source technical info, or audio analysis. */
-  outdatedMetadata: z.int().nonnegative().default(0),
+  outdatedMetadata: z.int().nonnegative(),
   /** Of those, the inspect jobs queued to backfill their metadata without re-encoding. */
-  queuedMetadataBackfills: z.int().nonnegative().default(0),
+  queuedMetadataBackfills: z.int().nonnegative(),
   /** Repair jobs created for local execution when `transcode: "local"` is requested. */
-  localRepairJobIds: z.array(z.string()).default([]),
-  /** Some objects in the bucket were not looked at; older servers looked at 500 at most. */
+  localRepairJobIds: z.array(z.string()),
+  /** Some objects in the bucket were not looked at. */
   objectScanTruncated: z.boolean(),
-  /** Only the most recently finished jobs were checked for what they should have made, as older servers did. */
-  jobScanTruncated: z.boolean().default(false),
+  /** Only a batch of unrecorded job expectations was backfilled during this check. */
+  jobScanTruncated: z.boolean(),
   applied: z.boolean(),
   eventIds: z.array(z.string().min(1)),
 });
@@ -522,7 +522,7 @@ export const RepairReportSchema = z.object({
 export const RepairStatusSchema = z.object({
   checkedAt: z.iso.datetime(),
   applied: z.boolean(),
-  trigger: z.enum(["manual", "scheduled"]).default("manual"),
+  trigger: z.enum(["manual", "scheduled"]),
   report: RepairReportSchema,
 });
 
@@ -549,40 +549,25 @@ export const LibraryUsageSchema = z.object({
     protected: z.int().nonnegative(),
   }),
   jobs: z.record(z.string(), z.int().nonnegative()),
-  /** What the trash holds; older servers have none. */
-  trash: z
-    .object({
-      entries: z.int().nonnegative(),
-      bytes: z.int().nonnegative(),
-    })
-    .default({
-      entries: 0,
-      bytes: 0,
-    }),
-  /**
-   * The size of the history the library keeps beside its music, for finding what grows; older
-   * servers report none.
-   */
-  records: z
-    .object({
-      /** Files of every import, and what was made of them. */
-      jobItems: z.int().nonnegative(),
-      artifacts: z.int().nonnegative(),
-      /** The stored instructions of every import file, in bytes. */
-      commandBytes: z.int().nonnegative(),
-      /** Changes kept for apps that sync. */
-      syncEvents: z.int().nonnegative(),
-    })
-    .default({
-      jobItems: 0,
-      artifacts: 0,
-      commandBytes: 0,
-      syncEvents: 0,
-    }),
-  /** Most recent check or repair summary stored by the library; older servers report null. */
-  lastRepair: RepairStatusSchema.nullable().default(null),
+  /** What the trash holds. */
+  trash: z.object({
+    entries: z.int().nonnegative(),
+    bytes: z.int().nonnegative(),
+  }),
+  /** The size of the history the library keeps beside its music, for finding what grows. */
+  records: z.object({
+    /** Files of every import, and what was made of them. */
+    jobItems: z.int().nonnegative(),
+    artifacts: z.int().nonnegative(),
+    /** The stored instructions of every import file, in bytes. */
+    commandBytes: z.int().nonnegative(),
+    /** Changes kept for apps that sync. */
+    syncEvents: z.int().nonnegative(),
+  }),
+  /** Most recent check or repair summary stored by the library. */
+  lastRepair: RepairStatusSchema.nullable(),
   /** Progress of currently running or queued repair jobs, if any. */
-  activeRepairJob: ActiveRepairJobSchema.nullable().default(null),
+  activeRepairJob: ActiveRepairJobSchema.nullable(),
 });
 
 export const ObjectReconciliationReportSchema = z.object({

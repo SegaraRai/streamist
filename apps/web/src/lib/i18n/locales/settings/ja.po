@@ -121,7 +121,7 @@ msgstr "アクセントカラー"
 msgid "Accent presets"
 msgstr "アクセントカラーのプリセット"
 
-#: src/lib/settings/AccountSection.svelte:70
+#: src/lib/settings/AccountSection.svelte:62
 msgid "Account updated"
 msgstr "アカウント情報を更新しました"
 
@@ -372,7 +372,7 @@ msgstr "アプリの連携を解除しますか？"
 msgid "Disconnected"
 msgstr "未接続"
 
-#: src/lib/settings/AccountSection.svelte:98
+#: src/lib/settings/AccountSection.svelte:90
 msgid "Display name"
 msgstr "表示名"
 
@@ -437,6 +437,7 @@ msgid "Instance"
 msgstr "インスタンス"
 
 #: src/lib/settings/settings.ts:90
+#: src/lib/settings/settings.ts:112
 msgid "Invalid management API response"
 msgstr "管理APIから不正な応答を受信しました"
 
@@ -461,7 +462,7 @@ msgstr "参加 {0}"
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
-#: src/lib/settings/AccountSection.svelte:102
+#: src/lib/settings/AccountSection.svelte:94
 msgid "Language"
 msgstr "言語"
 
@@ -554,7 +555,7 @@ msgstr "この端末に保存するアートワークの最大幅です。小さ
 msgid "Members"
 msgstr "メンバー"
 
-#: src/lib/settings/AccountSection.svelte:122
+#: src/lib/settings/AccountSection.svelte:114
 msgid "Members and invitations"
 msgstr "メンバーと招待"
 
@@ -799,7 +800,7 @@ msgstr "ローズ"
 msgid "Running"
 msgstr "実行中"
 
-#: src/lib/settings/AccountSection.svelte:104
+#: src/lib/settings/AccountSection.svelte:96
 msgid "Same as this device"
 msgstr "この端末に合わせる"
 
@@ -807,7 +808,7 @@ msgstr "この端末に合わせる"
 msgid "Save"
 msgstr "保存"
 
-#: src/lib/settings/AccountSection.svelte:111
+#: src/lib/settings/AccountSection.svelte:103
 msgid "Save account information"
 msgstr "アカウント情報を保存"
 
@@ -819,7 +820,7 @@ msgstr "表示設定を保存"
 msgid "Saving offline"
 msgstr "オフラインに保存中"
 
-#: src/lib/settings/AccountSection.svelte:125
+#: src/lib/settings/AccountSection.svelte:117
 msgid "See who uses this Streamist and invite someone new."
 msgstr "このStreamistのメンバーを確認したり、新しい人を招待したりできます。"
 
@@ -916,7 +917,7 @@ msgstr "完了前に停止しました"
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 
-#: src/lib/settings/AccountSection.svelte:82
+#: src/lib/settings/AccountSection.svelte:74
 msgid "Streamist user"
 msgstr "Streamistユーザー"
 

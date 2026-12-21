@@ -102,10 +102,11 @@ it("persists the account history and serves the same summary after hibernation",
       setWebSocketAutoResponse() {},
     } as unknown as DurableObjectState;
     const hub = new PlaybackDurableObject(state, {} as never);
-    // A grant saved by a release before generations and history were added.
     db.prepare("INSERT INTO playback_session VALUES (1, ?)").run(
       JSON.stringify({
         revision: 12,
+        generation: 0,
+        history: [],
         activeConnectionId: "player",
         activeDeviceId: deviceId,
         lastActiveDeviceId: deviceId,

@@ -1,9 +1,6 @@
 import {
   BootstrapResponseSchema,
   EntityRedirectResponseSchema,
-  GetSessionResponseSchema,
-  LibrarySnapshotResponseSchema,
-  decodeBase64UrlJson,
   type EntityRedirectType,
   type PlaybackSummary,
 } from "@streamist/core";
@@ -35,7 +32,7 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
     return proxyApiRequest(request, new URL(request.url));
   };
   const view = viewOfPage(unscopedPath(pageUrl.pathname) ?? pageUrl.pathname);
-  const response = await api(`/bootstrap?format=aggregate&view=${view}`);
+  const response = await api(`/bootstrap?view=${view}`);
   if (response.status === 401) {
     return null;
   }
@@ -43,26 +40,6 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
     throw new Error(`Session request failed (${String(response.status)})`);
   }
   const body: unknown = await response.json();
-  // Older servers and Native's pre-upgrade offline cache return the library alone.
-  const legacy = response.headers.get("x-streamist-session");
-  if (legacy) {
-    const session = GetSessionResponseSchema.parse({
-      ok: true,
-      data: decodeBase64UrlJson(legacy),
-    });
-    const snapshot = LibrarySnapshotResponseSchema.parse(body);
-    return session.ok && snapshot.ok
-      ? {
-          session: session.data,
-          profiles: null,
-          playback: null,
-          librarySnapshot: {
-            ...snapshot.data,
-            profileId: response.headers.get("x-streamist-profile-id"),
-          },
-        }
-      : null;
-  }
   const result = BootstrapResponseSchema.parse(body);
   if (!result.ok) {
     return null;

@@ -219,6 +219,7 @@ function embeddedCueJobs(): Map<string, PublicJobDetail> {
         updatedAt: ago(14 * 60_000),
       },
     ],
+    importedTracks: [],
   });
 
   const job2 = fixtureUuid("job", "embedded-cue-invalid") as PublicJobDetail["id"];
@@ -252,6 +253,7 @@ function embeddedCueJobs(): Map<string, PublicJobDetail> {
         updatedAt: ago(29 * 60_000),
       },
     ],
+    importedTracks: [],
   });
 
   const job3 = fixtureUuid("job", "embedded-cue-range") as PublicJobDetail["id"];
@@ -285,6 +287,7 @@ function embeddedCueJobs(): Map<string, PublicJobDetail> {
         updatedAt: ago(44 * 60_000),
       },
     ],
+    importedTracks: [],
   });
 
   return map;
@@ -524,13 +527,13 @@ function createState(profile: FixtureProfileId, scenario: PreviewScenario): Fixt
         displayName: "Local preview",
         locale: "ja",
         localeSetting: "ja",
-        closedAt: null,
         revision: 1,
         createdAt: FIXTURE_EPOCH,
         updatedAt: FIXTURE_EPOCH,
       },
       revision: 1,
       instanceOwner,
+      serverVersion: "0.0.0-fixture",
     },
     profiles,
     activeProfileId,

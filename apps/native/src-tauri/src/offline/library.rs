@@ -60,7 +60,7 @@ const NO_PART: &str =
 /// A saved answer of `GET /api/bootstrap`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SavedBootstrap {
-    /// Stored session and profiles JSON (or a legacy base64url-encoded session header).
+    /// Stored session and profiles JSON.
     pub session: String,
     /// The `x-streamist-profile-id` header.
     pub profile_id: Option<String>,
@@ -125,19 +125,6 @@ impl Database {
                 entities: data.library.entities,
             },
         )
-    }
-
-    /// Keeps the answer of `GET /api/bootstrap`.
-    pub fn save_bootstrap(
-        &self,
-        account: &str,
-        profile: &str,
-        session: &str,
-        profile_id: Option<&str>,
-        body: &[u8],
-    ) -> Result<()> {
-        let Answer { data } = serde_json::from_slice::<Answer<Bootstrap>>(body)?;
-        self.store_library(account, profile, session, profile_id, data)
     }
 
     fn store_library(
@@ -269,15 +256,16 @@ mod tests {
     }
 
     fn bootstrap(database: &Database, profile: &str, revision: i64, entities: &[Value]) {
-        let body = json!({ "ok": true, "data": { "revision": revision, "entities": entities } });
+        let body = json!({
+            "ok": true,
+            "data": {
+                "session": { "revision": revision },
+                "profiles": { "activeProfileId": "p", "profiles": [] },
+                "library": { "revision": revision, "entities": entities },
+            }
+        });
         database
-            .save_bootstrap(
-                "a",
-                profile,
-                "session",
-                Some("p"),
-                body.to_string().as_bytes(),
-            )
+            .save_aggregate("a", profile, body.to_string().as_bytes())
             .unwrap();
     }
 
@@ -306,7 +294,7 @@ mod tests {
             .saved_bootstrap("a", profile, false)
             .unwrap()
             .unwrap();
-        assert_eq!(saved.session, "session");
+        assert!(saved.session.starts_with('{'));
         assert_eq!(saved.profile_id.as_deref(), Some("p"));
         serde_json::from_str::<Value>(&saved.body).unwrap()["data"].clone()
     }

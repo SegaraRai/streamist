@@ -78,7 +78,14 @@ function connect(id: string, deviceId: DeviceId, options: Partial<PlaybackDevice
   connections.push(connection);
   send(connection, {
     type: "hello",
-    device: { deviceId, name: id, kind: "web", canPlay: true, volume: 0.5, ...options },
+    device: {
+      deviceId,
+      name: id,
+      kind: "web",
+      canPlay: true,
+      volume: 0.5,
+      ...options,
+    },
   });
   return connection;
 }
@@ -111,12 +118,24 @@ const playing: PlaybackState = {
 };
 
 function command(connection: FakeConnection, type: "play" | "pause") {
-  send(connection, { type: "command", commandId: "c", command: { type } });
+  send(connection, {
+    type: "command",
+    commandId: "c",
+    command: { type },
+  });
 }
 
 /** The connection starts playing by itself. */
 function claim(connection: FakeConnection, state: Partial<PlaybackState> = {}) {
-  send(connection, { type: "state", state: { ...playing, ...state }, claim: true });
+  send(connection, {
+    type: "state",
+    state: {
+      ...playing,
+      ...state,
+    },
+    generation: session.generation,
+    claim: true,
+  });
 }
 
 describe("playback hub", () => {
@@ -166,7 +185,7 @@ describe("playback hub", () => {
     const player = connect("desk", desk);
     connect("phone", phone);
     command(player, "play");
-    const generation = session.generation!;
+    const generation = session.generation;
     hub.transfer(phone, undefined, null);
     hub.transfer(desk, undefined, null);
     send(player, {
@@ -177,7 +196,7 @@ describe("playback hub", () => {
       started: "late",
     });
     expect(session.state).toBeNull();
-    expect(session.history).toBeUndefined();
+    expect(session.history).toEqual([]);
   });
 
   it("bounds successful starts, deduplicates retries and projects distinct tracks for home", () => {
@@ -187,6 +206,7 @@ describe("playback hub", () => {
       send(player, {
         type: "state",
         state: playing,
+        generation: session.generation,
         claim: false,
         started,
       });
@@ -197,6 +217,7 @@ describe("playback hub", () => {
     send(player, {
       type: "state",
       state: { ...playing, playing: false },
+      generation: session.generation,
       claim: false,
       started: "paused",
     });
@@ -260,9 +281,19 @@ describe("playback hub", () => {
     const remote = connect("phone", phone);
     claim(player);
     now += 1_000;
-    send(remote, { type: "state", state: { ...playing, positionMs: 99_000 }, claim: false });
+    send(remote, {
+      type: "state",
+      state: { ...playing, positionMs: 99_000 },
+      generation: session.generation,
+      claim: false,
+    });
     expect(session.state).toMatchObject({ positionMs: 0 });
-    send(player, { type: "state", state: { ...playing, positionMs: 1_000 }, claim: false });
+    send(player, {
+      type: "state",
+      state: { ...playing, positionMs: 1_000 },
+      generation: session.generation,
+      claim: false,
+    });
     expect(session.state).toMatchObject({ positionMs: 1_000, anchorAt: now });
     expect(remote.last("session")?.session.state?.queue.currentTrackId).toBe(track);
   });
@@ -279,7 +310,12 @@ describe("playback hub", () => {
       state: { positionMs: 30_000, playing: true },
     });
     // The old player's late report is dropped.
-    send(player, { type: "state", state: { ...playing, playing: false }, claim: false });
+    send(player, {
+      type: "state",
+      state: { ...playing, playing: false },
+      generation: session.generation,
+      claim: false,
+    });
     expect(session.state?.playing).toBe(true);
   });
 

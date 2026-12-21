@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:564
+#: src/lib/api.ts:545
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -119,7 +119,7 @@ msgstr "Could not load this list."
 msgid "Could not move the saved music"
 msgstr "Could not move the saved music"
 
-#: src/platform/web/offline-store.ts:256
+#: src/platform/web/offline-store.ts:252
 msgid "Could not save offline"
 msgstr "Could not save offline"
 
@@ -217,7 +217,7 @@ msgstr "Media processing failed."
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/state.svelte.ts:468
+#: src/lib/state.svelte.ts:467
 msgid "Media processing status could not be confirmed."
 msgstr "Media processing status could not be confirmed."
 
@@ -422,7 +422,7 @@ msgstr "Streamist is open source, and so are the libraries it is built with."
 msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 
-#: src/lib/state.svelte.ts:396
+#: src/lib/state.svelte.ts:395
 msgid "Sync failed"
 msgstr "Sync failed"
 
@@ -472,8 +472,8 @@ msgstr "The requested item was not found."
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
-#: src/lib/api.ts:70
-#: src/lib/api.ts:422
+#: src/lib/api.ts:69
+#: src/lib/api.ts:403
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -526,8 +526,8 @@ msgstr "Trash"
 msgid "Try again"
 msgstr "Try again"
 
-#: src/lib/state.svelte.ts:274
-#: src/lib/state.svelte.ts:303
+#: src/lib/state.svelte.ts:273
+#: src/lib/state.svelte.ts:302
 msgid "Unable to load library"
 msgstr "Unable to load library"
 

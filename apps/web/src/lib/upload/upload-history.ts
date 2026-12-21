@@ -23,8 +23,7 @@ export function visibleUploadIntents(
   completedLimit = DEFAULT_COMPLETED_UPLOAD_HISTORY_LIMIT,
 ): UploadIntent[] {
   const listed = intents.toSorted(
-    (left, right) =>
-      right.createdAt.localeCompare(left.createdAt) || (left.order ?? 0) - (right.order ?? 0),
+    (left, right) => right.createdAt.localeCompare(left.createdAt) || left.order - right.order,
   );
   // Of those that wait, the ones that come next are listed.
   const waiting = new Set(

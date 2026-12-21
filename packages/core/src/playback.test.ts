@@ -65,6 +65,7 @@ describe("playback protocol", () => {
     expect(
       PlaybackClientMessageSchema.parse({
         type: "state",
+        generation: 0,
         state: {
           queue: {
             id: "q",

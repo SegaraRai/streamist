@@ -44,7 +44,6 @@ pub fn account_id(origin: &str, user_id: &str) -> String {
 pub struct Registry {
     accounts: Vec<Account>,
     /// The account the app opens at launch.
-    #[serde(alias = "selected")]
     last_opened: Option<String>,
     /// The server of a sign-in that has not completed, kept across an Android process restart.
     #[serde(default)]

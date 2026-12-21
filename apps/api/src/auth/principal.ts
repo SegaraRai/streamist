@@ -93,7 +93,7 @@ async function browserSession(
     tokenHash,
     now,
   });
-  if (!row) {
+  if (!row?.session_id) {
     return null;
   }
   if (row.last_seen_at < now - SESSION_TOUCH_MILLIS) {
@@ -106,7 +106,7 @@ async function browserSession(
   // A bound session's cookie changes every few minutes; its ID does not.
   return {
     user: userFromRow(row),
-    sessionId: row.session_id ?? tokenHash,
+    sessionId: row.session_id,
   };
 }
 

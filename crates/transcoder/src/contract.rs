@@ -35,21 +35,6 @@ pub enum Operation {
         #[serde(default)]
         allow_embedded_cue: bool,
     },
-    Audio {
-        codec: AudioCodec,
-        bitrate_kbps: u16,
-        output: OutputObject,
-    },
-    Image {
-        outputs: Vec<ImageOutput>,
-        #[serde(default = "default_avif_quality")]
-        quality: u8,
-    },
-    CueSplit {
-        codec: AudioCodec,
-        bitrate_kbps: u16,
-        tracks: Vec<CueTrack>,
-    },
     /// Measure source metadata, image placeholder, or audio analysis without encoding outputs.
     Inspect {
         kind: InspectKind,
@@ -142,24 +127,6 @@ pub struct OutputObject {
     pub url: Url,
     #[serde(default)]
     pub content_type: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct ImageOutput {
-    pub name: String,
-    pub width: u16,
-    pub output: OutputObject,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-pub struct CueTrack {
-    pub index: u16,
-    pub start_ms: u64,
-    #[serde(default)]
-    pub end_ms: Option<u64>,
-    pub output: OutputObject,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

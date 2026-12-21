@@ -186,17 +186,7 @@ worker.addEventListener("install", () => {
 });
 
 worker.addEventListener("activate", (event) => {
-  event.waitUntil(
-    (async () => {
-      // Earlier releases kept whole pages, with the library as it was when they were opened.
-      for (const key of await caches.keys()) {
-        if (key.startsWith("streamist-pages-")) {
-          await caches.delete(key);
-        }
-      }
-      await worker.clients.claim();
-    })(),
-  );
+  event.waitUntil(worker.clients.claim());
 });
 
 worker.addEventListener("message", (event) => {

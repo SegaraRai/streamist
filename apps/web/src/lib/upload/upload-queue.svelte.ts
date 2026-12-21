@@ -352,7 +352,7 @@ export class UploadQueue {
   isRemovable(intent: UploadIntent): boolean {
     return (
       intent.status !== "uploading" &&
-      (intent.status !== "completed" || intent.bundleCommitted !== false || !intent.sourceFileId)
+      (intent.status !== "completed" || intent.bundleCommitted || !intent.sourceFileId)
     );
   }
 

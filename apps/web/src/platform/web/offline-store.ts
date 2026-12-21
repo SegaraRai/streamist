@@ -68,7 +68,6 @@ function snapshotOf(records: readonly OfflineRecord[]): OfflineSnapshot {
 class WebOfflineStore implements OfflineStore {
   readonly #db: UserDatabase;
   readonly #cacheName: string;
-  readonly #userId: string;
   readonly #stopped = new AbortController();
   #listener: OfflineStoreListener | null = null;
   #subscription: Subscription | null = null;
@@ -81,14 +80,11 @@ class WebOfflineStore implements OfflineStore {
 
   constructor(client: ClientContext, userId: string) {
     this.#db = databaseFor(client, userId);
-    this.#userId = userId;
     this.#cacheName = `${cachePrefix}${client.profileKey(userId)}`;
   }
 
   async start(listener: OfflineStoreListener): Promise<void> {
     this.#listener = listener;
-    // Earlier releases shared one cache among the profiles, which no record describes now.
-    await caches.delete(`${cachePrefix}${this.#userId}`);
     await this.#reconcileWhenIdle();
     listener.changed(snapshotOf(await this.#db.offline.toArray()));
     this.#subscription = liveQuery(() => this.#db.offline.toArray()).subscribe({

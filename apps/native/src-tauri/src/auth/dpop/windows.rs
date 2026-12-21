@@ -23,9 +23,6 @@ use crate::auth::AuthError;
 
 use super::{DpopAlgorithm, ProtectionTier, PublicKeyMaterial};
 
-/// Serializes first-time key creation across `AuthManager` instances in the same process.
-static KEY_INIT: Mutex<()> = Mutex::new(());
-
 // Windows 11 24H2+ CNG PQC constants from Windows SDK 10.0.26100 `bcrypt.h` / `ncrypt.h`.
 const BCRYPT_MLDSA_ALGORITHM: PCWSTR = w!("ML-DSA");
 const NCRYPT_PARAMETER_SET_NAME_PROPERTY: PCWSTR = w!("ParameterSetName");
@@ -325,23 +322,6 @@ impl Key {
         Err(AuthError::Credential(
             "persisted DPoP key is missing from Windows CNG".into(),
         ))
-    }
-
-    pub(super) fn open_or_create_legacy(name: &str) -> Result<Self, AuthError> {
-        let _guard = KEY_INIT
-            .lock()
-            .map_err(|error| AuthError::Credential(error.to_string()))?;
-        if let Ok(existing) = Self::open_existing(name, DpopAlgorithm::Es256) {
-            return Ok(existing);
-        }
-        let (_, key) = Self::create_best(
-            name,
-            &[
-                (ProtectionTier::Hardware, DpopAlgorithm::Es256),
-                (ProtectionTier::Software, DpopAlgorithm::Es256),
-            ],
-        )?;
-        Ok(key)
     }
 
     pub(super) fn create_best(

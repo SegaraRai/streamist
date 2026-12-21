@@ -218,6 +218,7 @@ export function publicJob(lib: LibraryDurableObject, job: Job, files: readonly u
     finishedAt: job.finishedAt,
     updatedAt: job.updatedAt,
     files: parsedFiles,
+    importedTracks: [],
   });
 }
 

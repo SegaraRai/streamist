@@ -26,7 +26,6 @@ import type { LibraryDurableObject } from "./durable-object.ts";
 import { libraryEntity, projectEntity, storedImages } from "./entities.ts";
 import { profileCanAccessMedia, serveMediaObject } from "./media.ts";
 import { requestedProfile } from "./profiles.ts";
-import getLegacyMedia from "./queries/public/get-legacy-media.sql";
 import getPublicAudio from "./queries/public/get-public-audio.sql";
 import getPublicImage from "./queries/public/get-public-image.sql";
 import getPublicSource from "./queries/public/get-public-source.sql";
@@ -83,9 +82,6 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
     : listSelectedAudioVariants.runSync(lib.sql, {
         idsJson: only,
       })) {
-    const stored = row.payload
-      ? (JSON.parse(row.payload) as { bitrateKbps?: number | null })
-      : null;
     const variants = byTrack.get(row.track_id) ?? [];
     variants.push({
       purpose: row.purpose as AudioVariantRow["purpose"],
@@ -93,7 +89,6 @@ function publicAudioVariants(lib: LibraryDurableObject, only: Only) {
       mediaType: mediaTypeForAudioVariant(row.format, row.object_key, row.media_type),
       byteSize: row.byte_size,
       durationMs: row.duration_ms,
-      ...(stored?.bitrateKbps ? { bitrateKbps: stored.bitrateKbps } : {}),
       createdAt: row.created_at,
       updatedAt: isoTime(row.updated_at),
       path: `/media/audio/${row.variant_id}`,
@@ -415,7 +410,7 @@ function publicLibraryEntities(
   return entities;
 }
 
-/** Serves `/media/{source|audio|image|variant}/{id}` as the caller's profile may see it. */
+/** Serves `/media/{source|audio|image}/{id}` as the caller's profile may see it. */
 export async function servePublicMedia(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
@@ -423,34 +418,18 @@ export async function servePublicMedia(
   range: string | null,
 ): Promise<Response> {
   const [, , resource, id] = path.split("/");
-  if (
-    !id ||
-    (resource !== "source" &&
-      resource !== "audio" &&
-      resource !== "image" &&
-      resource !== "variant")
-  ) {
+  if (!id || (resource !== "source" && resource !== "audio" && resource !== "image")) {
     return jsonError("Not found", 404);
   }
   const profile = requestedProfile(lib, caller);
   if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
     return jsonError("Not found", 404);
   }
-  if (resource === "variant") {
-    const legacyRow = getLegacyMedia.runSync(lib.sql, {
-      id,
-    });
-    if (!legacyRow) {
-      return jsonError("Not found", 404);
-    }
-    return serveMediaObject(lib, range, legacyRow.object_key, legacyRow.media_type, true);
-  }
-  const row =
-    resource === "source"
-      ? getPublicSource.runSync(lib.sql, { id })
-      : resource === "audio"
-        ? getPublicAudio.runSync(lib.sql, { id })
-        : getPublicImage.runSync(lib.sql, { id });
+  const row = {
+    audio: () => getPublicAudio.runSync(lib.sql, { id }),
+    image: () => getPublicImage.runSync(lib.sql, { id }),
+    source: () => getPublicSource.runSync(lib.sql, { id }),
+  }[resource]();
   if (!row) {
     console.warn(
       structuredLog("warn", "media.entity_missing", {

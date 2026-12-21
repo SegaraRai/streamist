@@ -80,9 +80,16 @@ async function connect(edit = false) {
           job: {
             id,
             label: "Portrait",
+            firstFilename: "portrait.png",
+            fileCount: 1,
             kind: "transform",
             status: "queued",
-            progress: { processed: 0, total: 1, percent: 0 },
+            executor: "cloud",
+            progress: {
+              processed: 0,
+              total: 1,
+              percent: 0,
+            },
             requestedAt: date,
             startedAt: null,
             finishedAt: null,
@@ -343,6 +350,8 @@ it("offers playback tools with the playback scope and reports commands with nowh
     ],
     session: {
       revision: 4,
+      generation: 1,
+      history: [],
       activeDeviceId: device,
       activeConnectionId: "c",
       lastActiveDeviceId: device,

@@ -284,7 +284,7 @@ msgstr "{0}を再試行"
 msgid "Retry failed"
 msgstr "再試行に失敗しました"
 
-#: src/lib/upload/upload.ts:411
+#: src/lib/upload/upload.ts:415
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
@@ -346,16 +346,16 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "ローカルファイルを利用できません。この項目を削除して、ファイルを選び直してください。"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:524
+#: src/lib/upload/upload.ts:519
 msgid "The server did not confirm part {0} of the upload."
 msgstr "パート{0}のアップロード完了を確認できませんでした。"
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:512
+#: src/lib/upload/upload.ts:507
 msgid "The server did not return an upload link for part {0}."
 msgstr "パート{0}のアップロードURLを取得できませんでした。"
 
-#: src/lib/upload/upload.ts:379
+#: src/lib/upload/upload.ts:383
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
@@ -376,14 +376,14 @@ msgid "Unable to load jobs"
 msgstr "取り込み履歴を読み込めませんでした"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:238
+#: src/lib/upload/upload.ts:242
 #: src/routes/(app)/upload/+page.svelte:72
 #: src/routes/(app)/upload/+page.svelte:77
 msgid "Upload failed"
 msgstr "アップロードに失敗しました"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:216
+#: src/lib/upload/upload.ts:220
 msgid "Upload failed ({0})"
 msgstr "アップロードに失敗しました（{0}）"
 

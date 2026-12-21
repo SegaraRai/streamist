@@ -109,15 +109,12 @@ export const PublicJobSummarySchema = z.object({
   id: JobIdSchema,
   label: z.string().trim().min(1).max(1100),
   /** What the label is made of, for clients that word it in their own language. */
-  firstFilename: z.string().trim().min(1).max(1024).nullable().optional(),
-  fileCount: z.int().nonnegative().optional(),
+  firstFilename: z.string().trim().min(1).max(1024).nullable(),
+  fileCount: z.int().nonnegative(),
   kind: JobSchema.shape.kind,
   status: JobStatusSchema,
-  /**
-   * Who transcodes its files: the server, or the computer that imported them. Older servers do not
-   * say.
-   */
-  executor: z.enum(["cloud", "local"]).optional(),
+  /** Who transcodes its files: the server, or the computer that imported them. */
+  executor: z.enum(["cloud", "local"]),
   progress: JobProgressSchema,
   requestedAt: TimestampSchema,
   startedAt: TimestampSchema.nullable(),
@@ -140,6 +137,7 @@ export const EmbeddedCueAmbiguitySchema = z.object({
 export type EmbeddedCueAmbiguity = z.infer<typeof EmbeddedCueAmbiguitySchema>;
 
 export const PublicJobFileSchema = z.object({
+  /** Present for files that have a transform job item; absent for CUE sheets and supplemental files. */
   itemId: JobItemIdSchema.optional(),
   filename: z.string().trim().min(1).max(1024),
   kind: SourceFileKindSchema,
@@ -160,17 +158,15 @@ export const PublicJobFileSchema = z.object({
 
 export const PublicJobDetailSchema = PublicJobSummarySchema.extend({
   files: z.array(PublicJobFileSchema),
-  importedTracks: z
-    .array(
-      z.object({
-        sourceId: SourceIdSchema,
-        sourceFileId: SourceFileIdSchema,
-        albumId: AlbumIdSchema,
-        trackId: TrackIdSchema,
-        revision: RevisionSchema,
-      }),
-    )
-    .optional(),
+  importedTracks: z.array(
+    z.object({
+      sourceId: SourceIdSchema,
+      sourceFileId: SourceFileIdSchema,
+      albumId: AlbumIdSchema,
+      trackId: TrackIdSchema,
+      revision: RevisionSchema,
+    }),
+  ),
 });
 
 export type Artifact = z.infer<typeof ArtifactSchema>;

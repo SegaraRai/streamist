@@ -1,6 +1,6 @@
 SELECT variant.variant_id, variant.track_id, variant.purpose, variant.format,
       variant.duration_ms, variant.blob_object_key AS object_key, blob.media_type,
-      blob.byte_size, variant.created_at, entity.updated_at, entity.payload
+      blob.byte_size, variant.created_at, entity.updated_at
 FROM audio_variants AS variant
 CROSS JOIN entities AS entity
   ON entity.entity_type = 'audioVariant' AND entity.entity_id = variant.variant_id

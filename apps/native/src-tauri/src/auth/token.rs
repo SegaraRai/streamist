@@ -39,10 +39,6 @@ struct AuthorizationServerMetadata {
 
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 fn parse_dpop_metadata(status: StatusCode, body: &str) -> Result<Vec<DpopAlgorithm>, AuthError> {
-    if status == StatusCode::NOT_FOUND {
-        // Older instances without OAuth discovery metadata still accept ES256 or ignore DPoP.
-        return Ok(vec![DpopAlgorithm::Es256]);
-    }
     if status.is_server_error() {
         return Err(AuthError::Network(format!(
             "the server answered with status {status}"
@@ -55,18 +51,18 @@ fn parse_dpop_metadata(status: StatusCode, body: &str) -> Result<Vec<DpopAlgorit
     }
     let metadata: AuthorizationServerMetadata = serde_json::from_str(body)
         .map_err(|error| AuthError::InvalidResponse(error.to_string()))?;
-    match metadata.dpop_signing_alg_values_supported {
-        None => Ok(vec![DpopAlgorithm::Es256]),
-        Some(advertised) => {
-            let common = supported_algorithms(&advertised);
-            if common.is_empty() {
-                Err(AuthError::InvalidResponse(
-                    "Server does not support any compatible DPoP signing algorithm".into(),
-                ))
-            } else {
-                Ok(common)
-            }
-        }
+    let advertised = metadata.dpop_signing_alg_values_supported.ok_or_else(|| {
+        AuthError::InvalidResponse(
+            "Server metadata does not list supported DPoP signing algorithms".into(),
+        )
+    })?;
+    let common = supported_algorithms(&advertised);
+    if common.is_empty() {
+        Err(AuthError::InvalidResponse(
+            "Server does not support any compatible DPoP signing algorithm".into(),
+        ))
+    } else {
+        Ok(common)
     }
 }
 
@@ -94,10 +90,8 @@ impl AuthManager {
         self.dpop
             .get_or_try_init(|| async {
                 let account = self.account.get().ok_or(AuthError::Cancelled)?;
-                match &account.dpop_key {
-                    Some(key_ref) => DeviceKey::open_existing(key_ref),
-                    None => DeviceKey::open_legacy(self.profile.credential_service()),
-                }
+                let key_ref = account.dpop_key.as_ref().ok_or(AuthError::Cancelled)?;
+                DeviceKey::open_existing(key_ref)
             })
             .await
     }
@@ -236,17 +230,21 @@ impl AuthManager {
 
     pub(super) async fn refresh(&self) -> Result<String, AuthError> {
         let refresh_token = self.stored_refresh_token()?.ok_or(AuthError::Cancelled)?;
-        let key = self.dpop_key().await?;
-        let response = self
-            .exchange_with_key(
-                &[
-                    ("grant_type", "refresh_token"),
-                    ("client_id", self.profile.client_id()),
-                    ("refresh_token", &refresh_token),
-                ],
-                key,
-            )
-            .await;
+        let response = match self.dpop_key().await {
+            Ok(key) => {
+                self.exchange_with_key(
+                    &[
+                        ("grant_type", "refresh_token"),
+                        ("client_id", self.profile.client_id()),
+                        ("refresh_token", &refresh_token),
+                    ],
+                    key,
+                )
+                .await
+            }
+            // A sign-in saved without its own key cannot renew; it is forgotten like a revoked one.
+            Err(error) => Err(error),
+        };
         match response {
             Ok(response) => {
                 let access_token = response.access_token.clone();
@@ -360,7 +358,7 @@ mod tests {
                 DpopAlgorithm::Es256,
             ]
         );
-        // Older server advertising only ES256 and RS256.
+        // Server advertising only ES256 and RS256.
         assert_eq!(
             parse_dpop_metadata(
                 StatusCode::OK,
@@ -369,15 +367,15 @@ mod tests {
             .unwrap(),
             vec![DpopAlgorithm::Es256]
         );
-        // Legacy server without DPoP metadata or without discovery endpoint.
-        assert_eq!(
-            parse_dpop_metadata(StatusCode::OK, r#"{"issuer":"https://music.example"}"#).unwrap(),
-            vec![DpopAlgorithm::Es256]
-        );
-        assert_eq!(
-            parse_dpop_metadata(StatusCode::NOT_FOUND, "").unwrap(),
-            vec![DpopAlgorithm::Es256]
-        );
+        // Missing DPoP metadata or discovery endpoint fails with InvalidResponse.
+        assert!(matches!(
+            parse_dpop_metadata(StatusCode::OK, r#"{"issuer":"https://music.example"}"#),
+            Err(AuthError::InvalidResponse(_))
+        ));
+        assert!(matches!(
+            parse_dpop_metadata(StatusCode::NOT_FOUND, ""),
+            Err(AuthError::InvalidResponse(_))
+        ));
         // Explicit empty intersection fails with InvalidResponse, not silent fallback.
         assert!(matches!(
             parse_dpop_metadata(

@@ -13,7 +13,6 @@ import { createFactory } from "hono/factory";
 import { batch } from "reylo";
 import { z } from "zod";
 
-import bindGrantKey from "../accounts-db/auth/bind-grant-key.sql";
 import consumeAuthorizationCode from "../accounts-db/auth/consume-authorization-code.sql";
 import consumeAuthorizationRequest from "../accounts-db/auth/consume-authorization-request.sql";
 import findAuthorizationCode from "../accounts-db/auth/find-authorization-code.sql";
@@ -356,15 +355,6 @@ async function createTokenPair(
             replacedByHash: refreshHash,
             tokenHash: input.previousRefreshHash,
           }),
-          // A grant from before its client sent proofs binds on its first renewal with one.
-          ...(input.dpopJkt
-            ? [
-                bindGrantKey.bindParams({
-                  dpopJkt: input.dpopJkt,
-                  familyId: input.familyId,
-                }),
-              ]
-            : []),
         ]
       : []),
     insertRefreshToken.bindParams({
@@ -770,7 +760,6 @@ oauth.post("/token", limitOAuth, async (context) => {
         familyId: row.family_id,
         generation: row.generation + 1,
         previousRefreshHash: row.token_hash,
-        dpopJkt: row.dpop_jkt ? null : dpopJkt,
       });
       return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
     } catch {

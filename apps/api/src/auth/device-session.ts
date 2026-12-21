@@ -124,7 +124,6 @@ deviceSession.post("/", limitByAddress("RATE_LIMIT_AUTH", "auth"), async (contex
     tokenHash,
     usedChallenge: session.device_challenge,
   });
-  // A session from before sessions had IDs cannot be renewed by one, so it stays unbound.
   if (!bound?.id) {
     return jsonError("The session changed while binding", 409);
   }

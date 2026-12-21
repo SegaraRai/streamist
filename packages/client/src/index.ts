@@ -157,12 +157,3 @@ export interface LibrarySnapshot {
   jobs: Job[];
   updatedAt: string;
 }
-
-export interface Mutation {
-  id?: number;
-  key: string;
-  operation: "like" | "playlist.add" | "playlist.remove";
-  payload: Record<string, unknown>;
-  createdAt: string;
-  attempts: number;
-}

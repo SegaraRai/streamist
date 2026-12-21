@@ -76,16 +76,10 @@ export function registerMaintenance(program: Command) {
       .map(([key, value]) => `${key}: ${String(value)}`)
       .join(", ") || label;
   // On standard error, so that a script reading --json is told too.
-  const warnPartial = (
-    ctx: ReturnType<typeof contextOf>,
-    found: { objectScanTruncated: boolean; jobScanTruncated: boolean },
-  ) => {
-    if (found.objectScanTruncated) {
-      ctx.out.warn("Only some files in storage were looked at; the server is older than this CLI.");
-    }
+  const warnPartial = (ctx: ReturnType<typeof contextOf>, found: { jobScanTruncated: boolean }) => {
     if (found.jobScanTruncated) {
       ctx.out.warn(
-        "Only the 500 most recently finished import files were checked; the server is older than this CLI.",
+        "Only a batch of unrecorded import expectations was backfilled; run check again to continue.",
       );
     }
   };

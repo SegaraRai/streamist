@@ -165,8 +165,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun isRestorableSource(source: String): Boolean {
-        if (source.startsWith("http://127.0.0.1:")) return false
-        if (source.startsWith("file:")) return true
+        if (source.startsWith("file:")) {
+            return true
+        }
         val uri = Uri.parse(source)
         return uri.scheme == "https" && uri.path?.startsWith("/media/") == true
     }

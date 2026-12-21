@@ -65,14 +65,18 @@ describe("public job contracts", () => {
   const summary = {
     id: "0198f4ec-7bb9-7000-8000-000000000002",
     label: "live-set.flac",
+    firstFilename: "live-set.flac",
+    fileCount: 1,
     kind: "ingest",
     status: "running",
+    executor: "cloud",
     progress: { processed: 0, total: 1, percent: 0 },
     requestedAt: "2025-08-31T00:00:00.000Z",
     startedAt: "2025-08-31T00:00:01.000Z",
     finishedAt: null,
     updatedAt: "2025-08-31T00:00:01.000Z",
   } as const;
+  const itemId = "0198f4ec-7bb9-7000-8000-000000000009";
 
   it("describes a job using its file instead of exposing workflow payloads", () => {
     expect(
@@ -80,6 +84,7 @@ describe("public job contracts", () => {
         ...summary,
         files: [
           {
+            itemId,
             filename: "live-set.flac",
             kind: "audio",
             status: "running",
@@ -88,6 +93,7 @@ describe("public job contracts", () => {
             updatedAt: "2025-08-31T00:00:01.000Z",
           },
         ],
+        importedTracks: [],
       }),
     ).toMatchObject({
       label: "live-set.flac",
@@ -115,6 +121,7 @@ describe("public job contracts", () => {
       artifacts: [{ objectKey: "private/output/key", checksum: "secret-checksum" }],
       files: [
         {
+          itemId,
           filename: "live-set.flac",
           kind: "audio",
           status: "failed",
@@ -130,8 +137,10 @@ describe("public job contracts", () => {
           updatedAt: "2025-08-31T00:00:01.000Z",
         },
       ],
+      importedTracks: [],
     });
     expect(parsed.files[0]).toEqual({
+      itemId,
       filename: "live-set.flac",
       kind: "audio",
       status: "failed",

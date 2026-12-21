@@ -1,11 +1,9 @@
 import {
   PlaybackQueueSchema,
   sharedQueueFromWire,
-  startSharedQueue,
   type ContextResolver,
   type PlaybackQueueWire,
   type SharedQueue,
-  type TrackId,
 } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -29,7 +27,7 @@ export interface RestoredPlayerState {
   readonly shared: SharedQueue;
 }
 
-/** Reads the locally cached player state from IndexedDB, migrating legacy queue records if needed. */
+/** Reads the locally cached player state from IndexedDB. */
 export async function loadSavedPlayer(
   client: ClientContext,
   userId: string,
@@ -40,19 +38,15 @@ export async function loadSavedPlayer(
     return null;
   }
   const wire = PlaybackQueueSchema.safeParse(saved.queue);
-  const shared = wire.success
-    ? sharedQueueFromWire(wire.data, resolve)
-    : startSharedQueue(
-        { context: null, trackIds: (saved.queueIds ?? []) as TrackId[] },
-        { index: 0, trackId: (saved.currentId ?? null) as TrackId | null },
-        { shuffle: false, resolve },
-      );
+  if (!wire.success) {
+    return null;
+  }
   return {
     volume: saved.volume,
     position: saved.position,
-    repeat: saved.repeat ?? "off",
-    shuffled: saved.shuffled ?? false,
-    shared,
+    repeat: saved.repeat,
+    shuffled: saved.shuffled,
+    shared: sharedQueueFromWire(wire.data, resolve),
   };
 }
 

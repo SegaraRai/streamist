@@ -20,10 +20,15 @@ function intent(id: string, status: UploadIntent["status"]): UploadIntent {
     total: 1,
     error: null,
     sourceId: null,
+    sourceFileId: null,
+    bundleCommitted: true,
     kind: "audio",
     cueBinding: null,
+    cueReference: null,
+    textEncoding: null,
     checkpoint: null,
     createdAt: `2026-07-31T00:00:0${id}.000Z`,
+    order: 0,
   };
 }
 

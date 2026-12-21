@@ -53,7 +53,7 @@ export type ParsedPlaybackClientMessage = z.output<typeof PlaybackClientMessageS
 
 export function playbackSummary(session: PlaybackSession) {
   const current = session.state?.queue.currentTrackId;
-  const ids = session.history?.map((item) => item.trackId) ?? [];
+  const ids = session.history.map((item) => item.trackId);
   return {
     currentTrackId: current ?? null,
     playing: Boolean(session.activeConnectionId && session.state?.playing),
@@ -65,6 +65,8 @@ export function playbackSummary(session: PlaybackSession) {
 export const EMPTY_SESSION: PlaybackSession = {
   revision: 0,
   activeDeviceId: null,
+  generation: 0,
+  history: [],
   activeConnectionId: null,
   lastActiveDeviceId: null,
   state: null,
@@ -173,7 +175,7 @@ export class PlaybackHub {
     if (session.activeConnectionId === connection.id) {
       // A reload or a dropped network reconnects; pause only when the device does not return.
       this.#save(
-        { ...session, activeConnectionId: null, generation: (session.generation ?? 0) + 1 },
+        { ...session, activeConnectionId: null, generation: session.generation + 1 },
         connection,
       );
       this.#store.setAlarm(this.#now() + RECONNECT_GRACE_MILLIS);
@@ -270,16 +272,16 @@ export class PlaybackHub {
     connection: HubConnection,
     state: PlaybackState,
     claim: boolean,
-    generation?: number,
+    generation: number,
     started?: string,
   ): void {
     const session = this.#store.session();
-    if (generation !== undefined && generation !== (session.generation ?? 0)) {
+    if (generation !== session.generation) {
       return;
     }
     const now = this.#now();
     const trackId = state.queue.currentTrackId;
-    const history = session.history ?? [];
+    const history = session.history;
     const report = {
       ...withState(session, anchorPlaybackState(state, now), now),
       ...(started && state.playing && trackId && !history.some((item) => item.id === started)
@@ -306,7 +308,7 @@ export class PlaybackHub {
         ...report,
         activeDeviceId: device.deviceId,
         activeConnectionId: connection.id,
-        generation: (session.generation ?? 0) + 1,
+        generation: session.generation + 1,
         lastActiveDeviceId: device.deviceId,
       },
       connection,
@@ -384,7 +386,7 @@ export class PlaybackHub {
         ...(moved ? { pausedAt: now } : {}),
         activeDeviceId: target.deviceId,
         activeConnectionId: target.id,
-        generation: (session.generation ?? 0) + 1,
+        generation: session.generation + 1,
         lastActiveDeviceId: target.deviceId,
         state: session.state && {
           ...session.state,

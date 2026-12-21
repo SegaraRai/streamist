@@ -5,7 +5,6 @@ import {
   GetSessionResponseSchema,
   InvitationCreatedSchema,
   LibraryCommandReceiptSchema,
-  LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
   ListPendingUploadsResponseSchema,
   ProfilesResponseSchema,
@@ -14,7 +13,6 @@ import {
   TRASH_RESTORE_REQUIRES,
   TrashListSchema,
   createUuidV7,
-  decodeBase64UrlJson,
 } from "@streamist/core";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
 
@@ -31,32 +29,15 @@ describe("fixture Hono server", () => {
   });
 
   it("returns session, profiles and library in a single page response", async () => {
-    const response = await fixtureApp.request("/api/bootstrap?format=aggregate&view=home", {
+    const response = await fixtureApp.request("/api/bootstrap?view=home", {
       headers: cookie("alone"),
     });
-    expect(response.headers.has("x-streamist-session")).toBe(false);
-    const result = BootstrapResponseSchema.parse(await response.json());
-    expect(result.ok && result.data.library.entities.length).toBeGreaterThan(0);
-  });
-
-  it("serves schema-valid bootstrap responses with playable audio variants", async () => {
-    const response = await fixtureApp.request("/api/bootstrap", {
-      headers: cookie("alone"),
-    });
-
     expect(response.status).toBe(200);
-    const encodedSession = response.headers.get("x-streamist-session");
-    expect(encodedSession).toBeTruthy();
-    const session = GetSessionResponseSchema.parse({
-      ok: true,
-      data: decodeBase64UrlJson(encodedSession!),
-    });
-    expect(session.ok).toBe(true);
-
-    const snapshot = LibrarySnapshotResponseSchema.parse(await response.json());
-    expect(snapshot.ok).toBe(true);
-    if (snapshot.ok) {
-      const track = snapshot.data.entities.find((entity) => entity.entityType === "track");
+    const result = BootstrapResponseSchema.parse(await response.json());
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.data.library.entities.length).toBeGreaterThan(0);
+      const track = result.data.library.entities.find((entity) => entity.entityType === "track");
       expect(track?.variants.length).toBeGreaterThan(0);
     }
   });
@@ -216,8 +197,10 @@ describe("fixture Hono server", () => {
     expect(receipt.outcome).toBe("applied");
 
     const snapRes = await fixtureApp.request("/api/bootstrap", { headers: cookie("alone") });
-    const snap = LibrarySnapshotResponseSchema.parse(await snapRes.json());
-    const artists = snap.ok ? snap.data.entities.filter((e) => e.entityType === "artist") : [];
+    const snap = BootstrapResponseSchema.parse(await snapRes.json());
+    const artists = snap.ok
+      ? snap.data.library.entities.filter((e) => e.entityType === "artist")
+      : [];
     const mergeRes = await fixtureApp.request(
       `/api/manage/library/artist-merge-preview?sourceArtistId=${artists[0].id}&targetArtistId=${artists[1].id}`,
       { headers: cookie("alone") },

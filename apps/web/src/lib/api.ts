@@ -12,7 +12,6 @@ import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
   LibraryCommandSchema,
-  LibrarySnapshotResponseSchema,
   ListJobsResponseSchema,
   PullChangesResponseSchema,
   SystemReadinessResponseSchema,
@@ -151,18 +150,7 @@ export async function savedLibraryIsCurrent(
 }
 
 async function fetchLibrary(client: ClientContext) {
-  const body = await requestJson(client, "/bootstrap?format=aggregate");
-  // Servers predating the format parameter return the legacy snapshot.
-  if (
-    typeof body === "object" &&
-    body &&
-    "data" in body &&
-    body.data &&
-    typeof body.data === "object" &&
-    "entities" in body.data
-  ) {
-    return unwrap(LibrarySnapshotResponseSchema.parse(body));
-  }
+  const body = await requestJson(client, "/bootstrap");
   return unwrap(BootstrapResponseSchema.parse(body)).library;
 }
 
@@ -319,16 +307,9 @@ export async function logout(client: ClientContext, userId: string): Promise<voi
   await purgeOfflineFiles(client, userId);
   await purgeUserDatabase(client, userId);
   localStorage.removeItem(`streamist-device:${scoped}`);
-  localStorage.removeItem(`streamist:search-history:${scoped}`);
-  localStorage.removeItem(`streamist:recent-tracks:${scoped}`);
   for (let index = localStorage.length - 1; index >= 0; index--) {
     const key = localStorage.key(index);
-    if (
-      key &&
-      (key.startsWith(`streamist:search-history:${scoped}:`) ||
-        key.startsWith(`streamist:recent-tracks:${scoped}:`) ||
-        key.startsWith(`streamist:offline-tracks:${scoped}:`))
-    ) {
+    if (key?.startsWith(`streamist:search-history:${scoped}:`)) {
       localStorage.removeItem(key);
     }
   }

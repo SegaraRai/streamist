@@ -37,10 +37,9 @@ type JobRecord = Awaited<ReturnType<typeof getJobs>>["jobs"][number];
 function jobView(job: JobRecord): Job {
   return {
     id: String(job.id),
-    // Older servers send only the label, in English.
     filename: job.firstFilename ?? job.label,
     convertsLocally: job.executor === "local",
-    otherFiles: job.firstFilename ? Math.max(0, (job.fileCount ?? 1) - 1) : 0,
+    otherFiles: job.firstFilename ? Math.max(0, job.fileCount - 1) : 0,
     status: job.status,
     progress: job.progress.percent,
     // Formatted where it is shown, in the viewer's time zone.

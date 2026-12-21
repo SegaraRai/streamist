@@ -52,7 +52,7 @@ export function inUploadOrder(left: UploadIntent, right: UploadIntent): number {
   if (left.createdAt !== right.createdAt) {
     return left.createdAt < right.createdAt ? -1 : 1;
   }
-  return (left.order ?? 0) - (right.order ?? 0);
+  return left.order - right.order;
 }
 
 /** Whether an audio file waits for the CUE sheet it belongs to, which is uploaded first. */

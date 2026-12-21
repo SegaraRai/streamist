@@ -21,7 +21,7 @@ export function registerUser(program: Command) {
         ...(options.locale ? { locale: options.locale } : {}),
       });
       ctx.out.data(updated, () =>
-        ctx.out.success(`${updated.displayName} (${updated.localeSetting ?? updated.locale})`),
+        ctx.out.success(`${updated.displayName} (${updated.localeSetting})`),
       );
     });
 }

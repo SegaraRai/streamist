@@ -1,16 +1,10 @@
 <script lang="ts">
-  import {
-    AUTO_LOCALE,
-    LOCALES,
-    LOCALE_NAME_MAP,
-    localeSetting,
-    resolveLocale,
-  } from "@streamist/core";
+  import { AUTO_LOCALE, LOCALES, LOCALE_NAME_MAP, localeSetting } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
-  import { applyLocale, localeFrom } from "#lib/i18n.ts";
+  import { applyLocale } from "#lib/i18n.ts";
   import type { SessionData } from "#lib/library/route-data.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
@@ -33,9 +27,8 @@
   const accountId = $derived(viewer?.id ?? "account");
 
   let displayName = $state(untrack(() => session?.user.displayName ?? ""));
-  /** The account's setting; instances that predate `auto` only report a language. */
-  const settingOf = (user: { locale: string; localeSetting?: string | undefined }) =>
-    localeSetting(user.localeSetting) ?? localeFrom(user.locale);
+  const settingOf = (user: { localeSetting: string }) =>
+    localeSetting(user.localeSetting) ?? AUTO_LOCALE;
   let locale = $state<string>(
     untrack(() => (session?.user ? settingOf(session.user) : AUTO_LOCALE)),
   );
@@ -57,16 +50,15 @@
         displayName,
         locale,
       });
-      const shown = updated.locale ?? resolveLocale(locale, navigator.languages);
       if (app.user) {
         app.user = {
           ...app.user,
           displayName,
-          locale: shown,
-          localeSetting: updated.localeSetting ?? locale,
+          locale: updated.locale,
+          localeSetting: updated.localeSetting,
         };
       }
-      applyLocale(shown);
+      applyLocale(updated.locale);
       feedback.succeed(msg`Account updated`);
     } catch {
       feedback.fail();

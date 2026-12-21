@@ -894,7 +894,18 @@ export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEnt
   });
 }
 
-const fixtureJob = (candidate: unknown): PublicJobDetail => PublicJobDetailSchema.parse(candidate);
+const fixtureJob = (
+  candidate: Record<string, unknown> & {
+    files: Array<Record<string, unknown> & { filename: string }>;
+  },
+): PublicJobDetail =>
+  PublicJobDetailSchema.parse({
+    firstFilename: candidate.files[0]?.filename ?? null,
+    fileCount: candidate.files.length,
+    executor: "cloud",
+    importedTracks: [],
+    ...candidate,
+  });
 
 export const fixtureTrackText: Record<string, { comment: string | null; lyrics: string | null }> = {
   t1: {
@@ -1154,8 +1165,11 @@ const fixtureUpload = (
   bundleCommitted: true,
   kind: "audio",
   cueBinding: null,
+  cueReference: null,
+  textEncoding: null,
   checkpoint: null,
   createdAt,
+  order: 0,
 });
 
 export const fixtureUploadIntents: UploadIntent[] = [

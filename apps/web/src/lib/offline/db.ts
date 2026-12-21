@@ -33,13 +33,10 @@ export interface StoredEntity {
 
 export interface PlayerState {
   key: "player";
-  /** A `PlaybackQueueWire`; checked when read, since an older release may have saved it. */
-  queue?: unknown;
-  /** What releases before the queue saved. */
-  queueIds?: string[];
-  currentId?: string | null;
-  repeat?: "off" | "all" | "one";
-  shuffled?: boolean;
+  /** A `PlaybackQueueWire`; checked when read. */
+  queue: unknown;
+  repeat: "off" | "all" | "one";
+  shuffled: boolean;
   position: number;
   volume: number;
 }
@@ -55,17 +52,17 @@ export interface UploadIntent {
   total: number;
   error: UiMessage | null;
   sourceId: string | null;
-  sourceFileId?: string | null;
-  bundleCommitted?: boolean;
+  sourceFileId: string | null;
+  bundleCommitted: boolean;
   kind: SourceFileKind;
   cueBinding: CueAudioBinding | null;
   /** The place in the CUE sheet of the same import, until that is uploaded and can be named. */
-  cueReference?: Omit<CueAudioBinding, "cueSheetSourceFileId"> | null;
-  textEncoding?: CueTextEncoding | null;
+  cueReference: Omit<CueAudioBinding, "cueSheetSourceFileId"> | null;
+  textEncoding: CueTextEncoding | null;
   checkpoint: import("../upload/upload").UploadCheckpoint | null;
   createdAt: string;
   /** The place among the files that were added at the same time. */
-  order?: number;
+  order: number;
 }
 
 export class UserDatabase extends Dexie {
@@ -105,7 +102,7 @@ export function databaseFor(client: ClientContext, userId: string): UserDatabase
 export async function purgeUserDatabase(client: ClientContext, id: string): Promise<void> {
   const userId = client.key(id);
   for (const [storageId, db] of open) {
-    if (storageId === userId || storageId.startsWith(`${userId}:`)) {
+    if (storageId.startsWith(`${userId}:`)) {
       db.close();
       open.delete(storageId);
     }
@@ -113,7 +110,7 @@ export async function purgeUserDatabase(client: ClientContext, id: string): Prom
   const names = await Dexie.getDatabaseNames();
   await Promise.all(
     names
-      .filter((name) => name === `streamist-${userId}` || name.startsWith(`streamist-${userId}:`))
+      .filter((name) => name.startsWith(`streamist-${userId}:`))
       .map((name) => Dexie.delete(name)),
   );
 }

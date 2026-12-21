@@ -12,7 +12,7 @@ use axum::{
 use url::Url;
 
 use super::*;
-use crate::contract::{CueTrack, ImageOutput, InputObject};
+use crate::contract::InputObject;
 
 /// An uploaded body and its content type, by object id.
 type Uploads = HashMap<String, (String, Vec<u8>)>;
@@ -380,10 +380,19 @@ async fn opus_output_is_deterministic_unbranded_webm() {
         let result = executor
             .execute(server.request(
                 job_id,
-                Operation::Audio {
-                    codec: AudioCodec::Opus,
-                    bitrate_kbps: 96,
-                    output: server.output(id),
+                Operation::Batch {
+                    outputs: vec![BatchOutput::Audio {
+                        name: "audio".into(),
+                        codec: AudioCodec::Opus,
+                        bitrate_kbps: 96,
+                        start_frame: None,
+                        end_frame: None,
+                        time_base: 75,
+                        prepend_silence_frames: 0,
+                        append_silence_frames: 0,
+                        output: server.output(id),
+                    }],
+                    allow_embedded_cue: false,
                 },
             ))
             .await
@@ -407,37 +416,6 @@ async fn opus_output_is_deterministic_unbranded_webm() {
 }
 
 #[tokio::test]
-async fn cue_split_cuts_millisecond_ranges() {
-    let server = Server::start(sine_wav(1.0, 44_100)).await;
-    let executor = Executor::new(config()).unwrap();
-    let track = |index, start_ms, end_ms| CueTrack {
-        index,
-        start_ms,
-        end_ms,
-        output: server.output(&format!("track-{index}")),
-    };
-    let result = executor
-        .execute(server.request(
-            "cue-split",
-            Operation::CueSplit {
-                codec: AudioCodec::Opus,
-                bitrate_kbps: 96,
-                tracks: vec![track(1, 0, Some(400)), track(2, 400, None)],
-            },
-        ))
-        .await
-        .unwrap();
-    let names: Vec<_> = result
-        .outputs
-        .iter()
-        .map(|output| output.name.as_str())
-        .collect();
-    assert_eq!(names, ["track-1", "track-2"]);
-    assert!((395..=405).contains(&result.outputs[0].duration_ms.unwrap()));
-    assert!((595..=605).contains(&result.outputs[1].duration_ms.unwrap()));
-}
-
-#[tokio::test]
 async fn audio_length_limit_rejects_long_sources() {
     let server = Server::start(sine_wav(2.0, 44_100)).await;
     let executor = Executor::new(Config {
@@ -448,10 +426,19 @@ async fn audio_length_limit_rejects_long_sources() {
     let error = executor
         .execute(server.request(
             "too-long",
-            Operation::Audio {
-                codec: AudioCodec::Opus,
-                bitrate_kbps: 96,
-                output: server.output("audio"),
+            Operation::Batch {
+                outputs: vec![BatchOutput::Audio {
+                    name: "audio".into(),
+                    codec: AudioCodec::Opus,
+                    bitrate_kbps: 96,
+                    start_frame: None,
+                    end_frame: None,
+                    time_base: 75,
+                    prepend_silence_frames: 0,
+                    append_silence_frames: 0,
+                    output: server.output("audio"),
+                }],
+                allow_embedded_cue: false,
             },
         ))
         .await
@@ -482,13 +469,17 @@ async fn renders_non_preset_image_width() {
     let result = executor
         .execute(server.request(
             "custom-width",
-            Operation::Image {
-                outputs: vec![ImageOutput {
+            Operation::Batch {
+                outputs: vec![BatchOutput::Image {
                     name: "custom".into(),
                     width: 960,
+                    quality: 80,
+                    source: ImageSource::Input,
+                    picture: 0,
+                    optional: false,
                     output: server.output("custom"),
                 }],
-                quality: 80,
+                allow_embedded_cue: false,
             },
         ))
         .await
@@ -688,13 +679,17 @@ async fn reports_digests_of_the_input_and_outputs() {
     let input = png(1000, 500);
     let server = Server::start(input.clone()).await;
     let executor = Executor::new(config()).unwrap();
-    let operation = |name: &str| Operation::Image {
-        outputs: vec![ImageOutput {
+    let operation = |name: &str| Operation::Batch {
+        outputs: vec![BatchOutput::Image {
             name: name.into(),
             width: 480,
+            quality: 80,
+            source: ImageSource::Input,
+            picture: 0,
+            optional: false,
             output: server.output(name),
         }],
-        quality: 80,
+        allow_embedded_cue: false,
     };
     let result = executor
         .execute(server.request("digests", operation("w480")))
@@ -714,13 +709,17 @@ async fn image_operation_rejects_non_images() {
     let error = executor
         .execute(server.request(
             "not-image",
-            Operation::Image {
-                outputs: vec![ImageOutput {
+            Operation::Batch {
+                outputs: vec![BatchOutput::Image {
                     name: "w80".into(),
                     width: 80,
+                    quality: 80,
+                    source: ImageSource::Input,
+                    picture: 0,
+                    optional: false,
                     output: server.output("w80"),
                 }],
-                quality: 80,
+                allow_embedded_cue: false,
             },
         ))
         .await
@@ -809,10 +808,19 @@ async fn rejects_work_instead_of_building_an_unbounded_queue() {
     };
     let executor = Executor::new(config).unwrap();
     let _occupied = executor.permits.clone().acquire_owned().await.unwrap();
-    let job = request(Operation::Audio {
-        codec: AudioCodec::Opus,
-        bitrate_kbps: 96,
-        output: output("audio.weba"),
+    let job = request(Operation::Batch {
+        outputs: vec![BatchOutput::Audio {
+            name: "audio".into(),
+            codec: AudioCodec::Opus,
+            bitrate_kbps: 96,
+            start_frame: None,
+            end_frame: None,
+            time_base: 75,
+            prepend_silence_frames: 0,
+            append_silence_frames: 0,
+            output: output("audio.weba"),
+        }],
+        allow_embedded_cue: false,
     });
     assert!(matches!(executor.execute(job).await, Err(AppError::Busy)));
     assert!(executor.jobs.lock().await.is_empty());

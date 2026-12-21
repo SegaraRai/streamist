@@ -284,7 +284,7 @@ msgstr "Retry {0}"
 msgid "Retry failed"
 msgstr "Retry failed"
 
-#: src/lib/upload/upload.ts:411
+#: src/lib/upload/upload.ts:415
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
@@ -346,16 +346,16 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:524
+#: src/lib/upload/upload.ts:519
 msgid "The server did not confirm part {0} of the upload."
 msgstr "The server did not confirm part {0} of the upload."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:512
+#: src/lib/upload/upload.ts:507
 msgid "The server did not return an upload link for part {0}."
 msgstr "The server did not return an upload link for part {0}."
 
-#: src/lib/upload/upload.ts:379
+#: src/lib/upload/upload.ts:383
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -376,14 +376,14 @@ msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:238
+#: src/lib/upload/upload.ts:242
 #: src/routes/(app)/upload/+page.svelte:72
 #: src/routes/(app)/upload/+page.svelte:77
 msgid "Upload failed"
 msgstr "Upload failed"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:216
+#: src/lib/upload/upload.ts:220
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 

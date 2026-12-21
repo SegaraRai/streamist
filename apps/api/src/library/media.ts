@@ -93,6 +93,9 @@ export function resolveMediaLinks(lib: LibraryDurableObject, caller: LibraryCall
   const links = [];
   for (const path of parsed.data.paths) {
     const [, , resource = "", id = ""] = path.split("/");
+    if (resource !== "source" && resource !== "audio" && resource !== "image") {
+      return fail(404, `Not found: ${path}`);
+    }
     if (profile.kind === "managed" && !profileCanAccessMedia(lib, profile, resource, id)) {
       return fail(404, `Not found: ${path}`);
     }
@@ -192,7 +195,7 @@ export function resolveMediaArchive(
 export function profileCanAccessMedia(
   lib: LibraryDurableObject,
   profile: Profile,
-  resource: string,
+  resource: "source" | "audio" | "image",
   mediaId: string,
 ): boolean {
   const projected = projectedLibrary(lib, profile);
@@ -202,39 +205,46 @@ export function profileCanAccessMedia(
   const visibleImageIds = new Set<string>(
     projected.filter((entity) => entity.entityType === "image").map(({ id }) => id),
   );
-  const audioTrack = (variantId: string) =>
-    getVariantTrack.runSync(lib.sql, { id: variantId })?.track_id;
-  const imageOwner = (variantId: string) =>
-    getVariantImage.runSync(lib.sql, { id: variantId })?.image_id;
-  if (resource === "audio") {
-    const trackId = audioTrack(mediaId);
-    return Boolean(trackId && visibleTrackIds.has(trackId));
-  }
-  if (resource === "image") {
-    const imageId = imageOwner(mediaId);
-    return Boolean(imageId && visibleImageIds.has(imageId));
-  }
-  if (resource === "source") {
-    const tracks = listSourceTracks.runSync(lib.sql, { sourceFileId: mediaId });
-    if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
-      return true;
+  switch (resource) {
+    case "audio": {
+      const trackId = getVariantTrack.runSync(lib.sql, {
+        id: mediaId,
+      })?.track_id;
+      return Boolean(trackId && visibleTrackIds.has(trackId));
     }
-    // A CUE sheet opens with any visible track cut from the audio file it describes.
-    const cueTracks = listCueTracks.runSync(lib.sql, { sourceFileId: mediaId });
-    if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
-      return true;
+
+    case "image": {
+      const imageId = getVariantImage.runSync(lib.sql, {
+        id: mediaId,
+      })?.image_id;
+      return Boolean(imageId && visibleImageIds.has(imageId));
     }
-    // Artwork embedded in an audio file names that file as its source; seeing the artwork
-    // does not open the audio, which only its tracks do.
-    const images = listSourceImages.runSync(lib.sql, { sourceFileId: mediaId });
-    return [...images].some(({ id }) => visibleImageIds.has(id));
+
+    case "source": {
+      const tracks = listSourceTracks.runSync(lib.sql, {
+        sourceFileId: mediaId,
+      });
+      if ([...tracks].some(({ id }) => visibleTrackIds.has(id))) {
+        return true;
+      }
+      // A CUE sheet opens with any visible track cut from the audio file it describes.
+      const cueTracks = listCueTracks.runSync(lib.sql, {
+        sourceFileId: mediaId,
+      });
+      if ([...cueTracks].some(({ id }) => visibleTrackIds.has(id))) {
+        return true;
+      }
+      // Artwork embedded in an audio file names that file as its source; seeing the artwork
+      // does not open the audio, which only its tracks do.
+      const images = listSourceImages.runSync(lib.sql, {
+        sourceFileId: mediaId,
+      });
+      return [...images].some(({ id }) => visibleImageIds.has(id));
+    }
+
+    default:
+      return false;
   }
-  const trackId = audioTrack(mediaId);
-  if (trackId) {
-    return visibleTrackIds.has(trackId);
-  }
-  const imageId = imageOwner(mediaId);
-  return Boolean(imageId && visibleImageIds.has(imageId));
 }
 
 export async function serveMediaObject(
@@ -252,7 +262,11 @@ export async function serveMediaObject(
     range ? { range: new Headers({ range }) } : undefined,
   );
   if (!object) {
-    console.warn(structuredLog("warn", "media.r2_object_missing", { objectKey }));
+    console.warn(
+      structuredLog("warn", "media.r2_object_missing", {
+        objectKey,
+      }),
+    );
     return jsonError("Not found", 404);
   }
   return mediaObjectResponse(range, object, mediaType, cacheable, attachment);

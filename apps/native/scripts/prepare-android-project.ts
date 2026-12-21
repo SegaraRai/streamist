@@ -1,4 +1,4 @@
-import { cp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -22,16 +22,6 @@ for (const directory of androidIconDirectories) {
     force: true,
   });
 }
-
-// Remove files written by the former build-type-based environment workaround. Tauri's merged
-// profile config now owns the identifier, display name, and deep-link manifest.
-await Promise.all(
-  [
-    join(androidRoot, "app", "src", "debug", "AndroidManifest.xml"),
-    join(androidRoot, "app", "src", "debug", "res", "values", "strings.xml"),
-    join(androidRoot, "app", "streamist.debug.gradle.kts"),
-  ].map((path) => rm(path, { force: true })),
-);
 
 function escapeGradleProperty(value: string): string {
   return value.replaceAll("\\", "\\\\").replaceAll("\n", "\\n");
@@ -81,15 +71,8 @@ if (!mainActivityRelative) {
   throw new Error("Could not locate the generated Android MainActivity.kt");
 }
 
-// tao initializes ndk-context in the activity's onCreate, and the keyring store reads it from
-// there; initializing it again from Kotlin aborts the process.
-await rm(join(appJavaRoot, "io", "crates", "keyring"), { recursive: true, force: true });
-
 const mainActivityFile = join(appJavaRoot, mainActivityRelative);
 let mainActivity = await readFile(mainActivityFile, "utf8");
-mainActivity = mainActivity
-  .replace("\nimport io.crates.keyring.Keyring", "")
-  .replace(/\n {4}Keyring\.\w+\(applicationContext\)/g, "");
 if (!mainActivity.includes("import androidx.core.view.ViewCompat")) {
   mainActivity = mainActivity.replace(
     "import androidx.activity.enableEdgeToEdge",
@@ -115,7 +98,6 @@ if (!mainActivity.includes("WindowInsetsCompat.Type.displayCutout()")) {
   );
 }
 if (
-  mainActivity.includes("Keyring") ||
   !mainActivity.includes("WindowInsetsCompat.Type.displayCutout()") ||
   !mainActivity.includes("WindowInsetsCompat.CONSUMED") ||
   !mainActivity.includes("android.graphics.Color.rgb(8, 11, 16)")
@@ -151,8 +133,6 @@ if (process.env.STREAMIST_REQUIRE_ANDROID_SIGNING === "true" && signingValues.le
 
 const appBuildFile = join(androidRoot, "app", "build.gradle.kts");
 let appBuild = await readFile(appBuildFile, "utf8");
-appBuild = appBuild.replace('\napply(from = "streamist.tls.gradle.kts")\n', "\n");
-appBuild = appBuild.replace('\napply(from = "streamist.debug.gradle.kts")\n', "\n");
 if (signingValues.length === 4) {
   const generatedSigningProperties = Object.entries({
     ...signing,

@@ -47,9 +47,8 @@ export const UserSchema = z.object({
   displayName: NonEmptyTextSchema,
   /** The language to show this device, resolved from the account's setting. */
   locale: z.string().min(2).max(32).default(DEFAULT_LOCALE),
-  /** The account's setting: a language, or `auto`. Absent from instances that predate it. */
-  localeSetting: z.string().min(2).max(32).optional(),
-  closedAt: TimestampSchema.nullable().default(null),
+  /** The account's setting: a language, or `auto`. */
+  localeSetting: z.string().min(2).max(32),
   ...recordMetadata,
 });
 

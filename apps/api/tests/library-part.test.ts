@@ -232,7 +232,6 @@ function bootstrapSession(id: string) {
       createdAt: date,
       updatedAt: date,
       revision: 0,
-      closedAt: null,
     },
     revision: 0,
     instanceOwner: true,

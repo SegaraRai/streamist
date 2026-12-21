@@ -88,7 +88,11 @@ export interface UploadFileResult {
 export interface UploadCheckpoint {
   sha256: string;
   created?: CreateUploadResponse;
-  completedParts: { partNumber: number; etag: string; byteSize: number }[];
+  completedParts: {
+    partNumber: number;
+    etag: string;
+    byteSize: number;
+  }[];
 }
 
 export async function listPendingUploads(client: ClientContext) {
@@ -450,16 +454,7 @@ export async function uploadFile(
   };
   await options.onCheckpoint?.(checkpoint);
 
-  const completedParts = checkpoint.completedParts.map((part) => ({
-    ...part,
-    byteSize:
-      part.byteSize ??
-      (created.mode === "multipart"
-        ? (planUploadParts(file.size, created.partSize).find(
-            ({ partNumber }) => partNumber === part.partNumber,
-          )?.byteSize ?? 0)
-        : file.size),
-  }));
+  const completedParts = structuredClone(checkpoint.completedParts);
   if (created.mode === "single") {
     let lastReported = 0;
     await putWithRetry(

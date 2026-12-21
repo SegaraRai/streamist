@@ -259,8 +259,7 @@ export class StreamistClient {
       z.object({
         displayName: z.string(),
         locale: z.string(),
-        // Absent from instances that predate the setting.
-        localeSetting: z.string().optional(),
+        localeSetting: z.string(),
       }),
     ).parse(
       await this.api.json("/api/manage/account", {

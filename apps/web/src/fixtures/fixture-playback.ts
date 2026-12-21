@@ -42,6 +42,7 @@ class SimulatedDevice implements HubConnection {
   /** The queue `#state` describes, so commands replay only what changed. */
   #shared: SharedQueue | undefined;
   #active = false;
+  #generation = 0;
 
   constructor(
     id: string,
@@ -81,8 +82,13 @@ class SimulatedDevice implements HubConnection {
 
   #receive(message: PlaybackServerMessage): void {
     switch (message.type) {
+      case "welcome":
+      case "session":
+        this.#generation = message.session.generation;
+        return;
       case "activate":
         this.#active = true;
+        this.#generation = message.session.generation;
         this.#state = message.session.state && {
           ...message.session.state,
           anchorAt: Date.now(),
@@ -276,6 +282,7 @@ class SimulatedDevice implements HubConnection {
     }
     this.#hub().message(this, {
       type: "state",
+      generation: this.#generation,
       claim,
       state: {
         queue: state.queue,
@@ -421,6 +428,7 @@ export class FixturePlaybackLink implements PlaybackLink {
   reportState(state: PlaybackState, started?: string): void {
     this.#send({
       type: "state",
+      generation: this.#hub?.overview().session.generation ?? 0,
       state,
       claim: false,
       ...(started ? { started } : {}),

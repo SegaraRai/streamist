@@ -187,13 +187,11 @@ impl<S: Source> Offline<S> {
                 if known.contains(&entry) || !own {
                     continue;
                 }
-                // Unfinished downloads, and what releases without the database left here.
-                let removed = if entry.is_dir() {
-                    std::fs::remove_dir_all(&entry)
-                } else {
-                    std::fs::remove_file(&entry)
-                };
-                if let Err(error) = removed {
+                if !entry.is_file() {
+                    continue;
+                }
+                // Unfinished downloads left by an interrupted run.
+                if let Err(error) = std::fs::remove_file(&entry) {
                     eprintln!("could not remove {}: {error}", entry.display());
                 }
             }
@@ -518,11 +516,9 @@ mod tests {
             let snapshot = device.offline.snapshot("a", "owner").unwrap();
             assert_eq!(snapshot.waiting, ["1"]);
 
-            // What a killed app and earlier releases left behind goes, and waiting tracks are not
-            // silently resumed on restart.
+            // What a killed app left behind goes, and waiting tracks are not silently resumed.
             let directory = device.data.join("offline/a");
-            std::fs::create_dir_all(directory.join("user")).unwrap();
-            std::fs::write(directory.join("user/track.media"), "old").unwrap();
+            std::fs::create_dir_all(&directory).unwrap();
             std::fs::write(directory.join("f1.media.download"), "o").unwrap();
             device.server.away.store(false, Ordering::SeqCst);
             let restarted = Device::open(&device.data, &device.server, &device.notices);

@@ -210,35 +210,6 @@ impl DeviceKey {
         }
     }
 
-    /// Opens or creates the legacy shared P-256 key (`{service}.oauth-dpop`) used by sign-ins
-    /// saved before per-account DPoP keys were introduced.
-    pub(super) fn open_legacy(service: &str) -> Result<Self, AuthError> {
-        let name = format!("{service}.oauth-dpop");
-        let key_ref = DpopKeyRef {
-            name: name.clone(),
-            algorithm: DpopAlgorithm::Es256,
-        };
-        #[cfg(target_os = "windows")]
-        {
-            Ok(Self {
-                key_ref,
-                inner: windows::Key::open_or_create_legacy(&name)?,
-            })
-        }
-        #[cfg(target_os = "android")]
-        {
-            Ok(Self {
-                key_ref,
-                inner: android::Key::open_or_create_legacy(&name)?,
-            })
-        }
-        #[cfg(not(any(target_os = "windows", target_os = "android")))]
-        {
-            let _ = key_ref;
-            Err(AuthError::Unsupported)
-        }
-    }
-
     /// Creates a fresh dedicated key for a new sign-in, choosing the strongest `(tier, algorithm)`
     /// supported by both the server and this device.
     pub(super) fn create_for_server(

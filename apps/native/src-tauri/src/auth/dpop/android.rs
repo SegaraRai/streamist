@@ -15,9 +15,6 @@ use super::{
     DpopAlgorithm, ProtectionTier, PublicKeyMaterial, der_ecdsa_to_p1363, spki_public_key,
 };
 
-/// Serializes first-time legacy key creation across `AuthManager` instances in the same process.
-static KEY_INIT: Mutex<()> = Mutex::new(());
-
 /// `android.security.keystore.KeyProperties.PURPOSE_SIGN`.
 const PURPOSE_SIGN: i32 = 4;
 
@@ -311,23 +308,6 @@ impl Key {
             alias: alias.to_owned(),
             public,
         })
-    }
-
-    pub(super) fn open_or_create_legacy(alias: &str) -> Result<Self, AuthError> {
-        let _guard = KEY_INIT
-            .lock()
-            .map_err(|error| AuthError::Credential(error.to_string()))?;
-        if let Ok(existing) = Self::open_existing(alias, DpopAlgorithm::Es256) {
-            return Ok(existing);
-        }
-        let (_, key) = Self::create_best(
-            alias,
-            &[
-                (ProtectionTier::Hardware, DpopAlgorithm::Es256),
-                (ProtectionTier::Software, DpopAlgorithm::Es256),
-            ],
-        )?;
-        Ok(key)
     }
 
     pub(super) fn create_best(

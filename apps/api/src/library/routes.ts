@@ -6,7 +6,6 @@ import {
   RetryJobRequestSchema,
   TransformQueueMessageSchema,
   acceptedLanguages,
-  encodeBase64UrlJson,
   localeSetting,
   resolveLocale,
   type PlaybackSummary,
@@ -42,7 +41,6 @@ function sessionData(context: Context<AppEnv>, revision: number) {
       // The language this device shows; `auto` follows the language its requests ask for.
       locale: resolveLocale(user.locale, acceptedLanguages(context.req.header("accept-language"))),
       localeSetting: localeSetting(user.locale) ?? AUTO_LOCALE,
-      closedAt: null,
       revision,
       createdAt: new Date(user.createdAt).toISOString(),
       updatedAt: new Date(user.updatedAt).toISOString(),
@@ -72,7 +70,6 @@ export type BootstrapMetadata = {
 };
 
 const BootstrapQuerySchema = z.object({
-  format: z.literal("aggregate").optional(),
   view: LibraryViewSchema.optional(),
 });
 
@@ -84,24 +81,17 @@ session.get(
     const startedAt = performance.now();
     const caller = libraryCaller(context);
     // The library reads the playback summary from the hub of the profile it serves.
-    const snapshotResponse = query.format
-      ? await callerLibrary(context).bootstrap(
-          caller,
-          query.view,
-          sessionData(context, 0),
-          query.view === "home" && context.var.principal.scopes.has("playback"),
-        )
-      : await callerLibrary(context).snapshot(caller, query.view);
+    const snapshotResponse = await callerLibrary(context).bootstrap(
+      caller,
+      query.view,
+      sessionData(context, 0),
+      query.view === "home" && context.var.principal.scopes.has("playback"),
+    );
     if (!snapshotResponse.ok) {
       return snapshotResponse;
     }
     const finishedAt = performance.now();
-    const revision = Number(snapshotResponse.headers.get("x-streamist-revision") ?? 0);
     const headers = new Headers(snapshotResponse.headers);
-    // Installed clients predating the aggregate format expect the snapshot itself.
-    if (!query.format) {
-      headers.set("x-streamist-session", encodeBase64UrlJson(sessionData(context, revision)));
-    }
     const snapshotTiming = headers.get("server-timing");
     const libraryTiming = `library;dur=${(finishedAt - startedAt).toFixed(1)}`;
     headers.set(
