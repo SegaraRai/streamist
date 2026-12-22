@@ -1,0 +1,135 @@
+import { isPerformingCredit } from "../credits.ts";
+import { albumPrimaryArtistIds, type Credited, type LibraryIndex } from "./library-index.ts";
+import type { LibraryPart, LibraryView } from "./schema.ts";
+
+/** IDs of the entities in a part, and the collection whose images belong to it. */
+export interface LibrarySelection {
+  ids: ReadonlySet<string>;
+  imageOwnerId: string | null;
+}
+
+/** What an album or a track names, itself included. */
+function named({ id, credits, tagIds }: Credited): string[] {
+  return [id, ...credits.map(({ artistId }) => artistId), ...tagIds];
+}
+
+/** These tracks and everything that showing them takes. */
+export function selectTracks(library: LibraryIndex, trackIds: Iterable<string>): Set<string> {
+  const wanted = new Set(trackIds);
+  const tracks = library.tracks.filter(({ id }) => wanted.has(id));
+  const albumIds = new Set(tracks.map(({ albumId }) => albumId));
+  const albums = library.albums.filter(({ id }) => albumIds.has(id));
+  return new Set([...tracks, ...albums].flatMap(named));
+}
+
+/** A part of a library while a view puts it together. */
+export class PartSelection {
+  readonly library: LibraryIndex;
+  readonly ids = new Set<string>();
+  readonly trackCounts: Record<string, number> = {};
+  imageOwnerId: string | null = null;
+  tagUsage: LibraryPart["tagUsage"];
+  search: LibraryPart["search"];
+  readonly #albums: ReadonlyMap<string, LibraryIndex["albums"][number]>;
+
+  constructor(library: LibraryIndex) {
+    this.library = library;
+    this.#albums = new Map(library.albums.map((album) => [album.id, album]));
+  }
+
+  album(id: string): LibraryIndex["albums"][number] | undefined {
+    return this.#albums.get(id);
+  }
+
+  /** Adds an album or a track with everything it names. */
+  add(item: Credited): void {
+    for (const id of named(item)) {
+      this.ids.add(id);
+    }
+  }
+
+  /** Adds albums, and counts their tracks. */
+  addAlbums(albums: LibraryIndex["albums"]): void {
+    for (const album of albums) {
+      this.add(album);
+    }
+    this.countAlbumTracks(albums.map(({ id }) => id));
+  }
+
+  /** Adds tracks with their albums. */
+  addTracks(tracks: LibraryIndex["tracks"]): void {
+    for (const track of tracks) {
+      this.add(track);
+      const album = this.#albums.get(track.albumId);
+      if (album) {
+        this.add(album);
+      }
+    }
+  }
+
+  /** Adds artists, and counts the tracks that playing each of them plays. */
+  addArtists(artists: LibraryIndex["artists"]): void {
+    for (const { id } of artists) {
+      this.ids.add(id);
+      this.trackCounts[id] = 0;
+    }
+    const primaryArtistIds = albumPrimaryArtistIds(this.library);
+    for (const { albumId, credits } of this.library.tracks) {
+      this.#count(
+        new Set([
+          ...(primaryArtistIds.get(albumId) ?? []),
+          ...credits
+            .filter(({ role }) => role === undefined || isPerformingCredit({ role }))
+            .map(({ artistId }) => artistId),
+        ]),
+      );
+    }
+  }
+
+  addPlaylists(playlists: LibraryIndex["playlists"]): void {
+    for (const { id, entries } of playlists) {
+      this.ids.add(id);
+      this.trackCounts[id] = entries.length;
+    }
+  }
+
+  countAlbumTracks(albumIds: Iterable<string>): void {
+    for (const id of albumIds) {
+      this.trackCounts[id] = 0;
+    }
+    for (const { albumId } of this.library.tracks) {
+      this.#count([albumId]);
+    }
+  }
+
+  /** Counts a track for those of these collections that are being counted. */
+  #count(ids: Iterable<string>): void {
+    for (const id of ids) {
+      if (id in this.trackCounts) {
+        this.trackCounts[id]! += 1;
+      }
+    }
+  }
+
+  finish(view: LibraryView): { part: LibraryPart; selection: LibrarySelection } {
+    const { library, trackCounts, tagUsage, search, ids, imageOwnerId } = this;
+    return {
+      part: {
+        view,
+        counts: {
+          album: library.albums.length,
+          artist: library.artists.length,
+          playlist: library.playlists.length,
+          track: library.tracks.length,
+        },
+        trackCounts,
+        ...(tagUsage && { tagUsage }),
+        ...(search && { search }),
+      },
+      selection: {
+        ids,
+        imageOwnerId,
+      },
+    };
+  }
+}

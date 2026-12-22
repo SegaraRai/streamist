@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { AlbumSchema, ArtistSchema, PlaylistSchema, TrackSchema, UserSchema } from "./entities.ts";
 import { JobItemStatusSchema, PublicJobDetailSchema, PublicJobSummarySchema } from "./jobs.ts";
-import { LibraryPartSchema } from "./library-part.ts";
+import { LibraryPartSchema } from "./library-part/schema.ts";
 import { LIMITS } from "./limits.ts";
 import {
   CheckpointUploadPartsRequestSchema,

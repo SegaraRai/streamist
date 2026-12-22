@@ -12,7 +12,7 @@ export * from "./embedded-pictures.ts";
 export * from "./entities.ts";
 export * from "./jobs.ts";
 export * from "./library-import.ts";
-export * from "./library-part.ts";
+export * from "./library-part/index.ts";
 export * from "./library-query.ts";
 export * from "./library-sql.ts";
 export * from "./limits.ts";

@@ -85,7 +85,7 @@ JavaScript-visible URLs.
 
 A page renders on the server from `/api/bootstrap?view=…`, which names what the page shows. A small
 library is answered whole; of a large one, the library Durable Object selects only those entities
-from its database (`library-part.ts` in `packages/core`), so neither the Workers' 128 MB nor the
+from its database (`library-part` in `packages/core`), so neither the Workers' 128 MB nor the
 page grows with the library. The app layout seeds `AppState` with the answer, on the server and in
 the browser alike, and pages and dialogs read only that state, so both render the same. The state
 knows whether it holds all of the library, a part or nothing yet, and shows a list as empty only

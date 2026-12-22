@@ -1,7 +1,10 @@
 import { resolveMediaUrl } from "@streamist/client/media";
 import {
+  compareAlbums,
+  compareArtists,
   compareLibraryTracks,
   compareNames,
+  comparePlaylists,
   isPerformingCredit,
   primaryArtistId,
   releaseYear,
@@ -19,28 +22,6 @@ import { displayCredits } from "./credits";
 function byName<T extends { id: string }>(name: (item: T) => string) {
   return (left: T, right: T) =>
     compareNames(name(left), name(right)) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0);
-}
-
-/**
- * Albums newest first, as their list says; artists by sort name and playlists by title. The order
- * depends only on the collections, so a page rendered on the server keeps it in the browser.
- */
-export function orderCollections(collections: readonly Collection[]): Collection[] {
-  const tie = (left: Collection, right: Collection) =>
-    left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
-  const rank = { album: 0, artist: 1, playlist: 2 } as Record<string, number>;
-  return collections.toSorted((left, right) => {
-    if (left.kind !== right.kind) {
-      return (rank[left.kind] ?? 3) - (rank[right.kind] ?? 3);
-    }
-    if (left.kind === "album") {
-      const [a, b] = [left.createdAt ?? "", right.createdAt ?? ""];
-      return a < b ? 1 : a > b ? -1 : -tie(left, right);
-    }
-    const name = (collection: Collection) =>
-      collection.kind === "artist" ? (collection.sortName ?? collection.title) : collection.title;
-    return compareNames(name(left), name(right)) || tie(left, right);
-  });
 }
 
 function isType<T extends PublicLibraryEntity["entityType"]>(
@@ -171,8 +152,9 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       trackIdsByArtist.set(id, ids);
     }
   }
+  // In the orders of their lists, which a part of the library is cut off by too.
   const collections: Collection[] = [
-    ...albums.map((album) => ({
+    ...albums.toSorted(compareAlbums).map((album) => ({
       id: album.id,
       kind: "album" as const,
       title: album.title,
@@ -192,7 +174,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       updatedAt: album.updatedAt,
       trackIds: trackIdsByAlbum.get(album.id) ?? [],
     })),
-    ...artists.map((artist) => ({
+    ...artists.toSorted(compareArtists).map((artist) => ({
       id: artist.id,
       kind: "artist" as const,
       title: artist.name,
@@ -210,7 +192,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       updatedAt: artist.updatedAt,
       trackIds: trackIdsByArtist.get(artist.id) ?? [],
     })),
-    ...playlists.map((playlist) => ({
+    ...playlists.toSorted(comparePlaylists).map((playlist) => ({
       id: playlist.id,
       kind: "playlist" as const,
       title: playlist.title,
@@ -226,7 +208,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
   ];
   return {
     tracks,
-    collections: orderCollections(collections),
+    collections,
     tags,
     jobs: [],
     updatedAt: new Date().toISOString(),

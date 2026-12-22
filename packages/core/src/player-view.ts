@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { contextTracksOf, type LibraryIndex } from "./library-part.ts";
+import { contextTracksOf, type LibraryIndex } from "./library-part/library-index.ts";
 import { currentEntry } from "./play-queue.ts";
 import {
   PlaybackDeviceSchema,

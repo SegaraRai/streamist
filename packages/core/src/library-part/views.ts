@@ -1,0 +1,189 @@
+import { isPerformingCredit } from "../credits.ts";
+import type { PublicLibraryEntity } from "../public-library.ts";
+import { compareLibraryTracks } from "../shared-queue.ts";
+import { isPrimaryCredit, libraryIndexOf, type LibraryIndex } from "./library-index.ts";
+import { compareAlbums, compareArtists, comparePlaylists, first } from "./order.ts";
+import {
+  PART_COLLECTION_TRACKS,
+  PART_LIST_LENGTH,
+  type LibraryPart,
+  type LibraryView,
+  type LibraryViewOptions,
+  type PageView,
+} from "./schema.ts";
+import { searchIndex } from "./search.ts";
+import { PartSelection, type LibrarySelection } from "./selection.ts";
+
+/** The newest albums, and the tracks to resume or else to start with. */
+function selectHome(part: PartSelection, { recent = [] }: LibraryViewOptions): void {
+  const { albums, tracks } = part.library;
+  part.addAlbums(first(albums, 16, compareAlbums));
+  part.addTracks(first(tracks, 5, compareLibraryTracks));
+  const byId = new Map<string, LibraryIndex["tracks"][number]>(
+    tracks.map((track) => [track.id, track]),
+  );
+  part.addTracks(recent.flatMap((id) => byId.get(id) ?? []).slice(0, 5));
+}
+
+/** All tags, with how much carries each. */
+function selectTags(part: PartSelection): void {
+  const { library } = part;
+  const usage: NonNullable<LibraryPart["tagUsage"]> = {};
+  for (const { id } of library.tags) {
+    part.ids.add(id);
+    usage[id] = { albums: 0, tracks: 0 };
+  }
+  for (const kind of ["albums", "tracks"] as const) {
+    for (const tagId of library[kind].flatMap(({ tagIds }) => tagIds)) {
+      if (tagId in usage) {
+        usage[tagId]![kind] += 1;
+      }
+    }
+  }
+  part.tagUsage = usage;
+}
+
+function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): void {
+  const found = searchIndex(part.library, query);
+  part.search = {
+    query,
+    collections: found ? found.albums.length + found.artists.length + found.playlists.length : 0,
+    tracks: found?.tracks.length ?? 0,
+  };
+  if (!found) {
+    return;
+  }
+  // The collections are one list of all three kinds, in this order.
+  const albums = first(found.albums, PART_LIST_LENGTH, compareAlbums);
+  const artists = first(found.artists, PART_LIST_LENGTH - albums.length, compareArtists);
+  const room = PART_LIST_LENGTH - albums.length - artists.length;
+  part.addTracks(first(found.tracks, PART_LIST_LENGTH, compareLibraryTracks));
+  part.addAlbums(albums);
+  part.addArtists(artists);
+  part.addPlaylists(first(found.playlists, room, comparePlaylists));
+}
+
+/** What each page selects; a new view must be listed here. */
+const pageViews: Record<PageView, (part: PartSelection, options: LibraryViewOptions) => void> = {
+  home: selectHome,
+  albums: (part) => {
+    part.addAlbums(first(part.library.albums, PART_LIST_LENGTH, compareAlbums));
+  },
+  artists: (part) => {
+    part.addArtists(first(part.library.artists, PART_LIST_LENGTH, compareArtists));
+  },
+  playlists: (part) => {
+    part.addPlaylists(first(part.library.playlists, PART_LIST_LENGTH, comparePlaylists));
+  },
+  tracks: (part) => {
+    part.addTracks(first(part.library.tracks, PART_LIST_LENGTH, compareLibraryTracks));
+  },
+  settings: selectTags,
+  search: selectSearch,
+  // The player comes beside the library, with its own tracks.
+  "now-playing": () => {},
+  none: () => {},
+};
+
+function selectAlbum(part: PartSelection, album: LibraryIndex["albums"][number]): void {
+  const tracks = part.library.tracks
+    .filter(({ albumId }) => albumId === album.id)
+    .toSorted(compareLibraryTracks);
+  part.add(album);
+  part.addTracks(tracks.slice(0, PART_COLLECTION_TRACKS));
+  part.trackCounts[album.id] = tracks.length;
+}
+
+function selectPlaylist(part: PartSelection, playlist: LibraryIndex["playlists"][number]): void {
+  const byId = new Map(part.library.tracks.map((track) => [track.id, track]));
+  const tracks = playlist.entries.flatMap(({ trackId }) => byId.get(trackId) ?? []);
+  part.ids.add(playlist.id);
+  part.addTracks(tracks.slice(0, PART_COLLECTION_TRACKS));
+  part.trackCounts[playlist.id] = tracks.length;
+}
+
+/** An artist's albums, and every track that credits them in any role. */
+function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][number]): void {
+  const albums = part.library.albums.filter(({ credits }) =>
+    credits.some((credit) => credit.artistId === id && isPrimaryCredit(credit)),
+  );
+  const albumIds = new Set(albums.map((album) => album.id));
+  const tracks = part.library.tracks
+    .filter(
+      ({ albumId, credits }) =>
+        albumIds.has(albumId) || credits.some(({ artistId }) => artistId === id),
+    )
+    .toSorted(compareLibraryTracks);
+  const shown = tracks.slice(0, PART_COLLECTION_TRACKS);
+  part.ids.add(id);
+  albums.forEach((album) => {
+    part.add(album);
+  });
+  part.addTracks(shown);
+  part.countAlbumTracks(new Set([...albumIds, ...shown.map(({ albumId }) => albumId)]));
+  // Playing the artist leaves out what they are only credited on, such as a composer.
+  part.trackCounts[id] = tracks.filter(
+    ({ albumId, credits }) =>
+      albumIds.has(albumId) ||
+      credits.some(
+        ({ artistId, role }) =>
+          artistId === id && (role === undefined || isPerformingCredit({ role })),
+      ),
+  ).length;
+}
+
+function selectCollection(part: PartSelection, id: string): void {
+  const { library } = part;
+  const album = part.album(id);
+  const playlist = library.playlists.find((candidate) => candidate.id === id);
+  const artist = library.artists.find((candidate) => candidate.id === id);
+  if (album) {
+    selectAlbum(part, album);
+  } else if (playlist) {
+    selectPlaylist(part, playlist);
+  } else if (artist) {
+    selectArtist(part, artist);
+  } else {
+    return;
+  }
+  part.imageOwnerId = id;
+}
+
+const COLLECTION_PREFIX = "collection:";
+
+const isPageView = (view: LibraryView): view is PageView => Object.hasOwn(pageViews, view);
+
+/** Selects what `view` shows, with everything those entities name. */
+export function selectLibraryPart(
+  library: LibraryIndex,
+  view: LibraryView,
+  options: LibraryViewOptions = {},
+): {
+  part: LibraryPart;
+  selection: LibrarySelection;
+} {
+  const part = new PartSelection(library);
+  if (isPageView(view)) {
+    pageViews[view](part, options);
+  } else {
+    selectCollection(part, view.slice(COLLECTION_PREFIX.length));
+  }
+  return part.finish(view);
+}
+
+/** What one view shows of a library that a profile has already been applied to. */
+export function partOfLibrary(
+  entities: readonly PublicLibraryEntity[],
+  view: LibraryView,
+  options?: LibraryViewOptions,
+): { entities: PublicLibraryEntity[]; part: LibraryPart } {
+  const { part, selection } = selectLibraryPart(libraryIndexOf(entities), view, options);
+  return {
+    entities: entities.filter((entity) =>
+      entity.entityType === "image"
+        ? entity.owner.id === selection.imageOwnerId
+        : selection.ids.has(entity.id),
+    ),
+    part,
+  };
+}
