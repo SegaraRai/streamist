@@ -103,24 +103,16 @@ export default defineConfig({
           "@streamist/cli#build",
         ],
       },
+      // The order of the phases is set here and in the other entry tasks with nested runs. The
+      // tasks themselves depend only on what they need, so CI jobs and deployments that build one
+      // part do not pull in the checks, or the toolchains, of the others.
       check: {
+        command: "vp run check:slow",
+        dependsOn: ["check:fast"],
+      },
+      "check:slow": {
         command: "TSRS_LINT_RUN_EXTERNAL_CODE=1 vp check",
-        dependsOn: [
-          "check:fast",
-          "check:routes",
-          "check:release",
-          "check:licenses",
-          "@streamist/client#check",
-          "@streamist/core#check",
-          "@streamist/api#check",
-          "@streamist/web#check",
-          "@streamist/cli#check",
-          "@streamist/tool-release#check",
-          "@streamist/tool-ci#check",
-          "@streamist/tool-contracts#check",
-          "lint:transcoder-rust",
-          "lint:native-rust",
-        ],
+        dependsOn: ["@streamist/web#check", "lint:transcoder-rust", "lint:native-rust"],
         cache: {
           input: [
             { auto: true },
@@ -133,7 +125,7 @@ export default defineConfig({
         },
       },
       // What fails most often and fastest: formatting, change intents, routes, catalogs and the
-      // TypeScript packages' types. The slow checks wait for it, so a slip shows in seconds.
+      // TypeScript packages' types. `check` and `test` start with it, so a slip shows in seconds.
       "check:fast": {
         command: "",
         dependsOn: [
@@ -250,6 +242,7 @@ export default defineConfig({
           "lint:native-rust",
         ],
       },
+      // Clippy checks the types too, so one build serves both instead of `cargo check` first.
       "lint:transcoder-rust": {
         command:
           "cargo clippy --workspace --exclude streamist-native --exclude tauri-plugin-streamist-playback --all-targets -- -D warnings",
@@ -267,8 +260,6 @@ export default defineConfig({
             "crates/transcoder/examples/**",
           ],
         },
-        // Clippy checks the types too, so one build serves both instead of `cargo check` first.
-        dependsOn: ["check:fast"],
       },
       // The Tauri host embeds the web build for the fetchlet runtime; its lints and unit tests
       // embed a stub instead, so they neither wait for that build nor rerun after it.
@@ -289,7 +280,6 @@ export default defineConfig({
             "!crates/tauri-plugin-streamist-playback/permissions/schemas/**",
           ],
         },
-        dependsOn: ["check:fast"],
       },
       format: {
         command: "cargo fmt --all && vp fmt",
@@ -297,6 +287,11 @@ export default defineConfig({
         cache: false,
       },
       test: {
+        // Last, as it builds the web application, which must not run beside its checks.
+        command: "vp run check:fast && vp run test:units && vp run test:native-web",
+        cache: false,
+      },
+      "test:units": {
         command: "",
         dependsOn: [
           "check:routes",
@@ -312,7 +307,6 @@ export default defineConfig({
           "@streamist/deploy#test",
           "test:transcoder-rust",
           "test:native-rust",
-          "test:native-web",
         ],
       },
       "test:transcoder-rust": {
@@ -383,17 +377,9 @@ export default defineConfig({
         cache: false,
       },
       verify: {
-        command: "",
-        dependsOn: [
-          "verify:web",
-          "verify:api",
-          "verify:transcoder",
-          "verify:native-frontend",
-          "verify:native-rust",
-          "verify:infrastructure",
-          "verify:tooling",
-          "verify:dependencies",
-        ],
+        command: "vp run verify:native-frontend && vp run verify:native-rust",
+        dependsOn: ["verify:server", "verify:transcoder"],
+        cache: false,
       },
       "verify:server": {
         command: "",
@@ -406,15 +392,15 @@ export default defineConfig({
         ],
       },
       "verify:web": {
-        command: "",
+        // The release build, checked as it ships; ordinary test runs leave it out.
+        command: "vp run @streamist/web#verify:product",
+        cache: false,
         dependsOn: [
           "check:routes",
           "format:check",
           "@streamist/web#check",
           "@streamist/web#lint",
           "@streamist/web#test",
-          // The release build, checked as it ships; ordinary test runs leave it out.
-          "@streamist/web#verify:product",
         ],
       },
       "verify:api": {
@@ -432,13 +418,13 @@ export default defineConfig({
         dependsOn: ["format:check", "format:rust", "test:transcoder-rust"],
       },
       "verify:native-frontend": {
-        command: "",
+        command: "vp run @streamist/native#build",
+        cache: false,
         dependsOn: [
           "check:routes",
           "format:check",
           // Checks the web application against both the web and the native platform modules.
           "@streamist/web#check",
-          "@streamist/native#build",
         ],
       },
       "verify:native-rust": {

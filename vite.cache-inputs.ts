@@ -14,4 +14,7 @@ export const buildOutputExcludes = [
   "!**/.reylo-dev/**",
   "!**/.wrangler/**",
   "!**/coverage/**",
-].map((pattern) => ({ pattern, base: "workspace" as const }));
+].map((pattern) => ({
+  pattern,
+  base: "workspace" as const,
+}));
