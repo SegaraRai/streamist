@@ -1,5 +1,25 @@
 # @streamist/cli
 
+## 0.4.0
+
+### Minor Changes
+
+- The CLI and MCP tools can act as a managed profile. `--profile NAME`, `STREAMIST_PROFILE` or `streamist profile use NAME` choose one for the CLI, and the MCP tools that read the library or control playback take a `profile` argument and say which profile answered; both act as the owner otherwise. `list_profiles` also returns the profile tools use by default, and `streamist profile list` marks it.
+
+### Patch Changes
+
+- The language can follow each device: new accounts, and accounts set to "Same as this device", show the language the browser or app asks for, and pages before signing in do too. Languages are stored as en or ja; the CLI and agents accept auto as well.
+
+- Drop compatibility with earlier releases: the server, apps and CLI must be updated together. Apps signed in before per-account device keys sign in again, and browsers signed in before session IDs sign in again. The server no longer serves the library-only bootstrap answer or /media/variant links, and the transcoder accepts only batch and inspect jobs.
+
+- Albums, tracks and artists can carry the language their names are written in, such as ja or zh-Hant. The edit dialogs, the CLI (--set language=ja) and agents set it; a track left unset follows its album, and anything unset is still guessed from its text. Titles use it to break lines and choose glyphs.
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.4.0
+  - @streamist/cli-linux-arm64@0.4.0
+  - @streamist/cli-linux-x64@0.4.0
+  - @streamist/cli-win32-x64@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

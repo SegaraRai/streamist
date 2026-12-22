@@ -72,6 +72,23 @@
     - usage-records
     - wicked-elephants-serve
     - wise-houses-compare
+"@streamist/api@0.4.0":
+  dir: apps/api
+  intents:
+    - agents-choose-profile
+    - angry-apes-film
+    - empty-jobs-cross
+    - large-cats-act
+    - lazy-monkeys-happen
+    - mighty-sheep-open
+    - playback-per-profile
+    - purple-hounds-nail
+    - real-lizards-throw
+    - sour-tigers-enjoy
+    - unique-profile-names
+    - wise-books-rescue
+    - wise-eels-sip
+    - young-melons-learn
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -111,6 +128,13 @@
     - trash-originals
     - usage-records
     - wait-through-updates
+"@streamist/cli@0.4.0":
+  dir: packages/cli
+  intents:
+    - agents-choose-profile
+    - mighty-sheep-open
+    - sour-tigers-enjoy
+    - young-melons-learn
 "@streamist/client@0.3.0":
   dir: packages/client
   intents:
@@ -159,6 +183,14 @@
     - usage-records
     - wait-through-updates
     - wise-houses-compare
+"@streamist/core@0.4.0":
+  dir: packages/core
+  intents:
+    - agents-choose-profile
+    - empty-jobs-cross
+    - library-editing-and-playback-fixes
+    - real-lizards-throw
+    - unique-profile-names
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -220,6 +252,19 @@
     - uploads-from-pages
     - wicked-elephants-serve
     - windows-media-artwork
+"@streamist/native@0.4.0":
+  dir: apps/native
+  intents:
+    - agents-choose-profile
+    - android-startup-crash
+    - angry-apes-film
+    - large-cats-act
+    - library-editing-and-playback-fixes
+    - native-server-domain
+    - playback-per-profile
+    - sour-tigers-enjoy
+    - unique-profile-names
+    - wise-eels-sip
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
@@ -313,3 +358,23 @@
     - wait-through-updates
     - wicked-elephants-serve
     - wise-houses-compare
+"@streamist/web@0.4.0":
+  dir: apps/web
+  intents:
+    - agents-choose-profile
+    - curly-snakes-rhyme
+    - empty-jobs-cross
+    - heavy-spiders-tell
+    - hungry-roses-double
+    - itchy-pumas-try
+    - library-editing-and-playback-fixes
+    - mighty-sheep-open
+    - oauth-after-passkey-login
+    - olive-bees-serve
+    - playback-per-profile
+    - real-lizards-throw
+    - small-teeth-whisper
+    - sour-tigers-enjoy
+    - spicy-mails-wave
+    - unique-profile-names
+    - young-melons-learn
