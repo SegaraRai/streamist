@@ -59,7 +59,7 @@ export interface UploadIntent {
   /** The place in the CUE sheet of the same import, until that is uploaded and can be named. */
   cueReference: Omit<CueAudioBinding, "cueSheetSourceFileId"> | null;
   textEncoding: CueTextEncoding | null;
-  checkpoint: import("../upload/upload").UploadCheckpoint | null;
+  checkpoint: import("#lib/upload/upload.ts").UploadCheckpoint | null;
   createdAt: string;
   /** The place among the files that were added at the same time. */
   order: number;
