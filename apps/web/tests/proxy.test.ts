@@ -54,6 +54,7 @@ describe("API proxy", () => {
           bootstrap: Promise.resolve({ session: { user: { locale: "ja-JP" } } }),
         },
         route: { id: "/(app)" },
+        params: {},
       },
       resolve,
     } as unknown as Parameters<typeof handleApplication>[0]);

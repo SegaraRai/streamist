@@ -7,6 +7,7 @@ import { themePrelude, themePreludeHash } from "virtual:streamist-theme-prelude"
 
 import { prepareFixtureRequest } from "#fixtures/server";
 import { localeFrom } from "#lib/i18n/locale.ts";
+import { bootstrapQuery } from "#lib/library/page-view.ts";
 import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
 import { bootstrapFor, pageUrlOf, resolveCollectionRedirect } from "#lib/server/bootstrap.ts";
 import { requestLocale } from "#lib/server/locale.ts";
@@ -40,6 +41,9 @@ export function isProtectedRoute(routeId: string | null): boolean {
 export const handleApplication: Handle = async ({ event, resolve }) => {
   prepareFixtureRequest(event);
   event.locals.pageUrl = pageUrlOf(event);
+  // A remote query has no route, and so reads nothing of a large library: the page that asks for
+  // the app data itself, such as after registration, is already running and loads all of it.
+  event.locals.bootstrapQuery = bootstrapQuery(event, event.url.searchParams).toString();
   const early = await platformResponse(event);
   if (early) {
     return early;

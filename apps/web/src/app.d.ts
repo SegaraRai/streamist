@@ -11,6 +11,8 @@ declare global {
       bootstrap?: Promise<Bootstrap | null>;
       /** The page the request renders or serves; set by the server hook (see `pageUrlOf`). */
       pageUrl?: URL;
+      /** The query that asks the bootstrap for what that page shows; set by the server hook. */
+      bootstrapQuery?: string;
     }
   }
 }

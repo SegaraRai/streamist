@@ -1,3 +1,4 @@
+import type { RouteId } from "$app/types";
 import {
   BootstrapResponseSchema,
   EntityRedirectResponseSchema,
@@ -7,10 +8,37 @@ import {
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
-import { bootstrapQuery } from "#lib/library/page-view.ts";
 import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/library/route-data.ts";
-import { scopeFromPath, unscopedPath } from "#platform/scope";
+import { scopeFromPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
+
+/** The pages of an album or an artist, which another one may have been merged into. */
+const REDIRECTABLE_PAGES: Partial<
+  Record<
+    RouteId,
+    {
+      entityType: EntityRedirectType;
+      suffix: string;
+    }
+  >
+> = {
+  "/(app)/albums/[id]": {
+    entityType: "album",
+    suffix: "",
+  },
+  "/(app)/albums/[id]/images": {
+    entityType: "album",
+    suffix: "/images",
+  },
+  "/(app)/artists/[id]": {
+    entityType: "artist",
+    suffix: "",
+  },
+  "/(app)/artists/[id]/images": {
+    entityType: "artist",
+    suffix: "/images",
+  },
+};
 
 export type Bootstrap = {
   session: NonNullable<SessionData>;
@@ -21,7 +49,7 @@ export type Bootstrap = {
 };
 
 async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
-  // Remote queries may not read `event.url`; the server hook records the page instead.
+  // Remote queries may not read `event.url` or `event.route`; the server hook records the page.
   const pageUrl = event.locals.pageUrl ?? event.url;
   const scope = scopeFromPath(pageUrl.pathname);
   if (!scope) {
@@ -33,8 +61,7 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
     });
     return proxyApiRequest(request, new URL(request.url));
   };
-  const path = unscopedPath(pageUrl.pathname) ?? pageUrl.pathname;
-  let response = await api(`/bootstrap?${bootstrapQuery(path, pageUrl.searchParams).toString()}`);
+  let response = await api(`/bootstrap?${event.locals.bootstrapQuery ?? "view=none"}`);
   if (response.status === 400) {
     // A server older than this app does not know the view; the page then loads the library itself.
     response = await api("/bootstrap?view=none");
@@ -92,8 +119,6 @@ export function bootstrapFor(event: RequestEvent): Promise<Bootstrap | null> {
   return (event.locals.bootstrap ??= fetchBootstrap(event));
 }
 
-const REDIRECTABLE_COLLECTION_PATH = /^\/(album|artist)s\/([^/]+?)(\/images)?$/u;
-
 /**
  * Resolves a merged album or artist URL on the server when the requested ID is absent from the
  * bootstrap snapshot. Returns the new scoped path (with query string) or `null`.
@@ -106,19 +131,12 @@ export async function resolveCollectionRedirect(
   if (!scope) {
     return null;
   }
-  const path = unscopedPath(event.url.pathname) ?? event.url.pathname;
-  const match = REDIRECTABLE_COLLECTION_PATH.exec(path);
-  if (!match) {
+  const page = REDIRECTABLE_PAGES[event.route.id as RouteId];
+  const entityId = event.params.id;
+  if (!page || !entityId) {
     return null;
   }
-  const entityType = match[1] as EntityRedirectType;
-  let entityId: string;
-  try {
-    entityId = decodeURIComponent(match[2]);
-  } catch {
-    return null;
-  }
-  const suffix = match[3] ?? "";
+  const { entityType, suffix } = page;
   const present = bootstrap.librarySnapshot?.entities.some(
     (entity) => entity.entityType === entityType && entity.id === entityId,
   );
