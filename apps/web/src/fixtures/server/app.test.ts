@@ -12,6 +12,7 @@ import {
   SystemReadinessResponseSchema,
   TRASH_RESTORE_REQUIRES,
   TrashListSchema,
+  TrashRestoreResultSchema,
   createUuidV7,
 } from "@streamist/core";
 import { beforeEach, describe, expect, it } from "vite-plus/test";
@@ -135,7 +136,21 @@ describe("fixture Hono server", () => {
       error: { code: string; requires: string[] };
     };
     expect(blockedBody.error.code).toBe(TRASH_RESTORE_REQUIRES);
-    expect(blockedBody.error.requires.length).toBeGreaterThan(0);
+    // By ID, so that the page can name what to restore first.
+    const ids = busyTrash.entries.map(({ id }) => id);
+    expect(ids).toEqual(expect.arrayContaining(blockedBody.error.requires));
+    expect(blockedBody.error.requires).toHaveLength(1);
+  });
+
+  it("restores a deletion as the API answers it, once", async () => {
+    const restore = () =>
+      fixtureApp.request("/api/manage/library/trash/trash-track/restore", {
+        method: "POST",
+        headers: cookie("trash-typical"),
+      });
+    const { data } = (await (await restore()).json()) as { data: unknown };
+    expect(TrashRestoreResultSchema.parse(data).restored).toBe(1);
+    expect((await restore()).status).toBe(404);
   });
 
   it("supports upload readiness, interrupted uploads, and jobs density", async () => {

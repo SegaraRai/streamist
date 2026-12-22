@@ -19,16 +19,20 @@ export const trashRoutes = new Hono<FixtureEnv>()
   .post("/trash/:id/restore", (c) => {
     if (c.get("scenario").trash === "restore-blocked") {
       return fail(c, 409, TRASH_RESTORE_REQUIRES, "Restore parent deletions first", {
-        requires: ["Low Tide Sessions"],
+        requires: ["trash-album"],
       });
     }
     const id = c.req.param("id");
     const trash = c.get("state").trash;
     const index = trash.findIndex((item) => item.id === id);
-    if (index >= 0) {
-      trash.splice(index, 1);
+    if (index < 0) {
+      return fail(c, 404, "NOT_FOUND", "Not found");
     }
-    return ok(c, { restored: true });
+    trash.splice(index, 1);
+    return ok(c, {
+      revision: c.get("state").revision,
+      restored: 1,
+    });
   })
   .post("/trash/:id/originals", (c) =>
     ok(c, {
