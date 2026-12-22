@@ -1487,9 +1487,9 @@ checksum = "6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599"
 
 [[package]]
 name = "fetchlet"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "36879f6bb82ac8b65b2a7f32940bae09ea6ea05f5b80fdadcda47d1e7bf52919"
+checksum = "65de7065142913b367d8d144f8c21a0835cd264b669b13bafba20cea7f319be7"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1508,9 +1508,9 @@ dependencies = [
 
 [[package]]
 name = "fetchlet-http"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce3b7db7f7413d3b40784d15470366609e7db7ab1549773e6df9b86f244d8856"
+checksum = "d27b76634ced43cb1e47474d94d402eb3d93cdb9c301a13a0ec3ecd348fc4ce3"
 dependencies = [
  "axum",
  "brotli-decompressor 6.4.2",
@@ -1529,9 +1529,9 @@ dependencies = [
 
 [[package]]
 name = "fetchlet-web"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1b20494b9ddb6e3a520d470d0674f5a66534abdf1377e808df0edf03a46f927"
+checksum = "a83909e3816e0e35a71107758e0df6f11f7cc11ffc99cec68c63c37b44e50f44"
 dependencies = [
  "aes",
  "aes-kw",
@@ -4352,18 +4352,18 @@ dependencies = [
 
 [[package]]
 name = "rquickjs"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0a22bf72f515cc4189dd7c63d016f6de92a11eee98ddf7dd64794198f6eb34e"
+checksum = "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb"
 dependencies = [
  "rquickjs-core",
 ]
 
 [[package]]
 name = "rquickjs-core"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6657979a24d543e5fc66f32cef2f47ca82ce8eb55cec5f7d59a12b7b570bbf24"
+checksum = "4e1d41096cc0f517c0549e590c4aeca7ddde905b5e8db4a30b184210378f5bc5"
 dependencies = [
  "hashbrown 0.17.2",
  "relative-path",
@@ -4372,9 +4372,9 @@ dependencies = [
 
 [[package]]
 name = "rquickjs-sys"
-version = "0.14.0"
+version = "0.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cee271d0eeba64f0915b846cb7ae02e16faf3dfdffdca91731101d9d30fe3423"
+checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
 dependencies = [
  "bindgen",
  "cc",

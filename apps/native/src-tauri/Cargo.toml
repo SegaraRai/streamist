@@ -22,8 +22,8 @@ tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 axum = { version = "0.8.9", default-features = false }
-fetchlet = { version = "0.1.1", default-features = false, features = ["quickjs", "web-apis"] }
-fetchlet-http = { version = "0.1.1", features = ["axum"] }
+fetchlet = { version = "0.1.2", default-features = false, features = ["quickjs", "web-apis"] }
+fetchlet-http = { version = "0.1.2", features = ["axum"] }
 fs4 = "1.1.1"
 keyring-core = "1.1.0"
 oauth2 = { version = "5.0.0", default-features = false }
@@ -67,7 +67,7 @@ windows-core = "0.62.2"
 
 [target.'cfg(target_os = "android")'.dependencies]
 # rquickjs-sys does not ship prebuilt Android bindings.
-rquickjs-sys = { version = "0.14.0", features = ["bindgen"] }
+rquickjs-sys = { version = "0.15.0", features = ["bindgen"] }
 android-native-keyring-store = "2.0.0"
 jni = { version = "0.22.5", default-features = false }
 ndk-context = "0.1.1"

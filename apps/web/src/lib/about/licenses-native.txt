@@ -67,7 +67,7 @@ devalue 6.0.4
 dexie 4.4.7
   Apache-2.0
   https://github.com/dexie/Dexie.js.git
-fetchlet 0.1.1
+fetchlet 0.1.2
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet.git
 hash-wasm 4.13.0
@@ -76,7 +76,7 @@ hash-wasm 4.13.0
 lingui-for-svelte 0.7.3
   MIT
   https://github.com/SegaraRai/lingui-for.git
-stillwind 0.17.1
+stillwind 0.17.2
   MIT
   https://github.com/SegaraRai/stillwind.git
 svelte 5.62.0
@@ -364,13 +364,13 @@ fastrand 2.5.0
 fdeflate 0.3.7
   MIT OR Apache-2.0
   https://github.com/image-rs/fdeflate
-fetchlet 0.1.1
+fetchlet 0.1.2
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
-fetchlet-http 0.1.1
+fetchlet-http 0.1.2
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
-fetchlet-web 0.1.1
+fetchlet-web 0.1.2
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
 ff 0.14.0
@@ -799,13 +799,13 @@ rfd 0.18.0
 ring 0.17.14
   Apache-2.0 AND ISC
   https://github.com/briansmith/ring
-rquickjs 0.14.0
+rquickjs 0.15.0
   MIT
   https://github.com/DelSkayn/rquickjs.git
-rquickjs-core 0.14.0
+rquickjs-core 0.15.0
   MIT
   https://github.com/DelSkayn/rquickjs.git
-rquickjs-sys 0.14.0
+rquickjs-sys 0.15.0
   MIT
   https://github.com/DelSkayn/rquickjs.git
 rsa 0.10.0
@@ -1910,7 +1910,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-License of: fetchlet 0.1.1, fetchlet-http 0.1.1, fetchlet-web 0.1.1
+License of: fetchlet 0.1.2, fetchlet-http 0.1.2, fetchlet-web 0.1.2
 ================================================================================
 
 MIT License
@@ -1979,7 +1979,7 @@ Special thank you to the authors of original C algorithms:
 - Yann Collet
 
 ================================================================================
-License of: stillwind 0.17.1
+License of: stillwind 0.17.2
 ================================================================================
 
 MIT License
@@ -8479,7 +8479,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-License of: rquickjs 0.14.0, rquickjs-core 0.14.0
+License of: rquickjs 0.15.0, rquickjs-core 0.15.0
 ================================================================================
 
 MIT License
@@ -8506,7 +8506,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-License of: rquickjs-sys 0.14.0
+License of: rquickjs-sys 0.15.0
 ================================================================================
 
 The MIT License (MIT)
@@ -8535,7 +8535,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
-License of: rquickjs-sys 0.14.0
+License of: rquickjs-sys 0.15.0
 ================================================================================
 
 # Vendored wasi-libc
