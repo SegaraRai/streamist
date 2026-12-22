@@ -102,6 +102,10 @@ msgstr "Continue in browser"
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
+#: src/platform/native/ContextMenu.svelte:67
+msgid "Copy"
+msgstr "Copy"
+
 #: src/lib/offline/offline-state.svelte.ts:207
 msgid "Could not change the music saved offline"
 msgstr "Could not change the music saved offline"
@@ -364,6 +368,10 @@ msgstr "Saving offline: {0} of {1}"
 #: src/lib/shell/Shortcuts.svelte:251
 msgid "Search"
 msgstr "Search"
+
+#: src/platform/native/ContextMenu.svelte:57
+msgid "Selected text"
+msgstr "Selected text"
 
 #: src/platform/native/LoginPage.svelte:155
 msgid "Server URL"

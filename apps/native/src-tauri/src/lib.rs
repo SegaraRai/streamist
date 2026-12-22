@@ -77,6 +77,9 @@ pub fn run() {
             let navigations = app.handle().clone();
             let new_windows = app.handle().clone();
             let window = WebviewWindowBuilder::from_config(app.handle(), &window)?
+                // Printing, finding in the page and reloading make no sense in an app. Editing
+                // keys such as copy and paste stay. Development keeps reload and the inspector.
+                .browser_accelerator_keys(cfg!(feature = "dev"))
                 .on_navigation(move |url| match web::navigation(url) {
                     web::Navigation::Allow => true,
                     web::Navigation::OpenExternally => {

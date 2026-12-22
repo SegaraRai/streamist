@@ -29,6 +29,7 @@
   import { applyTheme } from "#lib/theme/theme.ts";
   import Tooltips from "#lib/ui/Tooltips.svelte";
   import { installPlatform } from "#platform/client";
+  import ContextMenu from "#platform/ContextMenu.svelte";
 
   let {
     children,
@@ -137,5 +138,6 @@
 >
   {@render children()}
   <Tooltips />
+  <ContextMenu />
   <DevDock />
 </div>

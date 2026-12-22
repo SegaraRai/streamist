@@ -267,15 +267,12 @@
                 size="player"
               />
             </span>
-            <div
-              {...style(
-                "relative grid min-w-0 pointer-events-none",
-                app.player.hub.target === "local" ? "gap-1" : "gap-0.25",
-              )}
-            >
+            <div {...style("relative grid min-w-0 gap-1 pointer-events-none")}>
+              <!-- The bar has room for three lines: where it plays takes the title's second one. -->
               <strong
                 {...style(
-                  "line-clamp-2 leading-tight",
+                  "leading-tight",
+                  app.player.hub.target === "local" ? "line-clamp-2" : "line-clamp-1",
                   current && { "playback-player:": playbackTransition.for("text-title") },
                 )}
               >

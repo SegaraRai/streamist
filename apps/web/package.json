@@ -25,6 +25,14 @@
       "streamist-fixtures": "./src/fixtures/upload.ts",
       "default": "./src/fixtures/disabled/upload.ts"
     },
+    "#platform/ContextMenu.svelte": {
+      "native": "./src/platform/native/ContextMenu.svelte",
+      "default": "./src/platform/web/ContextMenu.svelte"
+    },
+    "#platform/LoginPage.svelte": {
+      "native": "./src/platform/native/LoginPage.svelte",
+      "default": "./src/platform/web/LoginPage.svelte"
+    },
     "#platform/client": {
       "native": "./src/platform/native/client.ts",
       "default": "./src/platform/web/client.ts"
@@ -40,10 +48,6 @@
     "#platform/server": {
       "native": "./src/platform/native/server.ts",
       "default": "./src/platform/web/server.ts"
-    },
-    "#platform/LoginPage.svelte": {
-      "native": "./src/platform/native/LoginPage.svelte",
-      "default": "./src/platform/web/LoginPage.svelte"
     }
   },
   "dependencies": {

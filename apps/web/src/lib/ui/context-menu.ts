@@ -1,5 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
+import { platform } from "#platform/client";
+
 /** Where an action menu opens instead of at its button, in viewport coordinates. */
 export interface MenuPoint {
   x: number;
@@ -23,9 +25,16 @@ export function onActionMenuOpen(open: (point: MenuPoint) => void): Attachment<H
   };
 }
 
+/** What a right click leaves to the browser, or to its own menu. */
+const ownMenu = [
+  ...(platform === "native" ? [] : ["a[href]"]),
+  "input, textarea, select, [popover], dialog",
+].join(", ");
+
 /**
- * Opens the action menu inside the node at the pointer on a right click or the menu key. Links and
- * fields keep the browser's own menu, and so does touch, where a long press starts other gestures.
+ * Opens the action menu inside the node at the pointer on a right click or the menu key. Fields
+ * keep the browser's own menu, and so does touch, where a long press starts other gestures. Links
+ * keep it in a browser, which opens them in a new tab; an app has no tabs.
  */
 export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
   const listener = (event: MouseEvent) => {
@@ -34,7 +43,7 @@ export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
       event.defaultPrevented ||
       !(target instanceof Element) ||
       !isPointerContextMenu(event) ||
-      target.closest("a[href], input, textarea, select, [popover], dialog")
+      target.closest(ownMenu)
     ) {
       return;
     }
