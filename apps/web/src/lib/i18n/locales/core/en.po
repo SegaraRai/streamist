@@ -41,7 +41,7 @@ msgstr "Albums"
 msgid "Artists"
 msgstr "Artists"
 
-#: src/platform/web/LoginPage.svelte:27
+#: src/platform/web/LoginPage.svelte:29
 msgid "Authentication failed"
 msgstr "Authentication failed"
 
@@ -98,7 +98,7 @@ msgstr "Connect to the internet and try again. Music saved offline still plays."
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
-#: src/platform/web/LoginPage.svelte:62
+#: src/platform/web/LoginPage.svelte:68
 msgid "Continue with passkey"
 msgstr "Continue with passkey"
 
@@ -381,7 +381,7 @@ msgstr "Show this list"
 msgid "Shuffle"
 msgstr "Shuffle"
 
-#: src/platform/web/LoginPage.svelte:33
+#: src/platform/web/LoginPage.svelte:35
 msgid "Sign in"
 msgstr "Sign in"
 
@@ -502,7 +502,7 @@ msgstr "This profile or account does not have access to it."
 msgid "This track has no playback version to save offline"
 msgstr "This track has no playback version to save offline"
 
-#: src/platform/web/LoginPage.svelte:65
+#: src/platform/web/LoginPage.svelte:71
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
@@ -535,7 +535,7 @@ msgstr "Unable to load library"
 msgid "Use the default folder"
 msgstr "Use the default folder"
 
-#: src/platform/web/LoginPage.svelte:53
+#: src/platform/web/LoginPage.svelte:59
 msgid "Use your passkey to open your library. No password needed."
 msgstr "Use your passkey to open your library. No password needed."
 
@@ -560,7 +560,7 @@ msgstr "Volume up or down"
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
-#: src/platform/web/LoginPage.svelte:62
+#: src/platform/web/LoginPage.svelte:68
 msgid "Waiting for passkey…"
 msgstr "Waiting for passkey…"
 
@@ -568,7 +568,7 @@ msgstr "Waiting for passkey…"
 msgid "Waiting to be saved offline"
 msgstr "Waiting to be saved offline"
 
-#: src/platform/web/LoginPage.svelte:50
+#: src/platform/web/LoginPage.svelte:56
 msgid "Welcome back"
 msgstr "Welcome back"
 

@@ -4,10 +4,10 @@ import { scopeFromPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
 
 /**
- * Asks the API Worker for `path` with the credentials of the page being rendered. Null outside an
- * account's pages.
+ * Asks the API Worker for `path` with the credentials of the page being rendered, or posts `body`
+ * to it as JSON. Null outside an account's pages.
  */
-export async function pageRequest(path: string): Promise<Response | null> {
+export async function pageRequest(path: string, body?: unknown): Promise<Response | null> {
   const event = getRequestEvent();
   // Remote queries may not read `event.url`; the server hook records the page instead.
   const pageUrl = event.locals.pageUrl ?? event.url;
@@ -15,8 +15,20 @@ export async function pageRequest(path: string): Promise<Response | null> {
   if (!scope) {
     return null;
   }
+  const headers = new Headers(event.request.headers);
+  if (body !== undefined) {
+    // The page's own request describes the form it sent, not this body.
+    headers.delete("content-length");
+    headers.set("content-type", "application/json");
+  }
   const request = new Request(new URL(`${scope.prefix}${path}`, pageUrl), {
-    headers: event.request.headers,
+    headers,
+    ...(body === undefined
+      ? {}
+      : {
+          method: "POST",
+          body: JSON.stringify(body),
+        }),
   });
   return proxyApiRequest(request, new URL(request.url));
 }

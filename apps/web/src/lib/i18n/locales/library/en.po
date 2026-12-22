@@ -134,7 +134,7 @@ msgid "Actual size (1)"
 msgstr "Actual size (1)"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:203
-#: src/lib/library/AliasEditor.svelte:91
+#: src/lib/library/AliasEditor.svelte:92
 msgid "Add"
 msgstr "Add"
 
@@ -240,7 +240,7 @@ msgstr "Artist not found"
 msgid "Artists"
 msgstr "Artists"
 
-#: src/routes/(app)/search/+page.svelte:91
+#: src/routes/(app)/search/+page.svelte:102
 msgid "Artists, albums, tracks, or playlists"
 msgstr "Artists, albums, tracks, or playlists"
 
@@ -294,7 +294,7 @@ msgstr "Choose an artist for every contributor and credit a primary artist"
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
-#: src/routes/(app)/search/+page.svelte:197
+#: src/routes/(app)/search/+page.svelte:205
 msgid "Clear history"
 msgstr "Clear history"
 
@@ -311,7 +311,7 @@ msgstr "Close (Esc)"
 msgid "Collection actions"
 msgstr "Collection actions"
 
-#: src/routes/(app)/search/+page.svelte:122
+#: src/routes/(app)/search/+page.svelte:130
 msgid "Collections"
 msgstr "Collections"
 
@@ -871,7 +871,7 @@ msgstr "Not carried over"
 msgid "Not used"
 msgstr "Not used"
 
-#: src/routes/(app)/search/+page.svelte:141
+#: src/routes/(app)/search/+page.svelte:149
 msgid "Nothing found"
 msgstr "Nothing found"
 
@@ -1008,7 +1008,7 @@ msgstr "Producer"
 msgid "Profile visibility"
 msgstr "Profile visibility"
 
-#: src/routes/(app)/search/+page.svelte:160
+#: src/routes/(app)/search/+page.svelte:168
 msgid "Recent searches"
 msgstr "Recent searches"
 
@@ -1034,7 +1034,7 @@ msgstr "Remixer"
 msgid "Remove {artistTitle} from credits"
 msgstr "Remove {artistTitle} from credits"
 
-#: src/routes/(app)/search/+page.svelte:176
+#: src/routes/(app)/search/+page.svelte:184
 msgid "Remove {item}"
 msgstr "Remove {item}"
 
@@ -1081,7 +1081,7 @@ msgid "Restored “{0}”"
 msgstr "Restored “{0}”"
 
 #. placeholder {0}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:114
+#: src/routes/(app)/search/+page.svelte:122
 msgid "Results for “<0>{query}</0>” ({0})"
 msgstr "Results for “<0>{query}</0>” ({0})"
 
@@ -1131,7 +1131,7 @@ msgstr "Saving…"
 msgid "Search"
 msgstr "Search"
 
-#: src/routes/(app)/search/+page.svelte:155
+#: src/routes/(app)/search/+page.svelte:163
 msgid "Search across locally cached music, even when you are offline."
 msgstr "Search across locally cached music, even when you are offline."
 
@@ -1250,7 +1250,7 @@ msgstr "The image is still being processed. It appears once processing finishes.
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 
-#: src/routes/(app)/search/+page.svelte:106
+#: src/routes/(app)/search/+page.svelte:114
 msgid "The requested page could not be loaded."
 msgstr "The requested page could not be loaded."
 
@@ -1305,7 +1305,7 @@ msgid "Track number"
 msgstr "Track number"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:112
-#: src/routes/(app)/search/+page.svelte:132
+#: src/routes/(app)/search/+page.svelte:140
 #: src/routes/(app)/tracks/+page.svelte:18
 #: src/routes/(app)/tracks/+page.svelte:22
 msgid "Tracks"
@@ -1330,7 +1330,7 @@ msgstr "Tracks in {0}"
 msgid "Trash"
 msgstr "Trash"
 
-#: src/routes/(app)/search/+page.svelte:144
+#: src/routes/(app)/search/+page.svelte:152
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
@@ -1338,7 +1338,7 @@ msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgid "Try again"
 msgstr "Try again"
 
-#: src/routes/(app)/search/+page.svelte:103
+#: src/routes/(app)/search/+page.svelte:111
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
@@ -1381,7 +1381,7 @@ msgstr "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it 
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "Your library changed. Review the updated preview before merging."
 
-#: src/routes/(app)/search/+page.svelte:152
+#: src/routes/(app)/search/+page.svelte:160
 msgid "Your library is close at hand."
 msgstr "Your library is close at hand."
 

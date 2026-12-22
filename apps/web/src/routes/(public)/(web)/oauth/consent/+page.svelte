@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import type { MessageDescriptor } from "@lingui/core";
   import { isScope, withImplied } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
 
-  import { getAuthorizationRequest } from "#lib/oauth/authorization-request.remote.ts";
+  import {
+    connectApp,
+    getAuthorizationRequest,
+    refuseApp,
+    type AuthorizationAnswer,
+  } from "#lib/oauth/authorization-request.remote.ts";
   import { permissions } from "#lib/oauth/permissions.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
@@ -15,18 +18,35 @@
   const request = $derived(requestToken ? await getAuthorizationRequest(requestToken) : null);
   const details = $derived(request?.details ?? null);
 
-  let error = $state<MessageDescriptor | null>(
-    untrack(() =>
-      !request
-        ? msg`Open this page from the app you want to connect.`
-        : request.details
-          ? null
-          : authorizationError(request.status),
-    ),
+  const redirectTo = $derived(connectApp.result?.redirectTo ?? refuseApp.result?.redirectTo);
+  const failure = $derived(
+    [connectApp.result, refuseApp.result].find((result) => result?.redirectTo === null),
   );
-  let chosen = $state<string[]>(untrack(() => [...(details?.suggested ?? [])]));
-  let name = $state("");
-  let pending = $state(false);
+  const pending = $derived(connectApp.pending + refuseApp.pending > 0);
+
+  let unreachable = $state(false);
+  const error = $derived.by(() => {
+    if (!request) {
+      return msg`Open this page from the app you want to connect.`;
+    }
+    if (!request.details) {
+      return authorizationError(request.status);
+    }
+    if (pending) {
+      return null;
+    }
+    if (unreachable) {
+      return authorizationError(0);
+    }
+    return failure?.redirectTo === null ? authorizationError(failure.status) : null;
+  });
+
+  // Sent without scripts, a refused answer renders the page again: it keeps what was chosen.
+  const kept = untrack(() =>
+    connectApp.result?.redirectTo === null ? connectApp.result : undefined,
+  );
+  let chosen = $state<string[]>(untrack(() => [...(kept?.scopes ?? details?.suggested ?? [])]));
+  let name = $state(kept?.name ?? "");
 
   /** A scope keeps what it implies checked, and unchecking that unchecks the scope too. */
   function choose(scope: string, checked: boolean) {
@@ -67,40 +87,31 @@
     }
   }
 
-  async function decide(accept: boolean) {
-    if (!requestToken || pending) {
-      return;
-    }
-    pending = true;
-    error = null;
+  /** Sends an answer, then the person back to the app. */
+  async function answer(form: {
+    submit: () => { updates: () => Promise<boolean> };
+    readonly result: AuthorizationAnswer | undefined;
+  }) {
+    unreachable = false;
     try {
-      const response = await fetch(`/oauth/request/${encodeURIComponent(requestToken)}/decision`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          accept,
-          scopes: chosen,
-          name: name.trim() || null,
-        }),
-      });
-      const body = (await response.json().catch(() => null)) as {
-        data?: { redirectTo?: string };
-      } | null;
-      if (!response.ok || !body?.data?.redirectTo) {
-        error = authorizationError(response.status);
-        pending = false;
-        return;
+      // Without updates: the answered request can no longer be read.
+      await form.submit().updates();
+      if (form.result?.redirectTo) {
+        window.location.assign(form.result.redirectTo);
       }
-      window.location.assign(body.data.redirectTo);
     } catch {
-      error = msg`Could not connect the app. Try again.`;
-      pending = false;
+      unreachable = true;
     }
   }
 </script>
 
-<svelte:head><title>{$t`Connect an app`} · Streamist</title></svelte:head>
+<svelte:head>
+  <title>{$t`Connect an app`} · Streamist</title>
+  {#if redirectTo}
+    <!-- With scripts the page opens the address itself; doing both would use its code twice. -->
+    <noscript><meta http-equiv="refresh" content={`0;url=${redirectTo}`} /></noscript>
+  {/if}
+</svelte:head>
 
 {#snippet permissionText(scope: string, badge: string | null)}
   {const permission = $derived(permissions[scope])}
@@ -134,7 +145,22 @@
       </p>
       <Wordmark />
     </div>
-    {#if details}
+    {#if redirectTo}
+      <h1 {...style("mt-3 text-2xl font-semibold")}>
+        {$t`Return to the app`}
+      </h1>
+      <p {...style("mt-4 text-muted")}>
+        {$t`If the app does not open by itself, use the button below.`}
+      </p>
+      <a
+        {...style("mt-8 button-primary button-size-lg")}
+        data-sveltekit-reload
+        href={redirectTo}
+        rel="external"
+      >
+        {$t`Return to the app`}
+      </a>
+    {:else if details}
       <div {...style("flex mt-5 items-center gap-4")}>
         <span
           {...style(
@@ -188,74 +214,80 @@
           ? $t`Choose what this app can do. You can disconnect it in Settings at any time.`
           : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
       </p>
-      <ul {...style("overflow-hidden mt-4 rounded-ui-sm border border-line")}>
-        {#each details.required as scope (scope)}
-          <li {...style("not-first:border-line not-first:border-t")}>
-            <div {...style("flex px-3 py-2 items-start gap-3")}>
-              <span {...style("icon-lucide--check mt-0.5 flex-none text-accent-text")}></span>
-              {@render permissionText(scope, details.optional.length > 0 ? $t`Required` : null)}
-            </div>
-          </li>
-        {/each}
-        {#each details.optional as scope (scope)}
-          <li {...style("not-first:border-line not-first:border-t")}>
-            <label {...style("flex px-3 py-2 items-start gap-3 cursor-pointer hover:bg-current/5")}>
-              <input
-                {...style("mt-0.5 flex-none")}
-                type="checkbox"
-                value={scope}
-                disabled={pending}
-                checked={chosen.includes(scope)}
-                onchange={(event) => {
-                  choose(scope, event.currentTarget.checked);
-                }}
-              />
-              {@render permissionText(scope, null)}
-            </label>
-          </li>
-        {/each}
-      </ul>
-      <label {...style("mt-5 form-field")}>
-        {$t`Name`}
-        <input
-          {...style("form-control")}
-          autocomplete="off"
-          maxlength="80"
-          disabled={pending}
-          placeholder={details.client.name}
-          bind:value={name}
-        />
-        <small {...style("font-normal text-xs text-muted")}>
-          {$t`Helps you recognize it in Settings, for example “Work PC”.`}
-        </small>
-      </label>
-      {#if error}
-        <p role="alert" {...style("mt-4 text-danger")}>
-          {$t(error)}
-        </p>
-      {/if}
-      <div {...style("grid mt-6 grid-cols-2 gap-3")}>
-        <button
-          {...style("button-secondary button-size-lg")}
-          type="button"
-          disabled={pending}
-          onclick={() => {
-            void decide(false);
-          }}
-        >
-          {$t`Cancel`}
-        </button>
-        <button
-          {...style("button-primary button-size-lg")}
-          type="button"
-          disabled={pending || (details.required.length === 0 && chosen.length === 0)}
-          onclick={() => {
-            void decide(true);
-          }}
-        >
-          {pending ? $t`Connecting…` : $t`Connect app`}
-        </button>
-      </div>
+      <form id="connect-app" {...connectApp.enhance(answer)}>
+        <input {...connectApp.fields.request.as("hidden", requestToken ?? "")} />
+        <ul {...style("overflow-hidden mt-4 rounded-ui-sm border border-line")}>
+          {#each details.required as scope (scope)}
+            <li {...style("not-first:border-line not-first:border-t")}>
+              <div {...style("flex px-3 py-2 items-start gap-3")}>
+                <span {...style("icon-lucide--check mt-0.5 flex-none text-accent-text")}></span>
+                {@render permissionText(scope, details.optional.length > 0 ? $t`Required` : null)}
+              </div>
+            </li>
+          {/each}
+          {#each details.optional as scope (scope)}
+            <li {...style("not-first:border-line not-first:border-t")}>
+              <label
+                {...style("flex px-3 py-2 items-start gap-3 cursor-pointer hover:bg-current/5")}
+              >
+                <input
+                  {...style("mt-0.5 flex-none")}
+                  type="checkbox"
+                  name={connectApp.fields.scopes.as("checkbox", scope).name}
+                  value={scope}
+                  disabled={pending}
+                  checked={chosen.includes(scope)}
+                  onchange={(event) => {
+                    choose(scope, event.currentTarget.checked);
+                  }}
+                />
+                {@render permissionText(scope, null)}
+              </label>
+            </li>
+          {/each}
+        </ul>
+        <label {...style("mt-5 form-field")}>
+          {$t`Name`}
+          <input
+            {...style("form-control")}
+            name={connectApp.fields.name.as("text").name}
+            autocomplete="off"
+            maxlength="80"
+            disabled={pending}
+            placeholder={details.client.name}
+            bind:value={name}
+          />
+          <small {...style("font-normal text-xs text-muted")}>
+            {$t`Helps you recognize it in Settings, for example “Work PC”.`}
+          </small>
+        </label>
+        {#if error}
+          <p role="alert" {...style("mt-4 text-danger")}>
+            {$t(error)}
+          </p>
+        {/if}
+        <div {...style("grid mt-6 grid-cols-2 gap-3")}>
+          <button
+            {...style("button-secondary button-size-lg")}
+            type="submit"
+            form="refuse-app"
+            disabled={pending}
+          >
+            {$t`Cancel`}
+          </button>
+          <button
+            {...style("button-primary button-size-lg")}
+            type="submit"
+            disabled={pending || (details.required.length === 0 && chosen.length === 0)}
+          >
+            {pending ? $t`Connecting…` : $t`Connect app`}
+          </button>
+        </div>
+      </form>
+      <!-- A form of its own, so that Enter in the form above connects instead of cancelling. -->
+      <form id="refuse-app" {...refuseApp.enhance(answer)}>
+        <input {...refuseApp.fields.request.as("hidden", requestToken ?? "")} />
+      </form>
     {:else}
       <h1 {...style("mt-3 text-2xl font-semibold")}>
         {$t`This app can't be connected`}
@@ -265,15 +297,9 @@
           {$t(error)}
         </p>
       {/if}
-      <button
-        {...style("mt-8 button-secondary button-size-lg")}
-        type="button"
-        onclick={() => {
-          void goto("/");
-        }}
-      >
+      <a {...style("mt-8 button-secondary button-size-lg")} href="/">
         {$t`Return to Streamist`}
-      </button>
+      </a>
     {/if}
   </section>
 </main>

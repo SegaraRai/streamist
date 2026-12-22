@@ -90,7 +90,9 @@ export const oauthRoutes = new Hono<FixtureEnv>()
     return details ? ok(c, details) : fail(c, 404, "NOT_FOUND", "Not found");
   })
   .post("/request/:token/decision", (c) =>
-    ok(c, {
-      redirectTo: "/",
-    }),
+    c.req.param("token") === "fixture-unavailable"
+      ? fail(c, 503, "UNAVAILABLE", "OAuth client is unavailable")
+      : ok(c, {
+          redirectTo: "/",
+        }),
   );

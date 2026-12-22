@@ -41,7 +41,7 @@ msgstr "アルバム"
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/platform/web/LoginPage.svelte:27
+#: src/platform/web/LoginPage.svelte:29
 msgid "Authentication failed"
 msgstr "認証に失敗しました"
 
@@ -98,7 +98,7 @@ msgstr "インターネットにつないで、もう一度お試しください
 msgid "Continue in browser"
 msgstr "ブラウザで続行"
 
-#: src/platform/web/LoginPage.svelte:62
+#: src/platform/web/LoginPage.svelte:68
 msgid "Continue with passkey"
 msgstr "パスキーで続行"
 
@@ -381,7 +381,7 @@ msgstr "この一覧を表示"
 msgid "Shuffle"
 msgstr "シャッフル"
 
-#: src/platform/web/LoginPage.svelte:33
+#: src/platform/web/LoginPage.svelte:35
 msgid "Sign in"
 msgstr "サインイン"
 
@@ -502,7 +502,7 @@ msgstr "このプロファイルまたはアカウントでは開けません。
 msgid "This track has no playback version to save offline"
 msgstr "この曲にはオフライン保存できる再生用ファイルがありません"
 
-#: src/platform/web/LoginPage.svelte:65
+#: src/platform/web/LoginPage.svelte:71
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
@@ -535,7 +535,7 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Use the default folder"
 msgstr "既定のフォルダーに戻す"
 
-#: src/platform/web/LoginPage.svelte:53
+#: src/platform/web/LoginPage.svelte:59
 msgid "Use your passkey to open your library. No password needed."
 msgstr "パスワードは不要です。パスキーでライブラリを開きます。"
 
@@ -560,7 +560,7 @@ msgstr "音量を上げる・下げる"
 msgid "Waiting for browser…"
 msgstr "ブラウザでの操作を待っています…"
 
-#: src/platform/web/LoginPage.svelte:62
+#: src/platform/web/LoginPage.svelte:68
 msgid "Waiting for passkey…"
 msgstr "パスキーを待っています…"
 
@@ -568,7 +568,7 @@ msgstr "パスキーを待っています…"
 msgid "Waiting to be saved offline"
 msgstr "オフライン保存待ち"
 
-#: src/platform/web/LoginPage.svelte:50
+#: src/platform/web/LoginPage.svelte:56
 msgid "Welcome back"
 msgstr "おかえりなさい"
 

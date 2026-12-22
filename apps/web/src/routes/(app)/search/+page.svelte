@@ -83,20 +83,28 @@
 
 <div {...style("page-container page-container-wide")}>
   <PageIntro title={$t`Search`} />
-  <label {...style("flex items-center gap-3 border-line border-b-2 focus-within:border-accent")}>
-    <span {...style("icon-lucide--search text-xl")}></span>
-    <input
-      {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
-      data-search-input
-      placeholder={$t`Artists, albums, tracks, or playlists`}
-      bind:value={query}
-      onkeydown={(event) => {
-        if (event.key === "Enter") {
-          commitSearch();
-        }
-      }}
-    />
-  </label>
+  <form
+    action={client.href("/search")}
+    role="search"
+    onsubmit={(event) => {
+      // The results follow what is typed; without scripts, the server answers the form.
+      event.preventDefault();
+      commitSearch();
+    }}
+  >
+    <label {...style("flex items-center gap-3 border-line border-b-2 focus-within:border-accent")}>
+      <span {...style("icon-lucide--search text-xl")}></span>
+      <input
+        {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
+        name="q"
+        autocomplete="off"
+        enterkeyhint="search"
+        placeholder={$t`Artists, albums, tracks, or playlists`}
+        data-search-input
+        bind:value={query}
+      />
+    </label>
+  </form>
   {#if results?.pending && app.library.status === "error"}
     <div {...style("empty-state")}>
       <h2>

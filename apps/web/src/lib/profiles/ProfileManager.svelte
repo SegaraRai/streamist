@@ -585,7 +585,17 @@
       {$t`Your own profile always shows the whole library. Create a profile to show part of it.`}
     </p>
   {:else}
-    <div {...style("grid px-1 py-5 gap-5 settings-card")}>
+    <form
+      {...style("grid px-1 py-5 gap-5 settings-card")}
+      onsubmit={(event) => {
+        event.preventDefault();
+        if (selected) {
+          void save();
+        } else {
+          void createProfile();
+        }
+      }}
+    >
       <div {...style("grid gap-4 sm:grid-cols-2")}>
         <label {...style("form-field")}>
           {$t`Profile name`}
@@ -617,11 +627,8 @@
         <div {...style("flex flex-wrap gap-2")}>
           <button
             {...style("button-primary")}
-            type="button"
+            type="submit"
             disabled={busy || !name.trim() || reservedName || takenName}
-            onclick={() => {
-              void save();
-            }}
           >
             {$t`Save visibility`}
           </button>
@@ -639,16 +646,13 @@
       {:else}
         <button
           {...style("button-primary button-fit")}
-          type="button"
+          type="submit"
           disabled={busy || !name.trim() || reservedName || takenName}
-          onclick={() => {
-            void createProfile();
-          }}
         >
           {$t`Create profile`}
         </button>
       {/if}
-    </div>
+    </form>
 
     {#if selected}
       <section {...style("grid gap-4")} aria-label={$t`Item visibility`}>

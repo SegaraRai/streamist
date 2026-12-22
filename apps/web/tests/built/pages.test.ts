@@ -16,11 +16,22 @@ import { libraryContents } from "../../src/lib/library/library-contents";
 const ORIGIN = "https://music.example.com";
 
 let server: KitServer;
+/** The answers to authorization requests that reached the API. */
+const decisions: unknown[] = [];
 
 beforeAll(async () => {
   // Where the adapter finds the Worker's bindings when the server does not run in a Worker.
   vi.stubGlobal("__sveltekit_cloudflare_platform", {
-    env: { API: { fetch: (request: Request) => fixtureApp.fetch(request) } },
+    env: {
+      API: {
+        fetch: async (request: Request) => {
+          if (request.url.endsWith("/decision")) {
+            decisions.push(await request.clone().json());
+          }
+          return fixtureApp.fetch(request);
+        },
+      },
+    },
   });
   // Loaded by Node itself: the test runner would compile the built files again.
   const load = createRequire(new URL("../../.svelte-kit/output/server/", import.meta.url));
@@ -128,6 +139,83 @@ it("asks for consent with what the app wants, or says why it cannot", async () =
     expect(text).not.toMatch(LOADING);
     expect(text).not.toContain("Example Agent");
   }
+});
+
+/** Submits a form of the consent page as a browser without scripts does. */
+async function answerConsent(formId: string, fields: (names: string[]) => [string, string][]) {
+  const path = "/oauth/consent?request=fixture-metadata";
+  const { html } = await textOf(path);
+  const form = new RegExp(`<form[^>]*id="${formId}"[^>]*>[\\s\\S]*?</form>`, "u").exec(html)![0];
+  const action = /action="([^"]*)"/u.exec(form)![1]!.replaceAll("&amp;", "&");
+  const names = [...form.matchAll(/<input[^>]*name="([^"]*)"/gu)].map((match) => match[1]!);
+  const response = await server.respond(
+    new Request(new URL(action, `${ORIGIN}${path}`), {
+      method: "POST",
+      headers: {
+        accept: "text/html",
+        origin: ORIGIN,
+        "content-type": "application/x-www-form-urlencoded",
+        cookie: "streamist_fixture_profile=large; streamist_preview_scenario=remote",
+      },
+      body: new URLSearchParams(fields(names)).toString(),
+    }),
+    { getClientAddress: () => "127.0.0.1" },
+  );
+  return { status: response.status, html: await response.text() };
+}
+
+it("connects or refuses an app without scripts", async () => {
+  const named = (names: string[], field: string) => names.find((name) => name.includes(field))!;
+  decisions.length = 0;
+  const connected = await answerConsent("connect-app", (names) => [
+    [named(names, "request"), "fixture-metadata"],
+    [named(names, "scopes"), "playback"],
+    [named(names, "scopes"), "uploads"],
+    [named(names, "name"), " Work PC "],
+  ]);
+  expect(connected.status).toBe(200);
+  expect(connected.html).toContain("Return to the app");
+  expect(connected.html).toMatch(/<noscript><meta http-equiv="refresh"/u);
+
+  // No checked permission sends no field, and must not become the suggested ones.
+  await answerConsent("connect-app", (names) => [
+    [named(names, "request"), "fixture-metadata"],
+    [named(names, "name"), ""],
+  ]);
+  const refused = await answerConsent("refuse-app", (names) => [
+    [named(names, "request"), "fixture-metadata"],
+  ]);
+  expect(refused.html).toContain("Return to the app");
+  expect(decisions).toEqual([
+    { accept: true, scopes: ["playback", "uploads"], name: "Work PC" },
+    { accept: true, scopes: [], name: null },
+    { accept: false, scopes: [], name: null },
+  ]);
+});
+
+it("keeps what was chosen when an answer without scripts is refused", async () => {
+  const refused = await answerConsent("connect-app", (names) => [
+    [names.find((name) => name.includes("request"))!, "fixture-unavailable"],
+    [names.find((name) => name.includes("scopes"))!, "uploads"],
+    [names.find((name) => name.includes("name"))!, "Work PC"],
+  ]);
+  expect(refused.html).toContain('role="alert"');
+  expect(refused.html).toMatch(/<input[^>]*value="uploads"[^>]*checked/u);
+  expect(refused.html).not.toMatch(/<input[^>]*value="playback"[^>]*checked/u);
+  expect(refused.html).toContain('value="Work PC"');
+});
+
+it("lets Enter connect an app: its form holds no other submit button", async () => {
+  const { html } = await textOf("/oauth/consent?request=fixture-metadata");
+  const form = /<form[^>]*id="connect-app"[\s\S]*?<\/form>/u.exec(html)![0];
+  const submits = form.match(/<button[^>]*type="submit"[^>]*>/gu)!;
+  expect(submits.filter((button) => !button.includes('form="refuse-app"'))).toHaveLength(1);
+});
+
+it("searches with a form that works without scripts", async () => {
+  const { html } = await textOf("/search");
+  expect(html).toMatch(/<form[^>]*action="\/search"/u);
+  expect(html).toMatch(/<input[^>]*name="q"/u);
 });
 
 it("renders the settings of the device that asks", async () => {

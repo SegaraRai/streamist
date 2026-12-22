@@ -35,7 +35,7 @@ export const accountRoutes = new Hono<FixtureEnv>()
       updatedAt: now,
     };
     state.profiles = [...state.profiles, created];
-    return ok(c, { profile: created }, 201);
+    return ok(c, created, 201);
   })
   .patch("/profiles/:id", async (c) => {
     const id = c.req.param("id");
@@ -58,7 +58,7 @@ export const accountRoutes = new Hono<FixtureEnv>()
       };
       return updated;
     });
-    return updated ? ok(c, { profile: updated }) : fail(c, 404, "NOT_FOUND", "Profile not found");
+    return updated ? ok(c, updated) : fail(c, 404, "NOT_FOUND", "Profile not found");
   })
   .delete("/profiles/:id", (c) => {
     const id = c.req.param("id");

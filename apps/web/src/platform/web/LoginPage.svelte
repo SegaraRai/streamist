@@ -12,6 +12,8 @@
 
   const client = useClient();
 
+  const returnTo = $derived(page.url.searchParams.get("returnTo"));
+
   let pending = $state(false);
   let error = $state<UiMessage | null>(null);
 
@@ -22,7 +24,7 @@
       await loginWithPasskey(client);
       // The return path can be a server route the client router does not know, such as an
       // OAuth authorization, so the browser loads it.
-      window.location.replace(safeReturnTo(page.url.searchParams.get("returnTo")));
+      window.location.replace(safeReturnTo(returnTo));
     } catch (reason) {
       error = errorMessage(reason, msg`Authentication failed`);
       pending = false;
@@ -40,6 +42,10 @@
       void submit();
     }}
   >
+    {#if returnTo !== null}
+      <!-- Submitted before the page's scripts run, the form loads this page again: it keeps the way back. -->
+      <input name="returnTo" type="hidden" value={returnTo} />
+    {/if}
     <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>
       <Wordmark />
     </span>

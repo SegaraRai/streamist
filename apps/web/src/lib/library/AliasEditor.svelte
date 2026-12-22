@@ -76,7 +76,8 @@
       aria-label={$t`Add an alias`}
       bind:value={draft}
       onkeydown={(event) => {
-        if (event.key === "Enter") {
+        // While composing, Enter accepts what the input method suggests.
+        if (event.key === "Enter" && !event.isComposing) {
           event.preventDefault();
           add();
         }
