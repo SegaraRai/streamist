@@ -50,7 +50,7 @@ function isType<T extends PublicLibraryEntity["entityType"]>(
   return entity.entityType === entityType;
 }
 
-export function viewLibrary(entities: PublicLibraryEntity[]): LibrarySnapshot {
+export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySnapshot {
   const artists = entities.filter((entity) => isType(entity, "artist"));
   const albums = entities.filter((entity) => isType(entity, "album"));
   const coreTracks = entities

@@ -2,7 +2,6 @@
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { tracksPageData } from "#lib/library/page-loads.ts";
@@ -12,7 +11,7 @@
 
   const app = useApp();
 
-  const data = $derived(tracksPageData(await getAppData()));
+  const data = $derived(tracksPageData(app.library.contents));
   const tracks = $derived(data.tracks);
 </script>
 

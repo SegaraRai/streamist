@@ -7,6 +7,7 @@ import {
   type ContextTrack,
   type EntityRedirectType,
   type LibraryView,
+  type LibraryViewOptions,
   type RetryJobRequest,
 } from "@streamist/core";
 import { DurableObject } from "cloudflare:workers";
@@ -214,10 +215,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
   snapshot(
     caller: LibraryCaller,
     view?: LibraryView,
-    recent?: string[],
+    options?: LibraryViewOptions,
     bootstrap?: BootstrapMetadata,
   ): Promise<Response> {
-    return serveSnapshot(this, caller, view, recent, bootstrap);
+    return serveSnapshot(this, caller, view, options, bootstrap);
   }
 
   /**
@@ -230,6 +231,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     view: LibraryView | undefined,
     session: BootstrapSession,
     playback: boolean,
+    query?: string,
   ): Promise<Response> {
     const name = this.ctx.id.name;
     const summary =
@@ -238,7 +240,19 @@ export class LibraryDurableObject extends DurableObject<Env> {
             .summary()
             .catch(() => null)
         : null;
-    return serveSnapshot(this, caller, view, summary?.trackIds, { session, playback: summary });
+    return serveSnapshot(
+      this,
+      caller,
+      view,
+      {
+        recent: summary?.trackIds,
+        query,
+      },
+      {
+        session,
+        playback: summary,
+      },
+    );
   }
 
   /**

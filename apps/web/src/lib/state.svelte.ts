@@ -1,6 +1,6 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
-import type { LibraryPart, Profile, PublicLibraryEntity, Session, User } from "@streamist/core";
+import type { PlaybackSummary, Profile, User } from "@streamist/core";
 import { getContext, setContext, untrack } from "svelte";
 
 import {
@@ -19,9 +19,8 @@ import {
 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { errorMessage, type UiMessage } from "#lib/i18n.ts";
-import { getAppData } from "#lib/library/app-data.remote.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
-import type { ProfilesData } from "#lib/library/route-data.ts";
+import type { LayoutRouteData } from "#lib/library/route-data.ts";
 import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
@@ -73,6 +72,16 @@ export class AppState {
   instanceOwner = $state(false);
   profiles = $state<Profile[]>([]);
   activeProfileId = $state<string | null>(null);
+  /** The server's release, when it says. */
+  serverVersion = $state<string>();
+  /** The time zone the server renders dates in; see `dateDisplay`. */
+  timeZone = $state("UTC");
+  /** What the profile's playback hub said when the page was read, until this page joins it. */
+  renderedPlayback = $state.raw<{
+    summary: PlaybackSummary;
+    /** The profile whose hub it was. */
+    profileId: string | null;
+  } | null>(null);
   loaded = $state(false);
   error = $state<UiMessage | null>(null);
   jobsNextCursor = $state<string | null>(null);
@@ -146,10 +155,11 @@ export class AppState {
   }
 
   /**
-   * Takes the session and profiles that the server read with the page, so that its first render,
-   * on the server too, shows the account as the hydrated page will.
+   * Takes what the page came with, on the server and in the browser alike, so that both render
+   * the same from this state. What this page has learned by itself since is kept.
    */
-  seedSession(session: Session | null, profiles: ProfilesData | null = null) {
+  seed(data: LayoutRouteData): void {
+    const { session, profiles, librarySnapshot, playback } = data;
     if (session && !this.user) {
       this.user = session.user;
       this.instanceOwner = session.instanceOwner;
@@ -158,29 +168,25 @@ export class AppState {
       this.profiles = profiles.profiles;
       this.activeProfileId = profiles.activeProfileId;
     }
+    this.serverVersion = session?.serverVersion;
+    this.timeZone = data.timeZone;
+    this.renderedPlayback = playback
+      ? {
+          summary: playback,
+          profileId: librarySnapshot?.profileId ?? null,
+        }
+      : null;
+    if (librarySnapshot) {
+      this.library.seed(librarySnapshot.entities, librarySnapshot.part);
+    }
   }
 
-  initialise(
-    session: Session | null = null,
-    initialLibrary: {
-      entities: PublicLibraryEntity[];
-      revision: number;
-      profileId?: string | null;
-      part?: LibraryPart;
-    } | null = null,
-  ): Promise<void> {
-    return (this.#initialising ??= this.#start(session, initialLibrary));
+  /** Starts what only a browser does, from the data the page was seeded with. */
+  initialise(data: LayoutRouteData): Promise<void> {
+    return (this.#initialising ??= this.#start(data));
   }
 
-  async #start(
-    initialSession: Session | null,
-    initialLibrary: {
-      entities: PublicLibraryEntity[];
-      revision: number;
-      profileId?: string | null;
-      part?: LibraryPart;
-    } | null,
-  ) {
+  async #start({ session: initialSession, librarySnapshot: initialLibrary }: LayoutRouteData) {
     if (!browser) {
       return;
     }
@@ -289,7 +295,6 @@ export class AppState {
       } else {
         const result = await loadSnapshot(this.client, session.user.id, policyRevision);
         library.load(result.entities, result.source);
-        this.publishLibrary(result);
       }
       await player.restore();
       void player.connect();
@@ -347,26 +352,11 @@ export class AppState {
     const policyRevision = this.activeProfile?.policyRevision ?? null;
     const result = await refreshSnapshot(this.client, userId, policyRevision);
     this.library.load(result.entities, result.source);
-    this.publishLibrary(result);
     await this.library.reload();
     if (this.online) {
       await this.offline.update();
     }
     await this.refreshJobs();
-  }
-
-  publishLibrary(library: { entities: PublicLibraryEntity[]; revision: number }): void {
-    const query = getAppData();
-    const data = query.current;
-    if (data) {
-      query.set({
-        ...data,
-        librarySnapshot: {
-          ...library,
-          profileId: this.activeProfileId,
-        },
-      });
-    }
   }
 
   async switchProfile(profileId: string): Promise<void> {
@@ -527,7 +517,10 @@ export class AppState {
   seedImports(
     overview: {
       jobs: Awaited<ReturnType<typeof getJobs>>;
-      mediaTransform: { available: boolean; message: string | null };
+      mediaTransform: {
+        available: boolean;
+        message: string | null;
+      };
     } | null,
   ): void {
     if (!overview) {
@@ -562,6 +555,7 @@ export class AppState {
   clearSession() {
     this.player.clear();
     this.offline.stop();
+    this.library.clear();
     this.user = null;
     this.instanceOwner = false;
   }

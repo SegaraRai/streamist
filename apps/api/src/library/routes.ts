@@ -3,6 +3,7 @@ import {
   EntityRedirectTypeSchema,
   LibraryQueryRequestSchema,
   LibraryViewSchema,
+  PART_QUERY_LENGTH,
   RetryJobRequestSchema,
   TransformQueueMessageSchema,
   acceptedLanguages,
@@ -71,6 +72,8 @@ export type BootstrapMetadata = {
 
 const BootstrapQuerySchema = z.object({
   view: LibraryViewSchema.optional(),
+  /** What the `search` view looks for. */
+  q: z.string().max(PART_QUERY_LENGTH).optional(),
 });
 
 session.get(
@@ -86,6 +89,7 @@ session.get(
       query.view,
       sessionData(context, 0),
       query.view === "home" && context.var.principal.scopes.has("playback"),
+      query.q,
     );
     if (!snapshotResponse.ok) {
       return snapshotResponse;

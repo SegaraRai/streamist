@@ -1,15 +1,14 @@
-import type { PublicLibraryEntity } from "@streamist/core";
-
 import type { Collection, LibrarySnapshot, Track } from "#lib/types.ts";
 
-type LibraryImage = Extract<PublicLibraryEntity, { entityType: "image" }>;
+/** The lists that the app shows of a library. */
+export type LibraryLists = Pick<LibrarySnapshot, "tracks" | "collections" | "tags">;
 
-export function collectionsOf(library: LibrarySnapshot, kind: Collection["kind"]): Collection[] {
+export function collectionsOf(library: LibraryLists, kind: Collection["kind"]): Collection[] {
   return library.collections.filter((collection) => collection.kind === kind);
 }
 
 export function collectionDetail(
-  library: LibrarySnapshot,
+  library: LibraryLists,
   id: string,
 ): {
   collection: Collection;
@@ -39,16 +38,4 @@ export function collectionDetail(
       return track ? [track] : [];
     }),
   };
-}
-
-export function imagesFor(
-  entities: PublicLibraryEntity[],
-  owner: { type: LibraryImage["owner"]["type"]; id: string },
-): LibraryImage[] {
-  return entities.filter(
-    (entity): entity is LibraryImage =>
-      entity.entityType === "image" &&
-      entity.owner.type === owner.type &&
-      entity.owner.id === owner.id,
-  );
 }

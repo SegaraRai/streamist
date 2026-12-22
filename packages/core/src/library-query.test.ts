@@ -3,8 +3,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   PublicLibraryEntitySchema,
   collectionTrackIds,
+  libraryMatcher,
   parseLibraryQuery,
   searchLibrary,
+  trackSearchText,
   type PublicLibraryEntity,
 } from "./index.ts";
 
@@ -135,4 +137,23 @@ describe("collectionTrackIds", () => {
     expect(collectionTrackIds(shuffled, "album", "b")).toEqual(["b", "c"]);
     expect(collectionTrackIds(shuffled, "artist", "ar")).toEqual(["d", "a", "b", "c"]);
   });
+});
+
+it("matches the search page's texts with every name of a credit, narrowed by tags", () => {
+  const text = () =>
+    trackSearchText({
+      title: "Night Drive",
+      album: "Roads",
+      credits: [
+        { artistName: "Alice", creditedAs: "A.", role: "primary" },
+        { artistName: "Bob", aliases: ["Robert"], role: "composer" },
+      ],
+    });
+  const tags = () => new Set(["live"]);
+  for (const query of ["night drive a. roads", "ALICE", "robert", "tag:Live roads", "-tag:demo"]) {
+    expect(libraryMatcher(query)?.(text, tags)).toBe(true);
+  }
+  expect(libraryMatcher("tag:demo roads")?.(text, tags)).toBe(false);
+  expect(libraryMatcher("tag:live")?.(text)).toBe(false);
+  expect(libraryMatcher("  ")).toBeNull();
 });

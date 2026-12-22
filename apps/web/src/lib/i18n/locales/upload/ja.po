@@ -31,7 +31,7 @@ msgstr "{hiddenCompletedUploads, plural, other {完了済みの古いアップ�
 msgid "{hiddenWaitingUploads, plural, one {# more file is waiting} other {# more files are waiting}}"
 msgstr "{hiddenWaitingUploads, plural, other {ほかに#件が順番を待っています}}"
 
-#: src/routes/(app)/upload/+page.svelte:132
+#: src/routes/(app)/upload/+page.svelte:134
 msgid "A deployment is still completing. This page will enable automatically when it is ready."
 msgstr "デプロイがまだ完了していません。準備ができると、このページは自動的に有効になります。"
 
@@ -75,7 +75,7 @@ msgstr "フォルダーを選択"
 msgid "Choose the text encoding of <0>{filename}</0>"
 msgstr "<0>{filename}</0> の文字コードを選択"
 
-#: src/routes/(app)/upload/+page.svelte:161
+#: src/routes/(app)/upload/+page.svelte:163
 msgid "Close"
 msgstr "閉じる"
 
@@ -180,8 +180,8 @@ msgstr "取り込みを完了できませんでした"
 msgid "Import jobs"
 msgstr "取り込み状況"
 
-#: src/routes/(app)/upload/+page.svelte:111
-#: src/routes/(app)/upload/+page.svelte:115
+#: src/routes/(app)/upload/+page.svelte:113
+#: src/routes/(app)/upload/+page.svelte:117
 msgid "Import music"
 msgstr "音楽を追加"
 
@@ -197,11 +197,11 @@ msgstr "中断されたアップロード"
 msgid "Load older jobs"
 msgstr "過去の取り込みを読み込む"
 
-#: src/routes/(app)/upload/+page.svelte:125
+#: src/routes/(app)/upload/+page.svelte:127
 msgid "Media processing is temporarily unavailable"
 msgstr "メディア処理は一時的に利用できません"
 
-#: src/routes/(app)/upload/+page.svelte:58
+#: src/routes/(app)/upload/+page.svelte:60
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
@@ -289,15 +289,15 @@ msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
 #: src/lib/upload/plan-selection.ts:96
-#: src/routes/(app)/upload/+page.svelte:65
+#: src/routes/(app)/upload/+page.svelte:67
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
 
-#: src/routes/(app)/upload/+page.svelte:116
+#: src/routes/(app)/upload/+page.svelte:118
 msgid "Select files together or choose a folder to import each album directory separately."
 msgstr "ファイルをまとめて選択するか、フォルダーを選んでアルバムごとに取り込めます。"
 
-#: src/routes/(app)/upload/+page.svelte:155
+#: src/routes/(app)/upload/+page.svelte:157
 msgid "Select the CUE sheet and every audio file it references in the same file picker."
 msgstr "CUEシートと、そこに記載されたすべての音声ファイルを同時に選択してください。"
 
@@ -317,7 +317,7 @@ msgstr "アップロードする前にサインインしてください"
 msgid "Skipped"
 msgstr "スキップ"
 
-#: src/routes/(app)/upload/+page.svelte:149
+#: src/routes/(app)/upload/+page.svelte:151
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
@@ -377,8 +377,8 @@ msgstr "取り込み履歴を読み込めませんでした"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
 #: src/lib/upload/upload.ts:219
-#: src/routes/(app)/upload/+page.svelte:72
-#: src/routes/(app)/upload/+page.svelte:77
+#: src/routes/(app)/upload/+page.svelte:74
+#: src/routes/(app)/upload/+page.svelte:79
 msgid "Upload failed"
 msgstr "アップロードに失敗しました"
 

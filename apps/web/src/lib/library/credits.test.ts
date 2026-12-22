@@ -4,7 +4,6 @@ import {
   creditDrafts,
   creditPayload,
   creditsAreValid,
-  creditSearchText,
   displayCredits,
   formatCreditRoles,
   groupCreditsByRole,
@@ -46,7 +45,6 @@ it("joins performers with the join before each credit and searches other roles",
     role: "primary",
     leadingJoin: " × ",
   });
-  expect(creditSearchText(credits)).toContain("Composer  D");
 });
 
 it("groups credits in canonical role order and formats custom role labels", () => {

@@ -1,13 +1,10 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { matchesTagFilters, parseLibraryQuery, tagNameKey } from "@streamist/core";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
-  import { creditSearchText } from "#lib/library/credits.ts";
   import {
     clearSearches,
     rememberSearch,
@@ -16,7 +13,7 @@
     searchKey,
   } from "#lib/library/history.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { libraryOf } from "#lib/library/page-loads.ts";
+  import { searchPageData } from "#lib/library/page-loads.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -25,20 +22,10 @@
   const app = useApp();
   const client = app.client;
 
-  const data = $derived(await getAppData());
-
-  // A large library does not come with the page: searching it waits for the app's own.
-  const rendered = $derived(Boolean(data.librarySnapshot && !data.librarySnapshot.part));
-
-  // Until the app has loaded its own library, search the snapshot the server rendered with, so
-  // that the first render can search already, on the server too.
-  const library = $derived(
-    app.library.status === "ready" || !rendered ? app.library : libraryOf(data),
-  );
-  const libraryReady = $derived(app.library.status === "ready" || rendered);
-
   let query = $state(page.url.searchParams.get("q") ?? app.lastSearch);
   let history = $state<string[]>([]);
+
+  const results = $derived(searchPageData(app.library.contents, query));
 
   // A tag link opens this page with `?q=`, also when it is already open; a link without one, such
   // as the navigation's, comes back to what was searched last.
@@ -72,36 +59,6 @@
     };
   });
 
-  const parsed = $derived(parseLibraryQuery(query));
-  const normalized = $derived(parsed.text.toLowerCase());
-  const filtered = $derived(parsed.includeTags.length > 0 || parsed.excludeTags.length > 0);
-  const active = $derived(Boolean(normalized) || filtered);
-  const tagKeys = (...groups: Array<readonly { name: string }[] | undefined>) =>
-    new Set(groups.flatMap((tags) => (tags ?? []).map((tag) => tagNameKey(tag.name))));
-  const tracks = $derived(
-    active
-      ? library.tracks.filter(
-          (track) =>
-            (!filtered || matchesTagFilters(parsed, tagKeys(track.tags, track.albumTags))) &&
-            `${track.title} ${track.artist} ${track.album} ${creditSearchText(track.credits)}`
-              .toLowerCase()
-              .includes(normalized),
-        )
-      : [],
-  );
-  const collections = $derived(
-    active
-      ? library.collections.filter(
-          (item) =>
-            (!filtered ||
-              (item.kind === "album" && matchesTagFilters(parsed, tagKeys(item.tags)))) &&
-            `${item.title} ${item.artist ?? ""} ${item.year ?? ""} ${item.aliases?.join(" ") ?? ""} ${creditSearchText(item.credits)}`
-              .toLowerCase()
-              .includes(normalized),
-        )
-      : [],
-  );
-
   function commitSearch() {
     if (app.user) {
       history = rememberSearch(client, query, app.user.id);
@@ -131,7 +88,6 @@
     <input
       {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
       data-search-input
-      disabled={!libraryReady}
       placeholder={$t`Artists, albums, tracks, or playlists`}
       bind:value={query}
       onkeydown={(event) => {
@@ -141,9 +97,7 @@
       }}
     />
   </label>
-  {#if !libraryReady && (app.library.status === "loading" || app.library.status === "idle")}
-    <LibraryLoading />
-  {:else if app.library.status === "error"}
+  {#if results?.pending && app.library.status === "error"}
     <div {...style("empty-state")}>
       <h2>
         {$t`Unable to load library`}
@@ -152,12 +106,13 @@
         {$t`The requested page could not be loaded.`}
       </p>
     </div>
-  {:else if active}
+  {:else if results?.pending}
+    <LibraryLoading />
+  {:else if results}
+    {const { collections, tracks, total } = $derived(results)}
     <p {...style("mt-5 text-muted")}>
       <Trans>
-        Results for “<strong>{query}</strong>” ({app.formatCount(
-          tracks.length + collections.length,
-        )})
+        Results for “<strong>{query}</strong>” ({app.formatCount(total)})
       </Trans>
     </p>
     {#if collections.length}

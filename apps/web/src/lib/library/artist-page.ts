@@ -5,7 +5,9 @@ import {
   type ReleaseDate,
 } from "@streamist/core";
 
-import type { ArtistCreditView, Collection, LibrarySnapshot, Track } from "#lib/types.ts";
+import type { ArtistCreditView, Collection, Track } from "#lib/types.ts";
+
+import type { LibraryLists } from "./library-query.ts";
 
 export interface ArtistCreditedTrack {
   track: Track;
@@ -44,7 +46,7 @@ function compareAlbumsNewestFirst(left: Collection, right: Collection): number {
 }
 
 /** Splits an artist's discography into albums, appearances, performing tracks, and other credits. */
-export function artistPageSections(library: LibrarySnapshot, artistId: string): ArtistPageSections {
+export function artistPageSections(library: LibraryLists, artistId: string): ArtistPageSections {
   const allAlbums = library.collections.filter((collection) => collection.kind === "album");
   const albums = allAlbums
     .filter((album) =>
@@ -73,7 +75,10 @@ export function artistPageSections(library: LibrarySnapshot, artistId: string): 
         appearsOnAlbumIds.add(track.albumId);
       }
     } else if (nonPerforming.length > 0) {
-      creditedTracks.push({ track, credits: nonPerforming });
+      creditedTracks.push({
+        track,
+        credits: nonPerforming,
+      });
     }
 
     if (

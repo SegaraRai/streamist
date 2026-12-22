@@ -3,7 +3,6 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
@@ -18,13 +17,15 @@
   const app = useApp();
   const client = app.client;
 
-  const data = $derived(homePageData(await getAppData()));
+  const data = $derived(homePageData(app.library.contents));
   const summary = $derived.by(() => {
     // The server read the hub of the profile its page came for, which another tab may have
     // switched away from this one's: hubs are per profile, and their revisions do not compare.
+    const page = app.renderedPlayback;
     const rendered =
-      app.activeProfileId === null || !data.profileId || data.profileId === app.activeProfileId
-        ? data.playback
+      page &&
+      (app.activeProfileId === null || !page.profileId || page.profileId === app.activeProfileId)
+        ? page.summary
         : null;
     const live = app.player.hub.session;
     return live && live.revision >= (rendered?.revision ?? 0) ? playbackSummary(live) : rendered;
@@ -49,7 +50,7 @@
 <div {...style(home, home.asContainer("inline-size"), "page-container")}>
   {#if data.pending}
     <LibraryLoading />
-  {:else if data.counts.tracks}
+  {:else if data.trackCount}
     {#if resumeTrack}
       {const track = $derived(resumeTrack)}
       <PageHeaderSource title={track.title} eyebrow={track.artist} {...style("mb-4")}>

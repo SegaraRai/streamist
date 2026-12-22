@@ -7,8 +7,9 @@ import { browserTimeZone } from "#lib/server/time-zone.ts";
 import { layoutRouteData, type LayoutRouteData } from "./route-data";
 
 /**
- * The signed-in session and its whole library snapshot. Pages project the snapshot locally, so
- * client navigation between library views needs no request; mutations refresh this query.
+ * What a signed-in page starts from: the session, the profiles and the library, whole or the part
+ * the page shows. Only the app layout reads it, to seed `AppState`, from which everything renders;
+ * client navigation needs no request, and what changes later changes the state, not this query.
  */
 export const getAppData = query(async (): Promise<LayoutRouteData> => {
   const event = getRequestEvent();

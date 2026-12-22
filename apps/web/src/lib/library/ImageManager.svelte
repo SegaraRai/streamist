@@ -28,15 +28,13 @@
     owner,
     title,
     backHref,
-    initialImages,
   }: {
     owner: { type: "album" | "artist" | "playlist"; id: string };
     title: string;
     backHref: string;
-    initialImages: ReturnType<typeof app.library.collectionImages>;
   } = $props();
 
-  type Image = (typeof initialImages)[number];
+  type Image = ReturnType<typeof app.library.collectionImages>[number];
   type Role = "" | "artwork" | "heroBackground";
 
   const VIEW_KEY = "streamist:image-view";
@@ -45,8 +43,7 @@
   // the page is opened again, so that it does not jump away while someone edits it.
   const sortNames = new Map<string, string>();
   const images = $derived.by(() => {
-    const current =
-      app.library.status === "ready" ? app.library.collectionImages(owner) : initialImages;
+    const current = app.library.collectionImages(owner);
     for (const image of current) {
       if (!sortNames.has(image.id)) {
         sortNames.set(image.id, image.name);

@@ -1,6 +1,6 @@
 <!--
   The service worker keeps this page and answers navigation with it while there is no connection.
-  It hands the library saved on this device to the query every page reads, and then opens the
+  It hands the library saved on this device to the query the app starts from, and then opens the
   page that was asked for.
 -->
 <script lang="ts">
@@ -18,6 +18,7 @@
 
   // Referenced until this page is gone, so that the query keeps the value it is given.
   let held: ReturnType<typeof getAppData> | undefined;
+
   let unavailable = $state(false);
 
   const target = () => offlineTarget(new URLSearchParams(location.search), location.origin);

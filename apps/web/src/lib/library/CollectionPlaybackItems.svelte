@@ -24,7 +24,7 @@
     onotherplaylists: () => void;
   } = $props();
 
-  const tracks = $derived(app.library.tracksFor(collection.trackIds));
+  const tracks = $derived(app.library.playableTracks(collection));
   const source = $derived({
     kind: collection.kind,
     id: collection.id,

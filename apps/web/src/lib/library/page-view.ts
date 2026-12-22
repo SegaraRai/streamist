@@ -1,10 +1,12 @@
-import type { LibraryView } from "@streamist/core";
+import { PART_QUERY_LENGTH, type LibraryView } from "@streamist/core";
 
 const LISTS: Record<string, LibraryView> = {
   "/": "home",
   "/albums": "albums",
   "/artists": "artists",
   "/playlists": "playlists",
+  "/search": "search",
+  "/settings": "settings",
   "/tracks": "tracks",
 };
 
@@ -15,4 +17,16 @@ export function viewOfPage(pathname: string): LibraryView {
     path,
   );
   return collection ? `collection:${collection[1]}` : (LISTS[path] ?? "none");
+}
+
+/** The query of the bootstrap that has what a page shows, at an application path and its query. */
+export function bootstrapQuery(pathname: string, search: URLSearchParams): URLSearchParams {
+  const view = viewOfPage(pathname);
+  const query = new URLSearchParams({ view });
+  const searched = view === "search" ? search.get("q") : null;
+  // The page itself searches for more than the server does, once the whole library is there.
+  if (searched && searched.length <= PART_QUERY_LENGTH) {
+    query.set("q", searched);
+  }
+  return query;
 }

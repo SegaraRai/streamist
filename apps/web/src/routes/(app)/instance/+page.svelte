@@ -20,7 +20,6 @@
     type Member,
   } from "#lib/instance/instance.ts";
   import { getMembersOverview } from "#lib/instance/members.remote.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -44,8 +43,7 @@
   let selected = $state<Invitation>();
   let loadedFor = $state<string | null>(untrack(() => (overview ? (app.user?.id ?? null) : null)));
 
-  const data = $derived(await getAppData());
-  const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
+  const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
   const date = (value: string) => formatMoment(value, dates);
   const day = (value: string) => formatDay(value, dates);
   const describe = (error: unknown) =>

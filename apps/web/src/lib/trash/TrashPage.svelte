@@ -72,7 +72,7 @@
 
   // A deletion here or on another device changes the trash: read it again once changes settle.
   $effect(() => {
-    void app.library.snapshot;
+    void app.library.contents;
     const timer = setTimeout(() => void load(), untrack(() => entries) === null ? 0 : 1000);
     return () => {
       clearTimeout(timer);

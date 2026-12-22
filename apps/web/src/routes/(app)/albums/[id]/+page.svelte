@@ -5,7 +5,6 @@
   import { style } from "stillwind/svelte";
 
   import { formatReleaseDay } from "#lib/dates.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import CreditList from "#lib/library/CreditList.svelte";
@@ -20,7 +19,7 @@
   const client = app.client;
 
   const albumId = $derived(page.params.id ?? "");
-  const data = $derived(collectionDetailPageData(await getAppData(), albumId));
+  const data = $derived(collectionDetailPageData(app.library.contents, albumId));
   const collection = $derived(data.detail?.collection);
   const tracks = $derived(data.detail?.tracks ?? []);
   const otherCredits = $derived(

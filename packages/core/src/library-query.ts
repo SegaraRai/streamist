@@ -1,3 +1,4 @@
+import { formatArtistCredits, type CreditRole } from "./credits.ts";
 import { tagNameKey } from "./entities.ts";
 import { effectiveTrackTagIds } from "./profiles.ts";
 import type { PublicLibraryEntity } from "./public-library.ts";
@@ -51,6 +52,73 @@ export function matchesTagFilters(
     query.includeTags.every((name) => tagNames.has(name)) &&
     !query.excludeTags.some((name) => tagNames.has(name))
   );
+}
+
+/** A credit as the search page looks in it, with the names of its artist. */
+export interface SearchedCredit {
+  artistName: string;
+  aliases?: readonly string[] | undefined;
+  creditedAs?: string | null | undefined;
+  leadingJoin?: string | null | undefined;
+  role: CreditRole;
+}
+
+const creditNames = (credits: readonly SearchedCredit[]) =>
+  credits.flatMap(({ artistName, creditedAs, aliases }) => [
+    artistName,
+    creditedAs ?? "",
+    ...(aliases ?? []),
+  ]);
+
+/** The text of a track that the search page looks in. */
+export function trackSearchText(track: {
+  title: string;
+  album?: string | undefined;
+  credits?: readonly SearchedCredit[] | undefined;
+}): string {
+  const credits = track.credits ?? [];
+  return [
+    track.title,
+    formatArtistCredits(credits),
+    track.album ?? "",
+    ...creditNames(credits),
+  ].join(" ");
+}
+
+/** The text of an album, an artist or a playlist that the search page looks in. */
+export function collectionSearchText(collection: {
+  title: string;
+  year?: string | number | null | undefined;
+  aliases?: readonly string[] | undefined;
+  credits?: readonly SearchedCredit[] | undefined;
+}): string {
+  const credits = collection.credits ?? [];
+  return [
+    collection.title,
+    formatArtistCredits(credits),
+    collection.year ?? "",
+    ...(collection.aliases ?? []),
+    ...creditNames(credits),
+  ].join(" ");
+}
+
+/**
+ * How the search page decides what matches a query, on the server and in the browser alike: by
+ * its text and, for what can carry tags, by its `tag:` filters. Null when the query asks for
+ * nothing.
+ */
+export function libraryMatcher(
+  query: string,
+): ((text: () => string, tagNames?: () => ReadonlySet<string>) => boolean) | null {
+  const parsed = parseLibraryQuery(query);
+  const needle = parsed.text.toLowerCase();
+  const filtered = parsed.includeTags.length > 0 || parsed.excludeTags.length > 0;
+  if (!needle && !filtered) {
+    return null;
+  }
+  return (text, tagNames) =>
+    (!filtered || (tagNames !== undefined && matchesTagFilters(parsed, tagNames()))) &&
+    text().toLowerCase().includes(needle);
 }
 
 /**

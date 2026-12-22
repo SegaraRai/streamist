@@ -1,16 +1,40 @@
 import { z } from "zod";
 
 import { isPerformingCredit, type CreditRole } from "./credits.ts";
+import { tagNameKey, type ReleaseDate } from "./entities.ts";
+import {
+  collectionSearchText,
+  libraryMatcher,
+  trackSearchText,
+  type SearchedCredit,
+} from "./library-query.ts";
 import { compareNames } from "./name-order.ts";
+import { effectiveTrackTagIds } from "./profiles.ts";
+import type { PublicLibraryEntity } from "./public-library.ts";
+import { releaseYear } from "./release-date.ts";
+
+/**
+ * Items of a list that a part holds, and that a grid draws before it knows its size: eight rows of
+ * a large screen's twelve columns, and whole rows of two, three, four, six and eight.
+ */
+export const PART_LIST_LENGTH = 96;
+
+/** Tracks of one collection that a part holds at most. */
+export const PART_COLLECTION_TRACKS = 300;
+
+/** The longest query that the server searches for a page it renders. */
+export const PART_QUERY_LENGTH = 512;
 
 /**
  * What a page shows of the library, for which the server reads no more than it renders:
- * `collection:<id>` is the page of an album, an artist or a playlist, and `none` a page that shows
- * nothing of the library.
+ * `collection:<id>` is the page of an album, an artist or a playlist, `settings` lists the tags,
+ * `search` answers a query, and `none` is a page that shows nothing of the library.
  */
 export const LibraryViewSchema = z
   .string()
-  .regex(/^(?:home|albums|artists|playlists|tracks|none|collection:[0-9A-Za-z-]{1,64})$/u);
+  .regex(
+    /^(?:home|albums|artists|playlists|tracks|settings|search|none|collection:[0-9A-Za-z-]{1,64})$/u,
+  );
 
 export type LibraryView = z.infer<typeof LibraryViewSchema>;
 
@@ -26,35 +50,59 @@ export const LibraryPartSchema = z.object({
   }),
   /** How many tracks each listed collection has, whose tracks the part may leave out. */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
+  /** How many albums and tracks carry each tag directly, where the view lists the tags. */
+  tagUsage: z
+    .record(
+      z.string(),
+      z.object({
+        albums: z.int().nonnegative(),
+        tracks: z.int().nonnegative(),
+      }),
+    )
+    .optional(),
+  /** What was searched, and how much of the whole library matches it. */
+  search: z
+    .object({
+      query: z.string(),
+      collections: z.int().nonnegative(),
+      tracks: z.int().nonnegative(),
+    })
+    .optional(),
 });
 
 export type LibraryPart = z.infer<typeof LibraryPartSchema>;
 
-/**
- * Items of a list that a part holds, and that a grid draws before it knows its size: eight rows of
- * a large screen's twelve columns, and whole rows of two, three, four, six and eight.
- */
-export const PART_LIST_LENGTH = 96;
-
-/** Tracks of one collection that a part holds at most. */
-export const PART_COLLECTION_TRACKS = 300;
+/** What a view shows besides the library itself. */
+export interface LibraryViewOptions {
+  /** Tracks played last, newest first, which `home` offers to resume. */
+  recent?: readonly string[] | undefined;
+  /** What `search` looks for. */
+  query?: string | undefined;
+}
 
 interface Credited {
   id: string;
   credits: readonly {
     artistId: string;
     role?: CreditRole | undefined;
+    creditedAs?: string | null | undefined;
+    leadingJoin?: string | null | undefined;
   }[];
   tagIds: readonly string[];
 }
 
 /** The fields of the library's entities that decide what a view shows. */
 export interface LibraryIndex {
-  albums: readonly (Credited & { createdAt: string })[];
+  albums: readonly (Credited & {
+    title: string;
+    createdAt: string;
+    releaseDate?: ReleaseDate | null;
+  })[];
   artists: readonly {
     id: string;
     name: string;
     sortName?: string | null;
+    aliases?: readonly string[];
   }[];
   playlists: readonly {
     id: string;
@@ -69,6 +117,10 @@ export interface LibraryIndex {
     discNumber: number;
     trackNumber: number;
   })[];
+  tags: readonly {
+    id: string;
+    name: string;
+  }[];
 }
 
 /** IDs of the entities in a part, and the collection whose images belong to it. */
@@ -92,8 +144,88 @@ export function compareTracks(
   );
 }
 
+// The orders of the lists of albums, artists and playlists, as the app shows them.
+
+function compareAlbums(
+  left: LibraryIndex["albums"][number],
+  right: LibraryIndex["albums"][number],
+): number {
+  return compareIds(right.createdAt, left.createdAt) || compareIds(right.id, left.id);
+}
+
+function compareArtists(
+  left: LibraryIndex["artists"][number],
+  right: LibraryIndex["artists"][number],
+): number {
+  return (
+    compareNames(left.sortName ?? left.name, right.sortName ?? right.name) ||
+    compareIds(left.id, right.id)
+  );
+}
+
+function comparePlaylists(
+  left: LibraryIndex["playlists"][number],
+  right: LibraryIndex["playlists"][number],
+): number {
+  return compareNames(left.title, right.title) || compareIds(left.id, right.id);
+}
+
+/** Everything in the library that a query matches, or null for a query that asks for nothing. */
+function searchIndex(library: LibraryIndex, query: string) {
+  const matches = libraryMatcher(query);
+  if (!matches) {
+    return null;
+  }
+  const artists = new Map(library.artists.map((artist) => [artist.id, artist]));
+  const albums = new Map(library.albums.map((album) => [album.id, album]));
+  const tagKeys = new Map(library.tags.map((tag) => [tag.id, tagNameKey(tag.name)]));
+  const namesOf = (tagIds: readonly string[]) =>
+    new Set(tagIds.flatMap((id) => tagKeys.get(id) ?? []));
+  const named = (credits: Credited["credits"]): SearchedCredit[] =>
+    credits.map((credit) => ({
+      ...credit,
+      role: credit.role ?? "primary",
+      artistName: artists.get(credit.artistId)?.name ?? credit.artistId,
+      aliases: artists.get(credit.artistId)?.aliases,
+    }));
+  return {
+    albums: library.albums.filter((album) =>
+      matches(
+        () =>
+          collectionSearchText({
+            title: album.title,
+            year: releaseYear(album.releaseDate),
+            credits: named(album.credits),
+          }),
+        () => namesOf(album.tagIds),
+      ),
+    ),
+    artists: library.artists.filter((artist) =>
+      matches(() => collectionSearchText({ title: artist.name, aliases: artist.aliases })),
+    ),
+    playlists: library.playlists.filter((playlist) =>
+      matches(() => collectionSearchText({ title: playlist.title })),
+    ),
+    tracks: library.tracks.filter((track) => {
+      const album = albums.get(track.albumId);
+      return matches(
+        () =>
+          trackSearchText({
+            title: track.title,
+            album: album?.title,
+            credits: named(track.credits),
+          }),
+        () => namesOf(effectiveTrackTagIds(track, album)),
+      );
+    }),
+  };
+}
+
 /** The first `count` items in order, without sorting the rest. */
 function first<T>(items: readonly T[], count: number, compare: (left: T, right: T) => number): T[] {
+  if (count <= 0) {
+    return [];
+  }
   const kept: T[] = [];
   for (const item of items) {
     if (kept.length === count && compare(item, kept.at(-1)!) >= 0) {
@@ -112,7 +244,7 @@ function first<T>(items: readonly T[], count: number, compare: (left: T, right: 
 export function selectLibraryPart(
   library: LibraryIndex,
   view: LibraryView,
-  recent: readonly string[] = [],
+  { recent = [], query = "" }: LibraryViewOptions = {},
 ): {
   part: LibraryPart;
   selection: LibrarySelection;
@@ -142,13 +274,6 @@ export function selectLibraryPart(
       }
     }
   };
-  // Newest first, as albums are listed.
-  const newestAlbums = (count: number) =>
-    first(
-      library.albums,
-      count,
-      (left, right) => compareIds(right.createdAt, left.createdAt) || compareIds(right.id, left.id),
-    );
   const countAlbumTracks = (albums: readonly { id: string }[]) => {
     for (const { id } of albums) {
       trackCounts[id] = 0;
@@ -159,29 +284,7 @@ export function selectLibraryPart(
       }
     }
   };
-  let imageOwnerId: string | null = null;
-
-  if (view === "home") {
-    const albums = newestAlbums(16);
-    albums.forEach(addAlbum);
-    countAlbumTracks(albums);
-    const byId = new Map<string, LibraryIndex["tracks"][number]>(
-      library.tracks.map((track) => [track.id, track]),
-    );
-    const resume = recent.flatMap((id) => byId.get(id) ?? []).slice(0, 5);
-    addTracks(first(library.tracks, 5, compareTracks));
-    addTracks(resume);
-  } else if (view === "albums") {
-    const albums = newestAlbums(PART_LIST_LENGTH);
-    albums.forEach(addAlbum);
-    countAlbumTracks(albums);
-  } else if (view === "artists") {
-    const name = (artist: LibraryIndex["artists"][number]) => artist.sortName ?? artist.name;
-    const artists = first(
-      library.artists,
-      PART_LIST_LENGTH,
-      (left, right) => compareNames(name(left), name(right)) || compareIds(left.id, right.id),
-    );
+  const addArtists = (artists: readonly { id: string }[]) => {
     for (const { id } of artists) {
       ids.add(id);
       trackCounts[id] = 0;
@@ -209,18 +312,69 @@ export function selectLibraryPart(
         }
       }
     }
-  } else if (view === "playlists") {
-    const playlists = first(
-      library.playlists,
-      PART_LIST_LENGTH,
-      (left, right) => compareNames(left.title, right.title) || compareIds(left.id, right.id),
-    );
+  };
+  const addPlaylists = (playlists: LibraryIndex["playlists"]) => {
     for (const { id, entries } of playlists) {
       ids.add(id);
       trackCounts[id] = entries.length;
     }
+  };
+  let imageOwnerId: string | null = null;
+  let tagUsage: LibraryPart["tagUsage"];
+  let search: LibraryPart["search"];
+
+  if (view === "home") {
+    const albums = first(library.albums, 16, compareAlbums);
+    albums.forEach(addAlbum);
+    countAlbumTracks(albums);
+    const byId = new Map<string, LibraryIndex["tracks"][number]>(
+      library.tracks.map((track) => [track.id, track]),
+    );
+    const resume = recent.flatMap((id) => byId.get(id) ?? []).slice(0, 5);
+    addTracks(first(library.tracks, 5, compareTracks));
+    addTracks(resume);
+  } else if (view === "albums") {
+    const albums = first(library.albums, PART_LIST_LENGTH, compareAlbums);
+    albums.forEach(addAlbum);
+    countAlbumTracks(albums);
+  } else if (view === "artists") {
+    addArtists(first(library.artists, PART_LIST_LENGTH, compareArtists));
+  } else if (view === "playlists") {
+    addPlaylists(first(library.playlists, PART_LIST_LENGTH, comparePlaylists));
   } else if (view === "tracks") {
     addTracks(first(library.tracks, PART_LIST_LENGTH, compareTracks));
+  } else if (view === "settings") {
+    tagUsage = {};
+    for (const { id } of library.tags) {
+      ids.add(id);
+      tagUsage[id] = { albums: 0, tracks: 0 };
+    }
+    for (const kind of ["albums", "tracks"] as const) {
+      for (const tagId of library[kind].flatMap(({ tagIds }) => tagIds)) {
+        if (tagId in tagUsage) {
+          tagUsage[tagId]![kind] += 1;
+        }
+      }
+    }
+  } else if (view === "search") {
+    const found = searchIndex(library, query);
+    search = {
+      query,
+      collections: found ? found.albums.length + found.artists.length + found.playlists.length : 0,
+      tracks: found?.tracks.length ?? 0,
+    };
+    if (found) {
+      // One list of all three kinds, in this order.
+      const albums = first(found.albums, PART_LIST_LENGTH, compareAlbums);
+      let room = PART_LIST_LENGTH - albums.length;
+      const artists = first(found.artists, room, compareArtists);
+      room -= artists.length;
+      addTracks(first(found.tracks, PART_LIST_LENGTH, compareTracks));
+      albums.forEach(addAlbum);
+      countAlbumTracks(albums);
+      addArtists(artists);
+      addPlaylists(first(found.playlists, room, comparePlaylists));
+    }
   } else if (view.startsWith("collection:")) {
     const id = view.slice("collection:".length);
     const album = albumsById.get(id);
@@ -291,10 +445,39 @@ export function selectLibraryPart(
         track: library.tracks.length,
       },
       trackCounts,
+      ...(tagUsage && { tagUsage }),
+      ...(search && { search }),
     },
     selection: {
       ids,
       imageOwnerId,
     },
+  };
+}
+
+/** What one view shows of a library that a profile has already been applied to. */
+export function partOfLibrary(
+  entities: readonly PublicLibraryEntity[],
+  view: LibraryView,
+  options?: LibraryViewOptions,
+): { entities: PublicLibraryEntity[]; part: LibraryPart } {
+  const { part, selection } = selectLibraryPart(
+    {
+      albums: entities.filter((entity) => entity.entityType === "album"),
+      artists: entities.filter((entity) => entity.entityType === "artist"),
+      playlists: entities.filter((entity) => entity.entityType === "playlist"),
+      tracks: entities.filter((entity) => entity.entityType === "track"),
+      tags: entities.filter((entity) => entity.entityType === "tag"),
+    },
+    view,
+    options,
+  );
+  return {
+    entities: entities.filter((entity) =>
+      entity.entityType === "image"
+        ? entity.owner.id === selection.imageOwnerId
+        : selection.ids.has(entity.id),
+    ),
+    part,
   };
 }

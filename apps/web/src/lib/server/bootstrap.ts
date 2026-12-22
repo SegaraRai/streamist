@@ -6,7 +6,7 @@ import {
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
-import { viewOfPage } from "#lib/library/page-view.ts";
+import { bootstrapQuery } from "#lib/library/page-view.ts";
 import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/library/route-data.ts";
 import { scopeFromPath, unscopedPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
@@ -31,8 +31,12 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
     });
     return proxyApiRequest(request, new URL(request.url));
   };
-  const view = viewOfPage(unscopedPath(pageUrl.pathname) ?? pageUrl.pathname);
-  const response = await api(`/bootstrap?view=${view}`);
+  const path = unscopedPath(pageUrl.pathname) ?? pageUrl.pathname;
+  let response = await api(`/bootstrap?${bootstrapQuery(path, pageUrl.searchParams).toString()}`);
+  if (response.status === 400) {
+    // A server older than this app does not know the view; the page then loads the library itself.
+    response = await api("/bootstrap?view=none");
+  }
   if (response.status === 401) {
     return null;
   }

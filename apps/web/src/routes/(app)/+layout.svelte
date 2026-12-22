@@ -11,4 +11,4 @@
   const data = $derived(await getAppData());
 </script>
 
-<AppShell {children} session={data.session} librarySnapshot={data.librarySnapshot} />
+<AppShell {children} {data} />

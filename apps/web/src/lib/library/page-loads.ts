@@ -1,97 +1,46 @@
-import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
+import {
+  PART_LIST_LENGTH,
+  collectionSearchText,
+  libraryMatcher,
+  tagNameKey,
+  trackSearchText,
+} from "@streamist/core";
 
-import { localeFrom } from "#lib/i18n/locale.ts";
-import type { LibrarySnapshot } from "#lib/types.ts";
+import { partOf, shownOf, type LibraryContents } from "./library-contents.ts";
+import { collectionDetail, collectionsOf } from "./library-query.ts";
 
-import { collectionDetail, collectionsOf, imagesFor } from "./library-query";
-import { viewLibrary } from "./library-view";
-import type { LayoutRouteData } from "./route-data";
+// What each page shows is a pure projection of the library, which `LibraryState` holds.
 
-// Page data is a pure projection of the app data query. The projection is memoized by the
-// snapshot's entity array, which only changes when the query is refreshed.
-const projectedLibraries = new WeakMap<PublicLibraryEntity[], LibrarySnapshot>();
-
-/** Collections know how many tracks they have, also where the part leaves those out. */
-function withTrackCounts(library: LibrarySnapshot, part: LibraryPart | undefined): LibrarySnapshot {
-  return part
-    ? {
-        ...library,
-        collections: library.collections.map((collection) => ({
-          ...collection,
-          trackCount: part.trackCounts[collection.id],
-        })),
-      }
-    : library;
-}
-
-/**
- * How much of what `view` shows is here: all of it, the beginning of it, as the server renders it,
- * or nothing yet, on another page than the server rendered. The whole library follows by itself.
- */
-function shownOf(data: LayoutRouteData, view: LibraryView): "all" | "part" | "pending" {
-  const part = data.librarySnapshot?.part;
-  return !part ? "all" : part.view === view ? "part" : "pending";
-}
-
-export function libraryOf(data: LayoutRouteData): LibrarySnapshot {
-  const entities = data.librarySnapshot?.entities ?? [];
-  const cached = projectedLibraries.get(entities);
-  if (cached) {
-    return cached;
-  }
-  const library = withTrackCounts(viewLibrary(entities), data.librarySnapshot?.part);
-  projectedLibraries.set(entities, library);
-  return library;
-}
-
-export function homePageData(data: LayoutRouteData) {
-  const library = libraryOf(data);
-  const part = data.librarySnapshot?.part;
+export function homePageData(library: LibraryContents) {
+  const part = partOf(library);
   return {
-    pending: shownOf(data, "home") === "pending",
-    playback: data.playback,
-    /** The profile the server read the library and the playback summary for. */
-    profileId: data.librarySnapshot?.profileId ?? null,
+    pending: shownOf(library, "home") === "pending",
     tracks: library.tracks,
     recentlyAdded: collectionsOf(library, "album")
       .toSorted((left, right) => (right.createdAt ?? "").localeCompare(left.createdAt ?? ""))
       // As many as fill a row of the widest screen; the grid shows the ones that fit.
       .slice(0, 16),
-    counts: part
-      ? {
-          tracks: part.counts.track,
-          collections: part.counts.album + part.counts.artist + part.counts.playlist,
-        }
-      : {
-          tracks: library.tracks.length,
-          collections: library.collections.length,
-        },
-    formattedDate: new Intl.DateTimeFormat(localeFrom(data.session?.user.locale), {
-      weekday: "long",
-      month: "long",
-      day: "numeric",
-      timeZone: "UTC",
-    }).format(new Date(data.renderedAt)),
+    trackCount: part?.counts.track ?? library.tracks.length,
   };
 }
 
 export function collectionListPageData(
-  data: LayoutRouteData,
+  library: LibraryContents,
   kind: "album" | "artist" | "playlist",
 ) {
-  const collections = collectionsOf(libraryOf(data), kind);
+  const collections = collectionsOf(library, kind);
   return {
-    pending: shownOf(data, `${kind}s`) === "pending",
+    pending: shownOf(library, `${kind}s`) === "pending",
     collections,
-    total: data.librarySnapshot?.part?.counts[kind] ?? collections.length,
+    total: partOf(library)?.counts[kind] ?? collections.length,
   };
 }
 
-export function collectionDetailPageData(data: LayoutRouteData, id: string) {
-  const detail = collectionDetail(libraryOf(data), id);
+export function collectionDetailPageData(library: LibraryContents, id: string) {
+  const detail = collectionDetail(library, id);
   const total = detail ? (detail.collection.trackCount ?? detail.tracks.length) : 0;
   return {
-    pending: shownOf(data, `collection:${id}`) === "pending",
+    pending: shownOf(library, `collection:${id}`) === "pending",
     detail,
     total,
     /** Whether `detail` has every track, so that all of them can be played. */
@@ -99,28 +48,52 @@ export function collectionDetailPageData(data: LayoutRouteData, id: string) {
   };
 }
 
-export function tracksPageData(data: LayoutRouteData) {
-  const tracks = libraryOf(data).tracks;
-  const shown = shownOf(data, "tracks");
+export function tracksPageData(library: LibraryContents) {
+  const shown = shownOf(library, "tracks");
   return {
     pending: shown === "pending",
     complete: shown === "all",
-    tracks,
-    total: data.librarySnapshot?.part?.counts.track ?? tracks.length,
+    tracks: library.tracks,
+    total: partOf(library)?.counts.track ?? library.tracks.length,
   };
 }
 
-export function collectionImagesPageData(
-  data: LayoutRouteData,
-  type: "album" | "artist" | "playlist",
-  id: string,
-) {
+/** What a search finds, or null for a query that asks for nothing. */
+export function searchPageData(library: LibraryContents, query: string) {
+  const matches = libraryMatcher(query);
+  if (!matches) {
+    return null;
+  }
+  const part = partOf(library);
+  // The server searched the whole library for the query of the page it rendered.
+  const answer = part?.search?.query === query ? part.search : null;
+  if (library.extent !== "whole" && !answer) {
+    return {
+      pending: true,
+      collections: [],
+      tracks: [],
+      total: 0,
+    };
+  }
+  const tagKeys = (...groups: Array<readonly { name: string }[] | undefined>) =>
+    new Set(groups.flatMap((tags) => (tags ?? []).map((tag) => tagNameKey(tag.name))));
+  const collections = library.collections.filter((item) =>
+    matches(
+      () => collectionSearchText(item),
+      item.kind === "album" ? () => tagKeys(item.tags) : undefined,
+    ),
+  );
+  const tracks = library.tracks.filter((track) =>
+    matches(
+      () => trackSearchText(track),
+      () => tagKeys(track.tags, track.albumTags),
+    ),
+  );
   return {
-    pending: shownOf(data, `collection:${id}`) === "pending",
-    collection: collectionDetail(libraryOf(data), id)?.collection ?? null,
-    images: imagesFor(data.librarySnapshot?.entities ?? [], {
-      type,
-      id,
-    }),
+    pending: false,
+    // What the first results name can match too, but comes later than those the part leaves out.
+    collections: answer ? collections.slice(0, PART_LIST_LENGTH) : collections,
+    tracks: answer ? tracks.slice(0, PART_LIST_LENGTH) : tracks,
+    total: answer ? answer.collections + answer.tracks : collections.length + tracks.length,
   };
 }

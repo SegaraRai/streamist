@@ -86,12 +86,15 @@ JavaScript-visible URLs.
 A page renders on the server from `/api/bootstrap?view=…`, which names what the page shows. A small
 library is answered whole; of a large one, the library Durable Object selects only those entities
 from its database (`library-part.ts` in `packages/core`), so neither the Workers' 128 MB nor the
-page grows with the library. The browser opens the whole library from its own copy in Dexie and
-asks for the changes since. It reads everything again when another release saved that copy or the
-profile's rules changed, since neither makes a new revision.
+page grows with the library. The app layout seeds `AppState` with the answer, on the server and in
+the browser alike, and pages and dialogs read only that state, so both render the same. The state
+knows whether it holds all of the library, a part or nothing yet, and shows a list as empty only
+when it holds what the list would show. The browser opens the whole library from its own copy in
+Dexie and asks for the changes since. It reads everything again when another release saved that
+copy or the profile's rules changed, since neither makes a new revision.
 
 Offline, the Web service worker answers every navigation with one stored page, `/offline`. It
-gives the library in Dexie to the query all pages read, and then opens the page that was asked
+gives the library in Dexie to the query the app starts from, and then opens the page that was asked
 for; library pages themselves are never cached, so none can show an older library. Edits wait in
 the command queue and are applied over the Dexie copy for display only. The shell is stored per
 release, and the one before it stays until the new one is complete. Saved media is served only to

@@ -72,14 +72,6 @@ export function displayCredits(
   return formatArtistCredits(credits) || fallback;
 }
 
-export function creditSearchText(
-  credits?: readonly (CreditPayload & { artistName: string; aliases?: string[] | undefined })[],
-) {
-  return (
-    credits?.flatMap((c) => [c.artistName, c.creditedAs, ...(c.aliases ?? [])]).join(" ") ?? ""
-  );
-}
-
 /** Groups credits by role in canonical order, keeping the order within each role. */
 export function groupCreditsByRole<T extends { role: CreditRole }>(
   credits: readonly T[],

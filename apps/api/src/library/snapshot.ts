@@ -1,9 +1,15 @@
-import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
+import {
+  partOfLibrary,
+  type LibraryPart,
+  type LibraryView,
+  type LibraryViewOptions,
+  type PublicLibraryEntity,
+} from "@streamist/core";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
 import { listProfiles, projectedLibrary, requestedProfile } from "./profiles.ts";
-import { partOfLibrary, publicLibraryPart, publicLibrarySnapshot } from "./public-library.ts";
+import { publicLibraryPart, publicLibrarySnapshot } from "./public-library.ts";
 import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
 import getLibraryState from "./queries/snapshot/get-library-state.sql";
 import hasLiveEntity from "./queries/snapshot/has-live-entity.sql";
@@ -45,7 +51,7 @@ export async function serveSnapshot(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
   view?: LibraryView,
-  recent?: string[],
+  options: LibraryViewOptions = {},
   bootstrap?: BootstrapMetadata,
 ): Promise<Response> {
   const startedAt = performance.now();
@@ -95,13 +101,13 @@ export async function serveSnapshot(
       };
     }
     if (view && entities.length > WHOLE_LIBRARY_ENTITIES) {
-      const shown = partOfLibrary(entities, view, recent);
+      const shown = partOfLibrary(entities, view, options);
       return respond(snapshotParts(revision, shown.entities, shown.part), "part");
     }
     return respond(snapshotParts(revision, entities), "profile");
   }
   if (view && isLarge(lib)) {
-    const shown = publicLibraryPart(lib, view, recent);
+    const shown = publicLibraryPart(lib, view, options);
     return respond(snapshotParts(revision, shown.entities, shown.part), "part");
   }
   // The stored JSON is sent unparsed, so only the release that wrote it may read it back.

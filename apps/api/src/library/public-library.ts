@@ -10,6 +10,7 @@ import {
   type LibraryPart,
   type LibrarySelection,
   type LibraryView,
+  type LibraryViewOptions,
   type PublicArtwork,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -177,7 +178,13 @@ type Only = string | null;
 
 /** What decides which entities a view shows, read without building any of them. */
 function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
-  const entities = { album: [], artist: [], playlist: [], track: [] } as Record<string, unknown[]>;
+  const entities = {
+    album: [],
+    artist: [],
+    playlist: [],
+    tag: [],
+    track: [],
+  } as Record<string, unknown[]>;
   for (const row of listPublicIndex.runSync(lib.sql)) {
     entities[row.entity_type]!.push(
       // The order of a playlist is kept apart from it.
@@ -189,6 +196,7 @@ function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
     artists: entities.artist,
     playlists: entities.playlist,
     tracks: entities.track,
+    tags: entities.tag,
   } as unknown as LibraryIndex;
 }
 
@@ -199,8 +207,10 @@ function indexed(payload: string) {
     id: value.id,
     name: value.name,
     sortName: value.sortName,
+    aliases: value.aliases,
     title: value.title,
     createdAt: value.createdAt,
+    releaseDate: value.releaseDate,
     albumId: value.albumId,
     discNumber: value.discNumber,
     trackNumber: value.trackNumber,
@@ -216,37 +226,14 @@ function indexed(payload: string) {
 export function publicLibraryPart(
   lib: LibraryDurableObject,
   view: LibraryView,
-  recent?: string[],
-): { entities: PublicLibraryEntity[]; part: LibraryPart } {
-  const { part, selection } = selectLibraryPart(libraryIndex(lib), view, recent);
+  options: LibraryViewOptions,
+): {
+  entities: PublicLibraryEntity[];
+  part: LibraryPart;
+} {
+  const { part, selection } = selectLibraryPart(libraryIndex(lib), view, options);
   return {
     entities: selection.ids.size > 0 ? publicLibraryEntities(lib, selection) : [],
-    part,
-  };
-}
-
-/** What one view shows of a library that a profile has already been applied to. */
-export function partOfLibrary(
-  entities: readonly PublicLibraryEntity[],
-  view: LibraryView,
-  recent?: string[],
-): { entities: PublicLibraryEntity[]; part: LibraryPart } {
-  const { part, selection } = selectLibraryPart(
-    {
-      albums: entities.filter((entity) => entity.entityType === "album"),
-      artists: entities.filter((entity) => entity.entityType === "artist"),
-      playlists: entities.filter((entity) => entity.entityType === "playlist"),
-      tracks: entities.filter((entity) => entity.entityType === "track"),
-    },
-    view,
-    recent,
-  );
-  return {
-    entities: entities.filter((entity) =>
-      entity.entityType === "image"
-        ? entity.owner.id === selection.imageOwnerId
-        : selection.ids.has(entity.id),
-    ),
     part,
   };
 }

@@ -3,14 +3,13 @@
   import { Trans, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import { artistPageSections } from "#lib/library/artist-page.ts";
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import { formatCreditRoles } from "#lib/library/credits.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
-  import { collectionDetailPageData, libraryOf } from "#lib/library/page-loads.ts";
+  import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";
   import TrackList from "#lib/library/TrackList.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -18,12 +17,11 @@
   const app = useApp();
   const client = app.client;
 
-  const appData = $derived(await getAppData());
   const artistId = $derived(page.params.id ?? "");
-  const data = $derived(collectionDetailPageData(appData, artistId));
+  const data = $derived(collectionDetailPageData(app.library.contents, artistId));
   const collection = $derived(data.detail?.collection);
   const sections = $derived(
-    collection ? artistPageSections(libraryOf(appData), collection.id) : null,
+    collection ? artistPageSections(app.library.contents, collection.id) : null,
   );
   const playableTracks = $derived(sections?.playableTracks ?? []);
   const creditedTrackNotes = $derived(

@@ -65,13 +65,6 @@
 
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? requested)));
 
-  // The first render, on the server too, already knows the account and its profiles.
-  untrack(() => {
-    if (data) {
-      app.seedSession(data.session, data.profiles);
-    }
-  });
-
   onMount(() => {
     const systemScheme = matchMedia("(prefers-color-scheme: light)");
     const updateSystemTheme = () => {
@@ -134,9 +127,6 @@
   });
 
   $effect(() => {
-    if (browser && data) {
-      app.seedSession(data.session, data.profiles);
-    }
     const locale = app.user?.locale ?? data?.session?.user.locale ?? storedLocale();
     layoutI18n.activate(localeFrom(locale));
     applyLocale(locale);

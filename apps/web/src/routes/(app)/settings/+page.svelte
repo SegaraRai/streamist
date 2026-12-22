@@ -7,7 +7,6 @@
   import AboutSection from "#lib/about/AboutSection.svelte";
   import ConnectAgent from "#lib/agents/ConnectAgent.svelte";
   import { dateDisplay } from "#lib/dates.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import AccountSection from "#lib/settings/AccountSection.svelte";
   import ConnectedAppsSection from "#lib/settings/ConnectedAppsSection.svelte";
   import DeviceSection from "#lib/settings/DeviceSection.svelte";
@@ -38,8 +37,7 @@
   const client = app.client;
   const feedback = setPageFeedback(new PageFeedback());
 
-  const data = $derived(await getAppData());
-  const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
+  const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 
   // The account's lists, rendered with the page and read again once it runs.
   const signins = $derived(await getSignins());
@@ -80,7 +78,7 @@
   // Changes in a burst, such as an import, are read once they settle.
   let usageShownFor: unknown = null;
   $effect(() => {
-    const shown = app.library.snapshot;
+    const shown = app.library.contents;
     if (app.library.status !== "ready") {
       return;
     }
@@ -114,7 +112,7 @@
     description={$t`Your account, this device, and offline storage.`}
   />
   <FeedbackBanner />
-  <AccountSection session={data.session} />
+  <AccountSection />
   <DeviceSection />
   <LibrarySection bind:usage {dates} />
   <OfflineSection />
@@ -137,6 +135,6 @@
   </SettingsSection>
   <ConnectedAppsSection bind:grants {dates} failed={accountDataFailed} />
   <SigninsSection bind:sessions {dates} failed={accountDataFailed} />
-  <AboutSection serverVersion={data.session?.serverVersion} />
+  <AboutSection serverVersion={app.serverVersion} />
   <SignOutActions />
 </div>

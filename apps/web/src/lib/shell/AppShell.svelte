@@ -2,7 +2,6 @@
   import { dev } from "$app/env";
   import { goto } from "$app/navigation";
   import { navigating, page } from "$app/state";
-  import type { Session } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";
@@ -13,6 +12,7 @@
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
+  import type { LayoutRouteData } from "#lib/library/route-data.ts";
   import Player from "#lib/playback/Player.svelte";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -56,19 +56,15 @@
 
   let {
     children,
-    session,
-    librarySnapshot,
+    data,
   }: {
     children: import("svelte").Snippet;
-    session: Session | null;
-    librarySnapshot: Parameters<typeof app.initialise>[1];
+    data: LayoutRouteData;
   } = $props();
 
-  // The first render, on the server too, already shows what only the instance owner sees.
+  // Before anything below renders: the shell, its pages and its dialogs read the app state only.
   untrack(() => {
-    if (!app.user) {
-      app.instanceOwner = session?.instanceOwner ?? false;
-    }
+    app.seed(data);
   });
 
   const nativeGestureEdgeSize = 24;
@@ -127,7 +123,7 @@
 
   const playbackRoute = $derived(currentRoute === "/now-playing");
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
-  const viewer = $derived(app.user ?? session?.user ?? null);
+  const viewer = $derived(app.user ?? data.session?.user ?? null);
   const accountName = $derived(viewer?.displayName ?? $t`Account`);
   const links = $derived([
     { href: "/", label: $t`Home`, icon: style("icon-lucide--house") },
@@ -235,7 +231,7 @@
   onMount(() => {
     updateHeaderCover();
     void app
-      .initialise(session, librarySnapshot)
+      .initialise(data)
       .then(() => {
         if (!app.user) {
           void goto("/login");

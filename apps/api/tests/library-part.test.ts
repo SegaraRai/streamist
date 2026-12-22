@@ -6,6 +6,7 @@ import {
   type TrackId,
   PART_LIST_LENGTH,
   type LibraryView,
+  type LibraryViewOptions,
   type PublicLibraryEntity,
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
@@ -80,14 +81,18 @@ async function libraryOf(count: number) {
       },
     }),
   );
-  const read = async (view?: LibraryView, profileId: string | null = null, recent?: string[]) => {
+  const read = async (
+    view?: LibraryView,
+    profileId: string | null = null,
+    options?: LibraryViewOptions,
+  ) => {
     const response = await lib.snapshot(
       {
         ...caller,
         profileId,
       },
       view,
-      recent,
+      options,
     );
     const parsed = LibrarySnapshotResponseSchema.parse(await response.json());
     if (!parsed.ok) {
@@ -132,7 +137,7 @@ it("answers a page of a large library with what it shows, as the whole library h
     expect(artist.part?.trackCounts[artists[3]!.id]).toBe(4);
     expect(artist.part?.trackCounts[albums[3]!.id]).toBe(2);
 
-    const resume = await read("home", null, ["missing", tracks[133]!.id]);
+    const resume = await read("home", null, { recent: ["missing", tracks[133]!.id] });
     expect(ids(resume.entities, "track")).toContain(tracks[133]!.id);
     const home = await read("home");
     expect(ids(home.entities, "track")).toHaveLength(5);
@@ -140,10 +145,41 @@ it("answers a page of a large library with what it shows, as the whole library h
       expect.arrayContaining(ids(home.entities, "track")),
     );
     expect(ids(home.entities, "album")).toContain(albums.at(-1)!.id);
+    const settings = await read("settings");
+    expect(ids(settings.entities, "tag")).toEqual([tag.id]);
+    expect(settings.entities).toHaveLength(1);
+    expect(settings.part?.tagUsage).toEqual({ [tag.id]: { albums: 1, tracks: 0 } });
+
+    const search = (query: string) => read("search", null, { query });
+    // "Artist 7" is credited on two albums, and "Album 7" matches ten more titles.
+    const byArtist = await search("artist 7 ");
+    expect(byArtist.part?.search).toEqual({ query: "artist 7 ", collections: 3, tracks: 4 });
+    expect(ids(byArtist.entities, "artist")).toEqual([artists[7]!.id]);
+    expect(byArtist.part?.trackCounts[artists[7]!.id]).toBe(4);
+    const tagged = await search("tag:live");
+    expect(tagged.part?.search).toMatchObject({ collections: 1, tracks: 2 });
+    expect(ids(tagged.entities, "album")).toEqual([albums[0]!.id]);
+    // Of more than a page lists, the first are here, and the rest is counted.
+    const many = await search("album");
+    expect(many.part?.search).toMatchObject({ collections: 100, tracks: 200 });
+    expect(ids(many.entities, "track")).toHaveLength(PART_LIST_LENGTH);
+    expect(ids(many.entities, "album")).toEqual(expect.arrayContaining(newest.map(({ id }) => id)));
+    expect((await search(" ")).entities).toEqual([]);
+
     expect((await read("none")).entities).toEqual([]);
     expect((await read("collection:missing")).entities).toEqual([]);
 
-    for (const { entities } of [listed, album, playlist, artist, home, await read("tracks")]) {
+    for (const { entities } of [
+      listed,
+      album,
+      playlist,
+      artist,
+      home,
+      settings,
+      tagged,
+      many,
+      await read("tracks"),
+    ]) {
       for (const entity of entities) {
         expect(entity).toEqual(wholeById.get(entity.id));
       }
@@ -171,7 +207,7 @@ it("leaves out of a part what the profile hides", async () => {
     const response = await lib.snapshot(
       { ...caller, profileId: profile.id },
       "home",
-      [hiddenTrack, visibleTrack],
+      { recent: [hiddenTrack, visibleTrack] },
       {
         session: bootstrapSession(caller.userId),
         playback: {

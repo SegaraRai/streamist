@@ -4,15 +4,13 @@
   import { style } from "stillwind/svelte";
 
   import { dateDisplay } from "#lib/dates.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TrashPage from "#lib/trash/TrashPage.svelte";
 
   const app = useApp();
   const client = app.client;
 
-  const data = $derived(await getAppData());
-  const dates = $derived(dateDisplay(app.user?.locale, data.timeZone));
+  const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
 
   // A managed profile must not see, by way of what was deleted, what is hidden from it.
   $effect(() => {

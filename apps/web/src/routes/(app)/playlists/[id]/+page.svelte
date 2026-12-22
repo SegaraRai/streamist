@@ -3,7 +3,6 @@
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
@@ -14,7 +13,7 @@
   const app = useApp();
   const client = app.client;
 
-  const data = $derived(collectionDetailPageData(await getAppData(), page.params.id ?? ""));
+  const data = $derived(collectionDetailPageData(app.library.contents, page.params.id ?? ""));
   const collection = $derived(data.detail?.collection);
   const tracks = $derived(data.detail?.tracks ?? []);
   const entryIds = $derived(data.detail?.entryIds ?? []);

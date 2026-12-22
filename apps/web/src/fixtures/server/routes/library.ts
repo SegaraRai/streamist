@@ -1,4 +1,10 @@
-import { createUuidV7, type PublicJobDetail, type PublicJobSummary } from "@streamist/core";
+import {
+  LibraryViewSchema,
+  createUuidV7,
+  partOfLibrary,
+  type PublicJobDetail,
+  type PublicJobSummary,
+} from "@streamist/core";
 import { Hono } from "hono";
 
 import { fixtureEntitiesFor, fixtureTrackTextForId } from "../../entities.ts";
@@ -23,6 +29,8 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     }
     const profile = c.get("profile");
     const state = c.get("state");
+    const entities = fixtureEntitiesFor(profile);
+    const view = LibraryViewSchema.safeParse(c.req.query("view"));
     return ok(c, {
       session: state.session,
       profiles: {
@@ -31,7 +39,10 @@ export const libraryRoutes = new Hono<FixtureEnv>()
       },
       playback: null,
       library: {
-        entities: fixtureEntitiesFor(profile),
+        // Of a large library, a page comes with what it shows, as the API answers it.
+        ...(view.success && entities.length > 300
+          ? partOfLibrary(entities, view.data, { query: c.req.query("q") })
+          : { entities }),
         revision: state.revision,
       },
     });

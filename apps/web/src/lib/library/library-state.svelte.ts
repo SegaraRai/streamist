@@ -1,12 +1,17 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
-import type { MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
+import type { LibraryPart, MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
 import { sortByNameSimilarity, tagNameKey, uploadKind } from "@streamist/core";
 
 import { enqueueLibraryCommand, getJob, uuidV7 } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
-import { viewLibrary } from "#lib/library/library-view.ts";
+import {
+  NO_LIBRARY,
+  libraryContents,
+  partOf,
+  type LibraryContents,
+} from "#lib/library/library-contents.ts";
 import {
   applyPendingCommands,
   isPendingEntry,
@@ -14,7 +19,7 @@ import {
 } from "#lib/library/pending-commands.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
-import type { Collection, Job, LibrarySnapshot, Track } from "#lib/types.ts";
+import type { Collection, Job, TagView, Track } from "#lib/types.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
 
@@ -39,25 +44,24 @@ export interface LibraryHost {
   sync(): Promise<void>;
   /** Sends queued changes and takes over the server's, telling the user if that fails. */
   syncInBackground(): void;
-  /** Gives the pages the library this state now shows. */
-  publishLibrary(library: { entities: PublicLibraryEntity[]; revision: number }): void;
   refreshMediaReadiness(): Promise<boolean>;
 }
 
-/** The signed-in profile's library: what the pages show, and the commands that change it. */
+/**
+ * The signed-in profile's library: what the pages show, and the commands that change it. The
+ * server and the browser start it from the same data, that of the page; the browser then takes
+ * over the library saved on the device and keeps it up to date.
+ */
 export class LibraryState {
-  snapshot = $state<LibrarySnapshot>({
-    tracks: [],
-    collections: [],
-    tags: [],
-    jobs: [],
-    updatedAt: new Date().toISOString(),
-  });
+  /** What every page and dialog reads; replaced as a whole when the library changes. */
+  contents = $state.raw<LibraryContents>(NO_LIBRARY);
+  /** The imports, which are no part of the library's entities. */
+  jobs = $state<Job[]>([]);
+  /** How far this device is with loading the whole library; `contents` can come before. */
   status = $state<"idle" | "loading" | "ready" | "error">("idle");
   source = $state<"network" | "cache">("network");
 
   readonly #host: LibraryHost;
-  #entities: PublicLibraryEntity[] = [];
   /** What the offline database held when it was last shown; see `reload`. */
   #shown: string | null = null;
 
@@ -74,29 +78,40 @@ export class LibraryState {
   }
 
   get tracks(): Track[] {
-    return this.snapshot.tracks;
+    return this.contents.tracks;
   }
 
   get collections(): Collection[] {
-    return this.snapshot.collections;
+    return this.contents.collections;
   }
 
-  get tags(): LibrarySnapshot["tags"] {
-    return this.snapshot.tags;
+  get tags(): readonly TagView[] {
+    return this.contents.tags;
   }
 
-  get jobs(): Job[] {
-    return this.snapshot.jobs;
+  get #entities(): readonly PublicLibraryEntity[] {
+    return this.contents.entities;
   }
 
-  set jobs(jobs: Job[]) {
-    this.snapshot.jobs = jobs;
+  /** Shows the library as it came with the page, until the device has loaded its own. */
+  seed(entities: readonly PublicLibraryEntity[], part?: LibraryPart): void {
+    if (this.status === "idle") {
+      this.contents = libraryContents(entities, part);
+    }
   }
 
   /** Shows the library made of these entities. */
-  load(entities: PublicLibraryEntity[], source: "network" | "cache"): void {
+  load(entities: readonly PublicLibraryEntity[], source: "network" | "cache"): void {
     this.source = source;
     this.#show(entities);
+  }
+
+  /** Forgets the library of an account that signed out. */
+  clear(): void {
+    this.contents = NO_LIBRARY;
+    this.jobs = [];
+    this.status = "idle";
+    this.#shown = null;
   }
 
   /** Marks the library failed, unless it already shows one. */
@@ -135,19 +150,13 @@ export class LibraryState {
     );
     this.#show(entities);
     this.#shown = shown;
-    this.#host.publishLibrary({
-      entities,
-      revision: state?.revision ?? 0,
-    });
   }
 
-  #show(entities: PublicLibraryEntity[]): void {
-    this.#entities = entities;
-    // The jobs are no entities: they stay as last read, as the server rendered them too.
-    this.snapshot = {
-      ...viewLibrary(entities),
-      jobs: this.jobs,
-    };
+  #show(entities: readonly PublicLibraryEntity[]): void {
+    // The page may have come with these already.
+    if (this.contents.extent !== "whole" || this.contents.entities !== entities) {
+      this.contents = libraryContents(entities);
+    }
     this.status = "ready";
     this.#publishProfileMediaAccess();
   }
@@ -226,8 +235,21 @@ export class LibraryState {
     );
   }
 
+  /** The tracks of a collection to play, or none while only some of them are here. */
+  playableTracks(collection: Collection): Track[] {
+    const tracks = this.tracksFor(collection.trackIds);
+    const complete =
+      this.contents.extent === "whole" ||
+      (collection.trackCount !== undefined && tracks.length >= collection.trackCount);
+    return complete ? tracks : [];
+  }
+
   /** How many albums and tracks carry each tag directly. */
   tagUsage(): Map<string, { albums: number; tracks: number }> {
+    const counted = partOf(this.contents)?.tagUsage;
+    if (counted) {
+      return new Map(Object.entries(counted));
+    }
     const usage = new Map<string, { albums: number; tracks: number }>();
     const count = (tags: readonly { id: string }[] | undefined, kind: "albums" | "tracks") => {
       for (const { id } of tags ?? []) {

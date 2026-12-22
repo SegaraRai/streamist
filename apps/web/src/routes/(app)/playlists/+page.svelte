@@ -2,7 +2,6 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionListPageData } from "#lib/library/page-loads.ts";
@@ -13,7 +12,7 @@
 
   const app = useApp();
 
-  const data = $derived(collectionListPageData(await getAppData(), "playlist"));
+  const data = $derived(collectionListPageData(app.library.contents, "playlist"));
   const playlists = $derived(data.collections);
 
   let dialog = $state<HTMLDialogElement>();

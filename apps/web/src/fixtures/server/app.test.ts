@@ -42,6 +42,18 @@ describe("fixture Hono server", () => {
     }
   });
 
+  it("comes with only what the page shows of a large library", async () => {
+    const response = await fixtureApp.request("/api/bootstrap?view=search&q=zzz", {
+      headers: cookie("alone", "large"),
+    });
+    const result = BootstrapResponseSchema.parse(await response.json());
+    expect(result.ok && result.data.library.part?.search).toEqual({
+      query: "zzz",
+      collections: 0,
+      tracks: 0,
+    });
+  });
+
   it("persists account updates across requests and resets cleanly", async () => {
     const patch = await fixtureApp.request("/api/manage/account", {
       method: "PATCH",

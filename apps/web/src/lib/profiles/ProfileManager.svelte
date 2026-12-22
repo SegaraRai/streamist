@@ -22,6 +22,7 @@
   import type { ArtworkSource } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
   import { virtualGridWindow } from "#lib/ui/virtual-list.ts";
 
@@ -715,7 +716,9 @@
           </span>
         </div>
 
-        {#if !subjectsForType.length}
+        {#if app.library.contents.extent !== "whole"}
+          <ListPlaceholder failed={app.library.status === "error"} />
+        {:else if !subjectsForType.length}
           <div {...style("grid min-h-48 p-6 place-items-center text-center")}>
             <div {...style("grid justify-items-center gap-2")}>
               <span {...style("icon-lucide--package-open text-2xl text-muted")}></span>

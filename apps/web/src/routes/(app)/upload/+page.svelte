@@ -8,7 +8,6 @@
   import { seedFixtureUploadIntents } from "#fixtures/upload";
   import { dateDisplay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import CueEncodingDialog from "#lib/upload/CueEncodingDialog.svelte";
@@ -28,12 +27,15 @@
 
   let dragging = $state(false);
   let selectionError = $state<UiMessage | null>(null);
+
   // The first render shows the imports and readiness that the server read with the page.
   const overview = $derived(await getImportOverview());
-  const dates = $derived(dateDisplay(app.user?.locale, (await getAppData()).timeZone));
+  const dates = $derived(dateDisplay(app.user?.locale, app.timeZone));
+
   untrack(() => {
     app.seedImports(overview);
   });
+
   const mediaTransformAvailable = $derived(app.mediaTransformAvailable);
   const readinessMessage = $derived(app.mediaTransformMessage);
   // Converting on this computer needs nothing of the server's.

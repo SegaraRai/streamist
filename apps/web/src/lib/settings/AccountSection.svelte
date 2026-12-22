@@ -5,33 +5,23 @@
   import { untrack } from "svelte";
 
   import { applyLocale } from "#lib/i18n.ts";
-  import type { SessionData } from "#lib/library/route-data.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Avatar from "#lib/ui/Avatar.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
 
   import { updateAccount } from "./settings.ts";
 
-  /** The session the page rendered with, until the app knows the account. */
-  let {
-    session,
-  }: {
-    session: SessionData;
-  } = $props();
-
   const app = useApp();
   const client = app.client;
   const feedback = usePageFeedback();
 
-  const viewer = $derived(app.user ?? session?.user ?? null);
+  const viewer = $derived(app.user);
   const accountId = $derived(viewer?.id ?? "account");
 
-  let displayName = $state(untrack(() => session?.user.displayName ?? ""));
+  let displayName = $state(untrack(() => app.user?.displayName ?? ""));
   const settingOf = (user: { localeSetting: string }) =>
     localeSetting(user.localeSetting) ?? AUTO_LOCALE;
-  let locale = $state<string>(
-    untrack(() => (session?.user ? settingOf(session.user) : AUTO_LOCALE)),
-  );
+  let locale = $state<string>(untrack(() => (app.user ? settingOf(app.user) : AUTO_LOCALE)));
   let loadedUserId = $state<string | null>(null);
 
   // The form shows the account as the app knows it, once it does.

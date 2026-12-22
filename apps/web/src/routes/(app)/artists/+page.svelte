@@ -2,17 +2,16 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
-  import { useClient } from "#lib/client-context.svelte.ts";
-  import { getAppData } from "#lib/library/app-data.remote.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionListPageData } from "#lib/library/page-loads.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
+  import { useApp } from "#lib/state.svelte.ts";
 
-  const client = useClient();
+  const app = useApp();
 
-  const data = $derived(collectionListPageData(await getAppData(), "artist"));
+  const data = $derived(collectionListPageData(app.library.contents, "artist"));
   const artists = $derived(data.collections);
 </script>
 

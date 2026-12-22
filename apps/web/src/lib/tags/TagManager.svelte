@@ -4,10 +4,12 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { shownOf } from "#lib/library/library-contents.ts";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import type { TagView } from "#lib/types.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
 
   import { searchPath, tagQuery } from "./tag-search.ts";
 
@@ -48,7 +50,11 @@
   }
 </script>
 
-{#if app.library.tags.length === 0}
+{#if shownOf(app.library.contents, "settings") === "pending"}
+  <div {...style("item-list")}>
+    <ListPlaceholder failed={app.library.status === "error"} />
+  </div>
+{:else if app.library.tags.length === 0}
   <div {...style("item-list")}>
     <p {...style("item-list-empty")}>
       {$t`No tags yet. Add them from the edit dialog of an album or track.`}

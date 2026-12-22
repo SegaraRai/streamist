@@ -263,7 +263,7 @@
             type="button"
             aria-label={$t`Play ${item.title}`}
             onclick={() => {
-              const tracks = app.library.tracksFor(item.trackIds);
+              const tracks = app.library.playableTracks(item);
               if (tracks[0]) {
                 app.player.play(tracks[0], tracks, {
                   source: {
