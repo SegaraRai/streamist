@@ -146,11 +146,12 @@ export default defineConfig(({ command, mode }) => {
           command: "svelte-kit sync",
           cache: false,
         },
-        // Builds come after the checks: they fail later and slower, and each runs SvelteKit's
-        // sync step, which would overwrite the generated metadata a check is reading.
+        // A build runs SvelteKit's sync step, which overwrites the generated metadata that checks,
+        // lints and tests read. Building must not require those, so the workspace's tasks that do
+        // both (`test`, `verify:*`) finish them before they build.
         build: {
           command: "vp build",
-          dependsOn: ["check"],
+          dependsOn: ["sync"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
             output: [".svelte-kit/**", ".cloudflare/output/**"],
@@ -175,8 +176,7 @@ export default defineConfig(({ command, mode }) => {
           // SvelteKit's sync step generates, not a build.
           command:
             "svelte-check --tsconfig ./tsconfig.json && svelte-check --tsconfig ./tsconfig.native.json",
-          // The slow checks start once the fast ones pass.
-          dependsOn: ["streamist#check:fast"],
+          dependsOn: ["i18n:check"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
           },

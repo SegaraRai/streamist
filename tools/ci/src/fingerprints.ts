@@ -120,6 +120,7 @@ const sourceDefinitions: Record<string, Matcher> = {
     beneath(".github/actions"),
     exact(
       "vite.config.ts",
+      "vite.cache-inputs.ts",
       ".github/workflows/test.yml",
       ".github/workflows/version-pr.yml",
       ".vscode/settings.json",
