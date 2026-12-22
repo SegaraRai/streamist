@@ -8,6 +8,8 @@ import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join, relative, resolve } from "node:path";
 
+import { parsePoEntries, untranslatedEntries } from "../po.ts";
+
 const webRoot = process.cwd();
 const localeRoot = resolve(webRoot, "src/lib/i18n/locales");
 
@@ -58,70 +60,6 @@ function reportFailure(label: string, result: SpawnSyncReturns<string>): void {
   if (result.stderr) {
     console.error(result.stderr.trim());
   }
-}
-
-interface PoEntry {
-  context: string;
-  id: string;
-  translation: string;
-}
-
-function unquotePo(literal: string): string {
-  return JSON.parse(literal) as string;
-}
-
-/** Parses non-header entries from a GNU gettext `.po` catalog. */
-function parsePoEntries(source: string): PoEntry[] {
-  const entries: PoEntry[] = [];
-  let context = "";
-  let id = "";
-  let translation = "";
-  let field: "msgctxt" | "msgid" | "msgstr" | null = null;
-  let seenId = false;
-
-  const flush = () => {
-    if (seenId && id !== "") {
-      entries.push({ context, id, translation });
-    }
-    context = "";
-    id = "";
-    translation = "";
-    field = null;
-    seenId = false;
-  };
-
-  for (const rawLine of source.split(/\r?\n/u)) {
-    const line = rawLine.trim();
-    if (line === "") {
-      flush();
-      continue;
-    }
-    if (line.startsWith("#")) {
-      continue;
-    }
-    if (line.startsWith("msgctxt ")) {
-      field = "msgctxt";
-      context = unquotePo(line.slice("msgctxt ".length));
-    } else if (line.startsWith("msgid ")) {
-      field = "msgid";
-      seenId = true;
-      id = unquotePo(line.slice("msgid ".length));
-    } else if (line.startsWith("msgstr ")) {
-      field = "msgstr";
-      translation = unquotePo(line.slice("msgstr ".length));
-    } else if (line.startsWith('"') && field) {
-      const value = unquotePo(line);
-      if (field === "msgctxt") {
-        context += value;
-      } else if (field === "msgid") {
-        id += value;
-      } else {
-        translation += value;
-      }
-    }
-  }
-  flush();
-  return entries;
 }
 
 function findTranslationConflicts(files: readonly string[]): string[] {
@@ -175,6 +113,20 @@ try {
       failed = true;
     }
 
+    // Compiling, even strictly, takes the source language for a missing translation.
+    const untranslated = discoveredPo.flatMap((path) =>
+      untranslatedEntries(readFileSync(path, "utf8")).map(
+        ({ id }) => `${relative(webRoot, path)}: ${JSON.stringify(id)}`,
+      ),
+    );
+    if (untranslated.length > 0) {
+      console.error("Lingui catalogs contain missing translations:");
+      for (const entry of untranslated) {
+        console.error(`- ${entry}`);
+      }
+      failed = true;
+    }
+
     const conflicts = findTranslationConflicts(discoveredPo);
     if (conflicts.length > 0) {
       console.error("Lingui catalogs contain conflicting translations for the same message:");
@@ -186,7 +138,7 @@ try {
 
     const compilation = runLingui(["compile", "--strict"]);
     if (compilation.status !== 0) {
-      reportFailure("Lingui catalogs contain missing translations.", compilation);
+      reportFailure("Lingui catalogs could not be compiled.", compilation);
       failed = true;
     } else {
       const staleBundles = compiledFiles.filter(changed);
