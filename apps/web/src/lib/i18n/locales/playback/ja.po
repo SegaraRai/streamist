@@ -338,7 +338,7 @@ msgstr "再生中の端末に接続できませんでした。"
 msgid "This device"
 msgstr "この端末"
 
-#: src/lib/playback/player/player-state.svelte.ts:91
+#: src/lib/playback/player/player-state.svelte.ts:93
 #: src/lib/playback/player/session.svelte.ts:153
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"

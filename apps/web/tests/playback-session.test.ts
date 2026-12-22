@@ -10,6 +10,8 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 
+import { deviceStub } from "./device-stub.ts";
+
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -33,6 +35,7 @@ it("adopts the idle account queue, then controls the playing tab without claimin
       tracks: [track],
       track: () => track,
     },
+    device: deviceStub(),
   } as unknown as PlayerHost);
   const queue = startSharedQueue(
     { context: null, trackIds: [trackId] },
@@ -126,6 +129,7 @@ it.each(["tab", "remote"])(
       offline: {
         urlFor: () => undefined,
       },
+      device: deviceStub(),
     } as unknown as PlayerHost;
     const owner = new PlayerState(host);
     const mirror = new PlayerState(host);

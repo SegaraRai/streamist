@@ -1,8 +1,7 @@
 import { artworkSourcesUpTo, pickAudioVariant } from "@streamist/core";
 
 import {
-  DEFAULT_OFFLINE_AUDIO_QUALITY,
-  DEFAULT_OFFLINE_IMAGE_MAX_WIDTH,
+  DEFAULT_DEVICE_SETTINGS,
   type OfflineAudioQuality,
   type OfflineImageMaxWidth,
 } from "#lib/settings/device-settings.ts";
@@ -54,8 +53,8 @@ export function offlineTracks(
   },
   options: OfflineTrackOptions = {},
 ): (id: string) => OfflineTrack | undefined {
-  const audioQuality = options.audioQuality ?? DEFAULT_OFFLINE_AUDIO_QUALITY;
-  const imageMaxWidth = options.imageMaxWidth ?? DEFAULT_OFFLINE_IMAGE_MAX_WIDTH;
+  const audioQuality = options.audioQuality ?? DEFAULT_DEVICE_SETTINGS.offlineAudioQuality;
+  const imageMaxWidth = options.imageMaxWidth ?? DEFAULT_DEVICE_SETTINGS.offlineImageMaxWidth;
   const library = new Map(tracks.map((track) => [track.id, track]));
   const imagesOfTrack = new Map<string, Set<string>>();
   for (const { artwork, trackIds } of collections) {

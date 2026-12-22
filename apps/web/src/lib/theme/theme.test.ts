@@ -4,13 +4,9 @@ import {
   applyAccentColor,
   applyTheme,
   accentVariables,
-  accentColorStorageKey,
-  colorSchemeStorageKey,
   contrastRatio,
   parseAccentColor,
   resolveTheme,
-  storedAccentColor,
-  storedTheme,
 } from "./theme";
 
 describe("theme accent", () => {
@@ -32,13 +28,7 @@ describe("theme accent", () => {
     expect(contrastRatio(dark!.text, "#222221")).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("stores the chosen accent and derives a readable foreground", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-      removeItem: (key: string) => values.delete(key),
-    };
+  it("applies an accent with a readable foreground, and the default without one", () => {
     const styles = new Map<string, string>();
     const root = {
       style: {
@@ -47,52 +37,17 @@ describe("theme accent", () => {
       },
     } as unknown as HTMLElement;
 
-    applyAccentColor("#7dd3fc", storage, root);
-
-    expect(storedAccentColor(storage)).toBe("#7dd3fc");
+    applyAccentColor("#7dd3fc", root);
     expect(styles.get("--accent")).toBe("#7dd3fc");
     expect(styles.get("--accent-ink")).toBe("#07111f");
     expect(styles.get("--accent-text")).toBeTruthy();
-    expect(values.get(accentColorStorageKey)).toBe("#7dd3fc");
 
-    applyAccentColor(null, storage, root);
-    expect(storedAccentColor(storage)).toBeNull();
+    applyAccentColor(null, root);
     expect(styles.has("--accent")).toBe(false);
     expect(styles.has("--accent-text")).toBe(false);
   });
 
-  it("stores color scheme and accent independently", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-      removeItem: (key: string) => values.delete(key),
-    };
-    const root = {
-      dataset: {},
-      style: { removeProperty() {}, setProperty() {} },
-    } as unknown as HTMLElement;
-
-    applyAccentColor("#7dd3fc", storage, root);
-    applyTheme("light", storage, root);
-
-    expect(storedTheme(storage)).toBe("light");
-    expect(storedAccentColor(storage)).toBe("#7dd3fc");
-    expect(values.get(colorSchemeStorageKey)).toBe("light");
-    expect(values.get(accentColorStorageKey)).toBe("#7dd3fc");
-    expect(root.dataset.theme).toBe("light");
-
-    applyAccentColor(null, storage, root);
-    expect(values.has(accentColorStorageKey)).toBe(false);
-  });
-
-  it("stores a changed color scheme before its view transition starts", () => {
-    const values = new Map<string, string>([[colorSchemeStorageKey, "dark"]]);
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-      removeItem: (key: string) => values.delete(key),
-    };
+  it("changes the scheme within a view transition", () => {
     let transitionUpdate: (() => void) | undefined;
     const ownerDocument = {
       defaultView: {
@@ -110,23 +65,11 @@ describe("theme accent", () => {
       style: { removeProperty() {}, setProperty() {} },
     } as unknown as HTMLElement;
 
-    applyTheme("light", storage, root);
-
-    expect(storedTheme(storage)).toBe("light");
+    applyTheme("light", null, root);
     expect(root.dataset.theme).toBe("dark");
 
     transitionUpdate?.();
     expect(root.dataset.theme).toBe("light");
-  });
-
-  it("does not read removed legacy theme keys", () => {
-    const storage = {
-      getItem: (key: string) =>
-        key === "streamist:theme" ? "light" : key === "streamist:theme-accent" ? "#7dd3fc" : null,
-    };
-
-    expect(storedTheme(storage)).toBe("system");
-    expect(storedAccentColor(storage)).toBeNull();
   });
 
   it("resolves the system scheme before applying it", () => {

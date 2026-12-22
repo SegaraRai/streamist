@@ -17,6 +17,7 @@ import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.
 
 import { fixtureEntitiesFor } from "../src/fixtures/entities";
 import { libraryContents } from "../src/lib/library/library-contents";
+import { deviceStub } from "./device-stub.ts";
 
 vi.mock("#lib/api.ts", () => ({
   getTrackText: async () => ({ comment: null, lyrics: null }),
@@ -73,6 +74,7 @@ function pagePlayer(held = tracks) {
     error: null,
     library: { tracks: held, track: (id: string) => byId.get(id) ?? null },
     offline: { urlFor: () => undefined },
+    device: deviceStub(),
   } as unknown as PlayerHost);
 }
 

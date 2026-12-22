@@ -16,7 +16,6 @@
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import { watchStorage } from "#lib/storage-sync.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { uploadProgressMessage } from "#lib/upload/upload.ts";
@@ -37,11 +36,10 @@
   type Image = ReturnType<typeof app.library.collectionImages>[number];
   type Role = "" | "artwork" | "heroBackground";
 
-  const VIEW_KEY = "streamist:image-view";
-
   // The name each image had when this page first showed it: renaming one does not move it until
   // the page is opened again, so that it does not jump away while someone edits it.
   const sortNames = new Map<string, string>();
+
   const images = $derived.by(() => {
     const current = app.library.collectionImages(owner);
     for (const image of current) {
@@ -51,22 +49,10 @@
     }
     return sortImages(current, (image) => sortNames.get(image.id) ?? image.name);
   });
-  let view = $state<"grid" | "list">(
-    typeof localStorage !== "undefined" && localStorage.getItem(VIEW_KEY) === "list"
-      ? "list"
-      : "grid",
-  );
-
-  // The view chosen in another tab applies here too.
-  $effect(() =>
-    watchStorage(VIEW_KEY, () => {
-      view = localStorage.getItem(VIEW_KEY) === "list" ? "list" : "grid";
-    }),
-  );
+  const view = $derived(app.device.values.imageView);
 
   function setView(next: "grid" | "list") {
-    view = next;
-    localStorage.setItem(VIEW_KEY, next);
+    app.device.set("imageView", next);
   }
 
   function roleLabel(role: Image["role"]) {

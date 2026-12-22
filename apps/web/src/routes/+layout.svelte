@@ -26,12 +26,7 @@
   import { isPlaybackViewTransitionRunning } from "#lib/playback/playback-view-transition.ts";
   import { AppState, setAppState } from "#lib/state.svelte.ts";
   import { watchStorage } from "#lib/storage-sync.ts";
-  import {
-    accentColorStorageKey,
-    applyTheme,
-    colorSchemeStorageKey,
-    storedTheme,
-  } from "#lib/theme/theme.ts";
+  import { applyTheme } from "#lib/theme/theme.ts";
   import Tooltips from "#lib/ui/Tooltips.svelte";
   import { installPlatform } from "#platform/client";
 
@@ -66,18 +61,15 @@
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? requested)));
 
   onMount(() => {
+    app.device.start();
     const systemScheme = matchMedia("(prefers-color-scheme: light)");
     const updateSystemTheme = () => {
-      if (storedTheme() === "system") {
-        applyTheme("system");
+      if (app.device.values.theme === "system") {
+        applyTheme("system", app.device.values.accentColor);
       }
     };
     systemScheme.addEventListener("change", updateSystemTheme);
-    // The look and language chosen in another tab apply here too; applying the theme also applies
-    // the stored accent color.
-    const unwatchTheme = watchStorage([colorSchemeStorageKey, accentColorStorageKey], () => {
-      applyTheme(storedTheme());
-    });
+    // The language chosen in another tab applies here too.
     const unwatchLocale = watchStorage(localeStorageKey, () => {
       const locale = storedLocale();
       activateLocale(locale);
@@ -86,7 +78,6 @@
     });
     return () => {
       systemScheme.removeEventListener("change", updateSystemTheme);
-      unwatchTheme();
       unwatchLocale();
     };
   });
@@ -130,7 +121,12 @@
     const locale = app.user?.locale ?? data?.session?.user.locale ?? storedLocale();
     layoutI18n.activate(localeFrom(locale));
     applyLocale(locale);
-    applyTheme(storedTheme());
+  });
+
+  // After `onMount` above has read what this device stores: the page shows it already, and the
+  // server's idea of it must not replace it.
+  $effect(() => {
+    applyTheme(app.device.values.theme, app.device.values.accentColor);
   });
 </script>
 

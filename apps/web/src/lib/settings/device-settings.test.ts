@@ -1,60 +1,72 @@
-import { describe, expect, it } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
 import {
-  parseOfflineAudioQuality,
-  parseOfflineImageMaxWidth,
-  parsePlaybackQuality,
-  storeOfflineAudioQuality,
-  storeOfflineImageMaxWidth,
-  storePlaybackQuality,
-  storedOfflineAudioQuality,
-  storedOfflineImageMaxWidth,
-  storedPlaybackQuality,
+  DEFAULT_DEVICE_SETTINGS,
+  deviceSettings,
+  formatDeviceSettings,
+  parseDeviceSettings,
+  readDeviceSettings,
+  type DeviceSettings,
 } from "./device-settings";
 
-describe("device playback quality", () => {
-  it.each(["auto", "low", "high"] as const)("accepts %s", (quality) => {
-    expect(parsePlaybackQuality(quality)).toBe(quality);
+const chosen: DeviceSettings = {
+  theme: "light",
+  accentColor: "#7dd3fc",
+  playbackQuality: "high",
+  shortcuts: false,
+  conversion: "local",
+  offlineAudioQuality: "high",
+  offlineImageMaxWidth: 1600,
+  imageView: "list",
+  panelSizes: { version: 1, sidebarWidth: 320, playbackSidebarWidth: 420 },
+  deviceName: "居間のPC",
+  volume: 0.35,
+};
+
+it("has a default for whatever is absent or unknown", () => {
+  expect(DEFAULT_DEVICE_SETTINGS).toEqual({
+    theme: "system",
+    accentColor: null,
+    playbackQuality: "auto",
+    shortcuts: true,
+    conversion: "cloud",
+    offlineAudioQuality: "low",
+    offlineImageMaxWidth: 960,
+    imageView: "grid",
+    panelSizes: { version: 1, sidebarWidth: 232, playbackSidebarWidth: 400 },
+    deviceName: null,
+    volume: null,
   });
-
-  it("falls back to auto for absent or invalid values", () => {
-    expect(parsePlaybackQuality(null)).toBe("auto");
-    expect(parsePlaybackQuality("lossless")).toBe("auto");
-  });
-
-  it("persists independently of the signed-in user", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-    };
-
-    storePlaybackQuality("high", storage);
-
-    expect(storedPlaybackQuality(storage)).toBe("high");
-  });
+  for (const { parse } of Object.values(deviceSettings).filter(
+    ({ key }) => key !== deviceSettings.deviceName.key,
+  )) {
+    expect(parse("?")).toEqual(parse(null));
+  }
+  expect(deviceSettings.volume.parse("1.5")).toBeNull();
+  expect(deviceSettings.volume.parse("0")).toBe(0);
 });
 
-describe("device offline quality", () => {
-  it("defaults offline audio to low and artwork width to 960", () => {
-    expect(parseOfflineAudioQuality(null)).toBe("low");
-    expect(parseOfflineAudioQuality("auto")).toBe("low");
-    expect(parseOfflineAudioQuality("high")).toBe("high");
-    expect(parseOfflineImageMaxWidth(null)).toBe(960);
-    expect(parseOfflineImageMaxWidth("320")).toBe(960);
-    expect(parseOfflineImageMaxWidth("640")).toBe(640);
-    expect(parseOfflineImageMaxWidth("1600")).toBe(1600);
-  });
+it("reads each setting from its own key, and an account's own from the account's", () => {
+  const stored = new Map([
+    ["streamist:color-scheme", "dark"],
+    ["streamist:theme", "light"],
+    ["account:streamist:playback-device-name", "Desk"],
+    ["streamist:playback-device-name", "Another account's"],
+  ]);
+  const settings = readDeviceSettings(
+    { getItem: (key) => stored.get(key) ?? null },
+    (key) => `account:${key}`,
+  );
+  expect(settings).toEqual({ ...DEFAULT_DEVICE_SETTINGS, theme: "dark", deviceName: "Desk" });
+});
 
-  it("persists offline audio and artwork quality independently", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value),
-    };
-    storeOfflineAudioQuality("high", storage);
-    storeOfflineImageMaxWidth(1600, storage);
-    expect(storedOfflineAudioQuality(storage)).toBe("high");
-    expect(storedOfflineImageMaxWidth(storage)).toBe(1600);
-  });
+it("tells the server the settings that differ from the default", () => {
+  expect(formatDeviceSettings(DEFAULT_DEVICE_SETTINGS)).toBe("{}");
+  expect(parseDeviceSettings(formatDeviceSettings(chosen))).toEqual(chosen);
+  // Well within the 4 KB a cookie can have, even with the longest name.
+  const longest = formatDeviceSettings({ ...chosen, deviceName: "音".repeat(80) });
+  expect(encodeURIComponent(longest).length).toBeLessThan(2_000);
+  for (const broken of [undefined, "", "{", "[]", "null", '{"theme":1}']) {
+    expect(parseDeviceSettings(broken)).toEqual(DEFAULT_DEVICE_SETTINGS);
+  }
 });

@@ -12,6 +12,8 @@ import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playba
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 import type { Track } from "#lib/types.ts";
 
+import { deviceStub } from "./device-stub.ts";
+
 class FakeAudio extends EventTarget {
   kind = "browser" as const;
   paused = true;
@@ -73,12 +75,6 @@ vi.mock("#lib/playback/playback-media.ts", () => ({
   playbackMedia: (track: Track) => ({ source: track.id }),
 }));
 
-vi.mock("#lib/settings/device-settings.ts", () => ({
-  playbackQualityKey: "streamist:device:playback-quality",
-  storedPlaybackQuality: () => "auto",
-  storePlaybackQuality: () => {},
-}));
-
 afterEach(() => {
   vi.unstubAllGlobals();
 });
@@ -106,6 +102,7 @@ async function setup(index = 1) {
     offline: {
       urlFor: () => undefined,
     },
+    device: deviceStub(),
     error: null,
     libraryChanged: () => {},
     jobsChanged: () => {},
@@ -300,6 +297,7 @@ it("sends exactly one referenced command to the owner", async () => {
   const command = vi.fn(async () => null);
   const mirror = new PlayerState({
     library: { tracks: [track], track: () => track },
+    device: deviceStub(),
   } as unknown as PlayerHost);
   await mirror.hub.connect("0198ad68-0e00-7000-8000-00000000000f" as DeviceId, (handlers) => ({
     connectionId: "mirror",

@@ -9,7 +9,7 @@ import {
   isNativeGestureEdge,
   shouldOpenDrawer,
 } from "./drawer-gesture";
-import { clampPanelSize, readPanelSize, writePanelSize } from "./panel-size";
+import { parsePanelSizes } from "./panel-size";
 
 describe("drawer gesture", () => {
   it("clamps interactive progress", () => {
@@ -215,46 +215,25 @@ describe("drawer gesture", () => {
 
 describe("persisted panel sizes", () => {
   it("parses and clamps stored values", () => {
-    expect(readPanelSize("sidebarWidth", 232, 192, 384, { getItem: () => null })).toBe(232);
-    expect(
-      readPanelSize("sidebarWidth", 232, 192, 384, {
-        getItem: () => JSON.stringify({ version: 1, sidebarWidth: 320, playbackSidebarWidth: 400 }),
-      }),
-    ).toBe(320);
-    expect(
-      readPanelSize("sidebarWidth", 232, 192, 384, {
-        getItem: () => JSON.stringify({ version: 1, sidebarWidth: 900, playbackSidebarWidth: 400 }),
-      }),
-    ).toBe(384);
-    expect(
-      readPanelSize("sidebarWidth", 232, 192, 384, {
-        getItem: () =>
-          JSON.stringify({ version: 1, sidebarWidth: "invalid", playbackSidebarWidth: 400 }),
-      }),
-    ).toBe(232);
-  });
-
-  it("does not read removed individual panel keys", () => {
-    expect(
-      readPanelSize("sidebarWidth", 232, 192, 384, {
-        getItem: (key) => (key === "streamist:sidebar-width" ? "320" : null),
-      }),
-    ).toBe(232);
-  });
-
-  it("clamps values before writing them", () => {
-    let stored = "";
-    expect(
-      writePanelSize("sidebarWidth", 160, 192, 384, {
-        getItem: () => null,
-        setItem: (_key, value) => (stored = value),
-      }),
-    ).toBe(192);
-    expect(JSON.parse(stored)).toEqual({
+    const sizes = (sidebarWidth: unknown) =>
+      parsePanelSizes(
+        JSON.stringify({
+          version: 1,
+          sidebarWidth,
+          playbackSidebarWidth: 420,
+        }),
+      );
+    expect(parsePanelSizes(null)).toEqual({
       version: 1,
-      sidebarWidth: 192,
+      sidebarWidth: 232,
       playbackSidebarWidth: 400,
     });
-    expect(clampPanelSize(248, 192, 384)).toBe(248);
+    expect(sizes(320)).toMatchObject({
+      sidebarWidth: 320,
+      playbackSidebarWidth: 420,
+    });
+    expect(sizes(900).sidebarWidth).toBe(384);
+    expect(sizes("invalid").sidebarWidth).toBe(232);
+    expect(parsePanelSizes("not JSON").sidebarWidth).toBe(232);
   });
 });

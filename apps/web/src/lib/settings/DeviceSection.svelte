@@ -4,27 +4,17 @@
   import type { Attachment } from "svelte/attachments";
 
   import { useApp } from "#lib/state.svelte.ts";
-  import {
-    applyAccentColor,
-    applyTheme,
-    defaultAccentColor,
-    parseAccentColor,
-    storedAccentColor,
-    storedTheme,
-    type Theme,
-  } from "#lib/theme/theme.ts";
+  import { defaultAccentColor, parseAccentColor, type Theme } from "#lib/theme/theme.ts";
 
   import SettingsSection from "./SettingsSection.svelte";
 
   const app = useApp();
 
-  // The name arrives once the page connects; an edit replaces it until it is saved.
+  // An edit replaces the name until it is saved.
   let editedDeviceName = $state<string | null>(null);
-  let theme = $state<Theme>("system");
-  let accentColor = $state(defaultAccentColor);
 
   const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
-  const accentInputValue = $derived(parseAccentColor(accentColor) ?? defaultAccentColor);
+  const accentInputValue = $derived(app.device.values.accentColor ?? defaultAccentColor);
   const playbackStatus = $derived(
     app.player.hub.connection === "connected"
       ? $t`Connected`
@@ -41,15 +31,8 @@
     { color: "#f59e0b", label: $t`Amber`, isDefault: false },
   ]);
 
-  // What this browser stores; read once it runs.
-  $effect(() => {
-    theme = storedTheme();
-    accentColor = storedAccentColor() ?? defaultAccentColor;
-  });
-
   function resetAccent() {
-    applyAccentColor(null);
-    accentColor = defaultAccentColor;
+    app.device.set("accentColor", null);
   }
 
   function selectAccentColor(value: string) {
@@ -57,8 +40,7 @@
     if (!parsed) {
       return;
     }
-    accentColor = parsed;
-    applyAccentColor(parsed);
+    app.device.set("accentColor", parsed);
   }
 
   function changeAccentColor(event: Event) {
@@ -134,9 +116,9 @@
       </span>
       <select
         {...style("settings-preference-control")}
-        bind:value={theme}
-        onchange={() => {
-          applyTheme(theme);
+        value={app.device.values.theme}
+        onchange={(event) => {
+          app.device.set("theme", event.currentTarget.value as Theme);
         }}
       >
         <option value="system">{$t`System`}</option>
@@ -181,6 +163,7 @@
           {...style("size-10 p-1 bg-raised rounded-full border border-line cursor-pointer")}
           id="accent-color"
           type="color"
+          defaultValue={accentInputValue}
           aria-label={$t`Custom accent color`}
           oninput={changeAccentColor}
         />

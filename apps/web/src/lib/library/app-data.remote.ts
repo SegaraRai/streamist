@@ -4,6 +4,8 @@ import { redirect } from "@sveltejs/kit";
 import { pageCookies } from "#lib/page-cookies.ts";
 import { bootstrapFor } from "#lib/server/bootstrap.ts";
 import { browserTimeZone } from "#lib/server/time-zone.ts";
+import { defaultDeviceName } from "#lib/settings/device-settings-state.svelte.ts";
+import { parseDeviceSettings } from "#lib/settings/device-settings.ts";
 
 import { layoutRouteData, type LayoutRouteData } from "./route-data";
 
@@ -23,6 +25,8 @@ export const getAppData = query(async (): Promise<LayoutRouteData> => {
     timeZone: browserTimeZone(event),
     hints: {
       deviceId: event.cookies.get(pageCookies.device) ?? null,
+      settings: parseDeviceSettings(event.cookies.get(pageCookies.settings)),
+      defaultDeviceName: defaultDeviceName(event.request.headers.get("user-agent") ?? ""),
       wideScreen: event.cookies.get(pageCookies.wide) === "true",
     },
   });

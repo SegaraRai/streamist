@@ -7,6 +7,8 @@ export const pageCookies = {
   timeZone: "streamist_tz",
   /** Its ID as a playback device, to tell what it plays itself from what another device plays. */
   device: "streamist_device",
+  /** The settings of the device; see `DeviceSettingsState`. */
+  settings: "streamist_device_settings",
   /** Whether its screen shows the wide layout of Now Playing. */
   wide: "streamist_wide",
 } as const;

@@ -94,6 +94,12 @@ page render asks the playback hub once; client navigation does not. The browser 
 library from its own copy in Dexie and asks for the changes since. It reads everything again when
 another release saved that copy or the profile's rules changed, since neither makes a new revision.
 
+Settings of the device, such as its theme, quality, name and volume, live in localStorage and are
+read and changed only through `DeviceSettingsState`. It repeats those that differ from the default
+in a cookie, so that the server renders pages with them. The cookie is only a copy: a page reads
+localStorage as soon as it runs. The theme itself is applied before the first paint by a small
+script in the page's head, which needs no cookie.
+
 Offline, the Web service worker answers every navigation with one stored page, `/offline`. It
 gives the library in Dexie to the query the app starts from, and then opens the page that was asked
 for; library pages themselves are never cached, so none can show an older library. Edits wait in

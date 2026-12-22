@@ -31,17 +31,12 @@
   import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
   import { pageHeader } from "./page-header.svelte";
   import {
-    defaultPlaybackSidebarWidth,
-    defaultSidebarWidth,
     maximumPlaybackSidebarWidth,
     maximumSidebarWidth,
     minimumPlaybackSidebarWidth,
     minimumSidebarWidth,
-    hasPanelSizeCssVariable,
-    readPanelSize,
-    readPanelSizeCssVariable,
     setPanelSizeCssVariable,
-    writePanelSize,
+    type PanelSizeKey,
   } from "./panel-size";
   import ResizeHandle from "./ResizeHandle.svelte";
   import { scrollLock } from "./scroll-lock";
@@ -78,20 +73,16 @@
   let playbackSidebarOverlay = $state(false);
   let sidebar = $state<HTMLElement>();
   let main = $state<HTMLElement>();
-  let sidebarWidth = $state(
-    initialPanelSize("sidebarWidth", defaultSidebarWidth, minimumSidebarWidth, maximumSidebarWidth),
-  );
+  // A width that is being dragged, before it is stored.
+  let draggedSidebarWidth = $state<number | null>(null);
+  const sidebarWidth = $derived(draggedSidebarWidth ?? app.device.values.panelSizes.sidebarWidth);
   let sidebarProgress = $state(0);
   let sidebarSettleDuration = $state(220);
   let sidebarDragging = $state(false);
   let sidebarResizing = $state(false);
-  let playbackSidebarWidth = $state(
-    initialPanelSize(
-      "playbackSidebarWidth",
-      defaultPlaybackSidebarWidth,
-      minimumPlaybackSidebarWidth,
-      maximumPlaybackSidebarWidth,
-    ),
+  let draggedPlaybackSidebarWidth = $state<number | null>(null);
+  const playbackSidebarWidth = $derived(
+    draggedPlaybackSidebarWidth ?? app.device.values.panelSizes.playbackSidebarWidth,
   );
   let playbackSidebarProgress = $state(0);
   let playbackSidebarSettleDuration = $state(220);
@@ -99,27 +90,6 @@
   let playbackSidebarResizing = $state(false);
   let playbackSidebarGestureSettling = false;
   let observedPlaybackSidebarOpen = false;
-
-  function initialPanelSize(
-    key: "sidebarWidth" | "playbackSidebarWidth",
-    fallback: number,
-    min: number,
-    max: number,
-  ) {
-    if (hasPanelSizeCssVariable(key)) {
-      return readPanelSizeCssVariable(key, fallback, min, max);
-    }
-    if (typeof window === "undefined") {
-      return fallback;
-    }
-    try {
-      const value = readPanelSize(key, fallback, min, max);
-      setPanelSizeCssVariable(key, value);
-      return value;
-    } catch {
-      return fallback;
-    }
-  }
 
   const playbackRoute = $derived(currentRoute === "/now-playing");
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
@@ -160,16 +130,18 @@
   }
 
   function updateSidebarWidth(value: number, commit: boolean) {
-    sidebarWidth = value;
-    setPanelSizeCssVariable("sidebarWidth", value);
+    draggedSidebarWidth = commit ? null : value;
     sidebarResizing = !commit;
+    storePanelSize("sidebarWidth", value, commit);
+  }
+
+  function storePanelSize(key: PanelSizeKey, value: number, commit: boolean) {
+    setPanelSizeCssVariable(key, value);
     if (commit) {
-      sidebarWidth = writePanelSize(
-        "sidebarWidth",
-        value,
-        minimumSidebarWidth,
-        maximumSidebarWidth,
-      );
+      app.device.set("panelSizes", {
+        ...app.device.values.panelSizes,
+        [key]: value,
+      });
     }
   }
 
@@ -179,17 +151,9 @@
   }
 
   function updatePlaybackSidebarWidth(value: number, commit: boolean) {
-    playbackSidebarWidth = value;
-    setPanelSizeCssVariable("playbackSidebarWidth", value);
+    draggedPlaybackSidebarWidth = commit ? null : value;
     playbackSidebarResizing = !commit;
-    if (commit) {
-      playbackSidebarWidth = writePanelSize(
-        "playbackSidebarWidth",
-        value,
-        minimumPlaybackSidebarWidth,
-        maximumPlaybackSidebarWidth,
-      );
-    }
+    storePanelSize("playbackSidebarWidth", value, commit);
   }
 
   function showMobilePlaybackActivity() {

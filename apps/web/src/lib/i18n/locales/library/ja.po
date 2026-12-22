@@ -65,7 +65,7 @@ msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
 #. placeholder {0}: accepted.length
-#: src/lib/library/ImageManager.svelte:105
+#: src/lib/library/ImageManager.svelte:91
 msgid "{0, plural, one {Added # image; the rest would go past the limit.} other {Added # images; the rest would go past the limit.}}"
 msgstr "{0, plural, other {#枚の画像を追加しました。残りは上限を超えるため追加していません。}}"
 
@@ -85,7 +85,7 @@ msgid "{0, plural, one {Find a playlist for this track, or type a new name to cr
 msgstr "{0, plural, one {このトラックを追加するプレイリストを探すか、新しい名前を入力して作成します。} other {この#曲を追加するプレイリストを探すか、新しい名前を入力して作成します。}}"
 
 #. placeholder {0}: accepted.length
-#: src/lib/library/ImageManager.svelte:109
+#: src/lib/library/ImageManager.svelte:95
 msgid "{0, plural, one {Image added} other {Added # images}}"
 msgstr "{0, plural, =1 {画像を追加しました} other {#枚の画像を追加しました}}"
 
@@ -150,7 +150,7 @@ msgstr "別名を追加…"
 msgid "Add contributor"
 msgstr "参加者を追加"
 
-#: src/lib/library/ImageManager.svelte:362
+#: src/lib/library/ImageManager.svelte:348
 msgid "Add image"
 msgstr "画像を追加"
 
@@ -244,8 +244,8 @@ msgstr "アーティスト"
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
-#: src/lib/library/ImageManager.svelte:74
-#: src/lib/library/ImageManager.svelte:451
+#: src/lib/library/ImageManager.svelte:60
+#: src/lib/library/ImageManager.svelte:437
 msgid "Artwork"
 msgstr "アートワーク"
 
@@ -345,7 +345,7 @@ msgstr "アルバムを作成できませんでした"
 msgid "Could not create the artist"
 msgstr "アーティストを作成できませんでした"
 
-#: src/lib/library/ImageManager.svelte:128
+#: src/lib/library/ImageManager.svelte:114
 #: src/lib/library/TrackActions.svelte:275
 #: src/lib/library/TrackActions.svelte:284
 msgid "Could not export the file"
@@ -417,8 +417,8 @@ msgid "CUE sheet"
 msgstr "CUEシート"
 
 #: src/lib/library/CollectionActions.svelte:480
-#: src/lib/library/ImageManager.svelte:306
-#: src/lib/library/ImageManager.svelte:498
+#: src/lib/library/ImageManager.svelte:292
+#: src/lib/library/ImageManager.svelte:484
 #: src/lib/library/PlaylistActions.svelte:157
 #: src/lib/library/PlaylistActions.svelte:209
 msgid "Delete"
@@ -450,7 +450,7 @@ msgstr "完全に削除しますか？"
 msgid "Delete from library"
 msgstr "ライブラリから削除"
 
-#: src/lib/library/ImageManager.svelte:496
+#: src/lib/library/ImageManager.svelte:482
 msgid "Delete image?"
 msgstr "画像を削除しますか？"
 
@@ -609,7 +609,7 @@ msgstr "ゴミ箱の中身とそのファイルをすべて今すぐ削除しま
 msgid "Export CUE sheet"
 msgstr "CUEシートを書き出す"
 
-#: src/lib/library/ImageManager.svelte:294
+#: src/lib/library/ImageManager.svelte:280
 msgid "Export encoded"
 msgstr "変換後のファイルを書き出す"
 
@@ -624,7 +624,7 @@ msgstr "ファイルを書き出す"
 
 #: src/lib/images/ImageViewer.svelte:446
 #: src/lib/images/ImageViewer.svelte:447
-#: src/lib/library/ImageManager.svelte:284
+#: src/lib/library/ImageManager.svelte:270
 #: src/lib/library/TrackActions.svelte:661
 msgid "Export original"
 msgstr "元のファイルを書き出す"
@@ -667,7 +667,7 @@ msgstr "ジャンル"
 msgid "Getting everything ready…"
 msgstr "準備しています…"
 
-#: src/lib/library/ImageManager.svelte:333
+#: src/lib/library/ImageManager.svelte:319
 msgid "Grid"
 msgstr "グリッド"
 
@@ -675,8 +675,8 @@ msgstr "グリッド"
 msgid "Guess from the text"
 msgstr "文字から推定"
 
-#: src/lib/library/ImageManager.svelte:76
-#: src/lib/library/ImageManager.svelte:453
+#: src/lib/library/ImageManager.svelte:62
+#: src/lib/library/ImageManager.svelte:439
 msgid "Header background"
 msgstr "ヘッダー背景"
 
@@ -688,7 +688,7 @@ msgstr "画像"
 msgid "Image · {size}"
 msgstr "画像 · {size}"
 
-#: src/lib/library/ImageManager.svelte:221
+#: src/lib/library/ImageManager.svelte:207
 msgid "Image actions"
 msgstr "画像の操作"
 
@@ -696,7 +696,7 @@ msgstr "画像の操作"
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
-#: src/lib/library/ImageManager.svelte:114
+#: src/lib/library/ImageManager.svelte:100
 msgid "Image upload failed"
 msgstr "画像のアップロードに失敗しました"
 
@@ -709,8 +709,8 @@ msgstr "画像ビューワ"
 msgid "Image: {0}"
 msgstr "画像：{0}"
 
-#: src/lib/library/ImageManager.svelte:155
-#: src/lib/library/ImageManager.svelte:317
+#: src/lib/library/ImageManager.svelte:141
+#: src/lib/library/ImageManager.svelte:303
 msgid "Images"
 msgstr "画像"
 
@@ -744,7 +744,7 @@ msgstr "言語"
 msgid "Largest"
 msgstr "サイズが大きい順"
 
-#: src/lib/library/ImageManager.svelte:344
+#: src/lib/library/ImageManager.svelte:330
 msgid "List"
 msgstr "リスト"
 
@@ -814,7 +814,7 @@ msgstr "移動中…"
 msgid "Music appears here once the library's owner shares it with this profile."
 msgstr "ライブラリのオーナーがこのプロファイルに公開すると、ここに音楽が表示されます。"
 
-#: src/lib/library/ImageManager.svelte:200
+#: src/lib/library/ImageManager.svelte:186
 msgid "Name"
 msgstr "名前"
 
@@ -842,7 +842,7 @@ msgstr "次の画像 (])"
 msgid "No albums are affected."
 msgstr "影響を受けるアルバムはありません。"
 
-#: src/lib/library/ImageManager.svelte:485
+#: src/lib/library/ImageManager.svelte:471
 msgid "No images yet"
 msgstr "画像はまだありません"
 
@@ -850,7 +850,7 @@ msgstr "画像はまだありません"
 msgid "No playlists yet."
 msgstr "プレイリストはまだありません。"
 
-#: src/lib/library/ImageManager.svelte:450
+#: src/lib/library/ImageManager.svelte:436
 msgid "No role"
 msgstr "役割なし"
 
@@ -978,11 +978,11 @@ msgstr "アートワークを準備中…"
 
 #. placeholder {0}: String(index + 1)
 #. placeholder {1}: String(accepted.length)
-#: src/lib/library/ImageManager.svelte:97
+#: src/lib/library/ImageManager.svelte:83
 msgid "Preparing image {0} of {1}…"
 msgstr "画像を準備中（{0}/{1}）…"
 
-#: src/lib/library/ImageManager.svelte:98
+#: src/lib/library/ImageManager.svelte:84
 msgid "Preparing image…"
 msgstr "画像を準備しています…"
 
@@ -1098,7 +1098,7 @@ msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
 #: src/lib/library/CreditEditor.svelte:164
-#: src/lib/library/ImageManager.svelte:444
+#: src/lib/library/ImageManager.svelte:430
 msgid "Role"
 msgstr "役割"
 
@@ -1194,7 +1194,7 @@ msgstr "並べ替え用タイトル"
 msgid "Source"
 msgstr "ソース"
 
-#: src/lib/library/ImageManager.svelte:270
+#: src/lib/library/ImageManager.svelte:256
 msgid "Stop using"
 msgstr "使用をやめる"
 
@@ -1266,17 +1266,17 @@ msgstr "ゴミ箱は空です。"
 msgid "The voices and makers behind your collection."
 msgstr "コレクションを彩る歌声と制作者。"
 
-#: src/lib/library/ImageManager.svelte:126
+#: src/lib/library/ImageManager.svelte:112
 #: src/lib/library/TrackActions.svelte:272
 msgid "This file is not available"
 msgstr "このファイルは利用できません"
 
-#: src/lib/library/ImageManager.svelte:497
+#: src/lib/library/ImageManager.svelte:483
 msgid "This image and its generated variants will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "この画像と生成済みの派生画像をゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。"
 
 #. placeholder {0}: app.formatCount(imageLimit(owner.type))
-#: src/lib/library/ImageManager.svelte:320
+#: src/lib/library/ImageManager.svelte:306
 msgid "This item has as many images as it can hold ({0})."
 msgstr "この項目に追加できる画像の上限（{0}枚）に達しています。"
 
@@ -1346,21 +1346,21 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Upload artwork"
 msgstr "アートワークをアップロード"
 
-#: src/lib/library/ImageManager.svelte:246
+#: src/lib/library/ImageManager.svelte:232
 msgid "Use as artwork"
 msgstr "アートワークにする"
 
-#: src/lib/library/ImageManager.svelte:258
+#: src/lib/library/ImageManager.svelte:244
 msgid "Use as header background"
 msgstr "ヘッダー背景にする"
 
-#: src/lib/library/ImageManager.svelte:233
-#: src/lib/library/ImageManager.svelte:328
+#: src/lib/library/ImageManager.svelte:219
+#: src/lib/library/ImageManager.svelte:314
 msgid "View"
 msgstr "表示"
 
 #. placeholder {0}: image.name
-#: src/lib/library/ImageManager.svelte:168
+#: src/lib/library/ImageManager.svelte:154
 msgid "View {0}"
 msgstr "{0}を表示"
 

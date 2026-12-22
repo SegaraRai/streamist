@@ -17,6 +17,7 @@ import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
+import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 import type { Track } from "#lib/types.ts";
 
@@ -42,6 +43,7 @@ export interface PlayerHost {
   readonly user: User | null;
   readonly library: LibraryState;
   readonly offline: OfflineState;
+  readonly device: DeviceSettingsState;
   error: UiMessage | null;
   /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
   libraryChanged(revision: number | null): void;
@@ -62,7 +64,7 @@ export class PlayerState {
 
   readonly #host: PlayerHost;
   readonly #queue: PlayerQueue;
-  readonly #device = new PlayerDevice();
+  readonly #device = new PlayerDevice(() => this.#host.device);
   readonly #metadata: PlayerMetadata;
   readonly #audio: PlayerAudio;
   readonly #session: PlayerSession;
@@ -161,7 +163,11 @@ export class PlayerState {
    * joined the hub or, without one, restored its own queue. `undefined` is not known.
    */
   seed(player: PlayerView | null | undefined, ownDeviceId: string | null): void {
-    if (this.restoreStatus !== "idle" || player === undefined) {
+    if (this.restoreStatus !== "idle") {
+      return;
+    }
+    this.#device.useStoredVolume(true);
+    if (player === undefined) {
       return;
     }
     this.#seededIdle = player === null;
@@ -258,9 +264,9 @@ export class PlayerState {
   async start(): Promise<void> {
     this.#session.beginStart(navigator.onLine);
     this.restoreStatus = "restoring";
-    this.#device.init(this.#host.client);
+    this.#device.useStoredVolume(this.hub.target === "local");
     this.#unwatchDevice?.();
-    this.#unwatchDevice = this.#device.watch(this.#host.client, () => {
+    this.#unwatchDevice = this.#device.watchQuality(() => {
       void this.#audio.reloadCurrent();
     });
     await this.#audio.start(this.#host.client.scope, this.#device.localVolume);
@@ -390,7 +396,7 @@ export class PlayerState {
   }
 
   renameDevice(name: string) {
-    const trimmed = this.#device.rename(this.#host.client, name);
+    const trimmed = this.#device.rename(name);
     if (trimmed) {
       this.hub.updateDevice({
         name: trimmed,
@@ -552,8 +558,8 @@ export class PlayerState {
     if (!saved) {
       return;
     }
-    this.#device.applyRestoredVolume(saved.volume, this.hub.target === "local");
-    await this.#audio.setVolume(saved.volume);
+    this.#device.adoptSavedVolume(saved.volume, this.hub.target === "local");
+    await this.#audio.setVolume(this.#device.localVolume);
     if (!alone || this.#session.controlled) {
       return;
     }

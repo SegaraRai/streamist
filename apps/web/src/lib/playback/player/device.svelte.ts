@@ -1,26 +1,14 @@
 import { DEFAULT_VOLUME, type DeviceId } from "@streamist/core";
 
-import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { defaultPlaybackDeviceName, playbackDeviceKind } from "#lib/playback/device.ts";
-import {
-  playbackQualityKey,
-  storePlaybackQuality,
-  storedPlaybackQuality,
-  type PlaybackQuality,
-} from "#lib/settings/device-settings.ts";
-import { watchStorage } from "#lib/storage-sync.ts";
-import { platform } from "#platform/client";
-
-const DEVICE_NAME_KEY = "streamist:playback-device-name";
+import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
+import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 
 /**
  * This device's own playback settings: its name, audio quality, selected variant, and volume
  * (including rate-limiting when steering another device's volume slider).
  */
 export class PlayerDevice {
-  quality = $state<PlaybackQuality>("auto");
   selectedVariantId = $state<string | null>(null);
-  deviceName = $state("");
   /** The volume shown on the slider: this device's, or the playing device's while mirroring. */
   volume = $state(DEFAULT_VOLUME);
 
@@ -35,45 +23,46 @@ export class PlayerDevice {
    */
   #remoteVolumeLeadsUntil = 0;
 
+  readonly #settings: () => DeviceSettingsState;
+
+  constructor(settings: () => DeviceSettingsState) {
+    this.#settings = settings;
+  }
+
+  get quality(): PlaybackQuality {
+    return this.#settings().values.playbackQuality;
+  }
+
+  get deviceName(): string {
+    return this.#settings().deviceName;
+  }
+
   get localVolume(): number {
     return this.#localVolume;
   }
 
-  init(client: ClientContext) {
-    this.quality = storedPlaybackQuality();
-    this.deviceName = this.#storedName(client);
+  /** Takes the volume the device last played at, and shows it unless another device's shows. */
+  useStoredVolume(show: boolean) {
+    this.#localVolume = this.#settings().values.volume ?? this.#localVolume;
+    if (show) {
+      this.volume = this.#localVolume;
+    }
   }
 
-  /**
-   * Follows the quality and name that another tab of this browser chooses: the tabs are one
-   * device. Calls `qualityChanged` when the quality does change.
-   */
-  watch(client: ClientContext, qualityChanged: () => void): () => void {
-    return watchStorage([playbackQualityKey, client.key(DEVICE_NAME_KEY)], () => {
-      this.deviceName = this.#storedName(client);
-      const quality = storedPlaybackQuality();
-      if (quality !== this.quality) {
-        this.quality = quality;
-        qualityChanged();
+  /** Calls `changed` when another tab of this browser, which is the same device, chose a quality. */
+  watchQuality(changed: () => void): () => void {
+    return this.#settings().watch((previous) => {
+      if (previous.playbackQuality !== this.quality) {
+        changed();
       }
     });
   }
 
-  #storedName(client: ClientContext): string {
-    return (
-      localStorage.getItem(client.key(DEVICE_NAME_KEY)) ??
-      defaultPlaybackDeviceName(
-        playbackDeviceKind(platform, navigator.userAgent),
-        navigator.userAgent,
-      )
-    );
-  }
-
-  /** Takes the volume this device had last, and shows it unless another device's shows. */
-  applyRestoredVolume(volume: number, show: boolean) {
-    this.#localVolume = volume;
-    if (show) {
-      this.volume = volume;
+  /** Takes a volume kept with the saved queue, from before the device settings had it. */
+  adoptSavedVolume(volume: number, show: boolean) {
+    if (this.#settings().values.volume === null) {
+      this.#settings().set("volume", volume);
+      this.useStoredVolume(show);
     }
   }
 
@@ -93,13 +82,12 @@ export class PlayerDevice {
     }
   }
 
-  rename(client: ClientContext, name: string): string | null {
+  rename(name: string): string | null {
     const trimmed = name.trim().slice(0, 80);
     if (!trimmed) {
       return null;
     }
-    this.deviceName = trimmed;
-    localStorage.setItem(client.key(DEVICE_NAME_KEY), trimmed);
+    this.#settings().set("deviceName", trimmed);
     return trimmed;
   }
 
@@ -107,8 +95,7 @@ export class PlayerDevice {
     if (value !== "auto" && value !== "low" && value !== "high") {
       return false;
     }
-    this.quality = value;
-    storePlaybackQuality(value);
+    this.#settings().set("playbackQuality", value);
     return true;
   }
 
@@ -130,6 +117,7 @@ export class PlayerDevice {
     // A slider sends many values; other devices only need the last one.
     this.#volumeReportTimer = setTimeout(() => {
       this.#volumeReportTimer = null;
+      this.#settings().set("volume", this.#localVolume);
       options.onReport(this.#localVolume);
     }, 300);
   }

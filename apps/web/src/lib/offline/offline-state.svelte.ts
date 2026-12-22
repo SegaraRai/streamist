@@ -3,13 +3,8 @@ import { msg } from "@lingui/core/macro";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import {
-  DEFAULT_OFFLINE_AUDIO_QUALITY,
-  DEFAULT_OFFLINE_IMAGE_MAX_WIDTH,
-  storeOfflineAudioQuality,
-  storeOfflineImageMaxWidth,
-  storedOfflineAudioQuality,
-  storedOfflineImageMaxWidth,
   type OfflineAudioQuality,
   type OfflineImageMaxWidth,
 } from "#lib/settings/device-settings.ts";
@@ -41,6 +36,7 @@ function matchesCurrent(saved: SavedTrack, current: OfflineTrack): boolean {
 export interface OfflineHost {
   readonly client: ClientContext;
   readonly library: LibraryState;
+  readonly device: DeviceSettingsState;
   error: UiMessage | null;
 }
 
@@ -48,8 +44,6 @@ export interface OfflineHost {
 export class OfflineState {
   /** Set while the music being saved is not all there yet. */
   progress = $state.raw<OfflineProgress | null>(null);
-  audioQuality = $state<OfflineAudioQuality>(DEFAULT_OFFLINE_AUDIO_QUALITY);
-  imageMaxWidth = $state<OfflineImageMaxWidth>(DEFAULT_OFFLINE_IMAGE_MAX_WIDTH);
 
   #store = $state.raw<OfflineStore | null>(null);
   #saved = $state.raw<ReadonlyMap<string, SavedTrack>>(new Map());
@@ -57,7 +51,6 @@ export class OfflineState {
   readonly #host: OfflineHost;
   /** The saved files for the player, which must not start over when another track is saved. */
   #urls: ReadonlyMap<string, string> = new Map();
-  #unlistenStorage: (() => void) | null = null;
 
   readonly bytes = $derived([...this.#saved.values()].reduce((sum, track) => sum + track.bytes, 0));
 
@@ -79,6 +72,14 @@ export class OfflineState {
     }
     return outdated;
   });
+
+  get audioQuality(): OfflineAudioQuality {
+    return this.#host.device.values.offlineAudioQuality;
+  }
+
+  get imageMaxWidth(): OfflineImageMaxWidth {
+    return this.#host.device.values.offlineImageMaxWidth;
+  }
 
   get outdatedCount(): number {
     return this.#outdated.length;
@@ -111,21 +112,6 @@ export class OfflineState {
 
   /** Reads what is saved for the user's current profile. */
   async start(userId: string): Promise<void> {
-    if (typeof localStorage !== "undefined") {
-      this.audioQuality = storedOfflineAudioQuality();
-      this.imageMaxWidth = storedOfflineImageMaxWidth();
-    }
-    if (typeof window !== "undefined") {
-      const onStorage = () => {
-        this.audioQuality = storedOfflineAudioQuality();
-        this.imageMaxWidth = storedOfflineImageMaxWidth();
-      };
-      window.addEventListener("storage", onStorage);
-      this.#unlistenStorage?.();
-      this.#unlistenStorage = () => {
-        window.removeEventListener("storage", onStorage);
-      };
-    }
     const store = createOfflineStore(this.#host.client, userId);
     if (!store) {
       return;
@@ -147,8 +133,6 @@ export class OfflineState {
   }
 
   stop(): void {
-    this.#unlistenStorage?.();
-    this.#unlistenStorage = null;
     this.#store?.stop();
     this.#store = null;
     this.#show({
@@ -158,17 +142,11 @@ export class OfflineState {
   }
 
   setAudioQuality(quality: OfflineAudioQuality): void {
-    this.audioQuality = quality;
-    if (typeof localStorage !== "undefined") {
-      storeOfflineAudioQuality(quality);
-    }
+    this.#host.device.set("offlineAudioQuality", quality);
   }
 
   setImageMaxWidth(width: OfflineImageMaxWidth): void {
-    this.imageMaxWidth = width;
-    if (typeof localStorage !== "undefined") {
-      storeOfflineImageMaxWidth(width);
-    }
+    this.#host.device.set("offlineImageMaxWidth", width);
   }
 
   #options() {

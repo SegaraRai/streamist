@@ -2,13 +2,8 @@ import { browser } from "$app/env";
 import type { PublicJobSummary } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import {
-  conversionKey,
-  storeConversionPlace,
-  storedConversionPlace,
-  type ConversionPlace,
-} from "#lib/settings/device-settings.ts";
-import { watchStorage } from "#lib/storage-sync.ts";
+import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
+import type { ConversionPlace } from "#lib/settings/device-settings.ts";
 import { canConvertLocally, convertLocally, handOverOriginal } from "#platform/client";
 
 import { commitUploadSource } from "./upload.ts";
@@ -16,22 +11,20 @@ import { commitUploadSource } from "./upload.ts";
 /** Whether music is being uploaded, and where what was uploaded is converted. */
 export class ImportState {
   readonly #client: ClientContext;
-  #uploads = $state(0);
-  #canConvertLocally = $state(false);
-  #place = $state<ConversionPlace>(browser ? storedConversionPlace() : "cloud");
+  readonly #device: DeviceSettingsState;
   readonly #checked: Promise<void>;
 
-  constructor(client: ClientContext) {
+  #uploads = $state(0);
+  #canConvertLocally = $state(false);
+
+  constructor(client: ClientContext, device: DeviceSettingsState) {
     this.#client = client;
+    this.#device = device;
     this.#checked = browser
       ? canConvertLocally().then((can) => {
           this.#canConvertLocally = can;
         })
       : Promise.resolve();
-    // Lives as long as the page, as the app state that holds it does.
-    watchStorage(conversionKey, () => {
-      this.#place = storedConversionPlace();
-    });
   }
 
   /** Whether closing the page now would break off an upload, or lose files that wait for one. */
@@ -45,16 +38,15 @@ export class ImportState {
   }
 
   get place(): ConversionPlace {
-    return this.#place;
+    return this.#device.values.conversion;
   }
 
   set place(place: ConversionPlace) {
-    this.#place = place;
-    storeConversionPlace(place);
+    this.#device.set("conversion", place);
   }
 
   get convertsLocally(): boolean {
-    return this.#canConvertLocally && this.#place === "local";
+    return this.#canConvertLocally && this.place === "local";
   }
 
   /** Counts `work` as an upload until it ends. */

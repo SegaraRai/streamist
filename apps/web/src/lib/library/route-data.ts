@@ -8,6 +8,7 @@ import type {
   User,
 } from "@streamist/core";
 
+import type { DeviceSettings } from "#lib/settings/device-settings.ts";
 import type { Collection, Track } from "#lib/types.ts";
 
 export type SessionData = Session | null;
@@ -26,6 +27,9 @@ export type BrowserHints = {
   deviceId?: string | null;
   /** Whether its screen shows the wide layout of Now Playing. */
   wideScreen?: boolean;
+  settings?: DeviceSettings;
+  /** The name the device has until it is given one. */
+  defaultDeviceName?: string;
 };
 
 export type LayoutRouteData = BrowserHints & {

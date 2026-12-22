@@ -338,7 +338,7 @@ msgstr "The playing device could not be reached."
 msgid "This device"
 msgstr "This device"
 
-#: src/lib/playback/player/player-state.svelte.ts:91
+#: src/lib/playback/player/player-state.svelte.ts:93
 #: src/lib/playback/player/session.svelte.ts:153
 msgid "This track could not be played."
 msgstr "This track could not be played."

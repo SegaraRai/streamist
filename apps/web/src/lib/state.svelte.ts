@@ -25,6 +25,7 @@ import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { WIDE_PLAYER_QUERY } from "#lib/playback/full-player.ts";
 import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
+import { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
 import type { Job } from "#lib/types.ts";
@@ -62,10 +63,11 @@ const MAX_NOTICE_PAUSE_MS = 30_000;
  */
 export class AppState {
   readonly client: ClientContext;
+  readonly device: DeviceSettingsState;
   readonly library: LibraryState = new LibraryState(this);
   readonly offline: OfflineState = new OfflineState(this);
   readonly player: PlayerState = new PlayerState(this);
-  readonly shortcuts: ShortcutState = new ShortcutState();
+  readonly shortcuts: ShortcutState;
   readonly imports: ImportState;
   readonly uploads: UploadQueue = new UploadQueue(this);
 
@@ -138,7 +140,9 @@ export class AppState {
 
   constructor(client: ClientContext) {
     this.client = client;
-    this.imports = new ImportState(client);
+    this.device = new DeviceSettingsState(client);
+    this.shortcuts = new ShortcutState(this.device);
+    this.imports = new ImportState(client, this.device);
     this.activeProfileId = client.profile;
   }
 
@@ -184,6 +188,9 @@ export class AppState {
       this.library.seed(librarySnapshot.entities, librarySnapshot.part);
     }
     this.wideScreen = data.wideScreen ?? false;
+    if (data.settings) {
+      this.device.seed(data.settings, data.defaultDeviceName ?? "");
+    }
     // After the library, which has the tracks that play unless they came with the player.
     this.player.seed(data.player, data.deviceId ?? null);
   }
@@ -199,6 +206,7 @@ export class AppState {
     }
 
     const { library, player } = this;
+    this.device.start();
     library.status = "loading";
     this.online = navigator.onLine;
     await player.start();

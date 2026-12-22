@@ -1,15 +1,12 @@
 import { accentVariables, parseAccentColor } from "./theme-colors";
-import { accentColorStorageKey, colorSchemeStorageKey, themeColors } from "./theme-constants";
+import { themeColors } from "./theme-constants";
 
 export { accentVariables, contrastRatio, parseAccentColor } from "./theme-colors";
-export { accentColorStorageKey, colorSchemeStorageKey, themeColors } from "./theme-constants";
 
 export type Theme = "system" | "light" | "dark";
 
 export const defaultAccentColor = "#377df5";
 
-type ReadableStorage = Pick<Storage, "getItem">;
-type WritableStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 type ThemeViewTransition = { finished: Promise<void> };
 type ThemeTransitionDocument = Document & {
   startViewTransition?: (update: () => void | Promise<void>) => ThemeViewTransition;
@@ -32,17 +29,8 @@ function releaseThemeTransitionAfterFrame(root: HTMLElement): void {
   view.requestAnimationFrame(() => clearThemeTransition(root));
 }
 
-function parseTheme(value: unknown): Theme | null {
-  return value === "system" || value === "light" || value === "dark" ? value : null;
-}
-
-export function storedAccentColor(storage: ReadableStorage = localStorage): string | null {
-  return parseAccentColor(storage.getItem(accentColorStorageKey));
-}
-
 export function applyAccentColor(
   accent: string | null,
-  storage: WritableStorage = localStorage,
   root: HTMLElement = document.documentElement,
 ): void {
   const parsed = parseAccentColor(accent);
@@ -60,16 +48,6 @@ export function applyAccentColor(
     root.style.setProperty("--accent-ink", variables.ink);
     root.style.setProperty("--accent-text", variables.text);
   }
-
-  if (parsed) {
-    storage.setItem(accentColorStorageKey, parsed);
-  } else {
-    storage.removeItem(accentColorStorageKey);
-  }
-}
-
-export function storedTheme(storage: ReadableStorage = localStorage): Theme {
-  return parseTheme(storage.getItem(colorSchemeStorageKey)) ?? "system";
 }
 
 export function resolveTheme(
@@ -80,19 +58,19 @@ export function resolveTheme(
   return theme === "system" ? (prefersLight ? "light" : "dark") : theme;
 }
 
+/** Shows a theme with an accent color, or the default one for null. */
 export function applyTheme(
   theme: Theme,
-  storage: WritableStorage = localStorage,
+  accent: string | null,
   root: HTMLElement = document.documentElement,
 ): void {
   const resolved = resolveTheme(theme);
-  storage.setItem(colorSchemeStorageKey, theme);
   const update = () => {
     root.dataset.theme = resolved;
     root.ownerDocument
       ?.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
       ?.setAttribute("content", themeColors[resolved]);
-    applyAccentColor(storedAccentColor(storage), storage, root);
+    applyAccentColor(accent, root);
   };
 
   if (root.dataset.theme === resolved) {
