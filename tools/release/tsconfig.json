@@ -5,5 +5,5 @@
     "moduleDetection": "force",
     "types": ["node"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "vite.config.ts"]
 }

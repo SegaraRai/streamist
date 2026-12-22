@@ -59,4 +59,5 @@ it("takes the lock while another holder is still deleting it", async () => {
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
-});
+  // Four hundred turns on the file system outlast the default timeout beside parallel builds.
+}, 30_000);

@@ -1,10 +1,18 @@
 import { defineConfig } from "vite-plus";
 
+import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+
 const task = (command: string, output: string[] = []) => ({
   command,
   cache: {
     output,
-    input: [{ auto: true as const }, "!node_modules/**", "!dist/**", "!dist-standalone/**"],
+    input: [
+      { auto: true as const },
+      "!node_modules/**",
+      "!dist/**",
+      "!dist-standalone/**",
+      ...buildOutputExcludes,
+    ],
   },
 });
 
@@ -39,7 +47,7 @@ export default defineConfig({
         dependsOn: ["build"],
         cache: false,
       },
-      check: task("vp exec tsrs --noEmit"),
+      check: task("tsrs --noEmit"),
       test: task("vp test run"),
       lint: task("vp lint"),
     },

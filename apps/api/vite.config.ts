@@ -2,6 +2,8 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import reylo from "reylo/vite";
 import { defineConfig } from "vite-plus";
 
+import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+
 const isVitest = Boolean(process.env.VITEST);
 
 export default defineConfig({
@@ -43,12 +45,13 @@ export default defineConfig({
             "!dist/**",
             "!.cloudflare/**",
             "!.reylo-dev/**",
+            ...buildOutputExcludes,
           ],
           output: [".cloudflare/**"],
         },
       },
       check: {
-        command: "vp exec tsrs --noEmit --runExternalCode",
+        command: "tsrs --noEmit --runExternalCode",
         dependsOn: ["db:prepare"],
         cache: {
           input: [
@@ -57,6 +60,7 @@ export default defineConfig({
             "!dist/**",
             "!.cloudflare/**",
             "!.reylo-dev/**",
+            ...buildOutputExcludes,
           ],
         },
       },
@@ -70,6 +74,7 @@ export default defineConfig({
             "!dist/**",
             "!.cloudflare/**",
             "!.reylo-dev/**",
+            ...buildOutputExcludes,
           ],
         },
       },
@@ -83,6 +88,7 @@ export default defineConfig({
             "!dist/**",
             "!.cloudflare/**",
             "!.reylo-dev/**",
+            ...buildOutputExcludes,
           ],
         },
       },

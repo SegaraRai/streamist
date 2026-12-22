@@ -720,6 +720,10 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(
+        streamist_web_stub,
+        ignore = "serves the web build, which the stub replaces"
+    )]
     fn pages_carry_the_native_content_security_policy() {
         tauri::async_runtime::block_on(async {
             let webview = server()

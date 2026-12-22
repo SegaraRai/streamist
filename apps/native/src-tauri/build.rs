@@ -58,7 +58,25 @@ fn main() {
 }
 
 /// The SvelteKit build for the fetchlet runtime, embedded with `include_artifact!`.
+///
+/// With `STREAMIST_NATIVE_WEB_STUB=1`, empty files stand in for it, so checks, lints and unit
+/// tests of the host need no web build and do not rerun whenever one changes. Tests that serve
+/// the real pages are then ignored; `test:native-web` runs them against a web build.
 fn embed_web_artifact() {
+    println!("cargo::rerun-if-env-changed=STREAMIST_NATIVE_WEB_STUB");
+    println!("cargo::rustc-check-cfg=cfg(streamist_web_stub)");
+    if std::env::var_os("STREAMIST_NATIVE_WEB_STUB").is_some_and(|value| value == "1") {
+        let stub = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("web-stub");
+        std::fs::create_dir_all(&stub).expect("the web stub directory must be writable");
+        for file in ["fetchlet.json", "server.js", "assets.flpk"] {
+            std::fs::write(stub.join(file), b"").expect("a web stub file must be writable");
+        }
+        let path = stub.display().to_string().replace('\\', "/");
+        let path = path.strip_prefix("//?/").unwrap_or(&path);
+        println!("cargo::rustc-env=STREAMIST_WEB_ARTIFACT={path}");
+        println!("cargo::rustc-cfg=streamist_web_stub");
+        return;
+    }
     let manifest_directory = std::env::var("CARGO_MANIFEST_DIR").unwrap();
     let artifact = std::path::Path::new(&manifest_directory).join("../../web/dist/native");
     let artifact = artifact.canonicalize().unwrap_or_else(|_| {

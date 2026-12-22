@@ -1,6 +1,8 @@
 import { defineConfig } from "vite-plus";
 
-const cacheInput = [{ auto: true }, "!node_modules/**"];
+import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
+
+const cacheInput = [{ auto: true }, "!node_modules/**", ...buildOutputExcludes];
 
 export default defineConfig({
   run: {

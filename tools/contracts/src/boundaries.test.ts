@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -83,7 +84,24 @@ describe("architecture boundaries", () => {
   });
 
   it("does not allow package scripts to create a second task graph", () => {
-    const packages = filesBelow(".", (name) => name === "package.json");
+    // Git lists the repository's own manifests, not those of build outputs or worktrees, whose
+    // directories a walk would also read and so make every build change this test's inputs.
+    const packages = execFileSync(
+      "git",
+      [
+        "ls-files",
+        "--cached",
+        "--others",
+        "--exclude-standard",
+        "--",
+        "package.json",
+        "**/package.json",
+      ],
+      { cwd: root, encoding: "utf8" },
+    )
+      .split("\n")
+      .filter(Boolean)
+      .map((path) => join(root, path));
     const offenders = packages.flatMap((path) => {
       const manifest = JSON.parse(readFileSync(path, "utf8")) as { scripts?: unknown };
       return manifest.scripts === undefined ? [] : [relative(root, path).replaceAll("\\", "/")];

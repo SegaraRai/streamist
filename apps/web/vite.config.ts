@@ -6,6 +6,7 @@ import linguiForSvelte from "lingui-for-svelte/unplugin/vite";
 import linguiMacro from "unplugin-lingui-macro/vite";
 import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite-plus";
 
+import { buildOutputExcludes } from "../../vite.cache-inputs.ts";
 import { checkBundledPackages } from "./config/bundled-packages.ts";
 import { streamistCspDirectives } from "./config/csp.ts";
 import { streamistThemePrelude } from "./config/theme-prelude.ts";
@@ -20,6 +21,7 @@ const cacheExcludes = [
   "!.svelte-kit-native/**",
   "!.cloudflare/**",
   "!dist/**",
+  ...buildOutputExcludes,
 ];
 
 export default defineConfig(({ command, mode }) => {
@@ -144,9 +146,11 @@ export default defineConfig(({ command, mode }) => {
           command: "svelte-kit sync",
           cache: false,
         },
+        // Builds come after the checks: they fail later and slower, and each runs SvelteKit's
+        // sync step, which would overwrite the generated metadata a check is reading.
         build: {
           command: "vp build",
-          dependsOn: ["sync"],
+          dependsOn: ["check"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
             output: [".svelte-kit/**", ".cloudflare/output/**"],
@@ -167,12 +171,12 @@ export default defineConfig(({ command, mode }) => {
           cache: false,
         },
         check: {
-          // Builds perform SvelteKit's sync step; running sync beside a build can overwrite its
-          // generated metadata while a bundle is still being emitted. Each client is checked
-          // with its own package-import condition.
+          // Each client is checked with its own package-import condition; both read only what
+          // SvelteKit's sync step generates, not a build.
           command:
-            "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json && svelte-check --tsconfig ./tsconfig.native.json",
-          dependsOn: ["build:native"],
+            "svelte-check --tsconfig ./tsconfig.json && svelte-check --tsconfig ./tsconfig.native.json",
+          // The slow checks start once the fast ones pass.
+          dependsOn: ["streamist#check:fast"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
           },
@@ -186,9 +190,11 @@ export default defineConfig(({ command, mode }) => {
           dependsOn: ["i18n:extract"],
           cache: false,
         },
+        // Fast and often the first to fail. It rewrites the catalogs while it compares them, so
+        // what reads them waits for it.
         "i18n:check": {
           command: "streamist-check-i18n",
-          dependsOn: ["check"],
+          dependsOn: ["sync"],
           cache: {
             input: ["lingui.config.ts", "src/**", ...cacheExcludes],
           },
@@ -212,7 +218,7 @@ export default defineConfig(({ command, mode }) => {
         },
         test: {
           command: "vp test run --passWithNoTests",
-          dependsOn: ["lint"],
+          dependsOn: ["i18n:check"],
           // Worker tests touch local Cloudflare state shared with the dev server.
           cache: false,
         },

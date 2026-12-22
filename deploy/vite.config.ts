@@ -1,5 +1,7 @@
 import { defineConfig } from "vite-plus";
 
+import { buildOutputExcludes } from "../vite.cache-inputs.ts";
+
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
@@ -13,7 +15,7 @@ export default defineConfig({
       test: {
         command: "vp test run",
         cache: {
-          input: [{ auto: true }, "!node_modules/**"],
+          input: [{ auto: true }, "!node_modules/**", ...buildOutputExcludes],
         },
       },
       setup: {

@@ -23,7 +23,12 @@ secrets, branches, releases, or production data.
 ## Workflow
 
 - `main` is the only long-lived branch. Every push to `main` deploys the instance.
-- Push to `main` only when asked, after `vp run check` and `vp run test` pass.
+- While working, run `vp run check:fast`: formatting, change intents, routes, catalogs and the
+  TypeScript packages' types, in seconds. Before committing, also run the lints and tests of the
+  packages the change can affect, such as `vp run @streamist/api#lint @streamist/api#test`, or
+  `vp run check` and `vp run test` when it reaches across packages.
+- Push to `main` only when asked. CI runs the full checks and tests before it deploys, so a push
+  needs no full local run; if CI fails, fix it and push again.
 - Record each user-observable change with `vp exec pnpm change`; do not edit versions by hand.
 - Create `v<version>` tags only when asked.
 - Never commit or print secrets, credentials, database dumps, or local env files.
