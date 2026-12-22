@@ -11,9 +11,9 @@ import {
 import type { Track } from "#lib/types.ts";
 import { createOfflineStore } from "#platform/offline-store";
 
-import { nextProgress, type OfflineProgress } from "./offline-progress";
-import type { OfflineSnapshot, OfflineStore, OfflineTrack, SavedTrack } from "./offline-store";
-import { offlineTracks } from "./offline-tracks";
+import { nextProgress, type OfflineProgress } from "./offline-progress.ts";
+import type { OfflineSnapshot, OfflineStore, OfflineTrack, SavedTrack } from "./offline-store.ts";
+import { offlineTracks } from "./offline-tracks.ts";
 
 function canonicalMediaPath(url: string): string {
   const pathname = url.startsWith("/") ? url : new URL(url).pathname;

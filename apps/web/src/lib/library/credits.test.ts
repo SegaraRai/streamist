@@ -7,7 +7,7 @@ import {
   displayCredits,
   formatCreditRoles,
   groupCreditsByRole,
-} from "./credits";
+} from "./credits.ts";
 
 describe("structured credit editing", () => {
   it("creates editable rows without exposing a delimiter syntax", () => {

@@ -7,7 +7,7 @@ import {
   contrastRatio,
   parseAccentColor,
   resolveTheme,
-} from "./theme";
+} from "./theme.ts";
 
 describe("theme accent", () => {
   it("accepts normalized six-digit colors only", () => {

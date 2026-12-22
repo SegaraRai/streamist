@@ -16,7 +16,7 @@ import {
 
 import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "#lib/types.ts";
 
-import { displayCredits } from "./credits";
+import { displayCredits } from "./credits.ts";
 
 /** Pages rendered on the server keep their order once the browser takes over. */
 function byName<T extends { id: string }>(name: (item: T) => string) {

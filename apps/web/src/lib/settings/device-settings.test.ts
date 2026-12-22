@@ -7,7 +7,7 @@ import {
   parseDeviceSettings,
   readDeviceSettings,
   type DeviceSettings,
-} from "./device-settings";
+} from "./device-settings.ts";
 
 const chosen: DeviceSettings = {
   theme: "light",

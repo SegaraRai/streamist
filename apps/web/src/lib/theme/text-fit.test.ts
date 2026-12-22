@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { heroTitleStyle, nowPlayingTitleStyle } from "./text-fit";
+import { heroTitleStyle, nowPlayingTitleStyle } from "./text-fit.ts";
 
 describe("hero title sizing", () => {
   it("reduces the maximum size for visually long titles", () => {

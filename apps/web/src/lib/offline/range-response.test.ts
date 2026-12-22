@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { rangeResponse } from "./range-response";
+import { rangeResponse } from "./range-response.ts";
 
 const saved = () =>
   new Response("0123456789", {

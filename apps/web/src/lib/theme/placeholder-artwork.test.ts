@@ -4,7 +4,7 @@ import {
   placeholderArtworkAccent,
   placeholderArtworkDataUri,
   type PlaceholderArtworkKind,
-} from "./placeholder-artwork";
+} from "./placeholder-artwork.ts";
 
 describe("placeholder artwork", () => {
   it.each<PlaceholderArtworkKind>(["account", "album", "artist", "playlist"])(

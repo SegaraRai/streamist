@@ -8,7 +8,7 @@ import type { MediaFolder } from "#lib/offline/media-folder.ts";
 import { notEnoughStorage } from "#lib/offline/offline-space.ts";
 
 import { installHistoryKeys } from "./history-keys.ts";
-import { resolveNativeMediaUrl } from "./media-url";
+import { resolveNativeMediaUrl } from "./media-url.ts";
 
 /** The licenses of the libraries in this client. */
 export async function loadLicenses(): Promise<string> {

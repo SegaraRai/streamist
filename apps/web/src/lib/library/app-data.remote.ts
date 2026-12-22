@@ -7,7 +7,7 @@ import { browserTimeZone } from "#lib/server/time-zone.ts";
 import { defaultDeviceName } from "#lib/settings/device-settings-state.svelte.ts";
 import { parseDeviceSettings } from "#lib/settings/device-settings.ts";
 
-import { layoutRouteData, type LayoutRouteData } from "./route-data";
+import { layoutRouteData, type LayoutRouteData } from "./route-data.ts";
 
 /**
  * What a signed-in page starts from: the session, the profiles and the library, whole or the part

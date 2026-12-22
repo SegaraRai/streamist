@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { groupUploadSelection } from "./upload-groups";
+import { groupUploadSelection } from "./upload-groups.ts";
 
 describe("folder imports", () => {
   const file = (path: string) => ({ name: path.split("/").at(-1)!, webkitRelativePath: path });

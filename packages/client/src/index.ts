@@ -7,10 +7,10 @@ import type {
   ReleaseDate,
 } from "@streamist/core";
 
-export * from "./api-transport";
-export * from "./media";
-export * from "./playback";
-export * from "./playback-presentation";
+export * from "./api-transport.ts";
+export * from "./media.ts";
+export * from "./playback.ts";
+export * from "./playback-presentation.ts";
 
 export type EntityKind = "album" | "artist" | "playlist";
 

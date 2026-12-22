@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { chosenRecords, removedTracks, unneededFiles, type OfflineRecord } from "./offline-records";
-import type { OfflineTrack } from "./offline-store";
+import {
+  chosenRecords,
+  removedTracks,
+  unneededFiles,
+  type OfflineRecord,
+} from "./offline-records.ts";
+import type { OfflineTrack } from "./offline-store.ts";
 
 const track = (id: string, url = `/media/audio/${id}`, images = ["/media/image/a"]) => ({
   id,

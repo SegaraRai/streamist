@@ -11,7 +11,7 @@ import {
   errorCodeMessage,
   errorMessage,
   LocalizedError,
-} from "./i18n";
+} from "./i18n.ts";
 
 describe("i18n catalog", () => {
   it("selects Japanese locale variants and falls back to English", () => {

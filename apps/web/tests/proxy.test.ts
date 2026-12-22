@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import { isApiPath } from "@streamist/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { handleApplication, isProtectedRoute } from "../src/hooks.server";
-import { platformResponse, proxyApiRequest } from "../src/platform/web/server";
+import { handleApplication, isProtectedRoute } from "../src/hooks.server.ts";
+import { platformResponse, proxyApiRequest } from "../src/platform/web/server.ts";
 
 describe("API proxy", () => {
   it("recognizes API and authenticated media routes", () => {

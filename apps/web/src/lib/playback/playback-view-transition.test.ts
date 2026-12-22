@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { runPlaybackViewTransition } from "./playback-view-transition";
+import { runPlaybackViewTransition } from "./playback-view-transition.ts";
 
 describe("playback view transitions", () => {
   it("runs navigation once when the View Transition API is unavailable", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { isVerticalSwipe } from "./swipe";
+import { isVerticalSwipe } from "./swipe.ts";
 
 describe("vertical playback gestures", () => {
   it("accepts deliberate swipes in the requested direction", () => {

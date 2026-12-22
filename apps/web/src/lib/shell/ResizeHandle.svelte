@@ -1,7 +1,7 @@
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
 
-  import { clampPanelSize } from "./panel-size";
+  import { clampPanelSize } from "./panel-size.ts";
 
   let {
     value,

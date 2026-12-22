@@ -1,20 +1,48 @@
 import type { LibraryCommand, LibraryCommandEnvelope, PublicLibraryEntity } from "@streamist/core";
 import { expect, it } from "vite-plus/test";
 
-import { applyPendingCommands, isPendingEntry, readableCommands } from "./pending-commands";
+import { applyPendingCommands, isPendingEntry, readableCommands } from "./pending-commands.ts";
 
 const library = [
-  { entityType: "album", id: "al1", title: "Album", description: "Notes", tagIds: ["g1"] },
-  { entityType: "track", id: "t1", albumId: "al1", title: "One", tagIds: ["g1"] },
-  { entityType: "track", id: "t2", albumId: "al2", title: "Two", tagIds: [] },
-  { entityType: "tag", id: "g1", name: "BGM" },
+  {
+    entityType: "album",
+    id: "al1",
+    title: "Album",
+    description: "Notes",
+    tagIds: ["g1"],
+  },
+  {
+    entityType: "track",
+    id: "t1",
+    albumId: "al1",
+    title: "One",
+    tagIds: ["g1"],
+  },
+  {
+    entityType: "track",
+    id: "t2",
+    albumId: "al2",
+    title: "Two",
+    tagIds: [],
+  },
+  {
+    entityType: "tag",
+    id: "g1",
+    name: "BGM",
+  },
   {
     entityType: "playlist",
     id: "p1",
     title: "List",
     entries: [
-      { id: "e1", trackId: "t1" },
-      { id: "e2", trackId: "t2" },
+      {
+        id: "e1",
+        trackId: "t1",
+      },
+      {
+        id: "e2",
+        trackId: "t2",
+      },
     ],
   },
 ] as unknown as PublicLibraryEntity[];

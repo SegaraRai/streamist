@@ -27,7 +27,7 @@
     drawerGesture,
     drawerGesture as playbackDrawerGesture,
     drawerSettleDuration,
-  } from "./drawer-gesture";
+  } from "./drawer-gesture.ts";
   import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
   import { pageHeader } from "./page-header.svelte";
   import {
@@ -37,9 +37,9 @@
     minimumSidebarWidth,
     setPanelSizeCssVariable,
     type PanelSizeKey,
-  } from "./panel-size";
+  } from "./panel-size.ts";
   import ResizeHandle from "./ResizeHandle.svelte";
-  import { scrollLock } from "./scroll-lock";
+  import { scrollLock } from "./scroll-lock.ts";
   import Shortcuts from "./Shortcuts.svelte";
 
   const app = useApp();

@@ -2,8 +2,8 @@ import { getRequestEvent } from "$app/server";
 import { installMediaUrlResolver } from "@streamist/client/media";
 import type { RequestEvent } from "@sveltejs/kit";
 
-import { resolveNativeMediaUrl } from "./media-url";
-import { scopeFromPath } from "./scope";
+import { resolveNativeMediaUrl } from "./media-url.ts";
+import { scopeFromPath } from "./scope.ts";
 
 /**
  * The origin that names the Tauri host's API forwarder for server-side JavaScript. It resolves

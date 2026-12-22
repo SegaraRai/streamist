@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 
 import type { ArtworkSource, Collection, Track } from "#lib/types.ts";
 
-import { offlineTracks } from "./offline-tracks";
+import { offlineTracks } from "./offline-tracks.ts";
 
 const artwork = (id: string): ArtworkSource => ({
   id: `img-${id}`,

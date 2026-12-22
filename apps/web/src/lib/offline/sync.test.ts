@@ -1,7 +1,7 @@
 import type { SyncEvent } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
-import { prepareSyncPage, reorderIds } from "./sync";
+import { prepareSyncPage, reorderIds } from "./sync.ts";
 
 function event(revision: number): SyncEvent {
   return {

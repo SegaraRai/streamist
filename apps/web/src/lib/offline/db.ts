@@ -10,7 +10,7 @@ import Dexie, { type EntityTable } from "dexie";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 
-import type { OfflineRecord } from "./offline-records";
+import type { OfflineRecord } from "./offline-records.ts";
 
 export interface SyncState {
   key: "sync";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { mediaPath, resolveNativeMediaUrl } from "./media-url";
+import { mediaPath, resolveNativeMediaUrl } from "./media-url.ts";
 
 const PREFIX = `/a/${"a".repeat(64)}/p/owner`;
 

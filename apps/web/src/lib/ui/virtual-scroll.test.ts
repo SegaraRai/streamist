@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { virtualScrollOffset } from "./virtual-scroll";
+import { virtualScrollOffset } from "./virtual-scroll.ts";
 
 describe("virtual scroll viewport offsets", () => {
   it("uses the element scroll position when the list is its own scroll root", () => {

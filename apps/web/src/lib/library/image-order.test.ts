@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { sortImages } from "./image-order";
+import { sortImages } from "./image-order.ts";
 
 const image = (id: string, name: string, role: string | null, createdAt = "2026-01-01") => ({
   id,

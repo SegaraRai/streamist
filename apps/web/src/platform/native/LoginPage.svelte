@@ -5,7 +5,7 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
-  import { accounts, openAccount, type Account } from "./client";
+  import { accounts, openAccount, type Account } from "./client.ts";
 
   let server = $state("");
   let saved = $state<Account[]>([]);

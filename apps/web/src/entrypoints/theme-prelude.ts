@@ -1,10 +1,10 @@
-import { applyPanelSizesToRoot, readPanelSizes } from "../lib/shell/panel-size";
-import { accentVariables } from "../lib/theme/theme-colors";
+import { applyPanelSizesToRoot, readPanelSizes } from "#lib/shell/panel-size.ts";
+import { accentVariables } from "#lib/theme/theme-colors.ts";
 import {
   accentColorStorageKey,
   colorSchemeStorageKey,
   themeColors,
-} from "../lib/theme/theme-constants";
+} from "#lib/theme/theme-constants.ts";
 
 function bootstrapTheme(): void {
   const root = document.documentElement;

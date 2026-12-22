@@ -22,7 +22,7 @@
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import NowPlayingMini from "./NowPlayingMini.svelte";
-  import { runPlaybackViewTransition } from "./playback-view-transition";
+  import { runPlaybackViewTransition } from "./playback-view-transition.ts";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";

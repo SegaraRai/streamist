@@ -1,7 +1,7 @@
-import { accentVariables, parseAccentColor } from "./theme-colors";
-import { themeColors } from "./theme-constants";
+import { accentVariables, parseAccentColor } from "./theme-colors.ts";
+import { themeColors } from "./theme-constants.ts";
 
-export { accentVariables, contrastRatio, parseAccentColor } from "./theme-colors";
+export { accentVariables, contrastRatio, parseAccentColor } from "./theme-colors.ts";
 
 export type Theme = "system" | "light" | "dark";
 

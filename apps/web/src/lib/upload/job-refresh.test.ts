@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { JobRefreshLoop, mergeJobPage } from "./job-refresh";
+import { JobRefreshLoop, mergeJobPage } from "./job-refresh.ts";
 
 describe("JobRefreshLoop", () => {
   it("refreshes active jobs frequently and idle jobs less often", async () => {

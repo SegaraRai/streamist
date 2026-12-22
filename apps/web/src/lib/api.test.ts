@@ -6,7 +6,7 @@ import {
   ApiRequestError,
   requestJson,
   retryJob,
-} from "./api";
+} from "./api.ts";
 import { ClientContext } from "./client-context.svelte";
 
 const client = new ClientContext({ account: null, profile: undefined, prefix: "" });

@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { UploadIntent } from "../offline/db";
+import type { UploadIntent } from "#lib/offline/db.ts";
+
 import {
   completedUploadHistoryUpdate,
   DEFAULT_COMPLETED_UPLOAD_HISTORY_LIMIT,
   hiddenCompletedUploadCount,
   hiddenWaitingUploadCount,
   visibleUploadIntents,
-} from "./upload-history";
+} from "./upload-history.ts";
 
 function intent(id: string, status: UploadIntent["status"]): UploadIntent {
   return {

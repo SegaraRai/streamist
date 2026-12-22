@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { nextProgress } from "./offline-progress";
+import { nextProgress } from "./offline-progress.ts";
 
 it("counts a batch that grows while it runs, and ends with it", () => {
   const start = nextProgress(null, 3);

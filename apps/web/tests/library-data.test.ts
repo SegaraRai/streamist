@@ -1,15 +1,16 @@
 import { partOfLibrary, type LibraryView } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
-import { fixtureEntitiesFor } from "../src/fixtures/entities";
-import { fixtureLibraryFor } from "../src/fixtures/profiles";
-import { NO_LIBRARY, libraryContents, shownOf } from "../src/lib/library/library-contents";
-import { collectionDetail, collectionsOf } from "../src/lib/library/library-query";
+import { NO_LIBRARY, libraryContents, shownOf } from "#lib/library/library-contents.ts";
+import { collectionDetail, collectionsOf } from "#lib/library/library-query.ts";
 import {
   collectionDetailPageData,
   collectionListPageData,
   searchPageData,
-} from "../src/lib/library/page-loads";
+} from "#lib/library/page-loads.ts";
+
+import { fixtureEntitiesFor } from "../src/fixtures/entities.ts";
+import { fixtureLibraryFor } from "../src/fixtures/profiles.ts";
 
 const whole = () => libraryContents(fixtureEntitiesFor("standard"));
 

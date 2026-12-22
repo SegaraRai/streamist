@@ -9,7 +9,7 @@ import {
   sha256Blob,
   uploadPartBatches,
   withUploadRetry,
-} from "./upload";
+} from "./upload.ts";
 
 describe("upload source identity", () => {
   it("creates a UUIDv7 identifier for paired uploads", () => {

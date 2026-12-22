@@ -1,4 +1,4 @@
-import type { OfflineTrack } from "./offline-store";
+import type { OfflineTrack } from "./offline-store.ts";
 
 /** A track the browser keeps or is about to keep offline. */
 export interface OfflineRecord extends OfflineTrack {

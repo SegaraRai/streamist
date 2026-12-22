@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   collectionHistoryTransitionTarget,
   detailCollectionTarget,
-} from "./collection-view-transition";
+} from "./collection-view-transition.ts";
 
 describe("collection view transitions", () => {
   it.each([

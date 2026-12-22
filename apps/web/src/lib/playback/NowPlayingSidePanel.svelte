@@ -13,7 +13,7 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
-  import { runPlaybackViewTransition } from "./playback-view-transition";
+  import { runPlaybackViewTransition } from "./playback-view-transition.ts";
   import PlaybackHistory from "./PlaybackHistory.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";
   import { trackAmbienceStyle } from "./track-ambience.ts";

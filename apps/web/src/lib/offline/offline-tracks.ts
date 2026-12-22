@@ -7,7 +7,7 @@ import {
 } from "#lib/settings/device-settings.ts";
 import type { ArtworkSource, Collection, Track } from "#lib/types.ts";
 
-import type { OfflineTrack } from "./offline-store";
+import type { OfflineTrack } from "./offline-store.ts";
 
 export interface OfflineTrackOptions {
   audioQuality?: OfflineAudioQuality;

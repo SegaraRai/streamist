@@ -16,7 +16,7 @@ import type {
   OfflineTrack,
 } from "#lib/offline/offline-store.ts";
 
-import { mediaPath } from "./media-url";
+import { mediaPath } from "./media-url.ts";
 
 /** The profile an event of the host is about, and for `offline://failed` what went wrong. */
 interface HostEvent {

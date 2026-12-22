@@ -1,7 +1,7 @@
 import type { PublicLibraryEntity } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
-import { viewLibrary } from "./library-view";
+import { viewLibrary } from "./library-view.ts";
 
 const at = (minute: number) => `2026-01-01T00:${String(minute).padStart(2, "0")}:00.000Z`;
 const artist = (id: string, name: string, sortName: string | null = null) =>

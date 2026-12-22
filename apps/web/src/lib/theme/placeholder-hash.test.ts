@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { decodeOklabDctRgb, decodePlaceholderBytes, placeholderBackdrop } from "./placeholder-hash";
+import {
+  decodeOklabDctRgb,
+  decodePlaceholderBytes,
+  placeholderBackdrop,
+} from "./placeholder-hash.ts";
 
 const BASE64URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 

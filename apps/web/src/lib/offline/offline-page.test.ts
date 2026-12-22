@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import { offlineTarget } from "./offline-page";
+import { offlineTarget } from "./offline-page.ts";
 
 it.each([
   ["/albums/a?disc=2", "/albums/a?disc=2"],

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vite-plus/test";
 
-import { resolveCollectionRedirect, type Bootstrap } from "../src/lib/server/bootstrap";
+import { resolveCollectionRedirect, type Bootstrap } from "#lib/server/bootstrap.ts";
 
 const OLD = "0198f4ec-7bb9-7000-8000-000000000001";
 const MERGED = "0198f4ec-7bb9-7000-8000-000000000002";

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { virtualGridWindow, virtualGridWindowIncludingIndex, virtualWindow } from "./virtual-list";
+import {
+  virtualGridWindow,
+  virtualGridWindowIncludingIndex,
+  virtualWindow,
+} from "./virtual-list.ts";
 
 describe("track list virtualization", () => {
   it("keeps a 10k track library bounded to the viewport and overscan", () => {

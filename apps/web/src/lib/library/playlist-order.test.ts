@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { playlistDropPosition } from "./playlist-order";
+import { playlistDropPosition } from "./playlist-order.ts";
 
 describe("playlist drag ordering", () => {
   it("places a dragged track before the row's midpoint", () => {

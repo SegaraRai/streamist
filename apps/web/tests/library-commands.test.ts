@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-import { flushLibraryCommands } from "../src/lib/api";
-import { ClientContext } from "../src/lib/client-context.svelte";
+import { flushLibraryCommands } from "#lib/api.ts";
+import { ClientContext } from "#lib/client-context.svelte.ts";
 
 const queue = new Map<string, { commandId: string; createdAt: string }>();
 

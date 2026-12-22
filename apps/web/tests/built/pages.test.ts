@@ -3,10 +3,11 @@ import { createRequire } from "node:module";
 import type { Server as KitServer } from "@sveltejs/kit";
 import { afterAll, beforeAll, expect, it, vi } from "vite-plus/test";
 
-import { fixtureEntitiesFor } from "../../src/fixtures/entities";
-import type { FixtureProfileId } from "../../src/fixtures/profiles";
-import { fixtureApp } from "../../src/fixtures/server/app";
-import { libraryContents } from "../../src/lib/library/library-contents";
+import { libraryContents } from "#lib/library/library-contents.ts";
+
+import { fixtureEntitiesFor } from "../../src/fixtures/entities.ts";
+import type { FixtureProfileId } from "../../src/fixtures/profiles.ts";
+import { fixtureApp } from "../../src/fixtures/server/app.ts";
 
 /*
  * Renders every page with the built server and reads its HTML as it arrives, before any script

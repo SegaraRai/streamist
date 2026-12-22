@@ -20,7 +20,6 @@
   import FullPlayer from "./FullPlayer.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingSidePanel from "./NowPlayingSidePanel.svelte";
-  import { runPlaybackViewTransition } from "./playback-view-transition";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
   import PlaybackRemoteNotice from "./PlaybackRemoteNotice.svelte";

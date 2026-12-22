@@ -1,7 +1,7 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pageUrlOf } from "../src/lib/server/bootstrap";
+import { pageUrlOf } from "#lib/server/bootstrap.ts";
 
 function requestEvent(url: string, isRemoteRequest: boolean, referer?: string): RequestEvent {
   return {

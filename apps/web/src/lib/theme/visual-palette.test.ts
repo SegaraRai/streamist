@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ambientPaletteStyle, paletteBackdrop } from "./visual-palette";
+import { ambientPaletteStyle, paletteBackdrop } from "./visual-palette.ts";
 
 describe("ambient artwork palettes", () => {
   it("uses extracted image colors and spatial swatches", () => {

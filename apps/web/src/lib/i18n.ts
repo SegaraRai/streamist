@@ -2,8 +2,8 @@ import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@li
 import { msg } from "@lingui/core/macro";
 
 import { deviceLocale, localeFrom, type Locale } from "./i18n/locale.ts";
-import { messages as en } from "./i18n/locales/en";
-import { messages as ja } from "./i18n/locales/ja";
+import { messages as en } from "./i18n/locales/en.ts";
+import { messages as ja } from "./i18n/locales/ja.ts";
 
 export { deviceLocale, localeFrom, type Locale };
 

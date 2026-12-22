@@ -12,11 +12,11 @@ import {
 } from "@streamist/core";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
+import { libraryContents } from "#lib/library/library-contents.ts";
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 
-import { fixtureEntitiesFor } from "../src/fixtures/entities";
-import { libraryContents } from "../src/lib/library/library-contents";
+import { fixtureEntitiesFor } from "../src/fixtures/entities.ts";
 import { deviceStub } from "./device-stub.ts";
 
 vi.mock("#lib/api.ts", () => ({

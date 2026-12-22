@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { ClientContext } from "../client-context.svelte";
-import { addHistoryItem, rememberSearch, searchHistory } from "./history";
+import { addHistoryItem, rememberSearch, searchHistory } from "./history.ts";
 
 const client = new ClientContext({ account: null, profile: undefined, prefix: "" });
 

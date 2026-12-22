@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { ClientContext } from "../src/lib/client-context.svelte";
-import { scopeFromPath, unscopedPath } from "../src/platform/native/scope";
-import { scopeFromPath as browserScope } from "../src/platform/web/scope";
+import { ClientContext } from "#lib/client-context.svelte.ts";
+
+import { scopeFromPath, unscopedPath } from "../src/platform/native/scope.ts";
+import { scopeFromPath as browserScope } from "../src/platform/web/scope.ts";
 
 const A = "a".repeat(64);
 const B = "b".repeat(64);

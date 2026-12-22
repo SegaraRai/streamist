@@ -2,7 +2,7 @@ import { DEFAULT_VOLUME } from "@streamist/core";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-import type { ClientScope } from "./api-transport";
+import type { ClientScope } from "./api-transport.ts";
 
 export type PlaybackEventName =
   | "timeupdate"

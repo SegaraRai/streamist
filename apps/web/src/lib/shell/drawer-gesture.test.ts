@@ -8,8 +8,8 @@ import {
   drawerShouldClaimDirection,
   isNativeGestureEdge,
   shouldOpenDrawer,
-} from "./drawer-gesture";
-import { parsePanelSizes } from "./panel-size";
+} from "./drawer-gesture.ts";
+import { parsePanelSizes } from "./panel-size.ts";
 
 describe("drawer gesture", () => {
   it("clamps interactive progress", () => {

@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { DEFAULT_DEVICE_SETTINGS, parseDeviceSettings } from "../src/lib/settings/device-settings";
+import { DEFAULT_DEVICE_SETTINGS, parseDeviceSettings } from "#lib/settings/device-settings.ts";
+
 import { deviceStub } from "./device-stub.ts";
 
 afterEach(() => {

@@ -5,7 +5,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from "@simplewebauthn/browser";
 
-import { requestJson } from "./api";
+import { requestJson } from "./api.ts";
 import type { ClientContext } from "./client-context.svelte";
 
 interface OptionsResponse<T> {

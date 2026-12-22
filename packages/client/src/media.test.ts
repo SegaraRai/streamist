@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { installMediaUrlResolver, resolveMediaUrl } from "./media";
+import { installMediaUrlResolver, resolveMediaUrl } from "./media.ts";
 
 afterEach(() => installMediaUrlResolver((source) => source));
 
