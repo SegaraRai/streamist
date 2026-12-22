@@ -94,6 +94,14 @@ export class PlayerMetadata {
     return text;
   }
 
+  /** Takes the words of the current track that came with the page. */
+  seedText(trackId: string, text: TrackText) {
+    this.#currentText = {
+      trackId,
+      ...text,
+    };
+  }
+
   loadCurrentText(track: Track | null, isStillCurrent: (trackId: string) => boolean) {
     if (!track || this.#currentText?.trackId === track.id) {
       return;

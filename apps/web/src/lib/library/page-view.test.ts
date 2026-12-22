@@ -10,6 +10,7 @@ it("names what each page shows of the library", () => {
   );
   expect(viewOfPage("/artists/0198f4ec/images")).toBe("collection:0198f4ec");
   expect(viewOfPage("/settings")).toBe("settings");
+  expect(viewOfPage("/now-playing")).toBe("now-playing");
   expect(viewOfPage("/upload")).toBe("none");
   expect(viewOfPage("/albums/%22/x")).toBe("none");
 });

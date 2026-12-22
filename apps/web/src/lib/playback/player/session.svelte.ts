@@ -14,6 +14,7 @@ import { deviceId as storedDeviceId } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { playbackDeviceKind } from "#lib/playback/device.ts";
 import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
@@ -52,7 +53,8 @@ export class PlayerSession {
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #lastPositionReport = 0;
   #operations = Promise.resolve();
-  #pendingStart: (() => Promise<void>) | null = null;
+  /** What the user did before the hub answered, in order. */
+  #pending: (() => Promise<void>)[] = [];
   #waitingForSession = true;
 
   constructor(
@@ -120,12 +122,15 @@ export class PlayerSession {
     this.#waitingForSession = online;
   }
 
-  /** Defers an initial play action until the hub reports whether another device is already active. */
-  whenReady(start: () => Promise<void>): boolean {
+  /**
+   * Defers an action until the hub reports whether another device is already active. Starting to
+   * play replaces what waits; an action with `follow` comes after it.
+   */
+  whenReady(action: () => Promise<void>, follow = false): boolean {
     if (!this.#waitingForSession || !navigator.onLine) {
       return false;
     }
-    this.#pendingStart = start;
+    this.#pending = follow ? [...this.#pending, action] : [action];
     return true;
   }
 
@@ -159,6 +164,7 @@ export class PlayerSession {
     const client = this.#callbacks.client();
     const library = this.#callbacks.library();
     const deviceId = storedDeviceId(client, userId) as DeviceId;
+    writePageCookie(pageCookies.device, deviceId, client.href("/"));
     await this.hub.connect(deviceId, (handlers) => {
       const fixtureLink = createFixturePlaybackLink(
         handlers,
@@ -171,12 +177,20 @@ export class PlayerSession {
 
   clear() {
     this.#stopMirror();
-    this.#pendingStart = null;
+    this.#pending = [];
     this.hub.disconnect();
   }
 
   /** Sends a command to whichever device currently owns playback. */
   remote(command: PlaybackCommand) {
+    if (
+      this.whenReady(() => {
+        this.remote(command);
+        return Promise.resolve();
+      }, true)
+    ) {
+      return;
+    }
     if (!this.hub.linked) {
       return;
     }
@@ -234,13 +248,21 @@ export class PlayerSession {
     }
     if (this.#waitingForSession && this.hub.linked) {
       this.#waitingForSession = false;
-      const pending = this.#pendingStart;
-      this.#pendingStart = null;
-      if (!this.controlled && !pending) {
-        void this.#callbacks.restore().catch(() => {});
-      }
-      if (pending) {
-        queueMicrotask(() => void pending());
+      const pending = this.#pending;
+      this.#pending = [];
+      const run = async () => {
+        for (const action of pending) {
+          await action();
+        }
+      };
+      if (this.controlled) {
+        queueMicrotask(() => void run());
+      } else {
+        // Without a hub, the actions work on the queue this device had last.
+        void this.#callbacks
+          .restore()
+          .catch(() => {})
+          .then(run);
       }
     }
     if (this.controlled && this.hub.isPlayer) {

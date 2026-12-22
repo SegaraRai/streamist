@@ -22,6 +22,8 @@ import { errorMessage, type UiMessage } from "#lib/i18n.ts";
 import { LibraryState } from "#lib/library/library-state.svelte.ts";
 import type { LayoutRouteData } from "#lib/library/route-data.ts";
 import { OfflineState } from "#lib/offline/offline-state.svelte.ts";
+import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
+import { WIDE_PLAYER_QUERY } from "#lib/playback/full-player.ts";
 import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
@@ -76,6 +78,8 @@ export class AppState {
   serverVersion = $state<string>();
   /** The time zone the server renders dates in; see `dateDisplay`. */
   timeZone = $state("UTC");
+  /** Whether the server renders Now Playing for a wide screen, as this browser's was last. */
+  wideScreen = false;
   /** What the profile's playback hub said when the page was read, until this page joins it. */
   renderedPlayback = $state.raw<{
     summary: PlaybackSummary;
@@ -179,6 +183,9 @@ export class AppState {
     if (librarySnapshot) {
       this.library.seed(librarySnapshot.entities, librarySnapshot.part);
     }
+    this.wideScreen = data.wideScreen ?? false;
+    // After the library, which has the tracks that play unless they came with the player.
+    this.player.seed(data.player, data.deviceId ?? null);
   }
 
   /** Starts what only a browser does, from the data the page was seeded with. */
@@ -206,9 +213,13 @@ export class AppState {
       this.online = false;
     });
     // The server renders dates in this time zone, so that they read as they will once hydrated.
-    document.cookie = `streamist_tz=${encodeURIComponent(
-      Intl.DateTimeFormat().resolvedOptions().timeZone,
-    )}; path=/; max-age=31536000; samesite=lax${location.protocol === "https:" ? "; secure" : ""}`;
+    writePageCookie(pageCookies.timeZone, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const wide = matchMedia(WIDE_PLAYER_QUERY);
+    const tellWide = () => {
+      writePageCookie(pageCookies.wide, String(wide.matches));
+    };
+    tellWide();
+    wide.addEventListener("change", tellWide);
     this.#visible = document.visibilityState === "visible";
     document.addEventListener("visibilitychange", () => {
       this.#visible = document.visibilityState === "visible";

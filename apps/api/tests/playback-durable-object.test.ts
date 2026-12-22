@@ -1,5 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
+import { playbackSummary } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 vi.mock("cloudflare:workers", () => ({
@@ -139,7 +140,7 @@ it("persists the account history and serves the same summary after hibernation",
       }),
     );
     const restored = new PlaybackDurableObject(state, {} as never);
-    expect(restored.summary()).toEqual({
+    expect(playbackSummary(restored.overview().session)).toEqual({
       revision: 13,
       currentTrackId: trackId,
       trackIds: [trackId],

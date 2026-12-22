@@ -36,12 +36,23 @@ export class PlaybackHub {
   session = $state<PlaybackSession | null>(null);
 
   readonly #events: PlaybackHubEvents;
+  /** The other device that played when the page was read, until this page hears from the hub. */
+  #rendered = $state.raw<PlaybackDevice | null>(null);
   #connectionId = $state<string | null>(null);
   #deviceId: DeviceId | null = null;
   #link: PlaybackLink | null = null;
 
   constructor(events: PlaybackHubEvents) {
     this.#events = events;
+  }
+
+  /**
+   * Shows the device that played when the page was read, unless this is it. The page came from a
+   * server that reached the hub, so it is about to connect.
+   */
+  seed(device: PlaybackDevice | null, ownDeviceId: string | null): void {
+    this.#rendered = device?.deviceId === ownDeviceId ? null : device;
+    this.connection = "connecting";
   }
 
   /** This device, once the page has connected. */
@@ -54,6 +65,9 @@ export class PlaybackHub {
   }
 
   get target(): PlaybackTarget {
+    if (this.#rendered) {
+      return "remote";
+    }
     const session = this.session;
     if (
       this.connection !== "connected" ||
@@ -67,6 +81,9 @@ export class PlaybackHub {
 
   /** The device that plays, when it is not this page. */
   get remoteDevice(): PlaybackDevice | null {
+    if (this.#rendered) {
+      return this.#rendered;
+    }
     if (this.target === "local") {
       return null;
     }
@@ -92,6 +109,9 @@ export class PlaybackHub {
       onConnection: (state) => {
         this.connection = state;
         this.#connectionId = this.#link?.connectionId ?? null;
+        if (state === "disconnected") {
+          this.#rendered = null;
+        }
         if (state !== "connected") {
           events.onChange();
         }
@@ -102,6 +122,7 @@ export class PlaybackHub {
       },
       onSession: (session) => {
         this.session = session;
+        this.#rendered = null;
         events.onChange();
       },
       onActivate: (session, command) => events.onActivate(session, command),
@@ -118,6 +139,7 @@ export class PlaybackHub {
     this.#link?.stop();
     this.#link = null;
     this.#connectionId = null;
+    this.#rendered = null;
     this.session = null;
     this.devices = [];
     this.#events.onChange();

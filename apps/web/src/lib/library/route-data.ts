@@ -1,6 +1,7 @@
 import type {
   LibraryPart,
   PlaybackSummary,
+  PlayerView,
   Profile,
   PublicLibraryEntity,
   Session,
@@ -19,8 +20,18 @@ export type LibrarySnapshotData = {
   part?: LibraryPart;
 };
 
-export type LayoutRouteData = {
+/** What the browser said about itself in its cookies. */
+export type BrowserHints = {
+  /** Its ID as a playback device, once it has one. */
+  deviceId?: string | null;
+  /** Whether its screen shows the wide layout of Now Playing. */
+  wideScreen?: boolean;
+};
+
+export type LayoutRouteData = BrowserHints & {
   playback?: PlaybackSummary | null;
+  /** What the player shows; null when nothing plays, undefined when the server could not tell. */
+  player?: PlayerView | null;
   session: SessionData;
   activeAccount: {
     id: User["id"];
@@ -47,6 +58,8 @@ export type ProfilesData = {
 
 export function layoutRouteData(input: {
   playback?: PlaybackSummary | null;
+  player?: PlayerView | null;
+  hints?: BrowserHints;
   session: SessionData;
   librarySnapshot: LayoutRouteData["librarySnapshot"];
   profiles?: ProfilesData | null;
@@ -60,7 +73,9 @@ export function layoutRouteData(input: {
       }
     : null;
   return {
+    ...input.hints,
     session: input.session,
+    player: input.player,
     playback: input.playback ?? null,
     activeAccount,
     accounts: activeAccount ? [activeAccount] : [],

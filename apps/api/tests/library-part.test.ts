@@ -2,16 +2,21 @@ import { randomUUIDv7 } from "node:crypto";
 
 import {
   BootstrapResponseSchema,
+  EMPTY_SESSION,
   LibrarySnapshotResponseSchema,
-  type TrackId,
   PART_LIST_LENGTH,
+  referencedContextTrackIds,
+  startSharedQueue,
+  type DeviceId,
   type LibraryView,
   type LibraryViewOptions,
   type PublicLibraryEntity,
+  type TrackId,
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { LibraryCaller } from "../src/library/types.ts";
+import type { PlaybackOverview } from "../src/playback/durable-object.ts";
 import { createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -210,12 +215,7 @@ it("leaves out of a part what the profile hides", async () => {
       { recent: [hiddenTrack, visibleTrack] },
       {
         session: bootstrapSession(caller.userId),
-        playback: {
-          revision: 10,
-          currentTrackId: hiddenTrack,
-          playing: true,
-          trackIds: [hiddenTrack, visibleTrack],
-        },
+        overview: overviewOf([visibleTrack, hiddenTrack], 1, 10),
       },
     );
     const aggregate = parseBootstrap(await response.json());
@@ -226,6 +226,8 @@ it("leaves out of a part what the profile hides", async () => {
       playing: false,
       trackIds: [visibleTrack],
     });
+    // The player shows nothing of a track that the profile hides.
+    expect(aggregate.player).toBeNull();
     expect(ids(aggregate.library.entities, "track")).toContain(visibleTrack);
     expect(ids(aggregate.library.entities, "track")).not.toContain(hiddenTrack);
     const listed = await read("albums", profile.id);
@@ -280,7 +282,7 @@ it("streams metadata separately and reuses the original full library for legacy 
   try {
     const response = await lib.snapshot(caller, "home", undefined, {
       session: bootstrapSession(caller.userId),
-      playback: null,
+      overview: null,
     });
     const reader = response.body!.getReader();
     const prefix = new TextDecoder().decode((await reader.read()).value);
@@ -298,6 +300,127 @@ it("streams metadata separately and reuses the original full library for legacy 
     expect(result.session.revision).toBe(result.library.revision);
     expect(result.session.user.revision).toBe(result.library.revision);
     expect(result.library.part).toBeUndefined();
+  } finally {
+    db.close();
+  }
+});
+
+const DEVICE = "0198ad68-0e00-7000-8000-00000000a001" as DeviceId;
+
+/** A hub where a device plays one of these tracks, or, without a list, the whole library. */
+function overviewOf(
+  trackIds: TrackId[] | null,
+  index: number,
+  revision = 1,
+  resolve: () => TrackId[] = () => [],
+): PlaybackOverview {
+  const startedAt = new Date(Date.now() + 60_000).toISOString();
+  const { wire } = startSharedQueue(
+    trackIds ? { context: null, trackIds } : { context: { kind: "library", id: null } },
+    { index },
+    { shuffle: false, resolve, startedAt },
+  );
+  const history = (trackIds ?? []).map((trackId, position) => ({
+    id: String(position),
+    trackId,
+    startedAt: 0,
+  }));
+  return {
+    serverTime: 5_000,
+    devices: [
+      {
+        deviceId: DEVICE,
+        name: "Living room",
+        kind: "android",
+        canPlay: true,
+        volume: 0.5,
+        active: true,
+      },
+    ],
+    session: {
+      ...EMPTY_SESSION,
+      revision,
+      activeDeviceId: DEVICE,
+      activeConnectionId: "here",
+      history,
+      state: {
+        queue: wire,
+        playing: true,
+        positionMs: 1_000,
+        anchorAt: 2_000,
+        repeat: "off",
+        shuffled: false,
+      },
+    },
+  };
+}
+
+it("tells a page of a large library what plays, with the tracks around it", async () => {
+  const { db, lib, caller, tracks } = await libraryOf(100);
+  try {
+    const read = async (view: LibraryView, overview: PlaybackOverview | null) =>
+      parseBootstrap(
+        await (
+          await lib.snapshot(caller, view, undefined, {
+            session: bootstrapSession(caller.userId),
+            overview,
+          })
+        ).json(),
+      );
+    const order = referencedContextTrackIds(
+      lib.contextTracks(caller),
+      { kind: "library", id: null },
+      new Date(Date.now() + 60_000).toISOString(),
+    );
+    // The hub names only the context: the server builds the queue as the devices do.
+    const { player, library } = await read(
+      "settings",
+      overviewOf(null, 20, 1, () => order),
+    );
+    expect(player).toMatchObject({
+      playing: true,
+      positionMs: 4_000,
+      device: { name: "Living room" },
+      previous: { index: 19, trackId: order[19] },
+      current: { index: 20, trackId: order[20] },
+      upcomingCount: 179,
+    });
+    expect(player?.upcoming[0]).toMatchObject({ index: 21, trackId: order[21] });
+    expect(player?.text).toBeUndefined();
+    // The page's own part stays what the page shows; the player brings its tracks along.
+    expect(ids(library.entities, "track")).toEqual([]);
+    const shown = new Set(ids(player?.entities ?? [], "track"));
+    expect(shown).toEqual(
+      new Set([order[19], order[20], ...(player?.upcoming ?? []).map(({ trackId }) => trackId)]),
+    );
+    expect(ids(player?.entities ?? [], "album").length).toBeGreaterThan(0);
+    expect(ids(player?.entities ?? [], "artist").length).toBeGreaterThan(0);
+
+    const nowPlaying = await read("now-playing", overviewOf([tracks[0]!.id as TrackId], 0));
+    expect(nowPlaying.player?.text).toEqual({ comment: null, lyrics: null });
+    expect(nowPlaying.player?.upcoming).toEqual([]);
+
+    expect((await read("albums", null)).player).toBeUndefined();
+    const idle = overviewOf([tracks[0]!.id as TrackId], 0);
+    expect(
+      (await read("albums", { ...idle, session: { ...idle.session, state: null } })).player,
+    ).toBeNull();
+  } finally {
+    db.close();
+  }
+});
+
+it("does not send the player's tracks twice beside a whole library", async () => {
+  const { db, lib, caller, tracks } = await libraryOf(3);
+  try {
+    const response = await lib.snapshot(caller, "albums", undefined, {
+      session: bootstrapSession(caller.userId),
+      overview: overviewOf([tracks[1]!.id as TrackId], 0),
+    });
+    const { player, library } = parseBootstrap(await response.json());
+    expect(player?.current.trackId).toBe(tracks[1]!.id);
+    expect(player?.entities).toBeUndefined();
+    expect(ids(library.entities, "track")).toContain(tracks[1]!.id);
   } finally {
     db.close();
   }

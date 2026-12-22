@@ -259,7 +259,7 @@
         <PlaybackQueue mode="player" />
       </aside>
     {/if}
-  {:else if app.player.restoreStatus === "ready"}
+  {:else if app.player.idle}
     <div {...style("grid place-items-center text-center")}>
       <div>
         <h1 {...style("text-2xl font-bold")}>

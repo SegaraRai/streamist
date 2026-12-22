@@ -31,6 +31,7 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts";
 import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
+import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { purgeOfflineFiles } from "#platform/offline-store";
 
 export class ApiRequestError extends LocalizedError {
@@ -307,6 +308,7 @@ export async function logout(client: ClientContext, userId: string): Promise<voi
   await purgeOfflineFiles(client, userId);
   await purgeUserDatabase(client, userId);
   localStorage.removeItem(`streamist-device:${scoped}`);
+  writePageCookie(pageCookies.device, "", client.href("/"), 0);
   for (let index = localStorage.length - 1; index >= 0; index--) {
     const key = localStorage.key(index);
     if (key?.startsWith(`streamist:search-history:${scoped}:`)) {

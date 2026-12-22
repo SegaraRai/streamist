@@ -3,6 +3,7 @@ import {
   EntityRedirectResponseSchema,
   type EntityRedirectType,
   type PlaybackSummary,
+  type PlayerView,
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
@@ -14,6 +15,7 @@ import { proxyApiRequest } from "#platform/server";
 export type Bootstrap = {
   session: NonNullable<SessionData>;
   playback?: PlaybackSummary | null;
+  player?: PlayerView | null;
   librarySnapshot: LibrarySnapshotData | null;
   profiles: ProfilesData | null;
 };
@@ -48,11 +50,12 @@ async function fetchBootstrap(event: RequestEvent): Promise<Bootstrap | null> {
   if (!result.ok) {
     return null;
   }
-  const { session, profiles, playback, library } = result.data;
+  const { session, profiles, playback, player, library } = result.data;
   return {
     session,
     profiles,
     playback,
+    player,
     librarySnapshot: {
       ...library,
       profileId: profiles.activeProfileId,

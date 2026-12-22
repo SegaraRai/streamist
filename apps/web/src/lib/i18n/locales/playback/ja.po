@@ -13,13 +13,12 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#. placeholder {0}: allItems.length
-#: src/lib/playback/PlaybackQueue.svelte:71
-msgid "{0, plural, one {# track} other {# tracks}}"
-msgstr "{0, plural, other {#曲}}"
+#: src/lib/playback/PlaybackQueue.svelte:73
+msgid "{total, plural, one {# track} other {# tracks}}"
+msgstr "{total, plural, other {#曲}}"
 
 #. placeholder {0}: item.track.title
-#: src/lib/playback/PlaybackQueue.svelte:110
+#: src/lib/playback/PlaybackQueue.svelte:112
 msgid "Actions for {0}"
 msgstr "{0}の操作"
 
@@ -114,11 +113,11 @@ msgstr "歌詞と詳細"
 msgid "Lyrics are not available for this track."
 msgstr "この曲の歌詞はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:154
+#: src/lib/playback/PlaybackQueue.svelte:156
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
-#: src/lib/playback/PlaybackQueue.svelte:138
+#: src/lib/playback/PlaybackQueue.svelte:140
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
@@ -137,7 +136,7 @@ msgstr "次へ"
 msgid "No credits for this track."
 msgstr "この曲のクレジットはありません。"
 
-#: src/lib/playback/player/session.svelte.ts:187
+#: src/lib/playback/player/session.svelte.ts:201
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -149,11 +148,11 @@ msgstr "再生履歴はまだありません。"
 msgid "Not connected to your other devices."
 msgstr "ほかの端末に接続していません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:172
+#: src/lib/playback/PlaybackQueue.svelte:174
 msgid "Nothing is queued after this track."
 msgstr "この曲の後に再生する曲はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:172
+#: src/lib/playback/PlaybackQueue.svelte:174
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
@@ -226,7 +225,7 @@ msgstr "再生"
 msgid "Play {0}"
 msgstr "{0}を再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:124
+#: src/lib/playback/PlaybackQueue.svelte:126
 msgid "Play next"
 msgstr "次に再生"
 
@@ -234,7 +233,7 @@ msgstr "次に再生"
 msgid "Play on"
 msgstr "再生する端末"
 
-#: src/lib/playback/PlaybackQueue.svelte:58
+#: src/lib/playback/PlaybackQueue.svelte:60
 msgid "Play queue"
 msgstr "再生キュー"
 
@@ -296,7 +295,7 @@ msgstr "キューと再生履歴"
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
-#: src/lib/playback/PlaybackQueue.svelte:164
+#: src/lib/playback/PlaybackQueue.svelte:166
 msgid "Remove"
 msgstr "削除"
 
@@ -330,7 +329,7 @@ msgstr "ソース"
 msgid "Streaming"
 msgstr "ストリーミング"
 
-#: src/lib/playback/player/session.svelte.ts:185
+#: src/lib/playback/player/session.svelte.ts:199
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -339,8 +338,8 @@ msgstr "再生中の端末に接続できませんでした。"
 msgid "This device"
 msgstr "この端末"
 
-#: src/lib/playback/player/player-state.svelte.ts:87
-#: src/lib/playback/player/session.svelte.ts:148
+#: src/lib/playback/player/player-state.svelte.ts:91
+#: src/lib/playback/player/session.svelte.ts:153
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 
@@ -352,11 +351,11 @@ msgstr "曲の詳細"
 msgid "Unmute"
 msgstr "ミュート解除"
 
-#: src/lib/playback/PlaybackQueue.svelte:68
+#: src/lib/playback/PlaybackQueue.svelte:70
 msgid "Up next"
 msgstr "次に再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:86
+#: src/lib/playback/PlaybackQueue.svelte:88
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 

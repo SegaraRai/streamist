@@ -12,6 +12,7 @@ import { compareNames } from "./name-order.ts";
 import { effectiveTrackTagIds } from "./profiles.ts";
 import type { PublicLibraryEntity } from "./public-library.ts";
 import { releaseYear } from "./release-date.ts";
+import type { ContextTrack } from "./shared-queue.ts";
 
 /**
  * Items of a list that a part holds, and that a grid draws before it knows its size: eight rows of
@@ -28,12 +29,13 @@ export const PART_QUERY_LENGTH = 512;
 /**
  * What a page shows of the library, for which the server reads no more than it renders:
  * `collection:<id>` is the page of an album, an artist or a playlist, `settings` lists the tags,
- * `search` answers a query, and `none` is a page that shows nothing of the library.
+ * `search` answers a query, `now-playing` shows the player with the words of its track, and `none` is
+ * a page that shows nothing of the library.
  */
 export const LibraryViewSchema = z
   .string()
   .regex(
-    /^(?:home|albums|artists|playlists|tracks|settings|search|none|collection:[0-9A-Za-z-]{1,64})$/u,
+    /^(?:home|albums|artists|playlists|tracks|settings|search|now-playing|none|collection:[0-9A-Za-z-]{1,64})$/u,
   );
 
 export type LibraryView = z.infer<typeof LibraryViewSchema>;
@@ -116,6 +118,7 @@ export interface LibraryIndex {
     albumId: string;
     discNumber: number;
     trackNumber: number;
+    createdAt?: string;
   })[];
   tags: readonly {
     id: string;
@@ -181,7 +184,7 @@ function searchIndex(library: LibraryIndex, query: string) {
   const tagKeys = new Map(library.tags.map((tag) => [tag.id, tagNameKey(tag.name)]));
   const namesOf = (tagIds: readonly string[]) =>
     new Set(tagIds.flatMap((id) => tagKeys.get(id) ?? []));
-  const named = (credits: Credited["credits"]): SearchedCredit[] =>
+  const withNames = (credits: Credited["credits"]): SearchedCredit[] =>
     credits.map((credit) => ({
       ...credit,
       role: credit.role ?? "primary",
@@ -195,7 +198,7 @@ function searchIndex(library: LibraryIndex, query: string) {
           collectionSearchText({
             title: album.title,
             year: releaseYear(album.releaseDate),
-            credits: named(album.credits),
+            credits: withNames(album.credits),
           }),
         () => namesOf(album.tagIds),
       ),
@@ -213,7 +216,7 @@ function searchIndex(library: LibraryIndex, query: string) {
           trackSearchText({
             title: track.title,
             album: album?.title,
-            credits: named(track.credits),
+            credits: withNames(track.credits),
           }),
         () => namesOf(effectiveTrackTagIds(track, album)),
       );
@@ -240,6 +243,52 @@ function first<T>(items: readonly T[], count: number, compare: (left: T, right: 
   return kept;
 }
 
+/** What an album or a track names, itself included. */
+function named({ id, credits, tagIds }: Credited): string[] {
+  return [id, ...credits.map(({ artistId }) => artistId), ...tagIds];
+}
+
+/** These tracks and everything that showing them takes. */
+export function selectTracks(library: LibraryIndex, trackIds: Iterable<string>): Set<string> {
+  const wanted = new Set(trackIds);
+  const tracks = library.tracks.filter(({ id }) => wanted.has(id));
+  const albumIds = new Set(tracks.map(({ albumId }) => albumId));
+  const albums = library.albums.filter(({ id }) => albumIds.has(id));
+  return new Set([...tracks, ...albums].flatMap(named));
+}
+
+/** The tracks as contexts made from the library, such as all tracks, are built from them. */
+export function contextTracksOf(library: LibraryIndex): ContextTrack[] {
+  const primaryArtistIds = new Map(
+    library.albums.map((album) => [
+      album.id,
+      album.credits
+        .filter((credit) => credit.role === undefined || credit.role === "primary")
+        .map((credit) => credit.artistId),
+    ]),
+  );
+  return library.tracks.map((track) => ({
+    id: track.id,
+    albumId: track.albumId,
+    discNumber: track.discNumber,
+    trackNumber: track.trackNumber,
+    createdAt: track.createdAt,
+    credits: track.credits.map(({ artistId, role }) => ({ artistId, role })),
+    albumPrimaryArtistIds: primaryArtistIds.get(track.albumId),
+  }));
+}
+
+/** The index of a library that is all in memory. */
+export function libraryIndexOf(entities: readonly PublicLibraryEntity[]): LibraryIndex {
+  return {
+    albums: entities.filter((entity) => entity.entityType === "album"),
+    artists: entities.filter((entity) => entity.entityType === "artist"),
+    playlists: entities.filter((entity) => entity.entityType === "playlist"),
+    tracks: entities.filter((entity) => entity.entityType === "track"),
+    tags: entities.filter((entity) => entity.entityType === "tag"),
+  };
+}
+
 /** Selects what `view` shows, with everything those entities name. */
 export function selectLibraryPart(
   library: LibraryIndex,
@@ -251,26 +300,18 @@ export function selectLibraryPart(
 } {
   const ids = new Set<string>();
   const trackCounts: Record<string, number> = {};
-  const addCredits = ({ credits, tagIds }: Credited) => {
-    for (const { artistId } of credits) {
-      ids.add(artistId);
+  const add = (item: Credited) => {
+    for (const id of named(item)) {
+      ids.add(id);
     }
-    for (const tagId of tagIds) {
-      ids.add(tagId);
-    }
-  };
-  const addAlbum = (album: LibraryIndex["albums"][number]) => {
-    ids.add(album.id);
-    addCredits(album);
   };
   const albumsById = new Map(library.albums.map((album) => [album.id, album]));
   const addTracks = (tracks: readonly LibraryIndex["tracks"][number][]) => {
     for (const track of tracks) {
-      ids.add(track.id);
-      addCredits(track);
+      add(track);
       const album = albumsById.get(track.albumId);
       if (album) {
-        addAlbum(album);
+        add(album);
       }
     }
   };
@@ -325,7 +366,7 @@ export function selectLibraryPart(
 
   if (view === "home") {
     const albums = first(library.albums, 16, compareAlbums);
-    albums.forEach(addAlbum);
+    albums.forEach(add);
     countAlbumTracks(albums);
     const byId = new Map<string, LibraryIndex["tracks"][number]>(
       library.tracks.map((track) => [track.id, track]),
@@ -335,7 +376,7 @@ export function selectLibraryPart(
     addTracks(resume);
   } else if (view === "albums") {
     const albums = first(library.albums, PART_LIST_LENGTH, compareAlbums);
-    albums.forEach(addAlbum);
+    albums.forEach(add);
     countAlbumTracks(albums);
   } else if (view === "artists") {
     addArtists(first(library.artists, PART_LIST_LENGTH, compareArtists));
@@ -370,7 +411,7 @@ export function selectLibraryPart(
       const artists = first(found.artists, room, compareArtists);
       room -= artists.length;
       addTracks(first(found.tracks, PART_LIST_LENGTH, compareTracks));
-      albums.forEach(addAlbum);
+      albums.forEach(add);
       countAlbumTracks(albums);
       addArtists(artists);
       addPlaylists(first(found.playlists, room, comparePlaylists));
@@ -400,7 +441,7 @@ export function selectLibraryPart(
         );
         for (const primaryAlbum of primaryAlbums) {
           artistAlbumIds.add(primaryAlbum.id);
-          addAlbum(primaryAlbum);
+          add(primaryAlbum);
         }
         tracks = library.tracks
           .filter(
@@ -420,7 +461,7 @@ export function selectLibraryPart(
       }
       ids.add(id);
       if (album) {
-        addAlbum(album);
+        add(album);
       }
       const shownTracks = tracks.slice(0, PART_COLLECTION_TRACKS);
       addTracks(shownTracks);
@@ -461,17 +502,7 @@ export function partOfLibrary(
   view: LibraryView,
   options?: LibraryViewOptions,
 ): { entities: PublicLibraryEntity[]; part: LibraryPart } {
-  const { part, selection } = selectLibraryPart(
-    {
-      albums: entities.filter((entity) => entity.entityType === "album"),
-      artists: entities.filter((entity) => entity.entityType === "artist"),
-      playlists: entities.filter((entity) => entity.entityType === "playlist"),
-      tracks: entities.filter((entity) => entity.entityType === "track"),
-      tags: entities.filter((entity) => entity.entityType === "tag"),
-    },
-    view,
-    options,
-  );
+  const { part, selection } = selectLibraryPart(libraryIndexOf(entities), view, options);
   return {
     entities: entities.filter((entity) =>
       entity.entityType === "image"

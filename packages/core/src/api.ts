@@ -14,6 +14,7 @@ import {
   UploadCheckpointPartSchema,
 } from "./media.ts";
 import { PlaybackSummarySchema } from "./playback.ts";
+import { PlayerViewSchema } from "./player-view.ts";
 import {
   AlbumIdSchema,
   ApiErrorSchema,
@@ -71,6 +72,8 @@ export const BootstrapResponseSchema = apiResult(
     session: SessionSchema,
     profiles: ProfilesResponseSchema,
     playback: PlaybackSummarySchema.nullable(),
+    /** What the player shows; null when nothing plays, and left out when that is not known. */
+    player: PlayerViewSchema.nullish(),
     library: LibrarySnapshotSchema,
   }),
 );

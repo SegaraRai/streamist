@@ -5,6 +5,7 @@ import type {
   PlayQueue,
   PlaybackCommand,
   PlaybackContext,
+  PlayerView,
   TrackId,
   User,
 } from "@streamist/core";
@@ -13,6 +14,7 @@ import type { TrackText } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import { viewLibrary } from "#lib/library/library-view.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
@@ -53,6 +55,8 @@ export interface PlayerHost {
  */
 export class PlayerState {
   restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
+  /** Whether the page came with the news that nothing plays. */
+  #seededIdle = $state(false);
 
   readonly ui: PlayerPresentation;
 
@@ -152,6 +156,33 @@ export class PlayerState {
     );
   }
 
+  /**
+   * Shows what the page came with, on the server and in the browser alike, until this page has
+   * joined the hub or, without one, restored its own queue. `undefined` is not known.
+   */
+  seed(player: PlayerView | null | undefined, ownDeviceId: string | null): void {
+    if (this.restoreStatus !== "idle" || player === undefined) {
+      return;
+    }
+    this.#seededIdle = player === null;
+    this.hub.seed(player?.device ?? null, ownDeviceId);
+    if (!player) {
+      return;
+    }
+    this.#queue.seed(player, player.entities ? viewLibrary(player.entities).tracks : []);
+    this.#audio.playing = player.playing;
+    this.#audio.position = Math.min(player.positionMs / 1000, this.current?.duration ?? Infinity);
+    this.#device.syncRemoteVolume(player.device?.volume);
+    if (player.text) {
+      this.#metadata.seedText(player.current.trackId, player.text);
+    }
+  }
+
+  /** Whether nothing plays, as opposed to that not being known yet. */
+  get idle(): boolean {
+    return !this.current && (this.#seededIdle || this.restoreStatus === "ready");
+  }
+
   get presentation() {
     return this.ui.model;
   }
@@ -189,6 +220,10 @@ export class PlayerState {
   /** The entries that follow the current one, including the next pass while repeating. */
   get upcoming(): readonly PlaybackQueueItem<Track>[] {
     return this.#queue.upcoming;
+  }
+
+  get upcomingCount(): number {
+    return this.#queue.upcomingCount;
   }
 
   get shuffle(): boolean {
@@ -469,6 +504,9 @@ export class PlayerState {
   }
 
   async #dispatch(command: PlaybackCommand) {
+    if (this.#session.whenReady(() => this.#dispatch(command), true)) {
+      return;
+    }
     if (this.#session.controlled) {
       this.#session.remote(command);
       return;
@@ -503,12 +541,20 @@ export class PlayerState {
       return;
     }
     const saved = await loadSavedPlayer(this.#host.client, user.id, this.#queue.resolve);
+    const alone = !this.#session.waitingForSession && !this.#session.controlled;
+    if (alone && this.#queue.rendered) {
+      // The hub cannot be reached: what the page came with plays elsewhere, if at all.
+      this.#queue.clear();
+      this.#audio.playing = false;
+      this.#audio.position = 0;
+      this.#device.activateLocal();
+    }
     if (!saved) {
       return;
     }
-    this.#device.applyRestoredVolume(saved.volume);
+    this.#device.applyRestoredVolume(saved.volume, this.hub.target === "local");
     await this.#audio.setVolume(saved.volume);
-    if (this.#session.waitingForSession || this.#session.controlled) {
+    if (!alone || this.#session.controlled) {
       return;
     }
     this.#queue.setShared(saved.shared);
@@ -522,7 +568,7 @@ export class PlayerState {
   async #persist() {
     const user = this.#host.user;
     // Mirror updates must never overwrite the local volume or the offline cache.
-    if (!user || !this.#session.ownsAudio) {
+    if (!user || !this.#session.ownsAudio || this.#queue.rendered) {
       return;
     }
     await savePlayerState(this.#host.client, user.id, {

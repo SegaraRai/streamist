@@ -97,6 +97,11 @@ that does not start with the track that just ended.
 - The session keeps the last 50 successful track starts; resuming, transferring, or reconnecting
   does not record a duplicate play. Home lists the current track followed by distinct recent
   tracks, resolved against the active profile on both the server and the browser.
+- A page comes with what the player shows (`PlayerView`): the server asks the hub, builds the queue
+  as a device does and sends the entries around the current one, with their tracks where the page
+  has only a part of the library. The page shows it until it has joined the hub, and holds what the
+  user does until then. It never edits, saves or plays it. If the hub cannot be reached, the page
+  drops it and restores the queue this device had last.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 

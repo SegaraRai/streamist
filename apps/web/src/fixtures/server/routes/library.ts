@@ -1,13 +1,22 @@
 import {
   LibraryViewSchema,
   createUuidV7,
+  libraryIndexOf,
   partOfLibrary,
+  playbackSummary,
+  playerView,
+  playerViewTrackIds,
+  selectTracks,
   type PublicJobDetail,
   type PublicJobSummary,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { getCookie } from "hono/cookie";
+
+import { pageCookies } from "#lib/page-cookies.ts";
 
 import { fixtureEntitiesFor, fixtureTrackTextForId } from "../../entities.ts";
+import { fixtureOverview } from "../overview.ts";
 import {
   FIXTURE_EPOCH,
   buildFixtureRepairReport,
@@ -31,16 +40,33 @@ export const libraryRoutes = new Hono<FixtureEnv>()
     const state = c.get("state");
     const entities = fixtureEntitiesFor(profile);
     const view = LibraryViewSchema.safeParse(c.req.query("view"));
+    const partial = view.success && entities.length > 300;
+    const overview = fixtureOverview(
+      c.get("scenario"),
+      entities,
+      getCookie(c, pageCookies.device) ?? null,
+    );
+    const index = libraryIndexOf(entities);
+    const player = overview && view.success ? playerView(overview, index) : undefined;
+    if (player && partial) {
+      const shown = selectTracks(index, playerViewTrackIds(player));
+      player.entities = entities.filter(({ id }) => shown.has(id));
+    }
+    if (player && view.data === "now-playing") {
+      const { comment, lyrics } = fixtureTrackTextForId(player.current.trackId);
+      player.text = { comment, lyrics };
+    }
     return ok(c, {
       session: state.session,
       profiles: {
         profiles: state.profiles,
         activeProfileId: state.activeProfileId,
       },
-      playback: null,
+      playback: overview ? playbackSummary(overview.session) : null,
+      player,
       library: {
         // Of a large library, a page comes with what it shows, as the API answers it.
-        ...(view.success && entities.length > 300
+        ...(partial
           ? partOfLibrary(entities, view.data, { query: c.req.query("q") })
           : { entities }),
         revision: state.revision,

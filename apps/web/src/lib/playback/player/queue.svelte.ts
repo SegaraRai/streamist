@@ -4,6 +4,7 @@ import {
   contextStartTime,
   currentEntry,
   editSharedQueue,
+  nextPass,
   nextSharedQueue,
   previousSharedQueue,
   referencedContextTrackIds,
@@ -11,10 +12,13 @@ import {
   sharedQueueFromWire,
   skipSharedQueue,
   startSharedQueue,
+  upcomingEntries,
   type ContextResolver,
   type PlayQueue,
   type PlaybackContext,
+  type PlaybackQueueEntry,
   type PlaybackQueueWire,
+  type PlayerView,
   type QueueEdit,
   type SharedQueue,
   type TrackId,
@@ -25,20 +29,36 @@ import type { Track } from "#lib/types.ts";
 
 export type RepeatMode = "off" | "all" | "one";
 
+/** The entries around the current one that a page came with, and the tracks it brought along. */
+interface RenderedQueue extends Pick<
+  PlayerView,
+  "previous" | "current" | "upcoming" | "upcomingCount"
+> {
+  readonly tracks: ReadonlyMap<string, Track>;
+}
+
 /**
  * The play queue as the player shows and edits it: the shared queue, repeat/shuffle modes, the
  * entries whose tracks are in the library, and the projected upcoming list for Up next and swipe
  * previews.
  */
 export class PlayerQueue {
-  #shared = $state.raw<SharedQueue>(EMPTY_SHARED_QUEUE);
-  shuffle = $state(false);
-  repeat = $state<RepeatMode>("off");
+  #built = $state.raw<SharedQueue>(EMPTY_SHARED_QUEUE);
+  /** What shows until this page builds the queue itself; it is only looked at, never edited. */
+  #rendered = $state.raw<RenderedQueue | null>(null);
 
   readonly #library: () => LibraryState;
 
   /** Entries whose tracks are in the library, along with where the current entry stands. */
   readonly #items = $derived.by(() => {
+    if (this.#rendered) {
+      const { previous, current } = this.#rendered;
+      const items = this.#renderedItems(previous ? [previous, current] : [current]);
+      return {
+        items,
+        currentIndex: items.findIndex(({ index }) => index === current.index),
+      };
+    }
     const library = this.#library();
     const items: PlaybackQueueItem<Track>[] = [];
     let currentIndex = -1;
@@ -62,34 +82,61 @@ export class PlayerQueue {
     };
   });
 
+  shuffle = $state(false);
+  repeat = $state<RepeatMode>("off");
+
   /**
    * What plays next if the user skips forward. While repeating, this appends the start of the
    * next pass up to the current track (or the first track already listed), omitting queued tracks
    * that have already played.
    */
   readonly upcoming = $derived.by(() => {
-    const tail = this.queue.slice(this.currentIndex + 1);
-    if (this.repeat === "off" || this.currentIndex < 0) {
-      return tail;
+    if (this.#rendered) {
+      return this.#renderedItems(this.#rendered.upcoming);
     }
-    const byId = new Map(this.queue.map((item) => [item.entryId, item]));
-    const seen = new Set(tail.map((item) => item.entryId));
-    const currentId = currentEntry(this.playQueue)?.id;
-    const result = [...tail];
-    for (const entry of this.#nextCycle().queue.entries) {
-      if (entry.id === currentId || seen.has(entry.id)) {
-        break;
-      }
-      const item = byId.get(entry.id);
-      if (item) {
-        result.push(item);
-      }
-    }
-    return result;
+    const byIndex = new Map(this.queue.map((item) => [item.index, item]));
+    const library = this.#library();
+    return upcomingEntries(this.#shared, {
+      ...this.#passOptions,
+      has: (trackId) => Boolean(library.track(trackId)),
+    }).flatMap((index) => byIndex.get(index) ?? []);
   });
 
   constructor(library: () => LibraryState) {
     this.#library = library;
+  }
+
+  get #shared(): SharedQueue {
+    return this.#built;
+  }
+
+  set #shared(shared: SharedQueue) {
+    this.#built = shared;
+    this.#rendered = null;
+  }
+
+  /** How many entries follow, also where `upcoming` has only the first of them. */
+  get upcomingCount(): number {
+    return this.#rendered?.upcomingCount ?? this.upcoming.length;
+  }
+
+  /** Whether this shows what the page came with, rather than a queue to play. */
+  get rendered(): boolean {
+    return this.#rendered !== null;
+  }
+
+  /** Shows what the page came with; tracks that the library lacks come from `tracks`. */
+  seed(player: PlayerView, tracks: readonly Track[]) {
+    this.#rendered = { ...player, tracks: new Map(tracks.map((track) => [track.id, track])) };
+    this.repeat = player.repeat;
+    this.shuffle = player.shuffled;
+  }
+
+  #renderedItems(entries: readonly PlaybackQueueEntry[]): PlaybackQueueItem<Track>[] {
+    return entries.flatMap(({ index, entryId, trackId, user }) => {
+      const track = this.#library().track(trackId) ?? this.#rendered?.tracks.get(trackId);
+      return track ? [{ index, entryId, track, user }] : [];
+    });
   }
 
   get shared(): SharedQueue {
@@ -106,6 +153,9 @@ export class PlayerQueue {
 
   /** The current track, as the library has it now. */
   get current(): Track | null {
+    if (this.#rendered) {
+      return this.queue[this.currentIndex]?.track ?? null;
+    }
     const entry = currentEntry(this.playQueue);
     return entry ? this.#library().track(entry.trackId) : null;
   }
@@ -154,11 +204,7 @@ export class PlayerQueue {
   }
 
   advance() {
-    return nextSharedQueue(this.#shared, {
-      repeat: this.repeat,
-      shuffle: this.shuffle,
-      resolve: this.resolve,
-    });
+    return nextSharedQueue(this.#shared, this.#passOptions);
   }
 
   previous(): SharedQueue | null {
@@ -178,7 +224,10 @@ export class PlayerQueue {
       this.repeat !== "off" &&
       index < this.playQueue.current &&
       this.upcoming.some((item) => item.entryId === entryId);
-    return skipSharedQueue(wraps ? this.#nextCycle() : this.#shared, entryId);
+    return skipSharedQueue(
+      wraps ? nextPass(this.#shared, this.#passOptions) : this.#shared,
+      entryId,
+    );
   }
 
   /** Applies an edit without changing what plays; returns false if the queue has no room for it. */
@@ -209,21 +258,11 @@ export class PlayerQueue {
     return contextStartTime(this.#library().tracks);
   }
 
-  #nextCycle(): SharedQueue {
-    const queue = this.playQueue;
-    return nextSharedQueue(
-      {
-        ...this.#shared,
-        queue: {
-          ...queue,
-          current: queue.entries.length - 1,
-        },
-      },
-      {
-        repeat: this.repeat,
-        shuffle: this.shuffle,
-        resolve: this.resolve,
-      },
-    ).shared;
+  get #passOptions() {
+    return {
+      repeat: this.repeat,
+      shuffle: this.shuffle,
+      resolve: this.resolve,
+    };
   }
 }

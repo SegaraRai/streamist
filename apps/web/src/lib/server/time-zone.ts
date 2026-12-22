@@ -1,14 +1,13 @@
 import type { RequestEvent } from "@sveltejs/kit";
 
-/** The cookie in which the browser names its time zone; the app state writes it. */
-export const TIME_ZONE_COOKIE = "streamist_tz";
+import { pageCookies } from "#lib/page-cookies.ts";
 
 /**
  * The time zone the browser named, so that dates the server renders read as they will once the
  * page hydrates. A first visit has none yet and renders in UTC.
  */
 export function browserTimeZone(event: RequestEvent): string {
-  const value = event.cookies.get(TIME_ZONE_COOKIE);
+  const value = event.cookies.get(pageCookies.timeZone);
   if (!value) {
     return "UTC";
   }

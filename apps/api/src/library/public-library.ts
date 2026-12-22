@@ -177,7 +177,7 @@ function imageSizes(lib: LibraryDurableObject, only: Only) {
 type Only = string | null;
 
 /** What decides which entities a view shows, read without building any of them. */
-function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
+export function libraryIndex(lib: LibraryDurableObject): LibraryIndex {
   const entities = {
     album: [],
     artist: [],
@@ -227,11 +227,9 @@ export function publicLibraryPart(
   lib: LibraryDurableObject,
   view: LibraryView,
   options: LibraryViewOptions,
-): {
-  entities: PublicLibraryEntity[];
-  part: LibraryPart;
-} {
-  const { part, selection } = selectLibraryPart(libraryIndex(lib), view, options);
+  index: LibraryIndex,
+): { entities: PublicLibraryEntity[]; part: LibraryPart } {
+  const { part, selection } = selectLibraryPart(index, view, options);
   return {
     entities: selection.ids.size > 0 ? publicLibraryEntities(lib, selection) : [],
     part,
@@ -239,7 +237,7 @@ export function publicLibraryPart(
 }
 
 /** The library as clients read it, or only the entities of `selection`. */
-function publicLibraryEntities(
+export function publicLibraryEntities(
   lib: LibraryDurableObject,
   selection?: LibrarySelection,
 ): PublicLibraryEntity[] {

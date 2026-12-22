@@ -17,6 +17,7 @@
   import { isolateFocus } from "#lib/ui/focus-isolation.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
+  import { WIDE_PLAYER_QUERY } from "./full-player.ts";
   import FullPlayerShowcase from "./FullPlayerShowcase.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
@@ -56,8 +57,7 @@
   let swipeLastY: number | null = null;
   let sheetPull: { y: number; time: number }[] | null = null;
 
-  // A wide screen shows the player to look at rather than to work, as a page of its own.
-  const wide = new MediaQuery("(min-width: 64rem) and (min-height: 36rem)");
+  const wide = new MediaQuery(WIDE_PLAYER_QUERY, app.wideScreen);
 
   let scroller = $state<HTMLElement>();
   let activePage = $state(0);
@@ -645,7 +645,7 @@
           )}
         />
       </div>
-    {:else if app.player.restoreStatus === "ready"}
+    {:else if app.player.idle}
       <div {...style("grid min-h-[60svh] place-items-center text-center")}>
         <div>
           <h1 {...style("text-2xl font-bold")}>

@@ -3,6 +3,9 @@ import {
   EntityRedirectTypeSchema,
   LibraryCommandPlanError,
   UserIdSchema,
+  contextTracksOf,
+  libraryIndexOf,
+  playbackSummary,
   previewArtistMerge,
   type ContextTrack,
   type EntityRedirectType,
@@ -53,7 +56,7 @@ import {
   requestedProfile,
   type ProfileOperation,
 } from "./profiles.ts";
-import { publicLibrarySnapshot, readTrackDetails, servePublicMedia } from "./public-library.ts";
+import { libraryIndex, readTrackDetails, servePublicMedia } from "./public-library.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
@@ -222,9 +225,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   /**
-   * The snapshot of a bootstrap, with the session and, when `playback` asks for it, the summary
-   * of the playback hub of the caller's profile, whose recent tracks the part of a large library
-   * then includes. Only the library knows which hub that is.
+   * The snapshot of a bootstrap, with the session and, when `playback` asks for it, what the
+   * playback hub of the caller's profile plays and played last, whose tracks the part of a large
+   * library then includes. Only the library knows which hub that is.
    */
   async bootstrap(
     caller: LibraryCaller,
@@ -234,10 +237,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
     query?: string,
   ): Promise<Response> {
     const name = this.ctx.id.name;
-    const summary =
+    const overview =
       playback && name
         ? await this.env.PLAYBACK.getByName(playbackHubName(name, this.playbackProfile(caller)))
-            .summary()
+            .overview()
             .catch(() => null)
         : null;
     return serveSnapshot(
@@ -245,12 +248,12 @@ export class LibraryDurableObject extends DurableObject<Env> {
       caller,
       view,
       {
-        recent: summary?.trackIds,
+        recent: overview ? playbackSummary(overview.session).trackIds : undefined,
         query,
       },
       {
         session,
-        playback: summary,
+        overview,
       },
     );
   }
@@ -285,35 +288,10 @@ export class LibraryDurableObject extends DurableObject<Env> {
    */
   contextTracks(caller: LibraryCaller): ContextTrack[] {
     const profile = requestedProfile(this, caller);
-    const entities =
+    return contextTracksOf(
       profile.kind === "owner"
-        ? publicLibrarySnapshot(this).entities
-        : projectedLibrary(this, profile);
-    const albumPrimaryArtistIds = new Map<string, string[]>();
-    for (const entity of entities) {
-      if (entity.entityType === "album") {
-        albumPrimaryArtistIds.set(
-          entity.id,
-          entity.credits
-            .filter((credit) => credit.role === "primary")
-            .map((credit) => credit.artistId),
-        );
-      }
-    }
-    return entities.flatMap((entity) =>
-      entity.entityType === "track"
-        ? [
-            {
-              id: entity.id,
-              albumId: entity.albumId,
-              discNumber: entity.discNumber,
-              trackNumber: entity.trackNumber,
-              createdAt: entity.createdAt,
-              credits: entity.credits.map(({ artistId, role }) => ({ artistId, role })),
-              albumPrimaryArtistIds: albumPrimaryArtistIds.get(entity.albumId),
-            },
-          ]
-        : [],
+        ? libraryIndex(this)
+        : libraryIndexOf(projectedLibrary(this, profile)),
     );
   }
 

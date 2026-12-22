@@ -69,9 +69,12 @@ export class PlayerDevice {
     );
   }
 
-  applyRestoredVolume(volume: number) {
-    this.volume = volume;
+  /** Takes the volume this device had last, and shows it unless another device's shows. */
+  applyRestoredVolume(volume: number, show: boolean) {
     this.#localVolume = volume;
+    if (show) {
+      this.volume = volume;
+    }
   }
 
   activateLocal() {

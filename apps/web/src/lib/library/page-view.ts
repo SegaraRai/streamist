@@ -4,6 +4,7 @@ const LISTS: Record<string, LibraryView> = {
   "/": "home",
   "/albums": "albums",
   "/artists": "artists",
+  "/now-playing": "now-playing",
   "/playlists": "playlists",
   "/search": "search",
   "/settings": "settings",

@@ -9,7 +9,6 @@ import {
   acceptedLanguages,
   localeSetting,
   resolveLocale,
-  type PlaybackSummary,
   type RetryJobRequest,
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
@@ -28,6 +27,7 @@ import {
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
+import type { PlaybackOverview } from "../playback/durable-object.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
 import { failureResponse, resultResponse } from "./result.ts";
@@ -67,7 +67,8 @@ export type BootstrapSession = ReturnType<typeof sessionData>;
 
 export type BootstrapMetadata = {
   session: BootstrapSession;
-  playback: PlaybackSummary | null;
+  /** What the playback hub of the profile says, or null when it was not asked or did not answer. */
+  overview: PlaybackOverview | null;
 };
 
 const BootstrapQuerySchema = z.object({
@@ -83,12 +84,12 @@ session.get(
   defineAppHandler({ query: BootstrapQuerySchema })(async (context, { query }) => {
     const startedAt = performance.now();
     const caller = libraryCaller(context);
-    // The library reads the playback summary from the hub of the profile it serves.
+    // Only a page that renders shows the player; the library asks the hub of the profile it serves.
     const snapshotResponse = await callerLibrary(context).bootstrap(
       caller,
       query.view,
       sessionData(context, 0),
-      query.view === "home" && context.var.principal.scopes.has("playback"),
+      query.view !== undefined && context.var.principal.scopes.has("playback"),
       query.q,
     );
     if (!snapshotResponse.ok) {

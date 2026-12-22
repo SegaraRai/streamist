@@ -1,6 +1,7 @@
 import { getRequestEvent, query } from "$app/server";
 import { redirect } from "@sveltejs/kit";
 
+import { pageCookies } from "#lib/page-cookies.ts";
 import { bootstrapFor } from "#lib/server/bootstrap.ts";
 import { browserTimeZone } from "#lib/server/time-zone.ts";
 
@@ -20,5 +21,9 @@ export const getAppData = query(async (): Promise<LayoutRouteData> => {
   return layoutRouteData({
     ...bootstrap,
     timeZone: browserTimeZone(event),
+    hints: {
+      deviceId: event.cookies.get(pageCookies.device) ?? null,
+      wideScreen: event.cookies.get(pageCookies.wide) === "true",
+    },
   });
 });

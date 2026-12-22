@@ -1,15 +1,28 @@
 import {
+  libraryIndexOf,
   partOfLibrary,
+  playbackSummary,
+  playerView,
+  playerViewTrackIds,
+  selectTracks,
+  type LibraryIndex,
   type LibraryPart,
   type LibraryView,
   type LibraryViewOptions,
+  type PlayerView,
   type PublicLibraryEntity,
 } from "@streamist/core";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { nativeMediaJson, nativeMediaOrigin } from "./media.ts";
 import { listProfiles, projectedLibrary, requestedProfile } from "./profiles.ts";
-import { publicLibraryPart, publicLibrarySnapshot } from "./public-library.ts";
+import {
+  libraryIndex,
+  publicLibraryEntities,
+  publicLibraryPart,
+  publicLibrarySnapshot,
+  readTrackDetails,
+} from "./public-library.ts";
 import countLibraryEntities from "./queries/snapshot/count-library-entities.sql";
 import getLibraryState from "./queries/snapshot/get-library-state.sql";
 import hasLiveEntity from "./queries/snapshot/has-live-entity.sql";
@@ -71,9 +84,36 @@ export async function serveSnapshot(
           },
         },
         profiles: listProfiles(lib, caller).data,
-        playback: bootstrap.playback,
+        playback: bootstrap.overview ? playbackSummary(bootstrap.overview.session) : null,
+        player: undefined as PlayerView | null | undefined,
       }
     : null;
+  /** Adds what the player shows, as far as this library has it; without a hub, it is not known. */
+  const addPlayer = (
+    index: LibraryIndex,
+    entitiesOf: ((ids: ReadonlySet<string>) => PublicLibraryEntity[]) | null,
+  ) => {
+    const overview = bootstrap?.overview;
+    if (!metadata || !overview) {
+      return;
+    }
+    const player = playerView(overview, index);
+    metadata.player = player;
+    if (!player) {
+      return;
+    }
+    // Beside the whole library the tracks need not be sent twice.
+    if (entitiesOf) {
+      player.entities = entitiesOf(selectTracks(index, playerViewTrackIds(player)));
+    }
+    if (view === "now-playing") {
+      const details = readTrackDetails(lib, player.current.trackId);
+      if (details.ok) {
+        const { comment, lyrics } = details.data;
+        player.text = { comment, lyrics };
+      }
+    }
+  };
   const respond = (parts: SnapshotParts, source: string) =>
     new Response(partsBody(parts, nativeMediaOrigin(caller), metadata), {
       headers: {
@@ -100,15 +140,27 @@ export async function serveSnapshot(
         trackIds: trackIds.filter((id) => visible.has(id)),
       };
     }
-    if (view && entities.length > WHOLE_LIBRARY_ENTITIES) {
+    const partial = view !== undefined && entities.length > WHOLE_LIBRARY_ENTITIES;
+    addPlayer(
+      libraryIndexOf(entities),
+      partial ? (ids) => entities.filter(({ id }) => ids.has(id)) : null,
+    );
+    if (partial) {
       const shown = partOfLibrary(entities, view, options);
       return respond(snapshotParts(revision, shown.entities, shown.part), "part");
     }
     return respond(snapshotParts(revision, entities), "profile");
   }
   if (view && isLarge(lib)) {
-    const shown = publicLibraryPart(lib, view, options);
+    const index = libraryIndex(lib);
+    addPlayer(index, (ids) => publicLibraryEntities(lib, { ids, imageOwnerId: null }));
+    const shown = publicLibraryPart(lib, view, options, index);
     return respond(snapshotParts(revision, shown.entities, shown.part), "part");
+  }
+  if (metadata && bootstrap?.overview?.session.state) {
+    addPlayer(libraryIndex(lib), null);
+  } else if (metadata && bootstrap?.overview) {
+    metadata.player = null;
   }
   // The stored JSON is sent unparsed, so only the release that wrote it may read it back.
   const release = lib.env.RELEASE_ID?.trim() || "local";
@@ -221,7 +273,8 @@ function partsBody(
   return new ReadableStream<Uint8Array>({
     start(controller) {
       if (metadata) {
-        const fields = JSON.stringify(metadata).slice(1, -1);
+        const json = JSON.stringify(metadata);
+        const fields = (origin ? nativeMediaJson(json, origin) : json).slice(1, -1);
         controller.enqueue(encoder.encode(`${SNAPSHOT_PREFIX}{${fields},"library":`));
       }
     },

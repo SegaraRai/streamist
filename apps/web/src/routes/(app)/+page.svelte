@@ -36,7 +36,7 @@
     return tracks?.length ? tracks : data.tracks.slice(0, 5);
   });
   const resumeTrack = $derived(recentlyPlayed[0]);
-  const playing = $derived(summary?.playing && summary.currentTrackId === resumeTrack?.id);
+  const playing = $derived(app.player.playing && app.player.current?.id === resumeTrack?.id);
   const remainingTracks = $derived(recentlyPlayed.slice(1));
 
   const recentTrack = style.ref("item");

@@ -29,6 +29,9 @@ import { TimestampSchema, TrackIdSchema, type TrackId } from "./primitives.ts";
  * since replay the same queue everywhere, with the same entry ids, at any library size.
  */
 
+/** The most entries one page of a queue lists. */
+export const MAX_QUEUE_PAGE = 500;
+
 const SeedSchema = z.int().nonnegative().max(0xffff_ffff);
 const EntryIdSchema = z.int().nonnegative();
 
@@ -517,6 +520,55 @@ export function nextSharedQueue(
   };
 }
 
+interface NextPassOptions {
+  repeat: "off" | "all" | "one";
+  shuffle: boolean;
+  resolve: ContextResolver;
+}
+
+/** The queue as it starts over after its last entry. */
+export function nextPass(shared: SharedQueue, options: NextPassOptions): SharedQueue {
+  const { queue } = shared;
+  return nextSharedQueue(
+    { ...shared, queue: { ...queue, current: queue.entries.length - 1 } },
+    options,
+  ).shared;
+}
+
+/**
+ * What plays next if the user skips forward, as indexes of the queue's entries. While repeating,
+ * the start of the next pass follows, up to the current track or the first one already listed,
+ * omitting queued tracks that have already played. Tracks the library lacks are left out.
+ */
+export function upcomingEntries(
+  shared: SharedQueue,
+  options: NextPassOptions & { has: (trackId: TrackId) => boolean },
+): number[] {
+  const { entries, current } = shared.queue;
+  const currentTrack = entries[current];
+  const indexes = new Map<number, number>();
+  for (const [index, { id, trackId }] of entries.entries()) {
+    if (options.has(trackId)) {
+      indexes.set(id, index);
+    }
+  }
+  const upcoming = [...indexes.values()].filter((index) => index > current);
+  if (options.repeat === "off" || !currentTrack || !indexes.has(currentTrack.id)) {
+    return upcoming;
+  }
+  const seen = new Set(upcoming);
+  for (const { id } of nextPass(shared, options).queue.entries) {
+    const index = indexes.get(id);
+    if (id === currentTrack.id || (index !== undefined && seen.has(index))) {
+      break;
+    }
+    if (index !== undefined) {
+      upcoming.push(index);
+    }
+  }
+  return upcoming;
+}
+
 export function previousSharedQueue(shared: SharedQueue): SharedQueue | null {
   const queue = previousEntry(shared.queue);
   return queue ? withCurrent(shared.wire, queue) : null;
@@ -546,13 +598,21 @@ export function removeFromSharedQueue(
   };
 }
 
-/** The most entries one page of a queue lists. */
-export const MAX_QUEUE_PAGE = 500;
-
 export const PlaybackQueuePageRequestSchema = z.object({
   /** Where the page starts; omitted, at the current entry. */
   offset: z.coerce.number().int().nonnegative().optional(),
   limit: z.coerce.number().int().min(1).max(MAX_QUEUE_PAGE).default(50),
+});
+
+/** An entry of the queue, as those read it that do not build the queue themselves. */
+export const PlaybackQueueEntrySchema = z.object({
+  /** Where the entry stands in the whole queue. */
+  index: z.int().nonnegative(),
+  /** What entry commands such as removeEntries name. */
+  entryId: EntryIdSchema,
+  trackId: TrackIdSchema,
+  /** Queued with play next or add to queue, rather than part of the context. */
+  user: z.boolean(),
 });
 
 /** A page of the queue in playing order, as the CLI and agents read it. */
@@ -563,19 +623,11 @@ export const PlaybackQueuePageSchema = z.object({
   /** The index of the current entry, or -1. */
   currentIndex: z.int().min(-1),
   offset: z.int().nonnegative(),
-  entries: z.array(
-    z.object({
-      index: z.int().nonnegative(),
-      /** What entry commands such as removeEntries name. */
-      entryId: EntryIdSchema,
-      trackId: TrackIdSchema,
-      /** Queued with play next or add to queue, rather than part of the context. */
-      user: z.boolean(),
-    }),
-  ),
+  entries: z.array(PlaybackQueueEntrySchema),
 });
 
 export type PlaybackQueuePageRequest = z.input<typeof PlaybackQueuePageRequestSchema>;
+export type PlaybackQueueEntry = z.infer<typeof PlaybackQueueEntrySchema>;
 export type PlaybackQueuePage = z.infer<typeof PlaybackQueuePageSchema>;
 
 /** A page of a queue; without an offset it starts at the current entry. */

@@ -1,0 +1,183 @@
+import type { PlaybackBackend } from "@streamist/client/playback";
+import {
+  EMPTY_SESSION,
+  libraryIndexOf,
+  playerView,
+  startSharedQueue,
+  type DeviceId,
+  type PlaybackDevice,
+  type PlaybackSession,
+  type PlayerView,
+  type TrackId,
+} from "@streamist/core";
+import { afterEach, expect, it, vi } from "vite-plus/test";
+
+import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
+import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
+
+import { fixtureEntitiesFor } from "../src/fixtures/entities";
+import { libraryContents } from "../src/lib/library/library-contents";
+
+vi.mock("#lib/api.ts", () => ({
+  getTrackText: async () => ({ comment: null, lyrics: null }),
+}));
+
+vi.mock("@streamist/client/playback", () => ({
+  createPlaybackBackend: async () => new EventTarget() as unknown as PlaybackBackend,
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const HERE = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
+const entities = fixtureEntitiesFor("standard");
+const { tracks } = libraryContents(entities);
+const ids = tracks.map(({ id }) => id as TrackId);
+
+const livingRoom: PlaybackDevice = {
+  deviceId: "0198ad68-0e00-7000-8000-00000000a001" as DeviceId,
+  name: "Living room",
+  kind: "android",
+  canPlay: true,
+  volume: 0.4,
+  active: true,
+};
+
+const session: PlaybackSession = {
+  ...EMPTY_SESSION,
+  revision: 3,
+  activeDeviceId: livingRoom.deviceId,
+  activeConnectionId: "there",
+  state: {
+    queue: startSharedQueue(
+      { context: null, trackIds: ids },
+      { index: 2 },
+      { shuffle: false, resolve: () => [] },
+    ).wire,
+    playing: true,
+    positionMs: 5_000,
+    anchorAt: 1_000,
+    repeat: "all",
+    shuffled: false,
+  },
+};
+
+const view = (): PlayerView =>
+  playerView({ serverTime: 3_000, devices: [livingRoom], session }, libraryIndexOf(entities))!;
+
+/** A player of a page whose library holds `held` of the tracks. */
+function pagePlayer(held = tracks) {
+  const byId = new Map(held.map((track) => [track.id, track]));
+  return new PlayerState({
+    error: null,
+    library: { tracks: held, track: (id: string) => byId.get(id) ?? null },
+    offline: { urlFor: () => undefined },
+  } as unknown as PlayerHost);
+}
+
+async function connect(player: PlayerState, open: (events: PlaybackConnectHandlers) => void) {
+  const command = vi.fn(async () => null);
+  await player.hub.connect(HERE, (events) => {
+    const link: PlaybackLink = {
+      connectionId: "here",
+      serverNow: () => 3_000,
+      start: () => open(events),
+      command,
+      reportState: vi.fn(),
+      transfer: vi.fn(),
+      updateDevice: vi.fn(),
+      focus: vi.fn(),
+      stop: vi.fn(),
+    };
+    return link;
+  });
+  return command;
+}
+
+const shown = (player: PlayerState) => ({
+  current: player.current?.id,
+  playing: player.playing,
+  position: player.position,
+  repeat: player.repeat,
+  target: player.hub.target,
+  device: player.hub.remoteDevice?.name,
+  volume: player.volume,
+  next: player.upcoming.slice(0, 5).map(({ entryId, index }) => [entryId, index]),
+  upcomingCount: player.upcomingCount,
+  previous: player.queue[player.currentIndex - 1]?.track.id,
+});
+
+it("shows from the page what it shows once it has joined the hub", async () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  // The page of a large library has none of the tracks: they come with the player.
+  const player = pagePlayer([]);
+  player.seed({ ...view(), entities }, HERE);
+  const before = shown(player);
+  expect(before).toMatchObject({
+    current: ids[2],
+    playing: true,
+    position: 7,
+    target: "remote",
+    device: "Living room",
+    volume: 0.4,
+    previous: ids[1],
+  });
+
+  const live = pagePlayer();
+  live.seed(view(), HERE);
+  expect(shown(live)).toEqual(before);
+  await connect(live, (events) => {
+    events.onConnection("connecting");
+    expect(shown(live)).toEqual(before);
+    events.onConnection("connected");
+    events.onDevices([livingRoom]);
+    events.onSession(session);
+  });
+  try {
+    expect(shown(live)).toEqual(before);
+    expect(live.upcoming).toHaveLength(before.upcomingCount);
+  } finally {
+    live.clear();
+  }
+});
+
+it("holds what the user does until the hub answers, and then does it in order", async () => {
+  vi.stubGlobal("navigator", { onLine: true });
+  const player = pagePlayer();
+  player.seed(view(), HERE);
+  void player.playNext();
+  player.cycleRepeat();
+  player.setVolume(0.7);
+  const command = await connect(player, (events) => {
+    events.onConnection("connected");
+    events.onDevices([livingRoom]);
+    events.onSession(session);
+  });
+  try {
+    await vi.waitFor(() => {
+      expect(command.mock.calls).toEqual([
+        [{ type: "next" }],
+        [{ type: "setRepeat", repeat: "one" }],
+        [{ type: "setVolume", deviceId: livingRoom.deviceId, volume: 0.7 }],
+      ]);
+    });
+  } finally {
+    player.clear();
+  }
+});
+
+it("takes a page's own device for this one, and knows when nothing plays", () => {
+  const player = pagePlayer();
+  player.seed(view(), livingRoom.deviceId);
+  expect(player.hub.target).toBe("local");
+  expect(player.current?.id).toBe(ids[2]);
+  expect(player.idle).toBe(false);
+
+  const idle = pagePlayer();
+  expect(idle.idle).toBe(false);
+  idle.seed(undefined, HERE);
+  expect(idle.idle).toBe(false);
+  idle.seed(null, HERE);
+  expect(idle.idle).toBe(true);
+});

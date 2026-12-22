@@ -37,6 +37,8 @@
     onMeasure: handleMeasurement,
   });
   const allItems = $derived(app.player.upcoming);
+  // Counts what the page has not read yet too.
+  const total = $derived(app.player.upcomingCount);
   const currentIndex = $derived(playback.queue[playback.snapshot.currentIndex]?.index ?? -1);
   const visibleWindow = $derived(
     virtualWindow(allItems.length, scrollTop, viewportHeight, rowHeight, 3),
@@ -68,7 +70,7 @@
       {$t`Up next`}
     </h2>
     <small {...style("text-muted")}>
-      <Plural value={allItems.length} one="# track" other="# tracks" />
+      <Plural value={total} one="# track" other="# tracks" />
     </small>
   </header>
 
@@ -80,14 +82,14 @@
       [queueRoot("data-[mode=player]")]:
         "overflow-y-auto [overscroll-behavior:var(--queue-overscroll-behavior,auto)] min-h-0 flex-1",
       [queueRoot("data-scroll-root")]: "h-(--container-height)",
-      "--container-height": `${Math.max(rowHeight, allItems.length * rowHeight)}px`,
+      "--container-height": `${Math.max(rowHeight, total * rowHeight)}px`,
     })}
     role="list"
     aria-label={$t`Upcoming tracks`}
   >
     <div
       {...style("relative h-(--vv-total) min-h-px", {
-        "--vv-total": `${allItems.length * rowHeight}px`,
+        "--vv-total": `${total * rowHeight}px`,
       })}
     >
       {#each visible as item (item.entryId)}

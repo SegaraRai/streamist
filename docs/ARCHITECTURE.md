@@ -89,9 +89,10 @@ from its database (`library-part.ts` in `packages/core`), so neither the Workers
 page grows with the library. The app layout seeds `AppState` with the answer, on the server and in
 the browser alike, and pages and dialogs read only that state, so both render the same. The state
 knows whether it holds all of the library, a part or nothing yet, and shows a list as empty only
-when it holds what the list would show. The browser opens the whole library from its own copy in
-Dexie and asks for the changes since. It reads everything again when another release saved that
-copy or the profile's rules changed, since neither makes a new revision.
+when it holds what the list would show. The answer also has what the player shows, for which every
+page render asks the playback hub once; client navigation does not. The browser opens the whole
+library from its own copy in Dexie and asks for the changes since. It reads everything again when
+another release saved that copy or the profile's rules changed, since neither makes a new revision.
 
 Offline, the Web service worker answers every navigation with one stored page, `/offline`. It
 gives the library in Dexie to the query the app starts from, and then opens the page that was asked
