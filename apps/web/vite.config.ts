@@ -219,7 +219,7 @@ export default defineConfig(({ command, mode }) => {
           },
         },
         "format:styles": {
-          command: "stillwind fmt",
+          command: "stillwind check --fix",
           cache: false,
         },
         test: {

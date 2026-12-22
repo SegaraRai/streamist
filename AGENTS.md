@@ -23,6 +23,8 @@ secrets, branches, releases, or production data.
 ## Workflow
 
 - `main` is the only long-lived branch. Every push to `main` deploys the instance.
+- After editing, run `vp run fix`: it formats TypeScript, Svelte and Rust, sorts and fixes styles,
+  and refreshes the message catalogs.
 - While working, run `vp run check:fast`: formatting, change intents, routes, catalogs and the
   TypeScript packages' types, in seconds. Before committing, also run the lints and tests of the
   packages the change can affect, such as `vp run @streamist/api#lint @streamist/api#test`, or

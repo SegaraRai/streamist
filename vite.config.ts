@@ -282,8 +282,15 @@ export default defineConfig({
         },
       },
       format: {
-        command: "cargo fmt --all && vp fmt",
+        command:
+          "cargo fmt --all && cargo fmt --manifest-path apps/native/src-tauri/Cargo.toml --all && vp fmt",
         dependsOn: ["@streamist/web#format:styles"],
+        cache: false,
+      },
+      // Repairs what `check:fast` and the style lint would only report. The catalogs name source
+      // lines, which formatting moves, so they come last.
+      fix: {
+        command: "vp run format && vp run @streamist/web#i18n:compile",
         cache: false,
       },
       test: {
