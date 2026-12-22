@@ -1,5 +1,29 @@
 # @streamist/native
 
+## 0.4.0
+
+### Patch Changes
+
+- The CLI and MCP tools can act as a managed profile. `--profile NAME`, `STREAMIST_PROFILE` or `streamist profile use NAME` choose one for the CLI, and the MCP tools that read the library or control playback take a `profile` argument and say which profile answered; both act as the owner otherwise. `list_profiles` also returns the profile tools use by default, and `streamist profile list` marks it.
+
+- Fix the Android app closing immediately on launch, and its first page failing to load with a connection error.
+
+- DPoP also accepts and advertises ML-DSA-44, ML-DSA-87, and ES512, and the Windows and Android apps can generate keys for them with balanced preference order (ML-DSA-65, ML-DSA-87, ML-DSA-44, ES384, ES512, ES256).
+
+- DPoP accepts ML-DSA-65 and ES384 in addition to ES256 and RS256, and Device Bound Session Credentials also offer and accept ES384. On a new sign-in, the Windows and Android apps discover the server's supported DPoP algorithms and create a dedicated per-account key preferring hardware-backed ML-DSA-65, ES384, then ES256 before non-exportable OS software keys. A sign-in saved before the apps had their own DPoP key, or whose key the keystore has lost, is ended on the server and the app asks to sign in again.
+
+- Playing a track of a multi-disc album queues the whole album, and Shuffle on the Tracks page starts from a random track. Each performer in an artist line links to its own page, and credits that share a role can have their own separator. Edit dialogs no longer close on an outside click; a new contributor starts empty; artist and album fields keep a newly created name, settle an exact match on Tab, and offer options for their current value when reopened. The image viewer goes to the previous or next image with the arrow keys and shows originals again, artwork that fails to load keeps its colors, the release date field no longer logs a pattern error, search keeps its query when you come back to it, and settings changed in one tab apply in the others.
+
+- The server field of the app accepts a bare domain such as `streamist.example.com` and connects to it over HTTPS.
+
+- Each profile plays on its own: pages and devices using different profiles of one account no longer share one queue, player and device list or control each other's playback. The owner, as the CLI and agents act, keeps the playback session it had.
+
+- Drop compatibility with earlier releases: the server, apps and CLI must be updated together. Apps signed in before per-account device keys sign in again, and browsers signed in before session IDs sign in again. The server no longer serves the library-only bootstrap answer or /media/variant links, and the transcoder accepts only batch and inspect jobs.
+
+- A new or renamed profile needs a name no other profile has, whatever its case, and a managed profile cannot be named "owner", which stands for the owner's profile in the CLI and agent tools. Profiles that already share a name keep it.
+
+- The token endpoint accepts DPoP proofs (RFC 9449), and the Windows and Android apps sign each token exchange and renewal with a non-exportable device key kept in the platform's keystore: a copied refresh token cannot be renewed without that key. Clients that send no proof, such as the CLI, work as before.
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,42 @@
 # @streamist/api
 
+## 0.4.0
+
+### Minor Changes
+
+- MCP uploads take files up to the 2 GiB upload limit: prepare_import_upload and prepare_image_upload answer with a URL for each 64 MiB part of a large file, finish_import_upload and finish_image_upload take the parts' ETags, and renew_upload_urls signs URLs that expired again. The files of an import may be uploaded in any order, as committing binds audio to the FILE lines of its CUE sheet by name, so the upload tools no longer ask for a CUE binding, a kind or a media type, which the file name gives. Images uploaded without a name take their file name without its extension, as the CLI already did. A SHA-256 given only when finishing an upload is now checked against the file as well, not only one given when preparing it.
+
+### Patch Changes
+
+- The CLI and MCP tools can act as a managed profile. `--profile NAME`, `STREAMIST_PROFILE` or `streamist profile use NAME` choose one for the CLI, and the MCP tools that read the library or control playback take a `profile` argument and say which profile answered; both act as the owner otherwise. `list_profiles` also returns the profile tools use by default, and `streamist profile list` marks it.
+
+- DPoP also accepts and advertises ML-DSA-44, ML-DSA-87, and ES512, and the Windows and Android apps can generate keys for them with balanced preference order (ML-DSA-65, ML-DSA-87, ML-DSA-44, ES384, ES512, ES256).
+
+- DPoP accepts ML-DSA-65 and ES384 in addition to ES256 and RS256, and Device Bound Session Credentials also offer and accept ES384. On a new sign-in, the Windows and Android apps discover the server's supported DPoP algorithms and create a dedicated per-account key preferring hardware-backed ML-DSA-65, ES384, then ES256 before non-exportable OS software keys. A sign-in saved before the apps had their own DPoP key, or whose key the keystore has lost, is ended on the server and the app asks to sign in again.
+
+- Chrome browsers that support Device Bound Session Credentials bind their sign-in to a key the device cannot export: the session cookie then lasts minutes and is renewed with that key, so a copied cookie soon stops working. Other browsers keep the cookie they had.
+
+- The language can follow each device: new accounts, and accounts set to "Same as this device", show the language the browser or app asks for, and pages before signing in do too. Languages are stored as en or ja; the CLI and agents accept auto as well.
+
+- Each profile plays on its own: pages and devices using different profiles of one account no longer share one queue, player and device list or control each other's playback. The owner, as the CLI and agents act, keeps the playback session it had.
+
+- OAuth metadata and Device Bound Session Credentials offer only the signing algorithms the server can verify, and a refused DPoP proof now says why. Refusals are logged, as errors when the server itself could not check the signature.
+
+- MCP and WebMCP tools describe their arguments where the name and type leave the meaning open, such as baseRevision, artist credits, release dates, playback commands, CUE bindings and the IDs other tools list, so agents fill them in without guessing. The upload tools also tell agents to send the best files at hand as they are, since Streamist keeps the originals and makes its own streaming copies and image sizes.
+
+- Drop compatibility with earlier releases: the server, apps and CLI must be updated together. Apps signed in before per-account device keys sign in again, and browsers signed in before session IDs sign in again. The server no longer serves the library-only bootstrap answer or /media/variant links, and the transcoder accepts only batch and inspect jobs.
+
+- A new or renamed profile needs a name no other profile has, whatever its case, and a managed profile cannot be named "owner", which stands for the owner's profile in the CLI and agent tools. Profiles that already share a name keep it.
+
+- Pressing play on another device while playback is paused now resumes it on the paused device, as long as it paused less than 15 minutes ago; after that, the device you press play on starts playing.
+
+- The token endpoint accepts DPoP proofs (RFC 9449), and the Windows and Android apps sign each token exchange and renewal with a non-exportable device key kept in the platform's keystore: a copied refresh token cannot be renewed without that key. Clients that send no proof, such as the CLI, work as before.
+
+- Albums, tracks and artists can carry the language their names are written in, such as ja or zh-Hant. The edit dialogs, the CLI (--set language=ja) and agents set it; a track left unset follows its album, and anything unset is still guessed from its text. Titles use it to break lines and choose glyphs.
+
+- Updated dependencies:
+  - @streamist/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

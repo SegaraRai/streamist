@@ -1,5 +1,49 @@
 # @streamist/web
 
+## 0.4.0
+
+### Minor Changes
+
+- MCP uploads take files up to the 2 GiB upload limit: prepare_import_upload and prepare_image_upload answer with a URL for each 64 MiB part of a large file, finish_import_upload and finish_image_upload take the parts' ETags, and renew_upload_urls signs URLs that expired again. The files of an import may be uploaded in any order, as committing binds audio to the FILE lines of its CUE sheet by name, so the upload tools no longer ask for a CUE binding, a kind or a media type, which the file name gives. Images uploaded without a name take their file name without its extension, as the CLI already did. A SHA-256 given only when finishing an upload is now checked against the file as well, not only one given when preparing it.
+
+### Patch Changes
+
+- The CLI and MCP tools can act as a managed profile. `--profile NAME`, `STREAMIST_PROFILE` or `streamist profile use NAME` choose one for the CLI, and the MCP tools that read the library or control playback take a `profile` argument and say which profile answered; both act as the owner otherwise. `list_profiles` also returns the profile tools use by default, and `streamist profile list` marks it.
+
+- Swiping sideways past the end of the profile's item type tabs no longer goes back a page.
+
+- Pulling down at the top of a page in the browser no longer reloads it and stops what is playing.
+
+- The page's scrollbar ends above the mobile navigation and player instead of running under them, and it stays at the page's edge when the queue panel lies over the page; it moves aside only when the page makes room for the panel.
+
+- Merge suggests the albums or artists with the closest names first, aliases included, and the search for other targets lists every album or artist.
+
+- Playing a track of a multi-disc album queues the whole album, and Shuffle on the Tracks page starts from a random track. Each performer in an artist line links to its own page, and credits that share a role can have their own separator. Edit dialogs no longer close on an outside click; a new contributor starts empty; artist and album fields keep a newly created name, settle an exact match on Tab, and offer options for their current value when reopened. The image viewer goes to the previous or next image with the arrow keys and shows originals again, artwork that fails to load keeps its colors, the release date field no longer logs a pattern error, search keeps its query when you come back to it, and settings changed in one tab apply in the others.
+
+- The language can follow each device: new accounts, and accounts set to "Same as this device", show the language the browser or app asks for, and pages before signing in do too. Languages are stored as en or ja; the CLI and agents accept auto as well.
+
+- Signing in with a passkey while connecting an app or the CLI now continues to the authorization instead of failing with a navigation error.
+
+- Japanese titles on album, artist and playlist pages, in Now Playing and on Home break between phrases instead of in the middle of words (in Chromium browsers and the apps), also when the interface is in English.
+
+- Each profile plays on its own: pages and devices using different profiles of one account no longer share one queue, player and device list or control each other's playback. The owner, as the CLI and agents act, keeps the playback session it had.
+
+- MCP and WebMCP tools describe their arguments where the name and type leave the meaning open, such as baseRevision, artist credits, release dates, playback commands, CUE bindings and the IDs other tools list, so agents fill them in without guessing. The upload tools also tell agents to send the best files at hand as they are, since Streamist keeps the originals and makes its own streaming copies and image sizes.
+
+- Scrolling past the end of the queue in the wide Now Playing view no longer scrolls anything behind it.
+
+- Drop compatibility with earlier releases: the server, apps and CLI must be updated together. Apps signed in before per-account device keys sign in again, and browsers signed in before session IDs sign in again. The server no longer serves the library-only bootstrap answer or /media/variant links, and the transcoder accepts only batch and inspect jobs.
+
+- Track titles only play when you click the title itself, not the empty space beside it; on touch screens, tapping anywhere on a track row plays it. The play queue and history behave the same way and link each artist. Album pages link each of the album's artists, and the side navigation no longer scrolls the page behind it.
+
+- A new or renamed profile needs a name no other profile has, whatever its case, and a managed profile cannot be named "owner", which stands for the owner's profile in the CLI and agent tools. Profiles that already share a name keep it.
+
+- Albums, tracks and artists can carry the language their names are written in, such as ja or zh-Hant. The edit dialogs, the CLI (--set language=ja) and agents set it; a track left unset follows its album, and anything unset is still guessed from its text. Titles use it to break lines and choose glyphs.
+
+- Updated dependencies:
+  - @streamist/client@0.4.0
+  - @streamist/core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes
