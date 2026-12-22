@@ -1,3 +1,4 @@
+import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "@streamist/client";
 import { resolveMediaUrl } from "@streamist/client/media";
 import {
   compareAlbums,
@@ -13,8 +14,6 @@ import {
   type PublicLibraryEntity,
   type PublicLibraryTrack,
 } from "@streamist/core";
-
-import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "#lib/types.ts";
 
 import { displayCredits } from "./credits.ts";
 

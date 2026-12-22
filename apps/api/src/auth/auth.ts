@@ -19,6 +19,7 @@ import deleteRegistrationChallenge from "../accounts-db/auth/delete-registration
 import deleteSessionByHash from "../accounts-db/auth/delete-session-by-hash.sql";
 import deleteUserChallenge from "../accounts-db/auth/delete-user-challenge.sql";
 import findAuthenticationChallenge from "../accounts-db/auth/find-authentication-challenge.sql";
+import findInvitation from "../accounts-db/auth/find-invitation.sql";
 import findPasskey from "../accounts-db/auth/find-passkey.sql";
 import findRegistrationChallenge from "../accounts-db/auth/find-registration-challenge.sql";
 import findUserRegistrationChallenge from "../accounts-db/auth/find-user-registration-challenge.sql";
@@ -28,12 +29,12 @@ import insertRegistrationChallenge from "../accounts-db/auth/insert-registration
 import insertSession from "../accounts-db/auth/insert-session.sql";
 import insertUserPasskeyChallenge from "../accounts-db/auth/insert-user-passkey-challenge.sql";
 import listUserPasskeyCredentials from "../accounts-db/auth/list-user-passkey-credentials.sql";
+import registerAccount from "../accounts-db/auth/register-account.sql";
 import trimUserSessions from "../accounts-db/auth/trim-user-sessions.sql";
 import updatePasskeyCounter from "../accounts-db/auth/update-passkey-counter.sql";
 import usernameTaken from "../accounts-db/auth/username-taken.sql";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256, uuidV7 } from "../utils.ts";
-import { findInvitation, registerAccount } from "./accounts.ts";
 import {
   DBSC_ALGORITHMS,
   SESSION_COOKIE,
@@ -224,6 +225,10 @@ auth.post(
     const now = Date.now();
     const credential = verification.registrationInfo.credential;
     try {
+      // Every account comes from a live single-use link: the setup link creates the owner while the
+      // instance has no accounts, and an invitation creates a member, under its username if it
+      // names one. The passkey insert fails its foreign key if the conditional account insert
+      // loses a race or the link was replaced.
       await batch(context.env.ACCOUNTS, [
         registerAccount.bindParams({
           id: userId,

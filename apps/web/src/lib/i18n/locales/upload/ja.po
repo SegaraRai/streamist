@@ -47,11 +47,11 @@ msgstr "音声、アートワーク、CUE、LOG、ノート"
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/lib/upload/status-label.ts:31
+#: src/lib/upload/status-label.ts:30
 msgid "Cancelled"
 msgstr "キャンセル済み"
 
-#: src/lib/upload/status-label.ts:12
+#: src/lib/upload/status-label.ts:11
 msgid "Checking file"
 msgstr "ファイルを確認中"
 
@@ -79,7 +79,7 @@ msgstr "<0>{filename}</0> の文字コードを選択"
 msgid "Close"
 msgstr "閉じる"
 
-#: src/lib/upload/status-label.ts:25
+#: src/lib/upload/status-label.ts:24
 msgid "Completed"
 msgstr "完了"
 
@@ -100,7 +100,7 @@ msgstr "サーバーで変換"
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
-#: src/lib/upload/status-label.ts:44
+#: src/lib/upload/status-label.ts:43
 msgid "Converting on a computer"
 msgstr "パソコンで変換中"
 
@@ -134,7 +134,7 @@ msgstr "{0}を破棄"
 msgid "Drop your music here"
 msgstr "音楽をここにドロップ"
 
-#: src/lib/upload/status-label.ts:34
+#: src/lib/upload/status-label.ts:33
 msgid "Failed"
 msgstr "失敗"
 
@@ -147,7 +147,7 @@ msgstr "ファイル"
 msgid "Files of {0}"
 msgstr "{0}のファイル"
 
-#: src/lib/upload/status-label.ts:16
+#: src/lib/upload/status-label.ts:15
 msgid "Finalizing"
 msgstr "完了処理中"
 
@@ -219,7 +219,7 @@ msgstr "再開用アップロードを保存する端末容量が不足してい
 msgid "Original file required to continue"
 msgstr "続行するには元のファイルが必要です"
 
-#: src/lib/upload/status-label.ts:27
+#: src/lib/upload/status-label.ts:26
 msgid "Partly completed"
 msgstr "一部完了"
 
@@ -228,11 +228,11 @@ msgstr "一部完了"
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
-#: src/lib/upload/status-label.ts:18
+#: src/lib/upload/status-label.ts:17
 msgid "Paused"
 msgstr "一時停止"
 
-#: src/lib/upload/status-label.ts:22
+#: src/lib/upload/status-label.ts:21
 msgid "Processing"
 msgstr "処理中"
 
@@ -243,7 +243,7 @@ msgstr "処理中"
 msgid "Processing {0}"
 msgstr "{0}の処理状況"
 
-#: src/lib/upload/status-label.ts:10
+#: src/lib/upload/status-label.ts:9
 msgid "Queued"
 msgstr "待機中"
 
@@ -313,7 +313,7 @@ msgstr "詳細を表示"
 msgid "Sign in before uploading"
 msgstr "アップロードする前にサインインしてください"
 
-#: src/lib/upload/status-label.ts:29
+#: src/lib/upload/status-label.ts:28
 msgid "Skipped"
 msgstr "スキップ"
 
@@ -391,7 +391,7 @@ msgstr "アップロードに失敗しました（{0}）"
 msgid "Upload queue"
 msgstr "アップロードキュー"
 
-#: src/lib/upload/status-label.ts:14
+#: src/lib/upload/status-label.ts:13
 msgid "Uploading"
 msgstr "アップロード中"
 
@@ -399,10 +399,10 @@ msgstr "アップロード中"
 msgid "Uploading… {percent}%"
 msgstr "アップロード中… {percent}%"
 
-#: src/lib/upload/status-label.ts:20
+#: src/lib/upload/status-label.ts:19
 msgid "Waiting"
 msgstr "処理待ち"
 
-#: src/lib/upload/status-label.ts:41
+#: src/lib/upload/status-label.ts:40
 msgid "Waiting for its computer"
 msgstr "パソコンでの変換待ち"

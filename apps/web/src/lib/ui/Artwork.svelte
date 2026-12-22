@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ArtworkSource } from "@streamist/client";
   import { artworkSrcset, pickArtworkSource } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -10,7 +11,6 @@
   } from "#lib/theme/placeholder-artwork.ts";
   import { placeholderBackdrop } from "#lib/theme/placeholder-hash.ts";
   import { paletteBackdrop } from "#lib/theme/visual-palette.ts";
-  import type { ArtworkSource } from "#lib/types.ts";
 
   type ArtworkSize =
     | "feature"

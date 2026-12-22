@@ -1,9 +1,9 @@
 <script lang="ts">
+  import type { TagView } from "@streamist/client";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
-  import type { TagView } from "#lib/types.ts";
 
   import { searchPath, tagQuery } from "./tag-search.ts";
 

@@ -1,4 +1,5 @@
 import { browser } from "$app/env";
+import type { Track } from "@streamist/client";
 import type { PlaybackBackend } from "@streamist/client/playback";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type { User } from "@streamist/core";
@@ -12,7 +13,6 @@ import { updateMediaSession } from "#lib/playback/media-session.ts";
 import { playbackMedia } from "#lib/playback/playback-media.ts";
 import { queueNeighbors } from "#lib/playback/queue-neighbors.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
-import type { Track } from "#lib/types.ts";
 import { platform } from "#platform/client";
 
 export interface MetadataHost {

@@ -1,4 +1,5 @@
 import { msg } from "@lingui/core/macro";
+import type { Track } from "@streamist/client";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
@@ -8,7 +9,6 @@ import {
   type OfflineAudioQuality,
   type OfflineImageMaxWidth,
 } from "#lib/settings/device-settings.ts";
-import type { Track } from "#lib/types.ts";
 import { createOfflineStore } from "#platform/offline-store";
 
 import { nextProgress, type OfflineProgress } from "./offline-progress.ts";

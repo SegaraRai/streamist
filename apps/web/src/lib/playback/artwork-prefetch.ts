@@ -1,6 +1,5 @@
+import type { Track } from "@streamist/client";
 import { pickArtworkSource } from "@streamist/core";
-
-import type { Track } from "#lib/types.ts";
 
 const MAX_CACHE_ENTRIES = 16;
 const SMTC_MAX_DIMENSION = 512;

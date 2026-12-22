@@ -1,4 +1,4 @@
-import type { Collection, LibrarySnapshot, Track } from "#lib/types.ts";
+import type { Collection, LibrarySnapshot, Track } from "@streamist/client";
 
 /** The lists that the app shows of a library. */
 export type LibraryLists = Pick<LibrarySnapshot, "tracks" | "collections" | "tags">;

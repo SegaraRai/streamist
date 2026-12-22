@@ -5,16 +5,8 @@
 
 import findClientMetadata from "../accounts-db/auth/find-client-metadata.sql";
 import forgetClientMetadata from "../accounts-db/auth/forget-client-metadata.sql";
-import forgetUnusedClientMetadataQuery from "../accounts-db/auth/forget-unused-client-metadata.sql";
 import storeClientMetadata from "../accounts-db/auth/store-client-metadata.sql";
 import type { Env } from "../env.ts";
-
-export {
-  findClientMetadata,
-  forgetClientMetadata,
-  forgetUnusedClientMetadataQuery,
-  storeClientMetadata,
-};
 
 /** The most of a document Streamist reads, as the draft recommends. */
 export const METADATA_MAX_BYTES = 5 * 1024;

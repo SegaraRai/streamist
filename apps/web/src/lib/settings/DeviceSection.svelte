@@ -4,7 +4,8 @@
   import type { Attachment } from "svelte/attachments";
 
   import { useApp } from "#lib/state.svelte.ts";
-  import { defaultAccentColor, parseAccentColor, type Theme } from "#lib/theme/theme.ts";
+  import { parseAccentColor } from "#lib/theme/theme-colors.ts";
+  import { defaultAccentColor, type Theme } from "#lib/theme/theme.ts";
 
   import SettingsSection from "./SettingsSection.svelte";
 

@@ -1,3 +1,4 @@
+import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   EMPTY_SHARED_QUEUE,
@@ -25,7 +26,6 @@ import {
 } from "@streamist/core";
 
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
-import type { Track } from "#lib/types.ts";
 
 export type RepeatMode = "off" | "all" | "one";
 

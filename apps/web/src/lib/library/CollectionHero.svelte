@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Collection } from "@streamist/client";
   import { pickArtworkSource, writesWithoutSpaces } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -12,7 +13,6 @@
   import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
   import { heroTitleStyle } from "#lib/theme/text-fit.ts";
   import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
-  import type { Collection } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
 
   const app = useApp();

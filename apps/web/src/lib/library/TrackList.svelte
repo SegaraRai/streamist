@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
+  import type { Track } from "@streamist/client";
   import type { PlaybackContext } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -12,7 +13,6 @@
   import PlayingBars from "#lib/playback/PlayingBars.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
-  import type { Track } from "#lib/types.ts";
   import {
     arrowItem,
     arrowTarget,

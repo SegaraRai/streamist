@@ -24,17 +24,6 @@ import { backupStatus } from "../ops/backups.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import { defineAppHandler, requireScope, type AppEnv } from "./principal.ts";
 
-export {
-  countOpenInvitations,
-  countOtherInvitations,
-  createInvitation,
-  createOpenInvitation,
-  findInvitationFor,
-  listInvitations,
-  listMembers,
-  revokeInvitation,
-};
-
 export const INVITATION_MILLIS = INVITATION_EXPIRY_DAYS * 24 * 60 * 60 * 1_000;
 
 interface InvitationRow {

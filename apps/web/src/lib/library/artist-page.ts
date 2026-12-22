@@ -1,11 +1,10 @@
+import type { ArtistCreditView, Collection, Track } from "@streamist/client";
 import {
   formatReleaseDate,
   isArtistPlayableTrack,
   isPerformingCredit,
   type ReleaseDate,
 } from "@streamist/core";
-
-import type { ArtistCreditView, Collection, Track } from "#lib/types.ts";
 
 import type { LibraryLists } from "./library-query.ts";
 

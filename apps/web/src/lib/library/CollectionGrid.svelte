@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import type { Collection } from "@streamist/client";
   import { PART_LIST_LENGTH } from "@streamist/core";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -12,7 +13,6 @@
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { Collection } from "#lib/types.ts";
   import { arrowItem, arrowTarget, focusVirtualItem, isListKey } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import {

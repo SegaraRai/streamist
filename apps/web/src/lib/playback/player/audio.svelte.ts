@@ -1,10 +1,10 @@
+import type { Track } from "@streamist/client";
 import { createPlaybackBackend, type PlaybackBackend } from "@streamist/client/playback";
 import { currentEntry, type PlayQueue, type PlaybackState } from "@streamist/core";
 
 import { fixturesEnabled } from "#fixtures/playback";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { playbackMedia } from "#lib/playback/playback-media.ts";
-import type { Track } from "#lib/types.ts";
 
 /** How often the playing device re-anchors its position while nothing else changes. */
 const POSITION_REPORT_MILLIS = 30_000;

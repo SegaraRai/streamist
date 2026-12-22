@@ -1,10 +1,10 @@
 <script lang="ts">
+  import type { Track } from "@streamist/client";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import type { Snippet } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
-  import type { Track } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { tapToPlay } from "#lib/ui/row-tap.ts";

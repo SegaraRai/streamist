@@ -1,3 +1,4 @@
+import type { Track } from "@streamist/client";
 import type { PlaybackBackend } from "@streamist/client/playback";
 import {
   EMPTY_SESSION,
@@ -10,7 +11,6 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
-import type { Track } from "#lib/types.ts";
 
 import { deviceStub } from "./device-stub.ts";
 

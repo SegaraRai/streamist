@@ -1,5 +1,6 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
+import type { Job } from "@streamist/client";
 import type { PlaybackSummary, Profile, User } from "@streamist/core";
 import { getContext, setContext, untrack } from "svelte";
 
@@ -28,7 +29,6 @@ import { PlayerState } from "#lib/playback/player/player-state.svelte.ts";
 import { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import { getProfiles, selectProfile } from "#lib/settings/settings.ts";
 import { ShortcutState } from "#lib/shell/shortcut-state.svelte.ts";
-import type { Job } from "#lib/types.ts";
 import { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { mergeJobPage } from "#lib/upload/job-refresh.ts";
 import { UploadQueue } from "#lib/upload/upload-queue.svelte.ts";

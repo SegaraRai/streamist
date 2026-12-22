@@ -1,6 +1,5 @@
+import type { ArtworkSource, Collection, LibrarySnapshot } from "@streamist/client";
 import type { PublicArtwork, PublicLibraryEntity } from "@streamist/core";
-
-import type { ArtworkSource, Collection, LibrarySnapshot } from "#lib/types.ts";
 
 import {
   fixtureImageEntities,

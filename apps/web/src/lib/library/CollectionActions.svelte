@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import type { Collection } from "@streamist/client";
   import {
     TRASH_RETENTION_DAYS,
     formatReleaseDate,
@@ -21,7 +22,6 @@
   } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagEditor from "#lib/tags/TagEditor.svelte";
-  import type { Collection } from "#lib/types.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import Combobox from "#lib/ui/Combobox.svelte";

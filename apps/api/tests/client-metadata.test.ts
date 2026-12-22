@@ -2,10 +2,8 @@ import type { DatabaseSync } from "node:sqlite";
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  forgetUnusedClientMetadataQuery,
-  resolveClientMetadata,
-} from "../src/auth/client-metadata.ts";
+import forgetUnusedClientMetadata from "../src/accounts-db/auth/forget-unused-client-metadata.sql";
+import { resolveClientMetadata } from "../src/auth/client-metadata.ts";
 import { grantClient, oauth, oauthAuthorizationServerMetadata } from "../src/auth/oauth.ts";
 import type { Env } from "../src/env.ts";
 import { sha256 } from "../src/utils.ts";
@@ -91,7 +89,7 @@ describe("kept metadata documents", () => {
  INSERT INTO oauth_client_metadata VALUES ('https://gone.example/c', 'Gone', '[]', 1, 2);
  INSERT INTO oauth_grants VALUES ('family', 'a', '${clientId}', NULL, 1, NULL);
  `);
-      await forgetUnusedClientMetadataQuery.run(env.ACCOUNTS, { cutoff: 10 });
+      await forgetUnusedClientMetadata.run(env.ACCOUNTS, { cutoff: 10 });
       expect(db.prepare("SELECT client_id FROM oauth_client_metadata").all()).toEqual([
         { client_id: clientId },
       ]);

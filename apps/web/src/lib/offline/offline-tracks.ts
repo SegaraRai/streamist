@@ -1,3 +1,4 @@
+import type { ArtworkSource, Collection, Track } from "@streamist/client";
 import { artworkSourcesUpTo, pickAudioVariant } from "@streamist/core";
 
 import {
@@ -5,7 +6,6 @@ import {
   type OfflineAudioQuality,
   type OfflineImageMaxWidth,
 } from "#lib/settings/device-settings.ts";
-import type { ArtworkSource, Collection, Track } from "#lib/types.ts";
 
 import type { OfflineTrack } from "./offline-store.ts";
 

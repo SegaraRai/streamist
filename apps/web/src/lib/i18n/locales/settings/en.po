@@ -113,11 +113,11 @@ msgstr "{total, plural, one {{doneCount} of # track saved} other {{doneCount} of
 msgid "A member already has this username."
 msgstr "A member already has this username."
 
-#: src/lib/settings/DeviceSection.svelte:132
+#: src/lib/settings/DeviceSection.svelte:133
 msgid "Accent color"
 msgstr "Accent color"
 
-#: src/lib/settings/DeviceSection.svelte:139
+#: src/lib/settings/DeviceSection.svelte:140
 msgid "Accent presets"
 msgstr "Accent presets"
 
@@ -159,7 +159,7 @@ msgstr "Albums and artists with no visible tracks are hidden automatically. Empt
 msgid "All items"
 msgstr "All items"
 
-#: src/lib/settings/DeviceSection.svelte:31
+#: src/lib/settings/DeviceSection.svelte:32
 msgid "Amber"
 msgstr "Amber"
 
@@ -191,7 +191,7 @@ msgstr "Apps and agents that can use your account. One that goes unused for {CON
 msgid "Artists"
 msgstr "Artists"
 
-#: src/lib/settings/DeviceSection.svelte:188
+#: src/lib/settings/DeviceSection.svelte:189
 msgid "Auto"
 msgstr "Auto"
 
@@ -199,11 +199,11 @@ msgstr "Auto"
 msgid "Backups"
 msgstr "Backups"
 
-#: src/lib/settings/DeviceSection.svelte:190
+#: src/lib/settings/DeviceSection.svelte:191
 msgid "Best quality"
 msgstr "Best quality"
 
-#: src/lib/settings/DeviceSection.svelte:26
+#: src/lib/settings/DeviceSection.svelte:27
 msgid "Blue"
 msgstr "Blue"
 
@@ -223,11 +223,11 @@ msgstr "Cancel"
 msgid "Check"
 msgstr "Check"
 
-#: src/lib/settings/DeviceSection.svelte:114
+#: src/lib/settings/DeviceSection.svelte:115
 msgid "Choose how Streamist looks on this device."
 msgstr "Choose how Streamist looks on this device."
 
-#: src/lib/settings/DeviceSection.svelte:178
+#: src/lib/settings/DeviceSection.svelte:179
 msgid "Choose the default stream for playback on this device."
 msgstr "Choose the default stream for playback on this device."
 
@@ -256,7 +256,7 @@ msgstr "Clear filters"
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 
-#: src/lib/settings/DeviceSection.svelte:20
+#: src/lib/settings/DeviceSection.svelte:21
 msgid "Connected"
 msgstr "Connected"
 
@@ -264,11 +264,11 @@ msgstr "Connected"
 msgid "Connected apps"
 msgstr "Connected apps"
 
-#: src/lib/settings/DeviceSection.svelte:22
+#: src/lib/settings/DeviceSection.svelte:23
 msgid "Connecting…"
 msgstr "Connecting…"
 
-#: src/lib/settings/DeviceSection.svelte:221
+#: src/lib/settings/DeviceSection.svelte:222
 msgid "Control playback and open pages with single keys on this device."
 msgstr "Control playback and open pages with single keys on this device."
 
@@ -313,15 +313,15 @@ msgstr "Create profile"
 msgid "Created {0}"
 msgstr "Created {0}"
 
-#: src/lib/settings/DeviceSection.svelte:167
+#: src/lib/settings/DeviceSection.svelte:168
 msgid "Custom accent color"
 msgstr "Custom accent color"
 
-#: src/lib/settings/DeviceSection.svelte:126
+#: src/lib/settings/DeviceSection.svelte:127
 msgid "Dark"
 msgstr "Dark"
 
-#: src/lib/settings/DeviceSection.svelte:189
+#: src/lib/settings/DeviceSection.svelte:190
 msgid "Data saver"
 msgstr "Data saver"
 
@@ -351,7 +351,7 @@ msgstr "Delete passkey?"
 msgid "Delete profile"
 msgstr "Delete profile"
 
-#: src/lib/settings/DeviceSection.svelte:76
+#: src/lib/settings/DeviceSection.svelte:77
 msgid "Device name"
 msgstr "Device name"
 
@@ -368,7 +368,7 @@ msgstr "Disconnect {0}"
 msgid "Disconnect this app?"
 msgstr "Disconnect this app?"
 
-#: src/lib/settings/DeviceSection.svelte:23
+#: src/lib/settings/DeviceSection.svelte:24
 msgid "Disconnected"
 msgstr "Disconnected"
 
@@ -380,7 +380,7 @@ msgstr "Display name"
 msgid "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 
-#: src/lib/settings/DeviceSection.svelte:28
+#: src/lib/settings/DeviceSection.svelte:29
 msgid "Emerald"
 msgstr "Emerald"
 
@@ -458,7 +458,7 @@ msgstr "Item visibility"
 msgid "Joined {0}"
 msgstr "Joined {0}"
 
-#: src/lib/settings/DeviceSection.svelte:218
+#: src/lib/settings/DeviceSection.svelte:219
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
@@ -525,7 +525,7 @@ msgstr "Library repair started"
 msgid "Licenses"
 msgstr "Licenses"
 
-#: src/lib/settings/DeviceSection.svelte:125
+#: src/lib/settings/DeviceSection.svelte:126
 msgid "Light"
 msgstr "Light"
 
@@ -607,7 +607,7 @@ msgstr "No open invitations."
 msgid "Not loaded"
 msgstr "Not loaded"
 
-#: src/lib/settings/DeviceSection.svelte:243
+#: src/lib/settings/DeviceSection.svelte:244
 msgid "Off"
 msgstr "Off"
 
@@ -627,7 +627,7 @@ msgstr "Offline audio quality"
 msgid "Offline copies removed"
 msgstr "Offline copies removed"
 
-#: src/lib/settings/DeviceSection.svelte:242
+#: src/lib/settings/DeviceSection.svelte:243
 msgid "On"
 msgstr "On"
 
@@ -680,11 +680,11 @@ msgstr "Passkeys"
 msgid "Permissions"
 msgstr "Permissions"
 
-#: src/lib/settings/DeviceSection.svelte:135
+#: src/lib/settings/DeviceSection.svelte:136
 msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
-#: src/lib/settings/DeviceSection.svelte:175
+#: src/lib/settings/DeviceSection.svelte:176
 msgid "Playback quality"
 msgstr "Playback quality"
 
@@ -697,7 +697,7 @@ msgstr "Playlist"
 msgid "Playlists"
 msgstr "Playlists"
 
-#: src/lib/settings/DeviceSection.svelte:63
+#: src/lib/settings/DeviceSection.svelte:64
 msgid "Preferences stored only in this browser on this device."
 msgstr "Preferences stored only in this browser on this device."
 
@@ -754,7 +754,7 @@ msgstr "Remove all offline copies"
 msgid "Remove offline copies?"
 msgstr "Remove offline copies?"
 
-#: src/lib/settings/DeviceSection.svelte:104
+#: src/lib/settings/DeviceSection.svelte:105
 msgid "Rename"
 msgstr "Rename"
 
@@ -791,7 +791,7 @@ msgstr "Revoke"
 msgid "Revoke this invitation?"
 msgstr "Revoke this invitation?"
 
-#: src/lib/settings/DeviceSection.svelte:30
+#: src/lib/settings/DeviceSection.svelte:31
 msgid "Rose"
 msgstr "Rose"
 
@@ -838,7 +838,7 @@ msgstr "Send this link to the person you are inviting. They can join as <0>@{0}<
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 
-#: src/lib/settings/DeviceSection.svelte:210
+#: src/lib/settings/DeviceSection.svelte:211
 msgid "Server"
 msgstr "Server"
 
@@ -932,7 +932,7 @@ msgstr "Switch or add account"
 msgid "Switch profile"
 msgstr "Switch profile"
 
-#: src/lib/settings/DeviceSection.svelte:124
+#: src/lib/settings/DeviceSection.svelte:125
 msgid "System"
 msgstr "System"
 
@@ -945,7 +945,7 @@ msgstr "Tag rules apply to tracks through their own tags and their album's tags.
 msgid "Tags"
 msgstr "Tags"
 
-#: src/lib/settings/DeviceSection.svelte:27
+#: src/lib/settings/DeviceSection.svelte:28
 msgid "Teal"
 msgstr "Teal"
 
@@ -966,7 +966,7 @@ msgstr "The link stops working, and no one can join with it."
 msgid "The operation failed"
 msgstr "The operation failed"
 
-#: src/lib/settings/DeviceSection.svelte:111
+#: src/lib/settings/DeviceSection.svelte:112
 msgid "Theme"
 msgstr "Theme"
 
@@ -982,15 +982,15 @@ msgstr "This album is shown because it contains a track that is set to show."
 msgid "This app"
 msgstr "This app"
 
-#: src/lib/settings/DeviceSection.svelte:211
+#: src/lib/settings/DeviceSection.svelte:212
 msgid "This computer"
 msgstr "This computer"
 
-#: src/lib/settings/DeviceSection.svelte:200
+#: src/lib/settings/DeviceSection.svelte:201
 msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
 msgstr "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
 
-#: src/lib/settings/DeviceSection.svelte:62
+#: src/lib/settings/DeviceSection.svelte:63
 #: src/lib/settings/OfflineSection.svelte:60
 #: src/lib/settings/SigninsSection.svelte:64
 msgid "This device"
@@ -1041,11 +1041,11 @@ msgstr "Uses the server to refresh images and metadata."
 msgid "Uses this computer instead of the server's resources."
 msgstr "Uses this computer instead of the server's resources."
 
-#: src/lib/settings/DeviceSection.svelte:232
+#: src/lib/settings/DeviceSection.svelte:233
 msgid "View list"
 msgstr "View list"
 
-#: src/lib/settings/DeviceSection.svelte:29
+#: src/lib/settings/DeviceSection.svelte:30
 msgid "Violet"
 msgstr "Violet"
 
@@ -1072,7 +1072,7 @@ msgstr "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgid "What your library holds on the server."
 msgstr "What your library holds on the server."
 
-#: src/lib/settings/DeviceSection.svelte:197
+#: src/lib/settings/DeviceSection.svelte:198
 msgid "Where to convert imports"
 msgstr "Where to convert imports"
 
@@ -1110,7 +1110,7 @@ msgstr "Your account, this device, and offline storage."
 msgid "Your library is always kept on this device. Save music offline from its action menu."
 msgstr "Your library is always kept on this device. Save music offline from its action menu."
 
-#: src/lib/settings/DeviceSection.svelte:79
+#: src/lib/settings/DeviceSection.svelte:80
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "Your other devices list this one by this name, and can play on it or control it while it plays."
 

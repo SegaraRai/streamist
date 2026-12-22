@@ -1,9 +1,9 @@
+import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import { drawerSettleDuration, isNativeGestureEdge } from "#lib/shell/drawer-gesture.ts";
-import type { Track } from "#lib/types.ts";
 
 import type { PlayerState } from "./player/player-state.svelte.ts";
 import { queueNeighbors } from "./queue-neighbors.ts";

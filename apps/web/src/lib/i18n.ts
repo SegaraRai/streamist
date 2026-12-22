@@ -1,11 +1,12 @@
 import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
+import type { Locale } from "@streamist/core";
 
-import { deviceLocale, localeFrom, type Locale } from "./i18n/locale.ts";
+import { deviceLocale, localeFrom } from "./i18n/locale.ts";
 import { messages as en } from "./i18n/locales/en.ts";
 import { messages as ja } from "./i18n/locales/ja.ts";
 
-export { deviceLocale, localeFrom, type Locale };
+export { deviceLocale, localeFrom };
 
 export const catalogs = {
   en,

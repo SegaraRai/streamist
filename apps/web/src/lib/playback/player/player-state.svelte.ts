@@ -1,4 +1,5 @@
 import { msg } from "@lingui/core/macro";
+import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type {
   DeviceId,
@@ -19,7 +20,6 @@ import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
-import type { Track } from "#lib/types.ts";
 
 import { PlayerAudio } from "./audio.svelte.ts";
 import {

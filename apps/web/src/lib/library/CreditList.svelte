@@ -1,10 +1,10 @@
 <script lang="ts">
+  import type { ArtistCreditView } from "@streamist/client";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { creditRoleNames, groupCreditsByRole } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { ArtistCreditView } from "#lib/types.ts";
 
   const app = useApp();
   const client = app.client;

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { TagView } from "@streamist/client";
   import { TAG_NAME_MAX_LENGTH, TRASH_RETENTION_DAYS, tagNameKey } from "@streamist/core";
   import { msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -7,7 +8,6 @@
   import { shownOf } from "#lib/library/library-contents.ts";
   import RenameForm from "#lib/settings/RenameForm.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { TagView } from "#lib/types.ts";
   import DestructiveConfirmDialog from "#lib/ui/DestructiveConfirmDialog.svelte";
   import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
 

@@ -1,5 +1,6 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
+import type { Collection, Job, TagView, Track } from "@streamist/client";
 import type { LibraryPart, MediaQuality, PublicLibraryEntity, User } from "@streamist/core";
 import { sortByNameSimilarity, tagNameKey, uploadKind } from "@streamist/core";
 
@@ -19,7 +20,6 @@ import {
 } from "#lib/library/pending-commands.ts";
 import { databaseFor } from "#lib/offline/db.ts";
 import { exportArchive, saveMedia, saveMediaPath } from "#lib/offline/media-download.ts";
-import type { Collection, Job, TagView, Track } from "#lib/types.ts";
 import type { ImportState } from "#lib/upload/import-state.svelte.ts";
 import { uploadFile, type UploadProgress } from "#lib/upload/upload.ts";
 

@@ -1,8 +1,7 @@
 <script lang="ts">
+  import type { Track } from "@streamist/client";
   import { style, type StyleProps } from "stillwind/svelte";
   import { untrack, type Snippet } from "svelte";
-
-  import type { Track } from "#lib/types.ts";
 
   import type { TrackSwipe } from "./track-swipe.svelte.ts";
 

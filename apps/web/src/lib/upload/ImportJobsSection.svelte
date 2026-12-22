@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Job } from "@streamist/client";
   import type {
     CueSheetDecoding,
     CueTextEncoding,
@@ -14,7 +15,6 @@
   import { formatMoment, type DateDisplay } from "#lib/dates.ts";
   import { errorCodeMessage, errorMessage, type UiMessage } from "#lib/i18n.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { Job } from "#lib/types.ts";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import FileKindIcon from "#lib/ui/FileKindIcon.svelte";
 

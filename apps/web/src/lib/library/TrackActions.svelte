@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Track } from "@streamist/client";
   import {
     TRASH_RETENTION_DAYS,
     formatReleaseDate,
@@ -23,7 +24,6 @@
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
-  import type { Track } from "#lib/types.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import Combobox from "#lib/ui/Combobox.svelte";

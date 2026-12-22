@@ -1,7 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-
-import type { Job } from "#lib/types.ts";
+import type { Job } from "@streamist/client";
 
 /** What an upload, a job or one of its files is doing, as the import screen says it. */
 export function uploadStatusLabel(status: string): MessageDescriptor {

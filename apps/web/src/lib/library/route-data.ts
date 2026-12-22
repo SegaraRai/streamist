@@ -1,3 +1,4 @@
+import type { Collection, Track } from "@streamist/client";
 import type {
   LibraryPart,
   PlaybackSummary,
@@ -9,7 +10,6 @@ import type {
 } from "@streamist/core";
 
 import type { DeviceSettings } from "#lib/settings/device-settings.ts";
-import type { Collection, Track } from "#lib/types.ts";
 
 export type SessionData = Session | null;
 

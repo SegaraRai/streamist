@@ -1,10 +1,10 @@
 <script lang="ts">
+  import type { Track } from "@streamist/client";
   import { hasPlayableAudio } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
-  import type { Track } from "#lib/types.ts";
 
   const app = useApp();
 

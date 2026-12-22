@@ -1,5 +1,6 @@
+import type { ArtworkSource } from "@streamist/client";
+
 import type { PlaceholderArtworkKind } from "#lib/theme/placeholder-artwork.ts";
-import type { ArtworkSource } from "#lib/types.ts";
 
 export type PageHeaderArtwork = {
   id: string;

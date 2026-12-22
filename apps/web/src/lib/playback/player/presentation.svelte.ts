@@ -1,3 +1,4 @@
+import type { Track } from "@streamist/client";
 import {
   createPlaybackPresentationModel,
   transitionPlaybackPresentation,
@@ -6,8 +7,6 @@ import {
   type PlaybackPresentationSnapshot,
   type PlaybackSourceContext,
 } from "@streamist/client/playback-presentation";
-
-import type { Track } from "#lib/types.ts";
 
 export type PresentationActions = Omit<PlaybackPresentationActions<Track>, "transition">;
 

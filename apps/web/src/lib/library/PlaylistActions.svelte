@@ -1,13 +1,13 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import type { Collection } from "@streamist/client";
   import { TRASH_RETENTION_DAYS } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { Collection } from "#lib/types.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";

@@ -1,3 +1,4 @@
+import type { Track } from "@streamist/client";
 import {
   currentEntry,
   isReferencedContext,
@@ -6,8 +7,6 @@ import {
   type QueueEdit,
   type TrackId,
 } from "@streamist/core";
-
-import type { Track } from "#lib/types.ts";
 
 import type { PlayerAudio } from "./audio.svelte.ts";
 import type { PlayerQueue } from "./queue.svelte.ts";

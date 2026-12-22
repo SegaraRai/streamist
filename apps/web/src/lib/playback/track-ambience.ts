@@ -1,6 +1,7 @@
+import type { Track } from "@streamist/client";
+
 import { placeholderArtworkAccent } from "#lib/theme/placeholder-artwork.ts";
 import { ambientPaletteStyle, type VisualPaletteOptions } from "#lib/theme/visual-palette.ts";
-import type { Track } from "#lib/types.ts";
 
 /** The glow of a track's artwork, on its way to another track's while a swipe is between them. */
 export function trackAmbienceStyle(

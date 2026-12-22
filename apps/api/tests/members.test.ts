@@ -1,16 +1,15 @@
 import { expect, it } from "vite-plus/test";
 
-import { findInvitation, insertSetupInvitation } from "../src/auth/accounts.ts";
-import {
-  countOpenInvitations,
-  countOtherInvitations,
-  createInvitation,
-  createOpenInvitation,
-  findInvitationFor,
-  listInvitations,
-  listMembers,
-  revokeInvitation,
-} from "../src/auth/members.ts";
+import countOpenInvitations from "../src/accounts-db/auth/count-open-invitations.sql";
+import countOtherInvitations from "../src/accounts-db/auth/count-other-invitations.sql";
+import createInvitation from "../src/accounts-db/auth/create-invitation.sql";
+import createOpenInvitation from "../src/accounts-db/auth/create-open-invitation.sql";
+import findInvitationFor from "../src/accounts-db/auth/find-invitation-for.sql";
+import findInvitation from "../src/accounts-db/auth/find-invitation.sql";
+import insertSetupInvitation from "../src/accounts-db/auth/insert-setup-invitation.sql";
+import listInvitations from "../src/accounts-db/auth/list-invitations.sql";
+import listMembers from "../src/accounts-db/auth/list-members.sql";
+import revokeInvitation from "../src/accounts-db/auth/revoke-invitation.sql";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 
 const week = 7 * 24 * 60 * 60 * 1000;

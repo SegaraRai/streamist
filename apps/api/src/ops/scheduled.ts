@@ -1,5 +1,6 @@
 import { batch } from "reylo";
 
+import forgetUnusedClientMetadata from "../accounts-db/auth/forget-unused-client-metadata.sql";
 import deleteExpiredArchiveLinks from "../accounts-db/ops/delete-expired-archive-links.sql";
 import deleteExpiredAuthChallenges from "../accounts-db/ops/delete-expired-auth-challenges.sql";
 import deleteExpiredOauthAccessTokens from "../accounts-db/ops/delete-expired-oauth-access-tokens.sql";
@@ -9,10 +10,7 @@ import deleteExpiredOauthRequests from "../accounts-db/ops/delete-expired-oauth-
 import deleteExpiredSessions from "../accounts-db/ops/delete-expired-sessions.sql";
 import forgetExpiredGrants from "../accounts-db/ops/forget-expired-grants.sql";
 import listBackupUsers from "../accounts-db/ops/list-backup-users.sql";
-import {
-  forgetUnusedClientMetadataQuery,
-  unusedClientMetadataCutoff,
-} from "../auth/client-metadata.ts";
+import { unusedClientMetadataCutoff } from "../auth/client-metadata.ts";
 import type { Env } from "../env.ts";
 import { cleanupStaleUploads } from "../uploads/uploads.ts";
 import { runScheduledBackups } from "./backups.ts";
@@ -60,7 +58,7 @@ export async function runScheduledMaintenance(
     deleteExpiredOauthRefreshTokens.bindParams({ now }),
     deleteExpiredArchiveLinks.bindParams({ now }),
     forgetExpiredGrants.bindParams(),
-    forgetUnusedClientMetadataQuery.bindParams({ cutoff: unusedClientMetadataCutoff(now) }),
+    forgetUnusedClientMetadata.bindParams({ cutoff: unusedClientMetadataCutoff(now) }),
   ]);
   await cleanupStaleUploads(env);
   if (controller.cron === SCHEDULES.backup) {

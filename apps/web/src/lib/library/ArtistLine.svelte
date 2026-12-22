@@ -1,9 +1,9 @@
 <script lang="ts">
+  import type { ArtistCreditView } from "@streamist/client";
   import { artistLineParts } from "@streamist/core";
   import { style, type StyleProps } from "stillwind/svelte";
 
   import { useApp } from "#lib/state.svelte.ts";
-  import type { ArtistCreditView } from "#lib/types.ts";
 
   const app = useApp();
 

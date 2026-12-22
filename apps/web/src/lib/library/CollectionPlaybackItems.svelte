@@ -1,11 +1,11 @@
 <script lang="ts">
+  import type { Collection } from "@streamist/client";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { Collection } from "#lib/types.ts";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
 
   // The few most recently changed; a playlist is not offered to itself. The rest are a search away.

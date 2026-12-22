@@ -1,4 +1,5 @@
 import { msg } from "@lingui/core/macro";
+import type { Track } from "@streamist/client";
 import {
   playbackPositionMs,
   type ContextResolver,
@@ -18,7 +19,6 @@ import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { playbackDeviceKind } from "#lib/playback/device.ts";
 import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
-import type { Track } from "#lib/types.ts";
 import { platform } from "#platform/client";
 
 import type { PlayerAudio } from "./audio.svelte.ts";

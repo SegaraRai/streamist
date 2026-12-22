@@ -47,11 +47,11 @@ msgstr "Audio, artwork, CUE, LOG, and notes"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/upload/status-label.ts:31
+#: src/lib/upload/status-label.ts:30
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/lib/upload/status-label.ts:12
+#: src/lib/upload/status-label.ts:11
 msgid "Checking file"
 msgstr "Checking file"
 
@@ -79,7 +79,7 @@ msgstr "Choose the text encoding of <0>{filename}</0>"
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/upload/status-label.ts:25
+#: src/lib/upload/status-label.ts:24
 msgid "Completed"
 msgstr "Completed"
 
@@ -100,7 +100,7 @@ msgstr "Convert on the server"
 msgid "Convert this import on the server?"
 msgstr "Convert this import on the server?"
 
-#: src/lib/upload/status-label.ts:44
+#: src/lib/upload/status-label.ts:43
 msgid "Converting on a computer"
 msgstr "Converting on a computer"
 
@@ -134,7 +134,7 @@ msgstr "Discard {0}"
 msgid "Drop your music here"
 msgstr "Drop your music here"
 
-#: src/lib/upload/status-label.ts:34
+#: src/lib/upload/status-label.ts:33
 msgid "Failed"
 msgstr "Failed"
 
@@ -147,7 +147,7 @@ msgstr "File"
 msgid "Files of {0}"
 msgstr "Files of {0}"
 
-#: src/lib/upload/status-label.ts:16
+#: src/lib/upload/status-label.ts:15
 msgid "Finalizing"
 msgstr "Finalizing"
 
@@ -219,7 +219,7 @@ msgstr "Not enough browser storage to save this upload so it can resume later"
 msgid "Original file required to continue"
 msgstr "Original file required to continue"
 
-#: src/lib/upload/status-label.ts:27
+#: src/lib/upload/status-label.ts:26
 msgid "Partly completed"
 msgstr "Partly completed"
 
@@ -228,11 +228,11 @@ msgstr "Partly completed"
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/lib/upload/status-label.ts:18
+#: src/lib/upload/status-label.ts:17
 msgid "Paused"
 msgstr "Paused"
 
-#: src/lib/upload/status-label.ts:22
+#: src/lib/upload/status-label.ts:21
 msgid "Processing"
 msgstr "Processing"
 
@@ -243,7 +243,7 @@ msgstr "Processing"
 msgid "Processing {0}"
 msgstr "Processing {0}"
 
-#: src/lib/upload/status-label.ts:10
+#: src/lib/upload/status-label.ts:9
 msgid "Queued"
 msgstr "Queued"
 
@@ -313,7 +313,7 @@ msgstr "Show details"
 msgid "Sign in before uploading"
 msgstr "Sign in before uploading"
 
-#: src/lib/upload/status-label.ts:29
+#: src/lib/upload/status-label.ts:28
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -391,7 +391,7 @@ msgstr "Upload failed ({0})"
 msgid "Upload queue"
 msgstr "Upload queue"
 
-#: src/lib/upload/status-label.ts:14
+#: src/lib/upload/status-label.ts:13
 msgid "Uploading"
 msgstr "Uploading"
 
@@ -399,10 +399,10 @@ msgstr "Uploading"
 msgid "Uploading… {percent}%"
 msgstr "Uploading… {percent}%"
 
-#: src/lib/upload/status-label.ts:20
+#: src/lib/upload/status-label.ts:19
 msgid "Waiting"
 msgstr "Waiting"
 
-#: src/lib/upload/status-label.ts:41
+#: src/lib/upload/status-label.ts:40
 msgid "Waiting for its computer"
 msgstr "Waiting for its computer"

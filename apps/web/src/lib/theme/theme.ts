@@ -1,8 +1,6 @@
 import { accentVariables, parseAccentColor } from "./theme-colors.ts";
 import { themeColors } from "./theme-constants.ts";
 
-export { accentVariables, contrastRatio, parseAccentColor } from "./theme-colors.ts";
-
 export type Theme = "system" | "light" | "dark";
 
 export const defaultAccentColor = "#377df5";

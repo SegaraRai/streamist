@@ -1,13 +1,11 @@
 import { batch } from "reylo";
 import { expect, it } from "vite-plus/test";
 
-import {
-  clearSetupInvitations,
-  findInvitation,
-  insertSetupInvitation,
-  libraryName,
-  registerAccount,
-} from "../src/auth/accounts.ts";
+import clearSetupInvitations from "../src/accounts-db/auth/clear-setup-invitations.sql";
+import findInvitation from "../src/accounts-db/auth/find-invitation.sql";
+import insertSetupInvitation from "../src/accounts-db/auth/insert-setup-invitation.sql";
+import registerAccount from "../src/accounts-db/auth/register-account.sql";
+import { libraryName } from "../src/auth/accounts.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 
 it("creates the owner only through the setup link while the instance is empty", async () => {

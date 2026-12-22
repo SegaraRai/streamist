@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
+  import type { ArtworkSource } from "@streamist/client";
   import {
     isProfileNameTaken,
     isReservedProfileName,
@@ -19,7 +20,6 @@
     type LibraryProfile,
   } from "#lib/settings/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import type { ArtworkSource } from "#lib/types.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import Avatar from "#lib/ui/Avatar.svelte";
   import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";

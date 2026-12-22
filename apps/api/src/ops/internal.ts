@@ -3,11 +3,13 @@ import { defineMiddleware } from "hono/handler";
 import { batch } from "reylo";
 import { z } from "zod";
 
+import clearSetupInvitations from "../accounts-db/auth/clear-setup-invitations.sql";
+import insertSetupInvitation from "../accounts-db/auth/insert-setup-invitation.sql";
 import findUserByUsername from "../accounts-db/ops/find-user-by-username.sql";
 import listDeploymentReleases from "../accounts-db/ops/list-deployment-releases.sql";
 import upsertDeploymentReadiness from "../accounts-db/ops/upsert-deployment-readiness.sql";
 import upsertDeploymentRelease from "../accounts-db/ops/upsert-deployment-release.sql";
-import { clearSetupInvitations, insertSetupInvitation, libraryName } from "../auth/accounts.ts";
+import { libraryName } from "../auth/accounts.ts";
 import { defineAppHandler, type AppEnv } from "../auth/principal.ts";
 import { resultResponse } from "../library/result.ts";
 import { jsonError, randomToken, secretsMatch, sha256 } from "../utils.ts";

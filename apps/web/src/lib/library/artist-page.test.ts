@@ -1,6 +1,5 @@
+import type { Collection, LibrarySnapshot, Track } from "@streamist/client";
 import { describe, expect, it } from "vite-plus/test";
-
-import type { Collection, LibrarySnapshot, Track } from "#lib/types.ts";
 
 import { artistPageSections } from "./artist-page.ts";
 

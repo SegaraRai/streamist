@@ -1,3 +1,4 @@
+import type { ArtworkSource, Collection, LibrarySnapshot, Track } from "@streamist/client";
 import {
   LIMITS,
   PublicJobDetailSchema,
@@ -7,7 +8,6 @@ import {
 } from "@streamist/core";
 
 import type { UploadIntent } from "#lib/offline/db.ts";
-import type { ArtworkSource, Collection, LibrarySnapshot, Track } from "#lib/types.ts";
 
 const previewTitles = [
   "Signal Bloom",

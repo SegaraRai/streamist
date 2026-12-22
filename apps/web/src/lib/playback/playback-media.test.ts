@@ -1,6 +1,5 @@
+import type { Track } from "@streamist/client";
 import { describe, expect, it } from "vite-plus/test";
-
-import type { Track } from "#lib/types.ts";
 
 import { playbackMedia, playbackSource, type PlaybackMediaOptions } from "./playback-media.ts";
 
