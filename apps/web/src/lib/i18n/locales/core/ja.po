@@ -21,7 +21,7 @@ msgstr "{title}のアートワーク"
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "Streamistが更新されたため、オフラインで行った変更を保存できませんでした。もう一度変更してください。"
 
-#: src/lib/ui/AuthLayout.svelte:37
+#: src/lib/ui/AuthLayout.svelte:45
 msgid "A quiet home for everything you listen to."
 msgstr "聴くものすべてに、静かな居場所を。"
 
@@ -82,19 +82,19 @@ msgstr "そのまま閉じる"
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
-#: src/platform/native/LoginPage.svelte:113
+#: src/platform/native/LoginPage.svelte:117
 msgid "Connect"
 msgstr "接続"
-
-#: src/platform/native/LoginPage.svelte:121
-msgid "Connect Streamist"
-msgstr "Streamistに接続"
 
 #: src/routes/+error.svelte:71
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "インターネットにつないで、もう一度お試しください。オフライン保存した音楽は再生できます。"
 
-#: src/platform/native/LoginPage.svelte:182
+#: src/platform/native/LoginPage.svelte:125
+msgid "Connect to your server"
+msgstr "サーバーに接続"
+
+#: src/platform/native/LoginPage.svelte:191
 msgid "Continue in browser"
 msgstr "ブラウザで続行"
 
@@ -303,7 +303,7 @@ msgstr "前の曲・次の曲"
 msgid "Primary navigation"
 msgstr "メインナビゲーション"
 
-#: src/lib/ui/AuthLayout.svelte:40
+#: src/lib/ui/AuthLayout.svelte:48
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
@@ -373,7 +373,7 @@ msgstr "検索"
 msgid "Selected text"
 msgstr "選択中の文字"
 
-#: src/platform/native/LoginPage.svelte:155
+#: src/platform/native/LoginPage.svelte:170
 msgid "Server URL"
 msgstr "サーバーのURL"
 
@@ -564,7 +564,7 @@ msgstr "すべて表示"
 msgid "Volume up or down"
 msgstr "音量を上げる・下げる"
 
-#: src/platform/native/LoginPage.svelte:182
+#: src/platform/native/LoginPage.svelte:191
 msgid "Waiting for browser…"
 msgstr "ブラウザでの操作を待っています…"
 
@@ -597,7 +597,7 @@ msgstr "この操作を行う権限がありません。"
 msgid "Your music library, everywhere."
 msgstr "あなたの音楽ライブラリを、どこでも。"
 
-#: src/lib/ui/AuthLayout.svelte:34
+#: src/lib/ui/AuthLayout.svelte:38
 msgid "Your music. Still yours."
 msgstr "あなたの音楽は、あなたのもの。"
 

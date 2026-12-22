@@ -21,7 +21,7 @@ msgstr "{title} artwork"
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
-#: src/lib/ui/AuthLayout.svelte:37
+#: src/lib/ui/AuthLayout.svelte:45
 msgid "A quiet home for everything you listen to."
 msgstr "A quiet home for everything you listen to."
 
@@ -82,19 +82,19 @@ msgstr "Close anyway"
 msgid "Close navigation"
 msgstr "Close navigation"
 
-#: src/platform/native/LoginPage.svelte:113
+#: src/platform/native/LoginPage.svelte:117
 msgid "Connect"
 msgstr "Connect"
-
-#: src/platform/native/LoginPage.svelte:121
-msgid "Connect Streamist"
-msgstr "Connect Streamist"
 
 #: src/routes/+error.svelte:71
 msgid "Connect to the internet and try again. Music saved offline still plays."
 msgstr "Connect to the internet and try again. Music saved offline still plays."
 
-#: src/platform/native/LoginPage.svelte:182
+#: src/platform/native/LoginPage.svelte:125
+msgid "Connect to your server"
+msgstr "Connect to your server"
+
+#: src/platform/native/LoginPage.svelte:191
 msgid "Continue in browser"
 msgstr "Continue in browser"
 
@@ -303,7 +303,7 @@ msgstr "Previous or next track"
 msgid "Primary navigation"
 msgstr "Primary navigation"
 
-#: src/lib/ui/AuthLayout.svelte:40
+#: src/lib/ui/AuthLayout.svelte:48
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
@@ -373,7 +373,7 @@ msgstr "Search"
 msgid "Selected text"
 msgstr "Selected text"
 
-#: src/platform/native/LoginPage.svelte:155
+#: src/platform/native/LoginPage.svelte:170
 msgid "Server URL"
 msgstr "Server URL"
 
@@ -564,7 +564,7 @@ msgstr "View all"
 msgid "Volume up or down"
 msgstr "Volume up or down"
 
-#: src/platform/native/LoginPage.svelte:182
+#: src/platform/native/LoginPage.svelte:191
 msgid "Waiting for browser…"
 msgstr "Waiting for browser…"
 
@@ -597,7 +597,7 @@ msgstr "You do not have permission to do that."
 msgid "Your music library, everywhere."
 msgstr "Your music library, everywhere."
 
-#: src/lib/ui/AuthLayout.svelte:34
+#: src/lib/ui/AuthLayout.svelte:38
 msgid "Your music. Still yours."
 msgstr "Your music. Still yours."
 

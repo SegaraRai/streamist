@@ -88,7 +88,7 @@
     <span {...style("truncate min-w-0 flex-1")}>
       {label}
     </span>
-    <span {...style("flex justify-center action-menu-chevron")}>
+    <span {...style("flex action-menu-chevron")}>
       <span {...style("icon-lucide--chevron-right")}></span>
     </span>
   </button>

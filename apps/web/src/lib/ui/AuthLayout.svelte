@@ -11,12 +11,16 @@
 <main {...style("grid min-h-svh grid-cols-[1.15fr_0.85fr] max-shell:grid-cols-1")}>
   <section
     {...style(
-      "relative flex overflow-hidden p-login-hero flex-col justify-between text-white bg-login-canvas max-shell:hidden",
+      "sticky top-0 flex overflow-hidden min-h-svh p-login-hero flex-col justify-between self-start text-white bg-login-canvas max-shell:hidden",
     )}
   >
+    <!-- Wider than the panel, so that the tilted row runs off both of its sides. In a low window
+         it shrinks, as the heading does, to stay clear of the text. -->
     <div
       aria-hidden="true"
-      {...style("absolute inset-x-0 top-[24%] flex h-48 items-center -rotate-12 login-bar-track")}
+      {...style(
+        "absolute inset-x-[-10%] top-[min(36%,45svh-4.5rem)] flex h-[clamp(4rem,40svh-8rem,12rem)] items-center -translate-y-1/2 -rotate-12 login-bar-track",
+      )}
     >
       {#each Array.from({ length: 64 }) as _, i}
         <span
@@ -33,7 +37,11 @@
       <span {...style("section-eyebrow")}>
         {$t`Your music. Still yours.`}
       </span>
-      <h1 {...style("text-[clamp(3rem,6vw,6.5rem)]/[0.95] font-semibold tracking-[-0.055em]")}>
+      <h1
+        {...style(
+          "text-[clamp(2.25rem,min(6vw,14svh-2rem),6.5rem)]/[0.95] font-semibold tracking-[-0.055em]",
+        )}
+      >
         {$t`A quiet home for everything you listen to.`}
       </h1>
       <p {...style("mt-6 max-w-xl text-lg text-white/70 leading-relaxed")}>

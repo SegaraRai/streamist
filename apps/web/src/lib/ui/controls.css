@@ -155,21 +155,20 @@
 @utility action-menu-item {
   @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40;
 
-  /* The key that chooses the item while the menu is open, centred in a column of its own. */
+  /* The key that chooses the item while the menu is open. */
   &[aria-keyshortcuts]::after {
-    @apply text-muted ms-auto w-10 flex-none ps-5 text-center text-xs uppercase;
+    @apply text-shortcut ms-auto flex-none ps-5 text-end text-[0.6875rem] font-semibold uppercase;
     content: attr(aria-keyshortcuts);
-  }
 
-  /* A menu with submenus keeps a chevron column at the end, apart from the shortcut column. */
-  :where([popover]:has(> * > [data-submenu-trigger])) > &:not([data-submenu-trigger]) {
-    @apply pe-9.5;
+    @media (hover: none) and (pointer: coarse) {
+      display: none;
+    }
   }
 }
 
-/* The chevron of an item that opens a submenu, in its own column after the shortcuts. */
+/* The chevron of an item that opens a submenu, after the shortcut and stronger than it. */
 @utility action-menu-chevron {
-  @apply text-muted order-last ms-auto w-5 flex-none text-center text-sm;
+  @apply text-ink order-last -me-1 flex-none text-base;
 }
 
 @utility action-menu-divider {

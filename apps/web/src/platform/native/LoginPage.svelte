@@ -5,6 +5,10 @@
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
 
+  import AuthLayout from "#lib/ui/AuthLayout.svelte";
+  import { scrollbar } from "#lib/ui/scrollbar.ts";
+  import Wordmark from "#lib/ui/Wordmark.svelte";
+
   import { accounts, openAccount, type Account } from "./client.ts";
 
   let server = $state("");
@@ -112,40 +116,51 @@
 
 <svelte:head><title>{$t`Connect`} · Streamist</title></svelte:head>
 
-<main {...style("grid min-h-svh p-8 place-items-center bg-canvas")}>
-  <section {...style("grid w-full max-w-md justify-items-center text-center")}>
-    <div {...style("grid mb-8 size-20 place-items-center text-accent-ink bg-accent rounded-full")}>
-      <span {...style("icon-lucide--disc-3 text-4xl")}></span>
-    </div>
-    <h1 {...style("text-4xl font-semibold tracking-tight")}>
-      {$t`Connect Streamist`}
-    </h1>
-    {#each saved as account (account.id)}
-      <button
+<AuthLayout>
+  <section {...style("grid w-full max-w-92 justify-items-center text-center")}>
+    <span {...style("hidden mb-14 items-center gap-2 text-xl font-bold max-shell:inline-flex")}>
+      <Wordmark />
+    </span>
+    <h2 {...style("mb-4 text-3xl font-semibold tracking-tight")}>
+      {$t`Connect to your server`}
+    </h2>
+    {#if saved.length > 0}
+      <!-- Many accounts scroll here, so that the form below stays in view. The height is whole rows
+           and a half, which shows that there are more. -->
+      <div
+        {@attach scrollbar()}
         {...style(
-          "grid mt-4 w-full px-4 py-3 gap-0.5 text-left bg-raised rounded-ui-sm border border-line disabled:opacity-50 actionable:ah:bg-hover",
+          "overflow-y-auto mt-4 max-h-[calc(round(down,max(9rem,100svh-30rem),4.15625rem)+2rem)] w-full bg-raised rounded-ui-sm border border-line",
         )}
-        type="button"
-        disabled={pending}
-        onclick={() => {
-          void choose(account);
-        }}
       >
-        <strong {...style("truncate")}>
-          {account.displayName}
-        </strong>
-        <span {...style("flex min-w-0 justify-between gap-4 text-sm text-muted")}>
-          <span {...style("truncate")}>
-            @{account.username}
-          </span>
-          <span {...style("truncate")}>
-            {new URL(account.origin).host}
-          </span>
-        </span>
-      </button>
-    {/each}
+        {#each saved as account (account.id)}
+          <button
+            {...style(
+              "grid w-full px-4 py-3 gap-0.5 text-left border-line border-b -outline-offset-2 last:border-b-0 disabled:opacity-50 actionable:ah:bg-hover",
+            )}
+            type="button"
+            disabled={pending}
+            onclick={() => {
+              void choose(account);
+            }}
+          >
+            <strong {...style("truncate")}>
+              {account.displayName}
+            </strong>
+            <span {...style("flex min-w-0 justify-between gap-4 text-sm text-muted")}>
+              <span {...style("truncate")}>
+                @{account.username}
+              </span>
+              <span {...style("truncate")}>
+                {new URL(account.origin).host}
+              </span>
+            </span>
+          </button>
+        {/each}
+      </div>
+    {/if}
     <form
-      {...style("grid mt-8 w-full gap-3 text-left")}
+      {...style("grid mt-6 w-full gap-3 text-left")}
       onsubmit={(event) => {
         event.preventDefault();
         void connect();
@@ -167,20 +182,14 @@
         />
       </label>
       {#if error}
-        <p {...style("mt-5 text-danger")} role="alert">
+        <p {...style("text-danger")} role="alert">
           {error}
         </p>
       {/if}
-      <button
-        {...style(
-          "inline-flex mt-8 min-h-12 w-full px-6 items-center justify-center gap-2 text-accent-ink font-semibold bg-accent rounded-full disabled:opacity-50",
-        )}
-        type="submit"
-        disabled={pending}
-      >
+      <button {...style("mt-3 button-primary button-full")} type="submit" disabled={pending}>
         <span {...style("icon-lucide--external-link")}></span>
         {pending ? $t`Waiting for browser…` : $t`Continue in browser`}
       </button>
     </form>
   </section>
-</main>
+</AuthLayout>

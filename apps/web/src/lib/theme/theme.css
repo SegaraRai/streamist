@@ -5,6 +5,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-subtle: var(--subtle);
+  --color-shortcut: var(--shortcut);
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
@@ -93,6 +94,7 @@
     --ink: #f3f5f7;
     --muted: #a2abba;
     --subtle: #59616d;
+    --shortcut: #828994;
     --canvas: #101010;
     --surface: #181818;
     --raised: #222221;
@@ -128,6 +130,7 @@
     --ink: #181d25;
     --muted: #606978;
     --subtle: #7b8591;
+    --shortcut: #606978;
     --canvas: #f7f8fa;
     --surface: #fff;
     --raised: #eceff3;
