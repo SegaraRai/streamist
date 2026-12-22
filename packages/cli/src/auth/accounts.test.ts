@@ -38,6 +38,7 @@ it("partitions same-host users and same-user origins, persists selection without
     await rm(dir, { recursive: true, force: true });
   }
 });
+
 it("keeps CI credentials separate from configured accounts", () => {
   const env = { STREAMIST_ACCESS_TOKEN: "secret", STREAMIST_ORIGIN: "https://ci.example" };
   expect(environmentTarget("other", env)).toBeUndefined();
@@ -48,7 +49,24 @@ it("keeps CI credentials separate from configured accounts", () => {
     "https://name@example.com",
     "https://example.com/api",
     "https://example.com/?a",
+    "",
+    "example.com/api",
+    "name@example.com",
+    "http:example.com",
+    "ftp://example.com",
   ]) {
-    expect(() => serverOrigin(url)).toThrow();
+    expect(() => serverOrigin(url)).toThrow("Expected an HTTPS server URL or domain");
+  }
+});
+
+it("takes a bare host as its HTTPS origin", () => {
+  for (const [value, origin] of [
+    ["streamist.example.com", "https://streamist.example.com"],
+    [" streamist.example.com:8443/ ", "https://streamist.example.com:8443"],
+    ["localhost:8787", "https://localhost:8787"],
+    ["https://streamist.example.com", "https://streamist.example.com"],
+    ["http://localhost:8787", "http://localhost:8787"],
+  ] as const) {
+    expect(serverOrigin(value).origin).toBe(origin);
   }
 });

@@ -5,6 +5,8 @@ import { createServer } from "node:http";
 import { TOKEN_SCOPES } from "@streamist/core";
 import { z } from "zod";
 
+import { offerLink } from "./browser.ts";
+
 const clientId = "streamist-cli";
 
 const pairSchema = z.object({
@@ -171,14 +173,16 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       }
       stored = await renew(store);
     },
-    async authorize() {
-      const state = await this.login();
-      if (!state.connected) {
-        console.error("Open this link in your browser to sign in:\n" + state.authorizationUrl);
+    async authorize(offer: (url: string, signal: AbortSignal) => void = offerLink) {
+      const { authorizationUrl } = await this.login();
+      const ended = new AbortController();
+      if (authorizationUrl) {
+        offer(authorizationUrl, ended.signal);
       }
       while (isPending()) {
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
+      ended.abort();
       if (!pair) {
         throw new Error("Authorization declined, expired or failed.");
       }

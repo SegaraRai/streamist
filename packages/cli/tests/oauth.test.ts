@@ -38,3 +38,25 @@ it("checks callback state, uses PKCE and serializes concurrent refreshes", async
   ]);
   expect(grants.map((g) => g.get("grant_type"))).toEqual(["authorization_code", "refresh_token"]);
 });
+
+it("offers the sign-in link until the browser returns", async () => {
+  const session = browserSession(new URL("https://streamist.example"), async () =>
+    Response.json({
+      access_token: "a".repeat(43),
+      refresh_token: "r".repeat(64),
+      expires_in: 600,
+    }),
+  );
+  let offered: AbortSignal | undefined;
+  const pair = await session.authorize((url, signal) => {
+    offered = signal;
+    expect(signal.aborted).toBe(false);
+    const link = new URL(url);
+    const callback = new URL(link.searchParams.get("redirect_uri")!);
+    callback.searchParams.set("code", "example");
+    callback.searchParams.set("state", link.searchParams.get("state")!);
+    void fetch(callback);
+  });
+  expect(pair.access_token).toBe("a".repeat(43));
+  expect(offered?.aborted).toBe(true);
+});

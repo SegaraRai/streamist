@@ -19,16 +19,17 @@ one directory. Archives exist for Windows x64, Linux x64 and arm64, and macOS ar
 ## Sign in
 
 ```sh
-streamist login https://streamist.example.com
+streamist login streamist.example.com
 ```
 
-Open the link it prints in a browser on the same computer, and choose what the CLI may do. The
-sign-in is kept in your operating system's credential store.
+Press Enter to open the sign-in page in your browser, or open the link it prints in any browser on the
+same computer, and choose what the CLI may do. The sign-in is kept in your operating system's
+credential store.
 
 To use several servers or users, give each a name:
 
 ```sh
-streamist login https://streamist.example.com --account work
+streamist login streamist.example.com --account work
 streamist account list
 streamist account use work
 streamist album list --account default

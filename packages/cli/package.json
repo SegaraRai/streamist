@@ -25,6 +25,7 @@
     "@commander-js/extra-typings": "catalog:",
     "@napi-rs/keyring": "catalog:",
     "commander": "catalog:",
+    "open": "catalog:",
     "picocolors": "catalog:"
   },
   "devDependencies": {

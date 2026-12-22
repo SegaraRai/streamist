@@ -46,7 +46,7 @@ export function registerAuth(program: Command) {
   program
     .command("login")
     .description("Sign in to a server in the browser and save it as a named account")
-    .argument("<url>", "Server URL")
+    .argument("<server>", "Server domain or URL")
     .action(async (input, _options, command) => {
       const ctx = contextOf(command);
       const data = await readAccounts();
@@ -125,7 +125,7 @@ export function registerAuth(program: Command) {
               { header: "USER", value: (e) => e.displayName },
               { header: "SERVER", value: (e) => e.origin },
             ],
-            "No accounts. Run streamist login URL.",
+            "No accounts. Run streamist login SERVER.",
           ),
       );
     });

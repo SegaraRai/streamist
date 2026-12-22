@@ -11,16 +11,18 @@ import { STANDALONE_KEYRING_FILENAME, standaloneDirectory } from "../shared/stan
 import { withFileLock } from "./lock.ts";
 import type { TokenStore } from "./oauth.ts";
 
+/** A bare host such as `streamist.example.com` means its HTTPS origin. */
 export function serverOrigin(value: string) {
-  const url = new URL(value);
+  const url = URL.parse(value.includes("://") ? value : "https://" + value.trim());
   if (
+    !url ||
     url.href !== url.origin + "/" ||
     !(
       url.protocol === "https:" ||
       (url.protocol === "http:" && ["127.0.0.1", "[::1]", "localhost"].includes(url.hostname))
     )
   ) {
-    throw new Error("Expected an HTTPS server origin, without credentials or a path.");
+    throw new Error("Expected an HTTPS server URL or domain, without credentials or a path.");
   }
   return url;
 }
@@ -81,7 +83,7 @@ export function selected(data: Accounts, name?: string) {
   const key = name ?? data.selected ?? "default";
   const entry = data.accounts.find((a) => a.name === key);
   if (!entry) {
-    throw new Error("Unknown account " + key + ". Run streamist login <URL> [--account NAME].");
+    throw new Error("Unknown account " + key + ". Run streamist login SERVER [--account NAME].");
   }
   return entry;
 }

@@ -222,21 +222,25 @@ interface NpmManifest {
 
 /**
  * npm packages that end up in a program, as `owner` (a workspace package) installs them. One that
- * only another of them depends on is found beside that one, where pnpm links it.
+ * only others of them depend on is found beside its dependent, where pnpm links it.
  */
 function npmPackages(owner: string, names: string[]): Component[] {
-  const installed = names
-    .map((name) => join(ROOT, owner, "node_modules", name))
-    .filter((path) => existsSync(path))
-    .map((path) => realpathSync(path));
+  const directories = new Map<string, string>();
+  // The list grows while it is walked: each package found adds the directory of its dependencies.
+  const searched = new Set([join(ROOT, owner, "node_modules")]);
+  for (const modules of searched) {
+    for (const name of names) {
+      const path = join(modules, name);
+      if (!directories.has(name) && existsSync(path)) {
+        directories.set(name, path);
+        const real = realpathSync(path);
+        searched.add(real.slice(0, real.lastIndexOf("node_modules") + 12));
+      }
+    }
+  }
   return names
     .map((name) => {
-      const directory = [
-        join(ROOT, owner, "node_modules"),
-        ...installed.map((path) => path.slice(0, path.lastIndexOf("node_modules") + 12)),
-      ]
-        .map((modules) => join(modules, name))
-        .find((path) => existsSync(path));
+      const directory = directories.get(name);
       if (!directory) {
         throw new Error(`${owner} does not install ${name}`);
       }
@@ -417,8 +421,21 @@ with lists of their own.`,
           "@commander-js/extra-typings",
           "@napi-rs/keyring",
           "commander",
+          "open",
           "picocolors",
           "zod",
+          // What `open` depends on.
+          "bundle-name",
+          "default-browser",
+          "default-browser-id",
+          "define-lazy-prop",
+          "is-docker",
+          "is-in-ssh",
+          "is-inside-container",
+          "is-wsl",
+          "powershell-utils",
+          "run-applescript",
+          "wsl-utils",
         ]),
       ),
   },
