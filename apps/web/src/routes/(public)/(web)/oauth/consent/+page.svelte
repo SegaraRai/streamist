@@ -5,39 +5,28 @@
   import { isScope, withImplied } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
+  import { untrack } from "svelte";
 
+  import { getAuthorizationRequest } from "#lib/oauth/authorization-request.remote.ts";
   import { permissions } from "#lib/oauth/permissions.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
-  interface RequestDetails {
-    client: {
-      id: string;
-      name: string;
-      platform: string;
-      /**
-       * The host of the URL a third-party MCP client named itself by. Streamist fetched its
-       * metadata from there; the name is only what the client says about itself.
-       */
-      host: string | null;
-    };
-    /** Where the code goes; `local` when only a program on this computer receives it. */
-    redirect: {
-      host: string;
-      local: boolean;
-    };
-    scope: string;
-    /** Granted with any acceptance: what the app cannot work without. */
-    required: string[];
-    /** What the account holder chooses whether to grant, and which start checked. */
-    optional: string[];
-    suggested: string[];
-  }
+  const requestToken = $derived(page.url.searchParams.get("request"));
+  const request = $derived(requestToken ? await getAuthorizationRequest(requestToken) : null);
+  const details = $derived(request?.details ?? null);
 
-  let details = $state<RequestDetails | null>(null);
-  let error = $state<MessageDescriptor | null>(null);
-  let chosen = $state<string[]>([]);
+  let error = $state<MessageDescriptor | null>(
+    untrack(() =>
+      !request
+        ? msg`Open this page from the app you want to connect.`
+        : request.details
+          ? null
+          : authorizationError(request.status),
+    ),
+  );
+  let chosen = $state<string[]>(untrack(() => [...(details?.suggested ?? [])]));
   let name = $state("");
+  let pending = $state(false);
 
   /** A scope keeps what it implies checked, and unchecking that unchecks the scope too. */
   function choose(scope: string, checked: boolean) {
@@ -65,9 +54,6 @@
     }
   }
 
-  let pending = $state(false);
-  const requestToken = $derived(page.url.searchParams.get("request"));
-
   function authorizationError(status: number) {
     switch (status) {
       case 401:
@@ -80,29 +66,6 @@
         return msg`Could not connect the app. Try again.`;
     }
   }
-
-  onMount(async () => {
-    if (!requestToken) {
-      error = msg`Open this page from the app you want to connect.`;
-      return;
-    }
-    try {
-      const response = await fetch(`/oauth/request/${encodeURIComponent(requestToken)}`, {
-        credentials: "include",
-      });
-      const body = (await response.json().catch(() => null)) as {
-        data?: RequestDetails;
-      } | null;
-      if (!response.ok || !body?.data) {
-        error = authorizationError(response.status);
-        return;
-      }
-      details = body.data;
-      chosen = [...body.data.suggested];
-    } catch {
-      error = msg`Could not connect the app. Try again.`;
-    }
-  });
 
   async function decide(accept: boolean) {
     if (!requestToken || pending) {
@@ -293,13 +256,15 @@
           {pending ? $t`Connecting…` : $t`Connect app`}
         </button>
       </div>
-    {:else if error}
+    {:else}
       <h1 {...style("mt-3 text-2xl font-semibold")}>
         {$t`This app can't be connected`}
       </h1>
-      <p {...style("mt-4 text-danger")} role="alert">
-        {$t(error)}
-      </p>
+      {#if error}
+        <p {...style("mt-4 text-danger")} role="alert">
+          {$t(error)}
+        </p>
+      {/if}
       <button
         {...style("mt-8 button-secondary button-size-lg")}
         type="button"
@@ -309,10 +274,6 @@
       >
         {$t`Return to Streamist`}
       </button>
-    {:else}
-      <p {...style("mt-4 text-muted")}>
-        {$t`Loading…`}
-      </p>
     {/if}
   </section>
 </main>

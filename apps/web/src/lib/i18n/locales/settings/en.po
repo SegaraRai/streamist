@@ -296,7 +296,7 @@ msgstr "Could not create the link."
 msgid "Could not load backup status."
 msgstr "Could not load backup status."
 
-#: src/routes/(app)/settings/licenses/+page.svelte:41
+#: src/routes/(app)/settings/licenses/+page.svelte:28
 msgid "Could not load this list."
 msgstr "Could not load this list."
 
@@ -520,8 +520,8 @@ msgstr "Library repair finished"
 msgid "Library repair started"
 msgstr "Library repair started"
 
-#: src/routes/(app)/settings/licenses/+page.svelte:25
-#: src/routes/(app)/settings/licenses/+page.svelte:29
+#: src/routes/(app)/settings/licenses/+page.svelte:12
+#: src/routes/(app)/settings/licenses/+page.svelte:16
 msgid "Licenses"
 msgstr "Licenses"
 
@@ -531,7 +531,6 @@ msgstr "Light"
 
 #: src/routes/(app)/instance/+page.svelte:142
 #: src/routes/(app)/instance/+page.svelte:260
-#: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -845,7 +844,7 @@ msgstr "Server"
 
 #: src/routes/(app)/settings/+page.svelte:107
 #: src/routes/(app)/settings/+page.svelte:111
-#: src/routes/(app)/settings/licenses/+page.svelte:30
+#: src/routes/(app)/settings/licenses/+page.svelte:17
 msgid "Settings"
 msgstr "Settings"
 
@@ -913,7 +912,7 @@ msgstr "Stop saving offline"
 msgid "Stopped before it finished"
 msgstr "Stopped before it finished"
 
-#: src/routes/(app)/settings/licenses/+page.svelte:31
+#: src/routes/(app)/settings/licenses/+page.svelte:18
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamist is open source, and so are the libraries it is built with."
 

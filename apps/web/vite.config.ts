@@ -37,6 +37,7 @@ export default defineConfig(({ command, mode }) => {
     ...(target === "native" ? ["native"] : []),
     ...(fixturesEnabled ? ["streamist-fixtures"] : []),
   ];
+  const testsBuild = process.env.STREAMIST_TEST_BUILT === "true";
   // The CI release ID keeps every config load belonging to one release on the same version.
   const releaseId = process.env.STREAMIST_WEB_RELEASE_ID?.trim() || "local";
   // Transforms and fixture routes introduce these imports after Vite's initial scan.
@@ -46,7 +47,7 @@ export default defineConfig(({ command, mode }) => {
       ? [
           "lingui-for-svelte/runtime",
           "stillwind/runtime/development",
-          ...(fixturesEnabled ? ["hono", "hono/utils/http-status"] : []),
+          ...(fixturesEnabled ? ["hono", "hono/cookie", "hono/utils/http-status"] : []),
         ]
       : [];
 
@@ -127,6 +128,11 @@ export default defineConfig(({ command, mode }) => {
         },
       }),
     ],
+    test: {
+      // What the built server answers can only be tested after a build: `test:built`.
+      include: [testsBuild ? "tests/built/**/*.test.ts" : "**/*.test.ts"],
+      exclude: ["**/node_modules/**", ...(testsBuild ? [] : ["tests/built/**"])],
+    },
     fmt: {
       svelte: true,
     },
@@ -220,6 +226,11 @@ export default defineConfig(({ command, mode }) => {
           command: "vp test run --passWithNoTests",
           dependsOn: ["i18n:check"],
           // Worker tests touch local Cloudflare state shared with the dev server.
+          cache: false,
+        },
+        "test:built": {
+          command: "STREAMIST_TEST_BUILT=true vp test run",
+          dependsOn: ["build"],
           cache: false,
         },
         preview: {

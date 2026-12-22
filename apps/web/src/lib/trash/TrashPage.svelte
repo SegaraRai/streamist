@@ -15,30 +15,35 @@
   import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
+  import { getTrashOverview } from "./trash.remote.ts";
   import { downloadTrashOriginals, getTrash, purgeTrash, restoreTrash } from "./trash.ts";
-
-  type Order = "newest" | "purgeSoonest" | "largest" | "name";
-
-  let { dates }: { dates: DateDisplay } = $props();
 
   const DAY = 24 * 60 * 60_000;
   /** A deletion this close to its purge is shown as urgent. */
   const URGENT_DAYS = 3;
 
-  const now = Date.now();
+  type Order = "newest" | "purgeSoonest" | "largest" | "name";
 
-  /** Whole days left before the purge, counting a part of a day as a day. */
-  const daysLeft = (entry: TrashEntry) =>
-    Math.max(0, Math.ceil((Date.parse(entry.purgeAt) - now) / DAY));
+  let {
+    dates,
+  }: {
+    dates: DateDisplay;
+  } = $props();
 
   const app = useApp();
   const client = app.client;
-  // Restoring and purging say how they went at the top of the page, as settings do.
-  const feedback = setPageFeedback(new PageFeedback());
   // A token cannot purge, and the app signs in with one: the website purges.
   const nativeClient = platform === "native";
 
-  let entries = $state<TrashEntry[] | null>(null);
+  // Restoring and purging say how they went at the top of the page, as settings do. Context must
+  // be set before the component awaits anything.
+  const feedback = setPageFeedback(new PageFeedback());
+
+  // The first render lists what the server read with the page.
+  const overview = $derived(await getTrashOverview());
+  const now = untrack(() => overview?.readAt ?? Date.now());
+
+  let entries = $state<TrashEntry[] | null>(untrack(() => overview?.entries ?? null));
   let failed = $state(false);
   let purgeDialog = $state<HTMLDialogElement>();
   /** The entry to purge, or null for the whole trash. */
@@ -71,13 +76,22 @@
   }
 
   // A deletion here or on another device changes the trash: read it again once changes settle.
+  let readWith = untrack(() => (overview ? app.library.contents : null));
   $effect(() => {
-    void app.library.contents;
+    if (app.library.contents === readWith) {
+      return;
+    }
+    readWith = null;
     const timer = setTimeout(() => void load(), untrack(() => entries) === null ? 0 : 1000);
     return () => {
       clearTimeout(timer);
     };
   });
+
+  /** Whole days left before the purge, counting a part of a day as a day. */
+  function daysLeft(entry: TrashEntry): number {
+    return Math.max(0, Math.ceil((Date.parse(entry.purgeAt) - now) / DAY));
+  }
 
   function kindLabel(kind: TrashEntry["kind"]): string {
     switch (kind) {

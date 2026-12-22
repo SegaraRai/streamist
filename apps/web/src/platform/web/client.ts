@@ -3,7 +3,9 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
 
 /** The licenses of the libraries in this client. */
-export { default as licensesUrl } from "#lib/about/licenses-web.txt?url";
+export async function loadLicenses(): Promise<string> {
+  return (await import("#lib/about/licenses-web.txt?raw")).default;
+}
 
 /** The client the page runs in. */
 export const platform: "web" | "native" = "web";

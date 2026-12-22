@@ -296,7 +296,7 @@ msgstr "リンクを作成できませんでした。"
 msgid "Could not load backup status."
 msgstr "バックアップの状況を読み込めませんでした。"
 
-#: src/routes/(app)/settings/licenses/+page.svelte:41
+#: src/routes/(app)/settings/licenses/+page.svelte:28
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
@@ -520,8 +520,8 @@ msgstr "ライブラリの修復が完了しました"
 msgid "Library repair started"
 msgstr "ライブラリの修復を開始しました"
 
-#: src/routes/(app)/settings/licenses/+page.svelte:25
-#: src/routes/(app)/settings/licenses/+page.svelte:29
+#: src/routes/(app)/settings/licenses/+page.svelte:12
+#: src/routes/(app)/settings/licenses/+page.svelte:16
 msgid "Licenses"
 msgstr "ライセンス"
 
@@ -531,7 +531,6 @@ msgstr "ライト"
 
 #: src/routes/(app)/instance/+page.svelte:142
 #: src/routes/(app)/instance/+page.svelte:260
-#: src/routes/(app)/settings/licenses/+page.svelte:41
 msgid "Loading…"
 msgstr "読み込み中…"
 
@@ -845,7 +844,7 @@ msgstr "サーバー"
 
 #: src/routes/(app)/settings/+page.svelte:107
 #: src/routes/(app)/settings/+page.svelte:111
-#: src/routes/(app)/settings/licenses/+page.svelte:30
+#: src/routes/(app)/settings/licenses/+page.svelte:17
 msgid "Settings"
 msgstr "設定"
 
@@ -913,7 +912,7 @@ msgstr "オフライン保存を中止"
 msgid "Stopped before it finished"
 msgstr "完了前に停止しました"
 
-#: src/routes/(app)/settings/licenses/+page.svelte:31
+#: src/routes/(app)/settings/licenses/+page.svelte:18
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 

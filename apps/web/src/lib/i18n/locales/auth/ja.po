@@ -41,7 +41,7 @@ msgstr "アーティスト"
 msgid "Browser"
 msgstr "ブラウザ"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:283
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:246
 msgid "Cancel"
 msgstr "キャンセル"
 
@@ -57,7 +57,7 @@ msgstr "表示名と言語の変更。"
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "ユーザー名を決めて、パスキーを登録してください。パスワードは不要です。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:225
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:188
 msgid "Choose what this app can do. You can disconnect it in Settings at any time."
 msgstr "このアプリに許可する操作を選んでください。連携は設定からいつでも解除できます。"
 
@@ -70,16 +70,16 @@ msgid "Command line"
 msgstr "コマンドライン"
 
 #. placeholder {0}: details.client.name
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:195
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:158
 msgid "Connect <0>{0}</0>?"
 msgstr "<0>{0}</0>と連携しますか？"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:140
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:170
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:103
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:133
 msgid "Connect an app"
 msgstr "アプリとの連携"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:293
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:256
 msgid "Connect app"
 msgstr "連携する"
 
@@ -87,7 +87,7 @@ msgstr "連携する"
 msgid "Connected app"
 msgstr "連携中のアプリ"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:293
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:256
 msgid "Connecting…"
 msgstr "接続しています…"
 
@@ -115,9 +115,8 @@ msgstr "コピー"
 msgid "Could not check the link"
 msgstr "リンクを確認できませんでした"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:80
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:103
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:134
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:66
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:97
 msgid "Could not connect the app. Try again."
 msgstr "連携できませんでした。もう一度お試しください。"
 
@@ -180,7 +179,7 @@ msgstr "リモートMCPサーバーにつながるエージェント向けです
 msgid "For agents that run commands on your computer, and for scripts. It also imports and downloads music files."
 msgstr "パソコンでコマンドを実行するエージェントや、スクリプト向けです。音楽ファイルの取り込みとダウンロードもできます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:266
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:229
 msgid "Helps you recognize it in Settings, for example “Work PC”."
 msgstr "設定の一覧で見分けるための名前です。例：仕事用PC"
 
@@ -292,11 +291,7 @@ msgstr "ライブラリ"
 msgid "Loading your library"
 msgstr "ライブラリを読み込んでいます"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:314
-msgid "Loading…"
-msgstr "読み込み中…"
-
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:219
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:182
 msgid "Make sure this is the app you want to connect."
 msgstr "連携したいアプリか確認してください。"
 
@@ -321,7 +316,7 @@ msgstr "メンバー"
 msgid "Merge"
 msgstr "統合"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:256
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:219
 msgid "Name"
 msgstr "名前"
 
@@ -333,7 +328,7 @@ msgstr "リンクを受け取った1人が、{INVITATION_EXPIRY_DAYS}日以内�
 msgid "Open Streamist once with a connection to keep your library on this device."
 msgstr "一度オンラインでStreamistを開くと、ライブラリがこの端末に保存されます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:86
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:21
 msgid "Open this page from the app you want to connect."
 msgstr "この画面は、連携したいアプリから開いてください。"
 
@@ -353,7 +348,7 @@ msgstr "お待ちください…"
 msgid "Profile"
 msgstr "プロファイル"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:203
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:166
 msgid "Published by"
 msgstr "公開元"
 
@@ -393,15 +388,15 @@ msgstr "登録に失敗しました"
 msgid "Repair"
 msgstr "修復"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:233
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:196
 msgid "Required"
 msgstr "必須"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:310
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:275
 msgid "Return to Streamist"
 msgstr "Streamistに戻る"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:209
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:172
 msgid "Returns to"
 msgstr "戻り先"
 
@@ -471,15 +466,15 @@ msgstr "サインイン"
 msgid "They choose a username"
 msgstr "ユーザー名は本人が決める"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:298
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:261
 msgid "This app can't be connected"
 msgstr "アプリと連携できません"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:226
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:189
 msgid "This app needs to do the following. You can disconnect it in Settings at any time."
 msgstr "このアプリは次の操作を必要とします。連携は設定からいつでも解除できます。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:217
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:180
 msgid "This app runs on your computer. Connect it if you just started it."
 msgstr "このパソコンで動いているアプリです。自分で起動した場合のみ連携してください。"
 
@@ -491,7 +486,7 @@ msgstr "この端末"
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "このリンクは使えないか、期限が切れています。新しいリンクをもらってください。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:76
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:62
 msgid "This page has expired. Start again from the app."
 msgstr "この画面の有効期限が切れました。アプリからもう一度やり直してください。"
 
@@ -524,7 +519,7 @@ msgstr "ユーザー名"
 msgid "Who uses this Streamist, and its open invitations."
 msgstr "このStreamistのメンバーと、有効な招待。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:78
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:64
 msgid "You already answered this request. To connect again, start from the app."
 msgstr "この連携の確認は終わっています。もう一度連携するには、アプリからやり直してください。"
 
@@ -536,6 +531,6 @@ msgstr "オフラインです"
 msgid "You will need to sign in again on this browser with a passkey."
 msgstr "このブラウザで使い続けるには、パスキーでもう一度サインインする必要があります。"
 
-#: src/routes/(public)/(web)/oauth/consent/+page.svelte:74
+#: src/routes/(public)/(web)/oauth/consent/+page.svelte:60
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"

@@ -14,12 +14,12 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:145
+#: src/lib/trash/TrashPage.svelte:159
 msgid "“{0}” has no originals to download."
 msgstr "“{0}” has no originals to download."
 
 #. placeholder {0}: purging.name
-#: src/lib/trash/TrashPage.svelte:301
+#: src/lib/trash/TrashPage.svelte:315
 msgid "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 msgstr "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 
@@ -70,7 +70,7 @@ msgid "{0, plural, one {Added # image; the rest would go past the limit.} other 
 msgstr "{0, plural, one {Added # image; the rest would go past the limit.} other {Added # images; the rest would go past the limit.}}"
 
 #. placeholder {0}: entry.trackCount
-#: src/lib/trash/TrashPage.svelte:109
+#: src/lib/trash/TrashPage.svelte:123
 msgid "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
 msgstr "{0, plural, one {Album · # track · {size}} other {Album · # tracks · {size}}}"
 
@@ -97,7 +97,7 @@ msgstr "{already, plural, one {# of these is already in it} other {# of these ar
 msgid "{count, plural, one {# track} other {# tracks}}"
 msgstr "{count, plural, one {# track} other {# tracks}}"
 
-#: src/lib/trash/TrashPage.svelte:235
+#: src/lib/trash/TrashPage.svelte:249
 msgid "{days, plural, one {# day left} other {# days left}}"
 msgstr "{days, plural, one {# day left} other {# days left}}"
 
@@ -184,7 +184,7 @@ msgstr "Affected tracks ({0})"
 #: src/lib/library/TrackActions.svelte:784
 #: src/lib/library/TrackActions.svelte:787
 #: src/lib/library/TrackActions.svelte:920
-#: src/lib/trash/TrashPage.svelte:87
+#: src/lib/trash/TrashPage.svelte:101
 #: src/routes/(app)/albums/[id]/+page.svelte:58
 #: src/routes/(app)/albums/[id]/+page.svelte:64
 msgid "Album"
@@ -224,7 +224,7 @@ msgstr "Arranger"
 #: src/lib/library/CreditEditor.svelte:115
 #: src/lib/library/CreditEditor.svelte:118
 #: src/lib/library/TrackActions.svelte:526
-#: src/lib/trash/TrashPage.svelte:89
+#: src/lib/trash/TrashPage.svelte:103
 #: src/routes/(app)/artists/[id]/+page.svelte:54
 #: src/routes/(app)/artists/[id]/+page.svelte:58
 msgid "Artist"
@@ -271,7 +271,7 @@ msgstr "Back"
 msgid "BPM"
 msgstr "BPM"
 
-#: src/lib/trash/TrashPage.svelte:194
+#: src/lib/trash/TrashPage.svelte:208
 msgid "By name"
 msgstr "By name"
 
@@ -430,7 +430,7 @@ msgid "Delete {0}"
 msgstr "Delete {0}"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:269
+#: src/lib/trash/TrashPage.svelte:283
 msgid "Delete {0} now"
 msgstr "Delete {0} now"
 
@@ -442,7 +442,7 @@ msgstr "Delete album?"
 msgid "Delete artist?"
 msgstr "Delete artist?"
 
-#: src/lib/trash/TrashPage.svelte:294
+#: src/lib/trash/TrashPage.svelte:308
 msgid "Delete for good?"
 msgstr "Delete for good?"
 
@@ -454,7 +454,7 @@ msgstr "Delete from library"
 msgid "Delete image?"
 msgstr "Delete image?"
 
-#: src/lib/trash/TrashPage.svelte:295
+#: src/lib/trash/TrashPage.svelte:309
 msgid "Delete now"
 msgstr "Delete now"
 
@@ -471,24 +471,24 @@ msgid "Delete track?"
 msgstr "Delete track?"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:152
+#: src/lib/trash/TrashPage.svelte:166
 msgid "Deleted “{0}” for good"
 msgstr "Deleted “{0}” for good"
 
-#: src/lib/trash/TrashPage.svelte:192
+#: src/lib/trash/TrashPage.svelte:206
 msgid "Deleted for good soonest"
 msgstr "Deleted for good soonest"
 
-#: src/lib/trash/TrashPage.svelte:191
+#: src/lib/trash/TrashPage.svelte:205
 msgid "Deleted most recently"
 msgstr "Deleted most recently"
 
 #. placeholder {0}: formatMoment(entry.purgeAt, dates)
-#: src/lib/trash/TrashPage.svelte:231
+#: src/lib/trash/TrashPage.svelte:245
 msgid "Deletes for good on {0}"
 msgstr "Deletes for good on {0}"
 
-#: src/lib/trash/TrashPage.svelte:234
+#: src/lib/trash/TrashPage.svelte:248
 msgid "Deletes for good today"
 msgstr "Deletes for good today"
 
@@ -510,7 +510,7 @@ msgid "Disc number"
 msgstr "Disc number"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:254
+#: src/lib/trash/TrashPage.svelte:268
 msgid "Download the originals of {0}"
 msgstr "Download the originals of {0}"
 
@@ -549,20 +549,20 @@ msgstr "Edit metadata"
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
-#: src/lib/trash/TrashPage.svelte:153
+#: src/lib/trash/TrashPage.svelte:167
 msgid "Emptied the trash"
 msgstr "Emptied the trash"
 
-#: src/lib/trash/TrashPage.svelte:168
+#: src/lib/trash/TrashPage.svelte:182
 msgid "Empty the trash from the Streamist website in your system browser."
 msgstr "Empty the trash from the Streamist website in your system browser."
 
-#: src/lib/trash/TrashPage.svelte:294
+#: src/lib/trash/TrashPage.svelte:308
 msgid "Empty the trash?"
 msgstr "Empty the trash?"
 
-#: src/lib/trash/TrashPage.svelte:180
-#: src/lib/trash/TrashPage.svelte:295
+#: src/lib/trash/TrashPage.svelte:194
+#: src/lib/trash/TrashPage.svelte:309
 msgid "Empty trash"
 msgstr "Empty trash"
 
@@ -601,7 +601,7 @@ msgstr "Enter a year, a year and month, or a date"
 msgid "Everything in the source will move into the target, and the source will be removed."
 msgstr "Everything in the source will move into the target, and the source will be removed."
 
-#: src/lib/trash/TrashPage.svelte:305
+#: src/lib/trash/TrashPage.svelte:319
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "Everything in the trash and its files will be deleted now. This cannot be undone."
 
@@ -680,11 +680,11 @@ msgstr "Guess from the text"
 msgid "Header background"
 msgstr "Header background"
 
-#: src/lib/trash/TrashPage.svelte:93
+#: src/lib/trash/TrashPage.svelte:107
 msgid "Image"
 msgstr "Image"
 
-#: src/lib/trash/TrashPage.svelte:114
+#: src/lib/trash/TrashPage.svelte:128
 msgid "Image · {size}"
 msgstr "Image · {size}"
 
@@ -740,7 +740,7 @@ msgstr "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgid "Language"
 msgstr "Language"
 
-#: src/lib/trash/TrashPage.svelte:193
+#: src/lib/trash/TrashPage.svelte:207
 msgid "Largest"
 msgstr "Largest"
 
@@ -952,7 +952,7 @@ msgid "Play next"
 msgstr "Play next"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:127
-#: src/lib/trash/TrashPage.svelte:91
+#: src/lib/trash/TrashPage.svelte:105
 #: src/routes/(app)/playlists/[id]/+page.svelte:22
 #: src/routes/(app)/playlists/[id]/+page.svelte:28
 msgid "Playlist"
@@ -1066,17 +1066,17 @@ msgstr "Reorder {0}"
 
 #. placeholder {0}: first.name
 #. placeholder {1}: entry.name
-#: src/lib/trash/TrashPage.svelte:130
+#: src/lib/trash/TrashPage.svelte:144
 msgid "Restore “{0}” first: “{1}” belonged to it."
 msgstr "Restore “{0}” first: “{1}” belonged to it."
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:243
+#: src/lib/trash/TrashPage.svelte:257
 msgid "Restore {0}"
 msgstr "Restore {0}"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:125
+#: src/lib/trash/TrashPage.svelte:139
 msgid "Restored “{0}”"
 msgstr "Restored “{0}”"
 
@@ -1171,7 +1171,7 @@ msgstr "Shuffle play"
 msgid "Small collections for particular moments."
 msgstr "Small collections for particular moments."
 
-#: src/lib/trash/TrashPage.svelte:189
+#: src/lib/trash/TrashPage.svelte:203
 msgid "Sort by"
 msgstr "Sort by"
 
@@ -1203,7 +1203,7 @@ msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
 #: src/lib/tags/TagManager.svelte:152
-#: src/lib/trash/TrashPage.svelte:95
+#: src/lib/trash/TrashPage.svelte:109
 msgid "Tag"
 msgstr "Tag"
 
@@ -1258,7 +1258,7 @@ msgstr "The requested page could not be loaded."
 msgid "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "The tag will be removed from every album and track, and its profile rules stop applying. It is moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/trash/TrashPage.svelte:282
+#: src/lib/trash/TrashPage.svelte:296
 msgid "The trash is empty."
 msgstr "The trash is empty."
 
@@ -1292,11 +1292,11 @@ msgid "Title"
 msgstr "Title"
 
 #: src/lib/library/TrackActions.svelte:928
-#: src/lib/trash/TrashPage.svelte:85
+#: src/lib/trash/TrashPage.svelte:99
 msgid "Track"
 msgstr "Track"
 
-#: src/lib/trash/TrashPage.svelte:107
+#: src/lib/trash/TrashPage.svelte:121
 msgid "Track · {size}"
 msgstr "Track · {size}"
 
@@ -1325,7 +1325,7 @@ msgstr "Tracks added while offline can be moved or removed once you are online a
 msgid "Tracks in {0}"
 msgstr "Tracks in {0}"
 
-#: src/lib/trash/TrashPage.svelte:162
+#: src/lib/trash/TrashPage.svelte:176
 #: src/routes/(app)/trash/+page.svelte:23
 msgid "Trash"
 msgstr "Trash"
@@ -1369,11 +1369,11 @@ msgid "View artwork"
 msgstr "View artwork"
 
 #. placeholder {0}: entry.name
-#: src/lib/trash/TrashPage.svelte:131
+#: src/lib/trash/TrashPage.svelte:145
 msgid "What “{0}” belonged to was deleted for good, so it cannot be restored."
 msgstr "What “{0}” belonged to was deleted for good, so it cannot be restored."
 
-#: src/lib/trash/TrashPage.svelte:163
+#: src/lib/trash/TrashPage.svelte:177
 msgid "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
 msgstr "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
 

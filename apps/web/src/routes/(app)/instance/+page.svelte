@@ -19,7 +19,7 @@
     type Invitation,
     type Member,
   } from "#lib/instance/instance.ts";
-  import { getMembersOverview } from "#lib/instance/members.remote.ts";
+  import { getInstanceOverview } from "#lib/instance/overview.remote.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
@@ -30,7 +30,7 @@
   const client = app.client;
 
   // The first render lists what the server read with the page.
-  const overview = $derived(await getMembersOverview());
+  const overview = $derived(await getInstanceOverview());
   let members = $state<Member[] | null>(untrack(() => overview?.members ?? null));
   let invitations = $state<Invitation[] | null>(untrack(() => overview?.invitations ?? null));
   let loadError = $state<MessageDescriptor | null>(null);
@@ -65,8 +65,8 @@
     }
   });
 
-  let backups = $state<BackupStatus | null>(null);
-  let backupsFor = $state<string | null>(null);
+  let backups = $state<BackupStatus | null>(untrack(() => overview?.backups ?? null));
+  let backupsFor = $state<string | null>(untrack(() => (backups ? (app.user?.id ?? null) : null)));
   let backupsError = $state(false);
 
   $effect(() => {
@@ -188,7 +188,7 @@
         </p>
       {:else if backups}
         {const latest = $derived(backups.latest)}
-        {#if backupsNeedAttention(backups, Date.now())}
+        {#if backupsNeedAttention(backups, overview?.readAt ?? Date.now())}
           <p
             {...style(
               "mb-4 p-4 text-sm text-danger bg-raised rounded-ui-sm border border-line select-text",

@@ -94,6 +94,11 @@ page render asks the playback hub once; client navigation does not. The browser 
 library from its own copy in Dexie and asks for the changes since. It reads everything again when
 another release saved that copy or the profile's rules changed, since neither makes a new revision.
 
+Data that belongs to one page, such as the trash, sign-ins or members, stays out of `AppState`: a
+remote query of the page (`*.remote.ts`) reads it with the page's credentials, and the page takes
+over from what it read. `apps/web/tests/built` renders every page with the built server and fails
+if one arrives without its content.
+
 Settings of the device, such as its theme, quality, name and volume, live in localStorage and are
 read and changed only through `DeviceSettingsState`. It repeats those that differ from the default
 in a cookie, so that the server renders pages with them. The cookie is only a copy: a page reads

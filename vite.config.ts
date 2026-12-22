@@ -393,7 +393,7 @@ export default defineConfig({
       },
       "verify:web": {
         // The release build, checked as it ships; ordinary test runs leave it out.
-        command: "vp run @streamist/web#verify:product",
+        command: "vp run @streamist/web#verify:product && vp run @streamist/web#test:built",
         cache: false,
         dependsOn: [
           "check:routes",

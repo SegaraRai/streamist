@@ -11,7 +11,9 @@ import { installContextMenuFilter } from "./context-menu.ts";
 import { resolveNativeMediaUrl } from "./media-url";
 
 /** The licenses of the libraries in this client. */
-export { default as licensesUrl } from "#lib/about/licenses-native.txt?url";
+export async function loadLicenses(): Promise<string> {
+  return (await import("#lib/about/licenses-native.txt?raw")).default;
+}
 
 /** The client the page runs in. */
 export const platform: "web" | "native" = "native";
