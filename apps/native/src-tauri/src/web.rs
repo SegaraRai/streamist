@@ -381,7 +381,9 @@ pub async fn start(accounts: Accounts, offline: Offline) -> Result<Webview, Stri
             Ok(HostServices::new()
                 .outbound(api)
                 // SvelteKit reports server errors with console.error.
-                .console(|level, message| eprintln!("[web {level:?}] {message}")))
+                .console(|message| {
+                    eprintln!("[web {:?}] {}", message.level(), message.text());
+                }))
         })
         .routes(move |_| routes.clone())
         .webview(SCHEME, RESPONSE_BODY_BYTES)

@@ -1487,9 +1487,9 @@ checksum = "6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599"
 
 [[package]]
 name = "fetchlet"
-version = "0.1.2"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "65de7065142913b367d8d144f8c21a0835cd264b669b13bafba20cea7f319be7"
+checksum = "d5742f6695228cb5576d547aef11c0c85479141c4d3ef217387edae03aa61891"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1508,9 +1508,9 @@ dependencies = [
 
 [[package]]
 name = "fetchlet-http"
-version = "0.1.2"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d27b76634ced43cb1e47474d94d402eb3d93cdb9c301a13a0ec3ecd348fc4ce3"
+checksum = "420ec462203498ac3d60e6721cff9742b719b814cb7f95ce987acff7d0596144"
 dependencies = [
  "axum",
  "brotli-decompressor 6.4.2",
@@ -1529,9 +1529,9 @@ dependencies = [
 
 [[package]]
 name = "fetchlet-web"
-version = "0.1.2"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a83909e3816e0e35a71107758e0df6f11f7cc11ffc99cec68c63c37b44e50f44"
+checksum = "392882f1edbad01f84f6d8ace2685fa9046d0e210dc09a732bd241069f7f22e0"
 dependencies = [
  "aes",
  "aes-kw",
