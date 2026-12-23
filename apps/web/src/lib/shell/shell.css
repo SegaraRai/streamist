@@ -214,7 +214,7 @@
 @utility player-bar {
   min-height: calc(var(--player-bar-height) + var(--safe-area-bottom));
 
-  @media (hover: none) and (pointer: coarse) {
+  @variant touch {
     touch-action: none;
   }
 

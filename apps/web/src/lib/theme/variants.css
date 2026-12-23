@@ -1,5 +1,28 @@
 /* The variants that the app adds to stillwind's own. */
 
+/* Kinds of screens. JavaScript asks for these, and for the breakpoints, with `style.media()`. */
+
+/* Nothing on the screen can be hovered. */
+@custom-variant hoverless {
+  @media (hover: none) {
+    @slot;
+  }
+}
+
+/* A finger is what points. */
+@custom-variant touch {
+  @media (hover: none) and (pointer: coarse) {
+    @slot;
+  }
+}
+
+/* Not high enough for the full player's usual spacing. */
+@custom-variant short {
+  @media (height <= 700px) {
+    @slot;
+  }
+}
+
 @custom-variant ah {
   &:active {
     @slot;

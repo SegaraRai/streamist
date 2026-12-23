@@ -339,21 +339,23 @@
 
   /* Touch screens have nothing to hover, so a thumb shows only while it is needed, and it is about
      as thin as the platform's own. */
-  @media (hover: none) {
-    :root {
+  :root {
+    @variant hoverless {
       --scrollbar-thickness: 4px;
       --scrollbar-inset: 2px;
       --page-scrollbar-inset: 2px;
     }
+  }
 
-    .scrollbar-thumb {
+  .scrollbar-thumb {
+    @variant hoverless {
       opacity: 0;
       transition: opacity 0.4s;
-    }
 
-    .scrollbar-thumb:is([data-scrolling="true"], [data-dragging="true"]) {
-      opacity: 1;
-      transition-duration: 0.1s;
+      &:is([data-scrolling="true"], [data-dragging="true"]) {
+        opacity: 1;
+        transition-duration: 0.1s;
+      }
     }
   }
 
@@ -407,27 +409,29 @@
 }
 
 @layer base {
-  @media (width <= 900px) {
-    :root {
+  :root {
+    @variant max-shell {
       --player-bottom-offset: var(--mobile-primary-nav-safe-area);
     }
 
-    /* Opaque: the bars take up much of a small screen, and artwork passing behind them while the
-       page scrolls would make their color flicker. Matches the themes' own selectors. */
-    :root,
-    :root[data-theme] {
-      --topbar: var(--canvas);
-    }
-
-    [data-has-player="true"] {
-      --mobile-sidebar-bottom-safe-area: var(--mobile-playback-controls-safe-area);
+    @variant max-sm {
+      --app-header-height: 3.75rem;
+      --player-bar-height: 4.7rem;
     }
   }
 
-  @media (width < 640px) {
-    :root {
-      --app-header-height: 3.75rem;
-      --player-bar-height: 4.7rem;
+  /* Opaque: the bars take up much of a small screen, and artwork passing behind them while the
+     page scrolls would make their color flicker. Matches the themes' own selectors. */
+  :root,
+  :root[data-theme] {
+    @variant max-shell {
+      --topbar: var(--canvas);
+    }
+  }
+
+  [data-has-player="true"] {
+    @variant max-shell {
+      --mobile-sidebar-bottom-safe-area: var(--mobile-playback-controls-safe-area);
     }
   }
 }

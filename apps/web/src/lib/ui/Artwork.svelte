@@ -99,15 +99,17 @@
   );
 
   const responsiveSizes = {
-    feature: "(max-width: 900px) 100vw, 70vw",
+    feature: `${style.media("max-shell")} 100vw, 70vw`,
     row: "44px",
     player: "64px",
     panel: "96px",
-    hero: "(max-width: 640px) min(16rem, 64vw), min(18rem, 40vw)",
-    sidebar: "(max-width: 900px) calc(100vw - 2.5rem), 34rem",
-    stage: "(max-width: 640px) min(78vw, 24rem, 42svh), min(26rem, 60vw, 42svh)",
+    hero: `${style.media("max-sm")} min(16rem, 64vw), min(18rem, 40vw)`,
+    sidebar: `${style.media("max-shell")} calc(100vw - 2.5rem), 34rem`,
+    stage: `${style.media("max-sm")} min(78vw, 24rem, 42svh), min(26rem, 60vw, 42svh)`,
     showcase: "min(60rem, 44vw, 64svh)",
-    card: "(max-width: 640px) calc(50vw - 1.5rem), (max-width: 800px) 28vw, (max-width: 980px) 22vw, (max-width: 1160px) 18vw, (max-width: 1360px) 15vw, 12rem",
+    // Beyond phones, the widths are about where the collection grid gains a column; no layout
+    // changes there.
+    card: `${style.media("max-sm")} calc(50vw - 1.5rem), (max-width: 800px) 28vw, (max-width: 980px) 22vw, (max-width: 1160px) 18vw, (max-width: 1360px) 15vw, 12rem`,
   } as const satisfies Readonly<Record<ArtworkSize, string>>;
 
   // The player keeps the covers of the next and previous tracks ready beside the visible one.

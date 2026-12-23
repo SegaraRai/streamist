@@ -224,7 +224,7 @@
             <button
               {...style(
                 "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
-                "focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
+                "focus-visible:opacity-100 hoverless:opacity-100",
                 { [gridItem("or(hover,data-[menu-open=true])")]: "opacity-100" },
               )}
               type="button"

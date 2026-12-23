@@ -160,7 +160,7 @@
     @apply text-shortcut ms-auto flex-none ps-5 text-end text-[0.6875rem] font-semibold uppercase;
     content: attr(aria-keyshortcuts);
 
-    @media (hover: none) and (pointer: coarse) {
+    @variant touch {
       display: none;
     }
   }

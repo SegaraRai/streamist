@@ -383,7 +383,7 @@
       {#each images as image (image.id)}
         <li {...style("grid min-w-0 content-start gap-2")}>
           <div {...style("relative")}>
-            {@render preview(image, "(max-width: 640px) 50vw, 14rem")}
+            {@render preview(image, `${style.media("max-sm")} 50vw, 14rem`)}
             {#if image.role}
               <span
                 {...style(

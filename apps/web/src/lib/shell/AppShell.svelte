@@ -205,6 +205,7 @@
         // The state exposes the error in the shell; do not turn it into an
         // unhandled promise rejection.
       });
+
     let stopShellPrecache = () => {};
     let disposed = false;
     if (!dev && usesServiceWorker && "serviceWorker" in navigator) {
@@ -219,11 +220,15 @@
         },
       );
     }
-    const mobileQuery = matchMedia("(max-width: 900px)");
-    const playbackOverlayQuery = matchMedia("(max-width: 1439px)");
-    const updateMobileViewport = () => (mobileViewport = mobileQuery.matches);
-    const updatePlaybackSidebarOverlay = () =>
-      (playbackSidebarOverlay = playbackOverlayQuery.matches);
+
+    const mobileQuery = matchMedia(style.media("max-shell"));
+    const playbackOverlayQuery = matchMedia(style.media("max-wide-shell"));
+    const updateMobileViewport = () => {
+      mobileViewport = mobileQuery.matches;
+    };
+    const updatePlaybackSidebarOverlay = () => {
+      playbackSidebarOverlay = playbackOverlayQuery.matches;
+    };
     updateMobileViewport();
     updatePlaybackSidebarOverlay();
     mobileQuery.addEventListener("change", updateMobileViewport);

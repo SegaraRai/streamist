@@ -395,7 +395,7 @@
                   {...style(
                     titleBox,
                     titleBox.asContainer("inline-size"),
-                    "mt-7 w-full min-w-0 text-center select-text now-playing-primary-meta",
+                    "mt-7 w-full min-w-0 text-center select-text max-sm:short:mt-3",
                   )}
                 >
                   <!-- Two lines are always kept for the title, so a short one moves nothing below it. -->
@@ -461,7 +461,7 @@
         </div>
 
         <PlaybackProgress
-          {...style("mt-8 w-full max-w-2xl now-playing-primary-progress")}
+          {...style("mt-8 w-full max-w-2xl max-sm:short:mt-3")}
           value={playback.positionSeconds}
           duration={playback.durationSeconds}
           transition="active"
@@ -471,10 +471,9 @@
         />
 
         <section
-          {...style(
-            "flex mt-4 w-full max-w-xl items-center justify-between now-playing-primary-controls",
-            { "playback-active:": playbackTransition.for("controls") },
-          )}
+          {...style("flex mt-4 w-full max-w-xl items-center justify-between max-sm:short:mt-1", {
+            "playback-active:": playbackTransition.for("controls"),
+          })}
           aria-label={$t`Playback controls`}
         >
           <button
@@ -552,7 +551,7 @@
           </button>
         </section>
 
-        <div {...style("flex mt-8 justify-center gap-2 now-playing-primary-next")}>
+        <div {...style("flex mt-8 justify-center gap-2 max-sm:short:mt-1")}>
           <button
             {...style(
               "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",

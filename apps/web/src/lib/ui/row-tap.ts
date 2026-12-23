@@ -1,11 +1,11 @@
+import { style } from "stillwind/svelte";
 import type { Attachment } from "svelte/attachments";
 
 /** Touch screens, where a row is too small a target to aim at one part of. */
-const TOUCH = "(hover: none) and (pointer: coarse)";
+const TOUCH = style.media("touch");
 
 /** What a tap inside a row means by itself, rather than the row. */
-const OWN_ACTION =
-  "a, button, input, select, textarea, label, summary, dialog, [popover], [role='menu']";
+const OWN_ACTION = 'a,button,input,select,textarea,label,summary,dialog,[popover],[role="menu"]';
 
 /**
  * On a touch screen, a tap anywhere in a row that is not on a link, button or menu of its own
