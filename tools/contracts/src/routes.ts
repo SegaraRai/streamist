@@ -15,9 +15,10 @@ import { basename, dirname, relative, resolve, sep } from "node:path";
 const remoteFunctionPath = "/_app/remote/x";
 
 const defaultWebOnlyRoutes = new Map([
+  ["/oauth/code", "public"],
   ["/oauth/consent", "public"],
-  ["/register", "public"],
   ["/offline", "public"],
+  ["/register", "public"],
 ]);
 // A server load that only redirects a signed-in visitor away from the sign-in page.
 const defaultLoadExceptions = new Set(["/login/+page.server.ts"]);

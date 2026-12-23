@@ -1,15 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { createRequire } from "node:module";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 import { ProfileIdSchema } from "@streamist/core";
 import { z } from "zod";
-
-import { STANDALONE_KEYRING_FILENAME, standaloneDirectory } from "../shared/standalone.ts";
-import { withFileLock } from "./lock.ts";
-import type { TokenStore } from "./oauth.ts";
 
 /** A bare host such as `streamist.example.com` means its HTTPS origin. */
 export function serverOrigin(value: string) {
@@ -72,11 +67,21 @@ export async function readAccounts(dir = directory): Promise<Accounts> {
   }
 }
 
+/** Replaces a file of the config directory at once, readable by this user only. */
+export async function writePrivateFile(path: string, contents: string) {
+  await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+  const temp = join(dirname(path), randomUUID() + ".tmp");
+  try {
+    await writeFile(temp, contents, { flag: "wx", mode: 0o600 });
+    await rename(temp, path);
+  } catch (error) {
+    await rm(temp, { force: true });
+    throw error;
+  }
+}
+
 export async function saveAccounts(data: Accounts, dir = directory) {
-  await mkdir(dir, { recursive: true, mode: 0o700 });
-  const temp = join(dir, randomUUID() + ".tmp");
-  await writeFile(temp, JSON.stringify(schema.parse(data), null, 2), { flag: "wx", mode: 0o600 });
-  await rename(temp, join(dir, "accounts.json"));
+  await writePrivateFile(join(dir, "accounts.json"), JSON.stringify(schema.parse(data), null, 2));
 }
 
 export function selected(data: Accounts, name?: string) {
@@ -92,56 +97,6 @@ export function credentialKey(entry: Account) {
   return createHash("sha256")
     .update(JSON.stringify([serverOrigin(entry.origin).origin, entry.userId, entry.name]))
     .digest("hex");
-}
-
-type Keyring = typeof import("@napi-rs/keyring");
-
-/** Loads the keyring from npm, or from the file next to a standalone executable. */
-async function keyring(): Promise<Keyring> {
-  if (standaloneDirectory) {
-    const require = createRequire(import.meta.url);
-    return require(join(standaloneDirectory, STANDALONE_KEYRING_FILENAME)) as Keyring;
-  }
-  return import("@napi-rs/keyring");
-}
-
-const accessSchema = z.object({
-  token: z.string(),
-  expiresAt: z.number(),
-});
-
-/**
- * The account's tokens in the system keyring. Processes take turns on a lock file in the config
- * directory, because the server rotates refresh tokens and revokes a sign-in whose old one is
- * used again.
- */
-export async function accountTokens(entry: Account, dir = directory) {
-  const { AsyncEntry } = await keyring();
-  const key = credentialKey(entry);
-  const refresh = new AsyncEntry("app.streamist.cli", key);
-  const access = new AsyncEntry("app.streamist.cli", key + ".access");
-  return {
-    exclusive: (task) => withFileLock(join(dir, "locks", key + ".lock"), task),
-    async refreshToken() {
-      return (await refresh.getPassword()) ?? undefined;
-    },
-    async access() {
-      const parsed = accessSchema.safeParse(
-        JSON.parse((await access.getPassword().catch(() => undefined)) ?? "null"),
-      );
-      return parsed.success ? parsed.data : undefined;
-    },
-    async save(refreshToken, current) {
-      await refresh.setPassword(refreshToken);
-      await access.setPassword(JSON.stringify(current));
-    },
-    async clear() {
-      await access.deleteCredential().catch(() => false);
-      await refresh.deleteCredential();
-    },
-  } satisfies TokenStore & {
-    clear(): Promise<void>;
-  };
 }
 
 export function environmentTarget(name: string | undefined, env: NodeJS.ProcessEnv) {

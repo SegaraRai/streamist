@@ -23,8 +23,17 @@ streamist login streamist.example.com
 ```
 
 Press Enter to open the sign-in page in your browser, or open the link it prints in any browser on the
-same computer, and choose what the CLI may do. The sign-in is kept in your operating system's
-credential store.
+same computer, and choose what the CLI may do.
+
+Over SSH, the link works in a browser on any computer: approve the sign-in there, then paste the code
+it shows into the terminal. Where the CLI cannot tell that your browser is on another computer, such
+as in a container, ask for the code with `streamist login streamist.example.com --code`.
+
+The sign-in is kept in your operating system's credential store. On Linux that is the Secret Service,
+which desktop environments provide. Servers and containers usually have none; there the CLI keeps the
+sign-in unencrypted in `~/.config/streamist/credentials`, in a file that only your user can read, and
+says so when you sign in. If the Secret Service exists but cannot be unlocked, set
+`DBUS_SESSION_BUS_ADDRESS=disabled:` while signing in to use the file.
 
 To use several servers or users, give each a name:
 

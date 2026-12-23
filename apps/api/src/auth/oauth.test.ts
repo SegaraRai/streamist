@@ -12,6 +12,7 @@ import {
   type NativeClient,
 } from "./oauth.ts";
 
+const origin = "https://streamist.example";
 const client = (id: NativeClient["id"]) => clientById(id)!;
 
 describe("native OAuth client policy", () => {
@@ -20,39 +21,66 @@ describe("native OAuth client policy", () => {
   const androidDebug = client("streamist-android-debug");
 
   it("accepts only ephemeral loopback redirects for Windows", () => {
-    expect(validRedirectUri(windows, "http://127.0.0.1:49152/oauth/callback")).toBe(true);
-    expect(validRedirectUri(windows, "http://localhost:49152/oauth/callback")).toBe(false);
-    expect(validRedirectUri(windows, "https://127.0.0.1:49152/oauth/callback")).toBe(false);
-    expect(validRedirectUri(windows, "http://127.0.0.1:49152/other")).toBe(false);
+    expect(validRedirectUri(windows, "http://127.0.0.1:49152/oauth/callback", origin)).toBe(true);
+    expect(validRedirectUri(windows, "http://localhost:49152/oauth/callback", origin)).toBe(false);
+    expect(validRedirectUri(windows, "https://127.0.0.1:49152/oauth/callback", origin)).toBe(false);
+    expect(validRedirectUri(windows, "http://127.0.0.1:49152/other", origin)).toBe(false);
   });
 
   it("accepts only the release scheme, on any instance", () => {
-    expect(validRedirectUri(android, "app.streamist.player:/oauth/callback")).toBe(true);
-    expect(validRedirectUri(android, "app.streamist.player://evil.example/oauth/callback")).toBe(
-      false,
-    );
+    expect(validRedirectUri(android, "app.streamist.player:/oauth/callback", origin)).toBe(true);
+    expect(
+      validRedirectUri(android, "app.streamist.player://evil.example/oauth/callback", origin),
+    ).toBe(false);
     // App Links were retired: a released app cannot verify the host of every instance.
-    expect(validRedirectUri(android, "https://streamist.app/oauth/native/android/callback")).toBe(
-      false,
-    );
-    expect(validRedirectUri(android, "https://evil.example/oauth/native/android/callback")).toBe(
-      false,
-    );
+    expect(
+      validRedirectUri(android, "https://streamist.app/oauth/native/android/callback", origin),
+    ).toBe(false);
+    expect(
+      validRedirectUri(android, "https://evil.example/oauth/native/android/callback", origin),
+    ).toBe(false);
   });
 
   it("no longer accepts the retired staging package", () => {
-    expect(validRedirectUri(android, "app.streamist.player.staging:/oauth/callback")).toBe(false);
+    expect(validRedirectUri(android, "app.streamist.player.staging:/oauth/callback", origin)).toBe(
+      false,
+    );
     expect(
-      validRedirectUri(androidDebug, "app.streamist.player.staging.debug:/oauth/callback"),
+      validRedirectUri(androidDebug, "app.streamist.player.staging.debug:/oauth/callback", origin),
     ).toBe(false);
   });
 
   it("isolates the Android debug client on its custom scheme", () => {
-    expect(validRedirectUri(androidDebug, "app.streamist.player.debug:/oauth/callback")).toBe(true);
     expect(
-      validRedirectUri(androidDebug, "https://streamist.app/oauth/native/android/callback"),
+      validRedirectUri(androidDebug, "app.streamist.player.debug:/oauth/callback", origin),
+    ).toBe(true);
+    expect(
+      validRedirectUri(androidDebug, "https://streamist.app/oauth/native/android/callback", origin),
     ).toBe(false);
-    expect(validRedirectUri(android, "app.streamist.player.debug:/oauth/callback")).toBe(false);
+    expect(validRedirectUri(android, "app.streamist.player.debug:/oauth/callback", origin)).toBe(
+      false,
+    );
+  });
+
+  it("shows a code to copy on this instance's own page, for the CLI only", () => {
+    const cli = client("streamist-cli");
+    expect(validRedirectUri(cli, "https://streamist.example/oauth/code", origin)).toBe(true);
+    expect(validRedirectUri(cli, "http://127.0.0.1:49152/oauth/callback", origin)).toBe(true);
+    for (const uri of [
+      "https://evil.example/oauth/code",
+      "http://streamist.example/oauth/code",
+      "https://streamist.example/oauth/code?next=x",
+      "https://streamist.example/oauth/code/",
+      "https://streamist.example/oauth/code#x",
+      "https://user@streamist.example/oauth/code",
+    ]) {
+      expect(validRedirectUri(cli, uri, origin), uri).toBe(false);
+    }
+    for (const id of ["streamist-windows", "streamist-android", "streamist-mcp-http"] as const) {
+      expect(validRedirectUri(client(id), "https://streamist.example/oauth/code", origin)).toBe(
+        false,
+      );
+    }
   });
 
   it("adds what each client requires and refuses unknown scopes", () => {

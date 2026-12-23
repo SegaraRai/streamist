@@ -74,6 +74,8 @@ msgstr "Command line"
 msgid "Connect <0>{0}</0>?"
 msgstr "Connect <0>{0}</0>?"
 
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:27
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:39
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:109
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:144
 msgid "Connect an app"
@@ -104,12 +106,18 @@ msgid "Control playback"
 msgstr "Control playback"
 
 #: src/lib/agents/ConnectAgent.svelte:47
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:61
 msgid "Copied"
 msgstr "Copied"
 
 #: src/lib/agents/ConnectAgent.svelte:47
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:61
 msgid "Copy"
 msgstr "Copy"
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:45
+msgid "Copy this code into your terminal"
+msgstr "Copy this code into your terminal"
 
 #: src/routes/(public)/(web)/register/+page.svelte:42
 msgid "Could not check the link"
@@ -323,6 +331,10 @@ msgstr "Merge"
 msgid "Name"
 msgstr "Name"
 
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:70
+msgid "Never give this code to anyone. It lets them into your account."
+msgstr "Never give this code to anyone. It lets them into your account."
+
 #: src/lib/agents/AgentConfirmDialog.svelte:300
 msgid "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
 msgstr "One person with the link can join this Streamist within {INVITATION_EXPIRY_DAYS} days."
@@ -334,6 +346,10 @@ msgstr "Open Streamist once with a connection to keep your library on this devic
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:30
 msgid "Open this page from the app you want to connect."
 msgstr "Open this page from the app you want to connect."
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:48
+msgid "Paste it where you started signing in. It works once, for five minutes."
+msgstr "Paste it where you started signing in. It works once, for five minutes."
 
 #: src/lib/oauth/permissions.ts:78
 msgid "Playback"
@@ -395,6 +411,7 @@ msgstr "Repair"
 msgid "Required"
 msgstr "Required"
 
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:82
 #: src/routes/(public)/(web)/oauth/consent/+page.svelte:301
 msgid "Return to Streamist"
 msgstr "Return to Streamist"
@@ -445,6 +462,10 @@ msgstr "Sign-ins"
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
 
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:79
+msgid "Start again from your terminal."
+msgstr "Start again from your terminal."
+
 #: src/lib/agents/AgentConfirmDialog.svelte:268
 msgid "Tag"
 msgstr "Tag"
@@ -468,6 +489,10 @@ msgstr "The tag will be removed from every album and track. Profile rules for it
 #: src/lib/agents/ConnectAgent.svelte:87
 msgid "Then sign in"
 msgstr "Then sign in"
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:74
+msgid "There is no code to copy"
+msgstr "There is no code to copy"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:151
 #: src/lib/agents/AgentConfirmDialog.svelte:307
@@ -534,6 +559,14 @@ msgstr "You already answered this request. To connect again, start from the app.
 #: src/routes/(public)/(web)/offline/+page.svelte:52
 msgid "You are offline"
 msgstr "You are offline"
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:78
+msgid "You can close this page and stop the command in your terminal."
+msgstr "You can close this page and stop the command in your terminal."
+
+#: src/routes/(public)/(web)/oauth/code/+page.svelte:74
+msgid "You did not connect the app"
+msgstr "You did not connect the app"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:288
 msgid "You will need to sign in again on this browser with a passkey."

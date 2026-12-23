@@ -46,6 +46,8 @@ import { chosenScope, normalizedScope } from "./scopes.ts";
 const ACCESS_TOKEN_SECONDS = 10 * 60;
 const REFRESH_TOKEN_SECONDS = CONNECTED_APP_IDLE_DAYS * 24 * 60 * 60;
 const AUTHORIZATION_CODE_MILLIS = 90 * 1_000;
+/** How long a code lasts that a person copies from the code page into a terminal. */
+const COPIED_CODE_MILLIS = 5 * 60 * 1_000;
 const AUTHORIZATION_REQUEST_MILLIS = 10 * 60 * 1_000;
 
 export interface NativeClient {
@@ -202,7 +204,13 @@ export function grantClient(
   };
 }
 
-export function validRedirectUri(client: OAuthClient, value: string): boolean {
+/**
+ * The page of this instance that shows a code to copy, for a CLI on a computer that the browser
+ * cannot reach, such as one used over SSH.
+ */
+const codePage = (appOrigin: string) => new URL("/oauth/code", appOrigin).href;
+
+export function validRedirectUri(client: OAuthClient, value: string, appOrigin: string): boolean {
   if ("metadata" in client) {
     return redirectAllowed(client.metadata, value);
   }
@@ -218,6 +226,9 @@ export function validRedirectUri(client: OAuthClient, value: string): boolean {
   }
   if (client.id === "streamist-android-debug") {
     return redirect.href === "app.streamist.player.debug:/oauth/callback";
+  }
+  if (client.id === "streamist-cli" && value === codePage(appOrigin)) {
+    return true;
   }
   return (
     redirect.protocol === "http:" &&
@@ -447,7 +458,7 @@ oauth.get("/authorize", limitOAuth, async (context) => {
   }
   const { client } = resolved;
   const redirectUri = query.redirect_uri ?? "";
-  if (!validRedirectUri(client, redirectUri)) {
+  if (!validRedirectUri(client, redirectUri, context.env.APP_ORIGIN)) {
     return oauthError("invalid_request", "Unknown client or redirect URI");
   }
   if (
@@ -633,7 +644,11 @@ oauth.post(
           redirectUri: request.redirect_uri,
           codeChallenge: request.code_challenge,
           scope,
-          expiresAt: now + AUTHORIZATION_CODE_MILLIS,
+          expiresAt:
+            now +
+            (request.redirect_uri === codePage(context.env.APP_ORIGIN)
+              ? COPIED_CODE_MILLIS
+              : AUTHORIZATION_CODE_MILLIS),
           createdAt: now,
           name: named?.data ?? null,
         }),
@@ -701,7 +716,7 @@ oauth.post("/token", limitOAuth, async (context) => {
       !verifier ||
       !/^[A-Za-z0-9._~-]{43,128}$/u.test(verifier) ||
       !redirectUri ||
-      (native && !validRedirectUri(native, redirectUri))
+      (native && !validRedirectUri(native, redirectUri, context.env.APP_ORIGIN))
     ) {
       return oauthError("invalid_request", "Code, verifier, and redirect URI are required");
     }

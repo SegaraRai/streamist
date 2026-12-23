@@ -142,6 +142,18 @@ it("asks for consent with what the app wants, or says why it cannot", async () =
   }
 });
 
+it("shows the code to copy into a terminal, or that there is none", async () => {
+  const code = "q7Zr0nWm3xVtB5yLk2JdPfGs8HcTa1UeRi6OvNbXwE4";
+  expect((await textOf(`/oauth/code?code=${code}&state=x`)).text).toContain(code);
+  const refused = await textOf("/oauth/code?error=access_denied&state=x");
+  expect(refused.text).toContain("You did not connect the app");
+  for (const query of ["", "?error=invalid_scope&state=x", "?code=call+this+number"]) {
+    const { text } = await textOf(`/oauth/code${query}`);
+    expect(text).toContain("There is no code to copy");
+    expect(text).not.toContain("call this number");
+  }
+});
+
 /** Submits a form of the consent page as a browser without scripts does. */
 async function answerConsent(formId: string, fields: (names: string[]) => [string, string][]) {
   const path = "/oauth/consent?request=fixture-metadata";

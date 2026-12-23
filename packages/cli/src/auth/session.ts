@@ -3,7 +3,6 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { retryAfter } from "@streamist/core";
 
 import {
-  accountTokens,
   environmentTarget,
   readAccounts,
   selected,
@@ -11,6 +10,7 @@ import {
   type Account,
 } from "./accounts.ts";
 import { browserSession } from "./oauth.ts";
+import { accountTokens } from "./tokens.ts";
 
 /** How commands reach the API: JSON requests, and uploads to presigned URLs. */
 export interface Api {
@@ -64,7 +64,7 @@ async function credentials(name: string | undefined) {
       };
     }
     const session = browserSession(server, fetch);
-    await session.authorize();
+    await session.signIn();
     return {
       origin: server,
       accessToken: () => session.access(),

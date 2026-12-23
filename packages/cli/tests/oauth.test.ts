@@ -60,3 +60,53 @@ it("offers the sign-in link until the browser returns", async () => {
   expect(pair.access_token).toBe("a".repeat(43));
   expect(offered?.aborted).toBe(true);
 });
+
+it("exchanges a pasted code for the server's own page", async () => {
+  const code = "c".repeat(43);
+  const requests: { url: URL; init: RequestInit | undefined }[] = [];
+  const session = browserSession(new URL("https://streamist.example"), async (input, init) => {
+    const url = new URL(new Request(input).url);
+    requests.push({ url, init });
+    return url.pathname === "/oauth/authorize"
+      ? new Response(null, { status: 302, headers: { location: "/login" } })
+      : Response.json({
+          access_token: "a".repeat(43),
+          refresh_token: "r".repeat(64),
+          expires_in: 600,
+        });
+  });
+  let shown: URL | undefined;
+  await session.authorizeWithCode(async (url) => {
+    shown = new URL(url);
+    return code;
+  });
+  expect(await session.access()).toBe("a".repeat(43));
+  expect(requests[0]!.url.href).toBe(shown!.href);
+  expect(requests[0]!.init?.redirect).toBe("manual");
+  const redirect = "https://streamist.example/oauth/code";
+  expect(shown!.searchParams.get("redirect_uri")).toBe(redirect);
+  const grant = requests[1]!.init?.body as URLSearchParams;
+  expect(grant.get("redirect_uri")).toBe(redirect);
+  expect(grant.get("code")).toBe(code);
+  expect(createHash("sha256").update(grant.get("code_verifier")!).digest("base64url")).toBe(
+    shown!.searchParams.get("code_challenge"),
+  );
+});
+
+it.each([
+  [400, "Update it"],
+  [503, "HTTP 503"],
+])("asks for no code when the server answers %i", async (status, message) => {
+  const session = browserSession(
+    new URL("https://streamist.example"),
+    async () => new Response(null, { status }),
+  );
+  let asked = false;
+  await expect(
+    session.authorizeWithCode(async () => {
+      asked = true;
+      return "";
+    }),
+  ).rejects.toThrow(message);
+  expect(asked).toBe(false);
+});

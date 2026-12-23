@@ -3,11 +3,11 @@ import { setImmediate as tick } from "node:timers/promises";
 
 import { expect, it, vi } from "vite-plus/test";
 
-import { offerLink } from "./browser.ts";
+import { askForCode, browserIsElsewhere, offerLink } from "./browser.ts";
 
 const url = "https://streamist.example/oauth/authorize?a=1&b=2";
 
-function terminal({ tty = true, env = {} }: { tty?: boolean; env?: NodeJS.ProcessEnv } = {}) {
+function terminal({ tty = true } = {}) {
   const input = Object.assign(new PassThrough(), { isTTY: tty });
   const output = Object.assign(new PassThrough({ encoding: "utf8" }), { isTTY: tty });
   let text = "";
@@ -15,7 +15,7 @@ function terminal({ tty = true, env = {} }: { tty?: boolean; env?: NodeJS.Proces
     text += chunk;
   });
   const launch = vi.fn(async (_url: string) => {});
-  return { input, output, env, launch, text: () => text };
+  return { input, output, launch, text: () => text };
 }
 
 it("opens the link once when Enter is pressed", async () => {
@@ -29,11 +29,8 @@ it("opens the link once when Enter is pressed", async () => {
   await vi.waitFor(() => expect(io.launch).toHaveBeenCalledExactlyOnceWith(url));
 });
 
-it.each([
-  ["without a terminal", { tty: false }],
-  ["over SSH", { env: { SSH_CONNECTION: "192.0.2.1 1 192.0.2.2 22" } }],
-])("only prints the link %s", async (_name, options) => {
-  const io = terminal(options);
+it("only prints the link without a terminal", async () => {
+  const io = terminal({ tty: false });
   offerLink(url, new AbortController().signal, io);
   io.input.write("\n");
   await tick();
@@ -59,4 +56,30 @@ it("asks to open the link by hand when no browser starts", async () => {
   offerLink(url, new AbortController().signal, io);
   io.input.write("\n");
   await vi.waitFor(() => expect(io.text()).toContain("Could not open a browser"));
+});
+
+it("asks for a code only where someone at a terminal came over SSH", () => {
+  const ssh = { SSH_CONNECTION: "192.0.2.1 1 192.0.2.2 22" };
+  expect(browserIsElsewhere(ssh, terminal().input)).toBe(true);
+  expect(browserIsElsewhere({}, terminal().input)).toBe(false);
+  // Such as a script that reaches the loopback address through a forwarded port.
+  expect(browserIsElsewhere(ssh, terminal({ tty: false }).input)).toBe(false);
+});
+
+it("reads a pasted code, asking again for one that is cut off", async () => {
+  const io = terminal();
+  const code = "c".repeat(43);
+  const asked = askForCode(url, io);
+  io.input.write(`\n${code.slice(1)}\n  ${code} \n`);
+  expect(await asked).toBe(code);
+  expect(io.text()).toContain(url);
+  expect(io.text()).toContain("not the whole code");
+  expect(io.input.isPaused()).toBe(true);
+});
+
+it("fails when the input ends without a code", async () => {
+  const io = terminal({ tty: false });
+  const asked = askForCode(url, io);
+  io.input.end();
+  await expect(asked).rejects.toThrow("No code was given");
 });

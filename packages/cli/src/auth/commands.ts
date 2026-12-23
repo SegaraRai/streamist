@@ -5,7 +5,6 @@ import { z } from "zod";
 import { contextOf } from "../shared/context.ts";
 import {
   accountName,
-  accountTokens,
   readAccounts,
   saveAccounts,
   selected,
@@ -13,6 +12,7 @@ import {
   type Account,
 } from "./accounts.ts";
 import { browserSession } from "./oauth.ts";
+import { accountTokens, chooseTokenPlace, credentialsDirectory } from "./tokens.ts";
 
 async function revoke(entry: Account) {
   const tokens = await accountTokens(entry);
@@ -47,7 +47,8 @@ export function registerAuth(program: Command) {
     .command("login")
     .description("Sign in to a server in the browser and save it as a named account")
     .argument("<server>", "Server domain or URL")
-    .action(async (input, _options, command) => {
+    .option("--code", "Paste a code from the browser, for when it cannot reach this computer")
+    .action(async (input, options, command) => {
       const ctx = contextOf(command);
       const data = await readAccounts();
       const server = serverOrigin(input);
@@ -56,7 +57,16 @@ export function registerAuth(program: Command) {
       if (previous && previous.origin !== server.origin) {
         throw new Error("Remove this account or choose a different name for this server.");
       }
-      const pair = await browserSession(server, fetch).authorize();
+      // Before the sign-in, so that nobody approves one that cannot be kept.
+      const place = await chooseTokenPlace();
+      if (place === "file") {
+        console.error(
+          `This computer has no Secret Service, so the sign-in will be kept unencrypted in ${credentialsDirectory()}\n`,
+        );
+      }
+      const pair = await browserSession(server, fetch).signIn({
+        code: options.code,
+      });
       const response = await fetch(new URL("/api/session", server), {
         redirect: "error",
         headers: {
@@ -81,7 +91,9 @@ export function registerAuth(program: Command) {
         userId,
         displayName,
       };
-      const tokens = await accountTokens(entry);
+      const tokens = await accountTokens(entry, {
+        place,
+      });
       await tokens.exclusive(() =>
         tokens.save(pair.refresh_token, {
           token: pair.access_token,

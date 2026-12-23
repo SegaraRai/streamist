@@ -625,6 +625,16 @@ export const previewScenarios: readonly PreviewScenario[] = [
     devices: [],
   },
   {
+    id: "consent-code",
+    category: "auth",
+    density: "typical",
+    title: "Consent: code to copy",
+    description: "The code for a CLI that this browser cannot reach, such as one over SSH.",
+    href: "/oauth/code?code=q7Zr0nWm3xVtB5yLk2JdPfGs8HcTa1UeRi6OvNbXwE4&state=fixture",
+    online: true,
+    devices: [],
+  },
+  {
     id: "offline-page",
     category: "auth",
     density: "empty",

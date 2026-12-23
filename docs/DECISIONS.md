@@ -175,6 +175,16 @@ changes, not because an alternative became popular.
   keystore key and sends no proof, so its sign-ins stay unbound.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
+- **The CLI signs in over SSH with a code to paste, not the device flow.** The browser cannot return
+  to a loopback address on another computer, so the instance's own page shows the authorization code.
+  It keeps the consent page, the single-use code and PKCE as they are. The device flow would add
+  endpoints, polling and stored state, and is the easier one to abuse: a victim only has to approve a
+  request that someone else started, while here they would also have to hand over the code.
+- **On Linux without a Secret Service, the CLI keeps its sign-in in a plain file.** The kernel's
+  keyring, which the keyring library falls back to, loses it when the SSH connection ends, after a
+  restart or after three idle days, or refuses it in a container. Encrypting the file would need a
+  key kept beside it. A Secret Service that is only locked is an error, so that a sign-in never
+  becomes less protected without notice.
 - **Client ID Metadata Documents, not dynamic client registration, for third-party MCP clients.** A
   metadata client stores nothing until someone signs in with it, while open registration would let
   anyone fill the accounts database with clients. MCP clients try a metadata document before

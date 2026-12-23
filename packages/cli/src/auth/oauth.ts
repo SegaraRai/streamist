@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { TOKEN_SCOPES } from "@streamist/core";
 import { z } from "zod";
 
-import { offerLink } from "./browser.ts";
+import { askForCode, browserIsElsewhere, offerLink } from "./browser.ts";
 
 const clientId = "streamist-cli";
 
@@ -69,6 +69,20 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
     };
   }
   const isPending = () => pending !== undefined;
+  function authorizationLink(redirect: string, state: string, verifier: string) {
+    const link = new URL("/oauth/authorize", origin);
+    link.search = new URLSearchParams({
+      client_id: clientId,
+      redirect_uri: redirect,
+      response_type: "code",
+      state,
+      // The account holder picks on the consent page which of these to grant.
+      scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
+      code_challenge_method: "S256",
+      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
+    }).toString();
+    return link.href;
+  }
   async function start() {
     const state = randomBytes(32).toString("base64url");
     const verifier = randomBytes(32).toString("base64url");
@@ -128,18 +142,7 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       pending = undefined;
     }, 10 * 60_000);
     timeout.unref();
-    const link = new URL("/oauth/authorize", origin);
-    link.search = new URLSearchParams({
-      client_id: clientId,
-      redirect_uri: redirect,
-      response_type: "code",
-      state,
-      // The account holder picks on the consent page which of these to grant.
-      scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
-      code_challenge_method: "S256",
-      code_challenge: createHash("sha256").update(verifier).digest("base64url"),
-    }).toString();
-    return link.href;
+    return authorizationLink(redirect, state, verifier);
   }
   /** The stored access token while it lasts, else one from the latest stored refresh token. */
   function renew(saved: TokenStore) {
@@ -187,6 +190,37 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
         throw new Error("Authorization declined, expired or failed.");
       }
       return pair;
+    },
+    /** Signs in with a code that the person copies from a page of the server. */
+    async authorizeWithCode(ask: (url: string) => Promise<string> = askForCode) {
+      const redirect = new URL("/oauth/code", origin).href;
+      const verifier = randomBytes(32).toString("base64url");
+      const url = authorizationLink(redirect, randomBytes(32).toString("base64url"), verifier);
+      // Signed out, a server that has the page asks to sign in, and one that lacks it refuses.
+      const response = await transport(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(20_000),
+      });
+      await response.body?.cancel();
+      if (response.status === 400) {
+        throw new Error(
+          "This server cannot show a code to paste yet. Update it, or sign in on a computer with a browser.",
+        );
+      }
+      if (response.status !== 302) {
+        throw new Error(`Could not start signing in: HTTP ${String(response.status)}`);
+      }
+      pair = await exchange({
+        grant_type: "authorization_code",
+        code: await ask(url),
+        code_verifier: verifier,
+        redirect_uri: redirect,
+      });
+      return pair;
+    },
+    /** Signs in the way that reaches this computer; `code` asks for a code wherever it runs. */
+    signIn({ code = browserIsElsewhere() }: { code?: boolean | undefined } = {}) {
+      return code ? this.authorizeWithCode() : this.authorize();
     },
     async login() {
       if (pair) {
