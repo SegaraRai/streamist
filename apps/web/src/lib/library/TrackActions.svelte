@@ -24,6 +24,7 @@
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
+  import { effectiveTags } from "#lib/tags/track-tags.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
   import Combobox from "#lib/ui/Combobox.svelte";
@@ -144,16 +145,7 @@
       })),
   );
   const effectiveReleaseDate = $derived(track.releaseDate ?? track.albumReleaseDate ?? null);
-  const combinedTags = $derived.by(() => {
-    const seen = new Set<string>();
-    return [...(track.tags ?? []), ...(track.albumTags ?? [])].filter((tag) => {
-      if (seen.has(tag.id)) {
-        return false;
-      }
-      seen.add(tag.id);
-      return true;
-    });
-  });
+  const combinedTags = $derived(effectiveTags(track));
 
   /** Creates the album that was typed, credited to the track's primary artists, and files it there. */
   async function createAlbum(albumTitle: string) {

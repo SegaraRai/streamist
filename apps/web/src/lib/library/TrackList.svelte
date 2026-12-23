@@ -13,6 +13,7 @@
   import PlayingBars from "#lib/playback/PlayingBars.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
+  import { effectiveTags } from "#lib/tags/track-tags.ts";
   import {
     arrowItem,
     arrowTarget,
@@ -472,7 +473,8 @@
                 {trackNotes.get(track.id)}
               </span>
             {/if}
-            <TagChips tags={track.tags ?? []} compact />
+            <!-- An album's page shows its tags once, for all of its tracks. -->
+            <TagChips tags={showAlbum ? effectiveTags(track) : (track.tags ?? [])} compact />
           </div>
         </div>
         {#if !showAlbum}
