@@ -7,6 +7,7 @@
 
   import ImageViewer, { type ViewerImage } from "#lib/images/ImageViewer.svelte";
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { sortImages } from "#lib/library/image-order.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -43,27 +44,29 @@
   } = $props();
 
   let viewerIndex = $state(-1);
-  // The artwork opens in the viewer, with its original when the library has it.
+
+  // The artwork opens in the viewer among the collection's other images, in their usual order.
   const viewerImages = $derived.by((): ViewerImage[] => {
     const artwork = collection.artwork;
     if (!artwork) {
       return [];
     }
-    const stored = app.library
-      .collectionImages({
+    const stored = sortImages(
+      app.library.collectionImages({
         type: collection.kind,
         id: collection.id,
-      })
-      .find((image) => image.id === artwork.id);
-    return [
-      stored ?? {
-        id: artwork.id,
-        name: collection.title,
-        preview: artwork,
-      },
-    ];
+      }),
+    );
+    return stored.some((image) => image.id === artwork.id)
+      ? stored
+      : [
+          {
+            id: artwork.id,
+            name: collection.title,
+            preview: artwork,
+          },
+        ];
   });
-
   const resolvedAccent = $derived(
     collection.artwork ? collection.accent : placeholderArtworkAccent(collection.id),
   );
@@ -117,7 +120,7 @@
         data-kind={collection.kind}
         aria-label={$t`View artwork`}
         onclick={() => {
-          viewerIndex = 0;
+          viewerIndex = viewerImages.findIndex((image) => image.id === collection.artwork?.id);
         }}
       >
         <Artwork
@@ -199,4 +202,8 @@
   </div>
 </PageHeaderSource>
 
-<ImageViewer images={viewerImages} bind:index={viewerIndex} />
+<ImageViewer
+  images={viewerImages}
+  manageHref={app.client.href(`/${collection.kind}s/${encodeURIComponent(collection.id)}/images`)}
+  bind:index={viewerIndex}
+/>

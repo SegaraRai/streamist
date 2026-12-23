@@ -50,9 +50,12 @@
 
   let {
     images,
+    manageHref,
     index = $bindable(-1),
   }: {
     images: readonly ViewerImage[];
+    /** The page that manages these images, linked where the viewer opens from another one. */
+    manageHref?: string;
     /** The image shown; -1 while the viewer is closed. */
     index?: number;
   } = $props();
@@ -451,6 +454,16 @@
           >
             <span {...style("icon-lucide--download")}></span>
           </button>
+        {/if}
+        {#if manageHref}
+          <a
+            {...style("text-white button-icon hover:bg-white/10")}
+            href={manageHref}
+            aria-label={$t`Manage images`}
+            data-tooltip={$t`Manage images`}
+          >
+            <span {...style("icon-lucide--images")}></span>
+          </a>
         {/if}
         <button
           {...style("text-white button-icon hover:bg-white/10")}
