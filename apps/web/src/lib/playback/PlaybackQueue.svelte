@@ -6,12 +6,9 @@
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
-  import { virtualWindow } from "#lib/ui/virtual-list.ts";
-  import { virtualScrollViewport } from "#lib/ui/virtual-scroll.ts";
+  import { FixedRows } from "#lib/ui/virtual/fixed-rows.svelte.ts";
 
   import PlaybackTrackRow from "./PlaybackTrackRow.svelte";
-
-  const app = useApp();
 
   let {
     mode,
@@ -21,34 +18,18 @@
     scrollRoot?: HTMLElement;
   } = $props();
 
+  const app = useApp();
   const playback = app.player.presentation;
-  const rowHeight = 64;
 
-  let viewportHeight = $state(256);
-  let scrollTop = $state(0);
-
-  function handleMeasurement(measurement: { scrollTop: number; viewportHeight: number }) {
-    scrollTop = measurement.scrollTop;
-    viewportHeight = measurement.viewportHeight;
-  }
-
-  const virtualOptions = $derived({
-    root: scrollRoot,
-    onMeasure: handleMeasurement,
-  });
   const allItems = $derived(app.player.upcoming);
   // Counts what the page has not read yet too.
   const total = $derived(app.player.upcomingCount);
   const currentIndex = $derived(playback.queue[playback.snapshot.currentIndex]?.index ?? -1);
-  const visibleWindow = $derived(
-    virtualWindow(allItems.length, scrollTop, viewportHeight, rowHeight, 3),
-  );
-  const visible = $derived(
-    allItems.slice(visibleWindow.start, visibleWindow.end).map((item, offset) => ({
-      ...item,
-      visualIndex: visibleWindow.start + offset,
-    })),
-  );
+
+  const rows = new FixedRows({
+    count: () => allItems.length,
+    rowHeight: 64,
+  });
 
   const queueRoot = style.ref("queue");
 </script>
@@ -77,27 +58,31 @@
   <div
     {@attach arrowKeysBetween("[role=listitem]")}
     {@attach scrollbar(mode === "player")}
-    {@attach virtualScrollViewport(virtualOptions)}
+    {@attach rows.scrolledBy(scrollRoot ?? "self")}
     {...style("relative", {
       [queueRoot("data-[mode=player]")]:
         "overflow-y-auto [overscroll-behavior:var(--queue-overscroll-behavior,auto)] min-h-0 flex-1",
       [queueRoot("data-scroll-root")]: "h-(--container-height)",
-      "--container-height": `${Math.max(rowHeight, total * rowHeight)}px`,
+      "--container-height": `${Math.max(rows.rowHeight, rows.offset(total))}px`,
     })}
     role="list"
     aria-label={$t`Upcoming tracks`}
   >
     <div
       {...style("relative h-(--vv-total) min-h-px", {
-        "--vv-total": `${total * rowHeight}px`,
+        "--vv-row-height": `${rows.rowHeight}px`,
+        "--vv-total": `${rows.offset(total)}px`,
       })}
     >
-      {#each visible as item (item.entryId)}
+      {#each rows.slice(allItems) as { item, index: place } (item.entryId)}
         <div
-          {...style("absolute inset-x-0 top-0 h-16 px-2 translate-y-(--vv-item-offset)", {
-            [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
-            "--vv-item-offset": `${item.visualIndex * rowHeight}px`,
-          })}
+          {...style(
+            "absolute inset-x-0 top-0 h-(--vv-row-height) px-2 translate-y-(--vv-item-offset)",
+            {
+              [queueRoot("data-[mode=sidebar]")]: "now-playing-panel-inset",
+              "--vv-item-offset": `${rows.offset(place)}px`,
+            },
+          )}
           role="listitem"
         >
           <PlaybackTrackRow
@@ -128,9 +113,9 @@
                 <button
                   {...style("action-menu-item")}
                   type="button"
-                  disabled={item.visualIndex === 0 || item.index <= currentIndex}
+                  disabled={place === 0 || item.index <= currentIndex}
                   onclick={() => {
-                    const above = allItems[item.visualIndex - 1];
+                    const above = allItems[place - 1];
                     if (above) {
                       playback.moveInQueue(item.entryId, above.index);
                     }
@@ -142,10 +127,10 @@
                 <button
                   {...style("action-menu-item")}
                   type="button"
-                  disabled={item.visualIndex === allItems.length - 1 ||
-                    (allItems[item.visualIndex + 1]?.index ?? -1) <= currentIndex}
+                  disabled={place === allItems.length - 1 ||
+                    (allItems[place + 1]?.index ?? -1) <= currentIndex}
                   onclick={() => {
-                    const below = allItems[item.visualIndex + 1];
+                    const below = allItems[place + 1];
                     if (below) {
                       // Without this entry, the one below stands one place earlier.
                       playback.moveInQueue(item.entryId, below.index);

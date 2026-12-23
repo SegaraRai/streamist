@@ -13,12 +13,12 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/lib/playback/PlaybackQueue.svelte:73
+#: src/lib/playback/PlaybackQueue.svelte:54
 msgid "{total, plural, one {# track} other {# tracks}}"
 msgstr "{total, plural, one {# track} other {# tracks}}"
 
 #. placeholder {0}: item.track.title
-#: src/lib/playback/PlaybackQueue.svelte:112
+#: src/lib/playback/PlaybackQueue.svelte:97
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
@@ -113,11 +113,11 @@ msgstr "Lyrics and details"
 msgid "Lyrics are not available for this track."
 msgstr "Lyrics are not available for this track."
 
-#: src/lib/playback/PlaybackQueue.svelte:156
+#: src/lib/playback/PlaybackQueue.svelte:141
 msgid "Move track down"
 msgstr "Move track down"
 
-#: src/lib/playback/PlaybackQueue.svelte:140
+#: src/lib/playback/PlaybackQueue.svelte:125
 msgid "Move track up"
 msgstr "Move track up"
 
@@ -140,7 +140,7 @@ msgstr "No credits for this track."
 msgid "No device is playing."
 msgstr "No device is playing."
 
-#: src/lib/playback/PlaybackHistory.svelte:85
+#: src/lib/playback/PlaybackHistory.svelte:67
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
@@ -148,11 +148,11 @@ msgstr "No playback history yet."
 msgid "Not connected to your other devices."
 msgstr "Not connected to your other devices."
 
-#: src/lib/playback/PlaybackQueue.svelte:174
+#: src/lib/playback/PlaybackQueue.svelte:159
 msgid "Nothing is queued after this track."
 msgstr "Nothing is queued after this track."
 
-#: src/lib/playback/PlaybackQueue.svelte:174
+#: src/lib/playback/PlaybackQueue.svelte:159
 msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
@@ -225,7 +225,7 @@ msgstr "Play"
 msgid "Play {0}"
 msgstr "Play {0}"
 
-#: src/lib/playback/PlaybackQueue.svelte:126
+#: src/lib/playback/PlaybackQueue.svelte:111
 msgid "Play next"
 msgstr "Play next"
 
@@ -233,7 +233,7 @@ msgstr "Play next"
 msgid "Play on"
 msgstr "Play on"
 
-#: src/lib/playback/PlaybackQueue.svelte:60
+#: src/lib/playback/PlaybackQueue.svelte:41
 msgid "Play queue"
 msgstr "Play queue"
 
@@ -243,7 +243,7 @@ msgid "Playback controls"
 msgstr "Playback controls"
 
 #: src/lib/playback/NowPlayingSidePanel.svelte:273
-#: src/lib/playback/PlaybackHistory.svelte:54
+#: src/lib/playback/PlaybackHistory.svelte:35
 msgid "Playback history"
 msgstr "Playback history"
 
@@ -291,11 +291,11 @@ msgstr "Queue"
 msgid "Queue and playback history"
 msgstr "Queue and playback history"
 
-#: src/lib/playback/PlaybackHistory.svelte:57
+#: src/lib/playback/PlaybackHistory.svelte:38
 msgid "Recent activity"
 msgstr "Recent activity"
 
-#: src/lib/playback/PlaybackQueue.svelte:166
+#: src/lib/playback/PlaybackQueue.svelte:151
 msgid "Remove"
 msgstr "Remove"
 
@@ -351,11 +351,11 @@ msgstr "Track details"
 msgid "Unmute"
 msgstr "Unmute"
 
-#: src/lib/playback/PlaybackQueue.svelte:70
+#: src/lib/playback/PlaybackQueue.svelte:51
 msgid "Up next"
 msgstr "Up next"
 
-#: src/lib/playback/PlaybackQueue.svelte:88
+#: src/lib/playback/PlaybackQueue.svelte:69
 msgid "Upcoming tracks"
 msgstr "Upcoming tracks"
 

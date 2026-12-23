@@ -25,7 +25,7 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
   import { tapToPlay } from "#lib/ui/row-tap.ts";
-  import { virtualWindow } from "#lib/ui/virtual-list.ts";
+  import { FixedRows } from "#lib/ui/virtual/fixed-rows.svelte.ts";
 
   import TrackActions from "./TrackActions.svelte";
 
@@ -58,7 +58,6 @@
     trackNotes?: ReadonlyMap<string, string>;
   } = $props();
 
-  const rowHeight = 68;
   // An album numbers its tracks, and a playlist the places its owner gave them; elsewhere the
   // order is the app's own, and the artwork plays the track instead.
   const numbered = $derived(!showAlbum || Boolean(playlistId));
@@ -69,38 +68,28 @@
     `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track.trackNumber ?? 0))).length)}ch + 0.75rem)`,
   );
   let list = $state<HTMLDivElement>();
-  // Until the browser measures it, a tall screen, so that the server fills any.
-  let viewportHeight = $state(2160);
-  let scrollTop = $state(0);
+  const rows = new FixedRows({
+    count: () => tracks.length,
+    rowHeight: 68,
+  });
   let draggedRowId = $state<string | null>(null);
   let dropTargetId = $state<string | null>(null);
   let dropEdge = $state<PlaylistDropEdge | null>(null);
   let reorderAnnouncement = $state<MessageDescriptor | null>(null);
-  const visibleWindow = $derived(
-    virtualWindow(tracks.length, scrollTop, viewportHeight, rowHeight),
-  );
   const visible = $derived(
-    tracks.slice(visibleWindow.start, visibleWindow.end).map((track, offset) => {
-      const index = visibleWindow.start + offset;
-      return { track, index, rowId: entryIds?.[index] ?? track.id };
-    }),
+    rows.slice(tracks).map(({ item: track, index }) => ({
+      track,
+      index,
+      rowId: entryIds?.[index] ?? track.id,
+    })),
   );
-
-  function measure() {
-    if (!list) {
-      return;
-    }
-    const bounds = list.getBoundingClientRect();
-    scrollTop = Math.max(0, -bounds.top);
-    viewportHeight = globalThis.innerHeight;
-  }
 
   function target(index: number) {
     return {
       list: list!,
-      offset: index * rowHeight,
-      size: rowHeight,
-      measure,
+      offset: rows.offset(index),
+      size: rows.rowHeight,
+      measure: rows.measure,
       find: () => list?.querySelector(`[aria-rowindex="${index + 1}"]`) ?? null,
     };
   }
@@ -178,7 +167,7 @@
     const groupKey = event.key === "Home" || event.key === "End";
     const index = arrowTarget(event.key, current, {
       count: tracks.length,
-      page: Math.max(1, Math.floor(viewportHeight / rowHeight) - 4),
+      page: Math.max(1, Math.floor(rows.viewportHeight / rows.rowHeight) - 4),
     });
     // Home and End go to the ends of the group first, and within this list only without one.
     if (groupKey && passToNeighbour(event, row)) {
@@ -192,17 +181,9 @@
   }
 
   onMount(() => {
-    const observer = new ResizeObserver(measure);
-    observer.observe(document.body);
     list?.addEventListener("trackfocus", focusFromNeighbour);
-    globalThis.addEventListener("scroll", measure, { passive: true });
-    globalThis.addEventListener("resize", measure, { passive: true });
-    measure();
     return () => {
-      observer.disconnect();
       list?.removeEventListener("trackfocus", focusFromNeighbour);
-      globalThis.removeEventListener("scroll", measure);
-      globalThis.removeEventListener("resize", measure);
     };
   });
 
@@ -288,6 +269,7 @@
   </div>
 {/if}
 <div
+  {@attach rows.scrolledBy("page")}
   bind:this={list}
   {...style("relative overflow-visible")}
   role="table"
@@ -297,7 +279,8 @@
 >
   <div
     {...style("relative h-(--vv-total) min-h-px", {
-      "--vv-total": `${tracks.length * rowHeight}px`,
+      "--vv-row-height": `${rows.rowHeight}px`,
+      "--vv-total": `${rows.totalHeight}px`,
     })}
   >
     {#each visible as item (item.rowId)}
@@ -313,7 +296,7 @@
         })}
         {...style(
           trackRow,
-          "absolute inset-x-0 top-0 grid h-17 px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
+          "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
           "or(hover,has-[:focus-visible]):bg-row-hover has-[[data-action-popover]:popover-open]:z-40 or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40 data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
           "max-sm:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
           {
@@ -321,7 +304,7 @@
               "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
             "data-[drop=before]:before:": "-top-px bg-accent",
             "data-[drop=after]:after:": "-bottom-px bg-accent",
-            "--vv-item-offset": `${index * rowHeight}px`,
+            "--vv-item-offset": `${rows.offset(index)}px`,
             "--number-column": numberColumn,
           },
         )}

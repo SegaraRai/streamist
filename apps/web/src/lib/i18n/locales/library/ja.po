@@ -57,7 +57,7 @@ msgstr "{0, plural, other {#曲を再生できます。}}"
 #. placeholder {0}: data.total
 #. placeholder {0}: item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:154
-#: src/lib/library/CollectionGrid.svelte:324
+#: src/lib/library/CollectionGrid.svelte:249
 #: src/lib/tags/TagManager.svelte:88
 #: src/routes/(app)/albums/[id]/+page.svelte:44
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
@@ -120,7 +120,7 @@ msgstr "同じ名前のタグがすでにあります"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:306
+#: src/lib/library/CollectionGrid.svelte:231
 #: src/lib/library/TrackActions.svelte:334
 msgid "Actions for {0}"
 msgstr "{0}の操作"
@@ -381,8 +381,8 @@ msgid "Could not rename the tag"
 msgstr "タグの名前を変更できませんでした"
 
 #: src/lib/library/TrackActions.svelte:321
-#: src/lib/library/TrackList.svelte:248
-#: src/lib/library/TrackList.svelte:268
+#: src/lib/library/TrackList.svelte:229
+#: src/lib/library/TrackList.svelte:249
 msgid "Could not reorder the playlist"
 msgstr "プレイリストを並べ替えられませんでした"
 
@@ -514,7 +514,7 @@ msgstr "ディスク番号"
 msgid "Download the originals of {0}"
 msgstr "{0}の元ファイルをダウンロード"
 
-#: src/lib/library/TrackList.svelte:284
+#: src/lib/library/TrackList.svelte:265
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "トラックをドラッグするか、Altキーと上下の矢印キーを押して並べ替えできます。"
 
@@ -801,8 +801,8 @@ msgid "Move track up"
 msgstr "トラックを上へ移動"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:246
-#: src/lib/library/TrackList.svelte:264
+#: src/lib/library/TrackList.svelte:227
+#: src/lib/library/TrackList.svelte:245
 msgid "Moved {0}"
 msgstr "{0}を移動しました"
 
@@ -916,7 +916,7 @@ msgid "Other playlists"
 msgstr "その他のプレイリスト"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:308
+#: src/lib/library/TrackList.svelte:291
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
@@ -933,8 +933,8 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:264
-#: src/lib/library/TrackList.svelte:308
+#: src/lib/library/CollectionGrid.svelte:189
+#: src/lib/library/TrackList.svelte:291
 msgid "Play {0}"
 msgstr "{0}を再生"
 
@@ -1060,7 +1060,7 @@ msgid "Rename {0}"
 msgstr "{0}の名前を変更"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:355
+#: src/lib/library/TrackList.svelte:338
 msgid "Reorder {0}"
 msgstr "{0}を並べ替え"
 

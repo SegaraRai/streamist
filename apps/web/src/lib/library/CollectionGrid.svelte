@@ -1,14 +1,8 @@
-<script lang="ts" module>
-  /** The columns a grid last had in this browser, from which the next one starts. */
-  let lastColumns: number | null = null;
-</script>
-
 <script lang="ts">
   import type { Collection } from "@streamist/client";
-  import { PART_LIST_LENGTH } from "@streamist/core";
   import { plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount, tick } from "svelte";
+  import { tick } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
@@ -20,13 +14,13 @@
     openActionMenuAt,
     openActionMenuFrom,
   } from "#lib/ui/context-menu.ts";
-  import { virtualGridWindowIncludingIndex } from "#lib/ui/virtual-list.ts";
+  import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
   import CollectionActions from "./CollectionActions.svelte";
   import PlaylistActions from "./PlaylistActions.svelte";
 
-  const app = useApp();
-  const client = app.client;
+  /** The most that fit the widest page, as PART_LIST_LENGTH counts them too. */
+  const MAX_COLUMNS = 12;
 
   let {
     collections: allCollections,
@@ -35,9 +29,12 @@
   }: {
     collections: Collection[];
     context?: string;
-    /** Shows only as many collections as fill this many rows at the grid's width. */
-    rows?: number;
+    /** Shows only the one row of collections that fits the grid's width. */
+    rows?: 1;
   } = $props();
+
+  const app = useApp();
+  const client = app.client;
 
   // One menu serves every card: a right click points it at the card it was made on.
   let menuHost = $state<HTMLElement>();
@@ -45,6 +42,31 @@
   // The card keeps its hover look while its menu is open, as a row does with its own menu.
   let menuOpen = $state(false);
   let dialogOpen = $state(false);
+  let container = $state<HTMLDivElement>();
+  let visibleGrid = $state<HTMLDivElement>();
+
+  const grid = new MeasuredGrid({
+    kind: () => "collections",
+    keys: () => collections.map(({ id }) => id),
+    // Drawn before the scroll position is restored, for the transition back to it.
+    include: () =>
+      collections.findIndex(
+        (item) => app.collectionViewTransitionTarget === `${item.kind}:${item.id}`,
+      ),
+  });
+  const columns = $derived(grid.columns ?? 1);
+  // Until the columns are known, the styles below hide what is beyond the rows asked for.
+  const clipped = $derived(rows !== undefined && grid.columns === null);
+  const collections: Collection[] = $derived(
+    rows ? allCollections.slice(0, (grid.columns ?? MAX_COLUMNS) * rows) : allCollections,
+  );
+  const drawn = $derived(grid.window);
+  const visible = $derived(
+    collections.slice(drawn.start, drawn.end).map((item, offset) => ({
+      item,
+      index: drawn.start + offset,
+    })),
+  );
 
   async function openMenu(event: MouseEvent, item: Collection) {
     if (event.defaultPrevented || !isPointerContextMenu(event)) {
@@ -70,80 +92,6 @@
     }
   }
 
-  let container = $state<HTMLDivElement>();
-  let visibleGrid = $state<HTMLDivElement>();
-  /** Null until the browser has measured the grid, which the server cannot. */
-  let measuredColumns = $state(lastColumns);
-  const columns = $derived(measuredColumns ?? 1);
-  const collections = $derived(
-    rows ? allCollections.slice(0, Math.max(1, columns) * rows) : allCollections,
-  );
-  let rowHeight = $state(240);
-  let rowGap = $state(24);
-  let scrollTop = $state(0);
-  let viewportHeight = $state(768);
-  const transitionIndex = $derived(
-    collections.findIndex(
-      (item) => app.collectionViewTransitionTarget === `${item.kind}:${item.id}`,
-    ),
-  );
-  const window = $derived(
-    measuredColumns === null && transitionIndex < PART_LIST_LENGTH
-      ? // However many columns there are, the screen is filled.
-        {
-          start: 0,
-          end: PART_LIST_LENGTH,
-          startRow: 0,
-        }
-      : virtualGridWindowIncludingIndex(
-          collections.length,
-          columns,
-          scrollTop,
-          viewportHeight,
-          rowHeight,
-          transitionIndex,
-        ),
-  );
-  const visible = $derived(
-    collections.slice(window.start, window.end).map((item, offset) => ({
-      item,
-      index: window.start + offset,
-    })),
-  );
-  const rowCount = $derived(Math.ceil(collections.length / Math.max(1, columns)));
-  const totalHeight = $derived(Math.max(0, rowCount * rowHeight - rowGap));
-
-  function measureNow() {
-    if (!container) {
-      return;
-    }
-    const bounds = container.getBoundingClientRect();
-    scrollTop = Math.max(0, -bounds.top);
-    viewportHeight = globalThis.innerHeight;
-    if (!visibleGrid) {
-      return;
-    }
-    const styles = getComputedStyle(visibleGrid);
-    const columnCount = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
-    if (columnCount > 0) {
-      measuredColumns = lastColumns = columnCount;
-    }
-    const measuredGap = Number.parseFloat(styles.rowGap);
-    if (Number.isFinite(measuredGap)) {
-      rowGap = measuredGap;
-    }
-    const cards = visibleGrid.querySelectorAll<HTMLElement>(":scope > article");
-    const first = cards[0]?.getBoundingClientRect();
-    if (!first?.height) {
-      return;
-    }
-    const nextRow = Array.from(cards)
-      .slice(1)
-      .map((card) => card.getBoundingClientRect())
-      .find((card) => card.top > first.top + 1);
-    rowHeight = nextRow ? nextRow.top - first.top : first.height + rowGap;
-  }
-
   function keyDown(event: KeyboardEvent) {
     const card = arrowItem(event, "article");
     if (!card || !container) {
@@ -156,39 +104,14 @@
     if (index !== undefined) {
       focusVirtualItem(event, card, {
         list: container,
-        offset: Math.floor(index / columns) * rowHeight,
-        size: rowHeight - rowGap,
-        measure: measureNow,
+        ...grid.place(index),
+        measure: grid.measure,
         find: () => visibleGrid?.querySelector(`[aria-posinset="${index + 1}"]`) ?? null,
       });
     } else if (isListKey(event.key, { columns })) {
       event.preventDefault();
     }
   }
-
-  onMount(() => {
-    let frame = 0;
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measureNow);
-    };
-    const observer = new ResizeObserver(measure);
-    if (container) {
-      observer.observe(container);
-    }
-    if (visibleGrid) {
-      observer.observe(visibleGrid);
-    }
-    globalThis.addEventListener("scroll", measure, { passive: true });
-    globalThis.addEventListener("resize", measure, { passive: true });
-    measureNow();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      globalThis.removeEventListener("scroll", measure);
-      globalThis.removeEventListener("resize", measure);
-    };
-  });
 
   function prepareTransition(item: Collection) {
     app.collectionViewTransitionTarget = `${item.kind}:${item.id}`;
@@ -199,20 +122,22 @@
 
 <div
   bind:this={container}
-  {...style("relative h-(--vv-total) min-h-px", {
+  {...style("relative h-(--vv-total) min-h-px [overflow-anchor:none]", {
     // Until it is measured, the grid is as high as the cards it draws.
-    "--vv-total": measuredColumns === null ? "auto" : `${totalHeight}px`,
-    "--vv-offset": `${window.startRow * rowHeight}px`,
+    "--vv-total": drawn.totalHeight === null ? "auto" : `${drawn.totalHeight}px`,
+    "--vv-offset": `${drawn.offset}px`,
   })}
   role="list"
   onkeydown={keyDown}
 >
   <div
+    {@attach grid.attach}
     bind:this={visibleGrid}
     {...style(
       "grid grid-cols-[repeat(auto-fill,minmax(min(10rem,45%),1fr))] gap-x-collection-gap gap-y-6 translate-y-(--vv-offset)",
-      "max-sm:grid-cols-2",
+      "data-[clipped=true]:overflow-clip data-[clipped=true]:auto-rows-0 data-[clipped=true]:grid-rows-[auto] data-[clipped=true]:gap-y-0 max-sm:grid-cols-2",
     )}
+    data-clipped={clipped}
   >
     {#each visible as entry (entry.item.id)}
       {const item = $derived(entry.item)}
@@ -277,7 +202,7 @@
             <span {...style("icon-ui--play text-lg")}></span>
           </button>
         </div>
-        <div {...style("grid h-20 w-full pt-3 content-start gap-1 text-left")}>
+        <div {...style("grid w-full pt-3 content-start gap-1 text-left")}>
           <div {...style("flex min-w-0 items-start gap-1")}>
             <!-- The artwork above links to the same page, and is the one Tab stops at. -->
             <a

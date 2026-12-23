@@ -24,7 +24,7 @@
   import Avatar from "#lib/ui/Avatar.svelte";
   import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
-  import { virtualGridWindow } from "#lib/ui/virtual-list.ts";
+  import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
   import { profileAvatarId } from "./avatar.ts";
 
@@ -57,13 +57,6 @@
   let subjectOrder = $state<Record<string, number>>({});
   let message = $state<MessageDescriptor | null>(null);
   let busy = $state(false);
-  let container = $state<HTMLDivElement>();
-  let visibleItems = $state<HTMLDivElement>();
-  let columns = $state(1);
-  let rowHeight = $state(320);
-  let rowGap = $state(16);
-  let scrollTop = $state(0);
-  let viewportHeight = $state(768);
 
   const managed = $derived(app.profiles.filter(({ kind }) => kind === "managed"));
   const selected = $derived(managed.find(({ id }) => id === selectedId) ?? null);
@@ -190,17 +183,19 @@
     track: allSubjects.filter(({ type }) => type === "track").length,
     tag: allSubjects.filter(({ type }) => type === "tag").length,
   });
-  const window = $derived(
-    virtualGridWindow(subjects.length, columns, scrollTop, viewportHeight, rowHeight),
-  );
+
+  const viewType = $derived(activeType === "track" || activeType === "tag" ? "list" : "grid");
+  const grid = new MeasuredGrid({
+    kind: () => `profile-${viewType}`,
+    keys: () => subjects.map(subjectKey),
+  });
+  const drawn = $derived(grid.window);
   const windowedSubjects = $derived(
-    subjects.slice(window.start, window.end).map((subject, offset) => ({
+    subjects.slice(drawn.start, drawn.end).map((subject, offset) => ({
       subject,
-      index: window.start + offset,
+      index: drawn.start + offset,
     })),
   );
-  const rowCount = $derived(Math.ceil(subjects.length / Math.max(1, columns)));
-  const totalHeight = $derived(Math.max(0, rowCount * rowHeight - rowGap));
 
   function isSubjectType(value: string | undefined): value is SubjectType {
     return value === "album" || value === "track" || value === "playlist" || value === "tag";
@@ -291,55 +286,6 @@
     }
     return $t`Tracks`;
   }
-
-  $effect(() => {
-    const currentContainer = container;
-    const currentItems = visibleItems;
-    if (!currentContainer || !currentItems) {
-      return;
-    }
-    let frame = 0;
-    const measureNow = () => {
-      const bounds = currentContainer.getBoundingClientRect();
-      scrollTop = Math.max(0, -bounds.top);
-      viewportHeight = globalThis.innerHeight;
-      const styles = getComputedStyle(currentItems);
-      const measuredColumns = styles.gridTemplateColumns.split(" ").filter(Boolean).length;
-      if (measuredColumns > 0) {
-        columns = measuredColumns;
-      }
-      const measuredGap = Number.parseFloat(styles.rowGap);
-      if (Number.isFinite(measuredGap)) {
-        rowGap = measuredGap;
-      }
-      const cards = currentItems.querySelectorAll<HTMLElement>(":scope > article");
-      const first = cards[0]?.getBoundingClientRect();
-      if (!first?.height) {
-        return;
-      }
-      const nextRow = Array.from(cards)
-        .slice(1)
-        .map((card) => card.getBoundingClientRect())
-        .find((card) => card.top > first.top + 1);
-      rowHeight = nextRow ? nextRow.top - first.top : first.height + rowGap;
-    };
-    const measure = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measureNow);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(currentContainer);
-    observer.observe(currentItems);
-    globalThis.addEventListener("scroll", measure, { passive: true });
-    globalThis.addEventListener("resize", measure, { passive: true });
-    measureNow();
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      globalThis.removeEventListener("scroll", measure);
-      globalThis.removeEventListener("resize", measure);
-    };
-  });
 
   async function refreshProfiles() {
     const result = await getProfiles(client);
@@ -732,19 +678,15 @@
             </div>
           </div>
         {:else if subjects.length}
-          {const viewType = $derived(
-            activeType === "track" || activeType === "tag" ? "list" : "grid",
-          )}
           <div
-            bind:this={container}
-            {...style("relative h-(--vv-total) min-h-px", {
-              "--vv-total": `${totalHeight}px`,
-              "--vv-offset": `${window.startRow * rowHeight}px`,
+            {...style("relative h-(--vv-total) min-h-px [overflow-anchor:none]", {
+              "--vv-total": drawn.totalHeight === null ? "auto" : `${drawn.totalHeight}px`,
+              "--vv-offset": `${drawn.offset}px`,
             })}
             role="tabpanel"
           >
             <div
-              bind:this={visibleItems}
+              {@attach grid.attach}
               {...style(
                 "grid translate-y-(--vv-offset)",
                 {

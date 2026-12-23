@@ -642,8 +642,14 @@ const largeTracksPerAlbum = 18;
 const largePlaylistCount = 140;
 const largeArtistTitle = (index: number) =>
   index === 0 ? longTitleArtist : `Archive Artist ${String(index + 1).padStart(3, "0")}`;
-const largeAlbumTitle = (index: number) =>
-  index === 0 ? longTitleAlbum : `Archive Volume ${String(index + 1).padStart(3, "0")}`;
+/** Some titles take two lines on a card, so that the rows of a grid differ in height. */
+const largeAlbumTitle = (index: number) => {
+  const title = `Archive Volume ${String(index + 1).padStart(3, "0")}`;
+  if (index === 0) {
+    return longTitleAlbum;
+  }
+  return index % 7 === 3 ? `${title}: Recordings from the Northern Coast` : title;
+};
 
 const largeTracks = Array.from({ length: largeAlbumCount * largeTracksPerAlbum }, (_, index) => {
   const albumIndex = Math.floor(index / largeTracksPerAlbum);

@@ -1,0 +1,97 @@
+import type { Attachment } from "svelte/attachments";
+
+import { fixedRowWindow, listScrollOffset, UNMEASURED_VIEWPORT } from "./rows.ts";
+
+export interface FixedRowsOptions {
+  count: () => number;
+  /** In pixels, the same for every row; the styles of a row have to agree. */
+  rowHeight: number;
+}
+
+/**
+ * A virtual list whose rows all have one height that is known beforehand. Nothing is measured but
+ * the scroll position, and nothing ever writes to it. Rows whose height depends on what they
+ * show belong in a `MeasuredGrid`.
+ */
+export class FixedRows {
+  #options: FixedRowsOptions;
+  #measure: (() => void) | null = null;
+  #scrollTop = $state(0);
+
+  readonly rowHeight: number;
+  viewportHeight = $state(UNMEASURED_VIEWPORT);
+  readonly window = $derived.by(() =>
+    fixedRowWindow(this.#options.count(), this.#scrollTop, this.viewportHeight, this.rowHeight),
+  );
+  readonly totalHeight = $derived.by(() => this.#options.count() * this.rowHeight);
+
+  constructor(options: FixedRowsOptions) {
+    this.#options = options;
+    this.rowHeight = options.rowHeight;
+  }
+
+  /** The items to draw, each with its place in the whole list. */
+  slice<T>(items: readonly T[]): { item: T; index: number }[] {
+    const { start, end } = this.window;
+    return items.slice(start, end).map((item, offset) => ({
+      item,
+      index: start + offset,
+    }));
+  }
+
+  offset(index: number) {
+    return index * this.rowHeight;
+  }
+
+  /** Reads the scroll position now, rather than at the next scroll event. */
+  measure = () => {
+    this.#measure?.();
+  };
+
+  /** Follows the scrolling of the page, of an element around the list, or of the list itself. */
+  scrolledBy(scroller: "page" | "self" | HTMLElement): Attachment<HTMLElement> {
+    return (node) => {
+      const root = scroller === "page" ? null : scroller === "self" ? node : scroller;
+      const measure = () => {
+        const { top } = node.getBoundingClientRect();
+        if (root) {
+          this.#scrollTop = listScrollOffset(
+            root.scrollTop,
+            root.getBoundingClientRect().top,
+            top,
+            root === node,
+          );
+          this.viewportHeight = root.clientHeight;
+        } else {
+          this.#scrollTop = Math.max(0, -top);
+          this.viewportHeight = globalThis.innerHeight;
+        }
+      };
+
+      const observer = new ResizeObserver(measure);
+      // What is above the list may grow and move it.
+      observer.observe(root ?? document.body);
+      if (root && root !== node) {
+        observer.observe(node);
+      }
+
+      const target = root ?? globalThis;
+      target.addEventListener("scroll", measure, {
+        passive: true,
+      });
+      globalThis.addEventListener("resize", measure, {
+        passive: true,
+      });
+
+      this.#measure = measure;
+      measure();
+
+      return () => {
+        observer.disconnect();
+        target.removeEventListener("scroll", measure);
+        globalThis.removeEventListener("resize", measure);
+        this.#measure = null;
+      };
+    };
+  }
+}

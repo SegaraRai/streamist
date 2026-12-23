@@ -88,7 +88,7 @@ export function scrollDistance(start: number, end: number, top: number, bottom: 
 }
 
 /** Scrolls the page until a span of a list shows between the header and the player. */
-function revealInPage(list: HTMLElement, offset: number, size: number) {
+function revealInPage(list: Element, offset: number, size: number) {
   const { scrollPaddingTop, scrollPaddingBottom } = getComputedStyle(document.documentElement);
   const start = list.getBoundingClientRect().top + offset;
   const top = scrollDistance(
@@ -97,7 +97,7 @@ function revealInPage(list: HTMLElement, offset: number, size: number) {
     Number.parseFloat(scrollPaddingTop) || 0,
     innerHeight - (Number.parseFloat(scrollPaddingBottom) || 0),
   );
-  if (top) {
+  if (Math.abs(top) >= 1) {
     scrollBy({
       top,
       behavior: "instant",
@@ -164,6 +164,8 @@ export function focusVirtualPlace(
   flushSync(measure);
   const target = find();
   if (target) {
+    // Rows that are measured as they are drawn may not be where they were thought to be.
+    revealInPage(target, 0, target.getBoundingClientRect().height);
     focusAt(target, place, {
       preventScroll: true,
     });

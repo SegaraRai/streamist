@@ -57,6 +57,7 @@
     "@simplewebauthn/browser": "catalog:",
     "@streamist/client": "workspace:*",
     "@streamist/core": "workspace:*",
+    "@tanstack/virtual-core": "catalog:",
     "@tauri-apps/api": "catalog:",
     "dexie": "catalog:",
     "hash-wasm": "catalog:",

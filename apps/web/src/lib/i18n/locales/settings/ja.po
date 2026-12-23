@@ -23,12 +23,12 @@ msgstr "、"
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "「<0>{0}</0>」からアカウントを使えなくなります。あとでもう一度連携できます。"
 
-#: src/lib/profiles/ProfileManager.svelte:610
+#: src/lib/profiles/ProfileManager.svelte:556
 msgid "“owner” stands for your own profile. Choose another name."
 msgstr "「owner」はあなた自身のプロファイルを指します。別の名前にしてください。"
 
 #. placeholder {0}: count.albums
-#: src/lib/profiles/ProfileManager.svelte:119
+#: src/lib/profiles/ProfileManager.svelte:112
 msgid "{0, plural, one {# album} other {# albums}}"
 msgstr "{0, plural, other {#枚のアルバム}}"
 
@@ -48,7 +48,7 @@ msgid "{0, plural, one {# file to backfill} other {# files to backfill}}"
 msgstr "{0, plural, other {補完対象 #件}}"
 
 #. placeholder {0}: subjects.length
-#: src/lib/profiles/ProfileManager.svelte:708
+#: src/lib/profiles/ProfileManager.svelte:654
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, other {#件}}"
 
@@ -78,7 +78,7 @@ msgid "{0, plural, one {# track saved offline · {size}} other {# tracks saved o
 msgstr "{0, plural, other {オフライン保存 #曲 · {size}}}"
 
 #. placeholder {0}: count.tracks
-#: src/lib/profiles/ProfileManager.svelte:120
+#: src/lib/profiles/ProfileManager.svelte:113
 msgid "{0, plural, one {# track} other {# tracks}}"
 msgstr "{0, plural, other {#曲}}"
 
@@ -88,16 +88,16 @@ msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairin
 msgstr "{0, plural, other {修復中… #件中{doneCount}件完了}}"
 
 #. placeholder {0}: app.formatCount(hiddenCount)
-#: src/lib/profiles/ProfileManager.svelte:716
+#: src/lib/profiles/ProfileManager.svelte:662
 msgid "{0} hidden"
 msgstr "非表示：{0}件"
 
 #. placeholder {0}: app.formatCount(visibleCount)
-#: src/lib/profiles/ProfileManager.svelte:712
+#: src/lib/profiles/ProfileManager.svelte:658
 msgid "{0} visible"
 msgstr "表示：{0}件"
 
-#: src/lib/profiles/ProfileManager.svelte:719
+#: src/lib/profiles/ProfileManager.svelte:665
 msgid "{overrideCount, plural, one {# override} other {# overrides}}"
 msgstr "{overrideCount, plural, other {個別設定：#件}}"
 
@@ -142,20 +142,20 @@ msgstr "追加 {0}"
 msgid "AI agents"
 msgstr "AIエージェント"
 
-#: src/lib/profiles/ProfileManager.svelte:691
+#: src/lib/profiles/ProfileManager.svelte:637
 msgid "Album, playlist, or track"
 msgstr "アルバム、プレイリスト、またはトラック"
 
-#: src/lib/profiles/ProfileManager.svelte:284
+#: src/lib/profiles/ProfileManager.svelte:279
 #: src/lib/settings/LibrarySection.svelte:80
 msgid "Albums"
 msgstr "アルバム"
 
-#: src/lib/profiles/ProfileManager.svelte:896
+#: src/lib/profiles/ProfileManager.svelte:838
 msgid "Albums and artists with no visible tracks are hidden automatically. Empty playlists remain visible when their playlist rule allows them."
 msgstr "表示できるトラックがないアルバムとアーティストは自動的に非表示になります。空のプレイリストは、そのプレイリストのルールで表示が許可されていれば表示されます。"
 
-#: src/lib/profiles/ProfileManager.svelte:697
+#: src/lib/profiles/ProfileManager.svelte:643
 msgid "All items"
 msgstr "すべてのアイテム"
 
@@ -163,7 +163,7 @@ msgstr "すべてのアイテム"
 msgid "Amber"
 msgstr "アンバー"
 
-#: src/lib/profiles/ProfileManager.svelte:614
+#: src/lib/profiles/ProfileManager.svelte:560
 msgid "Another profile has this name. Choose another name."
 msgstr "この名前のプロファイルがすでにあります。別の名前にしてください。"
 
@@ -248,7 +248,7 @@ msgstr "各プロファイルに表示するアルバム、プレイリスト、
 msgid "Clear"
 msgstr "消去"
 
-#: src/lib/profiles/ProfileManager.svelte:889
+#: src/lib/profiles/ProfileManager.svelte:831
 msgid "Clear filters"
 msgstr "絞り込みを解除"
 
@@ -304,7 +304,7 @@ msgstr "一覧を読み込めませんでした。"
 msgid "Create link"
 msgstr "リンクを作成"
 
-#: src/lib/profiles/ProfileManager.svelte:652
+#: src/lib/profiles/ProfileManager.svelte:598
 msgid "Create profile"
 msgstr "プロファイルを作成"
 
@@ -325,7 +325,7 @@ msgstr "ダーク"
 msgid "Data saver"
 msgstr "データ節約"
 
-#: src/lib/profiles/ProfileManager.svelte:619
+#: src/lib/profiles/ProfileManager.svelte:565
 msgid "Default visibility"
 msgstr "既定の表示設定"
 
@@ -347,7 +347,7 @@ msgstr "{0}を削除"
 msgid "Delete passkey?"
 msgstr "パスキーを削除しますか？"
 
-#: src/lib/profiles/ProfileManager.svelte:643
+#: src/lib/profiles/ProfileManager.svelte:589
 msgid "Delete profile"
 msgstr "プロファイルを削除"
 
@@ -401,7 +401,7 @@ msgstr "期限 {0}"
 msgid "Failed"
 msgstr "失敗"
 
-#: src/lib/profiles/ProfileManager.svelte:686
+#: src/lib/profiles/ProfileManager.svelte:632
 msgid "Find music"
 msgstr "音楽を検索"
 
@@ -418,12 +418,12 @@ msgstr "フルアクセス"
 msgid "Group albums and tracks by your own labels. Tracks inherit the tags of their album."
 msgstr "アルバムやトラックを自分で決めた区分けでまとめます。トラックにはアルバムのタグも付きます。"
 
-#: src/lib/profiles/ProfileManager.svelte:500
-#: src/lib/profiles/ProfileManager.svelte:699
+#: src/lib/profiles/ProfileManager.svelte:446
+#: src/lib/profiles/ProfileManager.svelte:645
 msgid "Hidden"
 msgstr "非表示"
 
-#: src/lib/profiles/ProfileManager.svelte:458
+#: src/lib/profiles/ProfileManager.svelte:404
 msgid "Hide"
 msgstr "非表示"
 
@@ -445,11 +445,11 @@ msgstr "管理APIから不正な応答を受信しました"
 msgid "Invitations"
 msgstr "招待"
 
-#: src/lib/profiles/ProfileManager.svelte:663
+#: src/lib/profiles/ProfileManager.svelte:609
 msgid "Item type"
 msgstr "アイテムの種類"
 
-#: src/lib/profiles/ProfileManager.svelte:658
+#: src/lib/profiles/ProfileManager.svelte:604
 msgid "Item visibility"
 msgstr "アイテムの表示設定"
 
@@ -566,7 +566,7 @@ msgstr "複数の端末で使えるパスキー"
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "オフラインに保存した曲と、まだ送信していない変更はこの端末から削除されます。ライブラリはサーバーに残ります。"
 
-#: src/lib/profiles/ProfileManager.svelte:579
+#: src/lib/profiles/ProfileManager.svelte:525
 msgid "New profile"
 msgstr "新しいプロファイル"
 
@@ -591,11 +591,11 @@ msgstr "サインイン中のブラウザはありません。"
 msgid "No connected apps."
 msgstr "連携中のアプリはありません。"
 
-#: src/lib/profiles/ProfileManager.svelte:886
+#: src/lib/profiles/ProfileManager.svelte:828
 msgid "No items match these filters"
 msgstr "条件に一致するアイテムはありません"
 
-#: src/lib/profiles/ProfileManager.svelte:730
+#: src/lib/profiles/ProfileManager.svelte:676
 msgid "No items to manage"
 msgstr "アイテムはありません"
 
@@ -639,7 +639,7 @@ msgstr "この画面を使えるのは、このStreamistのオーナーだけで
 msgid "Originals"
 msgstr "元ファイル"
 
-#: src/lib/profiles/ProfileManager.svelte:700
+#: src/lib/profiles/ProfileManager.svelte:646
 msgid "Overrides only"
 msgstr "個別設定のみ"
 
@@ -688,11 +688,11 @@ msgstr "この端末でのボタンや強調表示の色を変更します。"
 msgid "Playback quality"
 msgstr "再生品質"
 
-#: src/lib/profiles/ProfileManager.svelte:97
+#: src/lib/profiles/ProfileManager.svelte:90
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/lib/profiles/ProfileManager.svelte:287
+#: src/lib/profiles/ProfileManager.svelte:282
 #: src/lib/settings/LibrarySection.svelte:83
 msgid "Playlists"
 msgstr "プレイリスト"
@@ -701,19 +701,19 @@ msgstr "プレイリスト"
 msgid "Preferences stored only in this browser on this device."
 msgstr "このブラウザ、この端末だけに保存される設定です。"
 
-#: src/lib/profiles/ProfileManager.svelte:373
+#: src/lib/profiles/ProfileManager.svelte:319
 msgid "Profile created"
 msgstr "プロファイルを作成しました"
 
-#: src/lib/profiles/ProfileManager.svelte:424
+#: src/lib/profiles/ProfileManager.svelte:370
 msgid "Profile deleted"
 msgstr "プロファイルを削除しました"
 
-#: src/lib/profiles/ProfileManager.svelte:601
+#: src/lib/profiles/ProfileManager.svelte:547
 msgid "Profile name"
 msgstr "プロファイル名"
 
-#: src/lib/profiles/ProfileManager.svelte:405
+#: src/lib/profiles/ProfileManager.svelte:351
 msgid "Profile visibility saved"
 msgstr "プロファイルの表示設定を保存しました"
 
@@ -811,7 +811,7 @@ msgstr "保存"
 msgid "Save account information"
 msgstr "アカウント情報を保存"
 
-#: src/lib/profiles/ProfileManager.svelte:633
+#: src/lib/profiles/ProfileManager.svelte:579
 msgid "Save visibility"
 msgstr "表示設定を保存"
 
@@ -848,15 +848,15 @@ msgstr "サーバー"
 msgid "Settings"
 msgstr "設定"
 
-#: src/lib/profiles/ProfileManager.svelte:448
+#: src/lib/profiles/ProfileManager.svelte:394
 msgid "Show"
 msgstr "表示"
 
-#: src/lib/profiles/ProfileManager.svelte:622
+#: src/lib/profiles/ProfileManager.svelte:568
 msgid "Show selected music only"
 msgstr "選択した音楽のみ表示"
 
-#: src/lib/profiles/ProfileManager.svelte:621
+#: src/lib/profiles/ProfileManager.svelte:567
 msgid "Show the whole library"
 msgstr "ライブラリ全体を表示"
 
@@ -936,11 +936,11 @@ msgstr "プロファイルを切り替え"
 msgid "System"
 msgstr "システム"
 
-#: src/lib/profiles/ProfileManager.svelte:899
+#: src/lib/profiles/ProfileManager.svelte:841
 msgid "Tag rules apply to tracks through their own tags and their album's tags. Track and album rules take precedence, and a hidden tag wins over a shown one."
 msgstr "タグのルールは、トラック自身のタグとアルバムのタグを通じてトラックに適用されます。トラックとアルバムのルールはタグのルールよりも優先されます。表示と非表示のタグ両方が設定されている場合は非表示になります。"
 
-#: src/lib/profiles/ProfileManager.svelte:290
+#: src/lib/profiles/ProfileManager.svelte:285
 #: src/routes/(app)/settings/+page.svelte:122
 msgid "Tags"
 msgstr "タグ"
@@ -970,11 +970,11 @@ msgstr "操作に失敗しました"
 msgid "Theme"
 msgstr "テーマ"
 
-#: src/lib/profiles/ProfileManager.svelte:247
+#: src/lib/profiles/ProfileManager.svelte:242
 msgid "This album is hidden because none of its tracks are shown."
 msgstr "表示されるトラックがないため、このアルバムは非表示になります。"
 
-#: src/lib/profiles/ProfileManager.svelte:244
+#: src/lib/profiles/ProfileManager.svelte:239
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "表示されるように設定されたトラックを含むため、このアルバムも表示されます。"
 
@@ -996,23 +996,23 @@ msgstr "このパソコンで変換すると、サーバーの処理能力を使
 msgid "This device"
 msgstr "この端末"
 
-#: src/lib/profiles/ProfileManager.svelte:237
+#: src/lib/profiles/ProfileManager.svelte:232
 msgid "This track is hidden because its album is set to hide."
 msgstr "アルバムが非表示に設定されているため、このトラックも非表示になります。"
 
-#: src/lib/profiles/ProfileManager.svelte:241
+#: src/lib/profiles/ProfileManager.svelte:236
 msgid "This track is hidden because one of its tags is set to hide."
 msgstr "非表示に設定されたタグが付いているため、このトラックは非表示です。"
 
-#: src/lib/profiles/ProfileManager.svelte:235
+#: src/lib/profiles/ProfileManager.svelte:230
 msgid "This track is shown because its album is set to show."
 msgstr "アルバムが表示されるように設定されているため、このトラックも表示されます。"
 
-#: src/lib/profiles/ProfileManager.svelte:239
+#: src/lib/profiles/ProfileManager.svelte:234
 msgid "This track is shown because one of its tags is set to show."
 msgstr "表示に設定されたタグが付いているため、このトラックは表示されます。"
 
-#: src/lib/profiles/ProfileManager.svelte:292
+#: src/lib/profiles/ProfileManager.svelte:287
 #: src/lib/settings/LibrarySection.svelte:81
 msgid "Tracks"
 msgstr "トラック"
@@ -1050,17 +1050,17 @@ msgid "Violet"
 msgstr "バイオレット"
 
 #. placeholder {0}: subject.label
-#: src/lib/profiles/ProfileManager.svelte:436
-#: src/lib/profiles/ProfileManager.svelte:438
+#: src/lib/profiles/ProfileManager.svelte:382
+#: src/lib/profiles/ProfileManager.svelte:384
 msgid "Visibility for {0}"
 msgstr "{0}の表示設定"
 
-#: src/lib/profiles/ProfileManager.svelte:695
+#: src/lib/profiles/ProfileManager.svelte:641
 msgid "Visibility status"
 msgstr "表示状態"
 
-#: src/lib/profiles/ProfileManager.svelte:500
-#: src/lib/profiles/ProfileManager.svelte:698
+#: src/lib/profiles/ProfileManager.svelte:446
+#: src/lib/profiles/ProfileManager.svelte:644
 msgid "Visible"
 msgstr "表示"
 
@@ -1076,19 +1076,19 @@ msgstr "サーバーにあるライブラリの中身です。"
 msgid "Where to convert imports"
 msgstr "追加した音楽を変換する場所"
 
-#: src/lib/profiles/ProfileManager.svelte:257
+#: src/lib/profiles/ProfileManager.svelte:252
 msgid "Why this album is hidden"
 msgstr "このアルバムが非表示になる理由"
 
-#: src/lib/profiles/ProfileManager.svelte:257
+#: src/lib/profiles/ProfileManager.svelte:252
 msgid "Why this album is shown"
 msgstr "このアルバムが表示される理由"
 
-#: src/lib/profiles/ProfileManager.svelte:255
+#: src/lib/profiles/ProfileManager.svelte:250
 msgid "Why this track is hidden"
 msgstr "このトラックが非表示になる理由"
 
-#: src/lib/profiles/ProfileManager.svelte:255
+#: src/lib/profiles/ProfileManager.svelte:250
 msgid "Why this track is shown"
 msgstr "このトラックが表示される理由"
 
@@ -1114,6 +1114,6 @@ msgstr "ライブラリの情報はいつもこの端末に保存されます。
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "ほかの端末にはこの名前で表示され、この端末で再生したり、再生中に操作したりできます。"
 
-#: src/lib/profiles/ProfileManager.svelte:585
+#: src/lib/profiles/ProfileManager.svelte:531
 msgid "Your own profile always shows the whole library. Create a profile to show part of it."
 msgstr "あなた自身のプロファイルでは、常にライブラリ全体が表示されます。一部だけを見せるには、プロファイルを作成してください。"
