@@ -89,6 +89,12 @@
     - wise-books-rescue
     - wise-eels-sip
     - young-melons-learn
+"@streamist/api@0.5.0":
+  dir: apps/api
+  intents:
+    - cli-login-over-ssh
+    - player-in-first-page
+    - tags-search-in-first-page
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -135,6 +141,11 @@
     - mighty-sheep-open
     - sour-tigers-enjoy
     - young-melons-learn
+"@streamist/cli@0.5.0":
+  dir: packages/cli
+  intents:
+    - cli-login-domain-enter
+    - cli-login-over-ssh
 "@streamist/client@0.3.0":
   dir: packages/client
   intents:
@@ -191,6 +202,11 @@
     - library-editing-and-playback-fixes
     - real-lizards-throw
     - unique-profile-names
+"@streamist/core@0.5.0":
+  dir: packages/core
+  intents:
+    - player-in-first-page
+    - tags-search-in-first-page
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -265,6 +281,11 @@
     - sour-tigers-enjoy
     - unique-profile-names
     - wise-eels-sip
+"@streamist/native@0.5.0":
+  dir: apps/native
+  intents:
+    - app-without-browser-actions
+    - smooth-mice-clean
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
@@ -378,3 +399,14 @@
     - spicy-mails-wave
     - unique-profile-names
     - young-melons-learn
+"@streamist/web@0.5.0":
+  dir: apps/web
+  intents:
+    - app-without-browser-actions
+    - cli-login-over-ssh
+    - device-settings-in-first-page
+    - every-page-in-first-response
+    - forms-work-with-enter
+    - player-in-first-page
+    - smooth-mice-clean
+    - tags-search-in-first-page

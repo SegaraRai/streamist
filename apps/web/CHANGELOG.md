@@ -1,5 +1,35 @@
 # @streamist/web
 
+## 0.5.0
+
+### Minor Changes
+
+- `streamist login` works over SSH: approve the sign-in in a browser on any computer and paste the code it shows into the terminal. `--code` does the same where the CLI cannot tell, such as in a container. The server must be updated too.
+
+  On Linux without a Secret Service, such as most servers and containers, the CLI now keeps the sign-in in a file that only your user can read, and says so. It used to be kept where it could disappear when the connection ended. Sign in once more there after updating.
+
+### Patch Changes
+
+- The Windows app no longer prints, reloads or searches the page with the browser's keyboard shortcuts. Going back and forward with Alt and the arrow keys still works. Right-clicking selected text there offers just to copy it, and right-clicking an artist or album in a track row opens the track's menu.
+
+  The player bar keeps its line spacing and height while music plays on another device; a long title then takes one line.
+
+- Settings show this device's theme, accent color, qualities, name and shortcuts as soon as the page appears, and the image page and the volume open as you left them.
+
+- The trash, the state of the backups, the licenses and the page that connects an app show their content as soon as they appear, without loading it first.
+
+- Pressing Enter connects an app on the page that asks for its permissions, and creates or saves a profile. Connecting an app and searching also work before the page's scripts have loaded or without them, signing in then keeps the way back to where it started, and confirming a suggestion of an input method no longer adds an unfinished alias.
+
+- The player bar and Now Playing show what plays, on which device and what comes next as soon as the page appears, instead of joining it a moment later. Controls used before the page has connected to your other devices take effect once it has.
+
+- Menus show their shortcut keys smaller and lighter at the right edge, apart from the arrow of a submenu, and hide them on touch screens. The app's connect screen shows the Streamist logo and looks like the sign-in page, whose tilted bars now run off both sides of their panel and stay clear of the text in a low window. Many saved accounts scroll in a list of their own there, so that the server address stays in view.
+
+- Settings lists your tags, and Search shows its results, as soon as the page appears, also when the library is large. A playlist, album or artist whose tracks are still loading no longer plays only some of them.
+
+- Updated dependencies:
+  - @streamist/client@0.5.0
+  - @streamist/core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
