@@ -14,6 +14,7 @@
   import { heroTitleStyle } from "#lib/theme/text-fit.ts";
   import { ambientPaletteStyle } from "#lib/theme/visual-palette.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
+  import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
 
   const app = useApp();
 
@@ -37,6 +38,7 @@
     /** Facts beside the subtitle, such as how many tracks and how long. */
     details?: string;
     description?: string;
+    /** Its buttons, with the action menu that a right click on the hero opens too. */
     actions: Snippet;
   } = $props();
 
@@ -85,6 +87,7 @@
 </script>
 
 <PageHeaderSource
+  {@attach actionMenuOnContextMenu}
   {...style(
     "flex mb-9 items-center gap-hero-gap ambient-hero max-sm:grid max-sm:justify-items-center",
     style.forward({ style: heroStyle }),

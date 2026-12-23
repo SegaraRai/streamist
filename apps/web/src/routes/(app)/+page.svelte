@@ -53,7 +53,12 @@
   {:else if data.trackCount}
     {#if resumeTrack}
       {const track = $derived(resumeTrack)}
-      <PageHeaderSource title={track.title} eyebrow={track.artist} {...style("mb-4")}>
+      <PageHeaderSource
+        {@attach actionMenuOnContextMenu}
+        {...style("mb-4")}
+        title={track.title}
+        eyebrow={track.artist}
+      >
         <div {...style("home-feature", { [homeCompact]: "home-feature-compact" })}>
           <a
             {...style("home-cover", { [homeCompact]: "home-cover-compact" })}
@@ -61,6 +66,7 @@
               track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/tracks",
             )}
             aria-label={track.album}
+            data-action-menu-link
           >
             <Artwork
               id={track.albumId ?? track.id}
@@ -112,6 +118,7 @@
             </button>
           </div>
         </div>
+        <TrackActions {track} context="home-feature" contextMenu />
       </PageHeaderSource>
     {/if}
     {#if remainingTracks?.length}

@@ -27,14 +27,27 @@ export function onActionMenuOpen(open: (point: MenuPoint) => void): Attachment<H
 
 /** What a right click leaves to the browser, or to its own menu. */
 const ownMenu = [
-  ...(platform === "native" ? [] : ["a[href]"]),
+  ...(platform === "native" ? [] : ["a[href]:not([data-action-menu-link])"]),
   "input, textarea, select, [popover], dialog",
 ].join(", ");
 
+/** Whether the pointer is over text that is selected, which a right click then offers to copy. */
+function isOverSelection({ clientX, clientY }: MouseEvent): boolean {
+  const selection = getSelection();
+  if (!selection || selection.isCollapsed || !selection.rangeCount) {
+    return false;
+  }
+  return [...selection.getRangeAt(0).getClientRects()].some(
+    ({ left, right, top, bottom }) =>
+      clientX >= left && clientX <= right && clientY >= top && clientY <= bottom,
+  );
+}
+
 /**
- * Opens the action menu inside the node at the pointer on a right click or the menu key. Fields
- * keep the browser's own menu, and so does touch, where a long press starts other gestures. Links
- * keep it in a browser, which opens them in a new tab; an app has no tabs.
+ * Opens the action menu inside the node at the pointer on a right click or the menu key. Fields and
+ * selected text keep the browser's own menu, and so does touch, where a long press starts other
+ * gestures. Links keep it in a browser, which opens them in a new tab; an app has no tabs. A link
+ * that covers most of the node gives it up with `data-action-menu-link`.
  */
 export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
   const listener = (event: MouseEvent) => {
@@ -43,7 +56,8 @@ export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
       event.defaultPrevented ||
       !(target instanceof Element) ||
       !isPointerContextMenu(event) ||
-      target.closest(ownMenu)
+      target.closest(ownMenu) ||
+      isOverSelection(event)
     ) {
       return;
     }
