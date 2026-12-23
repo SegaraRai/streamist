@@ -98,7 +98,9 @@ export function executeLibraryCommand(
         commitCommandPlan(lib, envelope, [
           ...plan.writes,
           ...sourceFilesLeftUnused(lib, plan.writes),
-          ...artistsLeftUnused(lib, plan.writes),
+          ...artistsLeftUnused(lib, plan.writes, {
+            trashed: isTrashedCommand(envelope.command),
+          }),
         ]),
       ),
     );

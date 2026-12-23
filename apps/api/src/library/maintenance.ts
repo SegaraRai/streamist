@@ -8,6 +8,7 @@ import {
 
 import { encodeBackupRow } from "../ops/backups.ts";
 import { GzipText } from "../ops/gzip-text.ts";
+import { longUnusedArtistIds } from "./artist-cleanup.ts";
 import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { activeEntities, deleteStoredEntity, persistEntity } from "./entities.ts";
@@ -203,6 +204,17 @@ export async function repair(
       }
     }
   }
+  const unusedArtists = longUnusedArtistIds(lib, entities);
+  if (apply) {
+    deletions.push(
+      ...unusedArtists.map((entityId) => ({
+        type: "delete" as const,
+        entityType: "artist" as const,
+        entityId,
+        objectKey: null,
+      })),
+    );
+  }
   const writes: PlannedEntityWrite[] = [
     ...[...repairedEntities.values()].map((entity): PlannedEntityWrite => ({
       type: "put",
@@ -315,6 +327,7 @@ export async function repair(
     danglingTrackAlbumIds,
     danglingTrackArtistIds,
     orphanVariants,
+    unusedArtists: unusedArtists.length,
     applied: apply,
     eventIds,
     ...integrity,

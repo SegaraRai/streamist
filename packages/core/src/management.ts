@@ -495,6 +495,8 @@ export const RepairReportSchema = z.object({
   danglingTrackAlbumIds: z.int().nonnegative(),
   danglingTrackArtistIds: z.int().nonnegative(),
   orphanVariants: z.int().nonnegative(),
+  /** Artists that nothing credits and no one described; missing from older reports. */
+  unusedArtists: z.int().nonnegative().default(0),
   terminalJobsMissingEntities: z.int().nonnegative(),
   missingVariantObjects: z.int().nonnegative(),
   missingSourceObjects: z.int().nonnegative(),

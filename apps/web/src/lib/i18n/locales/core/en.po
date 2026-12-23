@@ -275,11 +275,11 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:108
+#: src/routes/(app)/+page.svelte:114
 msgid "Pause"
 msgstr "Pause"
 
-#: src/routes/(app)/+page.svelte:111
+#: src/routes/(app)/+page.svelte:117
 msgid "Play"
 msgstr "Play"
 
@@ -312,7 +312,7 @@ msgstr "Private, lossless, and available wherever you happen to be."
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:178
+#: src/routes/(app)/+page.svelte:185
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -337,7 +337,7 @@ msgstr "Resize navigation"
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:110
+#: src/routes/(app)/+page.svelte:116
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -555,8 +555,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:184
-#: src/routes/(app)/+page.svelte:200
+#: src/routes/(app)/+page.svelte:191
+#: src/routes/(app)/+page.svelte:207
 msgid "View all"
 msgstr "View all"
 
@@ -606,6 +606,6 @@ msgstr "Your music. Still yours."
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:194
+#: src/routes/(app)/+page.svelte:201
 msgid "Your tracks"
 msgstr "Your tracks"

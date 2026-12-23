@@ -103,6 +103,14 @@
         }),
       );
     }
+    if (summary.unusedArtists > 0) {
+      parts.push(
+        $plural(summary.unusedArtists, {
+          one: "# unused artist",
+          other: "# unused artists",
+        }),
+      );
+    }
     if (summary.storageIssues > 0) {
       parts.push(
         $plural(summary.storageIssues, {
