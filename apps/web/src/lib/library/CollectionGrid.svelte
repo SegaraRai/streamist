@@ -246,7 +246,7 @@
           >
             {#if item.kind !== "album"}
               <span {...style("text-muted")}>
-                {$plural(item.trackCount ?? item.trackIds.length, {
+                {$plural(item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length, {
                   one: "# track",
                   other: "# tracks",
                 })}

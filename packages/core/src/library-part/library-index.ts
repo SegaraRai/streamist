@@ -73,6 +73,19 @@ export function albumPrimaryArtistIds(library: LibraryIndex): Map<string, string
   );
 }
 
+/** Every artist credited on each track, in any role, on the track itself or on its album. */
+export function creditedArtistIds(
+  library: Pick<LibraryIndex, "albums" | "tracks">,
+): Map<string, ReadonlySet<string>> {
+  const albums = new Map(library.albums.map(({ id, credits }) => [id, credits]));
+  return new Map(
+    library.tracks.map(({ id, albumId, credits }) => [
+      id,
+      new Set([...(albums.get(albumId) ?? []), ...credits].map(({ artistId }) => artistId)),
+    ]),
+  );
+}
+
 /** The tracks as contexts made from the library, such as all tracks, are built from them. */
 export function contextTracksOf(library: LibraryIndex): ContextTrack[] {
   const primaryArtistIds = albumPrimaryArtistIds(library);

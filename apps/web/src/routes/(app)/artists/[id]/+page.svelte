@@ -32,16 +32,12 @@
       ]),
     ),
   );
+  // As many as the list of artists says.
   const subtitle = $derived(
-    data.total > 0 || !sections?.creditedTracks.length
-      ? $plural(data.total, {
-          one: "# track in your library",
-          other: "# tracks in your library",
-        })
-      : $plural(sections.creditedTracks.length, {
-          one: "# credited track in your library",
-          other: "# credited tracks in your library",
-        }),
+    $plural(collection?.creditedTrackCount ?? data.total, {
+      one: "# track in your library",
+      other: "# tracks in your library",
+    }),
   );
 
   const redirectState = useCollectionRedirect(app, {
@@ -121,17 +117,22 @@
         />
       </section>
     {/if}
-    {#if sections.creditedTracks.length}
+    {#if sections.creditedAlbums.length || sections.creditedTracks.length}
       <section {...style("mt-15")}>
         <header {...style("section-heading-row")}>
           <h2>
             {$t`Credits`}
           </h2>
         </header>
-        <TrackList
-          tracks={sections.creditedTracks.map(({ track }) => track)}
-          trackNotes={creditedTrackNotes}
-        />
+        {#if sections.creditedAlbums.length}
+          <CollectionGrid collections={sections.creditedAlbums} context="artist-credits" />
+        {/if}
+        {#if sections.creditedTracks.length}
+          <TrackList
+            tracks={sections.creditedTracks.map(({ track }) => track)}
+            trackNotes={creditedTrackNotes}
+          />
+        {/if}
       </section>
     {/if}
   </div>

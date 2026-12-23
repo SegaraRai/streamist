@@ -55,6 +55,14 @@ describe("artistPageSections", () => {
           credits: [{ artistId: "a2", artistName: "A2", role: "primary" }],
           trackIds: ["t-composed"],
         }),
+        album({
+          id: "album-produced",
+          title: "Produced Album",
+          credits: [
+            { artistId: "a2", artistName: "A2", role: "primary" },
+            { artistId: "a1", artistName: "A1", role: "producer" },
+          ],
+        }),
       ],
       tracks: [
         // On a1's album, even though a1 is not credited on the track itself.
@@ -116,6 +124,7 @@ describe("artistPageSections", () => {
     const sections = artistPageSections(library, "a1");
     expect(sections.albums.map((item) => item.id)).toEqual(["album-co", "album-own"]);
     expect(sections.appearsOn.map((item) => item.id)).toEqual(["album-feat"]);
+    expect(sections.creditedAlbums.map((item) => item.id)).toEqual(["album-produced"]);
     expect(sections.tracks.map((item) => item.id)).toEqual(["t-own-song", "t-co", "t-feat"]);
     expect(sections.creditedTracks.map((item) => item.track.id)).toEqual(["t-composed"]);
     expect(sections.creditedTracks[0]?.credits.map((credit) => credit.role)).toEqual([

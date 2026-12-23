@@ -102,12 +102,19 @@ function selectPlaylist(part: PartSelection, playlist: LibraryIndex["playlists"]
   part.trackCounts[playlist.id] = tracks.length;
 }
 
-/** An artist's albums, and every track that credits them in any role. */
+/** The albums and tracks that credit an artist in any role, with the tracks of those albums. */
 function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][number]): void {
   const albums = part.library.albums.filter(({ credits }) =>
-    credits.some((credit) => credit.artistId === id && isPrimaryCredit(credit)),
+    credits.some(({ artistId }) => artistId === id),
   );
   const albumIds = new Set(albums.map((album) => album.id));
+  const ownAlbumIds = new Set(
+    albums
+      .filter(({ credits }) =>
+        credits.some((credit) => credit.artistId === id && isPrimaryCredit(credit)),
+      )
+      .map((album) => album.id),
+  );
   const tracks = part.library.tracks
     .filter(
       ({ albumId, credits }) =>
@@ -124,12 +131,13 @@ function selectArtist(part: PartSelection, { id }: LibraryIndex["artists"][numbe
   // Playing the artist leaves out what they are only credited on, such as a composer.
   part.trackCounts[id] = tracks.filter(
     ({ albumId, credits }) =>
-      albumIds.has(albumId) ||
+      ownAlbumIds.has(albumId) ||
       credits.some(
         ({ artistId, role }) =>
           artistId === id && (role === undefined || isPerformingCredit({ role })),
       ),
   ).length;
+  part.countCreditedTracks([id]);
 }
 
 function selectCollection(part: PartSelection, id: string): void {

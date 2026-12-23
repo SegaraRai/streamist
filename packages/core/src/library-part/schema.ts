@@ -56,6 +56,11 @@ export const LibraryPartSchema = z.object({
   }),
   /** How many tracks each listed collection has, whose tracks the part may leave out. */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
+  /**
+   * How many tracks credit each listed artist in any role, on themselves or on their album. An
+   * instance older than the app leaves it out.
+   */
+  creditedTrackCounts: z.record(z.string(), z.int().nonnegative()).optional(),
   /** How many albums and tracks carry each tag directly, where the view lists the tags. */
   tagUsage: z
     .record(

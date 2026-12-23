@@ -104,6 +104,8 @@ export interface Track {
 export interface Collection {
   /** How many tracks it has, where `trackIds` does not list them all. */
   trackCount?: number | undefined;
+  /** How many tracks credit an artist in any role, on themselves or on their album. */
+  creditedTrackCount?: number | undefined;
   aliases?: string[] | undefined;
   id: string;
   kind: EntityKind;

@@ -1,5 +1,10 @@
 import { isPerformingCredit } from "../credits.ts";
-import { albumPrimaryArtistIds, type Credited, type LibraryIndex } from "./library-index.ts";
+import {
+  albumPrimaryArtistIds,
+  creditedArtistIds,
+  type Credited,
+  type LibraryIndex,
+} from "./library-index.ts";
 import type { LibraryPart, LibraryView } from "./schema.ts";
 
 /** IDs of the entities in a part, and the collection whose images belong to it. */
@@ -27,6 +32,7 @@ export class PartSelection {
   readonly library: LibraryIndex;
   readonly ids = new Set<string>();
   readonly trackCounts: Record<string, number> = {};
+  creditedTrackCounts: LibraryPart["creditedTrackCounts"];
   imageOwnerId: string | null = null;
   tagUsage: LibraryPart["tagUsage"];
   search: LibraryPart["search"];
@@ -67,7 +73,7 @@ export class PartSelection {
     }
   }
 
-  /** Adds artists, and counts the tracks that playing each of them plays. */
+  /** Adds artists, and counts the tracks that playing each of them plays and that credit them. */
   addArtists(artists: LibraryIndex["artists"]): void {
     for (const { id } of artists) {
       this.ids.add(id);
@@ -84,6 +90,20 @@ export class PartSelection {
         ]),
       );
     }
+    this.countCreditedTracks(artists.map(({ id }) => id));
+  }
+
+  /** Counts the tracks that credit each of these artists in any role. */
+  countCreditedTracks(artistIds: Iterable<string>): void {
+    const counts = Object.fromEntries([...artistIds].map((id) => [id, 0]));
+    for (const credited of creditedArtistIds(this.library).values()) {
+      for (const id of credited) {
+        if (id in counts) {
+          counts[id]! += 1;
+        }
+      }
+    }
+    this.creditedTrackCounts = counts;
   }
 
   addPlaylists(playlists: LibraryIndex["playlists"]): void {
@@ -112,7 +132,7 @@ export class PartSelection {
   }
 
   finish(view: LibraryView): { part: LibraryPart; selection: LibrarySelection } {
-    const { library, trackCounts, tagUsage, search, ids, imageOwnerId } = this;
+    const { library, trackCounts, creditedTrackCounts, tagUsage, search, ids, imageOwnerId } = this;
     return {
       part: {
         view,
@@ -123,6 +143,7 @@ export class PartSelection {
           track: library.tracks.length,
         },
         trackCounts,
+        ...(creditedTrackCounts && { creditedTrackCounts }),
         ...(tagUsage && { tagUsage }),
         ...(search && { search }),
       },

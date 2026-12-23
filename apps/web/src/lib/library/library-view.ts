@@ -6,6 +6,7 @@ import {
   compareLibraryTracks,
   compareNames,
   comparePlaylists,
+  creditedArtistIds,
   isPerformingCredit,
   primaryArtistId,
   releaseYear,
@@ -151,6 +152,12 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       trackIdsByArtist.set(id, ids);
     }
   }
+  const creditedTrackCounts = new Map<string, number>();
+  for (const artistIds of creditedArtistIds({ albums, tracks: coreTracks }).values()) {
+    for (const id of artistIds) {
+      creditedTrackCounts.set(id, (creditedTrackCounts.get(id) ?? 0) + 1);
+    }
+  }
   // In the orders of their lists, which a part of the library is cut off by too.
   const collections: Collection[] = [
     ...albums.toSorted(compareAlbums).map((album) => ({
@@ -190,6 +197,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       createdAt: artist.createdAt,
       updatedAt: artist.updatedAt,
       trackIds: trackIdsByArtist.get(artist.id) ?? [],
+      creditedTrackCount: creditedTrackCounts.get(artist.id) ?? 0,
     })),
     ...playlists.toSorted(comparePlaylists).map((playlist) => ({
       id: playlist.id,

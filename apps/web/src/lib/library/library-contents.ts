@@ -35,6 +35,10 @@ export function libraryContents(
       ? collections.map((collection) => ({
           ...collection,
           trackCount: part.trackCounts[collection.id],
+          ...(collection.kind === "artist" && {
+            creditedTrackCount:
+              part.creditedTrackCounts?.[collection.id] ?? part.trackCounts[collection.id],
+          }),
         }))
       : collections,
     tags,

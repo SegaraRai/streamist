@@ -18,6 +18,8 @@ export interface ArtistPageSections {
   albums: Collection[];
   /** Other albums that include a track where this artist performs. */
   appearsOn: Collection[];
+  /** Other albums that credit this artist themselves, such as their producer. */
+  creditedAlbums: Collection[];
   /** Tracks where this artist is a primary or featured performer. */
   tracks: Track[];
   /** Tracks where this artist is credited only in non-performing roles. */
@@ -93,9 +95,19 @@ export function artistPageSections(library: LibraryLists, artistId: string): Art
     .filter((album) => appearsOnAlbumIds.has(album.id))
     .toSorted(compareAlbumsNewestFirst);
 
+  const creditedAlbums = allAlbums
+    .filter(
+      (album) =>
+        !primaryAlbumIds.has(album.id) &&
+        !appearsOnAlbumIds.has(album.id) &&
+        album.credits?.some((credit) => credit.artistId === artistId),
+    )
+    .toSorted(compareAlbumsNewestFirst);
+
   return {
     albums,
     appearsOn,
+    creditedAlbums,
     tracks,
     creditedTracks,
     playableTracks,
