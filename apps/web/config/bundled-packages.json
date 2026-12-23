@@ -4,6 +4,7 @@
     "@lingui/core",
     "@simplewebauthn/browser",
     "@sveltejs/kit",
+    "@tanstack/virtual-core",
     "@tauri-apps/api",
     "cookie",
     "devalue",
