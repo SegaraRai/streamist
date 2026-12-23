@@ -85,6 +85,10 @@
 
     --scrollbar-thumb: color-mix(in oklab, var(--muted) 72%, var(--surface));
     --scrollbar-thumb-hover: color-mix(in oklab, var(--accent) 78%, var(--ink));
+    /* In pixels: scrollbar.ts reads the thickness and the inset to place the thumbs. */
+    --scrollbar-thickness: 6px;
+    --scrollbar-inset: 3px;
+    --page-scrollbar-inset: 4px;
   }
 
   :root,
@@ -287,11 +291,11 @@
   }
 
   .scrollbar-thumb[data-axis="y"] {
-    width: 0.375rem;
+    width: var(--scrollbar-thickness);
   }
 
   .scrollbar-thumb[data-axis="x"] {
-    height: 0.375rem;
+    height: var(--scrollbar-thickness);
   }
 
   .scrollbar-thumb:hover,
@@ -333,8 +337,15 @@
     }
   }
 
-  /* Touch screens have nothing to hover, so a thumb shows only while it is needed. */
+  /* Touch screens have nothing to hover, so a thumb shows only while it is needed, and it is about
+     as thin as the platform's own. */
   @media (hover: none) {
+    :root {
+      --scrollbar-thickness: 4px;
+      --scrollbar-inset: 2px;
+      --page-scrollbar-inset: 2px;
+    }
+
     .scrollbar-thumb {
       opacity: 0;
       transition: opacity 0.4s;
@@ -364,8 +375,8 @@
 
     position: absolute;
     top: 0;
-    right: 0.25rem;
-    width: 0.375rem;
+    right: var(--page-scrollbar-inset);
+    width: var(--scrollbar-thickness);
     height: calc(100dvh - var(--app-header-height) - 0.5rem - var(--page-scrollbar-cover));
     transition: height 0.2s;
 

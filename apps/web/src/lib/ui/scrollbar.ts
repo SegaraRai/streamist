@@ -11,8 +11,6 @@ import type { Attachment } from "svelte/attachments";
  */
 
 const MIN_LENGTH = 32;
-const INSET = 3;
-const THICKNESS = 6;
 const SETTLE_MS = 900;
 
 const scrollTimeline = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
@@ -160,6 +158,8 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
 
     function place() {
       const style = getComputedStyle(node);
+      const thickness = pixels(style.getPropertyValue("--scrollbar-thickness"));
+      const inset = pixels(style.getPropertyValue("--scrollbar-inset"));
       // The rail sits where the content starts, inside the padding, and sticks there: a sticky box
       // keeps clear of its scroll container's padding. The thumbs reach back over the padding to
       // the scrollport's edges. Nothing about it takes room, so the content lays out as without it.
@@ -170,16 +170,16 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
       // Content clipped along an axis overflows it too, but only an axis that scrolls gets a thumb.
       const vertical = /auto|scroll/.test(style.overflowY) && y.scrollable;
       const horizontal = /auto|scroll/.test(style.overflowX) && x.scrollable;
-      const corner = vertical && horizontal ? THICKNESS + INSET : 0;
+      const corner = vertical && horizontal ? thickness + inset : 0;
       // Scroll padding marks what sticky bars cover, such as a panel's tabs; the track stays clear.
       const start = pixels(style.scrollPaddingTop);
       const end = pixels(style.scrollPaddingBottom);
-      y.element.style.top = `${String(start + INSET - top)}px`;
-      y.element.style.left = `${String(node.clientWidth - INSET - THICKNESS - left)}px`;
-      y.place(vertical ? node.clientHeight - start - end - INSET * 2 - corner : 0);
-      x.element.style.left = `${String(INSET - left)}px`;
-      x.element.style.top = `${String(node.clientHeight - INSET - THICKNESS - top)}px`;
-      x.place(horizontal ? node.clientWidth - INSET * 2 - corner : 0);
+      y.element.style.top = `${String(start + inset - top)}px`;
+      y.element.style.left = `${String(node.clientWidth - inset - thickness - left)}px`;
+      y.place(vertical ? node.clientHeight - start - end - inset * 2 - corner : 0);
+      x.element.style.left = `${String(inset - left)}px`;
+      x.element.style.top = `${String(node.clientHeight - inset - thickness - top)}px`;
+      x.place(horizontal ? node.clientWidth - inset * 2 - corner : 0);
     }
 
     const resize = new ResizeObserver(place);

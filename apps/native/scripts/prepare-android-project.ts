@@ -104,6 +104,24 @@ if (
 ) {
   throw new Error("Could not configure Android safe-area handling");
 }
+
+// The WebView draws the page's scrollbars itself, as an Android view, so the page's CSS cannot hide
+// them; the web app draws its own.
+if (!mainActivity.includes("override fun onWebViewCreate(")) {
+  mainActivity = mainActivity.replace(
+    "class MainActivity : TauriActivity() {",
+    `class MainActivity : TauriActivity() {
+  override fun onWebViewCreate(webView: android.webkit.WebView) {
+    super.onWebViewCreate(webView)
+    webView.isVerticalScrollBarEnabled = false
+    webView.isHorizontalScrollBarEnabled = false
+  }
+`,
+  );
+}
+if (!mainActivity.includes("webView.isVerticalScrollBarEnabled = false")) {
+  throw new Error("Could not turn off the Android WebView scrollbars");
+}
 await writeFile(mainActivityFile, mainActivity);
 
 const nativeProfile = process.env.STREAMIST_NATIVE_PROFILE;
