@@ -220,7 +220,7 @@
     {...style(
       playerBar,
       playerBar.asContainer("inline-size"),
-      "fixed right-0 bottom-(--player-bottom-offset,0) left-0 z-70 grid px-3 py-1.5 grid-cols-[1fr_minmax(20rem,1.4fr)_1fr] items-center gap-5 border-line border-t backdrop-blur-2xl player-bar ambient-player",
+      "fixed right-0 bottom-(--player-bottom-offset,0) left-0 z-70 grid px-3 py-1.5 grid-cols-[1fr_minmax(20rem,1.4fr)_1fr] items-center gap-5 border-line border-t player-bar ambient-player shell:backdrop-blur-2xl",
       "max-shell:grid-cols-[minmax(0,1fr)_auto] max-shell:gap-2",
       { "playback-player:": playbackTransition.for("surface") },
       style.forward({

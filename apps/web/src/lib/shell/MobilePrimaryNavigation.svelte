@@ -39,7 +39,7 @@
 
 <nav
   {...style(
-    "fixed right-0 bottom-0 left-0 z-80 hidden grid-cols-3 bg-topbar border-line border-t backdrop-blur-2xl mobile-primary-nav max-shell:grid",
+    "fixed right-0 bottom-0 left-0 z-80 hidden grid-cols-3 bg-topbar border-line border-t mobile-primary-nav max-shell:grid",
   )}
   aria-label={$t`Primary navigation`}
 >

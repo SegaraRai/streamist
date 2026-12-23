@@ -412,6 +412,13 @@
       --player-bottom-offset: var(--mobile-primary-nav-safe-area);
     }
 
+    /* Opaque: the bars take up much of a small screen, and artwork passing behind them while the
+       page scrolls would make their color flicker. Matches the themes' own selectors. */
+    :root,
+    :root[data-theme] {
+      --topbar: var(--canvas);
+    }
+
     [data-has-player="true"] {
       --mobile-sidebar-bottom-safe-area: var(--mobile-playback-controls-safe-area);
     }
