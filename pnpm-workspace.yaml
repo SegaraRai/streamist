@@ -58,6 +58,10 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  # svgo pins versions of these whose dependencies have known vulnerabilities; remove both once it
+  # moves to css-select 7.
+  svgo>css-select: ^7.0.0
+  svgo>css-what: ^8.1.0
 
 # One version covers every product package and the shared packages they build from; see
 # docs/OPERATIONS.md.
