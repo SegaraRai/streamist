@@ -1,5 +1,23 @@
 # @streamist/cli
 
+## 0.5.0
+
+### Minor Changes
+
+- `streamist login` accepts a bare domain such as `streamist.example.com`, as does `STREAMIST_ORIGIN`, and opens the sign-in page in your browser when you press Enter. Opening the printed link yourself still works, and scripts only get the link.
+
+- `streamist login` works over SSH: approve the sign-in in a browser on any computer and paste the code it shows into the terminal. `--code` does the same where the CLI cannot tell, such as in a container. The server must be updated too.
+
+  On Linux without a Secret Service, such as most servers and containers, the CLI now keeps the sign-in in a file that only your user can read, and says so. It used to be kept where it could disappear when the connection ended. Sign in once more there after updating.
+
+### Patch Changes
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.5.0
+  - @streamist/cli-linux-arm64@0.5.0
+  - @streamist/cli-linux-x64@0.5.0
+  - @streamist/cli-win32-x64@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

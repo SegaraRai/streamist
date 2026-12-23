@@ -1,5 +1,22 @@
 # @streamist/api
 
+## 0.5.0
+
+### Minor Changes
+
+- `streamist login` works over SSH: approve the sign-in in a browser on any computer and paste the code it shows into the terminal. `--code` does the same where the CLI cannot tell, such as in a container. The server must be updated too.
+
+  On Linux without a Secret Service, such as most servers and containers, the CLI now keeps the sign-in in a file that only your user can read, and says so. It used to be kept where it could disappear when the connection ended. Sign in once more there after updating.
+
+### Patch Changes
+
+- The player bar and Now Playing show what plays, on which device and what comes next as soon as the page appears, instead of joining it a moment later. Controls used before the page has connected to your other devices take effect once it has.
+
+- Settings lists your tags, and Search shows its results, as soon as the page appears, also when the library is large. A playlist, album or artist whose tracks are still loading no longer plays only some of them.
+
+- Updated dependencies:
+  - @streamist/core@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # @streamist/native
 
+## 0.5.0
+
+### Patch Changes
+
+- The Windows app no longer prints, reloads or searches the page with the browser's keyboard shortcuts. Going back and forward with Alt and the arrow keys still works. Right-clicking selected text there offers just to copy it, and right-clicking an artist or album in a track row opens the track's menu.
+
+  The player bar keeps its line spacing and height while music plays on another device; a long title then takes one line.
+
+- Menus show their shortcut keys smaller and lighter at the right edge, apart from the arrow of a submenu, and hide them on touch screens. The app's connect screen shows the Streamist logo and looks like the sign-in page, whose tilted bars now run off both sides of their panel and stay clear of the text in a low window. Many saved accounts scroll in a list of their own there, so that the server address stays in view.
+
 ## 0.4.0
 
 ### Patch Changes
