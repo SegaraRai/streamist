@@ -144,12 +144,28 @@
   @apply text-danger bg-danger/12 border-danger/35;
 }
 
-/* Keeps a menu on screen next to its button; a corner of the screen needs both flips at once. */
+/*
+ * Keeps a menu on screen next to its button; a corner of the screen needs both flips at once. Where
+ * neither above nor below has room for all of it, it opens beside the button, as high or low as it
+ * must be to fit.
+ */
 @utility action-menu-flip {
   position-try-fallbacks:
     flip-inline,
     flip-block,
-    flip-block flip-inline;
+    flip-block flip-inline,
+    --action-menu-before,
+    --action-menu-after;
+}
+
+@position-try --action-menu-before {
+  position-area: inline-start span-all;
+  margin: 0 0.375rem;
+}
+
+@position-try --action-menu-after {
+  position-area: inline-end span-all;
+  margin: 0 0.375rem;
 }
 
 @utility action-menu-item {
