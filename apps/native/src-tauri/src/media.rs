@@ -1,6 +1,6 @@
 use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder, http};
 
-use crate::{auth::accounts::Accounts, offline::Offline};
+use crate::{auth::accounts::Accounts, offline::Offline, web};
 
 const IMAGE_PREFIX: &str = "/media/image/";
 
@@ -55,6 +55,8 @@ fn error_response(status: http::StatusCode) -> http::Response<Vec<u8>> {
         .expect("static media error response must be valid")
 }
 
+/// Images come from another origin than the pages, which may read their pixels: the player turns
+/// artwork into a JPEG for the Windows media controls, and those show no AVIF.
 fn image_response(status: u16, content_type: &str, body: Vec<u8>) -> http::Response<Vec<u8>> {
     http::Response::builder()
         .status(status)
@@ -62,6 +64,10 @@ fn image_response(status: u16, content_type: &str, body: Vec<u8>) -> http::Respo
         .header(http::header::CONTENT_LENGTH, body.len().to_string())
         .header(http::header::CACHE_CONTROL, "private, no-store")
         .header(http::header::X_CONTENT_TYPE_OPTIONS, "nosniff")
+        .header(
+            http::header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            web::SCHEME.origin(),
+        )
         .header(
             http::header::CONTENT_SECURITY_POLICY,
             "sandbox; default-src 'none'",
@@ -151,6 +157,15 @@ mod tests {
             "application/octet-stream"
         );
         assert_eq!(image_content_type(None), "application/octet-stream");
+    }
+
+    #[test]
+    fn lets_only_the_app_pages_read_images() {
+        let response = image_response(200, "image/avif", vec![1]);
+        assert_eq!(
+            response.headers()[http::header::ACCESS_CONTROL_ALLOW_ORIGIN],
+            "http://streamist.localhost"
+        );
     }
 
     #[test]

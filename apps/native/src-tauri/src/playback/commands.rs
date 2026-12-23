@@ -100,19 +100,21 @@ pub async fn playback_load(
     }
     #[cfg(not(target_os = "android"))]
     {
-        #[cfg(target_os = "windows")]
-        show_artwork_later(&app, auth.clone(), &media);
-        let _ = app;
         manager.set_loaded(Some(auth.clone()));
-        manager.with_player(|player| {
+        let snapshot = manager.with_player(|player| {
             #[cfg(target_os = "windows")]
-            player.load(media, position_seconds, auth, media_size)?;
+            player.load(media.clone(), position_seconds, auth.clone(), media_size)?;
             #[cfg(not(target_os = "windows"))]
             player.load(media, position_seconds)?;
             #[cfg(target_os = "windows")]
             update_taskbar_button(false);
             player.snapshot()
-        })
+        })?;
+        // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
+        #[cfg(target_os = "windows")]
+        show_artwork_later(&app, auth, &media);
+        let _ = app;
+        Ok(snapshot)
     }
 }
 
