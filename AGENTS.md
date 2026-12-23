@@ -27,8 +27,9 @@ secrets, branches, releases, or production data.
   and refreshes the message catalogs.
 - While working, run `vp run check:fast`: formatting, change intents, routes, catalogs and the
   TypeScript packages' types, in seconds. Before committing, also run the lints and tests of the
-  packages the change can affect, such as `vp run @streamist/api#lint @streamist/api#test`, or
-  `vp run check` and `vp run test` when it reaches across packages.
+  packages the change can affect, such as `vp run @streamist/api#lint` and
+  `vp run @streamist/api#test`, or `vp run check` and `vp run test` when it reaches across packages.
+  `vp run` takes one task: anything after it is passed to that task as arguments.
 - Push to `main` only when asked. CI runs the full checks and tests before it deploys, so a push
   needs no full local run; if CI fails, fix it and push again.
 - Record each user-observable change with `vp exec pnpm change`; do not edit versions by hand.
