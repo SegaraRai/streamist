@@ -30,6 +30,8 @@ import revokeFamilyAccessTokens from "../accounts-db/auth/revoke-family-access-t
 import revokeFamilyRefreshTokens from "../accounts-db/auth/revoke-family-refresh-tokens.sql";
 import rotateRefreshToken from "../accounts-db/auth/rotate-refresh-token.sql";
 import type { Env } from "../env.ts";
+import { diagnosticError } from "../ops/diagnostics.ts";
+import { structuredLog } from "../ops/observability.ts";
 import { limitByAddress } from "../ops/rate-limit.ts";
 import { jsonError, randomToken, sha256 } from "../utils.ts";
 import {
@@ -396,14 +398,14 @@ async function startGrant(
   return pair;
 }
 
-/** Trades a refresh token for new tokens. Throws if it was revoked or used since it was read. */
+/** Trades a refresh token for new tokens, or for null if it was revoked or used since it was read. */
 async function renewGrant(
   env: Env,
   previous: {
     tokenHash: string;
     scope: string;
   },
-): Promise<TokenPair> {
+): Promise<TokenPair | null> {
   const { now, refresh, access, pair } = await newTokens(previous.scope);
   const [, renewed] = await batch(env.ACCOUNTS, [
     rotateRefreshToken.bindParams({
@@ -417,10 +419,7 @@ async function renewGrant(
     }),
     insertAccessToken.bindParams(access),
   ]);
-  if (!renewed) {
-    throw new Error("The refresh token was revoked or used meanwhile");
-  }
-  return pair;
+  return renewed ? pair : null;
 }
 
 /** Keeps an account's live grants within the ceiling by signing out the least recently used. */
@@ -792,16 +791,26 @@ oauth.post("/token", limitOAuth, async (context) => {
     if (row.dpop_jkt && row.dpop_jkt !== dpopJkt) {
       return oauthError("invalid_grant", "Refresh token is bound to another DPoP key");
     }
+    let pair: TokenPair | null;
     try {
-      const pair = await renewGrant(context.env, {
+      pair = await renewGrant(context.env, {
         tokenHash: row.token_hash,
         scope: row.scope,
       });
-      return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
-    } catch {
+    } catch (error) {
+      // The database failed, which says nothing about the token: the client keeps it and tries
+      // again, while invalid_grant would sign it out.
+      console.error(structuredLog("error", "oauth.renewal_failed", diagnosticError(error)));
+      return oauthError("temporarily_unavailable", "The token could not be renewed now", 503);
+    }
+    if (!pair) {
       await revokeFamily(context.env, row.family_id);
       return oauthError("invalid_grant", "Concurrent refresh token use was detected");
     }
+    return context.json(pair, 200, {
+      "cache-control": "no-store",
+      pragma: "no-cache",
+    });
   }
   return oauthError(
     "unsupported_grant_type",

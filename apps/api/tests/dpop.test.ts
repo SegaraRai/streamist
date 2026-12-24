@@ -1,6 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DPOP_ALGORITHMS } from "../src/auth/dpop.ts";
 import { jwkThumbprint, publicKey, type KeyAlgorithm } from "../src/auth/key-proof.ts";
@@ -214,6 +214,30 @@ describe("renewing a grant", () => {
       expect(await response.json()).toMatchObject({ error: "invalid_grant" });
       expect(live(db)).toEqual([]);
     } finally {
+      db.close();
+    }
+  });
+
+  it("keeps a token that the database failed to renew", async () => {
+    const { db, env } = accounts();
+    let failed = false;
+    const error = vi.spyOn(console, "error").mockReturnValue();
+    try {
+      const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
+      const response = await renew(
+        interrupted(env, () => {
+          if (!failed) {
+            failed = true;
+            throw new Error("D1_ERROR: overloaded");
+          }
+        }),
+        first,
+      );
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ error: "temporarily_unavailable" });
+      await refreshTokenOf(await renew(env, first));
+    } finally {
+      error.mockRestore();
       db.close();
     }
   });

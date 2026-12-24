@@ -56,6 +56,10 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
         ...fields,
       }),
     });
+    if (response.status >= 500) {
+      // The server failed, not the sign-in, which is kept.
+      throw new Error(`The server could not answer: HTTP ${String(response.status)}. Try again.`);
+    }
     if (!response.ok) {
       throw new Error("Authorization failed. Sign in again.");
     }

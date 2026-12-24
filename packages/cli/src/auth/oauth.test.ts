@@ -72,6 +72,24 @@ it("rotates credentials on resume and rejects redirects", async () => {
   });
 });
 
+it("keeps the sign-in when the server fails to renew it", async () => {
+  await withDirectory(async (dir) => {
+    const { state, store } = memoryStore(join(dir, "a.lock"), "c".repeat(64));
+    const failing: typeof fetch = async () =>
+      Response.json(
+        {
+          error: "temporarily_unavailable",
+        },
+        {
+          status: 503,
+        },
+      );
+    const session = browserSession(new URL("https://test.example"), failing, store);
+    await expect(session.resume()).rejects.toThrow("HTTP 503. Try again.");
+    expect(state.refresh).toBe("c".repeat(64));
+  });
+});
+
 it("lets concurrent sessions of one account refresh once and reuse the access token", async () => {
   await withDirectory(async (dir) => {
     const { state, store } = memoryStore(join(dir, "a.lock"), "c".repeat(64));
