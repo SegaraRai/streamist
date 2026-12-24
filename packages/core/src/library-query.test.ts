@@ -8,8 +8,8 @@ import {
   searchLibrary,
   searchReadings,
   trackSearchTexts,
+  tracksToEdit,
   type PublicLibraryEntity,
-  type SearchReadings,
 } from "./index.ts";
 
 const record = {
@@ -125,16 +125,10 @@ describe("searchLibrary", () => {
       track("32", "Ｓｎｏｗ　Ｆｌａｋｅｓ", album.id),
       track("33", "Snow-Flakes 2", album.id),
     ];
-    const found = (query: string, readings: SearchReadings | null) =>
-      searchLibrary(library, query, readings).map(({ title }) => title);
-    expect(found("ゆき", searchReadings)).toEqual(["ユキ", "雪の音"]);
-    expect(found("snow flakes", searchReadings)).toEqual([
-      "Ｓｎｏｗ　Ｆｌａｋｅｓ",
-      "Snow-Flakes 2",
-    ]);
-    // What is chosen to be changed must be written like the query.
-    expect(found("ゆき", null)).toEqual(["ユキ"]);
-    expect(found("snow flakes", null)).toEqual(["Ｓｎｏｗ　Ｆｌａｋｅｓ"]);
+    const found = (query: string) =>
+      searchLibrary(library, query, searchReadings).map(({ title }) => title);
+    expect(found("ゆき")).toEqual(["ユキ", "雪の音"]);
+    expect(found("snow flakes")).toEqual(["Ｓｎｏｗ　Ｆｌａｋｅｓ", "Snow-Flakes 2"]);
   });
 
   it("finds items by sort names, their artists' included", () => {
@@ -151,6 +145,50 @@ describe("searchLibrary", () => {
     expect(
       searchLibrary([read, song], "ヤマナシアカリ", searchReadings).map(({ id: found }) => found),
     ).toEqual([read.id, song.id]);
+  });
+});
+
+describe("tracksToEdit", () => {
+  const singer = parse({
+    ...artist,
+    id: id("50"),
+    name: "髙橋 Zoé",
+    sortName: "たかはし ぞえ",
+    aliases: ["Zed"],
+  });
+  const library = [
+    singer,
+    offVocal,
+    album,
+    bgm,
+    parse({
+      ...track("51", "Ｓｎｏｗ　Flakes", album.id, [offVocal.id]),
+      sortTitle: "First",
+      credits: [{ artistId: singer.id, role: "primary", creditedAs: "Zoé T." }],
+    }),
+    track("52", "ユキ", otherAlbum.id),
+  ];
+
+  it.each(["snow flakes", "SNOW", "髙橋", "zoé t.", "zed", "snow tag:bgm", 'tag:"off vocal"'])(
+    "chooses a track by %s",
+    (query) => {
+      expect(tracksToEdit(library, query)).toEqual([id("51")]);
+    },
+  );
+
+  it.each([
+    ["kana", "ゆき"],
+    ["accents", "zoe"],
+    ["forms of a kanji", "高橋"],
+    ["punctuation", "snow-flakes"],
+    ["readings", "たかはし"],
+    ["sort titles", "first"],
+    ["more than one name", "flakes 髙橋"],
+    ["album titles", "soundtrack"],
+    ["left out tags", "snow -tag:bgm"],
+    ["nothing", " "],
+  ])("does not go by %s", (_, query) => {
+    expect(tracksToEdit(library, query)).toEqual([]);
   });
 });
 
@@ -189,9 +227,9 @@ it("matches the search page's texts with every name of a credit, narrowed by tag
     });
   const tags = () => new Set(["live"]);
   for (const query of ["night drive a. roads", "ALICE", "robert", "tag:Live roads", "-tag:demo"]) {
-    expect(libraryMatcher(query, null)?.(texts, tags)).toBe(1);
+    expect(libraryMatcher(query, [])?.(texts, tags)).toBe(1);
   }
-  expect(libraryMatcher("tag:demo roads", null)?.(texts, tags)).toBe(0);
-  expect(libraryMatcher("tag:live", null)?.(texts)).toBe(0);
-  expect(libraryMatcher("  ", null)).toBeNull();
+  expect(libraryMatcher("tag:demo roads", [])?.(texts, tags)).toBe(0);
+  expect(libraryMatcher("tag:live", [])?.(texts)).toBe(0);
+  expect(libraryMatcher("  ", [])).toBeNull();
 });

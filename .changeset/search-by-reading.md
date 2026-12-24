@@ -10,4 +10,4 @@ Search is less particular about how you type. Accents, upper and lower case, ful
 
 Japanese can also be found by its reading: こもれび finds 木漏れ日, hiragana and katakana count as the same, and so do the forms of a kanji, such as 髙橋 and 高橋. What may only be read like your search is listed last. If a name is not found by its reading, enter the reading as its sort name.
 
-Edits of many tracks chosen by a search, from the CLI or an agent, still change only tracks that are written like the search.
+Edits of many tracks chosen by a search, from the CLI or an agent, are as strict as before: they do not follow these new matches, and change only tracks with that text in the title or an artist name. To change what a search found, give its track IDs.

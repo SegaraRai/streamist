@@ -132,8 +132,7 @@ changes, not because an alternative became popular.
   punctuation, or by its reading, in that order. Only the last depends on a language, and each
   language that needs it is one part under `packages/core/src/search/`, such as `ja/`, that says
   whether what was typed can be a reading of its own. The letters typed decide, not the language
-  of the page, since a library holds more languages than its owner's. Edits that choose tracks by
-  a query do not use readings at all, because those also find what is read otherwise.
+  of the page, since a library holds more languages than its owner's.
 - **Japanese search tries every reading of a kanji instead of guessing one.** Morphological
   analyzers settle on one reading, which is mostly right for titles and often wrong for names
   (陽菜, 結衣), and their dictionaries take about 18 MB. A table of the readings of single kanji
@@ -143,8 +142,11 @@ changes, not because an alternative became popular.
   sort names, which search looks in whatever the language.
 - **Search takes the forms of a kanji for one**, such as 髙 and 高 or 櫻 and 桜: which form a name
   is tagged with differs between releases, and not every keyboard types them all. Each form has one
-  common kanji; joining every pair of the source data would make 堺 the same as 界. Edits that
-  choose tracks by a query ignore the difference as well, like that of width or case.
+  common kanji; joining every pair of the source data would make 堺 the same as 界.
+- **Edits that choose tracks by a query do not search.** What a search finds too much of is seen
+  and skipped; an edit changes it. So `tracksToEdit` compares titles and artist names as the names
+  of tags are compared, by width and case alone, and stays that way however lenient search gets.
+  To change what a search found, its track IDs are passed instead.
 
 ## Native apps and authentication
 

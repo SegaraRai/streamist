@@ -39,9 +39,3 @@ it("asks the languages whose reading the query may be, and ranks their matches l
   expect(rank("four4", "4 4")).toBe(0);
   expect(textMatcher("four", [])(["4"])).toBe(0);
 });
-
-it("matches only what is written like the query without readings", () => {
-  expect(textMatcher("four", null)(["4"])).toBe(0);
-  expect(textMatcher("acdc", null)(["AC/DC"])).toBe(0);
-  expect(textMatcher("beyonce", null)(["Beyoncé"])).toBe(1);
-});

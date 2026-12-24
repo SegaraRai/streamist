@@ -106,7 +106,7 @@
       }));
     }
     const start = foldText(typed);
-    const rankOf = textMatcher(typed, readings);
+    const rankOf = textMatcher(typed, readings ?? []);
     return offered
       .map((option) => {
         const match = rankOf([option.label, ...(option.keywords ?? [])]);

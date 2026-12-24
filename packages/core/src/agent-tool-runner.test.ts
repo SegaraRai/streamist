@@ -316,7 +316,7 @@ it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async
   });
 });
 
-it("edits only tracks written like the query, though a search also finds others by reading", async () => {
+it("edits only tracks that have the query as it is, though a search finds more", async () => {
   const record = {
     revision: 1,
     createdAt: "2026-07-31T00:00:00.000Z",
@@ -344,13 +344,14 @@ it("edits only tracks written like the query, though a search also finds others 
     ...record,
   });
   const read = track("10", "雪の音");
-  const written = track("11", "ユキ");
+  const katakana = track("12", "ユキ");
+  const written = track("11", "ゆき");
   const { tools, requests } = handlers((path) =>
     Response.json({
       ok: true,
       data: path.startsWith("/library/snapshot")
         ? {
-            entities: [read, written],
+            entities: [read, katakana, written],
             revision: 3,
             generatedAt: record.createdAt,
           }
@@ -370,7 +371,7 @@ it("edits only tracks written like the query, though a search also finds others 
       })
     ).value,
   ).toMatchObject({
-    results: [{ id: written.id }, { id: read.id }],
+    results: [{ id: katakana.id }, { id: written.id }, { id: read.id }],
   });
   const edited = await tools.batch_update_tracks({
     query: "ゆき",

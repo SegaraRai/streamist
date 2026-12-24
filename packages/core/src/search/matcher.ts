@@ -14,14 +14,13 @@ export const MATCH_RANKS = [1, 2, 3] as const satisfies readonly MatchRank[];
 export type TextMatcher = (texts: readonly string[]) => MatchRank;
 
 /**
- * Matches texts with a query, whatever the differences that {@link foldText} ignores. Without
- * `readings`, only what is written like the query matches, which is what choosing items to change
- * needs.
+ * Matches texts with a query, whatever the differences that {@link foldText} ignores, and by the
+ * readings given.
  */
-export function textMatcher(query: string, readings: SearchReadings | null): TextMatcher {
+export function textMatcher(query: string, readings: SearchReadings): TextMatcher {
   const needle = foldText(query).trim();
   const letters = lettersOf(needle);
-  const readingMatchers = (readings ?? []).flatMap((language) => language.matcher(letters) ?? []);
+  const readingMatchers = readings.flatMap((language) => language.matcher(letters) ?? []);
   /** What each text came to, since the tracks of an artist repeat their name. */
   const known = new Map<
     string,
@@ -37,13 +36,11 @@ export function textMatcher(query: string, readings: SearchReadings | null): Tex
       const own = lettersOf(folded);
       const rank = folded.includes(needle)
         ? 1
-        : !readings
-          ? 0
-          : letters.length > 1 && own.includes(letters)
-            ? 2
-            : readingMatchers.some((matches) => matches(own))
-              ? 3
-              : 0;
+        : letters.length > 1 && own.includes(letters)
+          ? 2
+          : readingMatchers.some((matches) => matches(own))
+            ? 3
+            : 0;
       found = {
         folded,
         rank,

@@ -647,7 +647,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query (same syntax as search_library, including tag: filters, but only what is written like the query matches, not what may be read like it).",
+      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query. A query changes every track that has it in its title or an artist name, regardless of width and case only: it leaves out what search_library also finds, such as other spellings and readings. To change those too, pass the trackIds of the search results you checked.",
     input: {
       trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
       query: z
@@ -656,7 +656,9 @@ export const AGENT_TOOLS = {
         .min(1)
         .max(512)
         .optional()
-        .describe("Selects the tracks instead of trackIds, in search_library's syntax."),
+        .describe(
+          "Selects the tracks instead of trackIds; tag: filters work as in search_library.",
+        ),
       baseRevision,
       patch: TrackBatchPatchSchema.strict(),
     },

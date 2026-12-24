@@ -14,7 +14,7 @@ import {
   SignUploadPartsResponseSchema,
   TrackDetailsResponseSchema,
 } from "./api.ts";
-import { collectionTrackIds, searchLibrary } from "./library-query.ts";
+import { collectionTrackIds, searchLibrary, tracksToEdit } from "./library-query.ts";
 import { LibraryQueryResponseSchema, librarySqlSchemaInfo } from "./library-sql.ts";
 import { LIMITS } from "./limits.ts";
 import {
@@ -954,7 +954,7 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
       let targets = trackIds;
       if (query) {
         const { entities, revision } = await snapshot();
-        const matches = searchLibrary(entities, query, null, "track").map(({ id }) => id);
+        const matches = tracksToEdit(entities, query);
         if (matches.length === 0) {
           return result({
             matched: 0,

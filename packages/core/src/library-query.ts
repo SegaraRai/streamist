@@ -126,7 +126,7 @@ export function collectionSearchTexts(collection: {
  */
 export function libraryMatcher(
   query: string,
-  readings: SearchReadings | null,
+  readings: SearchReadings,
 ): ((texts: () => readonly string[], tagNames?: () => ReadonlySet<string>) => MatchRank) | null {
   const parsed = parseLibraryQuery(query);
   const filtered = parsed.includeTags.length > 0 || parsed.excludeTags.length > 0;
@@ -140,16 +140,36 @@ export function libraryMatcher(
       : 0;
 }
 
+/** The normalized names of the tags of an album or a track, those a track has by its album too. */
+function effectiveTagNames(entities: readonly PublicLibraryEntity[]) {
+  const tagNames = new Map<string, string>();
+  const albums = new Map<string, { tagIds: readonly string[] }>();
+  for (const entity of entities) {
+    if (entity.entityType === "tag") {
+      tagNames.set(entity.id, tagNameKey(entity.name));
+    } else if (entity.entityType === "album") {
+      albums.set(entity.id, entity);
+    }
+  }
+  return (item: Extract<PublicLibraryEntity, { entityType: "album" | "track" }>) =>
+    new Set(
+      (item.entityType === "track"
+        ? effectiveTrackTagIds(item, albums.get(item.albumId))
+        : item.tagIds
+      ).flatMap((id) => tagNames.get(id) ?? []),
+    );
+}
+
 /**
  * Searches titles, artist names, aliases and sort names, narrowed by the `tag:` filters of
  * {@link parseLibraryQuery}, with the closest matches first. Albums match on their own tags and
  * tracks on their effective tags; artists and playlists never match a query with tag filters.
- * Pass no `readings` to choose what to change: readings also find what is only read similarly.
+ * To choose what to change, use {@link tracksToEdit}.
  */
 export function searchLibrary(
   entities: readonly PublicLibraryEntity[],
   query: string,
-  readings: SearchReadings | null,
+  readings: SearchReadings,
   kind?: LibrarySearchKind,
 ): LibrarySearchResult[] {
   const rankOf = libraryMatcher(query, readings);
@@ -157,19 +177,12 @@ export function searchLibrary(
     return [];
   }
   const names = new Map<string, string[]>();
-  const tagNames = new Map<string, string>();
-  const albums = new Map<string, { tagIds: readonly string[] }>();
   for (const entity of entities) {
     if (entity.entityType === "artist") {
       names.set(entity.id, present([entity.name, entity.sortName, ...entity.aliases]));
-    } else if (entity.entityType === "tag") {
-      tagNames.set(entity.id, tagNameKey(entity.name));
-    } else if (entity.entityType === "album") {
-      albums.set(entity.id, entity);
     }
   }
-  const namesOf = (tagIds: readonly string[]) =>
-    new Set(tagIds.flatMap((id) => tagNames.get(id) ?? []));
+  const tagNamesOf = effectiveTagNames(entities);
   const searched = entities.flatMap((entity) =>
     entity.entityType === "image" ||
     entity.entityType === "tag" ||
@@ -194,19 +207,48 @@ export function searchLibrary(
         ]),
       ]);
     };
-    if (entity.entityType === "album") {
-      return rankOf(texts, () => namesOf(entity.tagIds));
-    }
-    if (entity.entityType === "track") {
-      return rankOf(texts, () => namesOf(effectiveTrackTagIds(entity, albums.get(entity.albumId))));
-    }
-    return rankOf(texts);
+    return entity.entityType === "album" || entity.entityType === "track"
+      ? rankOf(texts, () => tagNamesOf(entity))
+      : rankOf(texts);
   });
   return matches.map((entity) => ({
     id: entity.id,
     kind: entity.entityType,
     title: entity.entityType === "artist" ? entity.name : entity.title,
   }));
+}
+
+/**
+ * The tracks that a query chooses to change, in the library's order. Nobody looks over them before
+ * they change, so this does not follow what search takes for the same: only width and case do not
+ * matter, as between the names of tags, and the text must be within one title or artist name.
+ */
+export function tracksToEdit(entities: readonly PublicLibraryEntity[], query: string): string[] {
+  const { text, ...filters } = parseLibraryQuery(query);
+  const needle = tagNameKey(text);
+  if (!needle && filters.includeTags.length === 0 && filters.excludeTags.length === 0) {
+    return [];
+  }
+  const names = new Map<string, string[]>();
+  for (const entity of entities) {
+    if (entity.entityType === "artist") {
+      names.set(entity.id, [entity.name, ...entity.aliases]);
+    }
+  }
+  const tagNamesOf = effectiveTagNames(entities);
+  return entities.flatMap((entity) =>
+    entity.entityType === "track" &&
+    matchesTagFilters(filters, tagNamesOf(entity)) &&
+    [
+      entity.title,
+      ...entity.credits.flatMap(({ creditedAs, artistId }) => [
+        creditedAs ?? "",
+        ...(names.get(artistId) ?? []),
+      ]),
+    ].some((name) => tagNameKey(name).includes(needle))
+      ? [entity.id]
+      : [],
+  );
 }
 
 /** The tracks of an album, or an artist's by album, in disc and track order. */

@@ -7,6 +7,7 @@ import {
   formatReleaseDate,
   searchLibrary,
   searchReadings,
+  tracksToEdit,
   type ArtistCredit,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -138,7 +139,10 @@ function registerTracks(program: Command) {
       "Apply one edit to many tracks by ID or --query, e.g. --add-tag <id> --set genre=Jazz",
     )
     .argument("[trackId...]")
-    .option("-q, --query <query>", "Select tracks matching a search query (supports tag: filters)")
+    .option(
+      "-q, --query <query>",
+      "Select tracks with this in the title or an artist name (supports tag: filters)",
+    )
     .option(
       "--add-tag <tagId>",
       "Add a tag ID to every matched track (repeatable)",
@@ -166,7 +170,7 @@ function registerTracks(program: Command) {
       let baseRevision = options.baseRevision;
       if (options.query) {
         const { entities, revision } = await (await ctx.client()).snapshot();
-        targets = searchLibrary(entities, options.query, null, "track").map(({ id }) => id);
+        targets = tracksToEdit(entities, options.query);
         if (targets.length === 0) {
           ctx.out.data({ matched: 0, updated: 0, revision }, () => {
             ctx.out.info("No tracks matched.");
