@@ -128,6 +128,12 @@ and other devices show.
   playback to the chosen device and restart the 15 minutes when it arrives paused. Every
   ownership change increments a generation counter so delayed reports from a previous player
   cannot overwrite the session.
+- Losing the hub does not stop the player: it plays on by itself, and its controls act here. Back
+  at the hub, it goes on as the player and reports what it has. Only if another device plays by
+  then does it stop and show that one. If it was paused meanwhile, its place counts unless another
+  device has played since. A device that mirrors another one shows it as stopped while the hub is
+  away. The player also obeys its own page at once, without the hub, as a connection can be dead for
+  40 seconds before anyone notices.
 - A headset can resume music on Android while the app is closed, without the hub. When the app then
   opens, it takes playback for this device and goes on, if the account's current track is still
   that one and no other device has played meanwhile. Otherwise the music here stops.

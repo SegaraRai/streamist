@@ -518,3 +518,28 @@ it("ends and sends the history before the user signs out, and then stops", async
   await settle();
   expect(player.log.slice(-2)).toEqual(["pause", "clear"]);
 });
+
+it("shows that the music goes on when the hub is lost", async () => {
+  const { player, hubs, openPage } = app();
+  const page = openPage("one");
+  await settle();
+  void page.link.command(play);
+  await settle();
+  const log = [...player.log];
+
+  hubs.one.connectionId = null;
+  hubs.one.handlers.onConnection("disconnected");
+  await settle();
+
+  expect(player.log).toEqual(log);
+  expect(page.handlers.onConnection).toHaveBeenLastCalledWith("connected", "disconnected");
+  expect(page.state()?.playing).toBe(true);
+  void page.link.command({
+    type: "next",
+  });
+  await settle();
+  expect(player.snapshot).toMatchObject({
+    source: address(B),
+    playing: true,
+  });
+});

@@ -138,6 +138,11 @@ export class PlayerAudio {
     return this.#backend?.kind ?? "browser";
   }
 
+  /** The ID of the play under way, as the hub knows it. */
+  get playId(): string | null {
+    return this.#recorder.playId;
+  }
+
   /** Invalidates any in-flight audio load or operation and pauses local playback. */
   cancel() {
     this.#epoch++;

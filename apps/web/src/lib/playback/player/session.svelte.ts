@@ -40,9 +40,16 @@ export class PlayerSession {
   readonly #audio: PlayerAudio;
   readonly #callbacks: SessionCallbacks;
 
+  /**
+   * Whether this page asks the hub to be the player of what it has already: `adopted` was resumed
+   * before the page opened, `kept` was played while the hub could not be reached.
+   */
+  #claim = $state<"adopted" | "kept" | null>(null);
+  /** Whether the hub was connected when it was last heard of. */
+  #joined = false;
+  /** Whether this page went on by itself since it lost the hub, which knows less than it. */
+  #ahead = false;
   #applyingRemotePlayback = false;
-  /** Whether this page asks the hub to be the player of what sounds here already. */
-  #adopting = $state(false);
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #lastPositionReport = 0;
   #operations = Promise.resolve();
@@ -103,7 +110,7 @@ export class PlayerSession {
   }
 
   get ownsAudio(): boolean {
-    return !this.controlled || this.hub.isPlayer || this.#adopting;
+    return !this.controlled || this.hub.isPlayer || this.#claim !== null;
   }
 
   get waitingForSession(): boolean {
@@ -191,7 +198,11 @@ export class PlayerSession {
   }
 
   broadcast(started?: string) {
-    if (!this.hub.isPlayer || this.#applyingRemotePlayback) {
+    if (this.#applyingRemotePlayback) {
+      return;
+    }
+    if (!this.hub.isPlayer) {
+      this.#ahead ||= !this.controlled;
       return;
     }
     this.#lastPositionReport = Date.now();
@@ -203,9 +214,19 @@ export class PlayerSession {
     const state = session.state;
     this.#stopMirror();
     this.#device.activateLocal();
-    const adopting = this.#adopting;
-    this.#adopting = false;
-    if (adopting && this.#audio.playsCurrent) {
+    const claim = this.#claim;
+    this.#claim = null;
+    if (claim === "kept") {
+      // The hub's state is the one from before the connection was lost.
+      if (command) {
+        await this.#callbacks.execute(command);
+      }
+      if (epoch === this.#audio.epoch) {
+        this.broadcast(this.#audio.playId ?? undefined);
+      }
+      return;
+    }
+    if (claim === "adopted" && this.#audio.playsCurrent) {
       await this.#audio.adopt();
       return;
     }
@@ -239,6 +260,8 @@ export class PlayerSession {
     if (this.hub.connection === "connecting") {
       return;
     }
+    const joined = this.#joined;
+    this.#joined = this.controlled;
     const first = this.#waitingForSession && this.hub.linked;
     if (first) {
       this.#waitingForSession = false;
@@ -259,23 +282,60 @@ export class PlayerSession {
           .then(run);
       }
     }
-    if (this.controlled && this.hub.isPlayer) {
-      this.#stopMirror();
+    if (!this.controlled && !joined && !first && this.hub.linked) {
+      // Another attempt to connect failed, which changes nothing for what plays here meanwhile.
       return;
     }
     this.#stopMirror();
+    if (this.controlled && this.hub.isPlayer) {
+      return;
+    }
     if (this.controlled) {
-      if (first && this.#adopt()) {
+      const returned = !joined || this.#claim === "kept";
+      if (first ? this.#adopt() : returned && this.#keep()) {
         return;
       }
-      this.#adopting = false;
+      this.#claim = null;
       this.#mirror();
-    } else if (this.hub.session && this.hub.linked) {
-      this.#audio.playing = false;
-      this.#audio.cancel();
+    } else if (joined && this.hub.linked) {
+      this.#lost();
     } else {
       this.#audio.bumpEpoch();
     }
+  }
+
+  /** The hub can no longer be reached: the player plays on by itself, and a mirror stops. */
+  #lost() {
+    const player = this.#claim !== null || this.hub.wasPlayer;
+    this.#claim = null;
+    this.#ahead = player && this.#audio.playing;
+    if (!player) {
+      this.#audio.playing = false;
+      this.#audio.cancel();
+    }
+  }
+
+  /**
+   * Goes on with what this page played while it could not reach the hub, unless another device
+   * plays now. Once paused, it is only worth more than what the hub has if nobody played since.
+   * The hub answers by activating this page.
+   */
+  #keep(): boolean {
+    const { session, deviceId } = this.hub;
+    if (!session || !deviceId || !this.#queue.current) {
+      return false;
+    }
+    const elsewhere = session.activeConnectionId
+      ? !this.hub.wasPlayer
+      : session.activeDeviceId !== null && session.activeDeviceId !== deviceId;
+    const kept = this.#audio.playing
+      ? !(elsewhere && session.state?.playing)
+      : this.#ahead && !elsewhere && session.lastActiveDeviceId === deviceId;
+    if (kept && this.#claim !== "kept") {
+      this.#claim = "kept";
+      this.hub.transfer(deviceId);
+    }
+    return kept;
   }
 
   /**
@@ -293,7 +353,7 @@ export class PlayerSession {
     if (!this.#audio.playsCurrent) {
       return false;
     }
-    this.#adopting = true;
+    this.#claim = "adopted";
     this.#callbacks.onTrackChanged();
     this.hub.transfer(deviceId);
     return true;

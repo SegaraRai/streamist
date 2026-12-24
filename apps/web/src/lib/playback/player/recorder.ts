@@ -60,6 +60,11 @@ export class PlayRecorder {
     this.#callbacks = callbacks;
   }
 
+  /** The ID of the play under way, as the hub knows it. */
+  get playId(): string | null {
+    return this.#open?.play.playId ?? null;
+  }
+
   /** Begins a play of the current entry from its start, and names it. */
   begin(reason: PlayStartReason): string {
     return this.#begin(reason, createUuidV7(), 0);

@@ -41,6 +41,8 @@ export class PlaybackHub {
   /** The other device that played when the page was read, until this page hears from the hub. */
   #rendered = $state.raw<PlaybackDevice | null>(null);
   #connectionId = $state<string | null>(null);
+  /** The connection before this one, or the one that was lost. */
+  #previousConnectionId: string | null = null;
   #deviceId: DeviceId | null = null;
   #link: PlaybackLink | null = null;
 
@@ -99,6 +101,17 @@ export class PlaybackHub {
     return this.#connectionId !== null && this.session?.activeConnectionId === this.#connectionId;
   }
 
+  /**
+   * Whether the session, as far as this page knows, still has the connection it lost as the
+   * player: nobody else has played since, or the hub has not noticed the loss.
+   */
+  get wasPlayer(): boolean {
+    return (
+      this.#previousConnectionId !== null &&
+      this.session?.activeConnectionId === this.#previousConnectionId
+    );
+  }
+
   async connect(
     deviceId: DeviceId,
     openLink: (handlers: PlaybackConnectHandlers) => PlaybackLink | Promise<PlaybackLink>,
@@ -113,6 +126,7 @@ export class PlaybackHub {
       onConnection: (state, account = state) => {
         this.connection = state;
         this.accountConnection = account;
+        this.#previousConnectionId = this.#connectionId ?? this.#previousConnectionId;
         this.#connectionId = this.#link?.connectionId ?? null;
         if (state === "disconnected") {
           this.#rendered = null;
@@ -144,6 +158,7 @@ export class PlaybackHub {
     this.#link?.stop();
     this.#link = null;
     this.#connectionId = null;
+    this.#previousConnectionId = null;
     this.#rendered = null;
     this.session = null;
     this.devices = [];

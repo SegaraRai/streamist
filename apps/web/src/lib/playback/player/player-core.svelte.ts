@@ -550,7 +550,9 @@ export class PlayerCore {
     if (this.#session.whenReady(() => this.#dispatch(command), true)) {
       return;
     }
-    if (this.#session.controlled) {
+    // The player obeys at once: the hub would only send the command back, or not at all on a
+    // connection that has silently died.
+    if (this.#session.controlled && !this.hub.isPlayer) {
       this.#session.remote(command);
       return;
     }
