@@ -36,14 +36,21 @@ export function translate(
 
 export const localeStorageKey = "streamist:locale";
 
-export function applyLocale(locale: string): void {
+/** Shows a language without keeping it, as before an account says which. */
+export function showLocale(locale: string): void {
   const normalized = localeFrom(locale);
   activateLocale(normalized);
   document.documentElement.lang = normalized;
+}
+
+/** Shows an account's language, and keeps it for pages that come before the account is known. */
+export function applyLocale(locale: string): void {
+  const normalized = localeFrom(locale);
+  showLocale(normalized);
   localStorage.setItem(localeStorageKey, normalized);
 }
 
-/** The language last shown on this device, or before any, the one the device asks for. */
+/** The language an account last had on this device, or before any, the one the device asks for. */
 export function storedLocale(
   storage: Pick<Storage, "getItem"> = localStorage,
   languages?: readonly string[],
@@ -52,8 +59,9 @@ export function storedLocale(
   return stored ? localeFrom(stored) : deviceLocale(languages);
 }
 
+/** The language the page is shown in. */
 export function currentLocale(): Locale {
-  return typeof window === "undefined" ? localeFrom(null) : storedLocale(window.localStorage);
+  return localeFrom(typeof document === "undefined" ? null : document.documentElement.lang);
 }
 
 export type UiMessage = MessageDescriptor | string;

@@ -62,7 +62,7 @@ msgstr "Check for updates"
 msgid "Choose another folder"
 msgstr "Choose another folder"
 
-#: src/lib/i18n.ts:135
+#: src/lib/i18n.ts:143
 msgid "Choose the text encoding of the embedded CUE sheet to continue."
 msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 
@@ -237,12 +237,12 @@ msgstr "Looking for updates…"
 msgid "Main navigation"
 msgstr "Main navigation"
 
-#: src/lib/i18n.ts:147
+#: src/lib/i18n.ts:155
 msgid "Media processing failed."
 msgstr "Media processing failed."
 
-#: src/lib/i18n.ts:85
-#: src/lib/i18n.ts:117
+#: src/lib/i18n.ts:93
+#: src/lib/i18n.ts:125
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
@@ -358,7 +358,7 @@ msgid "Repeat"
 msgstr "Repeat"
 
 #. placeholder {0}: String(status)
-#: src/lib/i18n.ts:111
+#: src/lib/i18n.ts:119
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
@@ -430,8 +430,8 @@ msgstr "Sign in"
 msgid "Skip to content"
 msgstr "Skip to content"
 
-#: src/lib/i18n.ts:103
-#: src/lib/i18n.ts:144
+#: src/lib/i18n.ts:111
+#: src/lib/i18n.ts:152
 msgid "Some submitted information is invalid."
 msgstr "Some submitted information is invalid."
 
@@ -484,15 +484,15 @@ msgstr "Streamist looks for new versions while it is open."
 msgid "Sync failed"
 msgstr "Sync failed"
 
-#: src/lib/i18n.ts:149
+#: src/lib/i18n.ts:157
 msgid "The change was rejected."
 msgstr "The change was rejected."
 
-#: src/lib/i18n.ts:141
+#: src/lib/i18n.ts:149
 msgid "The embedded CUE sheet could not be read."
 msgstr "The embedded CUE sheet could not be read."
 
-#: src/lib/i18n.ts:138
+#: src/lib/i18n.ts:146
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "The embedded CUE sheet points past the end of the audio."
 
@@ -504,8 +504,8 @@ msgstr "The folder “Streamist Offline” there already holds something else. C
 msgid "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 msgstr "The folder for saved music cannot be reached. Connect its drive, or choose another folder in Settings."
 
-#: src/lib/i18n.ts:100
-#: src/lib/i18n.ts:132
+#: src/lib/i18n.ts:108
+#: src/lib/i18n.ts:140
 msgid "The library changed elsewhere. Refresh and try again."
 msgstr "The library changed elsewhere. Refresh and try again."
 
@@ -521,12 +521,12 @@ msgstr "The operation failed"
 msgid "The page could not be loaded. Try again in a moment."
 msgstr "The page could not be loaded. Try again in a moment."
 
-#: src/lib/i18n.ts:97
-#: src/lib/i18n.ts:129
+#: src/lib/i18n.ts:105
+#: src/lib/i18n.ts:137
 msgid "The requested item was not found."
 msgstr "The requested item was not found."
 
-#: src/lib/i18n.ts:109
+#: src/lib/i18n.ts:117
 msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
@@ -547,8 +547,8 @@ msgstr "This device is out of storage, so the remaining tracks were not saved of
 msgid "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 msgstr "This folder cannot be reached. Connect its drive, or choose another folder and save music offline again."
 
-#: src/lib/i18n.ts:88
-#: src/lib/i18n.ts:120
+#: src/lib/i18n.ts:96
+#: src/lib/i18n.ts:128
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "This goes past a limit that keeps Streamist running smoothly."
 
@@ -572,7 +572,7 @@ msgstr "To join this Streamist, open the invitation link you received. You can a
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
-#: src/lib/i18n.ts:106
+#: src/lib/i18n.ts:114
 msgid "Too many requests. Try again shortly."
 msgstr "Too many requests. Try again shortly."
 
@@ -666,8 +666,8 @@ msgstr "You are offline"
 msgid "You cannot open this page"
 msgstr "You cannot open this page"
 
-#: src/lib/i18n.ts:94
-#: src/lib/i18n.ts:126
+#: src/lib/i18n.ts:102
+#: src/lib/i18n.ts:134
 msgid "You do not have permission to do that."
 msgstr "You do not have permission to do that."
 
@@ -684,8 +684,8 @@ msgstr "Your music. Still yours."
 msgid "Your server still runs {0}. Update it first, or some things may not work."
 msgstr "Your server still runs {0}. Update it first, or some things may not work."
 
-#: src/lib/i18n.ts:91
-#: src/lib/i18n.ts:123
+#: src/lib/i18n.ts:99
+#: src/lib/i18n.ts:131
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 

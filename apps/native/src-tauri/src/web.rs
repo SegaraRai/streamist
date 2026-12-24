@@ -451,6 +451,8 @@ pub fn handle<R: Runtime>(
     };
     #[cfg(target_os = "android")]
     let navigates = accepts_html(&request);
+    #[cfg(target_os = "android")]
+    let request = with_languages(request);
     tauri::async_runtime::spawn(async move {
         #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
         let mut response = webview.respond(request).await;
@@ -460,6 +462,20 @@ pub fn handle<R: Runtime>(
         }
         responder.respond(response);
     });
+}
+
+/// Android's WebView leaves out the languages of the device from a request that the app answers.
+#[cfg(target_os = "android")]
+fn with_languages(mut request: http::Request<Vec<u8>>) -> http::Request<Vec<u8>> {
+    if !request.headers().contains_key(header::ACCEPT_LANGUAGE)
+        && let Some(languages) = crate::android_context::languages()
+        && let Ok(languages) = HeaderValue::from_str(&languages)
+    {
+        request
+            .headers_mut()
+            .insert(header::ACCEPT_LANGUAGE, languages);
+    }
+    request
 }
 
 /// Whether a request is for a page rather than data.

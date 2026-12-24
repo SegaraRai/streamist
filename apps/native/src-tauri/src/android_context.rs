@@ -7,7 +7,7 @@ use std::sync::{Arc, OnceLock};
 use android_native_keyring_store::{AndroidContext, Store, by_store::store::StoreConfig};
 use jni::{
     Env, jni_sig, jni_str,
-    objects::{JClass, JObject, JValue},
+    objects::{JClass, JObject, JString, JValue},
     refs::Global,
     strings::JNIStr,
     vm::JavaVM,
@@ -106,4 +106,29 @@ pub fn credential_store() -> keyring_core::Result<Arc<Store>> {
         Some(context) => Store::new_with_context(context.clone(), StoreConfig::default()),
         None => Store::new(),
     }
+}
+
+/// The languages the user prefers, the first one most, as `ja-JP,en-US`.
+pub fn languages() -> Option<String> {
+    vm()?
+        .attach_current_thread(|env| -> jni::errors::Result<String> {
+            let list = env
+                .call_static_method(
+                    jni_str!("android/os/LocaleList"),
+                    jni_str!("getDefault"),
+                    jni_sig!("()Landroid/os/LocaleList;"),
+                    &[],
+                )?
+                .l()?;
+            let tags = env
+                .call_method(
+                    &list,
+                    jni_str!("toLanguageTags"),
+                    jni_sig!("()Ljava/lang/String;"),
+                    &[],
+                )?
+                .l()?;
+            env.cast_local::<JString>(tags)?.try_to_string(env)
+        })
+        .ok()
 }

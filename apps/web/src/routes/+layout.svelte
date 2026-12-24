@@ -13,11 +13,14 @@
     activateLocale,
     applyLocale,
     catalogs,
+    deviceLocale,
     localeFrom,
     localeStorageKey,
+    showLocale,
     storedLocale,
   } from "#lib/i18n.ts";
-  import { getRequestLocale } from "#lib/i18n/locale.remote.ts";
+  import { getPageLocale } from "#lib/i18n/locale.remote.ts";
+  import { isBeforeSignIn, isForAccount } from "#lib/i18n/locale.ts";
   import { getAppData } from "#lib/library/app-data.remote.ts";
   import {
     collectionHistoryTransitionTarget,
@@ -56,8 +59,9 @@
 
   // Only signed-in pages share the app data query; public and error pages have no session.
   const data = $derived(page.route.id?.startsWith("/(app)") ? await getAppData() : null);
-  // Pages without an account render in the language the request asks for, on the server too.
-  const requested = $derived(data ? null : await getRequestLocale());
+  // Other pages render in the language of the account or the request, on the server too.
+  const forAccount = $derived(isForAccount(page.route.id));
+  const requested = $derived(data ? null : await getPageLocale(forAccount));
 
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? requested)));
 
@@ -119,9 +123,18 @@
   });
 
   $effect(() => {
-    const locale = app.user?.locale ?? data?.session?.user.locale ?? storedLocale();
+    const account = app.user?.locale ?? data?.session?.user.locale;
+    // Pages before the sign-in speak the device's language, whoever used it last.
+    const locale =
+      account ??
+      (forAccount ? requested : null) ??
+      (isBeforeSignIn(page.route.id) ? deviceLocale() : storedLocale());
     layoutI18n.activate(localeFrom(locale));
-    applyLocale(locale);
+    if (account) {
+      applyLocale(account);
+    } else {
+      showLocale(locale);
+    }
   });
 
   // After `onMount` above has read what this device stores: the page shows it already, and the

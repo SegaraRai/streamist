@@ -11,3 +11,13 @@ export function deviceLocale(
 ): Locale {
   return resolveLocale(null, languages);
 }
+
+/** Whether a public page is for somebody who is signed in, such as to connect an app. */
+export function isForAccount(routeId: string | null | undefined): boolean {
+  return routeId?.startsWith("/(public)/(web)/oauth/") ?? false;
+}
+
+/** Whether a page is for somebody who is yet to sign in. */
+export function isBeforeSignIn(routeId: string | null | undefined): boolean {
+  return routeId === "/(public)/login" || routeId === "/(public)/(web)/register";
+}
