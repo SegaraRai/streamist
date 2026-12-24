@@ -27,6 +27,11 @@ pub(super) struct SeekPayload {
 }
 
 #[derive(Serialize)]
+pub(super) struct NextPayload<'a> {
+    pub(super) media: Option<&'a PlaybackMedia>,
+}
+
+#[derive(Serialize)]
 pub(super) struct MetadataPayload<'a> {
     pub(super) media: &'a PlaybackMedia,
 }

@@ -63,19 +63,23 @@ export function buildPlayCommand(
   };
 }
 
-/** Handles the natural end of the current track: replays under repeat one, otherwise advances. */
-export async function onTrackEnded(ctx: CommandContext): Promise<void> {
+/**
+ * Handles the natural end of the current track: replays under repeat one, otherwise advances.
+ * `continued` when the audio already went on into what comes next.
+ */
+export async function onTrackEnded(ctx: CommandContext, continued = false): Promise<void> {
   if (ctx.queue.repeat === "one" && ctx.queue.current) {
-    await ctx.audio.startCurrent("repeat");
+    await (continued ? ctx.audio.continueCurrent("repeat") : ctx.audio.startCurrent("repeat"));
     return;
   }
-  await playNextLocal(ctx, "ended");
+  await playNextLocal(ctx, "ended", continued);
 }
 
 /** Advances to the next entry, or stops paused at the start of the queue when it ends. */
 export async function playNextLocal(
   ctx: CommandContext,
   change: Extract<TrackChange, "ended" | "next" | "failed">,
+  continued = false,
 ): Promise<void> {
   if (!currentEntry(ctx.queue.playQueue)) {
     return;
@@ -87,7 +91,7 @@ export async function playNextLocal(
     await ctx.audio.stopAtCurrent(change);
     return;
   }
-  await ctx.audio.startCurrent(change);
+  await (continued ? ctx.audio.continueCurrent(change) : ctx.audio.startCurrent(change));
 }
 
 function applyEdit(ctx: CommandContext, edit: QueueEdit): void {

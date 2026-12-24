@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
+import type { PlaybackMedia } from "@streamist/client/playback-backend";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   currentEntry,
@@ -9,9 +10,11 @@ import {
   type PlaybackCommand,
   type PlaybackContext,
   type PlayerView,
+  type QueueEntry,
   type TrackId,
   type User,
 } from "@streamist/core";
+import { untrack } from "svelte";
 
 import { deviceId as storedDeviceId, type TrackText } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
@@ -20,6 +23,7 @@ import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { playbackDeviceKind } from "#lib/playback/device.ts";
+import { playbackGain, playsInAlbumOrder } from "#lib/playback/loudness.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
@@ -77,6 +81,7 @@ export class PlayerState {
   readonly #session: PlayerSession;
   readonly #commandContext: CommandContext;
   #unwatchDevice: (() => void) | null = null;
+  #stopReserving: (() => void) | null = null;
 
   constructor(host: PlayerHost) {
     this.#host = host;
@@ -98,12 +103,25 @@ export class PlayerState {
       current: () => this.current,
       playQueue: () => this.playQueue,
       media: (track) => this.#media(track),
+      next: () => this.#nextMedia(),
       ownsAudio: () => this.#session.ownsAudio,
       lastPositionReport: () => this.#session.lastPositionReport,
       broadcast: (started) => this.#session.broadcast(started),
       persist: () => this.#persist(),
       syncMediaSession: () => this.#updateMediaSession(),
       onEnded: () => void this.#session.schedule(() => onTrackEnded(this.#commandContext)),
+      onAdvanced: (change, holds) =>
+        void this.#session.schedule(async () => {
+          if (!holds()) {
+            return;
+          }
+          if (change === "ended") {
+            await onTrackEnded(this.#commandContext, true);
+          } else {
+            this.#queue.leaveRepeatOne();
+            await playNextLocal(this.#commandContext, change, true);
+          }
+        }),
       onNextTrack: () => void this.playNext(),
       onPreviousTrack: () => void this.playPrevious(),
       onSkipFailed: () => playNextLocal(this.#commandContext, "failed"),
@@ -300,6 +318,14 @@ export class PlayerState {
       media: (track) => this.#media(track),
       syncMediaSession: () => this.#updateMediaSession(),
     });
+    this.#stopReserving?.();
+    this.#stopReserving = $effect.root(() => {
+      // Follows the queue, the modes, the settings and the library.
+      $effect(() => {
+        const next = this.#nextMedia();
+        untrack(() => this.#audio.reserveNext(next));
+      });
+    });
   }
 
   /** Restores device preferences; the cached queue is only used while offline. */
@@ -334,6 +360,8 @@ export class PlayerState {
   /** Stops playing and forgets the queue when the user signs out. */
   clear(): void {
     this.#metadata.stop();
+    this.#stopReserving?.();
+    this.#stopReserving = null;
     this.#audio.clear();
     this.#session.clear();
     this.#queue.clear();
@@ -586,11 +614,35 @@ export class PlayerState {
     this.#metadata.loadCurrentText(this.current, (trackId) => this.current?.id === trackId);
   }
 
-  #media(track: Track) {
+  /** What to play for a track, as the given entry of the queue. */
+  #media(track: Track, entry: QueueEntry | null = currentEntry(this.playQueue)) {
     return this.#metadata.media(track, {
       selectedVariantId: this.#device.selectedVariantId,
       quality: this.#device.quality,
+      gain: playbackGain(
+        track.loudness,
+        this.#device.normalization,
+        playsInAlbumOrder(this.playQueue.context, {
+          shuffled: this.shuffle,
+          userQueued: entry?.user ?? false,
+        }),
+      ),
     });
+  }
+
+  /** What to go straight on into when the current track ends, if anything. */
+  #nextMedia(): PlaybackMedia | null {
+    const { current } = this;
+    if (!this.#device.gapless || !current || this.#queue.rendered || !this.#session.ownsAudio) {
+      return null;
+    }
+    if (this.repeat === "one") {
+      return this.#media(current) ?? null;
+    }
+    const { shared, ended } = this.#queue.advance();
+    const entry = currentEntry(shared.queue);
+    const track = entry && !ended ? this.#host.library.track(entry.trackId) : null;
+    return (track && this.#media(track, entry)) ?? null;
   }
 
   #updateMediaSession() {

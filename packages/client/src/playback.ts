@@ -3,147 +3,13 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 import type { ClientScope } from "./api-transport.ts";
-
-export type PlaybackEventName =
-  | "timeupdate"
-  | "ended"
-  | "play"
-  | "pause"
-  /** The media could not be played; playback stopped. */
-  | "error"
-  | "nexttrack"
-  | "previoustrack";
-
-export interface PlaybackMedia {
-  source: string;
-  title: string;
-  artist: string;
-  album: string;
-  artwork?: string;
-  mediaType?: string;
-  byteSize?: number;
-  durationSeconds: number;
-  locale?: string;
-}
-
-export interface PlaybackSnapshot {
-  source: string | null;
-  positionSeconds: number;
-  durationSeconds: number;
-  volume: number;
-  playing: boolean;
-}
-
-export interface PlaybackBackend {
-  readonly kind: "browser" | "native";
-  readonly source: string | null;
-  readonly positionSeconds: number;
-  readonly paused: boolean;
-  load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
-  /** Shows new metadata for the loaded media, such as changed artwork, without loading it again. */
-  updateMetadata(media: PlaybackMedia): Promise<void>;
-  play(): Promise<void>;
-  pause(): Promise<void>;
-  seek(positionSeconds: number): Promise<void>;
-  setVolume(volume: number): Promise<void>;
-  clear(): Promise<void>;
-  addEventListener(name: PlaybackEventName, listener: () => void): void;
-  dispose(): Promise<void>;
-}
-
-type ListenerMap = Map<PlaybackEventName, Set<() => void>>;
-
-abstract class EventPlaybackBackend implements PlaybackBackend {
-  protected readonly listeners: ListenerMap = new Map();
-
-  abstract readonly kind: "browser" | "native";
-  abstract readonly source: string | null;
-  abstract readonly positionSeconds: number;
-  abstract readonly paused: boolean;
-
-  abstract load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
-  abstract updateMetadata(media: PlaybackMedia): Promise<void>;
-  abstract play(): Promise<void>;
-  abstract pause(): Promise<void>;
-  abstract seek(positionSeconds: number): Promise<void>;
-  abstract setVolume(volume: number): Promise<void>;
-  abstract clear(): Promise<void>;
-  abstract dispose(): Promise<void>;
-
-  addEventListener(name: PlaybackEventName, listener: () => void): void {
-    const listeners = this.listeners.get(name) ?? new Set();
-    listeners.add(listener);
-    this.listeners.set(name, listeners);
-  }
-
-  protected emit(name: PlaybackEventName): void {
-    for (const listener of this.listeners.get(name) ?? []) {
-      listener();
-    }
-  }
-}
-
-export class HtmlPlaybackBackend extends EventPlaybackBackend {
-  readonly kind = "browser" as const;
-
-  readonly #audio = new Audio();
-
-  constructor() {
-    super();
-
-    this.#audio.preload = "metadata";
-    for (const event of ["timeupdate", "ended", "play", "pause", "error"] as const) {
-      this.#audio.addEventListener(event, () => this.emit(event));
-    }
-  }
-
-  get source(): string | null {
-    return this.#audio.currentSrc || null;
-  }
-
-  get positionSeconds(): number {
-    return this.#audio.currentTime;
-  }
-
-  get paused(): boolean {
-    return this.#audio.paused;
-  }
-
-  async load(media: PlaybackMedia, positionSeconds = 0): Promise<void> {
-    this.#audio.src = media.source;
-    this.#audio.currentTime = positionSeconds;
-  }
-
-  // A page shows its metadata through the Media Session, which the player updates itself.
-  async updateMetadata(_media: PlaybackMedia): Promise<void> {}
-
-  async play(): Promise<void> {
-    await this.#audio.play();
-  }
-
-  async pause(): Promise<void> {
-    this.#audio.pause();
-  }
-
-  async seek(positionSeconds: number): Promise<void> {
-    this.#audio.currentTime = positionSeconds;
-  }
-
-  async setVolume(volume: number): Promise<void> {
-    this.#audio.volume = volume;
-  }
-
-  async clear(): Promise<void> {
-    this.#audio.pause();
-    this.#audio.removeAttribute("src");
-    this.#audio.load();
-  }
-
-  async dispose(): Promise<void> {
-    await this.clear();
-    this.listeners.clear();
-  }
-}
+import { HtmlPlaybackBackend } from "./html-playback.ts";
+import {
+  EventPlaybackBackend,
+  type PlaybackBackend,
+  type PlaybackMedia,
+  type PlaybackSnapshot,
+} from "./playback-backend.ts";
 
 export class TauriPlaybackBackend extends EventPlaybackBackend {
   readonly kind = "native" as const;
@@ -158,11 +24,17 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
 
   #snapshot: PlaybackSnapshot = {
     source: null,
+    item: null,
     positionSeconds: 0,
     durationSeconds: 0,
     volume: DEFAULT_VOLUME,
     playing: false,
   };
+  /** The reserved media, by the name the host knows it by. */
+  #next: {
+    item: string;
+    media: PlaybackMedia;
+  } | null = null;
   #unlisten: UnlistenFn[] = [];
   #pollTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -178,10 +50,20 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
         };
         this.emit("error");
       }),
+      listen("playback://next-failed", () => {
+        // It is loaded when its turn comes, where a failure is handled.
+        this.#next = null;
+        if (atEnd(this.#snapshot)) {
+          this.emit("ended");
+        }
+      }),
       listen("playback://next", () => this.emit("nexttrack")),
       listen("playback://previous", () => this.emit("previoustrack")),
     ]);
-    this.#snapshot = await invoke<PlaybackSnapshot>("playback_state");
+    // What the page before this one reserved is not known here.
+    this.#snapshot = await invoke<PlaybackSnapshot>("playback_set_next", {
+      next: null,
+    });
     this.#pollTimer = setInterval(() => {
       void invoke<PlaybackSnapshot>("playback_state").then((snapshot) =>
         this.#acceptSnapshot(snapshot),
@@ -202,19 +84,83 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
   }
 
   async load(media: PlaybackMedia, positionSeconds = 0): Promise<void> {
-    // The host keeps playing for the account that loaded the media, whatever page controls it.
+    const item = crypto.randomUUID();
+    this.#next = null;
+    // From here on, what the host said before it loaded this is out of date.
+    this.#snapshot = {
+      ...this.#snapshot,
+      item,
+    };
     this.#acceptSnapshot(
       await invoke<PlaybackSnapshot>("playback_load", {
-        account: this.#scope.account,
-        profile: this.#scope.profile ?? "owner",
-        media,
+        ...this.#owner,
+        media: {
+          ...media,
+          item,
+        },
         positionSeconds,
       }),
     );
   }
 
+  async setNext(media: PlaybackMedia | null): Promise<void> {
+    if (!media && !this.#next) {
+      return;
+    }
+    if (media && this.#next?.media.source === media.source) {
+      this.#next.media = media;
+      await this.#update(this.#next.item, media);
+      return;
+    }
+    const next = media && {
+      item: crypto.randomUUID(),
+      media,
+    };
+    this.#next = next;
+    try {
+      this.#acceptSnapshot(
+        await invoke<PlaybackSnapshot>("playback_set_next", {
+          next: next && {
+            ...this.#owner,
+            media: {
+              ...next.media,
+              item: next.item,
+            },
+          },
+        }),
+      );
+    } catch {
+      // It is loaded when its turn comes, where a failure is handled.
+      if (this.#next === next) {
+        this.#next = null;
+      }
+    }
+  }
+
   async updateMetadata(media: PlaybackMedia): Promise<void> {
-    this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_update_metadata", { media }));
+    const { item } = this.#snapshot;
+    if (item) {
+      await this.#update(item, media);
+    }
+  }
+
+  async #update(item: string, media: PlaybackMedia): Promise<void> {
+    this.#acceptSnapshot(
+      await invoke<PlaybackSnapshot>("playback_update_metadata", {
+        media: {
+          ...media,
+          item,
+        },
+      }),
+    );
+  }
+
+  /** The host keeps playing for the account that loaded the media, whatever page controls it. */
+  get #owner() {
+    return {
+      account: this.#scope.account,
+      profile: this.#scope.profile ?? "owner",
+    };
   }
 
   async play(): Promise<void> {
@@ -234,6 +180,11 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
   }
 
   async clear(): Promise<void> {
+    this.#next = null;
+    this.#snapshot = {
+      ...this.#snapshot,
+      item: null,
+    };
     this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_clear"));
   }
 
@@ -251,21 +202,30 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
 
   #acceptSnapshot(snapshot: PlaybackSnapshot): void {
     const previous = this.#snapshot;
+    const advanced = snapshot.item !== null && snapshot.item === this.#next?.item;
+    if (previous.item && snapshot.item !== previous.item && !advanced) {
+      return;
+    }
     this.#snapshot = snapshot;
+    if (advanced) {
+      this.#next = null;
+      this.emit("advanced");
+    }
     if (previous.playing !== snapshot.playing) {
       this.emit(snapshot.playing ? "play" : "pause");
     }
     if (previous.positionSeconds !== snapshot.positionSeconds) {
       this.emit("timeupdate");
     }
-    if (
-      snapshot.durationSeconds > 0 &&
-      snapshot.positionSeconds >= snapshot.durationSeconds &&
-      previous.positionSeconds < snapshot.durationSeconds
-    ) {
+    // With a track reserved, the host goes on by itself.
+    if (!advanced && !this.#next && atEnd(snapshot) && !atEnd(previous)) {
       this.emit("ended");
     }
   }
+}
+
+function atEnd({ positionSeconds, durationSeconds }: PlaybackSnapshot): boolean {
+  return durationSeconds > 0 && positionSeconds >= durationSeconds;
 }
 
 export async function createPlaybackBackend(scope: ClientScope): Promise<PlaybackBackend> {

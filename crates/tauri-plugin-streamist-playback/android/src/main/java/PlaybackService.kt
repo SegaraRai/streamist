@@ -1,6 +1,7 @@
 package app.streamist.playback
 
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -21,6 +22,14 @@ import android.os.Looper
 import java.util.concurrent.atomic.AtomicReference
 
 private data class Grant(val token: String, val origin: String, val account: String)
+
+private const val GAIN = "app.streamist.playback.gain"
+
+/** Carries a track's gain with its metadata, to where the volume is applied. */
+internal fun gainExtras(gain: Float) = Bundle().apply { putFloat(GAIN, gain) }
+
+private val MediaItem.gain: Float
+    get() = mediaMetadata.extras?.getFloat(GAIN, 1f) ?: 1f
 
 private class AuthenticatedHttpDataSourceFactory(
     private val grant: AtomicReference<Grant?>,
@@ -56,7 +65,22 @@ class PlaybackService : MediaSessionService() {
             handler.postDelayed(this, 5_000L)
         }
     }
+    /** The listener's volume; the player's own also counts the gain of what plays. */
+    var volume = 1f
+        private set
     private val playerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            applyVolume()
+            // What has played is not kept, so that Previous restarts the track, as it does after
+            // a load.
+            val player = session?.player ?: return
+            if (player.currentMediaItemIndex > 0) {
+                player.removeMediaItems(0, player.currentMediaItemIndex)
+            }
+        }
+
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = applyVolume()
+
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player.currentMediaItem == null) {
                 preferences.edit().clear().apply()
@@ -92,6 +116,16 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    fun setVolume(value: Float) {
+        volume = value.coerceIn(0f, 1f)
+        applyVolume()
+    }
+
+    private fun applyVolume() {
+        val player = session?.player ?: return
+        player.volume = volume * (player.currentMediaItem?.gain ?: 1f).coerceIn(0f, 1f)
+    }
+
     fun restoreSavedPlayback() {
         val player = session?.player ?: return
         if (player.currentMediaItem != null) return
@@ -106,6 +140,7 @@ class PlaybackService : MediaSessionService() {
             .setTitle(preferences.getString("title", ""))
             .setArtist(preferences.getString("artist", ""))
             .setAlbumTitle(preferences.getString("album", ""))
+            .setExtras(gainExtras(preferences.getFloat("gain", 1f)))
             .apply {
                 preferences.getString("artwork", null)?.let { setArtworkUri(Uri.parse(it)) }
             }
@@ -132,9 +167,7 @@ class PlaybackService : MediaSessionService() {
         grant.set(Grant(token, origin, account))
         val player = session?.player ?: return
         if (player.playerError != null && player.currentMediaItem != null) {
-            val item = player.currentMediaItem ?: return
-            val position = player.currentPosition
-            player.setMediaItem(item, position)
+            // Goes on where it failed, and keeps the reserved track.
             player.prepare()
         }
     }
@@ -160,6 +193,7 @@ class PlaybackService : MediaSessionService() {
             .putString("artist", metadata.artist?.toString().orEmpty())
             .putString("album", metadata.albumTitle?.toString().orEmpty())
             .putString("artwork", metadata.artworkUri?.toString())
+            .putFloat("gain", item.gain)
             .putLong("position", player.currentPosition.coerceAtLeast(0L))
             .apply()
     }

@@ -7,19 +7,20 @@ use crate::auth::accounts::Scope;
 #[cfg(target_os = "windows")]
 use super::{PlaybackManager, PlaybackMedia};
 
-/// Shows a track's artwork in the system media controls once it has arrived. Its address needs
-/// the account's credentials, which the controls cannot send, so the app fetches the image
-/// itself; playback does not wait for it, and a missing image only leaves the artwork out.
-/// When the frontend already converted the artwork to a PNG/JPEG `data:` URL, it is decoded
-/// directly without a network fetch or requiring a Windows AVIF codec extension.
+/// Gives a loaded or reserved track its artwork for the system media controls once it has
+/// arrived. Its address needs the account's credentials, which the controls cannot send,
+/// so the app fetches the image itself; playback does not wait for it, and a missing image
+/// only leaves the artwork out. When the frontend already converted the artwork to a PNG/JPEG
+/// `data:` URL, it is decoded directly without a network fetch or requiring a Windows AVIF
+/// codec extension.
 #[cfg(target_os = "windows")]
 pub(super) fn show_artwork_later(app: &AppHandle, auth: Scope, media: &PlaybackMedia) {
     let app = app.clone();
-    let source = media.source.clone();
+    let item = media.item.clone();
     let artwork = media.artwork.clone();
     if let Some(bytes) = artwork.as_deref().and_then(decode_artwork_data_url) {
         let manager = app.state::<PlaybackManager>();
-        let _ = manager.with_player(|player| player.show_artwork(&source, Some(&bytes)));
+        let _ = manager.with_player(|player| player.show_artwork(&item, Some(&bytes)));
         return;
     }
     tauri::async_runtime::spawn(async move {
@@ -35,7 +36,7 @@ pub(super) fn show_artwork_later(app: &AppHandle, auth: Scope, media: &PlaybackM
             _ => None,
         };
         let manager = app.state::<PlaybackManager>();
-        let _ = manager.with_player(|player| player.show_artwork(&source, image.as_deref()));
+        let _ = manager.with_player(|player| player.show_artwork(&item, image.as_deref()));
     });
 }
 

@@ -11,6 +11,10 @@ impl PlatformPlayer {
         Err(PlaybackError::Unsupported)
     }
 
+    pub(super) fn set_next(&mut self, _: Option<PlaybackMedia>) -> Result<(), PlaybackError> {
+        Err(PlaybackError::Unsupported)
+    }
+
     pub(super) fn play(&mut self) -> Result<(), PlaybackError> {
         Err(PlaybackError::Unsupported)
     }

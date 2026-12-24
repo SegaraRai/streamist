@@ -50,6 +50,21 @@ entries. Beside the queue the state has `playing`, `positionMs`, `repeat` and `s
 - A track that the library lost, that has no audio, or that fails to load or play is skipped.
   After 3 failures in a row playback stops with an error.
 
+### From one track to the next
+
+The player reserves what plays next with its backend (`setNext`), and reserves again whenever the
+queue, repeat, shuffle, the settings or the library change that. The backend then goes on into it by
+itself, without a gap, and says so ("advanced"); the page moves the queue along without loading
+anything. Nothing is reserved after the last entry with repeat off, or while the device's setting
+"Gapless playback" is off. What cannot be reserved, such as a track without audio, is loaded when
+the current one ends, as is any track that failed ahead of its turn.
+
+- **Browsers** append both tracks to one timeline with Media Source Extensions
+  (`packages/client/src/html-playback.ts`). Files over 16 MB, files that are not WebM Opus, and
+  browsers without it (Safari on iPhone) play from the address, with a short gap between tracks.
+- **Windows** plays a `MediaPlaybackList`, which leaves about 4 ms of silence.
+- **Android** plays an ExoPlayer playlist.
+
 ### End of the queue
 
 With repeat off, after the last entry ends the queue starts over: the first entry becomes
@@ -64,6 +79,16 @@ that does not start with the track that just ended.
   entries and upcoming user entries keep their place; upcoming user entries stay first.
 - Turning it off puts the upcoming context entries back in natural order, starting after the
   current track's place in it and wrapping around to the tracks before it.
+
+## Loudness
+
+The setting "Volume normalization" belongs to the device and is off by default. It turns tracks down
+to −14 LUFS and never up, since a player's volume ends at 1: quieter tracks stay as they are
+(`playbackGain`). By album, every track is turned down as much as its album, which keeps the
+differences it was mastered with. Auto does that while entries play in album order, which is an
+album, an artist or the library without shuffle, and goes by track otherwise. The gain travels with
+the media, so that it changes together with the track, and is no part of the volume that the slider
+and other devices show.
 
 ## Editing the queue
 

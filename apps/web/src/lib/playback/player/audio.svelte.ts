@@ -1,5 +1,6 @@
 import type { Track } from "@streamist/client";
-import { createPlaybackBackend, type PlaybackBackend } from "@streamist/client/playback";
+import { createPlaybackBackend } from "@streamist/client/playback";
+import type { PlaybackBackend, PlaybackMedia } from "@streamist/client/playback-backend";
 import {
   currentEntry,
   type PlayEndReason,
@@ -19,6 +20,9 @@ const POSITION_REPORT_MILLIS = 30_000;
 
 /** Tracks that fail one after another before playback gives up rather than skipping on. */
 const MAX_CONSECUTIVE_FAILURES = 3;
+
+/** How far a track may be from its end, beyond the time since its last position, and still end. */
+const ADVANCE_SLACK_SECONDS = 2;
 
 /** Why the player leaves the current entry, or starts it over. */
 export type TrackChange =
@@ -75,12 +79,19 @@ export interface AudioCallbacks {
   readonly current: () => Track | null;
   readonly playQueue: () => PlayQueue;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
+  /** What plays after the current entry unless something changes; see `reserveNext`. */
+  readonly next: () => PlaybackMedia | null;
   readonly ownsAudio: () => boolean;
   readonly lastPositionReport: () => number;
   readonly broadcast: (started?: string) => void;
   readonly persist: () => Promise<void>;
   readonly syncMediaSession: () => void;
   readonly onEnded: () => void;
+  /**
+   * The audio went on into the next track, at the end of this one or, with "next", because the
+   * system's own controls skipped. `holds` says whether it still plays that track.
+   */
+  readonly onAdvanced: (change: "ended" | "next", holds: () => boolean) => void;
   readonly onNextTrack: () => void;
   readonly onPreviousTrack: () => void;
   readonly onSkipFailed: () => Promise<void>;
@@ -102,6 +113,10 @@ export class PlayerAudio {
   #lastPersist = 0;
   /** Incremented whenever playback ownership changes or audio is cleared, canceling in-flight loads. */
   #epoch = 0;
+  /** Counts the tracks loaded, to tell whether another was since. */
+  #loads = 0;
+  /** The clock when the position was last reported. */
+  #positionAt = 0;
 
   constructor(callbacks: AudioCallbacks, recorder: PlayRecorder) {
     this.#callbacks = callbacks;
@@ -150,6 +165,7 @@ export class PlayerAudio {
         return;
       }
       this.position = audio.positionSeconds;
+      this.#positionAt = performance.now();
       this.#recorder.sample(audio.positionSeconds);
       if (audio.positionSeconds > 0) {
         this.#failures = 0;
@@ -166,6 +182,25 @@ export class PlayerAudio {
       if (this.#callbacks.ownsAudio()) {
         this.#callbacks.onEnded();
       }
+    });
+    audio.addEventListener("advanced", () => {
+      if (!this.#callbacks.ownsAudio()) {
+        return;
+      }
+      // The history ends the track here: from now on the position is in the next one.
+      const end = trackSeconds(this.#callbacks.current());
+      const elapsed = (performance.now() - this.#positionAt) / 1000;
+      // Only the system's controls of the native apps skip without asking this page.
+      const finished =
+        audio.kind === "browser" || end - this.position <= elapsed + ADVANCE_SLACK_SECONDS;
+      if (finished) {
+        this.#recorder.sample(end);
+      }
+      const change = finished ? "ended" : "next";
+      this.#recorder.end(PLAY_REASONS[change].end);
+      this.#failures = 0;
+      const load = this.#loads;
+      this.#callbacks.onAdvanced(change, () => load === this.#loads);
     });
     audio.addEventListener("nexttrack", () => {
       this.#callbacks.onNextTrack();
@@ -211,6 +246,18 @@ export class PlayerAudio {
     this.position = 0;
   }
 
+  /** Has the backend go on into this track by itself when the current one ends. */
+  reserveNext(media: PlaybackMedia | null) {
+    void this.#backend?.setNext(media).catch(() => {});
+  }
+
+  /** Loads media, and what follows it, as a load forgets what was reserved. */
+  async #load(backend: PlaybackBackend, media: PlaybackMedia, positionSeconds = 0) {
+    this.#loads++;
+    await backend.load(media, positionSeconds);
+    this.reserveNext(this.#callbacks.next());
+  }
+
   async setVolume(volume: number) {
     await this.#backend?.setVolume(volume);
   }
@@ -221,7 +268,7 @@ export class PlayerAudio {
     }
     const media = this.#callbacks.media(track);
     if (media) {
-      await this.#backend.load(media, position);
+      await this.#load(this.#backend, media, position);
     }
   }
 
@@ -238,7 +285,7 @@ export class PlayerAudio {
       return;
     }
     const epoch = this.#epoch;
-    await this.#backend.load(media, position);
+    await this.#load(this.#backend, media, position);
     if (epoch !== this.#epoch) {
       return;
     }
@@ -265,7 +312,7 @@ export class PlayerAudio {
     const epoch = this.#epoch;
     let started: string;
     try {
-      await this.#backend.load(media);
+      await this.#load(this.#backend, media);
       if (epoch !== this.#epoch || track.id !== this.#callbacks.current()?.id) {
         return;
       }
@@ -287,6 +334,23 @@ export class PlayerAudio {
     await this.#callbacks.persist();
   }
 
+  /** Takes note that the backend already plays the current entry, having gone on into it. */
+  async continueCurrent(change: TrackChange) {
+    const track = this.#callbacks.current();
+    const media = track ? this.#callbacks.media(track) : undefined;
+    if (!media || this.#backend?.source !== new URL(media.source, location.href).href) {
+      await this.startCurrent(change);
+      return;
+    }
+    this.reserveNext(this.#callbacks.next());
+    this.position = this.#backend.positionSeconds;
+    this.playing = !this.#backend.paused;
+    const started = this.#recorder.begin(PLAY_REASONS[change].start);
+    this.#callbacks.syncMediaSession();
+    this.#callbacks.broadcast(started);
+    await this.#callbacks.persist();
+  }
+
   /** Waits paused at the start of the current entry, ready to play. */
   async stopAtCurrent(change: TrackChange) {
     this.endPlay(PLAY_REASONS[change].end);
@@ -301,7 +365,7 @@ export class PlayerAudio {
         return;
       }
       if (media) {
-        await this.#backend.load(media, 0).catch(() => {});
+        await this.#load(this.#backend, media, 0).catch(() => {});
       }
     }
     this.#callbacks.syncMediaSession();
@@ -321,7 +385,7 @@ export class PlayerAudio {
       }
       const epoch = this.#epoch;
       if (this.#backend.source !== new URL(media.source, location.href).href) {
-        await this.#backend.load(media, this.position);
+        await this.#load(this.#backend, media, this.position);
       }
       if (epoch !== this.#epoch) {
         return;
@@ -362,7 +426,7 @@ export class PlayerAudio {
         return;
       }
       if (this.#backend.source !== new URL(media.source, location.href).href) {
-        await this.#backend.load(media, this.position);
+        await this.#load(this.#backend, media, this.position);
       } else {
         await this.#backend.seek(this.position);
       }
@@ -402,4 +466,8 @@ export class PlayerAudio {
     }
     await this.#callbacks.onSkipFailed();
   }
+}
+
+function trackSeconds(track: Track | null): number {
+  return track ? (track.durationMs ?? track.duration * 1000) / 1000 : 0;
 }

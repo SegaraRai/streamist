@@ -1,6 +1,6 @@
 import { browser } from "$app/env";
 import type { Track } from "@streamist/client";
-import type { PlaybackBackend } from "@streamist/client/playback";
+import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type { User } from "@streamist/core";
 import { untrack } from "svelte";
@@ -71,13 +71,18 @@ export class PlayerMetadata {
 
   media(
     track: Track,
-    options: { selectedVariantId: string | null; quality: PlaybackQuality },
+    options: {
+      selectedVariantId: string | null;
+      quality: PlaybackQuality;
+      gain: number;
+    },
   ): ReturnType<typeof playbackMedia> {
     return playbackMedia(track, {
       offlineUrl: this.offlineUrl(track),
       artworkOverride: this.#artworkPrefetcher.convertedFor(track),
       selectedVariantId: options.selectedVariantId,
       quality: options.quality,
+      gain: options.gain,
       locale: this.#host.user?.locale,
     });
   }
@@ -160,7 +165,7 @@ export class PlayerMetadata {
 
   /**
    * Prefetches artwork for the current track and its neighbors, and updates system media controls
-   * if the current track's metadata changes while playing.
+   * and the volume if the current track's metadata or gain changes while playing.
    */
   #follow(source: MetadataWatchSource) {
     const track = source.current();
@@ -173,7 +178,13 @@ export class PlayerMetadata {
       platform === "native" &&
       typeof navigator !== "undefined" &&
       /Windows/iu.test(navigator.userAgent);
-    const key = JSON.stringify([track.title, track.artist, track.album, track.artwork?.id ?? null]);
+    const key = JSON.stringify([
+      track.title,
+      track.artist,
+      track.album,
+      track.artwork?.id ?? null,
+      source.media(track)?.gain ?? null,
+    ]);
     const shown = this.#shownMetadata;
     this.#shownMetadata = { trackId: track.id, key };
 

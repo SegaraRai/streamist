@@ -114,6 +114,10 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       cueFlags: track.cueFlags,
       pregapFrames: track.pregapFrames,
       postgapFrames: track.postgapFrames,
+      loudness: {
+        trackLufs: track.analysis.integratedLufs,
+        albumLufs: album?.analysis.integratedLufs ?? null,
+      },
       tags: tagViews(track.tagIds),
       albumTags: tagViews(album?.tagIds),
       sourceFile: track.sourceFile ?? undefined,

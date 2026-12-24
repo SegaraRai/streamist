@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackMedia } from "@streamist/client/playback";
+import type { PlaybackMedia } from "@streamist/client/playback-backend";
 import { isStreamingMediaType, pickArtworkSource, pickAudioVariant } from "@streamist/core";
 
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
@@ -12,6 +12,8 @@ export interface PlaybackMediaOptions {
   /** A variant the listener picked; it wins over the quality setting while the track has it. */
   selectedVariantId: string | null;
   quality: PlaybackQuality;
+  /** The factor that evens out the track's loudness; see `playbackGain`. */
+  gain: number;
   locale: string | undefined;
 }
 
@@ -54,6 +56,7 @@ export function playbackMedia(
     mediaType: variant?.mediaType,
     byteSize: variant?.byteSize,
     durationSeconds: track.duration,
+    gain: options.gain,
     locale: options.locale,
   };
 }

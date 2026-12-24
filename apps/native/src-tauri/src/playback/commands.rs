@@ -2,11 +2,16 @@ use tauri::{AppHandle, Manager, State};
 #[cfg(target_os = "android")]
 use tauri_plugin_streamist_playback::StreamistPlaybackExt;
 
-use crate::{auth::accounts::Accounts, offline::Offline};
+use crate::{
+    auth::accounts::{Accounts, Scope},
+    offline::Offline,
+};
 
 #[cfg(target_os = "android")]
-use super::android::{LoadPayload, MetadataPayload, SeekPayload, TokenPayload, VolumePayload};
-use super::{PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
+use super::android::{
+    LoadPayload, MetadataPayload, NextPayload, SeekPayload, TokenPayload, VolumePayload,
+};
+use super::{NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
 #[cfg(target_os = "windows")]
 use super::{artwork::show_artwork_later, taskbar::update_taskbar_button};
 
@@ -45,6 +50,41 @@ pub async fn playback_state(
     }
 }
 
+/// The scope to play media with, and whether the media is saved on this device.
+fn authorize(
+    app: &AppHandle,
+    accounts: &Accounts,
+    account: &str,
+    profile: &str,
+    media: &PlaybackMedia,
+) -> Result<(Scope, bool), PlaybackError> {
+    let auth = accounts
+        .scope(account, profile)
+        .map_err(|error| PlaybackError::Native(error.to_string()))?;
+    let saved = app.state::<Offline>().owns(account, &media.source);
+    if !auth.auth.valid_media(&media.source) && !saved {
+        return Err(PlaybackError::Native(
+            "Media belongs to another server".into(),
+        ));
+    }
+    Ok((auth, saved))
+}
+
+/// The size of media that is streamed; none for a saved file.
+#[cfg(target_os = "windows")]
+async fn streamed_size(auth: &Scope, media: &PlaybackMedia) -> Result<Option<u64>, PlaybackError> {
+    if !media.source.starts_with("https://") {
+        return Ok(None);
+    }
+    if media.byte_size.is_some() {
+        return Ok(media.byte_size);
+    }
+    auth.media_size(&media.source)
+        .await
+        .map(Some)
+        .map_err(|error| PlaybackError::Native(error.to_string()))
+}
+
 #[tauri::command]
 pub async fn playback_load(
     app: AppHandle,
@@ -55,27 +95,11 @@ pub async fn playback_load(
     media: PlaybackMedia,
     position_seconds: f64,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    let auth = accounts
-        .scope(&account, &profile)
-        .map_err(|error| PlaybackError::Native(error.to_string()))?;
-    let saved = app.state::<Offline>().owns(&account, &media.source);
-    if !auth.auth.valid_media(&media.source) && !saved {
-        return Err(PlaybackError::Native(
-            "Media belongs to another server".into(),
-        ));
-    }
+    let (auth, saved) = authorize(&app, &accounts, &account, &profile, &media)?;
     #[cfg(target_os = "windows")]
-    let media_size = if media.source.starts_with("https://") {
-        Some(if let Some(byte_size) = media.byte_size {
-            byte_size
-        } else {
-            auth.media_size(&media.source)
-                .await
-                .map_err(|error| PlaybackError::Native(error.to_string()))?
-        })
-    } else {
-        None
-    };
+    let media_size = streamed_size(&auth, &media).await?;
+    #[cfg(not(target_os = "android"))]
+    let _ = saved;
     #[cfg(target_os = "android")]
     {
         let account = auth.account().clone();
@@ -115,6 +139,65 @@ pub async fn playback_load(
         show_artwork_later(&app, auth, &media);
         let _ = app;
         Ok(snapshot)
+    }
+}
+
+/// Has media follow the loaded one without a gap, or nothing.
+#[tauri::command]
+pub async fn playback_set_next(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    accounts: State<'_, Accounts>,
+    next: Option<NextMedia>,
+) -> Result<PlaybackSnapshot, PlaybackError> {
+    #[cfg(target_os = "windows")]
+    let mut stream = None;
+    if let Some(NextMedia {
+        account,
+        profile,
+        media,
+    }) = &next
+    {
+        let (auth, _) = authorize(&app, &accounts, account, profile, media)?;
+        #[cfg(target_os = "windows")]
+        {
+            let size = streamed_size(&auth, media).await?;
+            stream = Some((auth, size));
+        }
+        #[cfg(not(target_os = "windows"))]
+        let _ = auth;
+    }
+    let media = next.map(|next| next.media);
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run(
+                "setNext",
+                NextPayload {
+                    media: media.as_ref(),
+                },
+            )
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(target_os = "windows")]
+    {
+        let reserved = media.zip(stream);
+        let snapshot = manager.with_player(|player| {
+            player.set_next(reserved.clone())?;
+            player.snapshot()
+        })?;
+        if let Some((media, (auth, _))) = reserved {
+            show_artwork_later(&app, auth, &media);
+        }
+        Ok(snapshot)
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    {
+        manager.with_player(|player| {
+            player.set_next(media)?;
+            player.snapshot()
+        })
     }
 }
 
@@ -204,7 +287,7 @@ pub fn playback_seek(
     }
 }
 
-/// Shows new metadata for the loaded track, such as changed artwork, without loading it again.
+/// Takes new metadata or gain for the loaded or the reserved track, without loading it again.
 #[tauri::command]
 pub fn playback_update_metadata(
     app: AppHandle,

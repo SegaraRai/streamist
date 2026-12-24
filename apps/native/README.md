@@ -100,6 +100,7 @@ download and playback load names its own.
 
 - **Windows** uses `Windows.Media.Playback.MediaPlayer`, which integrates metadata, media keys and the
   System Media Transport Controls. A thumbnail toolbar adds play and pause to the taskbar.
+  The next track waits in its `MediaPlaybackList`, so Windows goes on into it without a gap.
 - **Android** uses a Kotlin Tauri plugin (`crates/tauri-plugin-streamist-playback`) with Media3's
   `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
   instead of the WebView. Playback resumption restores the last item and position from a headset or

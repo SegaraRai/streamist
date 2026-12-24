@@ -31,6 +31,7 @@ const track = {
 const auto: PlaybackMediaOptions = {
   selectedVariantId: null,
   quality: "auto",
+  gain: 0.5,
   locale: "en",
 };
 
@@ -57,6 +58,7 @@ describe("playback media", () => {
       mediaType: "audio/webm; codecs=opus",
       byteSize: 100,
       durationSeconds: 180,
+      gain: 0.5,
       locale: "en",
     });
   });

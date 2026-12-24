@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackBackend } from "@streamist/client/playback";
+import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
   startSharedQueue,
@@ -11,8 +11,12 @@ import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
+import type { DeviceSettings } from "#lib/settings/device-settings.ts";
 
 import { deviceStub } from "./device-stub.ts";
+
+/** Where media is, as a backend answers with the address it resolved. */
+const MEDIA = "https://music.example/";
 
 class FakeAudio extends EventTarget {
   kind = "browser" as const;
@@ -26,7 +30,7 @@ class FakeAudio extends EventTarget {
 
   playSpy = vi.fn(async () => {
     this.paused = false;
-    this.played.push(this.source);
+    this.played.push(this.source.slice(MEDIA.length));
   });
 
   async setVolume(volume: number) {
@@ -34,7 +38,7 @@ class FakeAudio extends EventTarget {
   }
 
   async load(media: { source: string }, positionSeconds = 0) {
-    this.source = media.source;
+    this.source = MEDIA + media.source;
     this.positionSeconds = positionSeconds;
     if (this.loadImpl) {
       await this.loadImpl(media.source);
@@ -58,6 +62,20 @@ class FakeAudio extends EventTarget {
     this.source = "";
   }
 
+  next: string | null = null;
+
+  async setNext(media: { source: string } | null) {
+    this.next = media?.source ?? null;
+  }
+
+  /** Goes on into the reserved track, as a backend does without a gap. */
+  advance() {
+    this.source = MEDIA + this.next;
+    this.next = null;
+    this.positionSeconds = 0.2;
+    this.dispatchEvent(new Event("advanced"));
+  }
+
   async updateMetadata() {}
 }
 
@@ -79,9 +97,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function setup(index = 1) {
+async function setup(index = 1, settings: Partial<DeviceSettings> = {}) {
   activeAudio = new FakeAudio();
   vi.stubGlobal("navigator", { onLine: true, userAgent: "Mozilla/5.0" });
+  vi.stubGlobal("location", { href: MEDIA });
   vi.stubGlobal("localStorage", {
     getItem: () => null,
     setItem: () => {},
@@ -89,6 +108,8 @@ async function setup(index = 1) {
 
   const ids = ["a", "b", "c", "d"] as TrackId[];
   const tracks = ids.map((id) => ({ id, duration: 100 }) as unknown as Track);
+  const deviceSettings = deviceStub();
+  deviceSettings.values = { ...deviceSettings.values, ...settings };
   const host = {
     client: {
       scope: "test",
@@ -102,7 +123,7 @@ async function setup(index = 1) {
     offline: {
       urlFor: () => undefined,
     },
-    device: deviceStub(),
+    device: deviceSettings,
     error: null,
     libraryChanged: () => {},
     jobsChanged: () => {},
@@ -338,13 +359,95 @@ it("cancels a pending audio load when the grant moves to another tab", async () 
     ownerHandlers.onCommand({
       type: "next",
     });
-    await vi.waitFor(() => expect(audio.source).toBe("c"));
+    await vi.waitFor(() => expect(audio.source).toBe(`${MEDIA}c`));
     ownerHandlers.onDeactivate();
     pending.resolve();
     await Promise.resolve();
 
     expect(audio.playSpy).not.toHaveBeenCalled();
     expect(reportStateSpy).not.toHaveBeenCalled();
+  } finally {
+    cleanup();
+  }
+});
+
+it("reserves what plays next, and follows the audio into it without loading it", async () => {
+  const { owner, mirror, tracks, audio, order, cleanup } = await setup();
+  try {
+    owner.enqueue([tracks[3], tracks[0]], true);
+    await owner.playNext();
+    await vi.waitFor(() => expect(audio.next).toBe("a"));
+
+    audio.playSpy.mockClear();
+    owner.seek(100);
+    await vi.waitFor(() => expect(audio.positionSeconds).toBe(100));
+    audio.advance();
+    await vi.waitFor(() => expect(owner.current?.id).toBe("a"));
+    expect(owner.position).toBe(0.2);
+    expect(owner.playing).toBe(true);
+    expect(audio.playSpy).not.toHaveBeenCalled();
+    expect(mirror.current?.id).toBe("a");
+    expect(order()).toEqual(["c", "d"]);
+    await vi.waitFor(() => expect(audio.next).toBe("c"));
+  } finally {
+    cleanup();
+  }
+});
+
+it("reserves nothing where the queue ends, its start on repeat, and the track on repeat one", async () => {
+  const { owner, audio, cleanup } = await setup(3);
+  try {
+    expect(audio.next).toBeNull();
+
+    owner.cycleRepeat();
+    await owner.toggle();
+    audio.dispatchEvent(new Event("ended"));
+    await vi.waitFor(() => expect(owner.current?.id).toBe("a"));
+    await owner.playPrevious();
+    await owner.skipTo(owner.playQueue.entries[3].id);
+    await vi.waitFor(() => expect(audio.next).toBe("a"));
+
+    owner.cycleRepeat();
+    audio.dispatchEvent(new Event("ended"));
+    await vi.waitFor(() => expect(audio.next).toBe("d"));
+    expect(owner.current?.id).toBe("d");
+
+    audio.playSpy.mockClear();
+    owner.seek(100);
+    await vi.waitFor(() => expect(audio.positionSeconds).toBe(100));
+    audio.advance();
+    await vi.waitFor(() => expect(audio.next).toBe("d"));
+    expect(owner.current?.id).toBe("d");
+    expect(owner.repeat).toBe("one");
+    expect(audio.playSpy).not.toHaveBeenCalled();
+  } finally {
+    cleanup();
+  }
+});
+
+it("does not skip a track when the listener skips just as the audio goes on", async () => {
+  const { owner, audio, cleanup } = await setup();
+  try {
+    await owner.toggle();
+    await vi.waitFor(() => expect(audio.next).toBe("c"));
+    const skipped = owner.playNext();
+    audio.advance();
+    await skipped;
+    await vi.waitFor(() => expect(audio.next).toBe("d"));
+    expect(owner.current?.id).toBe("c");
+  } finally {
+    cleanup();
+  }
+});
+
+it("reserves nothing with gapless playback off, and loads the next track at the end", async () => {
+  const { owner, audio, cleanup } = await setup(1, { gapless: false });
+  try {
+    await owner.toggle();
+    expect(audio.next).toBeNull();
+    audio.dispatchEvent(new Event("ended"));
+    await vi.waitFor(() => expect(audio.played.at(-1)).toBe("c"));
+    expect(audio.next).toBeNull();
   } finally {
     cleanup();
   }

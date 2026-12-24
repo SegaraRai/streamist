@@ -8,6 +8,7 @@
     "./api-transport": "./src/api-transport.ts",
     "./media": "./src/media.ts",
     "./playback": "./src/playback.ts",
+    "./playback-backend": "./src/playback-backend.ts",
     "./playback-presentation": "./src/playback-presentation.ts",
     "./package.json": "./package.json"
   },

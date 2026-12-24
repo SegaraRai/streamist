@@ -33,6 +33,12 @@ changes, not because an alternative became popular.
   Every track has an analysis, because tracks are only created from transcoded sources; a
   library imported from elsewhere must be transcoded again rather than bring tracks without
   one.
+- **Gapless playback in browsers appends to one media source rather than decoding in the page.**
+  WebCodecs with an AudioWorklet would be exact too, but the page would take over buffering, and
+  audio outside a media element is suspended in the background on phones. Browsers count the
+  Opus pre-skip on the timeline yet drop it only once, so each following track starts a pre-skip
+  early and the append window cuts it off; without that, 6.5 ms are lost or doubled at every join.
+  A track is fetched whole, as its file is small and a jump back must not fetch it again.
 - **Local transcoding never falls back to the cloud.** A source committed with
   `transcode: "local"` is claimed and encoded by the importing machine with the same binary and
   the same result checks. It exists so large imports can avoid Containers entirely.

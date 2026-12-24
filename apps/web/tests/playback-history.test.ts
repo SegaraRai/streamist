@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackBackend } from "@streamist/client/playback";
+import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import type { Play } from "@streamist/core";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
@@ -15,6 +15,8 @@ class FakeAudio extends EventTarget {
   source = "";
 
   async setVolume() {}
+  async setNext() {}
+
   async updateMetadata() {}
 
   async load(media: { source: string }, positionSeconds = 0) {

@@ -8,6 +8,9 @@ export const OFFLINE_IMAGE_WIDTHS = [640, 960, 1600] as const;
 
 export type PlaybackQuality = "auto" | "low" | "high";
 
+/** Whose loudness evens out the volume; `auto` is the album's while an album plays in order. */
+export type Normalization = "auto" | "album" | "track" | "off";
+
 /** Where this device has its imports converted. */
 export type ConversionPlace = "cloud" | "local";
 
@@ -22,6 +25,9 @@ export interface DeviceSettings {
   /** Null for the default color. */
   accentColor: string | null;
   playbackQuality: PlaybackQuality;
+  normalization: Normalization;
+  /** Whether a track goes straight on into the next one. */
+  gapless: boolean;
   /** Shortcuts are single keys, which get in the way of speech input, so they can be turned off. */
   shortcuts: boolean;
   conversion: ConversionPlace;
@@ -69,6 +75,15 @@ export const deviceSettings: {
   playbackQuality: {
     key: "streamist:device:playback-quality",
     ...oneOf(["auto", "low", "high"], "auto"),
+  },
+  normalization: {
+    key: "streamist:device:normalization",
+    ...oneOf(["auto", "album", "track", "off"], "off"),
+  },
+  gapless: {
+    key: "streamist:device:gapless",
+    parse: (stored) => stored !== "off",
+    format: (value) => (value ? "on" : "off"),
   },
   shortcuts: {
     key: "streamist:device:shortcuts",

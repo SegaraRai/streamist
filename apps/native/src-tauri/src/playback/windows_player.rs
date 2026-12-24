@@ -1,15 +1,28 @@
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::auth::accounts::Scope;
 
-use super::{PlaybackError, PlaybackMedia, PlaybackSnapshot, taskbar::set_taskbar_locale};
+use super::{
+    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot, taskbar::set_taskbar_locale,
+};
 
+/// A track in the player's list.
+struct Listed {
+    media: PlaybackMedia,
+    item: windows::Media::Playback::MediaPlaybackItem,
+    index: u32,
+}
+
+/// Plays a list that holds the loaded track and, once reserved, the one to follow it: Windows
+/// prepares that ahead and goes on into it without a gap. Every load starts a new list.
 pub(super) struct PlatformPlayer {
     player: windows::Media::Playback::MediaPlayer,
-    source: Option<String>,
-    /// The loaded item, whose display properties change when its metadata does.
-    item: Option<windows::Media::Playback::MediaPlaybackItem>,
-    fallback_duration_seconds: f64,
+    list: Option<windows::Media::Playback::MediaPlaybackList>,
+    loaded: Option<Listed>,
+    next: Option<Listed>,
+    /// The listener's volume; the player's own also counts the gain of what plays.
+    volume: f64,
+    app: Option<AppHandle>,
     _command_manager: Option<(
         windows::Media::Playback::MediaPlaybackCommandManager,
         i64,
@@ -22,9 +35,11 @@ impl PlatformPlayer {
         Self {
             player: windows::Media::Playback::MediaPlayer::new()
                 .expect("Windows MediaPlayer must be available"),
-            source: None,
-            item: None,
-            fallback_duration_seconds: 0.0,
+            list: None,
+            loaded: None,
+            next: None,
+            volume: 1.0,
+            app: None,
             _command_manager: None,
         }
     }
@@ -33,8 +48,16 @@ impl PlatformPlayer {
         &mut self,
         app: &AppHandle,
     ) -> Result<(), PlaybackError> {
-        use windows::{Foundation::TypedEventHandler, Media::Playback::MediaCommandEnablingRule};
+        use windows::{
+            Foundation::TypedEventHandler,
+            Media::Playback::{
+                MediaCommandEnablingRule, MediaPlaybackCommandManagerNextReceivedEventArgs,
+                MediaPlaybackCommandManagerPreviousReceivedEventArgs,
+            },
+            core::Ref,
+        };
 
+        self.app = Some(app.clone());
         let manager = self.player.CommandManager().map_err(native_error)?;
         manager.SetIsEnabled(true).map_err(native_error)?;
         manager
@@ -48,17 +71,24 @@ impl PlatformPlayer {
 
         let next_app = app.clone();
         let next_token = manager
-            .NextReceived(&TypedEventHandler::new(move |_, _| {
-                let _ = next_app.emit("playback://next", ());
-                Ok(())
-            }))
+            .NextReceived(&TypedEventHandler::new(
+                move |_, args: Ref<MediaPlaybackCommandManagerNextReceivedEventArgs>| {
+                    // The page decides what comes next, not the list.
+                    args.ok()?.SetHandled(true)?;
+                    let _ = next_app.emit("playback://next", ());
+                    Ok(())
+                },
+            ))
             .map_err(native_error)?;
         let previous_app = app.clone();
         let previous_token = manager
-            .PreviousReceived(&TypedEventHandler::new(move |_, _| {
-                let _ = previous_app.emit("playback://previous", ());
-                Ok(())
-            }))
+            .PreviousReceived(&TypedEventHandler::new(
+                move |_, args: Ref<MediaPlaybackCommandManagerPreviousReceivedEventArgs>| {
+                    args.ok()?.SetHandled(true)?;
+                    let _ = previous_app.emit("playback://previous", ());
+                    Ok(())
+                },
+            ))
             .map_err(native_error)?;
         self._command_manager = Some((manager, next_token, previous_token));
         // A source the player cannot open never starts: the page must stop showing it as playing.
@@ -79,34 +109,126 @@ impl PlatformPlayer {
         auth: Scope,
         media_size: Option<u64>,
     ) -> Result<(), PlaybackError> {
-        use windows::{
-            Foundation::Uri,
-            Media::{Core::MediaSource, Playback::MediaPlaybackItem},
-            core::HSTRING,
-        };
+        use windows::Media::Playback::MediaPlaybackList;
 
         set_taskbar_locale(media.locale.as_deref());
-        let source = if let Some(size) = media_size {
-            let stream = super::windows_media_stream::AuthenticatedMediaStream::open(
-                auth,
-                media.source.clone(),
-                size,
-            )
+        let item = playback_item(&media, auth, media_size)?;
+        let list = MediaPlaybackList::new().map_err(native_error)?;
+        list.Items()
+            .and_then(|items| items.Append(&item))
             .map_err(native_error)?;
-            let content_type = media.media_type.as_deref().unwrap_or("audio/mpeg");
-            MediaSource::CreateFromStream(&stream, &HSTRING::from(content_type))
-                .map_err(native_error)?
-        } else {
-            let uri = Uri::CreateUri(&HSTRING::from(&media.source)).map_err(native_error)?;
-            MediaSource::CreateFromUri(&uri).map_err(native_error)?
-        };
-        let item = MediaPlaybackItem::Create(&source).map_err(native_error)?;
-        show_metadata(&item, &media)?;
-        self.player.SetSource(&item).map_err(native_error)?;
-        self.item = Some(item);
-        self.source = Some(media.source);
-        self.fallback_duration_seconds = media.duration_seconds;
+        self.watch(&list)?;
+        self.player.SetSource(&list).map_err(native_error)?;
+        self.list = Some(list);
+        self.next = None;
+        self.loaded = Some(Listed {
+            media,
+            item,
+            index: 0,
+        });
+        self.apply_volume()?;
         self.seek(position_seconds)
+    }
+
+    /// Puts a track after the loaded one, with the scope and the size it streams with, or nothing.
+    pub(super) fn set_next(
+        &mut self,
+        next: Option<(PlaybackMedia, (Scope, Option<u64>))>,
+    ) -> Result<(), PlaybackError> {
+        self.follow()?;
+        let (Some(list), Some(loaded)) = (&self.list, &self.loaded) else {
+            return Ok(());
+        };
+        let items = list.Items().map_err(native_error)?;
+        if let Some(reserved) = self.next.take() {
+            items.RemoveAt(reserved.index).map_err(native_error)?;
+        }
+        if let Some((media, (auth, media_size))) = next {
+            let item = playback_item(&media, auth, media_size)?;
+            items.Append(&item).map_err(native_error)?;
+            self.next = Some(Listed {
+                media,
+                item,
+                index: loaded.index + 1,
+            });
+        }
+        Ok(())
+    }
+
+    /// Notes when the list went on into the reserved track.
+    fn follow(&mut self) -> Result<(), PlaybackError> {
+        let (Some(list), Some(next)) = (&self.list, &self.next) else {
+            return Ok(());
+        };
+        if list.CurrentItemIndex().map_err(native_error)? == next.index {
+            self.loaded = self.next.take();
+            self.apply_volume()?;
+        }
+        Ok(())
+    }
+
+    /// Tells the page at once when the list goes on, or cannot play a track.
+    fn watch(
+        &self,
+        list: &windows::Media::Playback::MediaPlaybackList,
+    ) -> Result<(), PlaybackError> {
+        use windows::Foundation::TypedEventHandler;
+
+        let Some(app) = &self.app else {
+            return Ok(());
+        };
+        // The handlers leave the thread of the event first: it may come while the player is locked.
+        let changed_app = app.clone();
+        list.CurrentItemChanged(&TypedEventHandler::new(move |_, _| {
+            let app = changed_app.clone();
+            tauri::async_runtime::spawn(async move {
+                let manager = app.state::<PlaybackManager>();
+                if let Ok(snapshot) = manager.with_player(|player| player.snapshot()) {
+                    let _ = app.emit("playback://state", snapshot);
+                }
+            });
+            Ok(())
+        }))
+        .map_err(native_error)?;
+        let failed_app = app.clone();
+        list.ItemFailed(&TypedEventHandler::new(
+            move |_,
+                  args: windows::core::Ref<
+                windows::Media::Playback::MediaPlaybackItemFailedEventArgs,
+            >| {
+                let item = args.ok()?.Item()?;
+                let app = failed_app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let manager = app.state::<PlaybackManager>();
+                    if let Ok(Some(event)) = manager.with_player(|player| player.failed(&item)) {
+                        let _ = app.emit(event, ());
+                    }
+                });
+                Ok(())
+            },
+        ))
+        .map_err(native_error)?;
+        Ok(())
+    }
+
+    /// Takes out a reserved track that cannot play. Answers the event that tells the page.
+    fn failed(
+        &mut self,
+        item: &windows::Media::Playback::MediaPlaybackItem,
+    ) -> Result<Option<&'static str>, PlaybackError> {
+        if self.next.as_ref().is_some_and(|next| next.item == *item) {
+            // The list may already have tried to go on into it, so it is not asked where it is.
+            if let (Some(list), Some(next)) = (&self.list, self.next.take()) {
+                list.Items()
+                    .and_then(|items| items.RemoveAt(next.index))
+                    .map_err(native_error)?;
+            }
+            return Ok(Some("playback://next-failed"));
+        }
+        let loaded = self.loaded.as_ref();
+        Ok(loaded
+            .is_some_and(|loaded| loaded.item == *item)
+            .then_some("playback://error"))
     }
 
     pub(super) fn play(&mut self) -> Result<(), PlaybackError> {
@@ -127,32 +249,37 @@ impl PlatformPlayer {
             .map_err(native_error)
     }
 
-    /// Shows new metadata for the loaded track in the system media controls.
-    pub(super) fn update_metadata(&mut self, media: &PlaybackMedia) -> Result<(), PlaybackError> {
-        match &self.item {
-            Some(item) if self.source.as_deref() == Some(media.source.as_str()) => {
-                show_metadata(item, media)
-            }
-            _ => Ok(()),
-        }
+    /// The loaded or the reserved track, by the name its load or reservation gave it.
+    fn listed(&mut self, item: &str) -> Option<&mut Listed> {
+        [self.loaded.as_mut(), self.next.as_mut()]
+            .into_iter()
+            .flatten()
+            .find(|listed| listed.media.item == item)
     }
 
-    /// Shows artwork for the loaded track, or none, if `source` is still the one loaded.
+    /// Takes new metadata for the system media controls, and the gain, of a track in the list.
+    pub(super) fn update_metadata(&mut self, media: &PlaybackMedia) -> Result<(), PlaybackError> {
+        let Some(listed) = self.listed(&media.item) else {
+            return Ok(());
+        };
+        listed.media = media.clone();
+        show_metadata(&listed.item, media)?;
+        self.apply_volume()
+    }
+
+    /// Shows artwork for a track in the list, or none, if it is still there.
     pub(super) fn show_artwork(
         &mut self,
-        source: &str,
+        item: &str,
         image: Option<&[u8]>,
     ) -> Result<(), PlaybackError> {
         use windows::Storage::Streams::{
             DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
         };
 
-        let Some(item) = &self.item else {
+        let Some(Listed { item, .. }) = self.listed(item) else {
             return Ok(());
         };
-        if self.source.as_deref() != Some(source) {
-            return Ok(());
-        }
         let display = item.GetDisplayProperties().map_err(native_error)?;
         match image {
             Some(bytes) => {
@@ -178,8 +305,14 @@ impl PlatformPlayer {
     }
 
     pub(super) fn set_volume(&mut self, volume: f64) -> Result<(), PlaybackError> {
+        self.volume = volume.clamp(0.0, 1.0);
+        self.apply_volume()
+    }
+
+    fn apply_volume(&self) -> Result<(), PlaybackError> {
+        let gain = self.loaded.as_ref().and_then(|loaded| loaded.media.gain);
         self.player
-            .SetVolume(volume.clamp(0.0, 1.0))
+            .SetVolume(self.volume * gain.unwrap_or(1.0).clamp(0.0, 1.0))
             .map_err(native_error)
     }
 
@@ -188,15 +321,17 @@ impl PlatformPlayer {
         self.player
             .SetSource(None::<&windows::Media::Playback::IMediaPlaybackSource>)
             .map_err(native_error)?;
-        self.source = None;
-        self.item = None;
-        self.fallback_duration_seconds = 0.0;
+        self.list = None;
+        self.loaded = None;
+        self.next = None;
         Ok(())
     }
 
     pub(super) fn snapshot(&mut self) -> Result<PlaybackSnapshot, PlaybackError> {
         use windows::Media::Playback::MediaPlaybackState;
 
+        self.follow()?;
+        let media = self.loaded.as_ref().map(|loaded| &loaded.media);
         let session = self.player.PlaybackSession().map_err(native_error)?;
         let position_seconds =
             session.Position().map_err(native_error)?.Duration as f64 / 10_000_000.0;
@@ -204,14 +339,15 @@ impl PlatformPlayer {
             session.NaturalDuration().map_err(native_error)?.Duration as f64 / 10_000_000.0;
         let state = session.PlaybackState().map_err(native_error)?;
         Ok(PlaybackSnapshot {
-            source: self.source.clone(),
+            item: media.map(|media| media.item.clone()),
+            source: media.map(|media| media.source.clone()),
             position_seconds,
             duration_seconds: if natural_duration > 0.0 {
                 natural_duration
             } else {
-                self.fallback_duration_seconds
+                media.map_or(0.0, |media| media.duration_seconds)
             },
-            volume: self.player.Volume().map_err(native_error)?,
+            volume: self.volume,
             playing: state == MediaPlaybackState::Playing,
         })
     }
@@ -219,6 +355,36 @@ impl PlatformPlayer {
 
 pub(super) fn native_error(error: windows::core::Error) -> PlaybackError {
     PlaybackError::Native(error.to_string())
+}
+
+fn playback_item(
+    media: &PlaybackMedia,
+    auth: Scope,
+    media_size: Option<u64>,
+) -> Result<windows::Media::Playback::MediaPlaybackItem, PlaybackError> {
+    use windows::{
+        Foundation::Uri,
+        Media::{Core::MediaSource, Playback::MediaPlaybackItem},
+        core::HSTRING,
+    };
+
+    let source = if let Some(size) = media_size {
+        let stream = super::windows_media_stream::AuthenticatedMediaStream::open(
+            auth,
+            media.source.clone(),
+            size,
+        )
+        .map_err(native_error)?;
+        let content_type = media.media_type.as_deref().unwrap_or("audio/mpeg");
+        MediaSource::CreateFromStream(&stream, &HSTRING::from(content_type))
+            .map_err(native_error)?
+    } else {
+        let uri = Uri::CreateUri(&HSTRING::from(&media.source)).map_err(native_error)?;
+        MediaSource::CreateFromUri(&uri).map_err(native_error)?
+    };
+    let item = MediaPlaybackItem::Create(&source).map_err(native_error)?;
+    show_metadata(&item, media)?;
+    Ok(item)
 }
 
 /// Puts a track's title, artist and album in the system media controls; the artwork follows

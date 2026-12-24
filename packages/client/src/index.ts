@@ -10,6 +10,7 @@ import type {
 export * from "./api-transport.ts";
 export * from "./media.ts";
 export * from "./playback.ts";
+export * from "./playback-backend.ts";
 export * from "./playback-presentation.ts";
 
 export type EntityKind = "album" | "artist" | "playlist";
@@ -95,6 +96,11 @@ export interface Track {
   accent: string;
   artwork?: ArtworkSource;
   variants?: VariantView[];
+  /** Measured loudness in LUFS; null for silence. */
+  loudness?: {
+    trackLufs: number | null;
+    albumLufs: number | null;
+  };
   /** Tags assigned to the track itself. */
   tags?: TagView[];
   /** Tags the track inherits from its album. */

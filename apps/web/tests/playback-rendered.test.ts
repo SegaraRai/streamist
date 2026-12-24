@@ -1,4 +1,4 @@
-import type { PlaybackBackend } from "@streamist/client/playback";
+import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
   libraryIndexOf,

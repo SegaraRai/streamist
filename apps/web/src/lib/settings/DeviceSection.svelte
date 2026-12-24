@@ -3,6 +3,7 @@
   import { style } from "stillwind/svelte";
   import type { Attachment } from "svelte/attachments";
 
+  import type { Normalization } from "#lib/settings/device-settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { parseAccentColor } from "#lib/theme/theme-colors.ts";
   import { defaultAccentColor, type Theme } from "#lib/theme/theme.ts";
@@ -189,6 +190,48 @@
         <option value="auto">{$t`Auto`}</option>
         <option value="low">{$t`Data saver`}</option>
         <option value="high">{$t`Best quality`}</option>
+      </select>
+    </label>
+    <label {...style("settings-preference")}>
+      <span {...style("settings-preference-copy")}>
+        <strong>
+          {$t`Volume normalization`}
+        </strong>
+        <small {...style("settings-preference-description")}>
+          {$t`Turns loud music down so that songs play at a similar volume. Auto keeps an album's own differences while you play it in order.`}
+        </small>
+      </span>
+      <select
+        {...style("settings-preference-control")}
+        value={app.device.values.normalization}
+        onchange={(event) => {
+          app.device.set("normalization", event.currentTarget.value as Normalization);
+        }}
+      >
+        <option value="auto">{$t`Auto`}</option>
+        <option value="album">{$t`By album`}</option>
+        <option value="track">{$t`By track`}</option>
+        <option value="off">{$t`Off`}</option>
+      </select>
+    </label>
+    <label {...style("settings-preference")}>
+      <span {...style("settings-preference-copy")}>
+        <strong>
+          {$t`Gapless playback`}
+        </strong>
+        <small {...style("settings-preference-description")}>
+          {$t`Plays one track straight into the next, as live albums and mixes are meant to be heard.`}
+        </small>
+      </span>
+      <select
+        {...style("settings-preference-control")}
+        value={app.device.values.gapless ? "on" : "off"}
+        onchange={(event) => {
+          app.device.set("gapless", event.currentTarget.value === "on");
+        }}
+      >
+        <option value="on">{$t`On`}</option>
+        <option value="off">{$t`Off`}</option>
       </select>
     </label>
     {#if app.imports.canConvertLocally}

@@ -20,6 +20,8 @@ import com.google.common.util.concurrent.ListenableFuture
 
 @InvokeArg
 class PlaybackMediaArg {
+    /** Names this load or reservation; the same source may play twice in a row. */
+    lateinit var item: String
     lateinit var source: String
     var title: String = ""
     var artist: String = ""
@@ -27,6 +29,23 @@ class PlaybackMediaArg {
     var artwork: String? = null
     var mediaType: String? = null
     var durationSeconds: Double = 0.0
+    /** What the volume is multiplied by while this plays, to even out loudness. */
+    var gain: Double? = null
+
+    fun metadata(): MediaMetadata = MediaMetadata.Builder()
+        .setTitle(title)
+        .setArtist(artist)
+        .setAlbumTitle(album)
+        .setExtras(gainExtras((gain ?: 1.0).toFloat()))
+        .apply { artwork?.let { setArtworkUri(Uri.parse(it)) } }
+        .build()
+
+    fun mediaItem(): MediaItem = MediaItem.Builder()
+        .setUri(source)
+        .setMediaId(item)
+        .apply { mediaType?.takeIf { it.isNotBlank() }?.let { setMimeType(it) } }
+        .setMediaMetadata(metadata())
+        .build()
 }
 
 @InvokeArg
@@ -36,6 +55,11 @@ class LoadArgs {
     lateinit var origin: String
     lateinit var account: String
     var positionSeconds: Double = 0.0
+}
+
+@InvokeArg
+class NextArgs {
+    var media: PlaybackMediaArg? = null
 }
 
 @InvokeArg
@@ -86,10 +110,11 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
     private fun snapshot(player: Player): JSObject {
         val duration = player.duration.takeUnless { it == C.TIME_UNSET } ?: 0L
         return JSObject().apply {
+            put("item", player.currentMediaItem?.mediaId)
             put("source", player.currentMediaItem?.localConfiguration?.uri?.toString())
             put("positionSeconds", player.currentPosition.toDouble() / 1000.0)
             put("durationSeconds", duration.toDouble() / 1000.0)
-            put("volume", player.volume.toDouble())
+            put("volume", (PlaybackService.current()?.volume ?: 1f).toDouble())
             put("playing", player.isPlaying)
         }
     }
@@ -106,44 +131,42 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
         withController(invoke) { controller ->
             PlaybackService.current()?.setAccessToken(args.accessToken, args.origin, args.account)
                 ?: throw IllegalStateException("Playback service is not ready")
-            val metadata = MediaMetadata.Builder()
-                .setTitle(args.media.title)
-                .setArtist(args.media.artist)
-                .setAlbumTitle(args.media.album)
-                .apply { args.media.artwork?.let { setArtworkUri(Uri.parse(it)) } }
-                .build()
-            val item = MediaItem.Builder()
-                .setUri(args.media.source)
-                .setMediaId(args.media.source)
-                .apply { args.media.mediaType?.takeIf { it.isNotBlank() }?.let { setMimeType(it) } }
-                .setMediaMetadata(metadata)
-                .build()
-            controller.setMediaItem(item, (args.positionSeconds * 1000.0).toLong())
+            controller.setMediaItem(args.media.mediaItem(), (args.positionSeconds * 1000.0).toLong())
             controller.prepare()
             invoke.resolve(snapshot(controller))
         }
     }
 
+    /** Has a track follow the loaded one without a gap, or nothing. */
+    @Command
+    fun setNext(invoke: Invoke) {
+        val args = invoke.parseArgs(NextArgs::class.java)
+        withController(invoke) { controller ->
+            if (controller.currentMediaItem != null) {
+                val next = controller.currentMediaItemIndex + 1
+                controller.removeMediaItems(next, controller.mediaItemCount)
+                args.media?.let { controller.addMediaItem(it.mediaItem()) }
+            }
+            invoke.resolve(snapshot(controller))
+        }
+    }
+
     /**
-     * Shows new metadata for the loaded track, such as artwork changed while it plays. The item
-     * keeps its source, so the player goes on without loading it again.
+     * Takes new metadata or gain for the loaded or the reserved track, such as artwork changed
+     * while it plays. The item keeps its source, so the player goes on without loading it again.
      */
     @Command
     fun updateMetadata(invoke: Invoke) {
         val args = invoke.parseArgs(MetadataArgs::class.java)
         withController(invoke) { controller ->
-            val current = controller.currentMediaItem
-            if (current != null && current.mediaId == args.media.source) {
-                val metadata = MediaMetadata.Builder()
-                    .setTitle(args.media.title)
-                    .setArtist(args.media.artist)
-                    .setAlbumTitle(args.media.album)
-                    .apply { args.media.artwork?.let { setArtworkUri(Uri.parse(it)) } }
-                    .build()
-                controller.replaceMediaItem(
-                    controller.currentMediaItemIndex,
-                    current.buildUpon().setMediaMetadata(metadata).build(),
-                )
+            for (index in 0 until controller.mediaItemCount) {
+                val item = controller.getMediaItemAt(index)
+                if (item.mediaId == args.media.item) {
+                    controller.replaceMediaItem(
+                        index,
+                        item.buildUpon().setMediaMetadata(args.media.metadata()).build(),
+                    )
+                }
             }
             invoke.resolve(snapshot(controller))
         }
@@ -191,7 +214,7 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
     fun setVolume(invoke: Invoke) {
         val args = invoke.parseArgs(VolumeArgs::class.java)
         withController(invoke) {
-            it.volume = args.volume.toFloat().coerceIn(0f, 1f)
+            PlaybackService.current()?.setVolume(args.volume.toFloat())
             invoke.resolve(snapshot(it))
         }
     }
