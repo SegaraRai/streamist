@@ -1,4 +1,4 @@
-//! The audio that the player reads. A player names a file and reads its bytes; whether they are
+//! The media files that the player reads. It names a file and reads its bytes; whether they are
 //! saved on this device, kept from before or still on their way from the server, and what the
 //! server asks for in return, stays in here.
 
@@ -13,8 +13,8 @@ pub use store::{MediaStore, start};
 
 use crate::offline::file_name;
 
-/// An audio file of an account, as one of its profiles may read it. What a path names never
-/// changes.
+/// An audio file or an image of an account, as one of its profiles may read it. What a path names
+/// never changes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MediaRef {
     account: String,
@@ -24,8 +24,8 @@ pub struct MediaRef {
 
 impl MediaRef {
     /// Nothing unless `path` is one such as `/media/audio/{id}`.
-    pub fn audio(account: &str, profile: &str, path: &str) -> Option<Self> {
-        (path.starts_with("/media/audio/") && file_name(path).is_some()).then(|| Self {
+    pub fn new(account: &str, profile: &str, path: &str) -> Option<Self> {
+        file_name(path).is_some().then(|| Self {
             account: account.into(),
             profile: profile.into(),
             path: path.into(),

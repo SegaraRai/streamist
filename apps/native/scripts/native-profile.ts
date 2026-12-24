@@ -31,7 +31,7 @@ if (command[0] === "android") {
       "/",
     );
     const headers = llvm + "/sysroot/usr/include";
-    process.env.BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android ??= `-I"${headers}" -I"${headers}/aarch64-linux-android" --target=aarch64-linux-android24`;
+    process.env.BINDGEN_EXTRA_CLANG_ARGS_aarch64_linux_android ??= `-I"${headers}" -I"${headers}/aarch64-linux-android" --target=aarch64-linux-android34`;
     if (process.platform === "win32") {
       process.env.LIBCLANG_PATH ??= llvm + "/bin";
     }

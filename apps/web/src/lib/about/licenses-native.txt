@@ -100,9 +100,6 @@ Material Components for Android
 Kotlin and kotlinx.coroutines
   Apache-2.0
   https://github.com/JetBrains/kotlin
-OkHttp and Okio
-  Apache-2.0
-  https://github.com/square/okhttp
 Guava
   Apache-2.0
   https://github.com/google/guava
@@ -2117,7 +2114,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-License of: AndroidX (Core, AppCompat, WebKit, Browser, Lifecycle and Media3), Material Components for Android, Kotlin and kotlinx.coroutines, OkHttp and Okio, Guava, Jackson, jni 0.22.5, jni-macros 0.22.5, jni-sys-macros 0.4.1, ndk 0.9.0, ndk-context 0.1.1, ndk-sys 0.6.0+11769913, rustls-platform-verifier-android 0.2.0, ryu 1.0.23, sync_wrapper 1.0.3, unicode-ident 1.0.27
+License of: AndroidX (Core, AppCompat, WebKit, Browser, Lifecycle and Media3), Material Components for Android, Kotlin and kotlinx.coroutines, Guava, Jackson, jni 0.22.5, jni-macros 0.22.5, jni-sys-macros 0.4.1, ndk 0.9.0, ndk-context 0.1.1, ndk-sys 0.6.0+11769913, rustls-platform-verifier-android 0.2.0, ryu 1.0.23, sync_wrapper 1.0.3, unicode-ident 1.0.27
 ================================================================================
 
 Apache License

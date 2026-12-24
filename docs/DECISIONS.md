@@ -211,9 +211,10 @@ changes, not because an alternative became popular.
   supported algorithm in `ML-DSA-65` → `ML-DSA-87` → `ML-DSA-44` → `ES384` → `ES512` → `ES256`
   order, trying hardware-backed storage before the OS non-exportable software keystore; each
   account keeps its own key across restarts without re-selecting until the next sign-in. Access
-  tokens stay ten-minute bearer tokens because native media players cannot attach a per-request
-  DPoP proof to each media fetch, and `jti` values are not stored because every token request
-  already consumes a single-use authorization code or refresh token. A software keystore key still
+  tokens stay ten-minute bearer tokens: the host, which makes every media request itself, could
+  prove possession there too, but the server would have to check a proof with each request. `jti`
+  values are not stored because every token request already consumes a single-use authorization
+  code or refresh token. A software keystore key still
   binds: it cannot be copied out as a file, only used by a process on the device. The CLI holds no
   keystore key and sends no proof, so its sign-ins stay unbound.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the

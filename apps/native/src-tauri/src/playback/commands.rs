@@ -14,8 +14,8 @@ use crate::{
 
 #[cfg(target_os = "android")]
 use super::android::{
-    AttachPayload, LoadPayload, MetadataPayload, NextPayload, SeekPayload, TokenPayload,
-    VolumePayload, event_channel,
+    AttachPayload, LoadPayload, MetadataPayload, NextPayload, SeekPayload, StatePayload,
+    VolumePayload, event_channel, scoped,
 };
 use super::{NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
 #[cfg(target_os = "windows")]
@@ -30,25 +30,14 @@ pub async fn playback_state(
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     #[cfg(target_os = "android")]
     {
-        if let Some(scope) = manager.loaded()
-            && let Ok(access_token) = scope.auth.access_token().await
-        {
-            let account = scope.account();
-            // Android plugin commands resolve JSON snapshots. Never deserialize `setToken` as
-            // `()`: Tauri receives a JSObject, and that mismatch previously stopped state polling.
-            app.streamist_playback()
-                .run::<PlaybackSnapshot>(
-                    "setToken",
-                    TokenPayload {
-                        access_token: &access_token,
-                        origin: &account.origin,
-                        account: &account.id,
-                    },
-                )
-                .map_err(PlaybackError::Native)?;
-        }
+        let loaded = manager.loaded();
         app.streamist_playback()
-            .run::<PlaybackSnapshot>("state", ())
+            .run(
+                "state",
+                StatePayload {
+                    account: loaded.as_ref().map(|scope| scope.account().id.as_str()),
+                },
+            )
             .map_err(PlaybackError::Native)
     }
     #[cfg(not(target_os = "android"))]
@@ -58,24 +47,25 @@ pub async fn playback_state(
     }
 }
 
-/// The scope to play media with, and whether the media is saved on this device.
+/// The scope to play media with.
 fn authorize(
     app: &AppHandle,
     accounts: &Accounts,
     account: &str,
     profile: &str,
     media: &PlaybackMedia,
-) -> Result<(Scope, bool), PlaybackError> {
+) -> Result<Scope, PlaybackError> {
     let auth = accounts
         .scope(account, profile)
         .map_err(|error| PlaybackError::Native(error.to_string()))?;
-    let saved = app.state::<Offline>().owns(account, &media.source);
-    if !auth.auth.valid_media(&media.source) && !saved {
+    // The media service plays saved music from its file.
+    let saved = || app.state::<Offline>().owns(account, &media.source);
+    if !auth.auth.valid_media(&media.source) && !saved() {
         return Err(PlaybackError::Native(
             "Media belongs to another server".into(),
         ));
     }
-    Ok((auth, saved))
+    Ok(auth)
 }
 
 /// Opens the file of a track, which begins to arrive if it is not on this device.
@@ -91,8 +81,8 @@ async fn open_file(
 
     let native = |error: String| PlaybackError::Native(error);
     let path = url::Url::parse(&media.source).map_err(|error| native(error.to_string()))?;
-    let file = MediaRef::audio(account, profile, path.path())
-        .ok_or_else(|| native("The media is no audio file".into()))?;
+    let file = MediaRef::new(account, profile, path.path())
+        .ok_or_else(|| native("The media is no media file".into()))?;
     let reader = app.state::<MediaStore>().open(file);
     let known = reader.size(Duration::ZERO).ok().flatten();
     if let Some(size) = known.or(media.byte_size) {
@@ -117,28 +107,18 @@ pub async fn playback_load(
     media: PlaybackMedia,
     position_seconds: f64,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    let (auth, saved) = authorize(&app, &accounts, &account, &profile, &media)?;
+    let auth = authorize(&app, &accounts, &account, &profile, &media)?;
     #[cfg(target_os = "windows")]
     let file = open_file(&app, &account, &profile, &media).await?;
-    #[cfg(not(target_os = "android"))]
-    let _ = saved;
     #[cfg(target_os = "android")]
     {
-        let account = auth.account().clone();
-        // A saved file plays without a connection, and so without a token.
-        let access_token = match auth.auth.access_token().await {
-            Err(_) if saved => String::new(),
-            token => token.map_err(|error| PlaybackError::Native(error.to_string()))?,
-        };
-        manager.set_loaded(Some(auth));
+        manager.set_loaded(Some(auth.clone()));
         app.streamist_playback()
             .run(
                 "load",
                 LoadPayload {
-                    media: &media,
-                    access_token: &access_token,
-                    origin: &account.origin,
-                    account: &account.id,
+                    media: scoped(media, &auth),
+                    account: &auth.account().id,
                     position_seconds,
                 },
             )
@@ -173,7 +153,7 @@ pub async fn playback_set_next(
     accounts: State<'_, Accounts>,
     next: Option<NextMedia>,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "android"))]
     let mut reserved = None;
     if let Some(NextMedia {
         account,
@@ -181,27 +161,24 @@ pub async fn playback_set_next(
         media,
     }) = &next
     {
-        let (auth, _) = authorize(&app, &accounts, account, profile, media)?;
+        let auth = authorize(&app, &accounts, account, profile, media)?;
         #[cfg(target_os = "windows")]
         {
             let file = open_file(&app, account, profile, media).await?;
             reserved = Some((media.clone(), auth, file));
         }
-        #[cfg(not(target_os = "windows"))]
+        #[cfg(target_os = "android")]
+        {
+            reserved = Some(scoped(media.clone(), &auth));
+        }
+        #[cfg(not(any(target_os = "windows", target_os = "android")))]
         let _ = auth;
     }
-    #[cfg(not(target_os = "windows"))]
-    let media = next.map(|next| next.media);
     #[cfg(target_os = "android")]
     {
         let _ = manager;
         app.streamist_playback()
-            .run(
-                "setNext",
-                NextPayload {
-                    media: media.as_ref(),
-                },
-            )
+            .run("setNext", NextPayload { media: reserved })
             .map_err(PlaybackError::Native)
     }
     #[cfg(target_os = "windows")]
@@ -221,7 +198,7 @@ pub async fn playback_set_next(
     #[cfg(not(any(target_os = "windows", target_os = "android")))]
     {
         manager.with_player(|player| {
-            player.set_next(media)?;
+            player.set_next(next.map(|next| next.media))?;
             player.snapshot()
         })
     }
@@ -234,24 +211,9 @@ pub async fn playback_play(
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     #[cfg(target_os = "android")]
     {
-        let auth = manager
-            .loaded()
-            .ok_or_else(|| PlaybackError::Native("No playback account".into()))?;
-        let account = auth.account();
-        // Without a connection a saved file still plays; another one waits for `setToken`.
-        let access_token = match auth.auth.access_token().await {
-            Err(crate::auth::AuthError::Network(_)) => String::new(),
-            token => token.map_err(|error| PlaybackError::Native(error.to_string()))?,
-        };
+        let _ = manager;
         app.streamist_playback()
-            .run(
-                "play",
-                TokenPayload {
-                    access_token: &access_token,
-                    origin: &account.origin,
-                    account: &account.id,
-                },
-            )
+            .run("play", ())
             .map_err(PlaybackError::Native)
     }
     #[cfg(not(target_os = "android"))]
@@ -322,9 +284,12 @@ pub fn playback_update_metadata(
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     #[cfg(target_os = "android")]
     {
-        let _ = manager;
+        let media = match manager.loaded() {
+            Some(scope) => scoped(media, &scope),
+            None => media,
+        };
         app.streamist_playback()
-            .run("updateMetadata", MetadataPayload { media: &media })
+            .run("updateMetadata", MetadataPayload { media })
             .map_err(PlaybackError::Native)
     }
     #[cfg(not(target_os = "android"))]

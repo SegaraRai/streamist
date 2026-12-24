@@ -22,8 +22,8 @@ internal class SavedPlayback(context: Context) {
         get() = preferences.getFloat("volume", 1f)
 
     /**
-     * The track, if it can play now. A stream needs the access token of its account, which only
-     * the running app has; music saved on the device plays without one.
+     * The track, if it can play now. A stream comes from the media store of the app, which only
+     * the running app opens; music saved on the device plays without it.
      */
     fun item(signedIn: String?): MediaItem? {
         val source = preferences.getString("source", null) ?: return null

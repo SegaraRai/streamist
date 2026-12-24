@@ -5,8 +5,10 @@ mod close_guard;
 #[cfg(target_os = "windows")]
 mod conversion;
 mod media;
-// Android still streams by itself.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code, unused_imports))]
+#[cfg_attr(
+    not(any(target_os = "windows", target_os = "android")),
+    allow(dead_code, unused_imports)
+)]
 mod media_store;
 mod offline;
 mod playback;
@@ -77,6 +79,8 @@ pub fn run() {
             ))?;
             app.manage(auth);
             app.manage(offline);
+            #[cfg(target_os = "android")]
+            playback::provide_media_files(media.clone());
             app.manage(media);
             auth::install_deep_link_handler(app.handle());
             let mut window = app

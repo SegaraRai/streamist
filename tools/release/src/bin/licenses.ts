@@ -291,7 +291,6 @@ function androidLibraries(apache: string): Component[] {
       "https://github.com/material-components/material-components-android",
     ],
     ["Kotlin and kotlinx.coroutines", "https://github.com/JetBrains/kotlin"],
-    ["OkHttp and Okio", "https://github.com/square/okhttp"],
     ["Guava", "https://github.com/google/guava"],
     ["Jackson", "https://github.com/FasterXML/jackson"],
   ].map(([name, url]) => ({

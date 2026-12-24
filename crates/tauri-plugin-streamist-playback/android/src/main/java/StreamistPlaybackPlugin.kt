@@ -52,8 +52,6 @@ class PlaybackMediaArg {
 @InvokeArg
 class LoadArgs {
     lateinit var media: PlaybackMediaArg
-    lateinit var accessToken: String
-    lateinit var origin: String
     lateinit var account: String
     var positionSeconds: Double = 0.0
 }
@@ -85,10 +83,8 @@ class AttachArgs {
 }
 
 @InvokeArg
-class TokenArgs {
-    lateinit var accessToken: String
-    lateinit var origin: String
-    lateinit var account: String
+class StateArgs {
+    var account: String? = null
 }
 
 @TauriPlugin
@@ -100,6 +96,8 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
         override fun request(name: String) = tell(name, null)
 
         override fun changed() = tellState("state")
+
+        override fun failed() = tell("error", null)
 
         override fun seeked() = tellState("seeked")
     }
@@ -147,7 +145,11 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
         val duration = player.duration.takeUnless { it == C.TIME_UNSET } ?: 0L
         return JSObject().apply {
             put("item", player.currentMediaItem?.mediaId)
-            put("source", player.currentMediaItem?.localConfiguration?.uri?.toString())
+            put(
+                "source",
+                // The address as the page gave it, without whom it is read for.
+                player.currentMediaItem?.localConfiguration?.uri?.toString()?.substringBefore('#'),
+            )
             put("positionSeconds", player.currentPosition.toDouble() / 1000.0)
             put("durationSeconds", duration.toDouble() / 1000.0)
             put("volume", service.volume.toDouble())
@@ -168,18 +170,20 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
     }
 
     @Command
-    fun state(invoke: Invoke) = withService(invoke) {
-        it.restoreSavedPlayback()
-        invoke.resolve(snapshot(it))
+    fun state(invoke: Invoke) {
+        val args = invoke.parseArgs(StateArgs::class.java)
+        withService(invoke) {
+            it.restoreSavedPlayback(args.account)
+            invoke.resolve(snapshot(it))
+        }
     }
 
     @Command
     fun load(invoke: Invoke) {
         val args = invoke.parseArgs(LoadArgs::class.java)
         withService(invoke) {
-            it.setAccessToken(args.accessToken, args.origin, args.account)
-            it.player.setMediaItem(args.media.mediaItem(), (args.positionSeconds * 1000.0).toLong())
-            it.player.prepare()
+            val positionMs = (args.positionSeconds * 1000.0).toLong()
+            it.load(args.media.mediaItem(), positionMs, args.account)
             invoke.resolve(snapshot(it))
         }
     }
@@ -222,24 +226,9 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
     }
 
     @Command
-    fun play(invoke: Invoke) {
-        val args = invoke.parseArgs(TokenArgs::class.java)
-        withService(invoke) {
-            it.setAccessToken(args.accessToken, args.origin, args.account)
-            it.player.play()
-            invoke.resolve(snapshot(it))
-        }
-    }
-
-    @Command
-    fun setToken(invoke: Invoke) {
-        val args = invoke.parseArgs(TokenArgs::class.java)
-        withService(invoke) {
-            it.setAccessToken(args.accessToken, args.origin, args.account)
-            // Keep every state-bearing command on the same JSON contract. Returning an empty
-            // JSObject here once broke Rust deserialization and stopped Android state polling.
-            invoke.resolve(snapshot(it))
-        }
+    fun play(invoke: Invoke) = withService(invoke) {
+        it.play()
+        invoke.resolve(snapshot(it))
     }
 
     @Command
@@ -268,9 +257,7 @@ class StreamistPlaybackPlugin(private val activity: Activity) : Plugin(activity)
 
     @Command
     fun clear(invoke: Invoke) = withService(invoke) {
-        it.player.stop()
-        it.player.clearMediaItems()
-        it.clearGrant()
+        it.clear()
         invoke.resolve(snapshot(it))
     }
 

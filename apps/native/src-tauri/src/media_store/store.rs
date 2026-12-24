@@ -16,7 +16,11 @@ use super::{
 };
 
 /// How much is kept of what played.
-const CACHE_BYTES: u64 = 1_000_000_000;
+const CACHE_BYTES: u64 = if cfg!(target_os = "android") {
+    500_000_000
+} else {
+    1_000_000_000
+};
 
 pub struct Inner<S> {
     source: Arc<S>,
@@ -63,19 +67,21 @@ impl<S: Source> MediaStore<S> {
         let mut fetches = self.0.fetches.lock().expect("no holder panics");
         fetches.retain(|_, fetch| fetch.strong_count() > 0);
         let key = (media.account.clone(), media.path.clone());
-        let running = fetches.get(&key).and_then(Weak::upgrade);
-        if let Some(fetch) = running.filter(|fetch| !fetch.failed()) {
+        let Inner {
+            source,
+            cache,
+            turns,
+            ..
+        } = &*self.0;
+        if let Some(fetch) = fetches.get(&key).and_then(Weak::upgrade) {
+            fetch.retry(source.clone(), cache.clone(), turns.clone(), media);
             return MediaReader::new(Data::Fetch(fetch));
         }
-        if let Some(reader) = self.0.cache.get(&media).and_then(on_device) {
+        if let Some(reader) = cache.get(&media).and_then(on_device) {
             return reader;
         }
-        let fetch = Arc::new(Fetch::start(
-            self.0.source.clone(),
-            self.0.cache.clone(),
-            self.0.turns.clone(),
-            media,
-        ));
+        let fetch = Fetch::start(source.clone(), cache.clone(), turns.clone(), media);
+        let fetch = Arc::new(fetch);
         fetches.insert(key, Arc::downgrade(&fetch));
         MediaReader::new(Data::Fetch(fetch))
     }
@@ -222,8 +228,7 @@ mod tests {
 
         fn open(&self, id: &str) -> MediaReader {
             let path = format!("/media/audio/{id}");
-            self.store
-                .open(MediaRef::audio("a", "owner", &path).unwrap())
+            self.store.open(MediaRef::new("a", "owner", &path).unwrap())
         }
 
         /// Whether `length` bytes from `offset` on are those of the file.
@@ -363,9 +368,13 @@ mod tests {
         let reader = device.open("one");
         let read = |reader: &MediaReader| reader.read_at(0, &mut [0], LONG);
         assert_eq!(read(&reader), Err(MediaError::Unreachable));
-        // It is asked for anew once it is opened again, even if the first reader is still there.
+        // It is asked for anew once it is opened again, for the first reader as well.
         device.server.away.store(false, Ordering::SeqCst);
-        assert_eq!(read(&device.open("one")), Ok(Read::Bytes(1)));
+        let again = device.open("one");
+        assert_eq!(read(&again), Ok(Read::Bytes(1)));
+        again.close();
+        assert_eq!(read(&reader), Ok(Read::Bytes(1)));
+        assert_eq!(device.requests(), [0]);
 
         device.server.gone.store(true, Ordering::SeqCst);
         assert_eq!(read(&device.open("two")), Err(MediaError::Missing));
@@ -382,6 +391,18 @@ mod tests {
         assert!(device.reads(&next, 0, 10));
         assert_eq!(device.requests(), [0, BLOCK, 0]);
         assert!(device.reads(&current, 0, 3 * BLOCK as usize));
+    }
+
+    #[test]
+    fn an_image_does_not_wait_for_a_track() {
+        let device = Device::new(3 * BLOCK as usize);
+        device.server.cuts.lock().unwrap().push_back(BLOCK as usize);
+        let track = device.open("one");
+        assert!(device.reads(&track, 0, 10));
+        let image = MediaRef::new("a", "owner", "/media/image/cover").unwrap();
+        assert!(device.reads(&device.store.open(image), 0, 10));
+        // The track had yet to try again.
+        assert_eq!(device.requests(), [0, 0]);
     }
 
     #[test]
@@ -416,7 +437,7 @@ mod tests {
         let device = Device::new(2 * BLOCK as usize);
         let folder = device.folder.join("full");
         let store = MediaStore::open_with(device.server.clone(), folder.clone(), 10).unwrap();
-        let reader = store.open(MediaRef::audio("a", "owner", "/media/audio/one").unwrap());
+        let reader = store.open(MediaRef::new("a", "owner", "/media/audio/one").unwrap());
         assert!(device.reads(&reader, 0, 2 * BLOCK as usize));
         reader.close();
         std::thread::sleep(Duration::from_millis(100));
@@ -439,15 +460,16 @@ mod tests {
     }
 
     #[test]
-    fn accepts_only_audio_paths() {
+    fn accepts_only_media_paths() {
+        assert!(MediaRef::new("a", "owner", "/media/image/one").is_some());
         for path in [
-            "/media/image/one",
+            "/media/image/",
             "/media/audio/",
             "/media/audio/../one",
             "/media/audio/a/b",
             "/api/library",
         ] {
-            assert_eq!(MediaRef::audio("a", "owner", path), None, "{path}");
+            assert_eq!(MediaRef::new("a", "owner", path), None, "{path}");
         }
     }
 

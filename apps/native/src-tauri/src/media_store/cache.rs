@@ -149,7 +149,7 @@ mod tests {
     use super::*;
 
     fn media(id: &str) -> MediaRef {
-        MediaRef::audio("a", "owner", &format!("/media/audio/{id}")).unwrap()
+        MediaRef::new("a", "owner", &format!("/media/audio/{id}")).unwrap()
     }
 
     #[test]

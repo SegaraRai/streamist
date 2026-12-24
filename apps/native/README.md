@@ -10,7 +10,7 @@ Download the app from [GitHub Releases](https://github.com/SegaraRai/streamist/r
 | Platform    | File                                                                                    |
 | ----------- | --------------------------------------------------------------------------------------- |
 | Windows x64 | `…-windows-x64-setup.exe` to install, or `…-windows-x64-portable.zip` to unpack and run |
-| Android     | `…-android-arm64.apk`, for 64-bit devices with Android 7 or later                       |
+| Android     | `…-android-arm64.apk`, for 64-bit devices with Android 14 or later                      |
 
 The Windows app is not signed yet, so Windows may warn before it opens.
 
@@ -70,6 +70,8 @@ vp run @streamist/native#tauri android init
 vp run @streamist/native#tauri android dev
 ```
 
+Run `init` again when the minimum Android version in `src-tauri/tauri.conf.json` changes.
+
 The optimized Windows installer, unsigned:
 
 ```powershell
@@ -101,17 +103,19 @@ download and playback load names its own.
 - **Windows** uses `Windows.Media.Playback.MediaPlayer`, which integrates metadata, media keys and the
   System Media Transport Controls. A thumbnail toolbar adds play and pause to the taskbar.
   The next track waits in its `MediaPlaybackList`, so Windows goes on into it without a gap.
-  It reads audio from the media store (`src/media_store`), which looks for a file in the music saved
-  on the device, then among what played recently (up to 1 GB in the app's cache directory), and
-  otherwise fetches it with the account's access token. A track of up to 32 MB is fetched whole, one
-  after another, and goes on after a lost connection.
   `system_controls.rs` decides what the controls do.
 - **Android** uses a Kotlin Tauri plugin (`crates/tauri-plugin-streamist-playback`) with Media3's
   `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
   instead of the WebView. `SystemControlsPlayer` is the player as the system's controls have it.
   Playback pauses for calls, other players and unplugged headphones. After the app was closed,
   a headset or another media key resumes the last track where it stood if it is saved on the
-  device. A stream needs the app, which has the access token.
+  device. A stream needs the app, which opens the media store.
+
+Both read streams from the **media store** (`src/media_store`), Android through the native methods of
+`MediaFiles.kt`. It looks for a file in the music saved on the device, then among what played
+recently (up to 1 GB on Windows and 500 MB on Android, in the app's cache directory), and otherwise
+fetches it with the account's access token, which the players never see. A track of up to 32 MB is
+fetched whole, one after another, and goes on after a lost connection.
 
 ### Updates
 

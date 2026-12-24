@@ -15,6 +15,9 @@ interface ControlledPage {
     /** The player plays, stopped, or went on into another track. */
     fun changed()
 
+    /** The current track cannot play. */
+    fun failed()
+
     /** The system's controls moved the position. */
     fun seeked()
 }

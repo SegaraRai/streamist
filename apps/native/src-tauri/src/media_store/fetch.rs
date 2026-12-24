@@ -37,6 +37,9 @@ const STALL_TIMEOUT: Duration = Duration::from_secs(20);
 /// Seconds before a lost connection is tried again, longer each time.
 const RETRY_DELAYS: [u64; 5] = [1, 2, 5, 10, 30];
 
+/// The longest such delay while the player has nothing left to play.
+const RETRY_DELAY_WAITING: u64 = 3;
+
 #[derive(Default)]
 struct State {
     size: Option<u64>,
@@ -160,7 +163,8 @@ impl Shared {
         media: &MediaRef,
         turns: &tokio::sync::Mutex<()>,
     ) -> Result<Vec<Arc<Vec<u8>>>, MediaError> {
-        // One file at a time: the next track does not take the connection from the current one.
+        // One track at a time: the next one does not take the connection from the current one. An
+        // image is small and does not wait.
         let mut turn = None;
         let mut failures = 0;
         loop {
@@ -177,7 +181,7 @@ impl Shared {
                 self.wanted.notified().await;
                 continue;
             };
-            if turn.is_none() {
+            if turn.is_none() && media.path.starts_with("/media/audio/") {
                 turn = Some(turns.lock().await);
                 continue;
             }
@@ -186,7 +190,10 @@ impl Shared {
                 // A track that has begun goes on once the connection is back. One that has not
                 // makes way for another, which may be on this device.
                 Err(MediaError::Unreachable) if !self.state().blocks.is_empty() => {
-                    let delay = RETRY_DELAYS[failures.min(RETRY_DELAYS.len() - 1)];
+                    let mut delay = RETRY_DELAYS[failures.min(RETRY_DELAYS.len() - 1)];
+                    if !self.state().waiting.is_empty() {
+                        delay = delay.min(RETRY_DELAY_WAITING);
+                    }
                     failures += 1;
                     tokio::time::sleep(Duration::from_secs(delay)).await;
                 }
@@ -210,15 +217,37 @@ fn total(response: &reqwest::Response, start: u64) -> Option<u64> {
     (first.parse() == Ok(start)).then(|| size.parse().ok())?
 }
 
+fn spawn<S: Source>(
+    shared: Arc<Shared>,
+    source: Arc<S>,
+    cache: Arc<Cache>,
+    turns: Arc<tokio::sync::Mutex<()>>,
+    media: MediaRef,
+) -> JoinHandle<()> {
+    tauri::async_runtime::spawn(async move {
+        match shared.run(&*source, &media, &turns).await {
+            Ok(blocks) => {
+                tauri::async_runtime::spawn_blocking(move || {
+                    let wanted = || shared.state().error.is_none();
+                    if let Err(error) = cache.put(&media, &blocks, wanted) {
+                        eprintln!("could not keep a media file: {error}");
+                    }
+                });
+            }
+            Err(error) => shared.fail(error),
+        }
+    })
+}
+
 /// A file being fetched. It stops when the last reader lets go of it.
 pub struct Fetch {
     shared: Arc<Shared>,
-    task: JoinHandle<()>,
+    task: Mutex<JoinHandle<()>>,
 }
 
 impl Drop for Fetch {
     fn drop(&mut self) {
-        self.task.abort();
+        self.stop();
     }
 }
 
@@ -230,33 +259,32 @@ impl Fetch {
         media: MediaRef,
     ) -> Self {
         let shared = Arc::<Shared>::default();
-        let task = tauri::async_runtime::spawn({
-            let shared = shared.clone();
-            async move {
-                match shared.run(&*source, &media, &turns).await {
-                    Ok(blocks) => {
-                        tauri::async_runtime::spawn_blocking(move || {
-                            let wanted = || shared.state().error.is_none();
-                            if let Err(error) = cache.put(&media, &blocks, wanted) {
-                                eprintln!("could not keep a media file: {error}");
-                            }
-                        });
-                    }
-                    Err(error) => shared.fail(error),
-                }
-            }
-        });
+        let task = Mutex::new(spawn(shared.clone(), source, cache, turns, media));
         Self { shared, task }
+    }
+
+    /// Tries again if it failed, for its earlier readers as well.
+    pub fn retry<S: Source>(
+        &self,
+        source: Arc<S>,
+        cache: Arc<Cache>,
+        turns: Arc<tokio::sync::Mutex<()>>,
+        media: MediaRef,
+    ) {
+        if self.shared.state().error.take().is_some() {
+            let task = spawn(self.shared.clone(), source, cache, turns, media);
+            *self.task.lock().expect("no holder panics") = task;
+        }
+    }
+
+    fn stop(&self) {
+        self.task.lock().expect("no holder panics").abort();
     }
 
     /// Ends it for every reader; what has arrived is not kept.
     pub fn fail(&self, error: MediaError) {
-        self.task.abort();
+        self.stop();
         self.shared.fail(error);
-    }
-
-    pub fn failed(&self) -> bool {
-        self.shared.state().error.is_some()
     }
 
     /// Has the reads that wait look again whether they were closed.

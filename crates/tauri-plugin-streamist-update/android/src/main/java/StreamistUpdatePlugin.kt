@@ -8,7 +8,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import androidx.activity.result.ActivityResult
 import androidx.appcompat.app.AppCompatActivity
@@ -54,7 +53,7 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
      */
     @Command
     fun allow(invoke: Invoke) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || isAllowed()) {
+        if (isAllowed()) {
             answerAllowed(invoke)
             return
         }
@@ -74,10 +73,7 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(JSObject().apply { put("allowed", isAllowed()) })
     }
 
-    /** Before Android 8 one setting covers every app, and Android asks for it by itself. */
-    private fun isAllowed(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-            activity.packageManager.canRequestPackageInstalls()
+    private fun isAllowed(): Boolean = activity.packageManager.canRequestPackageInstalls()
 
     /**
      * Installs the package at `path` over this app. Android checks that it is this app, signed
@@ -108,10 +104,8 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
             // Any other app is refused, even one the user would agree to install.
             setAppPackageName(activity.packageName)
             setSize(apk.length())
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                // The user asked for the update in the app. Android may still ask again.
-                setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
+            // The user asked for the update in the app. Android may still ask again.
+            setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
@@ -155,14 +149,12 @@ class StreamistUpdatePlugin(private val activity: Activity) : Plugin(activity) {
             IntentFilter(action),
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
-        // Android adds the status to the intent, so it has to be mutable.
-        val mutable =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         return PendingIntent.getBroadcast(
             activity,
             id,
             Intent(action).setPackage(activity.packageName),
-            PendingIntent.FLAG_UPDATE_CURRENT or mutable,
+            // Android adds the status to the intent, so it has to be mutable.
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
     }
 

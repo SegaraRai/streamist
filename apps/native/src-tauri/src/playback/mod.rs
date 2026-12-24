@@ -7,6 +7,8 @@ mod android;
 mod artwork;
 pub mod commands;
 mod manager;
+#[cfg(target_os = "android")]
+mod media_files;
 mod model;
 #[cfg(target_os = "windows")]
 mod system_controls;
@@ -20,6 +22,8 @@ mod windows_media_stream;
 mod windows_player;
 
 pub use manager::PlaybackManager;
+#[cfg(target_os = "android")]
+pub use media_files::provide as provide_media_files;
 pub use model::{NextMedia, PlaybackError, PlaybackMedia, PlaybackSnapshot};
 #[cfg(target_os = "windows")]
 pub use taskbar::{install_windows_media_controls, install_windows_taskbar_controls};
