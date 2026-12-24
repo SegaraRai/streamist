@@ -344,3 +344,57 @@ it("refuses a batch that would leave the library inconsistent, writing nothing",
     db.close();
   }
 });
+
+it("refuses a batch whose album is deleted while its objects are checked", async () => {
+  const { db, lib, objects, userId, caller, send, revision } = await importer();
+  try {
+    const { entities, album, track, objects: stored } = library(userId);
+    stored.forEach((size, key) => objects.set(key, size));
+    const tracks = entities.filter(({ entityType }) =>
+      ["track", "audioVariant"].includes(entityType),
+    );
+    data(
+      await send("batch-1", {
+        entities: entities.filter(({ entityType }) =>
+          ["artist", "tag", "album", "source", "sourceFile"].includes(entityType),
+        ),
+        trackAnalyses: [],
+        sourceFileTags: [],
+      }),
+    );
+    const head = lib.env.MEDIA.head.bind(lib.env.MEDIA);
+    lib.env.MEDIA.head = async (key: string) => {
+      if (revision() === 1) {
+        lib.execute(caller, {
+          commandId: randomUUIDv7(),
+          userId,
+          baseRevision: 1,
+          createdAt: new Date().toISOString(),
+          command: {
+            type: "album.delete",
+            albumId: album.id,
+          },
+        });
+      }
+      return head(key);
+    };
+    const refused = await send("batch-2", {
+      entities: tracks,
+      trackAnalyses: [
+        {
+          trackId: track.id,
+          analysis: audioAnalysis(-9),
+        },
+      ],
+      sourceFileTags: [],
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      status: 400,
+    });
+    expect(JSON.stringify(refused)).toContain(`names missing album:${album.id}`);
+    expect(db.prepare("SELECT 1 FROM entities WHERE entity_type = 'track'").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});

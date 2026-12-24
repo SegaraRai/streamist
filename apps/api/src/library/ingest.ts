@@ -286,16 +286,22 @@ export async function reconcileIngestIntegrity(
     missingSourceObjects += 1;
   }
 
+  let requeuedJobs = 0;
   if (apply && (commandsToRequeue.size > 0 || deletionKeys.length > 0)) {
     lib.ctx.storage.transactionSync(() => {
       for (const command of commandsToRequeue.values()) {
         const updatedAt = new Date().toISOString();
         const now = Date.now();
-        requeueJobItem.runSync(lib.sql, {
+        // Another repair may have sent it again while this one read the bucket.
+        const requeued = requeueJobItem.runSync(lib.sql, {
           updatedAtIso: updatedAt,
           updatedAt: now,
           itemId: command.itemId,
         });
+        if (!requeued) {
+          continue;
+        }
+        requeuedJobs += 1;
         requeueItemArtifacts.runSync(lib.sql, {
           updatedAtIso: updatedAt,
           updatedAt: now,
@@ -311,7 +317,7 @@ export async function reconcileIngestIntegrity(
         queuedArtifactDeletions += 1;
       }
     });
-    if (commandsToRequeue.size) {
+    if (requeuedJobs > 0) {
       await dispatchCloud(lib);
     }
     if (deletionKeys.length > 0) {
@@ -324,7 +330,7 @@ export async function reconcileIngestIntegrity(
     missingVariantObjects,
     missingSourceObjects,
     unreferencedArtifactObjects,
-    requeuedJobs: apply ? commandsToRequeue.size : 0,
+    requeuedJobs,
     queuedArtifactDeletions: apply ? queuedArtifactDeletions : 0,
     objectScanTruncated: false,
     jobScanTruncated,

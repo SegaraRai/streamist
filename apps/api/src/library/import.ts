@@ -300,6 +300,13 @@ export async function importLibraryBatch(
       count: raced.entity_count,
     });
   }
+  // Nor may what the batch names have been deleted meanwhile.
+  const outdated = problems(lib, request.userId, batch);
+  if (outdated.length > 0) {
+    return fail(400, "Import batch was refused", {
+      errors: outdated.slice(0, 100),
+    });
+  }
   const startRevision = currentRevision(lib);
   const revision = startRevision + 1;
   try {

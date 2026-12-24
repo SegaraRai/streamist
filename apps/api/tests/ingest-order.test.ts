@@ -362,6 +362,56 @@ it("looks at every object in the bucket and makes again what went missing", asyn
   expect(records.syncEvents).toBeGreaterThan(0);
 });
 
+it("leaves a file alone that another repair sent again meanwhile", async () => {
+  const { db, library, userId, finish, find, entities } = await importFiles("01.flac");
+  try {
+    finish("01.flac", {
+      title: "One",
+      album: "Album",
+      trackNumber: 1,
+    });
+    const missing = find("audioVariant")[0]!.objectKey;
+    const bucket = listedBucket(() => libraryObjectKeys(db).filter((key) => key !== missing));
+    const repair = () => reconcileIngestIntegrity(library, true, entities(), userId);
+    let started = false;
+    let other: unknown;
+    Object.assign(library, {
+      env: {
+        ...library.env,
+        TRANSFORM_QUEUE: {
+          sendBatch: async () => {},
+        },
+        MEDIA: {
+          list: async (options: Parameters<typeof bucket.list>[0]) => {
+            if (!started) {
+              started = true;
+              // The other repair ends first, and a computer begins on the file.
+              other = await repair();
+              db.exec("UPDATE job_items SET status = 'running', lease_owner = 'computer'");
+            }
+            return bucket.list(options);
+          },
+        },
+      },
+    });
+    expect(await repair()).toMatchObject({
+      missingVariantObjects: 1,
+      requeuedJobs: 0,
+    });
+    expect(other).toMatchObject({
+      requeuedJobs: 1,
+    });
+    expect(db.prepare("SELECT status, lease_owner FROM job_items").all()).toEqual([
+      {
+        status: "running",
+        lease_owner: "computer",
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
 it("does not take a file that finishes during a check for one that is missing its tracks", async () => {
   const { db, library, userId, finish, entities } = await importFiles("01.flac", "02.flac");
   finish("01.flac", {
