@@ -1,8 +1,10 @@
 import {
-  LibraryImportBatchSchema,
   LIMITS,
+  LibraryImportBatchSchema,
+  entityKey,
   imageLimit,
   tagNameKey,
+  type EntityKey,
   type LibraryImportEntity,
   type LibraryImportResult,
 } from "@streamist/core";
@@ -22,40 +24,39 @@ import { fail, ok, type LibraryResult } from "./result.ts";
 import { entityExists } from "./snapshot.ts";
 import { currentRevision, setLibraryRevision } from "./store.ts";
 
-type Key = `${string}:${string}`;
-
-const key = (entityType: string, id: string): Key => `${entityType}:${id}`;
-
 /** The entities an entity names, which must exist before it does. */
-function references(entity: LibraryImportEntity): Key[] {
+function references(entity: LibraryImportEntity): EntityKey[] {
   const credits = (list: readonly { artistId: string }[]) =>
-    list.map(({ artistId }) => key("artist", artistId));
-  const tags = (tagIds: readonly string[]) => tagIds.map((id) => key("tag", id));
+    list.map(({ artistId }) => entityKey("artist", artistId));
+  const tags = (tagIds: readonly string[]) => tagIds.map((id) => entityKey("tag", id));
   switch (entity.entityType) {
     case "album":
       return [...credits(entity.credits), ...tags(entity.tagIds)];
     case "track":
       return [
-        key("album", entity.albumId),
-        key("sourceFile", entity.sourceFileId),
+        entityKey("album", entity.albumId),
+        entityKey("sourceFile", entity.sourceFileId),
         ...credits(entity.credits),
         ...tags(entity.tagIds),
       ];
     case "playlist":
-      return entity.entries.map(({ trackId }) => key("track", trackId));
+      return entity.entries.map(({ trackId }) => entityKey("track", trackId));
     case "image":
-      return [key(entity.owner.type, entity.owner.id), key("sourceFile", entity.sourceFileId)];
+      return [
+        entityKey(entity.owner.type, entity.owner.id),
+        entityKey("sourceFile", entity.sourceFileId),
+      ];
     case "sourceFile":
       return [
-        key("source", entity.sourceId),
+        entityKey("source", entity.sourceId),
         ...[entity.parentSourceFileId, entity.cueSheetFileId].flatMap((id) =>
-          id ? [key("sourceFile", id)] : [],
+          id ? [entityKey("sourceFile", id)] : [],
         ),
       ];
     case "audioVariant":
-      return [key("track", entity.trackId)];
+      return [entityKey("track", entity.trackId)];
     case "imageVariant":
-      return [key("image", entity.imageId)];
+      return [entityKey("image", entity.imageId)];
     default:
       return [];
   }
@@ -76,12 +77,14 @@ function mediaObjects(entity: LibraryImportEntity): { objectKey: string; byteSiz
 /** The batch's entities after everything they name in the batch, or the keys in a cycle. */
 function dependencyOrder(
   entities: readonly LibraryImportEntity[],
-): { ordered: LibraryImportEntity[] } | { cycle: Key[] } {
-  const byKey = new Map(entities.map((entity) => [key(entity.entityType, entity.id), entity]));
-  const state = new Map<Key, "visiting" | "done">();
+): { ordered: LibraryImportEntity[] } | { cycle: EntityKey[] } {
+  const byKey = new Map(
+    entities.map((entity) => [entityKey(entity.entityType, entity.id), entity]),
+  );
+  const state = new Map<EntityKey, "visiting" | "done">();
   const ordered: LibraryImportEntity[] = [];
-  const path: Key[] = [];
-  const visit = (current: Key): Key[] | null => {
+  const path: EntityKey[] = [];
+  const visit = (current: EntityKey): EntityKey[] | null => {
     if (state.get(current) === "done") {
       return null;
     }
@@ -120,9 +123,9 @@ function problems(
   batch: z.infer<typeof LibraryImportBatchSchema>,
 ): string[] {
   const found: string[] = [];
-  const inBatch = new Set<Key>();
+  const inBatch = new Set<EntityKey>();
   for (const entity of batch.entities) {
-    const current = key(entity.entityType, entity.id);
+    const current = entityKey(entity.entityType, entity.id);
     if (inBatch.has(current)) {
       found.push(`${current} appears more than once`);
     }
@@ -136,20 +139,20 @@ function problems(
       }
     }
   }
-  const exists = (reference: Key) => {
+  const exists = (reference: EntityKey) => {
     const [entityType, id] = reference.split(":") as [string, string];
     return inBatch.has(reference) || entityExists(lib, entityType, id);
   };
   for (const entity of batch.entities) {
     for (const reference of references(entity)) {
       if (!exists(reference)) {
-        found.push(`${key(entity.entityType, entity.id)} names missing ${reference}`);
+        found.push(`${entityKey(entity.entityType, entity.id)} names missing ${reference}`);
       }
     }
   }
   const analysed = new Set(batch.trackAnalyses.map(({ trackId }) => trackId));
   for (const { trackId } of batch.trackAnalyses) {
-    if (!exists(key("track", trackId))) {
+    if (!exists(entityKey("track", trackId))) {
       found.push(`The analysis of missing track:${trackId} has no track`);
     }
   }
@@ -162,12 +165,12 @@ function problems(
       })
     ) {
       // Playback, loudness and the waveform all rely on it.
-      found.push(`track:${entity.id} has no audio analysis`);
+      found.push(`${entityKey("track", entity.id)} has no audio analysis`);
     }
   }
   found.push(...limitProblems(lib, batch.entities));
   for (const { sourceFileId } of batch.sourceFileTags) {
-    if (!exists(key("sourceFile", sourceFileId))) {
+    if (!exists(entityKey("sourceFile", sourceFileId))) {
       found.push(`The tags of missing sourceFile:${sourceFileId} have no source file`);
     }
   }
@@ -180,12 +183,12 @@ function limitProblems(
   entities: readonly LibraryImportEntity[],
 ): string[] {
   const found: string[] = [];
-  const replaced = new Set(entities.map((entity) => key(entity.entityType, entity.id)));
+  const replaced = new Set(entities.map((entity) => entityKey(entity.entityType, entity.id)));
   const tags = new Map<string, string>();
   const libraryTags = listLiveTags.runSync(lib.sql);
   for (const tag of [
     ...libraryTags
-      .filter(({ id }) => !replaced.has(key("tag", id)))
+      .filter(({ id }) => !replaced.has(entityKey("tag", id)))
       .map(({ id, name }) => ({
         id,
         name: String(name),
@@ -195,25 +198,25 @@ function limitProblems(
     const nameKey = tagNameKey(tag.name);
     const other = tags.get(nameKey);
     if (other) {
-      found.push(`tag:${tag.id} has the name of tag:${other}`);
+      found.push(`${entityKey("tag", tag.id)} has the name of ${entityKey("tag", other)}`);
     }
     tags.set(nameKey, tag.id);
   }
   if (tags.size > LIMITS.tags) {
     found.push(`The library would have more than ${LIMITS.tags} tags`);
   }
-  const images = new Map<Key, number>();
+  const images = new Map<EntityKey, number>();
   const libraryImages = listImages.runSync(lib.sql);
   for (const image of [
     ...libraryImages
-      .filter(({ image_id }) => image_id !== null && !replaced.has(key("image", image_id)))
+      .filter(({ image_id }) => image_id !== null && !replaced.has(entityKey("image", image_id)))
       .map(({ owner_type, owner_id }) => ({
         type: owner_type,
         id: owner_id,
       })),
     ...entities.flatMap((entity) => (entity.entityType === "image" ? [entity.owner] : [])),
   ]) {
-    const owner = key(image.type, image.id);
+    const owner = entityKey(image.type, image.id);
     images.set(owner, (images.get(owner) ?? 0) + 1);
   }
   for (const [owner, count] of images) {

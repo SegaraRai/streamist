@@ -16,6 +16,7 @@ import {
   PullChangesResponseSchema,
   SystemReadinessResponseSchema,
   TrackDetailsResponseSchema,
+  entityKey,
   type ArtistMergePreview,
   type CreateMediaArchiveRequest,
   type EntityRedirectType,
@@ -28,7 +29,7 @@ import {
 } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { apiErrorMessage, errorCodeMessage, LocalizedError } from "#lib/i18n.ts";
+import { LocalizedError, apiErrorMessage, errorCodeMessage } from "#lib/i18n.ts";
 import { layoutRouteData, type LayoutRouteData } from "#lib/library/route-data.ts";
 import { databaseFor, purgeUserDatabase } from "#lib/offline/db.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
@@ -133,10 +134,6 @@ export async function getSystemReadiness(client: ClientContext) {
   );
 }
 
-function entityKey(entity: PublicLibraryEntity): string {
-  return `${entity.entityType}:${entity.id}`;
-}
-
 /**
  * Whether the library saved on this device still only needs the changes since: this release saved
  * it, and the profile has shown the same part of the library ever since.
@@ -221,7 +218,7 @@ export async function cacheLibrarySnapshot(
     await db.entities.clear();
     await db.entities.bulkPut(
       snapshot.entities.map((entity) => ({
-        key: entityKey(entity),
+        key: entityKey(entity.entityType, entity.id),
         entityType: entity.entityType,
         entityId: entity.id,
         value: entity,
@@ -253,11 +250,13 @@ export async function pullChanges(client: ClientContext, userId: string): Promis
     if (data.mode === "snapshot") {
       await db.entities.clear();
     } else {
-      await db.entities.bulkDelete(data.deleted.map(({ entityType, id }) => `${entityType}:${id}`));
+      await db.entities.bulkDelete(
+        data.deleted.map(({ entityType, id }) => entityKey(entityType, id)),
+      );
     }
     await db.entities.bulkPut(
       data.entities.map((entity) => ({
-        key: entityKey(entity),
+        key: entityKey(entity.entityType, entity.id),
         entityType: entity.entityType,
         entityId: entity.id,
         value: entity,

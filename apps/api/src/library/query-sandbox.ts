@@ -2,6 +2,7 @@ import {
   LIBRARY_QUERY_MAX_ROWS,
   LIBRARY_SQL_OWNED,
   LIBRARY_SQL_VERSION,
+  entityKey,
   libraryQueryError,
   libraryQueryIdColumns,
   librarySqlColumns,
@@ -150,7 +151,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         if (!owned) {
           continue;
         }
-        const key = `${entity.entityType}:${entity.id}`;
+        const key = entityKey(entity.entityType, entity.id);
         incoming.add(key);
         const rows = librarySqlRows(entity);
         const fingerprint = librarySqlFingerprint(rows);
@@ -175,7 +176,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
               .runSync(this.#sql)
               .map(({ key }) => key)
               .filter((key) => !incoming.has(key))
-          : changes.deleted.map(({ entityType, id }) => `${entityType}:${id}`);
+          : changes.deleted.map(({ entityType, id }) => entityKey(entityType, id));
       for (const key of gone) {
         const separator = key.indexOf(":");
         this.#remove(key.slice(0, separator), key.slice(separator + 1));
@@ -194,7 +195,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
       this.#sql.exec(`DELETE FROM ${table} WHERE ${key} = ?`, id);
     }
     deleteFingerprint.runSync(this.#sql, {
-      key: `${entityType}:${id}`,
+      key: entityKey(entityType, id),
     });
   }
 

@@ -10,6 +10,7 @@ export * from "./cue-selection.ts";
 export * from "./cue.ts";
 export * from "./embedded-pictures.ts";
 export * from "./entities.ts";
+export * from "./entity-key.ts";
 export * from "./jobs.ts";
 export * from "./library-import.ts";
 export * from "./library-part/index.ts";

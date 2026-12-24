@@ -2,6 +2,7 @@ import {
   EntitySchema,
   RepairReportSchema,
   RepairStatusSchema,
+  entityKey,
   type Entity,
   type PlannedEntityWrite,
 } from "@streamist/core";
@@ -149,13 +150,13 @@ export async function repair(
   trigger: "manual" | "scheduled" = "manual",
 ) {
   const entities = activeEntities(lib);
-  const ids = new Set(entities.map((entity) => `${entity.entityType}:${entity.id}`));
+  const ids = new Set(entities.map((entity) => entityKey(entity.entityType, entity.id)));
   const repairedEntities = new Map<string, Entity>();
   const deletions: PlannedEntityWrite[] = [];
   const repairEntity = (entity: Entity, patch: object): void => {
-    const entityKey = `${entity.entityType}:${entity.id}`;
-    const current = repairedEntities.get(entityKey) ?? entity;
-    repairedEntities.set(entityKey, EntitySchema.parse({ ...current, ...patch }));
+    const key = entityKey(entity.entityType, entity.id);
+    const current = repairedEntities.get(key) ?? entity;
+    repairedEntities.set(key, EntitySchema.parse({ ...current, ...patch }));
   };
   let danglingPlaylistEntries = 0;
   let danglingImageOwners = 0;
@@ -164,13 +165,13 @@ export async function repair(
   let orphanVariants = 0;
   for (const entity of entities) {
     if (entity.entityType === "playlist") {
-      const entries = entity.entries.filter(({ trackId }) => ids.has(`track:${trackId}`));
+      const entries = entity.entries.filter(({ trackId }) => ids.has(entityKey("track", trackId)));
       danglingPlaylistEntries += entity.entries.length - entries.length;
       if (apply && entries.length !== entity.entries.length) {
         repairEntity(entity, { entries });
       }
     }
-    if (entity.entityType === "image" && !ids.has(`${entity.owner.type}:${entity.owner.id}`)) {
+    if (entity.entityType === "image" && !ids.has(entityKey(entity.owner.type, entity.owner.id))) {
       danglingImageOwners += 1;
       if (apply) {
         deletions.push({
@@ -182,16 +183,16 @@ export async function repair(
       }
     }
     if (entity.entityType === "track") {
-      if (!ids.has(`album:${entity.albumId}`)) {
+      if (!ids.has(entityKey("album", entity.albumId))) {
         danglingTrackAlbumIds += 1;
       }
-      if (entity.credits.some((credit) => !ids.has(`artist:${credit.artistId}`))) {
+      if (entity.credits.some((credit) => !ids.has(entityKey("artist", credit.artistId)))) {
         danglingTrackArtistIds += 1;
       }
     }
     if (
-      (entity.entityType === "audioVariant" && !ids.has(`track:${entity.trackId}`)) ||
-      (entity.entityType === "imageVariant" && !ids.has(`image:${entity.imageId}`))
+      (entity.entityType === "audioVariant" && !ids.has(entityKey("track", entity.trackId))) ||
+      (entity.entityType === "imageVariant" && !ids.has(entityKey("image", entity.imageId)))
     ) {
       orphanVariants += 1;
       if (apply) {

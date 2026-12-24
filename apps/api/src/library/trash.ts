@@ -2,6 +2,7 @@ import {
   EntitySchema,
   TRASH_RESTORE_REQUIRES,
   TRASH_RETENTION_DAYS,
+  entityKey,
   type Entity,
   type LibraryCommand,
   type PlannedEntityWrite,
@@ -97,8 +98,6 @@ function entityName(entity: Entity | undefined): string {
   return "";
 }
 
-const key = (entityType: string, entityId: string) => `${entityType}:${entityId}`;
-
 /**
  * Records in the trash what a delete command is about to delete, so that it can be restored. Runs
  * in the command's transaction before its writes. The objects of the deleted entities stay until
@@ -132,12 +131,12 @@ export function recordTrash(
         entityType: entity.entityType,
         entityId: entity.id,
       })),
-    ).map((entity) => [key(entity.entityType, entity.id), entity]),
+    ).map((entity) => [entityKey(entity.entityType, entity.id), entity]),
   );
   const playlistEntries: TrashSnapshot["playlistEntries"] = [];
   const taggings: TrashSnapshot["taggings"] = [];
   for (const { entity: after } of puts) {
-    const prior = before.get(key(after.entityType, after.id));
+    const prior = before.get(entityKey(after.entityType, after.id));
     if (prior?.entityType === "playlist" && after.entityType === "playlist") {
       const kept = new Set(after.entries.map(({ id }) => id));
       prior.entries.forEach((entry, index) => {
@@ -456,7 +455,7 @@ function trashHolding(lib: LibraryDurableObject, keys: ReadonlySet<string>, exce
     now: Date.now(),
   })) {
     const snapshot = JSON.parse(row.snapshot) as TrashSnapshot;
-    if (snapshot.entities.some(({ entityType, id }) => keys.has(key(entityType, id)))) {
+    if (snapshot.entities.some(({ entityType, id }) => keys.has(entityKey(entityType, id)))) {
       holding.push(row.trash_id);
     }
   }
@@ -490,13 +489,13 @@ export function restoreTrash(
   const sharedOriginals = sharedSourceFiles(lib, restoring, trashId);
   restoring.push(...sharedOriginals.entities);
   snapshot.sourceFileTags.push(...sharedOriginals.sourceFileTags);
-  const restoringKeys = new Set(restoring.map(({ entityType, id }) => key(entityType, id)));
+  const restoringKeys = new Set(restoring.map(({ entityType, id }) => entityKey(entityType, id)));
   const present = (entityType: string, entityId: string) =>
-    restoringKeys.has(key(entityType, entityId)) || isLive(lib, entityType, entityId);
+    restoringKeys.has(entityKey(entityType, entityId)) || isLive(lib, entityType, entityId);
   const missing = new Set(
     restoring.flatMap((entity) =>
       requiredEntities(entity).flatMap(({ entityType, entityId }) =>
-        present(entityType, entityId) ? [] : [key(entityType, entityId)],
+        present(entityType, entityId) ? [] : [entityKey(entityType, entityId)],
       ),
     ),
   );
@@ -595,7 +594,7 @@ export function restoreTrash(
     const tagged = new Map<string, Entity & { entityType: "album" | "track" }>();
     for (const { entityType, entityId, tagId } of snapshot.taggings) {
       const target =
-        tagged.get(key(entityType, entityId)) ??
+        tagged.get(entityKey(entityType, entityId)) ??
         entitiesByKeys(lib, [
           {
             entityType,
@@ -609,7 +608,7 @@ export function restoreTrash(
       ) {
         continue;
       }
-      tagged.set(key(entityType, entityId), {
+      tagged.set(entityKey(entityType, entityId), {
         ...target,
         tagIds: [...target.tagIds, tagId],
       });

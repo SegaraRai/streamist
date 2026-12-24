@@ -1,6 +1,7 @@
 import {
   EntitySchema,
   OfflineMutationEnvelopeSchema,
+  entityKey,
   mediaTypeForAudioVariant,
   type Entity,
   type TransformCommand,
@@ -434,7 +435,7 @@ export function materializeEntities(
       command.userId,
     ) as { outcome?: string };
     if (!["applied", "duplicate"].includes(receipt.outcome ?? "")) {
-      throw new Error(`Failed to materialize ${entity.entityType}:${entity.id}`);
+      throw new Error(`Failed to materialize ${entityKey(entity.entityType, entity.id)}`);
     }
   }
 }

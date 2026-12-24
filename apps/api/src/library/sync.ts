@@ -3,6 +3,7 @@ import {
   MutationReceiptSchema,
   OfflineMutationEnvelopeSchema,
   PushMutationsRequestSchema,
+  entityKey,
   type Entity,
   type OfflineMutationEnvelope,
   type PublicLibraryEntity,
@@ -149,11 +150,11 @@ export function pullChanges(
     );
   };
   const publicByKey = new Map<string, PublicLibraryEntity>(
-    snapshot.entities.map((entity) => [`${entity.entityType}:${entity.id}`, entity] as const),
+    snapshot.entities.map((entity) => [entityKey(entity.entityType, entity.id), entity] as const),
   );
   const addPublic = (entityType: string, entityId: string) => {
     if (publicTypes.has(entityType)) {
-      changedKeys.add(`${entityType}:${entityId}`);
+      changedKeys.add(entityKey(entityType, entityId));
     }
   };
   if (mode === "delta") {
@@ -168,7 +169,7 @@ export function pullChanges(
           mode = "snapshot";
           break;
         }
-        deleted.set(`${operation.entityType}:${operation.entityId}`, {
+        deleted.set(entityKey(operation.entityType, operation.entityId), {
           entityType: operation.entityType,
           id: operation.entityId,
         });

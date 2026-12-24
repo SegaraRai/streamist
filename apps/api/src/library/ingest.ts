@@ -6,6 +6,7 @@ import {
   TransformCommandSchema,
   embeddedPicturePlan,
   embeddedPicturePlans,
+  entityKey,
   imageLimit,
   ingestContributors,
   mediaTypeForFormat,
@@ -180,7 +181,7 @@ export async function reconcileIngestIntegrity(
   jobScanTruncated: boolean;
 }> {
   const deletedEntityIds = new Set(
-    listDeletedEntityIds.runSync(lib.sql).map((row) => `${row.entity_type}:${row.entity_id}`),
+    listDeletedEntityIds.runSync(lib.sql).map((row) => entityKey(row.entity_type, row.entity_id)),
   );
   const activeObjectKeys = new Set(
     entities
@@ -242,7 +243,7 @@ export async function reconcileIngestIntegrity(
         )
       : undefined;
     const plannedEntityType = planned?.spec.kind === "audio" ? "audioVariant" : "imageVariant";
-    if (planned && deletedEntityIds.has(`${plannedEntityType}:${planned.variantId}`)) {
+    if (planned && deletedEntityIds.has(entityKey(plannedEntityType, planned.variantId))) {
       deletionKeys.push(row.object_key);
       continue;
     }

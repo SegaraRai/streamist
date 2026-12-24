@@ -1,4 +1,5 @@
 import { EntitySchema, TagIdsSchema, tagNameKey, type Entity } from "./entities.ts";
+import { entityKey } from "./entity-key.ts";
 import { LIMITS, LIMIT_EXCEEDED, imageLimit } from "./limits.ts";
 import type { LibraryCommand } from "./management.ts";
 import { reorder } from "./ordering.ts";
@@ -314,10 +315,6 @@ export function libraryCommandReadScope(command: LibraryCommand): LibraryCommand
   };
 }
 
-function key(type: Entity["entityType"], id: string): string {
-  return `${type}:${id}`;
-}
-
 function unique<T>(values: readonly T[]): T[] {
   return [...new Set(values)];
 }
@@ -380,7 +377,7 @@ export function planLibraryCommand(
   createId: () => string = createUuidV7,
 ): LibraryCommandPlan {
   const entities = new Map(
-    sourceEntities.map((entity) => [key(entity.entityType, entity.id), entity]),
+    sourceEntities.map((entity) => [entityKey(entity.entityType, entity.id), entity]),
   );
   for (const entity of entities.values()) {
     if (
@@ -393,7 +390,7 @@ export function planLibraryCommand(
   const writes = new Map<string, PlannedEntityWrite>();
 
   const get = <T extends Entity["entityType"]>(type: T, id: string): TypedEntity<T> => {
-    const entity = entities.get(key(type, id));
+    const entity = entities.get(entityKey(type, id));
     if (!entity || entity.entityType !== type) {
       throw new LibraryCommandPlanError(`${type}_not_found`);
     }
@@ -403,20 +400,24 @@ export function planLibraryCommand(
     return entity as TypedEntity<T>;
   };
 
-  const has = (type: Entity["entityType"], id: string): boolean => entities.has(key(type, id));
+  const has = (type: Entity["entityType"], id: string): boolean =>
+    entities.has(entityKey(type, id));
 
   const put = (entity: object): void => {
     const parsed = EntitySchema.safeParse({ ...entity, updatedAt: occurredAt });
     if (!parsed.success) {
       throw new LibraryCommandPlanError("invalid_entity");
     }
-    entities.set(key(parsed.data.entityType, parsed.data.id), parsed.data);
-    writes.set(key(parsed.data.entityType, parsed.data.id), { type: "put", entity: parsed.data });
+    entities.set(entityKey(parsed.data.entityType, parsed.data.id), parsed.data);
+    writes.set(entityKey(parsed.data.entityType, parsed.data.id), {
+      type: "put",
+      entity: parsed.data,
+    });
   };
 
   const remove = (entity: Entity): void => {
-    entities.delete(key(entity.entityType, entity.id));
-    writes.set(key(entity.entityType, entity.id), {
+    entities.delete(entityKey(entity.entityType, entity.id));
+    writes.set(entityKey(entity.entityType, entity.id), {
       type: "delete",
       entityType: entity.entityType,
       entityId: entity.id,
@@ -616,7 +617,7 @@ export function planLibraryCommand(
         ...(command.beforeId ? { beforeId: command.beforeId } : {}),
         ...(command.afterId ? { afterId: command.afterId } : {}),
       });
-      writes.set(key("playlist", playlist.id), {
+      writes.set(entityKey("playlist", playlist.id), {
         type: "reorder",
         entityType: "playlist",
         entityId: playlist.id,
@@ -960,7 +961,7 @@ function assertWithinLimits(before: Iterable<Entity>, after: Iterable<Entity>): 
       if (entity.entityType === "tag") {
         tags += 1;
       } else if (entity.entityType === "image") {
-        const owner = `${entity.owner.type}:${entity.owner.id}`;
+        const owner = entityKey(entity.owner.type, entity.owner.id);
         images.set(owner, (images.get(owner) ?? 0) + 1);
       } else if (entity.entityType === "playlist") {
         entries.set(entity.id, entity.entries.length);
@@ -995,9 +996,9 @@ export function previewArtistMerge(
   occurredAt: string,
 ) {
   const { writes } = planLibraryCommand(entities, command, userId, occurredAt);
-  const before = new Map(entities.map((e) => [key(e.entityType, e.id), e]));
-  const source = before.get(key("artist", command.sourceArtistId));
-  const target = before.get(key("artist", command.targetArtistId));
+  const before = new Map(entities.map((e) => [entityKey(e.entityType, e.id), e]));
+  const source = before.get(entityKey("artist", command.sourceArtistId));
+  const target = before.get(entityKey("artist", command.targetArtistId));
   if (source?.entityType !== "artist" || target?.entityType !== "artist") {
     throw new LibraryCommandPlanError("artist_not_found");
   }
@@ -1010,7 +1011,7 @@ export function previewArtistMerge(
       continue;
     }
     const next = write.entity;
-    const old = before.get(key(next.entityType, next.id));
+    const old = before.get(entityKey(next.entityType, next.id));
     if (next.entityType === "artist") {
       aliases = next.aliases;
     }

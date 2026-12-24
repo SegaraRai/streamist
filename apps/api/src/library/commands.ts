@@ -2,8 +2,9 @@ import {
   EntitySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
-  libraryCommandReadScope,
   LibraryCommandReceiptSchema,
+  entityKey,
+  libraryCommandReadScope,
   planLibraryCommand,
   type Entity,
   type LibraryCommand,
@@ -41,7 +42,7 @@ export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCo
   const { keys, scanTypes } = libraryCommandReadScope(command);
   const found = new Map<string, Entity>();
   for (const entity of [...entitiesByKeys(lib, keys), ...entitiesByTypes(lib, scanTypes)]) {
-    found.set(`${entity.entityType}:${entity.id}`, entity);
+    found.set(entityKey(entity.entityType, entity.id), entity);
   }
   return [...found.values()];
 }
