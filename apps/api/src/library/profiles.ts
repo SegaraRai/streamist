@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { entitiesByKeys } from "./entities.ts";
 import { deletePlaysOfProfile } from "./plays.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
 import bumpProfilePolicyRevision from "./queries/profiles/bump-profile-policy-revision.sql";
@@ -28,6 +29,7 @@ import getProfile from "./queries/profiles/get-profile.sql";
 import insertManagedProfile from "./queries/profiles/insert-managed-profile.sql";
 import insertOwnerProfile from "./queries/profiles/insert-owner-profile.sql";
 import insertProfileRule from "./queries/profiles/insert-profile-rule.sql";
+import listAlbumTrackIds from "./queries/profiles/list-album-track-ids.sql";
 import listProfileRules from "./queries/profiles/list-profile-rules.sql";
 import listProfilesQuery from "./queries/profiles/list-profiles.sql";
 import updateProfile from "./queries/profiles/update-profile.sql";
@@ -293,6 +295,71 @@ export function profileRules(
       subjectId: row.subject_id,
       effect: row.effect as "include" | "exclude",
     })) as ProfileVisibilityRule[];
+}
+
+/** The tracks of the albums that each managed profile sees, by the profile's ID. */
+export function visibleAlbumTracks(
+  lib: LibraryDurableObject,
+  albumIds: readonly string[],
+): Map<string, Set<string>> {
+  const profiles = ownerProfiles(lib).filter(({ kind }) => kind === "managed");
+  if (profiles.length === 0) {
+    return new Map();
+  }
+  const trackIds = albumIds.flatMap((albumId) =>
+    listAlbumTrackIds.runSync(lib.sql, { albumId }).map(({ id }) => id),
+  );
+  const entities = entitiesByKeys(lib, [
+    ...albumIds.map((entityId) => ({
+      entityType: "album" as const,
+      entityId,
+    })),
+    ...trackIds.map((entityId) => ({
+      entityType: "track" as const,
+      entityId,
+    })),
+  ]);
+  const tracks = entities.filter((entity) => entity.entityType === "track");
+  const albumTagIds = new Map(
+    entities.flatMap((entity) =>
+      entity.entityType === "album" ? [[entity.id, entity.tagIds] as const] : [],
+    ),
+  );
+  return new Map(
+    profiles.map((profile) => [
+      profile.id,
+      projectProfileVisibility({
+        defaultVisibility: profile.defaultVisibility,
+        rules: profileRules(lib, profile.id),
+        tracks,
+        albumTagIds,
+        playlistIds: [],
+      }).visibleTrackIds,
+    ]),
+  );
+}
+
+/** Hides the tracks of an album that a profile sees now but did not see `before`. */
+export function hideRevealedTracks(
+  lib: LibraryDurableObject,
+  albumId: string,
+  before: ReadonlyMap<string, ReadonlySet<string>>,
+): void {
+  const updatedAt = Date.now();
+  for (const [profileId, trackIds] of visibleAlbumTracks(lib, [albumId])) {
+    for (const subjectId of trackIds) {
+      if (!before.get(profileId)?.has(subjectId)) {
+        // Such a track has no rule of its own, which would have decided before and after alike.
+        insertProfileRule.runSync(lib.sql, {
+          profileId,
+          subjectType: "track",
+          subjectId,
+          effect: "exclude",
+          updatedAt,
+        });
+      }
+    }
+  }
 }
 
 export function projectedLibrary(

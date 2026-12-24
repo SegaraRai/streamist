@@ -21,7 +21,7 @@ import { wakeDeletionConsumer } from "./deletion.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deleteStoredEntity, entitiesByKeys, entitiesByTypes, persistEntity } from "./entities.ts";
 import { applyReorder } from "./ordering.ts";
-import { requestedProfile } from "./profiles.ts";
+import { hideRevealedTracks, requestedProfile, visibleAlbumTracks } from "./profiles.ts";
 import copyMergedAlbumRules from "./queries/commands/copy-merged-album-rules.sql";
 import deleteOrderedRelationGroupsForOwner from "./queries/commands/delete-ordered-relation-groups-for-owner.sql";
 import deleteOrderedRelationsForOwner from "./queries/commands/delete-ordered-relations-for-owner.sql";
@@ -193,7 +193,10 @@ export function commitCommandPlan(
   const occurredAt = new Date().toISOString();
   // A deletion goes to the trash: its objects stay until the trash purges it.
   const trashed = isTrashedCommand(envelope.command);
+  const merge = envelope.command.type === "album.merge" ? envelope.command : null;
   lib.ctx.storage.transactionSync(() => {
+    const visibleBefore =
+      merge && visibleAlbumTracks(lib, [merge.sourceAlbumId, merge.targetAlbumId]);
     if (isTrashedCommand(envelope.command)) {
       recordTrash(lib, envelope.commandId, envelope.command, writes);
     }
@@ -280,6 +283,11 @@ export function commitCommandPlan(
         operation: JSON.stringify(operation),
         occurredAt,
       });
+    }
+    if (merge && visibleBefore) {
+      // The rules on the albums and on their tags now meet, but a merge must not show a profile
+      // what was hidden from it.
+      hideRevealedTracks(lib, merge.targetAlbumId, visibleBefore);
     }
     setLibraryRevision(lib, revision, Date.now());
     const receipt = {

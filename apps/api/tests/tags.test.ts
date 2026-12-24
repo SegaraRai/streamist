@@ -165,6 +165,141 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
   }
 });
 
+it.each<{
+  name: string;
+  defaultVisibility: "visible" | "hidden";
+  rules: ["source" | "target", "album" | "tag", "include" | "exclude"][];
+  visible: "source" | "target";
+}>([
+  {
+    name: "an album without a rule into one that is shown",
+    defaultVisibility: "hidden",
+    rules: [["target", "album", "include"]],
+    visible: "target",
+  },
+  {
+    name: "an album without a rule into one that its tag shows",
+    defaultVisibility: "hidden",
+    rules: [["target", "tag", "include"]],
+    visible: "target",
+  },
+  {
+    name: "an album that its tag shows into one without a rule",
+    defaultVisibility: "hidden",
+    rules: [["source", "tag", "include"]],
+    visible: "source",
+  },
+  {
+    name: "an album that its tag hides into one that is shown",
+    defaultVisibility: "visible",
+    rules: [
+      ["source", "tag", "exclude"],
+      ["target", "album", "include"],
+    ],
+    visible: "target",
+  },
+])(
+  "shows a profile nothing new by merging $name",
+  async ({ defaultVisibility, rules, visible }) => {
+    const { db, library } = await openLibrary();
+    try {
+      const userId = randomUUIDv7();
+      const caller: LibraryCaller = {
+        userId,
+        ownerName: "Owner",
+        profileId: null,
+        mediaOrigin: null,
+      };
+      const apply = (command: unknown) =>
+        expect(
+          data(
+            library.execute(caller, {
+              commandId: randomUUIDv7(),
+              userId,
+              baseRevision: library.revision(),
+              createdAt: new Date().toISOString(),
+              command,
+            }),
+          ),
+        ).toMatchObject({
+          outcome: "applied",
+        });
+      const artistId = randomUUIDv7();
+      apply({ type: "artist.create", artistId, name: "Artist" });
+      const album = (name: string) => {
+        const ids = {
+          album: randomUUIDv7(),
+          tag: randomUUIDv7(),
+          track: randomUUIDv7(),
+        };
+        apply({
+          type: "tag.create",
+          tagId: ids.tag,
+          name,
+        });
+        apply({
+          type: "album.create",
+          albumId: ids.album,
+          title: name,
+          credits: [{ artistId, role: "primary" }],
+        });
+        apply({
+          type: "album.update",
+          albumId: ids.album,
+          patch: {
+            tagIds: [ids.tag],
+          },
+        });
+        createTrack(library, {
+          userId,
+          revision: library.revision(),
+          track: {
+            id: ids.track,
+            albumId: ids.album,
+            artistId,
+          },
+        });
+        return ids;
+      };
+      const albums = { source: album("Source"), target: album("Target") };
+      const profileId = data(
+        library.createProfile(caller, {
+          name: "Kids",
+          defaultVisibility,
+        }),
+      ).id;
+      data(
+        library.changeProfile(profileId, {
+          type: "replaceRules",
+          body: {
+            rules: rules.map(([which, subjectType, effect]) => ({
+              subjectType,
+              subjectId: albums[which][subjectType],
+              effect,
+            })),
+          },
+        }),
+      );
+      const visibleTracks = async () => {
+        const snapshot = await library.snapshot({ ...caller, profileId });
+        return byType(
+          unwrap(LibrarySnapshotResponseSchema.parse(await snapshot.json())).entities,
+          "track",
+        ).map(({ id }) => id);
+      };
+      expect(await visibleTracks()).toEqual([albums[visible].track]);
+      apply({
+        type: "album.merge",
+        sourceAlbumId: albums.source.album,
+        targetAlbumId: albums.target.album,
+      });
+      expect(await visibleTracks()).toEqual([albums[visible].track]);
+    } finally {
+      db.close();
+    }
+  },
+);
+
 it("keeps a merged album's profile rules on its tracks", async () => {
   const { db, library } = await openLibrary();
   try {
