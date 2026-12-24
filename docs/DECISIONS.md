@@ -75,6 +75,12 @@ changes, not because an alternative became popular.
 - **Registration only through single-use links.** The setup link replaces typing the bootstrap
   token into a browser: that token also authorizes the deployment's internal endpoints and must
   stay with whoever deploys.
+- **A backup is restored into a new Durable Object, and the account is then pointed at it.** The
+  library in use stays whole until the restored one was checked, and afterwards to go back to, so
+  no maintenance mode is needed: only the background work of the library not in use is held, because
+  it would delete media that the other still names. Restoring is an operator's task, so it has a
+  token and endpoints of its own, which exist only while the deployment sets them, and no command,
+  tool or page.
 
 ## Caching
 

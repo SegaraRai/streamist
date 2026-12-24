@@ -153,6 +153,13 @@ export class PlaybackDurableObject extends DurableObject<Env> {
     this.#hub.forgetHistory(erased);
   }
 
+  /** Closes every connection: the pages connect again, to the hub of the library in use. */
+  disconnect(): void {
+    for (const socket of this.ctx.getWebSockets()) {
+      socket.close(1012, "The library was replaced");
+    }
+  }
+
   /** Runs a command or transfer for a client without a connection. */
   control(request: PlaybackControlRequest): {
     error: PlaybackCommandError | null;

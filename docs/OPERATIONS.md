@@ -64,6 +64,9 @@ Durable Object point-in-time recovery covers the short term.
 Each run is recorded in the `backup_runs` table; the instance owner sees the latest one on the
 Instance page, with `streamist backups`, or through the `get_backup_status` agent tool.
 
+[deploy/RESTORE.md](../deploy/RESTORE.md) restores a library from a backup. The media bucket is not
+backed up: a backup holds the names of the files, not the files.
+
 ## Versions and releases
 
 The server, the native apps, the CLI, and the private shared packages (`@streamist/core`,

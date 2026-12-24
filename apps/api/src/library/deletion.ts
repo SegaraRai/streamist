@@ -19,6 +19,7 @@ import listPendingDeletionSchedules from "./queries/deletion/list-pending-deleti
 import markDeletionCompleted from "./queries/deletion/mark-deletion-completed.sql";
 import markDeletionProtected from "./queries/deletion/mark-deletion-protected.sql";
 import recordDeletionFailure from "./queries/deletion/record-deletion-failure.sql";
+import { isHeld } from "./restore.ts";
 import { ok } from "./result.ts";
 import { nextTrashPurge, objectIsInTrash, purgeTrash } from "./trash.ts";
 
@@ -76,6 +77,9 @@ export function claimDeletionBatch(
 }
 
 export async function scheduleDeletionAlarm(lib: LibraryDurableObject): Promise<void> {
+  if (isHeld(lib)) {
+    return;
+  }
   const now = Date.now();
   const rows = listPendingDeletionSchedules.runSync(lib.sql).map((row) => ({
     nextAttemptAt: row.next_attempt_at,
@@ -118,6 +122,16 @@ export async function processDeletionOutbox(lib: LibraryDurableObject): Promise<
   protected: number;
   remaining: number;
 }> {
+  if (isHeld(lib)) {
+    const remaining = countPendingDeletions.runSync(lib.sql)?.count ?? 0;
+    return {
+      attempted: 0,
+      deleted: 0,
+      failed: 0,
+      protected: 0,
+      remaining,
+    };
+  }
   const now = Date.now();
   purgeTrash(lib, {
     dueBy: now,

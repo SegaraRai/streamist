@@ -34,6 +34,9 @@ it("previews artist merges without database writes and commits only at the revie
         return ready;
       },
       storage: {
+        kv: {
+          get: () => undefined,
+        },
         getAlarm: async () => null,
         setAlarm: async () => {},
         deleteAlarm: async () => {},

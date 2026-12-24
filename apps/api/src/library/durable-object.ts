@@ -71,6 +71,15 @@ import { libraryIndex, readTrackDetails, servePublicMedia } from "./public-libra
 import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
+import {
+  emptyLibrary,
+  holdLibrary,
+  isHeld,
+  loadLibraryBackup,
+  raiseRevision,
+  releaseLibrary,
+  restoreState,
+} from "./restore.ts";
 import { fail, ok } from "./result.ts";
 import type { BootstrapMetadata, BootstrapSession } from "./routes.ts";
 import { serveSnapshot } from "./snapshot.ts";
@@ -126,6 +135,9 @@ export class LibraryDurableObject extends DurableObject<Env> {
   }
 
   override async alarm(): Promise<void> {
+    if (isHeld(this)) {
+      return;
+    }
     try {
       await checkCloud(this);
     } finally {
@@ -492,6 +504,41 @@ export class LibraryDurableObject extends DurableObject<Env> {
   /** A Response, so a large library streams out instead of crossing RPC as one value. */
   backup(): Promise<Response> {
     return backup(this);
+  }
+
+  // Restoring a backup; see ops/restore.ts for the order of the steps.
+
+  restoreState() {
+    return {
+      revision: currentRevision(this),
+      state: restoreState(this),
+    };
+  }
+
+  loadBackup(key: string) {
+    return loadLibraryBackup(this, key);
+  }
+
+  hold(): number {
+    return holdLibrary(this);
+  }
+
+  release(): Promise<void> {
+    return releaseLibrary(this);
+  }
+
+  raiseRevision(seen: number): number {
+    return raiseRevision(this, seen);
+  }
+
+  /** Has the open pages connect again, and so to the library the account uses now. */
+  async disconnectPages(): Promise<void> {
+    await Promise.all(this.#playbackHubs().map((hub) => hub.disconnect()));
+  }
+
+  /** Deletes the whole library. Its media stays in the bucket. */
+  discard(): Promise<void> {
+    return emptyLibrary(this);
   }
 
   // Transform jobs, for uploads, the Workflow and local transcoders.

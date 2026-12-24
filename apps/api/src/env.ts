@@ -58,6 +58,7 @@ export interface Env {
   RP_ID: string;
   BOOTSTRAP_TOKEN?: string;
   MIGRATION_IMPORT_TOKEN?: string;
+  RESTORE_TOKEN?: string;
   R2_ACCOUNT_ID?: string;
   R2_BUCKET_NAME?: string;
   R2_ACCESS_KEY_ID?: string;

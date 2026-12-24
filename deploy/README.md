@@ -96,6 +96,7 @@ source files.
 | `STREAMIST_PREFIX`                 | no       | Prefix of every resource name (default `streamist`). Use different ones for several instances. |
 | `STREAMIST_LOCATION`               | no       | D1 and R2 location hint (default `apac`).                                                      |
 | `STREAMIST_MIGRATION_IMPORT_TOKEN` | no       | Enables the library import endpoint ([docs/IMPORT.md](../docs/IMPORT.md)).                     |
+| `STREAMIST_RESTORE_TOKEN`          | no       | Enables the endpoints that restore a backup ([RESTORE.md](RESTORE.md)).                        |
 | `STREAMIST_TRANSCODER_IMAGE`       | no       | `build` to build the transcoder from its Dockerfile (needs Docker) instead of copying it.      |
 | `STREAMIST_TRANSCODER_CONCURRENCY` | no       | Maximum concurrent transcoder Containers per account (default 8).                              |
 
@@ -162,6 +163,11 @@ From a computer, pull and deploy again. Each deployment applies database migrati
 library data is migrated by the instance itself, so no manual migration step exists.
 
 The apps and the command line are updated separately, from GitHub Releases and npm.
+
+## Restoring a backup
+
+The instance backs up its databases every day and keeps the backups for 90 days. To bring a library
+back, ask a coding agent to follow [RESTORE.md](RESTORE.md).
 
 ## Inviting others
 

@@ -239,6 +239,7 @@ async function deploy(): Promise<void> {
       JSON.stringify({
         BOOTSTRAP_TOKEN: bootstrapToken,
         MIGRATION_IMPORT_TOKEN: process.env.STREAMIST_MIGRATION_IMPORT_TOKEN?.trim() || undefined,
+        RESTORE_TOKEN: process.env.STREAMIST_RESTORE_TOKEN?.trim() || undefined,
         R2_ACCOUNT_ID: r2AccountId,
         R2_ACCESS_KEY_ID: r2AccessKeyId,
         R2_SECRET_ACCESS_KEY: r2SecretAccessKey,

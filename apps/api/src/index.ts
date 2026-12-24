@@ -21,6 +21,7 @@ import {
   shouldLogCompletedRequest,
   structuredLog,
 } from "./ops/observability.ts";
+import { restore } from "./ops/restore.ts";
 import { runScheduledMaintenance } from "./ops/scheduled.ts";
 import { system } from "./ops/system.ts";
 import { playback } from "./playback/routes.ts";
@@ -103,6 +104,7 @@ app.route(
   "/",
   mcpRoutes(async (request, env) => app.request(request, undefined, env)),
 );
+app.route("/internal/restore", restore);
 app.route("/internal", internal);
 app.route("/api/auth", auth);
 app.route("/oauth", oauth);

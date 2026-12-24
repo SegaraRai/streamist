@@ -149,6 +149,9 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
   },
 ];
 
+/** The schema version of this release. */
+export const LATEST_VERSION = MIGRATIONS.at(-1)?.version ?? BASE_VERSION;
+
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {
   lib.sql.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (

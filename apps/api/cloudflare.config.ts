@@ -35,11 +35,13 @@ export function apiWorker() {
   const deployed = site.hostname !== undefined;
   const origin = deployed ? `https://${site.hostname}` : "http://localhost:5173";
   const transcoderImage = process.env.STREAMIST_TRANSCODER_IMAGE?.trim();
-  // A declared secret must be supplied on the first deploy, so this optional one is declared only
-  // when the deployment provides it. Once set, it stays on the Worker.
+  // A declared secret must be supplied on the first deploy, so these optional ones are declared
+  // only when the deployment provides them. Once set, they stay on the Worker.
   const migrationImport = process.env.STREAMIST_MIGRATION_IMPORT_TOKEN?.trim()
     ? { MIGRATION_IMPORT_TOKEN: bindings.secret() }
     : {};
+  const restoreToken = process.env.STREAMIST_RESTORE_TOKEN?.trim();
+  const restore = restoreToken ? { RESTORE_TOKEN: bindings.secret() } : {};
 
   const transcoder = defineContainer({
     name: names.transcoder,
@@ -84,6 +86,9 @@ export function apiWorker() {
       compatibilityFlags: ["nodejs_compat", "webcrypto_modern_algorithms"],
       entrypoint,
       workersDev: !deployed,
+      // Restoring a large library may take longer than the default of 30 seconds. Only then, because
+      // this limit is also what stops a query of an agent that never ends (LibraryQuerySandbox).
+      ...(restoreToken && { limits: { cpuMs: 300_000 } }),
       triggers: workerTriggers,
       observability: WORKER_OBSERVABILITY,
       exports: {
@@ -143,6 +148,7 @@ export function apiWorker() {
         RATE_LIMIT_AGENT: rateLimit("agent"),
         RATE_LIMIT_MEDIA: rateLimit("media"),
         ...migrationImport,
+        ...restore,
       },
     }),
   };

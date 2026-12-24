@@ -24,7 +24,9 @@ const SETUP_LINK_MILLIS = 24 * 60 * 60 * 1_000;
  * Admits a request that presents the named deployment secret as its bearer token. Without the
  * secret the routes do not exist.
  */
-function requireSecret(name: "BOOTSTRAP_TOKEN" | "MIGRATION_IMPORT_TOKEN") {
+export function requireSecret(
+  name: "BOOTSTRAP_TOKEN" | "MIGRATION_IMPORT_TOKEN" | "RESTORE_TOKEN",
+) {
   return defineMiddleware<AppEnv>(async (context, next) => {
     const secret = context.env[name]?.trim();
     if (!secret) {

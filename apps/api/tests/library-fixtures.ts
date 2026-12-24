@@ -31,6 +31,7 @@ export async function openLibrary(
   } = {},
 ) {
   const db = new DatabaseSync(":memory:");
+  const kv = new Map<string, unknown>();
   let ready: Promise<void> | undefined;
   const state = {
     id: {
@@ -43,6 +44,11 @@ export async function openLibrary(
     // Background work, such as scheduling object deletion, is not awaited by these tests.
     waitUntil() {},
     storage: {
+      kv: {
+        get: (key: string) => kv.get(key),
+        put: (key: string, value: unknown) => void kv.set(key, value),
+        delete: (key: string) => kv.delete(key),
+      },
       deleteAlarm: async () => {},
       getAlarm: async () => null,
       setAlarm: async () => {},
