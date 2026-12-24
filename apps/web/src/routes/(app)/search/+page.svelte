@@ -37,7 +37,11 @@
 
   // A tag link opens this page with `?q=`, also when it is already open; a link without one, such
   // as the navigation's, comes back to what was searched last.
-  afterNavigate(({ from }) => {
+  afterNavigate(({ from, shallow }) => {
+    // Keeping the query in the address, as below, is one too, and `page.url` still has the old one.
+    if (shallow) {
+      return;
+    }
     cameFromApp ||= from !== null;
     query = page.url.searchParams.get("q") ?? app.lastSearch;
   });
