@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import type { Env } from "../src/env.ts";
+import { runScheduledMaintenance } from "../src/ops/scheduled.ts";
+import { SCHEDULES } from "../src/ops/schedules.config.ts";
+import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockReturnValue();
+  vi.spyOn(console, "warn").mockReturnValue();
+  vi.spyOn(console, "info").mockReturnValue();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+/** Two accounts that each left an upload uncommitted; the library of the first is broken. */
+function instance() {
+  const db = openAccountsDb();
+  db.exec(`
+    INSERT INTO users(id, username, display_name, durable_object_name, created_at, updated_at)
+      VALUES ('a', 'alice', 'Alice', 'a', 1, 1), ('b', 'bob', 'Bob', 'b', 1, 1);
+    INSERT INTO uploads(source_file_id, user_id, source_id, object_key, filename, kind, media_type,
+        byte_size, status, created_at, completed_at)
+      VALUES ('fa', 'a', 'sa', 'ka', 'a.flac', 'audio', 'audio/flac', 1, 'completed', 1, 1),
+             ('fb', 'b', 'sb', 'kb', 'b.flac', 'audio', 'audio/flac', 1, 'completed', 1, 2);
+  `);
+  const env = {
+    STAGE: "production",
+    ACCOUNTS: fakeD1(db),
+    BACKUPS: { put: async () => {} },
+    LIBRARIES: {
+      getByName: (name: string) => ({
+        discardUncommittedSource: async () => {
+          if (name === "a") {
+            throw new Error("Durable Object was reset");
+          }
+          return {
+            committed: false,
+            discarded: 1,
+          };
+        },
+        backup: async () => new Response("{}"),
+      }),
+    },
+  } as unknown as Env;
+  const run = (ran = env) =>
+    runScheduledMaintenance(
+      {
+        cron: SCHEDULES.backup,
+        scheduledTime: Date.now(),
+      },
+      ran,
+    );
+  const backups = () => db.prepare("SELECT libraries, error FROM backup_runs").all();
+  return {
+    db,
+    env,
+    run,
+    backups,
+  };
+}
+
+it("goes on when one library cannot discard its uncommitted uploads", async () => {
+  const { db, run, backups } = instance();
+  try {
+    await run();
+    expect(db.prepare("SELECT user_id, status FROM uploads ORDER BY user_id").all()).toEqual([
+      { user_id: "a", status: "completed" },
+      { user_id: "b", status: "aborted" },
+    ]);
+    expect(backups()).toEqual([
+      {
+        libraries: 2,
+        error: null,
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+it("backs up although a clean-up before it fails, and still counts as failed", async () => {
+  const { db, env, run, backups } = instance();
+  try {
+    const accounts = {
+      batch: (statements: D1PreparedStatement[]) => env.ACCOUNTS.batch(statements),
+      prepare: (sql: string) => {
+        if (/FROM uploads/u.test(sql)) {
+          throw new Error("D1_ERROR: overloaded");
+        }
+        return env.ACCOUNTS.prepare(sql);
+      },
+    } as unknown as D1Database;
+    await expect(
+      run({
+        ...env,
+        ACCOUNTS: accounts,
+      }),
+    ).rejects.toThrow("D1_ERROR: overloaded");
+    expect(backups()).toEqual([
+      {
+        libraries: 2,
+        error: null,
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});

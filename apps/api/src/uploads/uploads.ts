@@ -56,6 +56,7 @@ import {
 import type { Env } from "../env.ts";
 import { ownerCaller, requireOwnerView } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
+import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
@@ -205,46 +206,69 @@ export async function cleanupStaleUploads(
       failed += 1;
     }
   }
-  return { aborted, failed, ...(await discardUncommittedUploads(env)) };
+  const uncommitted = await discardUncommittedUploads(env);
+  return {
+    aborted,
+    failed: failed + uncommitted.failed,
+    discarded: uncommitted.discarded,
+  };
 }
 
 /** Discards the sources whose files finished uploading a week ago but were never committed. */
 async function discardUncommittedUploads(
   env: Env,
   completedBefore = Date.now() - UNCOMMITTED_UPLOAD_AGE_MS,
-): Promise<{ discarded: number }> {
+): Promise<{ discarded: number; failed: number }> {
   const sources = await listUncommittedSources.run(env.ACCOUNTS, { completedBefore });
   let discarded = 0;
+  let failed = 0;
   for (const source of sources) {
-    const result = await env.LIBRARIES.getByName(
-      source.durable_object_name,
-    ).discardUncommittedSource(source.user_id, source.source_id);
-    const now = Date.now();
-    if (result.committed) {
-      await markSourceCommitted.run(env.ACCOUNTS, {
-        now,
-        userId: source.user_id,
-        sourceId: source.source_id,
-      });
-    } else {
-      await abortCompletedSource.run(env.ACCOUNTS, {
-        now,
-        userId: source.user_id,
-        sourceId: source.source_id,
-      });
-    }
-    if (!result.committed) {
-      discarded += 1;
-      console.info(
-        structuredLog("info", "upload.uncommitted_discarded", {
+    try {
+      if (await discardUncommittedUpload(env, source)) {
+        discarded += 1;
+      }
+    } catch (error) {
+      // A library that does not answer keeps its files until the next run, and holds up no other.
+      failed += 1;
+      console.warn(
+        structuredLog("warn", "upload.uncommitted_discard_failed", {
           userId: source.user_id,
           sourceId: source.source_id,
-          files: result.discarded,
+          ...diagnosticError(error),
         }),
       );
     }
   }
-  return { discarded };
+  return { discarded, failed };
+}
+
+/** Returns whether the source was discarded; one that was committed after all is kept. */
+async function discardUncommittedUpload(
+  env: Env,
+  source: { user_id: string; source_id: string; durable_object_name: string },
+): Promise<boolean> {
+  const result = await env.LIBRARIES.getByName(source.durable_object_name).discardUncommittedSource(
+    source.user_id,
+    source.source_id,
+  );
+  const upload = {
+    now: Date.now(),
+    userId: source.user_id,
+    sourceId: source.source_id,
+  };
+  if (result.committed) {
+    await markSourceCommitted.run(env.ACCOUNTS, upload);
+    return false;
+  }
+  await abortCompletedSource.run(env.ACCOUNTS, upload);
+  console.info(
+    structuredLog("info", "upload.uncommitted_discarded", {
+      userId: source.user_id,
+      sourceId: source.source_id,
+      files: result.discarded,
+    }),
+  );
+  return true;
 }
 
 export const uploads = new Hono<AppEnv>();

@@ -43,11 +43,7 @@ async function runScheduledLibraryChecks(env: Env): Promise<void> {
   }
 }
 
-/** Expires credentials, export links and stale uploads, runs the daily backup, and checks libraries weekly. */
-export async function runScheduledMaintenance(
-  controller: ScheduledController,
-  env: Env,
-): Promise<void> {
+async function forgetExpired(env: Env): Promise<void> {
   const now = Date.now();
   await batch(env.ACCOUNTS, [
     deleteExpiredSessions.bindParams({ now }),
@@ -60,11 +56,42 @@ export async function runScheduledMaintenance(
     forgetExpiredGrants.bindParams(),
     forgetUnusedClientMetadata.bindParams({ cutoff: unusedClientMetadataCutoff(now) }),
   ]);
-  await cleanupStaleUploads(env);
+}
+
+/**
+ * Expires credentials, export links and stale uploads, runs the daily backup, and checks libraries
+ * weekly. Each runs whether or not the others fail: a clean-up that fails must not cost a backup.
+ */
+export async function runScheduledMaintenance(
+  controller: Pick<ScheduledController, "cron" | "scheduledTime">,
+  env: Env,
+): Promise<void> {
+  const tasks: [operation: string, run: () => Promise<unknown>][] = [
+    ["forget_expired", () => forgetExpired(env)],
+    ["clean_up_uploads", () => cleanupStaleUploads(env)],
+  ];
   if (controller.cron === SCHEDULES.backup) {
-    await runScheduledBackups(env, controller.scheduledTime);
+    tasks.push(["backup", () => runScheduledBackups(env, controller.scheduledTime)]);
   }
   if (controller.cron === SCHEDULES.weeklyCheck) {
-    await runScheduledLibraryChecks(env);
+    tasks.push(["check_libraries", () => runScheduledLibraryChecks(env)]);
+  }
+  const errors: unknown[] = [];
+  for (const [operation, run] of tasks) {
+    try {
+      await run();
+    } catch (error) {
+      errors.push(error);
+      console.error(
+        structuredLog("error", "scheduled.failed", {
+          operation,
+          ...diagnosticError(error),
+        }),
+      );
+    }
+  }
+  if (errors.length > 0) {
+    // The run still counts as failed.
+    throw errors.length === 1 ? errors[0] : new AggregateError(errors, "Scheduled tasks failed");
   }
 }
