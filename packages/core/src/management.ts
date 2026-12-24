@@ -565,6 +565,8 @@ export const LibraryUsageSchema = z.object({
     commandBytes: z.int().nonnegative(),
     /** Changes kept for apps that sync. */
     syncEvents: z.int().nonnegative(),
+    /** What was played, one record for each stretch on a device. */
+    plays: z.int().nonnegative().default(0),
   }),
   /** Most recent check or repair summary stored by the library. */
   lastRepair: RepairStatusSchema.nullable(),

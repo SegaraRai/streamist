@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 
 import type { LibraryDurableObject } from "./durable-object.ts";
+import { deletePlaysOfProfile } from "./plays.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
 import bumpProfilePolicyRevision from "./queries/profiles/bump-profile-policy-revision.sql";
 import countProfiles from "./queries/profiles/count-profiles.sql";
@@ -271,6 +272,7 @@ export function changeProfile(
     deleteProfile.runSync(lib.sql, {
       profileId,
     });
+    deletePlaysOfProfile(lib, profileId);
     bumpLibraryRevision(lib);
   });
   return ok(null);

@@ -112,6 +112,18 @@ it("shows the tags of a library in Settings", async () => {
   expect((await textOf("/settings", { profile: "standard" })).text).toContain(tag.name);
 });
 
+it("shows what was played", async () => {
+  const { text } = await textOf("/history", { profile: "standard" });
+  expect(text).not.toMatch(LOADING);
+  const { data } = (await (
+    await fixtureApp.request("/api/plays", {
+      headers: { cookie: "streamist_fixture_profile=standard" },
+    })
+  ).json()) as { data: { plays: { trackTitle: string }[] } };
+  expect(data.plays.length).toBeGreaterThan(0);
+  expect(text).toContain(data.plays[0]!.trackTitle);
+});
+
 it("shows what is in the trash, and the state of the backups", async () => {
   const trash = await textOf("/trash", { profile: "standard", scenario: "trash-typical" });
   expect(trash.text).not.toMatch(LOADING);

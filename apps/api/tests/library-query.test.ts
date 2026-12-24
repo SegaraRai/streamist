@@ -1,7 +1,9 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import {
+  PlaySchema,
   PublicLibraryEntitySchema,
+  type Play,
   type LibraryQueryResult,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -9,7 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test"
 
 import type { Env } from "../src/env.ts";
 import { app } from "../src/index.ts";
-import { LibraryQuerySandbox } from "../src/library/query-sandbox.ts";
+import type { HistoryCursor, playsAfter } from "../src/library/plays.ts";
+import { LibraryQuerySandbox, querySandboxName } from "../src/library/query-sandbox.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -90,7 +93,7 @@ const caller: LibraryCaller = {
 };
 
 /** A Durable Object state over in-memory SQLite, with cursors as the runtime gives them. */
-function sandboxState(db: DatabaseSync) {
+function sandboxState(db: DatabaseSync, name = "library/owner") {
   const writes: string[] = [];
   const exec = (sql: string, ...args: SQLInputValue[]) => {
     const statement = db.prepare(sql);
@@ -115,6 +118,7 @@ function sandboxState(db: DatabaseSync) {
     };
   };
   const state = {
+    id: { name },
     blockConcurrencyWhile: (init: () => Promise<void>) => init(),
     storage: {
       sql: {
@@ -335,6 +339,119 @@ describe("library query sandbox", () => {
   });
 });
 
+describe("library query sandbox with the history", () => {
+  const play = (suffix: string, extra: Partial<Play> = {}): Play =>
+    PlaySchema.parse({
+      id: id(`a${suffix}`),
+      playId: `play-${suffix}`,
+      trackId: opening.id,
+      albumId: album.id,
+      trackTitle: "Track 20",
+      artistName: "Artist",
+      albumTitle: "Soundtrack",
+      startedAt: Date.UTC(2026, 11, 24, 20, 30),
+      utcOffsetMinutes: 540,
+      endedAt: Date.UTC(2026, 11, 24, 20, 31),
+      listenedMs: 60_000,
+      endPositionMs: 60_000,
+      durationMs: 60_000,
+      startReason: "selected",
+      endReason: "finished",
+      userQueued: false,
+      shuffled: false,
+      contextKind: "album",
+      contextId: album.id,
+      deviceId: id("98"),
+      deviceKind: "web",
+      ...extra,
+    });
+  let steps: ReturnType<typeof playsAfter>[];
+  let playsAfterCalls: HistoryCursor[];
+
+  beforeEach(() => {
+    steps = [];
+    playsAfterCalls = [];
+    const library = {
+      sync,
+      playsAfter: async (_caller: LibraryCaller, from: HistoryCursor) => {
+        playsAfterCalls.push(from);
+        return steps.shift() ?? { restart: false, plays: [], cursor: from, more: false };
+      },
+    };
+    env = { LIBRARIES: { getByName: () => library } } as unknown as Env;
+    db = new DatabaseSync(":memory:");
+    const name = querySandboxName("library", null, true);
+    sandbox = new LibraryQuerySandbox(sandboxState(db, name).state, env);
+  });
+
+  it("copies the plays a step at a time, and drops them when the history starts over", async () => {
+    steps = [
+      { restart: true, plays: [play("1")], cursor: { version: "0", seq: 1 }, more: true },
+      { restart: false, plays: [play("2")], cursor: { version: "0", seq: 2 }, more: false },
+    ];
+    expect((await rows("SELECT play_id, started_at, started_local FROM plays")).rows).toEqual([
+      ["play-1", "2026-12-24T20:30:00.000Z", "2026-12-25T05:30:00"],
+      ["play-2", "2026-12-24T20:30:00.000Z", "2026-12-25T05:30:00"],
+    ]);
+    // The library did not change since, but the history may have.
+    steps = [{ restart: true, plays: [play("3")], cursor: { version: "1", seq: 3 }, more: false }];
+    expect((await rows("SELECT play_id FROM plays")).rows).toEqual([["play-3"]]);
+    expect(playsAfterCalls).toEqual([
+      { version: "", seq: 0 },
+      { version: "0", seq: 1 },
+      { version: "0", seq: 2 },
+    ]);
+  });
+
+  it("counts a play by all its stretches, and a skip only when it does not count", async () => {
+    const at = Date.UTC(2026, 11, 24);
+    steps = [
+      {
+        restart: true,
+        plays: [
+          // Moved to another device halfway: neither stretch counts alone.
+          play("1", { playId: "moved", startedAt: at, listenedMs: 20_000, endReason: "transfer" }),
+          play("2", { playId: "moved", startedAt: at + 1, listenedMs: 20_000, endReason: "next" }),
+          play("3", { startedAt: at + 2, listenedMs: 5_000, endReason: "next" }),
+          play("4", { startedAt: at + 3, listenedMs: 5_000, endReason: "replaced" }),
+          // Four minutes are enough of a long track.
+          play("5", {
+            trackId: encore.id as Play["trackId"],
+            startedAt: at + 4,
+            listenedMs: 240_000,
+            durationMs: 3_600_000,
+          }),
+        ],
+        cursor: { version: "0", seq: 5 },
+        more: false,
+      },
+    ];
+    const day = "2026-12-24T00:00:00.00";
+    expect(
+      (
+        await rows(
+          "SELECT track_id, play_count, skip_count, first_played_at, last_played_at, listened_ms FROM track_plays ORDER BY track_id",
+        )
+      ).rows,
+    ).toEqual([
+      [opening.id, 1, 1, `${day}0Z`, `${day}0Z`, 50_000],
+      [encore.id, 1, 0, `${day}4Z`, `${day}4Z`, 240_000],
+    ]);
+  });
+
+  it("holds no plays for a caller without the scope, and says why", async () => {
+    db = new DatabaseSync(":memory:");
+    const name = querySandboxName("library", null, false);
+    sandbox = new LibraryQuerySandbox(sandboxState(db, name).state, env);
+    expect(await query("SELECT * FROM plays")).toMatchObject({
+      ok: false,
+      code: "invalid_query",
+      message: expect.stringContaining("history:read"),
+    });
+    expect(playsAfterCalls).toEqual([]);
+  });
+});
+
 describe("POST /library/query", () => {
   const row = {
     id: "user",
@@ -355,12 +472,18 @@ describe("POST /library/query", () => {
     all: async () => ({ results: [row] }),
     run: async () => ({}),
   };
+  let asked: string[] = [];
   const post = async (sql: string, stub: Partial<LibraryQuerySandbox> = sandbox) => {
     const bindings = {
       ...env,
       APP_ORIGIN: "https://streamist.example",
       ACCOUNTS: { batch: async () => [], prepare: () => statement },
-      LIBRARY_QUERIES: { getByName: () => stub },
+      LIBRARY_QUERIES: {
+        getByName: (name: string) => {
+          asked.push(name);
+          return stub;
+        },
+      },
     } as unknown as Env;
     const response = await app.request(
       "https://streamist.example/api/library/query",
@@ -382,6 +505,18 @@ describe("POST /library/query", () => {
   });
   afterEach(() => {
     logged.mockRestore();
+  });
+
+  it("lets only a token that may read the history query the copy that holds it", async () => {
+    asked = [];
+    await post("SELECT 1");
+    row.scope = "library:read history:read";
+    try {
+      await post("SELECT 1");
+    } finally {
+      row.scope = "library:read";
+    }
+    expect(asked).toEqual(["library/owner", "library/owner/history"]);
   });
 
   it("answers a query", async () => {

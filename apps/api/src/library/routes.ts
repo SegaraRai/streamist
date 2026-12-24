@@ -30,6 +30,7 @@ import { requireMediaTransform } from "../ops/readiness.ts";
 import type { PlaybackOverview } from "../playback/durable-object.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
+import { querySandboxName } from "./query-sandbox.ts";
 import { failureResponse, queryUnavailable, resultResponse } from "./result.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
@@ -156,7 +157,11 @@ library.post(
     const caller = libraryCaller(context);
     const libraryName = context.var.principal.user.durableObjectName;
     const sandbox = context.env.LIBRARY_QUERIES.getByName(
-      `${libraryName}/${caller.profileId ?? "owner"}`,
+      querySandboxName(
+        libraryName,
+        caller.profileId,
+        context.var.principal.scopes.has("history:read"),
+      ),
     );
     const logFailure = (event: string, error: unknown) =>
       console.error(

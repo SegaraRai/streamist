@@ -2,6 +2,7 @@ import type {
   CueAudioBinding,
   CueTextEncoding,
   LibraryCommandEnvelope,
+  Play,
   PublicLibraryEntity,
   SourceFileKind,
 } from "@streamist/core";
@@ -65,6 +66,15 @@ export interface UploadIntent {
   order: number;
 }
 
+/** A play of this device that the server does not have yet. */
+export interface StoredPlay {
+  id: string;
+  /** 1 while it lasts, 0 once it ended and is to be sent; IndexedDB indexes no booleans. */
+  open: 0 | 1;
+  savedAt: number;
+  play: Play;
+}
+
 export class UserDatabase extends Dexie {
   entities!: EntityTable<StoredEntity, "key">;
   state!: EntityTable<SyncState, "key">;
@@ -72,16 +82,18 @@ export class UserDatabase extends Dexie {
   uploads!: EntityTable<UploadIntent, "id">;
   commands!: EntityTable<LibraryCommandEnvelope, "commandId">;
   offline!: EntityTable<OfflineRecord, "id">;
+  plays!: EntityTable<StoredPlay, "id">;
 
   constructor(userId: string) {
     super(`streamist-${userId}`);
-    this.version(5).stores({
+    this.version(6).stores({
       entities: "&key,entityType,entityId,revision",
       state: "&key,userId,revision",
       player: "&key",
       uploads: "&id,status,createdAt",
       commands: "&commandId,createdAt,baseRevision",
       offline: "&id",
+      plays: "&id,open",
     });
   }
 }

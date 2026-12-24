@@ -16,6 +16,7 @@ import {
   type PlaybackSession,
   type PlaybackState,
 } from "./playback.ts";
+import type { PlayPurgeRange } from "./plays.ts";
 import type { DeviceId } from "./primitives.ts";
 
 /** How long a playing device may reconnect before playback pauses. */
@@ -182,6 +183,22 @@ export class PlaybackHub {
     }
     if (connection.deviceId) {
       this.#broadcastDevices(connection);
+    }
+  }
+
+  /** Forgets the recent tracks that the listener erased from the history. */
+  forgetHistory(erased: { playIds: readonly string[]; range: PlayPurgeRange | null }): void {
+    const session = this.#store.session();
+    const history = session.history.filter(
+      ({ id, startedAt }) =>
+        !erased.playIds.includes(id) &&
+        !(erased.range && startedAt >= erased.range.from && startedAt < erased.range.until),
+    );
+    if (history.length !== session.history.length) {
+      this.#save({
+        ...session,
+        history,
+      });
     }
   }
 

@@ -141,6 +141,12 @@ changes, not because an alternative became popular.
   then delete only what can still be brought back. The trash records what a deletion removed
   rather than marking entities as trashed, so no reader of the library has to skip them, and a
   restore is synced as ordinary puts. Merges and the system's own clean-up stay immediate.
+- **The playback history has scopes of its own.** What someone played, and when, says more about
+  them than their library does, so `library:read` does not include it, and agents that were
+  connected before it existed do not see it. SQL cannot be checked table by table before it runs, so
+  callers with `history:read` query a separate copy rather than one with rows they must not ask
+  for. No token carries `history:purge`, for the same reason as `library:purge`: there is no trash
+  for the history, which exists to be forgotten when its owner says so.
 - **The trash's originals download through the Worker, not presigned R2 links.** The archive
   link checks on every request that the trash still holds the files, so purging a deletion ends
   its links at once; a presigned link would outlive the purge, and the purge would have to wait

@@ -1,5 +1,5 @@
 import type { Command } from "@commander-js/extra-typings";
-import { librarySqlSchemaDescription } from "@streamist/core";
+import { HISTORY_SQL_NAMES, librarySqlSchemaDescription } from "@streamist/core";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
@@ -35,6 +35,7 @@ export function registerMaintenance(program: Command) {
           ["import outputs", String(usage.records.artifacts)],
           ["import commands", formatBytes(usage.records.commandBytes)],
           ["sync history", String(usage.records.syncEvents)],
+          ["playback history", String(usage.records.plays)],
         ]);
       });
     });
@@ -48,7 +49,12 @@ export function registerMaintenance(program: Command) {
     .action(async (sql, options, command) => {
       const ctx = contextOf(command);
       if (options.schema || !sql) {
-        process.stdout.write(librarySqlSchemaDescription() + "\n");
+        process.stdout.write(
+          librarySqlSchemaDescription({
+            history: true,
+          }) +
+            `\n${HISTORY_SQL_NAMES.join(" and ")} need the permission to see your playback history, which you give when you sign in.\n`,
+        );
         return;
       }
       const text = sql === "-" ? await readStdin() : sql;

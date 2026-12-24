@@ -34,6 +34,7 @@ it("creates a library once, at the first release and with every later migration"
       { version: 22 },
       { version: 23 },
       { version: 24 },
+      { version: 25 },
     ]);
     expect(db.prepare("SELECT revision FROM library_state").get()).toEqual({ revision: 7 });
   } finally {
@@ -46,6 +47,8 @@ it("lets a library of the first release hide jobs from the import history", () =
   try {
     migrate(lib);
     db.exec(`
+      DROP TABLE plays;
+      DROP TABLE play_purges;
       DROP TABLE entity_redirects;
       DROP INDEX cloud_ready;
       ALTER TABLE job_items DROP COLUMN cloud_priority;

@@ -27,7 +27,7 @@ const domainIncludes = {
   ],
   auth: ["src/lib/agents", "src/lib/oauth", "src/routes/(public)"],
   upload: ["src/lib/upload", "src/routes/(app)/upload"],
-  playback: ["src/lib/playback", "src/routes/(app)/now-playing"],
+  playback: ["src/lib/playback", "src/routes/(app)/history", "src/routes/(app)/now-playing"],
 };
 
 export default defineConfig({

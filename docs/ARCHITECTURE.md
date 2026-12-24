@@ -55,13 +55,13 @@ credential store owns them, and access tokens stay in native memory.
 Every authenticated route declares what it needs: a scope, or any principal (who it signs in as).
 `SCOPE_POLICIES` in `packages/core/src/scopes.ts` lists the scopes and, for each, whether only the
 instance owner holds it (`members:read`, `members:write`), whether a token may carry it (all but
-`passkeys:write` and `library:purge`), and which scopes it brings along. A browser session holds
-every scope its account holds; a token holds what the account holder granted within that. The apps
-require every scope a token may carry. The CLI and agents may hold them too: the consent page lists
-each scope the client asked for, less those the account does not hold, and the account holder picks
-which to grant; reads and playback start checked for agents, and library edits and uploads also for
-the CLI, while the profile, sign-ins and members start unchecked. A test fails when an
-authenticated route declares nothing.
+`passkeys:write`, `library:purge` and `history:purge`), and which scopes it brings along. A browser
+session holds every scope its account holds; a token holds what the account holder granted within
+that. The apps require every scope a token may carry. The CLI and agents may hold them too: the
+consent page lists each scope the client asked for, less those the account does not hold, and the
+account holder picks which to grant; reads and playback start checked for agents, and library edits
+and uploads also for the CLI, while the playback history, the profile, sign-ins and members start
+unchecked. A test fails when an authenticated route declares nothing.
 
 Rate limits protect the instance from a runaway client or a leaked credential. Requests without
 an account (sign-in, registration, OAuth, playback connections, MCP without a token) are counted

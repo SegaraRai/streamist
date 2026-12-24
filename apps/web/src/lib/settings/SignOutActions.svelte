@@ -21,6 +21,7 @@
     try {
       if (app.user) {
         app.offline.stop();
+        await app.player.finishHistory();
         await logout(client, app.user.id);
       }
     } catch {

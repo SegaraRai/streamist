@@ -30,6 +30,7 @@ export * from "./play-queue.ts";
 export * from "./playback-hub.ts";
 export * from "./playback.ts";
 export * from "./player-view.ts";
+export * from "./plays.ts";
 export * from "./primitives.ts";
 export * from "./profiles.ts";
 export * from "./public-library.ts";

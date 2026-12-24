@@ -13,7 +13,7 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/lib/oauth/permissions.ts:99
+#: src/lib/oauth/permissions.ts:106
 msgid "Account"
 msgstr "アカウント"
 
@@ -97,7 +97,7 @@ msgstr "接続しています…"
 msgid "Continue"
 msgstr "続ける"
 
-#: src/lib/oauth/permissions.ts:79
+#: src/lib/oauth/permissions.ts:84
 msgid "Control"
 msgstr "操作"
 
@@ -127,7 +127,7 @@ msgstr "リンクを確認できませんでした"
 msgid "Could not connect the app. Try again."
 msgstr "連携できませんでした。もう一度お試しください。"
 
-#: src/lib/oauth/permissions.ts:41
+#: src/lib/oauth/permissions.ts:45
 msgid "Create and revoke invitation links."
 msgstr "招待リンクの作成と取り消し。"
 
@@ -161,8 +161,8 @@ msgstr "削除されるアーティスト"
 msgid "Disconnect"
 msgstr "連携を解除"
 
-#: src/lib/oauth/permissions.ts:72
-#: src/lib/oauth/permissions.ts:100
+#: src/lib/oauth/permissions.ts:76
+#: src/lib/oauth/permissions.ts:107
 msgid "Edit"
 msgstr "編集"
 
@@ -198,7 +198,7 @@ msgstr "アプリが自動で開かない場合は、下のボタンを押して
 msgid "Image"
 msgstr "画像"
 
-#: src/lib/oauth/permissions.ts:45
+#: src/lib/oauth/permissions.ts:49
 msgid "Import music and images into your library."
 msgstr "音楽と画像のライブラリへの追加。"
 
@@ -210,11 +210,11 @@ msgstr "インストール"
 msgid "Invitation"
 msgstr "招待"
 
-#: src/lib/oauth/permissions.ts:86
+#: src/lib/oauth/permissions.ts:93
 msgid "Invite"
 msgstr "招待"
 
-#: src/lib/oauth/permissions.ts:40
+#: src/lib/oauth/permissions.ts:44
 msgid "Invite members"
 msgstr "メンバーの招待"
 
@@ -294,7 +294,7 @@ msgstr "エージェントに招待の取り消しを許可しますか？"
 msgid "Let the agent sign out a browser?"
 msgstr "エージェントにブラウザのサインアウトを許可しますか？"
 
-#: src/lib/oauth/permissions.ts:69
+#: src/lib/oauth/permissions.ts:73
 msgid "Library"
 msgstr "ライブラリ"
 
@@ -306,11 +306,11 @@ msgstr "ライブラリを読み込んでいます"
 msgid "Make sure this is the app you want to connect."
 msgstr "連携したいアプリか確認してください。"
 
-#: src/lib/oauth/permissions.ts:94
+#: src/lib/oauth/permissions.ts:101
 msgid "Manage"
 msgstr "管理"
 
-#: src/lib/oauth/permissions.ts:32
+#: src/lib/oauth/permissions.ts:36
 msgid "Manage sign-ins"
 msgstr "サインイン状況の管理"
 
@@ -318,7 +318,7 @@ msgstr "サインイン状況の管理"
 msgid "MCP server"
 msgstr "MCPサーバー"
 
-#: src/lib/oauth/permissions.ts:83
+#: src/lib/oauth/permissions.ts:90
 msgid "Members"
 msgstr "メンバー"
 
@@ -351,7 +351,7 @@ msgstr "この画面は、連携したいアプリから開いてください。
 msgid "Paste it where you started signing in. It works once, for five minutes."
 msgstr "サインインを始めたターミナルに貼り付けてください。5分以内に1回だけ使えます。"
 
-#: src/lib/oauth/permissions.ts:78
+#: src/lib/oauth/permissions.ts:82
 msgid "Playback"
 msgstr "再生"
 
@@ -371,7 +371,7 @@ msgstr "プロファイル"
 msgid "Published by"
 msgstr "公開元"
 
-#: src/lib/oauth/permissions.ts:71
+#: src/lib/oauth/permissions.ts:75
 msgid "Read"
 msgstr "閲覧"
 
@@ -429,16 +429,20 @@ msgstr "戻り先"
 msgid "Revoke"
 msgstr "取り消す"
 
-#: src/lib/oauth/permissions.ts:85
-#: src/lib/oauth/permissions.ts:93
+#: src/lib/oauth/permissions.ts:92
+#: src/lib/oauth/permissions.ts:100
 msgid "See"
 msgstr "確認"
 
-#: src/lib/oauth/permissions.ts:36
+#: src/lib/oauth/permissions.ts:85
+msgid "See history"
+msgstr "履歴の閲覧"
+
+#: src/lib/oauth/permissions.ts:40
 msgid "See members"
 msgstr "メンバーの確認"
 
-#: src/lib/oauth/permissions.ts:28
+#: src/lib/oauth/permissions.ts:32
 msgid "See sign-ins"
 msgstr "サインイン状況の確認"
 
@@ -446,19 +450,23 @@ msgstr "サインイン状況の確認"
 msgid "See which devices are playing and control what they play."
 msgstr "再生中の端末の確認と、再生の操作。"
 
+#: src/lib/oauth/permissions.ts:28
+msgid "See your playback history"
+msgstr "再生履歴の閲覧"
+
 #: src/lib/agents/AgentConfirmDialog.svelte:187
 msgid "Sign out"
 msgstr "サインアウト"
 
-#: src/lib/oauth/permissions.ts:33
+#: src/lib/oauth/permissions.ts:37
 msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
 msgstr "ブラウザのサインアウトと、連携中のアプリの名前の変更や解除。パスキーは変更できません。"
 
-#: src/lib/oauth/permissions.ts:91
+#: src/lib/oauth/permissions.ts:98
 msgid "Sign-ins"
 msgstr "サインイン"
 
-#: src/lib/oauth/permissions.ts:29
+#: src/lib/oauth/permissions.ts:33
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "サインイン中のブラウザ、連携中のアプリ、パスキーの名前。"
 
@@ -535,11 +543,11 @@ msgstr "再試行"
 msgid "Unknown browser"
 msgstr "不明なブラウザ"
 
-#: src/lib/oauth/permissions.ts:73
+#: src/lib/oauth/permissions.ts:77
 msgid "Upload"
 msgstr "アップロード"
 
-#: src/lib/oauth/permissions.ts:44
+#: src/lib/oauth/permissions.ts:48
 msgid "Upload files"
 msgstr "ファイルのアップロード"
 
@@ -548,7 +556,11 @@ msgstr "ファイルのアップロード"
 msgid "Username"
 msgstr "ユーザー名"
 
-#: src/lib/oauth/permissions.ts:37
+#: src/lib/oauth/permissions.ts:29
+msgid "What you played, when, and on which device."
+msgstr "いつ、どの端末で、何を再生したか。"
+
+#: src/lib/oauth/permissions.ts:41
 msgid "Who uses this Streamist, and its open invitations."
 msgstr "このStreamistのメンバーと、有効な招待。"
 

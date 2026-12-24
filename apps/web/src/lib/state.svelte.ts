@@ -218,6 +218,7 @@ export class AppState {
       if (this.user) {
         void this.#trySync();
         void this.refreshMediaReadiness();
+        void this.player.sendHistory();
       }
     });
     window.addEventListener("offline", () => {

@@ -142,6 +142,13 @@ streamist library query --schema
 streamist library query "SELECT release_year, count(*) AS albums FROM albums GROUP BY 1 ORDER BY 1"
 ```
 
+The tables `plays` and `track_plays` hold what you played. They exist only if you let the CLI see
+your playback history when you signed in; to allow it later, sign in again.
+
+```sh
+streamist library query "SELECT t.title, p.play_count, p.last_played_at FROM track_plays p JOIN tracks t ON t.id = p.track_id ORDER BY 2 DESC LIMIT 20"
+```
+
 ## Control playback
 
 ```sh

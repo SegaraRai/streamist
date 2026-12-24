@@ -246,7 +246,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:479
+#: src/lib/state.svelte.ts:480
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -480,7 +480,7 @@ msgstr "選んだファイルを読み込んでいます。いま閉じると、
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
-#: src/lib/state.svelte.ts:407
+#: src/lib/state.svelte.ts:408
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -588,8 +588,8 @@ msgstr "ゴミ箱"
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/state.svelte.ts:301
-#: src/lib/state.svelte.ts:329
+#: src/lib/state.svelte.ts:302
+#: src/lib/state.svelte.ts:330
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 

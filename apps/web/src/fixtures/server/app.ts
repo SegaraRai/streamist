@@ -13,6 +13,7 @@ import { instanceRoutes } from "./routes/instance.ts";
 import { libraryRoutes } from "./routes/library.ts";
 import { mediaApiRoutes, mediaRoutes } from "./routes/media.ts";
 import { oauthRoutes } from "./routes/oauth.ts";
+import { playRoutes } from "./routes/plays.ts";
 import { trashRoutes } from "./routes/trash.ts";
 import {
   fail,
@@ -95,6 +96,7 @@ export function createFixtureApp() {
   app.route("/oauth", oauthRoutes);
   app.route("/api/auth", authRoutes);
   app.route("/api/media", mediaApiRoutes);
+  app.route("/api/plays", playRoutes);
   app.route("/api", libraryRoutes);
   app.route("/api/manage", accountRoutes);
   app.route("/api/manage/library", trashRoutes);

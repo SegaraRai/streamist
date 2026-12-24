@@ -8,7 +8,7 @@ import {
   type TrackId,
 } from "@streamist/core";
 
-import type { PlayerAudio } from "./audio.svelte.ts";
+import type { PlayerAudio, TrackChange } from "./audio.svelte.ts";
 import type { PlayerQueue } from "./queue.svelte.ts";
 
 /** Previous restarts the track rather than going back once it has played this long. */
@@ -66,14 +66,17 @@ export function buildPlayCommand(
 /** Handles the natural end of the current track: replays under repeat one, otherwise advances. */
 export async function onTrackEnded(ctx: CommandContext): Promise<void> {
   if (ctx.queue.repeat === "one" && ctx.queue.current) {
-    await ctx.audio.startCurrent();
+    await ctx.audio.startCurrent("repeat");
     return;
   }
-  await playNextLocal(ctx);
+  await playNextLocal(ctx, "ended");
 }
 
 /** Advances to the next entry, or stops paused at the start of the queue when it ends. */
-export async function playNextLocal(ctx: CommandContext): Promise<void> {
+export async function playNextLocal(
+  ctx: CommandContext,
+  change: Extract<TrackChange, "ended" | "next" | "failed">,
+): Promise<void> {
   if (!currentEntry(ctx.queue.playQueue)) {
     return;
   }
@@ -81,10 +84,10 @@ export async function playNextLocal(ctx: CommandContext): Promise<void> {
   ctx.queue.setShared(shared);
   ctx.onTrackChanged();
   if (ended) {
-    await ctx.audio.stopAtCurrent();
+    await ctx.audio.stopAtCurrent(change);
     return;
   }
-  await ctx.audio.startCurrent();
+  await ctx.audio.startCurrent(change);
 }
 
 function applyEdit(ctx: CommandContext, edit: QueueEdit): void {
@@ -108,7 +111,7 @@ async function playPreviousLocal(ctx: CommandContext): Promise<void> {
   ctx.queue.leaveRepeatOne();
   ctx.queue.setShared(previous);
   ctx.onTrackChanged();
-  await ctx.audio.startCurrent();
+  await ctx.audio.startCurrent("previous");
 }
 
 async function removeEntriesLocal(ctx: CommandContext, entryIds: readonly number[]): Promise<void> {
@@ -125,9 +128,9 @@ async function removeEntriesLocal(ctx: CommandContext, entryIds: readonly number
     return;
   }
   if (ctx.audio.playing && currentEntry(shared.queue)) {
-    await ctx.audio.startCurrent();
+    await ctx.audio.startCurrent("removed");
   } else {
-    await ctx.audio.stopAtCurrent();
+    await ctx.audio.stopAtCurrent("removed");
   }
 }
 
@@ -163,7 +166,7 @@ export async function executePlaybackCommand(
 
     case "next":
       ctx.queue.leaveRepeatOne();
-      await playNextLocal(ctx);
+      await playNextLocal(ctx, "next");
       return;
 
     case "previous":
@@ -175,7 +178,7 @@ export async function executePlaybackCommand(
       ctx.markReady();
       ctx.queue.startTracks(command.trackIds, command.index, command.context ?? null);
       ctx.onTrackChanged();
-      await ctx.audio.startCurrent();
+      await ctx.audio.startCurrent("selected");
       return;
 
     case "playContext":
@@ -183,7 +186,7 @@ export async function executePlaybackCommand(
       ctx.markReady();
       ctx.queue.startContext(command.context, command.index, command.trackId);
       ctx.onTrackChanged();
-      await ctx.audio.startCurrent();
+      await ctx.audio.startCurrent("selected");
       return;
 
     case "skipToEntry": {
@@ -192,7 +195,7 @@ export async function executePlaybackCommand(
         ctx.queue.leaveRepeatOne();
         ctx.queue.setShared(shared);
         ctx.onTrackChanged();
-        await ctx.audio.startCurrent();
+        await ctx.audio.startCurrent("selected");
       }
       return;
     }

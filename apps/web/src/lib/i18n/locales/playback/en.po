@@ -13,6 +13,12 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. placeholder {0}: formatDuration(play.listenedMs / 1000)
+#. placeholder {1}: formatDuration(play.durationMs / 1000)
+#: src/lib/playback/history/HistoryPage.svelte:182
+msgid "{0} of {1}"
+msgstr "{0} of {1}"
+
 #: src/lib/playback/PlaybackQueue.svelte:54
 msgid "{total, plural, one {# track} other {# tracks}}"
 msgstr "{total, plural, one {# track} other {# tracks}}"
@@ -84,10 +90,60 @@ msgstr "Disable shuffle"
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
+#: src/lib/playback/history/HistoryPage.svelte:233
+msgid "Erase"
+msgstr "Erase"
+
+#. placeholder {0}: play.trackTitle
+#: src/lib/playback/history/HistoryPage.svelte:191
+msgid "Erase {0} from the history"
+msgstr "Erase {0} from the history"
+
+#: src/lib/playback/history/HistoryPage.svelte:232
+msgid "Erase from the history?"
+msgstr "Erase from the history?"
+
+#: src/lib/playback/history/HistoryPage.svelte:144
+msgid "Erase history"
+msgstr "Erase history"
+
+#: src/lib/playback/history/HistoryPage.svelte:132
+msgid "Erase the history from the Streamist website in your system browser."
+msgstr "Erase the history from the Streamist website in your system browser."
+
+#: src/lib/playback/history/HistoryPage.svelte:232
+msgid "Erase the playback history?"
+msgstr "Erase the playback history?"
+
+#. placeholder {0}: play.trackTitle
+#: src/lib/playback/history/HistoryPage.svelte:120
+msgid "Erased “{0}” from the history"
+msgstr "Erased “{0}” from the history"
+
+#: src/lib/playback/history/HistoryPage.svelte:120
+msgid "Erased the playback history"
+msgstr "Erased the playback history"
+
+#: src/lib/playback/history/HistoryPage.svelte:39
+msgid "Everything"
+msgstr "Everything"
+
 #: src/lib/playback/FullPlayer.svelte:77
 #: src/lib/playback/FullPlayerShowcase.svelte:76
 msgid "File"
 msgstr "File"
+
+#: src/lib/playback/history/HistoryPage.svelte:31
+msgid "Last 24 hours"
+msgstr "Last 24 hours"
+
+#: src/lib/playback/history/HistoryPage.svelte:35
+msgid "Last 7 days"
+msgstr "Last 7 days"
+
+#: src/lib/playback/history/HistoryPage.svelte:27
+msgid "Last hour"
+msgstr "Last hour"
 
 #: src/lib/playback/NowPlayingSidePanel.svelte:119
 #: src/lib/playback/NowPlayingSidePanel.svelte:248
@@ -136,11 +192,12 @@ msgstr "Next"
 msgid "No credits for this track."
 msgstr "No credits for this track."
 
-#: src/lib/playback/player/session.svelte.ts:201
+#: src/lib/playback/player/session.svelte.ts:202
 msgid "No device is playing."
 msgstr "No device is playing."
 
-#: src/lib/playback/PlaybackHistory.svelte:67
+#: src/lib/playback/history/HistoryPage.svelte:204
+#: src/lib/playback/PlaybackHistory.svelte:74
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
@@ -213,6 +270,10 @@ msgstr "Output device"
 msgid "Pause"
 msgstr "Pause"
 
+#: src/lib/playback/history/HistoryPage.svelte:247
+msgid "Period to erase"
+msgstr "Period to erase"
+
 #: src/lib/playback/FullPlayer.svelte:513
 #: src/lib/playback/FullPlayerShowcase.svelte:377
 #: src/lib/playback/NowPlayingMini.svelte:53
@@ -242,8 +303,10 @@ msgstr "Play queue"
 msgid "Playback controls"
 msgstr "Playback controls"
 
+#: src/lib/playback/history/HistoryPage.svelte:126
 #: src/lib/playback/NowPlayingSidePanel.svelte:274
 #: src/lib/playback/PlaybackHistory.svelte:35
+#: src/routes/(app)/history/+page.svelte:13
 msgid "Playback history"
 msgstr "Playback history"
 
@@ -321,6 +384,14 @@ msgstr "Repeat one track"
 msgid "Show"
 msgstr "Show"
 
+#: src/lib/playback/history/HistoryPage.svelte:224
+msgid "Show more"
+msgstr "Show more"
+
+#: src/lib/playback/history/HistoryPage.svelte:209
+msgid "Sign out of the app and in again to see the history here."
+msgstr "Sign out of the app and in again to see the history here."
+
 #: src/lib/playback/PlaybackContextSections.svelte:44
 msgid "Source"
 msgstr "Source"
@@ -329,7 +400,7 @@ msgstr "Source"
 msgid "Streaming"
 msgstr "Streaming"
 
-#: src/lib/playback/player/session.svelte.ts:199
+#: src/lib/playback/player/session.svelte.ts:200
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -338,8 +409,13 @@ msgstr "The playing device could not be reached."
 msgid "This device"
 msgstr "This device"
 
-#: src/lib/playback/player/player-state.svelte.ts:93
-#: src/lib/playback/player/session.svelte.ts:153
+#. placeholder {0}: purging.trackTitle
+#: src/lib/playback/history/HistoryPage.svelte:239
+msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
+msgstr "This play of “<0>{0}</0>” will be erased. This cannot be undone."
+
+#: src/lib/playback/player/player-state.svelte.ts:112
+#: src/lib/playback/player/session.svelte.ts:154
 msgid "This track could not be played."
 msgstr "This track could not be played."
 
@@ -359,9 +435,21 @@ msgstr "Up next"
 msgid "Upcoming tracks"
 msgstr "Upcoming tracks"
 
+#: src/lib/playback/PlaybackHistory.svelte:44
+msgid "View all"
+msgstr "View all"
+
 #: src/lib/playback/Player.svelte:453
 msgid "Volume"
 msgstr "Volume"
+
+#: src/lib/playback/history/HistoryPage.svelte:245
+msgid "What this profile played in this time will be erased on all your devices. This cannot be undone."
+msgstr "What this profile played in this time will be erased on all your devices. This cannot be undone."
+
+#: src/lib/playback/history/HistoryPage.svelte:127
+msgid "What this profile played on all your devices. It is kept until you erase it, even after a track is deleted."
+msgstr "What this profile played on all your devices. It is kept until you erase it, even after a track is deleted."
 
 #: src/lib/playback/PlaybackContextSections.svelte:13
 #: src/lib/playback/PlaybackContextSections.svelte:14

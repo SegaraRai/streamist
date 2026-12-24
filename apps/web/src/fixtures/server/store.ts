@@ -8,6 +8,7 @@ import {
   type ProfileVisibilityRule,
   type PublicJobDetail,
   type Session,
+  type PlaySummary,
   type TrashEntry,
 } from "@streamist/core";
 import type { Context } from "hono";
@@ -16,6 +17,7 @@ import type { z } from "zod";
 
 import { fixtureAccount, type FixtureAccount } from "../account.ts";
 import { fixtureUuid } from "../entities.ts";
+import { fixturePlays } from "../plays.ts";
 import { fixtureBackups, fixtureJobDetails, type FixtureProfileId } from "../profiles.ts";
 import type { PreviewScenario } from "../scenarios.ts";
 
@@ -42,6 +44,8 @@ export interface FixtureProfileState {
   invitations: FixtureInvitation[];
   backups: BackupStatus;
   trash: TrashEntry[];
+  /** What was played, the latest first. */
+  plays: PlaySummary[];
   revision: number;
 }
 
@@ -544,6 +548,7 @@ function createState(profile: FixtureProfileId, scenario: PreviewScenario): Fixt
     invitations,
     backups,
     trash: buildTrash(account, scenario.trash),
+    plays: fixturePlays(profile),
     revision: 1,
   };
 }

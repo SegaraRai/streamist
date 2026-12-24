@@ -17,6 +17,8 @@ sign-up, no plan and no subscription to Streamist; you pay Cloudflare for what y
   JPEG XL. Duplicate artists and albums can be merged.
 - **Play across devices.** See what plays on your other devices, control it from any of them, and
   move playback from one to another without losing the queue or the position.
+- **Look back.** Streamist remembers what you played, on every device and offline too. It is yours
+  alone to see, and to erase; an agent reads it only if you allow it.
 - **Listen offline.** Save tracks, albums and playlists on a device. The library itself is always
   there, and edits you make offline are sent when you are back online.
 - **Show part of the library.** A profile hides albums, tracks or tags, for example for work or for

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { apiResult } from "./api.ts";
 import { primaryArtistId } from "./credits.ts";
+import { PLAY_COUNTED_MILLIS, type Play } from "./plays.ts";
 import type { PublicLibraryEntity } from "./public-library.ts";
 
 /**
@@ -231,16 +232,95 @@ export type LibrarySqlTableName = (typeof LIBRARY_SQL_TABLES)[number]["name"];
 export type LibrarySqlRow = Record<string, string | number | null>;
 export type LibrarySqlRows = Partial<Record<LibrarySqlTableName, LibrarySqlRow[]>>;
 
+/** What was played, for callers that may read the history; other copies lack these tables. */
+const PLAYS_SQL_TABLE = {
+  name: "plays",
+  primaryKey: ["id"],
+  columns: [
+    text("id", "one stretch of playing a track on one device"),
+    text("play_id", "the same for the stretches of one play that moved between devices"),
+    text("track_id", "may name a track that was deleted since"),
+    text("album_id", "the track's album then"),
+    text("track_title", "as it was then, like artist_name and album_title"),
+    text("artist_name"),
+    text("album_title"),
+    text("started_at", "ISO 8601, UTC"),
+    text("started_local", "the listener's clock then, YYYY-MM-DDTHH:MM:SS"),
+    text("ended_at", "ISO 8601, UTC"),
+    integer("listened_ms", "how long it sounded, without pauses"),
+    integer("end_position_ms"),
+    integer("duration_ms"),
+    text("start_reason", "selected, auto, next, previous, repeat or resumed"),
+    text(
+      "end_reason",
+      "finished, next, previous, replaced, transfer (to another device), error or interrupted",
+    ),
+    integer("user_queued", "1 when the listener queued it"),
+    integer("shuffled"),
+    text("context_kind", "album, artist, playlist, tag, library, search or tracks"),
+    text("context_id"),
+    text("device_id"),
+    text("device_kind", "web, windows, android or cli"),
+  ],
+} as const satisfies SqlTable;
+
+/** The columns of the `plays` table, in the order its rows are written. */
+export const PLAY_SQL_COLUMNS: readonly string[] = PLAYS_SQL_TABLE.columns.map(({ name }) => name);
+
+/** Totals by track. The rule for what counts lives here only: the records do not know it. */
+const TRACK_PLAYS_SQL_VIEW: SqlView = {
+  name: "track_plays",
+  select: `SELECT track_id, SUM(counted) AS play_count, SUM(skipped) AS skip_count,
+      MIN(CASE WHEN counted THEN started_at END) AS first_played_at,
+      MAX(CASE WHEN counted THEN started_at END) AS last_played_at,
+      SUM(listened_ms) AS listened_ms
+    FROM (
+      SELECT track_id, started_at, listened_ms, counted, skipped AND NOT counted AS skipped FROM (
+        SELECT track_id, MIN(started_at) AS started_at, SUM(listened_ms) AS listened_ms,
+          SUM(listened_ms) > 0 AND (SUM(listened_ms) >= ${String(PLAY_COUNTED_MILLIS)}
+            OR SUM(listened_ms) * 2 >= MAX(duration_ms)) AS counted,
+          MAX(end_reason = 'next') AS skipped
+        FROM plays GROUP BY play_id, track_id
+      )
+    ) GROUP BY track_id`,
+  columns: [
+    text("track_id"),
+    integer("play_count", "plays that sounded for half of the track or for 4 minutes"),
+    integer("skip_count", "plays left with Next before that"),
+    text("first_played_at", "when the first play that counts began; ISO 8601, UTC"),
+    text("last_played_at"),
+    integer("listened_ms", "of all plays, counted or not"),
+  ],
+};
+
+/** Which tables a copy holds. */
+export interface LibrarySqlOptions {
+  /** With what was played, which only `history:read` may read. */
+  history?: boolean;
+}
+
+const sqlTables = ({ history }: LibrarySqlOptions): readonly SqlTable[] =>
+  history ? [...LIBRARY_SQL_TABLES, PLAYS_SQL_TABLE] : LIBRARY_SQL_TABLES;
+
+const sqlViews = ({ history }: LibrarySqlOptions): readonly SqlView[] =>
+  history ? [...LIBRARY_SQL_VIEWS, TRACK_PLAYS_SQL_VIEW] : LIBRARY_SQL_VIEWS;
+
+/** The names of the tables and views that only a copy with the history has. */
+export const HISTORY_SQL_NAMES: readonly string[] = [
+  PLAYS_SQL_TABLE.name,
+  TRACK_PLAYS_SQL_VIEW.name,
+];
+
 /** The statements that create the tables and views. */
-export function librarySqlSchema(): string[] {
+export function librarySqlSchema(options: LibrarySqlOptions = {}): string[] {
   return [
-    ...LIBRARY_SQL_TABLES.map(
+    ...sqlTables(options).map(
       (table) =>
         `CREATE TABLE ${table.name} (${table.columns
           .map((column) => `${column.name} ${column.type}`)
           .join(", ")}, PRIMARY KEY (${table.primaryKey.join(", ")})) WITHOUT ROWID`,
     ),
-    ...LIBRARY_SQL_VIEWS.map((view) => `CREATE VIEW ${view.name} AS ${view.select}`),
+    ...sqlViews(options).map((view) => `CREATE VIEW ${view.name} AS ${view.select}`),
   ];
 }
 
@@ -248,8 +328,8 @@ export function librarySqlSchema(): string[] {
  * What a copy of the tables was built as: a copy of another version is built again. It comes from
  * the statements themselves, so a table cannot change while existing copies keep their old one.
  */
-export function librarySqlVersion(): string {
-  return fingerprint(JSON.stringify([LIBRARY_SQL_ROWS_VERSION, librarySqlSchema()]));
+export function librarySqlVersion(options: LibrarySqlOptions = {}): string {
+  return fingerprint(JSON.stringify([LIBRARY_SQL_ROWS_VERSION, librarySqlSchema(options)]));
 }
 
 /** The names of the tables and views a query reads. */
@@ -258,7 +338,7 @@ export function librarySqlTableNames(): string[] {
 }
 
 /** The tables and views a query reads, with each column's type and meaning. */
-export function librarySqlSchemaInfo(): {
+export function librarySqlSchemaInfo(options: LibrarySqlOptions = {}): {
   name: string;
   kind: "table" | "view";
   columns: { name: string; type: SqlType; description?: string }[];
@@ -270,12 +350,14 @@ export function librarySqlSchemaInfo(): {
       ...(column.doc && { description: column.doc }),
     }));
   return [
-    ...LIBRARY_SQL_TABLES.filter((table) => !("internal" in table)).map((table) => ({
-      name: table.name,
-      kind: "table" as const,
-      columns: columns(table.columns),
-    })),
-    ...LIBRARY_SQL_VIEWS.map((view) => ({
+    ...sqlTables(options)
+      .filter((table) => !table.internal)
+      .map((table) => ({
+        name: table.name,
+        kind: "table" as const,
+        columns: columns(table.columns),
+      })),
+    ...sqlViews(options).map((view) => ({
       name: view.name,
       kind: "view" as const,
       columns: columns(view.columns),
@@ -284,14 +366,14 @@ export function librarySqlSchemaInfo(): {
 }
 
 /** The tables and views a query reads, described for whoever writes it. */
-export function librarySqlSchemaDescription(): string {
+export function librarySqlSchemaDescription(options: LibrarySqlOptions = {}): string {
   const describe = (name: string, columns: readonly SqlColumn[]) =>
     `${name}(${columns.map((column) => (column.doc ? `${column.name}: ${column.doc}` : column.name)).join(", ")})`;
   return [
-    ...LIBRARY_SQL_TABLES.filter((table) => !("internal" in table)).map((table) =>
-      describe(table.name, table.columns),
-    ),
-    ...LIBRARY_SQL_VIEWS.map((view) => describe(view.name, view.columns)),
+    ...sqlTables(options)
+      .filter((table) => !table.internal)
+      .map((table) => describe(table.name, table.columns)),
+    ...sqlViews(options).map((view) => describe(view.name, view.columns)),
   ].join("\n");
 }
 
@@ -454,6 +536,35 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
       // Images have no table.
       return {};
   }
+}
+
+/** A play's row in the `plays` table. */
+export function playSqlRow(play: Play): LibrarySqlRow {
+  return {
+    id: play.id,
+    play_id: play.playId,
+    track_id: play.trackId,
+    album_id: play.albumId,
+    track_title: play.trackTitle,
+    artist_name: play.artistName,
+    album_title: play.albumTitle,
+    started_at: new Date(play.startedAt).toISOString(),
+    started_local: new Date(play.startedAt + play.utcOffsetMinutes * 60_000)
+      .toISOString()
+      .slice(0, 19),
+    ended_at: new Date(play.endedAt).toISOString(),
+    listened_ms: play.listenedMs,
+    end_position_ms: play.endPositionMs,
+    duration_ms: play.durationMs,
+    start_reason: play.startReason,
+    end_reason: play.endReason,
+    user_queued: bool(play.userQueued),
+    shuffled: bool(play.shuffled),
+    context_kind: play.contextKind,
+    context_id: play.contextId,
+    device_id: play.deviceId,
+    device_kind: play.deviceKind,
+  };
 }
 
 /** A short fingerprint of a record's rows: a record whose rows are unchanged is not rewritten. */

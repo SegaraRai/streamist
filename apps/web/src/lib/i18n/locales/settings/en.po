@@ -38,7 +38,7 @@ msgid "{0, plural, one {# broken reference} other {# broken references}}"
 msgstr "{0, plural, one {# broken reference} other {# broken references}}"
 
 #. placeholder {0}: usage.trash.entries
-#: src/lib/settings/LibrarySection.svelte:226
+#: src/lib/settings/LibrarySection.svelte:242
 msgid "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 msgstr "{0, plural, one {# deletion · {trashSize}} other {# deletions · {trashSize}}}"
 
@@ -88,7 +88,7 @@ msgid "{0, plural, one {# unused artist} other {# unused artists}}"
 msgstr "{0, plural, one {# unused artist} other {# unused artists}}"
 
 #. placeholder {0}: activeRepairJob.totalItems
-#: src/lib/settings/LibrarySection.svelte:251
+#: src/lib/settings/LibrarySection.svelte:267
 msgid "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 msgstr "{0, plural, one {Repairing… {doneCount} of # item done} other {Repairing… {doneCount} of # items done}}"
 
@@ -224,7 +224,7 @@ msgstr "Browsers signed in to your account."
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/settings/LibrarySection.svelte:368
+#: src/lib/settings/LibrarySection.svelte:384
 msgid "Check"
 msgstr "Check"
 
@@ -240,7 +240,7 @@ msgstr "Choose the default stream for playback on this device."
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "Choose the sound quality saved on this device for offline listening."
 
-#: src/lib/settings/LibrarySection.svelte:305
+#: src/lib/settings/LibrarySection.svelte:321
 msgid "Choose where to repair"
 msgstr "Choose where to repair"
 
@@ -389,7 +389,7 @@ msgstr "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgid "Emerald"
 msgstr "Emerald"
 
-#: src/lib/settings/LibrarySection.svelte:225
+#: src/lib/settings/LibrarySection.svelte:241
 msgid "Empty"
 msgstr "Empty"
 
@@ -480,11 +480,11 @@ msgstr "Language"
 msgid "Last active {0}"
 msgstr "Last active {0}"
 
-#: src/lib/settings/LibrarySection.svelte:259
+#: src/lib/settings/LibrarySection.svelte:275
 msgid "Last checked {lastCheckedText} · {issueDetails}"
 msgstr "Last checked {lastCheckedText} · {issueDetails}"
 
-#: src/lib/settings/LibrarySection.svelte:257
+#: src/lib/settings/LibrarySection.svelte:273
 msgid "Last checked {lastCheckedText} · No issues found"
 msgstr "Last checked {lastCheckedText} · No issues found"
 
@@ -501,7 +501,7 @@ msgstr "Leave empty to let them choose"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/settings/LibrarySection.svelte:244
+#: src/lib/settings/LibrarySection.svelte:260
 msgid "Library check"
 msgstr "Library check"
 
@@ -539,7 +539,7 @@ msgstr "Light"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/settings/LibrarySection.svelte:264
+#: src/lib/settings/LibrarySection.svelte:280
 msgid "Looks for broken links, unused files, and outdated metadata."
 msgstr "Looks for broken links, unused files, and outdated metadata."
 
@@ -567,7 +567,7 @@ msgstr "Members and invitations"
 msgid "Multi-device passkey"
 msgstr "Multi-device passkey"
 
-#: src/lib/settings/SignOutActions.svelte:68
+#: src/lib/settings/SignOutActions.svelte:69
 msgid "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 msgstr "Music saved offline and changes that have not been sent yet are removed from this device. Your library stays on the server."
 
@@ -689,6 +689,10 @@ msgstr "Permissions"
 msgid "Personalize controls and highlights on this device."
 msgstr "Personalize controls and highlights on this device."
 
+#: src/lib/settings/LibrarySection.svelte:220
+msgid "Playback history"
+msgstr "Playback history"
+
 #: src/lib/settings/DeviceSection.svelte:176
 msgid "Playback quality"
 msgstr "Playback quality"
@@ -770,16 +774,16 @@ msgstr "Rename"
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
-#: src/lib/settings/LibrarySection.svelte:291
-#: src/lib/settings/LibrarySection.svelte:356
+#: src/lib/settings/LibrarySection.svelte:307
+#: src/lib/settings/LibrarySection.svelte:372
 msgid "Repair"
 msgstr "Repair"
 
-#: src/lib/settings/LibrarySection.svelte:319
+#: src/lib/settings/LibrarySection.svelte:335
 msgid "Repair on server"
 msgstr "Repair on server"
 
-#: src/lib/settings/LibrarySection.svelte:338
+#: src/lib/settings/LibrarySection.svelte:354
 msgid "Repair on this computer"
 msgstr "Repair on this computer"
 
@@ -870,8 +874,8 @@ msgid "Sign in with these instead of a password."
 msgstr "Sign in with these instead of a password."
 
 #: src/lib/settings/SigninsSection.svelte:105
-#: src/lib/settings/SignOutActions.svelte:60
-#: src/lib/settings/SignOutActions.svelte:69
+#: src/lib/settings/SignOutActions.svelte:61
+#: src/lib/settings/SignOutActions.svelte:70
 msgid "Sign out"
 msgstr "Sign out"
 
@@ -880,7 +884,7 @@ msgstr "Sign out"
 msgid "Sign out {0}"
 msgstr "Sign out {0}"
 
-#: src/lib/settings/SignOutActions.svelte:67
+#: src/lib/settings/SignOutActions.svelte:68
 msgid "Sign out of Streamist?"
 msgstr "Sign out of Streamist?"
 
@@ -929,7 +933,7 @@ msgstr "Streamist user"
 msgid "Succeeded"
 msgstr "Succeeded"
 
-#: src/lib/settings/SignOutActions.svelte:49
+#: src/lib/settings/SignOutActions.svelte:50
 msgid "Switch or add account"
 msgstr "Switch or add account"
 
@@ -1026,7 +1030,7 @@ msgstr "Tracks"
 msgid "Tracks saved offline are removed from this device. They stay in your library."
 msgstr "Tracks saved offline are removed from this device. They stay in your library."
 
-#: src/lib/settings/LibrarySection.svelte:220
+#: src/lib/settings/LibrarySection.svelte:236
 msgid "Trash"
 msgstr "Trash"
 
@@ -1038,11 +1042,11 @@ msgstr "Unknown browser"
 msgid "Username"
 msgstr "Username"
 
-#: src/lib/settings/LibrarySection.svelte:322
+#: src/lib/settings/LibrarySection.svelte:338
 msgid "Uses the server to refresh images and metadata."
 msgstr "Uses the server to refresh images and metadata."
 
-#: src/lib/settings/LibrarySection.svelte:341
+#: src/lib/settings/LibrarySection.svelte:357
 msgid "Uses this computer instead of the server's resources."
 msgstr "Uses this computer instead of the server's resources."
 
@@ -1069,9 +1073,13 @@ msgstr "Visibility status"
 msgid "Visible"
 msgstr "Visible"
 
-#: src/lib/settings/LibrarySection.svelte:230
+#: src/lib/settings/LibrarySection.svelte:246
 msgid "What you delete stays there for {TRASH_RETENTION_DAYS} days."
 msgstr "What you delete stays there for {TRASH_RETENTION_DAYS} days."
+
+#: src/lib/settings/LibrarySection.svelte:223
+msgid "What you played on all your devices. See it or erase it."
+msgstr "What you played on all your devices. See it or erase it."
 
 #: src/lib/settings/LibrarySection.svelte:199
 msgid "What your library holds on the server."

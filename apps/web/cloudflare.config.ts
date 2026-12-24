@@ -35,6 +35,7 @@ export default defineConfig(() => {
           "/profiles*",
           "/settings*",
           "/trash*",
+          "/history*",
           "/instance*",
           "/oauth/code*",
           "/oauth/consent*",

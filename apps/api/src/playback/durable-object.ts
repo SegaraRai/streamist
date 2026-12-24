@@ -17,6 +17,7 @@ import {
 import { DurableObject } from "cloudflare:workers";
 
 import type { Env } from "../env.ts";
+import type { ErasedPlays } from "../library/plays.ts";
 import { randomToken } from "../utils.ts";
 import consumeTicket from "./consume-ticket.sql";
 import getDevice from "./get-device.sql";
@@ -145,6 +146,11 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   /** The account's imports moved on: the connected pages read them again. */
   jobsChanged(): void {
     this.#hub.jobsChanged();
+  }
+
+  /** The listener erased part of the history: what was played last forgets it too. */
+  forgetHistory(erased: ErasedPlays): void {
+    this.#hub.forgetHistory(erased);
   }
 
   /** Runs a command or transfer for a client without a connection. */

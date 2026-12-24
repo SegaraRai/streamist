@@ -13,6 +13,12 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
+#. placeholder {0}: formatDuration(play.listenedMs / 1000)
+#. placeholder {1}: formatDuration(play.durationMs / 1000)
+#: src/lib/playback/history/HistoryPage.svelte:182
+msgid "{0} of {1}"
+msgstr "{0} / {1}"
+
 #: src/lib/playback/PlaybackQueue.svelte:54
 msgid "{total, plural, one {# track} other {# tracks}}"
 msgstr "{total, plural, other {#曲}}"
@@ -84,10 +90,60 @@ msgstr "シャッフルを解除"
 msgid "Enable shuffle"
 msgstr "シャッフルを有効化"
 
+#: src/lib/playback/history/HistoryPage.svelte:233
+msgid "Erase"
+msgstr "消去"
+
+#. placeholder {0}: play.trackTitle
+#: src/lib/playback/history/HistoryPage.svelte:191
+msgid "Erase {0} from the history"
+msgstr "{0} を履歴から消去"
+
+#: src/lib/playback/history/HistoryPage.svelte:232
+msgid "Erase from the history?"
+msgstr "履歴から消去しますか？"
+
+#: src/lib/playback/history/HistoryPage.svelte:144
+msgid "Erase history"
+msgstr "履歴を消去"
+
+#: src/lib/playback/history/HistoryPage.svelte:132
+msgid "Erase the history from the Streamist website in your system browser."
+msgstr "履歴の消去は、ブラウザでStreamistのウェブサイトを開いて行ってください。"
+
+#: src/lib/playback/history/HistoryPage.svelte:232
+msgid "Erase the playback history?"
+msgstr "再生履歴を消去しますか？"
+
+#. placeholder {0}: play.trackTitle
+#: src/lib/playback/history/HistoryPage.svelte:120
+msgid "Erased “{0}” from the history"
+msgstr "「{0}」を履歴から消去しました"
+
+#: src/lib/playback/history/HistoryPage.svelte:120
+msgid "Erased the playback history"
+msgstr "再生履歴を消去しました"
+
+#: src/lib/playback/history/HistoryPage.svelte:39
+msgid "Everything"
+msgstr "すべて"
+
 #: src/lib/playback/FullPlayer.svelte:77
 #: src/lib/playback/FullPlayerShowcase.svelte:76
 msgid "File"
 msgstr "ファイル"
+
+#: src/lib/playback/history/HistoryPage.svelte:31
+msgid "Last 24 hours"
+msgstr "過去24時間"
+
+#: src/lib/playback/history/HistoryPage.svelte:35
+msgid "Last 7 days"
+msgstr "過去7日間"
+
+#: src/lib/playback/history/HistoryPage.svelte:27
+msgid "Last hour"
+msgstr "過去1時間"
 
 #: src/lib/playback/NowPlayingSidePanel.svelte:119
 #: src/lib/playback/NowPlayingSidePanel.svelte:248
@@ -136,11 +192,12 @@ msgstr "次へ"
 msgid "No credits for this track."
 msgstr "この曲のクレジットはありません。"
 
-#: src/lib/playback/player/session.svelte.ts:201
+#: src/lib/playback/player/session.svelte.ts:202
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
-#: src/lib/playback/PlaybackHistory.svelte:67
+#: src/lib/playback/history/HistoryPage.svelte:204
+#: src/lib/playback/PlaybackHistory.svelte:74
 msgid "No playback history yet."
 msgstr "再生履歴はまだありません。"
 
@@ -213,6 +270,10 @@ msgstr "出力先"
 msgid "Pause"
 msgstr "一時停止"
 
+#: src/lib/playback/history/HistoryPage.svelte:247
+msgid "Period to erase"
+msgstr "消去する期間"
+
 #: src/lib/playback/FullPlayer.svelte:513
 #: src/lib/playback/FullPlayerShowcase.svelte:377
 #: src/lib/playback/NowPlayingMini.svelte:53
@@ -242,8 +303,10 @@ msgstr "再生キュー"
 msgid "Playback controls"
 msgstr "再生コントロール"
 
+#: src/lib/playback/history/HistoryPage.svelte:126
 #: src/lib/playback/NowPlayingSidePanel.svelte:274
 #: src/lib/playback/PlaybackHistory.svelte:35
+#: src/routes/(app)/history/+page.svelte:13
 msgid "Playback history"
 msgstr "再生履歴"
 
@@ -321,6 +384,14 @@ msgstr "1曲リピート"
 msgid "Show"
 msgstr "表示"
 
+#: src/lib/playback/history/HistoryPage.svelte:224
+msgid "Show more"
+msgstr "もっと見る"
+
+#: src/lib/playback/history/HistoryPage.svelte:209
+msgid "Sign out of the app and in again to see the history here."
+msgstr "ここで履歴を見るには、アプリからサインアウトして、もう一度サインインしてください。"
+
 #: src/lib/playback/PlaybackContextSections.svelte:44
 msgid "Source"
 msgstr "ソース"
@@ -329,7 +400,7 @@ msgstr "ソース"
 msgid "Streaming"
 msgstr "ストリーミング"
 
-#: src/lib/playback/player/session.svelte.ts:199
+#: src/lib/playback/player/session.svelte.ts:200
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -338,8 +409,13 @@ msgstr "再生中の端末に接続できませんでした。"
 msgid "This device"
 msgstr "この端末"
 
-#: src/lib/playback/player/player-state.svelte.ts:93
-#: src/lib/playback/player/session.svelte.ts:153
+#. placeholder {0}: purging.trackTitle
+#: src/lib/playback/history/HistoryPage.svelte:239
+msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
+msgstr "「<0>{0}</0>」のこの再生の記録を消去します。この操作は取り消せません。"
+
+#: src/lib/playback/player/player-state.svelte.ts:112
+#: src/lib/playback/player/session.svelte.ts:154
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 
@@ -359,9 +435,21 @@ msgstr "次に再生"
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 
+#: src/lib/playback/PlaybackHistory.svelte:44
+msgid "View all"
+msgstr "すべて表示"
+
 #: src/lib/playback/Player.svelte:453
 msgid "Volume"
 msgstr "音量"
+
+#: src/lib/playback/history/HistoryPage.svelte:245
+msgid "What this profile played in this time will be erased on all your devices. This cannot be undone."
+msgstr "このプロファイルがこの期間に再生した記録を、すべての端末から消去します。この操作は取り消せません。"
+
+#: src/lib/playback/history/HistoryPage.svelte:127
+msgid "What this profile played on all your devices. It is kept until you erase it, even after a track is deleted."
+msgstr "このプロファイルがすべての端末で再生した曲の記録です。曲を削除しても、消去するまで残ります。"
 
 #: src/lib/playback/PlaybackContextSections.svelte:13
 #: src/lib/playback/PlaybackContextSections.svelte:14

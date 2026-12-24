@@ -135,6 +135,7 @@ export function usage(lib: LibraryDurableObject) {
       artifacts: records.artifacts ?? 0,
       commandBytes: records.commandBytes ?? 0,
       syncEvents: records.syncEvents ?? 0,
+      plays: records.plays ?? 0,
     },
     lastRepair,
     activeRepairJob,

@@ -1,15 +1,75 @@
 import type { Track } from "@streamist/client";
 import { createPlaybackBackend, type PlaybackBackend } from "@streamist/client/playback";
-import { currentEntry, type PlayQueue, type PlaybackState } from "@streamist/core";
+import {
+  currentEntry,
+  type PlayEndReason,
+  type PlayQueue,
+  type PlayStartReason,
+  type PlaybackState,
+} from "@streamist/core";
 
 import { fixturesEnabled } from "#fixtures/playback";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { playbackMedia } from "#lib/playback/playback-media.ts";
 
+import type { PlayRecorder } from "./recorder.ts";
+
 /** How often the playing device re-anchors its position while nothing else changes. */
 const POSITION_REPORT_MILLIS = 30_000;
+
 /** Tracks that fail one after another before playback gives up rather than skipping on. */
 const MAX_CONSECUTIVE_FAILURES = 3;
+
+/** Why the player leaves the current entry, or starts it over. */
+export type TrackChange =
+  /** It played to its end; `repeat` plays it again. */
+  | "ended"
+  | "repeat"
+  | "next"
+  | "previous"
+  /** The listener chose something else to play. */
+  | "selected"
+  /** The listener removed it from the queue. */
+  | "removed"
+  | "failed";
+
+/** How the history names a change: why the play before it ended, and why the next one began. */
+const PLAY_REASONS = {
+  ended: {
+    end: "finished",
+    start: "auto",
+  },
+  repeat: {
+    end: "finished",
+    start: "repeat",
+  },
+  next: {
+    end: "next",
+    start: "next",
+  },
+  previous: {
+    end: "previous",
+    start: "previous",
+  },
+  selected: {
+    end: "replaced",
+    start: "selected",
+  },
+  removed: {
+    end: "replaced",
+    start: "auto",
+  },
+  failed: {
+    end: "error",
+    start: "auto",
+  },
+} as const satisfies Record<
+  TrackChange,
+  {
+    end: PlayEndReason;
+    start: PlayStartReason;
+  }
+>;
 
 export interface AudioCallbacks {
   readonly current: () => Track | null;
@@ -36,14 +96,16 @@ export class PlayerAudio {
   position = $state(0);
 
   readonly #callbacks: AudioCallbacks;
+  readonly #recorder: PlayRecorder;
   #backend: PlaybackBackend | null = null;
   #failures = 0;
   #lastPersist = 0;
   /** Incremented whenever playback ownership changes or audio is cleared, canceling in-flight loads. */
   #epoch = 0;
 
-  constructor(callbacks: AudioCallbacks) {
+  constructor(callbacks: AudioCallbacks, recorder: PlayRecorder) {
     this.#callbacks = callbacks;
+    this.#recorder = recorder;
   }
 
   get backend(): PlaybackBackend | null {
@@ -66,6 +128,14 @@ export class PlayerAudio {
     }
   }
 
+  /** Ends the play under way in the history, where the audio stands now. */
+  endPlay(reason: PlayEndReason) {
+    if (this.#backend) {
+      this.#recorder.sample(this.#backend.positionSeconds);
+    }
+    this.#recorder.end(reason);
+  }
+
   bumpEpoch() {
     this.#epoch++;
   }
@@ -80,6 +150,7 @@ export class PlayerAudio {
         return;
       }
       this.position = audio.positionSeconds;
+      this.#recorder.sample(audio.positionSeconds);
       if (audio.positionSeconds > 0) {
         this.#failures = 0;
       }
@@ -109,7 +180,7 @@ export class PlayerAudio {
       }
       if (!audio.paused) {
         this.playing = true;
-        this.#callbacks.broadcast();
+        this.#callbacks.broadcast(this.#recorder.resume(audio.positionSeconds) ?? undefined);
       }
     });
     const stopped = () => {
@@ -131,6 +202,7 @@ export class PlayerAudio {
   }
 
   clear() {
+    this.#recorder.discard();
     this.cancel();
     if (this.#backend) {
       void this.#backend.clear();
@@ -175,8 +247,9 @@ export class PlayerAudio {
     }
   }
 
-  /** Plays the current entry from its start. */
-  async startCurrent() {
+  /** Plays the current entry from its start; `change` is what made it current. */
+  async startCurrent(change: TrackChange) {
+    this.endPlay(PLAY_REASONS[change].end);
     const track = this.#callbacks.current();
     this.position = 0;
     const media = track ? this.#callbacks.media(track) : undefined;
@@ -190,11 +263,14 @@ export class PlayerAudio {
       return;
     }
     const epoch = this.#epoch;
+    let started: string;
     try {
       await this.#backend.load(media);
       if (epoch !== this.#epoch || track.id !== this.#callbacks.current()?.id) {
         return;
       }
+      // Before it plays: the backend says so on its own, which must not look like a resumption.
+      started = this.#recorder.begin(PLAY_REASONS[change].start);
       await this.#backend.play();
     } catch {
       if (epoch === this.#epoch) {
@@ -207,12 +283,13 @@ export class PlayerAudio {
     }
     this.playing = !this.#backend.paused;
     this.#callbacks.syncMediaSession();
-    this.#callbacks.broadcast(crypto.randomUUID());
+    this.#callbacks.broadcast(started);
     await this.#callbacks.persist();
   }
 
   /** Waits paused at the start of the current entry, ready to play. */
-  async stopAtCurrent() {
+  async stopAtCurrent(change: TrackChange) {
+    this.endPlay(PLAY_REASONS[change].end);
     this.playing = false;
     this.position = 0;
     const track = this.#callbacks.current();
@@ -260,6 +337,10 @@ export class PlayerAudio {
   }
 
   seek(value: number) {
+    if (this.#backend) {
+      this.#recorder.sample(this.#backend.positionSeconds);
+    }
+    this.#recorder.jump(value);
     if (this.#backend) {
       void this.#backend.seek(value);
     }

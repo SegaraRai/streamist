@@ -33,6 +33,11 @@ export const SCOPE_POLICIES = definePolicies({
   "library:purge": { role: "member", tokens: false, implies: ["library:write"] },
   uploads: { role: "member", tokens: true, implies: [] },
   playback: { role: "member", tokens: true, implies: [] },
+  // What was played says more about a person than their library does, so reading it is granted
+  // apart. Sending what a device played needs only `playback`.
+  "history:read": { role: "member", tokens: true, implies: [] },
+  // Nothing brings an erased history back, so, as with the trash, no token erases it.
+  "history:purge": { role: "member", tokens: false, implies: ["history:read"] },
   "account:write": { role: "member", tokens: true, implies: [] },
   "signins:read": { role: "member", tokens: true, implies: [] },
   "signins:write": { role: "member", tokens: true, implies: ["signins:read"] },

@@ -446,7 +446,9 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
 
     async get_library_schema() {
       return result({
-        tables: librarySqlSchemaInfo(),
+        tables: librarySqlSchemaInfo({
+          history: runtime.scopes.has("history:read"),
+        }),
       });
     },
 

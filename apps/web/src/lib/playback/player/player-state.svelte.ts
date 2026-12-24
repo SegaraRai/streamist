@@ -1,27 +1,32 @@
 import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
-import type {
-  DeviceId,
-  PlayQueue,
-  PlaybackCommand,
-  PlaybackContext,
-  PlayerView,
-  TrackId,
-  User,
+import {
+  currentEntry,
+  type AlbumId,
+  type DeviceId,
+  type PlayQueue,
+  type PlaybackCommand,
+  type PlaybackContext,
+  type PlayerView,
+  type TrackId,
+  type User,
 } from "@streamist/core";
 
-import type { TrackText } from "#lib/api.ts";
+import { deviceId as storedDeviceId, type TrackText } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
+import { playbackDeviceKind } from "#lib/playback/device.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
+import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
+import { platform } from "#platform/client";
 
-import { PlayerAudio } from "./audio.svelte.ts";
+import { PlayerAudio, type AudioCallbacks } from "./audio.svelte.ts";
 import {
   COMMAND_TRACKS,
   buildPlayCommand,
@@ -35,6 +40,7 @@ import { PlayerMetadata } from "./metadata.svelte.ts";
 import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
 import { PlayerPresentation } from "./presentation.svelte.ts";
 import { PlayerQueue, type RepeatMode } from "./queue.svelte.ts";
+import { PlayRecorder, type PlaySubject } from "./recorder.ts";
 import { PlayerSession } from "./session.svelte.ts";
 
 /** What the player needs from the app it belongs to. */
@@ -66,6 +72,7 @@ export class PlayerState {
   readonly #queue: PlayerQueue;
   readonly #device = new PlayerDevice(() => this.#host.device);
   readonly #metadata: PlayerMetadata;
+  readonly #recorder: PlayRecorder;
   readonly #audio: PlayerAudio;
   readonly #session: PlayerSession;
   readonly #commandContext: CommandContext;
@@ -75,7 +82,19 @@ export class PlayerState {
     this.#host = host;
     this.#queue = new PlayerQueue(() => this.#host.library);
     this.#metadata = new PlayerMetadata(host);
-    this.#audio = new PlayerAudio({
+    this.#recorder = new PlayRecorder({
+      subject: () => this.#playSubject(),
+      latest: () => this.hub.session?.history[0] ?? null,
+      hold: holdPlay,
+      save: async (play, open) => {
+        const user = this.#host.user;
+        if (user) {
+          await savePlay(this.#host.client, user.id, play, open);
+        }
+      },
+      onSaved: () => void this.sendHistory(),
+    });
+    const audio: AudioCallbacks = {
       current: () => this.current,
       playQueue: () => this.playQueue,
       media: (track) => this.#media(track),
@@ -87,12 +106,13 @@ export class PlayerState {
       onEnded: () => void this.#session.schedule(() => onTrackEnded(this.#commandContext)),
       onNextTrack: () => void this.playNext(),
       onPreviousTrack: () => void this.playPrevious(),
-      onSkipFailed: () => playNextLocal(this.#commandContext),
+      onSkipFailed: () => playNextLocal(this.#commandContext, "failed"),
       onGiveUp: async () => {
-        await this.#audio.stopAtCurrent();
+        await this.#audio.stopAtCurrent("failed");
         this.#host.error = msg`This track could not be played.`;
       },
-    });
+    };
+    this.#audio = new PlayerAudio(audio, this.#recorder);
     this.#commandContext = {
       queue: this.#queue,
       audio: this.#audio,
@@ -286,6 +306,24 @@ export class PlayerState {
   async restore(): Promise<void> {
     await this.#restore();
     this.restoreStatus = "ready";
+    void this.sendHistory();
+  }
+
+  /** Sends what this device played and the server does not have yet. */
+  async sendHistory(): Promise<void> {
+    const user = this.#host.user;
+    if (!user) {
+      return;
+    }
+    // What stays unsent waits on this device for the next time.
+    await sendPlays(this.#host.client, user.id).catch(() => {});
+  }
+
+  /** Ends the play under way and sends it, before signing out removes it from this device. */
+  async finishHistory(): Promise<void> {
+    this.#audio.endPlay("interrupted");
+    await this.#recorder.settled();
+    await this.sendHistory();
   }
 
   /** Joins the account's playback hub. */
@@ -518,6 +556,30 @@ export class PlayerState {
       return;
     }
     await this.#session.schedule(() => executePlaybackCommand(this.#commandContext, command));
+  }
+
+  /** What the history keeps of the current entry; nothing while no one is signed in. */
+  #playSubject(): PlaySubject | null {
+    const { user, client } = this.#host;
+    const track = this.current;
+    if (!user || !track) {
+      return null;
+    }
+    const { context } = this.playQueue;
+    return {
+      trackId: track.id as TrackId,
+      albumId: (track.albumId as AlbumId | undefined) ?? null,
+      trackTitle: track.title.slice(0, 512),
+      artistName: track.artist.slice(0, 512),
+      albumTitle: track.album.slice(0, 512) || null,
+      durationMs: Math.round(track.duration * 1000),
+      userQueued: currentEntry(this.playQueue)?.user ?? false,
+      shuffled: this.shuffle,
+      contextKind: context?.kind ?? null,
+      contextId: context?.id ?? null,
+      deviceId: storedDeviceId(client, user.id) as DeviceId,
+      deviceKind: playbackDeviceKind(platform, navigator.userAgent),
+    };
   }
 
   #showCurrentText() {

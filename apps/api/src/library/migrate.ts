@@ -103,6 +103,50 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       CREATE INDEX entity_redirects_target ON entity_redirects(entity_type, target_id);
       CREATE INDEX entity_redirects_created ON entity_redirects(created_at)`,
   },
+  {
+    // What each profile played. A record outlives its track, so it names it without a foreign key
+    // and keeps the names. `seq` is the order of arrival, which copies follow: records of a device
+    // that was offline come late with earlier times. A purge is remembered, so that records which
+    // a device had yet to send do not bring back what was erased.
+    version: 25,
+    sql: `
+      CREATE TABLE plays (
+        seq INTEGER PRIMARY KEY,
+        id TEXT NOT NULL UNIQUE,
+        play_id TEXT NOT NULL,
+        profile_id TEXT NOT NULL,
+        track_id TEXT NOT NULL,
+        album_id TEXT,
+        track_title TEXT NOT NULL,
+        artist_name TEXT NOT NULL,
+        album_title TEXT,
+        started_at INTEGER NOT NULL,
+        utc_offset_minutes INTEGER NOT NULL,
+        ended_at INTEGER NOT NULL,
+        received_at INTEGER NOT NULL,
+        listened_ms INTEGER NOT NULL CHECK (listened_ms >= 0),
+        end_position_ms INTEGER NOT NULL CHECK (end_position_ms >= 0),
+        duration_ms INTEGER NOT NULL CHECK (duration_ms >= 0),
+        start_reason TEXT NOT NULL,
+        end_reason TEXT NOT NULL,
+        user_queued INTEGER NOT NULL CHECK (user_queued IN (0, 1)),
+        shuffled INTEGER NOT NULL CHECK (shuffled IN (0, 1)),
+        context_kind TEXT,
+        context_id TEXT,
+        device_id TEXT NOT NULL,
+        device_kind TEXT NOT NULL
+      );
+      CREATE INDEX plays_by_time ON plays(profile_id, started_at);
+      CREATE INDEX plays_by_play ON plays(profile_id, play_id);
+      CREATE TABLE play_purges (
+        purge_id INTEGER PRIMARY KEY,
+        profile_id TEXT NOT NULL,
+        started_from INTEGER NOT NULL,
+        started_until INTEGER NOT NULL,
+        purged_at INTEGER NOT NULL
+      );
+      CREATE INDEX play_purges_by_profile ON play_purges(profile_id)`,
+  },
 ];
 
 export function migrate(lib: Pick<LibraryDurableObject, "sql">): void {

@@ -152,6 +152,8 @@ describe("route scopes", () => {
       ["GET", "/api/playback/queue", "playback"],
       ["POST", "/api/playback/control", "playback"],
       ["POST", "/api/playback/tickets", "playback"],
+      ["POST", "/api/plays", "playback"],
+      ["GET", "/api/plays", "history:read"],
       ["GET", "/api/manage/instance/backups", "members:read"],
       ["GET", "/api/manage/instance/members", "members:read"],
       ["GET", "/api/manage/instance/invitations", "members:read"],
@@ -189,6 +191,8 @@ describe("route scopes", () => {
       ["DELETE", "/api/manage/account/passkeys/key"],
       ["POST", "/api/auth/passkeys/options"],
       ["POST", "/api/auth/passkeys/verify"],
+      // What is erased from the history is gone, so no token erases it either.
+      ["POST", "/api/plays/purge"],
     ] as const) {
       const response = await request(every, method, path).response;
       expect(response.status, `${method} ${path}`).toBe(403);

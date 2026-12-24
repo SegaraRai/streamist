@@ -24,6 +24,10 @@ const tokenPermissions: Record<TokenScope, Permission> = {
     label: msg`Control playback`,
     description: msg`See which devices are playing and control what they play.`,
   },
+  "history:read": {
+    label: msg`See your playback history`,
+    description: msg`What you played, when, and on which device.`,
+  },
   "signins:read": {
     label: msg`See sign-ins`,
     description: msg`Signed-in browsers, connected apps, and the names of your passkeys.`,
@@ -76,7 +80,10 @@ const AREAS: readonly {
   {
     id: "playback",
     label: msg`Playback`,
-    abilities: [["playback", msg`Control`]],
+    abilities: [
+      ["playback", msg`Control`],
+      ["history:read", msg`See history`],
+    ],
   },
   {
     id: "members",
@@ -101,7 +108,7 @@ const AREAS: readonly {
   },
 ];
 
-const READ_SCOPES = new Set(["library:read", "members:read", "signins:read"]);
+const READ_SCOPES = new Set(["history:read", "library:read", "members:read", "signins:read"]);
 
 /** The parts of the account that `scopes` reach, in a fixed order; unknown scopes are left out. */
 export function grantAreas(scopes: readonly string[]): GrantArea[] {

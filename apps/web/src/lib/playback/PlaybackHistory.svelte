@@ -33,10 +33,17 @@
 </script>
 
 <section aria-label={$t`Playback history`}>
-  <header {...style("mb-3 now-playing-panel-inset")}>
+  <header {...style("flex mb-3 items-center justify-between gap-3 now-playing-panel-inset")}>
     <h2 {...style("font-semibold")}>
       {$t`Recent activity`}
     </h2>
+    <a
+      {...style("inline-flex items-center gap-1.5 text-xs link-muted")}
+      href={app.client.href("/history")}
+    >
+      {$t`View all`}
+      <span {...style("icon-lucide--arrow-right")}></span>
+    </a>
   </header>
 
   <div

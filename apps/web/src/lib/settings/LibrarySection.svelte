@@ -211,6 +211,22 @@
     {/each}
   </dl>
   <div {...style("border-t-0 item-list")}>
+    <a {...style("item-row hover:bg-current/5")} href={app.client.href("/history")}>
+      <span {...style("item-row-icon")}>
+        <span {...style("icon-lucide--history")}></span>
+      </span>
+      <span {...style("item-row-content")}>
+        <strong>
+          {$t`Playback history`}
+        </strong>
+        <span {...style("block item-row-description")}>
+          {$t`What you played on all your devices. See it or erase it.`}
+        </span>
+      </span>
+      <span {...style("text-muted button-icon-shape")}>
+        <span {...style("icon-lucide--chevron-right")}></span>
+      </span>
+    </a>
     <a {...style("item-row hover:bg-current/5")} href={app.client.href("/trash")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--trash-2")}></span>

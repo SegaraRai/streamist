@@ -11,6 +11,8 @@ import {
   type EntityRedirectType,
   type LibraryView,
   type LibraryViewOptions,
+  type Play,
+  type PlayPurgeRequest,
   type RetryJobRequest,
 } from "@streamist/core";
 import { DurableObject } from "cloudflare:workers";
@@ -47,6 +49,14 @@ import {
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaArchive, resolveMediaLinks } from "./media.ts";
 import { migrate } from "./migrate.ts";
+import {
+  listPlays,
+  playsAfter,
+  purgePlays,
+  recordPlays,
+  type HistoryCursor,
+  type PlayPosition,
+} from "./plays.ts";
 import {
   changeProfile,
   createProfile,
@@ -293,6 +303,32 @@ export class LibraryDurableObject extends DurableObject<Env> {
         ? libraryIndex(this)
         : libraryIndexOf(projectedLibrary(this, profile)),
     );
+  }
+
+  // What the caller's profile played.
+
+  recordPlays(caller: LibraryCaller, plays: readonly Play[]) {
+    return recordPlays(this, caller, plays);
+  }
+
+  plays(caller: LibraryCaller, after?: PlayPosition) {
+    return listPlays(this, caller, after);
+  }
+
+  playsAfter(caller: LibraryCaller, from: HistoryCursor) {
+    return playsAfter(this, caller, from);
+  }
+
+  /** Erases plays, also from what the profile's playback hub shows as played last. */
+  async purgePlays(caller: LibraryCaller, request: PlayPurgeRequest) {
+    const { purged, erased } = purgePlays(this, caller, request).data;
+    const name = this.ctx.id.name;
+    if (name) {
+      await this.env.PLAYBACK.getByName(
+        playbackHubName(name, this.playbackProfile(caller)),
+      ).forgetHistory(erased);
+    }
+    return ok({ purged });
   }
 
   trackAnalysis(caller: LibraryCaller, trackId: string) {

@@ -105,6 +105,33 @@ that does not start with the track that just ended.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 
+## History
+
+What a profile played is kept in the library's Durable Object (`plays`), apart from the 50 recent
+starts of the session, which only serve the player and Home. It is not part of the library:
+recording a play makes no new revision, and managed profiles record too, each for itself.
+
+- **A record is one stretch** of playing a track on one device (`PlaySchema`). It says when it
+  began and ended, how long the track sounded, where it stopped, and why it began and ended.
+  Stretches of a play that moved between devices share a `playId`, the ID the hub knows the start
+  by. A track that never sounded leaves no record.
+- **What counts is decided when reading.** A play counts when its stretches together sounded for
+  half of the track or for 4 minutes, and it was skipped when it was left with Next before that.
+  Only the `track_plays` view knows the rule, so it can change for the past as well.
+- **The device that plays records** (`PlayRecorder`). Time listened adds up from the position: a
+  jump further than the clock went is a seek. The device saves the record every 5 seconds while the
+  play lasts, under a lock of its tab, and sends it once it ended, in batches and without the hub;
+  what cannot be sent waits. A record whose tab is gone ends where it was saved last, as
+  `interrupted`.
+- **Records arrive late and more than once.** The device mints their IDs, so a repeated one is
+  kept once, and copies follow the order of arrival (`seq`), not the time played.
+- **Names are kept as they were**, since a record outlives its track. A managed profile sees only
+  plays of tracks that it can see now, so the plays of deleted tracks are the owner's alone.
+- **Erasing is final** and takes `history:purge`, which no token carries. The erased time is
+  remembered (`play_purges`), so that a device which was offline does not bring it back.
+- **Agents and the CLI read it with SQL**, given `history:read`. Callers with it query a copy of
+  their own (`querySandboxName`); the copy that others query holds no plays at all.
+
 ## Large contexts
 
 The whole library can hold tens of thousands of tracks, more than a state message

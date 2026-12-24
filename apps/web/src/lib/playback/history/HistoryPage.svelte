@@ -1,0 +1,255 @@
+<script lang="ts">
+  import type { PlaySummary } from "@streamist/core";
+  import { Trans, msg, t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+  import { onMount, untrack } from "svelte";
+
+  import { ApiRequestError } from "#lib/api.ts";
+  import { formatMoment, type DateDisplay } from "#lib/dates.ts";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { formatDuration } from "#lib/library/duration.ts";
+  import PageIntro from "#lib/shell/PageIntro.svelte";
+  import { useApp } from "#lib/state.svelte.ts";
+  import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
+  import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
+  import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
+  import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
+  import { platform } from "#platform/client";
+
+  import { getHistoryOverview } from "./history.remote.ts";
+  import { getPlays, purgePlays } from "./history.ts";
+
+  const HOUR = 60 * 60_000;
+
+  const PERIODS = {
+    hour: {
+      duration: HOUR,
+      label: msg`Last hour`,
+    },
+    day: {
+      duration: 24 * HOUR,
+      label: msg`Last 24 hours`,
+    },
+    week: {
+      duration: 7 * 24 * HOUR,
+      label: msg`Last 7 days`,
+    },
+    all: {
+      duration: Infinity,
+      label: msg`Everything`,
+    },
+  } as const;
+
+  type Period = keyof typeof PERIODS;
+
+  let {
+    dates,
+  }: {
+    dates: DateDisplay;
+  } = $props();
+
+  const app = useApp();
+  const client = app.client;
+  // A token cannot erase the history, and the app signs in with one: the website erases.
+  const nativeClient = platform === "native";
+
+  // Context must be set before the component awaits anything.
+  const feedback = setPageFeedback(new PageFeedback());
+
+  // The first render lists what the server read with the page.
+  const overview = $derived(await getHistoryOverview());
+
+  let plays = $state.raw<PlaySummary[] | null>(untrack(() => overview?.plays ?? null));
+  let nextCursor = $state<string | null>(untrack(() => overview?.nextCursor ?? null));
+  let failed = $state(false);
+  /** The app signed in before it could ask to read the history. */
+  let forbidden = $state(false);
+  let loadingMore = $state(false);
+
+  let purgeDialog = $state<HTMLDialogElement>();
+  /** The play to erase, or null for a period. */
+  let purging = $state<PlaySummary | null>(null);
+  let period = $state<Period>("hour");
+
+  async function load() {
+    try {
+      const page = await getPlays(client);
+      plays = page.plays;
+      nextCursor = page.nextCursor;
+      failed = false;
+    } catch (error) {
+      failed = true;
+      forbidden = error instanceof ApiRequestError && error.status === 403;
+    }
+  }
+
+  async function loadMore() {
+    loadingMore = true;
+    try {
+      const page = await getPlays(client, nextCursor);
+      plays = [...(plays ?? []), ...page.plays];
+      nextCursor = page.nextCursor;
+    } catch {
+      feedback.fail();
+    } finally {
+      loadingMore = false;
+    }
+  }
+
+  onMount(() => {
+    // What this device has yet to send belongs in the list as well.
+    void app.player.sendHistory().then(load);
+  });
+
+  async function purge() {
+    const play = purging;
+    await feedback.run(
+      async () => {
+        if (play) {
+          await purgePlays(client, {
+            playId: play.playId,
+          });
+        } else {
+          const since = Date.now() - PERIODS[period].duration;
+          await purgePlays(client, {
+            since: since > 0 ? since : null,
+          });
+        }
+        await load();
+      },
+      play ? msg`Erased “${play.trackTitle}” from the history` : msg`Erased the playback history`,
+    );
+  }
+</script>
+
+<PageIntro
+  title={$t`Playback history`}
+  description={$t`What this profile played on all your devices. It is kept until you erase it, even after a track is deleted.`}
+>
+  {#snippet actions()}
+    {#if nativeClient}
+      <p {...style("max-w-xs text-sm text-muted")}>
+        {$t`Erase the history from the Streamist website in your system browser.`}
+      </p>
+    {:else if plays && plays.length > 0}
+      <button
+        {...style("flex-none button-danger button-fit max-sm:self-start")}
+        type="button"
+        onclick={() => {
+          purging = null;
+          purgeDialog?.showModal();
+        }}
+      >
+        <span {...style("icon-lucide--trash-2 flex-none")}></span>
+        {$t`Erase history`}
+      </button>
+    {/if}
+  {/snippet}
+</PageIntro>
+<FeedbackBanner />
+<section {...style("mb-10 select-text")}>
+  <div {...style("item-list")}>
+    {#if plays}
+      {#each plays as play (play.playId)}
+        {const albumId = $derived(app.library.track(play.trackId)?.albumId)}
+        <div {...style("item-row")}>
+          <span {...style("item-row-icon")}>
+            <span {...style("icon-lucide--disc-3")}></span>
+          </span>
+          <div {...style("item-row-body")}>
+            <div {...style("item-row-content")}>
+              <strong>
+                {#if albumId}
+                  <a
+                    {...style("hover:underline")}
+                    href={client.href(collectionPath({ kind: "album", id: albumId }))}
+                  >
+                    {play.trackTitle}
+                  </a>
+                {:else}
+                  {play.trackTitle}
+                {/if}
+              </strong>
+              <p {...style("item-row-description")}>
+                {play.artistName}
+              </p>
+            </div>
+            <div {...style("tabular-nums item-row-aside")}>
+              <span>
+                {formatMoment(new Date(play.startedAt).toISOString(), dates)}
+              </span>
+              <span>
+                {$t`${formatDuration(play.listenedMs / 1000)} of ${formatDuration(play.durationMs / 1000)}`}
+              </span>
+            </div>
+          </div>
+          {#if !nativeClient}
+            <div {...style("item-row-actions")}>
+              <button
+                {...style("text-danger button-icon")}
+                type="button"
+                aria-label={$t`Erase ${play.trackTitle} from the history`}
+                onclick={() => {
+                  purging = play;
+                  purgeDialog?.showModal();
+                }}
+              >
+                <span {...style("icon-lucide--trash-2")}></span>
+              </button>
+            </div>
+          {/if}
+        </div>
+      {:else}
+        <p {...style("item-list-empty")}>
+          {$t`No playback history yet.`}
+        </p>
+      {/each}
+    {:else if forbidden}
+      <p {...style("item-list-empty")}>
+        {$t`Sign out of the app and in again to see the history here.`}
+      </p>
+    {:else}
+      <ListPlaceholder {failed} />
+    {/if}
+  </div>
+  {#if nextCursor}
+    <button
+      {...style("mt-4 button-secondary button-fit")}
+      type="button"
+      disabled={loadingMore}
+      onclick={() => {
+        void loadMore();
+      }}
+    >
+      {$t`Show more`}
+    </button>
+  {/if}
+</section>
+
+<ConfirmDialog
+  bind:element={purgeDialog}
+  labelledby="purge-history-title"
+  title={purging ? $t`Erase from the history?` : $t`Erase the playback history?`}
+  confirmLabel={$t`Erase`}
+  danger
+  onconfirm={purge}
+>
+  {#snippet message()}
+    {#if purging}
+      <Trans>
+        This play of “<strong>{purging.trackTitle}</strong>” will be erased. This cannot be undone.
+      </Trans>
+    {:else}
+      <span {...style("grid gap-4")}>
+        <span>
+          {$t`What this profile played in this time will be erased on all your devices. This cannot be undone.`}
+        </span>
+        <select {...style("form-control")} aria-label={$t`Period to erase`} bind:value={period}>
+          {#each Object.entries(PERIODS) as [period, { label }]}
+            <option value={period}>{$t(label)}</option>
+          {/each}
+        </select>
+      </span>
+    {/if}
+  {/snippet}
+</ConfirmDialog>

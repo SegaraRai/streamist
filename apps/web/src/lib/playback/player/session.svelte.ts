@@ -88,6 +88,7 @@ export class PlayerSession {
         void this.schedule(() => this.#activated(session, command));
       },
       onDeactivate: () => {
+        this.#audio.endPlay("transfer");
         this.#audio.cancel();
       },
       onCommand: (command) => {
@@ -282,6 +283,7 @@ export class PlayerSession {
 
   #mirror() {
     const state = this.hub.session?.state;
+    this.#audio.endPlay("transfer");
     this.#audio.cancel();
     this.#device.syncRemoteVolume(this.hub.remoteDevice?.volume, true);
     if (!state || !this.hub.linked) {

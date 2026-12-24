@@ -167,6 +167,22 @@ describe("playback hub", () => {
     expect(alarm).toBeNull();
   });
 
+  it("forgets the recent tracks that were erased, and tells the devices", () => {
+    const entry = (id: string, startedAt: number) => ({ id, trackId: track, startedAt });
+    const connection = new FakeConnection("a");
+    connection.deviceId = desk;
+    connections.push(connection);
+    session = { ...EMPTY_SESSION, history: [entry("c", 30), entry("b", 20), entry("a", 10)] };
+    hub.forgetHistory({ playIds: ["b"], range: null });
+    expect(session.history.map(({ id }) => id)).toEqual(["c", "a"]);
+    hub.forgetHistory({ playIds: [], range: { from: 30, until: 40 } });
+    expect(session.history.map(({ id }) => id)).toEqual(["a"]);
+    expect(connection.last("session")?.session.history).toHaveLength(1);
+    const { revision } = session;
+    hub.forgetHistory({ playIds: ["unknown"], range: null });
+    expect(session.revision).toBe(revision);
+  });
+
   it("counts a paused transfer as a fresh pause and forgets the pause once playing", () => {
     const player = connect("desk", desk);
     const remote = connect("phone", phone);

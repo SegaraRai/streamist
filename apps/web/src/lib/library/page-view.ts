@@ -24,6 +24,7 @@ const PAGE_VIEWS: Record<AppRouteId, LibraryView | "collection"> = {
   "/(app)/artists": "artists",
   "/(app)/artists/[id]": "collection",
   "/(app)/artists/[id]/images": "collection",
+  "/(app)/history": "none",
   "/(app)/instance": "none",
   "/(app)/now-playing": "now-playing",
   "/(app)/playlists": "playlists",

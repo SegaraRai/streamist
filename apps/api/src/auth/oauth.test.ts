@@ -85,7 +85,7 @@ describe("native OAuth client policy", () => {
 
   it("adds what each client requires and refuses unknown scopes", () => {
     expect(requestedScope(windows, undefined)).toBe(
-      "account:write library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
+      "account:write history:read library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(client("streamist-cli"), undefined)).toBe(
       "library:read library:write playback uploads offline_access",
@@ -94,7 +94,7 @@ describe("native OAuth client policy", () => {
     expect(requestedScope(client("streamist-cli"), "library:read account:read")).toBeNull();
     // The apps require every scope, whatever a request names.
     expect(requestedScope(windows, "offline_access library:read")).toBe(
-      "account:write library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
+      "account:write history:read library:read library:write members:read members:write playback signins:read signins:write uploads offline_access",
     );
     expect(requestedScope(windows, "library offline_access")).toBeNull();
     expect(requestedScope(client("streamist-mcp-http"), "offline_access")).toBe(
@@ -183,13 +183,14 @@ describe("MCP permissions", () => {
 
   it("shows required scopes first and starts the rest from the default scopes", () => {
     const full =
-      "account:write library:read library:write members:read playback signins:read signins:write uploads offline_access";
+      "account:write history:read library:read library:write members:read playback signins:read signins:write uploads offline_access";
     expect(consentChoices(mcp, full)).toEqual({
       required: ["library:read"],
       optional: [
         "library:write",
         "uploads",
         "playback",
+        "history:read",
         "account:write",
         "signins:read",
         "signins:write",

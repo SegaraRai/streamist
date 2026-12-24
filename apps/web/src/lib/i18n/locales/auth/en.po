@@ -13,7 +13,7 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/lib/oauth/permissions.ts:99
+#: src/lib/oauth/permissions.ts:106
 msgid "Account"
 msgstr "Account"
 
@@ -97,7 +97,7 @@ msgstr "Connecting…"
 msgid "Continue"
 msgstr "Continue"
 
-#: src/lib/oauth/permissions.ts:79
+#: src/lib/oauth/permissions.ts:84
 msgid "Control"
 msgstr "Control"
 
@@ -127,7 +127,7 @@ msgstr "Could not check the link"
 msgid "Could not connect the app. Try again."
 msgstr "Could not connect the app. Try again."
 
-#: src/lib/oauth/permissions.ts:41
+#: src/lib/oauth/permissions.ts:45
 msgid "Create and revoke invitation links."
 msgstr "Create and revoke invitation links."
 
@@ -161,8 +161,8 @@ msgstr "Deleted artist"
 msgid "Disconnect"
 msgstr "Disconnect"
 
-#: src/lib/oauth/permissions.ts:72
-#: src/lib/oauth/permissions.ts:100
+#: src/lib/oauth/permissions.ts:76
+#: src/lib/oauth/permissions.ts:107
 msgid "Edit"
 msgstr "Edit"
 
@@ -198,7 +198,7 @@ msgstr "If the app does not open by itself, use the button below."
 msgid "Image"
 msgstr "Image"
 
-#: src/lib/oauth/permissions.ts:45
+#: src/lib/oauth/permissions.ts:49
 msgid "Import music and images into your library."
 msgstr "Import music and images into your library."
 
@@ -210,11 +210,11 @@ msgstr "Install it"
 msgid "Invitation"
 msgstr "Invitation"
 
-#: src/lib/oauth/permissions.ts:86
+#: src/lib/oauth/permissions.ts:93
 msgid "Invite"
 msgstr "Invite"
 
-#: src/lib/oauth/permissions.ts:40
+#: src/lib/oauth/permissions.ts:44
 msgid "Invite members"
 msgstr "Invite members"
 
@@ -294,7 +294,7 @@ msgstr "Let the agent revoke an invitation?"
 msgid "Let the agent sign out a browser?"
 msgstr "Let the agent sign out a browser?"
 
-#: src/lib/oauth/permissions.ts:69
+#: src/lib/oauth/permissions.ts:73
 msgid "Library"
 msgstr "Library"
 
@@ -306,11 +306,11 @@ msgstr "Loading your library"
 msgid "Make sure this is the app you want to connect."
 msgstr "Make sure this is the app you want to connect."
 
-#: src/lib/oauth/permissions.ts:94
+#: src/lib/oauth/permissions.ts:101
 msgid "Manage"
 msgstr "Manage"
 
-#: src/lib/oauth/permissions.ts:32
+#: src/lib/oauth/permissions.ts:36
 msgid "Manage sign-ins"
 msgstr "Manage sign-ins"
 
@@ -318,7 +318,7 @@ msgstr "Manage sign-ins"
 msgid "MCP server"
 msgstr "MCP server"
 
-#: src/lib/oauth/permissions.ts:83
+#: src/lib/oauth/permissions.ts:90
 msgid "Members"
 msgstr "Members"
 
@@ -351,7 +351,7 @@ msgstr "Open this page from the app you want to connect."
 msgid "Paste it where you started signing in. It works once, for five minutes."
 msgstr "Paste it where you started signing in. It works once, for five minutes."
 
-#: src/lib/oauth/permissions.ts:78
+#: src/lib/oauth/permissions.ts:82
 msgid "Playback"
 msgstr "Playback"
 
@@ -371,7 +371,7 @@ msgstr "Profile"
 msgid "Published by"
 msgstr "Published by"
 
-#: src/lib/oauth/permissions.ts:71
+#: src/lib/oauth/permissions.ts:75
 msgid "Read"
 msgstr "Read"
 
@@ -429,16 +429,20 @@ msgstr "Returns to"
 msgid "Revoke"
 msgstr "Revoke"
 
-#: src/lib/oauth/permissions.ts:85
-#: src/lib/oauth/permissions.ts:93
+#: src/lib/oauth/permissions.ts:92
+#: src/lib/oauth/permissions.ts:100
 msgid "See"
 msgstr "See"
 
-#: src/lib/oauth/permissions.ts:36
+#: src/lib/oauth/permissions.ts:85
+msgid "See history"
+msgstr "See history"
+
+#: src/lib/oauth/permissions.ts:40
 msgid "See members"
 msgstr "See members"
 
-#: src/lib/oauth/permissions.ts:28
+#: src/lib/oauth/permissions.ts:32
 msgid "See sign-ins"
 msgstr "See sign-ins"
 
@@ -446,19 +450,23 @@ msgstr "See sign-ins"
 msgid "See which devices are playing and control what they play."
 msgstr "See which devices are playing and control what they play."
 
+#: src/lib/oauth/permissions.ts:28
+msgid "See your playback history"
+msgstr "See your playback history"
+
 #: src/lib/agents/AgentConfirmDialog.svelte:187
 msgid "Sign out"
 msgstr "Sign out"
 
-#: src/lib/oauth/permissions.ts:33
+#: src/lib/oauth/permissions.ts:37
 msgid "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
 msgstr "Sign out browsers, and rename or disconnect apps. Passkeys cannot be changed."
 
-#: src/lib/oauth/permissions.ts:91
+#: src/lib/oauth/permissions.ts:98
 msgid "Sign-ins"
 msgstr "Sign-ins"
 
-#: src/lib/oauth/permissions.ts:29
+#: src/lib/oauth/permissions.ts:33
 msgid "Signed-in browsers, connected apps, and the names of your passkeys."
 msgstr "Signed-in browsers, connected apps, and the names of your passkeys."
 
@@ -535,11 +543,11 @@ msgstr "Try again"
 msgid "Unknown browser"
 msgstr "Unknown browser"
 
-#: src/lib/oauth/permissions.ts:73
+#: src/lib/oauth/permissions.ts:77
 msgid "Upload"
 msgstr "Upload"
 
-#: src/lib/oauth/permissions.ts:44
+#: src/lib/oauth/permissions.ts:48
 msgid "Upload files"
 msgstr "Upload files"
 
@@ -548,7 +556,11 @@ msgstr "Upload files"
 msgid "Username"
 msgstr "Username"
 
-#: src/lib/oauth/permissions.ts:37
+#: src/lib/oauth/permissions.ts:29
+msgid "What you played, when, and on which device."
+msgstr "What you played, when, and on which device."
+
+#: src/lib/oauth/permissions.ts:41
 msgid "Who uses this Streamist, and its open invitations."
 msgstr "Who uses this Streamist, and its open invitations."
 
