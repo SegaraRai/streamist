@@ -198,6 +198,6 @@ export async function installUpdate(onProgress: (percent: number) => void): Prom
 }
 
 export async function switchAccount(): Promise<void> {
-  await invoke("playback_clear");
+  // The music plays on until a page of another account opens.
   window.location.assign("/login");
 }
