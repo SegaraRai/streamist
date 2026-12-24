@@ -288,8 +288,40 @@ export class PlayerAudio {
     await this.#backend?.setVolume(volume);
   }
 
+  /**
+   * Whether the current track sounds already, as when a headset resumed it while the app was
+   * closed.
+   */
+  get playsCurrent(): boolean {
+    if (!this.#backend || this.#backend.paused) {
+      return false;
+    }
+    const track = this.#callbacks.current();
+    const media = track ? this.#callbacks.media(track) : undefined;
+    return (
+      media !== undefined && this.#backend.source === new URL(media.source, location.href).href
+    );
+  }
+
+  /** Goes on with what sounds already, as this page's own. */
+  async adopt() {
+    if (!this.#backend) {
+      return;
+    }
+    this.position = this.#backend.positionSeconds;
+    this.playing = true;
+    this.reserveNext(this.#callbacks.next());
+    this.#callbacks.syncMediaSession();
+    this.#callbacks.broadcast(this.#recorder.resume(this.position) ?? undefined);
+    await this.#callbacks.persist();
+  }
+
   async loadRestored(track: Track | null, position: number) {
     if (!this.#backend || !track) {
+      return;
+    }
+    if (this.playsCurrent) {
+      await this.adopt();
       return;
     }
     const media = this.#callbacks.media(track);

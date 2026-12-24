@@ -87,7 +87,7 @@ impl Cache {
         };
         let _changing = self.changing.lock().expect("no change panics");
         let bytes = blocks.iter().map(|block| block.len() as u64).sum();
-        let free = fs4::available_space(&self.folder)?;
+        let free = self.free()?;
         if !wanted() || path.exists() || !self.make_room(bytes, free) {
             return Ok(());
         }
@@ -108,6 +108,13 @@ impl Cache {
         written
     }
 
+    /// How much of the device's storage is free. The system may have removed the folder meanwhile,
+    /// as it does when the user clears the app's cache.
+    fn free(&self) -> Result<u64> {
+        std::fs::create_dir_all(&self.folder)?;
+        fs4::available_space(&self.folder)
+    }
+
     /// How much may be kept, leaving some of the device's storage free.
     fn limit(&self, total: u64, free: u64) -> u64 {
         self.limit
@@ -117,7 +124,8 @@ impl Cache {
     /// Whether a file of this size would be kept.
     pub fn fits(&self, bytes: u64) -> bool {
         let total = self.files().iter().map(|kept| kept.bytes).sum();
-        fs4::available_space(&self.folder).is_ok_and(|free| bytes <= self.limit(total, free))
+        self.free()
+            .is_ok_and(|free| bytes <= self.limit(total, free))
     }
 
     /// Removes what has not played for longest until `bytes` more fit. It tells whether they
@@ -194,6 +202,13 @@ mod tests {
         cache.forget("a").unwrap();
         assert!(!kept("one"));
         assert_eq!(playing.metadata().unwrap().len(), 4);
+
+        // So can the folder, when the user clears the cache.
+        std::fs::remove_dir_all(&folder).unwrap();
+        assert!(cache.fits(4));
+        std::fs::remove_dir_all(&folder).unwrap();
+        put("one", 4);
+        assert!(kept("one"));
         std::fs::remove_dir_all(folder).unwrap();
     }
 }

@@ -70,7 +70,7 @@ afterEach(() => {
 });
 
 /** A player joined to a hub where the given device plays, or none. */
-async function join(active: DeviceId | null, playing: boolean) {
+async function join(active: DeviceId | null, playing: boolean, positionMs = 0) {
   const ids = ["a", "b"] as TrackId[];
   const tracks = ids.map((id) => ({ id, duration: 200 }) as unknown as Track);
   const player = new PlayerState({
@@ -93,7 +93,7 @@ async function join(active: DeviceId | null, playing: boolean) {
         { index: 0 },
         { shuffle: false, resolve: () => [] },
       ).wire,
-      positionMs: 0,
+      positionMs,
       playing,
       repeat: "off",
       shuffled: false,
@@ -102,10 +102,13 @@ async function join(active: DeviceId | null, playing: boolean) {
   };
   const command = vi.fn(async () => null);
   const reportState = vi.fn();
-  await player.hub.connect(HERE, (handlers: PlaybackConnectHandlers) => ({
+  const transfer = vi.fn();
+  let handlers!: PlaybackConnectHandlers;
+  await player.hub.connect(HERE, (given: PlaybackConnectHandlers) => ({
     connectionId: "here",
     serverNow: () => 1000,
     start() {
+      handlers = given;
       handlers.onConnection("connected");
       handlers.onSession(session);
       if (active === HERE) {
@@ -114,7 +117,7 @@ async function join(active: DeviceId | null, playing: boolean) {
     },
     command,
     reportState,
-    transfer: vi.fn(),
+    transfer,
     updateDevice: vi.fn(),
     focus: vi.fn(),
     stop: vi.fn(),
@@ -123,7 +126,14 @@ async function join(active: DeviceId | null, playing: boolean) {
     await vi.waitFor(() => expect(reportState).toHaveBeenCalled());
     reportState.mockClear();
   }
-  return { command, reportState };
+  return {
+    command,
+    reportState,
+    transfer,
+    player,
+    session,
+    handlers,
+  };
 }
 
 it.each([
@@ -155,4 +165,58 @@ it("reports a seek by the system at once, also while paused", async () => {
   audio.say("seeked");
   expect(reportState).toHaveBeenCalledOnce();
   expect(reportState.mock.calls[0]?.[0]).toMatchObject({ positionMs: 120_000, playing: false });
+});
+
+/** What a headset resumed before the app was open. */
+function resume(track: string) {
+  audio.source = `https://music.example/${track}`;
+  audio.paused = false;
+  audio.positionSeconds = 42;
+}
+
+it("goes on with the track that was resumed before the app was open", async () => {
+  resume("a");
+  const { transfer, reportState, player, session, handlers } = await join(null, false, 10_000);
+  expect(transfer).toHaveBeenCalledExactlyOnceWith(HERE);
+  expect(audio.paused).toBe(false);
+
+  const active = {
+    ...session,
+    revision: 2,
+    activeDeviceId: HERE,
+    activeConnectionId: "here",
+  };
+  handlers.onSession(active);
+  handlers.onActivate(active, null);
+  await vi.waitFor(() => expect(reportState).toHaveBeenCalled());
+  expect(reportState.mock.calls[0]?.[0]).toMatchObject({
+    positionMs: 42_000,
+    playing: true,
+  });
+  expect(player.playing).toBe(true);
+  expect(audio.paused).toBe(false);
+  expect(audio.positionSeconds).toBe(42);
+});
+
+it("leaves a resumed track when another device was faster to play", async () => {
+  resume("a");
+  const { player, session, handlers } = await join(null, false);
+  handlers.onSession({
+    ...session,
+    revision: 2,
+    activeDeviceId: ELSEWHERE,
+    activeConnectionId: "elsewhere",
+  });
+  await vi.waitFor(() => expect(audio.paused).toBe(true));
+  expect(player.hub.target).toBe("remote");
+});
+
+it.each([
+  { what: "another device plays", active: ELSEWHERE, track: "a" },
+  { what: "the account went on to another track", active: null, track: "b" },
+])("stops a resumed track when $what", async ({ active, track }) => {
+  resume(track);
+  const { transfer } = await join(active, active !== null);
+  expect(transfer).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(audio.paused).toBe(true));
 });

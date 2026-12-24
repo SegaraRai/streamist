@@ -2,7 +2,7 @@ use std::{
     collections::HashSet,
     path::{Path, PathBuf},
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
 };
@@ -322,23 +322,31 @@ fn check(tracks: &[OfflineTrack]) -> Result<(), OfflineError> {
     }
 }
 
+/// The app whose pages hear of changes, once it has a window.
+static APP: OnceLock<AppHandle> = OnceLock::new();
+
+pub fn tell_pages_of(app: &AppHandle) {
+    let _ = APP.set(app.clone());
+}
+
 /// Opens the offline store of the app and begins to download what waits.
-pub fn start(app: &AppHandle, data: &Path, accounts: Accounts) -> Result<Offline, OfflineError> {
-    let handle = app.clone();
+pub fn start(data: &Path, accounts: Accounts) -> Result<Offline, OfflineError> {
     let offline = Offline::open(data, accounts, move |account, profile, notice| {
         let (event, reason) = match notice {
             Notice::Changed => ("offline://changed", None),
             Notice::Full => ("offline://failed", Some("full")),
             Notice::Missing => ("offline://failed", Some("missing")),
         };
-        let _ = handle.emit(
-            event,
-            Event {
-                account,
-                profile,
-                reason,
-            },
-        );
+        if let Some(app) = APP.get() {
+            let _ = app.emit(
+                event,
+                Event {
+                    account,
+                    profile,
+                    reason,
+                },
+            );
+        }
     })?;
     tauri::async_runtime::spawn(offline.clone().run());
     Ok(offline)

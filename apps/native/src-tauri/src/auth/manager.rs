@@ -47,7 +47,7 @@ impl AuthManager {
         );
         #[cfg(target_os = "android")]
         keyring_core::set_default_store(
-            android_native_keyring_store::Store::new()
+            crate::android_context::credential_store()
                 .map_err(|error| AuthError::Credential(error.to_string()))?,
         );
         let client = Client::builder()

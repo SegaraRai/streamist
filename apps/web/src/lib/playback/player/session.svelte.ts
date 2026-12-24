@@ -50,6 +50,8 @@ export class PlayerSession {
   readonly #callbacks: SessionCallbacks;
 
   #applyingRemotePlayback = false;
+  /** Whether this page asks the hub to be the player of what sounds here already. */
+  #adopting = $state(false);
   #mirrorTimer: ReturnType<typeof setInterval> | null = null;
   #lastPositionReport = 0;
   #operations = Promise.resolve();
@@ -108,7 +110,7 @@ export class PlayerSession {
   }
 
   get ownsAudio(): boolean {
-    return !this.controlled || this.hub.isPlayer;
+    return !this.controlled || this.hub.isPlayer || this.#adopting;
   }
 
   get waitingForSession(): boolean {
@@ -217,6 +219,12 @@ export class PlayerSession {
     const state = session.state;
     this.#stopMirror();
     this.#device.activateLocal();
+    const adopting = this.#adopting;
+    this.#adopting = false;
+    if (adopting && this.#audio.playsCurrent) {
+      await this.#audio.adopt();
+      return;
+    }
     if (state && command?.type !== "playTracks" && command?.type !== "playContext") {
       await this.#applyPlaybackState({
         ...state,
@@ -247,7 +255,8 @@ export class PlayerSession {
     if (this.hub.connection === "connecting") {
       return;
     }
-    if (this.#waitingForSession && this.hub.linked) {
+    const first = this.#waitingForSession && this.hub.linked;
+    if (first) {
       this.#waitingForSession = false;
       const pending = this.#pending;
       this.#pending = [];
@@ -272,6 +281,10 @@ export class PlayerSession {
     }
     this.#stopMirror();
     if (this.controlled) {
+      if (first && this.#adopt()) {
+        return;
+      }
+      this.#adopting = false;
       this.#mirror();
     } else if (this.hub.session && this.hub.linked) {
       this.#audio.playing = false;
@@ -279,6 +292,27 @@ export class PlayerSession {
     } else {
       this.#audio.bumpEpoch();
     }
+  }
+
+  /**
+   * Takes playback for this device if no other has it and the account's current track sounds here
+   * already. The hub answers by activating this page, or tells of the device that was faster.
+   */
+  #adopt(): boolean {
+    const { session, deviceId } = this.hub;
+    if (!session?.state || session.activeDeviceId || !deviceId) {
+      return false;
+    }
+    this.#queue.applyWire(session.state.queue);
+    this.#queue.repeat = session.state.repeat;
+    this.#queue.shuffle = session.state.shuffled;
+    if (!this.#audio.playsCurrent) {
+      return false;
+    }
+    this.#adopting = true;
+    this.#callbacks.onTrackChanged();
+    this.hub.transfer(deviceId);
+    return true;
   }
 
   #mirror() {

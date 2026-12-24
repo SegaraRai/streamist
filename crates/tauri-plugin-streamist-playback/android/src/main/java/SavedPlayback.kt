@@ -22,20 +22,22 @@ internal class SavedPlayback(context: Context) {
         get() = preferences.getFloat("volume", 1f)
 
     /**
-     * The track, if it can play now. A stream comes from the media store of the app, which only
-     * the running app opens; music saved on the device plays without it.
+     * The track, unless it is gone or of another account than the one that the app plays for.
+     * Signing out clears it.
      */
-    fun item(signedIn: String?): MediaItem? {
+    fun item(playingFor: String?): MediaItem? {
         val source = preferences.getString("source", null) ?: return null
+        if (playingFor != null && playingFor != account) {
+            return null
+        }
         val uri = Uri.parse(source)
         val playable = when (uri.scheme) {
-            "file" -> (signedIn == null || signedIn == account) &&
-                uri.path?.let { File(it).isFile } == true
-            "https" -> signedIn != null && signedIn == account &&
-                uri.path?.startsWith("/media/") == true
-            else -> false
+            "file" -> uri.path?.let { File(it).isFile } == true
+            else -> uri.isMediaFile
         }
-        if (!playable) return null
+        if (!playable) {
+            return null
+        }
         val metadata = MediaMetadata.Builder()
             .setTitle(preferences.getString("title", ""))
             .setArtist(preferences.getString("artist", ""))

@@ -171,6 +171,10 @@ pub async fn playback_set_next(
         #[cfg(target_os = "android")]
         {
             reserved = Some(scoped(media.clone(), &auth));
+            // The service may have resumed the current track before the app was open.
+            if manager.loaded().is_none() {
+                manager.set_loaded(Some(auth));
+            }
         }
         #[cfg(not(any(target_os = "windows", target_os = "android")))]
         let _ = auth;

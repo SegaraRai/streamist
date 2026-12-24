@@ -25,14 +25,8 @@ impl From<jni::errors::Error> for AuthError {
 }
 
 fn jvm() -> Result<JavaVM, AuthError> {
-    let vm_ptr = ndk_context::android_context().vm();
-    if vm_ptr.is_null() {
-        return Err(AuthError::Credential(
-            "Android JavaVM is unavailable".into(),
-        ));
-    }
-    // SAFETY: `ndk_context` provides the process's live `JavaVM` pointer initialized by Tauri.
-    Ok(unsafe { JavaVM::from_raw(vm_ptr.cast()) })
+    crate::android_context::vm()
+        .ok_or_else(|| AuthError::Credential("Android JavaVM is unavailable".into()))
 }
 
 fn clear_exception(env: &Env<'_>) {

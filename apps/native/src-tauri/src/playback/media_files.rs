@@ -13,11 +13,14 @@ use std::{
 use jni::{
     Env, EnvUnowned,
     errors::ThrowRuntimeExAndDefault,
-    objects::{JByteArray, JClass, JString},
-    sys::{jint, jlong},
+    objects::{JByteArray, JClass, JObject, JString},
+    sys::{jboolean, jint, jlong},
 };
 
-use crate::media_store::{MediaError, MediaReader, MediaRef, MediaStore, Read};
+use crate::{
+    android_context, android_log, backend,
+    media_store::{MediaError, MediaReader, MediaRef, MediaStore, Read},
+};
 
 /// What the methods answer in place of a size or a length, as `MediaFiles.kt` has them.
 const END: i32 = -1;
@@ -50,7 +53,33 @@ fn code(error: MediaError) -> i32 {
     }
 }
 
-/// Opens a file and answers its number, or 0 if it cannot be one or the app is not ready.
+/// Opens the media store without a window, for a service that Android started by itself. It
+/// answers whether the store is there.
+#[unsafe(no_mangle)]
+extern "system" fn Java_app_streamist_playback_MediaFiles_start<'local>(
+    mut env: EnvUnowned<'local>,
+    _: JClass<'local>,
+    context: JObject<'local>,
+    data: JString<'local>,
+    cache: JString<'local>,
+) -> jboolean {
+    let start = |env: &mut Env<'local>| -> jni::errors::Result<bool> {
+        android_log::install_panic_hook();
+        let data = data.try_to_string(env)?;
+        let cache = cache.try_to_string(env)?;
+        let opened = android_context::provide(env, &context)
+            .map_err(|error| error.to_string())
+            .and_then(|()| backend::open(crate::context().config(), data.as_ref(), cache.as_ref()));
+        match opened {
+            Ok(backend) => provide(backend.media),
+            Err(error) => eprintln!("the media store could not start: {error}"),
+        }
+        Ok(STORE.get().is_some())
+    };
+    env.with_env(start).resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Opens a file and answers its number, or 0 if it cannot be one or the store has not started.
 #[unsafe(no_mangle)]
 extern "system" fn Java_app_streamist_playback_MediaFiles_open<'local>(
     mut env: EnvUnowned<'local>,

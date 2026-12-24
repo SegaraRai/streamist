@@ -39,7 +39,7 @@ class PlaybackService : MediaSessionService() {
     lateinit var player: Player
         private set
     private lateinit var controls: SystemControlsPlayer
-    private val files = HeldMediaFiles()
+    private val files by lazy { HeldMediaFiles(applicationContext) }
     private val handler = Handler(Looper.getMainLooper())
     private val saved by lazy { SavedPlayback(this) }
     private val persistPlayback = object : Runnable {
@@ -70,7 +70,7 @@ class PlaybackService : MediaSessionService() {
             val addresses = (0 until player.mediaItemCount).mapNotNull {
                 player.getMediaItemAt(it).localConfiguration?.uri
             }
-            files.hold(addresses.filterTo(HashSet(), MediaFiles::has))
+            files.hold(addresses.filterTo(HashSet()) { it.isMediaFile })
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = applyVolume()
@@ -123,7 +123,10 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         active = this
         // It reads the files of saved music by itself.
-        val dataSourceFactory = DefaultDataSource.Factory(this, MediaFileDataSource.Factory())
+        val dataSourceFactory = DefaultDataSource.Factory(
+            this,
+            MediaFileDataSource.Factory(applicationContext),
+        )
         val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory),

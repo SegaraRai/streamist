@@ -108,8 +108,9 @@ download and playback load names its own.
   `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
   instead of the WebView. `SystemControlsPlayer` is the player as the system's controls have it.
   Playback pauses for calls, other players and unplugged headphones. After the app was closed,
-  a headset or another media key resumes the last track where it stood if it is saved on the
-  device. A stream needs the app, which opens the media store.
+  a headset or another media key resumes the last track where it stood. Android starts only the
+  service then, which opens the accounts and the media store without Tauri (`src/backend.rs`); a
+  window that opens later in the same process shares them.
 
 Both read streams from the **media store** (`src/media_store`), Android through the native methods of
 `MediaFiles.kt`. It looks for a file in the music saved on the device, then among what played

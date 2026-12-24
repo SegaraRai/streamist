@@ -1,6 +1,9 @@
 #[cfg(target_os = "android")]
+mod android_context;
+#[cfg(target_os = "android")]
 mod android_log;
 mod auth;
+mod backend;
 mod close_guard;
 #[cfg(target_os = "windows")]
 mod conversion;
@@ -21,9 +24,13 @@ mod web;
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
 use tauri_plugin_opener::OpenerExt;
 
-use auth::accounts::Accounts;
+use backend::Backend;
 use playback::PlaybackManager;
-use profile::NativeProfile;
+
+/// The configuration and what the build embeds.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -53,18 +60,19 @@ pub fn run() {
         .plugin(tauri_plugin_streamist_playback::init())
         .manage(PlaybackManager::new())
         .setup(|app| {
-            let profile = NativeProfile::from_tauri(app.config())
-                .map_err(|error| format!("invalid native profile: {error}"))?;
             if update::is_supported(app.config()) {
                 app.handle().plugin(update::init())?;
             }
-            let auth = Accounts::open(profile, app.path().app_data_dir()?)
-                .map_err(|error| format!("native authentication is unavailable: {error}"))?;
-            let offline = offline::start(app.handle(), &app.path().app_data_dir()?, auth.clone())
-                .map_err(|error| format!("offline storage is unavailable: {error}"))?;
-            let media = app.path().app_cache_dir()?.join("media");
-            let media = media_store::start(media, auth.clone(), offline.clone())
-                .map_err(|error| format!("media storage is unavailable: {error}"))?;
+            offline::tell_pages_of(app.handle());
+            let Backend {
+                accounts: auth,
+                offline,
+                media,
+            } = backend::open(
+                app.config(),
+                &app.path().app_data_dir()?,
+                &app.path().app_cache_dir()?,
+            )?;
             #[cfg(target_os = "windows")]
             app.manage(
                 conversion::start(&app.path().app_data_dir()?, auth.clone())
@@ -178,7 +186,7 @@ pub fn run() {
             update::commands::update_check,
             update::commands::update_install,
         ])
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("failed to build Streamist")
         .run(|_, event| {
             if let RunEvent::Exit = event {

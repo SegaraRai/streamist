@@ -1,6 +1,9 @@
 //! Android drops the process's stderr, so a panic would otherwise abort without a message.
 
-use std::ffi::{CString, c_char, c_int};
+use std::{
+    ffi::{CString, c_char, c_int},
+    sync::Once,
+};
 
 const ANDROID_LOG_FATAL: c_int = 7;
 
@@ -11,6 +14,11 @@ unsafe extern "C" {
 
 /// Writes each panic message to logcat under the `streamist` tag before the default hook runs.
 pub fn install_panic_hook() {
+    static INSTALLED: Once = Once::new();
+    INSTALLED.call_once(install);
+}
+
+fn install() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let text = CString::new(info.to_string().replace('\0', "\\0")).unwrap_or_default();

@@ -200,7 +200,7 @@ msgstr "次へ"
 msgid "No credits for this track."
 msgstr "この曲のクレジットはありません。"
 
-#: src/lib/playback/player/session.svelte.ts:202
+#: src/lib/playback/player/session.svelte.ts:204
 msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
@@ -408,7 +408,7 @@ msgstr "ソース"
 msgid "Streaming"
 msgstr "ストリーミング"
 
-#: src/lib/playback/player/session.svelte.ts:200
+#: src/lib/playback/player/session.svelte.ts:202
 msgid "The playing device could not be reached."
 msgstr "再生中の端末に接続できませんでした。"
 
@@ -423,7 +423,7 @@ msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 msgstr "「<0>{0}</0>」のこの再生の記録を消去します。この操作は取り消せません。"
 
 #: src/lib/playback/player/player-state.svelte.ts:143
-#: src/lib/playback/player/session.svelte.ts:154
+#: src/lib/playback/player/session.svelte.ts:156
 msgid "This track could not be played."
 msgstr "この曲を再生できませんでした。"
 

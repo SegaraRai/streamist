@@ -124,6 +124,9 @@ and other devices show.
   playback to the chosen device and restart the 15 minutes when it arrives paused. Every
   ownership change increments a generation counter so delayed reports from a previous player
   cannot overwrite the session.
+- A headset can resume music on Android while the app is closed, without the hub. When the app then
+  opens, it takes playback for this device and goes on, if the account's current track is still
+  that one and no other device has played meanwhile. Otherwise the music here stops.
 - The session keeps the last 50 successful track starts; resuming, transferring, or reconnecting
   does not record a duplicate play. Home lists the current track followed by distinct recent
   tracks, resolved against the active profile on both the server and the browser.

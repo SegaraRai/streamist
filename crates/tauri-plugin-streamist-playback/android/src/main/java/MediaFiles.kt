@@ -1,5 +1,6 @@
 package app.streamist.playback
 
+import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
@@ -13,6 +14,10 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InterruptedIOException
 import java.util.concurrent.Executors
+
+/** Whether this is the address of a file of the media store, with whom it is read for. */
+internal val Uri.isMediaFile: Boolean
+    get() = scheme == "https" && fragment != null
 
 /**
  * The media store of the host, which finds a file on this device or fetches it, and holds the
@@ -33,6 +38,9 @@ internal object MediaFiles {
     }
 
     @JvmStatic
+    private external fun start(context: Context, data: String, cache: String): Boolean
+
+    @JvmStatic
     private external fun open(account: String, profile: String, path: String): Long
 
     @JvmStatic
@@ -51,14 +59,21 @@ internal object MediaFiles {
     @JvmStatic
     external fun close(file: Long)
 
-    fun has(address: Uri): Boolean = address.scheme == "https" && address.fragment != null
-
-    /** Opens a file, which begins to arrive if it is not on this device. */
-    fun open(address: Uri): Long {
+    /**
+     * Opens a file, which begins to arrive if it is not on this device. Not for the main thread:
+     * where Android started only the service, and not the app, it has to open the store first.
+     */
+    fun open(context: Context, address: Uri): Long {
         val (account, profile) = address.fragment.orEmpty().split('/').takeIf { it.size == 2 }
             ?: throw IOException("Not a media address")
-        val file = open(account, profile, address.path.orEmpty())
-        if (file == 0L) throw IOException("The app is not ready to read media")
+        val path = address.path.orEmpty()
+        var file = open(account, profile, path)
+        if (file == 0L &&
+            start(context, context.dataDir.absolutePath, context.cacheDir.absolutePath)
+        ) {
+            file = open(account, profile, path)
+        }
+        if (file == 0L) throw IOException("The media store cannot open the file")
         return file
     }
 
@@ -87,7 +102,8 @@ internal object MediaFiles {
 
 /** Reads a file of the media store for the player and the notification's artwork. */
 @OptIn(UnstableApi::class)
-internal class MediaFileDataSource : BaseDataSource(/* isNetwork= */ true) {
+internal class MediaFileDataSource(private val context: Context) :
+    BaseDataSource(/* isNetwork= */ true) {
     private var address: Uri? = null
     private var file = 0L
     private var position = 0L
@@ -97,7 +113,7 @@ internal class MediaFileDataSource : BaseDataSource(/* isNetwork= */ true) {
     override fun open(dataSpec: DataSpec): Long {
         transferInitializing(dataSpec)
         address = dataSpec.uri
-        file = MediaFiles.open(dataSpec.uri)
+        file = MediaFiles.open(context, dataSpec.uri)
         val size = MediaFiles.size(file)
         position = dataSpec.position
         if (position > size) {
@@ -138,8 +154,8 @@ internal class MediaFileDataSource : BaseDataSource(/* isNetwork= */ true) {
         }
     }
 
-    class Factory : DataSource.Factory {
-        override fun createDataSource(): DataSource = MediaFileDataSource()
+    class Factory(private val context: Context) : DataSource.Factory {
+        override fun createDataSource(): DataSource = MediaFileDataSource(context)
     }
 }
 
@@ -147,7 +163,7 @@ internal class MediaFileDataSource : BaseDataSource(/* isNetwork= */ true) {
  * Holds the files of the tracks in the player's list open. The player closes a file whenever it
  * jumps, and what has arrived of one that nobody reads is gone.
  */
-internal class HeldMediaFiles {
+internal class HeldMediaFiles(private val context: Context) {
     private val held = HashMap<Uri, Long>()
 
     /** Opening one may read from storage, which the main thread must not wait for. */
@@ -156,7 +172,7 @@ internal class HeldMediaFiles {
     fun hold(addresses: Set<Uri>) = executor.execute {
         for (address in addresses - held.keys) {
             try {
-                held[address] = MediaFiles.open(address)
+                held[address] = MediaFiles.open(context, address)
             } catch (_: IOException) {
                 // The player finds out when it reads the file.
             }
