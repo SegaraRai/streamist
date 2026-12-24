@@ -21,7 +21,9 @@ mod tls;
 mod update;
 mod web;
 
-use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
+use tauri::{
+    AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse,
+};
 use tauri_plugin_opener::OpenerExt;
 
 use backend::Backend;
@@ -30,6 +32,15 @@ use playback::PlaybackManager;
 /// The configuration and what the build embeds.
 fn context() -> tauri::Context {
     tauri::generate_context!()
+}
+
+/// Opens a web page in the system's browser. The window asks for it on the main thread, which on
+/// Android also has to do it, so nothing waits for it there.
+fn open_externally(app: &AppHandle, url: &tauri::Url) {
+    let (app, url) = (app.clone(), url.to_string());
+    tauri::async_runtime::spawn_blocking(move || {
+        let _ = app.opener().open_url(url, None::<&str>);
+    });
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -107,7 +118,7 @@ pub fn run() {
                 .on_navigation(move |url| match web::navigation(url) {
                     web::Navigation::Allow => true,
                     web::Navigation::OpenExternally => {
-                        let _ = navigations.opener().open_url(url.as_str(), None::<&str>);
+                        open_externally(&navigations, url);
                         false
                     }
                     web::Navigation::Deny => false,
@@ -116,7 +127,7 @@ pub fn run() {
                 // system browser.
                 .on_new_window(move |url, _| {
                     if web::navigation(&url) == web::Navigation::OpenExternally {
-                        let _ = new_windows.opener().open_url(url.as_str(), None::<&str>);
+                        open_externally(&new_windows, &url);
                     }
                     NewWindowResponse::Deny
                 })
