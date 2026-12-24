@@ -52,7 +52,7 @@ msgstr "{0, plural, other {#曲を再生できます。}}"
 #. placeholder {0}: data.total
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:154
-#: src/lib/library/CollectionGrid.svelte:280
+#: src/lib/library/CollectionGrid.svelte:305
 #: src/lib/tags/TagManager.svelte:88
 #: src/routes/(app)/albums/[id]/+page.svelte:44
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
@@ -115,7 +115,7 @@ msgstr "同じ名前のタグがすでにあります"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:262
+#: src/lib/library/CollectionGrid.svelte:287
 #: src/lib/library/TrackActions.svelte:326
 msgid "Actions for {0}"
 msgstr "{0}の操作"
@@ -930,7 +930,7 @@ msgstr "再生"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:220
+#: src/lib/library/CollectionGrid.svelte:253
 #: src/lib/library/TrackList.svelte:230
 msgid "Play {0}"
 msgstr "{0}を再生"

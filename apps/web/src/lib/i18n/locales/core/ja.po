@@ -67,7 +67,7 @@ msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
 #: src/lib/shell/AppShell.svelte:687
-#: src/lib/shell/Shortcuts.svelte:288
+#: src/lib/shell/Shortcuts.svelte:292
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
 msgid "Close"
@@ -184,7 +184,7 @@ msgstr "インスタンス"
 msgid "Keep uploading"
 msgstr "アップロードを続ける"
 
-#: src/lib/shell/Shortcuts.svelte:309
+#: src/lib/shell/Shortcuts.svelte:313
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -259,7 +259,7 @@ msgstr "再生中"
 msgid "Offline"
 msgstr "オフライン"
 
-#: src/lib/shell/Shortcuts.svelte:292
+#: src/lib/shell/Shortcuts.svelte:296
 msgid "On the search page, clear the search, then go back"
 msgstr "検索ページで入力を消す。もう一度押すと前のページに戻る"
 
@@ -286,6 +286,10 @@ msgstr "一時停止"
 #: src/routes/(app)/+page.svelte:117
 msgid "Play"
 msgstr "再生"
+
+#: src/lib/shell/Shortcuts.svelte:288
+msgid "Play an album, artist, or playlist instead of opening it"
+msgstr "アルバム、アーティスト、プレイリストを開かずに再生"
 
 #: src/lib/shell/Shortcuts.svelte:212
 msgid "Play or pause"

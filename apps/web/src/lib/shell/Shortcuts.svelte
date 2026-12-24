@@ -284,6 +284,10 @@
           label: $t`First or last item`,
         },
         {
+          keys: [["Shift", "Enter"]],
+          label: $t`Play an album, artist, or playlist instead of opening it`,
+        },
+        {
           keys: [["Esc"]],
           label: $t`Close`,
         },

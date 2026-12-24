@@ -67,7 +67,7 @@ msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
 #: src/lib/shell/AppShell.svelte:687
-#: src/lib/shell/Shortcuts.svelte:288
+#: src/lib/shell/Shortcuts.svelte:292
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
 msgid "Close"
@@ -184,7 +184,7 @@ msgstr "Instance"
 msgid "Keep uploading"
 msgstr "Keep uploading"
 
-#: src/lib/shell/Shortcuts.svelte:309
+#: src/lib/shell/Shortcuts.svelte:313
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
@@ -259,7 +259,7 @@ msgstr "Now Playing"
 msgid "Offline"
 msgstr "Offline"
 
-#: src/lib/shell/Shortcuts.svelte:292
+#: src/lib/shell/Shortcuts.svelte:296
 msgid "On the search page, clear the search, then go back"
 msgstr "On the search page, clear the search, then go back"
 
@@ -286,6 +286,10 @@ msgstr "Pause"
 #: src/routes/(app)/+page.svelte:117
 msgid "Play"
 msgstr "Play"
+
+#: src/lib/shell/Shortcuts.svelte:288
+msgid "Play an album, artist, or playlist instead of opening it"
+msgstr "Play an album, artist, or playlist instead of opening it"
 
 #: src/lib/shell/Shortcuts.svelte:212
 msgid "Play or pause"

@@ -142,6 +142,35 @@
     }
   }
 
+  function play(item: Collection) {
+    const tracks = app.library.playableTracks(item);
+    if (tracks[0]) {
+      app.player.play(tracks[0], tracks, {
+        source: {
+          kind: item.kind,
+          id: item.id,
+        },
+      });
+    }
+  }
+
+  /** Shift with Enter plays a card, which Enter opens; on a link, it would open a new window. */
+  function playByKey(event: KeyboardEvent, item: Collection) {
+    if (
+      event.key !== "Enter" ||
+      !event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      play(item);
+    }
+  }
+
   function prepareTransition(item: Collection) {
     app.collectionViewTransitionTarget = `${item.kind}:${item.id}`;
   }
@@ -195,8 +224,12 @@
             href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
             data-kind={item.kind}
             aria-label={item.title}
+            aria-keyshortcuts="Shift+Enter"
             onclick={() => {
               prepareTransition(item);
+            }}
+            onkeydown={(event) => {
+              playByKey(event, item);
             }}
           >
             <span
@@ -219,15 +252,7 @@
             type="button"
             aria-label={$t`Play ${item.title}`}
             onclick={() => {
-              const tracks = app.library.playableTracks(item);
-              if (tracks[0]) {
-                app.player.play(tracks[0], tracks, {
-                  source: {
-                    kind: item.kind,
-                    id: item.id,
-                  },
-                });
-              }
+              play(item);
             }}
           >
             <span {...style("icon-ui--play text-lg")}></span>
