@@ -54,7 +54,7 @@ msgstr "5秒戻る・進む"
 msgid "Cancel"
 msgstr "キャンセル"
 
-#: src/lib/about/UpdateRow.svelte:96
+#: src/lib/about/UpdateRow.svelte:98
 msgid "Check for updates"
 msgstr "アップデートを確認"
 
@@ -119,7 +119,7 @@ msgstr "オフライン保存を変更できませんでした"
 msgid "Could not complete this action."
 msgstr "操作を完了できませんでした。"
 
-#: src/lib/about/UpdateRow.svelte:82
+#: src/lib/about/UpdateRow.svelte:84
 msgid "Could not install the update. Try again later."
 msgstr "アップデートをインストールできませんでした。しばらくしてからもう一度お試しください。"
 
@@ -131,7 +131,7 @@ msgstr "一覧を読み込めませんでした。"
 msgid "Could not move the saved music"
 msgstr "保存した音楽を移動できませんでした"
 
-#: src/lib/about/UpdateRow.svelte:93
+#: src/lib/about/UpdateRow.svelte:95
 msgid "Could not reach the updates. Try again later."
 msgstr "アップデートを確認できませんでした。しばらくしてからもう一度お試しください。"
 
@@ -148,7 +148,7 @@ msgstr "<0>{0}</0> を作成"
 msgid "Delete"
 msgstr "削除"
 
-#: src/lib/about/UpdateRow.svelte:50
+#: src/lib/about/UpdateRow.svelte:52
 msgid "Download the portable archive and replace this one with it."
 msgstr "ポータブル版をダウンロードして、今のものと置き換えてください。"
 
@@ -229,7 +229,7 @@ msgstr "リストとメニュー"
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: src/lib/about/UpdateRow.svelte:53
+#: src/lib/about/UpdateRow.svelte:55
 msgid "Looking for updates…"
 msgstr "アップデートを確認しています…"
 
@@ -460,6 +460,10 @@ msgstr "Streamist {0}を利用できます"
 msgid "Streamist closes for the update and opens again."
 msgstr "更新のためにStreamistを終了し、もう一度開きます。"
 
+#: src/lib/about/UpdateRow.svelte:50
+msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
+msgstr "更新のためにStreamistを終了します。完了したら、もう一度開いてください。先にAndroidの設定が開いたら、Streamistによるアプリのインストールを許可してください。"
+
 #: src/lib/shell/AppShell.svelte:686
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
@@ -472,7 +476,7 @@ msgstr "Streamistはオープンソースです。使用しているライブラ
 msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "選んだファイルを読み込んでいます。いま閉じると、一部のファイルは追加されません。"
 
-#: src/lib/about/UpdateRow.svelte:57
+#: src/lib/about/UpdateRow.svelte:59
 msgid "Streamist looks for new versions while it is open."
 msgstr "開いている間、新しいバージョンを自動で確認します。"
 
@@ -548,7 +552,7 @@ msgstr "このフォルダーが見つかりません。ドライブを接続す
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "Streamistを安定して動かすための上限を超えています。"
 
-#: src/lib/about/UpdateRow.svelte:55
+#: src/lib/about/UpdateRow.svelte:57
 msgid "This is the latest version."
 msgstr "最新バージョンです。"
 
@@ -593,7 +597,7 @@ msgstr "ライブラリを読み込めませんでした"
 msgid "Update available"
 msgstr "アップデートがあります"
 
-#: src/lib/about/UpdateRow.svelte:85
+#: src/lib/about/UpdateRow.svelte:87
 msgid "Update now"
 msgstr "今すぐ更新"
 
@@ -601,7 +605,7 @@ msgstr "今すぐ更新"
 msgid "Updates"
 msgstr "アップデート"
 
-#: src/lib/about/UpdateRow.svelte:85
+#: src/lib/about/UpdateRow.svelte:87
 msgid "Updating…"
 msgstr "更新中…"
 
@@ -646,11 +650,11 @@ msgstr "オフライン保存待ち"
 msgid "Welcome back"
 msgstr "おかえりなさい"
 
-#: src/lib/about/UpdateRow.svelte:67
+#: src/lib/about/UpdateRow.svelte:69
 msgid "What's new"
 msgstr "更新内容"
 
-#: src/lib/about/UpdateRow.svelte:67
+#: src/lib/about/UpdateRow.svelte:69
 msgid "What's new and downloads"
 msgstr "更新内容とダウンロード"
 

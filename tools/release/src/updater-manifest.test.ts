@@ -8,9 +8,10 @@ const input = {
   date: new Date("2026-12-24T00:00:00Z"),
   installer: "Streamist-v1.2.3-windows-x64-setup.exe",
   signature: "c2lnbmF0dXJl\n",
+  apk: "Streamist-v1.2.3-android-arm64.apk",
 };
 
-test("names the installer of the release and its signature", () => {
+test("names the files of the release and the signature of the installer", () => {
   expect(JSON.parse(renderUpdaterManifest(input))).toEqual({
     version: "1.2.3",
     pub_date: "2026-12-24T00:00:00.000Z",
@@ -19,6 +20,9 @@ test("names the installer of the release and its signature", () => {
         signature: "c2lnbmF0dXJl",
         url: "https://github.com/owner/name/releases/download/v1.2.3/Streamist-v1.2.3-windows-x64-setup.exe",
       },
+    },
+    android: {
+      url: "https://github.com/owner/name/releases/download/v1.2.3/Streamist-v1.2.3-android-arm64.apk",
     },
   });
 });

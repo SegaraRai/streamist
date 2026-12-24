@@ -89,13 +89,18 @@ const sourceDefinitions: Record<string, Matcher> = {
   ),
   nativeRustCommon: except(
     any(
-      beneath("apps/native/src-tauri", "crates/tauri-plugin-streamist-playback"),
+      beneath(
+        "apps/native/src-tauri",
+        "crates/tauri-plugin-streamist-playback",
+        "crates/tauri-plugin-streamist-update",
+      ),
       exact("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"),
     ),
     any(
       beneath(
         "apps/native/src-tauri/icons/taskbar",
         "crates/tauri-plugin-streamist-playback/android",
+        "crates/tauri-plugin-streamist-update/android",
       ),
       nativeAndroidIcons,
       beneath("apps/native/src-tauri/windows"),
@@ -107,7 +112,10 @@ const sourceDefinitions: Record<string, Matcher> = {
     exact("apps/native/src-tauri/tauri.windows.conf.json"),
   ),
   nativeAndroidPlatform: any(
-    beneath("crates/tauri-plugin-streamist-playback/android"),
+    beneath(
+      "crates/tauri-plugin-streamist-playback/android",
+      "crates/tauri-plugin-streamist-update/android",
+    ),
     nativeAndroidIcons,
     exact(
       "apps/native/scripts/native-profile.ts",

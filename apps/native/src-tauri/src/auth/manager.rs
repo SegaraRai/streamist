@@ -56,17 +56,8 @@ impl AuthManager {
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(30));
         #[cfg(target_os = "android")]
-        // Android's platform verifier rejects some valid stapled OCSP responses. This client only
-        // talks to Streamist's public HTTPS origin, so use rustls with the maintained Mozilla roots.
-        let client = client.tls_certs_only(
-            webpki_root_certs::TLS_SERVER_ROOT_CERTS
-                .iter()
-                .map(|certificate| {
-                    reqwest::Certificate::from_der(certificate.as_ref())
-                        .map_err(|error| AuthError::Credential(error.to_string()))
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-        );
+        let client = crate::tls::with_mozilla_roots(client)
+            .map_err(|error| AuthError::Credential(error.to_string()))?;
         Ok(Self {
             account: Arc::default(),
             profile,

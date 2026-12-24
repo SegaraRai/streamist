@@ -44,8 +44,10 @@
         {:else if available}
           {#if app.serverVersion && isServerOlder(app.serverVersion, available.version)}
             {$t`Your server still runs ${app.serverVersion}. Update it first, or some things may not work.`}
-          {:else if available.installs}
+          {:else if available.reopens}
             {$t`Streamist closes for the update and opens again.`}
+          {:else if available.installs}
+            {$t`Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps.`}
           {:else}
             {$t`Download the portable archive and replace this one with it.`}
           {/if}

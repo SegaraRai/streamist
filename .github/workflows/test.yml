@@ -301,6 +301,7 @@ jobs:
             pnpm-lock.yaml
             apps/native/src-tauri/Cargo.toml
             crates/tauri-plugin-streamist-playback/android/build.gradle.kts
+            crates/tauri-plugin-streamist-update/android/build.gradle.kts
       - if: steps.verified.outputs.cache-hit != 'true'
         uses: android-actions/setup-android@v4.0.4
       - if: steps.verified.outputs.cache-hit != 'true'

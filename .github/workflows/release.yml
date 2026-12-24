@@ -126,8 +126,8 @@ jobs:
           pattern: streamist-cli-standalone-*
           path: ${{ runner.temp }}/release
           merge-multiple: true
-      # The installed apps look for `latest.json` in the latest release. It names the installer
-      # and carries its signature.
+      # The installed apps look for `latest.json` in the latest release. It names the Android
+      # package and the Windows installer, whose signature it carries.
       - name: Write the updater manifest
         env:
           RELEASE: ${{ runner.temp }}/release

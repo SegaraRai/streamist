@@ -5152,6 +5152,7 @@ dependencies = [
  "resvg",
  "rquickjs-sys",
  "rusqlite",
+ "semver",
  "serde",
  "serde_json",
  "sha2 0.11.3",
@@ -5162,6 +5163,7 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tauri-plugin-streamist-playback",
+ "tauri-plugin-streamist-update",
  "tauri-plugin-updater",
  "thiserror 2.0.21",
  "tokio",
@@ -5829,6 +5831,15 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-streamist-playback"
+version = "0.5.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+]
+
+[[package]]
+name = "tauri-plugin-streamist-update"
 version = "0.5.0"
 dependencies = [
  "serde",

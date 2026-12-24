@@ -54,7 +54,7 @@ msgstr "Back or forward 5 seconds"
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/about/UpdateRow.svelte:96
+#: src/lib/about/UpdateRow.svelte:98
 msgid "Check for updates"
 msgstr "Check for updates"
 
@@ -119,7 +119,7 @@ msgstr "Could not change the music saved offline"
 msgid "Could not complete this action."
 msgstr "Could not complete this action."
 
-#: src/lib/about/UpdateRow.svelte:82
+#: src/lib/about/UpdateRow.svelte:84
 msgid "Could not install the update. Try again later."
 msgstr "Could not install the update. Try again later."
 
@@ -131,7 +131,7 @@ msgstr "Could not load this list."
 msgid "Could not move the saved music"
 msgstr "Could not move the saved music"
 
-#: src/lib/about/UpdateRow.svelte:93
+#: src/lib/about/UpdateRow.svelte:95
 msgid "Could not reach the updates. Try again later."
 msgstr "Could not reach the updates. Try again later."
 
@@ -148,7 +148,7 @@ msgstr "Create <0>{0}</0>"
 msgid "Delete"
 msgstr "Delete"
 
-#: src/lib/about/UpdateRow.svelte:50
+#: src/lib/about/UpdateRow.svelte:52
 msgid "Download the portable archive and replace this one with it."
 msgstr "Download the portable archive and replace this one with it."
 
@@ -229,7 +229,7 @@ msgstr "Lists and menus"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/about/UpdateRow.svelte:53
+#: src/lib/about/UpdateRow.svelte:55
 msgid "Looking for updates…"
 msgstr "Looking for updates…"
 
@@ -460,6 +460,10 @@ msgstr "Streamist {0} is available"
 msgid "Streamist closes for the update and opens again."
 msgstr "Streamist closes for the update and opens again."
 
+#: src/lib/about/UpdateRow.svelte:50
+msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
+msgstr "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
+
 #: src/lib/shell/AppShell.svelte:686
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
@@ -472,7 +476,7 @@ msgstr "Streamist is open source, and so are the libraries it is built with."
 msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 
-#: src/lib/about/UpdateRow.svelte:57
+#: src/lib/about/UpdateRow.svelte:59
 msgid "Streamist looks for new versions while it is open."
 msgstr "Streamist looks for new versions while it is open."
 
@@ -548,7 +552,7 @@ msgstr "This folder cannot be reached. Connect its drive, or choose another fold
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "This goes past a limit that keeps Streamist running smoothly."
 
-#: src/lib/about/UpdateRow.svelte:55
+#: src/lib/about/UpdateRow.svelte:57
 msgid "This is the latest version."
 msgstr "This is the latest version."
 
@@ -593,7 +597,7 @@ msgstr "Unable to load library"
 msgid "Update available"
 msgstr "Update available"
 
-#: src/lib/about/UpdateRow.svelte:85
+#: src/lib/about/UpdateRow.svelte:87
 msgid "Update now"
 msgstr "Update now"
 
@@ -601,7 +605,7 @@ msgstr "Update now"
 msgid "Updates"
 msgstr "Updates"
 
-#: src/lib/about/UpdateRow.svelte:85
+#: src/lib/about/UpdateRow.svelte:87
 msgid "Updating…"
 msgstr "Updating…"
 
@@ -646,11 +650,11 @@ msgstr "Waiting to be saved offline"
 msgid "Welcome back"
 msgstr "Welcome back"
 
-#: src/lib/about/UpdateRow.svelte:67
+#: src/lib/about/UpdateRow.svelte:69
 msgid "What's new"
 msgstr "What's new"
 
-#: src/lib/about/UpdateRow.svelte:67
+#: src/lib/about/UpdateRow.svelte:69
 msgid "What's new and downloads"
 msgstr "What's new and downloads"
 

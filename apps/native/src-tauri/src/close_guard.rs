@@ -8,7 +8,7 @@ use std::sync::{
 };
 
 use serde::Deserialize;
-use tauri::{Manager, State, WebviewWindow, Window, WindowEvent};
+use tauri::{Manager, State, WebviewWindow, Window};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 /// The question in the page's language.
@@ -38,8 +38,10 @@ pub fn close_guard(guard: State<'_, CloseGuard>, question: Option<Question>) {
     guard.set(question);
 }
 
-pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    let WindowEvent::CloseRequested { api, .. } = event else {
+/// Android has no window to close; the app closes there only for an update.
+#[cfg(target_os = "windows")]
+pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
+    let tauri::WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
     let Some(question) = question(window) else {
@@ -87,7 +89,7 @@ fn ask(window: &Window, question: Question, answer: impl FnOnce(bool) + Send + '
     {
         return;
     }
-    window
+    let dialog = window
         .dialog()
         .message(question.message)
         .title(question.title)
@@ -95,18 +97,17 @@ fn ask(window: &Window, question: Question, answer: impl FnOnce(bool) + Send + '
         .buttons(MessageDialogButtons::OkCancelCustom(
             question.close,
             question.stay,
-        ))
-        .parent(window)
-        .show({
-            let window = window.clone();
-            move |close| {
-                window
-                    .state::<CloseGuard>()
-                    .asking
-                    .store(false, Ordering::SeqCst);
-                answer(close);
-            }
-        });
+        ));
+    #[cfg(target_os = "windows")]
+    let dialog = dialog.parent(window);
+    let window = window.clone();
+    dialog.show(move |close| {
+        window
+            .state::<CloseGuard>()
+            .asking
+            .store(false, Ordering::SeqCst);
+        answer(close);
+    });
 }
 
 /// Another document has nothing of what the one before it was doing.

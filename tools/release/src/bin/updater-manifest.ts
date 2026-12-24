@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-// Writes `latest.json` into a directory of release files, from the Windows installer in it and the
-// signature next to it, and removes the signature, which the manifest then holds. The Release
+// Writes `latest.json` into a directory of release files, from the Android package, the Windows
+// installer and the signature next to it, and removes the signature, which the manifest then holds. The Release
 // workflow runs it before it drafts the GitHub Release:
 //
 //   node tools/release/src/bin/updater-manifest.ts \
@@ -23,11 +23,16 @@ const { repository, version, directory } = parseArgs({
 if (!repository || !version || !directory) {
   throw new Error("Pass --repository, --version, and --directory");
 }
-const installers = readdirSync(directory).filter((name) => name.endsWith("-setup.exe"));
-const [installer] = installers;
-if (!installer || installers.length !== 1) {
-  throw new Error(`Expected one Windows installer, found ${String(installers.length)}`);
-}
+const files = readdirSync(directory);
+const only = (suffix: string): string => {
+  const found = files.filter((name) => name.endsWith(suffix));
+  const [file] = found;
+  if (!file || found.length !== 1) {
+    throw new Error(`Expected one file *${suffix}, found ${String(found.length)}`);
+  }
+  return file;
+};
+const installer = only("-setup.exe");
 const signatureFile = path.join(directory, `${installer}.sig`);
 writeFileSync(
   path.join(directory, "latest.json"),
@@ -37,6 +42,7 @@ writeFileSync(
     date: new Date(),
     installer,
     signature: readFileSync(signatureFile, "utf8"),
+    apk: only("-android-arm64.apk"),
   }),
 );
 rmSync(signatureFile);

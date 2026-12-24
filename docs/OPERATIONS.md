@@ -77,7 +77,7 @@ Never edit a version by hand or push a `v*` tag.
 2. The version pull request runs the Release workflow, which tests and builds without signing.
 3. Merging it deploys the new version and runs Release again: it stages `@streamist/cli` and its
    platform packages on npm and drafts a GitHub Release with the native apps, standalone CLI
-   archives, `latest.json`, `SHA256SUMS.txt`, and build provenance. Installed Windows apps read
+   archives, `latest.json`, `SHA256SUMS.txt`, and build provenance. Installed apps read
    `latest.json` of the latest release, so publishing the draft offers them the update.
 4. A maintainer approves the staged npm versions with `vp exec pnpm stage approve`.
 5. The draft's body holds a request for a coding agent: give it to an agent in a checkout, which

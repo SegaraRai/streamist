@@ -163,7 +163,10 @@ export interface CloseQuestion {
   stay: string;
 }
 
-/** Makes the window ask before it closes, or nothing again. Android has no window to close. */
+/**
+ * Makes the app ask before it closes, or nothing again. On Android only an update closes it; the
+ * system asks nothing when it ends an app.
+ */
 export async function askBeforeClosing(question: CloseQuestion | null): Promise<void> {
   await invoke("close_guard", {
     question,
@@ -174,9 +177,11 @@ export interface AvailableUpdate {
   version: string;
   /** Whether the app can install it, rather than only say where to get it. */
   installs: boolean;
+  /** Whether the app opens again by itself after that. */
+  reopens: boolean;
 }
 
-/** Whether the host updates itself, which only a released Windows app does. */
+/** Whether the host looks for updates, which only a released app does. */
 export async function canUpdate(): Promise<boolean> {
   return invoke<boolean>("update_supported").catch(() => false);
 }

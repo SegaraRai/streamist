@@ -20,7 +20,9 @@ The Windows app is not signed yet, so Windows may warn before it opens.
   Update now installs it and opens the app again. A newer installer also updates an older version in
   place; there is no need to uninstall it.
 - **Windows, portable:** the app says so too. Download the new archive and replace the old one.
-- **Android:** install the newer APK over the old one.
+- **Android:** the app says so too, and Settings → About Streamist → Update now installs it. Android
+  may ask to allow Streamist to install apps. The app closes for the update; open it again after
+  that. Installing the newer APK over the old one works as well.
 
 ## Use
 
@@ -102,3 +104,10 @@ download and playback load names its own.
   `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
   instead of the WebView. Playback resumption restores the last item and position from a headset or
   the system controls: streams only while their signed URL is valid, saved music also after a reboot.
+
+### Updates
+
+A released app reads `latest.json` of the latest GitHub Release (`src-tauri/src/update`), whose
+address is in `tauri.production.conf.json`; the debug profile has none and never looks. Windows runs
+the installer with Tauri's updater. Android hands the package to the system through a Kotlin plugin
+(`crates/tauri-plugin-streamist-update`).

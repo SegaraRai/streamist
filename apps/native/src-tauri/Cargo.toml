@@ -29,11 +29,13 @@ keyring-core = "1.1.0"
 oauth2 = { version = "5.0.0", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["form", "json", "rustls"] }
 rusqlite = { version = "0.44.0", features = ["bundled"] }
+semver = { version = "1.0.27", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 sha2 = "0.11.3"
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-dialog = "2.9.0"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-streamist-playback = { path = "../../../crates/tauri-plugin-streamist-playback" }
 thiserror = "2.0.21"
@@ -41,7 +43,6 @@ tokio = { version = "1.54.2", features = ["fs", "io-util", "net", "sync", "time"
 url = "2.5.9"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-tauri-plugin-dialog = "2.9.0"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 tokio = { version = "1.54.2", features = ["process"] }
@@ -72,4 +73,5 @@ rquickjs-sys = { version = "0.15.0", features = ["bindgen"] }
 android-native-keyring-store = "2.0.0"
 jni = { version = "0.22.5", default-features = false }
 ndk-context = "0.1.1"
+tauri-plugin-streamist-update = { path = "../../../crates/tauri-plugin-streamist-update" }
 webpki-root-certs = "1.0.12"

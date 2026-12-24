@@ -85,6 +85,8 @@ export interface AvailableUpdate {
   version: string;
   /** Whether the app can install it, rather than only say where to get it. */
   installs: boolean;
+  /** Whether the app opens again by itself after that. */
+  reopens: boolean;
 }
 
 /** A page is always the server's version; fixture scenarios may preview the app's updates. */

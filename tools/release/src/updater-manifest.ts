@@ -15,16 +15,20 @@ export interface UpdaterManifestInput {
   installer: string;
   /** Contents of the installer's `.sig` file. */
   signature: string;
+  /** File name of the Android package in the release. */
+  apk: string;
 }
 
 /**
- * Renders the manifest in the format of Tauri's updater.
+ * Renders the manifest in the format of Tauri's updater, with the Android package added.
  *
  * @param input Release values.
  * @returns The JSON text.
  */
 export function renderUpdaterManifest(input: UpdaterManifestInput): string {
-  const { repository, version, date, installer } = input;
+  const { repository, version, date, installer, apk } = input;
+  const url = (file: string) =>
+    `https://github.com/${repository}/releases/download/${releaseTag(version)}/${encodeURIComponent(file)}`;
   const signature = input.signature.trim();
   if (!signature) {
     throw new Error("The signature of the Windows installer is empty");
@@ -35,8 +39,13 @@ export function renderUpdaterManifest(input: UpdaterManifestInput): string {
     platforms: {
       "windows-x86_64": {
         signature,
-        url: `https://github.com/${repository}/releases/download/${releaseTag(version)}/${encodeURIComponent(installer)}`,
+        url: url(installer),
       },
+    },
+    // Not a platform: Tauri's updater refuses a manifest with a platform that has no signature.
+    // Android checks the package's own.
+    android: {
+      url: url(apk),
     },
   };
   return `${JSON.stringify(manifest, null, 2)}\n`;

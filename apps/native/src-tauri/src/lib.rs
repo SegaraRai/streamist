@@ -1,7 +1,6 @@
 #[cfg(target_os = "android")]
 mod android_log;
 mod auth;
-#[cfg(target_os = "windows")]
 mod close_guard;
 #[cfg(target_os = "windows")]
 mod conversion;
@@ -9,7 +8,8 @@ mod media;
 mod offline;
 mod playback;
 mod profile;
-#[cfg(target_os = "windows")]
+#[cfg(target_os = "android")]
+mod tls;
 mod update;
 mod web;
 
@@ -37,11 +37,10 @@ pub fn run() {
         }))
     };
     #[cfg(target_os = "windows")]
-    let builder = builder
+    let builder = builder.on_window_event(close_guard::on_window_event);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(close_guard::CloseGuard::default())
-        .on_window_event(close_guard::on_window_event);
-    builder
         .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
         .plugin(tauri_plugin_opener::init())
@@ -51,10 +50,8 @@ pub fn run() {
         .setup(|app| {
             let profile = NativeProfile::from_tauri(app.config())
                 .map_err(|error| format!("invalid native profile: {error}"))?;
-            #[cfg(target_os = "windows")]
             if update::is_supported(app.config()) {
-                app.handle()
-                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+                app.handle().plugin(update::init())?;
             }
             let auth = Accounts::open(profile, app.path().app_data_dir()?)
                 .map_err(|error| format!("native authentication is unavailable: {error}"))?;
@@ -103,10 +100,9 @@ pub fn run() {
                     }
                     NewWindowResponse::Deny
                 })
-                .on_page_load(|_window, _page| {
-                    #[cfg(target_os = "windows")]
-                    if _page.event() == tauri::webview::PageLoadEvent::Started {
-                        close_guard::on_page_load(&_window);
+                .on_page_load(|window, page| {
+                    if page.event() == tauri::webview::PageLoadEvent::Started {
+                        close_guard::on_page_load(&window);
                     }
                 })
                 .build()?;
@@ -138,7 +134,6 @@ pub fn run() {
             auth::commands::native_auth_login,
             auth::commands::native_auth_complete_redirect,
             auth::commands::native_auth_logout,
-            #[cfg(target_os = "windows")]
             close_guard::close_guard,
             #[cfg(target_os = "windows")]
             conversion::commands::conversion_available,
@@ -162,12 +157,9 @@ pub fn run() {
             playback::commands::playback_set_volume,
             playback::commands::playback_update_metadata,
             playback::commands::playback_clear,
-            #[cfg(target_os = "windows")]
-            update::update_supported,
-            #[cfg(target_os = "windows")]
-            update::update_check,
-            #[cfg(target_os = "windows")]
-            update::update_install,
+            update::commands::update_supported,
+            update::commands::update_check,
+            update::commands::update_install,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Streamist")

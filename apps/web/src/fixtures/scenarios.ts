@@ -68,10 +68,11 @@ export interface PreviewScenario {
   repair?: "clean" | "issues" | "large-backfill" | "running";
   /** Whether this fixture scenario simulates native local conversion availability. */
   localConversion?: boolean;
-  /** What the Windows app finds when it looks for updates; the browser cannot when left out. */
+  /** What the app finds when it looks for updates; the browser cannot when left out. */
   appUpdate?: {
     version: string;
     installs: boolean;
+    reopens: boolean;
   } | null;
   /** How full the Trash list is, or whether restore is blocked by a deleted parent. */
   trash?: PreviewDensity | "restore-blocked";
@@ -282,6 +283,22 @@ export const previewScenarios: readonly PreviewScenario[] = [
     appUpdate: {
       version: "0.0.0-preview",
       installs: true,
+      reopens: true,
+    },
+  },
+  {
+    id: "settings-update-android",
+    category: "settings",
+    title: "App update: Android",
+    description: "The Android app found a new version, after which the user opens it again.",
+    href: "/settings#about",
+    online: true,
+    devices: [],
+    account: "typical",
+    appUpdate: {
+      version: "0.0.0-preview",
+      installs: true,
+      reopens: false,
     },
   },
   {
@@ -296,6 +313,7 @@ export const previewScenarios: readonly PreviewScenario[] = [
     appUpdate: {
       version: "99.0.0",
       installs: false,
+      reopens: false,
     },
   },
   {

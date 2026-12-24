@@ -205,8 +205,9 @@ changes, not because an alternative became popular.
   only when it connects and when it sends a message (at 20:1); outgoing messages and the
   automatic ping response are free. The hub is its own Durable Object so that waking it never
   runs the library's migrations or caches. Revisit if audio itself is streamed between devices.
-- **The Windows app updates itself when told to, without an Authenticode identity.** A key of its
-  own signs the installer, and the app checks that before it runs one, so waiting for a certificate
-  that individuals in many countries cannot get would protect nobody. The app never updates
-  unasked: that would stop the music, and could put it ahead of a server its owner has not updated.
-  A bad release is followed by a new one, not rolled back.
+- **The apps update themselves when told to, the Windows app without an Authenticode identity.** A
+  key of its own signs the installer, and the app checks that before it runs one, so waiting for a
+  certificate that individuals in many countries cannot get would protect nobody. Android itself
+  accepts only a package signed with the key of the installed app. An app never updates unasked:
+  that would stop the music, and could put it ahead of a server its owner has not updated. A bad
+  release is followed by a new one, not rolled back.
