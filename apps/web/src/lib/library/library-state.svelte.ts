@@ -278,6 +278,8 @@ export class LibraryState {
         id: collection.id,
         title: collection.title,
         aliases: collection.aliases,
+        sortName: collection.sortName,
+        sortTitle: collection.sortTitle,
       }));
     return subject ? sortByNameSimilarity(subject, targets) : targets;
   }
