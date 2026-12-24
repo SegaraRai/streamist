@@ -68,6 +68,8 @@ class SimulatedDevice implements HubConnection {
     this.#active = true;
     this.#state = { ...state, anchorAt: Date.now() };
     this.#report(true);
+    // The hub does not tell a device of the generation that its own claim began.
+    this.#generation++;
   }
 
   send(message: PlaybackServerMessage): void {
@@ -84,7 +86,8 @@ class SimulatedDevice implements HubConnection {
     switch (message.type) {
       case "welcome":
       case "session":
-        this.#generation = message.session.generation;
+        // The welcome was written before a claim that follows it at once.
+        this.#generation = Math.max(this.#generation, message.session.generation);
         return;
       case "activate":
         this.#active = true;
