@@ -247,11 +247,16 @@ export class PlaybackDurableObject extends DurableObject<Env> {
   }
 
   #connection(socket: WebSocket): HubConnection {
-    const attachment = socket.deserializeAttachment() as Attachment;
+    let attachment = socket.deserializeAttachment() as Attachment;
     return {
       id: attachment.id,
-      deviceId: attachment.deviceId,
-      focusedAt: attachment.focusedAt,
+      // The hub goes on with the connection after it had it remember something.
+      get deviceId() {
+        return attachment.deviceId;
+      },
+      get focusedAt() {
+        return attachment.focusedAt;
+      },
       send(message: PlaybackServerMessage) {
         try {
           socket.send(JSON.stringify(message));
@@ -260,11 +265,12 @@ export class PlaybackDurableObject extends DurableObject<Env> {
         }
       },
       remember(deviceId, focusedAt) {
-        socket.serializeAttachment({
+        attachment = {
           ...attachment,
           deviceId,
           focusedAt,
-        } satisfies Attachment);
+        };
+        socket.serializeAttachment(attachment);
       },
     };
   }

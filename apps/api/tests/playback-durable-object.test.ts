@@ -156,3 +156,84 @@ it("persists the account history and serves the same summary after hibernation",
     db.close();
   }
 });
+
+it("names the device that plays after it connected again", () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const deviceId = "0198ad68-0e00-7000-8000-00000000000d";
+    const sockets: WebSocket[] = [];
+    const open = (id: string) => {
+      let attachment: unknown = {
+        id,
+        deviceId: null,
+        focusedAt: 0,
+      };
+      const socket = {
+        readyState: 1,
+        send: vi.fn(),
+        close() {},
+        // As the runtime does, what is read is a copy of what was written.
+        serializeAttachment: (value: unknown) => (attachment = structuredClone(value)),
+        deserializeAttachment: () => structuredClone(attachment),
+      };
+      sockets.push(socket as unknown as WebSocket);
+      return socket as unknown as WebSocket;
+    };
+    vi.stubGlobal("WebSocket", {
+      OPEN: 1,
+    });
+    const hub = new PlaybackDurableObject(
+      {
+        storage: {
+          sql: createSqlStorage(db),
+          setAlarm: async () => {},
+          deleteAlarm: async () => {},
+        },
+        getWebSockets: () => sockets,
+        setWebSocketAutoResponse() {},
+      } as unknown as DurableObjectState,
+      {} as never,
+    );
+    const say = (socket: WebSocket, message: unknown) =>
+      hub.webSocketMessage(socket, JSON.stringify(message));
+    const hello = {
+      type: "hello",
+      device: {
+        deviceId,
+        name: "Phone",
+        kind: "android",
+        canPlay: true,
+        volume: 1,
+      },
+    };
+    const first = open("first");
+    say(first, hello);
+    say(first, {
+      type: "transfer",
+      deviceId,
+    });
+    expect(hub.overview().session.activeDeviceId).toBe(deviceId);
+
+    sockets.splice(0);
+    hub.webSocketClose(first, 1006);
+    say(open("second"), {
+      ...hello,
+      previousConnectionId: "first",
+    });
+
+    const { session, devices } = hub.overview();
+    expect(session).toMatchObject({
+      activeDeviceId: deviceId,
+      lastActiveDeviceId: deviceId,
+      activeConnectionId: "second",
+    });
+    expect(devices).toMatchObject([
+      {
+        deviceId,
+        active: true,
+      },
+    ]);
+  } finally {
+    db.close();
+  }
+});
