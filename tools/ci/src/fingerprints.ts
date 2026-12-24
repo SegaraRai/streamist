@@ -98,11 +98,12 @@ const sourceDefinitions: Record<string, Matcher> = {
         "crates/tauri-plugin-streamist-playback/android",
       ),
       nativeAndroidIcons,
+      beneath("apps/native/src-tauri/windows"),
       exact("apps/native/src-tauri/tauri.windows.conf.json"),
     ),
   ),
   nativeWindowsPlatform: any(
-    beneath("apps/native/src-tauri/icons/taskbar"),
+    beneath("apps/native/src-tauri/icons/taskbar", "apps/native/src-tauri/windows"),
     exact("apps/native/src-tauri/tauri.windows.conf.json"),
   ),
   nativeAndroidPlatform: any(

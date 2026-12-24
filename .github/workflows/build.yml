@@ -12,7 +12,7 @@ on:
         type: string
         required: true
       signed:
-        description: Sign the Android app with the release key (needs the release environment)
+        description: Sign the native apps with the release keys (needs the release environment)
         type: boolean
         default: false
   workflow_dispatch:
@@ -22,7 +22,7 @@ on:
         type: string
         required: true
       signed:
-        description: Sign the Android app with the release key (needs the release environment)
+        description: Sign the native apps with the release keys (needs the release environment)
         type: boolean
         default: false
 
@@ -180,12 +180,16 @@ jobs:
   native-web:
     uses: ./.github/workflows/native-web.yml
 
+  # Only a signed build enters the release environment, which holds the signing keys. The Windows
+  # key signs the installer for the app's updater, not for Windows.
   native-windows:
     # The app ships the transcoder that the CLI ships.
     needs: [native-web, cli-binaries]
     runs-on: windows-latest
+    environment: ${{ inputs.signed && 'release' || '' }}
     env:
       VERSION: ${{ inputs.version }}
+      SIGNED: ${{ inputs.signed }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -216,7 +220,13 @@ jobs:
       - name: Build the Windows release
         working-directory: apps/native
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.signed && secrets.STREAMIST_UPDATER_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.signed && secrets.STREAMIST_UPDATER_PRIVATE_KEY_PASSWORD || '' }}
         run: |
+          if ($env:SIGNED -eq "true" -and -not $env:TAURI_SIGNING_PRIVATE_KEY) {
+            throw "The release environment has no STREAMIST_UPDATER_PRIVATE_KEY"
+          }
           $env:STREAMIST_TRANSCODER = Join-Path $env:RUNNER_TEMP "transcoder/streamist-transcoder.exe"
           vp run tauri:production build --bundles nsis
       - name: Package the Windows release
@@ -226,7 +236,11 @@ jobs:
           New-Item -ItemType Directory -Path $output -Force | Out-Null
           $installers = @(Get-ChildItem target/release/bundle/nsis/*.exe)
           if ($installers.Count -ne 1) { throw "Expected one NSIS installer" }
-          Copy-Item $installers[0].FullName (Join-Path $output "Streamist-$env:VERSION-windows-x64-setup.exe")
+          $setup = Join-Path $output "Streamist-$env:VERSION-windows-x64-setup.exe"
+          Copy-Item $installers[0].FullName $setup
+          if ($env:SIGNED -eq "true") {
+            Copy-Item "$($installers[0].FullName).sig" "$setup.sig" -ErrorAction Stop
+          }
           $files = "Streamist.exe", "streamist-transcoder.exe" |
             ForEach-Object { (Get-Item "target/release/$_").FullName }
           $files += (Get-Item "crates/transcoder/LICENSES.txt").FullName
@@ -239,8 +253,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Only a signed build enters the release environment, which holds the signing key. An unsigned
-  # build is for inspection and cannot be installed over a released app.
+  # Signed in the release environment, as the Windows app is. An unsigned build is for inspection
+  # and cannot be installed over a released app.
   native-android:
     needs: native-web
     runs-on: ubuntu-latest

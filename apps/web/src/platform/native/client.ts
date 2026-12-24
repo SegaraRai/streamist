@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import { installMediaUrlResolver } from "@streamist/client/media";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { LocalizedError } from "#lib/i18n.ts";
@@ -168,6 +168,28 @@ export async function askBeforeClosing(question: CloseQuestion | null): Promise<
   await invoke("close_guard", {
     question,
   }).catch(() => {});
+}
+
+export interface AvailableUpdate {
+  version: string;
+  /** Whether the app can install it, rather than only say where to get it. */
+  installs: boolean;
+}
+
+/** Whether the host updates itself, which only a released Windows app does. */
+export async function canUpdate(): Promise<boolean> {
+  return invoke<boolean>("update_supported").catch(() => false);
+}
+
+export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+  return invoke<AvailableUpdate | null>("update_check");
+}
+
+/** Downloads the newest version and closes the app for it, unless the user wants it to stay. */
+export async function installUpdate(onProgress: (percent: number) => void): Promise<void> {
+  await invoke("update_install", {
+    progress: new Channel<number>(onProgress),
+  });
 }
 
 export async function switchAccount(): Promise<void> {

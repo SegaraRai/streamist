@@ -12,8 +12,15 @@ Download the app from [GitHub Releases](https://github.com/SegaraRai/streamist/r
 | Windows x64 | `…-windows-x64-setup.exe` to install, or `…-windows-x64-portable.zip` to unpack and run |
 | Android     | `…-android-arm64.apk`, for 64-bit devices with Android 7 or later                       |
 
-The Windows app is not signed yet, so Windows may warn before it opens. The apps do not update
-themselves; install a newer version over the old one.
+The Windows app is not signed yet, so Windows may warn before it opens.
+
+## Update
+
+- **Windows, installed:** the app says when a new version is out. Settings → About Streamist →
+  Update now installs it and opens the app again. A newer installer also updates an older version in
+  place; there is no need to uninstall it.
+- **Windows, portable:** the app says so too. Download the new archive and replace the old one.
+- **Android:** install the newer APK over the old one.
 
 ## Use
 

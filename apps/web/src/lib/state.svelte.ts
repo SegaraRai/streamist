@@ -4,6 +4,7 @@ import type { Job } from "@streamist/client";
 import type { PlaybackSummary, Profile, User } from "@streamist/core";
 import { getContext, setContext, untrack } from "svelte";
 
+import { AppUpdate } from "#lib/about/app-update.svelte.ts";
 import {
   ApiRequestError,
   cacheLibrarySnapshot,
@@ -70,6 +71,7 @@ export class AppState {
   readonly shortcuts: ShortcutState;
   readonly imports: ImportState;
   readonly uploads: UploadQueue = new UploadQueue(this);
+  readonly update: AppUpdate = new AppUpdate();
 
   user = $state<User | null>(null);
   /** Whether the signed-in account owns the instance and so manages its members. */
@@ -207,6 +209,7 @@ export class AppState {
 
     const { library, player } = this;
     this.device.start();
+    void this.update.start();
     library.status = "loading";
     this.online = navigator.onLine;
     await player.start();

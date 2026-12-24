@@ -21,6 +21,10 @@
       "streamist-fixtures": "./src/fixtures/server.ts",
       "default": "./src/fixtures/disabled/server.ts"
     },
+    "#fixtures/update": {
+      "streamist-fixtures": "./src/fixtures/update.ts",
+      "default": "./src/fixtures/disabled/update.ts"
+    },
     "#fixtures/upload": {
       "streamist-fixtures": "./src/fixtures/upload.ts",
       "default": "./src/fixtures/disabled/upload.ts"

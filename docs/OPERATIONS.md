@@ -77,7 +77,8 @@ Never edit a version by hand or push a `v*` tag.
 2. The version pull request runs the Release workflow, which tests and builds without signing.
 3. Merging it deploys the new version and runs Release again: it stages `@streamist/cli` and its
    platform packages on npm and drafts a GitHub Release with the native apps, standalone CLI
-   archives, `SHA256SUMS.txt`, and build provenance.
+   archives, `latest.json`, `SHA256SUMS.txt`, and build provenance. Installed Windows apps read
+   `latest.json` of the latest release, so publishing the draft offers them the update.
 4. A maintainer approves the staged npm versions with `vp exec pnpm stage approve`.
 5. The draft's body holds a request for a coding agent: give it to an agent in a checkout, which
    writes the notes from the changelog sections, checks npm and the assets, and publishes the
@@ -96,6 +97,12 @@ The `release` environment holds the Android signing key (`STREAMIST_ANDROID_KEYS
 `STREAMIST_ANDROID_KEY_PASSWORD`). Generate it under the ignored `apps/native/.signing` and back
 it up in a password manager as well. Never replace the key of an installed package without an
 uninstall boundary.
+
+It also holds the key that signs updates of the Windows app (`STREAMIST_UPDATER_PRIVATE_KEY`,
+`STREAMIST_UPDATER_PRIVATE_KEY_PASSWORD`), kept and backed up in the same way. It is made with
+`tauri signer generate`, and its public half is `plugins.updater.pubkey` in
+`tauri.production.conf.json`. Installed apps accept only updates signed with the key they were
+built with: after losing it, every user has to install the next version by hand.
 
 The Deploy workflow publishes the transcoder image from the `docker-release` environment, with
 variable `DOCKERHUB_USERNAME` and secret `DOCKERHUB_TOKEN` (a Docker Hub access token with

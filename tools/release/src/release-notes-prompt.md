@@ -89,6 +89,7 @@ Use this structure:
 
 <A short list that names each attached file and who it is for: the Windows installer, the
 portable Windows archive, the Android APK, and the standalone CLI archive for each platform.
+Leave out `latest.json`, which only the installed apps read.
 Mention that `npm install` of `@streamist/cli` installs the same CLI, and that
 `SHA256SUMS.txt` lists the checksums.>
 
@@ -104,7 +105,7 @@ Check these conditions:
 - npm serves version {{version}} of `@streamist/cli` and of every package under
   `packages/cli-native/`. Use `vp exec pnpm view <name>@{{version}} version`.
 - The draft attaches the Windows installer, the portable Windows archive, the Android APK, a
-  standalone CLI archive for every directory under `packages/cli-native/`, and
+  standalone CLI archive for every directory under `packages/cli-native/`, `latest.json`, and
   `SHA256SUMS.txt`. List them with `gh release view {{tag}} ` followed by the repository option
   for {{repository}} and the JSON field `assets`.
 - The version in `packages/cli/package.json` at commit {{commit}} is {{version}}.

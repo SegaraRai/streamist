@@ -25,19 +25,19 @@ msgstr "Streamistが更新されたため、オフラインで行った変更を
 msgid "A quiet home for everything you listen to."
 msgstr "聴くものすべてに、静かな居場所を。"
 
-#: src/lib/about/AboutSection.svelte:20
+#: src/lib/about/AboutSection.svelte:21
 msgid "About Streamist"
 msgstr "Streamistについて"
 
-#: src/lib/shell/AppShell.svelte:98
+#: src/lib/shell/AppShell.svelte:106
 msgid "Account"
 msgstr "アカウント"
 
-#: src/lib/shell/AppShell.svelte:102
+#: src/lib/shell/AppShell.svelte:110
 msgid "Albums"
 msgstr "アルバム"
 
-#: src/lib/shell/AppShell.svelte:103
+#: src/lib/shell/AppShell.svelte:111
 msgid "Artists"
 msgstr "アーティスト"
 
@@ -54,6 +54,10 @@ msgstr "5秒戻る・進む"
 msgid "Cancel"
 msgstr "キャンセル"
 
+#: src/lib/about/UpdateRow.svelte:96
+msgid "Check for updates"
+msgstr "アップデートを確認"
+
 #: src/lib/offline/MediaFolderRow.svelte:103
 msgid "Choose another folder"
 msgstr "別のフォルダーを選ぶ"
@@ -66,19 +70,19 @@ msgstr "続行するには埋め込みCUEシートの文字コードを選択し
 msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
-#: src/lib/shell/AppShell.svelte:688
+#: src/lib/shell/AppShell.svelte:707
 #: src/lib/shell/Shortcuts.svelte:292
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
 msgid "Close"
 msgstr "閉じる"
 
-#: src/lib/shell/AppShell.svelte:254
+#: src/lib/shell/AppShell.svelte:262
 msgid "Close anyway"
 msgstr "そのまま閉じる"
 
-#: src/lib/shell/AppShell.svelte:392
-#: src/lib/shell/AppShell.svelte:418
+#: src/lib/shell/AppShell.svelte:400
+#: src/lib/shell/AppShell.svelte:426
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
@@ -115,6 +119,10 @@ msgstr "オフライン保存を変更できませんでした"
 msgid "Could not complete this action."
 msgstr "操作を完了できませんでした。"
 
+#: src/lib/about/UpdateRow.svelte:82
+msgid "Could not install the update. Try again later."
+msgstr "アップデートをインストールできませんでした。しばらくしてからもう一度お試しください。"
+
 #: src/lib/ui/ListPlaceholder.svelte:10
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
@@ -122,6 +130,10 @@ msgstr "一覧を読み込めませんでした。"
 #: src/lib/offline/MediaFolderRow.svelte:52
 msgid "Could not move the saved music"
 msgstr "保存した音楽を移動できませんでした"
+
+#: src/lib/about/UpdateRow.svelte:93
+msgid "Could not reach the updates. Try again later."
+msgstr "アップデートを確認できませんでした。しばらくしてからもう一度お試しください。"
 
 #: src/platform/web/offline-store.ts:252
 msgid "Could not save offline"
@@ -135,6 +147,15 @@ msgstr "<0>{0}</0> を作成"
 #: src/lib/ui/DestructiveConfirmDialog.svelte:83
 msgid "Delete"
 msgstr "削除"
+
+#: src/lib/about/UpdateRow.svelte:50
+msgid "Download the portable archive and replace this one with it."
+msgstr "ポータブル版をダウンロードして、今のものと置き換えてください。"
+
+#. placeholder {0}: update.progress
+#: src/lib/about/UpdateRow.svelte:43
+msgid "Downloading: {0}%"
+msgstr "ダウンロード中: {0}%"
 
 #. placeholder {0}: String(page.status)
 #: src/routes/+error.svelte:106
@@ -158,29 +179,29 @@ msgstr "保存した音楽のフォルダー"
 msgid "Go back"
 msgstr "前のページに戻る"
 
-#: src/lib/shell/AppShell.svelte:100
+#: src/lib/shell/AppShell.svelte:108
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
 #: src/routes/(app)/+page.svelte:49
 msgid "Home"
 msgstr "ホーム"
 
-#: src/lib/shell/AppShell.svelte:253
+#: src/lib/shell/AppShell.svelte:261
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "いま閉じるとアップロードが一時停止します。次にStreamistを開いたときに続きから再開します。"
 
-#: src/lib/shell/AppShell.svelte:456
+#: src/lib/shell/AppShell.svelte:464
 msgid "Import"
 msgstr "音楽を追加"
 
-#: src/lib/shell/AppShell.svelte:640
+#: src/lib/shell/AppShell.svelte:659
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/shell/AppShell.svelte:490
+#: src/lib/shell/AppShell.svelte:498
 msgid "Instance"
 msgstr "インスタンス"
 
-#: src/lib/shell/AppShell.svelte:255
+#: src/lib/shell/AppShell.svelte:263
 msgid "Keep uploading"
 msgstr "アップロードを続ける"
 
@@ -192,11 +213,11 @@ msgstr "キーボードショートカット"
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/lib/shell/AppShell.svelte:446
+#: src/lib/shell/AppShell.svelte:454
 msgid "Library tools"
 msgstr "ライブラリツール"
 
-#: src/lib/about/AboutSection.svelte:45
+#: src/lib/about/AboutSection.svelte:47
 msgid "Licenses"
 msgstr "ライセンス"
 
@@ -208,7 +229,11 @@ msgstr "リストとメニュー"
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: src/lib/shell/AppShell.svelte:426
+#: src/lib/about/UpdateRow.svelte:53
+msgid "Looking for updates…"
+msgstr "アップデートを確認しています…"
+
+#: src/lib/shell/AppShell.svelte:434
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
@@ -221,7 +246,7 @@ msgstr "メディア処理に失敗しました。"
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
-#: src/lib/state.svelte.ts:476
+#: src/lib/state.svelte.ts:479
 msgid "Media processing status could not be confirmed."
 msgstr "メディア処理の状態を確認できませんでした。"
 
@@ -239,7 +264,7 @@ msgstr "移動中：{0} / {1}"
 msgid "Moving…"
 msgstr "移動中…"
 
-#: src/lib/shell/AppShell.svelte:250
+#: src/lib/shell/AppShell.svelte:258
 msgid "Music is still being uploaded"
 msgstr "音楽をアップロードしています"
 
@@ -255,7 +280,7 @@ msgstr "オフライン保存の空き容量が足りません。必要な容量
 msgid "Now Playing"
 msgstr "再生中"
 
-#: src/lib/shell/AppShell.svelte:613
+#: src/lib/shell/AppShell.svelte:621
 msgid "Offline"
 msgstr "オフライン"
 
@@ -263,7 +288,7 @@ msgstr "オフライン"
 msgid "On the search page, clear the search, then go back"
 msgstr "検索ページで入力を消す。もう一度押すと前のページに戻る"
 
-#: src/lib/shell/AppShell.svelte:567
+#: src/lib/shell/AppShell.svelte:575
 msgid "Open navigation"
 msgstr "ナビゲーションを開く"
 
@@ -299,7 +324,7 @@ msgstr "再生・一時停止"
 msgid "Playback"
 msgstr "再生"
 
-#: src/lib/shell/AppShell.svelte:105
+#: src/lib/shell/AppShell.svelte:113
 msgid "Playlists"
 msgstr "プレイリスト"
 
@@ -315,7 +340,7 @@ msgstr "メインナビゲーション"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
-#: src/lib/shell/AppShell.svelte:646
+#: src/lib/shell/AppShell.svelte:665
 #: src/lib/shell/Shortcuts.svelte:263
 msgid "Queue"
 msgstr "キュー"
@@ -337,11 +362,11 @@ msgstr "リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
-#: src/lib/shell/AppShell.svelte:524
+#: src/lib/shell/AppShell.svelte:532
 msgid "Resize navigation"
 msgstr "ナビゲーションの幅を変更"
 
-#: src/lib/shell/AppShell.svelte:538
+#: src/lib/shell/AppShell.svelte:546
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
@@ -361,17 +386,17 @@ msgstr "オフラインに保存"
 msgid "Saved offline"
 msgstr "オフライン保存済み"
 
-#: src/lib/shell/AppShell.svelte:627
+#: src/lib/shell/AppShell.svelte:635
 msgid "Saving offline"
 msgstr "オフラインに保存中"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:623
+#: src/lib/shell/AppShell.svelte:631
 msgid "Saving offline: {0} of {1}"
 msgstr "オフラインに保存中：{1}曲中{0}曲"
 
-#: src/lib/shell/AppShell.svelte:101
+#: src/lib/shell/AppShell.svelte:109
 #: src/lib/shell/MobilePrimaryNavigation.svelte:21
 #: src/lib/shell/Shortcuts.svelte:251
 msgid "Search"
@@ -385,7 +410,7 @@ msgstr "選択中の文字"
 msgid "Server URL"
 msgstr "サーバーのURL"
 
-#: src/lib/shell/AppShell.svelte:478
+#: src/lib/shell/AppShell.svelte:486
 msgid "Settings"
 msgstr "設定"
 
@@ -401,7 +426,7 @@ msgstr "シャッフル"
 msgid "Sign in"
 msgstr "サインイン"
 
-#: src/lib/shell/AppShell.svelte:386
+#: src/lib/shell/AppShell.svelte:394
 msgid "Skip to content"
 msgstr "本文へ移動"
 
@@ -426,19 +451,32 @@ msgstr "スペース"
 msgid "Stop saving offline"
 msgstr "オフライン保存を中止"
 
-#: src/lib/shell/AppShell.svelte:667
+#. placeholder {0}: available.version
+#: src/lib/about/UpdateRow.svelte:36
+msgid "Streamist {0} is available"
+msgstr "Streamist {0}を利用できます"
+
+#: src/lib/about/UpdateRow.svelte:48
+msgid "Streamist closes for the update and opens again."
+msgstr "更新のためにStreamistを終了し、もう一度開きます。"
+
+#: src/lib/shell/AppShell.svelte:686
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
 
-#: src/lib/about/AboutSection.svelte:48
+#: src/lib/about/AboutSection.svelte:50
 msgid "Streamist is open source, and so are the libraries it is built with."
 msgstr "Streamistはオープンソースです。使用しているライブラリのライセンスはここで確認できます。"
 
-#: src/lib/shell/AppShell.svelte:252
+#: src/lib/shell/AppShell.svelte:260
 msgid "Streamist is still reading the files you chose. If you close it now, some of them won't be imported."
 msgstr "選んだファイルを読み込んでいます。いま閉じると、一部のファイルは追加されません。"
 
-#: src/lib/state.svelte.ts:404
+#: src/lib/about/UpdateRow.svelte:57
+msgid "Streamist looks for new versions while it is open."
+msgstr "開いている間、新しいバージョンを自動で確認します。"
+
+#: src/lib/state.svelte.ts:407
 msgid "Sync failed"
 msgstr "同期に失敗しました"
 
@@ -493,7 +531,7 @@ msgstr "サーバーがリクエストを完了できませんでした。"
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/about/AboutSection.svelte:33
+#: src/lib/about/AboutSection.svelte:34
 msgid "This app {appVersion} · Server {serverVersion}"
 msgstr "このアプリ {appVersion} · サーバー {serverVersion}"
 
@@ -510,6 +548,10 @@ msgstr "このフォルダーが見つかりません。ドライブを接続す
 msgid "This goes past a limit that keeps Streamist running smoothly."
 msgstr "Streamistを安定して動かすための上限を超えています。"
 
+#: src/lib/about/UpdateRow.svelte:55
+msgid "This is the latest version."
+msgstr "最新バージョンです。"
+
 #: src/routes/+error.svelte:70
 msgid "This profile or account does not have access to it."
 msgstr "このプロファイルまたはアカウントでは開けません。"
@@ -522,7 +564,7 @@ msgstr "この曲にはオフライン保存できる再生用ファイルがあ
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
-#: src/lib/shell/AppShell.svelte:669
+#: src/lib/shell/AppShell.svelte:688
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -530,11 +572,11 @@ msgstr "リクエストが集中しています。少し待ってから再試行
 msgid "Too many requests. Try again shortly."
 msgstr "リクエストが多すぎます。しばらくしてから再試行してください。"
 
-#: src/lib/shell/AppShell.svelte:104
+#: src/lib/shell/AppShell.svelte:112
 msgid "Tracks"
 msgstr "トラック"
 
-#: src/lib/shell/AppShell.svelte:467
+#: src/lib/shell/AppShell.svelte:475
 msgid "Trash"
 msgstr "ゴミ箱"
 
@@ -542,10 +584,26 @@ msgstr "ゴミ箱"
 msgid "Try again"
 msgstr "再試行"
 
-#: src/lib/state.svelte.ts:298
-#: src/lib/state.svelte.ts:326
+#: src/lib/state.svelte.ts:301
+#: src/lib/state.svelte.ts:329
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
+
+#: src/lib/shell/AppShell.svelte:648
+msgid "Update available"
+msgstr "アップデートがあります"
+
+#: src/lib/about/UpdateRow.svelte:85
+msgid "Update now"
+msgstr "今すぐ更新"
+
+#: src/lib/about/UpdateRow.svelte:38
+msgid "Updates"
+msgstr "アップデート"
+
+#: src/lib/about/UpdateRow.svelte:85
+msgid "Updating…"
+msgstr "更新中…"
 
 #: src/lib/offline/MediaFolderRow.svelte:91
 msgid "Use the default folder"
@@ -555,7 +613,7 @@ msgstr "既定のフォルダーに戻す"
 msgid "Use your passkey to open your library. No password needed."
 msgstr "パスワードは不要です。パスキーでライブラリを開きます。"
 
-#: src/lib/about/AboutSection.svelte:28
+#: src/lib/about/AboutSection.svelte:29
 msgid "Version"
 msgstr "バージョン"
 
@@ -588,6 +646,14 @@ msgstr "オフライン保存待ち"
 msgid "Welcome back"
 msgstr "おかえりなさい"
 
+#: src/lib/about/UpdateRow.svelte:67
+msgid "What's new"
+msgstr "更新内容"
+
+#: src/lib/about/UpdateRow.svelte:67
+msgid "What's new and downloads"
+msgstr "更新内容とダウンロード"
+
 #: src/routes/+error.svelte:63
 msgid "You are offline"
 msgstr "オフラインです"
@@ -601,13 +667,18 @@ msgstr "このページは開けません"
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
-#: src/lib/shell/AppShell.svelte:304
+#: src/lib/shell/AppShell.svelte:312
 msgid "Your music library, everywhere."
 msgstr "あなたの音楽ライブラリを、どこでも。"
 
 #: src/lib/ui/AuthLayout.svelte:38
 msgid "Your music. Still yours."
 msgstr "あなたの音楽は、あなたのもの。"
+
+#. placeholder {0}: app.serverVersion
+#: src/lib/about/UpdateRow.svelte:46
+msgid "Your server still runs {0}. Update it first, or some things may not work."
+msgstr "サーバーはまだ{0}です。先にサーバーを更新しないと、一部の機能が動かないことがあります。"
 
 #: src/lib/i18n.ts:91
 #: src/lib/i18n.ts:123

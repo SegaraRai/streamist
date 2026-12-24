@@ -9,6 +9,8 @@ mod media;
 mod offline;
 mod playback;
 mod profile;
+#[cfg(target_os = "windows")]
+mod update;
 mod web;
 
 use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse};
@@ -49,6 +51,11 @@ pub fn run() {
         .setup(|app| {
             let profile = NativeProfile::from_tauri(app.config())
                 .map_err(|error| format!("invalid native profile: {error}"))?;
+            #[cfg(target_os = "windows")]
+            if update::is_supported(app.config()) {
+                app.handle()
+                    .plugin(tauri_plugin_updater::Builder::new().build())?;
+            }
             let auth = Accounts::open(profile, app.path().app_data_dir()?)
                 .map_err(|error| format!("native authentication is unavailable: {error}"))?;
             let offline = offline::start(app.handle(), &app.path().app_data_dir()?, auth.clone())
@@ -155,6 +162,12 @@ pub fn run() {
             playback::commands::playback_set_volume,
             playback::commands::playback_update_metadata,
             playback::commands::playback_clear,
+            #[cfg(target_os = "windows")]
+            update::update_supported,
+            #[cfg(target_os = "windows")]
+            update::update_check,
+            #[cfg(target_os = "windows")]
+            update::update_install,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build Streamist")

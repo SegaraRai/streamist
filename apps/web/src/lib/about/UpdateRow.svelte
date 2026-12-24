@@ -1,0 +1,100 @@
+<script lang="ts">
+  import type { MessageDescriptor } from "@lingui/core";
+  import { msg, t } from "lingui-for-svelte/macro";
+  import { style } from "stillwind/svelte";
+
+  import { errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { useApp } from "#lib/state.svelte.ts";
+
+  import { isServerOlder, releaseUrl } from "./app-update.svelte.ts";
+
+  const app = useApp();
+  const update = app.update;
+
+  let error = $state<UiMessage | null>(null);
+
+  async function run(action: () => Promise<void>, failure: MessageDescriptor) {
+    error = null;
+    try {
+      await action();
+    } catch (cause) {
+      console.error("The update failed", cause);
+      error = errorMessage(cause, failure);
+    }
+  }
+</script>
+
+{#if update.supported}
+  {const available = $derived(update.available)}
+  <div {...style("item-row")}>
+    <span {...style("item-row-icon")}>
+      <span {...style("icon-lucide--circle-arrow-up")}></span>
+    </span>
+    <div {...style("item-row-content")}>
+      <strong>
+        {#if available}
+          {$t`Streamist ${available.version} is available`}
+        {:else}
+          {$t`Updates`}
+        {/if}
+      </strong>
+      <p {...style("tabular-nums item-row-description")} role="status">
+        {#if update.progress !== null}
+          {$t`Downloading: ${update.progress}%`}
+        {:else if available}
+          {#if app.serverVersion && isServerOlder(app.serverVersion, available.version)}
+            {$t`Your server still runs ${app.serverVersion}. Update it first, or some things may not work.`}
+          {:else if available.installs}
+            {$t`Streamist closes for the update and opens again.`}
+          {:else}
+            {$t`Download the portable archive and replace this one with it.`}
+          {/if}
+        {:else if update.checking}
+          {$t`Looking for updates…`}
+        {:else if update.upToDate}
+          {$t`This is the latest version.`}
+        {:else}
+          {$t`Streamist looks for new versions while it is open.`}
+        {/if}
+      </p>
+      {#if available}
+        <a
+          {...style("inline-block mt-1 text-accent-text font-semibold actionable:ah:underline")}
+          href={releaseUrl(available.version)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {available.installs ? $t`What's new` : $t`What's new and downloads`}
+        </a>
+      {/if}
+      {#if error}
+        <p {...style("mt-1 text-danger")} role="alert">
+          {typeof error === "string" ? error : $t(error)}
+        </p>
+      {/if}
+    </div>
+    {#if available?.installs}
+      <button
+        {...style("button-primary button-fit")}
+        type="button"
+        disabled={update.progress !== null}
+        onclick={() => {
+          void run(() => update.install(), msg`Could not install the update. Try again later.`);
+        }}
+      >
+        {update.progress === null ? $t`Update now` : $t`Updating…`}
+      </button>
+    {:else if !available}
+      <button
+        {...style("button-secondary button-fit")}
+        type="button"
+        disabled={update.checking}
+        onclick={() => {
+          void run(() => update.check(), msg`Could not reach the updates. Try again later.`);
+        }}
+      >
+        {$t`Check for updates`}
+      </button>
+    {/if}
+  </div>
+{/if}

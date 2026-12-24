@@ -86,6 +86,17 @@ if (process.platform === "win32" && profile === "production" && command[0] === "
   );
 }
 
+// With the key of the updater, the Windows release also gets the signature that an installed app
+// asks for before it updates itself (src-tauri/src/update.rs). Only CI has the key.
+if (
+  process.platform === "win32" &&
+  profile === "production" &&
+  command[0] === "build" &&
+  process.env.TAURI_SIGNING_PRIVATE_KEY
+) {
+  configs.push(JSON.stringify({ bundle: { createUpdaterArtifacts: true } }));
+}
+
 /** Builds the transcoder as the CLI ships it, and returns its path. */
 function buildTranscoder(): string {
   const root = join(appRoot, "..", "..");

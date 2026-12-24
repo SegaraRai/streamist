@@ -1,5 +1,6 @@
-//! Asks before the window closes while a page is uploading, which closing would break off. A
-//! browser asks by itself when a page wants it to; a window has to do it here.
+//! Asks before the window closes, or the app for an update, while a page is uploading, which
+//! closing would break off. A browser asks by itself when a page wants it to; a window has to do
+//! it here.
 
 use std::sync::{
     Mutex,
@@ -41,15 +42,51 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
     let WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
-    let guard = window.state::<CloseGuard>();
-    let Some(question) = guard.question.lock().expect("no holder panics").clone() else {
+    let Some(question) = question(window) else {
         return;
     };
     api.prevent_close();
-    if guard.asking.swap(true, Ordering::SeqCst) {
+    ask(window, question, {
+        let window = window.clone();
+        move |close| {
+            if close && let Err(error) = window.destroy() {
+                eprintln!("could not close the window: {error}");
+            }
+        }
+    });
+}
+
+/// Whether the app may close now, after asking where a page wants it to.
+pub async fn may_close(window: &Window) -> bool {
+    let Some(question) = question(window) else {
+        return true;
+    };
+    let (answer, answered) = tokio::sync::oneshot::channel();
+    ask(window, question, move |close| {
+        let _ = answer.send(close);
+    });
+    // Another question that is still open drops this one unanswered.
+    answered.await.unwrap_or(false)
+}
+
+fn question(window: &Window) -> Option<Question> {
+    window
+        .state::<CloseGuard>()
+        .question
+        .lock()
+        .expect("no holder panics")
+        .clone()
+}
+
+/// Asks `question` unless one is open already.
+fn ask(window: &Window, question: Question, answer: impl FnOnce(bool) + Send + 'static) {
+    if window
+        .state::<CloseGuard>()
+        .asking
+        .swap(true, Ordering::SeqCst)
+    {
         return;
     }
-    let window = window.clone();
     window
         .dialog()
         .message(question.message)
@@ -59,7 +96,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
             question.close,
             question.stay,
         ))
-        .parent(&window)
+        .parent(window)
         .show({
             let window = window.clone();
             move |close| {
@@ -67,9 +104,7 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
                     .state::<CloseGuard>()
                     .asking
                     .store(false, Ordering::SeqCst);
-                if close && let Err(error) = window.destroy() {
-                    eprintln!("could not close the window: {error}");
-                }
+                answer(close);
             }
         });
 }

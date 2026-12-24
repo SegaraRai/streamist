@@ -68,6 +68,11 @@ export interface PreviewScenario {
   repair?: "clean" | "issues" | "large-backfill" | "running";
   /** Whether this fixture scenario simulates native local conversion availability. */
   localConversion?: boolean;
+  /** What the Windows app finds when it looks for updates; the browser cannot when left out. */
+  appUpdate?: {
+    version: string;
+    installs: boolean;
+  } | null;
   /** How full the Trash list is, or whether restore is blocked by a deleted parent. */
   trash?: PreviewDensity | "restore-blocked";
   /** Profile management density, or viewing the app as a managed profile. */
@@ -264,6 +269,45 @@ export const previewScenarios: readonly PreviewScenario[] = [
     account: "typical",
     repair: "issues",
     localConversion: true,
+  },
+  {
+    id: "settings-update",
+    category: "settings",
+    title: "App update: available",
+    description: "The Windows app found a new version, which it can install.",
+    href: "/settings#about",
+    online: true,
+    devices: [],
+    account: "typical",
+    appUpdate: {
+      version: "0.0.0-preview",
+      installs: true,
+    },
+  },
+  {
+    id: "settings-update-portable",
+    category: "settings",
+    title: "App update: portable, older server",
+    description: "The portable Windows app found a version that its server does not run yet.",
+    href: "/settings#about",
+    online: true,
+    devices: [],
+    account: "typical",
+    appUpdate: {
+      version: "99.0.0",
+      installs: false,
+    },
+  },
+  {
+    id: "settings-update-none",
+    category: "settings",
+    title: "App update: none",
+    description: "The Windows app runs the latest version.",
+    href: "/settings#about",
+    online: true,
+    devices: [],
+    account: "typical",
+    appUpdate: null,
   },
   {
     id: "settings-repair-large-backfill",

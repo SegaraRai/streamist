@@ -1,3 +1,4 @@
+import { fixtureUpdate } from "#fixtures/update";
 import { fixtureCanConvertLocally } from "#fixtures/upload";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { MediaFolder } from "#lib/offline/media-folder.ts";
@@ -78,6 +79,25 @@ export interface CloseQuestion {
 
 export async function askBeforeClosing(_question: CloseQuestion | null): Promise<void> {
   // The browser asks by itself, in its own words, once the page handles `beforeunload`.
+}
+
+export interface AvailableUpdate {
+  version: string;
+  /** Whether the app can install it, rather than only say where to get it. */
+  installs: boolean;
+}
+
+/** A page is always the server's version; fixture scenarios may preview the app's updates. */
+export async function canUpdate(): Promise<boolean> {
+  return fixtureUpdate() !== undefined;
+}
+
+export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+  return fixtureUpdate() ?? null;
+}
+
+export async function installUpdate(_onProgress: (percent: number) => void): Promise<void> {
+  // Native only.
 }
 
 export async function switchAccount(): Promise<void> {

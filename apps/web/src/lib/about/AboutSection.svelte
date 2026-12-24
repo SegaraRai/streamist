@@ -5,6 +5,7 @@
   import { useClient } from "#lib/client-context.svelte.ts";
   import SettingsSection from "#lib/settings/SettingsSection.svelte";
 
+  import UpdateRow from "./UpdateRow.svelte";
   import { appVersion } from "./version.ts";
 
   let {
@@ -36,6 +37,7 @@
         {/if}
       </span>
     </div>
+    <UpdateRow />
     <a {...style("item-row hover:bg-current/5")} href={client.href("/settings/licenses")}>
       <span {...style("item-row-icon")}>
         <span {...style("icon-lucide--scale")}></span>

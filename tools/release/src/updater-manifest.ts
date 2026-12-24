@@ -1,0 +1,43 @@
+// Renders `latest.json` of a GitHub Release, which the installed apps read to update themselves
+// (apps/native/src-tauri/src/update.rs): src/bin/updater-manifest.ts writes it.
+
+import { releaseTag } from "./draft.ts";
+
+/** Values for the manifest. */
+export interface UpdaterManifestInput {
+  /** Repository as `owner/name`. */
+  repository: string;
+  /** Version of the release without a leading `v`. */
+  version: string;
+  /** When the release was built. */
+  date: Date;
+  /** File name of the Windows installer in the release. */
+  installer: string;
+  /** Contents of the installer's `.sig` file. */
+  signature: string;
+}
+
+/**
+ * Renders the manifest in the format of Tauri's updater.
+ *
+ * @param input Release values.
+ * @returns The JSON text.
+ */
+export function renderUpdaterManifest(input: UpdaterManifestInput): string {
+  const { repository, version, date, installer } = input;
+  const signature = input.signature.trim();
+  if (!signature) {
+    throw new Error("The signature of the Windows installer is empty");
+  }
+  const manifest = {
+    version,
+    pub_date: date.toISOString(),
+    platforms: {
+      "windows-x86_64": {
+        signature,
+        url: `https://github.com/${repository}/releases/download/${releaseTag(version)}/${encodeURIComponent(installer)}`,
+      },
+    },
+  };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}

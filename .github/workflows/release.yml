@@ -126,6 +126,13 @@ jobs:
           pattern: streamist-cli-standalone-*
           path: ${{ runner.temp }}/release
           merge-multiple: true
+      # The installed apps look for `latest.json` in the latest release. It names the installer
+      # and carries its signature.
+      - name: Write the updater manifest
+        env:
+          RELEASE: ${{ runner.temp }}/release
+          VERSION: ${{ needs.version.outputs.version }}
+        run: node tools/release/src/bin/updater-manifest.ts --repository "$GITHUB_REPOSITORY" --version "$VERSION" --directory "$RELEASE"
       - name: List checksums
         working-directory: ${{ runner.temp }}/release
         run: sha256sum -- * > SHA256SUMS.txt

@@ -9,6 +9,7 @@
 
   import FixtureAccountMenu from "#fixtures/AccountMenu.svelte";
   import { fixturesEnabled } from "#fixtures/playback";
+  import { isServerOlder } from "#lib/about/app-update.svelte.ts";
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
@@ -95,6 +96,13 @@
   const playbackRoute = $derived(currentRoute === "/now-playing");
   const compactPageHeaderVisible = $derived(Boolean(pageHeader.info && !pageHeader.sourceVisible));
   const viewer = $derived(app.user ?? data.session?.user ?? null);
+  // Not before the server runs that version too; Settings offers it even so.
+  const updateReady = $derived(
+    app.canManageLibrary &&
+      app.update.available !== null &&
+      app.serverVersion !== undefined &&
+      !isServerOlder(app.serverVersion, app.update.available.version),
+  );
   const accountName = $derived(viewer?.displayName ?? $t`Account`);
   const links = $derived([
     { href: "/", label: $t`Home`, icon: style("icon-lucide--house") },
@@ -627,6 +635,17 @@
             {$t`Saving offline`}
           </span>
           {app.offline.progress.done}/{app.offline.progress.total}
+        </a>
+      {/if}
+      {#if updateReady}
+        <a
+          {...style(
+            "inline-flex flex-none items-center gap-1.5 text-xs text-accent-text font-semibold actionable:ah:underline",
+          )}
+          href={client.href("/settings#about")}
+        >
+          <span {...style("icon-lucide--circle-arrow-up text-sm")} aria-hidden="true"></span>
+          {$t`Update available`}
         </a>
       {/if}
       {#if app.canManageLibrary}
