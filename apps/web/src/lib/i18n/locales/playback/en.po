@@ -124,9 +124,17 @@ msgstr "Erased “{0}” from the history"
 msgid "Erased the playback history"
 msgstr "Erased the playback history"
 
+#: src/lib/playback/history/HistoryPage.svelte:245
+msgid "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
+msgstr "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
+
 #: src/lib/playback/history/HistoryPage.svelte:39
 msgid "Everything"
 msgstr "Everything"
+
+#: src/lib/playback/history/HistoryPage.svelte:127
+msgid "Everything you've played, on any of your devices."
+msgstr "Everything you've played, on any of your devices."
 
 #: src/lib/playback/FullPlayer.svelte:77
 #: src/lib/playback/FullPlayerShowcase.svelte:76
@@ -442,14 +450,6 @@ msgstr "View all"
 #: src/lib/playback/Player.svelte:453
 msgid "Volume"
 msgstr "Volume"
-
-#: src/lib/playback/history/HistoryPage.svelte:245
-msgid "What this profile played in this time will be erased on all your devices. This cannot be undone."
-msgstr "What this profile played in this time will be erased on all your devices. This cannot be undone."
-
-#: src/lib/playback/history/HistoryPage.svelte:127
-msgid "What this profile played on all your devices. It is kept until you erase it, even after a track is deleted."
-msgstr "What this profile played on all your devices. It is kept until you erase it, even after a track is deleted."
 
 #: src/lib/playback/PlaybackContextSections.svelte:13
 #: src/lib/playback/PlaybackContextSections.svelte:14

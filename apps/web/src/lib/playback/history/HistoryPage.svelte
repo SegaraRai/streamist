@@ -124,7 +124,7 @@
 
 <PageIntro
   title={$t`Playback history`}
-  description={$t`What this profile played on all your devices. It is kept until you erase it, even after a track is deleted.`}
+  description={$t`Everything you've played, on any of your devices.`}
 >
   {#snippet actions()}
     {#if nativeClient}
@@ -242,7 +242,7 @@
     {:else}
       <span {...style("grid gap-4")}>
         <span>
-          {$t`What this profile played in this time will be erased on all your devices. This cannot be undone.`}
+          {$t`Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs.`}
         </span>
         <select {...style("form-control")} aria-label={$t`Period to erase`} bind:value={period}>
           {#each Object.entries(PERIODS) as [period, { label }]}

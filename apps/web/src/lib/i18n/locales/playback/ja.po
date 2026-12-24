@@ -124,9 +124,17 @@ msgstr "「{0}」を履歴から消去しました"
 msgid "Erased the playback history"
 msgstr "再生履歴を消去しました"
 
+#: src/lib/playback/history/HistoryPage.svelte:245
+msgid "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
+msgstr "選んだ期間の再生履歴を消去します。ほかの端末からも消え、元に戻せません。ほかのプロファイルの履歴はそのままです。"
+
 #: src/lib/playback/history/HistoryPage.svelte:39
 msgid "Everything"
 msgstr "すべて"
+
+#: src/lib/playback/history/HistoryPage.svelte:127
+msgid "Everything you've played, on any of your devices."
+msgstr "これまでに再生した曲です。どの端末で聴いた曲もここに残ります。"
 
 #: src/lib/playback/FullPlayer.svelte:77
 #: src/lib/playback/FullPlayerShowcase.svelte:76
@@ -442,14 +450,6 @@ msgstr "すべて表示"
 #: src/lib/playback/Player.svelte:453
 msgid "Volume"
 msgstr "音量"
-
-#: src/lib/playback/history/HistoryPage.svelte:245
-msgid "What this profile played in this time will be erased on all your devices. This cannot be undone."
-msgstr "このプロファイルがこの期間に再生した記録を、すべての端末から消去します。この操作は取り消せません。"
-
-#: src/lib/playback/history/HistoryPage.svelte:127
-msgid "What this profile played on all your devices. It is kept until you erase it, even after a track is deleted."
-msgstr "このプロファイルがすべての端末で再生した曲の記録です。曲を削除しても、消去するまで残ります。"
 
 #: src/lib/playback/PlaybackContextSections.svelte:13
 #: src/lib/playback/PlaybackContextSections.svelte:14
