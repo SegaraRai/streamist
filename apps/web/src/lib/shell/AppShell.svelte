@@ -718,8 +718,9 @@
     </main>
   </section>
   {#if !playbackRoute}
-    <Player />
-    <MobilePrimaryNavigation />
+    <Player>
+      <MobilePrimaryNavigation />
+    </Player>
   {/if}
   <Shortcuts panelCoversPage={playbackSidebarOverlay} />
   <AgentConfirmDialog confirmations={agentConfirmations} />

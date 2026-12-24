@@ -3,7 +3,7 @@
   import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { tick } from "svelte";
+  import { tick, type Snippet } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionPath } from "#lib/library/collection-ref.ts";
@@ -33,6 +33,13 @@
   // sheet can follow a finger both up and down. The URL still names Now Playing.
   const SHEET_SETTLE_MS = 280;
 
+  let {
+    children,
+  }: {
+    /** What lies below the bar on a small screen: a swipe up from it opens the full player too. */
+    children?: Snippet;
+  } = $props();
+
   const app = useApp();
   const client = app.client;
   const playback = app.player.presentation;
@@ -52,6 +59,7 @@
   let sheetOffset = $state<number | null>(null);
   let sheetSettling = $state(false);
   let sheetElement = $state<HTMLElement>();
+  let barElement = $state<HTMLElement>();
   // Set from putting the sheet away until the history entry it had is gone.
   let sheetClosing = $state(false);
 
@@ -123,7 +131,7 @@
   }
 
   function beginOpenSwipe(event: TouchEvent) {
-    if (event.touches.length !== 1 || sheetSettling) {
+    if (event.touches.length !== 1 || sheetSettling || !barElement) {
       pull = null;
       return;
     }
@@ -131,7 +139,7 @@
     pull = {
       startX: touch.clientX,
       startY: touch.clientY,
-      top: (event.currentTarget as HTMLElement).getBoundingClientRect().top,
+      top: barElement.getBoundingClientRect().top,
       locked: null,
       samples: [{ y: touch.clientY, time: event.timeStamp }],
     };
@@ -214,255 +222,263 @@
   </div>
 {/if}
 
-{#if playback.current}
-  <footer
-    {@attach swipe.gesture}
-    {@attach touchMove(trackOpenSwipe)}
-    {...style(
-      playerBar,
-      playerBar.asContainer("inline-size"),
-      "fixed right-0 bottom-(--player-bottom-offset,0) left-0 z-70 grid px-3 py-1.5 grid-cols-[1fr_minmax(20rem,1.4fr)_1fr] items-center gap-5 border-line border-t player-bar ambient-player shell:backdrop-blur-2xl",
-      "max-shell:grid-cols-[minmax(0,1fr)_auto] max-shell:gap-2",
-      { "playback-player:": playbackTransition.for("surface") },
-      style.forward({
-        style: trackAmbienceStyle(playback.current, swipe.toward),
-      }),
-    )}
-    data-sideways-swipe
-    data-following={swipe.following}
-    ontouchstart={beginOpenSwipe}
-    ontouchend={finishOpenSwipe}
-    ontouchcancel={resetOpenSwipe}
-  >
-    <span
+<div
+  {@attach touchMove(trackOpenSwipe)}
+  {...style("contents")}
+  ontouchstart={beginOpenSwipe}
+  ontouchend={finishOpenSwipe}
+  ontouchcancel={resetOpenSwipe}
+>
+  {#if playback.current}
+    <footer
+      bind:this={barElement}
+      {@attach swipe.gesture}
       {...style(
-        "absolute top-1 left-1/2 hidden h-0.5 w-8 bg-muted/50 rounded-full -translate-x-1/2 pointer-events-none touch:max-shell:block",
+        playerBar,
+        playerBar.asContainer("inline-size"),
+        "fixed right-0 bottom-(--player-bottom-offset,0) left-0 z-70 grid px-3 py-1.5 grid-cols-[1fr_minmax(20rem,1.4fr)_1fr] items-center gap-5 border-line border-t player-bar ambient-player shell:backdrop-blur-2xl",
+        "max-shell:grid-cols-[minmax(0,1fr)_auto] max-shell:gap-2",
+        { "playback-player:": playbackTransition.for("surface") },
+        style.forward({
+          style: trackAmbienceStyle(playback.current, swipe.toward),
+        }),
       )}
-      aria-hidden="true"
-    ></span>
-    <!-- The track leads to its album, all but the artist, which leads to the artist. A swipe up
-         opens the full player, as does its button among the controls. -->
-    <div {...style("flex min-w-0 items-center gap-3")}>
-      <TrackSwiper {...style("flex-1")} {swipe} track={playback.current}>
-        {#snippet pane(track, current)}
-          <div {...style("relative flex min-w-0 items-center gap-3")}>
-            {#if track.albumId}
-              <a
-                {...style("absolute inset-0 rounded-ui-sm focus-visible:-outline-offset-2")}
-                href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
-                aria-label={$t`Open ${track.album}`}
-              ></a>
-            {/if}
-            <span
-              {...style(
-                "flex-none pointer-events-none",
-                { [playerBar.at("width < 23.8125rem")]: "hidden" },
-                current && { "playback-player:": playbackArtworkTransition.for("artwork") },
-              )}
-            >
-              <Artwork
-                id={track.albumId ?? track.id}
-                title={track.album}
-                artwork={track.artwork}
-                size="player"
-              />
-            </span>
-            <div {...style("relative grid min-w-0 gap-1 pointer-events-none")}>
-              <!-- The bar has room for three lines: where it plays takes the title's second one. -->
-              <strong
-                {...style(
-                  "leading-tight",
-                  app.player.hub.target === "local" ? "line-clamp-2" : "line-clamp-1",
-                  current && { "playback-player:": playbackTransition.for("text-title") },
-                )}
-              >
-                {track.title}
-              </strong>
-              <!-- The padding keeps the artist link's focus ring clear of the truncation clip. -->
+      data-sideways-swipe
+      data-following={swipe.following}
+    >
+      <span
+        {...style(
+          "absolute top-1 left-1/2 hidden h-0.5 w-8 bg-muted/50 rounded-full -translate-x-1/2 pointer-events-none touch:max-shell:block",
+        )}
+        aria-hidden="true"
+      ></span>
+      <!-- The track leads to its album, all but the artist, which leads to the artist. A swipe up
+           opens the full player, as does its button among the controls. -->
+      <div {...style("flex min-w-0 items-center gap-3")}>
+        <TrackSwiper {...style("flex-1")} {swipe} track={playback.current}>
+          {#snippet pane(track, current)}
+            <div {...style("relative flex min-w-0 items-center gap-3")}>
+              {#if track.albumId}
+                <a
+                  {...style("absolute inset-0 rounded-ui-sm focus-visible:-outline-offset-2")}
+                  href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
+                  aria-label={$t`Open ${track.album}`}
+                ></a>
+              {/if}
               <span
                 {...style(
-                  "truncate -m-0.5 p-0.5 text-xs text-muted",
-                  current && { "playback-player:": playbackTransition.for("text-artist") },
+                  "flex-none pointer-events-none",
+                  { [playerBar.at("width < 23.8125rem")]: "hidden" },
+                  current && { "playback-player:": playbackArtworkTransition.for("artwork") },
                 )}
               >
-                <ArtistLine
-                  {...style("pointer-events-auto")}
-                  text={track.artist}
-                  credits={track.credits}
-                  artistId={track.primaryArtistId}
+                <Artwork
+                  id={track.albumId ?? track.id}
+                  title={track.album}
+                  artwork={track.artwork}
+                  size="player"
                 />
               </span>
-              {#if current}
-                <span
-                  {...style("absolute truncate text-xs text-muted", {
-                    "playback-player:": playbackTransition.for("text-album"),
-                  })}
+              <div {...style("relative grid min-w-0 gap-1 pointer-events-none")}>
+                <!-- The bar has room for three lines: where it plays takes the title's second one. -->
+                <strong
+                  {...style(
+                    "leading-tight",
+                    app.player.hub.target === "local" ? "line-clamp-2" : "line-clamp-1",
+                    current && { "playback-player:": playbackTransition.for("text-title") },
+                  )}
                 >
-                  <!-- Intentionally empty. Only for view transition. -->
+                  {track.title}
+                </strong>
+                <!-- The padding keeps the artist link's focus ring clear of the truncation clip. -->
+                <span
+                  {...style(
+                    "truncate -m-0.5 p-0.5 text-xs text-muted",
+                    current && { "playback-player:": playbackTransition.for("text-artist") },
+                  )}
+                >
+                  <ArtistLine
+                    {...style("pointer-events-auto")}
+                    text={track.artist}
+                    credits={track.credits}
+                    artistId={track.primaryArtistId}
+                  />
                 </span>
-              {/if}
-              <PlaybackRemoteNotice
-                {...style(
-                  "pointer-events-auto",
-                  current && { "playback-player:": playbackTransition.for("remote-notice") },
-                )}
-              />
+                {#if current}
+                  <span
+                    {...style("absolute truncate text-xs text-muted", {
+                      "playback-player:": playbackTransition.for("text-album"),
+                    })}
+                  >
+                    <!-- Intentionally empty. Only for view transition. -->
+                  </span>
+                {/if}
+                <PlaybackRemoteNotice
+                  {...style(
+                    "pointer-events-auto",
+                    current && { "playback-player:": playbackTransition.for("remote-notice") },
+                  )}
+                />
+              </div>
             </div>
-          </div>
-        {/snippet}
-      </TrackSwiper>
-    </div>
-    <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
-      <div {...style("flex items-center justify-center gap-3", playbackTransition.for("controls"))}>
-        <button
-          {...style(
-            "button-icon aria-pressed:text-accent-text max-sm:hidden",
-            playbackTransition.for("controls-shuffle"),
-          )}
-          type="button"
-          aria-pressed={playback.shuffle}
-          aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
-          onclick={() => {
-            playback.toggleShuffle();
-          }}
-        >
-          <span {...style("icon-ui--shuffle")}></span>
-        </button>
-        <button
-          {...style("button-icon", playbackTransition.for("controls-previous"))}
-          type="button"
-          aria-label={$t`Previous`}
-          onclick={() => {
-            playback.playPrevious();
-          }}
-        >
-          <span {...style("icon-ui--previous text-xl")}></span>
-        </button>
-        <button
-          {...style(
-            "button-playback button-size-sm",
-            playbackTransition.for("controls-play-pause"),
-          )}
-          type="button"
-          aria-label={playback.playing ? $t`Pause` : $t`Play`}
-          onclick={() => {
-            playback.toggle();
-          }}
-        >
-          <PlaybackToggleIcon {...style("size-5")} playing={playback.playing} />
-        </button>
-        <button
-          {...style("button-icon", playbackTransition.for("controls-next"))}
-          type="button"
-          aria-label={$t`Next`}
-          onclick={() => {
-            playback.playNext();
-          }}
-        >
-          <span {...style("icon-ui--next text-xl")}></span>
-        </button>
-        <button
-          {...style(
-            "button-icon aria-pressed:text-accent-text max-sm:hidden",
-            playbackTransition.for("controls-repeat"),
-          )}
-          type="button"
-          aria-pressed={playback.repeat !== "off"}
-          aria-label={playback.repeat === "off"
-            ? $t`Repeat off`
-            : playback.repeat === "one"
-              ? $t`Repeat one track`
-              : $t`Repeat all tracks`}
-          onclick={() => {
-            playback.cycleRepeat();
-          }}
-        >
-          <span {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
-          ></span>
-        </button>
+          {/snippet}
+        </TrackSwiper>
       </div>
-      <PlaybackProgress
-        {...style("max-shell:hidden")}
-        value={playback.positionSeconds}
-        duration={playback.durationSeconds}
-        transition="player"
-        layout="inline"
-        onseek={(value) => {
-          playback.seek(value);
-        }}
-      />
-    </div>
-    <div
-      {...style(
-        "flex items-center justify-end gap-1.5 text-muted max-shell:hidden",
-        playbackFooterTransition.for("extra"),
-      )}
-    >
-      <PlaybackDevicePicker placement="above" />
-      <button
-        {...style("button-icon aria-expanded:text-accent-text")}
-        type="button"
-        aria-label={$t`Now Playing`}
-        aria-expanded={playback.mode === "desktop-panel" &&
-          app.player.ui.panelView === "now-playing"}
-        onclick={() => {
-          app.player.ui.togglePanel("now-playing");
-        }}
-      >
-        <span {...style("icon-lucide--panel-right-open text-xl")}></span>
-      </button>
-      <button
-        {...style("button-icon aria-expanded:text-accent-text")}
-        type="button"
-        aria-label={$t`Queue`}
-        aria-expanded={playback.mode === "desktop-panel" &&
-          app.player.ui.panelView !== "now-playing"}
-        onclick={() => {
-          app.player.ui.togglePanel("queue");
-        }}
-      >
-        <span {...style("icon-lucide--list-music text-xl")}></span>
-      </button>
-      <div
-        {...style("flex min-w-0 items-center gap-1.5")}
-        onwheel={(event) => {
-          adjustVolumeWithWheel(event);
-        }}
-      >
-        <button
-          {...style("flex-none button-icon")}
-          type="button"
-          aria-label={playback.volume === 0 ? $t`Unmute` : $t`Mute`}
-          aria-pressed={playback.volume === 0}
-          onclick={() => {
-            app.player.toggleMute();
-          }}
+      <div {...style("grid gap-1 max-shell:flex max-shell:justify-end")}>
+        <div
+          {...style("flex items-center justify-center gap-3", playbackTransition.for("controls"))}
         >
-          <span
+          <button
             {...style(
-              playback.volume === 0
-                ? "icon-ui--volume-mute"
-                : playback.volume < 0.5
-                  ? "icon-ui--volume-low"
-                  : "icon-ui--volume-high",
+              "button-icon aria-pressed:text-accent-text max-sm:hidden",
+              playbackTransition.for("controls-shuffle"),
             )}
-          ></span>
-        </button>
-        <Slider
-          {...style("w-24 flex-none")}
-          label={$t`Volume`}
-          value={playback.volume}
-          max={1}
-          step={0.01}
-          valueText={`${Math.round(playback.volume * 100)}%`}
-          oninput={(value) => {
-            playback.setVolume(value);
-          }}
-          onchange={(value) => {
-            playback.setVolume(value);
+            type="button"
+            aria-pressed={playback.shuffle}
+            aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
+            onclick={() => {
+              playback.toggleShuffle();
+            }}
+          >
+            <span {...style("icon-ui--shuffle")}></span>
+          </button>
+          <button
+            {...style("button-icon", playbackTransition.for("controls-previous"))}
+            type="button"
+            aria-label={$t`Previous`}
+            onclick={() => {
+              playback.playPrevious();
+            }}
+          >
+            <span {...style("icon-ui--previous text-xl")}></span>
+          </button>
+          <button
+            {...style(
+              "button-playback button-size-sm",
+              playbackTransition.for("controls-play-pause"),
+            )}
+            type="button"
+            aria-label={playback.playing ? $t`Pause` : $t`Play`}
+            onclick={() => {
+              playback.toggle();
+            }}
+          >
+            <PlaybackToggleIcon {...style("size-5")} playing={playback.playing} />
+          </button>
+          <button
+            {...style("button-icon", playbackTransition.for("controls-next"))}
+            type="button"
+            aria-label={$t`Next`}
+            onclick={() => {
+              playback.playNext();
+            }}
+          >
+            <span {...style("icon-ui--next text-xl")}></span>
+          </button>
+          <button
+            {...style(
+              "button-icon aria-pressed:text-accent-text max-sm:hidden",
+              playbackTransition.for("controls-repeat"),
+            )}
+            type="button"
+            aria-pressed={playback.repeat !== "off"}
+            aria-label={playback.repeat === "off"
+              ? $t`Repeat off`
+              : playback.repeat === "one"
+                ? $t`Repeat one track`
+                : $t`Repeat all tracks`}
+            onclick={() => {
+              playback.cycleRepeat();
+            }}
+          >
+            <span {...style(playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat")}
+            ></span>
+          </button>
+        </div>
+        <PlaybackProgress
+          {...style("max-shell:hidden")}
+          value={playback.positionSeconds}
+          duration={playback.durationSeconds}
+          transition="player"
+          layout="inline"
+          onseek={(value) => {
+            playback.seek(value);
           }}
         />
       </div>
-    </div>
-  </footer>
-{/if}
+      <div
+        {...style(
+          "flex items-center justify-end gap-1.5 text-muted max-shell:hidden",
+          playbackFooterTransition.for("extra"),
+        )}
+      >
+        <PlaybackDevicePicker placement="above" />
+        <button
+          {...style("button-icon aria-expanded:text-accent-text")}
+          type="button"
+          aria-label={$t`Now Playing`}
+          aria-expanded={playback.mode === "desktop-panel" &&
+            app.player.ui.panelView === "now-playing"}
+          onclick={() => {
+            app.player.ui.togglePanel("now-playing");
+          }}
+        >
+          <span {...style("icon-lucide--panel-right-open text-xl")}></span>
+        </button>
+        <button
+          {...style("button-icon aria-expanded:text-accent-text")}
+          type="button"
+          aria-label={$t`Queue`}
+          aria-expanded={playback.mode === "desktop-panel" &&
+            app.player.ui.panelView !== "now-playing"}
+          onclick={() => {
+            app.player.ui.togglePanel("queue");
+          }}
+        >
+          <span {...style("icon-lucide--list-music text-xl")}></span>
+        </button>
+        <div
+          {...style("flex min-w-0 items-center gap-1.5")}
+          onwheel={(event) => {
+            adjustVolumeWithWheel(event);
+          }}
+        >
+          <button
+            {...style("flex-none button-icon")}
+            type="button"
+            aria-label={playback.volume === 0 ? $t`Unmute` : $t`Mute`}
+            aria-pressed={playback.volume === 0}
+            onclick={() => {
+              app.player.toggleMute();
+            }}
+          >
+            <span
+              {...style(
+                playback.volume === 0
+                  ? "icon-ui--volume-mute"
+                  : playback.volume < 0.5
+                    ? "icon-ui--volume-low"
+                    : "icon-ui--volume-high",
+              )}
+            ></span>
+          </button>
+          <Slider
+            {...style("w-24 flex-none")}
+            label={$t`Volume`}
+            value={playback.volume}
+            max={1}
+            step={0.01}
+            valueText={`${Math.round(playback.volume * 100)}%`}
+            oninput={(value) => {
+              playback.setVolume(value);
+            }}
+            onchange={(value) => {
+              playback.setVolume(value);
+            }}
+          />
+        </div>
+      </div>
+    </footer>
+  {/if}
+  {@render children?.()}
+</div>
