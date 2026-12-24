@@ -115,7 +115,8 @@ Both read streams from the **media store** (`src/media_store`), Android through 
 `MediaFiles.kt`. It looks for a file in the music saved on the device, then among what played
 recently (up to 1 GB on Windows and 500 MB on Android, in the app's cache directory), and otherwise
 fetches it with the account's access token, which the players never see. A track of up to 32 MB is
-fetched whole, one after another, and goes on after a lost connection.
+fetched whole, one after another, and goes on after a lost connection. It plays before all of it has
+arrived: on Android at once, on Windows after the first 256 KB, which Windows insists on.
 
 ### Updates
 

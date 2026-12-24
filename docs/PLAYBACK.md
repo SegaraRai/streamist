@@ -65,6 +65,11 @@ the current one ends, as is any track that failed ahead of its turn.
 - **Windows** plays a `MediaPlaybackList`, which leaves about 4 ms of silence.
 - **Android** plays an ExoPlayer playlist.
 
+Apart from that, a native app fetches the next three tracks while music plays, or only the next one
+on a mobile connection (`prefetch`), also with gapless playback off. They come one after another
+while neither the current nor the reserved track needs the connection, and stay on the device once
+they have arrived. A track of more than 32 MB is not fetched ahead.
+
 ### End of the queue
 
 With repeat off, after the last entry ends the queue starts over: the first entry becomes

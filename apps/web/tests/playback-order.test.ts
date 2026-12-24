@@ -79,6 +79,8 @@ class FakeAudio extends EventTarget {
   async updateMetadata() {}
 
   async forwardControls() {}
+
+  async prefetch() {}
 }
 
 let activeAudio = new FakeAudio();
@@ -450,6 +452,34 @@ it("reserves nothing with gapless playback off, and loads the next track at the 
     audio.dispatchEvent(new Event("ended"));
     await vi.waitFor(() => expect(audio.played.at(-1)).toBe("c"));
     expect(audio.next).toBeNull();
+  } finally {
+    cleanup();
+  }
+});
+
+it("has what comes next fetched ahead, also with gapless playback off", async () => {
+  const { owner, ownerHandlers, cleanup } = await setup(0, { gapless: false });
+  const coming = () => owner.coming?.map(({ source }) => source) ?? null;
+  try {
+    // A track that only waits, as after the app has opened, has nothing more fetched.
+    expect(coming()).toBeNull();
+    await owner.toggle();
+    await vi.waitFor(() => expect(coming()).toEqual(["b", "c", "d"]));
+    await owner.playNext();
+    await vi.waitFor(() => expect(coming()).toEqual(["c", "d"]));
+
+    owner.cycleRepeat();
+    await vi.waitFor(() => expect(coming()).toEqual(["c", "d", "a"]));
+    owner.cycleRepeat();
+    await vi.waitFor(() => expect(coming()).toEqual([]));
+
+    // Another device plays: this one needs nothing.
+    ownerHandlers.onDeactivate();
+    ownerHandlers.onSession({
+      ...owner.hub.session!,
+      activeConnectionId: "mirror",
+    });
+    expect(coming()).toEqual([]);
   } finally {
     cleanup();
   }

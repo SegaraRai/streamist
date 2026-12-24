@@ -23,7 +23,8 @@ const E_FAIL: HRESULT = HRESULT(0x80004005u32 as i32);
 
 /// Hands a file of the media store to Windows. A read waits for as long as the file takes to
 /// arrive, which leaves the player responsive: it buffers, and can go on to another source.
-/// Closing the reader ends that.
+/// Closing the reader ends that. A read brings all that was asked for, 256 KB at the start of a
+/// track: Windows takes a shorter one for the end of the file, and then plays nothing.
 #[implement(IRandomAccessStream, IInputStream, IOutputStream, IClosable)]
 pub struct MediaStream {
     reader: MediaReader,

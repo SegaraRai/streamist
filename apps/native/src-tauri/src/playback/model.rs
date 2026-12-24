@@ -27,6 +27,14 @@ pub struct NextMedia {
     pub(super) media: PlaybackMedia,
 }
 
+/// Audio that may play soon.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ComingMedia {
+    pub(super) source: String,
+    pub(super) byte_size: u64,
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackSnapshot {

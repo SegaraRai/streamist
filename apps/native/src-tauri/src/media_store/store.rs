@@ -5,12 +5,14 @@ use std::{
     sync::{Arc, Mutex, Weak},
 };
 
+use tauri::async_runtime::JoinHandle;
+
 use crate::{auth::accounts::Accounts, offline::Offline};
 
 use super::{
     MediaError, MediaReader, MediaRef,
     cache::Cache,
-    fetch::Fetch,
+    fetch::{Fetch, Purpose, Turns, WHOLE},
     reader::Data,
     source::{Library, Source},
 };
@@ -27,9 +29,19 @@ pub struct Inner<S> {
     cache: Arc<Cache>,
     /// The files being fetched, by account and path. Their readers keep them.
     fetches: Mutex<HashMap<(String, String), Weak<Fetch>>>,
-    /// Held by the fetch that uses the connection.
-    turns: Arc<tokio::sync::Mutex<()>>,
+    turns: Arc<Turns>,
+    ahead: Mutex<Ahead>,
 }
+
+/// What is fetched before the player asks for it.
+#[derive(Default)]
+struct Ahead {
+    task: Option<JoinHandle<()>>,
+    under_way: Arc<Mutex<UnderWay>>,
+}
+
+/// The file that the task fetches now.
+type UnderWay = Option<(MediaRef, Arc<Fetch>)>;
 
 /// The media files of every account, wherever they are.
 pub struct MediaStore<S = Library>(Arc<Inner<S>>);
@@ -47,22 +59,28 @@ impl<S: Source> MediaStore<S> {
             cache: Arc::new(Cache::open(folder, limit)?),
             fetches: Mutex::default(),
             turns: Arc::default(),
+            ahead: Mutex::default(),
         })))
     }
 
     /// Opens a file. It does not wait for the server: what is not on this device begins to
     /// arrive, and goes on doing so until the reader is closed.
     pub fn open(&self, media: MediaRef) -> MediaReader {
+        MediaReader::new(self.find(media, Purpose::Player))
+    }
+
+    /// The file on this device, or as it arrives.
+    fn find(&self, media: MediaRef, purpose: Purpose) -> Data {
         let on_device = |file: File| {
             let size = file.metadata().ok()?.len();
-            Some(MediaReader::new(Data::File(Arc::new(file), size)))
+            Some(Data::File(Arc::new(file), size))
         };
         let saved = self.0.source.saved(&media);
-        if let Some(reader) = saved
+        if let Some(file) = saved
             .and_then(|path| File::open(path).ok())
             .and_then(on_device)
         {
-            return reader;
+            return file;
         }
         let mut fetches = self.0.fetches.lock().expect("no holder panics");
         fetches.retain(|_, fetch| fetch.strong_count() > 0);
@@ -74,20 +92,61 @@ impl<S: Source> MediaStore<S> {
             ..
         } = &*self.0;
         if let Some(fetch) = fetches.get(&key).and_then(Weak::upgrade) {
-            fetch.retry(source.clone(), cache.clone(), turns.clone(), media);
-            return MediaReader::new(Data::Fetch(fetch));
+            fetch.join(source.clone(), cache.clone(), turns.clone(), media, purpose);
+            return Data::Fetch(fetch);
         }
-        if let Some(reader) = cache.get(&media).and_then(on_device) {
-            return reader;
+        if let Some(file) = cache.get(&media).and_then(on_device) {
+            return file;
         }
-        let fetch = Fetch::start(source.clone(), cache.clone(), turns.clone(), media);
+        let fetch = Fetch::start(source.clone(), cache.clone(), turns.clone(), media, purpose);
         let fetch = Arc::new(fetch);
         fetches.insert(key, Arc::downgrade(&fetch));
-        MediaReader::new(Data::Fetch(fetch))
+        Data::Fetch(fetch)
+    }
+
+    /// Has these files, given with their sizes, on this device before they are opened, one after
+    /// another while the player does not need the connection. They replace those of the last call.
+    pub fn prefetch(&self, files: Vec<(MediaRef, u64)>) {
+        let mut ahead = self.0.ahead.lock().expect("no holder panics");
+        if let Some(task) = ahead.task.take() {
+            task.abort();
+        }
+        // What has arrived of a file that is still wanted is not given up.
+        let wanted = |(media, _): &(MediaRef, Arc<Fetch>)| files.iter().any(|(it, _)| it == media);
+        let earlier = std::mem::take(&mut ahead.under_way);
+        let earlier = earlier.lock().expect("no holder panics").take();
+        let mut earlier = earlier.filter(wanted);
+        if files.is_empty() {
+            return;
+        }
+        let store = Arc::downgrade(&self.0);
+        let under_way = ahead.under_way.clone();
+        let set = move |fetch| *under_way.lock().expect("no holder panics") = fetch;
+        set(earlier.clone());
+        ahead.task = Some(tauri::async_runtime::spawn(async move {
+            for (media, bytes) in files {
+                let Some(store) = store.upgrade().map(Self) else {
+                    return;
+                };
+                // A larger file is not kept, and nor is any without room.
+                if bytes > WHOLE || !store.0.cache.fits(bytes) {
+                    continue;
+                }
+                let found = store.find(media.clone(), Purpose::Later);
+                drop(store);
+                earlier.take_if(|(it, _)| *it == media);
+                if let Data::Fetch(fetch) = found {
+                    set(Some((media, fetch.clone())));
+                    fetch.finished().await;
+                }
+            }
+            set(None);
+        }));
     }
 
     /// Removes everything of an account that signed out.
     pub fn forget(&self, account: &str) -> std::io::Result<()> {
+        self.prefetch(Vec::new());
         let fetches: Vec<_> = {
             let fetches = self.0.fetches.lock().expect("no holder panics");
             let of_account = fetches.iter().filter(|((owner, _), _)| owner == account);
@@ -112,7 +171,7 @@ mod tests {
     use std::{
         collections::VecDeque,
         path::Path,
-        sync::atomic::{AtomicBool, Ordering},
+        sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
         time::{Duration, Instant},
     };
 
@@ -131,7 +190,7 @@ mod tests {
 
     const LONG: Duration = Duration::from_secs(20);
 
-    /// A server with one file, which can cut its answers short.
+    /// A server with one file, which can cut its answers short or send them slowly.
     struct Server {
         address: String,
         body: Arc<Vec<u8>>,
@@ -142,6 +201,9 @@ mod tests {
         requests: Mutex<Vec<u64>>,
         /// How many bytes the next answers bring before the connection is lost.
         cuts: Mutex<VecDeque<usize>>,
+        /// How long a block takes, in milliseconds, and how many bytes were sent.
+        pace: AtomicU64,
+        sent: AtomicUsize,
     }
 
     impl Server {
@@ -164,7 +226,14 @@ mod tests {
             stream.write_all(head.as_bytes()).await.ok()?;
             let cut = self.cuts.lock().unwrap().pop_front();
             let until = cut.map_or(size, |cut| from + cut);
-            stream.write_all(&self.body[from..until]).await.ok()?;
+            for block in self.body[from..until].chunks(BLOCK as usize) {
+                let pace = Duration::from_millis(self.pace.load(Ordering::SeqCst));
+                if !pace.is_zero() {
+                    tokio::time::sleep(pace).await;
+                }
+                stream.write_all(block).await.ok()?;
+                self.sent.fetch_add(block.len(), Ordering::SeqCst);
+            }
             stream.shutdown().await.ok()
         }
     }
@@ -208,6 +277,8 @@ mod tests {
                 gone: AtomicBool::new(false),
                 requests: Mutex::default(),
                 cuts: Mutex::default(),
+                pace: AtomicU64::new(0),
+                sent: AtomicUsize::new(0),
             });
             let answering = Arc::downgrade(&server);
             tauri::async_runtime::spawn(async move {
@@ -242,6 +313,14 @@ mod tests {
                 }
             }
             bytes == self.server.body[offset..offset + length]
+        }
+
+        fn prefetch(&self, ids: &[&str]) {
+            let file = |id: &&str| {
+                let media = MediaRef::new("a", "owner", &format!("/media/audio/{id}"));
+                (media.unwrap(), self.server.body.len() as u64)
+            };
+            self.store.prefetch(ids.iter().map(file).collect());
         }
 
         fn requests(&self) -> Vec<u64> {
@@ -288,6 +367,104 @@ mod tests {
         assert!(device.reads(&again, 0, size));
         assert_eq!(again.read_at(size as u64, &mut [0], LONG), Ok(Read::End));
         assert_eq!(device.requests(), [0]);
+    }
+
+    #[test]
+    fn plays_before_the_whole_file_has_arrived() {
+        let blocks = 40;
+        let device = Device::new(blocks * BLOCK as usize);
+        device.server.pace.store(25, Ordering::SeqCst);
+        let reader = device.open("one");
+        // What Windows reads before it plays.
+        assert!(device.reads(&reader, 0, 256 * 1024));
+        let sent = device.server.sent.load(Ordering::SeqCst);
+        assert!(sent < blocks / 2 * BLOCK as usize, "{sent} bytes were sent");
+        assert!(!device.kept("one").exists());
+        // The rest comes in time, over the same connection.
+        assert!(device.reads(&reader, 0, blocks * BLOCK as usize));
+        assert_eq!(device.requests(), [0]);
+    }
+
+    #[test]
+    fn prefetches_files_to_keep_them() {
+        let device = Device::new(3 * BLOCK as usize);
+        device.prefetch(&["one", "two"]);
+        eventually(|| device.kept("one").exists() && device.kept("two").exists());
+        assert_eq!(device.requests(), [0, 0]);
+        // They are there already, and nothing holds on to them.
+        device.prefetch(&["two", "one"]);
+        device.server.away.store(true, Ordering::SeqCst);
+        assert!(device.reads(&device.open("one"), 0, 3 * BLOCK as usize));
+        eventually(|| {
+            let ahead = device.store.0.ahead.lock().unwrap();
+            ahead.under_way.lock().unwrap().is_none()
+        });
+        assert_eq!(device.requests(), [0, 0]);
+    }
+
+    #[test]
+    fn prefetching_gives_way_to_the_player() {
+        let blocks = 10;
+        let device = Device::new(blocks * BLOCK as usize);
+        device.server.pace.store(20, Ordering::SeqCst);
+        device.prefetch(&["later"]);
+        eventually(|| device.server.sent.load(Ordering::SeqCst) > 2 * BLOCK as usize);
+        let playing = device.open("now");
+        assert!(device.reads(&playing, 0, blocks * BLOCK as usize));
+        assert!(!device.kept("later").exists());
+        // It goes on where it was interrupted.
+        eventually(|| device.kept("later").exists());
+        let requests = device.requests();
+        assert_eq!(requests[..2], [0, 0]);
+        assert!(
+            requests.len() == 3 && requests[2] >= 2 * BLOCK,
+            "{requests:?}"
+        );
+    }
+
+    #[test]
+    fn a_track_that_was_being_prefetched_plays_at_once() {
+        let blocks = 20;
+        let device = Device::new(blocks * BLOCK as usize);
+        device.server.pace.store(20, Ordering::SeqCst);
+        device.prefetch(&["one", "two"]);
+        eventually(|| device.server.sent.load(Ordering::SeqCst) > 3 * BLOCK as usize);
+        let reader = device.open("one");
+        assert!(device.reads(&reader, 0, 2 * BLOCK as usize));
+        assert!(device.reads(&reader, 0, blocks * BLOCK as usize));
+        let requests = device.requests();
+        // What had arrived is not fetched again.
+        assert!(requests[1] >= 2 * BLOCK, "{requests:?}");
+    }
+
+    #[test]
+    fn prefetches_only_what_is_still_wanted() {
+        let device = Device::new(10 * BLOCK as usize);
+        device.server.pace.store(20, Ordering::SeqCst);
+        device.prefetch(&["one", "two", "three"]);
+        eventually(|| device.server.sent.load(Ordering::SeqCst) > 3 * BLOCK as usize);
+        // The queue changed: the one under way comes later, and keeps what has arrived.
+        device.prefetch(&["four", "one"]);
+        eventually(|| device.kept("one").exists() && device.kept("four").exists());
+        assert_eq!(device.requests(), [0, 0]);
+        device.prefetch(&["five"]);
+        eventually(|| device.requests().len() == 3);
+        device.prefetch(&[]);
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!device.kept("two").exists() && !device.kept("five").exists());
+        assert_eq!(device.requests().len(), 3);
+    }
+
+    #[test]
+    fn prefetches_nothing_that_cannot_be_kept() {
+        let device = Device::new(2 * BLOCK as usize);
+        let folder = device.folder.join("full");
+        let store = MediaStore::open_with(device.server.clone(), folder, 10).unwrap();
+        let media = MediaRef::new("a", "owner", "/media/audio/one").unwrap();
+        store.prefetch(vec![(media.clone(), 2 * BLOCK)]);
+        device.store.prefetch(vec![(media, WHOLE + 1)]);
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(device.requests().is_empty());
     }
 
     #[test]

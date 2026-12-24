@@ -92,3 +92,21 @@ it("starts with controls that act here, and forwards them when told to", async (
   say("playback://pause");
   expect(heard).toEqual(["playrequest", "pauserequest"]);
 });
+
+it("names the files to fetch ahead, unless their size is unknown", async () => {
+  const media = {
+    title: "",
+    artist: "",
+    album: "",
+    durationSeconds: 1,
+  };
+  await backend.prefetch([
+    { ...media, source: "https://music.example/media/audio/b", byteSize: 10 },
+    { ...media, source: "https://music.example/media/audio/c" },
+  ]);
+  expect(host.invoke).toHaveBeenLastCalledWith("playback_prefetch", {
+    account: "account",
+    profile: "owner",
+    media: [{ source: "https://music.example/media/audio/b", byteSize: 10 }],
+  });
+});

@@ -147,6 +147,14 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
     }
   }
 
+  async prefetch(media: readonly PlaybackMedia[]): Promise<void> {
+    await invoke("playback_prefetch", {
+      ...this.#owner,
+      // A file whose size is not known may be too large to keep.
+      media: media.flatMap(({ source, byteSize }) => (byteSize ? [{ source, byteSize }] : [])),
+    });
+  }
+
   async updateMetadata(media: PlaybackMedia): Promise<void> {
     const { item } = this.#snapshot;
     if (item) {

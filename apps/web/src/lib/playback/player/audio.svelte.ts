@@ -267,6 +267,11 @@ export class PlayerAudio {
     void this.#backend?.setNext(media).catch(() => {});
   }
 
+  /** Has the backend fetch what may play soon. */
+  prefetch(media: readonly PlaybackMedia[]) {
+    void this.#backend?.prefetch(media).catch(() => {});
+  }
+
   /** Has the system's controls ask this page rather than act on its own, stopped audio. */
   forwardControls(forward: boolean) {
     void this.#backend?.forwardControls(forward).catch(() => {});

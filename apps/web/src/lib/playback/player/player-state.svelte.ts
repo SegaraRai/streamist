@@ -26,6 +26,7 @@ import { playbackDeviceKind } from "#lib/playback/device.ts";
 import { playbackGain, playsInAlbumOrder } from "#lib/playback/loudness.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
+import { prefetchCount } from "#lib/playback/prefetch.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 import { platform } from "#platform/client";
@@ -282,6 +283,24 @@ export class PlayerState {
     return this.#queue.upcomingCount;
   }
 
+  /**
+   * What to have on this device before its turn comes, whether or not tracks follow without a
+   * gap. Null leaves it as it is: a track that is paused fetches nothing more.
+   */
+  get coming(): PlaybackMedia[] | null {
+    if (!this.#session.ownsAudio || this.#queue.rendered || !this.current) {
+      return [];
+    }
+    if (!this.playing) {
+      return null;
+    }
+    // Repeat one comes back to the track that is here already.
+    const coming = this.repeat === "one" ? [] : this.upcoming.slice(0, prefetchCount(navigator));
+    return coming.flatMap(
+      ({ track, index }) => this.#media(track, this.playQueue.entries[index]) ?? [],
+    );
+  }
+
   get shuffle(): boolean {
     return this.#queue.shuffle;
   }
@@ -336,6 +355,12 @@ export class PlayerState {
       $effect(() => {
         const next = this.#nextMedia();
         untrack(() => this.#audio.reserveNext(next));
+      });
+      $effect(() => {
+        const { coming } = this;
+        if (coming) {
+          untrack(() => this.#audio.prefetch(coming));
+        }
       });
       $effect(() => {
         const forward = !this.#session.ownsAudio;

@@ -5,10 +5,9 @@ use tauri::{AppHandle, Manager, State};
 #[cfg(target_os = "android")]
 use tauri_plugin_streamist_playback::StreamistPlaybackExt;
 
-#[cfg(target_os = "windows")]
-use crate::media_store::{MediaRef, MediaStore};
 use crate::{
     auth::accounts::{Accounts, Scope},
+    media_store::{MediaRef, MediaStore},
     offline::Offline,
 };
 
@@ -17,7 +16,9 @@ use super::android::{
     AttachPayload, LoadPayload, MetadataPayload, NextPayload, SeekPayload, StatePayload,
     VolumePayload, event_channel, scoped,
 };
-use super::{NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
+use super::{
+    ComingMedia, NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
+};
 #[cfg(target_os = "windows")]
 use super::{
     artwork::show_artwork_later, taskbar::update_taskbar_button, windows_player::TrackFile,
@@ -204,6 +205,29 @@ pub async fn playback_set_next(
     }
 }
 
+/// Has the media store fetch what may play soon, in order, in place of what it was told before.
+#[tauri::command]
+pub async fn playback_prefetch(
+    accounts: State<'_, Accounts>,
+    store: State<'_, MediaStore>,
+    account: String,
+    profile: String,
+    media: Vec<ComingMedia>,
+) -> Result<(), PlaybackError> {
+    let scope = accounts
+        .scope(&account, &profile)
+        .map_err(|error| PlaybackError::Native(error.to_string()))?;
+    let files = media.into_iter().filter_map(|media| {
+        // Saved music may have the address of its file.
+        let url = url::Url::parse(&media.source).ok()?;
+        let file = MediaRef::new(&account, &profile, url.path())?;
+        let valid = scope.auth.valid_media(&media.source);
+        valid.then_some((file, media.byte_size))
+    });
+    store.prefetch(files.collect());
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn playback_play(
     app: AppHandle,
@@ -367,8 +391,10 @@ pub fn playback_set_volume(
 pub fn playback_clear(
     app: AppHandle,
     manager: State<'_, PlaybackManager>,
+    store: State<'_, MediaStore>,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     manager.set_loaded(None);
+    store.prefetch(Vec::new());
     #[cfg(target_os = "android")]
     {
         let _ = manager;

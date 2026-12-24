@@ -53,6 +53,11 @@ export interface PlaybackBackend {
    * "advanced", which use up what was reserved. Where it cannot follow, "ended" comes instead.
    */
   setNext(media: PlaybackMedia | null): Promise<void>;
+  /**
+   * Fetches what may play soon, in order, while what plays does not need the connection. It
+   * replaces what was asked for before; a backend that keeps no files does nothing.
+   */
+  prefetch(media: readonly PlaybackMedia[]): Promise<void>;
   /** Takes new metadata or gain for the loaded media, without loading it again. */
   updateMetadata(media: PlaybackMedia): Promise<void>;
   play(): Promise<void>;
@@ -81,6 +86,7 @@ export abstract class EventPlaybackBackend implements PlaybackBackend {
 
   abstract load(media: PlaybackMedia, positionSeconds?: number): Promise<void>;
   abstract setNext(media: PlaybackMedia | null): Promise<void>;
+  abstract prefetch(media: readonly PlaybackMedia[]): Promise<void>;
   abstract updateMetadata(media: PlaybackMedia): Promise<void>;
   abstract play(): Promise<void>;
   abstract pause(): Promise<void>;

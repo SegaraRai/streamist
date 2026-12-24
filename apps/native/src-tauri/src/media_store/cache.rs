@@ -108,14 +108,24 @@ impl Cache {
         written
     }
 
-    /// Removes what has not played for longest until `bytes` more fit, leaving some of the
-    /// device's storage free. It tells whether they do.
+    /// How much may be kept, leaving some of the device's storage free.
+    fn limit(&self, total: u64, free: u64) -> u64 {
+        self.limit
+            .min((total + free).saturating_sub(RESERVED_BYTES))
+    }
+
+    /// Whether a file of this size would be kept.
+    pub fn fits(&self, bytes: u64) -> bool {
+        let total = self.files().iter().map(|kept| kept.bytes).sum();
+        fs4::available_space(&self.folder).is_ok_and(|free| bytes <= self.limit(total, free))
+    }
+
+    /// Removes what has not played for longest until `bytes` more fit. It tells whether they
+    /// do.
     fn make_room(&self, bytes: u64, free: u64) -> bool {
         let mut files = self.files();
         let mut total: u64 = files.iter().map(|kept| kept.bytes).sum();
-        let limit = self
-            .limit
-            .min((total + free).saturating_sub(RESERVED_BYTES));
+        let limit = self.limit(total, free);
         if bytes > limit {
             return false;
         }

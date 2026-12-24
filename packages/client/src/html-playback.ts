@@ -298,6 +298,9 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#applyVolume();
   }
 
+  /** It fetches the reserved track by itself, and keeps none. */
+  async prefetch(): Promise<void> {}
+
   /** The browser's controls always ask the page, through its media session. */
   async forwardControls(): Promise<void> {}
 

@@ -422,7 +422,7 @@ msgstr "This device"
 msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 msgstr "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 
-#: src/lib/playback/player/player-state.svelte.ts:142
+#: src/lib/playback/player/player-state.svelte.ts:143
 #: src/lib/playback/player/session.svelte.ts:154
 msgid "This track could not be played."
 msgstr "This track could not be played."

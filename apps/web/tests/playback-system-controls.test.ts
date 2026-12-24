@@ -27,6 +27,7 @@ class NativeAudio extends EventTarget {
   async setNext() {}
   async updateMetadata() {}
   async forwardControls() {}
+  async prefetch() {}
   async load(media: { source: string }, positionSeconds = 0) {
     this.source = media.source;
     this.positionSeconds = positionSeconds;

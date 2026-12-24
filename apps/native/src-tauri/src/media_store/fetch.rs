@@ -10,7 +10,10 @@ use std::{
 };
 
 use tauri::async_runtime::JoinHandle;
-use tokio::{sync::Notify, time::timeout};
+use tokio::{
+    sync::{Mutex as AsyncMutex, MutexGuard as AsyncMutexGuard, Notify, watch},
+    time::timeout,
+};
 
 use super::{MediaError, MediaRef, Read, cache::Cache, source::Source};
 
@@ -39,6 +42,54 @@ const RETRY_DELAYS: [u64; 5] = [1, 2, 5, 10, 30];
 
 /// The longest such delay while the player has nothing left to play.
 const RETRY_DELAY_WAITING: u64 = 3;
+
+/// Whom a file is fetched for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Purpose {
+    Player,
+    /// To be kept for later. It gives way to whatever the player needs.
+    Later,
+}
+
+/// Shares the connection out. The files of the player take turns, so that the next track does not
+/// take it from the current one, and the others wait for a time when none needs it.
+#[derive(Default)]
+pub struct Turns {
+    player: AsyncMutex<()>,
+    /// How many files of the player need the connection.
+    needed: watch::Sender<usize>,
+}
+
+struct Turn<'a> {
+    _player: AsyncMutexGuard<'a, ()>,
+    _needed: Needed<'a>,
+}
+
+struct Needed<'a>(&'a Turns);
+
+impl Drop for Needed<'_> {
+    fn drop(&mut self) {
+        self.0.needed.send_modify(|needed| *needed -= 1);
+    }
+}
+
+impl Turns {
+    async fn take(&self) -> Turn<'_> {
+        self.needed.send_modify(|needed| *needed += 1);
+        let needed = Needed(self);
+        Turn {
+            _player: self.player.lock().await,
+            _needed: needed,
+        }
+    }
+
+    /// Waits until the player needs the connection, or no longer does.
+    async fn until(&self, needed: bool) {
+        let mut changes = self.needed.subscribe();
+        // The sender is `self`, so it cannot be gone.
+        let _ = changes.wait_for(|count| (*count > 0) == needed).await;
+    }
+}
 
 #[derive(Default)]
 struct State {
@@ -91,6 +142,8 @@ struct Shared {
     changed: Condvar,
     /// Another block may be needed.
     wanted: Notify,
+    /// Whether it is kept, or failed.
+    finished: watch::Sender<bool>,
 }
 
 impl Shared {
@@ -101,6 +154,7 @@ impl Shared {
     fn fail(&self, error: MediaError) {
         self.state().error = Some(error);
         self.changed.notify_all();
+        self.finished.send_replace(true);
     }
 
     /// Takes in what the server sends from a block on, for as long as that is what is needed.
@@ -161,10 +215,9 @@ impl Shared {
         &self,
         source: &impl Source,
         media: &MediaRef,
-        turns: &tokio::sync::Mutex<()>,
+        turns: &Turns,
+        purpose: Purpose,
     ) -> Result<Vec<Arc<Vec<u8>>>, MediaError> {
-        // One track at a time: the next one does not take the connection from the current one. An
-        // image is small and does not wait.
         let mut turn = None;
         let mut failures = 0;
         loop {
@@ -181,11 +234,23 @@ impl Shared {
                 self.wanted.notified().await;
                 continue;
             };
-            if turn.is_none() && media.path.starts_with("/media/audio/") {
-                turn = Some(turns.lock().await);
+            // An image is small and does not wait.
+            let waits = purpose == Purpose::Player && media.path.starts_with("/media/audio/");
+            if waits && turn.is_none() {
+                turn = Some(turns.take().await);
                 continue;
             }
-            match self.receive(source, media, next, &mut failures).await {
+            let receive = self.receive(source, media, next, &mut failures);
+            let received = if purpose == Purpose::Later {
+                turns.until(false).await;
+                tokio::select! {
+                    received = receive => received,
+                    () = turns.until(true) => continue,
+                }
+            } else {
+                receive.await
+            };
+            match received {
                 Ok(()) => {}
                 // A track that has begun goes on once the connection is back. One that has not
                 // makes way for another, which may be on this device.
@@ -221,17 +286,19 @@ fn spawn<S: Source>(
     shared: Arc<Shared>,
     source: Arc<S>,
     cache: Arc<Cache>,
-    turns: Arc<tokio::sync::Mutex<()>>,
+    turns: Arc<Turns>,
     media: MediaRef,
+    purpose: Purpose,
 ) -> JoinHandle<()> {
     tauri::async_runtime::spawn(async move {
-        match shared.run(&*source, &media, &turns).await {
+        match shared.run(&*source, &media, &turns, purpose).await {
             Ok(blocks) => {
                 tauri::async_runtime::spawn_blocking(move || {
                     let wanted = || shared.state().error.is_none();
                     if let Err(error) = cache.put(&media, &blocks, wanted) {
                         eprintln!("could not keep a media file: {error}");
                     }
+                    shared.finished.send_replace(true);
                 });
             }
             Err(error) => shared.fail(error),
@@ -242,7 +309,7 @@ fn spawn<S: Source>(
 /// A file being fetched. It stops when the last reader lets go of it.
 pub struct Fetch {
     shared: Arc<Shared>,
-    task: Mutex<JoinHandle<()>>,
+    task: Mutex<(JoinHandle<()>, Purpose)>,
 }
 
 impl Drop for Fetch {
@@ -255,30 +322,48 @@ impl Fetch {
     pub fn start<S: Source>(
         source: Arc<S>,
         cache: Arc<Cache>,
-        turns: Arc<tokio::sync::Mutex<()>>,
+        turns: Arc<Turns>,
         media: MediaRef,
+        purpose: Purpose,
     ) -> Self {
         let shared = Arc::<Shared>::default();
-        let task = Mutex::new(spawn(shared.clone(), source, cache, turns, media));
-        Self { shared, task }
-    }
-
-    /// Tries again if it failed, for its earlier readers as well.
-    pub fn retry<S: Source>(
-        &self,
-        source: Arc<S>,
-        cache: Arc<Cache>,
-        turns: Arc<tokio::sync::Mutex<()>>,
-        media: MediaRef,
-    ) {
-        if self.shared.state().error.take().is_some() {
-            let task = spawn(self.shared.clone(), source, cache, turns, media);
-            *self.task.lock().expect("no holder panics") = task;
+        let task = spawn(shared.clone(), source, cache, turns, media, purpose);
+        Self {
+            shared,
+            task: Mutex::new((task, purpose)),
         }
     }
 
+    /// Goes on for `purpose` as well: at once if the player needs it now, and once more if it
+    /// failed, for its earlier readers too.
+    pub fn join<S: Source>(
+        &self,
+        source: Arc<S>,
+        cache: Arc<Cache>,
+        turns: Arc<Turns>,
+        media: MediaRef,
+        purpose: Purpose,
+    ) {
+        let mut task = self.task.lock().expect("no holder panics");
+        let failed = self.shared.state().error.take().is_some();
+        let hurry = purpose == Purpose::Player && task.1 == Purpose::Later;
+        if failed || hurry && !*self.shared.finished.borrow() {
+            task.0.abort();
+            self.shared.finished.send_replace(false);
+            let purpose = if hurry { purpose } else { task.1 };
+            let shared = self.shared.clone();
+            *task = (spawn(shared, source, cache, turns, media, purpose), purpose);
+        }
+    }
+
+    /// Waits until the file is kept, or failed.
+    pub async fn finished(&self) {
+        let mut changes = self.shared.finished.subscribe();
+        let _ = changes.wait_for(|finished| *finished).await;
+    }
+
     fn stop(&self) {
-        self.task.lock().expect("no holder panics").abort();
+        self.task.lock().expect("no holder panics").0.abort();
     }
 
     /// Ends it for every reader; what has arrived is not kept.
