@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { goto } from "$app/navigation";
   import { resolveMediaUrl } from "@streamist/client/media";
   import {
     TRASH_RETENTION_DAYS,
@@ -32,6 +33,15 @@
     title: string;
     backHref: string;
   } = $props();
+
+  // A managed profile only views the library: an address opened by hand leads back to the item.
+  $effect(() => {
+    if (!app.canManageLibrary) {
+      void goto(backHref, {
+        replace: true,
+      });
+    }
+  });
 
   type Image = ReturnType<typeof app.library.collectionImages>[number];
   type Role = "" | "artwork" | "heroBackground";
@@ -294,194 +304,197 @@
   </ActionMenu>
 {/snippet}
 
-<div {...style("page-container")}>
-  <a {...style("inline-flex mb-4 items-center gap-1.5 link-muted")} href={client.href(backHref)}>
-    <span {...style("icon-lucide--arrow-left")}></span>
-    {title}
-  </a>
-  <PageIntro
-    title={$t`Images`}
-    eyebrow={title}
-    description={full
-      ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
-      : undefined}
-  >
-    {#snippet actions()}
-      <div {...style("flex items-center gap-2")}>
-        <div
-          {...style("flex p-0.5 gap-0.5 rounded-ui-md border border-line")}
-          role="group"
-          aria-label={$t`View`}
-        >
+{#if app.canManageLibrary}
+  <div {...style("page-container")}>
+    <a {...style("inline-flex mb-4 items-center gap-1.5 link-muted")} href={client.href(backHref)}>
+      <span {...style("icon-lucide--arrow-left")}></span>
+      {title}
+    </a>
+    <PageIntro
+      title={$t`Images`}
+      eyebrow={title}
+      description={full
+        ? $t`This item has as many images as it can hold (${app.formatCount(imageLimit(owner.type))}).`
+        : undefined}
+    >
+      {#snippet actions()}
+        <div {...style("flex items-center gap-2")}>
+          <div
+            {...style("flex p-0.5 gap-0.5 rounded-ui-md border border-line")}
+            role="group"
+            aria-label={$t`View`}
+          >
+            <button
+              {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+              type="button"
+              aria-label={$t`Grid`}
+              aria-pressed={view === "grid"}
+              onclick={() => {
+                setView("grid");
+              }}
+            >
+              <span {...style("icon-lucide--layout-grid")}></span>
+            </button>
+            <button
+              {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+              type="button"
+              aria-label={$t`List`}
+              aria-pressed={view === "list"}
+              onclick={() => {
+                setView("list");
+              }}
+            >
+              <span {...style("icon-lucide--list")}></span>
+            </button>
+          </div>
           <button
-            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
+            {...style("button-primary")}
             type="button"
-            aria-label={$t`Grid`}
-            aria-pressed={view === "grid"}
+            disabled={!app.mediaTransformAvailable || full || uploading}
             onclick={() => {
-              setView("grid");
+              uploadInput?.click();
             }}
           >
-            <span {...style("icon-lucide--layout-grid")}></span>
-          </button>
-          <button
-            {...style("button-icon button-size-md aria-pressed:text-ink aria-pressed:bg-hover")}
-            type="button"
-            aria-label={$t`List`}
-            aria-pressed={view === "list"}
-            onclick={() => {
-              setView("list");
-            }}
-          >
-            <span {...style("icon-lucide--list")}></span>
+            <span {...style("icon-lucide--upload")}></span>
+            {$t`Add image`}
           </button>
         </div>
-        <button
-          {...style("button-primary")}
-          type="button"
-          disabled={!app.mediaTransformAvailable || full || uploading}
-          onclick={() => {
-            uploadInput?.click();
-          }}
-        >
-          <span {...style("icon-lucide--upload")}></span>
-          {$t`Add image`}
-        </button>
-      </div>
-    {/snippet}
-  </PageIntro>
+      {/snippet}
+    </PageIntro>
 
-  <input
-    bind:this={uploadInput}
-    {...style("sr-only")}
-    type="file"
-    accept={imageFileAccept}
-    multiple
-    disabled={!app.mediaTransformAvailable || full || uploading}
-    tabindex="-1"
-    aria-hidden="true"
-    onchange={(event) => {
-      const files = [...(event.currentTarget.files ?? [])];
-      if (files.length > 0) {
-        void upload(files);
-      }
-    }}
-  />
+    <input
+      bind:this={uploadInput}
+      {...style("sr-only")}
+      type="file"
+      accept={imageFileAccept}
+      multiple
+      disabled={!app.mediaTransformAvailable || full || uploading}
+      tabindex="-1"
+      aria-hidden="true"
+      onchange={(event) => {
+        const files = [...(event.currentTarget.files ?? [])];
+        if (files.length > 0) {
+          void upload(files);
+        }
+      }}
+    />
 
-  {#if status}
-    <p {...style("mb-5 text-muted")} role="status">
-      {typeof status === "string" ? status : $t(status)}
-    </p>
-  {/if}
+    {#if status}
+      <p {...style("mb-5 text-muted")} role="status">
+        {typeof status === "string" ? status : $t(status)}
+      </p>
+    {/if}
 
-  {#if images.length && view === "grid"}
-    <ul
-      {...style(
-        "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-sm:grid-cols-2 max-sm:gap-3",
-      )}
-    >
-      {#each images as image (image.id)}
-        <li {...style("grid min-w-0 content-start gap-2")}>
-          <div {...style("relative")}>
-            {@render preview(image, `${style.media("max-sm")} 50vw, 14rem`)}
-            {#if image.role}
-              <span
-                {...style(
-                  "absolute top-2 left-2 px-2 py-0.5 text-xs text-ink font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
-                )}
-              >
-                {roleLabel(image.role)}
-              </span>
-            {/if}
-          </div>
-          <div {...style("flex min-w-0 items-start gap-1")}>
-            <div {...style("grid min-w-0 flex-1 gap-0.5")}>
-              {@render nameField(image, true)}
-              <span {...style("px-2 text-xs text-muted tabular-nums")}>
+    {#if images.length && view === "grid"}
+      <ul
+        {...style(
+          "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-sm:grid-cols-2 max-sm:gap-3",
+        )}
+      >
+        {#each images as image (image.id)}
+          <li {...style("grid min-w-0 content-start gap-2")}>
+            <div {...style("relative")}>
+              {@render preview(image, `${style.media("max-sm")} 50vw, 14rem`)}
+              {#if image.role}
+                <span
+                  {...style(
+                    "absolute top-2 left-2 px-2 py-0.5 text-xs text-ink font-semibold bg-raised/90 rounded-full shadow-soft backdrop-blur",
+                  )}
+                >
+                  {roleLabel(image.role)}
+                </span>
+              {/if}
+            </div>
+            <div {...style("flex min-w-0 items-start gap-1")}>
+              <div {...style("grid min-w-0 flex-1 gap-0.5")}>
+                {@render nameField(image, true)}
+                <span {...style("px-2 text-xs text-muted tabular-nums")}>
+                  {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
+                    image.height}
+                </span>
+                {#if image.sourceInfo}
+                  <span {...style("px-2 text-[0.7rem] text-muted")}>
+                    {formatSourceImageInfo(image.sourceInfo)}
+                  </span>
+                {/if}
+              </div>
+              {@render imageMenu(image, true)}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {:else if images.length}
+      <ul {...style("grid rounded-ui-lg border border-line")}>
+        {#each images as image (image.id)}
+          <li
+            {...style(
+              "grid p-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b last:border-b-0",
+              "max-md:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2",
+            )}
+          >
+            <div {...style("max-md:row-span-2")}>
+              {@render preview(image, "4.5rem")}
+            </div>
+            {@render nameField(image, false)}
+            <select
+              {...style("form-control max-md:col-start-2 max-md:row-start-2")}
+              aria-label={$t`Role`}
+              value={image.role ?? ""}
+              onchange={(event) => {
+                void setRole(image, event.currentTarget.value as Role);
+              }}
+            >
+              <option value="">{$t`No role`}</option>
+              <option value="artwork">{$t`Artwork`}</option>
+              {#if owner.type === "artist"}
+                <option value="heroBackground">{$t`Header background`}</option>
+              {/if}
+            </select>
+            <span {...style("text-right text-xs text-muted tabular-nums max-md:hidden")}>
+              <span {...style("block")}>
                 {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
                   image.height}
               </span>
               {#if image.sourceInfo}
-                <span {...style("px-2 text-[0.7rem] text-muted")}>
+                <span {...style("block text-[0.7rem]")}>
                   {formatSourceImageInfo(image.sourceInfo)}
                 </span>
               {/if}
-            </div>
-            {@render imageMenu(image, true)}
-          </div>
-        </li>
-      {/each}
-    </ul>
-  {:else if images.length}
-    <ul {...style("grid rounded-ui-lg border border-line")}>
-      {#each images as image (image.id)}
-        <li
-          {...style(
-            "grid p-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b last:border-b-0",
-            "max-md:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2",
-          )}
-        >
-          <div {...style("max-md:row-span-2")}>
-            {@render preview(image, "4.5rem")}
-          </div>
-          {@render nameField(image, false)}
-          <select
-            {...style("form-control max-md:col-start-2 max-md:row-start-2")}
-            aria-label={$t`Role`}
-            value={image.role ?? ""}
-            onchange={(event) => {
-              void setRole(image, event.currentTarget.value as Role);
-            }}
-          >
-            <option value="">{$t`No role`}</option>
-            <option value="artwork">{$t`Artwork`}</option>
-            {#if owner.type === "artist"}
-              <option value="heroBackground">{$t`Header background`}</option>
-            {/if}
-          </select>
-          <span {...style("text-right text-xs text-muted tabular-nums max-md:hidden")}>
-            <span {...style("block")}>
-              {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ?? image.height}
+              {#if image.sourceFile}
+                <span {...style("block truncate text-[0.7rem]")}>
+                  {image.sourceFile.filename}
+                </span>
+              {/if}
             </span>
-            {#if image.sourceInfo}
-              <span {...style("block text-[0.7rem]")}>
-                {formatSourceImageInfo(image.sourceInfo)}
-              </span>
-            {/if}
-            {#if image.sourceFile}
-              <span {...style("block truncate text-[0.7rem]")}>
-                {image.sourceFile.filename}
-              </span>
-            {/if}
-          </span>
-          <div {...style("max-md:col-start-3 max-md:row-start-1")}>
-            {@render imageMenu(image, false)}
-          </div>
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <div
-      {...style(
-        "grid min-h-56 place-content-center gap-2 text-center text-muted rounded-ui-lg border border-line border-dashed",
-      )}
-    >
-      <span {...style("icon-lucide--images mx-auto text-3xl")}></span>
-      <p>
-        {$t`No images yet`}
-      </p>
-    </div>
-  {/if}
-</div>
+            <div {...style("max-md:col-start-3 max-md:row-start-1")}>
+              {@render imageMenu(image, false)}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {:else}
+      <div
+        {...style(
+          "grid min-h-56 place-content-center gap-2 text-center text-muted rounded-ui-lg border border-line border-dashed",
+        )}
+      >
+        <span {...style("icon-lucide--images mx-auto text-3xl")}></span>
+        <p>
+          {$t`No images yet`}
+        </p>
+      </div>
+    {/if}
+  </div>
 
-<ImageViewer {images} bind:index={viewerIndex} />
+  <ImageViewer {images} bind:index={viewerIndex} />
 
-<ConfirmDialog
-  bind:element={deleteDialog}
-  labelledby="delete-image-title"
-  title={$t`Delete image?`}
-  message={$t`This image and its generated variants will be moved to the trash, where you can restore them for ${TRASH_RETENTION_DAYS} days.`}
-  confirmLabel={$t`Delete`}
-  danger
-  onconfirm={confirmDelete}
-/>
+  <ConfirmDialog
+    bind:element={deleteDialog}
+    labelledby="delete-image-title"
+    title={$t`Delete image?`}
+    message={$t`This image and its generated variants will be moved to the trash, where you can restore them for ${TRASH_RETENTION_DAYS} days.`}
+    confirmLabel={$t`Delete`}
+    danger
+    onconfirm={confirmDelete}
+  />
+{/if}

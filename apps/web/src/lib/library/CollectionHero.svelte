@@ -205,6 +205,8 @@
 
 <ImageViewer
   images={viewerImages}
-  manageHref={app.client.href(collectionPath(collection, "/images"))}
+  manageHref={app.canManageLibrary
+    ? app.client.href(collectionPath(collection, "/images"))
+    : undefined}
   bind:index={viewerIndex}
 />

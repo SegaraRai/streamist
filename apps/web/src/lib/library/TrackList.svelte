@@ -69,6 +69,8 @@
   const numberColumn = $derived(
     `max(2rem, ${String(String(playlistId ? tracks.length : Math.max(0, ...tracks.map((track) => track.trackNumber ?? 0))).length)}ch + 0.75rem)`,
   );
+  /** The playlist whose tracks can be put in another order here. */
+  const reorderedId = $derived(app.canManageLibrary && entryIds ? playlistId : undefined);
   let list = $state<HTMLDivElement>();
   const rows = new FixedRows({
     count: () => tracks.length,
@@ -127,7 +129,7 @@
   }
 
   function beginDrag(event: DragEvent, rowId: string) {
-    if (!playlistId || !entryIds || !event.dataTransfer) {
+    if (!reorderedId || !event.dataTransfer) {
       return;
     }
     draggedRowId = rowId;
@@ -136,7 +138,7 @@
   }
 
   function updateDropTarget(event: DragEvent, targetId: string) {
-    if (!playlistId || !draggedRowId || draggedRowId === targetId) {
+    if (!reorderedId || !draggedRowId || draggedRowId === targetId) {
       return;
     }
     event.preventDefault();
@@ -150,7 +152,7 @@
 
   async function drop(event: DragEvent, targetId: string) {
     event.preventDefault();
-    if (!playlistId || !entryIds || !draggedRowId || !dropEdge) {
+    if (!reorderedId || !entryIds || !draggedRowId || !dropEdge) {
       finishDrag();
       return;
     }
@@ -162,7 +164,7 @@
       return;
     }
     try {
-      await app.library.reorderPlaylistEntry(playlistId, movedId, position);
+      await app.library.reorderPlaylistEntry(reorderedId, movedId, position);
       reorderAnnouncement = msg`Moved ${movedTrack.title}`;
     } catch {
       reorderAnnouncement = msg`Could not reorder the playlist`;
@@ -172,13 +174,13 @@
   /** Alt with an arrow anywhere in a row moves its entry one place; the focus stays where it is. */
   function moveByKey(event: KeyboardEvent, rowId: string) {
     const direction = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
-    if (!playlistId || !entryIds || !direction || !event.altKey) {
+    if (!reorderedId || !entryIds || !direction || !event.altKey) {
       return;
     }
     event.preventDefault();
     event.stopPropagation();
     const movedTrack = tracks[entryIds.indexOf(rowId)];
-    void app.library.movePlaylistEntry(playlistId, rowId, direction).then(
+    void app.library.movePlaylistEntry(reorderedId, rowId, direction).then(
       () => {
         if (movedTrack) {
           reorderAnnouncement = msg`Moved ${movedTrack.title}`;
@@ -199,8 +201,8 @@
   const trackRow = style.ref("track-row");
 </script>
 
-{#if playlistId}
-  <p id={`playlist-reorder-help-${playlistId}`} {...style("sr-only")}>
+{#if reorderedId}
+  <p id={`playlist-reorder-help-${reorderedId}`} {...style("sr-only")}>
     {$t`Drag tracks to reorder them, or press Alt with the up or down arrow on a track.`}
   </p>
   <div {...style("sr-only")} aria-live="polite">
@@ -256,7 +258,7 @@
         data-numbered={numbered}
         data-dragged={draggedRowId === rowId}
         data-drop={dropTargetId === rowId ? dropEdge : undefined}
-        data-reorderable={Boolean(playlistId)}
+        data-reorderable={Boolean(reorderedId)}
         onkeydown={(event) => {
           moveByKey(event, rowId);
         }}
@@ -267,7 +269,7 @@
           void drop(event, rowId);
         }}
       >
-        {#if playlistId}
+        {#if reorderedId}
           <button
             {...style(
               "grid h-8 w-6 flex-none place-items-center text-muted bg-transparent rounded-ui-sm touch-none",
@@ -276,7 +278,7 @@
             type="button"
             draggable="true"
             aria-label={$t`Reorder ${track.title}`}
-            aria-describedby={`playlist-reorder-help-${playlistId}`}
+            aria-describedby={`playlist-reorder-help-${reorderedId}`}
             aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
             ondragstart={(event) => {
               beginDrag(event, rowId);
