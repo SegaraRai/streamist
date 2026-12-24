@@ -67,6 +67,14 @@ const MISSING_TEXTS: Record<string, string> = {
   "@iconify-json/lucide": "lucide.txt",
 };
 
+/** The readings of kanji that search uses; see `tools/search`. */
+const mozc = (): Component => ({
+  name: "Mozc (single kanji data)",
+  license: "BSD-3-Clause",
+  url: "https://github.com/google/mozc",
+  texts: [read(join(TEXTS, "mozc.txt"))],
+});
+
 /** A crate with the unmodified Apache License, for those that offer it without a copy. */
 const APACHE = "sync_wrapper";
 
@@ -373,7 +381,7 @@ modify the program for your own use and reverse engineer it to debug such change
       render(
         "the Streamist web app",
         [],
-        npmPackages("apps/web", [...webPackages.code, ...webPackages.assets]),
+        [...npmPackages("apps/web", [...webPackages.code, ...webPackages.assets]), mozc()],
       ),
   },
   native: {
@@ -396,6 +404,7 @@ folder of the app.`,
             ...webPackages.assets,
             ...webPackages.native,
           ]),
+          mozc(),
           ...androidLibraries(apache),
           {
             name: "Microsoft Edge WebView2 SDK",
@@ -417,26 +426,29 @@ folder of the app.`,
           `The standalone archive also contains Node.js and the program that converts music, which come
 with lists of their own.`,
         ],
-        npmPackages("packages/cli", [
-          "@commander-js/extra-typings",
-          "@napi-rs/keyring",
-          "commander",
-          "open",
-          "picocolors",
-          "zod",
-          // What `open` depends on.
-          "bundle-name",
-          "default-browser",
-          "default-browser-id",
-          "define-lazy-prop",
-          "is-docker",
-          "is-in-ssh",
-          "is-inside-container",
-          "is-wsl",
-          "powershell-utils",
-          "run-applescript",
-          "wsl-utils",
-        ]),
+        [
+          ...npmPackages("packages/cli", [
+            "@commander-js/extra-typings",
+            "@napi-rs/keyring",
+            "commander",
+            "open",
+            "picocolors",
+            "zod",
+            // What `open` depends on.
+            "bundle-name",
+            "default-browser",
+            "default-browser-id",
+            "define-lazy-prop",
+            "is-docker",
+            "is-in-ssh",
+            "is-inside-container",
+            "is-wsl",
+            "powershell-utils",
+            "run-applescript",
+            "wsl-utils",
+          ]),
+          mozc(),
+        ],
       ),
   },
 };

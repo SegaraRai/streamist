@@ -2,6 +2,7 @@ import { formatArtistCredits, type CreditRole } from "./credits.ts";
 import { tagNameKey } from "./entities.ts";
 import { effectiveTrackTagIds } from "./profiles.ts";
 import type { PublicLibraryEntity } from "./public-library.ts";
+import { matchingItems, textMatcher, type MatchRank, type SearchReadings } from "./search/index.ts";
 
 export type LibrarySearchKind = "artist" | "album" | "playlist" | "track";
 
@@ -40,7 +41,11 @@ export function parseLibraryQuery(query: string): LibraryQuery {
     )
     .replace(/\s+/gu, " ")
     .trim();
-  return { text, includeTags, excludeTags };
+  return {
+    text,
+    includeTags,
+    excludeTags,
+  };
 }
 
 /** Whether a set of tag names satisfies the tag filters of a query. */
@@ -58,89 +63,105 @@ export function matchesTagFilters(
 export interface SearchedCredit {
   artistName: string;
   aliases?: readonly string[] | undefined;
+  sortName?: string | null | undefined;
   creditedAs?: string | null | undefined;
   leadingJoin?: string | null | undefined;
   role: CreditRole;
 }
 
 const creditNames = (credits: readonly SearchedCredit[]) =>
-  credits.flatMap(({ artistName, creditedAs, aliases }) => [
+  credits.flatMap(({ artistName, creditedAs, aliases, sortName }) => [
     artistName,
-    creditedAs ?? "",
+    creditedAs,
+    sortName,
     ...(aliases ?? []),
   ]);
 
-/** The text of a track that the search page looks in. */
-export function trackSearchText(track: {
+/** The texts there are, each once. */
+const present = (texts: readonly (string | number | null | undefined)[]): string[] => [
+  ...new Set(texts.flatMap((text) => (text ? [String(text)] : []))),
+];
+
+/** The texts of a track that the search page looks in. */
+export function trackSearchTexts(track: {
   title: string;
+  sortTitle?: string | null | undefined;
   album?: string | undefined;
   credits?: readonly SearchedCredit[] | undefined;
-}): string {
+}): string[] {
   const credits = track.credits ?? [];
-  return [
+  return present([
     track.title,
     formatArtistCredits(credits),
-    track.album ?? "",
+    track.album,
+    track.sortTitle,
     ...creditNames(credits),
-  ].join(" ");
+  ]);
 }
 
-/** The text of an album, an artist or a playlist that the search page looks in. */
-export function collectionSearchText(collection: {
+/** The texts of an album, an artist or a playlist that the search page looks in. */
+export function collectionSearchTexts(collection: {
   title: string;
+  sortTitle?: string | null | undefined;
+  sortName?: string | null | undefined;
   year?: string | number | null | undefined;
   aliases?: readonly string[] | undefined;
   credits?: readonly SearchedCredit[] | undefined;
-}): string {
+}): string[] {
   const credits = collection.credits ?? [];
-  return [
+  return present([
     collection.title,
     formatArtistCredits(credits),
-    collection.year ?? "",
+    collection.year,
+    collection.sortTitle,
+    collection.sortName,
     ...(collection.aliases ?? []),
     ...creditNames(credits),
-  ].join(" ");
+  ]);
 }
 
 /**
- * How the search page decides what matches a query, on the server and in the browser alike: by
- * its text and, for what can carry tags, by its `tag:` filters. Null when the query asks for
- * nothing.
+ * How closely something matches a query: by its texts, as {@link textMatcher} ranks them, and, for
+ * what can carry tags, by the `tag:` filters. Null when the query asks for nothing.
  */
 export function libraryMatcher(
   query: string,
-): ((text: () => string, tagNames?: () => ReadonlySet<string>) => boolean) | null {
+  readings: SearchReadings | null,
+): ((texts: () => readonly string[], tagNames?: () => ReadonlySet<string>) => MatchRank) | null {
   const parsed = parseLibraryQuery(query);
-  const needle = parsed.text.toLowerCase();
   const filtered = parsed.includeTags.length > 0 || parsed.excludeTags.length > 0;
-  if (!needle && !filtered) {
+  if (!parsed.text && !filtered) {
     return null;
   }
-  return (text, tagNames) =>
-    (!filtered || (tagNames !== undefined && matchesTagFilters(parsed, tagNames()))) &&
-    text().toLowerCase().includes(needle);
+  const rankOf = textMatcher(parsed.text, readings);
+  return (texts, tagNames) =>
+    !filtered || (tagNames !== undefined && matchesTagFilters(parsed, tagNames()))
+      ? rankOf(texts())
+      : 0;
 }
 
 /**
- * Case- and width-insensitive substring search over titles, artist names and aliases, narrowed by
- * the `tag:` filters of {@link parseLibraryQuery}. Albums match on their own tags and tracks on
- * their effective tags; artists and playlists never match a query with tag filters.
+ * Searches titles, artist names, aliases and sort names, narrowed by the `tag:` filters of
+ * {@link parseLibraryQuery}, with the closest matches first. Albums match on their own tags and
+ * tracks on their effective tags; artists and playlists never match a query with tag filters.
+ * Pass no `readings` to choose what to change: readings also find what is only read similarly.
  */
 export function searchLibrary(
   entities: readonly PublicLibraryEntity[],
   query: string,
+  readings: SearchReadings | null,
   kind?: LibrarySearchKind,
 ): LibrarySearchResult[] {
-  const normalize = (value: string) => value.normalize("NFKC").toLowerCase();
-  const parsed = parseLibraryQuery(query);
-  const needle = normalize(parsed.text);
-  const filtered = parsed.includeTags.length > 0 || parsed.excludeTags.length > 0;
+  const rankOf = libraryMatcher(query, readings);
+  if (!rankOf) {
+    return [];
+  }
   const names = new Map<string, string[]>();
   const tagNames = new Map<string, string>();
   const albums = new Map<string, { tagIds: readonly string[] }>();
   for (const entity of entities) {
     if (entity.entityType === "artist") {
-      names.set(entity.id, [entity.name, ...entity.aliases]);
+      names.set(entity.id, present([entity.name, entity.sortName, ...entity.aliases]));
     } else if (entity.entityType === "tag") {
       tagNames.set(entity.id, tagNameKey(entity.name));
     } else if (entity.entityType === "album") {
@@ -149,39 +170,43 @@ export function searchLibrary(
   }
   const namesOf = (tagIds: readonly string[]) =>
     new Set(tagIds.flatMap((id) => tagNames.get(id) ?? []));
-  return entities.flatMap((entity) => {
-    if (
-      entity.entityType === "image" ||
-      entity.entityType === "tag" ||
-      (kind && kind !== entity.entityType)
-    ) {
-      return [];
-    }
-    if (filtered) {
-      const tagIds =
-        entity.entityType === "album"
-          ? entity.tagIds
-          : entity.entityType === "track"
-            ? effectiveTrackTagIds(entity, albums.get(entity.albumId))
-            : null;
-      if (!tagIds || !matchesTagFilters(parsed, namesOf(tagIds))) {
-        return [];
+  const searched = entities.flatMap((entity) =>
+    entity.entityType === "image" ||
+    entity.entityType === "tag" ||
+    (kind && kind !== entity.entityType)
+      ? []
+      : [entity],
+  );
+  const matches = matchingItems(searched, (entity) => {
+    const texts = () => {
+      if (entity.entityType === "artist") {
+        return names.get(entity.id)!;
       }
-    }
-    const title = entity.entityType === "artist" ? entity.name : entity.title;
-    const fields = [title];
-    if (entity.entityType === "artist") {
-      fields.push(...entity.aliases);
-    }
-    if (entity.entityType === "album" || entity.entityType === "track") {
-      for (const credit of entity.credits) {
-        fields.push(credit.creditedAs ?? "", ...(names.get(credit.artistId) ?? []));
+      if (entity.entityType === "playlist") {
+        return [entity.title];
       }
+      return present([
+        entity.title,
+        entity.sortTitle,
+        ...entity.credits.flatMap(({ creditedAs, artistId }) => [
+          creditedAs,
+          ...(names.get(artistId) ?? []),
+        ]),
+      ]);
+    };
+    if (entity.entityType === "album") {
+      return rankOf(texts, () => namesOf(entity.tagIds));
     }
-    return fields.some((field) => normalize(field).includes(needle))
-      ? [{ id: entity.id, kind: entity.entityType, title }]
-      : [];
+    if (entity.entityType === "track") {
+      return rankOf(texts, () => namesOf(effectiveTrackTagIds(entity, albums.get(entity.albumId))));
+    }
+    return rankOf(texts);
   });
+  return matches.map((entity) => ({
+    id: entity.id,
+    kind: entity.entityType,
+    title: entity.entityType === "artist" ? entity.name : entity.title,
+  }));
 }
 
 /** The tracks of an album, or an artist's by album, in disc and track order. */

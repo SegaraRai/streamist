@@ -6,6 +6,7 @@ import {
   formatArtistCredits,
   formatReleaseDate,
   searchLibrary,
+  searchReadings,
   type ArtistCredit,
   type PublicLibraryEntity,
 } from "@streamist/core";
@@ -35,7 +36,7 @@ export function registerLibrary(program: Command) {
     .action(async (words, options, command) => {
       const ctx = contextOf(command);
       const { entities, revision } = await (await ctx.client()).snapshot();
-      const results = searchLibrary(entities, words.join(" "), options.kind);
+      const results = searchLibrary(entities, words.join(" "), searchReadings, options.kind);
       const page = results.slice(options.offset, options.offset + options.limit);
       ctx.out.data(
         {
@@ -165,7 +166,7 @@ function registerTracks(program: Command) {
       let baseRevision = options.baseRevision;
       if (options.query) {
         const { entities, revision } = await (await ctx.client()).snapshot();
-        targets = searchLibrary(entities, options.query, "track").map(({ id }) => id);
+        targets = searchLibrary(entities, options.query, null, "track").map(({ id }) => id);
         if (targets.length === 0) {
           ctx.out.data({ matched: 0, updated: 0, revision }, () => {
             ctx.out.info("No tracks matched.");

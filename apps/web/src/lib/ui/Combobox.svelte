@@ -4,16 +4,24 @@
     label: string;
     /** A second line, such as an album's artist. */
     detail?: string;
+    /** Other names it is found by. */
+    keywords?: readonly string[];
   }
 </script>
 
 <script lang="ts">
+  import { foldText, textMatcher, type SearchReadings } from "@streamist/core";
   import { Trans } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
+
+  import { loadSearchReadings } from "#lib/search/load-readings.ts";
 
   import { scrollbar } from "./scrollbar.ts";
 
   const LIMIT = 50;
+
+  /** The last rank of the options that are written like what is typed. */
+  const BY_WRITING = 4;
 
   let {
     id,
@@ -66,8 +74,10 @@
   let input = $state<HTMLInputElement>();
   let open = $state(false);
   let typing = $state(false);
-  /** The option the arrow keys are on, by index into the shown rows. */
-  let active = $state(0);
+  /** The option the arrow keys or the pointer went to, by index into the shown rows. */
+  let moved = $state<number | null>(null);
+  /** Finds options by their readings, once the field was first used. */
+  let readings = $state.raw<SearchReadings | null>(null);
   /**
    * What was just created, shown until the new option arrives: creating is asynchronous, and
    * the field would otherwise fall back to the option chosen before.
@@ -80,27 +90,38 @@
    */
   const choosing = $derived(selected !== undefined);
   const selectedOption = $derived(options.find((option) => option.id === selected) ?? null);
-
   /**
-   * Options matching the text, exact matches first, then those that start with it. A field that
-   * chooses matches what it shows, the chosen option included, so that reopening it offers the
-   * same options as typing did; a field that only adds offers everything until something is typed.
+   * Options matching the text, exact matches first, then those that start with it, then the rest
+   * by how closely they match. A field that chooses matches what it shows, the chosen option
+   * included, so that reopening it offers the same options as typing did; a field that only adds
+   * offers everything until something is typed.
    */
-  const matches = $derived.by(() => {
+  const found = $derived.by(() => {
     const typed = typing || choosing ? normalized(query) : "";
     const offered = options.filter((option) => !exclude?.has(option.id));
     if (!typed) {
-      return offered.slice(0, LIMIT);
+      return offered.slice(0, LIMIT).map((option) => ({
+        option,
+        rank: 0,
+      }));
     }
-    const rank = (option: ComboboxOption) => {
-      const name = normalized(option.label);
-      return name === typed ? 0 : name.startsWith(typed) ? 1 : 2;
-    };
+    const start = foldText(typed);
+    const rankOf = textMatcher(typed, readings);
     return offered
-      .filter((option) => normalized(option.label).includes(typed))
-      .toSorted((left, right) => rank(left) - rank(right) || left.label.localeCompare(right.label))
+      .map((option) => {
+        const match = rankOf([option.label, ...(option.keywords ?? [])]);
+        const closeness =
+          normalized(option.label) === typed ? 1 : foldText(option.label).startsWith(start) ? 2 : 3;
+        return { option, rank: match === 1 ? closeness : match === 0 ? 0 : match + 2 };
+      })
+      .filter(({ rank }) => rank !== 0)
+      .toSorted(
+        (left, right) =>
+          left.rank - right.rank || left.option.label.localeCompare(right.option.label),
+      )
       .slice(0, LIMIT);
   });
+  const matches = $derived(found.map(({ option }) => option));
   /** The option whose name is exactly what is typed. */
   const exactMatch = $derived(
     matches.find((option) => normalized(option.label) === normalized(query)) ?? null,
@@ -113,6 +134,13 @@
       !options.some((option) => normalized(option.label) === normalized(query)),
   );
   const rows = $derived(matches.length + (creatable ? 1 : 0));
+  /**
+   * The row Enter chooses. Options that may only be read like what is typed do not come before
+   * creating it.
+   */
+  const active = $derived(
+    moved ?? (creatable && (found[0]?.rank ?? 0) > BY_WRITING ? matches.length : 0),
+  );
   const expanded = $derived(open && rows > 0);
   const listId = $derived(`${id}-options`);
 
@@ -140,16 +168,21 @@
     }
     typing = false;
     open = false;
-    active = 0;
+    moved = null;
     if (!choosing) {
       query = "";
     }
   }
 
+  /** Without them, such as offline before they were kept, options are found by how they are written. */
+  async function loadReadings() {
+    readings ??= await loadSearchReadings().catch(() => null);
+  }
+
   /** Opens the options with the arrow keys on the chosen one, if it is shown. */
   function openOptions() {
     if (!open && !typing) {
-      active = Math.max(
+      moved = Math.max(
         0,
         matches.findIndex((option) => option.id === selected),
       );
@@ -172,7 +205,7 @@
 
   function move(step: number) {
     open = true;
-    active = rows ? (active + step + rows) % rows : 0;
+    moved = rows ? (active + step + rows) % rows : null;
     document.getElementById(optionId(active))?.scrollIntoView({
       block: "nearest",
     });
@@ -206,12 +239,14 @@
     {disabled}
     bind:value={query}
     oninput={() => {
+      void loadReadings();
       created = null;
       typing = true;
       open = true;
-      active = 0;
+      moved = null;
     }}
     onfocus={() => {
+      void loadReadings();
       if (suppressFocusOpen) {
         suppressFocusOpen = false;
         return;
@@ -283,7 +318,7 @@
             event.preventDefault();
           }}
           onmousemove={() => {
-            active = index;
+            moved = index;
           }}
           onclick={(event) => {
             event.preventDefault();
@@ -318,7 +353,7 @@
             event.preventDefault();
           }}
           onmousemove={() => {
-            active = matches.length;
+            moved = matches.length;
           }}
           onclick={(event) => {
             event.preventDefault();

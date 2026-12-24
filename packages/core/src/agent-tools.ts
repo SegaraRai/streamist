@@ -208,7 +208,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      'Search titles and names. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
+      'Search titles, names, aliases and sort names, the closest matches first. Text may also match by its reading, such as Japanese kanji by kana, and is then listed last: check it, as it can be read otherwise. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
     input: {
       query: z.string().trim().min(1),
       kind: z.enum(["artist", "album", "playlist", "track"]).optional(),
@@ -647,7 +647,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query (same syntax as search_library, including tag: filters).",
+      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query (same syntax as search_library, including tag: filters, but only what is written like the query matches, not what may be read like it).",
     input: {
       trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
       query: z

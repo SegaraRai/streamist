@@ -51,6 +51,7 @@ import {
   ProfilesResponseSchema,
   selectProfile,
 } from "./profiles.ts";
+import type { SearchReadings } from "./search/index.ts";
 import { PlaybackQueuePageSchema } from "./shared-queue.ts";
 
 /** What a surface gives the tools: its way to the HTTP API and who calls. */
@@ -64,6 +65,8 @@ export interface AgentToolRuntime {
   /** Binds a merge preview to its confirmation; known only to this caller. */
   previewSecret: string;
   newId(): string;
+  /** What search_library finds text by its reading with. */
+  searchReadings(): SearchReadings | Promise<SearchReadings>;
 }
 
 /** A tool's answer, and whether it reports that nothing was done. */
@@ -435,8 +438,11 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
     },
 
     async search_library({ query, kind, offset = 0, limit = 30 }) {
-      const { entities, revision } = await snapshot();
-      const results = searchLibrary(entities, query, kind);
+      const [{ entities, revision }, readings] = await Promise.all([
+        snapshot(),
+        runtime.searchReadings(),
+      ]);
+      const results = searchLibrary(entities, query, readings, kind);
       return result({
         revision,
         total: results.length,
@@ -948,7 +954,7 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
       let targets = trackIds;
       if (query) {
         const { entities, revision } = await snapshot();
-        const matches = searchLibrary(entities, query, "track").map(({ id }) => id);
+        const matches = searchLibrary(entities, query, null, "track").map(({ id }) => id);
         if (matches.length === 0) {
           return result({
             matched: 0,

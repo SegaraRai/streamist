@@ -58,11 +58,15 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       Array.from(id).reduce((sum, character) => sum + character.charCodeAt(0), 0) % colors.length
     ];
   const credits = (value: PublicLibraryTrack["credits"]) =>
-    value.map((credit) => ({
-      ...credit,
-      aliases: artistMap.get(credit.artistId)?.aliases,
-      artistName: artistMap.get(credit.artistId)?.name ?? credit.artistId,
-    }));
+    value.map((credit) => {
+      const artist = artistMap.get(credit.artistId);
+      return {
+        ...credit,
+        aliases: artist?.aliases,
+        sortName: artist?.sortName,
+        artistName: artist?.name ?? credit.artistId,
+      };
+    });
   // An album's titles and names are written in one language more often than not: together they
   // settle the language of a title in Han characters alone.
   const albumTexts = new Map<string, string[]>();

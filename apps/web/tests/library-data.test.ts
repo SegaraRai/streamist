@@ -1,4 +1,4 @@
-import { partOfLibrary, type LibraryView } from "@streamist/core";
+import { searchReadings, partOfLibrary, type LibraryView } from "@streamist/core";
 import { describe, expect, it } from "vite-plus/test";
 
 import { NO_LIBRARY, libraryContents, shownOf } from "#lib/library/library-contents.ts";
@@ -51,19 +51,49 @@ describe("library page data", () => {
     );
   });
 
+  it("lists the closest matches first, on the server as in the whole library", () => {
+    const entities = fixtureEntitiesFor("large").map((entity, index) => {
+      const name = ["雪の音", "ユキ", "ゆ・き", "Snow"][index % 4]!;
+      return entity.entityType === "artist"
+        ? { ...entity, name }
+        : entity.entityType === "track" ||
+            entity.entityType === "album" ||
+            entity.entityType === "playlist"
+          ? { ...entity, title: name }
+          : entity;
+    });
+    const expected = searchPageData(libraryContents(entities), "ゆき", searchReadings)!;
+    const answer = partOfLibrary(entities, "search", {
+      query: "ゆき",
+    });
+    const found = searchPageData(
+      libraryContents(answer.entities, answer.part),
+      "ゆき",
+      searchReadings,
+    )!;
+    const ranks = expected.collections.map(({ title }) => ["ユキ", "ゆ・き"].indexOf(title));
+    expect(ranks[0]).toBe(0);
+    expect(expected.collections.at(-1)!.title).not.toBe("ユキ");
+    expect(found.total).toBe(expected.total);
+    expect(ids(found.tracks)).toEqual(ids(expected.tracks).slice(0, 96));
+    expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
+  });
+
   it("finds on the server what the whole library finds, in the same order", () => {
     const library = libraryContents(fixtureEntitiesFor("large"));
     const title = library.tracks.at(-1)!.title;
     const artist = collectionsOf(library, "artist").at(-1)!.title;
     for (const query of [title, artist, artist.slice(0, 2).toUpperCase(), "a", "nothing at all"]) {
-      const expected = searchPageData(library, query)!;
-      const found = searchPageData(rendered("search", query), query)!;
+      const expected = searchPageData(library, query, searchReadings)!;
+      const found = searchPageData(rendered("search", query), query, searchReadings)!;
       expect(found.pending).toBe(false);
       expect(found.total).toBe(expected.total);
       expect(ids(found.tracks)).toEqual(ids(expected.tracks).slice(0, 96));
       expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
     }
-    expect(searchPageData(rendered("search", title), "another")?.pending).toBe(true);
-    expect(searchPageData(library, "  ")).toBeNull();
+    expect(searchPageData(rendered("search", title), "another", searchReadings)?.pending).toBe(
+      true,
+    );
+    expect(searchPageData(library, "  ", searchReadings)).toBeNull();
   });
 });

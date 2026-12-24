@@ -1,4 +1,5 @@
 import { compareNames } from "./name-order.ts";
+import { foldText } from "./search/fold.ts";
 
 /** Longer names are cut to this many characters before they are compared. */
 const COMPARED_LENGTH = 64;
@@ -10,14 +11,11 @@ export interface NamedCandidate {
 }
 
 /**
- * The name with the differences that do not tell two names apart removed: width, case,
- * hiragana or katakana, spaces and punctuation.
+ * The name with the differences that do not tell two names apart removed: what
+ * {@link foldText} ignores, spaces and punctuation.
  */
 function similarityKey(name: string): string {
-  const folded = name
-    .normalize("NFKC")
-    .toLowerCase()
-    .replaceAll(/[ぁ-ゖ]/gu, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60));
+  const folded = foldText(name);
   const letters = folded.replaceAll(/[^\p{L}\p{N}]/gu, "");
   return (letters || folded.trim()).slice(0, COMPARED_LENGTH);
 }

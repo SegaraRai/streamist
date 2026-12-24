@@ -18,6 +18,7 @@ export interface Credited {
 export interface LibraryIndex {
   albums: readonly (Credited & {
     title: string;
+    sortTitle?: string | null;
     createdAt: string;
     releaseDate?: ReleaseDate | null;
   })[];
@@ -36,6 +37,7 @@ export interface LibraryIndex {
   }[];
   tracks: readonly (Credited & {
     title: string;
+    sortTitle?: string | null;
     albumId: string;
     discNumber: number;
     trackNumber: number;

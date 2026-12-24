@@ -44,15 +44,15 @@ simulated devices, so the device menu and remote controls work. Scenarios live i
 
 ## Repository
 
-| Path                           | Contents                                                        |
-| ------------------------------ | --------------------------------------------------------------- |
-| `apps/api`                     | API Worker: HTTP API, `/mcp`, Library Durable Object, jobs      |
-| `apps/web`                     | SvelteKit app for the Web, the PWA, and the native frontend     |
-| `apps/native`                  | Tauri host for Windows and Android                              |
-| `packages/core`, `client`      | Shared domain schemas and the API client                        |
-| `packages/cli`, `cli-native`   | `@streamist/cli` and its per-platform transcoder packages       |
-| `crates/media`, `transcoder`   | Rust media pipeline and the Container/CLI transcoder            |
-| `crates/{media-sys,tak,tta}`   | Vendored codecs and decoders                                    |
-| `crates/tauri-plugin-...`      | Native playback bridge                                          |
-| `deploy`                       | Instance setup for Cloudflare                                   |
-| `tools/{ci,contracts,release}` | Repository tooling: fingerprints, structural checks, versioning |
+| Path                                  | Contents                                                                     |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| `apps/api`                            | API Worker: HTTP API, `/mcp`, Library Durable Object, jobs                   |
+| `apps/web`                            | SvelteKit app for the Web, the PWA, and the native frontend                  |
+| `apps/native`                         | Tauri host for Windows and Android                                           |
+| `packages/core`, `client`             | Shared domain schemas and the API client                                     |
+| `packages/cli`, `cli-native`          | `@streamist/cli` and its per-platform transcoder packages                    |
+| `crates/media`, `transcoder`          | Rust media pipeline and the Container/CLI transcoder                         |
+| `crates/{media-sys,tak,tta}`          | Vendored codecs and decoders                                                 |
+| `crates/tauri-plugin-...`             | Native playback bridge                                                       |
+| `deploy`                              | Instance setup for Cloudflare                                                |
+| `tools/{ci,contracts,release,search}` | Repository tooling: fingerprints, structural checks, versioning, search data |

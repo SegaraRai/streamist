@@ -128,6 +128,23 @@ changes, not because an alternative became popular.
 - **Tags are entities, separate from file genres.** A track's effective tags are its own plus its
   album's. An exclusion wins over an inclusion so that "exclude R18" hides a track that
   "include vocals" also matches.
+- **Search knows readings, not languages.** A match is as written, as written but for spaces and
+  punctuation, or by its reading, in that order. Only the last depends on a language, and each
+  language that needs it is one part under `packages/core/src/search/`, such as `ja/`, that says
+  whether what was typed can be a reading of its own. The letters typed decide, not the language
+  of the page, since a library holds more languages than its owner's. Edits that choose tracks by
+  a query do not use readings at all, because those also find what is read otherwise.
+- **Japanese search tries every reading of a kanji instead of guessing one.** Morphological
+  analyzers settle on one reading, which is mostly right for titles and often wrong for names
+  (陽菜, 結衣), and their dictionaries take about 18 MB. A table of the readings of single kanji
+  takes about 50 KB compressed and needs nothing stored with the library. The price is that short
+  queries find more than was meant. `WORD_READINGS` holds only everyday words, so that the code
+  does not become a dictionary: rare names and readings that only a title gives a word go into
+  sort names, which search looks in whatever the language.
+- **Search takes the forms of a kanji for one**, such as 髙 and 高 or 櫻 and 桜: which form a name
+  is tagged with differs between releases, and not every keyboard types them all. Each form has one
+  common kanji; joining every pair of the source data would make 堺 the same as 界. Edits that
+  choose tracks by a query ignore the difference as well, like that of width or case.
 
 ## Native apps and authentication
 

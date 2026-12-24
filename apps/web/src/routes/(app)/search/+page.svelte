@@ -1,6 +1,7 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { searchReadings } from "@streamist/core";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -29,10 +30,10 @@
   let field = $state<HTMLInputElement>();
   let recent = $state<HTMLElement>();
 
+  const results = $derived(searchPageData(app.library.contents, query, searchReadings));
+
   /** Whether another page of the app led here, for browsers that do not tell what is behind. */
   let cameFromApp = false;
-
-  const results = $derived(searchPageData(app.library.contents, query));
 
   // A tag link opens this page with `?q=`, also when it is already open; a link without one, such
   // as the navigation's, comes back to what was searched last.

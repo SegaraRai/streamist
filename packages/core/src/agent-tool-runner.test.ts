@@ -3,8 +3,9 @@ import { expect, it } from "vite-plus/test";
 import { agentToolHandlers } from "./agent-tool-runner.ts";
 import { EMPTY_SESSION } from "./playback-hub.ts";
 import { heldScopes } from "./scopes.ts";
+import { searchReadings } from "./search/index.ts";
 
-function handlers(answer: () => Response) {
+function handlers(answer: (path: string) => Response) {
   const requests: { path: string; method: string | undefined; body: unknown }[] = [];
   const tools = agentToolHandlers({
     async fetch(path, init) {
@@ -13,10 +14,11 @@ function handlers(answer: () => Response) {
         method: init.method,
         body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
       });
-      return answer();
+      return answer(path);
     },
     userId: "01934c3a-0000-7000-8000-000000000001",
     newId: () => "01934c3a-0000-7000-8000-000000000003",
+    searchReadings: () => searchReadings,
     scopes: heldScopes({ owner: true, browser: false }),
     previewSecret: "secret",
   });
@@ -314,6 +316,84 @@ it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async
   });
 });
 
+it("edits only tracks written like the query, though a search also finds others by reading", async () => {
+  const record = {
+    revision: 1,
+    createdAt: "2026-07-31T00:00:00.000Z",
+    updatedAt: "2026-07-31T00:00:00.000Z",
+  };
+  const track = (suffix: string, title: string) => ({
+    entityType: "track",
+    id: `01934c3a-0000-7000-8000-0000000000${suffix}`,
+    title,
+    albumId: "01934c3a-0000-7000-8000-000000000030",
+    credits: [{ artistId: "01934c3a-0000-7000-8000-000000000031", role: "primary" }],
+    trackNumber: 1,
+    durationMs: 1_000,
+    sourceFile: null,
+    variants: [],
+    analysis: {
+      algorithm: "streamist-audio-analysis/1",
+      integratedLufs: -14,
+      truePeakDbtp: -1,
+      loudnessRangeLu: 5,
+      audibleStartMs: 0,
+      audibleEndMs: 1_000,
+      mono: false,
+    },
+    ...record,
+  });
+  const read = track("10", "雪の音");
+  const written = track("11", "ユキ");
+  const { tools, requests } = handlers((path) =>
+    Response.json({
+      ok: true,
+      data: path.startsWith("/library/snapshot")
+        ? {
+            entities: [read, written],
+            revision: 3,
+            generatedAt: record.createdAt,
+          }
+        : {
+            commandId: "01934c3a-0000-7000-8000-000000000099",
+            outcome: "applied",
+            revision: 3,
+            eventIds: ["e1"],
+            errorCode: null,
+          },
+    }),
+  );
+  expect(
+    (
+      await tools.search_library({
+        query: "ゆき",
+      })
+    ).value,
+  ).toMatchObject({
+    results: [{ id: written.id }, { id: read.id }],
+  });
+  const edited = await tools.batch_update_tracks({
+    query: "ゆき",
+    baseRevision: 3,
+    patch: {
+      genre: "Ambient",
+    },
+  });
+  expect(edited.value).toMatchObject({
+    outcome: "applied",
+  });
+  expect(requests.filter(({ method }) => method === "POST")).toMatchObject([
+    {
+      body: {
+        command: {
+          type: "track.batchUpdate",
+          trackIds: [written.id],
+        },
+      },
+    },
+  ]);
+});
+
 it("runs a tool as the profile it names, and says which one answered", async () => {
   const kids = {
     id: "019b2b6c-0000-7000-8000-000000000002",
@@ -359,6 +439,7 @@ it("runs a tool as the profile it names, and says which one answered", async () 
     },
     userId: "01934c3a-0000-7000-8000-000000000001",
     newId: () => "01934c3a-0000-7000-8000-000000000003",
+    searchReadings: () => searchReadings,
     scopes: heldScopes({
       owner: true,
       browser: false,

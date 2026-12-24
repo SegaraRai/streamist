@@ -1,9 +1,11 @@
 import {
   PART_LIST_LENGTH,
-  collectionSearchText,
+  collectionSearchTexts,
   libraryMatcher,
+  matchingItems,
   tagNameKey,
-  trackSearchText,
+  trackSearchTexts,
+  type SearchReadings,
 } from "@streamist/core";
 
 import { partOf, shownOf, type LibraryContents } from "./library-contents.ts";
@@ -58,10 +60,13 @@ export function tracksPageData(library: LibraryContents) {
   };
 }
 
-/** What a search finds, or null for a query that asks for nothing. */
-export function searchPageData(library: LibraryContents, query: string) {
-  const matches = libraryMatcher(query);
-  if (!matches) {
+/**
+ * What a search finds, the closest matches first, or null for a query that asks for nothing. The
+ * readings are passed in, so that only the pages that search load them.
+ */
+export function searchPageData(library: LibraryContents, query: string, readings: SearchReadings) {
+  const rankOf = libraryMatcher(query, readings);
+  if (!rankOf) {
     return null;
   }
   const part = partOf(library);
@@ -77,15 +82,15 @@ export function searchPageData(library: LibraryContents, query: string) {
   }
   const tagKeys = (...groups: Array<readonly { name: string }[] | undefined>) =>
     new Set(groups.flatMap((tags) => (tags ?? []).map((tag) => tagNameKey(tag.name))));
-  const collections = library.collections.filter((item) =>
-    matches(
-      () => collectionSearchText(item),
+  const collections = matchingItems(library.collections, (item) =>
+    rankOf(
+      () => collectionSearchTexts(item),
       item.kind === "album" ? () => tagKeys(item.tags) : undefined,
     ),
   );
-  const tracks = library.tracks.filter((track) =>
-    matches(
-      () => trackSearchText(track),
+  const tracks = matchingItems(library.tracks, (track) =>
+    rankOf(
+      () => trackSearchTexts(track),
       () => tagKeys(track.tags, track.albumTags),
     ),
   );

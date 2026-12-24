@@ -1,18 +1,32 @@
 import { tagNameKey } from "../entities.ts";
 import {
-  collectionSearchText,
+  collectionSearchTexts,
   libraryMatcher,
-  trackSearchText,
+  trackSearchTexts,
   type SearchedCredit,
 } from "../library-query.ts";
 import { effectiveTrackTagIds } from "../profiles.ts";
 import { releaseYear } from "../release-date.ts";
+import { searchReadings, type MatchRank } from "../search/index.ts";
 import type { Credited, LibraryIndex } from "./library-index.ts";
+
+/** Something a query found, and how closely it matches. */
+export interface Found<T> {
+  item: T;
+  rank: MatchRank;
+}
+
+function found<T>(items: readonly T[], rankOf: (item: T) => MatchRank): Found<T>[] {
+  return items.flatMap((item) => {
+    const rank = rankOf(item);
+    return rank === 0 ? [] : [{ item, rank }];
+  });
+}
 
 /** Everything in the library that a query matches, or null for a query that asks for nothing. */
 export function searchIndex(library: LibraryIndex, query: string) {
-  const matches = libraryMatcher(query);
-  if (!matches) {
+  const rankOf = libraryMatcher(query, searchReadings);
+  if (!rankOf) {
     return null;
   }
 
@@ -22,45 +36,52 @@ export function searchIndex(library: LibraryIndex, query: string) {
   const namesOf = (tagIds: readonly string[]) =>
     new Set(tagIds.flatMap((id) => tagKeys.get(id) ?? []));
   const withNames = (credits: Credited["credits"]): SearchedCredit[] =>
-    credits.map((credit) => ({
-      ...credit,
-      role: credit.role ?? "primary",
-      artistName: artists.get(credit.artistId)?.name ?? credit.artistId,
-      aliases: artists.get(credit.artistId)?.aliases,
-    }));
+    credits.map((credit) => {
+      const artist = artists.get(credit.artistId);
+      return {
+        ...credit,
+        role: credit.role ?? "primary",
+        artistName: artist?.name ?? credit.artistId,
+        aliases: artist?.aliases,
+        sortName: artist?.sortName,
+      };
+    });
   return {
-    albums: library.albums.filter((album) =>
-      matches(
+    albums: found(library.albums, (album) =>
+      rankOf(
         () =>
-          collectionSearchText({
+          collectionSearchTexts({
             title: album.title,
+            sortTitle: album.sortTitle,
             year: releaseYear(album.releaseDate),
             credits: withNames(album.credits),
           }),
         () => namesOf(album.tagIds),
       ),
     ),
-    artists: library.artists.filter((artist) =>
-      matches(() =>
-        collectionSearchText({
+    artists: found(library.artists, (artist) =>
+      rankOf(() =>
+        collectionSearchTexts({
           title: artist.name,
+          sortName: artist.sortName,
           aliases: artist.aliases,
         }),
       ),
     ),
-    playlists: library.playlists.filter((playlist) =>
-      matches(() =>
-        collectionSearchText({
+    playlists: found(library.playlists, (playlist) =>
+      rankOf(() =>
+        collectionSearchTexts({
           title: playlist.title,
         }),
       ),
     ),
-    tracks: library.tracks.filter((track) => {
+    tracks: found(library.tracks, (track) => {
       const album = albums.get(track.albumId);
-      return matches(
+      return rankOf(
         () =>
-          trackSearchText({
+          trackSearchTexts({
             title: track.title,
+            sortTitle: track.sortTitle,
             album: album?.title,
             credits: withNames(track.credits),
           }),

@@ -22,6 +22,7 @@
   import { formatDuration } from "#lib/library/duration.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
+  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagChips from "#lib/tags/TagChips.svelte";
   import TagEditor from "#lib/tags/TagEditor.svelte";
@@ -143,6 +144,7 @@
         id: collection.id,
         label: collection.title,
         detail: collection.artist,
+        keywords: collectionKeywords(collection),
       })),
   );
   const effectiveReleaseDate = $derived(track.releaseDate ?? track.albumReleaseDate ?? null);

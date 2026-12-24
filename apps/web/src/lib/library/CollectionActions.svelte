@@ -21,6 +21,7 @@
     creditsAreValid,
     type CreditDraft,
   } from "#lib/library/credits.ts";
+  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagEditor from "#lib/tags/TagEditor.svelte";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
@@ -582,6 +583,7 @@
           options={allMergeTargets.map((target) => ({
             id: target.id,
             label: target.title,
+            keywords: collectionKeywords(target),
           }))}
           selected={mergeTarget || null}
           onselect={(option) => {

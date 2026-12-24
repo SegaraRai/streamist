@@ -5,6 +5,7 @@
 
   import { errorMessage } from "#lib/i18n.ts";
   import { creditRoleNames, type CreditDraft } from "#lib/library/credits.ts";
+  import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";
 
@@ -27,6 +28,7 @@
       .map((artist) => ({
         id: artist.id,
         label: artist.title,
+        keywords: collectionKeywords(artist),
       })),
   );
 

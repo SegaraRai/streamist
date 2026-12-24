@@ -1,5 +1,6 @@
 import { isPerformingCredit } from "../credits.ts";
 import type { PublicLibraryEntity } from "../public-library.ts";
+import { MATCH_RANKS } from "../search/index.ts";
 import { compareLibraryTracks } from "../shared-queue.ts";
 import { isPrimaryCredit, libraryIndexOf, type LibraryIndex } from "./library-index.ts";
 import { compareAlbums, compareArtists, comparePlaylists, first } from "./order.ts";
@@ -11,7 +12,7 @@ import {
   type LibraryViewOptions,
   type PageView,
 } from "./schema.ts";
-import { searchIndex } from "./search.ts";
+import { searchIndex, type Found } from "./search.ts";
 import { PartSelection, type LibrarySelection } from "./selection.ts";
 
 /** The newest albums, and the tracks to resume or else to start with. */
@@ -53,14 +54,33 @@ function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): 
   if (!found) {
     return;
   }
-  // The collections are one list of all three kinds, in this order.
-  const albums = first(found.albums, PART_LIST_LENGTH, compareAlbums);
-  const artists = first(found.artists, PART_LIST_LENGTH - albums.length, compareArtists);
-  const room = PART_LIST_LENGTH - albums.length - artists.length;
-  part.addTracks(first(found.tracks, PART_LIST_LENGTH, compareLibraryTracks));
+  const tracks: LibraryIndex["tracks"][number][] = [];
+  const albums: LibraryIndex["albums"][number][] = [];
+  const artists: LibraryIndex["artists"][number][] = [];
+  const playlists: LibraryIndex["playlists"][number][] = [];
+  // The closest matches come first, and within them the collections are one list of all three
+  // kinds, in this order.
+  for (const rank of MATCH_RANKS) {
+    /** Lists those that match this closely, until the page is full. */
+    const list = <T>(
+      listed: T[],
+      room: number,
+      items: readonly Found<T>[],
+      compare: (left: T, right: T) => number,
+    ) => {
+      const ranked = items.filter((candidate) => candidate.rank === rank).map(({ item }) => item);
+      listed.push(...first(ranked, room, compare));
+    };
+    const room = () => PART_LIST_LENGTH - albums.length - artists.length - playlists.length;
+    list(albums, room(), found.albums, compareAlbums);
+    list(artists, room(), found.artists, compareArtists);
+    list(playlists, room(), found.playlists, comparePlaylists);
+    list(tracks, PART_LIST_LENGTH - tracks.length, found.tracks, compareLibraryTracks);
+  }
+  part.addTracks(tracks);
   part.addAlbums(albums);
   part.addArtists(artists);
-  part.addPlaylists(first(found.playlists, room, comparePlaylists));
+  part.addPlaylists(playlists);
 }
 
 /** What each page selects; a new view must be listed here. */

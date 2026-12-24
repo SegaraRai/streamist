@@ -37,6 +37,7 @@ export interface ArtistCreditView {
   leadingJoin?: string | null | undefined;
   roleLabel?: string | null | undefined;
   aliases?: string[] | undefined;
+  sortName?: string | null | undefined;
   artistId: string;
   artistName: string;
   role: CreditRole;

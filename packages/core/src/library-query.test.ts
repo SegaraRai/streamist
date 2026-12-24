@@ -6,8 +6,10 @@ import {
   libraryMatcher,
   parseLibraryQuery,
   searchLibrary,
-  trackSearchText,
+  searchReadings,
+  trackSearchTexts,
   type PublicLibraryEntity,
+  type SearchReadings,
 } from "./index.ts";
 
 const record = {
@@ -104,7 +106,8 @@ describe("parseLibraryQuery", () => {
 });
 
 describe("searchLibrary", () => {
-  const titles = (query: string) => searchLibrary(entities, query).map(({ title }) => title);
+  const titles = (query: string) =>
+    searchLibrary(entities, query, searchReadings).map(({ title }) => title);
 
   it("matches albums on their own tags and tracks on inherited tags", () => {
     expect(titles("tag:bgm")).toEqual(["Soundtrack", "Opening"]);
@@ -113,6 +116,41 @@ describe("searchLibrary", () => {
   it("excludes tagged tracks and keeps free text matching", () => {
     expect(titles('song -tag:"off vocal"')).toEqual(["Song"]);
     expect(titles("tag:missing")).toEqual([]);
+  });
+
+  it("lists what is written like the query before what is only read like it", () => {
+    const library = [
+      track("30", "雪の音", album.id),
+      track("31", "ユキ", album.id),
+      track("32", "Ｓｎｏｗ　Ｆｌａｋｅｓ", album.id),
+      track("33", "Snow-Flakes 2", album.id),
+    ];
+    const found = (query: string, readings: SearchReadings | null) =>
+      searchLibrary(library, query, readings).map(({ title }) => title);
+    expect(found("ゆき", searchReadings)).toEqual(["ユキ", "雪の音"]);
+    expect(found("snow flakes", searchReadings)).toEqual([
+      "Ｓｎｏｗ　Ｆｌａｋｅｓ",
+      "Snow-Flakes 2",
+    ]);
+    // What is chosen to be changed must be written like the query.
+    expect(found("ゆき", null)).toEqual(["ユキ"]);
+    expect(found("snow flakes", null)).toEqual(["Ｓｎｏｗ　Ｆｌａｋｅｓ"]);
+  });
+
+  it("finds items by sort names, their artists' included", () => {
+    const read = parse({
+      ...artist,
+      id: id("40"),
+      name: "月見里 灯",
+      sortName: "やまなし あかり",
+    });
+    const song = parse({
+      ...track("41", "Song", album.id),
+      credits: [{ artistId: read.id, role: "primary" }],
+    });
+    expect(
+      searchLibrary([read, song], "ヤマナシアカリ", searchReadings).map(({ id: found }) => found),
+    ).toEqual([read.id, song.id]);
   });
 });
 
@@ -140,8 +178,8 @@ describe("collectionTrackIds", () => {
 });
 
 it("matches the search page's texts with every name of a credit, narrowed by tags", () => {
-  const text = () =>
-    trackSearchText({
+  const texts = () =>
+    trackSearchTexts({
       title: "Night Drive",
       album: "Roads",
       credits: [
@@ -151,9 +189,9 @@ it("matches the search page's texts with every name of a credit, narrowed by tag
     });
   const tags = () => new Set(["live"]);
   for (const query of ["night drive a. roads", "ALICE", "robert", "tag:Live roads", "-tag:demo"]) {
-    expect(libraryMatcher(query)?.(text, tags)).toBe(true);
+    expect(libraryMatcher(query, null)?.(texts, tags)).toBe(1);
   }
-  expect(libraryMatcher("tag:demo roads")?.(text, tags)).toBe(false);
-  expect(libraryMatcher("tag:live")?.(text)).toBe(false);
-  expect(libraryMatcher("  ")).toBeNull();
+  expect(libraryMatcher("tag:demo roads", null)?.(texts, tags)).toBe(0);
+  expect(libraryMatcher("tag:live", null)?.(texts)).toBe(0);
+  expect(libraryMatcher("  ", null)).toBeNull();
 });

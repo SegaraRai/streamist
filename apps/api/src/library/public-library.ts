@@ -209,6 +209,7 @@ function indexed(payload: string) {
     sortName: value.sortName,
     aliases: value.aliases,
     title: value.title,
+    sortTitle: value.sortTitle,
     createdAt: value.createdAt,
     releaseDate: value.releaseDate,
     albumId: value.albumId,

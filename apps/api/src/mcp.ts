@@ -2,9 +2,10 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import {
   AGENT_TOOLS,
+  TOKEN_SCOPES,
   agentToolHandlers,
   agentToolsFor,
-  TOKEN_SCOPES,
+  searchReadings,
   type AgentTool,
   type AgentToolResult,
 } from "@streamist/core";
@@ -81,6 +82,7 @@ export function createServer({
     // A preview key binds to this token, so another caller cannot confirm the merge.
     previewSecret: token,
     newId: uuidV7,
+    searchReadings: () => searchReadings,
   });
 
   for (const name of agentToolsFor(scopes)) {
