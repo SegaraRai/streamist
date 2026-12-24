@@ -184,7 +184,7 @@ msgstr "Instance"
 msgid "Keep uploading"
 msgstr "Keep uploading"
 
-#: src/lib/shell/Shortcuts.svelte:305
+#: src/lib/shell/Shortcuts.svelte:309
 msgid "Keyboard shortcuts"
 msgstr "Keyboard shortcuts"
 
@@ -258,6 +258,10 @@ msgstr "Now Playing"
 #: src/lib/shell/AppShell.svelte:612
 msgid "Offline"
 msgstr "Offline"
+
+#: src/lib/shell/Shortcuts.svelte:292
+msgid "On the search page, clear the search, then go back"
+msgstr "On the search page, clear the search, then go back"
 
 #: src/lib/shell/AppShell.svelte:566
 msgid "Open navigation"

@@ -287,6 +287,10 @@
           keys: [["Esc"]],
           label: $t`Close`,
         },
+        {
+          keys: [["Esc"]],
+          label: $t`On the search page, clear the search, then go back`,
+        },
       ],
     },
   ]);

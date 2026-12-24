@@ -7,7 +7,16 @@
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
-  import { arrowItem, arrowTarget, focusVirtualItem, isListKey } from "#lib/ui/arrow-focus.ts";
+  import {
+    arrowItem,
+    arrowTarget,
+    focusVirtualItem,
+    focusVirtualPlace,
+    isListKey,
+    onListEntry,
+    passToNeighbour,
+    type ListEntry,
+  } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import {
     isPointerContextMenu,
@@ -92,24 +101,44 @@
     }
   }
 
+  function target(index: number) {
+    return {
+      list: container!,
+      ...grid.place(index),
+      measure: grid.measure,
+      find: () => visibleGrid?.querySelector(`[aria-posinset="${index + 1}"]`) ?? null,
+    };
+  }
+
+  /** Focuses a card for a neighbouring list: the first one, or from below that of the last row. */
+  function enter({ key, place }: ListEntry) {
+    const last = collections.length - 1;
+    if (!container || last < 0) {
+      return;
+    }
+    const index =
+      key === "End" ? last : key === "ArrowUp" || key === "PageUp" ? last - (last % columns) : 0;
+    focusVirtualPlace(place, target(index));
+  }
+
   function keyDown(event: KeyboardEvent) {
     const card = arrowItem(event, "article");
     if (!card || !container) {
       return;
     }
+    const groupKey = event.key === "Home" || event.key === "End";
     const index = arrowTarget(event.key, Number(card.ariaPosInSet) - 1, {
       count: collections.length,
       columns,
     });
-    if (index !== undefined) {
-      focusVirtualItem(event, card, {
-        list: container,
-        ...grid.place(index),
-        measure: grid.measure,
-        find: () => visibleGrid?.querySelector(`[aria-posinset="${index + 1}"]`) ?? null,
-      });
+    // Home and End go to the ends of a group of lists first, and within the grid only without one.
+    if (groupKey && passToNeighbour(event, container, card)) {
+      event.preventDefault();
+    } else if (index !== undefined) {
+      focusVirtualItem(event, card, target(index));
     } else if (isListKey(event.key, { columns })) {
       event.preventDefault();
+      passToNeighbour(event, container, card);
     }
   }
 
@@ -121,6 +150,7 @@
 </script>
 
 <div
+  {@attach onListEntry(enter)}
   bind:this={container}
   {...style("relative h-(--vv-total) min-h-px [overflow-anchor:none]", {
     // Until it is measured, the grid is as high as the cards it draws.
@@ -128,6 +158,7 @@
     "--vv-offset": `${drawn.offset}px`,
   })}
   role="list"
+  data-list="collections"
   onkeydown={keyDown}
 >
   <div

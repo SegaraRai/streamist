@@ -4,7 +4,6 @@
   import type { PlaybackContext } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { formatDuration } from "#lib/library/duration.ts";
@@ -20,8 +19,9 @@
     focusVirtualItem,
     focusVirtualPlace,
     isListKey,
-    placeIn,
-    type Place,
+    onListEntry,
+    passToNeighbour,
+    type ListEntry,
   } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import { actionMenuOnContextMenu } from "#lib/ui/context-menu.ts";
@@ -95,68 +95,12 @@
     };
   }
 
-  /** Focuses a row of this list for a neighbouring list; a negative index counts from the end. */
-  function focusFromNeighbour(event: Event) {
-    const { index, place } = (event as CustomEvent<{ index: number; place: Place }>).detail;
-    const resolved = index < 0 ? tracks.length + index : index;
-    if (list && resolved >= 0 && resolved < tracks.length) {
-      focusVirtualPlace(place, target(resolved));
+  /** Focuses the first or last row for a neighbouring list. */
+  function enter({ key, place }: ListEntry) {
+    const index = ["ArrowUp", "PageUp", "End"].includes(key) ? tracks.length - 1 : 0;
+    if (list && tracks.length) {
+      focusVirtualPlace(place, target(index));
     }
-  }
-
-  /*
-   * The lists of one group (the discs of an album) walk as one: a key that leads past the end of
-   * one list goes on into the next, and Home and End reach the ends of the whole group.
-   */
-  function passToNeighbour(event: KeyboardEvent, row: HTMLElement): boolean {
-    const lists = [
-      ...(list?.closest("[data-track-list-group]")?.querySelectorAll("[data-track-list]") ?? []),
-    ];
-    const at = lists.indexOf(list!);
-    if (at < 0) {
-      return false;
-    }
-    let next: { list: Element | undefined; index: number } | undefined;
-    switch (event.key) {
-      case "ArrowUp":
-      case "PageUp":
-        next = {
-          list: lists[at - 1],
-          index: -1,
-        };
-        break;
-      case "ArrowDown":
-      case "PageDown":
-        next = {
-          list: lists[at + 1],
-          index: 0,
-        };
-        break;
-      case "Home":
-        next = {
-          list: lists[0],
-          index: 0,
-        };
-        break;
-      case "End":
-        next = {
-          list: lists.at(-1),
-          index: -1,
-        };
-        break;
-    }
-    if (!next?.list || next.list === list) {
-      return false;
-    }
-    next.list.dispatchEvent(
-      new CustomEvent("trackfocus", {
-        detail: {
-          index: next.index,
-          place: placeIn(row, event.target as Element),
-        },
-      }),
-    );
-    return true;
   }
 
   function keyDown(event: KeyboardEvent) {
@@ -171,22 +115,15 @@
       page: Math.max(1, Math.floor(rows.viewportHeight / rows.rowHeight) - 4),
     });
     // Home and End go to the ends of the group first, and within this list only without one.
-    if (groupKey && passToNeighbour(event, row)) {
+    if (groupKey && passToNeighbour(event, list, row)) {
       event.preventDefault();
     } else if (index !== undefined) {
       focusVirtualItem(event, row, target(index));
     } else if (isListKey(event.key)) {
       event.preventDefault();
-      passToNeighbour(event, row);
+      passToNeighbour(event, list, row);
     }
   }
-
-  onMount(() => {
-    list?.addEventListener("trackfocus", focusFromNeighbour);
-    return () => {
-      list?.removeEventListener("trackfocus", focusFromNeighbour);
-    };
-  });
 
   function beginDrag(event: DragEvent, rowId: string) {
     if (!playlistId || !entryIds || !event.dataTransfer) {
@@ -271,11 +208,12 @@
 {/if}
 <div
   {@attach rows.scrolledBy("page")}
+  {@attach onListEntry(enter)}
   bind:this={list}
   {...style("relative overflow-visible")}
   role="table"
   aria-rowcount={tracks.length}
-  data-track-list
+  data-list="tracks"
   onkeydown={keyDown}
 >
   <div

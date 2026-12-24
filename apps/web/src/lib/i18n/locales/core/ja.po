@@ -184,7 +184,7 @@ msgstr "インスタンス"
 msgid "Keep uploading"
 msgstr "アップロードを続ける"
 
-#: src/lib/shell/Shortcuts.svelte:305
+#: src/lib/shell/Shortcuts.svelte:309
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -258,6 +258,10 @@ msgstr "再生中"
 #: src/lib/shell/AppShell.svelte:612
 msgid "Offline"
 msgstr "オフライン"
+
+#: src/lib/shell/Shortcuts.svelte:292
+msgid "On the search page, clear the search, then go back"
+msgstr "検索ページで入力を消す。もう一度押すと前のページに戻る"
 
 #: src/lib/shell/AppShell.svelte:566
 msgid "Open navigation"

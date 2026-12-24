@@ -172,6 +172,77 @@ export function focusVirtualPlace(
   }
 }
 
+/*
+ * The lists of one `data-list-group`, such as the discs of an album or the results of a search, walk
+ * as one: a key that leads past the end of one goes on into the next, up from the first one into the
+ * group's `data-list-field`, and Home and End reach the ends of the whole group. `data-list` names
+ * the kind of a list; between lists of one kind, the focus stays on the same control.
+ */
+
+/** How the focus comes into a list. */
+export interface ListEntry {
+  /** The key that led here: down or Home to the first item, up or End to the last. */
+  key: string;
+  place: Place;
+}
+
+const entryEvent = "listentry";
+
+/** Lets a list take the focus from its neighbours. */
+export function onListEntry(enter: (entry: ListEntry) => void): Attachment<HTMLElement> {
+  return (list) => {
+    const listener = (event: Event) => {
+      enter((event as CustomEvent<ListEntry>).detail);
+    };
+    list.addEventListener(entryEvent, listener);
+    return () => {
+      list.removeEventListener(entryEvent, listener);
+    };
+  };
+}
+
+/** Moves the focus into a list, to the first control of an item unless `place` names another. */
+export function enterList(list: Element, key: string, place: Place = { x: 0, y: 0 }) {
+  const detail: ListEntry = { key, place };
+  list.dispatchEvent(new CustomEvent(entryEvent, { detail }));
+}
+
+/** Moves the focus on from an item of `list` into another list of its group, if the key leads there. */
+export function passToNeighbour(event: KeyboardEvent, list: HTMLElement, item: Element): boolean {
+  const group = list.closest("[data-list-group]");
+  const lists = [...(group?.querySelectorAll<HTMLElement>("[data-list]") ?? [])];
+  const at = lists.indexOf(list);
+  if (!group || at < 0) {
+    return false;
+  }
+  let next: HTMLElement | undefined;
+  switch (event.key) {
+    case "ArrowUp":
+    case "PageUp":
+      next = lists[at - 1];
+      break;
+    case "ArrowDown":
+    case "PageDown":
+      next = lists[at + 1];
+      break;
+    case "Home":
+      next = lists[0];
+      break;
+    case "End":
+      next = lists.at(-1);
+      break;
+  }
+  if (next && next !== list) {
+    const sameKind = next.dataset.list === list.dataset.list;
+    enterList(next, event.key, sameKind ? placeIn(item, event.target as Element) : undefined);
+    return true;
+  }
+  const field =
+    event.key === "ArrowUp" ? group.querySelector<HTMLElement>("[data-list-field]") : null;
+  field?.focus();
+  return field !== null;
+}
+
 /** Up and down between the items of a list that always renders the neighbours of what it shows. */
 export function arrowKeysBetween(selector: string): Attachment<HTMLElement> {
   return (list) => {
