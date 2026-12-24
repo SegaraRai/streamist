@@ -17,7 +17,7 @@ msgstr ""
 msgid "{title} artwork"
 msgstr "{title} artwork"
 
-#: src/lib/api.ts:546
+#: src/lib/api.ts:566
 msgid "A change made offline could not be saved because Streamist was updated. Make the change again."
 msgstr "A change made offline could not be saved because Streamist was updated. Make the change again."
 
@@ -531,7 +531,7 @@ msgid "The server could not complete the request."
 msgstr "The server could not complete the request."
 
 #: src/lib/api.ts:71
-#: src/lib/api.ts:404
+#: src/lib/api.ts:424
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 

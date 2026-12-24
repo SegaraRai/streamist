@@ -238,15 +238,35 @@ export async function cacheLibrarySnapshot(
 
 /** Brings the library saved on this device up to the server's. Tells whether anything changed. */
 export async function pullChanges(client: ClientContext, userId: string): Promise<boolean> {
+  // Another tab, or the page as it loads, may save a library while the server answers.
+  let outrun = false;
+  for (;;) {
+    const pulled = await pullOnce(client, userId);
+    if (pulled !== "outrun") {
+      return pulled === "changed" || outrun;
+    }
+    outrun = true;
+  }
+}
+
+/** Pulls once. An answer is "outrun" when the saved library is no longer the one it follows. */
+async function pullOnce(
+  client: ClientContext,
+  userId: string,
+): Promise<"changed" | "unchanged" | "outrun"> {
   const db = databaseFor(client, userId);
   const revision = (await db.state.get("sync"))?.revision ?? 0;
   const data = unwrap(
     PullChangesResponseSchema.parse(await requestJson(client, `/library/sync?after=${revision}`)),
   );
   if (!data.changed) {
-    return false;
+    return "unchanged";
   }
-  await db.transaction("rw", db.entities, db.state, async () => {
+  return db.transaction("rw", db.entities, db.state, async () => {
+    const saved = await db.state.get("sync");
+    if (data.mode === "delta" && (saved?.revision ?? 0) !== revision) {
+      return "outrun";
+    }
     if (data.mode === "snapshot") {
       await db.entities.clear();
     } else {
@@ -264,14 +284,14 @@ export async function pullChanges(client: ClientContext, userId: string): Promis
       })),
     );
     await db.state.put({
-      ...(await db.state.get("sync")),
+      ...saved,
       key: "sync",
       userId,
       revision: data.revision,
       updatedAt: new Date().toISOString(),
     });
+    return "changed";
   });
-  return true;
 }
 
 /** The library revision saved on this device. */
