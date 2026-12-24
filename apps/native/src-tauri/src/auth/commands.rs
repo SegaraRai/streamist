@@ -5,7 +5,7 @@ use tauri::{AppHandle, State};
 #[cfg(target_os = "windows")]
 use tauri_plugin_opener::OpenerExt;
 
-use crate::offline::Offline;
+use crate::{media_store::MediaStore, offline::Offline};
 
 #[cfg(target_os = "windows")]
 use super::login::receive_loopback;
@@ -74,19 +74,24 @@ pub async fn native_auth_login(
 pub async fn native_auth_logout(
     accounts: State<'_, Accounts>,
     offline: State<'_, Offline>,
+    media: State<'_, MediaStore>,
     account: String,
 ) -> Result<(), AuthError> {
-    sign_out(&accounts, &offline, &account).await
+    sign_out(&accounts, &offline, &media, &account).await
 }
 
 /// Signs `account` out and removes what the device keeps of it.
 pub async fn sign_out(
     accounts: &Accounts,
     offline: &Offline,
+    media: &MediaStore,
     account: &str,
 ) -> Result<(), AuthError> {
     accounts.logout(account).await?;
     offline
+        .forget(account)
+        .map_err(|error| AuthError::Credential(error.to_string()))?;
+    media
         .forget(account)
         .map_err(|error| AuthError::Credential(error.to_string()))
 }

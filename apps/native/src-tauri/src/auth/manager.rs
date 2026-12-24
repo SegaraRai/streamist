@@ -102,6 +102,14 @@ impl AuthManager {
         self.refresh().await
     }
 
+    /// Has the next request renew the access token, unless one did since `token` was refused.
+    pub(super) async fn discard_access_token(&self, token: &str) {
+        let mut state = self.state.lock().await;
+        if state.access_token.as_deref() == Some(token) {
+            state.access_token = None;
+        }
+    }
+
     /// Asks the server to end a sign-in, best effort: a device that cannot reach it forgets the
     /// sign-in anyway.
     pub(super) async fn revoke_refresh_token(&self, token: &str) {

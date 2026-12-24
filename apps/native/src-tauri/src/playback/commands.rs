@@ -1,7 +1,12 @@
+#[cfg(target_os = "windows")]
+use std::time::Duration;
+
 use tauri::{AppHandle, Manager, State};
 #[cfg(target_os = "android")]
 use tauri_plugin_streamist_playback::StreamistPlaybackExt;
 
+#[cfg(target_os = "windows")]
+use crate::media_store::{MediaRef, MediaStore};
 use crate::{
     auth::accounts::{Accounts, Scope},
     offline::Offline,
@@ -14,7 +19,9 @@ use super::android::{
 };
 use super::{NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
 #[cfg(target_os = "windows")]
-use super::{artwork::show_artwork_later, taskbar::update_taskbar_button};
+use super::{
+    artwork::show_artwork_later, taskbar::update_taskbar_button, windows_player::TrackFile,
+};
 
 #[tauri::command]
 pub async fn playback_state(
@@ -71,19 +78,33 @@ fn authorize(
     Ok((auth, saved))
 }
 
-/// The size of media that is streamed; none for a saved file.
+/// Opens the file of a track, which begins to arrive if it is not on this device.
 #[cfg(target_os = "windows")]
-async fn streamed_size(auth: &Scope, media: &PlaybackMedia) -> Result<Option<u64>, PlaybackError> {
-    if !media.source.starts_with("https://") {
-        return Ok(None);
+async fn open_file(
+    app: &AppHandle,
+    account: &str,
+    profile: &str,
+    media: &PlaybackMedia,
+) -> Result<TrackFile, PlaybackError> {
+    /// How long to wait for the size of a file whose size the page does not know.
+    const WAIT: Duration = Duration::from_secs(20);
+
+    let native = |error: String| PlaybackError::Native(error);
+    let path = url::Url::parse(&media.source).map_err(|error| native(error.to_string()))?;
+    let file = MediaRef::audio(account, profile, path.path())
+        .ok_or_else(|| native("The media is no audio file".into()))?;
+    let reader = app.state::<MediaStore>().open(file);
+    let known = reader.size(Duration::ZERO).ok().flatten();
+    if let Some(size) = known.or(media.byte_size) {
+        return Ok((reader, size));
     }
-    if media.byte_size.is_some() {
-        return Ok(media.byte_size);
-    }
-    auth.media_size(&media.source)
+    let waiting = reader.clone();
+    let size = tauri::async_runtime::spawn_blocking(move || waiting.size(WAIT))
         .await
-        .map(Some)
-        .map_err(|error| PlaybackError::Native(error.to_string()))
+        .map_err(|error| native(error.to_string()))?
+        .map_err(|error| native(error.to_string()))?
+        .ok_or_else(|| native("The media file does not arrive".into()))?;
+    Ok((reader, size))
 }
 
 #[tauri::command]
@@ -98,7 +119,7 @@ pub async fn playback_load(
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     let (auth, saved) = authorize(&app, &accounts, &account, &profile, &media)?;
     #[cfg(target_os = "windows")]
-    let media_size = streamed_size(&auth, &media).await?;
+    let file = open_file(&app, &account, &profile, &media).await?;
     #[cfg(not(target_os = "android"))]
     let _ = saved;
     #[cfg(target_os = "android")]
@@ -128,7 +149,7 @@ pub async fn playback_load(
         manager.set_loaded(Some(auth.clone()));
         let snapshot = manager.with_player(|player| {
             #[cfg(target_os = "windows")]
-            player.load(media.clone(), position_seconds, auth.clone(), media_size)?;
+            player.load(media.clone(), position_seconds, file)?;
             #[cfg(not(target_os = "windows"))]
             player.load(media, position_seconds)?;
             let snapshot = player.snapshot()?;
@@ -153,7 +174,7 @@ pub async fn playback_set_next(
     next: Option<NextMedia>,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     #[cfg(target_os = "windows")]
-    let mut stream = None;
+    let mut reserved = None;
     if let Some(NextMedia {
         account,
         profile,
@@ -163,12 +184,13 @@ pub async fn playback_set_next(
         let (auth, _) = authorize(&app, &accounts, account, profile, media)?;
         #[cfg(target_os = "windows")]
         {
-            let size = streamed_size(&auth, media).await?;
-            stream = Some((auth, size));
+            let file = open_file(&app, account, profile, media).await?;
+            reserved = Some((media.clone(), auth, file));
         }
         #[cfg(not(target_os = "windows"))]
         let _ = auth;
     }
+    #[cfg(not(target_os = "windows"))]
     let media = next.map(|next| next.media);
     #[cfg(target_os = "android")]
     {
@@ -184,12 +206,14 @@ pub async fn playback_set_next(
     }
     #[cfg(target_os = "windows")]
     {
-        let reserved = media.zip(stream);
+        let (artwork, next) = reserved
+            .map(|(media, auth, file)| ((auth, media.clone()), (media, file)))
+            .unzip();
         let snapshot = manager.with_player(|player| {
-            player.set_next(reserved.clone())?;
+            player.set_next(next)?;
             player.snapshot()
         })?;
-        if let Some((media, (auth, _))) = reserved {
+        if let Some((auth, media)) = artwork {
             show_artwork_later(&app, auth, &media);
         }
         Ok(snapshot)

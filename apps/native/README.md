@@ -101,6 +101,10 @@ download and playback load names its own.
 - **Windows** uses `Windows.Media.Playback.MediaPlayer`, which integrates metadata, media keys and the
   System Media Transport Controls. A thumbnail toolbar adds play and pause to the taskbar.
   The next track waits in its `MediaPlaybackList`, so Windows goes on into it without a gap.
+  It reads audio from the media store (`src/media_store`), which looks for a file in the music saved
+  on the device, then among what played recently (up to 1 GB in the app's cache directory), and
+  otherwise fetches it with the account's access token. A track of up to 32 MB is fetched whole, one
+  after another, and goes on after a lost connection.
   `system_controls.rs` decides what the controls do.
 - **Android** uses a Kotlin Tauri plugin (`crates/tauri-plugin-streamist-playback`) with Media3's
   `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service

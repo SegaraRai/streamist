@@ -86,7 +86,17 @@ pub async fn offline_snapshot(
     account: String,
     profile: String,
 ) -> Result<Snapshot, OfflineError> {
-    run(&offline, &accounts, account, profile, Offline::snapshot).await
+    #[cfg(target_os = "windows")]
+    let auth = accounts.session(&account)?;
+    #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+    let mut snapshot = run(&offline, &accounts, account, profile, Offline::snapshot).await?;
+    // The media store finds the saved file itself, so that a track has one address whether or not
+    // it is saved.
+    #[cfg(target_os = "windows")]
+    for track in &mut snapshot.saved {
+        track.url = auth.media_source_for_path(&track.media_path).into();
+    }
+    Ok(snapshot)
 }
 
 #[tauri::command]

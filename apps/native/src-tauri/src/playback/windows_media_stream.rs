@@ -1,11 +1,7 @@
 #![cfg(target_os = "windows")]
 
-use std::{
-    ptr,
-    sync::{Arc, Mutex},
-};
+use std::{slice, sync::Mutex, time::Duration};
 
-use tauri::async_runtime;
 use windows::{
     Foundation::{IClosable, IClosable_Impl},
     Storage::Streams::{
@@ -17,44 +13,34 @@ use windows::{
 };
 use windows_future::{IAsyncOperation, IAsyncOperationWithProgress};
 
-use crate::auth::accounts::Scope;
+use crate::media_store::{MediaReader, Read};
+
+/// How long a read waits before it looks again.
+const WAIT: Duration = Duration::from_secs(5);
 
 const E_NOTIMPL: HRESULT = HRESULT(0x80004001u32 as i32);
 const E_FAIL: HRESULT = HRESULT(0x80004005u32 as i32);
 
-struct StreamState {
-    auth: Scope,
-    source: String,
+/// Hands a file of the media store to Windows. A read waits for as long as the file takes to
+/// arrive, which leaves the player responsive: it buffers, and can go on to another source.
+/// Closing the reader ends that.
+#[implement(IRandomAccessStream, IInputStream, IOutputStream, IClosable)]
+pub struct MediaStream {
+    reader: MediaReader,
     size: u64,
     position: Mutex<u64>,
 }
 
-#[implement(IRandomAccessStream, IInputStream, IOutputStream, IClosable)]
-pub struct AuthenticatedMediaStream {
-    state: Arc<StreamState>,
-}
-
-impl AuthenticatedMediaStream {
-    pub fn open(auth: Scope, source: String, size: u64) -> Result<IRandomAccessStream> {
-        let object = ComObject::new(Self {
-            state: Arc::new(StreamState {
-                auth,
-                source,
-                size,
-                position: Mutex::new(0),
-            }),
-        });
-        Ok(object.to_interface())
+impl MediaStream {
+    pub fn open(reader: MediaReader, size: u64) -> IRandomAccessStream {
+        Self::at(reader, size, 0)
     }
 
-    fn at(state: &Arc<StreamState>, position: u64) -> IRandomAccessStream {
+    fn at(reader: MediaReader, size: u64, position: u64) -> IRandomAccessStream {
         ComObject::new(Self {
-            state: Arc::new(StreamState {
-                auth: state.auth.clone(),
-                source: state.source.clone(),
-                size: state.size,
-                position: Mutex::new(position),
-            }),
+            reader,
+            size,
+            position: Mutex::new(position),
         })
         .to_interface()
     }
@@ -64,13 +50,13 @@ impl AuthenticatedMediaStream {
     }
 }
 
-impl IClosable_Impl for AuthenticatedMediaStream_Impl {
+impl IClosable_Impl for MediaStream_Impl {
     fn Close(&self) -> Result<()> {
         Ok(())
     }
 }
 
-impl IInputStream_Impl for AuthenticatedMediaStream_Impl {
+impl IInputStream_Impl for MediaStream_Impl {
     fn ReadAsync(
         &self,
         buffer: Ref<IBuffer>,
@@ -79,79 +65,67 @@ impl IInputStream_Impl for AuthenticatedMediaStream_Impl {
     ) -> Result<IAsyncOperationWithProgress<IBuffer, u32>> {
         let buffer = buffer.ok()?.clone();
         let buffer_raw = buffer.into_raw() as usize;
-        let state = self.state.clone();
+        let reader = self.reader.clone();
+        let size = self.size;
         let start = {
-            let mut position = state
+            let mut position = self
                 .position
                 .lock()
                 .map_err(|_| Error::new(E_FAIL, "media stream state poisoned"))?;
             let start = *position;
-            *position = position.saturating_add(count as u64).min(state.size);
+            *position = position.saturating_add(count as u64).min(size);
             start
         };
-        let end = start
-            .saturating_add(count as u64)
-            .min(state.size)
-            .saturating_sub(1);
         Ok(IAsyncOperationWithProgress::spawn(move || {
             let buffer = unsafe { IBuffer::from_raw(buffer_raw as *mut _) };
-            if start >= state.size || count == 0 {
+            let count = u64::from(count.min(buffer.Capacity()?)).min(size.saturating_sub(start));
+            if count == 0 {
                 buffer.SetLength(0)?;
                 return Ok(buffer);
             }
-            let range = format!("bytes={start}-{end}");
-            let response =
-                async_runtime::block_on(state.auth.media_response(&state.source, Some(&range)))
-                    .map_err(|error| Error::new(E_FAIL, error.to_string()))?;
-            if !response.status().is_success() {
-                return Err(Error::new(
-                    E_FAIL,
-                    format!(
-                        "media range request failed with status {}",
-                        response.status()
-                    ),
-                ));
-            }
-            let bytes = async_runtime::block_on(response.bytes())
-                .map_err(|error| Error::new(E_FAIL, error.to_string()))?;
-            let length = bytes.len().min(count as usize) as u32;
-            let byte_access = buffer.cast::<IBufferByteAccess>()?;
-            let destination = unsafe { byte_access.Buffer()? };
-            if destination.is_null() && length != 0 {
+            let destination = unsafe { buffer.cast::<IBufferByteAccess>()?.Buffer()? };
+            if destination.is_null() {
                 return Err(Error::new(E_FAIL, "media buffer has no storage"));
             }
-            if length != 0 {
-                unsafe {
-                    ptr::copy_nonoverlapping(bytes.as_ptr(), destination, length as usize);
+            // SAFETY: the buffer has room for `count` bytes, and is ours until the read is over.
+            let bytes = unsafe { slice::from_raw_parts_mut(destination, count as usize) };
+            let mut length = 0;
+            while length < bytes.len() {
+                let offset = start + length as u64;
+                match reader.read_at(offset, &mut bytes[length..], WAIT) {
+                    Ok(Read::Bytes(more)) => length += more,
+                    Ok(Read::End) => break,
+                    Ok(Read::Waiting) => {}
+                    Err(error) => return Err(Error::new(E_FAIL, error.to_string())),
                 }
             }
-            buffer.SetLength(length)?;
+            buffer.SetLength(length as u32)?;
             Ok(buffer)
         }))
     }
 }
 
-impl IOutputStream_Impl for AuthenticatedMediaStream_Impl {
+impl IOutputStream_Impl for MediaStream_Impl {
     fn WriteAsync(&self, _buffer: Ref<IBuffer>) -> Result<IAsyncOperationWithProgress<u32, u32>> {
-        AuthenticatedMediaStream::unsupported()
+        MediaStream::unsupported()
     }
 
     fn FlushAsync(&self) -> Result<IAsyncOperation<bool>> {
-        AuthenticatedMediaStream::unsupported()
+        MediaStream::unsupported()
     }
 }
 
-impl IRandomAccessStream_Impl for AuthenticatedMediaStream_Impl {
+impl IRandomAccessStream_Impl for MediaStream_Impl {
     fn Size(&self) -> Result<u64> {
-        Ok(self.state.size)
+        Ok(self.size)
     }
 
     fn SetSize(&self, _value: u64) -> Result<()> {
-        AuthenticatedMediaStream::unsupported()
+        MediaStream::unsupported()
     }
 
     fn GetInputStreamAt(&self, position: u64) -> Result<IInputStream> {
-        let stream = AuthenticatedMediaStream::at(&self.state, position);
+        let stream = MediaStream::at(self.reader.clone(), self.size, position);
         stream.cast()
     }
 
@@ -159,12 +133,11 @@ impl IRandomAccessStream_Impl for AuthenticatedMediaStream_Impl {
         &self,
         _position: u64,
     ) -> Result<windows::Storage::Streams::IOutputStream> {
-        AuthenticatedMediaStream::unsupported()
+        MediaStream::unsupported()
     }
 
     fn Position(&self) -> Result<u64> {
-        self.state
-            .position
+        self.position
             .lock()
             .map(|position| *position)
             .map_err(|_| Error::new(E_FAIL, "media stream state poisoned"))
@@ -172,17 +145,16 @@ impl IRandomAccessStream_Impl for AuthenticatedMediaStream_Impl {
 
     fn Seek(&self, position: u64) -> Result<()> {
         let mut current = self
-            .state
             .position
             .lock()
             .map_err(|_| Error::new(E_FAIL, "media stream state poisoned"))?;
-        *current = position.min(self.state.size);
+        *current = position.min(self.size);
         Ok(())
     }
 
     fn CloneStream(&self) -> Result<IRandomAccessStream> {
         let position = self.Position()?;
-        Ok(AuthenticatedMediaStream::at(&self.state, position))
+        Ok(MediaStream::at(self.reader.clone(), self.size, position))
     }
 
     fn CanRead(&self) -> Result<bool> {

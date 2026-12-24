@@ -30,7 +30,7 @@ fn safe_id(value: &str) -> bool {
 }
 
 /// The name of the file that stores a media path, and nothing for any other path.
-fn file_name(path: &str) -> Option<String> {
+pub fn file_name(path: &str) -> Option<String> {
     let (id, extension) = if let Some(id) = path.strip_prefix("/media/audio/") {
         (id, "media")
     } else {

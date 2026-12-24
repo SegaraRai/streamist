@@ -93,6 +93,7 @@ pub struct Scope {
 }
 
 impl Scope {
+    #[cfg(any(target_os = "android", test))]
     pub fn account(&self) -> &Account {
         self.auth
             .account
@@ -108,11 +109,6 @@ impl Scope {
         self.auth
             .media_response(source, range, self.profile.as_deref())
             .await
-    }
-
-    #[cfg(target_os = "windows")]
-    pub async fn media_size(&self, source: &str) -> Result<u64, AuthError> {
-        self.auth.media_size(source, self.profile.as_deref()).await
     }
 
     pub async fn api_response(

@@ -1,19 +1,31 @@
 use tauri::{AppHandle, Emitter, Manager};
 use windows::Media::Playback::{MediaPlaybackCommandManager, MediaPlayer};
 
-use crate::auth::accounts::Scope;
+use crate::media_store::MediaReader;
 
 use super::{
     PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
     system_controls::{SystemControl, Transport, obey, publish_state},
     taskbar::set_taskbar_locale,
+    windows_media_stream::MediaStream,
 };
+
+/// The file of a track, and its size.
+pub(super) type TrackFile = (MediaReader, u64);
 
 /// A track in the player's list.
 struct Listed {
     media: PlaybackMedia,
+    reader: MediaReader,
     item: windows::Media::Playback::MediaPlaybackItem,
     index: u32,
+}
+
+impl Drop for Listed {
+    /// Windows may still wait for bytes of a track that it left.
+    fn drop(&mut self) {
+        self.reader.close();
+    }
 }
 
 /// Plays a list that holds the loaded track and, once reserved, the one to follow it: Windows
@@ -163,15 +175,14 @@ impl PlatformPlayer {
         &mut self,
         media: PlaybackMedia,
         position_seconds: f64,
-        auth: Scope,
-        media_size: Option<u64>,
+        (reader, size): TrackFile,
     ) -> Result<(), PlaybackError> {
         use windows::Media::Playback::MediaPlaybackList;
 
         // Going from one track to another is no pause, which the page would report.
         let playing = self.snapshot()?.playing;
         set_taskbar_locale(media.locale.as_deref());
-        let item = playback_item(&media, auth, media_size)?;
+        let item = playback_item(&media, reader.clone(), size)?;
         let list = MediaPlaybackList::new().map_err(native_error)?;
         list.Items()
             .and_then(|items| items.Append(&item))
@@ -182,6 +193,7 @@ impl PlatformPlayer {
         self.next = None;
         self.loaded = Some(Listed {
             media,
+            reader,
             item,
             index: 0,
         });
@@ -193,10 +205,10 @@ impl PlatformPlayer {
         Ok(())
     }
 
-    /// Puts a track after the loaded one, with the scope and the size it streams with, or nothing.
+    /// Puts a track after the loaded one, or nothing.
     pub(super) fn set_next(
         &mut self,
-        next: Option<(PlaybackMedia, (Scope, Option<u64>))>,
+        next: Option<(PlaybackMedia, TrackFile)>,
     ) -> Result<(), PlaybackError> {
         self.follow()?;
         let (Some(list), Some(loaded)) = (&self.list, &self.loaded) else {
@@ -206,11 +218,12 @@ impl PlatformPlayer {
         if let Some(reserved) = self.next.take() {
             items.RemoveAt(reserved.index).map_err(native_error)?;
         }
-        if let Some((media, (auth, media_size))) = next {
-            let item = playback_item(&media, auth, media_size)?;
+        if let Some((media, (reader, size))) = next {
+            let item = playback_item(&media, reader.clone(), size)?;
             items.Append(&item).map_err(native_error)?;
             self.next = Some(Listed {
                 media,
+                reader,
                 item,
                 index: loaded.index + 1,
             });
@@ -427,29 +440,18 @@ pub(super) fn native_error(error: windows::core::Error) -> PlaybackError {
 
 fn playback_item(
     media: &PlaybackMedia,
-    auth: Scope,
-    media_size: Option<u64>,
+    reader: MediaReader,
+    size: u64,
 ) -> Result<windows::Media::Playback::MediaPlaybackItem, PlaybackError> {
     use windows::{
-        Foundation::Uri,
         Media::{Core::MediaSource, Playback::MediaPlaybackItem},
         core::HSTRING,
     };
 
-    let source = if let Some(size) = media_size {
-        let stream = super::windows_media_stream::AuthenticatedMediaStream::open(
-            auth,
-            media.source.clone(),
-            size,
-        )
+    let stream = MediaStream::open(reader, size);
+    let content_type = media.media_type.as_deref().unwrap_or("audio/webm");
+    let source = MediaSource::CreateFromStream(&stream, &HSTRING::from(content_type))
         .map_err(native_error)?;
-        let content_type = media.media_type.as_deref().unwrap_or("audio/mpeg");
-        MediaSource::CreateFromStream(&stream, &HSTRING::from(content_type))
-            .map_err(native_error)?
-    } else {
-        let uri = Uri::CreateUri(&HSTRING::from(&media.source)).map_err(native_error)?;
-        MediaSource::CreateFromUri(&uri).map_err(native_error)?
-    };
     let item = MediaPlaybackItem::Create(&source).map_err(native_error)?;
     show_metadata(&item, media)?;
     Ok(item)

@@ -5,6 +5,9 @@ mod close_guard;
 #[cfg(target_os = "windows")]
 mod conversion;
 mod media;
+// Android still streams by itself.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code, unused_imports))]
+mod media_store;
 mod offline;
 mod playback;
 mod profile;
@@ -57,6 +60,9 @@ pub fn run() {
                 .map_err(|error| format!("native authentication is unavailable: {error}"))?;
             let offline = offline::start(app.handle(), &app.path().app_data_dir()?, auth.clone())
                 .map_err(|error| format!("offline storage is unavailable: {error}"))?;
+            let media = app.path().app_cache_dir()?.join("media");
+            let media = media_store::start(media, auth.clone(), offline.clone())
+                .map_err(|error| format!("media storage is unavailable: {error}"))?;
             #[cfg(target_os = "windows")]
             app.manage(
                 conversion::start(&app.path().app_data_dir()?, auth.clone())
@@ -64,10 +70,14 @@ pub fn run() {
             );
             // The pages are rendered in this process before the window asks for the first one.
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
-            let webview =
-                tauri::async_runtime::block_on(web::start(auth.clone(), offline.clone()))?;
+            let webview = tauri::async_runtime::block_on(web::start(
+                auth.clone(),
+                offline.clone(),
+                media.clone(),
+            ))?;
             app.manage(auth);
             app.manage(offline);
+            app.manage(media);
             auth::install_deep_link_handler(app.handle());
             let mut window = app
                 .config()

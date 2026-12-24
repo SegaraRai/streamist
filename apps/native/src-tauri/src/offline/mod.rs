@@ -13,7 +13,7 @@ mod service;
 
 pub use error::OfflineError;
 pub use model::{Notice, OfflineTrack, SavedTrack, Snapshot};
-pub use service::{Offline, start};
+pub use service::{Offline, file_name, start};
 
 /// Left free on the device.
-const RESERVED_BYTES: u64 = 500_000_000;
+pub const RESERVED_BYTES: u64 = 500_000_000;

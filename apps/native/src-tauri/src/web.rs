@@ -35,6 +35,7 @@ use crate::{
         accounts::{Accounts, Scope},
         sign_out,
     },
+    media_store::MediaStore,
     offline::Offline,
 };
 
@@ -65,15 +66,17 @@ const UNREACHABLE_FOR: Duration = Duration::from_secs(5);
 struct Host {
     accounts: Accounts,
     offline: Offline,
+    media: MediaStore,
     /// When the server of an account last could not be reached.
     unreachable: Arc<Mutex<HashMap<String, Instant>>>,
 }
 
 impl Host {
-    fn new(accounts: Accounts, offline: Offline) -> Self {
+    fn new(accounts: Accounts, offline: Offline, media: MediaStore) -> Self {
         Self {
             accounts,
             offline,
+            media,
             unreachable: Arc::default(),
         }
     }
@@ -133,7 +136,7 @@ async fn forward_api(
 
     // Signing out also forgets the credentials that only this process holds.
     if parts.method == http::Method::POST && path == "auth/logout" {
-        return match sign_out(&host.accounts, &host.offline, &account).await {
+        return match sign_out(&host.accounts, &host.offline, &host.media, &account).await {
             Ok(()) => StatusCode::NO_CONTENT.into_response(),
             Err(error) => api_error(StatusCode::INTERNAL_SERVER_ERROR, &error.to_string()),
         };
@@ -370,8 +373,12 @@ fn server() -> Server {
 }
 
 /// Starts the application. Requests that arrive before it is ready are refused.
-pub async fn start(accounts: Accounts, offline: Offline) -> Result<Webview, String> {
-    let forwarder = api_router(Host::new(accounts, offline));
+pub async fn start(
+    accounts: Accounts,
+    offline: Offline,
+    media: MediaStore,
+) -> Result<Webview, String> {
+    let forwarder = api_router(Host::new(accounts, offline, media));
     let routes = forwarder.clone();
     let webview = server()
         .host_services(move || {
@@ -551,6 +558,7 @@ pub fn shutdown() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media_store;
 
     fn header_of(response: &http::Response<Vec<u8>>, name: &str) -> Option<String> {
         response
@@ -613,7 +621,10 @@ mod tests {
             let accounts =
                 Accounts::open(crate::profile::NativeProfile::test(), directory.clone()).unwrap();
             let offline = Offline::open(&directory, accounts.clone(), |_, _, _| {}).unwrap();
-            let host = Host::new(accounts, offline);
+            let media =
+                media_store::start(directory.join("media"), accounts.clone(), offline.clone())
+                    .unwrap();
+            let host = Host::new(accounts, offline, media);
             host.found(&account, false);
             let get = async |path: &str| {
                 forward_api(

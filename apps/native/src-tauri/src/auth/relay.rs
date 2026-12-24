@@ -65,12 +65,13 @@ impl AuthManager {
             ));
         }
         let mut attempt = 0;
+        let mut renewed = false;
         loop {
             let token = self.access_token().await?;
             let mut request = self
                 .client
                 .get(url.clone())
-                .bearer_auth(token)
+                .bearer_auth(&token)
                 .header("sec-streamist-native", "1")
                 .header("accept-encoding", "identity")
                 // A media response may legitimately stay open for the duration of a track.
@@ -82,6 +83,12 @@ impl AuthManager {
                 request = request.header("range", range);
             }
             let response = request.send().await.map_err(network_error)?;
+            if response.status() == StatusCode::UNAUTHORIZED && !renewed {
+                // The server may have ended the token before its time.
+                renewed = true;
+                self.discard_access_token(&token).await;
+                continue;
+            }
             match rate_limit_wait(&response) {
                 Some(wait) if attempt < MAX_RATE_LIMIT_RETRIES => {
                     attempt += 1;
@@ -155,35 +162,6 @@ impl AuthManager {
 
     pub(crate) fn media_source_for_path(&self, path: &str) -> Url {
         self.profile.endpoint(path.trim_start_matches('/'))
-    }
-
-    #[cfg(target_os = "windows")]
-    pub(crate) async fn media_size(
-        &self,
-        source: &str,
-        profile: Option<&str>,
-    ) -> Result<u64, AuthError> {
-        let response = self
-            .media_response(source, Some("bytes=0-0"), profile)
-            .await?;
-        if !response.status().is_success() {
-            return Err(AuthError::Network(format!(
-                "media size request failed with status {}",
-                response.status()
-            )));
-        }
-        if let Some(total) = response
-            .headers()
-            .get("content-range")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.rsplit('/').next())
-            .and_then(|value| value.parse::<u64>().ok())
-        {
-            return Ok(total);
-        }
-        response
-            .content_length()
-            .ok_or_else(|| AuthError::Network("media response did not include a size".into()))
     }
 }
 
