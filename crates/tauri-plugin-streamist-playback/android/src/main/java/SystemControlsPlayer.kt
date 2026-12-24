@@ -34,6 +34,10 @@ internal class SystemControlsPlayer(private val local: Player) : ForwardingSimpl
     fun attach(page: ControlledPage, forward: Boolean) {
         this.page = page
         this.forward = forward
+        if (forward) {
+            // Also when it only waits for a call to end, which looks paused to the page.
+            local.pause()
+        }
         invalidateState()
     }
 

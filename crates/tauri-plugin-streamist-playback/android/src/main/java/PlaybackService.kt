@@ -1,8 +1,9 @@
 package app.streamist.playback
 
-import android.net.Uri
 import android.os.Bundle
 import androidx.annotation.OptIn
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -12,6 +13,8 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceBitmapLoader
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
 import okhttp3.OkHttpClient
 import java.io.IOException
 import androidx.media3.exoplayer.ExoPlayer
@@ -29,7 +32,7 @@ private const val GAIN = "app.streamist.playback.gain"
 /** Carries a track's gain with its metadata, to where the volume is applied. */
 internal fun gainExtras(gain: Float) = Bundle().apply { putFloat(GAIN, gain) }
 
-private val MediaItem.gain: Float
+internal val MediaItem.gain: Float
     get() = mediaMetadata.extras?.getFloat(GAIN, 1f) ?: 1f
 
 private class AuthenticatedHttpDataSourceFactory(
@@ -65,7 +68,7 @@ class PlaybackService : MediaSessionService() {
     /** Whether the current track failed: another try is not playing until it sounds. */
     private var recovering = false
     private val handler = Handler(Looper.getMainLooper())
-    private val preferences by lazy { getSharedPreferences("streamist-playback", MODE_PRIVATE) }
+    private val saved by lazy { SavedPlayback(this) }
     private val persistPlayback = object : Runnable {
         override fun run() {
             savePlayback()
@@ -98,13 +101,14 @@ class PlaybackService : MediaSessionService() {
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player.currentMediaItem == null) {
-                preferences.edit().clear().apply()
+                saved.clear()
             } else {
                 savePlayback()
             }
             if (events.containsAny(
                     Player.EVENT_PLAY_WHEN_READY_CHANGED,
                     Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED,
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                 )
             ) {
@@ -113,13 +117,34 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    /** Whether it plays, or will once enough has arrived. */
+    /** Whether it plays, or will once enough has arrived; not while a call holds it. */
     val playing: Boolean
-        get() = player.playWhenReady && when (player.playbackState) {
-            Player.STATE_READY -> true
-            Player.STATE_BUFFERING -> !recovering
-            else -> false
+        get() = player.playWhenReady &&
+            player.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE &&
+            when (player.playbackState) {
+                Player.STATE_READY -> true
+                Player.STATE_BUFFERING -> !recovering
+                else -> false
+            }
+
+    private val sessionCallback = object : MediaSession.Callback {
+        /** A headset or the system asks for music and nothing is loaded. */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            // An open page decides what plays.
+            val item = if (controls.page == null) saved.item(grant.get()?.account) else null
+            if (item == null) {
+                return Futures.immediateFailedFuture(IllegalStateException("Nothing to resume"))
+            }
+            setVolume(saved.volume)
+            return Futures.immediateFuture(
+                MediaSession.MediaItemsWithStartPosition(listOf(item), 0, saved.positionMs),
+            )
         }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -130,6 +155,17 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory),
             )
+            // Pauses for calls and other players, and when headphones are unplugged.
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                    .build(),
+                true,
+            )
+            .setHandleAudioBecomingNoisy(true)
+            // Streams go on with the screen off.
+            .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player = exoPlayer
         controls = SystemControlsPlayer(exoPlayer)
@@ -143,6 +179,7 @@ class PlaybackService : MediaSessionService() {
         )
         session = MediaSession.Builder(this, controls)
             .setBitmapLoader(artworkLoader)
+            .setCallback(sessionCallback)
             .build()
         handler.postDelayed(persistPlayback, 5_000L)
     }
@@ -166,40 +203,20 @@ class PlaybackService : MediaSessionService() {
 
     fun restoreSavedPlayback() {
         if (player.currentMediaItem != null) return
-        val source = preferences.getString("source", null) ?: return
-        if (!isRestorableSource(source)) {
-            preferences.edit().clear().apply()
-            return
-        }
-        val auth = grant.get() ?: return
-        if (preferences.getString("account", null) != auth.account) return
-        val metadata = MediaMetadata.Builder()
-            .setTitle(preferences.getString("title", ""))
-            .setArtist(preferences.getString("artist", ""))
-            .setAlbumTitle(preferences.getString("album", ""))
-            .setExtras(gainExtras(preferences.getFloat("gain", 1f)))
-            .apply {
-                preferences.getString("artwork", null)?.let { setArtworkUri(Uri.parse(it)) }
-            }
-            .build()
-        val item = MediaItem.Builder()
-            .setUri(source)
-            .setMediaId(source)
-            .setMediaMetadata(metadata)
-            .build()
-        player.setMediaItem(item, preferences.getLong("position", 0L))
+        val item = saved.item(grant.get()?.account ?: return) ?: return
+        player.setMediaItem(item, saved.positionMs)
         player.prepare()
     }
 
     fun clearGrant() {
         grant.set(null)
-        preferences.edit().clear().apply()
+        saved.clear()
     }
 
     fun setAccessToken(token: String, origin: String, account: String) {
-        if (grant.get()?.account != account && preferences.getString("account", null) != account) {
+        if (grant.get()?.account != account && saved.account != account) {
             player.clearMediaItems()
-            preferences.edit().clear().apply()
+            saved.clear()
         }
         grant.set(Grant(token, origin, account))
         if (player.playerError != null && player.currentMediaItem != null) {
@@ -216,29 +233,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun savePlayback() {
-        val item = player.currentMediaItem
-        val source = item?.localConfiguration?.uri?.toString()
-        if (item == null || source == null) return
-        val metadata = item.mediaMetadata
-        val account = grant.get()?.account ?: return
-        preferences.edit()
-            .putString("account", account)
-            .putString("source", source)
-            .putString("title", metadata.title?.toString().orEmpty())
-            .putString("artist", metadata.artist?.toString().orEmpty())
-            .putString("album", metadata.albumTitle?.toString().orEmpty())
-            .putString("artwork", metadata.artworkUri?.toString())
-            .putFloat("gain", item.gain)
-            .putLong("position", player.currentPosition.coerceAtLeast(0L))
-            .apply()
-    }
-
-    private fun isRestorableSource(source: String): Boolean {
-        if (source.startsWith("file:")) {
-            return true
-        }
-        val uri = Uri.parse(source)
-        return uri.scheme == "https" && uri.path?.startsWith("/media/") == true
+        // What was resumed without the app stays with its account.
+        val account = grant.get()?.account ?: saved.account ?: return
+        saved.save(player, account, volume)
     }
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {

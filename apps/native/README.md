@@ -105,8 +105,9 @@ download and playback load names its own.
 - **Android** uses a Kotlin Tauri plugin (`crates/tauri-plugin-streamist-playback`) with Media3's
   `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
   instead of the WebView. `SystemControlsPlayer` is the player as the system's controls have it.
-  Playback resumption restores the last item and position from a headset or
-  the system controls: streams only while their signed URL is valid, saved music also after a reboot.
+  Playback pauses for calls, other players and unplugged headphones. After the app was closed,
+  a headset or another media key resumes the last track where it stood if it is saved on the
+  device. A stream needs the app, which has the access token.
 
 ### Updates
 
