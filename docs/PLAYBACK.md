@@ -127,6 +127,13 @@ and other devices show.
   has only a part of the library. The page shows it until it has joined the hub, and holds what the
   user does until then. It never edits, saves or plays it. If the hub cannot be reached, the page
   drops it and restores the queue this device had last.
+- The system's controls (media keys, the lock screen, the notification, the Windows taskbar) steer
+  the same playback. While this device plays, a native app obeys play, pause and seek at once,
+  without the hub, and the page then reports the change. While another device plays
+  (`forwardControls`), they only ask the page, which sends the command to that device. The system
+  still shows this device's own track then, paused, so its play button both starts and stops the
+  other device, and a seek does nothing. Previous is always the page's to decide, and so is Next
+  unless an Android app already holds the track that follows.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 

@@ -124,6 +124,18 @@ export class PlayerState {
         }),
       onNextTrack: () => void this.playNext(),
       onPreviousTrack: () => void this.playPrevious(),
+      onPlayRequested: () => {
+        // The system knows only this device's player, which stands still, so it always offers to
+        // play: the one button both starts and stops the device that plays.
+        if (!this.#session.ownsAudio || !this.playing) {
+          void this.toggle();
+        }
+      },
+      onPauseRequested: () => {
+        if (this.playing) {
+          void this.toggle();
+        }
+      },
       onSkipFailed: () => playNextLocal(this.#commandContext, "failed"),
       onGiveUp: async () => {
         await this.#audio.stopAtCurrent("failed");
@@ -324,6 +336,10 @@ export class PlayerState {
       $effect(() => {
         const next = this.#nextMedia();
         untrack(() => this.#audio.reserveNext(next));
+      });
+      $effect(() => {
+        const forward = !this.#session.ownsAudio;
+        untrack(() => this.#audio.forwardControls(forward));
       });
     });
   }

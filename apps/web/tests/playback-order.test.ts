@@ -77,6 +77,8 @@ class FakeAudio extends EventTarget {
   }
 
   async updateMetadata() {}
+
+  async forwardControls() {}
 }
 
 let activeAudio = new FakeAudio();

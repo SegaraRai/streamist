@@ -29,6 +29,7 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
     durationSeconds: 0,
     volume: DEFAULT_VOLUME,
     playing: false,
+    sequence: 0,
   };
   /** The reserved media, by the name the host knows it by. */
   #next: {
@@ -57,13 +58,22 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
           this.emit("ended");
         }
       }),
+      listen<PlaybackSnapshot>("playback://seeked", ({ payload }) => {
+        this.#acceptSnapshot(payload);
+        this.emit("seeked");
+      }),
       listen("playback://next", () => this.emit("nexttrack")),
       listen("playback://previous", () => this.emit("previoustrack")),
+      listen("playback://play", () => this.emit("playrequest")),
+      listen("playback://pause", () => this.emit("pauserequest")),
     ]);
+    // The host says at once what changes; the page before this one may have had it forward controls.
+    await this.forwardControls(false);
     // What the page before this one reserved is not known here.
     this.#snapshot = await invoke<PlaybackSnapshot>("playback_set_next", {
       next: null,
     });
+    // Follows the position. A page that is not shown may get to this only once a minute.
     this.#pollTimer = setInterval(() => {
       void invoke<PlaybackSnapshot>("playback_state").then((snapshot) =>
         this.#acceptSnapshot(snapshot),
@@ -179,6 +189,10 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
     this.#acceptSnapshot(await invoke<PlaybackSnapshot>("playback_set_volume", { volume }));
   }
 
+  async forwardControls(forward: boolean): Promise<void> {
+    await invoke("playback_forward_controls", { forward });
+  }
+
   async clear(): Promise<void> {
     this.#next = null;
     this.#snapshot = {
@@ -202,6 +216,9 @@ export class TauriPlaybackBackend extends EventPlaybackBackend {
 
   #acceptSnapshot(snapshot: PlaybackSnapshot): void {
     const previous = this.#snapshot;
+    if (snapshot.sequence < previous.sequence) {
+      return;
+    }
     const advanced = snapshot.item !== null && snapshot.item === this.#next?.item;
     if (previous.item && snapshot.item !== previous.item && !advanced) {
       return;

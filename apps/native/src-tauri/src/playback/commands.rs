@@ -9,7 +9,8 @@ use crate::{
 
 #[cfg(target_os = "android")]
 use super::android::{
-    LoadPayload, MetadataPayload, NextPayload, SeekPayload, TokenPayload, VolumePayload,
+    AttachPayload, LoadPayload, MetadataPayload, NextPayload, SeekPayload, TokenPayload,
+    VolumePayload, event_channel,
 };
 use super::{NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot};
 #[cfg(target_os = "windows")]
@@ -130,9 +131,10 @@ pub async fn playback_load(
             player.load(media.clone(), position_seconds, auth.clone(), media_size)?;
             #[cfg(not(target_os = "windows"))]
             player.load(media, position_seconds)?;
+            let snapshot = player.snapshot()?;
             #[cfg(target_os = "windows")]
-            update_taskbar_button(false);
-            player.snapshot()
+            update_taskbar_button(snapshot.playing);
+            Ok(snapshot)
         })?;
         // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
         #[cfg(target_os = "windows")]
@@ -312,6 +314,40 @@ pub fn playback_update_metadata(
             player.update_metadata(&media)?;
             player.snapshot()
         })
+    }
+}
+
+/// Has the system's controls ask the page, because another device plays, or act on the player.
+#[tauri::command]
+pub fn playback_forward_controls(
+    app: AppHandle,
+    manager: State<'_, PlaybackManager>,
+    forward: bool,
+) -> Result<(), PlaybackError> {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = app;
+        manager.forward_controls(forward);
+        Ok(())
+    }
+    #[cfg(target_os = "android")]
+    {
+        let _ = manager;
+        app.streamist_playback()
+            .run::<serde_json::Value>(
+                "attach",
+                AttachPayload {
+                    forward,
+                    events: event_channel(&app),
+                },
+            )
+            .map(|_| ())
+            .map_err(PlaybackError::Native)
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    {
+        let _ = (app, manager, forward);
+        Ok(())
     }
 }
 

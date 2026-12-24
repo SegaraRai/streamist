@@ -94,6 +94,9 @@ export interface AudioCallbacks {
   readonly onAdvanced: (change: "ended" | "next", holds: () => boolean) => void;
   readonly onNextTrack: () => void;
   readonly onPreviousTrack: () => void;
+  /** The system's play and pause buttons, while they are forwarded; see `forwardControls`. */
+  readonly onPlayRequested: () => void;
+  readonly onPauseRequested: () => void;
   readonly onSkipFailed: () => Promise<void>;
   readonly onGiveUp: () => Promise<void>;
 }
@@ -208,6 +211,19 @@ export class PlayerAudio {
     audio.addEventListener("previoustrack", () => {
       this.#callbacks.onPreviousTrack();
     });
+    audio.addEventListener("playrequest", () => {
+      this.#callbacks.onPlayRequested();
+    });
+    audio.addEventListener("pauserequest", () => {
+      this.#callbacks.onPauseRequested();
+    });
+    audio.addEventListener("seeked", () => {
+      if (this.#callbacks.ownsAudio()) {
+        this.position = audio.positionSeconds;
+        this.#callbacks.broadcast();
+        void this.#callbacks.persist();
+      }
+    });
     audio.addEventListener("play", () => {
       if (!this.#callbacks.ownsAudio()) {
         void audio.pause();
@@ -249,6 +265,11 @@ export class PlayerAudio {
   /** Has the backend go on into this track by itself when the current one ends. */
   reserveNext(media: PlaybackMedia | null) {
     void this.#backend?.setNext(media).catch(() => {});
+  }
+
+  /** Has the system's controls ask this page rather than act on its own, stopped audio. */
+  forwardControls(forward: boolean) {
+    void this.#backend?.forwardControls(forward).catch(() => {});
   }
 
   /** Loads media, and what follows it, as a load forgets what was reserved. */

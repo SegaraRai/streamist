@@ -1,4 +1,5 @@
 const COMMANDS: &[&str] = &[
+    "attach",
     "state",
     "load",
     "play",

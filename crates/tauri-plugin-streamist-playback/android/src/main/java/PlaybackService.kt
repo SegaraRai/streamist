@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -57,6 +58,12 @@ private class AuthenticatedHttpDataSourceFactory(
 class PlaybackService : MediaSessionService() {
     private val grant = AtomicReference<Grant?>(null)
     private var session: MediaSession? = null
+    /** The player itself. The session has it behind the system's controls. */
+    lateinit var player: Player
+        private set
+    private lateinit var controls: SystemControlsPlayer
+    /** Whether the current track failed: another try is not playing until it sounds. */
+    private var recovering = false
     private val handler = Handler(Looper.getMainLooper())
     private val preferences by lazy { getSharedPreferences("streamist-playback", MODE_PRIVATE) }
     private val persistPlayback = object : Runnable {
@@ -70,13 +77,21 @@ class PlaybackService : MediaSessionService() {
         private set
     private val playerListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            recovering = false
             applyVolume()
             // What has played is not kept, so that Previous restarts the track, as it does after
             // a load.
-            val player = session?.player ?: return
             if (player.currentMediaItemIndex > 0) {
                 player.removeMediaItems(0, player.currentMediaItemIndex)
             }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            recovering = true
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) recovering = false
         }
 
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = applyVolume()
@@ -87,20 +102,38 @@ class PlaybackService : MediaSessionService() {
             } else {
                 savePlayback()
             }
+            if (events.containsAny(
+                    Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED,
+                    Player.EVENT_MEDIA_ITEM_TRANSITION,
+                )
+            ) {
+                controls.page?.changed()
+            }
         }
     }
+
+    /** Whether it plays, or will once enough has arrived. */
+    val playing: Boolean
+        get() = player.playWhenReady && when (player.playbackState) {
+            Player.STATE_READY -> true
+            Player.STATE_BUFFERING -> !recovering
+            else -> false
+        }
 
     override fun onCreate() {
         super.onCreate()
         active = this
         val httpDataSourceFactory = AuthenticatedHttpDataSourceFactory(grant)
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
-        val player = ExoPlayer.Builder(this)
+        val exoPlayer = ExoPlayer.Builder(this)
             .setMediaSourceFactory(
                 androidx.media3.exoplayer.source.DefaultMediaSourceFactory(dataSourceFactory),
             )
             .build()
-        player.addListener(playerListener)
+        player = exoPlayer
+        controls = SystemControlsPlayer(exoPlayer)
+        exoPlayer.addListener(playerListener)
         // Notification artwork is fetched outside the WebView. It must reuse the authenticated
         // factory used for audio; the default MediaSession loader caused 401s and blank artwork.
         val artworkLoader = CacheBitmapLoader(
@@ -108,7 +141,7 @@ class PlaybackService : MediaSessionService() {
                 .setDataSourceFactory(dataSourceFactory)
                 .build(),
         )
-        session = MediaSession.Builder(this, player)
+        session = MediaSession.Builder(this, controls)
             .setBitmapLoader(artworkLoader)
             .build()
         handler.postDelayed(persistPlayback, 5_000L)
@@ -116,18 +149,22 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
+    /** Has the system's controls reach the page, and ask it alone while another device plays. */
+    fun attach(page: ControlledPage, forward: Boolean) = controls.attach(page, forward)
+
+    /** The page is gone: the system's controls act on the player alone. */
+    fun detach(page: ControlledPage) = controls.detach(page)
+
     fun setVolume(value: Float) {
         volume = value.coerceIn(0f, 1f)
         applyVolume()
     }
 
     private fun applyVolume() {
-        val player = session?.player ?: return
         player.volume = volume * (player.currentMediaItem?.gain ?: 1f).coerceIn(0f, 1f)
     }
 
     fun restoreSavedPlayback() {
-        val player = session?.player ?: return
         if (player.currentMediaItem != null) return
         val source = preferences.getString("source", null) ?: return
         if (!isRestorableSource(source)) {
@@ -161,11 +198,10 @@ class PlaybackService : MediaSessionService() {
 
     fun setAccessToken(token: String, origin: String, account: String) {
         if (grant.get()?.account != account && preferences.getString("account", null) != account) {
-            session?.player?.clearMediaItems()
+            player.clearMediaItems()
             preferences.edit().clear().apply()
         }
         grant.set(Grant(token, origin, account))
-        val player = session?.player ?: return
         if (player.playerError != null && player.currentMediaItem != null) {
             // Goes on where it failed, and keeps the reserved track.
             player.prepare()
@@ -180,7 +216,6 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun savePlayback() {
-        val player = session?.player ?: return
         val item = player.currentMediaItem
         val source = item?.localConfiguration?.uri?.toString()
         if (item == null || source == null) return
@@ -213,12 +248,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(persistPlayback)
-        session?.run {
-            savePlayback()
-            player.removeListener(playerListener)
-            player.release()
-            release()
-        }
+        savePlayback()
+        player.removeListener(playerListener)
+        player.release()
+        session?.release()
         session = null
         active = null
         super.onDestroy()

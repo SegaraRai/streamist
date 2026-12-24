@@ -7,8 +7,13 @@ export type PlaybackEventName =
   | "pause"
   /** The media could not be played; playback stopped. */
   | "error"
+  /** The system's controls moved the position of the loaded media. */
+  | "seeked"
+  /** The system's controls ask for these; see `PlaybackBackend.forwardControls`. */
   | "nexttrack"
-  | "previoustrack";
+  | "previoustrack"
+  | "playrequest"
+  | "pauserequest";
 
 export interface PlaybackMedia {
   source: string;
@@ -31,7 +36,10 @@ export interface PlaybackSnapshot {
   positionSeconds: number;
   durationSeconds: number;
   volume: number;
+  /** Whether it plays, or will once enough has arrived. */
   playing: boolean;
+  /** Counts the snapshots: a lower one is older, however late it arrives. */
+  sequence: number;
 }
 
 export interface PlaybackBackend {
@@ -51,6 +59,11 @@ export interface PlaybackBackend {
   pause(): Promise<void>;
   seek(positionSeconds: number): Promise<void>;
   setVolume(volume: number): Promise<void>;
+  /**
+   * Whether the system's play and pause buttons only ask the page, with "playrequest" and
+   * "pauserequest", because another device plays. Otherwise they act on the loaded media at once.
+   */
+  forwardControls(forward: boolean): Promise<void>;
   clear(): Promise<void>;
   addEventListener(name: PlaybackEventName, listener: () => void): void;
   dispose(): Promise<void>;
@@ -73,6 +86,7 @@ export abstract class EventPlaybackBackend implements PlaybackBackend {
   abstract pause(): Promise<void>;
   abstract seek(positionSeconds: number): Promise<void>;
   abstract setVolume(volume: number): Promise<void>;
+  abstract forwardControls(forward: boolean): Promise<void>;
   abstract clear(): Promise<void>;
   abstract dispose(): Promise<void>;
 

@@ -37,7 +37,10 @@ pub struct PlaybackSnapshot {
     pub(super) position_seconds: f64,
     pub(super) duration_seconds: f64,
     pub(super) volume: f64,
+    /// Whether it plays, or will once enough has arrived.
     pub(super) playing: bool,
+    /// Counts the snapshots, so that the page can tell one that arrives late.
+    pub(super) sequence: u64,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -70,7 +73,8 @@ mod tests {
             "positionSeconds": 12.5,
             "durationSeconds": 180.0,
             "volume": 0.72,
-            "playing": true
+            "playing": true,
+            "sequence": 7
         }))
         .expect("the Android plugin snapshot must match the Rust command contract");
 
@@ -81,5 +85,6 @@ mod tests {
         assert_eq!(snapshot.item.as_deref(), Some("load-1"));
         assert_eq!(snapshot.position_seconds, 12.5);
         assert!(snapshot.playing);
+        assert_eq!(snapshot.sequence, 7);
     }
 }

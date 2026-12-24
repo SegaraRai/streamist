@@ -18,6 +18,7 @@ class FakeAudio extends EventTarget {
   async setNext() {}
 
   async updateMetadata() {}
+  async forwardControls() {}
 
   async load(media: { source: string }, positionSeconds = 0) {
     if (media.source.endsWith("broken")) {

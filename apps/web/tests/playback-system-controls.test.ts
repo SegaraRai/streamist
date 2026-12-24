@@ -1,0 +1,157 @@
+import type { Track } from "@streamist/client";
+import type { PlaybackBackend } from "@streamist/client/playback-backend";
+import {
+  EMPTY_SESSION,
+  startSharedQueue,
+  type DeviceId,
+  type PlaybackSession,
+  type TrackId,
+} from "@streamist/core";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import type { PlaybackConnectHandlers } from "#lib/playback/playback-connect.ts";
+import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
+
+import { deviceStub } from "./device-stub.ts";
+
+const HERE = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
+const ELSEWHERE = "0198ad68-0e00-7000-8000-00000000000f" as DeviceId;
+
+/** A native app's player, which the system's controls reach before the page does. */
+class NativeAudio extends EventTarget {
+  kind = "native" as const;
+  paused = true;
+  positionSeconds = 0;
+  source = "";
+  async setVolume() {}
+  async setNext() {}
+  async updateMetadata() {}
+  async forwardControls() {}
+  async load(media: { source: string }, positionSeconds = 0) {
+    this.source = media.source;
+    this.positionSeconds = positionSeconds;
+  }
+  async play() {
+    this.paused = false;
+  }
+  async pause() {
+    this.paused = true;
+  }
+  async seek(positionSeconds: number) {
+    this.positionSeconds = positionSeconds;
+  }
+  async clear() {}
+  say(name: string) {
+    this.dispatchEvent(new Event(name));
+  }
+}
+
+let audio: NativeAudio;
+
+vi.mock("@streamist/client/playback", () => ({
+  createPlaybackBackend: async () => audio as unknown as PlaybackBackend,
+}));
+vi.mock("#lib/api.ts", () => ({
+  getTrackText: async () => ({}),
+}));
+vi.mock("#lib/playback/playback-media.ts", () => ({
+  playbackMedia: (track: Track) => ({ source: `https://music.example/${track.id}` }),
+}));
+
+beforeEach(() => {
+  audio = new NativeAudio();
+  vi.stubGlobal("navigator", { onLine: true, userAgent: "Mozilla/5.0" });
+  vi.stubGlobal("location", { href: "https://music.example/" });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+/** A player joined to a hub where the given device plays, or none. */
+async function join(active: DeviceId | null, playing: boolean) {
+  const ids = ["a", "b"] as TrackId[];
+  const tracks = ids.map((id) => ({ id, duration: 200 }) as unknown as Track);
+  const player = new PlayerState({
+    client: { scope: {}, key: (key: string) => key },
+    user: null,
+    library: { tracks, track: (id: string) => tracks.find((track) => track.id === id) ?? null },
+    offline: { urlFor: () => undefined },
+    device: deviceStub(),
+    error: null,
+  } as unknown as PlayerHost);
+  await player.start();
+  const session: PlaybackSession = {
+    ...EMPTY_SESSION,
+    revision: 1,
+    activeDeviceId: active,
+    activeConnectionId: active && (active === HERE ? "here" : "elsewhere"),
+    state: {
+      queue: startSharedQueue(
+        { context: null, trackIds: ids },
+        { index: 0 },
+        { shuffle: false, resolve: () => [] },
+      ).wire,
+      positionMs: 0,
+      playing,
+      repeat: "off",
+      shuffled: false,
+      anchorAt: 1000,
+    },
+  };
+  const command = vi.fn(async () => null);
+  const reportState = vi.fn();
+  await player.hub.connect(HERE, (handlers: PlaybackConnectHandlers) => ({
+    connectionId: "here",
+    serverNow: () => 1000,
+    start() {
+      handlers.onConnection("connected");
+      handlers.onSession(session);
+      if (active === HERE) {
+        handlers.onActivate(session, null);
+      }
+    },
+    command,
+    reportState,
+    transfer: vi.fn(),
+    updateDevice: vi.fn(),
+    focus: vi.fn(),
+    stop: vi.fn(),
+  }));
+  if (active === HERE) {
+    await vi.waitFor(() => expect(reportState).toHaveBeenCalled());
+    reportState.mockClear();
+  }
+  return { command, reportState };
+}
+
+it.each([
+  { event: "playrequest", playing: true, sent: ["pause"] },
+  { event: "playrequest", playing: false, sent: ["play"] },
+  { event: "pauserequest", playing: true, sent: ["pause"] },
+  { event: "pauserequest", playing: false, sent: [] },
+  { event: "nexttrack", playing: true, sent: ["next"] },
+  { event: "previoustrack", playing: true, sent: ["previous"] },
+])(
+  "sends $sent to the device that plays on $event (playing: $playing)",
+  async ({ event, playing, sent }) => {
+    const { command } = await join(ELSEWHERE, playing);
+    audio.say(event);
+    expect(command.mock.calls).toEqual(sent.map((type) => [{ type }]));
+    expect(audio.paused).toBe(true);
+  },
+);
+
+it("asks the hub to play here when no device is the player", async () => {
+  const { command } = await join(null, false);
+  audio.say("playrequest");
+  expect(command.mock.calls).toEqual([[{ type: "play" }]]);
+});
+
+it("reports a seek by the system at once, also while paused", async () => {
+  const { reportState } = await join(HERE, false);
+  audio.positionSeconds = 120;
+  audio.say("seeked");
+  expect(reportState).toHaveBeenCalledOnce();
+  expect(reportState.mock.calls[0]?.[0]).toMatchObject({ positionMs: 120_000, playing: false });
+});

@@ -298,6 +298,9 @@ export class HtmlPlaybackBackend extends EventPlaybackBackend {
     this.#applyVolume();
   }
 
+  /** The browser's controls always ask the page, through its media session. */
+  async forwardControls(): Promise<void> {}
+
   async clear(): Promise<void> {
     this.#audio.pause();
     this.#dropNext();

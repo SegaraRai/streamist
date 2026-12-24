@@ -5,7 +5,10 @@ use std::sync::{
 
 use tauri::{AppHandle, Emitter, Manager};
 
-use super::PlaybackManager;
+use super::{
+    PlaybackManager,
+    system_controls::{SystemControl, obey},
+};
 
 pub(super) const TASKBAR_PLAY_PAUSE_ID: u32 = 0x5350;
 pub(super) const TASKBAR_PREVIOUS_ID: u32 = 0x5351;
@@ -91,19 +94,7 @@ unsafe extern "system" fn taskbar_subclass_proc(
                 let _ = taskbar.app.emit("playback://previous", ());
             }
             TASKBAR_PLAY_PAUSE_ID => {
-                let manager = taskbar.app.state::<PlaybackManager>();
-                let playing = manager
-                    .with_player(|player| {
-                        let playing = player.snapshot()?.playing;
-                        if playing {
-                            player.pause()?;
-                        } else {
-                            player.play()?;
-                        }
-                        Ok(!playing)
-                    })
-                    .unwrap_or(false);
-                update_taskbar_button(playing);
+                obey(&taskbar.app, SystemControl::Toggle);
             }
             TASKBAR_NEXT_ID => {
                 let _ = taskbar.app.emit("playback://next", ());
@@ -301,6 +292,13 @@ pub(super) fn add_taskbar_buttons(hwnd: windows::Win32::Foundation::HWND, playin
     with_taskbar(|taskbar| unsafe {
         let _ = taskbar.ThumbBarAddButtons(hwnd, &resources.buttons);
     });
+}
+
+/// Shows whether the player plays, unless the button already does.
+pub(super) fn show_taskbar_state(playing: bool) {
+    if TASKBAR_PLAYING.load(Ordering::Acquire) != playing {
+        update_taskbar_button(playing);
+    }
 }
 
 pub(super) fn update_taskbar_button(playing: bool) {

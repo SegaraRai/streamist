@@ -1,4 +1,6 @@
 use std::sync::Mutex;
+#[cfg(target_os = "windows")]
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::auth::accounts::Scope;
 
@@ -16,6 +18,9 @@ pub struct PlaybackManager {
     #[cfg(not(target_os = "android"))]
     player: Mutex<PlatformPlayer>,
     loaded: Mutex<Option<Scope>>,
+    /// Whether the system's controls ask the page, because another device plays.
+    #[cfg(target_os = "windows")]
+    forwards_controls: AtomicBool,
 }
 
 impl PlaybackManager {
@@ -24,7 +29,19 @@ impl PlaybackManager {
             #[cfg(not(target_os = "android"))]
             player: Mutex::new(PlatformPlayer::new()),
             loaded: Mutex::new(None),
+            #[cfg(target_os = "windows")]
+            forwards_controls: AtomicBool::new(false),
         }
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(super) fn forwards_controls(&self) -> bool {
+        self.forwards_controls.load(Ordering::Acquire)
+    }
+
+    #[cfg(target_os = "windows")]
+    pub(super) fn forward_controls(&self, forward: bool) {
+        self.forwards_controls.store(forward, Ordering::Release);
     }
 
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]

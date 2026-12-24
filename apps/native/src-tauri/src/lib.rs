@@ -156,6 +156,7 @@ pub fn run() {
             playback::commands::playback_seek,
             playback::commands::playback_set_volume,
             playback::commands::playback_set_next,
+            playback::commands::playback_forward_controls,
             playback::commands::playback_update_metadata,
             playback::commands::playback_clear,
             update::commands::update_supported,

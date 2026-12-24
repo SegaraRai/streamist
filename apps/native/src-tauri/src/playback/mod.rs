@@ -9,6 +9,8 @@ pub mod commands;
 mod manager;
 mod model;
 #[cfg(target_os = "windows")]
+mod system_controls;
+#[cfg(target_os = "windows")]
 mod taskbar;
 #[cfg(not(any(target_os = "windows", target_os = "android")))]
 mod unsupported;

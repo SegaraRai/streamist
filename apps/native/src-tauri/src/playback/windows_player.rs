@@ -1,9 +1,12 @@
 use tauri::{AppHandle, Emitter, Manager};
+use windows::Media::Playback::{MediaPlaybackCommandManager, MediaPlayer};
 
 use crate::auth::accounts::Scope;
 
 use super::{
-    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot, taskbar::set_taskbar_locale,
+    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
+    system_controls::{SystemControl, Transport, obey, publish_state},
+    taskbar::set_taskbar_locale,
 };
 
 /// A track in the player's list.
@@ -16,29 +19,29 @@ struct Listed {
 /// Plays a list that holds the loaded track and, once reserved, the one to follow it: Windows
 /// prepares that ahead and goes on into it without a gap. Every load starts a new list.
 pub(super) struct PlatformPlayer {
-    player: windows::Media::Playback::MediaPlayer,
+    player: MediaPlayer,
     list: Option<windows::Media::Playback::MediaPlaybackList>,
     loaded: Option<Listed>,
     next: Option<Listed>,
     /// The listener's volume; the player's own also counts the gain of what plays.
     volume: f64,
+    transport: Transport,
+    sequence: u64,
     app: Option<AppHandle>,
-    _command_manager: Option<(
-        windows::Media::Playback::MediaPlaybackCommandManager,
-        i64,
-        i64,
-    )>,
+    /// Kept, as its events end with it.
+    _command_manager: Option<MediaPlaybackCommandManager>,
 }
 
 impl PlatformPlayer {
     pub(super) fn new() -> Self {
         Self {
-            player: windows::Media::Playback::MediaPlayer::new()
-                .expect("Windows MediaPlayer must be available"),
+            player: MediaPlayer::new().expect("Windows MediaPlayer must be available"),
             list: None,
             loaded: None,
             next: None,
             volume: 1.0,
+            transport: Transport::default(),
+            sequence: 0,
             app: None,
             _command_manager: None,
         }
@@ -52,6 +55,9 @@ impl PlatformPlayer {
             Foundation::TypedEventHandler,
             Media::Playback::{
                 MediaCommandEnablingRule, MediaPlaybackCommandManagerNextReceivedEventArgs,
+                MediaPlaybackCommandManagerPauseReceivedEventArgs,
+                MediaPlaybackCommandManagerPlayReceivedEventArgs,
+                MediaPlaybackCommandManagerPositionReceivedEventArgs,
                 MediaPlaybackCommandManagerPreviousReceivedEventArgs,
             },
             core::Ref,
@@ -70,7 +76,7 @@ impl PlatformPlayer {
             .map_err(native_error)?;
 
         let next_app = app.clone();
-        let next_token = manager
+        manager
             .NextReceived(&TypedEventHandler::new(
                 move |_, args: Ref<MediaPlaybackCommandManagerNextReceivedEventArgs>| {
                     // The page decides what comes next, not the list.
@@ -81,7 +87,7 @@ impl PlatformPlayer {
             ))
             .map_err(native_error)?;
         let previous_app = app.clone();
-        let previous_token = manager
+        manager
             .PreviousReceived(&TypedEventHandler::new(
                 move |_, args: Ref<MediaPlaybackCommandManagerPreviousReceivedEventArgs>| {
                     args.ok()?.SetHandled(true)?;
@@ -90,12 +96,63 @@ impl PlatformPlayer {
                 },
             ))
             .map_err(native_error)?;
-        self._command_manager = Some((manager, next_token, previous_token));
+        let play_app = app.clone();
+        manager
+            .PlayReceived(&TypedEventHandler::new(
+                move |_, args: Ref<MediaPlaybackCommandManagerPlayReceivedEventArgs>| {
+                    args.ok()?.SetHandled(true)?;
+                    obey(&play_app, SystemControl::Play);
+                    Ok(())
+                },
+            ))
+            .map_err(native_error)?;
+        let pause_app = app.clone();
+        manager
+            .PauseReceived(&TypedEventHandler::new(
+                move |_, args: Ref<MediaPlaybackCommandManagerPauseReceivedEventArgs>| {
+                    args.ok()?.SetHandled(true)?;
+                    obey(&pause_app, SystemControl::Pause);
+                    Ok(())
+                },
+            ))
+            .map_err(native_error)?;
+        let seek_app = app.clone();
+        manager
+            .PositionReceived(&TypedEventHandler::new(
+                move |_, args: Ref<MediaPlaybackCommandManagerPositionReceivedEventArgs>| {
+                    let args = args.ok()?;
+                    args.SetHandled(true)?;
+                    let position_seconds = args.Position()?.Duration as f64 / 10_000_000.0;
+                    obey(&seek_app, SystemControl::Seek(position_seconds));
+                    Ok(())
+                },
+            ))
+            .map_err(native_error)?;
+        self._command_manager = Some(manager);
+        // The page hears of changes at once: it polls only now and then while it is not shown.
+        let state_app = app.clone();
+        self.player
+            .PlaybackSession()
+            .and_then(|session| {
+                session.PlaybackStateChanged(&TypedEventHandler::new(move |_, _| {
+                    publish_state(&state_app);
+                    Ok(())
+                }))
+            })
+            .map_err(native_error)?;
         // A source the player cannot open never starts: the page must stop showing it as playing.
         let failed_app = app.clone();
         self.player
             .MediaFailed(&TypedEventHandler::new(move |_, _| {
-                let _ = failed_app.emit("playback://error", ());
+                let app = failed_app.clone();
+                tauri::async_runtime::spawn(async move {
+                    let manager = app.state::<PlaybackManager>();
+                    let _ = manager.with_player(|player| {
+                        player.transport.give_up();
+                        Ok(())
+                    });
+                    let _ = app.emit("playback://error", ());
+                });
                 Ok(())
             }))
             .map_err(native_error)?;
@@ -111,6 +168,8 @@ impl PlatformPlayer {
     ) -> Result<(), PlaybackError> {
         use windows::Media::Playback::MediaPlaybackList;
 
+        // Going from one track to another is no pause, which the page would report.
+        let playing = self.snapshot()?.playing;
         set_taskbar_locale(media.locale.as_deref());
         let item = playback_item(&media, auth, media_size)?;
         let list = MediaPlaybackList::new().map_err(native_error)?;
@@ -127,7 +186,11 @@ impl PlatformPlayer {
             index: 0,
         });
         self.apply_volume()?;
-        self.seek(position_seconds)
+        self.seek(position_seconds)?;
+        if playing {
+            self.play()?;
+        }
+        Ok(())
     }
 
     /// Puts a track after the loaded one, with the scope and the size it streams with, or nothing.
@@ -177,16 +240,9 @@ impl PlatformPlayer {
         let Some(app) = &self.app else {
             return Ok(());
         };
-        // The handlers leave the thread of the event first: it may come while the player is locked.
         let changed_app = app.clone();
         list.CurrentItemChanged(&TypedEventHandler::new(move |_, _| {
-            let app = changed_app.clone();
-            tauri::async_runtime::spawn(async move {
-                let manager = app.state::<PlaybackManager>();
-                if let Ok(snapshot) = manager.with_player(|player| player.snapshot()) {
-                    let _ = app.emit("playback://state", snapshot);
-                }
-            });
+            publish_state(&changed_app);
             Ok(())
         }))
         .map_err(native_error)?;
@@ -198,6 +254,7 @@ impl PlatformPlayer {
             >| {
                 let item = args.ok()?.Item()?;
                 let app = failed_app.clone();
+                // It leaves the thread of the event first, which may come while the player is locked.
                 tauri::async_runtime::spawn(async move {
                     let manager = app.state::<PlaybackManager>();
                     if let Ok(Some(event)) = manager.with_player(|player| player.failed(&item)) {
@@ -225,17 +282,26 @@ impl PlatformPlayer {
             }
             return Ok(Some("playback://next-failed"));
         }
-        let loaded = self.loaded.as_ref();
-        Ok(loaded
+        if self
+            .loaded
+            .as_ref()
             .is_some_and(|loaded| loaded.item == *item)
-            .then_some("playback://error"))
+        {
+            self.transport.give_up();
+            return Ok(Some("playback://error"));
+        }
+        Ok(None)
     }
 
     pub(super) fn play(&mut self) -> Result<(), PlaybackError> {
+        if self.loaded.is_some() {
+            self.transport.expect(true);
+        }
         self.player.Play().map_err(native_error)
     }
 
     pub(super) fn pause(&mut self) -> Result<(), PlaybackError> {
+        self.transport.expect(false);
         self.player.Pause().map_err(native_error)
     }
 
@@ -317,7 +383,7 @@ impl PlatformPlayer {
     }
 
     pub(super) fn clear(&mut self) -> Result<(), PlaybackError> {
-        self.player.Pause().map_err(native_error)?;
+        self.pause()?;
         self.player
             .SetSource(None::<&windows::Media::Playback::IMediaPlaybackSource>)
             .map_err(native_error)?;
@@ -328,8 +394,6 @@ impl PlatformPlayer {
     }
 
     pub(super) fn snapshot(&mut self) -> Result<PlaybackSnapshot, PlaybackError> {
-        use windows::Media::Playback::MediaPlaybackState;
-
         self.follow()?;
         let media = self.loaded.as_ref().map(|loaded| &loaded.media);
         let session = self.player.PlaybackSession().map_err(native_error)?;
@@ -337,7 +401,10 @@ impl PlatformPlayer {
             session.Position().map_err(native_error)?.Duration as f64 / 10_000_000.0;
         let natural_duration =
             session.NaturalDuration().map_err(native_error)?.Duration as f64 / 10_000_000.0;
-        let state = session.PlaybackState().map_err(native_error)?;
+        let playing = self
+            .transport
+            .playing(session.PlaybackState().map_err(native_error)?);
+        self.sequence += 1;
         Ok(PlaybackSnapshot {
             item: media.map(|media| media.item.clone()),
             source: media.map(|media| media.source.clone()),
@@ -348,7 +415,8 @@ impl PlatformPlayer {
                 media.map_or(0.0, |media| media.duration_seconds)
             },
             volume: self.volume,
-            playing: state == MediaPlaybackState::Playing,
+            playing,
+            sequence: self.sequence,
         })
     }
 }
