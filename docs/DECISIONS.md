@@ -211,12 +211,12 @@ changes, not because an alternative became popular.
   supported algorithm in `ML-DSA-65` → `ML-DSA-87` → `ML-DSA-44` → `ES384` → `ES512` → `ES256`
   order, trying hardware-backed storage before the OS non-exportable software keystore; each
   account keeps its own key across restarts without re-selecting until the next sign-in. Access
-  tokens stay ten-minute bearer tokens: the host, which makes every media request itself, could
-  prove possession there too, but the server would have to check a proof with each request. `jti`
-  values are not stored because every token request already consumes a single-use authorization
-  code or refresh token. A software keystore key still
-  binds: it cannot be copied out as a file, only used by a process on the device. The CLI holds no
-  keystore key and sends no proof, so its sign-ins stay unbound.
+  tokens stay bearer tokens: they expire after ten minutes and never leave the apps' Rust host, so
+  a proof with every request would add little. Asking for one with media alone would add nothing,
+  since a stolen token would still open the API. `jti` values are not stored because every token
+  request already consumes a single-use authorization code or refresh token. A software keystore
+  key still binds: it cannot be copied out as a file, only used by a process on the device. The CLI
+  holds no keystore key and sends no proof, so its sign-ins stay unbound.
 - **Platform credential stores instead of Stronghold.** Only a refresh token is stored, and the
   OS stores are a stronger boundary than a second vault with its own key bootstrap.
 - **The CLI signs in over SSH with a code to paste, not the device flow.** The browser cannot return
