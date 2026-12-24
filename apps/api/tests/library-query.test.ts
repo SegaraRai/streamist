@@ -165,8 +165,8 @@ beforeEach(() => {
     deleted: [],
     revision: 5,
   };
-  sync = vi.fn(async (_caller: LibraryCaller, cursor: { after: string }) =>
-    Number(cursor.after) === changes.revision
+  sync = vi.fn(async (_caller: LibraryCaller, cursor: { after: number }) =>
+    cursor.after === changes.revision
       ? { ok: true, data: { mode: "delta", entities: [], deleted: [], revision: changes.revision } }
       : { ok: true, data: changes },
   );
@@ -177,8 +177,14 @@ beforeEach(() => {
 });
 
 async function query(sql: string) {
-  const caughtUp = await sandbox.catchUp({ library: "library", caller });
-  return caughtUp.ok ? sandbox.query({ sql, revision: caughtUp.data }) : caughtUp;
+  const revision = await sandbox.catchUp({
+    library: "library",
+    caller,
+  });
+  return sandbox.query({
+    sql,
+    revision,
+  });
 }
 
 async function rows(sql: string): Promise<LibraryQueryResult> {
@@ -194,7 +200,7 @@ describe("library query sandbox", () => {
     const answer = await rows(
       "SELECT id AS track_id, release_year, release_date_from_album FROM tracks ORDER BY track_number",
     );
-    expect(sync).toHaveBeenCalledWith(caller, { after: "0", limit: "1000" });
+    expect(sync).toHaveBeenCalledWith(caller, { after: 0, limit: 1_000 });
     expect(answer).toEqual({
       revision: 5,
       columns: ["track_id", "release_year", "release_date_from_album"],
@@ -229,7 +235,12 @@ describe("library query sandbox", () => {
 
     // A profile's library always comes whole: unchanged records are not written again.
     writes.length = 0;
-    changes = { mode: "snapshot", entities: [artist, album, opening], deleted: [], revision: 7 };
+    changes = {
+      mode: "snapshot",
+      entities: [artist, album, opening],
+      deleted: [],
+      revision: 7,
+    };
     expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[0]]);
     expect(writes.some((sql) => sql.includes("INTO albums"))).toBe(false);
     expect(writes.some((sql) => sql.includes("INTO track_rows"))).toBe(true);
@@ -238,7 +249,10 @@ describe("library query sandbox", () => {
   it("does not ask for changes again while the library has none", async () => {
     await rows("SELECT 1");
     await rows("SELECT 2");
-    expect(sync).toHaveBeenLastCalledWith(caller, { after: "5", limit: "1000" });
+    expect(sync).toHaveBeenLastCalledWith(caller, {
+      after: 5,
+      limit: 1_000,
+    });
     expect(writes.filter((sql) => sql.includes("UPDATE sandbox_state"))).toHaveLength(1);
   });
 
@@ -276,7 +290,10 @@ describe("library query sandbox", () => {
     await rows("SELECT 1");
     sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
     expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[2]]);
-    expect(sync).toHaveBeenLastCalledWith(caller, { after: "5", limit: "1000" });
+    expect(sync).toHaveBeenLastCalledWith(caller, {
+      after: 5,
+      limit: 1_000,
+    });
   });
 
   it("builds a copy with other tables again, whatever number it was given", async () => {
@@ -295,13 +312,21 @@ describe("library query sandbox", () => {
     `);
     sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
     expect((await rows("SELECT name, language FROM artists")).rows).toEqual([["Artist", null]]);
-    expect(sync).toHaveBeenLastCalledWith(caller, { after: "0", limit: "1000" });
+    expect(sync).toHaveBeenLastCalledWith(caller, {
+      after: 0,
+      limit: 1_000,
+    });
     expect((await rows("SELECT count(*) FROM tracks")).rows).toEqual([[2]]);
   });
 
   it("does not answer from tables older than the caller caught up with", async () => {
     await rows("SELECT 1");
-    expect(await sandbox.query({ sql: "SELECT count(*) FROM tags", revision: 6 })).toMatchObject({
+    expect(
+      await sandbox.query({
+        sql: "SELECT count(*) FROM tags",
+        revision: 6,
+      }),
+    ).toMatchObject({
       ok: false,
       code: "query_unavailable",
     });
@@ -331,11 +356,6 @@ describe("library query sandbox", () => {
     expect(
       (await rows("SELECT count(*), count(DISTINCT album_id), min(release_year) FROM tracks")).rows,
     ).toEqual([[4_398, 318, 2001]]);
-  });
-
-  it("answers the library's refusal", async () => {
-    sync.mockResolvedValueOnce({ ok: false, status: 404, message: "No such profile" });
-    expect(await query("SELECT 1")).toEqual({ ok: false, status: 404, message: "No such profile" });
   });
 });
 
@@ -375,10 +395,21 @@ describe("library query sandbox with the history", () => {
       sync,
       playsAfter: async (_caller: LibraryCaller, from: HistoryCursor) => {
         playsAfterCalls.push(from);
-        return steps.shift() ?? { restart: false, plays: [], cursor: from, more: false };
+        return (
+          steps.shift() ?? {
+            restart: false,
+            plays: [],
+            cursor: from,
+            more: false,
+          }
+        );
       },
     };
-    env = { LIBRARIES: { getByName: () => library } } as unknown as Env;
+    env = {
+      LIBRARIES: {
+        getByName: () => library,
+      },
+    } as unknown as Env;
     db = new DatabaseSync(":memory:");
     const name = querySandboxName("library", null, true);
     sandbox = new LibraryQuerySandbox(sandboxState(db, name).state, env);
@@ -386,15 +417,41 @@ describe("library query sandbox with the history", () => {
 
   it("copies the plays a step at a time, and drops them when the history starts over", async () => {
     steps = [
-      { restart: true, plays: [play("1")], cursor: { version: "0", seq: 1 }, more: true },
-      { restart: false, plays: [play("2")], cursor: { version: "0", seq: 2 }, more: false },
+      {
+        restart: true,
+        plays: [play("1")],
+        cursor: {
+          version: "0",
+          seq: 1,
+        },
+        more: true,
+      },
+      {
+        restart: false,
+        plays: [play("2")],
+        cursor: {
+          version: "0",
+          seq: 2,
+        },
+        more: false,
+      },
     ];
     expect((await rows("SELECT play_id, started_at, started_local FROM plays")).rows).toEqual([
       ["play-1", "2026-12-24T20:30:00.000Z", "2026-12-25T05:30:00"],
       ["play-2", "2026-12-24T20:30:00.000Z", "2026-12-25T05:30:00"],
     ]);
     // The library did not change since, but the history may have.
-    steps = [{ restart: true, plays: [play("3")], cursor: { version: "1", seq: 3 }, more: false }];
+    steps = [
+      {
+        restart: true,
+        plays: [play("3")],
+        cursor: {
+          version: "1",
+          seq: 3,
+        },
+        more: false,
+      },
+    ];
     expect((await rows("SELECT play_id FROM plays")).rows).toEqual([["play-3"]]);
     expect(playsAfterCalls).toEqual([
       { version: "", seq: 0 },
@@ -422,7 +479,10 @@ describe("library query sandbox with the history", () => {
             durationMs: 3_600_000,
           }),
         ],
-        cursor: { version: "0", seq: 5 },
+        cursor: {
+          version: "0",
+          seq: 5,
+        },
         more: false,
       },
     ];
@@ -539,7 +599,7 @@ describe("POST /library/query", () => {
 
   it("answers query_timeout when the platform stops the query itself", async () => {
     const stub = {
-      catchUp: async () => ({ ok: true as const, data: 5 }),
+      catchUp: async () => 5,
       query: async () => {
         throw new Error("Durable Object exceeded its CPU time limit and was reset.");
       },

@@ -3,10 +3,9 @@ import { randomUUIDv7 } from "node:crypto";
 import { LibraryCommandReceiptSchema, PLAY_BATCH, PLAY_PAGE, type Play } from "@streamist/core";
 import { beforeEach, expect, it, vi } from "vite-plus/test";
 
-import type { Env } from "../src/env.ts";
-import { app } from "../src/index.ts";
 import { PlayPageRequestSchema, type ErasedPlays } from "../src/library/plays.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
+import { browserRequest } from "./http-fixtures.ts";
 import { createTrack, data, openLibrary } from "./library-fixtures.ts";
 
 vi.mock("cloudflare:workers", () => ({
@@ -280,47 +279,16 @@ it("erases a managed profile's plays with it", () => {
   expect(db.prepare("SELECT COUNT(*) AS count FROM plays").get()).toEqual({ count: 0 });
 });
 
-/** A request of a browser that is signed in to the opened library's account. */
-async function request(method: string, path: string, body?: string) {
-  const now = Date.now();
-  const row = {
-    id: opened.owner.userId,
-    username: "owner",
-    display_name: "Owner",
-    locale: "en",
-    created_at: now,
-    updated_at: now,
-    durable_object_name: "library",
-    is_owner: 1,
-    session_id: "session",
-    last_seen_at: now,
-  };
-  const statement = {
-    bind: () => statement,
-    first: async () => row,
-    all: async () => ({ results: [row] }),
-    run: async () => ({}),
-  };
-  const bindings = {
-    APP_ORIGIN: "https://streamist.example",
-    ACCOUNTS: { batch: async () => [], prepare: () => statement },
-    LIBRARIES: { getByName: () => opened.library },
-  } as unknown as Env;
-  const response = await app.request(
-    `https://streamist.example/api/plays${path}`,
+const request = (method: string, path: string, body?: string) =>
+  browserRequest(
     {
-      method,
-      headers: {
-        cookie: "streamist_session=token",
-        origin: "https://streamist.example",
-        "content-type": "application/json",
-      },
-      ...(body === undefined ? {} : { body }),
+      userId: opened.owner.userId,
+      library: opened.library,
     },
-    bindings,
+    method,
+    `/plays${path}`,
+    body === undefined ? {} : { body },
   );
-  return { status: response.status, body: await response.json<{ data?: unknown }>() };
-}
 
 it("records, lists and erases plays over HTTP", async () => {
   const { owner, shown } = opened;

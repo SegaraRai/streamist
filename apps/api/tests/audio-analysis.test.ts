@@ -81,7 +81,9 @@ it("projects track analysis and measures albums as one programme across moves", 
       revision = data(response).revision;
     }
     async function pull(after: number) {
-      const response = library.sync(caller, { after: String(after) });
+      const response = library.sync(caller, {
+        after,
+      });
       const parsed = PullChangesResponseSchema.parse(response);
       if (!parsed.ok) {
         throw new Error(parsed.error.message);

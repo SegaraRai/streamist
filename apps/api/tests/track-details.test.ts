@@ -64,7 +64,11 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
       patch: { comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
-    const snapshot = PullChangesResponseSchema.parse(library.sync(caller, { after: "0" }));
+    const snapshot = PullChangesResponseSchema.parse(
+      library.sync(caller, {
+        after: 0,
+      }),
+    );
     if (!snapshot.ok) {
       throw new Error(snapshot.error.message);
     }

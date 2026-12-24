@@ -13,6 +13,7 @@ import {
   type TransformCommand,
   type TransformResult,
 } from "@streamist/core";
+import { z } from "zod";
 
 import { LOCAL_UPLOAD_URL_SECONDS, finalizeLeaseDecision } from "../jobs/job-lease.ts";
 import { allPlannedArtifactsReady } from "../uploads/ingest-plan.ts";
@@ -254,14 +255,16 @@ export function parseJobCursor(
   }
 }
 
-export function listJobs(
-  lib: LibraryDurableObject,
-  page: { limit?: string | undefined; cursor?: string | undefined },
-) {
-  const requestedLimit = Number(page.limit ?? 30);
-  if (!Number.isSafeInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
-    return fail(400, "Invalid job page size");
-  }
+/** The query of a page of jobs; `cursor` is the `nextCursor` of the page before it. */
+export const JobPageRequestSchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+  cursor: z.string().optional(),
+});
+
+export type JobPageRequest = z.infer<typeof JobPageRequestSchema>;
+
+export function listJobs(lib: LibraryDurableObject, page: JobPageRequest) {
+  const { limit = 30 } = page;
   const rawCursor = page.cursor ?? null;
   const cursor = parseJobCursor(lib, rawCursor);
   if (rawCursor && !cursor) {
@@ -271,13 +274,13 @@ export function listJobs(
     ? listJobsBeforeCursor.runSync(lib.sql, {
         createdAt: cursor[0],
         jobId: cursor[1],
-        limit: requestedLimit + 1,
+        limit: limit + 1,
       })
     : listJobsQuery.runSync(lib.sql, {
-        limit: requestedLimit + 1,
+        limit: limit + 1,
       });
-  const hasMore = rows.length > requestedLimit;
-  const pageRows = rows.slice(0, requestedLimit);
+  const hasMore = rows.length > limit;
+  const pageRows = rows.slice(0, limit);
   const storedJobs = [...pageRows].map((row) =>
     JobSchema.parse({
       ...(JSON.parse(row.payload) as object),

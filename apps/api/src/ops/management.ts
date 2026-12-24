@@ -1,6 +1,7 @@
 import {
   AUTO_LOCALE,
   AccountUpdateRequestSchema,
+  ArtistMergeCommandSchema,
   GrantRenameRequestSchema,
   GrantRevokeResultSchema,
   GrantSummarySchema,
@@ -42,6 +43,7 @@ import {
   authenticate,
   currentSessionHash,
   defineAppHandler,
+  optionalJsonBody,
   requireScope,
   type AppEnv,
 } from "../auth/principal.ts";
@@ -57,6 +59,28 @@ const ActiveProfileRequestSchema = z.object({
 
 const ProfileIdParamSchema = z.object({
   profileId: ProfileIdSchema,
+});
+
+/** The merge to preview; a `preserveCreditedAs` that is neither value stands for the default. */
+const ArtistMergePreviewRequestSchema = z
+  .object({
+    sourceArtistId: z.string(),
+    targetArtistId: z.string(),
+    preserveCreditedAs: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional()
+      .catch(undefined),
+  })
+  .transform((merge) => ({
+    type: "artist.merge" as const,
+    ...merge,
+  }))
+  .pipe(ArtistMergeCommandSchema);
+
+const RepairRequestSchema = z.object({
+  /** Where media that needs it is encoded again. */
+  transcode: z.enum(["cloud", "local"]).default("cloud"),
 });
 
 export const management = new Hono<AppEnv>();
@@ -165,21 +189,17 @@ management.delete(
   }),
 );
 
-management.get("/library/artist-merge-preview", requireScope("library:read"), async (context) => {
-  const preserveParam = context.req.query("preserveCreditedAs");
-  const preserveCreditedAs =
-    preserveParam === "false" ? false : preserveParam === "true" ? true : undefined;
-  const result = await callerLibrary(context).previewArtistMerge(
-    libraryCaller(context),
-    context.req.query("sourceArtistId") ?? null,
-    context.req.query("targetArtistId") ?? null,
-    preserveCreditedAs,
-  );
-  if (!result.ok) {
-    return failureResponse(result);
-  }
-  return context.json(result.data);
-});
+management.get(
+  "/library/artist-merge-preview",
+  requireScope("library:read"),
+  defineAppHandler({ query: ArtistMergePreviewRequestSchema })(async (context, { query }) => {
+    const result = await callerLibrary(context).previewArtistMerge(libraryCaller(context), query);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json(result.data);
+  }),
+);
 
 management.post(
   "/library/commands",
@@ -508,36 +528,18 @@ management.post(
   "/library/repair",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
-    let executor: "cloud" | "local" = "cloud";
-    const text = await context.req.text();
-    if (text.trim().length > 0) {
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(text);
-      } catch {
-        return context.json({ error: "Invalid JSON body" }, 400);
-      }
-      const body = z
-        .object({
-          transcode: z.enum(["cloud", "local"]).default("cloud"),
-        })
-        .safeParse(parsed);
-      if (!body.success) {
-        return context.json({ error: "Invalid repair options" }, 400);
-      }
-      executor = body.data.transcode;
-    }
+  optionalJsonBody,
+  defineAppHandler({ json: RepairRequestSchema })(async (context, { json }) => {
     const { data } = await callerLibrary(context).repair(
       true,
       context.var.principal.user.id,
-      executor,
+      json.transcode,
     );
     return context.json({
       ok: true,
       data: RepairReportSchema.parse(data),
     });
-  },
+  }),
 );
 
 management.post(

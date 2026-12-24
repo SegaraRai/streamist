@@ -47,6 +47,9 @@ import type { AudioVariantRow, ImageVariantRow, LibraryCaller, SourceFileRow } f
 
 const RECEIPT_RETENTION_MILLIS = 30 * 24 * 60 * 60 * 1_000;
 
+/** How many changes an answer lists when the request names no limit that can be used. */
+const SYNC_DEFAULT_LIMIT = 250;
+
 /**
  * Drops history nothing reads any more: changes too old for a delta, and receipts of mutations
  * too old to be retried. A later retry is still not applied twice, because its base revision
@@ -65,20 +68,27 @@ export function pruneSyncHistory(lib: LibraryDurableObject, now = Date.now()): v
   });
 }
 
+/** The query of the changes after a revision; past `limit` of them, the library comes whole. */
+export const SyncRequestSchema = z.object({
+  after: z.coerce.number().int().nonnegative().default(0),
+  limit: z.coerce
+    .number()
+    .int()
+    .positive()
+    .transform((limit) => Math.min(limit, SYNC_DELTA_LIMIT))
+    .optional()
+    .catch(undefined),
+});
+
+export type SyncRequest = z.infer<typeof SyncRequestSchema>;
+
 export function pullChanges(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
-  cursor: {
-    after?: string | undefined;
-    limit?: string | undefined;
-  },
+  { after, limit = SYNC_DEFAULT_LIMIT }: SyncRequest,
 ) {
-  const rawAfter = Number(cursor.after ?? 0);
-  if (!Number.isSafeInteger(rawAfter) || rawAfter < 0) {
-    return fail(400, "Invalid revision cursor");
-  }
   const revision = currentRevision(lib);
-  const changed = revision > rawAfter;
+  const changed = revision > after;
   const profile = requestedProfile(lib, caller);
   if (profile.kind === "managed") {
     return ok({
@@ -98,12 +108,9 @@ export function pullChanges(
       changed: false,
     });
   }
-  const rawLimit = Number(cursor.limit ?? 250);
-  const limit =
-    Number.isSafeInteger(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, SYNC_DELTA_LIMIT) : 250;
   const events = listSyncEventsAfter
     .runSync(lib.sql, {
-      after: rawAfter,
+      after,
       limit: limit + 1,
     })
     .flatMap((event) =>
@@ -117,7 +124,7 @@ export function pullChanges(
           ],
     );
   const snapshot = publicLibrarySnapshot(lib);
-  const completeHistory = hasCompleteSyncHistory(events, rawAfter, revision);
+  const completeHistory = hasCompleteSyncHistory(events, after, revision);
   let mode: "delta" | "snapshot" = events.length > limit || !completeHistory ? "snapshot" : "delta";
   const changedKeys = new Set<string>();
   const deleted = new Map<
@@ -216,7 +223,7 @@ export function pullChanges(
     }
   }
   if (mode === "delta") {
-    for (const change of analysisChangesAfter(lib, rawAfter)) {
+    for (const change of analysisChangesAfter(lib, after)) {
       addPublic(change.entityType, change.entityId);
     }
   }

@@ -1,5 +1,4 @@
 import {
-  ArtistMergeCommandSchema,
   EntityRedirectTypeSchema,
   LibraryCommandPlanError,
   UserIdSchema,
@@ -9,6 +8,7 @@ import {
   previewArtistMerge,
   type ContextTrack,
   type EntityRedirectType,
+  type LibraryCommand,
   type LibraryView,
   type LibraryViewOptions,
   type Play,
@@ -45,6 +45,7 @@ import {
   type JobItemClaim,
   type JobItemCompletion,
   type JobItemFailure,
+  type JobPageRequest,
 } from "./jobs.ts";
 import { backup, repair, usage } from "./maintenance.ts";
 import { resolveMediaArchive, resolveMediaLinks } from "./media.ts";
@@ -76,7 +77,7 @@ import { serveSnapshot } from "./snapshot.ts";
 import { discardUncommittedSource } from "./source-cleanup.ts";
 import { commitSource, type SourceCommit } from "./source-commit.ts";
 import { currentRevision } from "./store.ts";
-import { pruneSyncHistory, pullChanges, pushMutations } from "./sync.ts";
+import { pruneSyncHistory, pullChanges, pushMutations, type SyncRequest } from "./sync.ts";
 import { listTrash, purgeTrash, restoreTrash, trashOriginals } from "./trash.ts";
 import type {
   DeliveredSnapshotCache,
@@ -282,14 +283,8 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return ownerProfiles(this).some(({ id, kind }) => id === profileId && kind === "managed");
   }
 
-  sync(
-    caller: LibraryCaller,
-    cursor: {
-      after?: string | undefined;
-      limit?: string | undefined;
-    },
-  ) {
-    return pullChanges(this, caller, cursor);
+  sync(caller: LibraryCaller, request: SyncRequest) {
+    return pullChanges(this, caller, request);
   }
 
   /**
@@ -363,7 +358,7 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return resolveMediaArchive(this, caller, request);
   }
 
-  jobs(page: { limit?: string | undefined; cursor?: string | undefined }) {
+  jobs(page: JobPageRequest) {
     return listJobs(this, page);
   }
 
@@ -373,23 +368,12 @@ export class LibraryDurableObject extends DurableObject<Env> {
 
   previewArtistMerge(
     caller: LibraryCaller,
-    sourceArtistId: string | null,
-    targetArtistId: string | null,
-    preserveCreditedAs?: boolean,
+    merge: Extract<LibraryCommand, { type: "artist.merge" }>,
   ) {
-    const parsed = ArtistMergeCommandSchema.safeParse({
-      type: "artist.merge",
-      sourceArtistId,
-      targetArtistId,
-      ...(preserveCreditedAs === undefined ? {} : { preserveCreditedAs }),
-    });
-    if (!parsed.success) {
-      return fail(400, "Invalid merge");
-    }
     try {
       const impact = previewArtistMerge(
-        entitiesForCommand(this, parsed.data),
-        parsed.data,
+        entitiesForCommand(this, merge),
+        merge,
         UserIdSchema.parse(caller.userId),
         new Date().toISOString(),
       );

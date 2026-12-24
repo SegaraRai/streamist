@@ -9,7 +9,6 @@ import {
   acceptedLanguages,
   localeSetting,
   resolveLocale,
-  type RetryJobRequest,
 } from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { batch } from "reylo";
@@ -20,6 +19,7 @@ import abortUpload from "../accounts-db/uploads/abort-upload.sql";
 import {
   authenticate,
   defineAppHandler,
+  optionalJsonBody,
   requireIdentity,
   requireScope,
   type AppEnv,
@@ -30,8 +30,10 @@ import { requireMediaTransform } from "../ops/readiness.ts";
 import type { PlaybackOverview } from "../playback/durable-object.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
+import { JobPageRequestSchema } from "./jobs.ts";
 import { querySandboxName } from "./query-sandbox.ts";
 import { failureResponse, queryUnavailable, resultResponse } from "./result.ts";
+import { SyncRequestSchema } from "./sync.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
   const { user } = context.var.principal;
@@ -120,12 +122,11 @@ library.get("/snapshot", requireScope("library:read"), (context) =>
   callerLibrary(context).snapshot(libraryCaller(context)),
 );
 
-library.get("/sync", requireScope("library:read"), async (context) =>
-  resultResponse(
-    await callerLibrary(context).sync(libraryCaller(context), {
-      after: context.req.query("after"),
-      limit: context.req.query("limit"),
-    }),
+library.get(
+  "/sync",
+  requireScope("library:read"),
+  defineAppHandler({ query: SyncRequestSchema })(async (context, { query }) =>
+    resultResponse(await callerLibrary(context).sync(libraryCaller(context), query)),
   ),
 );
 
@@ -173,14 +174,10 @@ library.post(
       );
     let revision: number;
     try {
-      const caughtUp = await sandbox.catchUp({
+      revision = await sandbox.catchUp({
         library: libraryName,
         caller,
       });
-      if (!caughtUp.ok) {
-        return resultResponse(caughtUp);
-      }
-      revision = caughtUp.data;
     } catch (error) {
       logFailure("library.query_catch_up_failed", error);
       return failureResponse(queryUnavailable());
@@ -205,12 +202,11 @@ library.post(
   }),
 );
 
-library.get("/jobs", requireScope("library:read"), async (context) =>
-  resultResponse(
-    await callerLibrary(context).jobs({
-      limit: context.req.query("limit"),
-      cursor: context.req.query("cursor"),
-    }),
+library.get(
+  "/jobs",
+  requireScope("library:read"),
+  defineAppHandler({ query: JobPageRequestSchema })(async (context, { query }) =>
+    resultResponse(await callerLibrary(context).jobs(query)),
   ),
 );
 
@@ -250,32 +246,18 @@ library.post(
   "/jobs/:jobId/retry",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
+  optionalJsonBody,
+  defineAppHandler({ json: RetryJobRequestSchema })(async (context, { json }) => {
     const unavailable = await requireMediaTransform(context.env);
     if (unavailable) {
       return unavailable;
     }
-    let options: RetryJobRequest | undefined;
-    const rawBody = await context.req.text();
-    if (rawBody.trim()) {
-      let body: unknown;
-      try {
-        body = JSON.parse(rawBody);
-      } catch {
-        return jsonError("Invalid JSON request body", 400);
-      }
-      const parsed = RetryJobRequestSchema.safeParse(body);
-      if (!parsed.success) {
-        return jsonError("Invalid retry request", 400);
-      }
-      options = parsed.data;
-    }
-    const result = await callerLibrary(context).retryJob(context.req.param("jobId"), options);
+    const result = await callerLibrary(context).retryJob(context.req.param("jobId") ?? "", json);
     if (!result.ok) {
       return failureResponse(result);
     }
     return queueCommands(context, result.data.commands, "Retry produced no transform commands");
-  },
+  }),
 );
 
 // Lets the server transcode what a computer was to, for example one that is no longer used.

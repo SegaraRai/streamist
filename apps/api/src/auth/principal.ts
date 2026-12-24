@@ -38,6 +38,26 @@ export type AppEnv = {
 
 export const defineAppHandler = createFactory<AppEnv>().defineHandler;
 
+/**
+ * Lets a request leave its JSON body out, for a handler that validates `json` after it: an empty
+ * body reads as `{}`. Any other is read as JSON whatever its content type says; the validation
+ * would take a body of another type for an empty object, and drop what it asks for without a word.
+ */
+export const optionalJsonBody = defineMiddleware<AppEnv>(async ({ req }, next) => {
+  const text = await req.text();
+  const headers = new Headers(req.raw.headers);
+  headers.set("content-type", "application/json");
+  headers.delete("content-length");
+  req.raw = new Request(req.raw.url, {
+    method: req.raw.method,
+    headers,
+    body: text.trim() || "{}",
+  });
+  req.bodyCache = {};
+  await next();
+  return undefined;
+});
+
 interface UserRow {
   id: string;
   username: string;

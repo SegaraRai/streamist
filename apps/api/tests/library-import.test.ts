@@ -212,7 +212,11 @@ it("imports a whole library in any order and keeps its dates", async () => {
   try {
     const data0 = library(userId);
     data0.objects.forEach((size, key) => objects.set(key, size));
-    const before = PullChangesResponseSchema.parse(lib.sync(caller, { after: "0" }));
+    const before = PullChangesResponseSchema.parse(
+      lib.sync(caller, {
+        after: 0,
+      }),
+    );
     const result = LibraryImportResultSchema.parse(
       data(
         await send("batch-1", {
@@ -229,7 +233,11 @@ it("imports a whole library in any order and keeps its dates", async () => {
     );
     expect(result).toEqual({ outcome: "applied", revision: 1, count: 12 });
 
-    const synced = PullChangesResponseSchema.parse(lib.sync(caller, { after: "0" }));
+    const synced = PullChangesResponseSchema.parse(
+      lib.sync(caller, {
+        after: 0,
+      }),
+    );
     if (!synced.ok || !before.ok) {
       throw new Error("sync failed");
     }

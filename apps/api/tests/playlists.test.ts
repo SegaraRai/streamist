@@ -43,7 +43,9 @@ it("keeps repeated tracks as separate playlist entries through reorder, removal 
       expect(receipt).toMatchObject({ outcome: "applied" });
     }
     async function entries() {
-      const response = library.sync(caller, { after: "0" });
+      const response = library.sync(caller, {
+        after: 0,
+      });
       const result = PullChangesResponseSchema.parse(response);
       if (!result.ok) {
         throw new Error(result.error.message);

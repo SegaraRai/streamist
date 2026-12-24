@@ -1,0 +1,72 @@
+import type { Env } from "../src/env.ts";
+import { app } from "../src/index.ts";
+
+/**
+ * A request of a browser that is signed in to the account of `library`, which is the library or
+ * what stands in for it. Tests mock `cloudflare:workers` and `cloudflare:workflows` first.
+ */
+export async function browserRequest(
+  account: {
+    userId: string;
+    library: unknown;
+  },
+  method: string,
+  path: string,
+  {
+    body,
+    contentType = "application/json",
+  }: {
+    body?: string;
+    contentType?: string | null;
+  } = {},
+) {
+  const now = Date.now();
+  const row = {
+    id: account.userId,
+    username: "owner",
+    display_name: "Owner",
+    locale: "en",
+    created_at: now,
+    updated_at: now,
+    durable_object_name: "library",
+    is_owner: 1,
+    session_id: "session",
+    last_seen_at: now,
+  };
+  const statement = {
+    bind: () => statement,
+    first: async () => row,
+    all: async () => ({
+      results: [row],
+    }),
+    run: async () => ({}),
+  };
+  const bindings = {
+    APP_ORIGIN: "https://streamist.example",
+    ACCOUNTS: {
+      batch: async () => [],
+      prepare: () => statement,
+    },
+    LIBRARIES: {
+      getByName: () => account.library,
+    },
+  } as unknown as Env;
+  const response = await app.request(
+    `https://streamist.example/api${path}`,
+    {
+      method,
+      headers: {
+        cookie: "streamist_session=token",
+        origin: "https://streamist.example",
+        ...(contentType === null ? {} : { "content-type": contentType }),
+      },
+      // Bytes, for which `Request` adds no content type of its own.
+      ...(body === undefined ? {} : { body: new TextEncoder().encode(body) }),
+    },
+    bindings,
+  );
+  return {
+    status: response.status,
+    body: await response.json<{ data?: unknown }>(),
+  };
+}

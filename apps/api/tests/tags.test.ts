@@ -72,7 +72,15 @@ it("syncs tags, cascades their deletion and hides tracks by profile tag rules", 
       });
     }
     async function pull(profileId?: string) {
-      const response = library.sync({ ...caller, profileId: profileId ?? null }, { after: "0" });
+      const response = library.sync(
+        {
+          ...caller,
+          profileId: profileId ?? null,
+        },
+        {
+          after: 0,
+        },
+      );
       return unwrap(PullChangesResponseSchema.parse(response)).entities;
     }
 

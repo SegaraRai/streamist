@@ -43,7 +43,10 @@ it("drops history too old for a delta when the library starts", async () => {
       );
     const pull = (target: LibraryDurableObject, after: number) => {
       const response = PullChangesResponseSchema.parse(
-        target.sync(caller, { after: String(after), limit: String(SYNC_DELTA_LIMIT) }),
+        target.sync(caller, {
+          after,
+          limit: SYNC_DELTA_LIMIT,
+        }),
       );
       if (!response.ok) {
         throw new Error(response.error.message);

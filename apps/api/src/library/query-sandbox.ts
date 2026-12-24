@@ -80,22 +80,21 @@ export function querySandboxName(
 export class LibraryQuerySandbox extends DurableObject<Env> {
   readonly #sql: SqlStorage;
   readonly #history: boolean;
-  #catchingUp: Promise<LibraryResult<number>> | null = null;
+  #catchingUp: Promise<number> | null = null;
 
   constructor(state: DurableObjectState, env: Env) {
     super(state, env);
+
     this.#sql = state.storage.sql;
     this.#history = state.id.name?.endsWith(HISTORY_SUFFIX) ?? false;
+
     void state.blockConcurrencyWhile(async () => {
       this.#prepare();
     });
   }
 
   /** Brings the tables up to date with the library, and answers the revision they are at. */
-  async catchUp(request: {
-    library: string;
-    caller: LibraryCaller;
-  }): Promise<LibraryResult<number>> {
+  async catchUp(request: { library: string; caller: LibraryCaller }): Promise<number> {
     this.#catchingUp ??= this.#catchUp(request.library, request.caller).finally(() => {
       this.#catchingUp = null;
     });
@@ -176,12 +175,12 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     return getSandboxRevision.runSync(this.#sql)?.revision ?? 0;
   }
 
-  async #catchUp(library: string, caller: LibraryCaller): Promise<LibraryResult<number>> {
-    const result = await this.#catchUpLibrary(library, caller);
-    if (result.ok && this.#history) {
+  async #catchUp(library: string, caller: LibraryCaller): Promise<number> {
+    const revision = await this.#catchUpLibrary(library, caller);
+    if (this.#history) {
       await this.#catchUpHistory(library, caller);
     }
-    return result;
+    return revision;
   }
 
   /** Copies the plays that arrived since, or all of them after some were erased or hidden. */
@@ -210,18 +209,15 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
   }
 
   /** Applies what changed in the library since this copy's revision. */
-  async #catchUpLibrary(library: string, caller: LibraryCaller): Promise<LibraryResult<number>> {
+  async #catchUpLibrary(library: string, caller: LibraryCaller): Promise<number> {
     const after = this.#revision();
     const result = await this.env.LIBRARIES.getByName(library).sync(caller, {
-      after: String(after),
-      limit: String(SYNC_DELTA_LIMIT),
+      after,
+      limit: SYNC_DELTA_LIMIT,
     });
-    if (!result.ok) {
-      return result;
-    }
     const changes = result.data as LibraryChanges;
     if (changes.revision === after) {
-      return ok(after);
+      return after;
     }
     this.ctx.storage.transactionSync(() => {
       const incoming = new Set<string>();
@@ -264,7 +260,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         revision: changes.revision,
       });
     });
-    return ok(changes.revision);
+    return changes.revision;
   }
 
   #remove(entityType: string, id: string): void {

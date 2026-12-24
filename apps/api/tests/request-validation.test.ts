@@ -1,0 +1,236 @@
+import { randomUUIDv7 } from "node:crypto";
+
+import { LibraryCommandReceiptSchema } from "@streamist/core";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+import { SYNC_DELTA_LIMIT } from "../src/sync/sync-history.ts";
+import { browserRequest } from "./http-fixtures.ts";
+import { data, openLibrary } from "./library-fixtures.ts";
+
+vi.mock("cloudflare:workers", () => ({
+  DurableObject: class {
+    readonly ctx: DurableObjectState;
+    readonly env: unknown;
+    constructor(ctx: DurableObjectState, env: unknown) {
+      this.ctx = ctx;
+      this.env = env;
+    }
+  },
+  WorkflowEntrypoint: Object,
+}));
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
+vi.mock("../src/ops/readiness.ts", async (original) => ({
+  ...(await original<typeof import("../src/ops/readiness.ts")>()),
+  requireMediaTransform: async () => null,
+}));
+
+const userId = randomUUIDv7();
+
+/** A library with `artists` artists, one revision each. */
+async function account(artists: number) {
+  const { library } = await openLibrary();
+  const ids = Array.from({ length: artists }, () => randomUUIDv7());
+  for (const [index, artistId] of ids.entries()) {
+    const receipt = LibraryCommandReceiptSchema.parse(
+      data(
+        library.execute(
+          {
+            userId,
+            ownerName: "Owner",
+            profileId: null,
+            mediaOrigin: null,
+          },
+          {
+            commandId: randomUUIDv7(),
+            userId,
+            baseRevision: index,
+            createdAt: new Date().toISOString(),
+            command: {
+              type: "artist.create",
+              artistId,
+              name: `Artist ${String(index)}`,
+            },
+          },
+        ),
+      ),
+    );
+    expect(receipt.outcome).toBe("applied");
+  }
+  return { userId, library, ids };
+}
+
+const REPORT = {
+  issues: [],
+};
+
+describe("requests whose body may be left out", () => {
+  const itemId = randomUUIDv7();
+  const retry = "/library/jobs/job/retry";
+  const repair = "/manage/library/repair";
+
+  /** Sends a request and answers its status and what the library was asked to do. */
+  async function send(path: string, request: Parameters<typeof browserRequest>[3]) {
+    const calls: unknown[] = [];
+    const library = {
+      // What it refuses shows that the request got through the validation.
+      retryJob: async (_jobId: string, options: unknown) => {
+        calls.push(options);
+        return {
+          ok: false,
+          status: 409,
+          message: "Reached",
+        };
+      },
+      repair: async (_apply: boolean, _userId: string, executor: unknown) => {
+        calls.push(executor);
+        return {
+          ok: true,
+          data: REPORT,
+        };
+      },
+    };
+    const { status } = await browserRequest(
+      {
+        userId,
+        library,
+      },
+      "POST",
+      path,
+      request,
+    );
+    return {
+      status,
+      calls,
+    };
+  }
+
+  it.each([
+    ["without a type", { contentType: null }],
+    ["named JSON", {}],
+    ["of spaces", { body: " \n" }],
+    ["of an empty string", { body: "" }],
+  ])("takes no body %s for no options", async (_name, request) => {
+    const retried = await send(retry, request);
+    expect(retried.status).toBe(409);
+    expect(retried.calls.map((options) => options ?? {})).toEqual([{}]);
+    expect((await send(repair, request)).calls).toEqual(["cloud"]);
+  });
+
+  it.each([
+    ["JSON", "application/json"],
+    ["JSON with a charset", "application/json; charset=utf-8"],
+    ["nothing", null],
+    ["text", "text/plain"],
+    ["a form, as curl does", "application/x-www-form-urlencoded"],
+  ])("reads the options of a body that says it is %s", async (_name, contentType) => {
+    expect(await send(retry, { body: JSON.stringify({ itemId }), contentType })).toEqual({
+      status: 409,
+      calls: [{ itemId }],
+    });
+    expect((await send(repair, { body: '{"transcode":"local"}', contentType })).calls).toEqual([
+      "local",
+    ]);
+    expect((await send(repair, { body: "{}", contentType })).calls).toEqual(["cloud"]);
+  });
+
+  it.each(["not JSON", "null", "[]", '{"itemId":"x","transcode":"x"}'])(
+    "refuses %s",
+    async (body) => {
+      expect(await send(retry, { body })).toEqual({ status: 400, calls: [] });
+      expect(await send(repair, { body })).toEqual({ status: 400, calls: [] });
+    },
+  );
+});
+
+describe("GET /library/sync", () => {
+  const sync = async (opened: Awaited<ReturnType<typeof account>>, query: string) => {
+    const { status, body } = await browserRequest(opened, "GET", `/library/sync${query}`);
+    const answer = body.data as { mode: string; entities: unknown[] } | undefined;
+    return answer ? [status, answer.mode, answer.entities.length] : [status];
+  };
+
+  it("reads after which revision to answer", async () => {
+    const opened = await account(3);
+    expect(await sync(opened, "?after=1")).toEqual([200, "delta", 2]);
+    expect(await sync(opened, "?after=3")).toEqual([200, "delta", 0]);
+    expect(await sync(opened, "")).toEqual([200, "delta", 3]);
+    expect(await sync(opened, "?after=")).toEqual([200, "delta", 3]);
+    for (const after of ["-1", "1.5", "abc", "1e400", "9007199254740993"]) {
+      expect(await sync(opened, `?after=${after}`), after).toEqual([400]);
+    }
+  });
+
+  it("takes a limit it cannot use for the default one", async () => {
+    // One more change than the default takes, so that the default answers the whole library.
+    const opened = await account(251);
+    expect(await sync(opened, "?after=0&limit=251")).toEqual([200, "delta", 251]);
+    expect(await sync(opened, `?after=0&limit=${String(SYNC_DELTA_LIMIT * 5)}`)).toEqual([
+      200,
+      "delta",
+      251,
+    ]);
+    for (const query of ["", "&limit=", "&limit=0", "&limit=-1", "&limit=1.5", "&limit=x"]) {
+      expect(await sync(opened, `?after=0${query}`), query).toEqual([200, "snapshot", 251]);
+      expect(await sync(opened, `?after=1${query}`), query).toEqual([200, "delta", 250]);
+    }
+  });
+});
+
+it("GET /library/jobs refuses a page it cannot read", async () => {
+  const opened = await account(0);
+  const status = async (query: string) =>
+    (await browserRequest(opened, "GET", `/library/jobs${query}`)).status;
+  const cursor = btoa(JSON.stringify([1, "job"]));
+  for (const query of ["", "?limit=1", "?limit=100", "?cursor=", `?cursor=${cursor}`]) {
+    expect(await status(query), query).toBe(200);
+  }
+  for (const query of [
+    "?limit=",
+    "?limit=0",
+    "?limit=101",
+    "?limit=1.5",
+    "?limit=x",
+    "?cursor=x",
+  ]) {
+    expect(await status(query), query).toBe(400);
+  }
+});
+
+it("GET /manage/library/artist-merge-preview reads the artists and what to keep", async () => {
+  const opened = await account(2);
+  const [source, target] = opened.ids as [string, string];
+  const preview = (query: Record<string, string>) =>
+    browserRequest(
+      opened,
+      "GET",
+      `/manage/library/artist-merge-preview?${String(new URLSearchParams(query))}`,
+    );
+  const artists = { sourceArtistId: source, targetArtistId: target };
+  for (const query of [
+    artists,
+    { ...artists, preserveCreditedAs: "true" },
+    { ...artists, preserveCreditedAs: "false" },
+    { ...artists, preserveCreditedAs: "maybe" },
+  ]) {
+    const { status, body } = await preview(query);
+    expect(status).toBe(200);
+    // The preview is the whole answer, without an envelope.
+    expect(body).toMatchObject({ revision: 2, removedArtist: { id: source } });
+  }
+  for (const query of [
+    {},
+    { sourceArtistId: source },
+    { sourceArtistId: source, targetArtistId: "x" },
+    { sourceArtistId: source, targetArtistId: source },
+  ] as Record<string, string>[]) {
+    expect((await preview(query)).status, JSON.stringify(query)).toBe(400);
+  }
+  expect(
+    (
+      await preview({
+        ...artists,
+        targetArtistId: randomUUIDv7(),
+      })
+    ).status,
+  ).toBe(422);
+});

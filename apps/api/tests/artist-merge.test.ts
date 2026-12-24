@@ -1,7 +1,11 @@
 import { randomUUIDv7 } from "node:crypto";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import { ArtistMergePreviewSchema, LibraryCommandReceiptSchema } from "@streamist/core";
+import {
+  ArtistMergeCommandSchema,
+  ArtistMergePreviewSchema,
+  LibraryCommandReceiptSchema,
+} from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
@@ -82,7 +86,8 @@ it("previews artist merges without database writes and commits only at the revie
       return LibraryCommandReceiptSchema.parse(data(response));
     }
     const merge = { type: "artist.merge", sourceArtistId, targetArtistId };
-    const preview = (as = caller) => library.previewArtistMerge(as, sourceArtistId, targetArtistId);
+    const preview = (as = caller) =>
+      library.previewArtistMerge(as, ArtistMergeCommandSchema.parse(merge));
     const changes = () => db.prepare("SELECT total_changes() AS n").get()?.n;
     expect(
       (await apply(0, { type: "artist.create", artistId: sourceArtistId, name: "Source" })).outcome,
