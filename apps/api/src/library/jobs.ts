@@ -46,6 +46,7 @@ import deleteItem from "./queries/jobs/delete-item.sql";
 import deleteJobCommands from "./queries/jobs/delete-job-commands.sql";
 import deleteJob from "./queries/jobs/delete-job.sql";
 import disableEmbeddedCue from "./queries/jobs/disable-embedded-cue.sql";
+import enqueueDiscardedDeletion from "./queries/jobs/enqueue-discarded-deletion.sql";
 import failJobItemQuery from "./queries/jobs/fail-job-item.sql";
 import getCloudReservation from "./queries/jobs/get-cloud-reservation.sql";
 import getFailedItemId from "./queries/jobs/get-failed-item-id.sql";
@@ -61,7 +62,6 @@ import hasLocalCommand from "./queries/jobs/has-local-command.sql";
 import hideJob from "./queries/jobs/hide-job.sql";
 import insertArtifactIfMissing from "./queries/jobs/insert-artifact-if-missing.sql";
 import insertArtifact from "./queries/jobs/insert-artifact.sql";
-import insertDiscardedDeletion from "./queries/jobs/insert-discarded-deletion.sql";
 import insertJobCommand from "./queries/jobs/insert-job-command.sql";
 import insertJobItem from "./queries/jobs/insert-job-item.sql";
 import insertJob from "./queries/jobs/insert-job.sql";
@@ -686,7 +686,7 @@ function discardUnfinishedItems(lib: LibraryDurableObject, jobId: string) {
         itemId,
       })) {
         if (objectKey !== null) {
-          insertDiscardedDeletion.runSync(lib.sql, {
+          enqueueDiscardedDeletion.runSync(lib.sql, {
             objectKey,
             nextAttemptAt: Date.now(),
           });

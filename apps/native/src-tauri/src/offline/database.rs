@@ -402,13 +402,10 @@ impl Database {
     pub fn unneeded_files(&self) -> Result<Vec<(String, String)>> {
         self.lock()
             .prepare(
+                // Neither table is indexed by path, so each is read once rather than per file.
                 "SELECT account, path FROM file
-                 WHERE NOT EXISTS (
-                   SELECT 1 FROM track
-                   WHERE track.account = file.account AND track.path = file.path)
-                 AND NOT EXISTS (
-                   SELECT 1 FROM track_image
-                   WHERE track_image.account = file.account AND track_image.path = file.path)",
+                 EXCEPT SELECT account, path FROM track
+                 EXCEPT SELECT account, path FROM track_image",
             )?
             .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
             .collect()

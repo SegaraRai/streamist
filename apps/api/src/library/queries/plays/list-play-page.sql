@@ -1,4 +1,5 @@
 -- A play that moved between devices is listed once, where it began.
+-- The unary plus has SQLite find the stretches by their play instead of reading all earlier plays.
 SELECT
   first.seq,
   first.play_id,
@@ -23,7 +24,7 @@ WHERE first.profile_id = :profileId
     WHERE earlier.profile_id = first.profile_id
       AND earlier.play_id = first.play_id
       AND (
-        earlier.started_at < first.started_at
+        +earlier.started_at < first.started_at
         OR (earlier.started_at = first.started_at AND earlier.seq < first.seq)
       )
   )

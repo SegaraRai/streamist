@@ -1,3 +1,4 @@
+-- What is queued does not depend on the row, so the commands are read once, not for every row.
 SELECT image.image_id, source.user_id, image.name,
       image.width, image.source_file_id, source.blob_object_key AS object_key,
       (
@@ -9,11 +10,14 @@ SELECT image.image_id, source.user_id, image.name,
             AND variant_entity.entity_id = variant.variant_id AND variant_entity.deleted = 0
         )
       ) AS widths,
-      EXISTS (
-        SELECT 1 FROM job_commands AS command
-          JOIN job_items AS item ON item.item_id = command.item_id
-         WHERE item.status IN ('pending', 'running')
-           AND json_extract(command.command, '$.imageRefreshPlan.imageId') = image.image_id
+      COALESCE(
+        image.image_id IN (
+          SELECT json_extract(command.command, '$.imageRefreshPlan.imageId')
+          FROM job_items AS item
+          JOIN job_commands AS command ON command.item_id = item.item_id
+          WHERE item.status IN ('pending', 'running')
+        ),
+        FALSE
       ) AS queued
 FROM images AS image
 JOIN entities AS entity

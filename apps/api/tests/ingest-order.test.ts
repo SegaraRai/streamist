@@ -343,6 +343,7 @@ it("looks at every object in the bucket and makes again what went missing", asyn
       TRANSFORM_QUEUE: { sendBatch: send },
     },
   });
+  db.exec("UPDATE job_items SET cloud_retries = 3");
   expect(await reconcileIngestIntegrity(library, true, entities(), userId)).toMatchObject({
     missingVariantObjects: 1,
     requeuedJobs: 1,
@@ -350,6 +351,10 @@ it("looks at every object in the bucket and makes again what went missing", asyn
     jobScanTruncated: false,
   });
   expect(send).toHaveBeenCalledTimes(1);
+  // The server may restart the file it makes again as often as a new one.
+  expect(db.prepare("SELECT cloud_retries FROM job_items WHERE status = 'pending'").all()).toEqual([
+    { cloud_retries: 0 },
+  ]);
   // Usage tells how much import history the library keeps.
   const { records } = data(library.usage());
   expect(records).toMatchObject({ jobItems: 2, artifacts: 4 });
@@ -449,6 +454,52 @@ it("keeps one image of a picture that several files embed and the folder holds",
     const images = find("image");
     expect(images.map(({ role }) => role)).toEqual(["artwork"]);
     expect(find("imageVariant").every(({ imageId }) => imageId === images[0]!.id)).toBe(true);
+  }
+});
+
+it("deletes a repeated picture again when its file is processed again", async () => {
+  const { db, library, finish } = await importFiles("01.flac", "02.flac");
+  const deleted: string[] = [];
+  Object.assign(library, {
+    env: { ...library.env, MEDIA: { delete: async (key: string) => void deleted.push(key) } },
+  });
+  try {
+    finish("01.flac", { album: "Album", trackNumber: 1 }, "front");
+    await library.reconcileDeletions();
+    deleted.length = 0;
+    finish("02.flac", { album: "Album", trackNumber: 2 }, "front");
+    await library.reconcileDeletions();
+    const repeated = deleted.splice(0);
+    expect(repeated.length).toBeGreaterThan(0);
+
+    // A check that misses an output has the file made again, which writes every output again.
+    finish("02.flac", { album: "Album", trackNumber: 2 }, "front");
+    await library.reconcileDeletions();
+    expect(deleted.toSorted()).toEqual(repeated.toSorted());
+  } finally {
+    db.close();
+  }
+});
+
+it("queues each file and image that lacks its technical details once", async () => {
+  const { db, library, userId, finish } = await importFiles("01.flac", "02.flac");
+  Object.assign(library, {
+    env: { ...library.env, TRANSFORM_QUEUE: { sendBatch: vi.fn() } },
+  });
+  try {
+    finish("01.flac", { album: "Album", trackNumber: 1 }, "front");
+    finish("02.flac", { album: "Album", trackNumber: 2 }, "front");
+    // Neither file came with its audio details, nor the image with its placeholder.
+    expect(data(await library.repair(true, userId))).toMatchObject({
+      outdatedMetadata: 3,
+      queuedMetadataBackfills: 3,
+    });
+    expect(data(await library.repair(true, userId))).toMatchObject({
+      outdatedMetadata: 3,
+      queuedMetadataBackfills: 0,
+    });
+  } finally {
+    db.close();
   }
 });
 

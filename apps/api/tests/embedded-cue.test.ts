@@ -204,6 +204,7 @@ it("replans an embedded CUE item on cue_detected and resolves ambiguous/invalid 
     expect(detail.files[0]?.itemId).toBe(item2);
     expect(detail.files[0]?.embeddedCue?.readings.length).toBeGreaterThan(1);
 
+    db.prepare("UPDATE job_items SET cloud_retries = 3 WHERE item_id = ?").run(item2);
     const retried = data(
       library.retryJob(committed2.job.id, {
         itemId: item2,
@@ -213,6 +214,10 @@ it("replans an embedded CUE item on cue_detected and resolves ambiguous/invalid 
     expect(retried.commands).toHaveLength(1);
     expect(retried.commands[0]?.allowEmbeddedCue).toBe(false);
     expect(retried.commands[0]?.ingestPlan?.album.title).toBe("日本");
+    // The server may restart it as often as a new file.
+    expect(db.prepare("SELECT cloud_retries FROM job_items WHERE item_id = ?").get(item2)).toEqual({
+      cloud_retries: 0,
+    });
 
     // 3. Invalid CUE fails and can be retried with mode: "ignore".
     const source3 = randomUUIDv7();

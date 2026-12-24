@@ -23,6 +23,7 @@ import insertAccessToken from "../accounts-db/auth/insert-access-token.sql";
 import insertAuthorizationCode from "../accounts-db/auth/insert-authorization-code.sql";
 import insertAuthorizationRequest from "../accounts-db/auth/insert-authorization-request.sql";
 import insertRefreshToken from "../accounts-db/auth/insert-refresh-token.sql";
+import insertRenewedRefreshToken from "../accounts-db/auth/insert-renewed-refresh-token.sql";
 import listOverflowGrantFamilies from "../accounts-db/auth/list-overflow-grant-families.sql";
 import recordGrant from "../accounts-db/auth/record-grant.sql";
 import revokeFamilyAccessTokens from "../accounts-db/auth/revoke-family-access-tokens.sql";
@@ -321,83 +322,105 @@ function withState(uri: string, values: Record<string, string>): string {
   return target.href;
 }
 
-async function createTokenPair(
-  env: Env,
-  input: {
-    userId: string;
-    clientId: string;
-    scope: string;
-    familyId: string;
-    generation: number;
-    previousRefreshHash?: string;
-    codeHash?: string;
-    /** The DPoP key the grant's refresh tokens are bound to, if the client sent a proof. */
-    dpopJkt?: string | null;
-  },
-): Promise<{
+interface TokenPair {
   access_token: string;
   refresh_token: string;
   token_type: "Bearer";
   scope: string;
   expires_in: number;
-}> {
+}
+
+/** A new access and refresh token, with what their rows hold besides the grant. */
+async function newTokens(scope: string) {
   const accessToken = randomToken(32);
   const refreshToken = randomToken(48);
   const [accessHash, refreshHash] = await Promise.all([sha256(accessToken), sha256(refreshToken)]);
   const now = Date.now();
-  await batch(env.ACCOUNTS, [
-    ...(input.codeHash
-      ? [
-          consumeAuthorizationCode.bindParams({
-            now,
-            tokenHash: input.codeHash,
-          }),
-          recordGrant.bindParams({
-            now,
-            codeHash: input.codeHash,
-            dpopJkt: input.dpopJkt ?? null,
-          }),
-        ]
-      : []),
-    ...(input.previousRefreshHash
-      ? [
-          rotateRefreshToken.bindParams({
-            now,
-            replacedByHash: refreshHash,
-            tokenHash: input.previousRefreshHash,
-          }),
-        ]
-      : []),
-    insertRefreshToken.bindParams({
+  return {
+    now,
+    refresh: {
       tokenHash: refreshHash,
-      familyId: input.familyId,
-      generation: input.generation,
-      userId: input.userId,
-      clientId: input.clientId,
-      scope: input.scope,
       expiresAt: now + REFRESH_TOKEN_SECONDS * 1_000,
       createdAt: now,
-    }),
-    insertAccessToken.bindParams({
+    },
+    access: {
       tokenHash: accessHash,
-      familyId: input.familyId,
-      userId: input.userId,
-      clientId: input.clientId,
-      scope: input.scope,
+      refreshTokenHash: refreshHash,
       expiresAt: now + ACCESS_TOKEN_SECONDS * 1_000,
       createdAt: now,
-    }),
-  ]);
-  if (!input.previousRefreshHash) {
-    await revokeOldestGrants(env, input.userId);
-  }
-  return {
-    access_token: accessToken,
-    refresh_token: refreshToken,
-    token_type: "Bearer",
-    scope: input.scope,
-    expires_in: ACCESS_TOKEN_SECONDS,
+    },
+    pair: {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      token_type: "Bearer",
+      scope,
+      expires_in: ACCESS_TOKEN_SECONDS,
+    } satisfies TokenPair,
   };
+}
+
+/** Exchanges an authorization code for the first tokens of its grant. Throws if it was used. */
+async function startGrant(
+  env: Env,
+  code: {
+    codeHash: string;
+    userId: string;
+    clientId: string;
+    scope: string;
+    /** The DPoP key the grant's refresh tokens are bound to, if the client sent a proof. */
+    dpopJkt: string | null;
+  },
+): Promise<TokenPair> {
+  const { now, refresh, access, pair } = await newTokens(code.scope);
+  await batch(env.ACCOUNTS, [
+    consumeAuthorizationCode.bindParams({
+      now,
+      tokenHash: code.codeHash,
+    }),
+    recordGrant.bindParams({
+      now,
+      codeHash: code.codeHash,
+      dpopJkt: code.dpopJkt,
+    }),
+    insertRefreshToken.bindParams({
+      ...refresh,
+      familyId: code.codeHash,
+      generation: 0,
+      userId: code.userId,
+      clientId: code.clientId,
+      scope: code.scope,
+    }),
+    insertAccessToken.bindParams(access),
+  ]);
+  await revokeOldestGrants(env, code.userId);
+  return pair;
+}
+
+/** Trades a refresh token for new tokens. Throws if it was revoked or used since it was read. */
+async function renewGrant(
+  env: Env,
+  previous: {
+    tokenHash: string;
+    scope: string;
+  },
+): Promise<TokenPair> {
+  const { now, refresh, access, pair } = await newTokens(previous.scope);
+  const [, renewed] = await batch(env.ACCOUNTS, [
+    rotateRefreshToken.bindParams({
+      now,
+      replacedByHash: refresh.tokenHash,
+      tokenHash: previous.tokenHash,
+    }),
+    insertRenewedRefreshToken.bindParams({
+      ...refresh,
+      previousTokenHash: previous.tokenHash,
+    }),
+    insertAccessToken.bindParams(access),
+  ]);
+  if (!renewed) {
+    throw new Error("The refresh token was revoked or used meanwhile");
+  }
+  return pair;
 }
 
 /** Keeps an account's live grants within the ceiling by signing out the least recently used. */
@@ -735,13 +758,11 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("invalid_grant", "Authorization code is invalid or expired");
     }
     try {
-      const pair = await createTokenPair(context.env, {
+      const pair = await startGrant(context.env, {
+        codeHash: row.token_hash,
         userId: row.user_id,
         clientId: row.client_id,
         scope: row.scope,
-        familyId: row.token_hash,
-        generation: 0,
-        codeHash: row.token_hash,
         dpopJkt,
       });
       return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
@@ -772,13 +793,9 @@ oauth.post("/token", limitOAuth, async (context) => {
       return oauthError("invalid_grant", "Refresh token is bound to another DPoP key");
     }
     try {
-      const pair = await createTokenPair(context.env, {
-        userId: row.user_id,
-        clientId: row.client_id,
+      const pair = await renewGrant(context.env, {
+        tokenHash: row.token_hash,
         scope: row.scope,
-        familyId: row.family_id,
-        generation: row.generation + 1,
-        previousRefreshHash: row.token_hash,
       });
       return context.json(pair, 200, { "cache-control": "no-store", pragma: "no-cache" });
     } catch {

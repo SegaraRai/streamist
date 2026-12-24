@@ -5,7 +5,7 @@ import type { ImagePalette, SourceFileKind } from "@streamist/core";
 import { plannedArtifacts } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
-import { materializeIngest } from "../src/library/ingest.ts";
+import { discardObjects, materializeIngest } from "../src/library/ingest.ts";
 import { recomputeJob } from "../src/library/jobs.ts";
 import { publicLibrarySnapshot } from "../src/library/public-library.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
@@ -428,6 +428,54 @@ it("deletes what a computer uploads for a removed job once its upload URLs expir
       // The computer may still upload it for six hours; it goes after that.
       expect(entry?.at).toBeGreaterThan(removedAt + 6 * 60 * 60 * 1_000);
     }
+  } finally {
+    db.close();
+  }
+});
+
+it("still deletes late uploads of a job that is removed while an output of it is being deleted", async () => {
+  const { db, library, job } = await importAlbum({ ingest: false, executor: "local" });
+  try {
+    const [objectKey] = data(library.jobItems(job.id)).items.flatMap(({ command }) =>
+      command.artifacts.map(({ destinationObjectKey }) => destinationObjectKey),
+    );
+    discardObjects(library, [objectKey!], "unusable_picture");
+    const removedAt = Date.now();
+    Object.assign(library, {
+      env: { MEDIA: { delete: async () => void library.removeJob(job.id) } },
+    });
+    await library.reconcileDeletions();
+    const entry = db
+      .prepare(
+        "SELECT completed_at, next_attempt_at AS at FROM deletion_outbox WHERE object_key = ?",
+      )
+      .get(objectKey!);
+    expect(entry?.completed_at).toBeNull();
+    expect(entry?.at).toBeGreaterThan(removedAt + 6 * 60 * 60 * 1_000);
+  } finally {
+    db.close();
+  }
+});
+
+it("deletes what a retry wrote again under a key that was deleted before", async () => {
+  const { db, library, job } = await importAlbum({ ingest: false });
+  try {
+    db.prepare("UPDATE job_items SET status = 'failed' WHERE job_id = ?").run(job.id);
+    db.exec(`UPDATE artifacts SET status = 'ready', object_key = 'users/u/tracks/' || artifact_id;
+      INSERT INTO deletion_outbox(object_key, reason, next_attempt_at, completed_at)
+        SELECT object_key, 'unreferenced_failed_artifact', 1, 1 FROM artifacts`);
+    const written = db.prepare("SELECT object_key FROM artifacts").all();
+    expect(written.length).toBeGreaterThan(0);
+    library.ctx.storage.transactionSync(() => recomputeJob(library, job.id));
+    data(library.removeJob(job.id));
+    expect(
+      db
+        .prepare(
+          `SELECT object_key FROM deletion_outbox
+            WHERE completed_at IS NULL AND object_key LIKE 'users/u/tracks/%'`,
+        )
+        .all(),
+    ).toHaveLength(written.length);
   } finally {
     db.close();
   }

@@ -1,15 +1,19 @@
+-- What is queued does not depend on the row, so the commands are read once, not for every row.
 SELECT source.source_file_id, source.user_id, source.filename,
       source.blob_object_key AS object_key,
       (json_extract(source.media_info_json, '$.audio') IS NOT NULL) AS source_has_audio_info,
       track.entity_id AS track_id,
       CAST(json_extract(track.payload, '$.cueRange') AS TEXT) AS cue_range_json,
       analysis.algorithm AS algorithm,
-      EXISTS (
-        SELECT 1 FROM job_commands AS command
-          JOIN job_items AS item ON item.item_id = command.item_id
-         WHERE item.status IN ('pending', 'running')
-           AND json_extract(command.command, '$.inspectPlan.kind') = 'audio'
-           AND json_extract(command.command, '$.sourceFileId') = source.source_file_id
+      COALESCE(
+        source.source_file_id IN (
+          SELECT json_extract(command.command, '$.sourceFileId')
+          FROM job_items AS item
+          JOIN job_commands AS command ON command.item_id = item.item_id
+          WHERE item.status IN ('pending', 'running')
+            AND json_extract(command.command, '$.inspectPlan.kind') = 'audio'
+        ),
+        FALSE
       ) AS queued
 FROM entities AS track
 JOIN source_files AS source

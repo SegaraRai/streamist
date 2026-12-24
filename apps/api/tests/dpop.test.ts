@@ -4,7 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { DPOP_ALGORITHMS } from "../src/auth/dpop.ts";
 import { jwkThumbprint, publicKey, type KeyAlgorithm } from "../src/auth/key-proof.ts";
-import { oauth, oauthAuthorizationServerMetadata } from "../src/auth/oauth.ts";
+import { oauth, oauthAuthorizationServerMetadata, revokeFamily } from "../src/auth/oauth.ts";
 import type { Env } from "../src/env.ts";
 import { base64Url, sha256 } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
@@ -180,6 +180,65 @@ async function refreshTokenOf(response: Response): Promise<string> {
   expect(body).toHaveProperty("refresh_token");
   return body.refresh_token;
 }
+
+describe("renewing a grant", () => {
+  /** Has `meanwhile` happen after a renewal has read its token and before it writes. */
+  const interrupted = (env: Env, meanwhile: () => Promise<unknown> | void): Env => ({
+    ...env,
+    ACCOUNTS: {
+      prepare: (sql: string) => env.ACCOUNTS.prepare(sql),
+      batch: async (statements: D1PreparedStatement[]) => {
+        await meanwhile();
+        return env.ACCOUNTS.batch(statements);
+      },
+    } as unknown as D1Database,
+  });
+  const live = (db: DatabaseSync) =>
+    db
+      .prepare(
+        `SELECT token_hash FROM oauth_refresh_tokens WHERE revoked_at IS NULL
+         UNION ALL SELECT token_hash FROM oauth_access_tokens WHERE revoked_at IS NULL`,
+      )
+      .all();
+
+  it("does not bring back a grant that is signed out meanwhile", async () => {
+    const { db, env } = accounts();
+    try {
+      const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
+      const family = db.prepare("SELECT family_id AS id FROM oauth_grants").get()!.id as string;
+      const response = await renew(
+        interrupted(env, () => revokeFamily(env, family)),
+        first,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ error: "invalid_grant" });
+      expect(live(db)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it("signs out a grant whose token is used twice at once", async () => {
+    const { db, env } = accounts();
+    try {
+      const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
+      let raced = false;
+      const response = await renew(
+        interrupted(env, async () => {
+          if (!raced) {
+            raced = true;
+            await refreshTokenOf(await renew(env, first));
+          }
+        }),
+        first,
+      );
+      expect(response.status).toBe(400);
+      expect(live(db)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+});
 
 describe("DPoP-bound grants", () => {
   it("advertises the algorithms it accepts", () => {
