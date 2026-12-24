@@ -1,5 +1,4 @@
 import type { Track } from "@streamist/client";
-import { createPlaybackBackend } from "@streamist/client/playback";
 import type { PlaybackBackend, PlaybackMedia } from "@streamist/client/playback-backend";
 import {
   currentEntry,
@@ -9,10 +8,9 @@ import {
   type PlaybackState,
 } from "@streamist/core";
 
-import { fixturesEnabled } from "#fixtures/playback";
-import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { playbackMedia } from "#lib/playback/playback-media.ts";
 
+import type { PlayerEnvironment } from "./environment.ts";
 import type { PlayRecorder } from "./recorder.ts";
 
 /** How often the playing device re-anchors its position while nothing else changes. */
@@ -109,6 +107,7 @@ export class PlayerAudio {
   playing = $state(false);
   position = $state(0);
 
+  readonly #environment: PlayerEnvironment;
   readonly #callbacks: AudioCallbacks;
   readonly #recorder: PlayRecorder;
   #backend: PlaybackBackend | null = null;
@@ -121,7 +120,8 @@ export class PlayerAudio {
   /** The clock when the position was last reported. */
   #positionAt = 0;
 
-  constructor(callbacks: AudioCallbacks, recorder: PlayRecorder) {
+  constructor(environment: PlayerEnvironment, callbacks: AudioCallbacks, recorder: PlayRecorder) {
+    this.#environment = environment;
     this.#callbacks = callbacks;
     this.#recorder = recorder;
   }
@@ -158,8 +158,8 @@ export class PlayerAudio {
     this.#epoch++;
   }
 
-  async start(scope: ClientContext["scope"], initialVolume: number): Promise<void> {
-    const audio = await createPlaybackBackend(scope);
+  async start(initialVolume: number): Promise<void> {
+    const audio = await this.#environment.openBackend();
     this.#backend = audio;
     await audio.setVolume(initialVolume);
     // While another device plays, this page mirrors that device rather than its own audio.
@@ -288,6 +288,18 @@ export class PlayerAudio {
     await this.#backend?.setVolume(volume);
   }
 
+  /** Whether the backend has this media loaded. */
+  holds(media: PlaybackMedia): boolean {
+    return this.#backend?.source === this.#environment.resolveSource(media.source);
+  }
+
+  /** Takes new metadata or gain for the current track, if the backend has it loaded. */
+  updateMetadata(media: PlaybackMedia) {
+    if (this.#backend && this.holds(media)) {
+      void this.#backend.updateMetadata(media).catch(() => {});
+    }
+  }
+
   /**
    * Whether the current track sounds already, as when a headset resumed it while the app was
    * closed.
@@ -298,9 +310,7 @@ export class PlayerAudio {
     }
     const track = this.#callbacks.current();
     const media = track ? this.#callbacks.media(track) : undefined;
-    return (
-      media !== undefined && this.#backend.source === new URL(media.source, location.href).href
-    );
+    return media !== undefined && this.holds(media);
   }
 
   /** Goes on with what sounds already, as this page's own. */
@@ -396,7 +406,7 @@ export class PlayerAudio {
   async continueCurrent(change: TrackChange) {
     const track = this.#callbacks.current();
     const media = track ? this.#callbacks.media(track) : undefined;
-    if (!media || this.#backend?.source !== new URL(media.source, location.href).href) {
+    if (!media || !this.#backend || !this.holds(media)) {
       await this.startCurrent(change);
       return;
     }
@@ -442,7 +452,7 @@ export class PlayerAudio {
         return;
       }
       const epoch = this.#epoch;
-      if (this.#backend.source !== new URL(media.source, location.href).href) {
+      if (!this.holds(media)) {
         await this.#load(this.#backend, media, this.position);
       }
       if (epoch !== this.#epoch) {
@@ -483,7 +493,7 @@ export class PlayerAudio {
         await this.#backend.clear();
         return;
       }
-      if (this.#backend.source !== new URL(media.source, location.href).href) {
+      if (!this.holds(media)) {
         await this.#load(this.#backend, media, this.position);
       } else {
         await this.#backend.seek(this.position);
@@ -506,8 +516,8 @@ export class PlayerAudio {
 
   /** Moves past a track that cannot play, until several in a row have failed. */
   async #skipFailed() {
-    if (fixturesEnabled) {
-      // Preview libraries have no audio: the track waits paused, as a real one would play.
+    if (this.#environment.silent) {
+      // The track waits paused, as a real one would play.
       this.playing = false;
       this.#callbacks.syncMediaSession();
       this.#callbacks.broadcast();

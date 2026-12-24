@@ -542,9 +542,26 @@ export function nextPass(shared: SharedQueue, options: NextPassOptions): SharedQ
  */
 export function upcomingEntries(
   shared: SharedQueue,
-  options: NextPassOptions & { has: (trackId: TrackId) => boolean },
+  options: NextPassOptions & {
+    has: (trackId: TrackId) => boolean;
+    /** How many are wanted. A few are found without going through a queue of thousands. */
+    limit?: number;
+  },
 ): number[] {
   const { entries, current } = shared.queue;
+  const { limit } = options;
+  if (limit !== undefined) {
+    const nearest: number[] = [];
+    for (let index = current + 1; index < entries.length && nearest.length < limit; index++) {
+      const entry = entries[index];
+      if (entry && options.has(entry.trackId)) {
+        nearest.push(index);
+      }
+    }
+    if (nearest.length === limit || options.repeat === "off") {
+      return nearest;
+    }
+  }
   const currentTrack = entries[current];
   const indexes = new Map<number, number>();
   for (const [index, { id, trackId }] of entries.entries()) {
@@ -554,7 +571,7 @@ export function upcomingEntries(
   }
   const upcoming = [...indexes.values()].filter((index) => index > current);
   if (options.repeat === "off" || !currentTrack || !indexes.has(currentTrack.id)) {
-    return upcoming;
+    return upcoming.slice(0, limit);
   }
   const seen = new Set(upcoming);
   for (const { id } of nextPass(shared, options).queue.entries) {
@@ -566,7 +583,7 @@ export function upcomingEntries(
       upcoming.push(index);
     }
   }
-  return upcoming;
+  return upcoming.slice(0, limit);
 }
 
 export function previousSharedQueue(shared: SharedQueue): SharedQueue | null {

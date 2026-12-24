@@ -1,0 +1,69 @@
+import type { Track } from "@streamist/client";
+import { createPlaybackBackend } from "@streamist/client/playback";
+import type { DeviceId, TrackId } from "@streamist/core";
+
+import { createFixturePlaybackLink, fixturesEnabled } from "#fixtures/playback";
+import { deviceId as storedDeviceId } from "#lib/api.ts";
+import type { ClientContext } from "#lib/client-context.svelte.ts";
+import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
+import { playbackDeviceKind } from "#lib/playback/device.ts";
+import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
+import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
+import { prefetchCount } from "#lib/playback/prefetch.ts";
+import { platform } from "#platform/client";
+
+import type { PlayerEnvironment } from "./environment.ts";
+import type { PlayerMetadata } from "./metadata.svelte.ts";
+import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
+
+/** What a page has: its scope's API, its library and what it shows of a track. */
+export interface PageEnvironmentHost {
+  readonly client: ClientContext;
+  readonly library: LibraryState;
+}
+
+/** The player in a page: it keeps what it needs in the browser. */
+export function pageEnvironment(
+  host: PageEnvironmentHost,
+  metadata: PlayerMetadata,
+): PlayerEnvironment {
+  const deviceId = (userId: string) => storedDeviceId(host.client, userId) as DeviceId;
+  return {
+    get deviceKind() {
+      return playbackDeviceKind(platform, navigator.userAgent);
+    },
+    deviceId,
+    isOnline: () => navigator.onLine,
+
+    openBackend: () => createPlaybackBackend(host.client.scope),
+    // Preview libraries have no audio.
+    silent: fixturesEnabled,
+    resolveSource: (source) => new URL(source, location.href).href,
+    offlineUrl: (trackId) => metadata.offlineUrl(trackId),
+    readyArtwork: (track: Track) => metadata.readyArtwork(track),
+    prefetchCount: () => prefetchCount(navigator),
+    showInSystemControls: (track, controls) => {
+      metadata.syncMediaSession(track, controls);
+    },
+
+    openLink: (userId, handlers, resolve) => {
+      const { client, library } = host;
+      // The server renders the next page as this device.
+      writePageCookie(pageCookies.device, deviceId(userId), client.href("/"));
+      const fixtureLink = createFixturePlaybackLink(
+        handlers,
+        library.tracks.map(({ id }) => id as TrackId),
+        resolve,
+      );
+      return fixtureLink ?? new PlaybackConnect(client, handlers);
+    },
+
+    loadPlayer: (userId, resolve) => loadSavedPlayer(host.client, userId, resolve),
+    savePlayer: (userId, snapshot) => savePlayerState(host.client, userId, snapshot),
+
+    holdPlay,
+    savePlay: (userId, play, open) => savePlay(host.client, userId, play, open),
+    sendPlays: (userId) => sendPlays(host.client, userId),
+  };
+}

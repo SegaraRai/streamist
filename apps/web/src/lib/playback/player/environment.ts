@@ -1,0 +1,88 @@
+import type { Track } from "@streamist/client";
+import type { PlaybackBackend } from "@streamist/client/playback-backend";
+import type {
+  ContextResolver,
+  ContextTrack,
+  DeviceId,
+  Play,
+  PlaybackDeviceKind,
+} from "@streamist/core";
+
+import type { UiMessage } from "#lib/i18n.ts";
+import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
+import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
+
+import type { RestoredPlayerState, SavedPlayerSnapshot } from "./persistence.ts";
+
+/** The tracks to play. Lists only need what orders them; `track` has all there is to one. */
+export interface PlayerLibrary {
+  readonly tracks: readonly ContextTrack[];
+  track(id: string): Track | null;
+}
+
+export type PlayerSettings = Pick<DeviceSettingsState, "values" | "deviceName" | "set" | "watch">;
+
+/** What the player needs from the app it belongs to. */
+export interface PlayerCoreHost {
+  readonly user: {
+    readonly id: string;
+    readonly locale?: string | undefined;
+  } | null;
+  readonly library: PlayerLibrary;
+  readonly device: PlayerSettings;
+  error: UiMessage | null;
+  /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
+  libraryChanged(revision: number | null): void;
+  /** The account's imports moved on; see `PlaybackConnectHandlers.onJobs`. */
+  jobsChanged(): void;
+}
+
+/** What the system's controls may ask for while they show a track. */
+export interface MediaSessionControls {
+  readonly isPlaying: () => boolean;
+  readonly toggle: () => void;
+  readonly playNext: () => void;
+  readonly playPrevious: () => void;
+  readonly seek: (seconds: number) => void;
+}
+
+/**
+ * Where the player runs: what it cannot do by itself, and what differs from one place to another.
+ * The player asks for nothing else, so that it does not depend on a page.
+ */
+export interface PlayerEnvironment {
+  /** The device as the account's other devices know it. */
+  readonly deviceKind: PlaybackDeviceKind;
+  deviceId(userId: string): DeviceId;
+  isOnline(): boolean;
+
+  openBackend(): Promise<PlaybackBackend>;
+  /** Whether tracks have no audio, so that one that cannot play waits instead of being skipped. */
+  readonly silent: boolean;
+  /** The address of media as the backend answers with it. */
+  resolveSource(source: string): string;
+  /** The track's file on this device, if the backend is to play it from there. */
+  offlineUrl(trackId: string): string | undefined;
+  /** Artwork made ready for the system's controls, where they cannot show the library's. */
+  readyArtwork(track: Track): string | undefined;
+  /** How many tracks to fetch ahead. */
+  prefetchCount(): number;
+  showInSystemControls(track: Track | null, controls: MediaSessionControls): void;
+
+  /** Opens a connection to the account's playback hub. */
+  openLink(
+    userId: string,
+    handlers: PlaybackConnectHandlers,
+    resolve: ContextResolver,
+  ): PlaybackLink | Promise<PlaybackLink>;
+
+  /** The queue this device had last, for when the hub cannot be reached. */
+  loadPlayer(userId: string, resolve: ContextResolver): Promise<RestoredPlayerState | null>;
+  savePlayer(userId: string, snapshot: SavedPlayerSnapshot): Promise<void>;
+
+  /** Keeps a play for this player until the returned function is called. */
+  holdPlay(id: string): () => void;
+  savePlay(userId: string, play: Play, open: boolean): Promise<void>;
+  /** Sends the plays that ended; what cannot be sent now waits. */
+  sendPlays(userId: string): Promise<void>;
+}

@@ -3,6 +3,10 @@
 How the queue behaves on every device. The model is `packages/core/src/play-queue.ts`; the web
 player and the preview hub apply commands through it, and its tests state the rules below.
 
+The player itself is `PlayerCore` (`apps/web/src/lib/playback/player`): the queue, the audio, the hub
+and the history. It asks for whatever depends on where it runs through `PlayerEnvironment`, so it
+does not need a page; `PlayerState` is the player of a page, with what the page shows.
+
 ## Concepts
 
 - **Context**: what playback was started from: an album, artist, playlist, tag, search result,

@@ -13,6 +13,7 @@ import {
   sharedQueueFromWire,
   skipSharedQueue,
   startSharedQueue,
+  upcomingEntries,
   type ContextResolver,
   type ContextTrack,
   type SharedQueue,
@@ -243,5 +244,90 @@ describe("replaying edits", () => {
       resolve,
     }).shared;
     expect(tracks(mirror.queue)).toEqual(tracks(local.queue));
+  });
+});
+
+describe("what comes next", () => {
+  it("finds the first few as it lists them all", () => {
+    const missing = new Set(["t00004", "t00005", "t00019"]);
+    const has = (trackId: string) => !missing.has(trackId);
+    for (const shuffle of [false, true]) {
+      for (const repeat of ["off", "all", "one"] as const) {
+        const options = {
+          repeat,
+          shuffle,
+          resolve,
+          has,
+        };
+        let shared = startSharedQueue(
+          {
+            context: {
+              kind: "library",
+              id: null,
+            },
+          },
+          {
+            index: 0,
+          },
+          {
+            shuffle,
+            resolve,
+            now: at,
+            random: fixed,
+          },
+        );
+        shared = editSharedQueue(shared, {
+          type: "enqueue",
+          trackIds: ["t00007" as TrackId],
+          next: true,
+        })!;
+        for (let step = 0; step < shared.queue.entries.length; step++) {
+          const all = upcomingEntries(shared, options);
+          for (const limit of [0, 1, 3, 30]) {
+            expect(
+              upcomingEntries(shared, {
+                ...options,
+                limit,
+              }),
+            ).toEqual(all.slice(0, limit));
+          }
+          shared = nextSharedQueue(shared, options).shared;
+        }
+      }
+    }
+  });
+
+  it("does not go through a long queue for a few", () => {
+    const items = library(20_000);
+    const by = resolverFor(items);
+    const shared = startSharedQueue(
+      {
+        context: {
+          kind: "library",
+          id: null,
+        },
+      },
+      {
+        index: 0,
+      },
+      {
+        shuffle: false,
+        resolve: by,
+        now: at,
+      },
+    );
+    let asked = 0;
+    const has = () => {
+      asked++;
+      return true;
+    };
+    upcomingEntries(shared, {
+      repeat: "all",
+      shuffle: false,
+      resolve: by,
+      has,
+      limit: 3,
+    });
+    expect(asked).toBe(3);
   });
 });

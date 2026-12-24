@@ -25,7 +25,7 @@ import {
   type TrackId,
 } from "@streamist/core";
 
-import type { LibraryState } from "#lib/library/library-state.svelte.ts";
+import type { PlayerLibrary } from "./environment.ts";
 
 export type RepeatMode = "off" | "all" | "one";
 
@@ -47,7 +47,7 @@ export class PlayerQueue {
   /** What shows until this page builds the queue itself; it is only looked at, never edited. */
   #rendered = $state.raw<RenderedQueue | null>(null);
 
-  readonly #library: () => LibraryState;
+  readonly #library: () => PlayerLibrary;
 
   /** Entries whose tracks are in the library, along with where the current entry stands. */
   readonly #items = $derived.by(() => {
@@ -102,7 +102,21 @@ export class PlayerQueue {
     }).flatMap((index) => byIndex.get(index) ?? []);
   });
 
-  constructor(library: () => LibraryState) {
+  /** The first of `upcoming`, without listing them all. */
+  coming(count: number): PlaybackQueueItem<Track>[] {
+    const library = this.#library();
+    return upcomingEntries(this.#shared, {
+      ...this.#passOptions,
+      has: (trackId) => Boolean(library.track(trackId)),
+      limit: count,
+    }).flatMap((index) => {
+      const entry = this.playQueue.entries[index];
+      const track = entry && library.track(entry.trackId);
+      return track ? [{ index, entryId: entry.id, track, user: entry.user }] : [];
+    });
+  }
+
+  constructor(library: () => PlayerLibrary) {
     this.#library = library;
   }
 

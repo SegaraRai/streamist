@@ -17,10 +17,13 @@ const RESTART_AFTER_SECONDS = 3;
 /** Maximum number of tracks a single playback command carries. */
 export const COMMAND_TRACKS = 10_000;
 
+/** A track as part of a list to play. */
+export type ListedTrack = Pick<Track, "id">;
+
 export interface CommandContext {
   readonly queue: PlayerQueue;
   readonly audio: PlayerAudio;
-  readonly libraryTracks: () => readonly Track[];
+  readonly libraryTracks: () => readonly ListedTrack[];
   readonly markReady: () => void;
   readonly onTrackChanged: () => void;
   readonly persist: () => Promise<void>;
@@ -35,10 +38,13 @@ export interface CommandContext {
  */
 export function buildPlayCommand(
   track: Track,
-  context: readonly Track[],
-  options: { index?: number; source?: PlaybackContext | null } = {},
+  context: readonly ListedTrack[],
+  options: {
+    index?: number;
+    source?: PlaybackContext | null;
+  } = {},
 ): PlaybackCommand {
-  let tracks = context;
+  let tracks: readonly ListedTrack[] = context;
   let index = options.index ?? context.findIndex(({ id }) => id === track.id);
   if (context[index]?.id !== track.id) {
     tracks = [track, ...context];

@@ -1,7 +1,8 @@
 import { DEFAULT_VOLUME, type DeviceId } from "@streamist/core";
 
-import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import type { Normalization, PlaybackQuality } from "#lib/settings/device-settings.ts";
+
+import type { PlayerSettings } from "./environment.ts";
 
 /**
  * This device's own playback settings: its name, audio quality, selected variant, and volume
@@ -23,9 +24,9 @@ export class PlayerDevice {
    */
   #remoteVolumeLeadsUntil = 0;
 
-  readonly #settings: () => DeviceSettingsState;
+  readonly #settings: () => PlayerSettings;
 
-  constructor(settings: () => DeviceSettingsState) {
+  constructor(settings: () => PlayerSettings) {
     this.#settings = settings;
   }
 

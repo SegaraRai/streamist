@@ -7,28 +7,18 @@ import {
   type PlaybackCommand,
   type PlaybackSession,
   type PlaybackState,
-  type TrackId,
 } from "@streamist/core";
 
-import { createFixturePlaybackLink } from "#fixtures/playback";
-import { deviceId as storedDeviceId } from "#lib/api.ts";
-import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { UiMessage } from "#lib/i18n.ts";
-import type { LibraryState } from "#lib/library/library-state.svelte.ts";
-import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
-import { playbackDeviceKind } from "#lib/playback/device.ts";
-import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
-import { platform } from "#platform/client";
 
 import type { PlayerAudio } from "./audio.svelte.ts";
 import type { PlayerDevice } from "./device.svelte.ts";
+import type { PlayerEnvironment } from "./environment.ts";
 import type { PlayerQueue } from "./queue.svelte.ts";
 
 export interface SessionCallbacks {
-  readonly client: () => ClientContext;
   readonly userId: () => string | null;
-  readonly library: () => LibraryState;
   readonly setError: (error: UiMessage) => void;
   readonly onLibraryChanged: (revision: number | null) => void;
   readonly onJobsChanged: () => void;
@@ -44,6 +34,7 @@ export interface SessionCallbacks {
 export class PlayerSession {
   readonly hub: PlaybackHub;
 
+  readonly #environment: PlayerEnvironment;
   readonly #queue: PlayerQueue;
   readonly #device: PlayerDevice;
   readonly #audio: PlayerAudio;
@@ -60,11 +51,13 @@ export class PlayerSession {
   #waitingForSession = true;
 
   constructor(
+    environment: PlayerEnvironment,
     queue: PlayerQueue,
     device: PlayerDevice,
     audio: PlayerAudio,
     callbacks: SessionCallbacks,
   ) {
+    this.#environment = environment;
     this.#queue = queue;
     this.#device = device;
     this.#audio = audio;
@@ -74,7 +67,7 @@ export class PlayerSession {
       device: () => ({
         deviceId: this.hub.deviceId as DeviceId,
         name: this.#device.deviceName,
-        kind: playbackDeviceKind(platform, navigator.userAgent),
+        kind: this.#environment.deviceKind,
         canPlay: true,
         volume: this.#device.localVolume,
       }),
@@ -130,7 +123,7 @@ export class PlayerSession {
    * play replaces what waits; an action with `follow` comes after it.
    */
   whenReady(action: () => Promise<void>, follow = false): boolean {
-    if (!this.#waitingForSession || !navigator.onLine) {
+    if (!this.#waitingForSession || !this.#environment.isOnline()) {
       return false;
     }
     this.#pending = follow ? [...this.#pending, action] : [action];
@@ -164,18 +157,9 @@ export class PlayerSession {
     if (!userId) {
       return;
     }
-    const client = this.#callbacks.client();
-    const library = this.#callbacks.library();
-    const deviceId = storedDeviceId(client, userId) as DeviceId;
-    writePageCookie(pageCookies.device, deviceId, client.href("/"));
-    await this.hub.connect(deviceId, (handlers) => {
-      const fixtureLink = createFixturePlaybackLink(
-        handlers,
-        library.tracks.map(({ id }) => id as TrackId),
-        resolve,
-      );
-      return Promise.resolve(fixtureLink ?? new PlaybackConnect(client, handlers));
-    });
+    await this.hub.connect(this.#environment.deviceId(userId), (handlers) =>
+      this.#environment.openLink(userId, handlers, resolve),
+    );
   }
 
   clear() {

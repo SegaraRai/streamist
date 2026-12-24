@@ -1,8 +1,6 @@
 import { browser } from "$app/env";
 import type { Track } from "@streamist/client";
-import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
-import type { User } from "@streamist/core";
 import { untrack } from "svelte";
 
 import { getTrackText, type TrackText } from "#lib/api.ts";
@@ -10,23 +8,16 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { ArtworkPrefetcher } from "#lib/playback/artwork-prefetch.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
-import { playbackMedia } from "#lib/playback/playback-media.ts";
+import type { playbackMedia } from "#lib/playback/playback-media.ts";
 import { queueNeighbors } from "#lib/playback/queue-neighbors.ts";
-import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 import { platform } from "#platform/client";
+
+import type { PlayerAudio } from "./audio.svelte.ts";
+import type { MediaSessionControls } from "./environment.ts";
 
 export interface MetadataHost {
   readonly client: ClientContext;
   readonly offline: OfflineState;
-  readonly user: User | null;
-}
-
-export interface MediaSessionControls {
-  readonly isPlaying: () => boolean;
-  readonly toggle: () => void;
-  readonly playNext: () => void;
-  readonly playPrevious: () => void;
-  readonly seek: (seconds: number) => void;
 }
 
 export interface MetadataWatchSource {
@@ -34,7 +25,7 @@ export interface MetadataWatchSource {
   readonly queue: () => readonly PlaybackQueueItem<Track>[];
   readonly currentIndex: () => number;
   readonly upcoming: () => readonly PlaybackQueueItem<Track>[];
-  readonly audio: () => PlaybackBackend | null;
+  readonly audio: () => PlayerAudio;
   readonly ownsAudio: () => boolean;
   readonly media: (track: Track) => ReturnType<typeof playbackMedia>;
   readonly syncMediaSession: () => void;
@@ -65,26 +56,13 @@ export class PlayerMetadata {
     return this.#currentText.lyrics || null;
   }
 
-  offlineUrl(track: Track): string | undefined {
-    return this.#host.offline.urlFor(track.id);
+  offlineUrl(trackId: string): string | undefined {
+    return this.#host.offline.urlFor(trackId);
   }
 
-  media(
-    track: Track,
-    options: {
-      selectedVariantId: string | null;
-      quality: PlaybackQuality;
-      gain: number;
-    },
-  ): ReturnType<typeof playbackMedia> {
-    return playbackMedia(track, {
-      offlineUrl: this.offlineUrl(track),
-      artworkOverride: this.#artworkPrefetcher.convertedFor(track),
-      selectedVariantId: options.selectedVariantId,
-      quality: options.quality,
-      gain: options.gain,
-      locale: this.#host.user?.locale,
-    });
+  /** The track's artwork as the Windows controls can show it, once it was converted. */
+  readyArtwork(track: Track): string | undefined {
+    return this.#artworkPrefetcher.convertedFor(track);
   }
 
   /** Reads a track's comment and lyrics once per version, since the library snapshot omits them. */
@@ -197,9 +175,8 @@ export class PlayerMetadata {
             return;
           }
           const media = source.media(active);
-          const audio = source.audio();
-          if (media && audio && audio.source === new URL(media.source, location.href).href) {
-            void audio.updateMetadata(media).catch(() => {});
+          if (media) {
+            source.audio().updateMetadata(media);
           }
         },
       });
@@ -214,9 +191,8 @@ export class PlayerMetadata {
       }
       source.syncMediaSession();
       const media = source.media(track);
-      const audio = source.audio();
-      if (media && audio && audio.source === new URL(media.source, location.href).href) {
-        void audio.updateMetadata(media).catch(() => {});
+      if (media) {
+        source.audio().updateMetadata(media);
       }
     });
   }
