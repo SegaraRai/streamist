@@ -1,6 +1,7 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import {
+  AlbumMergePreviewSchema,
   ArtistMergePreviewSchema,
   BackupStatusSchema,
   CreateMediaLinksResponseSchema,
@@ -29,6 +30,7 @@ import {
   RevisionSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
+  TrackBatchPreviewSchema,
   TrashListSchema,
   TrashRestoreResultSchema,
   UserIdSchema,
@@ -291,6 +293,32 @@ export class StreamistClient {
     return ArtistMergePreviewSchema.parse(
       await this.api.json("/api/manage/library/artist-merge-preview?" + params),
     );
+  }
+
+  async albumMergePreview(sourceAlbumId: string, targetAlbumId: string) {
+    const params = new URLSearchParams({ sourceAlbumId, targetAlbumId });
+    return z
+      .object({
+        ok: z.literal(true),
+        data: AlbumMergePreviewSchema,
+      })
+      .parse(await this.api.json("/api/manage/library/album-merge-preview?" + params)).data;
+  }
+
+  async trackBatchPreview(trackIds: readonly string[], patch: Record<string, unknown>) {
+    return z
+      .object({
+        ok: z.literal(true),
+        data: TrackBatchPreviewSchema,
+      })
+      .parse(
+        await this.api.json("/api/manage/library/track-batch-preview", {
+          body: {
+            trackIds,
+            patch,
+          },
+        }),
+      ).data;
   }
 
   async mediaLinks(paths: readonly string[]): Promise<MediaLink[]> {

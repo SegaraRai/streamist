@@ -3,21 +3,25 @@ import { randomUUIDv7 } from "node:crypto";
 import { Option, type Command } from "@commander-js/extra-typings";
 import {
   collectionTrackIds,
-  formatArtistCredits,
   formatReleaseDate,
   searchLibrary,
   searchReadings,
   tracksToEdit,
-  type ArtistCredit,
-  type PublicLibraryEntity,
 } from "@streamist/core";
 import pc from "picocolors";
 
 import { confirm } from "../shared/confirm.ts";
-import { contextOf } from "../shared/context.ts";
+import { contextOf, type Context } from "../shared/context.ts";
 import { formatBytes, formatDuration } from "../shared/format.ts";
 import { buildPatch, nonNegativeInt, positiveInt } from "../shared/options.ts";
 import { applyCommand, deleteCommand, patchOption, revisionOption, setOption } from "./edit.ts";
+import {
+  albumMergeLines,
+  creditLine,
+  deletedArtistsLine,
+  namesOf,
+  trackChange,
+} from "./previews.ts";
 
 export function registerLibrary(program: Command) {
   program
@@ -77,7 +81,7 @@ function registerTracks(program: Command) {
       const tracks = new Map<string, Extract<(typeof entities)[number], { entityType: "track" }>>(
         entities.flatMap((e) => (e.entityType === "track" ? [[e.id, e] as const] : [])),
       );
-      const names = artistNames(entities);
+      const names = namesOf(entities);
       const found = ids.map(
         (id) =>
           tracks.get(id) ?? {
@@ -158,6 +162,7 @@ function registerTracks(program: Command) {
     .addOption(setOption())
     .addOption(patchOption())
     .addOption(revisionOption())
+    .option("--dry-run", "Only show which tracks change, and how")
     .action(async (trackIds, options, command) => {
       const ctx = contextOf(command);
       if (trackIds.length > 0 && options.query) {
@@ -190,6 +195,10 @@ function registerTracks(program: Command) {
           ...options.removeTag,
         ];
       }
+      if (options.dryRun) {
+        await previewBatch(ctx, targets, patch, baseRevision);
+        return;
+      }
       await applyCommand(
         ctx,
         {
@@ -210,6 +219,46 @@ function registerTracks(program: Command) {
   });
 }
 
+/** Shows what an edit of many tracks would do, without doing it. */
+async function previewBatch(
+  ctx: Context,
+  trackIds: readonly string[],
+  patch: Record<string, unknown>,
+  baseRevision: number | undefined,
+) {
+  const client = await ctx.client();
+  const preview = await client.trackBatchPreview(trackIds, patch);
+  if (baseRevision !== undefined && preview.revision !== baseRevision) {
+    ctx.out.warn(`conflict at revision ${String(preview.revision)}`);
+    process.exitCode = 1;
+    return;
+  }
+  if (ctx.out.json) {
+    ctx.out.data(preview);
+    return;
+  }
+  const names = namesOf((await client.snapshot()).entities);
+  ctx.out.table(preview.tracks, [
+    {
+      header: "ID",
+      value: (track) => track.id,
+    },
+    {
+      header: "TITLE",
+      value: (track) => track.title,
+    },
+    {
+      header: "CHANGE",
+      value: (track) => trackChange(track, names),
+    },
+  ]);
+  const changed = preview.tracks.filter(({ after }) => Object.keys(after).length > 0).length;
+  ctx.out.info(`${String(changed)} of ${String(preview.tracks.length)} tracks would change.`);
+  if (preview.deletedArtists.length > 0) {
+    ctx.out.info(deletedArtistsLine(preview.deletedArtists));
+  }
+}
+
 function registerAlbums(program: Command) {
   const album = program.command("album").description("Read and edit albums");
   album
@@ -219,7 +268,7 @@ function registerAlbums(program: Command) {
     .action(async (_options, command) => {
       const ctx = contextOf(command);
       const { entities, revision } = await (await ctx.client()).snapshot();
-      const names = artistNames(entities);
+      const names = namesOf(entities);
       const albums = entities.filter((e) => e.entityType === "album");
       ctx.out.data({ revision, albums }, () =>
         ctx.out.table(
@@ -243,7 +292,7 @@ function registerAlbums(program: Command) {
       const { entities, revision } = await client.snapshot();
       const trackIds = collectionTrackIds(entities, "album", albumId);
       ctx.out.data({ revision, collection, trackIds }, () => {
-        const names = artistNames(entities);
+        const names = namesOf(entities);
         ctx.out.fields([
           ["title", pc.bold(collection.title)],
           ["id", collection.id],
@@ -337,25 +386,28 @@ function registerAlbums(program: Command) {
     .description("Move the tracks and images of <source> to <target> and delete <source>")
     .argument("<sourceAlbumId>")
     .argument("<targetAlbumId>")
-    .option("-y, --yes", "Merge without asking")
+    .option("-y, --yes", "Merge after the preview without asking")
+    .option("--dry-run", "Only show the preview")
     .addOption(revisionOption())
     .action(async (sourceAlbumId, targetAlbumId, options, command) => {
       const ctx = contextOf(command);
       const client = await ctx.client();
-      const [source, target] = await Promise.all([
-        client.entity("album", sourceAlbumId),
-        client.entity("album", targetAlbumId),
+      const [preview, { entities }] = await Promise.all([
+        client.albumMergePreview(sourceAlbumId, targetAlbumId),
+        client.snapshot(),
       ]);
-      const { entities } = await client.snapshot();
-      const tracks = entities.filter(
-        (e) => e.entityType === "track" && e.albumId === sourceAlbumId,
-      ).length;
-      if (
-        !options.yes &&
-        !(await confirm(
-          `Move ${String(tracks)} tracks of ${pc.bold(source.title)} to ${pc.bold(target.title)} and delete ${source.title}?`,
-        ))
-      ) {
+      if (options.dryRun && ctx.out.json) {
+        ctx.out.data(preview);
+      }
+      if (!ctx.out.json) {
+        for (const line of albumMergeLines(preview, namesOf(entities))) {
+          ctx.out.info(line);
+        }
+      }
+      if (options.dryRun) {
+        return;
+      }
+      if (!options.yes && !(await confirm(`Delete ${preview.removedAlbum.title}?`))) {
         ctx.out.warn("Cancelled");
         process.exitCode = 1;
         return;
@@ -367,7 +419,8 @@ function registerAlbums(program: Command) {
           sourceAlbumId,
           targetAlbumId,
         },
-        options.baseRevision,
+        // What was looked over: a change in the meantime is a conflict.
+        options.baseRevision ?? preview.revision,
       );
     });
 }
@@ -521,24 +574,4 @@ function registerArtists(program: Command) {
         preview.revision,
       );
     });
-}
-
-function artistNames(entities: readonly PublicLibraryEntity[]) {
-  const names = new Map<string, string>();
-  for (const entity of entities) {
-    if (entity.entityType === "artist") {
-      names.set(entity.id, entity.name);
-    }
-  }
-  return names;
-}
-
-/** The artist line of an album or track, as the web app shows it. */
-function creditLine(credits: readonly ArtistCredit[], names: ReadonlyMap<string, string>) {
-  return formatArtistCredits(
-    credits.map((credit) => ({
-      ...credit,
-      artistName: names.get(credit.artistId) ?? credit.artistId,
-    })),
-  );
 }

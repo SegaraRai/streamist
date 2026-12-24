@@ -22,6 +22,7 @@ import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { playbackHubName } from "../playback/hub-name.ts";
 import { readTrackAnalysis } from "./analysis.ts";
+import { previewAlbumMergeChange, previewTrackBatchChange } from "./change-previews.ts";
 import { dispatchCloud, checkCloud, takeSlot, releaseSlot } from "./cloud-jobs.ts";
 import { entitiesForCommand, executeLibraryCommand } from "./commands.ts";
 import {
@@ -399,6 +400,20 @@ export class LibraryDurableObject extends DurableObject<Env> {
       }
       throw error;
     }
+  }
+
+  previewTrackBatch(
+    caller: LibraryCaller,
+    update: Extract<LibraryCommand, { type: "track.batchUpdate" }>,
+  ) {
+    return previewTrackBatchChange(this, caller, update);
+  }
+
+  previewAlbumMerge(
+    caller: LibraryCaller,
+    merge: Extract<LibraryCommand, { type: "album.merge" }>,
+  ) {
+    return previewAlbumMergeChange(this, caller, merge);
   }
 
   // Library changes.

@@ -17,9 +17,12 @@ export async function browserRequest(
   {
     body,
     contentType = "application/json",
+    profile,
   }: {
     body?: string;
     contentType?: string | null;
+    /** The ID of the profile to act as, for another than the owner. */
+    profile?: string;
   } = {},
 ) {
   const now = Date.now();
@@ -64,6 +67,7 @@ export async function browserRequest(
         cookie: "streamist_session=token",
         origin: "https://streamist.example",
         ...(contentType === null ? {} : { "content-type": contentType }),
+        ...(profile === undefined ? {} : { "x-streamist-profile": profile }),
       },
       // Bytes, for which `Request` adds no content type of its own.
       ...(body === undefined ? {} : { body: new TextEncoder().encode(body) }),

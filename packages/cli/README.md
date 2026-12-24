@@ -109,6 +109,8 @@ in, so keep them private.
 streamist album get ALBUM_ID
 streamist track update TRACK_ID --set title=Intro --set trackNumber:=1
 streamist album update ALBUM_ID --patch '{"releaseDate":{"value":"2024-01-01","precision":"year"}}'
+streamist track batch-update --query "live tag:demo" --add-tag TAG_ID --dry-run
+streamist album merge DUPLICATE_ID ALBUM_ID --dry-run
 streamist artist merge DUPLICATE_ID ARTIST_ID
 streamist playlist create "Road trip" TRACK_ID TRACK_ID
 streamist tag create "Live"
@@ -120,6 +122,8 @@ streamist profile rules set PROFILE_ID --include album:ALBUM_ID --exclude tag:TA
 
 - `--set key=text` sets a text, and `--set key:=json` a number, `null`, a list or an object.
 - Deleting, merging and `library repair` ask first; pass `--yes` in scripts.
+- Merges and edits of many tracks cannot be undone. `--dry-run` shows what they would change, without
+  changing it. `--query` chooses tracks with that text in the title or an artist name.
 - `profile rules set` replaces all rules of the profile.
 
 Commands act as the owner, who sees the whole library. To read or play as a managed profile, pass

@@ -14,6 +14,7 @@ import {
   SignUploadPartsResponseSchema,
   TrackDetailsResponseSchema,
 } from "./api.ts";
+import { AlbumMergePreviewSchema, TrackBatchPreviewSchema } from "./change-previews.ts";
 import { collectionTrackIds, searchLibrary, tracksToEdit } from "./library-query.ts";
 import { LibraryQueryResponseSchema, librarySqlSchemaInfo } from "./library-sql.ts";
 import { LIMITS } from "./limits.ts";
@@ -272,22 +273,98 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
   const snapshot = async () =>
     data(LibrarySnapshotResponseSchema.parse(await request("/library/snapshot")));
 
+  /** Proves that this caller was shown the preview of exactly this merge at this revision. */
   const mergeKey = (
+    type: "artist.merge" | "album.merge",
     source: string,
     target: string,
     revision: number,
-    preserveCreditedAs: boolean,
-  ) =>
-    digest(
-      JSON.stringify([
-        "artist.merge",
-        source,
-        target,
-        revision,
-        preserveCreditedAs,
-        runtime.previewSecret,
-      ]),
-    );
+    ...options: boolean[]
+  ) => digest(JSON.stringify([type, source, target, revision, ...options, runtime.previewSecret]));
+
+  /** Asks for a preview, or gives the reason why the change itself would be refused. */
+  async function preview<T>(
+    schema: z.ZodType<T>,
+    path: string,
+    body?: unknown,
+  ): Promise<{ preview: T } | { refusal: AgentToolResult }> {
+    const response = await runtime.fetch(path, {
+      method: body ? "POST" : "GET",
+      ...(body
+        ? {
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(body),
+          }
+        : {}),
+    });
+    if (response.status === 422) {
+      const { error } = z
+        .object({
+          error: z.object({
+            message: z.string(),
+          }),
+        })
+        .parse(await response.json());
+      return {
+        refusal: result(
+          {
+            outcome: "rejected",
+            errorCode: error.message,
+          },
+          true,
+        ),
+      };
+    }
+    if (!response.ok) {
+      throw new Error("Streamist HTTP " + response.status);
+    }
+    const answer = z
+      .object({
+        ok: z.literal(true),
+        data: schema,
+      })
+      .parse(await response.json());
+    return {
+      preview: answer.data,
+    };
+  }
+
+  /**
+   * The tracks that an edit of many is for, given by their IDs or by a query, with the revision
+   * that a query chose them at.
+   */
+  async function chosenTracks({
+    trackIds,
+    query,
+  }: {
+    trackIds?: readonly string[] | undefined;
+    query?: string | undefined;
+  }): Promise<
+    { trackIds: readonly string[]; revision: number | null } | { refusal: AgentToolResult }
+  > {
+    if (Boolean(trackIds) === Boolean(query)) {
+      return { refusal: result({ error: "Provide either trackIds or query" }, true) };
+    }
+    if (!query) {
+      return { trackIds: trackIds!, revision: null };
+    }
+    const { entities, revision } = await snapshot();
+    const matches = tracksToEdit(entities, query);
+    return matches.length > LIMITS.playlistTracks
+      ? {
+          refusal: result(
+            {
+              error: `Query matched ${String(matches.length)} tracks; narrow it to at most ${String(LIMITS.playlistTracks)}`,
+              matched: matches.length,
+              revision,
+            },
+            true,
+          ),
+        }
+      : { trackIds: matches, revision };
+  }
 
   const PlaybackOverviewSchema = z.object({
     ok: z.literal(true),
@@ -647,6 +724,7 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
         ...(runtime.scopes.has("library:write")
           ? {
               previewKey: await mergeKey(
+                "artist.merge",
                 sourceArtistId,
                 targetArtistId,
                 revision,
@@ -654,6 +732,99 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
               ),
             }
           : {}),
+      });
+    },
+
+    async preview_album_merge({ sourceAlbumId, targetAlbumId, offset = 0, limit = 25 }) {
+      const params = new URLSearchParams({
+        sourceAlbumId,
+        targetAlbumId,
+      });
+      const answer = await preview(
+        AlbumMergePreviewSchema,
+        "/manage/library/album-merge-preview?" + params,
+      );
+      if ("refusal" in answer) {
+        return answer.refusal;
+      }
+      const { revision, removedAlbum, retainedAlbum, lostDiscs, tracks, images, deletedArtists } =
+        answer.preview;
+      if (removedAlbum.id !== sourceAlbumId || retainedAlbum.id !== targetAlbumId) {
+        return result(
+          {
+            outcome: "invalid_preview",
+          },
+          true,
+        );
+      }
+      const moves = [...tracks.map((track) => ({ track })), ...images.map((image) => ({ image }))];
+      return result({
+        revision,
+        removedAlbum,
+        retainedAlbum,
+        lostDiscs,
+        deletedArtists,
+        counts: {
+          tracks: tracks.length,
+          images: images.length,
+        },
+        moves: moves.slice(offset, offset + limit),
+        nextOffset: offset + limit < moves.length ? offset + limit : null,
+        ...(runtime.scopes.has("library:write")
+          ? {
+              previewKey: await mergeKey("album.merge", sourceAlbumId, targetAlbumId, revision),
+            }
+          : {}),
+      });
+    },
+
+    async preview_batch_update({ trackIds, query, patch, offset = 0, limit = 25 }) {
+      const chosen = await chosenTracks({
+        trackIds,
+        query,
+      });
+      if ("refusal" in chosen) {
+        return chosen.refusal;
+      }
+      if (chosen.trackIds.length === 0) {
+        return result({
+          revision: chosen.revision,
+          counts: {
+            tracks: 0,
+            changed: 0,
+          },
+          deletedArtists: [],
+          tracks: [],
+          nextOffset: null,
+        });
+      }
+      const answer = await preview(TrackBatchPreviewSchema, "/manage/library/track-batch-preview", {
+        trackIds: chosen.trackIds,
+        patch,
+      });
+      if ("refusal" in answer) {
+        return answer.refusal;
+      }
+      const { revision, tracks, deletedArtists } = answer.preview;
+      // The query may choose others by now.
+      if (chosen.revision !== null && chosen.revision !== revision) {
+        return result(
+          {
+            outcome: "conflict",
+            revision,
+          },
+          true,
+        );
+      }
+      return result({
+        revision,
+        counts: {
+          tracks: tracks.length,
+          changed: tracks.filter(({ after }) => Object.keys(after).length > 0).length,
+        },
+        deletedArtists,
+        tracks: tracks.slice(offset, offset + limit),
+        nextOffset: offset + limit < tracks.length ? offset + limit : null,
       });
     },
 
@@ -708,7 +879,13 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
     }) {
       if (
         previewKey !==
-        (await mergeKey(sourceArtistId, targetArtistId, baseRevision, preserveCreditedAs))
+        (await mergeKey(
+          "artist.merge",
+          sourceArtistId,
+          targetArtistId,
+          baseRevision,
+          preserveCreditedAs,
+        ))
       ) {
         return result({ outcome: "preview_required" }, true);
       }
@@ -948,35 +1125,23 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
     },
 
     async batch_update_tracks({ trackIds, query, baseRevision, patch }) {
-      if (Boolean(trackIds) === Boolean(query)) {
-        return result({ error: "Provide either trackIds or query" }, true);
+      const chosen = await chosenTracks({
+        trackIds,
+        query,
+      });
+      if ("refusal" in chosen) {
+        return chosen.refusal;
       }
-      let targets = trackIds;
-      if (query) {
-        const { entities, revision } = await snapshot();
-        const matches = tracksToEdit(entities, query);
-        if (matches.length === 0) {
-          return result({
-            matched: 0,
-            updated: 0,
-            revision,
-          });
-        }
-        if (matches.length > LIMITS.playlistTracks) {
-          return result(
-            {
-              error: `Query matched ${String(matches.length)} tracks; narrow it to at most ${String(LIMITS.playlistTracks)}`,
-              matched: matches.length,
-              revision,
-            },
-            true,
-          );
-        }
-        targets = matches as NonNullable<typeof trackIds>;
+      if (chosen.trackIds.length === 0) {
+        return result({
+          matched: 0,
+          updated: 0,
+          revision: chosen.revision,
+        });
       }
       const applied = await apply(baseRevision, {
         type: "track.batchUpdate",
-        trackIds: targets!,
+        trackIds: chosen.trackIds,
         patch,
       });
       if (applied.isError) {
@@ -984,14 +1149,20 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
       }
       return result({
         ...(applied.value as Record<string, unknown>),
-        matchedTrackIds: targets,
+        matchedTrackIds: chosen.trackIds,
       });
     },
 
-    async merge_albums({ baseRevision, ...fields }) {
+    async merge_albums({ sourceAlbumId, targetAlbumId, baseRevision, previewKey }) {
+      if (
+        previewKey !== (await mergeKey("album.merge", sourceAlbumId, targetAlbumId, baseRevision))
+      ) {
+        return result({ outcome: "preview_required" }, true);
+      }
       return apply(baseRevision, {
-        ...fields,
         type: "album.merge",
+        sourceAlbumId,
+        targetAlbumId,
       });
     },
 

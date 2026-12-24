@@ -147,6 +147,12 @@ changes, not because an alternative became popular.
   and skipped; an edit changes it. So `tracksToEdit` compares titles and artist names as the names
   of tags are compared, by width and case alone, and stays that way however lenient search gets.
   To change what a search found, its track IDs are passed instead.
+- **Changes that cannot be undone have previews, not a dry-run flag.** Merges and edits of many
+  tracks do not go to the trash. An agent previews them with a tool of its own that only reads: a
+  flag would make trying a change a destructive call, which needs edit rights and a confirmation.
+  A preview is read off the writes that the change would make, artists left without a credit
+  included, so the two cannot differ. Merges take a key that proves the preview was read; an edit
+  of many tracks takes only the preview's revision, since it is often a small one.
 
 ## Native apps and authentication
 

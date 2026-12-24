@@ -60,6 +60,7 @@ it("offers what the page's session may do, except uploads an agent cannot send",
   expect(tools).toContain("create_invitation");
   const managed = webMcpTools({ canManageLibrary: false, instanceOwner: false });
   expect(managed).not.toContain("update_track");
+  expect(managed.filter((name) => name.startsWith("preview_"))).toEqual([]);
   expect(managed).not.toContain("list_members");
   expect(managed).not.toContain("create_invitation");
   expect(managed).toContain("search_library");

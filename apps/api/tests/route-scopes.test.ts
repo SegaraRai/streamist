@@ -213,11 +213,14 @@ describe("route scopes", () => {
     expect((await unread.response).status).toBe(403);
   });
 
-  it("refuses every change made through a managed profile, and lets it read", async () => {
+  it("refuses every change made or previewed through a managed profile, and lets it read", async () => {
     const every = [...SCOPES, "offline_access"].join(" ");
     const managed = { "x-streamist-profile": PROFILE_ID };
     for (const [method, path] of [
       ["POST", "/api/manage/library/commands"],
+      ["GET", "/api/manage/library/artist-merge-preview"],
+      ["GET", "/api/manage/library/album-merge-preview"],
+      ["POST", "/api/manage/library/track-batch-preview"],
       ["POST", "/api/manage/profiles"],
       ["PUT", "/api/manage/profiles/p/rules"],
       ["PATCH", "/api/manage/profiles/p"],

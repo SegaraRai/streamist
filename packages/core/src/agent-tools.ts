@@ -92,6 +92,24 @@ const artistPair = {
   targetArtistId: ArtistIdSchema.describe("The artist that keeps everything."),
 };
 
+const albumPair = {
+  sourceAlbumId: AlbumIdSchema.describe("The album to delete."),
+  targetAlbumId: AlbumIdSchema.describe("The album that keeps everything."),
+};
+
+/** What chooses the tracks of an edit of many, and the edit. */
+const trackBatch = {
+  trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(512)
+    .optional()
+    .describe("Selects the tracks instead of trackIds; tag: filters work as in search_library."),
+  patch: TrackBatchPatchSchema.strict(),
+};
+
 const baseRevision = RevisionSchema.describe(
   "The library revision of the latest read. Any change since is a conflict: read again.",
 );
@@ -311,6 +329,28 @@ export const AGENT_TOOLS = {
     input: {
       ...artistPair,
       preserveCreditedAs,
+      offset: z.int().nonnegative().optional(),
+      limit: pageLimit,
+    },
+  }),
+  preview_album_merge: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Dry run only. Review the album that would be deleted, the tracks and images that move, images that lose their role, and the tags, release date, description and discs of the album that stays. Its tags become those of both albums and apply to all its tracks, those it has already included. Titles and credits of the source are not copied; lostDiscs and deletedArtists go with it. Page through moves before confirming.",
+    input: {
+      ...albumPair,
+      offset: z.int().nonnegative().optional(),
+      limit: pageLimit,
+    },
+  }),
+  preview_batch_update: tool({
+    scopes: ["library:read"],
+    effect: "read",
+    description:
+      "Dry run only. See which tracks batch_update_tracks would choose with the same trackIds or query and patch, and the fields that would change, before and after. deletedArtists would be left without a credit and deleted. Then pass its revision as baseRevision, so that the edit is refused if anything changed since.",
+    input: {
+      ...trackBatch,
       offset: z.int().nonnegative().optional(),
       limit: pageLimit,
     },
@@ -647,20 +687,10 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query. A query changes every track that has it in its title or an artist name, regardless of width and case only: it leaves out what search_library also finds, such as other spellings and readings. To change those too, pass the trackIds of the search results you checked.",
+      "Apply the same edit to multiple tracks in one atomic step: add or remove tags, set genre or release date, or replace credits. Select tracks with either trackIds or query. A query changes every track that has it in its title or an artist name, regardless of width and case only: it leaves out what search_library also finds, such as other spellings and readings. To change those too, pass the trackIds of the search results you checked. There is no undo: see with preview_batch_update what a query chooses.",
     input: {
-      trackIds: TrackBatchUpdateCommandSchema.shape.trackIds.optional(),
-      query: z
-        .string()
-        .trim()
-        .min(1)
-        .max(512)
-        .optional()
-        .describe(
-          "Selects the tracks instead of trackIds; tag: filters work as in search_library.",
-        ),
+      ...trackBatch,
       baseRevision,
-      patch: TrackBatchPatchSchema.strict(),
     },
   }),
   merge_albums: tool({
@@ -668,11 +698,14 @@ export const AGENT_TOOLS = {
     effect: "destructive",
     confirm: true,
     description:
-      "Move the tracks and images of the source album to the target and delete the source. Compare both with get_collection and confirm with the user first.",
+      "Move the tracks and images of the source album to the target and delete the source. There is no undo. Confirm the preview with the user first. Preview again on conflict.",
     input: {
-      sourceAlbumId: AlbumIdSchema,
-      targetAlbumId: AlbumIdSchema,
+      ...albumPair,
       baseRevision,
+      previewKey: z
+        .string()
+        .length(43)
+        .describe("previewKey from preview_album_merge with the same albums."),
     },
   }),
   delete_album: tool({

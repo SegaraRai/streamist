@@ -3,6 +3,7 @@ import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandPlanError,
   LibraryCommandReceiptSchema,
+  UserIdSchema,
   entityKey,
   libraryCommandReadScope,
   planLibraryCommand,
@@ -47,6 +48,34 @@ export function entitiesForCommand(lib: LibraryDurableObject, command: LibraryCo
   return [...found.values()];
 }
 
+/**
+ * Everything that a command writes, and what it read for it: its plan, and the deletes of what it
+ * leaves without a use.
+ */
+export function commandWrites(
+  lib: LibraryDurableObject,
+  command: LibraryCommand,
+  userId: string,
+): { entities: Entity[]; writes: PlannedEntityWrite[] } {
+  const entities = entitiesForCommand(lib, command);
+  const { writes } = planLibraryCommand(
+    entities,
+    command,
+    UserIdSchema.parse(userId),
+    new Date().toISOString(),
+  );
+  return {
+    entities,
+    writes: [
+      ...writes,
+      ...sourceFilesLeftUnused(lib, writes),
+      ...artistsLeftUnused(lib, writes, {
+        trashed: isTrashedCommand(command),
+      }),
+    ],
+  };
+}
+
 export function executeLibraryCommand(
   lib: LibraryDurableObject,
   caller: LibraryCaller,
@@ -88,23 +117,8 @@ export function executeLibraryCommand(
   }
   try {
     assertCreatedIdUnused(lib, envelope.command);
-    const plan = planLibraryCommand(
-      entitiesForCommand(lib, envelope.command),
-      envelope.command,
-      envelope.userId,
-      new Date().toISOString(),
-    );
-    return ok(
-      LibraryCommandReceiptSchema.parse(
-        commitCommandPlan(lib, envelope, [
-          ...plan.writes,
-          ...sourceFilesLeftUnused(lib, plan.writes),
-          ...artistsLeftUnused(lib, plan.writes, {
-            trashed: isTrashedCommand(envelope.command),
-          }),
-        ]),
-      ),
-    );
+    const { writes } = commandWrites(lib, envelope.command, envelope.userId);
+    return ok(LibraryCommandReceiptSchema.parse(commitCommandPlan(lib, envelope, writes)));
   } catch (error) {
     const errorCode =
       error instanceof LibraryCommandPlanError ? error.code : "command_execution_failed";

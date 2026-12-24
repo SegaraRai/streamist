@@ -60,7 +60,9 @@ export function webMcpTools({
 }: Pick<WebMcpHost, "canManageLibrary" | "instanceOwner">): AgentToolName[] {
   return agentToolsFor(heldScopes({ owner: instanceOwner, browser: true })).filter((name) => {
     const tool: AgentTool = AGENT_TOOLS[name];
-    return !tool.remoteOnly && (canManageLibrary || !tool.scopes.includes("library:write"));
+    // A preview is of a change, which a managed profile cannot make.
+    const changes = tool.scopes.includes("library:write") || name.startsWith("preview_");
+    return !tool.remoteOnly && (canManageLibrary || !changes);
   });
 }
 

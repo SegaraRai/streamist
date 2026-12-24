@@ -1,6 +1,8 @@
 import {
   AUTO_LOCALE,
   AccountUpdateRequestSchema,
+  AlbumMergeCommandSchema,
+  AlbumMergePreviewSchema,
   ArtistMergeCommandSchema,
   GrantRenameRequestSchema,
   GrantRevokeResultSchema,
@@ -19,6 +21,8 @@ import {
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
+  TrackBatchPreviewSchema,
+  TrackBatchUpdateCommandSchema,
   TrashListSchema,
   TrashPurgeResultSchema,
   TrashRestoreResultSchema,
@@ -81,6 +85,17 @@ const ArtistMergePreviewRequestSchema = z
     ...merge,
   }))
   .pipe(ArtistMergeCommandSchema);
+
+const AlbumMergePreviewRequestSchema = z
+  .object({
+    sourceAlbumId: z.string(),
+    targetAlbumId: z.string(),
+  })
+  .transform((merge) => ({
+    type: "album.merge" as const,
+    ...merge,
+  }))
+  .pipe(AlbumMergeCommandSchema);
 
 const RepairRequestSchema = z.object({
   /** Where media that needs it is encoded again. */
@@ -215,9 +230,13 @@ management.delete(
   }),
 );
 
+// Previews show the whole library, and are of changes: a managed profile, which only views its own
+// part of the library, gets neither.
+
 management.get(
   "/library/artist-merge-preview",
   requireScope("library:read"),
+  requireOwnerView,
   defineAppHandler({ query: ArtistMergePreviewRequestSchema })(async (context, { query }) => {
     const result = await callerLibrary(context).previewArtistMerge(libraryCaller(context), query);
     if (!result.ok) {
@@ -225,6 +244,44 @@ management.get(
     }
     return context.json(result.data);
   }),
+);
+
+management.get(
+  "/library/album-merge-preview",
+  requireScope("library:read"),
+  requireOwnerView,
+  defineAppHandler({ query: AlbumMergePreviewRequestSchema })(async (context, { query }) => {
+    const result = await callerLibrary(context).previewAlbumMerge(libraryCaller(context), query);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    return context.json({
+      ok: true,
+      data: AlbumMergePreviewSchema.parse(result.data),
+    });
+  }),
+);
+
+// A POST, as the tracks do not fit into an address.
+management.post(
+  "/library/track-batch-preview",
+  requireScope("library:read"),
+  requireOwnerView,
+  defineAppHandler({ json: TrackBatchUpdateCommandSchema.omit({ type: true }) })(
+    async (context, { json }) => {
+      const result = await callerLibrary(context).previewTrackBatch(libraryCaller(context), {
+        ...json,
+        type: "track.batchUpdate",
+      });
+      if (!result.ok) {
+        return failureResponse(result);
+      }
+      return context.json({
+        ok: true,
+        data: TrackBatchPreviewSchema.parse(result.data),
+      });
+    },
+  ),
 );
 
 management.post(
