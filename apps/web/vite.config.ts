@@ -164,14 +164,33 @@ export default defineConfig(({ command, mode }) => {
           },
         },
         // Serialized after the Worker build: both write SvelteKit's generated tsconfig.
-        "build:native": {
-          // The pages, and then the player that the host runs without them.
-          command:
-            "vp build --mode native && vp build --config config/playback-host.config.ts && fetchlet build dist/playback-host/player.mjs --out dist/native/playback --backend quickjs --require crypto",
+        "build:native-pages": {
+          command: "vp build --mode native",
           dependsOn: ["build"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],
-            output: [".svelte-kit-native/**", "dist/native/**"],
+            output: [".svelte-kit-native/**", "dist/native/**", "!dist/native/playback/**"],
+          },
+        },
+        // The player that the host runs without the pages, as one module.
+        "build:native-player": {
+          command: "vp build --config config/playback-host.config.ts",
+          dependsOn: ["sync"],
+          cache: {
+            input: [{ auto: true }, ...cacheExcludes],
+            output: ["dist/playback-host/**"],
+          },
+        },
+        // All that the host embeds. The player goes beside the pages, whose build clears the
+        // directory. It is a task of its own as it reads what a build wrote, which the other
+        // tasks leave out of what they depend on.
+        "build:native": {
+          command:
+            "fetchlet build dist/playback-host/player.mjs --out dist/native/playback --backend quickjs --require crypto",
+          dependsOn: ["build:native-pages", "build:native-player"],
+          cache: {
+            input: [{ auto: true }, "!node_modules/**", "!dist/native/**"],
+            output: ["dist/native/playback/**"],
           },
         },
         "verify:product": {
