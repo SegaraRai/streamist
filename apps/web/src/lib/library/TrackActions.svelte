@@ -12,6 +12,7 @@
 
   import { formatReleaseDay } from "#lib/dates.ts";
   import { LocalizedError, errorMessage, type UiMessage } from "#lib/i18n.ts";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import {
     creditDrafts,
     creditPayload,
@@ -530,7 +531,7 @@
               {#if track.albumId}
                 <a
                   {...style("link-muted")}
-                  href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+                  href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
                   onclick={() => {
                     detail?.close();
                   }}

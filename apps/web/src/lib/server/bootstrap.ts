@@ -8,6 +8,7 @@ import {
 } from "@streamist/core";
 import type { RequestEvent } from "@sveltejs/kit";
 
+import { collectionPath, type CollectionSubpage } from "#lib/library/collection-ref.ts";
 import type { LibrarySnapshotData, ProfilesData, SessionData } from "#lib/library/route-data.ts";
 import { scopeFromPath } from "#platform/scope";
 import { proxyApiRequest } from "#platform/server";
@@ -18,7 +19,7 @@ const REDIRECTABLE_PAGES: Partial<
     RouteId,
     {
       entityType: EntityRedirectType;
-      suffix: string;
+      suffix: CollectionSubpage;
     }
   >
 > = {
@@ -159,5 +160,11 @@ export async function resolveCollectionRedirect(
     return null;
   }
   const targetId = parsed.data.data.targetId;
-  return `${scope.prefix}/${entityType}s/${encodeURIComponent(targetId)}${suffix}${event.url.search}`;
+  return `${scope.prefix}${collectionPath(
+    {
+      kind: entityType,
+      id: targetId,
+    },
+    suffix,
+  )}${event.url.search}`;
 }

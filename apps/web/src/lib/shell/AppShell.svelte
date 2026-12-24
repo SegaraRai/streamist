@@ -12,6 +12,7 @@
   import { AgentConfirmations } from "#lib/agents/agent-confirmations.svelte.ts";
   import { offerAgentTools } from "#lib/agents/agent-tools.svelte.ts";
   import AgentConfirmDialog from "#lib/agents/AgentConfirmDialog.svelte";
+  import { collectionKey } from "#lib/library/collection-ref.ts";
   import type { LayoutRouteData } from "#lib/library/route-data.ts";
   import Player from "#lib/playback/Player.svelte";
   import ProfileSwitcher from "#lib/profiles/ProfileSwitcher.svelte";
@@ -111,7 +112,7 @@
       ? ambientPaletteStyle({
           accent: artwork.accent,
           palette: artwork.artwork?.palette,
-          seed: `${artwork.kind}:${artwork.id}`,
+          seed: collectionKey(artwork),
         })
       : undefined;
   });

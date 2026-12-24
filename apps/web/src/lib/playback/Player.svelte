@@ -6,6 +6,7 @@
   import { tick } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import { scrollLock } from "#lib/shell/scroll-lock.ts";
   import { touchMove } from "#lib/shell/touch-move.ts";
   import {
@@ -248,7 +249,7 @@
             {#if track.albumId}
               <a
                 {...style("absolute inset-0 rounded-ui-sm focus-visible:-outline-offset-2")}
-                href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+                href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
                 aria-label={$t`Open ${track.album}`}
               ></a>
             {/if}

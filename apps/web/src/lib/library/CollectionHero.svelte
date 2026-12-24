@@ -7,6 +7,7 @@
 
   import ImageViewer, { type ViewerImage } from "#lib/images/ImageViewer.svelte";
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { collectionKey, collectionPath } from "#lib/library/collection-ref.ts";
   import { sortImages } from "#lib/library/image-order.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
@@ -80,7 +81,7 @@
       ambientPaletteStyle({
         accent: resolvedAccent,
         palette: collection.artwork?.palette,
-        seed: `${collection.kind}:${collection.id}`,
+        seed: collectionKey(collection),
       }),
       heroBackgroundSrc
         ? `--hero-background-image:url("${heroBackgroundSrc.replaceAll('"', "%22")}")`
@@ -105,7 +106,7 @@
     kind: collection.kind,
   }}
   data-collection-transition-target={app.collectionViewTransitionTarget ===
-    `${collection.kind}:${collection.id}`}
+    collectionKey(collection)}
   data-hero-background={collection.backgroundArtwork ? "true" : undefined}
 >
   <div
@@ -204,6 +205,6 @@
 
 <ImageViewer
   images={viewerImages}
-  manageHref={app.client.href(`/${collection.kind}s/${encodeURIComponent(collection.id)}/images`)}
+  manageHref={app.client.href(collectionPath(collection, "/images"))}
   bind:index={viewerIndex}
 />

@@ -3,6 +3,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import EmptyLibrary from "#lib/library/EmptyLibrary.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
@@ -63,7 +64,7 @@
           <a
             {...style("home-cover", { [homeCompact]: "home-cover-compact" })}
             href={client.href(
-              track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/tracks",
+              track.albumId ? collectionPath({ kind: "album", id: track.albumId }) : "/tracks",
             )}
             aria-label={track.album}
             data-action-menu-link
@@ -96,7 +97,7 @@
               <a
                 {...style("-outline-offset-2 hover:underline")}
                 href={client.href(
-                  track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/tracks",
+                  track.albumId ? collectionPath({ kind: "album", id: track.albumId }) : "/tracks",
                 )}
               >
                 {track.album}

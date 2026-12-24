@@ -3,6 +3,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import ImageManager from "#lib/library/ImageManager.svelte";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
@@ -27,7 +28,7 @@
   <ImageManager
     owner={{ type: "artist", id: collection.id }}
     title={collection.title}
-    backHref={`/artists/${encodeURIComponent(collection.id)}`}
+    backHref={collectionPath(collection)}
   />
 {:else if data.pending || redirectState.checking}
   <LibraryLoading />

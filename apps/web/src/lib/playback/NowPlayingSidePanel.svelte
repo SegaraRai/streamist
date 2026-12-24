@@ -7,6 +7,7 @@
   import { tick } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import { creditRoleNames } from "#lib/library/credits.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -176,7 +177,7 @@
       {#if playback.current.albumId}
         <a
           {...style("block truncate mt-1 text-sm link-muted")}
-          href={client.href(`/albums/${encodeURIComponent(playback.current.albumId)}`)}
+          href={client.href(collectionPath({ kind: "album", id: playback.current.albumId }))}
         >
           <span {...style({ "playback-sidebar:": playbackTransition.for("text-album") })}>
             {playback.current.album}
@@ -211,7 +212,7 @@
               <p {...style("grid grid-cols-[minmax(0,1fr)_auto] gap-3")}>
                 <a
                   {...style("truncate link")}
-                  href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
+                  href={client.href(collectionPath({ kind: "artist", id: credit.artistId }))}
                 >
                   {credit.creditedAs ?? credit.artistName}
                 </a>

@@ -4,6 +4,7 @@
   import { style } from "stillwind/svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -282,7 +283,9 @@
         size === "sidebar" ? "w-full" : "w-fit",
         { "playback-active:": playbackArtworkTransition.for("artwork") },
       )}
-      href={client.href(track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/albums")}
+      href={client.href(
+        track.albumId ? collectionPath({ kind: "album", id: track.albumId }) : "/albums",
+      )}
       aria-label={track.album}
     >
       <Artwork id={track.albumId ?? track.id} title={track.album} artwork={track.artwork} {size} />

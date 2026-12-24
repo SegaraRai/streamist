@@ -3,6 +3,7 @@
   import { artistLineParts } from "@streamist/core";
   import { style, type StyleProps } from "stillwind/svelte";
 
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();
@@ -24,7 +25,7 @@
   } = $props();
 
   // Each performer links to its own page; the joins between them ("feat.", "&") are text.
-  const href = (id: string) => app.client.href(`/artists/${encodeURIComponent(id)}`);
+  const href = (id: string) => app.client.href(collectionPath({ kind: "artist", id }));
 
   const parts = $derived(artistLineParts(credits ?? []));
   const link = $derived(style("link-muted", style.forward({ class: className, style: inline })));

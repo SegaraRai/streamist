@@ -7,6 +7,7 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
@@ -127,7 +128,7 @@
       type="button"
       aria-keyshortcuts="i"
       onclick={() => {
-        void goto(client.href(`/playlists/${collection.id}/images`));
+        void goto(client.href(collectionPath(collection, "/images")));
       }}
     >
       <span {...style("icon-lucide--images")}></span>

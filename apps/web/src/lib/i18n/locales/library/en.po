@@ -24,7 +24,7 @@ msgid "“<0>{0}</0>” and its files will be deleted now. This cannot be undone
 msgstr "“<0>{0}</0>” and its files will be deleted now. This cannot be undone."
 
 #. placeholder {0}: collection.title
-#: src/lib/library/PlaylistActions.svelte:214
+#: src/lib/library/PlaylistActions.svelte:215
 msgid "“<0>{0}</0>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "“<0>{0}</0>” will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 
@@ -52,7 +52,7 @@ msgstr "{0, plural, one {# track ready to play.} other {# tracks ready to play.}
 #. placeholder {0}: data.total
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:154
-#: src/lib/library/CollectionGrid.svelte:305
+#: src/lib/library/CollectionGrid.svelte:304
 #: src/lib/tags/TagManager.svelte:88
 #: src/routes/(app)/albums/[id]/+page.svelte:44
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
@@ -115,8 +115,8 @@ msgstr "A tag with this name already exists"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:287
-#: src/lib/library/TrackActions.svelte:326
+#: src/lib/library/CollectionGrid.svelte:286
+#: src/lib/library/TrackActions.svelte:327
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
@@ -151,7 +151,7 @@ msgstr "Add image"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:116
 #: src/lib/library/CollectionPlaybackItems.svelte:103
-#: src/lib/library/TrackActions.svelte:346
+#: src/lib/library/TrackActions.svelte:347
 msgid "Add to playlist"
 msgstr "Add to playlist"
 
@@ -159,26 +159,26 @@ msgstr "Add to playlist"
 msgid "Add to queue"
 msgstr "Add to queue"
 
-#: src/lib/library/CollectionActions.svelte:774
+#: src/lib/library/CollectionActions.svelte:775
 msgid "Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks."
 msgstr "Adds the chosen tags to every track on this album and removes them from the album. You can then remove a tag from individual tracks."
 
-#: src/lib/library/CollectionActions.svelte:706
+#: src/lib/library/CollectionActions.svelte:707
 msgid "Affected albums"
 msgstr "Affected albums"
 
 #. placeholder {0}: app.formatCount(mergeTracks.length)
-#: src/lib/library/CollectionActions.svelte:726
+#: src/lib/library/CollectionActions.svelte:727
 msgid "Affected tracks ({0})"
 msgstr "Affected tracks ({0})"
 
-#: src/lib/library/CollectionActions.svelte:575
-#: src/lib/library/CollectionActions.svelte:578
-#: src/lib/library/CollectionActions.svelte:835
-#: src/lib/library/TrackActions.svelte:527
-#: src/lib/library/TrackActions.svelte:776
-#: src/lib/library/TrackActions.svelte:779
-#: src/lib/library/TrackActions.svelte:912
+#: src/lib/library/CollectionActions.svelte:576
+#: src/lib/library/CollectionActions.svelte:579
+#: src/lib/library/CollectionActions.svelte:836
+#: src/lib/library/TrackActions.svelte:528
+#: src/lib/library/TrackActions.svelte:777
+#: src/lib/library/TrackActions.svelte:780
+#: src/lib/library/TrackActions.svelte:913
 #: src/lib/trash/TrashPage.svelte:101
 #: src/routes/(app)/albums/[id]/+page.svelte:58
 #: src/routes/(app)/albums/[id]/+page.svelte:64
@@ -186,7 +186,7 @@ msgid "Album"
 msgstr "Album"
 
 #: src/routes/(app)/albums/[id]/+page.svelte:140
-#: src/routes/(app)/albums/[id]/images/+page.svelte:36
+#: src/routes/(app)/albums/[id]/images/+page.svelte:37
 msgid "Album not found"
 msgstr "Album not found"
 
@@ -213,12 +213,12 @@ msgstr "Appears on"
 msgid "Arranger"
 msgstr "Arranger"
 
-#: src/lib/library/CollectionActions.svelte:575
-#: src/lib/library/CollectionActions.svelte:578
-#: src/lib/library/CollectionActions.svelte:835
+#: src/lib/library/CollectionActions.svelte:576
+#: src/lib/library/CollectionActions.svelte:579
+#: src/lib/library/CollectionActions.svelte:836
 #: src/lib/library/CreditEditor.svelte:115
 #: src/lib/library/CreditEditor.svelte:118
-#: src/lib/library/TrackActions.svelte:518
+#: src/lib/library/TrackActions.svelte:519
 #: src/lib/trash/TrashPage.svelte:103
 #: src/routes/(app)/artists/[id]/+page.svelte:50
 #: src/routes/(app)/artists/[id]/+page.svelte:54
@@ -226,7 +226,7 @@ msgid "Artist"
 msgstr "Artist"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:144
-#: src/routes/(app)/artists/[id]/images/+page.svelte:36
+#: src/routes/(app)/artists/[id]/images/+page.svelte:37
 msgid "Artist not found"
 msgstr "Artist not found"
 
@@ -244,25 +244,25 @@ msgstr "Artists, albums, tracks, or playlists"
 msgid "Artwork"
 msgstr "Artwork"
 
-#: src/lib/library/CollectionActions.svelte:306
+#: src/lib/library/CollectionActions.svelte:307
 msgid "Artwork attached"
 msgstr "Artwork attached"
 
-#: src/lib/library/CollectionActions.svelte:308
+#: src/lib/library/CollectionActions.svelte:309
 msgid "Artwork upload failed"
 msgstr "Artwork upload failed"
 
 #. placeholder {0}: app.formatCount(track.variants?.length ?? 0)
-#: src/lib/library/TrackActions.svelte:691
+#: src/lib/library/TrackActions.svelte:692
 msgid "Available versions ({0})"
 msgstr "Available versions ({0})"
 
-#: src/lib/library/TrackActions.svelte:880
+#: src/lib/library/TrackActions.svelte:881
 msgid "Back"
 msgstr "Back"
 
-#: src/lib/library/TrackActions.svelte:576
-#: src/lib/library/TrackActions.svelte:827
+#: src/lib/library/TrackActions.svelte:577
+#: src/lib/library/TrackActions.svelte:828
 msgid "BPM"
 msgstr "BPM"
 
@@ -271,17 +271,17 @@ msgid "By name"
 msgstr "By name"
 
 #: src/lib/library/AddToPlaylistDialog.svelte:200
-#: src/lib/library/CollectionActions.svelte:553
-#: src/lib/library/CollectionActions.svelte:753
-#: src/lib/library/CollectionActions.svelte:804
-#: src/lib/library/PlaylistActions.svelte:196
-#: src/lib/library/TrackActions.svelte:880
+#: src/lib/library/CollectionActions.svelte:554
+#: src/lib/library/CollectionActions.svelte:754
+#: src/lib/library/CollectionActions.svelte:805
+#: src/lib/library/PlaylistActions.svelte:197
+#: src/lib/library/TrackActions.svelte:881
 #: src/routes/(app)/playlists/+page.svelte:93
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/lib/library/CollectionActions.svelte:533
-#: src/lib/library/TrackActions.svelte:233
+#: src/lib/library/CollectionActions.svelte:534
+#: src/lib/library/TrackActions.svelte:234
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "Choose an artist for every contributor and credit a primary artist"
 
@@ -294,7 +294,7 @@ msgid "Clear history"
 msgstr "Clear history"
 
 #: src/lib/images/ImageViewer.svelte:471
-#: src/lib/library/TrackActions.svelte:732
+#: src/lib/library/TrackActions.svelte:733
 msgid "Close"
 msgstr "Close"
 
@@ -302,7 +302,7 @@ msgstr "Close"
 msgid "Close (Esc)"
 msgstr "Close (Esc)"
 
-#: src/lib/library/CollectionActions.svelte:319
+#: src/lib/library/CollectionActions.svelte:320
 msgid "Collection actions"
 msgstr "Collection actions"
 
@@ -310,8 +310,8 @@ msgstr "Collection actions"
 msgid "Collections"
 msgstr "Collections"
 
-#: src/lib/library/TrackActions.svelte:603
-#: src/lib/library/TrackActions.svelte:844
+#: src/lib/library/TrackActions.svelte:604
+#: src/lib/library/TrackActions.svelte:845
 msgid "Comment"
 msgstr "Comment"
 
@@ -332,7 +332,7 @@ msgstr "Could not add the tracks to the playlist"
 msgid "Could not complete this action."
 msgstr "Could not complete this action."
 
-#: src/lib/library/TrackActions.svelte:164
+#: src/lib/library/TrackActions.svelte:165
 msgid "Could not create the album"
 msgstr "Could not create the album"
 
@@ -341,33 +341,33 @@ msgid "Could not create the artist"
 msgstr "Could not create the artist"
 
 #: src/lib/library/ImageManager.svelte:114
-#: src/lib/library/TrackActions.svelte:267
-#: src/lib/library/TrackActions.svelte:276
+#: src/lib/library/TrackActions.svelte:268
+#: src/lib/library/TrackActions.svelte:277
 msgid "Could not export the file"
 msgstr "Could not export the file"
 
-#: src/lib/library/CollectionActions.svelte:125
-#: src/lib/library/PlaylistActions.svelte:57
+#: src/lib/library/CollectionActions.svelte:126
+#: src/lib/library/PlaylistActions.svelte:58
 msgid "Could not export the files"
 msgstr "Could not export the files"
 
-#: src/lib/library/TrackActions.svelte:182
+#: src/lib/library/TrackActions.svelte:183
 msgid "Could not load the comment and lyrics"
 msgstr "Could not load the comment and lyrics"
 
-#: src/lib/library/CollectionActions.svelte:233
+#: src/lib/library/CollectionActions.svelte:234
 msgid "Could not load the merge preview. Check your connection and try again."
 msgstr "Could not load the merge preview. Check your connection and try again."
 
-#: src/lib/library/CollectionActions.svelte:277
+#: src/lib/library/CollectionActions.svelte:278
 msgid "Could not merge."
 msgstr "Could not merge."
 
-#: src/lib/library/CollectionActions.svelte:151
+#: src/lib/library/CollectionActions.svelte:152
 msgid "Could not move the tags"
 msgstr "Could not move the tags"
 
-#: src/lib/library/CollectionActions.svelte:270
+#: src/lib/library/CollectionActions.svelte:271
 msgid "Could not refresh the library."
 msgstr "Could not refresh the library."
 
@@ -375,14 +375,14 @@ msgstr "Could not refresh the library."
 msgid "Could not rename the tag"
 msgstr "Could not rename the tag"
 
-#: src/lib/library/TrackActions.svelte:313
-#: src/lib/library/TrackList.svelte:167
-#: src/lib/library/TrackList.svelte:187
+#: src/lib/library/TrackActions.svelte:314
+#: src/lib/library/TrackList.svelte:168
+#: src/lib/library/TrackList.svelte:188
 msgid "Could not reorder the playlist"
 msgstr "Could not reorder the playlist"
 
-#: src/lib/library/TrackActions.svelte:253
-#: src/lib/library/TrackActions.svelte:286
+#: src/lib/library/TrackActions.svelte:254
+#: src/lib/library/TrackActions.svelte:287
 msgid "Could not save track"
 msgstr "Could not save track"
 
@@ -394,7 +394,7 @@ msgstr "Create"
 msgid "Create and add"
 msgstr "Create and add"
 
-#: src/lib/library/TrackActions.svelte:155
+#: src/lib/library/TrackActions.svelte:156
 msgid "Credit a primary artist first; a new album takes the track's primary artists."
 msgstr "Credit a primary artist first; a new album takes the track's primary artists."
 
@@ -407,15 +407,15 @@ msgstr "Credited as"
 msgid "Credits"
 msgstr "Credits"
 
-#: src/lib/library/TrackActions.svelte:665
+#: src/lib/library/TrackActions.svelte:666
 msgid "CUE sheet"
 msgstr "CUE sheet"
 
-#: src/lib/library/CollectionActions.svelte:480
+#: src/lib/library/CollectionActions.svelte:481
 #: src/lib/library/ImageManager.svelte:292
 #: src/lib/library/ImageManager.svelte:484
-#: src/lib/library/PlaylistActions.svelte:157
-#: src/lib/library/PlaylistActions.svelte:209
+#: src/lib/library/PlaylistActions.svelte:158
+#: src/lib/library/PlaylistActions.svelte:210
 msgid "Delete"
 msgstr "Delete"
 
@@ -429,11 +429,11 @@ msgstr "Delete {0}"
 msgid "Delete {0} now"
 msgstr "Delete {0} now"
 
-#: src/lib/library/CollectionActions.svelte:820
+#: src/lib/library/CollectionActions.svelte:821
 msgid "Delete album?"
 msgstr "Delete album?"
 
-#: src/lib/library/CollectionActions.svelte:820
+#: src/lib/library/CollectionActions.svelte:821
 msgid "Delete artist?"
 msgstr "Delete artist?"
 
@@ -441,7 +441,7 @@ msgstr "Delete artist?"
 msgid "Delete for good?"
 msgstr "Delete for good?"
 
-#: src/lib/library/TrackActions.svelte:485
+#: src/lib/library/TrackActions.svelte:486
 msgid "Delete from library"
 msgstr "Delete from library"
 
@@ -453,7 +453,7 @@ msgstr "Delete image?"
 msgid "Delete now"
 msgstr "Delete now"
 
-#: src/lib/library/PlaylistActions.svelte:208
+#: src/lib/library/PlaylistActions.svelte:209
 msgid "Delete playlist?"
 msgstr "Delete playlist?"
 
@@ -461,7 +461,7 @@ msgstr "Delete playlist?"
 msgid "Delete tag?"
 msgstr "Delete tag?"
 
-#: src/lib/library/TrackActions.svelte:903
+#: src/lib/library/TrackActions.svelte:904
 msgid "Delete track?"
 msgstr "Delete track?"
 
@@ -487,11 +487,11 @@ msgstr "Deletes for good on {0}"
 msgid "Deletes for good today"
 msgstr "Deletes for good today"
 
-#: src/lib/library/CollectionActions.svelte:522
+#: src/lib/library/CollectionActions.svelte:523
 msgid "Description"
 msgstr "Description"
 
-#: src/lib/library/TrackActions.svelte:416
+#: src/lib/library/TrackActions.svelte:417
 msgid "Details"
 msgstr "Details"
 
@@ -500,7 +500,7 @@ msgstr "Details"
 msgid "Disc {0}"
 msgstr "Disc {0}"
 
-#: src/lib/library/TrackActions.svelte:794
+#: src/lib/library/TrackActions.svelte:795
 msgid "Disc number"
 msgstr "Disc number"
 
@@ -509,38 +509,38 @@ msgstr "Disc number"
 msgid "Download the originals of {0}"
 msgstr "Download the originals of {0}"
 
-#: src/lib/library/TrackList.svelte:203
+#: src/lib/library/TrackList.svelte:204
 msgid "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 msgstr "Drag tracks to reorder them, or press Alt with the up or down arrow on a track."
 
-#: src/lib/library/TrackActions.svelte:557
+#: src/lib/library/TrackActions.svelte:558
 msgid "Duration"
 msgstr "Duration"
 
-#: src/lib/library/PlaylistActions.svelte:123
-#: src/lib/library/TrackActions.svelte:428
-#: src/lib/library/TrackActions.svelte:742
+#: src/lib/library/PlaylistActions.svelte:124
+#: src/lib/library/TrackActions.svelte:429
+#: src/lib/library/TrackActions.svelte:743
 msgid "Edit"
 msgstr "Edit"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackActions.svelte:756
+#: src/lib/library/TrackActions.svelte:757
 msgid "Edit <0>{0}</0>"
 msgstr "Edit <0>{0}</0>"
 
-#: src/lib/library/CollectionActions.svelte:510
+#: src/lib/library/CollectionActions.svelte:511
 msgid "Edit album"
 msgstr "Edit album"
 
-#: src/lib/library/CollectionActions.svelte:510
+#: src/lib/library/CollectionActions.svelte:511
 msgid "Edit artist"
 msgstr "Edit artist"
 
-#: src/lib/library/CollectionActions.svelte:341
+#: src/lib/library/CollectionActions.svelte:342
 msgid "Edit metadata"
 msgstr "Edit metadata"
 
-#: src/lib/library/PlaylistActions.svelte:182
+#: src/lib/library/PlaylistActions.svelte:183
 msgid "Edit playlist"
 msgstr "Edit playlist"
 
@@ -561,9 +561,9 @@ msgstr "Empty the trash?"
 msgid "Empty trash"
 msgstr "Empty trash"
 
-#: src/lib/library/CollectionActions.svelte:433
-#: src/lib/library/PlaylistActions.svelte:109
-#: src/lib/library/TrackActions.svelte:403
+#: src/lib/library/CollectionActions.svelte:434
+#: src/lib/library/PlaylistActions.svelte:110
+#: src/lib/library/TrackActions.svelte:404
 msgid "Encoded"
 msgstr "Encoded"
 
@@ -592,7 +592,7 @@ msgstr "Encoded · {0} · The original could not be loaded"
 msgid "Enter a year, a year and month, or a date"
 msgstr "Enter a year, a year and month, or a date"
 
-#: src/lib/library/CollectionActions.svelte:593
+#: src/lib/library/CollectionActions.svelte:594
 msgid "Everything in the source will move into the target, and the source will be removed."
 msgstr "Everything in the source will move into the target, and the source will be removed."
 
@@ -600,7 +600,7 @@ msgstr "Everything in the source will move into the target, and the source will 
 msgid "Everything in the trash and its files will be deleted now. This cannot be undone."
 msgstr "Everything in the trash and its files will be deleted now. This cannot be undone."
 
-#: src/lib/library/TrackActions.svelte:683
+#: src/lib/library/TrackActions.svelte:684
 msgid "Export CUE sheet"
 msgstr "Export CUE sheet"
 
@@ -608,19 +608,19 @@ msgstr "Export CUE sheet"
 msgid "Export encoded"
 msgstr "Export encoded"
 
-#: src/lib/library/TrackActions.svelte:378
+#: src/lib/library/TrackActions.svelte:379
 msgid "Export file"
 msgstr "Export file"
 
-#: src/lib/library/CollectionActions.svelte:410
-#: src/lib/library/PlaylistActions.svelte:86
+#: src/lib/library/CollectionActions.svelte:411
+#: src/lib/library/PlaylistActions.svelte:87
 msgid "Export files"
 msgstr "Export files"
 
 #: src/lib/images/ImageViewer.svelte:449
 #: src/lib/images/ImageViewer.svelte:450
 #: src/lib/library/ImageManager.svelte:270
-#: src/lib/library/TrackActions.svelte:653
+#: src/lib/library/TrackActions.svelte:654
 msgid "Export original"
 msgstr "Export original"
 
@@ -636,11 +636,11 @@ msgstr "Fit to screen"
 msgid "Fit to screen (0)"
 msgstr "Fit to screen (0)"
 
-#: src/lib/library/TrackActions.svelte:705
+#: src/lib/library/TrackActions.svelte:706
 msgid "For export"
 msgstr "For export"
 
-#: src/lib/library/TrackActions.svelte:705
+#: src/lib/library/TrackActions.svelte:706
 msgid "For streaming"
 msgstr "For streaming"
 
@@ -653,8 +653,8 @@ msgstr "From the album: <0>{0}</0>"
 msgid "Gather tracks for a moment, a mood, or a trip."
 msgstr "Gather tracks for a moment, a mood, or a trip."
 
-#: src/lib/library/TrackActions.svelte:566
-#: src/lib/library/TrackActions.svelte:823
+#: src/lib/library/TrackActions.svelte:567
+#: src/lib/library/TrackActions.svelte:824
 msgid "Genre"
 msgstr "Genre"
 
@@ -710,7 +710,7 @@ msgid "Images"
 msgstr "Images"
 
 #. placeholder {0}: app.formatCount(preview.images.length)
-#: src/lib/library/CollectionActions.svelte:685
+#: src/lib/library/CollectionActions.svelte:686
 msgid "Images ({0})"
 msgstr "Images ({0})"
 
@@ -727,7 +727,7 @@ msgid "Instrumental, BGM, ASMR…"
 msgstr "Instrumental, BGM, ASMR…"
 
 #. placeholder {0}: collection.title
-#: src/lib/library/CollectionActions.svelte:626
+#: src/lib/library/CollectionActions.svelte:627
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 
@@ -747,7 +747,7 @@ msgstr "List"
 msgid "Loading your library"
 msgstr "Loading your library"
 
-#: src/lib/library/CollectionActions.svelte:647
+#: src/lib/library/CollectionActions.svelte:648
 msgid "Loading…"
 msgstr "Loading…"
 
@@ -755,15 +755,15 @@ msgstr "Loading…"
 msgid "Lyricist"
 msgstr "Lyricist"
 
-#: src/lib/library/TrackActions.svelte:613
-#: src/lib/library/TrackActions.svelte:853
+#: src/lib/library/TrackActions.svelte:614
+#: src/lib/library/TrackActions.svelte:854
 msgid "Lyrics"
 msgstr "Lyrics"
 
 #: src/lib/images/ImageViewer.svelte:462
 #: src/lib/images/ImageViewer.svelte:463
-#: src/lib/library/CollectionActions.svelte:352
-#: src/lib/library/PlaylistActions.svelte:134
+#: src/lib/library/CollectionActions.svelte:353
+#: src/lib/library/PlaylistActions.svelte:135
 msgid "Manage images"
 msgstr "Manage images"
 
@@ -771,39 +771,39 @@ msgstr "Manage images"
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
-#: src/lib/library/CollectionActions.svelte:438
-#: src/lib/library/CollectionActions.svelte:756
+#: src/lib/library/CollectionActions.svelte:439
+#: src/lib/library/CollectionActions.svelte:757
 msgid "Merge"
 msgstr "Merge"
 
-#: src/lib/library/CollectionActions.svelte:571
+#: src/lib/library/CollectionActions.svelte:572
 msgid "Merge into"
 msgstr "Merge into"
 
-#: src/lib/library/CollectionActions.svelte:364
-#: src/lib/library/CollectionActions.svelte:771
+#: src/lib/library/CollectionActions.svelte:365
+#: src/lib/library/CollectionActions.svelte:772
 msgid "Move tags to tracks"
 msgstr "Move tags to tracks"
 
-#: src/lib/library/CollectionActions.svelte:811
+#: src/lib/library/CollectionActions.svelte:812
 msgid "Move to tracks"
 msgstr "Move to tracks"
 
-#: src/lib/library/TrackActions.svelte:462
+#: src/lib/library/TrackActions.svelte:463
 msgid "Move track down"
 msgstr "Move track down"
 
-#: src/lib/library/TrackActions.svelte:448
+#: src/lib/library/TrackActions.svelte:449
 msgid "Move track up"
 msgstr "Move track up"
 
 #. placeholder {0}: movedTrack.title
-#: src/lib/library/TrackList.svelte:165
-#: src/lib/library/TrackList.svelte:183
+#: src/lib/library/TrackList.svelte:166
+#: src/lib/library/TrackList.svelte:184
 msgid "Moved {0}"
 msgstr "Moved {0}"
 
-#: src/lib/library/CollectionActions.svelte:811
+#: src/lib/library/CollectionActions.svelte:812
 msgid "Moving…"
 msgstr "Moving…"
 
@@ -815,12 +815,12 @@ msgstr "Music appears here once the library's owner shares it with this profile.
 msgid "Name"
 msgstr "Name"
 
-#: src/lib/library/CollectionActions.svelte:654
+#: src/lib/library/CollectionActions.svelte:655
 msgid "New aliases"
 msgstr "New aliases"
 
 #: src/lib/library/CollectionPlaybackItems.svelte:137
-#: src/lib/library/TrackActions.svelte:371
+#: src/lib/library/TrackActions.svelte:372
 #: src/routes/(app)/playlists/+page.svelte:44
 #: src/routes/(app)/playlists/+page.svelte:69
 #: src/routes/(app)/playlists/+page.svelte:85
@@ -835,7 +835,7 @@ msgstr "Next image"
 msgid "Next image (])"
 msgstr "Next image (])"
 
-#: src/lib/library/CollectionActions.svelte:720
+#: src/lib/library/CollectionActions.svelte:721
 msgid "No albums are affected."
 msgstr "No albums are affected."
 
@@ -855,12 +855,12 @@ msgstr "No role"
 msgid "No tags yet. Add them from the edit dialog of an album or track."
 msgstr "No tags yet. Add them from the edit dialog of an album or track."
 
-#: src/lib/library/CollectionActions.svelte:738
-#: src/lib/library/CollectionActions.svelte:857
+#: src/lib/library/CollectionActions.svelte:739
+#: src/lib/library/CollectionActions.svelte:858
 msgid "No tracks are affected."
 msgstr "No tracks are affected."
 
-#: src/lib/library/CollectionActions.svelte:666
+#: src/lib/library/CollectionActions.svelte:667
 msgid "Not carried over"
 msgstr "Not carried over"
 
@@ -876,9 +876,9 @@ msgstr "Nothing found"
 msgid "Nothing to play here yet."
 msgstr "Nothing to play here yet."
 
-#: src/lib/library/CollectionActions.svelte:423
-#: src/lib/library/PlaylistActions.svelte:99
-#: src/lib/library/TrackActions.svelte:392
+#: src/lib/library/CollectionActions.svelte:424
+#: src/lib/library/PlaylistActions.svelte:100
+#: src/lib/library/TrackActions.svelte:393
 msgid "Original"
 msgstr "Original"
 
@@ -887,7 +887,7 @@ msgstr "Original"
 msgid "Original · {0}"
 msgstr "Original · {0}"
 
-#: src/lib/library/TrackActions.svelte:657
+#: src/lib/library/TrackActions.svelte:658
 msgid "Original file unavailable"
 msgstr "Original file unavailable"
 
@@ -895,11 +895,11 @@ msgstr "Original file unavailable"
 msgid "Other"
 msgstr "Other"
 
-#: src/lib/library/CollectionActions.svelte:467
+#: src/lib/library/CollectionActions.svelte:468
 msgid "Other albums"
 msgstr "Other albums"
 
-#: src/lib/library/CollectionActions.svelte:467
+#: src/lib/library/CollectionActions.svelte:468
 msgid "Other artists"
 msgstr "Other artists"
 
@@ -908,12 +908,12 @@ msgid "Other names used when searching and matching artist tags on import."
 msgstr "Other names used when searching and matching artist tags on import."
 
 #: src/lib/library/CollectionPlaybackItems.svelte:137
-#: src/lib/library/TrackActions.svelte:371
+#: src/lib/library/TrackActions.svelte:372
 msgid "Other playlists"
 msgstr "Other playlists"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:230
+#: src/lib/library/TrackList.svelte:231
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
@@ -930,12 +930,12 @@ msgstr "Play"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:253
-#: src/lib/library/TrackList.svelte:230
+#: src/lib/library/CollectionGrid.svelte:252
+#: src/lib/library/TrackList.svelte:231
 msgid "Play {0}"
 msgstr "Play {0}"
 
-#: src/lib/library/TrackActions.svelte:341
+#: src/lib/library/TrackActions.svelte:342
 msgid "Play again next"
 msgstr "Play again next"
 
@@ -944,7 +944,7 @@ msgid "Play all"
 msgstr "Play all"
 
 #: src/lib/library/CollectionPlaybackItems.svelte:86
-#: src/lib/library/TrackActions.svelte:341
+#: src/lib/library/TrackActions.svelte:342
 msgid "Play next"
 msgstr "Play next"
 
@@ -955,12 +955,12 @@ msgstr "Play next"
 msgid "Playlist"
 msgstr "Playlist"
 
-#: src/lib/library/PlaylistActions.svelte:72
+#: src/lib/library/PlaylistActions.svelte:73
 msgid "Playlist actions"
 msgstr "Playlist actions"
 
 #: src/routes/(app)/playlists/[id]/+page.svelte:60
-#: src/routes/(app)/playlists/[id]/images/+page.svelte:27
+#: src/routes/(app)/playlists/[id]/images/+page.svelte:28
 msgid "Playlist not found"
 msgstr "Playlist not found"
 
@@ -969,7 +969,7 @@ msgstr "Playlist not found"
 msgid "Playlists"
 msgstr "Playlists"
 
-#: src/lib/library/CollectionActions.svelte:297
+#: src/lib/library/CollectionActions.svelte:298
 msgid "Preparing artwork…"
 msgstr "Preparing artwork…"
 
@@ -999,9 +999,9 @@ msgstr "Primary artist"
 msgid "Producer"
 msgstr "Producer"
 
-#: src/lib/library/CollectionActions.svelte:377
-#: src/lib/library/PlaylistActions.svelte:145
-#: src/lib/library/TrackActions.svelte:434
+#: src/lib/library/CollectionActions.svelte:378
+#: src/lib/library/PlaylistActions.svelte:146
+#: src/lib/library/TrackActions.svelte:435
 msgid "Profile visibility"
 msgstr "Profile visibility"
 
@@ -1010,16 +1010,16 @@ msgid "Recent searches"
 msgstr "Recent searches"
 
 #. placeholder {0}: app.formatCount(affectedTracks.length)
-#: src/lib/library/CollectionActions.svelte:845
+#: src/lib/library/CollectionActions.svelte:846
 msgid "Referenced tracks ({0})"
 msgstr "Referenced tracks ({0})"
 
-#: src/lib/library/CollectionActions.svelte:527
-#: src/lib/library/TrackActions.svelte:548
+#: src/lib/library/CollectionActions.svelte:528
+#: src/lib/library/TrackActions.svelte:549
 msgid "Release date"
 msgstr "Release date"
 
-#: src/lib/library/TrackActions.svelte:814
+#: src/lib/library/TrackActions.svelte:815
 msgid "Release date, if not the album's"
 msgstr "Release date, if not the album's"
 
@@ -1043,7 +1043,7 @@ msgstr "Remove alias {alias}"
 msgid "Remove contributor from credits"
 msgstr "Remove contributor from credits"
 
-#: src/lib/library/TrackActions.svelte:473
+#: src/lib/library/TrackActions.svelte:474
 msgid "Remove from this playlist"
 msgstr "Remove from this playlist"
 
@@ -1057,7 +1057,7 @@ msgid "Rename {0}"
 msgstr "Rename {0}"
 
 #. placeholder {0}: track.title
-#: src/lib/library/TrackList.svelte:277
+#: src/lib/library/TrackList.svelte:278
 msgid "Reorder {0}"
 msgstr "Reorder {0}"
 
@@ -1112,14 +1112,14 @@ msgstr "Same as artist name"
 msgid "Same as the album ({0})"
 msgstr "Same as the album ({0})"
 
-#: src/lib/library/CollectionActions.svelte:556
-#: src/lib/library/PlaylistActions.svelte:199
-#: src/lib/library/TrackActions.svelte:884
+#: src/lib/library/CollectionActions.svelte:557
+#: src/lib/library/PlaylistActions.svelte:200
+#: src/lib/library/TrackActions.svelte:885
 msgid "Save"
 msgstr "Save"
 
-#: src/lib/library/CollectionActions.svelte:556
-#: src/lib/library/TrackActions.svelte:884
+#: src/lib/library/CollectionActions.svelte:557
+#: src/lib/library/TrackActions.svelte:885
 msgid "Saving…"
 msgstr "Saving…"
 
@@ -1132,15 +1132,15 @@ msgstr "Search"
 msgid "Search across locally cached music, even when you are offline."
 msgstr "Search across locally cached music, even when you are offline."
 
-#: src/lib/library/CollectionActions.svelte:579
+#: src/lib/library/CollectionActions.svelte:580
 msgid "Search albums"
 msgstr "Search albums"
 
-#: src/lib/library/CollectionActions.svelte:579
+#: src/lib/library/CollectionActions.svelte:580
 msgid "Search artists"
 msgstr "Search artists"
 
-#: src/lib/library/TrackActions.svelte:780
+#: src/lib/library/TrackActions.svelte:781
 msgid "Search or create an album"
 msgstr "Search or create an album"
 
@@ -1172,22 +1172,22 @@ msgstr "Small collections for particular moments."
 msgid "Sort by"
 msgstr "Sort by"
 
-#: src/lib/library/CollectionActions.svelte:517
+#: src/lib/library/CollectionActions.svelte:518
 msgid "Sort name"
 msgstr "Sort name"
 
 #. placeholder {0}: preview.removedArtist.sortName
-#: src/lib/library/CollectionActions.svelte:670
+#: src/lib/library/CollectionActions.svelte:671
 msgid "Sort name: <0>{0}</0>"
 msgstr "Sort name: <0>{0}</0>"
 
-#: src/lib/library/CollectionActions.svelte:517
-#: src/lib/library/TrackActions.svelte:767
+#: src/lib/library/CollectionActions.svelte:518
+#: src/lib/library/TrackActions.svelte:768
 msgid "Sort title"
 msgstr "Sort title"
 
-#: src/lib/library/CollectionActions.svelte:598
-#: src/lib/library/TrackActions.svelte:625
+#: src/lib/library/CollectionActions.svelte:599
+#: src/lib/library/TrackActions.svelte:626
 msgid "Source"
 msgstr "Source"
 
@@ -1209,29 +1209,29 @@ msgstr "Tag"
 msgid "Tag name"
 msgstr "Tag name"
 
-#: src/lib/library/TrackActions.svelte:586
+#: src/lib/library/TrackActions.svelte:587
 #: src/lib/tags/TagChips.svelte:28
 #: src/lib/tags/TagEditor.svelte:47
 msgid "Tags"
 msgstr "Tags"
 
-#: src/lib/library/CollectionActions.svelte:606
+#: src/lib/library/CollectionActions.svelte:607
 msgid "Target"
 msgstr "Target"
 
-#: src/lib/library/CollectionActions.svelte:694
+#: src/lib/library/CollectionActions.svelte:695
 msgid "Target artwork takes precedence"
 msgstr "Target artwork takes precedence"
 
-#: src/lib/library/CollectionActions.svelte:695
+#: src/lib/library/CollectionActions.svelte:696
 msgid "Target background takes precedence"
 msgstr "Target background takes precedence"
 
-#: src/lib/library/CollectionActions.svelte:826
+#: src/lib/library/CollectionActions.svelte:827
 msgid "The album and the following tracks will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 msgstr "The album and the following tracks will be moved to the trash, where you can restore them for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/library/CollectionActions.svelte:830
+#: src/lib/library/CollectionActions.svelte:831
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 
@@ -1264,7 +1264,7 @@ msgid "The voices and makers behind your collection."
 msgstr "The voices and makers behind your collection."
 
 #: src/lib/library/ImageManager.svelte:112
-#: src/lib/library/TrackActions.svelte:264
+#: src/lib/library/TrackActions.svelte:265
 msgid "This file is not available"
 msgstr "This file is not available"
 
@@ -1277,18 +1277,18 @@ msgstr "This image and its generated variants will be moved to the trash, where 
 msgid "This item has as many images as it can hold ({0})."
 msgstr "This item has as many images as it can hold ({0})."
 
-#: src/lib/library/TrackActions.svelte:908
+#: src/lib/library/TrackActions.svelte:909
 msgid "This track will be removed from your library and from every playlist, and moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 msgstr "This track will be removed from your library and from every playlist, and moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days."
 
-#: src/lib/library/CollectionActions.svelte:513
-#: src/lib/library/PlaylistActions.svelte:185
-#: src/lib/library/TrackActions.svelte:763
+#: src/lib/library/CollectionActions.svelte:514
+#: src/lib/library/PlaylistActions.svelte:186
+#: src/lib/library/TrackActions.svelte:764
 #: src/routes/(app)/playlists/+page.svelte:88
 msgid "Title"
 msgstr "Title"
 
-#: src/lib/library/TrackActions.svelte:920
+#: src/lib/library/TrackActions.svelte:921
 #: src/lib/trash/TrashPage.svelte:99
 msgid "Track"
 msgstr "Track"
@@ -1297,7 +1297,7 @@ msgstr "Track"
 msgid "Track · {size}"
 msgstr "Track · {size}"
 
-#: src/lib/library/TrackActions.svelte:804
+#: src/lib/library/TrackActions.svelte:805
 msgid "Track number"
 msgstr "Track number"
 
@@ -1309,7 +1309,7 @@ msgid "Tracks"
 msgstr "Tracks"
 
 #. placeholder {0}: app.formatCount(affectedTracks.length)
-#: src/lib/library/CollectionActions.svelte:844
+#: src/lib/library/CollectionActions.svelte:845
 msgid "Tracks ({0})"
 msgstr "Tracks ({0})"
 
@@ -1331,7 +1331,7 @@ msgstr "Trash"
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "Try a title, artist, or album name, or a tag such as tag:BGM."
 
-#: src/lib/library/CollectionActions.svelte:643
+#: src/lib/library/CollectionActions.svelte:644
 msgid "Try again"
 msgstr "Try again"
 
@@ -1339,7 +1339,7 @@ msgstr "Try again"
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
-#: src/lib/library/CollectionActions.svelte:391
+#: src/lib/library/CollectionActions.svelte:392
 msgid "Upload artwork"
 msgstr "Upload artwork"
 
@@ -1361,7 +1361,7 @@ msgstr "View"
 msgid "View {0}"
 msgstr "View {0}"
 
-#: src/lib/library/CollectionHero.svelte:121
+#: src/lib/library/CollectionHero.svelte:122
 msgid "View artwork"
 msgstr "View artwork"
 
@@ -1374,7 +1374,7 @@ msgstr "What “{0}” belonged to was deleted for good, so it cannot be restore
 msgid "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
 msgstr "What you delete stays here for {TRASH_RETENTION_DAYS} days, and then it is deleted for good."
 
-#: src/lib/library/CollectionActions.svelte:264
+#: src/lib/library/CollectionActions.svelte:265
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "Your library changed. Review the updated preview before merging."
 

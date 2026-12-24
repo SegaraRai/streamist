@@ -1,3 +1,5 @@
+import { collectionKey } from "#lib/library/collection-ref.ts";
+
 const collectionGridPaths = {
   album: new Set(["/", "/albums"]),
   artist: new Set(["/artists"]),
@@ -19,7 +21,10 @@ export function detailCollectionTarget(pathname: string | undefined): string | n
   }
 
   try {
-    return `${kind}:${decodeURIComponent(encodedId)}`;
+    return collectionKey({
+      kind,
+      id: decodeURIComponent(encodedId),
+    });
   } catch {
     return null;
   }

@@ -2,6 +2,7 @@ import { goto } from "$app/navigation";
 import type { EntityRedirectType } from "@streamist/core";
 
 import { lookupEntityRedirect } from "#lib/api.ts";
+import { collectionPath, type CollectionSubpage } from "#lib/library/collection-ref.ts";
 import type { AppState } from "#lib/state.svelte.ts";
 
 /**
@@ -14,7 +15,7 @@ export function useCollectionRedirect(
     entityType: EntityRedirectType;
     id: () => string;
     missing: () => boolean;
-    suffix?: "" | "/images";
+    suffix?: CollectionSubpage;
   },
 ) {
   let checking = $state(false);
@@ -48,7 +49,15 @@ export function useCollectionRedirect(
         }
         const suffix = options.suffix ?? "";
         void goto(
-          app.client.href(`/${options.entityType}s/${encodeURIComponent(targetId)}${suffix}`),
+          app.client.href(
+            collectionPath(
+              {
+                kind: options.entityType,
+                id: targetId,
+              },
+              suffix,
+            ),
+          ),
           { replace: true },
         );
         return;

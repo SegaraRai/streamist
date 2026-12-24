@@ -5,6 +5,7 @@
   import { tick } from "svelte";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { collectionKey, collectionPath } from "#lib/library/collection-ref.ts";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import {
@@ -59,9 +60,7 @@
     keys: () => collections.map(({ id }) => id),
     // Drawn before the scroll position is restored, for the transition back to it.
     include: () =>
-      collections.findIndex(
-        (item) => app.collectionViewTransitionTarget === `${item.kind}:${item.id}`,
-      ),
+      collections.findIndex((item) => app.collectionViewTransitionTarget === collectionKey(item)),
   });
   const columns = $derived(grid.columns ?? 1);
   // Until the columns are known, the styles below hide what is beyond the rows asked for.
@@ -172,7 +171,7 @@
   }
 
   function prepareTransition(item: Collection) {
-    app.collectionViewTransitionTarget = `${item.kind}:${item.id}`;
+    app.collectionViewTransitionTarget = collectionKey(item);
   }
 
   const gridItem = style.ref("grid-item");
@@ -207,7 +206,7 @@
         aria-posinset={entry.index + 1}
         aria-setsize={collections.length}
         data-collection-transition-target={app.collectionViewTransitionTarget ===
-          `${item.kind}:${item.id}`}
+          collectionKey(item)}
         data-menu-open={(menuOpen || dialogOpen) && menuTarget?.id === item.id}
         oncontextmenu={(event) => {
           void openMenu(event, item);
@@ -221,7 +220,7 @@
                 [gridItem("or(hover,data-[menu-open=true])")]: "actionable:brightness-110",
               },
             )}
-            href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
+            href={client.href(collectionPath(item))}
             data-kind={item.kind}
             aria-label={item.title}
             aria-keyshortcuts="Shift+Enter"
@@ -263,7 +262,7 @@
             <!-- The artwork above links to the same page, and is the one Tab stops at. -->
             <a
               {...style("w-fit max-w-full flex-1 text-left bg-transparent")}
-              href={client.href(`/${item.kind}s/${encodeURIComponent(item.id)}`)}
+              href={client.href(collectionPath(item))}
               tabindex="-1"
               onclick={() => {
                 prepareTransition(item);

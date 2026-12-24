@@ -3,6 +3,7 @@
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import { creditRoleNames, groupCreditsByRole } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
@@ -39,7 +40,7 @@
               {/if}
               <a
                 {...style("link-muted")}
-                href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
+                href={client.href(collectionPath({ kind: "artist", id: credit.artistId }))}
                 onclick={onnavigate}
               >
                 {credit.creditedAs ?? credit.artistName}
@@ -64,7 +65,7 @@
           {#each group.credits as credit, index (`${credit.artistId}-${index}`)}
             {#if index > 0}<span>{credit.leadingJoin ?? ", "}</span>{/if}<a
               {...style("link-muted")}
-              href={client.href(`/artists/${encodeURIComponent(credit.artistId)}`)}
+              href={client.href(collectionPath({ kind: "artist", id: credit.artistId }))}
               onclick={onnavigate}
             >
               {credit.creditedAs ?? credit.artistName}

@@ -7,6 +7,7 @@
   import { MediaQuery } from "svelte/reactivity";
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
+  import { collectionPath } from "#lib/library/collection-ref.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import { isVerticalSwipe } from "#lib/shell/swipe.ts";
   import { touchMove } from "#lib/shell/touch-move.ts";
@@ -379,7 +380,9 @@
                     current && { "playback-active:": playbackArtworkTransition.for("artwork") },
                   )}
                   href={client.href(
-                    track.albumId ? `/albums/${encodeURIComponent(track.albumId)}` : "/albums",
+                    track.albumId
+                      ? collectionPath({ kind: "album", id: track.albumId })
+                      : "/albums",
                   )}
                   aria-label={track.album}
                 >
@@ -433,7 +436,7 @@
                   {#if track.albumId}
                     <a
                       {...style("block truncate mt-1 text-sm link-muted")}
-                      href={client.href(`/albums/${encodeURIComponent(track.albumId)}`)}
+                      href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
                     >
                       <span
                         {...style(
