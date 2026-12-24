@@ -8,6 +8,7 @@
   import { parseAccentColor } from "#lib/theme/theme-colors.ts";
   import { defaultAccentColor, type Theme } from "#lib/theme/theme.ts";
 
+  import ClosingRow from "./ClosingRow.svelte";
   import SettingsSection from "./SettingsSection.svelte";
 
   const app = useApp();
@@ -234,6 +235,7 @@
         <option value="off">{$t`Off`}</option>
       </select>
     </label>
+    <ClosingRow />
     {#if app.imports.canConvertLocally}
       <label {...style("settings-preference")}>
         <span {...style("settings-preference-copy")}>

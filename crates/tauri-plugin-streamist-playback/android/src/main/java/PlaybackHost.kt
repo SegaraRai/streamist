@@ -72,6 +72,9 @@ internal object PlaybackHost {
     /** The system's controls moved the position. */
     fun seeked(service: PlaybackService) = event("seeked", service)
 
+    /** The user closed the app, which may be to stop the music too. */
+    fun closed() = event("closed", null)
+
     /** How the device is connected, as browsers name it. */
     fun network(online: Boolean, type: String) {
         network = JSONObject().put("online", online).put("type", type).toString()
@@ -149,6 +152,14 @@ internal object PlaybackHost {
             )
             "setVolume" -> service.setVolume(args.getDouble("volume").toFloat())
             "clear" -> service.clear()
+            "end" -> {
+                // The host has nothing open any more. A headset may have the service start over.
+                attached = false
+                forward = false
+                controller?.let(MediaController::releaseFuture)
+                controller = null
+                service.end()
+            }
             else -> {
                 // The service may be a new one, which has nothing loaded yet.
                 service.restoreSavedPlayback(account)

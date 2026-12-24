@@ -12,7 +12,10 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 use url::Url;
 
-use crate::{auth::accounts::Accounts, backend::Backend, offline::Offline, web::HOST_API_ORIGIN};
+use crate::{
+    auth::accounts::Accounts, backend::Backend, closing::Closing, offline::Offline,
+    web::HOST_API_ORIGIN,
+};
 
 use super::{
     super::PlaybackError,
@@ -57,6 +60,7 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
         accounts,
         offline,
         api,
+        closing,
         ..
     } = backend.clone();
     // Those that an earlier process left open: nobody plays them any more.
@@ -65,7 +69,7 @@ pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
     }
     tauri::async_runtime::spawn(async move {
         loop {
-            let services = services(&app, &api, &accounts, &offline);
+            let services = services(&app, &api, &accounts, &offline, &closing);
             match run(&artifact, services, &mut events).await {
                 Ok(()) => return,
                 Err(error) => eprintln!("the playback session failed: {error}"),
@@ -103,6 +107,7 @@ fn services(
     api: &Router,
     accounts: &Accounts,
     offline: &Offline,
+    closing: &Closing,
 ) -> Result<HostServices, Error> {
     Ok(HostServices::new()
         .outbound(
@@ -113,7 +118,12 @@ fn services(
         .websockets(hub_sockets(client()?, accounts.clone())?)
         .functions(
             "HOST",
-            functions(app.clone(), accounts.clone(), offline.clone()),
+            functions(
+                app.clone(),
+                accounts.clone(),
+                offline.clone(),
+                closing.clone(),
+            ),
         )
         .console(|message| eprintln!("[playback {:?}] {}", message.level(), message.text())))
 }
@@ -344,9 +354,15 @@ mod tests {
                     "volume": 1, "playing": false, "sequence": 0,
                 }))),
             };
-            let services = services(&around, &api, &accounts, &offline)
-                .unwrap()
-                .websockets(hub_sockets(websocket_fn(hub), accounts.clone()).unwrap());
+            let services = services(
+                &around,
+                &api,
+                &accounts,
+                &offline,
+                &Closing::open(&directory),
+            )
+            .unwrap()
+            .websockets(hub_sockets(websocket_fn(hub), accounts.clone()).unwrap());
             let (events, mut receiver) = mpsc::unbounded_channel::<String>();
             let session = tauri::async_runtime::spawn(async move {
                 run(&artifact().unwrap(), Ok(services), &mut receiver).await

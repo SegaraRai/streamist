@@ -36,27 +36,35 @@ struct Inner {
 /// Starts the session for the app's window, whose page opens it.
 pub fn start_with_window(app: &AppHandle, backend: &Backend) -> Result<(), String> {
     let _ = PAGES.set(app.clone());
-    start(backend).map(|_| ())
+    start(backend)
 }
 
 /// Starts the session for a service that Android started by itself. It goes on with what the app
 /// played last, as no page tells it.
 pub(super) fn start_without_window(backend: &Backend) -> Result<(), String> {
-    if start(backend)? {
+    start(backend)?;
+    // It may run already, with nothing open since the user closed the app.
+    if no_window() {
         session::resume();
     }
     Ok(())
 }
 
-/// Starts the session, and answers false if it runs already.
-fn start(backend: &Backend) -> Result<bool, String> {
+/// Starts the session, unless it runs already.
+fn start(backend: &Backend) -> Result<(), String> {
     media_files::provide(backend.media.clone());
     let host = Host(Arc::new(Inner {
         accounts: backend.accounts.clone(),
         media: backend.media.clone(),
         loaded: Mutex::new(None),
     }));
-    session::start(host, backend)
+    session::start(host, backend).map(|_| ())
+}
+
+fn no_window() -> bool {
+    PAGES
+        .get()
+        .is_none_or(|app| app.webview_windows().is_empty())
 }
 
 /// The media as the service plays it. It reads files of the server from the media store, so their
@@ -143,6 +151,7 @@ impl session::App for Host {
                 ("clear", args)
             }
             "playback_forward_controls" => ("attach", args),
+            "playback_end" => ("end", args),
             "playback_state" => ("state", args),
             "playback_play" => ("play", args),
             "playback_pause" => ("pause", args),
@@ -170,8 +179,6 @@ impl session::App for Host {
     }
 
     fn resumes(&self) -> bool {
-        PAGES
-            .get()
-            .is_none_or(|app| app.webview_windows().is_empty())
+        no_window()
     }
 }

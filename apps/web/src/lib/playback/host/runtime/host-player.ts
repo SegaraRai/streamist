@@ -8,6 +8,9 @@ import { HOST_CONNECTION_ID, type ViewMessage } from "../protocol.ts";
 /** How long the native player's position stands before it is read again. */
 const READ_MILLIS = 500;
 
+/** How long a closed app may take to send the history. */
+const CLOSING_MILLIS = 3_000;
+
 /** How far a page's idea of the position may be off before it is told again. */
 const DRIFT_MILLIS = 500;
 
@@ -62,18 +65,32 @@ export class HostPlayer extends PlayerCore {
     }
   }
 
-  /** Stops playing here for good: the hub hears that it is paused before it loses this device. */
-  async leave(): Promise<void> {
+  /**
+   * Stops playing here for good: the hub hears that it is paused before it loses this device.
+   * `closing` leaves the track to a headset, and gives the history a moment to be sent, as the
+   * system may halt a closed app at once.
+   */
+  async leave(closing = false): Promise<void> {
     const { audio, session } = this.parts;
     const { backend } = audio;
     if (backend && session.ownsAudio && !backend.paused) {
       await backend.pause().catch(() => {});
     }
     // What cannot be sent now is kept, and goes the next time this account is open.
-    void this.finishHistory();
+    const sent = this.finishHistory();
+    if (closing) {
+      await Promise.race([
+        sent,
+        new Promise((resolve) => {
+          setTimeout(resolve, CLOSING_MILLIS);
+        }),
+      ]);
+    }
     session.clear();
     await backend?.dispose();
-    await backend?.clear().catch(() => {});
+    if (!closing) {
+      await backend?.clear().catch(() => {});
+    }
   }
 
   /** What to tell the pages, or null if they know; `again` tells them in any case. */

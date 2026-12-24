@@ -7,6 +7,7 @@ use axum::Router;
 
 use crate::{
     auth::accounts::Accounts,
+    closing::Closing,
     media_store::{self, MediaStore},
     offline::{self, Offline},
     profile::NativeProfile,
@@ -18,6 +19,7 @@ pub struct Backend {
     pub accounts: Accounts,
     pub offline: Offline,
     pub media: MediaStore,
+    pub closing: Closing,
     /// The API of every account's server, for the JavaScript that this process runs.
     pub api: Router,
 }
@@ -45,6 +47,7 @@ pub fn open(config: &tauri::Config, data: &Path, cache: &Path) -> Result<Backend
         accounts,
         offline,
         media,
+        closing: Closing::open(data),
     };
     *backend = Some(opened.clone());
     Ok(opened)

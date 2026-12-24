@@ -44,6 +44,11 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
     let tauri::WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
+    if super::tray::take(window) {
+        // Nothing is broken off.
+        api.prevent_close();
+        return;
+    }
     let Some(question) = question(window) else {
         return;
     };
@@ -54,6 +59,25 @@ pub fn on_window_event(window: &Window, event: &tauri::WindowEvent) {
             if close && let Err(error) = window.destroy() {
                 eprintln!("could not close the window: {error}");
             }
+        }
+    });
+}
+
+/// Ends the app from the notification area, after asking where a page wants it to.
+#[cfg(target_os = "windows")]
+pub fn quit(app: &tauri::AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if question(&window.as_ref().window()).is_some() {
+        // The question belongs to what the window shows.
+        super::tray::open(app);
+    }
+    tauri::async_runtime::spawn(async move {
+        if may_close(&window.as_ref().window()).await
+            && let Err(error) = window.destroy()
+        {
+            eprintln!("could not close the window: {error}");
         }
     });
 }

@@ -8,6 +8,9 @@ export interface HostBridge {
   /** Tells the pages, and answers whether there is one. */
   publish(message: string): boolean;
 
+  /** Whether music plays on after the user closed the app. */
+  playsWhenClosed(): boolean;
+
   /** The tracks of the library kept on this device, as `LibraryLines`; null without one. */
   libraryLines(account: string, profile: string): string | null;
   /** A track with the album, the artists and the tags it names, as public entities. */
@@ -63,4 +66,8 @@ export type HostEvent =
   /** No page will open the player, which is to go on with what the last one had. */
   | {
       readonly from: "resume";
+    }
+  /** The user closed the app. */
+  | {
+      readonly from: "closed";
     };

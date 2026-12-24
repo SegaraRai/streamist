@@ -156,6 +156,24 @@ export async function convertLocally(
   });
 }
 
+/** What the user closes on this system, and whether the app stays then. */
+export interface ClosingChoice {
+  /** The app, swiped away from the recent ones, or its window. */
+  what: "app" | "window";
+  stays: boolean;
+}
+
+/** The host keeps the choice: it needs it when no page is there. */
+export async function closingChoice(): Promise<ClosingChoice | null> {
+  return invoke<ClosingChoice>("closing");
+}
+
+export async function chooseClosing(stays: boolean): Promise<void> {
+  await invoke("closing_set", {
+    stays,
+  });
+}
+
 export interface CloseQuestion {
   title: string;
   message: string;

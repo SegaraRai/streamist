@@ -84,6 +84,9 @@ class NativePlayer {
         Object.assign(change, { source: null, item: null, playing: false });
         this.log.push("clear");
         break;
+      case "playback_end":
+        this.log.push("end");
+        break;
       case "playback_update_metadata":
         this.log.push(`metadata ${media?.artwork ?? "-"}`);
         break;
@@ -191,12 +194,28 @@ const entities = (id: string) =>
 /** The app's host with one page, joined as Tauri joins them. */
 function app() {
   const player = new NativePlayer();
-  const hubs: Record<string, Hub> = { one: new Hub(), two: new Hub() };
-  const plays = new Map<string, { account: string; json: string; open: boolean }>();
+  const hubs: Record<string, Hub> = {
+    one: new Hub(),
+    two: new Hub(),
+  };
+  const plays = new Map<
+    string,
+    {
+      account: string;
+      json: string;
+      open: boolean;
+    }
+  >();
   const saved = new Map<string, string>();
   const sent: string[] = [];
   const messages: HostMessage[] = [];
-  const opened: { message: string | null } = { message: null };
+  const opened: {
+    message: string | null;
+    plays: boolean;
+  } = {
+    message: null,
+    plays: true,
+  };
   let library: string | null = libraryLines;
   let page: ((message: HostMessage) => void) | null = null;
   const bridge: HostBridge = {
@@ -207,6 +226,7 @@ function app() {
       page?.(message);
       return page !== null;
     },
+    playsWhenClosed: () => opened.plays,
     libraryRevision: () => (library ? 7 : null),
     loadOpening: () => opened.message,
     saveOpening: (_account, _profile, message) => {
@@ -672,5 +692,36 @@ describe("without a page", () => {
     restart().receive({ from: "resume" });
     await settle();
     expect(player.log).toEqual([]);
+  });
+
+  it("plays on when the user closes the app, unless that is to stop it", async () => {
+    const { player, hubs, opened, sent, receive, openPage } = app();
+    const page = openPage("one");
+    await settle();
+    void page.link.command(play);
+    await settle();
+    player.snapshot = { ...player.snapshot, positionSeconds: 0.5, sequence: 90 };
+    await settle(500);
+    receive({ from: "closed" });
+    await settle();
+    expect(player.snapshot.playing).toBe(true);
+
+    opened.plays = false;
+    receive({ from: "closed" });
+    await settle();
+    // The track stays with the service, for a headset to resume it.
+    expect(player.log.slice(-2)).toEqual(["pause", "end"]);
+    expect(hubs.one.log.slice(-2)).toEqual(["paused", "left"]);
+    expect(sent).toEqual(["one /plays"]);
+    expect(opened.message).toContain('"account":"one"');
+
+    // A page that opens then starts over, with the music where it was.
+    hubs.one.session = { ...hubs.one.session, activeDeviceId: null, activeConnectionId: null };
+    const again = openPage("one");
+    await settle();
+    expect(again.state()).toMatchObject({ playing: false });
+    void again.link.command({ type: "play" });
+    await settle();
+    expect(player.snapshot.playing).toBe(true);
   });
 });

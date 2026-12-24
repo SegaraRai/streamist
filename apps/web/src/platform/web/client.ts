@@ -70,6 +70,20 @@ export async function convertLocally(
   // Native only.
 }
 
+export interface ClosingChoice {
+  what: "app" | "window";
+  stays: boolean;
+}
+
+/** A browser decides by itself what becomes of a closed page. */
+export async function closingChoice(): Promise<ClosingChoice | null> {
+  return null;
+}
+
+export async function chooseClosing(_stays: boolean): Promise<void> {
+  // Native only.
+}
+
 export interface CloseQuestion {
   title: string;
   message: string;

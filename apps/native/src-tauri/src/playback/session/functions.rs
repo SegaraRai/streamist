@@ -3,6 +3,7 @@ use serde_json::Value;
 
 use crate::{
     auth::accounts::Accounts,
+    closing::Closing,
     offline::{Offline, Opening},
 };
 
@@ -29,7 +30,12 @@ fn failed(error: impl ToString) -> FunctionError {
 }
 
 /// What the script may ask of the app: `HostBridge` in `runtime/bridge.ts`.
-pub(super) fn functions(app: impl App, accounts: Accounts, offline: Offline) -> Functions {
+pub(super) fn functions(
+    app: impl App,
+    accounts: Accounts,
+    offline: Offline,
+    closing: Closing,
+) -> Functions {
     let pages = app.clone();
     let openings = accounts.clone();
     let database = {
@@ -95,6 +101,7 @@ pub(super) fn functions(app: impl App, accounts: Accounts, offline: Offline) -> 
                 }
             ),
         )
+        .sync_typed("playsWhenClosed", move |(): ()| Ok(closing.stays()))
         .sync_typed("loadOpening", {
             let (offline, accounts) = (database(), openings);
             move |(): ()| {

@@ -32,4 +32,6 @@ pub use model::PlaybackSnapshot;
 pub use model::{ComingMedia, NextMedia, PlaybackError, PlaybackMedia};
 pub use session::library_changed;
 #[cfg(target_os = "windows")]
+pub use system_controls::controls;
+#[cfg(target_os = "windows")]
 pub use taskbar::{install_windows_media_controls, install_windows_taskbar_controls};

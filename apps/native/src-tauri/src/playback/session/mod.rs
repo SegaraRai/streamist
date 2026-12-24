@@ -39,6 +39,8 @@ enum Event<'a, T: Serialize> {
     },
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]
     Resume,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    Closed,
 }
 
 fn send<T: Serialize>(event: &Event<'_, T>) {
@@ -71,8 +73,28 @@ pub(super) fn resume() {
     send(&Event::<()>::Resume);
 }
 
+/// Tells that the user closed the app, which may be to stop the music too.
+#[cfg(target_os = "android")]
+pub(super) fn closed() {
+    send(&Event::<()>::Closed);
+}
+
+/// The language of the page that an `OpenMessage` comes from.
+#[cfg(target_os = "windows")]
+pub fn language_of(opening: &serde_json::Value) -> Option<&str> {
+    opening["user"]["locale"].as_str()
+}
+
 /// Passes on what a page says; one of `PageMessage` in `host/protocol.ts`.
 #[tauri::command]
-pub fn playback_session(message: serde_json::Value) {
+pub fn playback_session(app: tauri::AppHandle, message: serde_json::Value) {
+    #[cfg(target_os = "windows")]
+    if message["type"] == "open"
+        && let Some(language) = language_of(&message)
+        && crate::locale::set(language)
+    {
+        crate::closing::tray::translate(&app);
+    }
+    let _ = app;
     send(&Event::Page { message });
 }

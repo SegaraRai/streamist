@@ -182,7 +182,12 @@ hub and what it keeps in SQLite: the library, the last queue and the history tha
   each other, other devices control it, and the history is sent. The host remembers what the last
   page opened the player with (`opening`), so that it can start over without one when a headset
   resumes music after the process ended. Without a page it also pulls library changes itself, which
-  the page does otherwise. On Windows, closing the window ends the app and the music.
+  the page does otherwise.
+- **What closing the app does is the user's choice** (`src/closing` in the host, which keeps it as no
+  page may be there). On Android the music plays on, or it stops: the hub hears that it is paused,
+  the notification goes, and a headset can still resume it. On Windows the window closes and ends the
+  app, or it is only hidden and the app stays in the notification area. An update and the end of the
+  Windows session end the app either way.
 
 ## History
 

@@ -118,11 +118,11 @@ msgstr "{total, plural, other {#曲中{doneCount}曲を保存しました}}"
 msgid "A member already has this username."
 msgstr "このユーザー名のメンバーがすでにいます。"
 
-#: src/lib/settings/DeviceSection.svelte:134
+#: src/lib/settings/DeviceSection.svelte:135
 msgid "Accent color"
 msgstr "アクセントカラー"
 
-#: src/lib/settings/DeviceSection.svelte:141
+#: src/lib/settings/DeviceSection.svelte:142
 msgid "Accent presets"
 msgstr "アクセントカラーのプリセット"
 
@@ -164,7 +164,7 @@ msgstr "表示できるトラックがないアルバムとアーティストは
 msgid "All items"
 msgstr "すべてのアイテム"
 
-#: src/lib/settings/DeviceSection.svelte:33
+#: src/lib/settings/DeviceSection.svelte:34
 msgid "Amber"
 msgstr "アンバー"
 
@@ -196,8 +196,8 @@ msgstr "あなたのアカウントを使えるアプリやエージェントで
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/lib/settings/DeviceSection.svelte:190
-#: src/lib/settings/DeviceSection.svelte:211
+#: src/lib/settings/DeviceSection.svelte:191
+#: src/lib/settings/DeviceSection.svelte:212
 msgid "Auto"
 msgstr "自動"
 
@@ -205,11 +205,11 @@ msgstr "自動"
 msgid "Backups"
 msgstr "バックアップ"
 
-#: src/lib/settings/DeviceSection.svelte:192
+#: src/lib/settings/DeviceSection.svelte:193
 msgid "Best quality"
 msgstr "最高品質"
 
-#: src/lib/settings/DeviceSection.svelte:28
+#: src/lib/settings/DeviceSection.svelte:29
 msgid "Blue"
 msgstr "ブルー"
 
@@ -221,11 +221,11 @@ msgstr "ブラウザをサインアウトしました"
 msgid "Browsers signed in to your account."
 msgstr "あなたのアカウントでサインインしているブラウザです。"
 
-#: src/lib/settings/DeviceSection.svelte:212
+#: src/lib/settings/DeviceSection.svelte:213
 msgid "By album"
 msgstr "アルバム単位"
 
-#: src/lib/settings/DeviceSection.svelte:213
+#: src/lib/settings/DeviceSection.svelte:214
 msgid "By track"
 msgstr "曲単位"
 
@@ -237,17 +237,21 @@ msgstr "キャンセル"
 msgid "Check"
 msgstr "チェック"
 
-#: src/lib/settings/DeviceSection.svelte:116
+#: src/lib/settings/DeviceSection.svelte:117
 msgid "Choose how Streamist looks on this device."
 msgstr "この端末でのStreamistの表示を選びます。"
 
-#: src/lib/settings/DeviceSection.svelte:180
+#: src/lib/settings/DeviceSection.svelte:181
 msgid "Choose the default stream for playback on this device."
 msgstr "この端末で再生に使用する音質を選びます。"
 
 #: src/lib/settings/OfflineSection.svelte:132
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "オフライン再生用にこの端末へ保存する音質を選びます。"
+
+#: src/lib/settings/ClosingRow.svelte:44
+msgid "Choose what happens to the music when you swipe Streamist away from your recent apps."
+msgstr "最近使ったアプリの一覧からStreamistを消したときに、音楽をどうするかを選びます。"
 
 #: src/lib/settings/LibrarySection.svelte:321
 msgid "Choose where to repair"
@@ -270,7 +274,7 @@ msgstr "絞り込みを解除"
 msgid "Connect an AI agent of your choice to search and organize your library. You choose what it may do when it connects."
 msgstr "好きなAIエージェントをつないで、ライブラリの検索や整理を任せられます。つなぐときに、許可する操作を選べます。"
 
-#: src/lib/settings/DeviceSection.svelte:22
+#: src/lib/settings/DeviceSection.svelte:23
 msgid "Connected"
 msgstr "接続済み"
 
@@ -278,11 +282,11 @@ msgstr "接続済み"
 msgid "Connected apps"
 msgstr "連携中のアプリ"
 
-#: src/lib/settings/DeviceSection.svelte:24
+#: src/lib/settings/DeviceSection.svelte:25
 msgid "Connecting…"
 msgstr "接続しています…"
 
-#: src/lib/settings/DeviceSection.svelte:265
+#: src/lib/settings/DeviceSection.svelte:267
 msgid "Control playback and open pages with single keys on this device."
 msgstr "この端末で、キーひとつで再生を操作したりページを開いたりできます。"
 
@@ -314,6 +318,10 @@ msgstr "バックアップの状況を読み込めませんでした。"
 msgid "Could not load this list."
 msgstr "一覧を読み込めませんでした。"
 
+#: src/lib/settings/ClosingRow.svelte:29
+msgid "Could not save this setting"
+msgstr "設定を保存できませんでした"
+
 #: src/routes/(app)/instance/+page.svelte:289
 msgid "Create link"
 msgstr "リンクを作成"
@@ -327,15 +335,15 @@ msgstr "プロファイルを作成"
 msgid "Created {0}"
 msgstr "作成 {0}"
 
-#: src/lib/settings/DeviceSection.svelte:169
+#: src/lib/settings/DeviceSection.svelte:170
 msgid "Custom accent color"
 msgstr "カスタムアクセントカラー"
 
-#: src/lib/settings/DeviceSection.svelte:128
+#: src/lib/settings/DeviceSection.svelte:129
 msgid "Dark"
 msgstr "ダーク"
 
-#: src/lib/settings/DeviceSection.svelte:191
+#: src/lib/settings/DeviceSection.svelte:192
 msgid "Data saver"
 msgstr "データ節約"
 
@@ -365,7 +373,7 @@ msgstr "パスキーを削除しますか？"
 msgid "Delete profile"
 msgstr "プロファイルを削除"
 
-#: src/lib/settings/DeviceSection.svelte:78
+#: src/lib/settings/DeviceSection.svelte:79
 msgid "Device name"
 msgstr "端末名"
 
@@ -382,7 +390,7 @@ msgstr "{0}の連携を解除"
 msgid "Disconnect this app?"
 msgstr "アプリの連携を解除しますか？"
 
-#: src/lib/settings/DeviceSection.svelte:25
+#: src/lib/settings/DeviceSection.svelte:26
 msgid "Disconnected"
 msgstr "未接続"
 
@@ -394,7 +402,7 @@ msgstr "表示名"
 msgid "Each link lets one person join within {INVITATION_EXPIRY_DAYS} days."
 msgstr "1つのリンクにつき1人が参加できます。期限は{INVITATION_EXPIRY_DAYS}日間です。"
 
-#: src/lib/settings/DeviceSection.svelte:30
+#: src/lib/settings/DeviceSection.svelte:31
 msgid "Emerald"
 msgstr "エメラルド"
 
@@ -428,7 +436,7 @@ msgstr "{0}の空き容量が増えます。ライブラリの情報は残りま
 msgid "Full access"
 msgstr "フルアクセス"
 
-#: src/lib/settings/DeviceSection.svelte:220
+#: src/lib/settings/DeviceSection.svelte:221
 msgid "Gapless playback"
 msgstr "ギャップレス再生"
 
@@ -448,6 +456,10 @@ msgstr "非表示"
 #: src/lib/settings/OfflineSection.svelte:143
 msgid "High (192 kbps)"
 msgstr "高音質（192 kbps）"
+
+#: src/lib/settings/ClosingRow.svelte:45
+msgid "In the notification area, music, uploads and conversions go on without the window."
+msgstr "通知領域にしまうと、ウィンドウがなくても再生、アップロード、変換が続きます。"
 
 #: src/routes/(app)/instance/+page.svelte:119
 #: src/routes/(app)/instance/+page.svelte:123
@@ -476,7 +488,15 @@ msgstr "アイテムの表示設定"
 msgid "Joined {0}"
 msgstr "参加 {0}"
 
-#: src/lib/settings/DeviceSection.svelte:262
+#: src/lib/settings/ClosingRow.svelte:60
+msgid "Keep in the notification area"
+msgstr "通知領域にしまう"
+
+#: src/lib/settings/ClosingRow.svelte:56
+msgid "Keep playing"
+msgstr "再生を続ける"
+
+#: src/lib/settings/DeviceSection.svelte:264
 msgid "Keyboard shortcuts"
 msgstr "キーボードショートカット"
 
@@ -543,7 +563,7 @@ msgstr "ライブラリの修復を開始しました"
 msgid "Licenses"
 msgstr "ライセンス"
 
-#: src/lib/settings/DeviceSection.svelte:127
+#: src/lib/settings/DeviceSection.svelte:128
 msgid "Light"
 msgstr "ライト"
 
@@ -625,9 +645,9 @@ msgstr "有効な招待はありません。"
 msgid "Not loaded"
 msgstr "未読み込み"
 
-#: src/lib/settings/DeviceSection.svelte:214
-#: src/lib/settings/DeviceSection.svelte:234
-#: src/lib/settings/DeviceSection.svelte:287
+#: src/lib/settings/DeviceSection.svelte:215
+#: src/lib/settings/DeviceSection.svelte:235
+#: src/lib/settings/DeviceSection.svelte:289
 msgid "Off"
 msgstr "オフ"
 
@@ -647,8 +667,8 @@ msgstr "オフラインの音質"
 msgid "Offline copies removed"
 msgstr "オフライン保存をすべて削除しました"
 
-#: src/lib/settings/DeviceSection.svelte:233
-#: src/lib/settings/DeviceSection.svelte:286
+#: src/lib/settings/DeviceSection.svelte:234
+#: src/lib/settings/DeviceSection.svelte:288
 msgid "On"
 msgstr "オン"
 
@@ -701,7 +721,7 @@ msgstr "パスキー"
 msgid "Permissions"
 msgstr "許可した操作"
 
-#: src/lib/settings/DeviceSection.svelte:137
+#: src/lib/settings/DeviceSection.svelte:138
 msgid "Personalize controls and highlights on this device."
 msgstr "この端末でのボタンや強調表示の色を変更します。"
 
@@ -709,7 +729,7 @@ msgstr "この端末でのボタンや強調表示の色を変更します。"
 msgid "Playback history"
 msgstr "再生履歴"
 
-#: src/lib/settings/DeviceSection.svelte:177
+#: src/lib/settings/DeviceSection.svelte:178
 msgid "Playback quality"
 msgstr "再生品質"
 
@@ -722,11 +742,11 @@ msgstr "プレイリスト"
 msgid "Playlists"
 msgstr "プレイリスト"
 
-#: src/lib/settings/DeviceSection.svelte:223
+#: src/lib/settings/DeviceSection.svelte:224
 msgid "Plays one track straight into the next, as live albums and mixes are meant to be heard."
 msgstr "曲と曲の間を途切れさせずに再生します。ライブ盤など、曲がつながっているアルバムに向いています。"
 
-#: src/lib/settings/DeviceSection.svelte:65
+#: src/lib/settings/DeviceSection.svelte:66
 msgid "Preferences stored only in this browser on this device."
 msgstr "このブラウザ、この端末だけに保存される設定です。"
 
@@ -750,6 +770,10 @@ msgstr "プロファイルの表示設定を保存しました"
 #: src/routes/(app)/profiles/+page.svelte:24
 msgid "Profiles"
 msgstr "プロファイル"
+
+#: src/lib/settings/ClosingRow.svelte:59
+msgid "Quit Streamist"
+msgstr "アプリを終了する"
 
 #: src/lib/settings/GrantPermissions.svelte:50
 msgid "Read only"
@@ -783,7 +807,7 @@ msgstr "オフライン保存をすべて削除"
 msgid "Remove offline copies?"
 msgstr "オフライン保存をすべて削除しますか？"
 
-#: src/lib/settings/DeviceSection.svelte:106
+#: src/lib/settings/DeviceSection.svelte:107
 msgid "Rename"
 msgstr "名前を変更"
 
@@ -820,7 +844,7 @@ msgstr "取り消す"
 msgid "Revoke this invitation?"
 msgstr "招待を取り消しますか？"
 
-#: src/lib/settings/DeviceSection.svelte:32
+#: src/lib/settings/DeviceSection.svelte:33
 msgid "Rose"
 msgstr "ローズ"
 
@@ -867,7 +891,7 @@ msgstr "招待する人にこのリンクを送ってください。{1}まで、
 msgid "Send this link to the person you are inviting. They can join until {0} and choose a username themselves."
 msgstr "招待する人にこのリンクを送ってください。{0}まで参加でき、ユーザー名は本人が決めます。"
 
-#: src/lib/settings/DeviceSection.svelte:254
+#: src/lib/settings/DeviceSection.svelte:256
 msgid "Server"
 msgstr "サーバー"
 
@@ -937,6 +961,10 @@ msgstr "開始 {0}"
 msgid "Stop saving offline"
 msgstr "オフライン保存を中止"
 
+#: src/lib/settings/ClosingRow.svelte:57
+msgid "Stop the music"
+msgstr "再生を止める"
+
 #: src/routes/(app)/instance/+page.svelte:91
 msgid "Stopped before it finished"
 msgstr "完了前に停止しました"
@@ -961,7 +989,7 @@ msgstr "アカウントの切り替え・追加"
 msgid "Switch profile"
 msgstr "プロファイルを切り替え"
 
-#: src/lib/settings/DeviceSection.svelte:126
+#: src/lib/settings/DeviceSection.svelte:127
 msgid "System"
 msgstr "システム"
 
@@ -974,7 +1002,7 @@ msgstr "タグのルールは、トラック自身のタグとアルバムのタ
 msgid "Tags"
 msgstr "タグ"
 
-#: src/lib/settings/DeviceSection.svelte:29
+#: src/lib/settings/DeviceSection.svelte:30
 msgid "Teal"
 msgstr "ティール"
 
@@ -995,7 +1023,7 @@ msgstr "リンクが使えなくなり、参加できなくなります。"
 msgid "The operation failed"
 msgstr "操作に失敗しました"
 
-#: src/lib/settings/DeviceSection.svelte:113
+#: src/lib/settings/DeviceSection.svelte:114
 msgid "Theme"
 msgstr "テーマ"
 
@@ -1011,15 +1039,15 @@ msgstr "表示されるように設定されたトラックを含むため、こ
 msgid "This app"
 msgstr "このアプリ"
 
-#: src/lib/settings/DeviceSection.svelte:255
+#: src/lib/settings/DeviceSection.svelte:257
 msgid "This computer"
 msgstr "このパソコン"
 
-#: src/lib/settings/DeviceSection.svelte:244
+#: src/lib/settings/DeviceSection.svelte:246
 msgid "This computer does it without using the server's resources, and takes files longer than four hours. It converts while Streamist is open and resumes the next time you open it."
 msgstr "このパソコンで変換すると、サーバーの処理能力を使わず、4時間を超えるファイルも扱えます。Streamistを開いている間に変換し、閉じても次に開いたときに再開します。"
 
-#: src/lib/settings/DeviceSection.svelte:64
+#: src/lib/settings/DeviceSection.svelte:65
 #: src/lib/settings/OfflineSection.svelte:60
 #: src/lib/settings/SigninsSection.svelte:64
 msgid "This device"
@@ -1054,7 +1082,7 @@ msgstr "この端末にオフライン保存した曲を削除します。ライ
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/lib/settings/DeviceSection.svelte:201
+#: src/lib/settings/DeviceSection.svelte:202
 msgid "Turns loud music down so that songs play at a similar volume. Auto keeps an album's own differences while you play it in order."
 msgstr "音の大きい曲を下げて、曲ごとの音量の差を減らします。「自動」では、アルバムを順に再生する間はアルバム内の音量差を保ちます。"
 
@@ -1074,11 +1102,11 @@ msgstr "サーバーで画像やメタデータを更新します。"
 msgid "Uses this computer instead of the server's resources."
 msgstr "サーバーの負荷を使わず、このパソコンで処理します。"
 
-#: src/lib/settings/DeviceSection.svelte:276
+#: src/lib/settings/DeviceSection.svelte:278
 msgid "View list"
 msgstr "一覧を見る"
 
-#: src/lib/settings/DeviceSection.svelte:31
+#: src/lib/settings/DeviceSection.svelte:32
 msgid "Violet"
 msgstr "バイオレット"
 
@@ -1097,7 +1125,7 @@ msgstr "表示状態"
 msgid "Visible"
 msgstr "表示"
 
-#: src/lib/settings/DeviceSection.svelte:198
+#: src/lib/settings/DeviceSection.svelte:199
 msgid "Volume normalization"
 msgstr "音量の正規化"
 
@@ -1113,7 +1141,15 @@ msgstr "すべての端末で再生した曲の記録です。確認と消去が
 msgid "What your library holds on the server."
 msgstr "サーバーにあるライブラリの中身です。"
 
-#: src/lib/settings/DeviceSection.svelte:241
+#: src/lib/settings/ClosingRow.svelte:40
+msgid "When you close the app"
+msgstr "アプリを閉じたとき"
+
+#: src/lib/settings/ClosingRow.svelte:40
+msgid "When you close the window"
+msgstr "ウィンドウを閉じたとき"
+
+#: src/lib/settings/DeviceSection.svelte:243
 msgid "Where to convert imports"
 msgstr "追加した音楽を変換する場所"
 
@@ -1151,7 +1187,7 @@ msgstr "アカウント、この端末、オフライン保存の設定です。
 msgid "Your library is always kept on this device. Save music offline from its action menu."
 msgstr "ライブラリの情報はいつもこの端末に保存されます。音楽は操作メニューからオフラインに保存できます。"
 
-#: src/lib/settings/DeviceSection.svelte:81
+#: src/lib/settings/DeviceSection.svelte:82
 msgid "Your other devices list this one by this name, and can play on it or control it while it plays."
 msgstr "ほかの端末にはこの名前で表示され、この端末で再生したり、再生中に操作したりできます。"
 

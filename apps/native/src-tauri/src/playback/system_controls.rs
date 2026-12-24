@@ -52,6 +52,23 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
     });
 }
 
+/// The controls of the notification area, which only know one button to play and to pause.
+pub mod controls {
+    use super::{AppHandle, SystemControl, obey, session};
+
+    pub fn toggle(app: &AppHandle) {
+        obey(app, SystemControl::Toggle);
+    }
+
+    pub fn previous() {
+        session::tell("playback://previous", ());
+    }
+
+    pub fn next() {
+        session::tell("playback://next", ());
+    }
+}
+
 /// Tells the page, and the taskbar, how the player stands now.
 pub(super) fn publish_state(app: &AppHandle) {
     let app = app.clone();

@@ -128,10 +128,10 @@ extern "system" fn Java_app_streamist_playback_PlaybackHost_tell<'local>(
     let tell = |env: &mut Env<'local>| -> jni::errors::Result<()> {
         let event = event.try_to_string(env)?;
         let payload: Value = serde_json::from_str(&payload.try_to_string(env)?).unwrap_or_default();
-        if event == "network" {
-            session::network_changed(payload);
-        } else {
-            session::tell(&format!("playback://{event}"), payload);
+        match event.as_str() {
+            "network" => session::network_changed(payload),
+            "closed" => session::closed(),
+            _ => session::tell(&format!("playback://{event}"), payload),
         }
         Ok(())
     };

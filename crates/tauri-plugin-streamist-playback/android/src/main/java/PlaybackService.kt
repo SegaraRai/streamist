@@ -33,6 +33,9 @@ class PlaybackService : MediaSessionService() {
     lateinit var player: Player
         private set
     private lateinit var controls: SystemControlsPlayer
+
+    /** Whether nothing is loaded because the app was closed, and not because playback is over. */
+    private var ended = false
     private val files by lazy { HeldMediaFiles(applicationContext) }
     private val handler = Handler(Looper.getMainLooper())
     private val saved by lazy { SavedPlayback(this) }
@@ -97,8 +100,11 @@ class PlaybackService : MediaSessionService() {
 
         override fun onEvents(player: Player, events: Player.Events) {
             if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && player.currentMediaItem == null) {
-                saved.clear()
+                if (!ended) {
+                    saved.clear()
+                }
             } else {
+                ended = false
                 savePlayback()
             }
             if (events.containsAny(
@@ -132,7 +138,8 @@ class PlaybackService : MediaSessionService() {
                 PlaybackHost.request("play")
                 return Futures.immediateFailedFuture(IllegalStateException("The host is asked"))
             }
-            // The host goes on from here once it has started.
+            // The host goes on from here once it has started, or opened again what it had.
+            PlaybackHost.beginSoon(applicationContext)
             val item = saved.item(account)
             if (item == null) {
                 return Futures.immediateFailedFuture(IllegalStateException("Nothing to resume"))
@@ -244,6 +251,16 @@ class PlaybackService : MediaSessionService() {
         player.play()
     }
 
+    /** Stops, takes the notification away, and keeps what played last for a headset to resume. */
+    fun end() {
+        savePlayback()
+        ended = true
+        player.stop()
+        player.clearMediaItems()
+        account = null
+        pauseAllPlayersAndStopSelf()
+    }
+
     fun clear() {
         player.stop()
         player.clearMediaItems()
@@ -266,6 +283,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: android.content.Intent?) {
         savePlayback()
+        PlaybackHost.closed()
         super.onTaskRemoved(rootIntent)
     }
 

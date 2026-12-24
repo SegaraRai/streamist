@@ -4,9 +4,11 @@ mod android_context;
 mod android_log;
 mod auth;
 mod backend;
-mod close_guard;
+mod closing;
 #[cfg(target_os = "windows")]
 mod conversion;
+#[cfg(target_os = "windows")]
+mod locale;
 mod media;
 #[cfg_attr(
     not(any(target_os = "windows", target_os = "android")),
@@ -43,9 +45,10 @@ fn open_externally(app: &AppHandle, url: &tauri::Url) {
     });
 }
 
-/// Opens the window of the app, as `adjust` leaves it. It is not shown yet.
+/// Opens a window of the app by the name `label`, as `adjust` leaves it. It is not shown yet.
 fn open_window(
     app: &AppHandle,
+    label: &str,
     adjust: impl FnOnce(Builder<'_>) -> Builder<'_>,
 ) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
     let mut window = app
@@ -56,6 +59,7 @@ fn open_window(
         .find(|window| window.label == "main")
         .cloned()
         .ok_or("the main window is not configured")?;
+    window.label = label.to_owned();
     window.url = WebviewUrl::CustomProtocol(web::SCHEME.start_url().parse()?);
     let navigations = app.clone();
     let new_windows = app.clone();
@@ -81,7 +85,7 @@ fn open_window(
         })
         .on_page_load(|window, page| {
             if page.event() == tauri::webview::PageLoadEvent::Started {
-                close_guard::on_page_load(&window);
+                closing::guard::on_page_load(&window);
             }
         });
     Ok(adjust(window).build()?)
@@ -96,20 +100,16 @@ pub fn run() {
     #[cfg(target_os = "windows")]
     let builder = {
         builder.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            closing::tray::open(app);
         }))
     };
     #[cfg(target_os = "windows")]
-    let builder = builder.on_window_event(close_guard::on_window_event);
+    let builder = builder.on_window_event(closing::guard::on_window_event);
     #[cfg(not(target_os = "android"))]
     let builder = builder.manage(playback::PlaybackManager::new());
     builder
         .plugin(tauri_plugin_dialog::init())
-        .manage(close_guard::CloseGuard::default())
+        .manage(closing::guard::CloseGuard::default())
         .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
         .plugin(tauri_plugin_opener::init())
@@ -135,17 +135,29 @@ pub fn run() {
             app.manage(backend.accounts.clone());
             app.manage(backend.offline.clone());
             app.manage(backend.media.clone());
+            app.manage(backend.closing.clone());
             #[cfg(target_os = "android")]
             playback::start_with_window(app.handle(), &backend)?;
             #[cfg(not(target_os = "android"))]
             playback::session::start(app.handle().clone(), &backend)?;
             auth::install_deep_link_handler(app.handle());
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
-            let window = open_window(app.handle(), |window| window)?;
+            let window = open_window(app.handle(), "main", |window| window)?;
             #[cfg(target_os = "windows")]
             {
                 playback::install_windows_taskbar_controls(app.handle())?;
                 playback::install_windows_media_controls(app.handle())?;
+                // A page says the language when it opens, but the icon is there before.
+                let opening = backend.offline.database.opening().ok().flatten();
+                if let Some(opening) = opening
+                    && let Ok(opening) = serde_json::from_str(&opening.message)
+                    && let Some(language) = playback::session::language_of(&opening)
+                {
+                    locale::set(language);
+                }
+                if let Err(error) = closing::tray::show(app.handle(), backend.closing.stays()) {
+                    eprintln!("the notification area has no icon: {error}");
+                }
             }
             // The scheme's responses reach the window whole, so the host reloads it on a new build.
             #[cfg(feature = "dev")]
@@ -170,7 +182,9 @@ pub fn run() {
             auth::commands::native_auth_login,
             auth::commands::native_auth_complete_redirect,
             auth::commands::native_auth_logout,
-            close_guard::close_guard,
+            closing::commands::closing,
+            closing::commands::closing_set,
+            closing::guard::close_guard,
             #[cfg(target_os = "windows")]
             conversion::commands::conversion_available,
             #[cfg(target_os = "windows")]
@@ -192,21 +206,39 @@ pub fn run() {
         ])
         .build(context())
         .expect("failed to build Streamist")
-        .run(|_app, event| match event {
-            RunEvent::Exit => web::shutdown(),
-            // Music plays on after the user closed the app, whose process then opens a new window.
-            #[cfg(target_os = "android")]
-            RunEvent::ExitRequested {
-                code: None, api, ..
-            } => api.prevent_exit(),
-            #[cfg(target_os = "android")]
-            RunEvent::ActivityRequested { activity_id, .. } => {
-                let opened = open_window(_app, |window| window.activity_id(activity_id))
-                    .and_then(|window| Ok(window.show()?));
-                if let Err(error) = opened {
-                    eprintln!("the window could not open again: {error}");
-                }
+        .run(on_run_event());
+}
+
+#[cfg(not(target_os = "android"))]
+fn on_run_event() -> impl FnMut(&AppHandle, RunEvent) {
+    |_, event| {
+        if let RunEvent::Exit = event {
+            web::shutdown();
+        }
+    }
+}
+
+/// Music plays on after the user closed the app, so its process stays, and opens a new window when
+/// the user comes back.
+#[cfg(target_os = "android")]
+fn on_run_event() -> impl FnMut(&AppHandle, RunEvent) {
+    let mut opened = 1;
+    move |app, event| match event {
+        RunEvent::Exit => web::shutdown(),
+        RunEvent::ExitRequested {
+            code: None, api, ..
+        } => api.prevent_exit(),
+        RunEvent::ActivityRequested { activity_id, .. } => {
+            // A label of its own: the window before may still be closing, and what its label names
+            // goes with it.
+            opened += 1;
+            let window = open_window(app, &format!("main-{opened}"), |window| {
+                window.activity_id(activity_id)
+            });
+            if let Err(error) = window.and_then(|window| Ok(window.show()?)) {
+                eprintln!("the window could not open again: {error}");
             }
-            _ => {}
-        });
+        }
+        _ => {}
+    }
 }

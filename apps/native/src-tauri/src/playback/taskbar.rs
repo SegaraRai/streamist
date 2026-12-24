@@ -1,9 +1,8 @@
-use std::sync::{
-    Mutex, OnceLock,
-    atomic::{AtomicBool, AtomicIsize, Ordering},
-};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 
 use tauri::{AppHandle, Manager};
+
+use crate::locale;
 
 use super::{
     PlaybackManager, session,
@@ -19,7 +18,6 @@ pub(super) const TASKBAR_SUBCLASS_ID: usize = 0x5354_524d;
 
 pub(super) static TASKBAR_HWND: AtomicIsize = AtomicIsize::new(0);
 pub(super) static TASKBAR_PLAYING: AtomicBool = AtomicBool::new(false);
-pub(super) static TASKBAR_LOCALE: OnceLock<Mutex<String>> = OnceLock::new();
 
 pub fn install_windows_taskbar_controls(app: &AppHandle) -> tauri::Result<()> {
     use windows::Win32::{
@@ -180,19 +178,6 @@ pub(super) fn taskbar_button(
     }
 }
 
-pub(super) fn set_taskbar_locale(locale: Option<&str>) {
-    if let Ok(mut current) = TASKBAR_LOCALE
-        .get_or_init(|| Mutex::new("en".into()))
-        .lock()
-    {
-        *current = if locale.is_some_and(|value| value.starts_with("ja")) {
-            "ja".into()
-        } else {
-            "en".into()
-        };
-    }
-}
-
 macro_rules! taskbar_ico {
     ($name:literal) => {
         include_bytes!(concat!(env!("OUT_DIR"), "/taskbar-", $name, ".ico")).as_slice()
@@ -237,11 +222,7 @@ pub(super) fn taskbar_buttons(playing: bool, dpi: u32) -> TaskbarButtons {
         create_transport_icon(taskbar_ico!("pause"), size),
         create_transport_icon(taskbar_ico!("next"), size),
     ];
-    let japanese = TASKBAR_LOCALE
-        .get_or_init(|| Mutex::new("en".into()))
-        .lock()
-        .is_ok_and(|locale| locale.as_str() == "ja");
-    let (previous, play, pause, next) = if japanese {
+    let (previous, play, pause, next) = if locale::is_japanese() {
         ("前へ", "再生", "一時停止", "次へ")
     } else {
         ("Previous", "Play", "Pause", "Next")
@@ -339,7 +320,7 @@ mod tests {
 
     #[test]
     fn taskbar_transport_buttons_use_the_playback_locale() {
-        set_taskbar_locale(Some("ja-JP"));
+        locale::set("ja-JP");
         let resources = taskbar_buttons(false, 96);
         let tooltip = |button: &windows::Win32::UI::Shell::THUMBBUTTON| {
             let end = button
@@ -352,7 +333,7 @@ mod tests {
         assert_eq!(tooltip(&resources.buttons[0]), "前へ");
         assert_eq!(tooltip(&resources.buttons[1]), "再生");
         assert_eq!(tooltip(&resources.buttons[2]), "次へ");
-        set_taskbar_locale(Some("en-US"));
+        locale::set("en-US");
     }
 
     #[test]

@@ -1,7 +1,7 @@
 use serde::Serialize;
 use tauri::{AppHandle, WebviewWindow, ipc::Channel};
 
-use crate::close_guard;
+use crate::closing::guard;
 
 use super::{is_supported, platform};
 
@@ -57,7 +57,7 @@ pub async fn update_install(
     })
     .await?;
     // Asked now and not before the download, as an upload may have started or ended since.
-    if !close_guard::may_close(&window.as_ref().window()).await {
+    if !guard::may_close(&window.as_ref().window()).await {
         return Ok(());
     }
     platform::install(&app, update, package).await

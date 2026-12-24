@@ -97,6 +97,9 @@ export class HostSession {
       case "resume":
         this.#next(() => this.#resume());
         return;
+      case "closed":
+        this.#next(() => this.#closed());
+        return;
       case "network": {
         const { online, type } = event.network;
         this.#next(() =>
@@ -166,6 +169,17 @@ export class HostSession {
         online: true,
       };
     }
+  }
+
+  /** Stops with the app, if the user wants that. What was open is remembered for a headset. */
+  async #closed(): Promise<void> {
+    const open = this.#open;
+    if (!open || this.#bridge.playsWhenClosed()) {
+      return;
+    }
+    this.#open = null;
+    await open.player.leave(true);
+    await this.#bridge.invoke("playback_end", {});
   }
 
   /** Remembers what is open, for `#resume`. */

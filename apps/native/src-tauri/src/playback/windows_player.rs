@@ -1,12 +1,11 @@
 use tauri::{AppHandle, Manager};
 use windows::Media::Playback::{MediaPlaybackCommandManager, MediaPlayer};
 
-use crate::media_store::MediaReader;
+use crate::{locale, media_store::MediaReader};
 
 use super::{
     PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot, session,
     system_controls::{SystemControl, Transport, obey, publish_state},
-    taskbar::set_taskbar_locale,
     windows_media_stream::MediaStream,
 };
 
@@ -179,7 +178,7 @@ impl PlatformPlayer {
 
         // Going from one track to another is no pause, which the page would report.
         let playing = self.snapshot()?.playing;
-        set_taskbar_locale(media.locale.as_deref());
+        locale::set(media.locale.as_deref().unwrap_or_default());
         let item = playback_item(&media, reader.clone(), size)?;
         let list = MediaPlaybackList::new().map_err(native_error)?;
         list.Items()
