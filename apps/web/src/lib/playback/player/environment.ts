@@ -18,6 +18,8 @@ import type { RestoredPlayerState, SavedPlayerSnapshot } from "./persistence.ts"
 export interface PlayerLibrary {
   readonly tracks: readonly ContextTrack[];
   track(id: string): Track | null;
+  /** Whether `track` has it, for looking through long queues. */
+  has(id: string): boolean;
 }
 
 export type PlayerSettings = Pick<DeviceSettingsState, "values" | "deviceName" | "set" | "watch">;
@@ -85,4 +87,6 @@ export interface PlayerEnvironment {
   savePlay(userId: string, play: Play, open: boolean): Promise<void>;
   /** Sends the plays that ended; what cannot be sent now waits. */
   sendPlays(userId: string): Promise<void>;
+  /** Ends the play under way of a player that runs elsewhere, so that `sendPlays` has it. */
+  finishPlay?(): Promise<void>;
 }

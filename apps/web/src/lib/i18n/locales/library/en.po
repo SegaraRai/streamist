@@ -285,7 +285,7 @@ msgstr "Cancel"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "Choose an artist for every contributor and credit a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:675
+#: src/lib/library/library-state.svelte.ts:679
 msgid "Choose an image file"
 msgstr "Choose an image file"
 
@@ -687,7 +687,7 @@ msgstr "Image · {size}"
 msgid "Image actions"
 msgstr "Image actions"
 
-#: src/lib/library/library-state.svelte.ts:697
+#: src/lib/library/library-state.svelte.ts:701
 msgid "Image processing failed"
 msgstr "Image processing failed"
 
@@ -767,7 +767,7 @@ msgstr "Lyrics"
 msgid "Manage images"
 msgstr "Manage images"
 
-#: src/lib/library/library-state.svelte.ts:672
+#: src/lib/library/library-state.svelte.ts:676
 msgid "Media processing is temporarily unavailable."
 msgstr "Media processing is temporarily unavailable."
 
@@ -1239,11 +1239,11 @@ msgstr "The artist will be moved to the trash, where you can restore it for {TRA
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 
-#: src/lib/library/library-state.svelte.ts:709
+#: src/lib/library/library-state.svelte.ts:713
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "The image is still being processed. It appears once processing finishes."
 
-#: src/lib/library/library-state.svelte.ts:704
+#: src/lib/library/library-state.svelte.ts:708
 msgid "The processed image was not added"
 msgstr "The processed image was not added"
 

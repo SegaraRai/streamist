@@ -20,5 +20,5 @@
     "@fontsource-variable/noto-sans",
     "@iconify-json/lucide"
   ],
-  "native": ["fetchlet"]
+  "native": ["esm-env", "fetchlet"]
 }

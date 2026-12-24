@@ -36,7 +36,7 @@ export function pageEnvironment(
     deviceId,
     isOnline: () => navigator.onLine,
 
-    openBackend: () => createPlaybackBackend(host.client.scope),
+    openBackend: () => createPlaybackBackend(),
     // Preview libraries have no audio.
     silent: fixturesEnabled,
     resolveSource: (source) => new URL(source, location.href).href,
@@ -56,7 +56,7 @@ export function pageEnvironment(
         library.tracks.map(({ id }) => id as TrackId),
         resolve,
       );
-      return fixtureLink ?? new PlaybackConnect(client, handlers);
+      return fixtureLink ?? new PlaybackConnect(client.api, handlers);
     },
 
     loadPlayer: (userId, resolve) => loadSavedPlayer(host.client, userId, resolve),

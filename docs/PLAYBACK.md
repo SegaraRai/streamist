@@ -118,8 +118,8 @@ and other devices show.
 ## Persistence and devices
 
 - Each profile of an account shares one durable playback session across all its connected pages,
-  even while paused or when no device is actively playing. IndexedDB keeps local device
-  preferences and an offline fallback copy of the queue.
+  even while paused or when no device is actively playing. IndexedDB, or SQLite in the native
+  apps, keeps an offline fallback copy of the queue.
 - The hub routes playback commands to whichever connection currently owns audio, including across
   browser tabs. A paused player keeps playback for 15 minutes (`PAUSED_PLAYER_MILLIS`): starting
   playback anywhere, a new track included, plays there, as with Spotify Connect, whose paused
@@ -141,13 +141,37 @@ and other devices show.
   drops it and restores the queue this device had last.
 - The system's controls (media keys, the lock screen, the notification, the Windows taskbar) steer
   the same playback. While this device plays, a native app obeys play, pause and seek at once,
-  without the hub, and the page then reports the change. While another device plays
+  without the hub, and the player then reports the change. While another device plays
   (`forwardControls`), they only ask the page, which sends the command to that device. The system
   still shows this device's own track then, paused, so its play button both starts and stops the
   other device, and a seek does nothing. Previous is always the page's to decide, and so is Next
   unless an Android app already holds the track that follows.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
+
+## In the native apps
+
+The player of a native app runs in its host, so that it does not depend on a page. It is the player
+of a browser page (`PlayerCore`) with another environment, built as a script of its own
+(`lib/playback/host/runtime`) and run by fetchlet in a single call that lasts as long as the app
+(`playback/session` in the host). The host gives it the native player, the API, the connection to the
+hub and what it keeps in SQLite: the library, the last queue and the history that waits.
+
+- **A page is a remote of its host.** It sends what the user does and mirrors what the host tells it
+  (`HostLink`), just as a page mirrors another device, so reloading or leaving it does not touch the
+  music. The host leaves out a queue that has not changed, and tells a position only when the page
+  would be off by more than half a second.
+- **The player belongs to the account and profile opened last.** Opening another stops the music,
+  reports it to the hub as paused and only then leaves that hub, which would otherwise wait for the
+  device and count on. The history goes to the account that played. The player then joins the
+  other hub and shows what it has; it never starts by itself. Choosing an account or signing in to
+  one changes nothing until a page of it opens.
+- **Nothing runs effects in the host.** Svelte compiles the state to plain values there; `follow`
+  tells the native player what changed, after every event.
+- **It holds few tracks.** A large library whole would take over 100 MB, so the script has only what
+  orders the tracks and reads a track from SQLite when its turn comes.
+- **The page keeps the device's settings** and tells the host those that playback goes by. The
+  volume can also change in the host, by another device, which then tells the page.
 
 ## History
 

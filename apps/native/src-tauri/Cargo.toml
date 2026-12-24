@@ -24,6 +24,7 @@ tauri-build = { version = "2.8.1", features = [] }
 axum = { version = "0.8.9", default-features = false }
 fetchlet = { version = "0.2.0", default-features = false, features = ["quickjs", "web-apis"] }
 fetchlet-http = { version = "0.2.0", features = ["axum"] }
+fetchlet-net = { version = "0.2.0", default-features = false, features = ["websocket"] }
 fs4 = "1.1.1"
 keyring-core = "1.1.0"
 oauth2 = { version = "5.0.0", default-features = false }
@@ -43,6 +44,9 @@ tokio = { version = "1.54.2", features = ["fs", "io-util", "net", "sync", "time"
 url = "2.5.9"
 
 [target.'cfg(target_os = "windows")'.dependencies]
+# The versions whose types fetchlet-net and reqwest take.
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+rustls-platform-verifier = "0.7.1"
 tauri-plugin-single-instance = "2.5.5"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 tokio = { version = "1.54.2", features = ["process"] }

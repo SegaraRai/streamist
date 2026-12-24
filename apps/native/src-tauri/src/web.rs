@@ -27,7 +27,7 @@ use axum::{
 };
 use fetchlet::{HostServices, OriginRouter};
 use fetchlet_http::{Server, Webview, WebviewScheme, router_transport};
-use tauri::{Manager, Runtime, UriSchemeContext, UriSchemeResponder, http};
+use tauri::{Runtime, UriSchemeContext, UriSchemeResponder, http};
 
 use crate::{
     auth::{
@@ -36,7 +36,8 @@ use crate::{
         sign_out,
     },
     media_store::MediaStore,
-    offline::Offline,
+    offline::{Kept, Offline},
+    playback,
 };
 
 /// Pages load from `http://streamist.localhost` on Windows (WebView2) and Android.
@@ -44,7 +45,7 @@ pub const SCHEME: WebviewScheme = WebviewScheme::new("streamist");
 
 /// The origin that names the API forwarder for server-side JavaScript. It resolves nowhere on the
 /// network; the fetch policy routes it to the forwarder in-process and admits no other origin.
-const HOST_API_ORIGIN: &str = "https://streamist.internal";
+pub const HOST_API_ORIGIN: &str = "https://streamist.internal";
 
 /// The largest response the window receives whole, such as a large library snapshot.
 const RESPONSE_BODY_BYTES: usize = 64 * 1024 * 1024;
@@ -294,19 +295,22 @@ async fn keep_library(
     let answer = body.clone();
     let kept = tauri::async_runtime::spawn_blocking(move || {
         let database = &offline.database;
-        if aggregate {
-            return database
-                .save_aggregate(&account, &profile, &answer)
-                .map(|()| true);
+        let kept = if aggregate {
+            database.save_aggregate(&account, &profile, &answer)
+        } else {
+            match after {
+                Some(after) => database.save_changes(&account, &profile, after, &answer),
+                None => Ok(Kept::Unchanged),
+            }
+        };
+        if matches!(kept, Ok(Kept::Changed)) {
+            playback::library_changed(&account, &profile);
         }
-        match after {
-            Some(after) => database.save_changes(&account, &profile, after, &answer),
-            None => Ok(true),
-        }
+        kept
     })
     .await;
     let kept = match kept {
-        Ok(Ok(kept)) => kept,
+        Ok(Ok(kept)) => kept != Kept::Missed,
         Ok(Err(error)) => {
             eprintln!("could not keep the library for offline use: {error}");
             true
@@ -372,13 +376,13 @@ fn server() -> Server {
     server.dev_directory(env!("STREAMIST_WEB_ARTIFACT"))
 }
 
+/// The API of every account's server, for whatever JavaScript this process runs.
+pub fn api(accounts: Accounts, offline: Offline, media: MediaStore) -> Router {
+    api_router(Host::new(accounts, offline, media))
+}
+
 /// Starts the application. Requests that arrive before it is ready are refused.
-pub async fn start(
-    accounts: Accounts,
-    offline: Offline,
-    media: MediaStore,
-) -> Result<Webview, String> {
-    let forwarder = api_router(Host::new(accounts, offline, media));
+pub async fn start(forwarder: Router) -> Result<Webview, String> {
     let routes = forwarder.clone();
     let webview = server()
         .host_services(move || {
@@ -430,46 +434,9 @@ pub fn navigation(url: &url::Url) -> Navigation {
     Navigation::Deny
 }
 
-/// The WebSocket source of the server whose account the page at `path` names, as
-/// `wss://host[:port]`.
-fn socket_source(accounts: &Accounts, path: &str) -> Option<String> {
-    let account = path.strip_prefix("/a/")?.split('/').next()?;
-    let origin = accounts.origin(account).ok()?.ascii_serialization();
-    Some(format!("wss://{}", origin.strip_prefix("https://")?))
-}
-
-/// Lets a page open the playback connection to its own account's server, which no build can name:
-/// the WebSocket is the one request a page makes to the server without the forwarder.
-fn allow_socket(response: &mut http::Response<Vec<u8>>, source: &str) {
-    let Some(policy) = response
-        .headers()
-        .get(header::CONTENT_SECURITY_POLICY)
-        .and_then(|value| value.to_str().ok())
-    else {
-        return;
-    };
-    let policy = policy
-        .split(';')
-        .map(str::trim)
-        .map(|directive| {
-            if directive.starts_with("connect-src ") {
-                format!("{directive} {source}")
-            } else {
-                directive.to_owned()
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("; ");
-    if let Ok(policy) = HeaderValue::from_str(&policy) {
-        response
-            .headers_mut()
-            .insert(header::CONTENT_SECURITY_POLICY, policy);
-    }
-}
-
 /// The `streamist` URI scheme protocol.
 pub fn handle<R: Runtime>(
-    context: UriSchemeContext<'_, R>,
+    _context: UriSchemeContext<'_, R>,
     request: http::Request<Vec<u8>>,
     responder: UriSchemeResponder,
 ) {
@@ -482,20 +449,14 @@ pub fn handle<R: Runtime>(
         );
         return;
     };
-    let source = context
-        .app_handle()
-        .try_state::<Accounts>()
-        .and_then(|accounts| socket_source(&accounts, request.uri().path()));
     #[cfg(target_os = "android")]
     let navigates = accepts_html(&request);
     tauri::async_runtime::spawn(async move {
+        #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
         let mut response = webview.respond(request).await;
         #[cfg(target_os = "android")]
         if navigates {
             follow_redirect_in_page(&mut response);
-        }
-        if let Some(source) = source {
-            allow_socket(&mut response, &source);
         }
         responder.respond(response);
     });
@@ -682,54 +643,6 @@ mod tests {
             drop(host);
             let _ = std::fs::remove_dir_all(directory);
         });
-    }
-
-    #[test]
-    fn lets_a_page_connect_only_to_the_server_of_its_account() {
-        let directory = std::env::temp_dir().join(oauth2::CsrfToken::new_random().secret());
-        let account = crate::auth::accounts::account_id("https://streamist.example:8443", "u");
-        let registry = serde_json::json!({ "accounts": [{
-            "id": account, "origin": "https://streamist.example:8443", "userId": "u",
-            "displayName": "U", "username": "u",
-        }], "lastOpened": account });
-        std::fs::create_dir_all(&directory).unwrap();
-        std::fs::write(directory.join("accounts.json"), registry.to_string()).unwrap();
-        let accounts =
-            Accounts::open(crate::profile::NativeProfile::test(), directory.clone()).unwrap();
-
-        let source = socket_source(&accounts, &format!("/a/{account}/p/owner/albums")).unwrap();
-        assert_eq!(source, "wss://streamist.example:8443");
-        assert_eq!(socket_source(&accounts, "/login"), None);
-        let unknown = format!("/a/{}/p/owner/", "0".repeat(64));
-        assert_eq!(socket_source(&accounts, &unknown), None);
-
-        let mut page = http::Response::builder()
-            .header(
-                header::CONTENT_SECURITY_POLICY,
-                "default-src 'self'; connect-src 'self' ipc:; img-src 'self'",
-            )
-            .body(Vec::new())
-            .unwrap();
-        allow_socket(&mut page, &source);
-        assert_eq!(
-            page.headers()[header::CONTENT_SECURITY_POLICY],
-            "default-src 'self'; connect-src 'self' ipc: wss://streamist.example:8443; img-src 'self'"
-        );
-
-        // API answers are sandboxed and stay so.
-        let mut answer = http::Response::builder()
-            .header(
-                header::CONTENT_SECURITY_POLICY,
-                "sandbox; default-src 'none'",
-            )
-            .body(Vec::new())
-            .unwrap();
-        allow_socket(&mut answer, &source);
-        assert_eq!(
-            answer.headers()[header::CONTENT_SECURITY_POLICY],
-            "sandbox; default-src 'none'"
-        );
-        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

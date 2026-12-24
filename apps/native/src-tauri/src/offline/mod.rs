@@ -9,9 +9,11 @@ mod error;
 mod folder;
 mod library;
 mod model;
+mod player;
 mod service;
 
 pub use error::OfflineError;
+pub use library::Kept;
 pub use model::{Notice, OfflineTrack, SavedTrack, Snapshot};
 pub use service::{Offline, file_name, start, tell_pages_of};
 

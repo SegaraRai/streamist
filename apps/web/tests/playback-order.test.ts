@@ -123,6 +123,7 @@ async function setup(index = 1, settings: Partial<DeviceSettings> = {}) {
     library: {
       tracks,
       track: (id: string) => tracks.find((t) => t.id === id) ?? null,
+      has: (id: string) => tracks.some((track) => track.id === id),
     },
     offline: {
       urlFor: () => undefined,

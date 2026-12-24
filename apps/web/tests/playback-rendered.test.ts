@@ -72,7 +72,11 @@ function pagePlayer(held = tracks) {
   const byId = new Map(held.map((track) => [track.id, track]));
   return new PlayerState({
     error: null,
-    library: { tracks: held, track: (id: string) => byId.get(id) ?? null },
+    library: {
+      tracks: held,
+      track: (id: string) => byId.get(id) ?? null,
+      has: (id: string) => byId.has(id),
+    },
     offline: { urlFor: () => undefined },
     device: deviceStub(),
   } as unknown as PlayerHost);

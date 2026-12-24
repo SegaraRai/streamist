@@ -31,6 +31,8 @@ jobs:
             apps/web/dist/native/fetchlet.json
             apps/web/dist/native/server.js
             apps/web/dist/native/assets.flpk
+            apps/web/dist/native/playback/fetchlet.json
+            apps/web/dist/native/playback/server.js
           key: native-web-${{ steps.hashes.outputs.native_web_hash }}
           enableCrossOsArchive: true
           lookup-only: true
@@ -53,5 +55,7 @@ jobs:
             apps/web/dist/native/fetchlet.json
             apps/web/dist/native/server.js
             apps/web/dist/native/assets.flpk
+            apps/web/dist/native/playback/fetchlet.json
+            apps/web/dist/native/playback/server.js
           key: native-web-${{ steps.hashes.outputs.native_web_hash }}
           enableCrossOsArchive: true

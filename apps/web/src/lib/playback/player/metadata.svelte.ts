@@ -44,6 +44,8 @@ export class PlayerMetadata {
   /** The track whose metadata the system controls show, as last sent. */
   #shownMetadata: { trackId: string; key: string } | null = null;
   #stopWatching: (() => void) | null = null;
+  /** Called with artwork that was converted for the system's controls. */
+  onArtworkReady: (id: string, url: string) => void = () => {};
 
   constructor(host: MetadataHost) {
     this.#host = host;
@@ -170,6 +172,10 @@ export class PlayerMetadata {
       this.#artworkPrefetcher.prefetch([track, neighbors.next?.track, neighbors.previous?.track], {
         convertForSmtc,
         onConverted: (convertedId) => {
+          const url = this.#artworkPrefetcher.converted(convertedId);
+          if (url) {
+            this.onArtworkReady(convertedId, url);
+          }
           const active = source.current();
           if (!active || !source.ownsAudio() || active.artwork?.id !== convertedId) {
             return;

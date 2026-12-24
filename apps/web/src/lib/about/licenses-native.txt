@@ -70,6 +70,9 @@ devalue 6.0.4
 dexie 4.4.7
   Apache-2.0
   https://github.com/dexie/Dexie.js.git
+esm-env 1.2.2
+  MIT
+  https://github.com/benmccann/esm-env.git
 fetchlet 0.2.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet.git
@@ -289,6 +292,9 @@ darling_core 0.24.1
 darling_macro 0.24.1
   MIT
   https://github.com/TedDriggs/darling
+data-encoding 2.11.1
+  MIT
+  https://github.com/ia0/data-encoding
 der 0.8.3
   Apache-2.0 OR MIT
   https://github.com/RustCrypto/formats
@@ -371,6 +377,9 @@ fetchlet 0.2.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
 fetchlet-http 0.2.0
+  MIT OR Apache-2.0
+  https://github.com/SegaraRai/fetchlet
+fetchlet-net 0.2.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
 fetchlet-web 0.2.0
@@ -1069,6 +1078,9 @@ tokio-macros 2.7.2
 tokio-rustls 0.26.6
   MIT OR Apache-2.0
   https://github.com/rustls/tokio-rustls
+tokio-tungstenite 0.30.0
+  MIT
+  https://github.com/snapview/tokio-tungstenite
 tokio-util 0.7.20
   MIT
   https://github.com/tokio-rs/tokio
@@ -1117,6 +1129,9 @@ tray-icon 0.27.0
 try-lock 0.2.5
   MIT
   https://github.com/seanmonstar/try-lock
+tungstenite 0.30.0
+  MIT OR Apache-2.0
+  https://github.com/snapview/tungstenite-rs
 typeid 1.0.3
   MIT OR Apache-2.0
   https://github.com/dtolnay/typeid
@@ -1166,6 +1181,9 @@ web_atoms 0.3.0
   MIT OR Apache-2.0
   https://github.com/servo/html5ever
 webpki-root-certs 1.0.12
+  CDLA-Permissive-2.0
+  https://github.com/rustls/webpki-roots
+webpki-roots 1.0.12
   CDLA-Permissive-2.0
   https://github.com/rustls/webpki-roots
 webview2-com 0.39.1
@@ -1948,7 +1966,19 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ================================================================================
-License of: fetchlet 0.2.0, fetchlet-http 0.2.0, fetchlet-web 0.2.0
+License of: esm-env 1.2.2
+================================================================================
+
+Copyright 2022 Benjamin McCann
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+================================================================================
+License of: fetchlet 0.2.0, fetchlet-http 0.2.0, fetchlet-net 0.2.0, fetchlet-web 0.2.0
 ================================================================================
 
 MIT License
@@ -4992,6 +5022,33 @@ License of: darling 0.24.1, darling_core 0.24.1, darling_macro 0.24.1
 MIT License
 
 Copyright (c) 2017 Ted Driggs
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
+License of: data-encoding 2.11.1
+================================================================================
+
+The MIT License (MIT)
+
+Copyright (c) 2015-2020 Julien Cretin
+Copyright (c) 2017-2020 Google Inc.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9586,6 +9643,31 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
+License of: tokio-tungstenite 0.30.0
+================================================================================
+
+Copyright (c) 2017 Daniel Abramov
+Copyright (c) 2017 Alexey Galakhov
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+================================================================================
 License of: tower 0.5.3, tower-layer 0.3.3, tower-service 0.3.3
 ================================================================================
 
@@ -9707,6 +9789,31 @@ License of: try-lock 0.2.5
 
 Copyright (c) 2018-2023 Sean McArthur
 Copyright (c) 2016 Alex Crichton
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+================================================================================
+License of: tungstenite 0.30.0
+================================================================================
+
+Copyright (c) 2017 Alexey Galakhov
+Copyright (c) 2016 Jason Housley
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9982,7 +10089,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-License of: webpki-root-certs 1.0.12
+License of: webpki-root-certs 1.0.12, webpki-roots 1.0.12
 ================================================================================
 
 # Community Data License Agreement - Permissive - Version 2.0

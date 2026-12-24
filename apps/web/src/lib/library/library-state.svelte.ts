@@ -217,6 +217,10 @@ export class LibraryState {
     return this.#trackLookup.get(id) ?? null;
   }
 
+  has(id: string): boolean {
+    return this.#trackLookup.has(id);
+  }
+
   tracksFor(ids: readonly string[]): Track[] {
     return ids.flatMap((id) => {
       const track = this.#trackLookup.get(id);

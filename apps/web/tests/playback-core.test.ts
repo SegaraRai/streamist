@@ -132,6 +132,7 @@ async function setup() {
       library: {
         tracks: tracks as never,
         track: (id) => tracks.find((track) => track.id === id) ?? null,
+        has: (id: string) => tracks.some((track) => track.id === id),
       },
       device: {
         values: DEFAULT_DEVICE_SETTINGS,

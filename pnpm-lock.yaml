@@ -620,9 +620,6 @@ importers:
       '@streamist/core':
         specifier: workspace:*
         version: link:../core
-      '@tauri-apps/api':
-        specifier: 'catalog:'
-        version: 2.13.0
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

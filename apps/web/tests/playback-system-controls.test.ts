@@ -76,7 +76,11 @@ async function join(active: DeviceId | null, playing: boolean, positionMs = 0) {
   const player = new PlayerState({
     client: { scope: {}, key: (key: string) => key },
     user: null,
-    library: { tracks, track: (id: string) => tracks.find((track) => track.id === id) ?? null },
+    library: {
+      tracks,
+      track: (id: string) => tracks.find((track) => track.id === id) ?? null,
+      has: (id: string) => tracks.some((track) => track.id === id),
+    },
     offline: { urlFor: () => undefined },
     device: deviceStub(),
     error: null,

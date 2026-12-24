@@ -1,3 +1,4 @@
+import type { ApiTransport } from "@streamist/client/api-transport";
 import {
   PlaybackServerMessageSchema,
   type DeviceId,
@@ -10,18 +11,44 @@ import {
   type PlaybackState,
 } from "@streamist/core";
 
-import type { ClientContext } from "#lib/client-context.svelte.ts";
-
 const PING_MILLIS = 30_000;
 const PONG_TIMEOUT_MILLIS = 10_000;
 const COMMAND_TIMEOUT_MILLIS = 10_000;
+
+/** Tells a connection when to try again at once, and that the user is here. */
+export interface PlaybackWakeups {
+  /** Returns the function that stops. */
+  (link: { reconnect: () => void; focus: () => void }): () => void;
+}
+
+/** A page's: its network came back, or the user came back to it. */
+export const pageWakeups: PlaybackWakeups = ({ reconnect, focus }) => {
+  const visible = () => {
+    if (document.visibilityState === "visible") {
+      reconnect();
+      focus();
+    }
+  };
+  window.addEventListener("online", reconnect);
+  window.addEventListener("focus", focus);
+  document.addEventListener("visibilitychange", visible);
+  return () => {
+    window.removeEventListener("online", reconnect);
+    window.removeEventListener("focus", focus);
+    document.removeEventListener("visibilitychange", visible);
+  };
+};
 
 export type PlaybackConnectionState = "disconnected" | "connecting" | "connected";
 
 export interface PlaybackConnectHandlers {
   /** The device as it introduces itself on every connection. */
   device(): PlaybackDeviceInfo;
-  onConnection(state: PlaybackConnectionState): void;
+  /**
+   * The state of the link. `account` is that of the connection to the account's hub, where the
+   * link itself goes elsewhere: to the app's host, which plays on without the hub.
+   */
+  onConnection(state: PlaybackConnectionState, account?: PlaybackConnectionState): void;
   onDevices(devices: PlaybackDevice[]): void;
   onSession(session: PlaybackSession): void;
   /** This connection plays now: from the session's state, then running the command if any. */
@@ -40,6 +67,8 @@ export interface PlaybackConnectHandlers {
 /** What the app needs from its link to the account's playback hub. */
 export interface PlaybackLink {
   readonly connectionId: string | null;
+  /** The connection of the app's host, which plays for the page. */
+  readonly hostConnectionId?: string;
   /** The hub's clock now. */
   serverNow(): number;
   start(): void;
@@ -52,11 +81,11 @@ export interface PlaybackLink {
 }
 
 /**
- * One page's connection to the account's playback hub. It reconnects on its own with backoff;
- * while it is down, the page plays on its own as if no other device existed.
+ * A player's connection to the account's playback hub. It reconnects on its own with backoff;
+ * while it is down, the player plays on its own as if no other device existed.
  */
 export class PlaybackConnect implements PlaybackLink {
-  readonly #client: ClientContext;
+  readonly #api: ApiTransport;
   readonly #handlers: PlaybackConnectHandlers;
   #socket: WebSocket | null = null;
   #connectionId: string | null = null;
@@ -79,18 +108,17 @@ export class PlaybackConnect implements PlaybackLink {
   #closed = false;
   /** Whether a connection has been welcomed before: the next welcome is a reconnection. */
   #welcomed = false;
-  readonly #onOnline = () => this.#reconnectSoon();
-  readonly #onVisible = () => {
-    if (document.visibilityState === "visible") {
-      this.#reconnectSoon();
-      this.focus();
-    }
-  };
-  readonly #onFocus = () => this.focus();
+  readonly #wakeups: PlaybackWakeups;
+  #stopWakeups: (() => void) | null = null;
 
-  constructor(client: ClientContext, handlers: PlaybackConnectHandlers) {
-    this.#client = client;
+  constructor(
+    api: ApiTransport,
+    handlers: PlaybackConnectHandlers,
+    wakeups: PlaybackWakeups = pageWakeups,
+  ) {
+    this.#api = api;
     this.#handlers = handlers;
+    this.#wakeups = wakeups;
   }
 
   get connectionId(): string | null {
@@ -112,17 +140,16 @@ export class PlaybackConnect implements PlaybackLink {
   }
 
   start(): void {
-    window.addEventListener("online", this.#onOnline);
-    window.addEventListener("focus", this.#onFocus);
-    document.addEventListener("visibilitychange", this.#onVisible);
+    this.#stopWakeups = this.#wakeups({
+      reconnect: () => this.#reconnectSoon(),
+      focus: () => this.focus(),
+    });
     void this.#connect();
   }
 
   stop(): void {
     this.#closed = true;
-    window.removeEventListener("online", this.#onOnline);
-    window.removeEventListener("focus", this.#onFocus);
-    document.removeEventListener("visibilitychange", this.#onVisible);
+    this.#stopWakeups?.();
     this.#clearTimers();
     this.#socket?.close(1000, "Signed out");
     this.#socket = null;
@@ -188,7 +215,7 @@ export class PlaybackConnect implements PlaybackLink {
     this.#handlers.onConnection("connecting");
     let url: string;
     try {
-      const response = await this.#client.api.request("/playback/tickets", {
+      const response = await this.#api.request("/playback/tickets", {
         method: "POST",
       });
       const body = (await response.json().catch(() => null)) as { data?: { url?: string } } | null;

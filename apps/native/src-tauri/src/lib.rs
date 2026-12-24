@@ -78,18 +78,16 @@ pub fn run() {
                 conversion::start(&app.path().app_data_dir()?, auth.clone())
                     .map_err(|error| format!("conversion storage is unavailable: {error}"))?,
             );
+            let api = web::api(auth.clone(), offline.clone(), media.clone());
             // The pages are rendered in this process before the window asks for the first one.
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
-            let webview = tauri::async_runtime::block_on(web::start(
-                auth.clone(),
-                offline.clone(),
-                media.clone(),
-            ))?;
-            app.manage(auth);
-            app.manage(offline);
+            let webview = tauri::async_runtime::block_on(web::start(api.clone()))?;
+            app.manage(auth.clone());
+            app.manage(offline.clone());
             #[cfg(target_os = "android")]
             playback::provide_media_files(media.clone());
             app.manage(media);
+            playback::session::start(app.handle(), api, auth, offline)?;
             auth::install_deep_link_handler(app.handle());
             let mut window = app
                 .config()
@@ -171,17 +169,7 @@ pub fn run() {
             offline::commands::offline_snapshot,
             offline::commands::offline_save,
             offline::commands::offline_remove,
-            playback::commands::playback_state,
-            playback::commands::playback_load,
-            playback::commands::playback_play,
-            playback::commands::playback_pause,
-            playback::commands::playback_seek,
-            playback::commands::playback_set_volume,
-            playback::commands::playback_set_next,
-            playback::commands::playback_prefetch,
-            playback::commands::playback_forward_controls,
-            playback::commands::playback_update_metadata,
-            playback::commands::playback_clear,
+            playback::session::playback_session,
             update::commands::update_supported,
             update::commands::update_check,
             update::commands::update_install,

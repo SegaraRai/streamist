@@ -57,6 +57,16 @@ const WHOLE_LIBRARY_ENTITIES: i64 = 300;
 const NO_PART: &str =
     r#"{"view":"none","counts":{"album":0,"artist":0,"playlist":0,"track":0},"trackCounts":{}}"#;
 
+/// What became of changes to a library.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kept {
+    /// They do not follow the library that is saved, which must be read whole.
+    Missed,
+    /// There were none.
+    Unchanged,
+    Changed,
+}
+
 /// A saved answer of `GET /api/bootstrap`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct SavedBootstrap {
@@ -93,7 +103,7 @@ fn put(
 impl Database {
     /// Saves a full bootstrap response for offline use, ignoring partial page responses so they
     /// never overwrite the cached library.
-    pub fn save_aggregate(&self, account: &str, profile: &str, body: &[u8]) -> Result<()> {
+    pub fn save_aggregate(&self, account: &str, profile: &str, body: &[u8]) -> Result<Kept> {
         #[derive(Deserialize)]
         struct Aggregate {
             session: serde_json::Value,
@@ -108,7 +118,7 @@ impl Database {
         }
         let Answer { data } = serde_json::from_slice::<Answer<Aggregate>>(body)?;
         if data.library.part.is_some() {
-            return Ok(());
+            return Ok(Kept::Unchanged);
         }
         let profile_id = data.profiles["activeProfileId"].as_str();
         let metadata = serde_json::json!({
@@ -124,7 +134,8 @@ impl Database {
                 revision: data.library.revision,
                 entities: data.library.entities,
             },
-        )
+        )?;
+        Ok(Kept::Changed)
     }
 
     fn store_library(
@@ -147,16 +158,15 @@ impl Database {
         Ok(transaction.commit()?)
     }
 
-    /// Applies the answer of `GET /api/library/sync?after={after}`, and tells whether the saved
-    /// library is as new as that answer now. Changes that do not follow the saved revision are
-    /// left out: the library must then be read whole.
+    /// Applies the answer of `GET /api/library/sync?after={after}`. Changes that do not follow
+    /// the saved revision are left out.
     pub fn save_changes(
         &self,
         account: &str,
         profile: &str,
         after: i64,
         body: &[u8],
-    ) -> Result<bool> {
+    ) -> Result<Kept> {
         let Answer { data } = serde_json::from_slice::<Answer<Changes>>(body)?;
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
@@ -169,10 +179,10 @@ impl Database {
             .optional()?;
         let whole = data.changed && data.mode == "snapshot";
         if revision.is_none_or(|revision| !whole && revision != after) {
-            return Ok(false);
+            return Ok(Kept::Missed);
         }
         if !data.changed {
-            return Ok(true);
+            return Ok(Kept::Unchanged);
         }
         if whole {
             clear(&transaction, account, profile)?;
@@ -189,7 +199,7 @@ impl Database {
             params![account, profile, data.revision],
         )?;
         transaction.commit()?;
-        Ok(true)
+        Ok(Kept::Changed)
     }
 
     /// The saved library as `GET /api/bootstrap` answers it. While a page renders, which the API
@@ -287,6 +297,7 @@ mod tests {
         database
             .save_changes("a", "owner", after, body.to_string().as_bytes())
             .unwrap()
+            == Kept::Changed
     }
 
     fn saved(database: &Database, profile: &str) -> Value {

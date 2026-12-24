@@ -1,28 +1,24 @@
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+import { NativePlaybackBackend, type NativePlayerHost } from "./native-playback.ts";
 import type { PlaybackSnapshot } from "./playback-backend.ts";
-import { TauriPlaybackBackend } from "./playback.ts";
 
-const host = vi.hoisted(() => ({
-  listeners: new Map<string, (event: { payload: unknown }) => void>(),
+const host = {
+  listeners: new Map<string, (payload: never) => void>(),
   invoke: vi.fn<(command: string, args?: unknown) => Promise<unknown>>(),
-}));
-
-vi.mock("@tauri-apps/api/core", () => ({
-  isTauri: () => true,
-  invoke: host.invoke,
-}));
-vi.mock("@tauri-apps/api/event", () => ({
-  listen: async (name: string, listener: (event: { payload: unknown }) => void) => {
+};
+const bridge: NativePlayerHost = {
+  invoke: host.invoke as NativePlayerHost["invoke"],
+  listen: async (name, listener) => {
     host.listeners.set(name, listener);
     return () => host.listeners.delete(name);
   },
-}));
+};
 
 const EVENTS = ["play", "pause", "timeupdate", "seeked", "playrequest", "pauserequest"] as const;
 
 let state: PlaybackSnapshot;
-let backend: TauriPlaybackBackend;
+let backend: NativePlaybackBackend;
 let heard: string[];
 
 /** What the host says after something changed there. */
@@ -35,7 +31,7 @@ function change(changes: Partial<PlaybackSnapshot>): PlaybackSnapshot {
   return state;
 }
 
-const say = (name: string, payload?: unknown) => host.listeners.get(name)?.({ payload });
+const say = (name: string, payload?: unknown) => host.listeners.get(name)?.(payload as never);
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -49,7 +45,7 @@ beforeEach(async () => {
     sequence: 1,
   };
   host.invoke.mockReset().mockImplementation(async () => state);
-  backend = new TauriPlaybackBackend({ account: "account" } as never);
+  backend = new NativePlaybackBackend({ account: "account", profile: null }, bridge);
   heard = [];
   for (const name of EVENTS) {
     backend.addEventListener(name, () => heard.push(name));

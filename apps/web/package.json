@@ -45,6 +45,10 @@
       "native": "./src/platform/native/offline-store.ts",
       "default": "./src/platform/web/offline-store.ts"
     },
+    "#platform/playback-host": {
+      "native": "./src/platform/native/playback-host.ts",
+      "default": "./src/platform/web/playback-host.ts"
+    },
     "#platform/scope": {
       "native": "./src/platform/native/scope.ts",
       "default": "./src/platform/web/scope.ts"

@@ -239,9 +239,21 @@ impl Accounts {
         })
     }
 
-    /// The origin of the server `account` belongs to.
-    pub fn origin(&self, account: &str) -> Result<url::Origin, AuthError> {
-        Ok(self.session(account)?.profile.origin())
+    /// Whether a WebSocket address is on the server of an account.
+    pub fn serves(&self, socket: &url::Url) -> bool {
+        let mut address = socket.clone();
+        let scheme = if socket.scheme() == "wss" {
+            "https"
+        } else {
+            "http"
+        };
+        address.set_scheme(scheme).is_ok()
+            && self.read().is_ok_and(|inner| {
+                let origin = address.origin();
+                inner.registry.accounts.iter().any(|account| {
+                    url::Url::parse(&account.origin).is_ok_and(|server| server.origin() == origin)
+                })
+            })
     }
 
     /// The path the window opens at launch.

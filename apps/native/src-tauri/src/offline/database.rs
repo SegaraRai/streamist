@@ -57,6 +57,28 @@ CREATE TABLE file (
 ) WITHOUT ROWID;
 ";
 
+/// What the player keeps: the queue that a profile had last, for when its hub cannot be reached,
+/// and the plays that the server does not have yet. One that is `open` still lasts.
+const PLAYER_SCHEMA: &str = "
+CREATE TABLE player (
+  account TEXT NOT NULL,
+  profile TEXT NOT NULL,
+  state TEXT NOT NULL,
+  PRIMARY KEY (account, profile)
+) WITHOUT ROWID;
+CREATE TABLE play (
+  account TEXT NOT NULL,
+  profile TEXT NOT NULL,
+  id TEXT NOT NULL,
+  open INTEGER NOT NULL,
+  play TEXT NOT NULL,
+  PRIMARY KEY (account, profile, id)
+) WITHOUT ROWID;
+";
+
+/// The schema's steps: a database of version `n` lacks those from `n` on.
+const MIGRATIONS: [&str; 2] = [SCHEMA, PLAYER_SCHEMA];
+
 /// A track whose files are to be fetched.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Waiting {
@@ -197,10 +219,10 @@ impl Database {
         connection.pragma_update(None, "synchronous", "NORMAL")?;
         connection.pragma_update(None, "foreign_keys", true)?;
         let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-        if version == 0 {
+        for (done, migration) in (0_i64..).zip(MIGRATIONS).skip_while(|(n, _)| *n < version) {
             let transaction = connection.transaction()?;
-            transaction.execute_batch(SCHEMA)?;
-            transaction.pragma_update(None, "user_version", 1)?;
+            transaction.execute_batch(migration)?;
+            transaction.pragma_update(None, "user_version", done + 1)?;
             transaction.commit()?;
         }
         Ok(Self(Mutex::new(connection)))
@@ -244,6 +266,17 @@ impl Database {
             }
         }
         Ok(snapshot)
+    }
+
+    /// The media path of a track's file, if it is saved.
+    pub fn saved_path(&self, account: &str, profile: &str, id: &str) -> Result<Option<String>> {
+        self.lock()
+            .prepare_cached(
+                "SELECT path FROM track
+                 WHERE account = ?1 AND profile = ?2 AND id = ?3 AND queued IS NULL",
+            )?
+            .query_row([account, profile, id], |row| row.get(0))
+            .optional()
     }
 
     /// The bytes still to be fetched for all waiting tracks of the device.
@@ -434,7 +467,7 @@ impl Database {
     pub fn forget_account(&self, account: &str) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        for table in ["library", "entity", "track"] {
+        for table in ["library", "entity", "track", "player", "play"] {
             transaction.execute(
                 &format!("DELETE FROM {table} WHERE account = ?1"),
                 [account],

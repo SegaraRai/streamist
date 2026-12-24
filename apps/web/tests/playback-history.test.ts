@@ -95,7 +95,11 @@ async function setup(ids: string[]) {
   const player = new PlayerState({
     client: { scope: "test", key: (key: string) => key },
     user: { id: "user" },
-    library: { tracks, track: (id: string) => tracks.find((track) => track.id === id) ?? null },
+    library: {
+      tracks,
+      track: (id: string) => tracks.find((track) => track.id === id) ?? null,
+      has: (id: string) => tracks.some((track) => track.id === id),
+    },
     offline: { urlFor: () => undefined },
     device: deviceStub(),
     error: null,

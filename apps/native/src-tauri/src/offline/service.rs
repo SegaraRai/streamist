@@ -213,18 +213,12 @@ impl<S: Source> Offline<S> {
         Some((self.path(account, path)?, content_type))
     }
 
-    /// Whether `source` is the URL of a saved playback file of `account`.
-    pub fn owns(&self, account: &str, source: &str) -> bool {
-        let Some(file) = Url::parse(source)
-            .ok()
-            .and_then(|url| url.to_file_path().ok())
-        else {
-            return false;
-        };
-        file.file_stem()
-            .and_then(|id| id.to_str())
-            .and_then(|id| self.path(account, &format!("/media/audio/{id}")))
-            .is_some_and(|expected| file == expected)
+    /// The media path of a track's file, if the profile has it saved and it can be reached.
+    pub fn saved(&self, account: &str, profile: &str, id: &str) -> Option<String> {
+        if !self.reachable.load(Ordering::SeqCst) {
+            return None;
+        }
+        self.database.saved_path(account, profile, id).ok()?
     }
 
     /// What a profile has saved, or nothing while the files cannot be reached.
@@ -480,10 +474,9 @@ mod tests {
             let url = &snapshot.saved[0].url;
             let file = Url::parse(url).unwrap().to_file_path().unwrap();
             assert_eq!(std::fs::read_to_string(file).unwrap(), "one");
-            assert!(offline.owns("a", url));
-            assert!(!offline.owns("b", url));
-            assert!(!offline.owns("a", "file:///C:/Windows/win.ini"));
-            assert!(!offline.owns("a", "https://streamist.example/media/audio/f1"));
+            let saved = |profile: &str| offline.saved("a", profile, "1");
+            assert_eq!(saved("owner").as_deref(), Some("/media/audio/f1"));
+            assert_eq!(saved("other"), None);
 
             offline.remove("a", "owner", &["1".into()]).unwrap();
             assert_eq!(device.files(), ["cover.image", "f2.media"]);
@@ -572,7 +565,6 @@ mod tests {
             let file = Url::parse(&saved[0].url).unwrap().to_file_path().unwrap();
             assert!(file.starts_with(&chosen));
             assert_eq!(std::fs::read_to_string(file).unwrap(), "one");
-            assert!(offline.owns("a", &saved[0].url));
 
             // It is still there after a restart, which removes nothing that is not the app's.
             std::fs::create_dir(chosen.join("a/mine")).unwrap();

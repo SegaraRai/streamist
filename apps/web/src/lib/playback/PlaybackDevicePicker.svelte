@@ -92,9 +92,9 @@
         </span>
       </button>
     {/each}
-    {#if app.player.hub.connection !== "connected"}
+    {#if app.player.hub.accountConnection !== "connected"}
       <p {...style("px-2 py-1 text-xs text-muted")}>
-        {app.player.hub.connection === "connecting"
+        {app.player.hub.accountConnection === "connecting"
           ? $t`Connecting to your other devices…`
           : $t`Not connected to your other devices.`}
       </p>

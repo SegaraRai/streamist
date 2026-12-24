@@ -57,6 +57,15 @@ fn main() {
     tauri_build::build()
 }
 
+/// The pages, and the player that runs without them.
+const WEB_FILES: [&str; 5] = [
+    "fetchlet.json",
+    "server.js",
+    "assets.flpk",
+    "playback/fetchlet.json",
+    "playback/server.js",
+];
+
 /// The SvelteKit build for the fetchlet runtime, embedded with `include_artifact!`.
 ///
 /// With `STREAMIST_NATIVE_WEB_STUB=1`, empty files stand in for it, so checks, lints and unit
@@ -67,8 +76,9 @@ fn embed_web_artifact() {
     println!("cargo::rustc-check-cfg=cfg(streamist_web_stub)");
     if std::env::var_os("STREAMIST_NATIVE_WEB_STUB").is_some_and(|value| value == "1") {
         let stub = std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("web-stub");
-        std::fs::create_dir_all(&stub).expect("the web stub directory must be writable");
-        for file in ["fetchlet.json", "server.js", "assets.flpk"] {
+        std::fs::create_dir_all(stub.join("playback"))
+            .expect("the web stub directory must be writable");
+        for file in WEB_FILES {
             std::fs::write(stub.join(file), b"").expect("a web stub file must be writable");
         }
         let path = stub.display().to_string().replace('\\', "/");
@@ -85,7 +95,7 @@ fn embed_web_artifact() {
             artifact.display()
         )
     });
-    for file in ["fetchlet.json", "server.js", "assets.flpk"] {
+    for file in WEB_FILES {
         let path = artifact.join(file);
         println!("cargo::rerun-if-changed={}", path.display());
         assert!(

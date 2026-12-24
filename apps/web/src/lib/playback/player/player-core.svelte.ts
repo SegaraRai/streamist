@@ -322,6 +322,7 @@ export class PlayerCore {
   async finishHistory(): Promise<void> {
     this.#audio.endPlay("interrupted");
     await this.#recorder.settled();
+    await this.#environment.finishPlay?.().catch(() => {});
     await this.sendHistory();
   }
 
@@ -368,6 +369,11 @@ export class PlayerCore {
       return;
     }
     await this.toggle();
+  }
+
+  /** Does what a command says, here or on the device that plays. */
+  command(command: PlaybackCommand): Promise<void> {
+    return this.#dispatch(command);
   }
 
   playNext() {

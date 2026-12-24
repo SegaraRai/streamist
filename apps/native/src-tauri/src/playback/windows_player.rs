@@ -1,10 +1,10 @@
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use windows::Media::Playback::{MediaPlaybackCommandManager, MediaPlayer};
 
 use crate::media_store::MediaReader;
 
 use super::{
-    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
+    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot, session,
     system_controls::{SystemControl, Transport, obey, publish_state},
     taskbar::set_taskbar_locale,
     windows_media_stream::MediaStream,
@@ -87,23 +87,21 @@ impl PlatformPlayer {
             .and_then(|behavior| behavior.SetEnablingRule(MediaCommandEnablingRule::Always))
             .map_err(native_error)?;
 
-        let next_app = app.clone();
         manager
             .NextReceived(&TypedEventHandler::new(
                 move |_, args: Ref<MediaPlaybackCommandManagerNextReceivedEventArgs>| {
                     // The page decides what comes next, not the list.
                     args.ok()?.SetHandled(true)?;
-                    let _ = next_app.emit("playback://next", ());
+                    session::tell("playback://next", ());
                     Ok(())
                 },
             ))
             .map_err(native_error)?;
-        let previous_app = app.clone();
         manager
             .PreviousReceived(&TypedEventHandler::new(
                 move |_, args: Ref<MediaPlaybackCommandManagerPreviousReceivedEventArgs>| {
                     args.ok()?.SetHandled(true)?;
-                    let _ = previous_app.emit("playback://previous", ());
+                    session::tell("playback://previous", ());
                     Ok(())
                 },
             ))
@@ -163,7 +161,7 @@ impl PlatformPlayer {
                         player.transport.give_up();
                         Ok(())
                     });
-                    let _ = app.emit("playback://error", ());
+                    session::tell("playback://error", ());
                 });
                 Ok(())
             }))
@@ -271,7 +269,7 @@ impl PlatformPlayer {
                 tauri::async_runtime::spawn(async move {
                     let manager = app.state::<PlaybackManager>();
                     if let Ok(Some(event)) = manager.with_player(|player| player.failed(&item)) {
-                        let _ = app.emit(event, ());
+                        session::tell(event, ());
                     }
                 });
                 Ok(())

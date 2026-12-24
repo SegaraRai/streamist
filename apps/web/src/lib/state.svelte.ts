@@ -489,7 +489,7 @@ export class AppState {
 
   /** Whether the hub tells this page when the imports move on, so it need not keep asking. */
   get jobsNotified(): boolean {
-    return this.player.hub.connection === "connected";
+    return this.player.hub.accountConnection === "connected";
   }
 
   /**

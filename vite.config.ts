@@ -368,10 +368,10 @@ export default defineConfig({
           ],
         },
       },
-      // The host's tests that serve the real web build, which the stubbed tests ignore.
+      // The host's tests that serve or run the real web build, which the stubbed tests ignore.
       "test:native-web": {
         command:
-          "cargo test --manifest-path apps/native/src-tauri/Cargo.toml web::tests:: -- --include-ignored",
+          "cargo test --manifest-path apps/native/src-tauri/Cargo.toml -- --include-ignored web::tests:: playback::session::",
         dependsOn: ["@streamist/web#build:native", "test:native-rust"],
         cache: {
           output: [],

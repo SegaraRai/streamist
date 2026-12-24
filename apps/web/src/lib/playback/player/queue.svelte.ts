@@ -98,7 +98,7 @@ export class PlayerQueue {
     const library = this.#library();
     return upcomingEntries(this.#shared, {
       ...this.#passOptions,
-      has: (trackId) => Boolean(library.track(trackId)),
+      has: (trackId) => library.has(trackId),
     }).flatMap((index) => byIndex.get(index) ?? []);
   });
 
@@ -107,7 +107,7 @@ export class PlayerQueue {
     const library = this.#library();
     return upcomingEntries(this.#shared, {
       ...this.#passOptions,
-      has: (trackId) => Boolean(library.track(trackId)),
+      has: (trackId) => library.has(trackId),
       limit: count,
     }).flatMap((index) => {
       const entry = this.playQueue.entries[index];
@@ -237,7 +237,10 @@ export class PlayerQueue {
     const wraps =
       this.repeat !== "off" &&
       index < this.playQueue.current &&
-      this.upcoming.some((item) => item.entryId === entryId);
+      upcomingEntries(this.#shared, {
+        ...this.#passOptions,
+        has: (trackId) => this.#library().has(trackId),
+      }).includes(index);
     return skipSharedQueue(
       wraps ? nextPass(this.#shared, this.#passOptions) : this.#shared,
       entryId,

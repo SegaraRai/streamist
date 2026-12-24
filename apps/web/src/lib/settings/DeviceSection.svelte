@@ -18,9 +18,9 @@
   const playbackDeviceName = $derived(editedDeviceName ?? app.player.deviceName);
   const accentInputValue = $derived(app.device.values.accentColor ?? defaultAccentColor);
   const playbackStatus = $derived(
-    app.player.hub.connection === "connected"
+    app.player.hub.accountConnection === "connected"
       ? $t`Connected`
-      : app.player.hub.connection === "connecting"
+      : app.player.hub.accountConnection === "connecting"
         ? $t`Connecting…`
         : $t`Disconnected`,
   );

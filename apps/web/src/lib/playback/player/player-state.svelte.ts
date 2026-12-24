@@ -5,7 +5,9 @@ import { untrack } from "svelte";
 import type { TrackText } from "#lib/api.ts";
 import { viewLibrary } from "#lib/library/library-view.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
+import { HostedPlayer } from "#lib/playback/host/hosted-environment.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
+import { playbackHost } from "#platform/playback-host";
 
 import type { PlayerCoreHost } from "./environment.ts";
 import { PlayerMetadata } from "./metadata.svelte.ts";
@@ -21,7 +23,10 @@ export interface PlayerHost extends PlayerCoreHost, PageEnvironmentHost {
   readonly device: DeviceSettingsState;
 }
 
-/** The account's playback as this page plays, shows and controls it. */
+/**
+ * The account's playback as this page plays, shows and controls it. In the native apps the app's
+ * host plays, and this page is what shows and controls it.
+ */
 export class PlayerState extends PlayerCore {
   /** Whether the page came with the news that nothing plays. */
   #seededIdle = $state(false);
@@ -29,12 +34,25 @@ export class PlayerState extends PlayerCore {
   readonly ui: PlayerPresentation;
 
   readonly #metadata: PlayerMetadata;
+  /** The player of the app's host, if this page does not play by itself. */
+  readonly #hosted: HostedPlayer | null;
   #stopFollowing: (() => void) | null = null;
 
   constructor(host: PlayerHost) {
     const metadata = new PlayerMetadata(host);
-    super(host, pageEnvironment(host, metadata));
+    const bridge = playbackHost(host.client);
+    const hosted = bridge && new HostedPlayer(bridge, host);
+    const environment = pageEnvironment(host, metadata);
+
+    super(host, hosted?.environment(environment) ?? environment);
+
     this.#metadata = metadata;
+    this.#hosted = hosted;
+    if (hosted) {
+      metadata.onArtworkReady = (id, url) => hosted.artworkReady(id, url);
+      hosted.onVolume = () => this.parts.device.useStoredVolume(this.hub.target === "local");
+    }
+
     this.ui = new PlayerPresentation(
       () => {
         const current = this.current;
@@ -134,6 +152,10 @@ export class PlayerState extends PlayerCore {
           untrack(() => follower.tell());
         });
       }
+      $effect(() => {
+        this.#hosted?.settingsKey();
+        untrack(() => this.#hosted?.settingsChanged());
+      });
     });
   }
 

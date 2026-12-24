@@ -165,7 +165,9 @@ export default defineConfig(({ command, mode }) => {
         },
         // Serialized after the Worker build: both write SvelteKit's generated tsconfig.
         "build:native": {
-          command: "vp build --mode native",
+          // The pages, and then the player that the host runs without them.
+          command:
+            "vp build --mode native && vp build --config config/playback-host.config.ts && fetchlet build dist/playback-host/player.mjs --out dist/native/playback --backend quickjs --require crypto",
           dependsOn: ["build"],
           cache: {
             input: [{ auto: true }, ...cacheExcludes],

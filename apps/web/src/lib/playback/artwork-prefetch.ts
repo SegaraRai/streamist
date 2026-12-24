@@ -20,6 +20,11 @@ export class ArtworkPrefetcher {
     return id ? this.#converted.get(id) : undefined;
   }
 
+  /** Returns the converted JPEG data URL of an artwork. */
+  converted(id: string): string | undefined {
+    return this.#converted.get(id);
+  }
+
   /**
    * Warms the browser image cache for `tracks` and, when `convertForSmtc` is set, converts their
    * artwork to a JPEG data URL. `onConverted` is called with the artwork ID once ready.

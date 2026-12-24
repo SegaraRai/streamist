@@ -1,14 +1,11 @@
 use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
-use tauri::{
-    AppHandle, Emitter,
-    ipc::{Channel, InvokeResponseBody},
-};
+use tauri::ipc::{Channel, InvokeResponseBody};
 
 use crate::auth::accounts::{OWNER_PROFILE, Scope};
 
-use super::{PlaybackMedia, PlaybackSnapshot};
+use super::{PlaybackMedia, PlaybackSnapshot, session};
 
 /// The media as the service plays it. It reads files of the server from the media store, so their
 /// addresses also say which account and profile they are read for.
@@ -33,24 +30,23 @@ pub(super) struct AttachPayload {
     pub(super) events: Channel,
 }
 
-/// What the media service tells: an event of the page, with the state it leaves the player in.
+/// What the media service tells: an event of the session, with the state it leaves the player in.
 #[derive(Deserialize)]
 struct ServiceEvent {
     name: String,
     snapshot: Option<PlaybackSnapshot>,
 }
 
-/// Passes the events of the media service on to the page. Tauri keeps every channel for good, so
+/// Passes the events of the media service on to the session. Tauri keeps every channel for good, so
 /// there is only one.
-pub(super) fn event_channel(app: &AppHandle) -> Channel {
+pub(super) fn event_channel() -> Channel {
     static CHANNEL: OnceLock<Channel> = OnceLock::new();
     CHANNEL
         .get_or_init(|| {
-            let app = app.clone();
             Channel::new(move |body| {
                 if let InvokeResponseBody::Json(json) = body {
                     let event: ServiceEvent = serde_json::from_str(&json)?;
-                    app.emit(&format!("playback://{}", event.name), event.snapshot)?;
+                    session::tell(&format!("playback://{}", event.name), event.snapshot);
                 }
                 Ok(())
             })

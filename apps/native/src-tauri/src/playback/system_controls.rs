@@ -1,9 +1,9 @@
 //! What the system's own controls do: the media controls, the media keys and the taskbar.
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 use windows::Media::Playback::MediaPlaybackState;
 
-use super::{PlaybackManager, PlaybackSnapshot, taskbar::show_taskbar_state};
+use super::{PlaybackManager, PlaybackSnapshot, session, taskbar::show_taskbar_state};
 
 #[derive(Clone, Copy)]
 pub(super) enum SystemControl {
@@ -22,12 +22,14 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
     tauri::async_runtime::spawn(async move {
         let manager = app.state::<PlaybackManager>();
         if manager.forwards_controls() {
-            let _ = match control {
-                SystemControl::Play | SystemControl::Toggle => app.emit("playback://play", ()),
-                SystemControl::Pause => app.emit("playback://pause", ()),
+            match control {
+                SystemControl::Play | SystemControl::Toggle => {
+                    session::tell("playback://play", ());
+                }
+                SystemControl::Pause => session::tell("playback://pause", ()),
                 // It is a position in the track that the system shows, not in the one that plays.
-                SystemControl::Seek(_) => Ok(()),
-            };
+                SystemControl::Seek(_) => {}
+            }
             return;
         }
         let snapshot = manager.with_player(|player| {
@@ -45,7 +47,7 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
                 SystemControl::Seek(_) => "playback://seeked",
                 _ => "playback://state",
             };
-            publish(&app, event, snapshot);
+            publish(event, snapshot);
         }
     });
 }
@@ -56,14 +58,14 @@ pub(super) fn publish_state(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let manager = app.state::<PlaybackManager>();
         if let Ok(snapshot) = manager.with_player(|player| player.snapshot()) {
-            publish(&app, "playback://state", snapshot);
+            publish("playback://state", snapshot);
         }
     });
 }
 
-fn publish(app: &AppHandle, event: &str, snapshot: PlaybackSnapshot) {
+fn publish(event: &str, snapshot: PlaybackSnapshot) {
     show_taskbar_state(snapshot.playing);
-    let _ = app.emit(event, snapshot);
+    session::tell(event, snapshot);
 }
 
 /// Whether the player plays, as it was last told to. Windows gets there in steps: right after

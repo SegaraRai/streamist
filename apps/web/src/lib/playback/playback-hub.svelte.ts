@@ -13,7 +13,7 @@ import type {
 } from "#lib/playback/playback-connect.ts";
 
 /**
- * Where this page's playback controls act. `local`: this page plays, or no device does.
+ * Where this page's playback controls act. `local`: this page or its app plays, or no device does.
  * `tab`: another page of this device plays. `remote`: another device plays.
  */
 export type PlaybackTarget = "local" | "tab" | "remote";
@@ -31,9 +31,11 @@ export type PlaybackHubEvents = Pick<
 /** This page's view of the account's playback hub: the devices, the session and who plays. */
 export class PlaybackHub {
   connection = $state<PlaybackConnectionState>("disconnected");
+  /** The connection to the account's other devices, for the user to see. */
+  accountConnection = $state<PlaybackConnectionState>("disconnected");
   /** The account's connected devices, this one included. */
-  devices = $state<PlaybackDevice[]>([]);
-  session = $state<PlaybackSession | null>(null);
+  devices = $state.raw<PlaybackDevice[]>([]);
+  session = $state.raw<PlaybackSession | null>(null);
 
   readonly #events: PlaybackHubEvents;
   /** The other device that played when the page was read, until this page hears from the hub. */
@@ -53,6 +55,7 @@ export class PlaybackHub {
   seed(device: PlaybackDevice | null, ownDeviceId: string | null): void {
     this.#rendered = device?.deviceId === ownDeviceId ? null : device;
     this.connection = "connecting";
+    this.accountConnection = "connecting";
   }
 
   /** This device, once the page has connected. */
@@ -72,7 +75,8 @@ export class PlaybackHub {
     if (
       this.connection !== "connected" ||
       !session?.activeConnectionId ||
-      session.activeConnectionId === this.#connectionId
+      session.activeConnectionId === this.#connectionId ||
+      session.activeConnectionId === this.#link?.hostConnectionId
     ) {
       return "local";
     }
@@ -106,8 +110,9 @@ export class PlaybackHub {
     const events = this.#events;
     const link = await openLink({
       device: () => events.device(),
-      onConnection: (state) => {
+      onConnection: (state, account = state) => {
         this.connection = state;
+        this.accountConnection = account;
         this.#connectionId = this.#link?.connectionId ?? null;
         if (state === "disconnected") {
           this.#rendered = null;

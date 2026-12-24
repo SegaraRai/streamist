@@ -125,6 +125,7 @@ it.each(["tab", "remote"])(
       library: {
         tracks,
         track: (id: string) => tracks.find((t) => t.id === id),
+        has: (id: string) => tracks.some((track) => track.id === id),
       },
       offline: {
         urlFor: () => undefined,

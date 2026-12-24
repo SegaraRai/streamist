@@ -171,6 +171,9 @@ last in the foreground.
 Volume belongs to each device. When the player disconnects, the hub waits 15 seconds for it to
 return before it pauses playback.
 
+In the native apps the client is the app's host, not a page: one player per process, for the
+account and profile opened last. See [Playback](PLAYBACK.md#in-the-native-apps).
+
 A client opens its WebSocket with a single-use ticket from `POST /api/playback/tickets`. The
 handshake cannot carry a bearer token, and a browser would attach its cookie to a handshake from
 any site. The ticket names the account and any managed profile, to find the hub that issued it.

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./api-transport": "./src/api-transport.ts",
     "./media": "./src/media.ts",
+    "./native-playback": "./src/native-playback.ts",
     "./playback": "./src/playback.ts",
     "./playback-backend": "./src/playback-backend.ts",
     "./playback-presentation": "./src/playback-presentation.ts",
@@ -14,14 +15,12 @@
   },
   "devDependencies": {
     "@streamist/core": "workspace:*",
-    "@tauri-apps/api": "catalog:",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vite-plus": "catalog:"
   },
   "peerDependencies": {
-    "@streamist/core": "workspace:*",
-    "@tauri-apps/api": "catalog:"
+    "@streamist/core": "workspace:*"
   }
 }

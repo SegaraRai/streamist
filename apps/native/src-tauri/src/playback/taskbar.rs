@@ -3,10 +3,10 @@ use std::sync::{
     atomic::{AtomicBool, AtomicIsize, Ordering},
 };
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
 
 use super::{
-    PlaybackManager,
+    PlaybackManager, session,
     system_controls::{SystemControl, obey},
 };
 
@@ -91,13 +91,13 @@ unsafe extern "system" fn taskbar_subclass_proc(
     } else if message == WM_COMMAND && ((wparam.0 >> 16) & 0xffff) as u32 == THBN_CLICKED {
         match (wparam.0 & 0xffff) as u32 {
             TASKBAR_PREVIOUS_ID => {
-                let _ = taskbar.app.emit("playback://previous", ());
+                session::tell("playback://previous", ());
             }
             TASKBAR_PLAY_PAUSE_ID => {
                 obey(&taskbar.app, SystemControl::Toggle);
             }
             TASKBAR_NEXT_ID => {
-                let _ = taskbar.app.emit("playback://next", ());
+                session::tell("playback://next", ());
             }
             _ => {}
         }

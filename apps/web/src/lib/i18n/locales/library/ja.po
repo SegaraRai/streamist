@@ -285,7 +285,7 @@ msgstr "キャンセル"
 msgid "Choose an artist for every contributor and credit a primary artist"
 msgstr "すべての参加者にアーティストを選び、メインアーティストを1人以上指定してください"
 
-#: src/lib/library/library-state.svelte.ts:675
+#: src/lib/library/library-state.svelte.ts:679
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
@@ -687,7 +687,7 @@ msgstr "画像 · {size}"
 msgid "Image actions"
 msgstr "画像の操作"
 
-#: src/lib/library/library-state.svelte.ts:697
+#: src/lib/library/library-state.svelte.ts:701
 msgid "Image processing failed"
 msgstr "画像の処理に失敗しました"
 
@@ -767,7 +767,7 @@ msgstr "歌詞"
 msgid "Manage images"
 msgstr "画像を管理"
 
-#: src/lib/library/library-state.svelte.ts:672
+#: src/lib/library/library-state.svelte.ts:676
 msgid "Media processing is temporarily unavailable."
 msgstr "メディア処理は一時的に利用できません。"
 
@@ -1239,11 +1239,11 @@ msgstr "このアーティストをゴミ箱に移します。{TRASH_RETENTION_D
 msgid "The credits need a primary artist"
 msgstr "クレジットにはメインアーティストが必要です"
 
-#: src/lib/library/library-state.svelte.ts:709
+#: src/lib/library/library-state.svelte.ts:713
 msgid "The image is still being processed. It appears once processing finishes."
 msgstr "画像はまだ処理中です。処理が終わると表示されます。"
 
-#: src/lib/library/library-state.svelte.ts:704
+#: src/lib/library/library-state.svelte.ts:708
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 

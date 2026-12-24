@@ -58,10 +58,14 @@ vp run @streamist/native#tauri:dev
 `tauri:dev` serves each new build of `apps/web/dist/native` and reloads the window, so run
 `vp run @streamist/web#build:native` after a change.
 
+The same task builds the player, which the host runs without a page, into
+`apps/web/dist/native/playback`; see [Playback](../../docs/PLAYBACK.md#in-the-native-apps). It has no
+reload: build and start the app again after a change to it.
+
 The `lint:native-rust` task (Clippy, which also checks the types) and `test:native-rust` build
 the host with `STREAMIST_NATIVE_WEB_STUB=1`, which embeds empty files instead of the web build,
 so they need no web build and do not rerun when it changes. `test:native-web` runs the tests that serve the
-real pages against `apps/web/dist/native`.
+real pages and run the real player against `apps/web/dist/native`.
 
 Android also needs JDK 17, Android SDK 36 and NDK 29:
 

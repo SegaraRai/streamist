@@ -1,7 +1,9 @@
 import { PLAY_BATCH, type Play } from "@streamist/core";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { databaseFor, type StoredPlay } from "#lib/offline/db.ts";
+import { databaseFor } from "#lib/offline/db.ts";
+
+import { postPlays } from "./plays-api.ts";
 
 /** A play still under way that was not saved for this long is over, where tabs cannot lock it. */
 const ABANDONED_MILLIS = 60_000;
@@ -57,31 +59,6 @@ async function closeAbandoned(client: ClientContext, userId: string): Promise<vo
   }
 }
 
-/** Sends plays; tells whether the server is done with them, taken or refused for good. */
-async function send(client: ClientContext, rows: readonly StoredPlay[]): Promise<boolean> {
-  const response = await client.api.request("/plays", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-    },
-    body: JSON.stringify({
-      plays: rows.map(({ play }) => play),
-    }),
-  });
-  if (response.ok) {
-    return true;
-  }
-  if (response.status !== 400) {
-    return false;
-  }
-  if (rows.length === 1) {
-    // It will never be accepted, and must not hold up the others.
-    return true;
-  }
-  const half = Math.ceil(rows.length / 2);
-  return (await send(client, rows.slice(0, half))) && (await send(client, rows.slice(half)));
-}
-
 /**
  * Sends the plays that wait on this device, one tab at a time. What cannot be sent now waits for
  * the next call; the server keeps a play that reaches it twice only once.
@@ -92,7 +69,13 @@ export async function sendPlays(client: ClientContext, userId: string): Promise<
     const { plays } = databaseFor(client, userId);
     while (navigator.onLine) {
       const rows = await plays.where("open").equals(0).limit(PLAY_BATCH).toArray();
-      if (rows.length === 0 || !(await send(client, rows))) {
+      if (
+        rows.length === 0 ||
+        !(await postPlays(
+          client.api,
+          rows.map(({ play }) => play),
+        ))
+      ) {
         return;
       }
       await plays.bulkDelete(rows.map(({ id }) => id));

@@ -28,8 +28,8 @@ const uploadHashing = "wasm-unsafe-eval";
 export function streamistCspDirectives(target: "web" | "native"): CspDirectives {
   if (target === "native") {
     // The Tauri window loads pages from the app's own URI scheme. Tauri IPC and the
-    // privileged image protocol are the only other origins the page may reach, besides the
-    // account's server: the host adds its WebSocket origin to connect-src (web.rs).
+    // privileged image protocol are the only other origins the page may reach: the host makes
+    // every request to the account's server, and has the connection to its playback hub.
     return {
       "default-src": ["self"],
       "base-uri": ["none"],
