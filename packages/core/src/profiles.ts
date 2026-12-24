@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AlbumIdSchema, PlaylistIdSchema, TagIdSchema, TrackIdSchema } from "./primitives.ts";
 
+/** Any UUID: profiles were given random ones before they got UUIDv7 as entities have. */
 export const ProfileIdSchema = z.uuid();
 
 export const ProfileKindSchema = z.enum(["owner", "managed"]);

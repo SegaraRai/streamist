@@ -23,6 +23,7 @@ function covers(middleware: Route, route: Route): boolean {
 }
 
 const PROFILE_ID = "019b2b6c-0000-7000-8000-000000000000";
+const JOB_ID = "019b2b6c-0000-7000-8000-000000000001";
 
 describe("route scopes", () => {
   it("declares a scope on every authenticated route", () => {
@@ -114,7 +115,11 @@ describe("route scopes", () => {
   };
 
   it("removes an import that left no file to delete, which needs no upload record changed", async () => {
-    const removal = request("library:write offline_access", "DELETE", "/api/library/jobs/j");
+    const removal = request(
+      "library:write offline_access",
+      "DELETE",
+      `/api/library/jobs/${JOB_ID}`,
+    );
     // The library answers over RPC with a plain result.
     removal.library.mockImplementation(
       async () =>

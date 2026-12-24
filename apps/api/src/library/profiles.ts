@@ -15,6 +15,7 @@ import {
 } from "@streamist/core";
 import { z } from "zod";
 
+import { uuidV7 } from "../utils.ts";
 import type { LibraryDurableObject } from "./durable-object.ts";
 import { deletePlaysOfProfile } from "./plays.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
@@ -56,7 +57,7 @@ export function ensureOwnerProfile(lib: LibraryDurableObject, ownerName = "Owner
     return profileFromRow(lib, existing as ProfileRow);
   }
   const now = Date.now();
-  const id = crypto.randomUUID();
+  const id = uuidV7();
   const name = ownerName.trim().slice(0, 80) || "Owner";
   insertOwnerProfile.runSync(lib.sql, {
     profileId: id,
@@ -127,7 +128,7 @@ export function createProfile(lib: LibraryDurableObject, caller: LibraryCaller, 
     return limitExceeded(`A library has at most ${String(LIMITS.profiles)} profiles`);
   }
   const now = Date.now();
-  const id = crypto.randomUUID();
+  const id = uuidV7();
   insertManagedProfile.runSync(lib.sql, {
     profileId: id,
     name: parsed.data.name,

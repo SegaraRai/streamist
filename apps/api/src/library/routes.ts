@@ -1,10 +1,14 @@
 import {
   AUTO_LOCALE,
+  AlbumIdSchema,
+  ArtistIdSchema,
   EntityRedirectTypeSchema,
+  JobIdSchema,
   LibraryQueryRequestSchema,
   LibraryViewSchema,
   PART_QUERY_LENGTH,
   RetryJobRequestSchema,
+  TrackIdSchema,
   TransformQueueMessageSchema,
   acceptedLanguages,
   localeSetting,
@@ -20,6 +24,7 @@ import {
   authenticate,
   defineAppHandler,
   optionalJsonBody,
+  orNotFound,
   requireIdentity,
   requireScope,
   type AppEnv,
@@ -210,35 +215,64 @@ library.get(
   ),
 );
 
-library.get("/tracks/:trackId/analysis", requireScope("library:read"), async (context) =>
-  resultResponse(
-    await callerLibrary(context).trackAnalysis(
-      libraryCaller(context),
-      context.req.param("trackId"),
+const trackParam = orNotFound(
+  z.object({
+    trackId: TrackIdSchema,
+  }),
+);
+
+const jobParam = orNotFound(
+  z.object({
+    jobId: JobIdSchema,
+  }),
+);
+
+const redirectParam = orNotFound(
+  z.object({
+    entityType: EntityRedirectTypeSchema,
+    entityId: z.union([AlbumIdSchema, ArtistIdSchema]),
+  }),
+);
+
+library.get(
+  "/tracks/:trackId/analysis",
+  requireScope("library:read"),
+  defineAppHandler({ param: trackParam })(async (context, { param }) =>
+    resultResponse(
+      await callerLibrary(context).trackAnalysis(libraryCaller(context), param.trackId),
     ),
   ),
 );
 
-library.get("/tracks/:trackId/details", requireScope("library:read"), async (context) =>
-  resultResponse(
-    await callerLibrary(context).trackDetails(libraryCaller(context), context.req.param("trackId")),
+library.get(
+  "/tracks/:trackId/details",
+  requireScope("library:read"),
+  defineAppHandler({ param: trackParam })(async (context, { param }) =>
+    resultResponse(
+      await callerLibrary(context).trackDetails(libraryCaller(context), param.trackId),
+    ),
   ),
 );
 
-library.get("/redirects/:entityType/:entityId", requireScope("library:read"), async (context) => {
-  const parsed = EntityRedirectTypeSchema.safeParse(context.req.param("entityType"));
-  const entityId = context.req.param("entityId");
-  if (!parsed.success || !entityId || entityId.length > 128) {
-    return jsonError("Invalid redirect lookup", 400);
-  }
-  return resultResponse(
-    await callerLibrary(context).entityRedirect(libraryCaller(context), parsed.data, entityId),
-  );
-});
+library.get(
+  "/redirects/:entityType/:entityId",
+  requireScope("library:read"),
+  defineAppHandler({ param: redirectParam })(async (context, { param }) =>
+    resultResponse(
+      await callerLibrary(context).entityRedirect(
+        libraryCaller(context),
+        param.entityType,
+        param.entityId,
+      ),
+    ),
+  ),
+);
 
-library.get("/jobs/:jobId", requireScope("library:read"), async (context) =>
-  resultResponse(
-    await callerLibrary(context).job(libraryCaller(context), context.req.param("jobId")),
+library.get(
+  "/jobs/:jobId",
+  requireScope("library:read"),
+  defineAppHandler({ param: jobParam })(async (context, { param }) =>
+    resultResponse(await callerLibrary(context).job(libraryCaller(context), param.jobId)),
   ),
 );
 
@@ -247,12 +281,15 @@ library.post(
   requireScope("library:write"),
   requireOwnerView,
   optionalJsonBody,
-  defineAppHandler({ json: RetryJobRequestSchema })(async (context, { json }) => {
+  defineAppHandler({
+    param: jobParam,
+    json: RetryJobRequestSchema,
+  })(async (context, { param, json }) => {
     const unavailable = await requireMediaTransform(context.env);
     if (unavailable) {
       return unavailable;
     }
-    const result = await callerLibrary(context).retryJob(context.req.param("jobId") ?? "", json);
+    const result = await callerLibrary(context).retryJob(param.jobId, json);
     if (!result.ok) {
       return failureResponse(result);
     }
@@ -265,17 +302,17 @@ library.post(
   "/jobs/:jobId/cloud",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
+  defineAppHandler({ param: jobParam })(async (context, { param }) => {
     const unavailable = await requireMediaTransform(context.env);
     if (unavailable) {
       return unavailable;
     }
-    const result = await callerLibrary(context).moveJobToCloud(context.req.param("jobId"));
+    const result = await callerLibrary(context).moveJobToCloud(param.jobId);
     if (!result.ok) {
       return failureResponse(result);
     }
     return queueCommands(context, result.data.commands, "Nothing of the job remains");
-  },
+  }),
 );
 
 async function queueCommands(
@@ -299,31 +336,36 @@ async function queueCommands(
 
 // Removes a job from the import history that is finished or waits for a computer, deleting the
 // files it did not import and keeping what it imported.
-library.delete("/jobs/:jobId", requireScope("library:write"), requireOwnerView, async (context) => {
-  const result = await callerLibrary(context).removeJob(context.req.param("jobId"));
-  if (!result.ok) {
-    return failureResponse(result);
-  }
-  const { deletedSourceFileIds, removed } = result.data;
-  // The files are gone, so the uploads can no longer be committed again. D1 refuses an empty
-  // batch, which a job that imported everything leaves.
-  const now = Date.now();
-  if (deletedSourceFileIds.length > 0) {
-    await batch(
-      context.env.ACCOUNTS,
-      deletedSourceFileIds.map((sourceFileId) =>
-        abortUpload.bindParams({
-          now,
-          sourceFileId,
-          userId: context.var.principal.user.id,
-        }),
-      ),
-    );
-  }
-  return context.json({
-    ok: true,
-    data: {
-      removed,
-    },
-  });
-});
+library.delete(
+  "/jobs/:jobId",
+  requireScope("library:write"),
+  requireOwnerView,
+  defineAppHandler({ param: jobParam })(async (context, { param }) => {
+    const result = await callerLibrary(context).removeJob(param.jobId);
+    if (!result.ok) {
+      return failureResponse(result);
+    }
+    const { deletedSourceFileIds, removed } = result.data;
+    // The files are gone, so the uploads can no longer be committed again. D1 refuses an empty
+    // batch, which a job that imported everything leaves.
+    const now = Date.now();
+    if (deletedSourceFileIds.length > 0) {
+      await batch(
+        context.env.ACCOUNTS,
+        deletedSourceFileIds.map((sourceFileId) =>
+          abortUpload.bindParams({
+            now,
+            sourceFileId,
+            userId: context.var.principal.user.id,
+          }),
+        ),
+      );
+    }
+    return context.json({
+      ok: true,
+      data: {
+        removed,
+      },
+    });
+  }),
+);

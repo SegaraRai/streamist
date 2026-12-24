@@ -1,4 +1,6 @@
 import {
+  JobIdSchema,
+  JobItemIdSchema,
   LocalTransformFailureRequestSchema,
   LocalTransformResultRequestSchema,
   TransformResultSchema,
@@ -8,7 +10,13 @@ import {
 import { Hono } from "hono";
 import { z } from "zod";
 
-import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
+import {
+  authenticate,
+  defineAppHandler,
+  orNotFound,
+  requireScope,
+  type AppEnv,
+} from "../auth/principal.ts";
 import type { Env, SessionUser } from "../env.ts";
 import { createR2Signer } from "../media/storage.ts";
 import { structuredLog } from "../ops/observability.ts";
@@ -64,92 +72,106 @@ async function findCommand(
   return item?.command ?? Response.json({ error: "job item not found" }, { status: 404 });
 }
 
-localTransforms.get("/:jobId", async (context) => {
-  const items = await localCommands(
-    context.env,
-    context.var.principal.user,
-    context.req.param("jobId"),
-  );
-  if (items === null) {
-    return context.json({ error: "job not found" }, 404);
-  }
-  if (items === "cloud") {
-    return context.json({ error: "job is transcoded by Containers" }, 409);
-  }
-  return context.json({
-    ok: true,
-    data: {
-      items: items.map(({ status, command }) => ({
-        itemId: command.itemId,
-        sourceFileId: command.sourceFileId,
-        status,
-      })),
-    },
-  });
-});
+const jobParam = orNotFound(
+  z.object({
+    jobId: JobIdSchema,
+  }),
+);
 
-localTransforms.post("/:jobId/items/:itemId/claim", async (context) => {
-  const user = context.var.principal.user;
-  const { jobId, itemId } = context.req.param();
-  const command = await findCommand(context.env, user, jobId, itemId);
-  if (command instanceof Response) {
-    return command;
-  }
-  const owner = `local:${crypto.randomUUID()}`;
-  const library = context.env.LIBRARIES.getByName(user.durableObjectName);
-  const claimed = await library.claimJobItem(jobId, { itemId, owner, leaseMillis: LEASE_MILLIS });
-  if (!claimed.ok) {
-    return context.json({ error: "claim failed" }, 503);
-  }
-  const claim = claimed.data;
-  if (!claim.claimed) {
-    return context.json({ error: "job item is already claimed or finished" }, 409);
-  }
-  const sign = createR2Signer(context.env);
-  const outputUrls = new Map(
-    await Promise.all(
-      plannedArtifacts(command).map(
-        async (artifact) =>
-          [
-            artifact.artifactId,
-            await sign(artifact.destinationObjectKey, "PUT", {
-              expiresSeconds: SIGNED_URL_SECONDS,
-            }),
-          ] as const,
-      ),
-    ),
-  );
-  const inputUrl = await sign(command.sourceObjectKey, "GET", {
-    expiresSeconds: SIGNED_URL_SECONDS,
-  });
-  console.info(
-    structuredLog("info", "local_transform.claimed", {
-      userId: user.id,
-      jobId,
+const jobItemParam = orNotFound(
+  z.object({
+    jobId: JobIdSchema,
+    itemId: JobItemIdSchema,
+  }),
+);
+
+localTransforms.get(
+  "/:jobId",
+  defineAppHandler({ param: jobParam })(async (context, { param }) => {
+    const items = await localCommands(context.env, context.var.principal.user, param.jobId);
+    if (items === null) {
+      return context.json({ error: "job not found" }, 404);
+    }
+    if (items === "cloud") {
+      return context.json({ error: "job is transcoded by Containers" }, 409);
+    }
+    return context.json({
+      ok: true,
+      data: {
+        items: items.map(({ status, command }) => ({
+          itemId: command.itemId,
+          sourceFileId: command.sourceFileId,
+          status,
+        })),
+      },
+    });
+  }),
+);
+
+localTransforms.post(
+  "/:jobId/items/:itemId/claim",
+  defineAppHandler({ param: jobItemParam })(async (context, { param }) => {
+    const user = context.var.principal.user;
+    const { jobId, itemId } = param;
+    const command = await findCommand(context.env, user, jobId, itemId);
+    if (command instanceof Response) {
+      return command;
+    }
+    const owner = `local:${crypto.randomUUID()}`;
+    const library = context.env.LIBRARIES.getByName(user.durableObjectName);
+    const claimed = await library.claimJobItem(jobId, {
       itemId,
-      fence: claim.fence,
-    }),
-  );
-  return context.json({
-    ok: true,
-    data: {
       owner,
-      fence: claim.fence,
-      leaseExpiresAt: claim.leaseExpiresAt,
-      request: toContainerBatchRequest(command, inputUrl, outputUrls),
-    },
-  });
-});
-
-const JobItemParamSchema = z.object({
-  jobId: z.string().min(1),
-  itemId: z.string().min(1),
-});
+      leaseMillis: LEASE_MILLIS,
+    });
+    if (!claimed.ok) {
+      return context.json({ error: "claim failed" }, 503);
+    }
+    const claim = claimed.data;
+    if (!claim.claimed) {
+      return context.json({ error: "job item is already claimed or finished" }, 409);
+    }
+    const sign = createR2Signer(context.env);
+    const outputUrls = new Map(
+      await Promise.all(
+        plannedArtifacts(command).map(
+          async (artifact) =>
+            [
+              artifact.artifactId,
+              await sign(artifact.destinationObjectKey, "PUT", {
+                expiresSeconds: SIGNED_URL_SECONDS,
+              }),
+            ] as const,
+        ),
+      ),
+    );
+    const inputUrl = await sign(command.sourceObjectKey, "GET", {
+      expiresSeconds: SIGNED_URL_SECONDS,
+    });
+    console.info(
+      structuredLog("info", "local_transform.claimed", {
+        userId: user.id,
+        jobId,
+        itemId,
+        fence: claim.fence,
+      }),
+    );
+    return context.json({
+      ok: true,
+      data: {
+        owner,
+        fence: claim.fence,
+        leaseExpiresAt: claim.leaseExpiresAt,
+        request: toContainerBatchRequest(command, inputUrl, outputUrls),
+      },
+    });
+  }),
+);
 
 localTransforms.post(
   "/:jobId/items/:itemId/result",
   defineAppHandler({
-    param: JobItemParamSchema,
+    param: jobItemParam,
     json: LocalTransformResultRequestSchema,
   })(async (context, { param, json }) => {
     const user = context.var.principal.user;
@@ -243,7 +265,7 @@ localTransforms.post(
 localTransforms.post(
   "/:jobId/items/:itemId/fail",
   defineAppHandler({
-    param: JobItemParamSchema,
+    param: jobItemParam,
     json: LocalTransformFailureRequestSchema,
   })(async (context, { param, json }) => {
     const user = context.var.principal.user;

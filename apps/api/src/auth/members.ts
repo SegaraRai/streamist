@@ -11,6 +11,7 @@ import {
   MemberSummarySchema,
 } from "@streamist/core";
 import { Hono } from "hono";
+import { z } from "zod";
 
 import countOpenInvitations from "../accounts-db/auth/count-open-invitations.sql";
 import countOtherInvitations from "../accounts-db/auth/count-other-invitations.sql";
@@ -151,17 +152,25 @@ instance.post(
   }),
 );
 
-instance.delete("/invitations/:invitationId", requireScope("members:write"), async (context) => {
-  const revoked = await revokeInvitation.run(context.env.ACCOUNTS, {
-    id: context.req.param("invitationId"),
-  });
-  if (!revoked) {
-    return context.json({ error: "invitation not found" }, 404);
-  }
-  return context.json({
-    ok: true,
-    data: {
-      revoked: true,
-    },
-  });
-});
+instance.delete(
+  "/invitations/:invitationId",
+  requireScope("members:write"),
+  defineAppHandler({
+    param: z.object({
+      invitationId: z.string().min(1),
+    }),
+  })(async (context, { param }) => {
+    const revoked = await revokeInvitation.run(context.env.ACCOUNTS, {
+      id: param.invitationId,
+    });
+    if (!revoked) {
+      return context.json({ error: "invitation not found" }, 404);
+    }
+    return context.json({
+      ok: true,
+      data: {
+        revoked: true,
+      },
+    });
+  }),
+);

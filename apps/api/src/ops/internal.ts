@@ -200,12 +200,26 @@ internal.get("/deployment/releases", deployment, async (context) => {
 const importer = requireSecret("MIGRATION_IMPORT_TOKEN");
 
 /** The ID of an account, which every entity of an import into its library names. */
-internal.get("/import/users/:username", importer, async (context) => {
-  const user = await findUserByUsername.run(context.env.ACCOUNTS, {
-    username: context.req.param("username"),
-  });
-  return user ? context.json({ ok: true, data: user }) : jsonError("Unknown account", 404);
-});
+internal.get(
+  "/import/users/:username",
+  importer,
+  defineAppHandler({
+    param: z.object({
+      username: z.string().min(1),
+    }),
+  })(async (context, { param }) => {
+    const user = await findUserByUsername.run(context.env.ACCOUNTS, {
+      username: param.username,
+    });
+    if (!user) {
+      return jsonError("Unknown account", 404);
+    }
+    return context.json({
+      ok: true,
+      data: user,
+    });
+  }),
+);
 
 /** Applies one batch of an import into an account's library; see docs/IMPORT.md. */
 internal.post("/import/users/:userId/library", importer, async (context) => {

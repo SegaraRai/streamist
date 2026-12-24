@@ -11,6 +11,7 @@ import {
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
   LibraryUsageSchema,
+  MutationIdSchema,
   ObjectReconciliationReportSchema,
   PasskeyRenameRequestSchema,
   PasskeySummarySchema,
@@ -44,6 +45,7 @@ import {
   currentSessionHash,
   defineAppHandler,
   optionalJsonBody,
+  orNotFound,
   requireScope,
   type AppEnv,
 } from "../auth/principal.ts";
@@ -57,9 +59,11 @@ const ActiveProfileRequestSchema = z.object({
   profileId: ProfileIdSchema,
 });
 
-const ProfileIdParamSchema = z.object({
-  profileId: ProfileIdSchema,
-});
+const profileParam = orNotFound(
+  z.object({
+    profileId: ProfileIdSchema,
+  }),
+);
 
 /** The merge to preview; a `preserveCreditedAs` that is neither value stands for the default. */
 const ArtistMergePreviewRequestSchema = z
@@ -81,6 +85,28 @@ const ArtistMergePreviewRequestSchema = z
 const RepairRequestSchema = z.object({
   /** Where media that needs it is encoded again. */
   transcode: z.enum(["cloud", "local"]).default("cloud"),
+});
+
+/** A deletion in the trash has the ID of the command that made it. */
+const trashParam = orNotFound(
+  z.object({
+    trashId: MutationIdSchema,
+  }),
+);
+
+const sessionParam = orNotFound(
+  z.object({
+    sessionId: z.uuid(),
+  }),
+);
+
+// An app is named by a hash and a passkey by its authenticator, so their IDs have no form to check.
+const GrantParamSchema = z.object({
+  grantId: z.string().min(1),
+});
+
+const PasskeyParamSchema = z.object({
+  passkeyId: z.string().min(1),
 });
 
 export const management = new Hono<AppEnv>();
@@ -131,7 +157,7 @@ management.post(
 management.get(
   "/profiles/:profileId/rules",
   requireScope("library:read"),
-  defineAppHandler({ param: ProfileIdParamSchema })(async (context, { param }) =>
+  defineAppHandler({ param: profileParam })(async (context, { param }) =>
     resultResponse(
       await callerLibrary(context).changeProfile(param.profileId, {
         type: "rules",
@@ -145,7 +171,7 @@ management.put(
   requireScope("library:write"),
   requireOwnerView,
   defineAppHandler({
-    param: ProfileIdParamSchema,
+    param: profileParam,
     json: LibraryProfileRulesReplaceRequestSchema,
   })(async (context, { param, json }) =>
     resultResponse(
@@ -162,7 +188,7 @@ management.patch(
   requireScope("library:write"),
   requireOwnerView,
   defineAppHandler({
-    param: ProfileIdParamSchema,
+    param: profileParam,
     json: LibraryProfileUpdateRequestSchema,
   })(async (context, { param, json }) =>
     resultResponse(
@@ -178,7 +204,7 @@ management.delete(
   "/profiles/:profileId",
   requireScope("library:write"),
   requireOwnerView,
-  defineAppHandler({ param: ProfileIdParamSchema })(async (context, { param }) => {
+  defineAppHandler({ param: profileParam })(async (context, { param }) => {
     const result = await callerLibrary(context).changeProfile(param.profileId, {
       type: "delete",
     });
@@ -236,11 +262,8 @@ management.post(
   "/library/trash/:trashId/restore",
   requireScope("library:write"),
   requireOwnerView,
-  async (context) => {
-    const result = await callerLibrary(context).restoreTrash(
-      libraryCaller(context),
-      context.req.param("trashId"),
-    );
+  defineAppHandler({ param: trashParam })(async (context, { param }) => {
+    const result = await callerLibrary(context).restoreTrash(libraryCaller(context), param.trashId);
     if (!result.ok) {
       return failureResponse(result);
     }
@@ -248,7 +271,7 @@ management.post(
       ok: true,
       data: TrashRestoreResultSchema.parse(result.data),
     });
-  },
+  }),
 );
 
 /** A short-lived link to a ZIP of the originals a deletion in the trash still holds. */
@@ -256,26 +279,23 @@ management.post(
   "/library/trash/:trashId/originals",
   requireScope("library:read"),
   limitSigning,
-  async (context) => {
+  defineAppHandler({ param: trashParam })(async (context, { param }) => {
     const caller = libraryCaller(context);
-    const trashId = context.req.param("trashId");
+    const { trashId } = param;
     const planned = await callerLibrary(context).trashOriginals(caller, trashId);
     if (!planned.ok) {
       return failureResponse(planned);
     }
     return archiveLink(context, caller, { trashId }, planned.data);
-  },
+  }),
 );
 
 management.delete(
   "/library/trash/:trashId",
   requireScope("library:purge"),
   requireOwnerView,
-  async (context) => {
-    const result = await callerLibrary(context).purgeTrash(
-      libraryCaller(context),
-      context.req.param("trashId"),
-    );
+  defineAppHandler({ param: trashParam })(async (context, { param }) => {
+    const result = await callerLibrary(context).purgeTrash(libraryCaller(context), param.trashId);
     if (!result.ok) {
       return failureResponse(result);
     }
@@ -283,7 +303,7 @@ management.delete(
       ok: true,
       data: TrashPurgeResultSchema.parse(result.data),
     });
-  },
+  }),
 );
 
 management.delete(
@@ -355,11 +375,11 @@ management.get("/account/sessions", requireScope("signins:read"), async (context
 management.delete(
   "/account/sessions/:sessionId",
   requireScope("signins:write"),
-  async (context) => {
+  defineAppHandler({ param: sessionParam })(async (context, { param }) => {
     const user = context.var.principal.user;
     const currentHash = await currentSessionHash(context.req.raw);
     const session = await deleteUserSession.run(context.env.ACCOUNTS, {
-      sessionId: context.req.param("sessionId"),
+      sessionId: param.sessionId,
       userId: user.id,
     });
     if (!session) {
@@ -371,7 +391,7 @@ management.delete(
         revokedCurrent: session.token_hash === currentHash,
       }),
     });
-  },
+  }),
 );
 
 management.get("/account/grants", requireScope("signins:read"), async (context) => {
@@ -409,10 +429,13 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
 management.patch(
   "/account/grants/:grantId",
   requireScope("signins:write"),
-  defineAppHandler({ json: GrantRenameRequestSchema })(async (context, { json }) => {
+  defineAppHandler({
+    param: GrantParamSchema,
+    json: GrantRenameRequestSchema,
+  })(async (context, { param, json }) => {
     const renamed = await renameGrant.run(context.env.ACCOUNTS, {
       name: json.name,
-      familyId: context.req.param("grantId") ?? "",
+      familyId: param.grantId,
       userId: context.var.principal.user.id,
     });
     if (!renamed) {
@@ -427,24 +450,28 @@ management.patch(
   }),
 );
 
-management.delete("/account/grants/:grantId", requireScope("signins:write"), async (context) => {
-  const { user, credential } = context.var.principal;
-  const grantId = context.req.param("grantId");
-  const grant = await findGrant.run(context.env.ACCOUNTS, {
-    familyId: grantId,
-    userId: user.id,
-  });
-  if (!grant) {
-    return context.json({ error: "grant not found" }, 404);
-  }
-  await revokeFamily(context.env, grant.family_id);
-  return context.json({
-    ok: true,
-    data: GrantRevokeResultSchema.parse({
-      revokedCurrent: credential === `grant:${grantId}`,
-    }),
-  });
-});
+management.delete(
+  "/account/grants/:grantId",
+  requireScope("signins:write"),
+  defineAppHandler({ param: GrantParamSchema })(async (context, { param }) => {
+    const { user, credential } = context.var.principal;
+    const { grantId } = param;
+    const grant = await findGrant.run(context.env.ACCOUNTS, {
+      familyId: grantId,
+      userId: user.id,
+    });
+    if (!grant) {
+      return context.json({ error: "grant not found" }, 404);
+    }
+    await revokeFamily(context.env, grant.family_id);
+    return context.json({
+      ok: true,
+      data: GrantRevokeResultSchema.parse({
+        revokedCurrent: credential === `grant:${grantId}`,
+      }),
+    });
+  }),
+);
 
 management.get("/account/passkeys", requireScope("signins:read"), async (context) => {
   const user = context.var.principal.user;
@@ -472,11 +499,14 @@ management.get("/account/passkeys", requireScope("signins:read"), async (context
 management.patch(
   "/account/passkeys/:passkeyId",
   requireScope("passkeys:write"),
-  defineAppHandler({ json: PasskeyRenameRequestSchema })(async (context, { json }) => {
+  defineAppHandler({
+    param: PasskeyParamSchema,
+    json: PasskeyRenameRequestSchema,
+  })(async (context, { param, json }) => {
     const user = context.var.principal.user;
     const renamed = await renamePasskey.run(context.env.ACCOUNTS, {
       name: json.name,
-      passkeyId: context.req.param("passkeyId") ?? "",
+      passkeyId: param.passkeyId,
       userId: user.id,
     });
     if (!renamed) {
@@ -485,7 +515,7 @@ management.patch(
     return context.json({
       ok: true,
       data: {
-        id: context.req.param("passkeyId"),
+        id: param.passkeyId,
         ...json,
       },
     });
@@ -495,17 +525,17 @@ management.patch(
 management.delete(
   "/account/passkeys/:passkeyId",
   requireScope("passkeys:write"),
-  async (context) => {
+  defineAppHandler({ param: PasskeyParamSchema })(async (context, { param }) => {
     const user = context.var.principal.user;
     const deleted = await deletePasskey.run(context.env.ACCOUNTS, {
-      passkeyId: context.req.param("passkeyId"),
+      passkeyId: param.passkeyId,
       userId: user.id,
     });
     if (!deleted) {
       return context.json({ error: "passkey not found or is the final passkey" }, 409);
     }
     return context.body(null, 204);
-  },
+  }),
 );
 
 management.get("/library/usage", requireScope("library:read"), async (context) => {

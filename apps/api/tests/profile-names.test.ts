@@ -1,6 +1,7 @@
-import { randomUUIDv7 } from "node:crypto";
+import { randomUUID, randomUUIDv7 } from "node:crypto";
 
 import { expect, it, vi } from "vite-plus/test";
+import { z } from "zod";
 
 import type { LibraryCaller } from "../src/library/types.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
@@ -90,6 +91,33 @@ it("keeps profile names unique and the owner's word out of managed ones", async 
         },
       }),
     ).toMatchObject({ ok: true });
+  } finally {
+    db.close();
+  }
+});
+
+it("names new profiles by UUIDv7, and keeps those with a random UUID", async () => {
+  const { db, library } = await openLibrary();
+  try {
+    const caller = {
+      userId: randomUUIDv7(),
+      ownerName: "Owner",
+      profileId: null,
+      mediaOrigin: null,
+    };
+    const made = data(library.createProfile(caller, { name: "New", defaultVisibility: "visible" }));
+    const { profiles } = data(library.profiles(caller));
+    expect(profiles).toHaveLength(2);
+    for (const { id } of profiles) {
+      expect(z.uuidv7().safeParse(id).success, id).toBe(true);
+    }
+
+    const random = randomUUID();
+    db.prepare("UPDATE profiles SET profile_id = ? WHERE profile_id = ?").run(random, made.id);
+    expect(data(library.profiles({ ...caller, profileId: random })).activeProfileId).toBe(random);
+    expect(
+      library.changeProfile(random, { type: "update", body: { name: "Renamed" } }),
+    ).toMatchObject({ ok: true, data: { id: random, name: "Renamed" } });
   } finally {
     db.close();
   }

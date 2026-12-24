@@ -9,6 +9,8 @@ import {
   LIMIT_EXCEEDED,
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
+  SourceFileIdSchema,
+  SourceIdSchema,
   UPLOAD_MULTIPART_THRESHOLD_BYTES,
   UPLOAD_PART_BYTES,
   crc32,
@@ -44,7 +46,13 @@ import listUncommittedSources from "../accounts-db/uploads/list-uncommitted-sour
 import markSourceCommitted from "../accounts-db/uploads/mark-source-committed.sql";
 import touchUploadActivity from "../accounts-db/uploads/touch-upload-activity.sql";
 import upsertUploadPart from "../accounts-db/uploads/upsert-upload-part.sql";
-import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
+import {
+  authenticate,
+  defineAppHandler,
+  orNotFound,
+  requireScope,
+  type AppEnv,
+} from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { ownerCaller, requireOwnerView } from "../library/caller.ts";
 import { signR2Object } from "../media/storage.ts";
@@ -243,6 +251,12 @@ export const uploads = new Hono<AppEnv>();
 
 uploads.use("*", authenticate, requireScope("uploads"), requireOwnerView);
 
+const sourceFileParam = orNotFound(
+  z.object({
+    sourceFileId: SourceFileIdSchema,
+  }),
+);
+
 uploads.get("/", async (context) => {
   const user = context.var.principal.user;
   const rows = await listPendingUploads.run(context.env.ACCOUNTS, { userId: user.id });
@@ -254,26 +268,32 @@ uploads.get("/", async (context) => {
   });
 });
 
-uploads.get("/:sourceFileId", async (context) => {
-  const user = context.var.principal.user;
-  const row = await findPendingUpload.run(context.env.ACCOUNTS, {
-    sourceFileId: context.req.param("sourceFileId"),
-    userId: user.id,
-  });
-  if (!row) {
-    return context.json({ error: "pending upload was not found" }, 404);
-  }
-  const now = Date.now();
-  await touchUploadActivity.run(context.env.ACCOUNTS, {
-    now,
-    sourceFileId: row.source_file_id,
-    userId: user.id,
-  });
-  return context.json({
-    ok: true,
-    data: await pendingUploadResponse(context.env, { ...row, last_activity_at: now }),
-  });
-});
+uploads.get(
+  "/:sourceFileId",
+  defineAppHandler({ param: sourceFileParam })(async (context, { param }) => {
+    const user = context.var.principal.user;
+    const row = await findPendingUpload.run(context.env.ACCOUNTS, {
+      sourceFileId: param.sourceFileId,
+      userId: user.id,
+    });
+    if (!row) {
+      return context.json({ error: "pending upload was not found" }, 404);
+    }
+    const now = Date.now();
+    await touchUploadActivity.run(context.env.ACCOUNTS, {
+      now,
+      sourceFileId: row.source_file_id,
+      userId: user.id,
+    });
+    return context.json({
+      ok: true,
+      data: await pendingUploadResponse(context.env, {
+        ...row,
+        last_activity_at: now,
+      }),
+    });
+  }),
+);
 
 uploads.post(
   "/",
@@ -431,7 +451,7 @@ uploads.post(
 uploads.put(
   "/:sourceFileId/parts",
   defineAppHandler({
-    param: z.object({ sourceFileId: z.string().min(1) }),
+    param: sourceFileParam,
     json: CheckpointUploadPartsRequestSchema,
   })(async (context, { param, json }) => {
     const user = context.var.principal.user;
@@ -483,38 +503,46 @@ uploads.put(
   }),
 );
 
-uploads.delete("/:sourceFileId", async (context) => {
-  const user = context.var.principal.user;
-  const sourceFileId = context.req.param("sourceFileId");
-  const row = await findPendingUploadObject.run(context.env.ACCOUNTS, {
-    sourceFileId,
-    userId: user.id,
-  });
-  if (!row) {
-    return context.json({ error: "pending upload was not found" }, 404);
-  }
-  try {
-    await abortPendingUpload(context.env, row, user.id);
-  } catch {
-    return context.json({ error: "object storage abort failed" }, 502);
-  }
-  await abortPendingUploadQuery.run(context.env.ACCOUNTS, {
-    now: Date.now(),
-    sourceFileId,
-    userId: user.id,
-  });
-  return context.json({
-    ok: true,
-    data: {
-      aborted: true,
-    },
-  });
-});
+uploads.delete(
+  "/:sourceFileId",
+  defineAppHandler({ param: sourceFileParam })(async (context, { param }) => {
+    const user = context.var.principal.user;
+    const { sourceFileId } = param;
+    const row = await findPendingUploadObject.run(context.env.ACCOUNTS, {
+      sourceFileId,
+      userId: user.id,
+    });
+    if (!row) {
+      return context.json({ error: "pending upload was not found" }, 404);
+    }
+    try {
+      await abortPendingUpload(context.env, row, user.id);
+    } catch {
+      return context.json({ error: "object storage abort failed" }, 502);
+    }
+    await abortPendingUploadQuery.run(context.env.ACCOUNTS, {
+      now: Date.now(),
+      sourceFileId,
+      userId: user.id,
+    });
+    return context.json({
+      ok: true,
+      data: {
+        aborted: true,
+      },
+    });
+  }),
+);
 
 uploads.post(
   "/:sourceId/:sourceFileId/complete",
   defineAppHandler({
-    param: z.object({ sourceId: z.string().min(1), sourceFileId: z.string().min(1) }),
+    param: orNotFound(
+      z.object({
+        sourceId: SourceIdSchema,
+        sourceFileId: SourceFileIdSchema,
+      }),
+    ),
     json: CompleteUploadRequestSchema,
   })(async (context, { param, json }) => {
     const user = context.var.principal.user;
@@ -673,7 +701,11 @@ uploads.post(
 uploads.post(
   "/:sourceId/commit",
   defineAppHandler({
-    param: z.object({ sourceId: z.string().min(1) }),
+    param: orNotFound(
+      z.object({
+        sourceId: SourceIdSchema,
+      }),
+    ),
     json: CommitUploadSourceRequestSchema,
   })(async (context, { param, json }) => {
     const executor = json.transcode ?? "cloud";

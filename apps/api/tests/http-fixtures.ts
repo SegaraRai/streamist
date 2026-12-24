@@ -9,6 +9,8 @@ export async function browserRequest(
   account: {
     userId: string;
     library: unknown;
+    /** Takes the values that the accounts database is asked with. */
+    bound?: unknown[];
   },
   method: string,
   path: string,
@@ -34,7 +36,10 @@ export async function browserRequest(
     last_seen_at: now,
   };
   const statement = {
-    bind: () => statement,
+    bind: (...values: unknown[]) => {
+      account.bound?.push(...values);
+      return statement;
+    },
     first: async () => row,
     all: async () => ({
       results: [row],
@@ -67,6 +72,6 @@ export async function browserRequest(
   );
   return {
     status: response.status,
-    body: await response.json<{ data?: unknown }>(),
+    body: response.status === 204 ? {} : await response.json<{ data?: unknown }>(),
   };
 }

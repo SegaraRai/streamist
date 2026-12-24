@@ -1,6 +1,8 @@
 import { heldScopes, SCOPE_POLICIES, type Scope } from "@streamist/core";
+import type { Context } from "hono";
 import { createFactory } from "hono/factory";
 import { defineMiddleware } from "hono/handler";
+import type { z } from "zod";
 
 import findSessionUser from "../accounts-db/auth/find-session-user.sql";
 import findTokenPrincipal from "../accounts-db/auth/find-token-principal.sql";
@@ -37,6 +39,17 @@ export type AppEnv = {
 };
 
 export const defineAppHandler = createFactory<AppEnv>().defineHandler;
+
+/**
+ * Validates a `param` for {@link defineAppHandler} so that a path which cannot name anything is not
+ * found, as one whose ID does not exist, instead of being a bad request.
+ */
+export const orNotFound =
+  <Schema extends z.ZodType>(schema: Schema) =>
+  (value: unknown, context: Context) => {
+    const result = schema.safeParse(value);
+    return result.success ? result.data : context.notFound();
+  };
 
 /**
  * Lets a request leave its JSON body out, for a handler that validates `json` after it: an empty

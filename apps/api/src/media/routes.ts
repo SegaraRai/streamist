@@ -1,9 +1,16 @@
 import { CreateMediaArchiveRequestSchema, CreateMediaLinksRequestSchema } from "@streamist/core";
 import { Hono, type Context } from "hono";
+import { z } from "zod";
 
 import findArchiveLink from "../accounts-db/media/find-archive-link.sql";
 import insertArchiveLink from "../accounts-db/media/insert-archive-link.sql";
-import { authenticate, defineAppHandler, requireScope, type AppEnv } from "../auth/principal.ts";
+import {
+  authenticate,
+  defineAppHandler,
+  orNotFound,
+  requireScope,
+  type AppEnv,
+} from "../auth/principal.ts";
 import { callerLibrary, libraryCaller } from "../library/caller.ts";
 import { failureResponse } from "../library/result.ts";
 import type { LibraryCaller } from "../library/types.ts";
@@ -150,11 +157,14 @@ export async function archiveLink(
 media.get(
   "/api/media/archives/:token",
   limitByAddress("RATE_LIMIT_PUBLIC", "archive"),
-  async (context) => {
-    const token = context.req.param("token");
-    if (!/^[A-Za-z0-9_-]{43}$/u.test(token)) {
-      return jsonError("Not found", 404);
-    }
+  defineAppHandler({
+    param: orNotFound(
+      z.object({
+        token: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+      }),
+    ),
+  })(async (context, { param }) => {
+    const { token } = param;
     const link = await findArchiveLink.run(context.env.ACCOUNTS, {
       tokenHash: await sha256(token),
       now: Date.now(),
@@ -196,5 +206,5 @@ media.get(
         "x-content-type-options": "nosniff",
       },
     });
-  },
+  }),
 );

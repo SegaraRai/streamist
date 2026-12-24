@@ -65,7 +65,7 @@ const REPORT = {
 
 describe("requests whose body may be left out", () => {
   const itemId = randomUUIDv7();
-  const retry = "/library/jobs/job/retry";
+  const retry = `/library/jobs/${randomUUIDv7()}/retry`;
   const repair = "/manage/library/repair";
 
   /** Sends a request and answers its status and what the library was asked to do. */
