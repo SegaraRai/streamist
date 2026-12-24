@@ -11,8 +11,11 @@ import type { PublicLibraryEntity } from "./public-library.ts";
  * or the tags it inherits, come from the views, so a change to one record rewrites only its rows.
  */
 
-/** Bumped whenever a table or view changes: a copy of another version is built again. */
-export const LIBRARY_SQL_VERSION = 1;
+/**
+ * Bumped when {@link librarySqlRows} fills the same columns differently. A changed table or view
+ * needs no bump: {@link librarySqlVersion} covers it.
+ */
+const LIBRARY_SQL_ROWS_VERSION = 1;
 
 type SqlType = "TEXT" | "INTEGER" | "REAL";
 
@@ -241,6 +244,14 @@ export function librarySqlSchema(): string[] {
   ];
 }
 
+/**
+ * What a copy of the tables was built as: a copy of another version is built again. It comes from
+ * the statements themselves, so a table cannot change while existing copies keep their old one.
+ */
+export function librarySqlVersion(): string {
+  return fingerprint(JSON.stringify([LIBRARY_SQL_ROWS_VERSION, librarySqlSchema()]));
+}
+
 /** The names of the tables and views a query reads. */
 export function librarySqlTableNames(): string[] {
   return librarySqlSchemaInfo().map(({ name }) => name);
@@ -447,7 +458,10 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
 
 /** A short fingerprint of a record's rows: a record whose rows are unchanged is not rewritten. */
 export function librarySqlFingerprint(rows: LibrarySqlRows): string {
-  const value = JSON.stringify(rows);
+  return fingerprint(JSON.stringify(rows));
+}
+
+function fingerprint(value: string): string {
   // Two 32-bit FNV-1a hashes with different offsets: collisions are not a security concern here.
   let first = 0x811c9dc5;
   let second = 0x01000193 ^ 0x5bd1e995;

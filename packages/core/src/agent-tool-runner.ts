@@ -463,12 +463,16 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
         };
       } | null;
       if (!response.ok) {
-        // A mistake in the query is the agent's to fix: it reads why.
-        if (body?.error?.code === "invalid_query" || body?.error?.code === "query_timeout") {
+        // The agent reads why: a mistake in the query is its to fix, and the rest is not.
+        const error = body?.error;
+        if (
+          error?.code &&
+          ["invalid_query", "query_timeout", "query_unavailable"].includes(error.code)
+        ) {
           return result(
             {
-              error: body.error.message,
-              code: body.error.code,
+              error: error.message,
+              code: error.code,
             },
             true,
           );

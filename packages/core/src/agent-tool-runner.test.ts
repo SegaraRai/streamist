@@ -236,27 +236,34 @@ it("runs a query and lets the agent fix the one it got wrong", async () => {
     },
   ]);
 
-  const wrong = handlers(() =>
-    Response.json(
-      {
-        error: {
-          message: "no such column: nope",
-          status: 400,
-          code: "invalid_query",
+  // The agent reads why a query failed, and whether changing it would help.
+  for (const [status, code, message] of [
+    [400, "invalid_query", "no such column: nope"],
+    [422, "query_timeout", "The query took too long."],
+    [503, "query_unavailable", "The query did not run."],
+  ] as const) {
+    const failed = handlers(() =>
+      Response.json(
+        {
+          error: {
+            message,
+            status,
+            code,
+          },
         },
+        {
+          status,
+        },
+      ),
+    );
+    expect(await failed.tools.query_library({ sql: "SELECT nope FROM tracks" })).toEqual({
+      value: {
+        error: message,
+        code,
       },
-      {
-        status: 400,
-      },
-    ),
-  );
-  expect(await wrong.tools.query_library({ sql: "SELECT nope FROM tracks" })).toEqual({
-    value: {
-      error: "no such column: nope",
-      code: "invalid_query",
-    },
-    isError: true,
-  });
+      isError: true,
+    });
+  }
 });
 
 it("batch-updates tracks by explicit IDs and rejects ambiguous selectors", async () => {

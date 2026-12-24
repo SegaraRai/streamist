@@ -1,7 +1,6 @@
 import {
   LIBRARY_QUERY_MAX_ROWS,
   LIBRARY_SQL_OWNED,
-  LIBRARY_SQL_VERSION,
   entityKey,
   libraryQueryError,
   libraryQueryIdColumns,
@@ -9,6 +8,7 @@ import {
   librarySqlFingerprint,
   librarySqlRows,
   librarySqlSchema,
+  librarySqlVersion,
   type LibraryQueryResult,
   type LibrarySqlTableName,
   type PublicLibraryEntity,
@@ -28,7 +28,7 @@ import { SANDBOX_STATE_SCHEMA } from "../sandbox-db/schema.ts";
 import updateSandboxRevision from "../sandbox-db/update-sandbox-revision.sql";
 import upsertFingerprint from "../sandbox-db/upsert-fingerprint.sql";
 import { SYNC_DELTA_LIMIT } from "../sync/sync-history.ts";
-import { fail, ok, type LibraryResult } from "./result.ts";
+import { fail, ok, queryUnavailable, type LibraryResult } from "./result.ts";
 import type { LibraryCaller } from "./types.ts";
 
 /** How much of a query's answer is sent at most, besides its row limit. */
@@ -52,8 +52,9 @@ interface LibraryChanges {
  * A copy of one profile's view of a library as SQL tables, where agents run read-only queries.
  * It holds only what that profile's snapshot holds, never the library's own tables, so a query
  * cannot reach hidden music, jobs or storage keys; and a heavy query stalls only this object, not
- * playback or sync. It catches up with the library when a query comes, writing only the records
- * that changed.
+ * playback or sync. It catches up with the library before each query, writing only the records
+ * that changed. That is a call of its own, so that when the platform stops one of the two, the
+ * caller knows whether the query was at fault.
  */
 export class LibraryQuerySandbox extends DurableObject<Env> {
   readonly #sql: SqlStorage;
@@ -67,11 +68,24 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     });
   }
 
-  /** Runs one SELECT or WITH statement over the tables, as up to date as the library is. */
-  async query(request: {
+  /** Brings the tables up to date with the library, and answers the revision they are at. */
+  async catchUp(request: {
     library: string;
     caller: LibraryCaller;
+  }): Promise<LibraryResult<number>> {
+    this.#catchingUp ??= this.#catchUp(request.library, request.caller).finally(() => {
+      this.#catchingUp = null;
+    });
+    return this.#catchingUp;
+  }
+
+  /**
+   * Runs one SELECT or WITH statement over the tables as they are. They must be at `revision` or
+   * later, which {@link catchUp} answered: a release between the two calls may have emptied them.
+   */
+  async query(request: {
     sql: string;
+    revision: number;
   }): Promise<LibraryResult<LibraryQueryResult>> {
     const invalid = libraryQueryError(request.sql);
     if (invalid) {
@@ -80,16 +94,13 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         code: "invalid_query",
       };
     }
-    this.#catchingUp ??= this.#catchUp(request.library, request.caller).finally(() => {
-      this.#catchingUp = null;
-    });
-    const caughtUp = await this.#catchingUp;
-    if (!caughtUp.ok) {
-      return caughtUp;
+    const revision = this.#revision();
+    if (revision < request.revision) {
+      return queryUnavailable();
     }
     try {
       return ok({
-        revision: caughtUp.data,
+        revision,
         ...this.#run(request.sql),
       });
     } catch (error) {
@@ -104,9 +115,10 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
 
   /** Creates the tables, or builds them again when they are of another version. */
   #prepare(): void {
+    const version = librarySqlVersion();
     if (
       hasSandboxState.runSync(this.#sql) &&
-      getSandboxVersion.runSync(this.#sql)?.version === LIBRARY_SQL_VERSION
+      getSandboxVersion.runSync(this.#sql)?.version === version
     ) {
       return;
     }
@@ -118,7 +130,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         this.#sql.exec(statement);
       }
       initSandboxState.runSync(this.#sql, {
-        version: LIBRARY_SQL_VERSION,
+        version,
       });
       for (const statement of librarySqlSchema()) {
         this.#sql.exec(statement);

@@ -30,7 +30,7 @@ import { requireMediaTransform } from "../ops/readiness.ts";
 import type { PlaybackOverview } from "../playback/durable-object.ts";
 import { jsonError } from "../utils.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "./caller.ts";
-import { failureResponse, resultResponse } from "./result.ts";
+import { failureResponse, queryUnavailable, resultResponse } from "./result.ts";
 
 function sessionData(context: Context<AppEnv>, revision: number) {
   const { user } = context.var.principal;
@@ -155,26 +155,42 @@ library.post(
   })(async (context, { json }) => {
     const caller = libraryCaller(context);
     const libraryName = context.var.principal.user.durableObjectName;
-    try {
-      return resultResponse(
-        await context.env.LIBRARY_QUERIES.getByName(
-          `${libraryName}/${caller.profileId ?? "owner"}`,
-        ).query({
-          library: libraryName,
-          caller,
-          sql: json.sql,
-        }),
-      );
-    } catch (error) {
-      // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
-      // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
+    const sandbox = context.env.LIBRARY_QUERIES.getByName(
+      `${libraryName}/${caller.profileId ?? "owner"}`,
+    );
+    const logFailure = (event: string, error: unknown) =>
       console.error(
-        structuredLog("error", "library.query_failed", {
+        structuredLog("error", event, {
           correlationId: context.get("operation")?.correlationId,
           userId: context.var.principal.user.id,
           ...diagnosticError(error),
         }),
       );
+    let revision: number;
+    try {
+      const caughtUp = await sandbox.catchUp({
+        library: libraryName,
+        caller,
+      });
+      if (!caughtUp.ok) {
+        return resultResponse(caughtUp);
+      }
+      revision = caughtUp.data;
+    } catch (error) {
+      logFailure("library.query_catch_up_failed", error);
+      return failureResponse(queryUnavailable());
+    }
+    try {
+      return resultResponse(
+        await sandbox.query({
+          sql: json.sql,
+          revision,
+        }),
+      );
+    } catch (error) {
+      // The sandbox answers a query's own mistakes; it throws only when the platform stops it,
+      // most often at the CPU limit, which resets it. Those messages vary, so any throw counts.
+      logFailure("library.query_failed", error);
       return jsonError(
         "The query took too long or used too much memory. Narrow it with WHERE or LIMIT, give a recursive WITH an end, or avoid joining large tables without a condition.",
         422,

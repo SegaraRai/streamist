@@ -5,9 +5,10 @@ import {
   type LibraryQueryResult,
   type PublicLibraryEntity,
 } from "@streamist/core";
-import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { Env } from "../src/env.ts";
+import { app } from "../src/index.ts";
 import { LibraryQuerySandbox } from "../src/library/query-sandbox.ts";
 import type { LibraryCaller } from "../src/library/types.ts";
 
@@ -20,7 +21,9 @@ vi.mock("cloudflare:workers", () => ({
       this.env = env;
     }
   },
+  WorkflowEntrypoint: Object,
 }));
+vi.mock("cloudflare:workflows", () => ({ NonRetryableError: Error }));
 
 const record = {
   revision: 1,
@@ -145,6 +148,7 @@ let db: DatabaseSync;
 let writes: string[];
 let changes: Changes;
 let sync: ReturnType<typeof vi.fn>;
+let env: Env;
 let sandbox: LibraryQuerySandbox;
 
 beforeEach(() => {
@@ -162,14 +166,15 @@ beforeEach(() => {
       ? { ok: true, data: { mode: "delta", entities: [], deleted: [], revision: changes.revision } }
       : { ok: true, data: changes },
   );
-  const env = {
+  env = {
     LIBRARIES: { getByName: (name: string) => (name === "library" ? { sync } : null) },
   } as unknown as Env;
   sandbox = new LibraryQuerySandbox(made.state, env);
 });
 
 async function query(sql: string) {
-  return sandbox.query({ library: "library", caller, sql });
+  const caughtUp = await sandbox.catchUp({ library: "library", caller });
+  return caughtUp.ok ? sandbox.query({ sql, revision: caughtUp.data }) : caughtUp;
 }
 
 async function rows(sql: string): Promise<LibraryQueryResult> {
@@ -263,8 +268,151 @@ describe("library query sandbox", () => {
     });
   });
 
+  it("keeps its copy when it starts again", async () => {
+    await rows("SELECT 1");
+    sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
+    expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[2]]);
+    expect(sync).toHaveBeenLastCalledWith(caller, { after: "5", limit: "1000" });
+  });
+
+  it("builds a copy with other tables again, whatever number it was given", async () => {
+    // What the first release left: no languages, and a version that was not raised with them.
+    db = new DatabaseSync(":memory:");
+    db.exec(`
+      CREATE TABLE sandbox_state (version INTEGER NOT NULL, revision INTEGER NOT NULL);
+      INSERT INTO sandbox_state VALUES (1, 5);
+      CREATE TABLE sandbox_fingerprints (key TEXT PRIMARY KEY, fingerprint TEXT NOT NULL) WITHOUT ROWID;
+      INSERT INTO sandbox_fingerprints VALUES ('artist:${artist.id}', 'old');
+      CREATE TABLE artists (id TEXT, name TEXT, PRIMARY KEY (id)) WITHOUT ROWID;
+      INSERT INTO artists VALUES ('${artist.id}', 'Old');
+      CREATE TABLE albums (id TEXT, release_date TEXT, PRIMARY KEY (id)) WITHOUT ROWID;
+      CREATE TABLE track_rows (id TEXT, album_id TEXT, PRIMARY KEY (id)) WITHOUT ROWID;
+      CREATE VIEW tracks AS SELECT t.id, a.release_date FROM track_rows t LEFT JOIN albums a ON a.id = t.album_id;
+    `);
+    sandbox = new LibraryQuerySandbox(sandboxState(db).state, env);
+    expect((await rows("SELECT name, language FROM artists")).rows).toEqual([["Artist", null]]);
+    expect(sync).toHaveBeenLastCalledWith(caller, { after: "0", limit: "1000" });
+    expect((await rows("SELECT count(*) FROM tracks")).rows).toEqual([[2]]);
+  });
+
+  it("does not answer from tables older than the caller caught up with", async () => {
+    await rows("SELECT 1");
+    expect(await sandbox.query({ sql: "SELECT count(*) FROM tags", revision: 6 })).toMatchObject({
+      ok: false,
+      code: "query_unavailable",
+    });
+  });
+
+  it("holds a library of thousands of tracks", async () => {
+    const range = (length: number) => Array.from({ length }, (_, index) => index);
+    const entity = (kind: number, index: number) => id(`${kind}${String(index).padStart(6, "0")}`);
+    changes = {
+      mode: "snapshot",
+      entities: [
+        ...range(911).map((index) => ({ ...artist, id: entity(1, index) })),
+        ...range(318).map((index) => ({ ...album, id: entity(2, index) })),
+        ...range(4_398).map((index) => ({
+          ...encore,
+          id: entity(3, index),
+          albumId: entity(2, index % 318),
+        })),
+      ] as PublicLibraryEntity[],
+      deleted: [],
+      revision: 39_402,
+    };
+    expect(await rows("SELECT count(*) AS artists FROM artists")).toMatchObject({
+      revision: 39_402,
+      rows: [[911]],
+    });
+    expect(
+      (await rows("SELECT count(*), count(DISTINCT album_id), min(release_year) FROM tracks")).rows,
+    ).toEqual([[4_398, 318, 2001]]);
+  });
+
   it("answers the library's refusal", async () => {
     sync.mockResolvedValueOnce({ ok: false, status: 404, message: "No such profile" });
     expect(await query("SELECT 1")).toEqual({ ok: false, status: 404, message: "No such profile" });
+  });
+});
+
+describe("POST /library/query", () => {
+  const row = {
+    id: "user",
+    username: "owner",
+    display_name: "Owner",
+    locale: "en",
+    created_at: 0,
+    updated_at: 0,
+    durable_object_name: "library",
+    is_owner: 1,
+    scope: "library:read",
+    client_id: "streamist-cli",
+    family_id: "family",
+  };
+  const statement = {
+    bind: () => statement,
+    first: async () => row,
+    all: async () => ({ results: [row] }),
+    run: async () => ({}),
+  };
+  const post = async (sql: string, stub: Partial<LibraryQuerySandbox> = sandbox) => {
+    const bindings = {
+      ...env,
+      APP_ORIGIN: "https://streamist.example",
+      ACCOUNTS: { batch: async () => [], prepare: () => statement },
+      LIBRARY_QUERIES: { getByName: () => stub },
+    } as unknown as Env;
+    const response = await app.request(
+      "https://streamist.example/api/library/query",
+      {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${"a".repeat(43)}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ sql }),
+      },
+      bindings,
+    );
+    return { status: response.status, body: await response.json() };
+  };
+  let logged: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    logged.mockRestore();
+  });
+
+  it("answers a query", async () => {
+    expect(await post("SELECT count(*) FROM artists")).toMatchObject({
+      status: 200,
+      body: { ok: true, data: { revision: 5, rows: [[1]] } },
+    });
+  });
+
+  it("does not blame the query when the tables cannot be brought up to date", async () => {
+    sync.mockRejectedValueOnce(new Error("table artists has no column named language"));
+    expect(await post("SELECT count(*) FROM artists")).toMatchObject({
+      status: 503,
+      body: { error: { code: "query_unavailable" } },
+    });
+    expect(JSON.stringify(logged.mock.calls)).toContain("library.query_catch_up_failed");
+    // The next query tries again.
+    expect(await post("SELECT count(*) FROM artists")).toMatchObject({ status: 200 });
+  });
+
+  it("answers query_timeout when the platform stops the query itself", async () => {
+    const stub = {
+      catchUp: async () => ({ ok: true as const, data: 5 }),
+      query: async () => {
+        throw new Error("Durable Object exceeded its CPU time limit and was reset.");
+      },
+    };
+    expect(await post("SELECT 1", stub)).toMatchObject({
+      status: 422,
+      body: { error: { code: "query_timeout" } },
+    });
+    expect(JSON.stringify(logged.mock.calls)).toContain("library.query_failed");
   });
 });

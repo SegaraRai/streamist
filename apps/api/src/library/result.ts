@@ -54,6 +54,17 @@ export function limitExceeded(message: string): LibraryFailure {
   };
 }
 
+/** A query whose tables could not be brought up to date: no change to the query helps. */
+export function queryUnavailable(): LibraryFailure {
+  return {
+    ok: false,
+    status: 503,
+    message:
+      "The query did not run: its tables could not be brought up to date with the library. Changing the query does not help. Try again later.",
+    code: "query_unavailable",
+  };
+}
+
 /** The HTTP answer for a refusal, shaped as `jsonError` shapes every API error. */
 export function failureResponse(failure: LibraryFailure): Response {
   return Response.json(
