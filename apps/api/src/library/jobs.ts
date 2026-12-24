@@ -621,7 +621,10 @@ export function moveJobToCloud(lib: LibraryDurableObject, jobId: string) {
   });
 }
 
-/** Returns the items in `statuses` to pending, without what earlier attempts left. */
+/**
+ * Returns the items in `statuses` to pending, without what earlier attempts left: those among
+ * `itemIds`, or all of the job's.
+ */
 function restartItems(
   lib: LibraryDurableObject,
   jobId: string,
@@ -633,7 +636,7 @@ function restartItems(
     jobId,
     now,
     updatedAtIso: new Date(now).toISOString(),
-    itemIdsJson: JSON.stringify(itemIds ?? []),
+    itemIdsJson: itemIds ? JSON.stringify(itemIds) : null,
   };
   restartJobItems.runSync(lib.sql, {
     ...params,
@@ -651,7 +654,7 @@ function pendingCommands(
   return listPendingCommands
     .runSync(lib.sql, {
       jobId,
-      itemIdsJson: JSON.stringify(itemIds ?? []),
+      itemIdsJson: itemIds ? JSON.stringify(itemIds) : null,
     })
     .map((row) => TransformCommandSchema.parse(JSON.parse(row.command)));
 }

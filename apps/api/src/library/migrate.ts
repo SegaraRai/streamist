@@ -147,6 +147,9 @@ const MIGRATIONS: readonly { version: number; sql: string }[] = [
       );
       CREATE INDEX play_purges_by_profile ON play_purges(profile_id)`,
   },
+  // TODO: Have the next migration also drop two indexes that others cover: `job_items_job`
+  // (`job_items_progress` starts with the same column) and `ordered_relations_order` (the UNIQUE
+  // constraint of its table has the same columns). They cost a write each and nothing else.
 ];
 
 /** The schema version of this release. */

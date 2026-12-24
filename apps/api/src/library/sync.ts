@@ -26,11 +26,11 @@ import { projectedLibrary, requestedProfile } from "./profiles.ts";
 import { publicLibrarySnapshot } from "./public-library.ts";
 import deleteOrderedRelationGroupsForOwner from "./queries/sync/delete-ordered-relation-groups-for-owner.sql";
 import deleteOrderedRelationsForOwner from "./queries/sync/delete-ordered-relations-for-owner.sql";
-import getAudioVariant from "./queries/sync/get-audio-variant.sql";
-import getEntity from "./queries/sync/get-entity.sql";
-import getImageVariant from "./queries/sync/get-image-variant.sql";
+import getAudioVariantIncludingDeleted from "./queries/sync/get-audio-variant-including-deleted.sql";
+import getEntityIncludingDeleted from "./queries/sync/get-entity-including-deleted.sql";
+import getImageVariantIncludingDeleted from "./queries/sync/get-image-variant-including-deleted.sql";
 import getMutationReceipt from "./queries/sync/get-mutation-receipt.sql";
-import getSourceFile from "./queries/sync/get-source-file.sql";
+import getSourceFileIncludingDeleted from "./queries/sync/get-source-file-including-deleted.sql";
 import insertMutationReceipt from "./queries/sync/insert-mutation-receipt.sql";
 import insertSyncEvent from "./queries/sync/insert-sync-event.sql";
 import listImagesById from "./queries/sync/list-images-by-id.sql";
@@ -248,7 +248,7 @@ export function storedEntityIncludingDeleted(
   entityType: string,
   entityId: string,
 ): Entity | null {
-  const row = getEntity.runSync(lib.sql, {
+  const row = getEntityIncludingDeleted.runSync(lib.sql, {
     entityType,
     entityId,
   });
@@ -256,19 +256,19 @@ export function storedEntityIncludingDeleted(
     return null;
   }
   if (row.entity_type === "sourceFile") {
-    const source = getSourceFile.runSync(lib.sql, {
+    const source = getSourceFileIncludingDeleted.runSync(lib.sql, {
       sourceFileId: row.entity_id,
     });
     return source ? sourceFileEntity(lib, source as SourceFileRow, row) : null;
   }
   if (row.entity_type === "audioVariant") {
-    const variant = getAudioVariant.runSync(lib.sql, {
+    const variant = getAudioVariantIncludingDeleted.runSync(lib.sql, {
       variantId: row.entity_id,
     });
     return variant ? audioVariantEntity(lib, variant as AudioVariantRow, row) : null;
   }
   if (row.entity_type === "imageVariant") {
-    const variant = getImageVariant.runSync(lib.sql, {
+    const variant = getImageVariantIncludingDeleted.runSync(lib.sql, {
       variantId: row.entity_id,
     });
     return variant ? imageVariantEntity(lib, variant as ImageVariantRow, row) : null;
