@@ -47,6 +47,28 @@ export class HostSettingsState implements PlayerSettings {
     };
   }
 
+  /** The settings as they are now, for a page to come or for playing without one. */
+  get current(): HostSettings {
+    const { playbackQuality, normalization, gapless, volume } = this.values;
+    return {
+      playbackQuality,
+      normalization,
+      gapless,
+      volume,
+      deviceName: this.deviceName,
+    };
+  }
+
+  /** A new page has these. The volume may have changed since, while there was none. */
+  opened(settings: HostSettings): void {
+    this.update(settings);
+    this.#pageVolume = settings.volume;
+    const { volume } = this.values;
+    if (volume !== null) {
+      this.set("volume", volume);
+    }
+  }
+
   /** Takes what the page says. The volume comes with every step of its slider instead. */
   update(settings: HostSettings): void {
     const previous = this.values;

@@ -108,13 +108,15 @@ download and playback load names its own.
   System Media Transport Controls. A thumbnail toolbar adds play and pause to the taskbar.
   The next track waits in its `MediaPlaybackList`, so Windows goes on into it without a gap.
   `system_controls.rs` decides what the controls do.
-- **Android** uses a Kotlin Tauri plugin (`crates/tauri-plugin-streamist-playback`) with Media3's
-  `ExoPlayer`, `MediaSession` and `MediaSessionService`, so playback lives in a foreground service
-  instead of the WebView. `SystemControlsPlayer` is the player as the system's controls have it.
-  Playback pauses for calls, other players and unplugged headphones. After the app was closed,
-  a headset or another media key resumes the last track where it stood. Android starts only the
-  service then, which opens the accounts and the media store without Tauri (`src/backend.rs`); a
-  window that opens later in the same process shares them.
+- **Android** uses a media service written in Kotlin (`crates/tauri-plugin-streamist-playback`) with
+  Media3's `ExoPlayer`, `MediaSession` and `MediaSessionService`. `SystemControlsPlayer` is the player
+  as the system's controls have it. Playback pauses for calls, other players and unplugged headphones.
+  The host and the service reach each other directly (`PlaybackHost.kt`, `src/playback/android`), not
+  through Tauri's plugins, which need a window. So music plays on after the app was closed, whose
+  process stays for as long as it does and opens a new window when asked. If the process ended too, a
+  headset or another media key resumes the last track where it stood: Android starts only the service
+  then, which starts the host without Tauri (`src/backend.rs`), and a window that opens later in the
+  same process shares it.
 
 Both read streams from the **media store** (`src/media_store`), Android through the native methods of
 `MediaFiles.kt`. It looks for a file in the music saved on the device, then among what played

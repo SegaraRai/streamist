@@ -1,6 +1,8 @@
 package app.streamist.playback
 
-import android.os.Bundle
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -22,14 +24,6 @@ import androidx.media3.session.MediaSessionService
 import android.os.Handler
 import android.os.Looper
 
-private const val GAIN = "app.streamist.playback.gain"
-
-/** Carries a track's gain with its metadata, to where the volume is applied. */
-internal fun gainExtras(gain: Float) = Bundle().apply { putFloat(GAIN, gain) }
-
-internal val MediaItem.gain: Float
-    get() = mediaMetadata.extras?.getFloat(GAIN, 1f) ?: 1f
-
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     /** The account that the loaded track plays for. */
@@ -42,6 +36,32 @@ class PlaybackService : MediaSessionService() {
     private val files by lazy { HeldMediaFiles(applicationContext) }
     private val handler = Handler(Looper.getMainLooper())
     private val saved by lazy { SavedPlayback(this) }
+    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+
+    /** Tells the host when it can reach its server again, and whether data may be paid for. */
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        private var type: String? = null
+
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
+            tell(
+                when {
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                    capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                    else -> "other"
+                },
+            )
+
+        override fun onLost(network: Network) = tell("none")
+
+        private fun tell(type: String) {
+            // The strength of a signal is a change too.
+            if (type != this.type) {
+                this.type = type
+                PlaybackHost.network(online = type != "none", type)
+            }
+        }
+    }
     private val persistPlayback = object : Runnable {
         override fun run() {
             savePlayback()
@@ -63,7 +83,7 @@ class PlaybackService : MediaSessionService() {
 
         override fun onPlayerError(error: PlaybackException) {
             Log.w("Streamist", "A track cannot play", error)
-            controls.page?.failed()
+            PlaybackHost.failed()
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -88,7 +108,7 @@ class PlaybackService : MediaSessionService() {
                     Player.EVENT_MEDIA_ITEM_TRANSITION,
                 )
             ) {
-                controls.page?.changed()
+                PlaybackHost.changed(this@PlaybackService)
             }
         }
     }
@@ -107,8 +127,13 @@ class PlaybackService : MediaSessionService() {
             controller: MediaSession.ControllerInfo,
             isForPlayback: Boolean,
         ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
-            // An open page decides what plays.
-            val item = if (controls.page == null) saved.item(account) else null
+            if (PlaybackHost.attached && isForPlayback) {
+                // It knows better what plays, on whichever device.
+                PlaybackHost.request("play")
+                return Futures.immediateFailedFuture(IllegalStateException("The host is asked"))
+            }
+            // The host goes on from here once it has started.
+            val item = saved.item(account)
             if (item == null) {
                 return Futures.immediateFailedFuture(IllegalStateException("Nothing to resume"))
             }
@@ -144,7 +169,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player = exoPlayer
-        controls = SystemControlsPlayer(exoPlayer)
+        controls = SystemControlsPlayer(exoPlayer) { PlaybackHost.seeked(this) }
         exoPlayer.addListener(playerListener)
         // The server refuses artwork without credentials, so it comes from the media store too.
         val artworkLoader = CacheBitmapLoader(
@@ -157,15 +182,14 @@ class PlaybackService : MediaSessionService() {
             .setCallback(sessionCallback)
             .build()
         handler.postDelayed(persistPlayback, 5_000L)
+        PlaybackHost.beginSoon(applicationContext)
+        connectivity.registerDefaultNetworkCallback(networkCallback, handler)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /** Has the system's controls reach the page, and ask it alone while another device plays. */
-    fun attach(page: ControlledPage, forward: Boolean) = controls.attach(page, forward)
-
-    /** The page is gone: the system's controls act on the player alone. */
-    fun detach(page: ControlledPage) = controls.detach(page)
+    /** The host listens now, or another device plays than before. */
+    fun controlsChanged() = controls.changed()
 
     fun setVolume(value: Float) {
         volume = value.coerceIn(0f, 1f)
@@ -189,6 +213,29 @@ class PlaybackService : MediaSessionService() {
         this.account = account
         player.setMediaItem(item, positionMs)
         player.prepare()
+    }
+
+    /** Has a track follow the loaded one without a gap, or nothing. */
+    fun setNext(item: MediaItem?) {
+        if (player.currentMediaItem == null) return
+        player.removeMediaItems(player.currentMediaItemIndex + 1, player.mediaItemCount)
+        item?.let(player::addMediaItem)
+    }
+
+    /**
+     * Takes new metadata or gain for the loaded or the reserved track, such as artwork changed
+     * while it plays. The item keeps its source, so the player goes on without loading it again.
+     */
+    internal fun updateMetadata(media: PlaybackMedia) {
+        for (index in 0 until player.mediaItemCount) {
+            val item = player.getMediaItemAt(index)
+            if (item.mediaId == media.id) {
+                player.replaceMediaItem(
+                    index,
+                    item.buildUpon().setMediaMetadata(media.metadata()).build(),
+                )
+            }
+        }
     }
 
     fun play() {
@@ -223,6 +270,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        connectivity.unregisterNetworkCallback(networkCallback)
         handler.removeCallbacks(persistPlayback)
         savePlayback()
         player.removeListener(playerListener)

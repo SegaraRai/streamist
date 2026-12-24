@@ -18,6 +18,7 @@ import {
 import type { PlayerCoreHost, PlayerEnvironment } from "#lib/playback/player/environment.ts";
 import type { SavedPlayerSnapshot } from "#lib/playback/player/persistence.ts";
 import { postPlays } from "#lib/playback/plays-api.ts";
+import { prefetchCount } from "#lib/playback/prefetch.ts";
 
 import type { HostMessage, HostNetwork, HostScope, OpenMessage, PageMessage } from "../protocol.ts";
 import type { HostBridge, HostEvent } from "./bridge.ts";
@@ -68,12 +69,20 @@ export class HostSession {
   readonly #listeners = new Map<string, Set<(payload: never) => void>>();
   readonly #artwork = new Map<string, string>();
   readonly #libraryWaits = new Set<() => void>();
+  readonly #sending = new Map<string, Promise<void>>();
   #open: Open | null = null;
   /** What the pages said, in turn: what comes after an opening is for the player it opens. */
   #work = Promise.resolve();
   /** Whether the native player and the pages are about to be told what changed. */
   #telling = false;
   #tellAgain = false;
+  #remembered: string | null = null;
+  #pulling: Promise<void> = Promise.resolve();
+  /** The queue's JSON, which is large and seldom changes, as it is saved every few seconds. */
+  #queueJson: {
+    queue: PlaybackQueueWire;
+    json: string;
+  } | null = null;
 
   constructor(bridge: HostBridge, options: HostSessionOptions) {
     this.#bridge = bridge;
@@ -83,13 +92,28 @@ export class HostSession {
   receive(event: HostEvent): void {
     switch (event.from) {
       case "page":
-        this.#work = this.#work
-          .then(() => this.#obey(event.message))
-          .catch((error: unknown) => {
-            console.error("A message of the page failed", error);
-          })
-          .finally(() => this.#changed());
+        this.#next(() => this.#obey(event.message));
         return;
+      case "resume":
+        this.#next(() => this.#resume());
+        return;
+      case "network": {
+        const { online, type } = event.network;
+        this.#next(() =>
+          this.#obey({
+            type: "network",
+            network: {
+              online,
+              prefetch: prefetchCount({
+                connection: {
+                  type,
+                },
+              }),
+            },
+          }),
+        );
+        return;
+      }
       case "player":
         for (const listener of this.#listeners.get(event.event) ?? []) {
           listener(event.payload as never);
@@ -109,6 +133,54 @@ export class HostSession {
     }
   }
 
+  #next(work: () => Promise<void>): void {
+    this.#work = this.#work
+      .then(work)
+      .catch((error: unknown) => {
+        console.error("The player could not follow", error);
+      })
+      .finally(() => this.#changed());
+  }
+
+  /**
+   * Opens what the last page had open. The hub is only asked afterwards: music that sounds
+   * already goes on at once, as while the hub cannot be reached.
+   */
+  async #resume(): Promise<void> {
+    const json = this.#open ? null : this.#bridge.loadOpening();
+    if (!json) {
+      return;
+    }
+    const opening = JSON.parse(json) as OpenMessage;
+    await this.#openScope({
+      ...opening,
+      network: {
+        ...opening.network,
+        online: false,
+      },
+    });
+    const open = this.#open as Open | null;
+    if (open) {
+      open.network = {
+        ...open.network,
+        online: true,
+      };
+    }
+  }
+
+  /** Remembers what is open, for `#resume`. */
+  #remember({ opening, settings, network }: Open): void {
+    const json = JSON.stringify({
+      ...opening,
+      settings: settings.current,
+      network,
+    });
+    if (json !== this.#remembered) {
+      this.#remembered = json;
+      this.#bridge.saveOpening(opening.account, opening.profile, json);
+    }
+  }
+
   async #obey(message: PageMessage): Promise<void> {
     if (message.type === "open") {
       await this.#openScope(message);
@@ -122,13 +194,17 @@ export class HostSession {
     switch (message.type) {
       case "close":
         this.#open = null;
+        this.#remembered = null;
+        this.#bridge.forgetOpening();
         await player.leave();
         return;
       case "settings":
         settings.update(message.settings);
+        this.#remember(open);
         return;
       case "network":
         open.network = message.network;
+        this.#remember(open);
         if (message.network.online) {
           open.link?.reconnect();
           void player.sendHistory();
@@ -148,6 +224,7 @@ export class HostSession {
         return;
       case "rename":
         player.renameDevice(message.name);
+        this.#remember(open);
         return;
       case "focus":
         open.link?.focus();
@@ -182,8 +259,9 @@ export class HostSession {
       now.opening.deviceId === deviceId
     ) {
       // Another page of the same: the music plays on.
-      now.settings.update(settings);
+      now.settings.opened(settings);
       now.network = network;
+      this.#remember(now);
       if (network.online) {
         now.link?.reconnect();
       }
@@ -199,6 +277,7 @@ export class HostSession {
         type: "volume",
         volume,
       });
+      this.#remember(open);
     });
     const publish = (message: UiMessage | null) => {
       if (message) {
@@ -218,11 +297,15 @@ export class HostSession {
       set error(message) {
         publish(message);
       },
-      libraryChanged: (revision) =>
-        this.#publish(scope, {
+      libraryChanged: (revision) => {
+        const heard = this.#publish(scope, {
           type: "library",
           revision,
-        }),
+        });
+        if (!heard) {
+          void this.#pullLibrary(scope, revision);
+        }
+      },
       jobsChanged: () =>
         this.#publish(scope, {
           type: "jobs",
@@ -242,8 +325,25 @@ export class HostSession {
     };
     await open.player.start();
     this.#open = open;
+    this.#remember(open);
     await open.player.restore();
     await open.player.connect();
+  }
+
+  /**
+   * Has the host keep up with the library while no page does: the forwarder of the API keeps what
+   * passes. Notices that come meanwhile find the library new enough once it is their turn.
+   */
+  #pullLibrary(scope: HostScope, revision: number | null): Promise<void> {
+    this.#pulling = this.#pulling
+      .then(async () => {
+        const kept = this.#bridge.libraryRevision(scope.account, scope.profile);
+        if (kept !== null && (revision === null || revision > kept)) {
+          await this.#options.api(scope).request(`/library/sync?after=${String(kept)}`);
+        }
+      })
+      .catch(() => {});
+    return this.#pulling;
   }
 
   /** After a sign-in, the page may ask for a track before the host has the library. */
@@ -331,12 +431,6 @@ export class HostSession {
     };
   }
 
-  /** The queue's JSON, which is large and seldom changes, as it is saved every few seconds. */
-  #queueJson: {
-    queue: PlaybackQueueWire;
-    json: string;
-  } | null = null;
-
   #playerJson({ queue, ...rest }: SavedPlayerSnapshot): string {
     if (this.#queueJson?.queue !== queue) {
       this.#queueJson = {
@@ -346,8 +440,6 @@ export class HostSession {
     }
     return `{"queue":${this.#queueJson.json},${JSON.stringify(rest).slice(1)}`;
   }
-
-  readonly #sending = new Map<string, Promise<void>>();
 
   /** Sends the plays that wait, one round at a time; a call meanwhile starts another after it. */
   #sendPlays(scope: HostScope, api: ApiTransport): Promise<void> {
@@ -439,7 +531,13 @@ export class HostSession {
       };
     return {
       device: () => handlers.device(),
-      onConnection: then((state) => handlers.onConnection(state)),
+      onConnection: then((state) => {
+        handlers.onConnection(state);
+        if (state === "connected") {
+          // What could not be sent before can be now.
+          void this.#open?.player.sendHistory();
+        }
+      }),
       onDevices: then((devices) => handlers.onDevices(devices)),
       onSession: then((session) => handlers.onSession(session)),
       onActivate: then((session, command) => handlers.onActivate(session, command)),
@@ -475,8 +573,9 @@ export class HostSession {
     }, 0);
   }
 
-  #publish({ account, profile }: HostScope, message: DistributiveOmit<HostMessage>): void {
-    this.#bridge.publish(
+  /** Tells the pages, and answers whether there is one. */
+  #publish({ account, profile }: HostScope, message: DistributiveOmit<HostMessage>): boolean {
+    return this.#bridge.publish(
       JSON.stringify({
         account,
         profile,

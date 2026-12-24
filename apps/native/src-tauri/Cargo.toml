@@ -38,7 +38,6 @@ tauri = { version = "2.13.1", features = [] }
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-opener = "2.7.3"
-tauri-plugin-streamist-playback = { path = "../../../crates/tauri-plugin-streamist-playback" }
 thiserror = "2.0.21"
 tokio = { version = "1.54.2", features = ["fs", "io-util", "net", "sync", "time"] }
 url = "2.5.9"
@@ -80,5 +79,7 @@ jni = { version = "0.22.5", default-features = false }
 # The version whose types android-native-keyring-store takes.
 jni-021 = { package = "jni", version = "0.21.1", default-features = false }
 ndk-context = "0.1.1"
+# The media service, which is all Kotlin; Tauri adds it to the app as it does a plugin.
+tauri-plugin-streamist-playback = { path = "../../../crates/tauri-plugin-streamist-playback" }
 tauri-plugin-streamist-update = { path = "../../../crates/tauri-plugin-streamist-update" }
 webpki-root-certs = "1.0.12"

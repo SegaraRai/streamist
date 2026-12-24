@@ -22,17 +22,17 @@ mod update;
 mod web;
 
 use tauri::{
-    AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, webview::NewWindowResponse,
+    AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    webview::NewWindowResponse,
 };
 use tauri_plugin_opener::OpenerExt;
-
-use backend::Backend;
-use playback::PlaybackManager;
 
 /// The configuration and what the build embeds.
 fn context() -> tauri::Context {
     tauri::generate_context!()
 }
+
+type Builder<'a> = WebviewWindowBuilder<'a, tauri::Wry, AppHandle>;
 
 /// Opens a web page in the system's browser. The window asks for it on the main thread, which on
 /// Android also has to do it, so nothing waits for it there.
@@ -41,6 +41,50 @@ fn open_externally(app: &AppHandle, url: &tauri::Url) {
     tauri::async_runtime::spawn_blocking(move || {
         let _ = app.opener().open_url(url, None::<&str>);
     });
+}
+
+/// Opens the window of the app, as `adjust` leaves it. It is not shown yet.
+fn open_window(
+    app: &AppHandle,
+    adjust: impl FnOnce(Builder<'_>) -> Builder<'_>,
+) -> Result<WebviewWindow, Box<dyn std::error::Error>> {
+    let mut window = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .ok_or("the main window is not configured")?;
+    window.url = WebviewUrl::CustomProtocol(web::SCHEME.start_url().parse()?);
+    let navigations = app.clone();
+    let new_windows = app.clone();
+    let window = WebviewWindowBuilder::from_config(app, &window)?
+        // Printing, finding in the page and reloading make no sense in an app. Editing
+        // keys such as copy and paste stay. Development keeps reload and the inspector.
+        .browser_accelerator_keys(cfg!(feature = "dev"))
+        .on_navigation(move |url| match web::navigation(url) {
+            web::Navigation::Allow => true,
+            web::Navigation::OpenExternally => {
+                open_externally(&navigations, url);
+                false
+            }
+            web::Navigation::Deny => false,
+        })
+        // The app never opens a second window; a web link asking for one opens in the
+        // system browser.
+        .on_new_window(move |url, _| {
+            if web::navigation(&url) == web::Navigation::OpenExternally {
+                open_externally(&new_windows, &url);
+            }
+            NewWindowResponse::Deny
+        })
+        .on_page_load(|window, page| {
+            if page.event() == tauri::webview::PageLoadEvent::Started {
+                close_guard::on_page_load(&window);
+            }
+        });
+    Ok(adjust(window).build()?)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -61,6 +105,8 @@ pub fn run() {
     };
     #[cfg(target_os = "windows")]
     let builder = builder.on_window_event(close_guard::on_window_event);
+    #[cfg(not(target_os = "android"))]
+    let builder = builder.manage(playback::PlaybackManager::new());
     builder
         .plugin(tauri_plugin_dialog::init())
         .manage(close_guard::CloseGuard::default())
@@ -68,75 +114,34 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_deep_link::init())
-        .plugin(tauri_plugin_streamist_playback::init())
-        .manage(PlaybackManager::new())
         .setup(|app| {
             if update::is_supported(app.config()) {
                 app.handle().plugin(update::init())?;
             }
             offline::tell_pages_of(app.handle());
-            let Backend {
-                accounts: auth,
-                offline,
-                media,
-            } = backend::open(
+            let backend = backend::open(
                 app.config(),
                 &app.path().app_data_dir()?,
                 &app.path().app_cache_dir()?,
             )?;
             #[cfg(target_os = "windows")]
             app.manage(
-                conversion::start(&app.path().app_data_dir()?, auth.clone())
+                conversion::start(&app.path().app_data_dir()?, backend.accounts.clone())
                     .map_err(|error| format!("conversion storage is unavailable: {error}"))?,
             );
-            let api = web::api(auth.clone(), offline.clone(), media.clone());
             // The pages are rendered in this process before the window asks for the first one.
             #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
-            let webview = tauri::async_runtime::block_on(web::start(api.clone()))?;
-            app.manage(auth.clone());
-            app.manage(offline.clone());
+            let webview = tauri::async_runtime::block_on(web::start(backend.api.clone()))?;
+            app.manage(backend.accounts.clone());
+            app.manage(backend.offline.clone());
+            app.manage(backend.media.clone());
             #[cfg(target_os = "android")]
-            playback::provide_media_files(media.clone());
-            app.manage(media);
-            playback::session::start(app.handle(), api, auth, offline)?;
+            playback::start_with_window(app.handle(), &backend)?;
+            #[cfg(not(target_os = "android"))]
+            playback::session::start(app.handle().clone(), &backend)?;
             auth::install_deep_link_handler(app.handle());
-            let mut window = app
-                .config()
-                .app
-                .windows
-                .iter()
-                .find(|window| window.label == "main")
-                .cloned()
-                .ok_or("the main window is not configured")?;
-            window.url = WebviewUrl::CustomProtocol(web::SCHEME.start_url().parse()?);
-            let navigations = app.handle().clone();
-            let new_windows = app.handle().clone();
-            let window = WebviewWindowBuilder::from_config(app.handle(), &window)?
-                // Printing, finding in the page and reloading make no sense in an app. Editing
-                // keys such as copy and paste stay. Development keeps reload and the inspector.
-                .browser_accelerator_keys(cfg!(feature = "dev"))
-                .on_navigation(move |url| match web::navigation(url) {
-                    web::Navigation::Allow => true,
-                    web::Navigation::OpenExternally => {
-                        open_externally(&navigations, url);
-                        false
-                    }
-                    web::Navigation::Deny => false,
-                })
-                // The app never opens a second window; a web link asking for one opens in the
-                // system browser.
-                .on_new_window(move |url, _| {
-                    if web::navigation(&url) == web::Navigation::OpenExternally {
-                        open_externally(&new_windows, &url);
-                    }
-                    NewWindowResponse::Deny
-                })
-                .on_page_load(|window, page| {
-                    if page.event() == tauri::webview::PageLoadEvent::Started {
-                        close_guard::on_page_load(&window);
-                    }
-                })
-                .build()?;
+            #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
+            let window = open_window(app.handle(), |window| window)?;
             #[cfg(target_os = "windows")]
             {
                 playback::install_windows_taskbar_controls(app.handle())?;
@@ -187,9 +192,21 @@ pub fn run() {
         ])
         .build(context())
         .expect("failed to build Streamist")
-        .run(|_, event| {
-            if let RunEvent::Exit = event {
-                web::shutdown();
+        .run(|_app, event| match event {
+            RunEvent::Exit => web::shutdown(),
+            // Music plays on after the user closed the app, whose process then opens a new window.
+            #[cfg(target_os = "android")]
+            RunEvent::ExitRequested {
+                code: None, api, ..
+            } => api.prevent_exit(),
+            #[cfg(target_os = "android")]
+            RunEvent::ActivityRequested { activity_id, .. } => {
+                let opened = open_window(_app, |window| window.activity_id(activity_id))
+                    .and_then(|window| Ok(window.show()?));
+                if let Err(error) = opened {
+                    eprintln!("the window could not open again: {error}");
+                }
             }
+            _ => {}
         });
 }

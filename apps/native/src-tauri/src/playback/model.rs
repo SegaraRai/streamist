@@ -35,6 +35,8 @@ pub struct ComingMedia {
     pub(super) byte_size: u64,
 }
 
+/// How the player stands. On Android the service tells it as this too, and the host passes it on.
+#[cfg(any(not(target_os = "android"), test))]
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PlaybackSnapshot {

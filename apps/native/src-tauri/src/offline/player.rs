@@ -13,6 +13,14 @@ use super::{database::Database, library::LibraryError};
 
 type Result<T> = std::result::Result<T, LibraryError>;
 
+/// What the last page opened the player with: an `OpenMessage` of `host/protocol.ts`.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Opening {
+    pub account: String,
+    pub profile: String,
+    pub message: String,
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Credit<'a> {
@@ -174,6 +182,42 @@ impl Database {
         Ok(())
     }
 
+    pub fn opening(&self) -> Result<Option<Opening>> {
+        Ok(self
+            .lock()
+            .query_row("SELECT account, profile, message FROM opening", [], |row| {
+                Ok(Opening {
+                    account: row.get(0)?,
+                    profile: row.get(1)?,
+                    message: row.get(2)?,
+                })
+            })
+            .optional()?)
+    }
+
+    pub fn save_opening(&self, opening: &Opening) -> Result<()> {
+        self.lock().execute(
+            "INSERT OR REPLACE INTO opening (only, account, profile, message)
+             VALUES (0, ?1, ?2, ?3)",
+            [&opening.account, &opening.profile, &opening.message],
+        )?;
+        Ok(())
+    }
+
+    pub fn forget_opening(&self) -> Result<()> {
+        self.lock().execute("DELETE FROM opening", [])?;
+        Ok(())
+    }
+
+    /// The revision of the saved library, or nothing without one.
+    pub fn library_revision(&self, account: &str, profile: &str) -> Result<Option<i64>> {
+        Ok(self
+            .lock()
+            .prepare_cached("SELECT revision FROM library WHERE account = ?1 AND profile = ?2")?
+            .query_row([account, profile], |row| row.get(0))
+            .optional()?)
+    }
+
     pub fn save_play(
         &self,
         account: &str,
@@ -306,7 +350,19 @@ mod tests {
             database.player("a", "owner").unwrap().as_deref(),
             Some("{}")
         );
+        let opening = |account: &str| Opening {
+            account: account.into(),
+            profile: "owner".into(),
+            message: "{}".into(),
+        };
+        database.save_opening(&opening("b")).unwrap();
+        database.save_opening(&opening("a")).unwrap();
+        assert_eq!(database.opening().unwrap(), Some(opening("a")));
+        database.forget_account("b").unwrap();
+        assert!(database.opening().unwrap().is_some());
+
         database.forget_account("a").unwrap();
+        assert_eq!(database.opening().unwrap(), None);
         assert_eq!(waiting(10), "[]");
         assert_eq!(database.player("a", "owner").unwrap(), None);
     }

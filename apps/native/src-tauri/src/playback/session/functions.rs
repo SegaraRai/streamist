@@ -1,20 +1,27 @@
 use fetchlet::{FunctionError, Functions};
 use serde_json::Value;
 
-use crate::{auth::accounts::Accounts, offline::Offline};
+use crate::{
+    auth::accounts::Accounts,
+    offline::{Offline, Opening},
+};
 
 use super::super::PlaybackError;
 
 /// The app around the script, apart from what it keeps.
-pub(super) trait App: Clone + Send + Sync + 'static {
+pub trait App: Clone + Send + Sync + 'static {
     /// Runs a command of the native player.
     fn invoke(
         &self,
         command: String,
         args: Value,
     ) -> impl Future<Output = Result<Value, PlaybackError>> + Send;
-    /// Tells the pages.
-    fn publish(&self, message: String);
+    /// Tells the pages, and answers whether there is one.
+    fn publish(&self, message: String) -> bool;
+    /// Whether the session is to go on by itself, as no page will open it.
+    fn resumes(&self) -> bool {
+        false
+    }
 }
 
 fn failed(error: impl ToString) -> FunctionError {
@@ -24,6 +31,7 @@ fn failed(error: impl ToString) -> FunctionError {
 /// What the script may ask of the app: `HostBridge` in `runtime/bridge.ts`.
 pub(super) fn functions(app: impl App, accounts: Accounts, offline: Offline) -> Functions {
     let pages = app.clone();
+    let openings = accounts.clone();
     let database = {
         let offline = offline.clone();
         move || offline.clone()
@@ -49,8 +57,7 @@ pub(super) fn functions(app: impl App, accounts: Accounts, offline: Offline) -> 
             }
         })
         .sync_typed("publish", move |(message,): (String,)| {
-            pages.publish(message);
-            Ok(())
+            Ok(pages.publish(message))
         })
         .sync_typed(
             "libraryLines",
@@ -87,6 +94,38 @@ pub(super) fn functions(app: impl App, accounts: Accounts, offline: Offline) -> 
                     database.save_player(&account, &profile, &player)
                 }
             ),
+        )
+        .sync_typed("loadOpening", {
+            let (offline, accounts) = (database(), openings);
+            move |(): ()| {
+                let opening = offline.database.opening().map_err(failed)?;
+                // An account may be gone that this was not told of.
+                Ok(opening
+                    .filter(|opening| accounts.scope(&opening.account, &opening.profile).is_ok())
+                    .map(|opening| opening.message))
+            }
+        })
+        .sync_typed(
+            "saveOpening",
+            database!(
+                |database, account: String, profile: String, message: String| {
+                    database.save_opening(&Opening {
+                        account,
+                        profile,
+                        message,
+                    })
+                }
+            ),
+        )
+        .sync_typed("forgetOpening", {
+            let offline = database();
+            move |(): ()| offline.database.forget_opening().map_err(failed)
+        })
+        .sync_typed(
+            "libraryRevision",
+            database!(|database, account: String, profile: String| {
+                database.library_revision(&account, &profile)
+            }),
         )
         .sync_typed(
             "savePlay",

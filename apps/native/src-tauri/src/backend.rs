@@ -3,11 +3,14 @@
 
 use std::{path::Path, sync::Mutex};
 
+use axum::Router;
+
 use crate::{
     auth::accounts::Accounts,
     media_store::{self, MediaStore},
     offline::{self, Offline},
     profile::NativeProfile,
+    web,
 };
 
 #[derive(Clone)]
@@ -15,6 +18,8 @@ pub struct Backend {
     pub accounts: Accounts,
     pub offline: Offline,
     pub media: MediaStore,
+    /// The API of every account's server, for the JavaScript that this process runs.
+    pub api: Router,
 }
 
 /// Opens the backend, unless the process has it already. On Android the media service may need it
@@ -36,6 +41,7 @@ pub fn open(config: &tauri::Config, data: &Path, cache: &Path) -> Result<Backend
     let media = media_store::start(cache.join("media"), accounts.clone(), offline.clone())
         .map_err(|error| format!("media storage is unavailable: {error}"))?;
     let opened = Backend {
+        api: web::api(accounts.clone(), offline.clone(), media.clone()),
         accounts,
         offline,
         media,

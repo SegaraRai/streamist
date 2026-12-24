@@ -5858,7 +5858,6 @@ dependencies = [
 name = "tauri-plugin-streamist-playback"
 version = "0.5.0"
 dependencies = [
- "serde",
  "tauri",
  "tauri-plugin",
 ]

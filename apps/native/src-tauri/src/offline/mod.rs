@@ -15,6 +15,7 @@ mod service;
 pub use error::OfflineError;
 pub use library::Kept;
 pub use model::{Notice, OfflineTrack, SavedTrack, Snapshot};
+pub use player::Opening;
 pub use service::{Offline, file_name, start, tell_pages_of};
 
 /// Left free on the device.

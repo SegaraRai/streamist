@@ -49,7 +49,7 @@ internal class SavedPlayback(context: Context) {
             .build()
         return MediaItem.Builder()
             .setUri(source)
-            .setMediaId(source)
+            .setMediaId(preferences.getString("item", null) ?: source)
             .setMediaMetadata(metadata)
             .build()
     }
@@ -63,6 +63,7 @@ internal class SavedPlayback(context: Context) {
             if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
         preferences.edit()
             .putString("account", account)
+            .putString("item", item.mediaId)
             .putString("source", source)
             .putString("title", metadata.title?.toString().orEmpty())
             .putString("artist", metadata.artist?.toString().orEmpty())

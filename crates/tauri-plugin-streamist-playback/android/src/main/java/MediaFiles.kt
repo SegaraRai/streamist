@@ -38,9 +38,6 @@ internal object MediaFiles {
     }
 
     @JvmStatic
-    private external fun start(context: Context, data: String, cache: String): Boolean
-
-    @JvmStatic
     private external fun open(account: String, profile: String, path: String): Long
 
     @JvmStatic
@@ -68,9 +65,7 @@ internal object MediaFiles {
             ?: throw IOException("Not a media address")
         val path = address.path.orEmpty()
         var file = open(account, profile, path)
-        if (file == 0L &&
-            start(context, context.dataDir.absolutePath, context.cacheDir.absolutePath)
-        ) {
+        if (file == 0L && PlaybackHost.begin(context)) {
             file = open(account, profile, path)
         }
         if (file == 0L) throw IOException("The media store cannot open the file")

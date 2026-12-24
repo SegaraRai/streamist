@@ -76,8 +76,18 @@ CREATE TABLE play (
 ) WITHOUT ROWID;
 ";
 
+/// What the last page opened the player with, for when the app plays without one.
+const OPENING_SCHEMA: &str = "
+CREATE TABLE opening (
+  only INTEGER PRIMARY KEY CHECK (only = 0),
+  account TEXT NOT NULL,
+  profile TEXT NOT NULL,
+  message TEXT NOT NULL
+);
+";
+
 /// The schema's steps: a database of version `n` lacks those from `n` on.
-const MIGRATIONS: [&str; 2] = [SCHEMA, PLAYER_SCHEMA];
+const MIGRATIONS: [&str; 3] = [SCHEMA, PLAYER_SCHEMA, OPENING_SCHEMA];
 
 /// A track whose files are to be fetched.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -467,7 +477,7 @@ impl Database {
     pub fn forget_account(&self, account: &str) -> Result<()> {
         let mut connection = self.lock();
         let transaction = connection.transaction()?;
-        for table in ["library", "entity", "track", "player", "play"] {
+        for table in ["library", "entity", "track", "player", "play", "opening"] {
             transaction.execute(
                 &format!("DELETE FROM {table} WHERE account = ?1"),
                 [account],

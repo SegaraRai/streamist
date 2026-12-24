@@ -7,6 +7,9 @@ import {
   type PlaybackSnapshot,
 } from "./playback-backend.ts";
 
+/** How often the position is read once more after playback stopped, as it may have just ended. */
+const STILL_POLLS = 4;
+
 /** The native host's player, as whoever drives it reaches it. */
 export interface NativePlayerHost {
   invoke<Result>(command: string, args?: Record<string, unknown>): Promise<Result>;
@@ -78,8 +81,13 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
     this.#snapshot = await this.#host.invoke<PlaybackSnapshot>("playback_set_next", {
       next: null,
     });
-    // Follows the position. A page that is not shown may get to this only once a minute.
+    // Follows the position, until some time after it last moved: the host says when it plays again.
+    let still = 0;
     this.#pollTimer = setInterval(() => {
+      still = this.#snapshot.playing ? 0 : still + 1;
+      if (still > STILL_POLLS) {
+        return;
+      }
       void this.#host
         .invoke<PlaybackSnapshot>("playback_state")
         .then((snapshot) => this.#acceptSnapshot(snapshot));
@@ -173,6 +181,7 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
   async #update(item: string, media: PlaybackMedia): Promise<void> {
     this.#acceptSnapshot(
       await this.#host.invoke<PlaybackSnapshot>("playback_update_metadata", {
+        ...this.#owner,
         media: {
           ...media,
           item,

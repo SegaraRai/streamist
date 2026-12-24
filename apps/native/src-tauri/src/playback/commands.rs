@@ -1,26 +1,17 @@
-//! The commands of the native player, which the session gives it.
+//! Runs the session's requests on the player of this process.
 
 #[cfg(target_os = "windows")]
 use std::time::Duration;
 
-use serde::{Deserialize, de::DeserializeOwned};
+use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
-#[cfg(target_os = "android")]
-use tauri_plugin_streamist_playback::StreamistPlaybackExt;
 
-use crate::{
-    auth::accounts::{Accounts, Scope},
-    media_store::{MediaRef, MediaStore},
-};
+use crate::{auth::accounts::Accounts, media_store::MediaStore};
 
-#[cfg(target_os = "android")]
-use super::android::{
-    AttachPayload, LoadPayload, MetadataPayload, NextPayload, SeekPayload, StatePayload,
-    VolumePayload, event_channel, scoped,
-};
 use super::{
-    ComingMedia, NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
+    NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
+    requests::{Load, Prefetch, SetNext, authorize, prefetch, read},
 };
 #[cfg(target_os = "windows")]
 use super::{
@@ -31,44 +22,8 @@ async fn state(
     app: &AppHandle,
     manager: &PlaybackManager,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "android")]
-    {
-        let loaded = manager.loaded();
-        app.streamist_playback()
-            .run(
-                "state",
-                StatePayload {
-                    account: loaded.as_ref().map(|scope| scope.account().id.as_str()),
-                },
-            )
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        manager.with_player(|player| player.snapshot())
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Load {
-    account: String,
-    profile: String,
-    media: PlaybackMedia,
-    position_seconds: f64,
-}
-
-#[derive(Deserialize)]
-struct SetNext {
-    next: Option<NextMedia>,
-}
-
-#[derive(Deserialize)]
-struct Prefetch {
-    account: String,
-    profile: String,
-    media: Vec<ComingMedia>,
+    let _ = app;
+    manager.with_player(|player| player.snapshot())
 }
 
 #[derive(Deserialize)]
@@ -98,9 +53,6 @@ pub(super) async fn run(
     command: &str,
     args: Value,
 ) -> Result<Value, PlaybackError> {
-    fn read<T: DeserializeOwned>(args: Value) -> Result<T, PlaybackError> {
-        serde_json::from_value(args).map_err(|error| PlaybackError::Native(error.to_string()))
-    }
     let manager = &*app.state::<PlaybackManager>();
     let accounts = &*app.state::<Accounts>();
     let store = &*app.state::<MediaStore>();
@@ -162,24 +114,6 @@ pub(super) async fn run(
     serde_json::to_value(snapshot).map_err(|error| PlaybackError::Native(error.to_string()))
 }
 
-/// The scope to play media with.
-fn authorize(
-    accounts: &Accounts,
-    account: &str,
-    profile: &str,
-    media: &PlaybackMedia,
-) -> Result<Scope, PlaybackError> {
-    let auth = accounts
-        .scope(account, profile)
-        .map_err(|error| PlaybackError::Native(error.to_string()))?;
-    if !auth.auth.valid_media(&media.source) {
-        return Err(PlaybackError::Native(
-            "Media belongs to another server".into(),
-        ));
-    }
-    Ok(auth)
-}
-
 /// Opens the file of a track, which begins to arrive if it is not on this device.
 #[cfg(target_os = "windows")]
 async fn open_file(
@@ -193,7 +127,7 @@ async fn open_file(
 
     let native = |error: String| PlaybackError::Native(error);
     let path = url::Url::parse(&media.source).map_err(|error| native(error.to_string()))?;
-    let file = MediaRef::new(account, profile, path.path())
+    let file = crate::media_store::MediaRef::new(account, profile, path.path())
         .ok_or_else(|| native("The media is no media file".into()))?;
     let reader = app.state::<MediaStore>().open(file);
     let known = reader.size(Duration::ZERO).ok().flatten();
@@ -221,39 +155,22 @@ async fn load(
     let auth = authorize(accounts, &account, &profile, &media)?;
     #[cfg(target_os = "windows")]
     let file = open_file(app, &account, &profile, &media).await?;
-    #[cfg(target_os = "android")]
-    {
-        manager.set_loaded(Some(auth.clone()));
-        app.streamist_playback()
-            .run(
-                "load",
-                LoadPayload {
-                    media: scoped(media, &auth),
-                    account: &auth.account().id,
-                    position_seconds,
-                },
-            )
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        manager.set_loaded(Some(auth.clone()));
-        let snapshot = manager.with_player(|player| {
-            #[cfg(target_os = "windows")]
-            player.load(media.clone(), position_seconds, file)?;
-            #[cfg(not(target_os = "windows"))]
-            player.load(media, position_seconds)?;
-            let snapshot = player.snapshot()?;
-            #[cfg(target_os = "windows")]
-            update_taskbar_button(snapshot.playing);
-            Ok(snapshot)
-        })?;
-        // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
+    manager.set_loaded(Some(auth.clone()));
+    let snapshot = manager.with_player(|player| {
         #[cfg(target_os = "windows")]
-        show_artwork_later(app, auth, &media);
-        let _ = app;
+        player.load(media.clone(), position_seconds, file)?;
+        #[cfg(not(target_os = "windows"))]
+        player.load(media, position_seconds)?;
+        let snapshot = player.snapshot()?;
+        #[cfg(target_os = "windows")]
+        update_taskbar_button(snapshot.playing);
         Ok(snapshot)
-    }
+    })?;
+    // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
+    #[cfg(target_os = "windows")]
+    show_artwork_later(app, auth, &media);
+    let _ = app;
+    Ok(snapshot)
 }
 
 /// Has media follow the loaded one without a gap, or nothing.
@@ -263,7 +180,7 @@ async fn set_next(
     accounts: &Accounts,
     next: Option<NextMedia>,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(any(target_os = "windows", target_os = "android"))]
+    #[cfg(target_os = "windows")]
     let mut reserved = None;
     if let Some(NextMedia {
         account,
@@ -277,23 +194,8 @@ async fn set_next(
             let file = open_file(app, account, profile, media).await?;
             reserved = Some((media.clone(), auth, file));
         }
-        #[cfg(target_os = "android")]
-        {
-            reserved = Some(scoped(media.clone(), &auth));
-            // The service may have resumed the current track before the app was open.
-            if manager.loaded().is_none() {
-                manager.set_loaded(Some(auth));
-            }
-        }
-        #[cfg(not(any(target_os = "windows", target_os = "android")))]
+        #[cfg(not(target_os = "windows"))]
         let _ = auth;
-    }
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run("setNext", NextPayload { media: reserved })
-            .map_err(PlaybackError::Native)
     }
     #[cfg(target_os = "windows")]
     {
@@ -309,7 +211,7 @@ async fn set_next(
         }
         Ok(snapshot)
     }
-    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    #[cfg(not(target_os = "windows"))]
     {
         manager.with_player(|player| {
             player.set_next(next.map(|next| next.media))?;
@@ -318,69 +220,27 @@ async fn set_next(
     }
 }
 
-/// Has the media store fetch what may play soon, in order, in place of what it was told before.
-fn prefetch(
-    accounts: &Accounts,
-    store: &MediaStore,
-    account: String,
-    profile: String,
-    media: Vec<ComingMedia>,
-) -> Result<(), PlaybackError> {
-    let scope = accounts
-        .scope(&account, &profile)
-        .map_err(|error| PlaybackError::Native(error.to_string()))?;
-    let files = media.into_iter().filter_map(|media| {
-        // Saved music may have the address of its file.
-        let url = url::Url::parse(&media.source).ok()?;
-        let file = MediaRef::new(&account, &profile, url.path())?;
-        let valid = scope.auth.valid_media(&media.source);
-        valid.then_some((file, media.byte_size))
-    });
-    store.prefetch(files.collect());
-    Ok(())
-}
-
 async fn play(
     app: &AppHandle,
     manager: &PlaybackManager,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run("play", ())
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        manager.with_player(|player| {
-            player.play()?;
-            #[cfg(target_os = "windows")]
-            update_taskbar_button(true);
-            player.snapshot()
-        })
-    }
+    let _ = app;
+    manager.with_player(|player| {
+        player.play()?;
+        #[cfg(target_os = "windows")]
+        update_taskbar_button(true);
+        player.snapshot()
+    })
 }
 
 fn pause(app: &AppHandle, manager: &PlaybackManager) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run("pause", ())
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        manager.with_player(|player| {
-            player.pause()?;
-            #[cfg(target_os = "windows")]
-            update_taskbar_button(false);
-            player.snapshot()
-        })
-    }
+    let _ = app;
+    manager.with_player(|player| {
+        player.pause()?;
+        #[cfg(target_os = "windows")]
+        update_taskbar_button(false);
+        player.snapshot()
+    })
 }
 
 fn seek(
@@ -388,21 +248,11 @@ fn seek(
     manager: &PlaybackManager,
     position_seconds: f64,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run("seek", SeekPayload { position_seconds })
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        manager.with_player(|player| {
-            player.seek(position_seconds)?;
-            player.snapshot()
-        })
-    }
+    let _ = app;
+    manager.with_player(|player| {
+        player.seek(position_seconds)?;
+        player.snapshot()
+    })
 }
 
 /// Takes new metadata or gain for the loaded or the reserved track, without loading it again.
@@ -411,28 +261,15 @@ fn update_metadata(
     manager: &PlaybackManager,
     media: PlaybackMedia,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "android")]
-    {
-        let media = match manager.loaded() {
-            Some(scope) => scoped(media, &scope),
-            None => media,
-        };
-        app.streamist_playback()
-            .run("updateMetadata", MetadataPayload { media })
-            .map_err(PlaybackError::Native)
+    #[cfg(target_os = "windows")]
+    if let Some(auth) = manager.loaded() {
+        show_artwork_later(app, auth, &media);
     }
-    #[cfg(not(target_os = "android"))]
-    {
-        #[cfg(target_os = "windows")]
-        if let Some(auth) = manager.loaded() {
-            show_artwork_later(app, auth, &media);
-        }
-        let _ = app;
-        manager.with_player(|player| {
-            player.update_metadata(&media)?;
-            player.snapshot()
-        })
-    }
+    let _ = app;
+    manager.with_player(|player| {
+        player.update_metadata(&media)?;
+        player.snapshot()
+    })
 }
 
 /// Has the system's controls ask the page, because another device plays, or act on the player.
@@ -447,21 +284,7 @@ fn forward_controls(
         manager.forward_controls(forward);
         Ok(())
     }
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run::<serde_json::Value>(
-                "attach",
-                AttachPayload {
-                    forward,
-                    events: event_channel(),
-                },
-            )
-            .map(|_| ())
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    #[cfg(not(target_os = "windows"))]
     {
         let _ = (app, manager, forward);
         Ok(())
@@ -473,21 +296,11 @@ fn set_volume(
     manager: &PlaybackManager,
     volume: f64,
 ) -> Result<PlaybackSnapshot, PlaybackError> {
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run("setVolume", VolumePayload { volume })
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        manager.with_player(|player| {
-            player.set_volume(volume)?;
-            player.snapshot()
-        })
-    }
+    let _ = app;
+    manager.with_player(|player| {
+        player.set_volume(volume)?;
+        player.snapshot()
+    })
 }
 
 fn clear(
@@ -497,21 +310,11 @@ fn clear(
 ) -> Result<PlaybackSnapshot, PlaybackError> {
     manager.set_loaded(None);
     store.prefetch(Vec::new());
-    #[cfg(target_os = "android")]
-    {
-        let _ = manager;
-        app.streamist_playback()
-            .run("clear", ())
-            .map_err(PlaybackError::Native)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-        manager.with_player(|player| {
-            player.clear()?;
-            #[cfg(target_os = "windows")]
-            update_taskbar_button(false);
-            player.snapshot()
-        })
-    }
+    let _ = app;
+    manager.with_player(|player| {
+        player.clear()?;
+        #[cfg(target_os = "windows")]
+        update_taskbar_button(false);
+        player.snapshot()
+    })
 }

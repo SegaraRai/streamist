@@ -31,10 +31,8 @@ android {
 
 dependencies {
     val media3Version = "1.10.1"
-    implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.media3:media3-common:$media3Version")
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
-    implementation(project(":tauri-android"))
 }

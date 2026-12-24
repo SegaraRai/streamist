@@ -106,3 +106,20 @@ it("names the files to fetch ahead, unless their size is unknown", async () => {
     media: [{ source: "https://music.example/media/audio/b", byteSize: 10 }],
   });
 });
+
+it("reads the position while it plays, and lets the host rest once it stands still", async () => {
+  const polls = () =>
+    host.invoke.mock.calls.filter(([command]) => command === "playback_state").length;
+  say("playback://state", change({ playing: true }));
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(polls()).toBe(10);
+
+  // It may have ended just now, which only the position tells.
+  say("playback://state", change({ playing: false }));
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(polls()).toBe(14);
+
+  say("playback://state", change({ playing: true }));
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(polls()).toBe(16);
+});

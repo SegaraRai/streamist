@@ -1,0 +1,75 @@
+//! What the session asks of the native player, as `NativePlaybackBackend` says it.
+
+use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
+
+use crate::{
+    auth::accounts::{Accounts, Scope},
+    media_store::{MediaRef, MediaStore},
+};
+
+use super::{ComingMedia, NextMedia, PlaybackError, PlaybackMedia};
+
+pub(super) fn read<T: DeserializeOwned>(args: Value) -> Result<T, PlaybackError> {
+    serde_json::from_value(args).map_err(|error| PlaybackError::Native(error.to_string()))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Load {
+    pub(super) account: String,
+    pub(super) profile: String,
+    pub(super) media: PlaybackMedia,
+    pub(super) position_seconds: f64,
+}
+
+#[derive(Deserialize)]
+pub(super) struct SetNext {
+    pub(super) next: Option<NextMedia>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Prefetch {
+    pub(super) account: String,
+    pub(super) profile: String,
+    pub(super) media: Vec<ComingMedia>,
+}
+
+/// The scope to play media with.
+pub(super) fn authorize(
+    accounts: &Accounts,
+    account: &str,
+    profile: &str,
+    media: &PlaybackMedia,
+) -> Result<Scope, PlaybackError> {
+    let auth = accounts
+        .scope(account, profile)
+        .map_err(|error| PlaybackError::Native(error.to_string()))?;
+    if !auth.auth.valid_media(&media.source) {
+        return Err(PlaybackError::Native(
+            "Media belongs to another server".into(),
+        ));
+    }
+    Ok(auth)
+}
+
+/// Has the media store fetch what may play soon, in order, in place of what it was told before.
+pub(super) fn prefetch(
+    accounts: &Accounts,
+    store: &MediaStore,
+    account: String,
+    profile: String,
+    media: Vec<ComingMedia>,
+) -> Result<(), PlaybackError> {
+    let scope = accounts
+        .scope(&account, &profile)
+        .map_err(|error| PlaybackError::Native(error.to_string()))?;
+    let files = media.into_iter().filter_map(|media| {
+        let url = url::Url::parse(&media.source).ok()?;
+        let file = MediaRef::new(&account, &profile, url.path())?;
+        let valid = scope.auth.valid_media(&media.source);
+        valid.then_some((file, media.byte_size))
+    });
+    store.prefetch(files.collect());
+    Ok(())
+}

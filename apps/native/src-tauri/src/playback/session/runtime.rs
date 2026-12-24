@@ -8,14 +8,14 @@ use fetchlet::{
 use fetchlet_http::{Artifact, router_transport};
 use fetchlet_net::WebSocketClient;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 use url::Url;
 
-use crate::{auth::accounts::Accounts, offline::Offline, web::HOST_API_ORIGIN};
+use crate::{auth::accounts::Accounts, backend::Backend, offline::Offline, web::HOST_API_ORIGIN};
 
 use super::{
-    super::{PlaybackError, commands},
+    super::PlaybackError,
     EVENTS,
     functions::{App, functions},
 };
@@ -24,12 +24,19 @@ use super::{
 const PAGE_EVENT: &str = "playback://session";
 
 impl App for AppHandle {
+    #[cfg(not(target_os = "android"))]
     async fn invoke(&self, command: String, args: Value) -> Result<Value, PlaybackError> {
-        commands::run(self, &command, args).await
+        super::super::commands::run(self, &command, args).await
     }
 
-    fn publish(&self, message: String) {
-        let _ = self.emit_str(PAGE_EVENT, message);
+    /// The host of the media service runs the commands, which needs no window.
+    #[cfg(target_os = "android")]
+    async fn invoke(&self, command: String, _: Value) -> Result<Value, PlaybackError> {
+        Err(PlaybackError::Native(command))
+    }
+
+    fn publish(&self, message: String) -> bool {
+        self.emit_str(PAGE_EVENT, message).is_ok() && !self.webview_windows().is_empty()
     }
 }
 
@@ -39,23 +46,23 @@ const HEAP_BYTES: usize = 128 * 1024 * 1024;
 /// How long to wait before a script that failed is started again.
 const RESTART_AFTER: Duration = Duration::from_secs(1);
 
-/// Runs the session for as long as the app runs.
-pub fn start(
-    app: &AppHandle,
-    api: Router,
-    accounts: Accounts,
-    offline: Offline,
-) -> Result<(), String> {
+/// Runs the session for as long as the app runs. It answers false if it runs already.
+pub fn start(app: impl App, backend: &Backend) -> Result<bool, String> {
     let artifact = artifact()?;
     let (sender, mut events) = mpsc::unbounded_channel();
     if EVENTS.set(sender).is_err() {
-        return Ok(());
+        return Ok(false);
     }
+    let Backend {
+        accounts,
+        offline,
+        api,
+        ..
+    } = backend.clone();
     // Those that an earlier process left open: nobody plays them any more.
     if let Err(error) = offline.database.end_open_plays() {
         eprintln!("could not end the plays that were cut off: {error}");
     }
-    let app = app.clone();
     tauri::async_runtime::spawn(async move {
         loop {
             let services = services(&app, &api, &accounts, &offline);
@@ -66,9 +73,12 @@ pub fn start(
             tokio::time::sleep(RESTART_AFTER).await;
             // The page introduces itself again to the session that starts now.
             app.publish(r#"{"type":"restarted"}"#.to_owned());
+            if app.resumes() {
+                super::resume();
+            }
         }
     });
-    Ok(())
+    Ok(true)
 }
 
 /// The embedded build of the script (`vp run --filter @streamist/web build:native`).
@@ -246,8 +256,10 @@ mod tests {
             Ok(player.clone())
         }
 
-        fn publish(&self, message: String) {
-            let _ = self.said.send(serde_json::from_str(&message).unwrap());
+        fn publish(&self, message: String) -> bool {
+            self.said
+                .send(serde_json::from_str(&message).unwrap())
+                .is_ok()
         }
     }
 

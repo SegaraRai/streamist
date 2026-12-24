@@ -5,12 +5,19 @@
 use std::sync::{Arc, OnceLock};
 
 use android_native_keyring_store::{AndroidContext, Store, by_store::store::StoreConfig};
-use jni::{Env, objects::JObject, vm::JavaVM};
+use jni::{
+    Env, jni_sig, jni_str,
+    objects::{JClass, JObject, JValue},
+    refs::Global,
+    strings::JNIStr,
+    vm::JavaVM,
+};
 
 static CONTEXT: OnceLock<AndroidContext> = OnceLock::new();
+static APPLICATION: OnceLock<Global<JObject<'static>>> = OnceLock::new();
 
 /// Keeps the application of `context`, for a process that may never open a window.
-pub fn provide(env: &Env<'_>, context: &JObject<'_>) -> keyring_core::Result<()> {
+pub fn provide(env: &mut Env<'_>, context: &JObject<'_>) -> keyring_core::Result<()> {
     if CONTEXT.get().is_none() {
         // SAFETY: both pointers come from the native call under way, on this thread, and the raw
         // types of the two versions are the same.
@@ -24,7 +31,64 @@ pub fn provide(env: &Env<'_>, context: &JObject<'_>) -> keyring_core::Result<()>
         };
         let _ = CONTEXT.set(AndroidContext::new(&mut env, &context)?);
     }
+    if APPLICATION.get().is_none() {
+        let application = application_of(env, context)
+            .map_err(|error| keyring_core::Error::PlatformFailure(error.into()))?;
+        let _ = APPLICATION.set(application);
+    }
     Ok(())
+}
+
+fn application_of(
+    env: &mut Env<'_>,
+    context: &JObject<'_>,
+) -> jni::errors::Result<Global<JObject<'static>>> {
+    let application = env
+        .call_method(
+            context,
+            jni_str!("getApplicationContext"),
+            jni_sig!("()Landroid/content/Context;"),
+            &[],
+        )?
+        .l()?;
+    env.new_global_ref(application)
+}
+
+/// The application, whichever of the two holds it.
+pub fn application<'local>(env: &mut Env<'local>) -> jni::errors::Result<JObject<'local>> {
+    if let Some(application) = APPLICATION.get() {
+        return env.new_local_ref(application);
+    }
+    // SAFETY: `ndk_context` holds a global reference to the application, which Tauri put there.
+    let application =
+        unsafe { JObject::from_raw(env, ndk_context::android_context().context().cast()) };
+    env.new_local_ref(&application)
+}
+
+/// A class of the app. Threads of native code find only those of the system by themselves.
+pub fn class<'local>(
+    env: &mut Env<'local>,
+    context: &JObject<'_>,
+    name: &JNIStr,
+) -> jni::errors::Result<JClass<'local>> {
+    let loader = env
+        .call_method(
+            context,
+            jni_str!("getClassLoader"),
+            jni_sig!("()Ljava/lang/ClassLoader;"),
+            &[],
+        )?
+        .l()?;
+    let name = env.new_string(name.to_str())?;
+    let class = env
+        .call_method(
+            &loader,
+            jni_str!("loadClass"),
+            jni_sig!("(Ljava/lang/String;)Ljava/lang/Class;"),
+            &[JValue::Object(&name)],
+        )?
+        .l()?;
+    env.cast_local::<JClass>(class)
 }
 
 pub fn vm() -> Option<JavaVM> {

@@ -8,7 +8,7 @@ import {
   type PlaybackState,
   type TrackId,
 } from "@streamist/core";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { HostLink } from "#lib/playback/host/host-link.ts";
 import type {
@@ -17,7 +17,7 @@ import type {
   OpenMessage,
   PageMessage,
 } from "#lib/playback/host/protocol.ts";
-import type { HostBridge } from "#lib/playback/host/runtime/bridge.ts";
+import type { HostBridge, HostEvent } from "#lib/playback/host/runtime/bridge.ts";
 import { HostSession } from "#lib/playback/host/runtime/host-session.ts";
 import type { PlaybackConnectHandlers } from "#lib/playback/playback-connect.ts";
 
@@ -26,7 +26,7 @@ const OTHER = "0198ad68-0e00-7000-8000-00000000000e" as DeviceId;
 const TRACKS = ["a", "b", "c", "d"].map(
   (letter) => `0198ad68-0e00-7000-8000-00000000000${letter}` as TrackId,
 );
-const [, B] = TRACKS as [TrackId, TrackId];
+const [, B, C] = TRACKS as [TrackId, TrackId, TrackId];
 const SETTINGS: HostSettings = {
   playbackQuality: "auto",
   normalization: "off",
@@ -196,6 +196,7 @@ function app() {
   const saved = new Map<string, string>();
   const sent: string[] = [];
   const messages: HostMessage[] = [];
+  const opened: { message: string | null } = { message: null };
   let library: string | null = libraryLines;
   let page: ((message: HostMessage) => void) | null = null;
   const bridge: HostBridge = {
@@ -204,6 +205,15 @@ function app() {
       const message = JSON.parse(json) as HostMessage;
       messages.push(message);
       page?.(message);
+      return page !== null;
+    },
+    libraryRevision: () => (library ? 7 : null),
+    loadOpening: () => opened.message,
+    saveOpening: (_account, _profile, message) => {
+      opened.message = message;
+    },
+    forgetOpening: () => {
+      opened.message = null;
     },
     libraryLines: () => library,
     trackEntities: (_account, _profile, id) =>
@@ -223,19 +233,21 @@ function app() {
       }
     },
   };
-  const host = new HostSession(bridge, {
-    api: ({ account }) =>
-      ({
-        request: async (path: string) => {
-          sent.push(`${account} ${path}`);
-          return new Response();
-        },
-      }) as unknown as ApiTransport,
-    connect: (_api, handlers) => {
-      const account = accounts.at(-1) as string;
-      return hubs[account]?.open(handlers) as never;
-    },
-  });
+  const begin = () =>
+    new HostSession(bridge, {
+      api: ({ account }) =>
+        ({
+          request: async (path: string) => {
+            sent.push(`${account} ${path}`);
+            return new Response();
+          },
+        }) as unknown as ApiTransport,
+      connect: (_api, handlers) => {
+        const account = accounts.at(-1) as string;
+        return hubs[account]?.open(handlers) as never;
+      },
+    });
+  let host = begin();
   const accounts: string[] = [];
   const send = (message: PageMessage) => {
     if (message.type === "open") {
@@ -292,7 +304,7 @@ function app() {
     };
   };
   return {
-    host,
+    receive: (event: HostEvent) => host.receive(event),
     player,
     hubs: hubs as { one: Hub; two: Hub },
     plays,
@@ -300,6 +312,13 @@ function app() {
     sent,
     messages,
     openPage,
+    /** The app starts anew, without its window: the player may sound already. */
+    restart: () => {
+      page = null;
+      host = begin();
+      return host;
+    },
+    opened,
     setLibrary: (lines: string | null) => {
       library = lines;
     },
@@ -461,7 +480,7 @@ it("plays what this device had last while the hub cannot be reached", async () =
 });
 
 it("waits for a library that the host is still reading", async () => {
-  const { host, player, openPage, setLibrary } = app();
+  const { receive, player, openPage, setLibrary } = app();
   setLibrary(null);
   const page = openPage("one");
   await settle();
@@ -470,7 +489,7 @@ it("waits for a library that the host is still reading", async () => {
   expect(player.log).toEqual([]);
 
   setLibrary(libraryLines);
-  host.receive({ from: "library", account: "one", profile: "owner" });
+  receive({ from: "library", account: "one", profile: "owner" });
   await settle();
   expect(player.log).toEqual(["load one a", "play"]);
 });
@@ -541,5 +560,117 @@ it("shows that the music goes on when the hub is lost", async () => {
   expect(player.snapshot).toMatchObject({
     source: address(B),
     playing: true,
+  });
+});
+
+describe("without a page", () => {
+  /** The app plays the second track, and then its process ends while the music is paused. */
+  async function ended() {
+    const parts = app();
+    const page = parts.openPage("one");
+    await settle();
+    void page.link.command(play);
+    await settle();
+    void page.link.command({ type: "next" });
+    await settle();
+    page.link.setVolume(0.4);
+    await settle(400);
+    const { hubs, player } = parts;
+    hubs.one.connectionId = null;
+    hubs.one.log = [];
+    player.log = [];
+    return parts;
+  }
+
+  it("goes on with what a headset resumed, and tells the hub", async () => {
+    const { player, hubs, plays, restart } = await ended();
+    hubs.one.session = { ...hubs.one.session, activeDeviceId: null, activeConnectionId: null };
+    // The service played it by itself, under a name that nobody here gave it.
+    player.snapshot = { ...player.snapshot, item: "saved", positionSeconds: 30, playing: true };
+
+    const host = restart();
+    host.receive({ from: "resume" });
+    await settle();
+
+    expect(player.log).not.toContain("load one b");
+    expect(player.snapshot.playing).toBe(true);
+    expect(player.next?.source).toBe(address(C));
+    expect(hubs.one.log).toContain("transfer here");
+
+    // The next one follows by itself, as with a page.
+    hubs.one.update({ activeDeviceId: DEVICE, activeConnectionId: "real", generation: 5 });
+    hubs.one.handlers.onActivate(hubs.one.session, null);
+    await settle();
+    expect(hubs.one.log.at(-1)).toBe("playing");
+    player.snapshot = {
+      ...player.snapshot,
+      item: player.next?.item ?? null,
+      source: player.next?.source ?? null,
+      positionSeconds: 0.1,
+      sequence: player.snapshot.sequence + 1,
+    };
+    await settle(600);
+    expect(hubs.one.session.state?.queue.currentTrackId).toBe(C);
+    expect([...plays.values()].some(({ open }) => open) || plays.size === 0).toBe(true);
+  });
+
+  it("stops what a headset resumed if another device plays", async () => {
+    const { player, hubs, restart } = await ended();
+    hubs.one.session = {
+      ...hubs.one.session,
+      activeDeviceId: OTHER,
+      activeConnectionId: "there",
+    };
+    player.snapshot = { ...player.snapshot, item: "saved", positionSeconds: 30, playing: true };
+    restart().receive({ from: "resume" });
+    await settle();
+    expect(player.snapshot.playing).toBe(false);
+    expect(hubs.one.log).not.toContain("transfer here");
+  });
+
+  it("gives a page that opens then the volume it has now", async () => {
+    const { hubs, player, restart, openPage } = await ended();
+    restart().receive({ from: "resume" });
+    await settle();
+    hubs.one.handlers.onCommand({ type: "setVolume", deviceId: DEVICE, volume: 0.9 });
+    await settle(400);
+    expect(player.snapshot.volume).toBe(0.9);
+
+    // The page has the volume of before, which it opens with.
+    const page = openPage("one");
+    await settle();
+    expect(page.volume).toHaveBeenCalledExactlyOnceWith(0.9);
+    expect(player.snapshot.volume).toBe(0.9);
+  });
+
+  it("keeps up with the library by itself, and only without a page", async () => {
+    const { hubs, sent, restart, openPage } = await ended();
+    restart().receive({ from: "resume" });
+    await settle();
+    hubs.one.handlers.onLibrary(7);
+    hubs.one.handlers.onLibrary(8);
+    await settle();
+    expect(sent.filter((path) => path.includes("library"))).toEqual(["one /library/sync?after=7"]);
+
+    const page = openPage("one");
+    await settle();
+    hubs.one.handlers.onLibrary(9);
+    await settle();
+    expect(page.handlers.onLibrary).toHaveBeenLastCalledWith(9);
+    expect(sent.filter((path) => path.includes("library"))).toHaveLength(1);
+  });
+
+  it("has nothing to go on with after the user signed out", async () => {
+    const { opened, openPage, restart, player } = app();
+    const page = openPage("one");
+    await settle();
+    expect(opened.message).toContain('"account":"one"');
+    page.link.stop();
+    await settle();
+    expect(opened.message).toBeNull();
+    player.log = [];
+    restart().receive({ from: "resume" });
+    await settle();
+    expect(player.log).toEqual([]);
   });
 });

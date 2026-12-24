@@ -134,9 +134,9 @@ and other devices show.
   device has played since. A device that mirrors another one shows it as stopped while the hub is
   away. The player also obeys its own page at once, without the hub, as a connection can be dead for
   40 seconds before anyone notices.
-- A headset can resume music on Android while the app is closed, without the hub. When the app then
-  opens, it takes playback for this device and goes on, if the account's current track is still
-  that one and no other device has played meanwhile. Otherwise the music here stops.
+- A headset can resume music on Android after the app has ended, without the hub. The app then takes
+  playback for this device and goes on, with the queue it had here last, unless another device
+  plays: then the music here stops.
 - The session keeps the last 50 successful track starts; resuming, transferring, or reconnecting
   does not record a duplicate play. Home lists the current track followed by distinct recent
   tracks, resolved against the active profile on both the server and the browser.
@@ -178,6 +178,11 @@ hub and what it keeps in SQLite: the library, the last queue and the history tha
   orders the tracks and reads a track from SQLite when its turn comes.
 - **The page keeps the device's settings** and tells the host those that playback goes by. The
   volume can also change in the host, by another device, which then tells the page.
+- **On Android it goes on without a page.** Closing the app leaves the player as it is: tracks follow
+  each other, other devices control it, and the history is sent. The host remembers what the last
+  page opened the player with (`opening`), so that it can start over without one when a headset
+  resumes music after the process ended. Without a page it also pulls library changes itself, which
+  the page does otherwise. On Windows, closing the window ends the app and the music.
 
 ## History
 
