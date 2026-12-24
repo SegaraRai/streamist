@@ -713,7 +713,7 @@
         </button>
       </div>
     {/if}
-    <main bind:this={main} aria-busy={navigating !== null} tabindex="-1">
+    <main bind:this={main} aria-busy={navigating.type !== null} tabindex="-1">
       {@render children()}
     </main>
   </section>
