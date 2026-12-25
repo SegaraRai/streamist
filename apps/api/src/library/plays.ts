@@ -28,6 +28,29 @@ import type { LibraryCaller } from "./types.ts";
 /** The records one step of a copy reads, a few megabytes at most. */
 const COPY_STEP = 2_000;
 
+/** How far ahead the clock of a device may be before its times are taken for a mistake. */
+const CLOCK_AHEAD_MILLIS = 24 * 60 * 60 * 1_000;
+
+/**
+ * A play at times that can be. A device whose clock is far ahead has the play end when it arrives:
+ * refused, it would drop the record for good.
+ */
+function atPossibleTime(play: Play, receivedAt: number): Play {
+  const latest = receivedAt + CLOCK_AHEAD_MILLIS;
+  if (play.startedAt > latest) {
+    const length = Math.min(Math.max(0, play.endedAt - play.startedAt), CLOCK_AHEAD_MILLIS);
+    return {
+      ...play,
+      startedAt: receivedAt - length,
+      endedAt: receivedAt,
+    };
+  }
+  return {
+    ...play,
+    endedAt: Math.max(play.startedAt, Math.min(play.endedAt, latest)),
+  };
+}
+
 /**
  * Keeps what a device of the caller's profile played. A record that is known already, or that
  * began within an erased part of the history, is dropped: the device need not send it again.
@@ -46,7 +69,8 @@ export function recordPlays(
   }
   const receivedAt = Date.now();
   lib.ctx.storage.transactionSync(() => {
-    for (const play of plays) {
+    for (const sent of plays) {
+      const play = atPossibleTime(sent, receivedAt);
       if (
         isPlayPurged.runSync(lib.sql, {
           profileId: profile.id,

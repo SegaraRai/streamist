@@ -157,6 +157,31 @@ it("keeps a play once however often it is sent, without a new library revision",
   expect(data(library.usage()).records.plays).toBe(1);
 });
 
+it("keeps a play of a device whose clock is wrong, at times that can be", () => {
+  vi.useFakeTimers({ now: T, toFake: ["Date"] });
+  try {
+    const { owner, shown } = opened;
+    const day = 24 * 60 * 60 * 1_000;
+    const times = (startedAt: number, endedAt: number) => {
+      const sent = play(shown, {
+        startedAt,
+        endedAt,
+      });
+      record(owner, sent);
+      const kept = copied(owner).plays.find(({ id }) => id === sent.id)!;
+      return [kept.startedAt - T, kept.endedAt - T];
+    };
+    // A little ahead is common, and left alone.
+    expect(times(T + 60_000, T + 90_000)).toEqual([60_000, 90_000]);
+    expect(times(T - 1_000, T - 5_000)).toEqual([-1_000, -1_000]);
+    expect(times(T + 30 * day, T + 30 * day + 5_000)).toEqual([-5_000, 0]);
+    expect(times(T - 1_000, Date.UTC(9_999, 0, 1))).toEqual([-1_000, day]);
+    expect(times(T + 30 * day, Date.UTC(9_999, 0, 1))).toEqual([-day, 0]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("copies plays in the order they arrive, not in the order they were played", () => {
   const { owner, shown } = opened;
   record(owner, play(shown, { startedAt: T + 10 }));
