@@ -55,7 +55,7 @@ msgstr "Cancelled"
 msgid "Checking file"
 msgstr "Checking file"
 
-#: src/lib/upload/upload.ts:38
+#: src/lib/upload/upload.ts:39
 msgid "Checking file… {percent}%"
 msgstr "Checking file… {percent}%"
 
@@ -121,7 +121,7 @@ msgid "Could not remove the import"
 msgstr "Could not remove the import"
 
 #. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:47
+#: src/lib/upload/plan-selection.ts:48
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
@@ -151,7 +151,7 @@ msgstr "Files of {0}"
 msgid "Finalizing"
 msgstr "Finalizing"
 
-#: src/lib/upload/upload.ts:42
+#: src/lib/upload/upload.ts:43
 msgid "Finalizing… {percent}%"
 msgstr "Finalizing… {percent}%"
 
@@ -167,7 +167,7 @@ msgstr "Hide older completed uploads"
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
-#: src/lib/upload/plan-selection.ts:35
+#: src/lib/upload/plan-selection.ts:36
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
@@ -207,7 +207,7 @@ msgstr "Media processing is temporarily unavailable."
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:51
+#: src/lib/upload/plan-selection.ts:52
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
@@ -284,11 +284,11 @@ msgstr "Retry {0}"
 msgid "Retry failed"
 msgstr "Retry failed"
 
-#: src/lib/upload/upload.ts:392
+#: src/lib/upload/upload.ts:393
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/upload/plan-selection.ts:96
+#: src/lib/upload/plan-selection.ts:97
 #: src/routes/(app)/upload/+page.svelte:67
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
@@ -321,7 +321,7 @@ msgstr "Skipped"
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
-#: src/lib/upload/plan-selection.ts:91
+#: src/lib/upload/plan-selection.ts:92
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "Supplemental files must be 1 MB or smaller"
 
@@ -346,16 +346,16 @@ msgid "The local file is no longer available. Remove this entry and select the f
 msgstr "The local file is no longer available. Remove this entry and select the file again."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:496
+#: src/lib/upload/upload.ts:497
 msgid "The server did not confirm part {0} of the upload."
 msgstr "The server did not confirm part {0} of the upload."
 
 #. placeholder {0}: String(part.partNumber)
-#: src/lib/upload/upload.ts:484
+#: src/lib/upload/upload.ts:485
 msgid "The server did not return an upload link for part {0}."
 msgstr "The server did not return an upload link for part {0}."
 
-#: src/lib/upload/upload.ts:360
+#: src/lib/upload/upload.ts:361
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
@@ -376,14 +376,14 @@ msgid "Unable to load jobs"
 msgstr "Unable to load jobs"
 
 #: src/lib/upload/upload-queue.svelte.ts:250
-#: src/lib/upload/upload.ts:219
+#: src/lib/upload/upload.ts:220
 #: src/routes/(app)/upload/+page.svelte:74
 #: src/routes/(app)/upload/+page.svelte:79
 msgid "Upload failed"
 msgstr "Upload failed"
 
 #. placeholder {0}: String(status)
-#: src/lib/upload/upload.ts:197
+#: src/lib/upload/upload.ts:198
 msgid "Upload failed ({0})"
 msgstr "Upload failed ({0})"
 
@@ -395,7 +395,7 @@ msgstr "Upload queue"
 msgid "Uploading"
 msgstr "Uploading"
 
-#: src/lib/upload/upload.ts:40
+#: src/lib/upload/upload.ts:41
 msgid "Uploading… {percent}%"
 msgstr "Uploading… {percent}%"
 

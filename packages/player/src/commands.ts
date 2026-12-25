@@ -1,5 +1,6 @@
 import type { Track } from "@streamist/client/library";
 import {
+  LIMITS,
   currentEntry,
   isReferencedContext,
   type PlaybackCommand,
@@ -13,9 +14,6 @@ import type { PlayerQueue } from "./queue.ts";
 
 /** Previous restarts the track rather than going back once it has played this long. */
 const RESTART_AFTER_SECONDS = 3;
-
-/** Maximum number of tracks a single playback command carries. */
-export const COMMAND_TRACKS = 10_000;
 
 /** A track as part of a list to play. */
 export type ListedTrack = Pick<Track, "id">;
@@ -34,7 +32,7 @@ export interface CommandContext {
 /**
  * Builds the `playContext` or `playTracks` command for playing a track within a list.
  * Referenced contexts (such as the whole library) only send their descriptor; listed contexts
- * slice to `COMMAND_TRACKS` starting at the chosen track when needed.
+ * slice to `LIMITS.playlistTracks` starting at the chosen track when needed.
  */
 export function buildPlayCommand(
   track: Track,
@@ -59,8 +57,10 @@ export function buildPlayCommand(
       trackId: track.id as TrackId,
     };
   }
-  const start = index < COMMAND_TRACKS ? 0 : index;
-  const trackIds = tracks.slice(start, start + COMMAND_TRACKS).map(({ id }) => id as TrackId);
+  const start = index < LIMITS.playlistTracks ? 0 : index;
+  const trackIds = tracks
+    .slice(start, start + LIMITS.playlistTracks)
+    .map(({ id }) => id as TrackId);
   return {
     type: "playTracks",
     trackIds,
@@ -152,7 +152,7 @@ export async function executePlaybackCommand(
   switch (command.type) {
     case "play":
       if (!ctx.queue.current) {
-        const tracks = ctx.libraryTracks().slice(0, COMMAND_TRACKS);
+        const tracks = ctx.libraryTracks().slice(0, LIMITS.playlistTracks);
         if (tracks.length) {
           await executePlaybackCommand(ctx, {
             type: "playTracks",

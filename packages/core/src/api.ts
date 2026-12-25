@@ -27,6 +27,7 @@ import {
 import { ProfilesResponseSchema } from "./profiles.ts";
 import { PublicLibraryEntitySchema, TrackDetailsSchema } from "./public-library.ts";
 import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "./sync.ts";
+import { ERROR_MESSAGE_MAX_LENGTH } from "./text.ts";
 
 const success = <T extends z.ZodType>(data: T) =>
   z.object({
@@ -214,7 +215,7 @@ export const LocalTransformResultRequestSchema = LocalTransformLeaseSchema.exten
 });
 
 export const LocalTransformFailureRequestSchema = LocalTransformLeaseSchema.extend({
-  message: z.string().trim().min(1).max(4000),
+  message: z.string().trim().min(1).max(ERROR_MESSAGE_MAX_LENGTH),
 });
 
 export const SystemReadinessResponseSchema = apiResult(
@@ -357,7 +358,7 @@ export const MediaLinkPathSchema = z
   });
 
 export const CreateMediaLinksRequestSchema = z.object({
-  paths: z.array(MediaLinkPathSchema).min(1).max(100),
+  paths: z.array(MediaLinkPathSchema).min(1).max(LIMITS.mediaLinks),
 });
 
 export const MediaLinkSchema = z.object({
@@ -379,7 +380,7 @@ export const MediaQualitySchema = z.enum(["original", "encoded"]);
 
 /** Tracks, albums, artists or playlists to export as one ZIP archive. */
 export const CreateMediaArchiveRequestSchema = z.object({
-  ids: z.array(z.string().min(1).max(128)).min(1).max(100),
+  ids: z.array(z.string().min(1).max(128)).min(1).max(LIMITS.mediaLinks),
   quality: MediaQualitySchema,
 });
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT_MAX_LENGTH } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -86,7 +87,7 @@
     </ModalHeader>
     <label {...style("form-field")}>
       {$t`Title`}
-      <input {...style("form-control")} required maxlength="512" bind:value={title} />
+      <input {...style("form-control")} required maxlength={TEXT_MAX_LENGTH} bind:value={title} />
     </label>
     <div {...style("modal-actions")}>
       <button {...style("button-secondary")} type="button" onclick={() => dialog?.close()}>

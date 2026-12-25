@@ -1,7 +1,11 @@
 <script lang="ts">
   import type { Track } from "@streamist/client";
   import {
+    GENRE_MAX_LENGTH,
     LIMITS,
+    LONG_TEXT_MAX_LENGTH,
+    LYRICS_MAX_LENGTH,
+    TEXT_MAX_LENGTH,
     TRASH_RETENTION_DAYS,
     formatReleaseDate,
     releaseDateFromText,
@@ -768,11 +772,20 @@
           <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
             <label {...style("form-field")}>
               {$t`Title`}
-              <input {...style("form-control")} maxlength="512" required bind:value={title} />
+              <input
+                {...style("form-control")}
+                maxlength={TEXT_MAX_LENGTH}
+                required
+                bind:value={title}
+              />
             </label>
             <label {...style("form-field")}>
               {$t`Sort title`}
-              <input {...style("form-control")} maxlength="512" bind:value={sortTitle} />
+              <input
+                {...style("form-control")}
+                maxlength={TEXT_MAX_LENGTH}
+                bind:value={sortTitle}
+              />
             </label>
             <LanguageField
               id={`track-${instanceId}-language`}
@@ -785,7 +798,7 @@
                 id={`track-${instanceId}-album`}
                 label={$t`Album`}
                 placeholder={$t`Search or create an album`}
-                maxlength={512}
+                maxlength={TEXT_MAX_LENGTH}
                 required
                 options={albumOptions}
                 selected={albumId || null}
@@ -830,7 +843,7 @@
             </label>
             <label {...style("form-field")}>
               {$t`Genre`}
-              <input {...style("form-control")} maxlength="256" bind:value={genre} />
+              <input {...style("form-control")} maxlength={GENRE_MAX_LENGTH} bind:value={genre} />
             </label>
             <label {...style("form-field")}>
               {$t`BPM`}
@@ -854,7 +867,7 @@
             {$t`Comment`}
             <textarea
               {...style("form-control")}
-              maxlength="20000"
+              maxlength={LONG_TEXT_MAX_LENGTH}
               rows="3"
               disabled={!textLoaded}
               bind:value={comment}></textarea>
@@ -863,7 +876,7 @@
             {$t`Lyrics`}
             <textarea
               {...style("form-control")}
-              maxlength="200000"
+              maxlength={LYRICS_MAX_LENGTH}
               rows="5"
               disabled={!textLoaded}
               bind:value={lyrics}></textarea>

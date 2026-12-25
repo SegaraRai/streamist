@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { CreateMediaArchiveRequestSchema } from "./api.ts";
 import { CueTextEncodingSchema } from "./cue-encoding.ts";
 import { ImageOwnerSchema } from "./entities.ts";
 import { SEARCH_QUERY_MAX_LENGTH } from "./library-query.ts";
@@ -59,7 +60,12 @@ import {
 } from "./profiles.ts";
 import type { Scope } from "./scopes.ts";
 import { MAX_QUEUE_PAGE } from "./shared-queue.ts";
-import { lineInput } from "./text.ts";
+import {
+  FILENAME_MAX_LENGTH,
+  PROFILE_NAME_MAX_LENGTH,
+  USERNAME_MAX_LENGTH,
+  lineInput,
+} from "./text.ts";
 
 export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   /**
@@ -106,7 +112,7 @@ const trackBatch = {
     .string()
     .trim()
     .min(1)
-    .max(512)
+    .max(SEARCH_QUERY_MAX_LENGTH)
     .optional()
     .describe("Selects the tracks instead of trackIds; tag: filters work as in search_library."),
   patch: TrackBatchPatchSchema.strict(),
@@ -133,11 +139,11 @@ const multipartCompletion = {
   parts: z
     .array(
       z.object({
-        partNumber: z.int().min(1).max(10_000),
+        partNumber: z.int().min(1).max(LIMITS.uploadParts),
         etag: z.string().min(1).describe("The ETag header the part's PUT answered."),
       }),
     )
-    .max(10_000)
+    .max(LIMITS.uploadParts)
     .optional()
     .describe("Every part sent, for a file staged in parts."),
 };
@@ -157,7 +163,7 @@ const asProfile = {
     .string()
     .trim()
     .min(1)
-    .max(80)
+    .max(PROFILE_NAME_MAX_LENGTH)
     .optional()
     .describe(
       "A profile's name or ID, to answer as that profile sees the library and to use its own playback (each profile plays on its own). Omit for the owner's. The answer names the profile it used.",
@@ -307,11 +313,9 @@ export const AGENT_TOOLS = {
     description:
       "Create temporary download URLs (about 15 minutes) for tracks, images, or every track of an album, artist or playlist. GET each URL without Authorization; it downloads as an attachment. Keep URLs private.",
     input: {
-      ids: z
-        .array(z.string().min(1).max(128))
-        .min(1)
-        .max(100)
-        .describe("Track, image, album, artist or playlist IDs."),
+      ids: CreateMediaArchiveRequestSchema.shape.ids.describe(
+        "Track, image, album, artist or playlist IDs.",
+      ),
       quality: z
         .enum(["original", "encoded"])
         .optional()
@@ -490,7 +494,7 @@ export const AGENT_TOOLS = {
         .string()
         .trim()
         .min(1)
-        .max(1024)
+        .max(FILENAME_MAX_LENGTH)
         .describe("The file's name with its extension, which tells its kind."),
       byteSize: z.int().positive().max(LIMITS.uploadBytes),
       textEncoding: CueTextEncodingSchema.optional().describe(
@@ -508,9 +512,9 @@ export const AGENT_TOOLS = {
     input: {
       sourceFileId: SourceFileIdSchema,
       partNumbers: z
-        .array(z.int().min(1).max(10_000))
+        .array(z.int().min(1).max(LIMITS.uploadParts))
         .min(1)
-        .max(1000)
+        .max(LIMITS.partsPerRequest)
         .optional()
         .describe("The parts still to send; omit for every part."),
     },
@@ -563,7 +567,7 @@ export const AGENT_TOOLS = {
         .string()
         .trim()
         .min(1)
-        .max(1024)
+        .max(FILENAME_MAX_LENGTH)
         .describe("The file's name with its extension, which tells its format."),
       byteSize: z.int().positive().max(LIMITS.uploadBytes),
       sha256,
@@ -933,7 +937,7 @@ export const AGENT_TOOLS = {
     confirm: true,
     description: `Make a link that registers one new member of this Streamist instance. It works once and expires in ${String(INVITATION_EXPIRY_DAYS)} days. A link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.`,
     input: {
-      username: lineInput(64)
+      username: lineInput(USERNAME_MAX_LENGTH)
         .nullable()
         .describe("The username the invitee registers; null lets them choose."),
     },

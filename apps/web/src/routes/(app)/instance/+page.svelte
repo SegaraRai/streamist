@@ -1,6 +1,10 @@
 <script lang="ts">
   import type { MessageDescriptor } from "@lingui/core";
-  import { BACKUP_RETENTION_DAYS, INVITATION_EXPIRY_DAYS } from "@streamist/core";
+  import {
+    BACKUP_RETENTION_DAYS,
+    INVITATION_EXPIRY_DAYS,
+    USERNAME_MAX_LENGTH,
+  } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
@@ -279,7 +283,7 @@
           <input
             {...style("form-control")}
             autocomplete="off"
-            maxlength="64"
+            maxlength={USERNAME_MAX_LENGTH}
             placeholder={$t`Leave empty to let them choose`}
             bind:value={username}
           />

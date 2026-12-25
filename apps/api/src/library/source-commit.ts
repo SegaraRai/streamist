@@ -1,4 +1,5 @@
 import {
+  CATALOG_MAX_LENGTH,
   DEFAULT_IMAGE_PRESET,
   JobSchema,
   LIMITS,
@@ -316,7 +317,7 @@ export function commitSource(
         useSourceMetadata: !plan.cueFile,
         ...destination,
         album,
-        discCatalog: clipLine(plan.cue?.catalog ?? "", 128) || null,
+        discCatalog: clipLine(plan.cue?.catalog ?? "", CATALOG_MAX_LENGTH) || null,
         tracks: plan.tracks.map((plannedTrack) => ({
           id: plannedTrack.id,
           title:

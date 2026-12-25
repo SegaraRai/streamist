@@ -2,6 +2,7 @@
   import { goto } from "$app/navigation";
   import { resolveMediaUrl } from "@streamist/client/media";
   import {
+    TEXT_MAX_LENGTH,
     TRASH_RETENTION_DAYS,
     artworkSrcset,
     imageFileAccept,
@@ -192,7 +193,7 @@
         "min-h-8 px-2 py-1 text-sm font-semibold bg-transparent border-transparent hover:border-line focus:bg-raised focus:border-line",
     )}
     value={image.name}
-    maxlength="512"
+    maxlength={TEXT_MAX_LENGTH}
     aria-label={$t`Name`}
     onkeydown={(event) => {
       if (event.key === "Enter") {

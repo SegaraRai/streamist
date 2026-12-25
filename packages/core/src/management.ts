@@ -5,12 +5,9 @@ import {
   AlbumDiscSchema,
   AlbumSchema,
   ArtistSchema,
-  GENRE_MAX_LENGTH,
   ImageOwnerSchema,
   ImageRoleSchema,
-  LYRICS_MAX_LENGTH,
   ReleaseDateSchema,
-  TAG_NAME_MAX_LENGTH,
   TagIdsSchema,
   discsOf,
 } from "./entities.ts";
@@ -31,7 +28,17 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
-import { lineInput, optionalLineInput, textInput, USER_AGENT_MAX_LENGTH } from "./text.ts";
+import {
+  GENRE_MAX_LENGTH,
+  GRANT_NAME_MAX_LENGTH,
+  LYRICS_MAX_LENGTH,
+  TAG_NAME_MAX_LENGTH,
+  USERNAME_MAX_LENGTH,
+  USER_AGENT_MAX_LENGTH,
+  lineInput,
+  optionalLineInput,
+  textInput,
+} from "./text.ts";
 
 /** How long a deletion stays in the trash, where it can be restored, before it is purged. */
 export const TRASH_RETENTION_DAYS = 30;
@@ -74,13 +81,13 @@ export const PlaylistDeleteCommandSchema = z.object({
 export const PlaylistTracksAddCommandSchema = z.object({
   type: z.literal("playlist.tracks.add"),
   playlistId: PlaylistIdSchema,
-  trackIds: z.array(TrackIdSchema).min(1).max(1_000),
+  trackIds: z.array(TrackIdSchema).min(1).max(LIMITS.playlistEdit),
 });
 
 export const PlaylistEntriesRemoveCommandSchema = z.object({
   type: z.literal("playlist.entries.remove"),
   playlistId: PlaylistIdSchema,
-  entryIds: z.array(PlaylistEntryIdSchema).min(1).max(1_000),
+  entryIds: z.array(PlaylistEntryIdSchema).min(1).max(LIMITS.playlistEdit),
 });
 
 export const PlaylistEntriesReorderCommandSchema = z.object({
@@ -397,7 +404,6 @@ export const SessionRevokeResultSchema = z.object({
 });
 
 /** What an account holder calls an app, the CLI or an MCP client they connected. */
-export const GRANT_NAME_MAX_LENGTH = 80;
 export const GrantNameSchema = lineInput(GRANT_NAME_MAX_LENGTH);
 
 /** A grant an app, the CLI or an MCP client holds: one accepted authorization and its tokens. */
@@ -435,7 +441,7 @@ export const GrantRevokeResultSchema = z.object({
 /** A member of the instance, as its owner sees them. */
 export const MemberSummarySchema = z.object({
   id: z.string().min(1),
-  username: z.string().min(1).max(64),
+  username: z.string().min(1).max(USERNAME_MAX_LENGTH),
   displayName: NonEmptyTextSchema,
   owner: z.boolean(),
   createdAt: TimestampSchema,
@@ -447,7 +453,7 @@ export const MemberSummarySchema = z.object({
 export const InvitationSummarySchema = z.object({
   id: z.string().min(1),
   /** The username it registers; null lets the invitee choose one. */
-  username: z.string().min(1).max(64).nullable(),
+  username: z.string().min(1).max(USERNAME_MAX_LENGTH).nullable(),
   createdAt: TimestampSchema,
   expiresAt: TimestampSchema,
 });
@@ -491,7 +497,7 @@ export type BackupStatus = z.infer<typeof BackupStatusSchema>;
 
 export const InvitationCreateRequestSchema = z.object({
   /** Empty or null lets the invitee choose a username. */
-  username: optionalLineInput(64)
+  username: optionalLineInput(USERNAME_MAX_LENGTH)
     .nullish()
     .transform((value) => value || null),
 });

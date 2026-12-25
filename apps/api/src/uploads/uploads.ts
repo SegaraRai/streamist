@@ -7,6 +7,7 @@ import {
   CueTextEncodingSchema,
   LIMITS,
   LIMIT_EXCEEDED,
+  MEDIA_CACHE_CONTROL,
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
   SourceFileIdSchema,
@@ -55,7 +56,7 @@ import {
 } from "../auth/principal.ts";
 import type { Env } from "../env.ts";
 import { ownerCaller, requireOwnerView } from "../library/caller.ts";
-import { signR2Object } from "../media/storage.ts";
+import { signR2Object, signedUrlExpiry } from "../media/storage.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
@@ -151,7 +152,7 @@ async function pendingUploadResponse(env: Env, row: PendingUploadRow) {
   if (!safeObjectKey(row.user_id, row.object_key)) {
     throw new Error("Invalid upload object key");
   }
-  const expiresAt = new Date(Date.now() + 900_000).toISOString();
+  const expiresAt = signedUrlExpiry();
   return PendingUploadSchema.parse({
     sourceId: row.source_id,
     sourceFileId: row.source_file_id,
@@ -372,14 +373,14 @@ uploads.post(
           sourceId,
           sourceFileId,
           uploadUrl: await signR2Object(context.env, key, "PUT"),
-          expiresAt: new Date(Date.now() + 900_000).toISOString(),
+          expiresAt: signedUrlExpiry(),
         },
       });
     }
     const upload = await context.env.MEDIA.createMultipartUpload(key, {
       httpMetadata: {
         contentType: mediaType,
-        cacheControl: "private, max-age=14400, immutable",
+        cacheControl: MEDIA_CACHE_CONTROL,
       },
       customMetadata: {
         userId: user.id,
@@ -413,7 +414,7 @@ uploads.post(
         sourceFileId,
         uploadId: upload.uploadId,
         partSize: UPLOAD_PART_BYTES,
-        expiresAt: new Date(Date.now() + 900_000).toISOString(),
+        expiresAt: signedUrlExpiry(),
       },
     });
   }),

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { AlbumIdSchema, PlaylistIdSchema, TagIdSchema, TrackIdSchema } from "./primitives.ts";
-import { lineInput } from "./text.ts";
+import { lineInput, PROFILE_NAME_MAX_LENGTH } from "./text.ts";
 
 /** Any UUID: profiles were given random ones before they got UUIDv7 as entities have. */
 export const ProfileIdSchema = z.uuid();
@@ -15,17 +15,29 @@ export const ProfileVisibilityEffectSchema = z
   .describe("include shows the subject although the default hides it; exclude hides it.");
 
 export const ProfileVisibilitySubjectSchema = z.discriminatedUnion("subjectType", [
-  z.object({ subjectType: z.literal("album"), subjectId: AlbumIdSchema }),
-  z.object({ subjectType: z.literal("track"), subjectId: TrackIdSchema }),
-  z.object({ subjectType: z.literal("playlist"), subjectId: PlaylistIdSchema }),
-  z.object({ subjectType: z.literal("tag"), subjectId: TagIdSchema }),
+  z.object({
+    subjectType: z.literal("album"),
+    subjectId: AlbumIdSchema,
+  }),
+  z.object({
+    subjectType: z.literal("track"),
+    subjectId: TrackIdSchema,
+  }),
+  z.object({
+    subjectType: z.literal("playlist"),
+    subjectId: PlaylistIdSchema,
+  }),
+  z.object({
+    subjectType: z.literal("tag"),
+    subjectId: TagIdSchema,
+  }),
 ]);
 
 export type ProfileVisibilitySubjectType = ProfileVisibilitySubject["subjectType"];
 
 export const ProfileSchema = z.object({
   id: ProfileIdSchema,
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(PROFILE_NAME_MAX_LENGTH),
   kind: ProfileKindSchema,
   defaultVisibility: ProfileDefaultVisibilitySchema,
   policyRevision: z.int().nonnegative(),
@@ -41,20 +53,26 @@ export const ProfileVisibilityRuleSchema = ProfileVisibilitySubjectSchema.and(
 );
 
 export const LibraryProfileCreateRequestSchema = z.object({
-  name: lineInput(80),
+  name: lineInput(PROFILE_NAME_MAX_LENGTH),
   defaultVisibility: ProfileDefaultVisibilitySchema,
 });
 
 export const LibraryProfileUpdateRequestSchema = z
   .object({
-    name: lineInput(80).optional(),
+    name: lineInput(PROFILE_NAME_MAX_LENGTH).optional(),
     defaultVisibility: ProfileDefaultVisibilitySchema.optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty");
 
 export const LibraryProfileRulesReplaceRequestSchema = z.object({
   rules: z
-    .array(ProfileVisibilitySubjectSchema.and(z.object({ effect: ProfileVisibilityEffectSchema })))
+    .array(
+      ProfileVisibilitySubjectSchema.and(
+        z.object({
+          effect: ProfileVisibilityEffectSchema,
+        }),
+      ),
+    )
     .max(20_000),
 });
 
@@ -102,7 +120,14 @@ export function selectProfile(
   const wanted = selector.trim();
   if (wanted === OWNER_PROFILE_SELECTOR) {
     const owner = profiles.find(({ kind }) => kind === "owner");
-    return owner ? { profile: owner } : { error: "not_found" };
+    if (!owner) {
+      return {
+        error: "not_found",
+      };
+    }
+    return {
+      profile: owner,
+    };
   }
   const byId = profiles.find(({ id }) => id === wanted);
   if (byId) {

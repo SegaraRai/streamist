@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { LIMITS } from "./limits.ts";
+import { CLIENT_ID_MAX_LENGTH } from "./primitives.ts";
 import type { TrackId } from "./primitives.ts";
 
 /*
@@ -25,7 +26,7 @@ export const PlaybackContextSchema = z.object({
   kind: PlaybackContextKindSchema,
   id: z
     .string()
-    .max(64)
+    .max(CLIENT_ID_MAX_LENGTH)
     .nullable()
     .describe("The album, artist, playlist or tag ID; null for library, search and tracks."),
 });

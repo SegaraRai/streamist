@@ -5,6 +5,8 @@ import type {
   RemotePlayback,
 } from "@streamist/client/playback-backend";
 import {
+  LIMITS,
+  TEXT_MAX_LENGTH,
   currentEntry,
   type AlbumId,
   type DeviceId,
@@ -18,7 +20,6 @@ import {
 import { PlayerAudio, type AudioCallbacks } from "./audio.ts";
 import type { Cell } from "./cell.ts";
 import {
-  COMMAND_TRACKS,
   buildPlayCommand,
   executePlaybackCommand,
   onTrackEnded,
@@ -546,7 +547,7 @@ export class PlayerCore {
     }
     void this.#dispatch({
       type: "enqueue",
-      trackIds: tracks.slice(0, COMMAND_TRACKS).map(({ id }) => id as TrackId),
+      trackIds: tracks.slice(0, LIMITS.playlistTracks).map(({ id }) => id as TrackId),
       next,
     });
   }
@@ -636,9 +637,9 @@ export class PlayerCore {
     return {
       trackId: track.id as TrackId,
       albumId: (track.albumId as AlbumId | undefined) ?? null,
-      trackTitle: track.title.slice(0, 512),
-      artistName: track.artist.slice(0, 512),
-      albumTitle: track.album.slice(0, 512) || null,
+      trackTitle: track.title.slice(0, TEXT_MAX_LENGTH),
+      artistName: track.artist.slice(0, TEXT_MAX_LENGTH),
+      albumTitle: track.album.slice(0, TEXT_MAX_LENGTH) || null,
       durationMs: Math.round(track.duration * 1000),
       userQueued: currentEntry(this.playQueue)?.user ?? false,
       shuffled: this.shuffle,

@@ -29,6 +29,9 @@ import {
 } from "./transform-contract.ts";
 
 /** Bound the wait even when no Container becomes available. */
+/** How long the transcoder may read a source and store what it makes of it. */
+const TRANSFORM_URL_SECONDS = 60 * 60;
+
 const MAX_TRANSFORM_ATTEMPTS = 1_440;
 
 export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand> {
@@ -139,7 +142,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
               // Sign inside the retryable step so credentials are neither persisted as
               // Workflow step output nor reused after they expire.
               const inputUrl = await signR2Object(this.env, activeCommand.sourceObjectKey, "GET", {
-                expiresSeconds: 3_600,
+                expiresSeconds: TRANSFORM_URL_SECONDS,
               });
               const outputUrls = new Map(
                 await Promise.all(
@@ -148,7 +151,7 @@ export class TransformWorkflow extends WorkflowEntrypoint<Env, TransformCommand>
                       [
                         artifact.artifactId,
                         await signR2Object(this.env, artifact.destinationObjectKey, "PUT", {
-                          expiresSeconds: 3_600,
+                          expiresSeconds: TRANSFORM_URL_SECONDS,
                         }),
                       ] as const,
                   ),

@@ -25,13 +25,22 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
+import {
+  CUE_FLAG_MAX_LENGTH,
+  FILENAME_MAX_LENGTH,
+  GENRE_MAX_LENGTH,
+  ISRC_MAX_LENGTH,
+  LONG_TEXT_MAX_LENGTH,
+  LYRICS_MAX_LENGTH,
+  MEDIA_TYPE_MAX_LENGTH,
+  OBJECT_KEY_MAX_LENGTH,
+  TAG_NAME_MAX_LENGTH,
+  TEXT_MAX_LENGTH,
+  USERNAME_MAX_LENGTH,
+} from "./text.ts";
 
-export const TAG_NAME_MAX_LENGTH = 64;
-
-/** The longest genre and lyrics of a track. */
-export const GENRE_MAX_LENGTH = 256;
-
-export const LYRICS_MAX_LENGTH = 200_000;
+/** Which FILE line of a CUE sheet, counted from 0. The database checks the same. */
+export const MAX_CUE_FILE_INDEX = 999;
 
 export const MAX_TAGS_PER_ITEM = 64;
 
@@ -48,7 +57,7 @@ const ownedRecordMetadata = {
 
 export const UserSchema = z.object({
   id: UserIdSchema,
-  username: z.string().trim().min(1).max(64),
+  username: z.string().trim().min(1).max(USERNAME_MAX_LENGTH),
   displayName: NonEmptyTextSchema,
   /** The language to show this device, resolved from the account's setting. */
   locale: z.string().min(2).max(32).default(DEFAULT_LOCALE),
@@ -61,7 +70,7 @@ export const ArtistSchema = z.object({
   aliases: z.array(NonEmptyTextSchema).default([]),
   id: ArtistIdSchema,
   name: NonEmptyTextSchema,
-  sortName: z.string().trim().max(512).nullable().default(null),
+  sortName: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
   /** The language its names are written in, where the user says; else it is guessed. */
   language: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
@@ -117,7 +126,7 @@ export const AlbumSchema = z.object({
   discs: discsOf(AlbumDiscSchema).default([]),
   id: AlbumIdSchema,
   title: NonEmptyTextSchema,
-  sortTitle: z.string().trim().max(512).nullable().default(null),
+  sortTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
   /** The language its titles are written in, where the user says; else it is guessed. */
   language: LanguageTagSchema.nullable().default(null),
   description: DescriptionSchema,
@@ -128,7 +137,7 @@ export const AlbumSchema = z.object({
 
 export const FrameCueRangeSchema = z
   .object({
-    trackNumber: z.int().positive().max(999),
+    trackNumber: z.int().positive().max(LIMITS.trackNumber),
     startFrame: z.int().nonnegative(),
     endFrame: z.int().positive().nullable(),
     prependSilenceFrames: z.int().nonnegative().default(0),
@@ -141,26 +150,30 @@ export const FrameCueRangeSchema = z
 
 export type FrameCueRange = z.infer<typeof FrameCueRangeSchema>;
 
-const SourceTagNamesSchema = z.array(z.string().trim().min(1).max(512)).min(2).max(100).optional();
+const SourceTagNamesSchema = z
+  .array(z.string().trim().min(1).max(TEXT_MAX_LENGTH))
+  .min(2)
+  .max(100)
+  .optional();
 
 /**
  * The tags a source file carried: a key is present only when the file had that tag. A plural key
  * is present only when the file gave several names; its singular key then holds the first.
  */
 export const SourceTagsSchema = z.object({
-  title: z.string().trim().min(1).max(512).optional(),
-  album: z.string().trim().min(1).max(512).optional(),
-  artist: z.string().trim().min(1).max(512).optional(),
-  albumArtist: z.string().trim().min(1).max(512).optional(),
+  title: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
+  album: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
+  artist: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
+  albumArtist: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
   trackNumber: z.int().nonnegative().max(LIMITS.trackNumber).optional(),
   discNumber: z.int().positive().max(LIMITS.trackNumber).optional(),
-  genre: z.string().trim().min(1).max(256).optional(),
+  genre: z.string().trim().min(1).max(GENRE_MAX_LENGTH).optional(),
   releaseDate: ReleaseDateSchema.optional(),
-  comment: z.string().max(20_000).optional(),
-  isrc: z.string().trim().min(1).max(128).optional(),
-  songwriter: z.string().trim().min(1).max(512).optional(),
-  composer: z.string().trim().min(1).max(512).optional(),
-  lyricist: z.string().trim().min(1).max(512).optional(),
+  comment: z.string().max(LONG_TEXT_MAX_LENGTH).optional(),
+  isrc: z.string().trim().min(1).max(ISRC_MAX_LENGTH).optional(),
+  songwriter: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
+  composer: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
+  lyricist: z.string().trim().min(1).max(TEXT_MAX_LENGTH).optional(),
   artists: SourceTagNamesSchema,
   albumArtists: SourceTagNamesSchema,
   songwriters: SourceTagNamesSchema,
@@ -172,7 +185,7 @@ export const SourceTagsSchema = z.object({
 export const TrackSchema = z.object({
   id: TrackIdSchema,
   title: NonEmptyTextSchema,
-  sortTitle: z.string().trim().max(512).nullable().default(null),
+  sortTitle: z.string().trim().max(TEXT_MAX_LENGTH).nullable().default(null),
   /** The language of its title where it differs from the album's, as on a compilation. */
   language: LanguageTagSchema.nullable().default(null),
   albumId: AlbumIdSchema,
@@ -181,16 +194,16 @@ export const TrackSchema = z.object({
   discNumber: z.int().positive().default(1),
   trackNumber: z.int().nonnegative(),
   durationMs: z.int().nonnegative(),
-  comment: z.string().max(20_000).nullable().default(null),
+  comment: z.string().max(LONG_TEXT_MAX_LENGTH).nullable().default(null),
   lyrics: z.string().max(LYRICS_MAX_LENGTH).nullable().default(null),
   /** Only when it differs from the album's, as on a compilation; see `trackReleaseDate`. */
   releaseDate: ReleaseDateSchema.nullable().default(null),
   genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
   bpm: z.number().positive().nullable().default(null),
-  isrc: z.string().trim().max(128).nullable().default(null),
+  isrc: z.string().trim().max(ISRC_MAX_LENGTH).nullable().default(null),
   cueRange: FrameCueRangeSchema.nullable().default(null),
   sourceTags: SourceTagsSchema.nullable().default(null),
-  cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
+  cueFlags: z.array(z.string().trim().min(1).max(CUE_FLAG_MAX_LENGTH)).default([]),
   pregapFrames: z.int().nonnegative().nullable().default(null),
   postgapFrames: z.int().nonnegative().nullable().default(null),
   tagIds: TagIdsSchema.default([]),
@@ -218,6 +231,9 @@ export const PlaylistSchema = z.object({
   ...ownedRecordMetadata,
 });
 
+/** The colors that the transcoder picks from an image at most. */
+export const MAX_PALETTE_SWATCHES = 12;
+
 export const ImagePaletteSwatchSchema = z.object({
   hex: z.string().regex(/^#[\da-f]{6}$/u),
   population: z.number().min(0).max(1),
@@ -232,7 +248,7 @@ export const ImagePaletteSchema = z.object({
   algorithm: z.literal("oklab-kmeans-v1"),
   dominant: z.string().regex(/^#[\da-f]{6}$/u),
   accent: z.string().regex(/^#[\da-f]{6}$/u),
-  swatches: z.array(ImagePaletteSwatchSchema).min(1).max(12),
+  swatches: z.array(ImagePaletteSwatchSchema).min(1).max(MAX_PALETTE_SWATCHES),
 });
 
 /** Compact spatial placeholder (`v1:<54-char base64url>` Oklab DCT hash). */
@@ -272,7 +288,7 @@ export const ImageSchema = z
 export const SourceSchema = z.object({
   id: SourceIdSchema,
   kind: z.enum(["upload", "import", "migration"]),
-  filename: z.string().trim().min(1).max(1024).nullable().default(null),
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).nullable().default(null),
   ...ownedRecordMetadata,
 });
 
@@ -308,17 +324,17 @@ export const SourceFileSchema = z.object({
   id: SourceFileIdSchema,
   sourceId: SourceIdSchema,
   kind: SourceFileKindSchema,
-  filename: z.string().trim().min(1).max(1024),
-  mediaType: z.string().trim().min(1).max(255),
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
+  mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
   byteSize: ByteSizeSchema,
   sha256: Sha256Schema.nullable().default(null),
   /** Present whenever the file has an object. */
   crc32: Crc32Schema.nullable().default(null),
-  objectKey: z.string().min(1).max(2048).nullable().default(null),
+  objectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH).nullable().default(null),
   parentSourceFileId: SourceFileIdSchema.nullable().default(null),
   cueSheetFileId: SourceFileIdSchema.nullable().default(null),
-  cueFileIndex: z.int().nonnegative().max(999).nullable().default(null),
-  cueFileName: z.string().min(1).max(1024).nullable().default(null),
+  cueFileIndex: z.int().nonnegative().max(MAX_CUE_FILE_INDEX).nullable().default(null),
+  cueFileName: z.string().min(1).max(FILENAME_MAX_LENGTH).nullable().default(null),
   audio: SourceAudioInfoSchema.nullable().optional(),
   image: SourceImageInfoSchema.nullable().optional(),
   ...ownedRecordMetadata,
@@ -326,8 +342,8 @@ export const SourceFileSchema = z.object({
 
 const variantBlobMetadata = {
   format: z.string().trim().min(1).max(64),
-  mediaType: z.string().trim().min(1).max(255),
-  objectKey: z.string().min(1).max(2048),
+  mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
+  objectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH),
   byteSize: ByteSizeSchema,
   sha256: Sha256Schema,
   crc32: Crc32Schema,

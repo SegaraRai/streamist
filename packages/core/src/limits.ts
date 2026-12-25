@@ -8,6 +8,12 @@ export const LIMITS = {
   uploadBytes: 2 * 1024 * 1024 * 1024,
   /** Files in one import (one upload source). */
   filesPerImport: 2_000,
+  /** A CUE sheet or a note, which the Worker reads whole. */
+  textFileBytes: 1024 * 1024,
+  /** Parts of one upload; R2 takes no more. */
+  uploadParts: 10_000,
+  /** Parts that one request signs or records. */
+  partsPerRequest: 1_000,
   /** Uploads of one account that have started but not finished. */
   pendingUploads: 1_000,
   /** Images of one album; booklets scan many pages. */
@@ -16,10 +22,26 @@ export const LIMITS = {
   embeddedPictures: 48,
   /** Outputs of one transcoder request, which the transcoder refuses beyond. */
   transformOutputs: 512,
+  /** Ranges of one file that a transcoder request measures. */
+  inspectRanges: 256,
+  /** Silence that the transcoder adds to one track. */
+  silenceSeconds: 60,
+  /** The widest rendition of an image. */
+  imageWidth: 16_384,
+  /** The highest bitrate of Opus. */
+  opusKbps: 512,
   /** Images of one artist, track or playlist. */
   otherImages: 100,
   /** Entries of one playlist, and tracks of one play queue. */
   playlistTracks: 10_000,
+  /** Entries that one request adds to a playlist or removes. */
+  playlistEdit: 1_000,
+  /** Credits of one album or track. */
+  credits: 100,
+  /** Media that one request asks for links to, or for an archive of. */
+  mediaLinks: 100,
+  /** Jobs on one page. */
+  jobPage: 100,
   /** Devices one account's playback hub remembers; the least recently seen is forgotten. */
   playbackDevices: 100,
   /** Browser sessions, and OAuth grants, of one account; the oldest is signed out. */

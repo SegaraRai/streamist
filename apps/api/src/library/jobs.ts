@@ -2,6 +2,7 @@ import {
   ArtifactSchema,
   JobItemSchema,
   JobSchema,
+  LIMITS,
   PublicJobDetailSchema,
   PublicJobSummarySchema,
   TransformCommandSchema,
@@ -257,7 +258,7 @@ export function parseJobCursor(
 
 /** The query of a page of jobs; `cursor` is the `nextCursor` of the page before it. */
 export const JobPageRequestSchema = z.object({
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(LIMITS.jobPage).optional(),
   cursor: z.string().optional(),
 });
 

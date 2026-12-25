@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT_MAX_LENGTH } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -81,7 +82,7 @@
             <RenameForm
               value={passkey.name}
               label={$t`Passkey name`}
-              maxlength={512}
+              maxlength={TEXT_MAX_LENGTH}
               onsave={(name) =>
                 feedback.run(
                   async () => {

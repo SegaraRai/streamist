@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { LANGUAGE_TAG_MAX_LENGTH } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -49,7 +50,7 @@
   <input
     {...style("form-control")}
     list={`${id}-languages`}
-    maxlength="35"
+    maxlength={LANGUAGE_TAG_MAX_LENGTH}
     pattern={"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*"}
     title={$t`A language tag such as ja, en or zh-Hant`}
     autocomplete="off"

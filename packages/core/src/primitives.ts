@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH } from "./text.ts";
+import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH, LANGUAGE_TAG_MAX_LENGTH } from "./text.ts";
+
+/** The longest ID that a client makes up, such as that of a play or a command. */
+export const CLIENT_ID_MAX_LENGTH = 64;
 
 const entityId = <Brand extends string>(_brand: Brand) => z.uuidv7().brand<Brand>();
 
@@ -78,7 +81,7 @@ export const DescriptionSchema = z.string().max(LONG_TEXT_MAX_LENGTH).default(""
 export const LanguageTagSchema = z
   .string()
   .trim()
-  .max(35)
+  .max(LANGUAGE_TAG_MAX_LENGTH)
   .regex(/^[A-Za-z]{2,3}(?:-[A-Za-z\d]{1,8})*$/u, "Not a language tag");
 
 export const ByteSizeSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);

@@ -1,5 +1,11 @@
-import { GENRE_MAX_LENGTH } from "./entities.ts";
-import { clipLine, LONG_TEXT_MAX_LENGTH } from "./text.ts";
+import { LIMITS } from "./limits.ts";
+import {
+  CUE_FLAG_MAX_LENGTH,
+  GENRE_MAX_LENGTH,
+  ISRC_MAX_LENGTH,
+  LONG_TEXT_MAX_LENGTH,
+  clipLine,
+} from "./text.ts";
 
 /** CD audio frames per second: every CUE sheet position and frame range counts in these. */
 export const CUE_FRAMES_PER_SECOND = 75;
@@ -8,12 +14,7 @@ export const CUE_FRAMES_PER_SECOND = 75;
  * The most silence the transcoder adds to a track. A longer PREGAP or POSTGAP is a mistake, and
  * only this much of it is added.
  */
-const MAX_SILENCE_FRAMES = 60 * CUE_FRAMES_PER_SECOND;
-
-/** The longest texts a library keeps; a sheet may write any length. */
-const ISRC_MAX_LENGTH = 128;
-
-const FLAG_MAX_LENGTH = 64;
+const MAX_SILENCE_FRAMES = LIMITS.silenceSeconds * CUE_FRAMES_PER_SECOND;
 
 export interface CueRem {
   key: string;
@@ -276,7 +277,7 @@ export function parseCueSheet(input: string): CueSheet {
         }
         currentTrack.flags = value(argument, command, lineNumber)
           .split(/\s+/u)
-          .map((flag) => clipLine(flag, FLAG_MAX_LENGTH))
+          .map((flag) => clipLine(flag, CUE_FLAG_MAX_LENGTH))
           .filter(Boolean);
         break;
       case "ISRC":

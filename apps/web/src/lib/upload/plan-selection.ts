@@ -1,5 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import {
+  LIMITS,
   decodeCueSheet,
   detectCueSheetEncoding,
   parseCueSheet,
@@ -87,7 +88,7 @@ export async function planSelection(
     rest.splice(0, rest.length, ...rest.filter(({ kind }) => kind === "audio"));
   }
   for (const { file, kind } of [...imports.flatMap((planned) => planned.files), ...rest]) {
-    if (kind === "supplemental" && file.size > 1024 * 1024) {
+    if (kind === "supplemental" && file.size > LIMITS.textFileBytes) {
       throw new LocalizedError(msg`Supplemental files must be 1 MB or smaller`);
     }
   }

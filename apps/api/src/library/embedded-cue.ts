@@ -1,5 +1,6 @@
 import {
   ArtifactSchema,
+  CATALOG_MAX_LENGTH,
   DEFAULT_IMAGE_PRESET,
   JobItemSchema,
   LIMITS,
@@ -233,7 +234,7 @@ export function replanCommandForEmbeddedCue(
         title: albumTitle,
         artistNames: albumArtists,
       },
-      discCatalog: clipLine(sheet.catalog ?? "", 128) || null,
+      discCatalog: clipLine(sheet.catalog ?? "", CATALOG_MAX_LENGTH) || null,
       tracks: tracks.map((plannedTrack) => ({
         id: plannedTrack.id,
         title: plannedTrack.track.title ?? sheet.title ?? nameFromFilename(filename),

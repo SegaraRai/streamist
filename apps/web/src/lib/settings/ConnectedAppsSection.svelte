@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CONNECTED_APP_IDLE_DAYS } from "@streamist/core";
+  import { CONNECTED_APP_IDLE_DAYS, GRANT_NAME_MAX_LENGTH } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -59,7 +59,7 @@
             <RenameForm
               value={grant.name ?? ""}
               label={$t`App name`}
-              maxlength={80}
+              maxlength={GRANT_NAME_MAX_LENGTH}
               placeholder={grant.client.name}
               required={false}
               onsave={(name) =>

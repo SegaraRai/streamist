@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
+  import { USERNAME_MAX_LENGTH } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { onMount } from "svelte";
@@ -111,7 +112,7 @@
         <input
           {...style("login-control")}
           required
-          maxlength="64"
+          maxlength={USERNAME_MAX_LENGTH}
           autocomplete="username webauthn"
           readonly={link.username !== null}
           bind:value={username}

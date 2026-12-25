@@ -70,7 +70,12 @@ export function registerJobs(program: Command) {
     .alias("ls")
     .description("Recent jobs, newest first")
     .option("--cursor <cursor>", "Continue from nextCursor")
-    .option("-n, --limit <n>", "Maximum jobs (1-100)", intUpTo(100), 30)
+    .option(
+      "-n, --limit <n>",
+      `Maximum jobs (1-${String(LIMITS.jobPage)})`,
+      intUpTo(LIMITS.jobPage),
+      30,
+    )
     .action(async (options, command) => {
       const ctx = contextOf(command);
       const result = await (await ctx.client()).jobs(options);

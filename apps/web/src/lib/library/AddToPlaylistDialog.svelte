@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT_MAX_LENGTH } from "@streamist/core";
   import { Trans, msg, plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -126,7 +127,7 @@
           id={`${id}-playlist`}
           label={$t`Playlist`}
           placeholder={$t`Search playlists`}
-          maxlength={512}
+          maxlength={TEXT_MAX_LENGTH}
           {options}
           selected={target && "playlistId" in target ? target.playlistId : null}
           onselect={(option) => {

@@ -4,7 +4,9 @@ import {
   LibraryProfileRulesReplaceRequestSchema,
   LibraryProfileUpdateRequestSchema,
   OWNER_PROFILE_SELECTOR,
+  PROFILE_NAME_MAX_LENGTH,
   ProfileSchema,
+  clipLine,
   isProfileNameTaken,
   isReservedProfileName,
   projectProfileVisibility,
@@ -60,7 +62,7 @@ export function ensureOwnerProfile(lib: LibraryDurableObject, ownerName = "Owner
   }
   const now = Date.now();
   const id = uuidV7();
-  const name = ownerName.trim().slice(0, 80) || "Owner";
+  const name = clipLine(ownerName, PROFILE_NAME_MAX_LENGTH) || "Owner";
   insertOwnerProfile.runSync(lib.sql, {
     profileId: id,
     name,

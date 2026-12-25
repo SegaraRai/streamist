@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { AUTO_LOCALE, LOCALES, LOCALE_NAME_MAP, localeSetting } from "@streamist/core";
+  import {
+    AUTO_LOCALE,
+    LOCALES,
+    LOCALE_NAME_MAP,
+    TEXT_MAX_LENGTH,
+    localeSetting,
+  } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
@@ -78,7 +84,12 @@
   >
     <label {...style("form-field")}>
       {$t`Display name`}
-      <input {...style("form-control")} required maxlength="512" bind:value={displayName} />
+      <input
+        {...style("form-control")}
+        required
+        maxlength={TEXT_MAX_LENGTH}
+        bind:value={displayName}
+      />
     </label>
     <label {...style("form-field")}>
       {$t`Language`}

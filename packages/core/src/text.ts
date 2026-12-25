@@ -10,11 +10,43 @@ import { z } from "zod";
  * remains would make a library unreadable, and text would change without a new revision.
  */
 
-/** The longest title or name. */
+/** The longest title or name of what a library holds, and of a person. */
 export const TEXT_MAX_LENGTH = 512;
 
 /** The longest description or comment. */
 export const LONG_TEXT_MAX_LENGTH = 20_000;
+
+export const LYRICS_MAX_LENGTH = 200_000;
+export const GENRE_MAX_LENGTH = 256;
+export const TAG_NAME_MAX_LENGTH = 64;
+export const USERNAME_MAX_LENGTH = 64;
+export const PROFILE_NAME_MAX_LENGTH = 80;
+export const DEVICE_NAME_MAX_LENGTH = 80;
+
+/** What an account holder calls an app, the CLI or an MCP client they connected. */
+export const GRANT_NAME_MAX_LENGTH = 80;
+
+/** Text before a credit, such as " feat. ". */
+export const LEADING_JOIN_MAX_LENGTH = 64;
+export const ROLE_LABEL_MAX_LENGTH = 128;
+
+/** A BCP 47 language tag. */
+export const LANGUAGE_TAG_MAX_LENGTH = 35;
+
+/** What a CUE sheet or a tag identifies a disc or a recording by. */
+export const CATALOG_MAX_LENGTH = 128;
+export const ISRC_MAX_LENGTH = 128;
+export const CUE_FLAG_MAX_LENGTH = 64;
+
+export const FILENAME_MAX_LENGTH = 1_024;
+export const MEDIA_TYPE_MAX_LENGTH = 255;
+
+/** Where an object is in the media bucket. */
+export const OBJECT_KEY_MAX_LENGTH = 2_048;
+
+/** Why a job failed: its code, and what a person reads. */
+export const ERROR_CODE_MAX_LENGTH = 128;
+export const ERROR_MESSAGE_MAX_LENGTH = 4_000;
 
 /** What a browser says it is, of which a session keeps no more. */
 export const USER_AGENT_MAX_LENGTH = 1_024;

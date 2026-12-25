@@ -8,7 +8,13 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { LIMITS, USER_AGENT_MAX_LENGTH, lineInput, optionalLineInput } from "@streamist/core";
+import {
+  LIMITS,
+  USERNAME_MAX_LENGTH,
+  USER_AGENT_MAX_LENGTH,
+  lineInput,
+  optionalLineInput,
+} from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { batch } from "reylo";
 import { z } from "zod";
@@ -54,7 +60,6 @@ import { applicationOrigins } from "./security.ts";
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
 const CHALLENGE_MILLIS = 5 * 60 * 1_000;
-const MAX_USERNAME_LENGTH = 64;
 
 type PasskeyAuthenticationMode = "default" | "hybrid";
 
@@ -69,7 +74,7 @@ const InvitationLookupRequestSchema = z.object({
 });
 
 const RegisterOptionsRequestSchema = z.object({
-  username: lineInput(MAX_USERNAME_LENGTH),
+  username: lineInput(USERNAME_MAX_LENGTH),
   displayName: optionalLineInput().optional(),
   code: z.string().trim().min(1),
 });

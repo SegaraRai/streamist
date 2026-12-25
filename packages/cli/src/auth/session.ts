@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { retryAfter } from "@streamist/core";
+import { MEDIA_CACHE_CONTROL, retryAfter } from "@streamist/core";
 
 import {
   environmentTarget,
@@ -138,7 +138,7 @@ export function createApi(
           method: "PUT",
           redirect: "error",
           headers: {
-            "cache-control": "private, max-age=14400, immutable",
+            "cache-control": MEDIA_CACHE_CONTROL,
           },
           body,
         });

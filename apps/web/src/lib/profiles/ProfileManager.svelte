@@ -2,6 +2,7 @@
   import type { MessageDescriptor } from "@lingui/core";
   import type { ArtworkSource } from "@streamist/client";
   import {
+    PROFILE_NAME_MAX_LENGTH,
     isProfileNameTaken,
     isReservedProfileName,
     projectProfileVisibility,
@@ -547,7 +548,7 @@
           {$t`Profile name`}
           <input
             {...style("form-control")}
-            maxlength="80"
+            maxlength={PROFILE_NAME_MAX_LENGTH}
             aria-invalid={reservedName || takenName}
             bind:value={name}
           />

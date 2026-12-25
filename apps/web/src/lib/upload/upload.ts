@@ -7,6 +7,7 @@ import {
   CreateUploadApiResponseSchema,
   GetPendingUploadResponseSchema,
   ListPendingUploadsResponseSchema,
+  MEDIA_CACHE_CONTROL,
   SignUploadPartsResponseSchema,
   planUploadParts,
   uploadFormat,
@@ -212,7 +213,7 @@ function put(
     const onAbort = () => xhr.abort();
     const cleanUp = () => signal?.removeEventListener("abort", onAbort);
     xhr.open("PUT", url);
-    xhr.setRequestHeader("cache-control", "private, max-age=14400, immutable");
+    xhr.setRequestHeader("cache-control", MEDIA_CACHE_CONTROL);
     xhr.upload.addEventListener("progress", (event) => onProgress(event.loaded));
     xhr.addEventListener("error", () => {
       cleanUp();

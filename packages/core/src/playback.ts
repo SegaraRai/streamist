@@ -2,17 +2,14 @@ import { z } from "zod";
 
 import { LIMITS } from "./limits.ts";
 import { PlaybackContextSchema } from "./play-queue.ts";
-import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
+import { DeviceIdSchema, TrackIdSchema, CLIENT_ID_MAX_LENGTH } from "./primitives.ts";
 import { PlaybackQueueSchema } from "./shared-queue.ts";
-import { lineInput } from "./text.ts";
+import { lineInput, DEVICE_NAME_MAX_LENGTH } from "./text.ts";
 
 /** A device's volume until someone sets it: full, since the device has a volume of its own. */
 export const DEFAULT_VOLUME = 1;
 
 export const PLAYBACK_HISTORY_LIMIT = 50;
-
-/** The longest name of a device. */
-export const DEVICE_NAME_MAX_LENGTH = 80;
 
 /*
  * Playback control across an account's devices. Every open client connects to the account's
@@ -88,7 +85,7 @@ export const PlaybackSessionSchema = z.object({
   history: z
     .array(
       z.object({
-        id: z.string().max(64),
+        id: z.string().max(CLIENT_ID_MAX_LENGTH),
         trackId: TrackIdSchema,
         startedAt: z.int().nonnegative(),
       }),
@@ -181,7 +178,7 @@ export const PlaybackCommandSchema = z.discriminatedUnion("type", [
     .describe("Set the volume of the named device, which need not be the one playing."),
 ]);
 
-const CommandIdSchema = z.string().min(1).max(64);
+const CommandIdSchema = z.string().min(1).max(CLIENT_ID_MAX_LENGTH);
 
 /** Messages a client sends to the hub. */
 export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
@@ -195,7 +192,7 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
      * The connection this one replaces after a dropped network: if it played, this one plays on
      * without the hub waiting for the old one to time out.
      */
-    previousConnectionId: z.string().max(64).optional(),
+    previousConnectionId: z.string().max(CLIENT_ID_MAX_LENGTH).optional(),
   }),
   /** The device's name or volume changed. */
   z.object({
@@ -216,7 +213,7 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
     type: z.literal("state"),
     state: PlaybackStateSchema,
     generation: z.int().nonnegative(),
-    started: z.string().min(1).max(64).optional(),
+    started: z.string().min(1).max(CLIENT_ID_MAX_LENGTH).optional(),
     claim: z.boolean().default(false),
   }),
   /**

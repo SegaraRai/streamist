@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEVICE_NAME_MAX_LENGTH } from "@streamist/core";
   import type { Normalization } from "@streamist/player";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -91,7 +92,7 @@
             "min-h-10 w-56 min-w-0 px-3 py-2 bg-raised rounded-ui-sm border border-line max-sm:w-auto max-sm:flex-1",
           )}
           id="playback-device-name"
-          maxlength="80"
+          maxlength={DEVICE_NAME_MAX_LENGTH}
           required
           value={playbackDeviceName}
           oninput={(event) => {

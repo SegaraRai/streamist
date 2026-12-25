@@ -1,11 +1,8 @@
 import { z } from "zod";
 
+import { LIMITS } from "./limits.ts";
 import { ArtistIdSchema, NonEmptyTextSchema } from "./primitives.ts";
-import { joinInput, lineInput } from "./text.ts";
-
-const LEADING_JOIN_MAX_LENGTH = 64;
-
-const ROLE_LABEL_MAX_LENGTH = 128;
+import { LEADING_JOIN_MAX_LENGTH, ROLE_LABEL_MAX_LENGTH, joinInput, lineInput } from "./text.ts";
 
 /**
  * What a credited artist did. The role classifies; `roleLabel` says it in the user's words
@@ -57,7 +54,7 @@ export const ArtistCreditSchema = z.object({
     ),
 });
 
-export const ArtistCreditsSchema = z.array(ArtistCreditSchema).max(100);
+export const ArtistCreditsSchema = z.array(ArtistCreditSchema).max(LIMITS.credits);
 
 const hasPrimaryArtist = (credits: readonly { role: string }[]) =>
   credits.some((credit) => credit.role === "primary");
@@ -85,7 +82,7 @@ export const ArtistCreditsInputSchema = z
         .describe(roleLabel.description!),
     }),
   )
-  .max(100)
+  .max(LIMITS.credits)
   .refine(hasPrimaryArtist, "A primary artist is required");
 
 export type CreditRole = z.infer<typeof CreditRoleSchema>;

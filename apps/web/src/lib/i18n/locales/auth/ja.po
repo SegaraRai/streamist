@@ -25,7 +25,7 @@ msgstr "アルバム"
 msgid "Albums, tracks, playlists, tags, profiles, and import history."
 msgstr "アルバム、トラック、プレイリスト、タグ、プロファイル、取り込み履歴。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:142
+#: src/routes/(public)/(web)/register/+page.svelte:143
 msgid "Already have an account?"
 msgstr "すでにアカウントをお持ちですか？"
 
@@ -53,7 +53,7 @@ msgstr "メタデータ、プレイリスト、プロファイルの変更と、
 msgid "Change your display name and language."
 msgstr "表示名と言語の変更。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:105
+#: src/routes/(public)/(web)/register/+page.svelte:106
 msgid "Choose a username and register a passkey. No password needed."
 msgstr "ユーザー名を決めて、パスキーを登録してください。パスワードは不要です。"
 
@@ -61,7 +61,7 @@ msgstr "ユーザー名を決めて、パスキーを登録してください。
 msgid "Choose what this app can do. You can disconnect it in Settings at any time."
 msgstr "このアプリに許可する操作を選んでください。連携は設定からいつでも解除できます。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:122
+#: src/routes/(public)/(web)/register/+page.svelte:123
 msgid "Code"
 msgstr "コード"
 
@@ -93,7 +93,7 @@ msgstr "連携中のアプリ"
 msgid "Connecting…"
 msgstr "接続しています…"
 
-#: src/routes/(public)/(web)/register/+page.svelte:139
+#: src/routes/(public)/(web)/register/+page.svelte:140
 msgid "Continue"
 msgstr "続ける"
 
@@ -119,7 +119,7 @@ msgstr "コピー"
 msgid "Copy this code into your terminal"
 msgstr "このコードをターミナルにコピーしてください"
 
-#: src/routes/(public)/(web)/register/+page.svelte:42
+#: src/routes/(public)/(web)/register/+page.svelte:43
 msgid "Could not check the link"
 msgstr "リンクを確認できませんでした"
 
@@ -135,7 +135,7 @@ msgstr "招待リンクの作成と取り消し。"
 msgid "Create link"
 msgstr "リンクを作成"
 
-#: src/routes/(public)/(web)/register/+page.svelte:101
+#: src/routes/(public)/(web)/register/+page.svelte:102
 msgid "Create your library"
 msgstr "ライブラリを作成"
 
@@ -174,7 +174,7 @@ msgstr "アカウント情報の編集"
 msgid "Edit your library"
 msgstr "ライブラリの編集"
 
-#: src/routes/(public)/(web)/register/+page.svelte:106
+#: src/routes/(public)/(web)/register/+page.svelte:107
 msgid "Enter the code from the link you received."
 msgstr "受け取ったリンクに含まれるコードを入力してください。"
 
@@ -234,7 +234,7 @@ msgstr "曲はライブラリに残ります。"
 msgid "Its tracks, images and files are deleted too."
 msgstr "曲や画像、ファイルもあわせて削除されます。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:101
+#: src/routes/(public)/(web)/register/+page.svelte:102
 msgid "Join this Streamist"
 msgstr "このStreamistに参加"
 
@@ -359,7 +359,7 @@ msgstr "再生"
 msgid "Playlist"
 msgstr "プレイリスト"
 
-#: src/routes/(public)/(web)/register/+page.svelte:139
+#: src/routes/(public)/(web)/register/+page.svelte:140
 msgid "Please wait…"
 msgstr "お待ちください…"
 
@@ -391,15 +391,15 @@ msgstr "曲と画像の移動先"
 msgid "References to things that are gone are removed, files nothing uses are deleted, and stuck imports start again."
 msgstr "なくなったものへの参照を取り除き、どこからも使われていないファイルを削除し、止まった取り込みをやり直します。"
 
-#: src/routes/(public)/(web)/register/+page.svelte:80
+#: src/routes/(public)/(web)/register/+page.svelte:81
 msgid "Register"
 msgstr "登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:139
+#: src/routes/(public)/(web)/register/+page.svelte:140
 msgid "Register passkey"
 msgstr "パスキーを登録"
 
-#: src/routes/(public)/(web)/register/+page.svelte:61
+#: src/routes/(public)/(web)/register/+page.svelte:62
 msgid "Registration failed"
 msgstr "登録に失敗しました"
 
@@ -478,7 +478,7 @@ msgstr "ターミナルからやり直してください。"
 msgid "Tag"
 msgstr "タグ"
 
-#: src/routes/(public)/(web)/register/+page.svelte:29
+#: src/routes/(public)/(web)/register/+page.svelte:30
 msgid "That username is already taken."
 msgstr "このユーザー名はすでに使われています。"
 
@@ -523,7 +523,7 @@ msgstr "このパソコンで動いているアプリです。自分で起動し
 msgid "This device"
 msgstr "この端末"
 
-#: src/routes/(public)/(web)/register/+page.svelte:26
+#: src/routes/(public)/(web)/register/+page.svelte:27
 msgid "This link does not work or has expired. Ask for a new one."
 msgstr "このリンクは使えないか、期限が切れています。新しいリンクをもらってください。"
 
@@ -552,7 +552,7 @@ msgid "Upload files"
 msgstr "ファイルのアップロード"
 
 #: src/lib/agents/AgentConfirmDialog.svelte:304
-#: src/routes/(public)/(web)/register/+page.svelte:110
+#: src/routes/(public)/(web)/register/+page.svelte:111
 msgid "Username"
 msgstr "ユーザー名"
 

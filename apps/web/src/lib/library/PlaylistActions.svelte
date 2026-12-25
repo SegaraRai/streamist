@@ -1,8 +1,7 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { page } from "$app/state";
   import type { Collection } from "@streamist/client";
-  import { TRASH_RETENTION_DAYS } from "@streamist/core";
+  import { TEXT_MAX_LENGTH, TRASH_RETENTION_DAYS } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -186,7 +185,7 @@
     </ModalHeader>
     <label {...style("form-field")}>
       {$t`Title`}
-      <input {...style("form-control")} required maxlength="512" bind:value={title} />
+      <input {...style("form-control")} required maxlength={TEXT_MAX_LENGTH} bind:value={title} />
     </label>
     <div {...style("modal-actions")}>
       <button

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { TEXT_MAX_LENGTH } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -71,7 +72,7 @@
       {id}
       {...style("flex-1 form-control")}
       type="text"
-      maxlength="512"
+      maxlength={TEXT_MAX_LENGTH}
       placeholder={$t`Add an alias…`}
       aria-label={$t`Add an alias`}
       bind:value={draft}

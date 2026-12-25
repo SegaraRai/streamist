@@ -8,6 +8,7 @@ import {
   ImagePaletteSchema,
   ImagePlaceholderSchema,
   ImageRoleSchema,
+  MAX_CUE_FILE_INDEX,
   ReleaseDateSchema,
   SourceAudioInfoSchema,
   SourceFileKindSchema,
@@ -31,7 +32,23 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
-import { clipLine, lineInput } from "./text.ts";
+import {
+  CATALOG_MAX_LENGTH,
+  CUE_FLAG_MAX_LENGTH,
+  ERROR_CODE_MAX_LENGTH,
+  ERROR_MESSAGE_MAX_LENGTH,
+  FILENAME_MAX_LENGTH,
+  GENRE_MAX_LENGTH,
+  ISRC_MAX_LENGTH,
+  LONG_TEXT_MAX_LENGTH,
+  LYRICS_MAX_LENGTH,
+  MEDIA_TYPE_MAX_LENGTH,
+  OBJECT_KEY_MAX_LENGTH,
+  ROLE_LABEL_MAX_LENGTH,
+  TEXT_MAX_LENGTH,
+  clipLine,
+  lineInput,
+} from "./text.ts";
 import { uploadKind } from "./upload-formats.ts";
 
 /** Files this large or larger upload in parts; smaller ones in one request. */
@@ -40,8 +57,34 @@ export const UPLOAD_MULTIPART_THRESHOLD_BYTES = 64 * 1024 * 1024;
 /** The size of every part of a multipart upload but the last. */
 export const UPLOAD_PART_BYTES = 64 * 1024 * 1024;
 
+const ETAG_MAX_LENGTH = 1_024;
+
+// Product defaults for new uploads. Existing jobs retain their own transform specs.
+export const DEFAULT_AUDIO_PRESETS = [
+  {
+    kind: "audio",
+    format: "opus",
+    bitrateKbps: 96,
+    qualityTier: "mobile",
+  },
+  {
+    kind: "audio",
+    format: "opus",
+    bitrateKbps: 192,
+    qualityTier: "high",
+  },
+] as const satisfies readonly Omit<z.infer<typeof AudioTransformSpecSchema>, "cueRange">[];
+
+export const DEFAULT_IMAGE_PRESET = {
+  kind: "image",
+  format: "avif",
+  fit: "inside",
+  quality: 80,
+  widths: [80, 160, 320, 640, 960, 1_600, 2_560, 4_096],
+} as const;
+
 export const UploadPartSchema = z.object({
-  partNumber: z.int().min(1).max(10_000),
+  partNumber: z.int().min(1).max(LIMITS.uploadParts),
   byteSize: ByteSizeSchema.positive(),
 });
 
@@ -52,9 +95,13 @@ export const CueAudioBindingSchema = z.object({
   cueFileIndex: z
     .int()
     .nonnegative()
-    .max(999)
+    .max(MAX_CUE_FILE_INDEX)
     .describe("Which FILE line of the CUE sheet names this audio, counted from 0."),
-  cueFileName: z.string().min(1).max(1024).describe("The file name that FILE line gives."),
+  cueFileName: z
+    .string()
+    .min(1)
+    .max(FILENAME_MAX_LENGTH)
+    .describe("The file name that FILE line gives."),
 });
 
 export type CueAudioBinding = z.infer<typeof CueAudioBindingSchema>;
@@ -62,9 +109,9 @@ export type CueAudioBinding = z.infer<typeof CueAudioBindingSchema>;
 export const CreateUploadRequestSchema = z
   .object({
     sourceId: SourceIdSchema.optional(),
-    filename: z.string().trim().min(1).max(1024),
+    filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
     /** Only consulted when the filename's extension names no known format. */
-    mediaType: z.string().trim().min(1).max(255).optional(),
+    mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH).optional(),
     byteSize: ByteSizeSchema.positive(),
     /**
      * Optional: the server measures every file itself. When given, the file must match it.
@@ -131,7 +178,7 @@ export const CreateUploadRequestSchema = z
     // The Worker reads these whole to check them, as the transcoder never sees them.
     if (
       (request.kind === "supplemental" || request.kind === "cueSheet") &&
-      request.byteSize > 1024 * 1024
+      request.byteSize > LIMITS.textFileBytes
     ) {
       context.addIssue({
         code: "custom",
@@ -147,7 +194,9 @@ export const CreateUploadResponseSchema = z.discriminatedUnion("mode", [
     sourceId: SourceIdSchema,
     sourceFileId: SourceFileIdSchema,
     uploadUrl: z.url(),
-    expiresAt: z.iso.datetime({ offset: true }),
+    expiresAt: z.iso.datetime({
+      offset: true,
+    }),
   }),
   z.object({
     mode: z.literal("multipart"),
@@ -155,7 +204,9 @@ export const CreateUploadResponseSchema = z.discriminatedUnion("mode", [
     sourceFileId: SourceFileIdSchema,
     uploadId: z.string().min(1),
     partSize: ByteSizeSchema.positive(),
-    expiresAt: z.iso.datetime({ offset: true }),
+    expiresAt: z.iso.datetime({
+      offset: true,
+    }),
   }),
   z.object({
     mode: z.literal("existing"),
@@ -193,7 +244,7 @@ export function planUploadParts(byteSize: number, partSize: number): UploadPart[
 export const SignUploadPartsRequestSchema = z.object({
   sourceFileId: SourceFileIdSchema,
   uploadId: z.string().min(1),
-  parts: z.array(UploadPartSchema).min(1).max(1000),
+  parts: z.array(UploadPartSchema).min(1).max(LIMITS.partsPerRequest),
 });
 
 export const CompleteUploadRequestSchema = z.object({
@@ -202,25 +253,25 @@ export const CompleteUploadRequestSchema = z.object({
   parts: z
     .array(
       z.object({
-        partNumber: z.int().min(1).max(10_000),
+        partNumber: z.int().min(1).max(LIMITS.uploadParts),
         etag: z.string().min(1),
       }),
     )
-    .max(10_000)
+    .max(LIMITS.uploadParts)
     .default([]),
   /** Optional; checked against the SHA-256 the upload declared, when both are given. */
   sha256: Sha256Schema.optional(),
 });
 
 export const UploadCheckpointPartSchema = z.object({
-  partNumber: z.int().min(1).max(10_000),
-  etag: z.string().trim().min(1).max(1024),
+  partNumber: z.int().min(1).max(LIMITS.uploadParts),
+  etag: z.string().trim().min(1).max(ETAG_MAX_LENGTH),
   byteSize: ByteSizeSchema.positive(),
 });
 
 export const CheckpointUploadPartsRequestSchema = z.object({
   uploadId: z.string().min(1),
-  parts: z.array(UploadCheckpointPartSchema).min(1).max(1000),
+  parts: z.array(UploadCheckpointPartSchema).min(1).max(LIMITS.partsPerRequest),
 });
 
 export const PendingUploadSchema = z
@@ -234,10 +285,18 @@ export const PendingUploadSchema = z
     cueBinding: CueAudioBindingSchema.nullable().default(null),
     mediaType: z.string().min(1),
     byteSize: ByteSizeSchema.positive(),
-    createdAt: z.iso.datetime({ offset: true }),
-    lastActivityAt: z.iso.datetime({ offset: true }),
+    createdAt: z.iso.datetime({
+      offset: true,
+    }),
+    lastActivityAt: z.iso.datetime({
+      offset: true,
+    }),
     uploadUrl: z.url().nullable(),
-    expiresAt: z.iso.datetime({ offset: true }).nullable(),
+    expiresAt: z.iso
+      .datetime({
+        offset: true,
+      })
+      .nullable(),
     checkpointedParts: z.array(UploadCheckpointPartSchema),
   })
   .superRefine((upload, context) => {
@@ -260,7 +319,7 @@ export const PendingUploadSchema = z
 export const AudioTransformSpecSchema = z.object({
   kind: z.literal("audio"),
   format: z.literal("opus"),
-  bitrateKbps: z.int().positive().max(512),
+  bitrateKbps: z.int().positive().max(LIMITS.opusKbps),
   qualityTier: z.enum(["mobile", "high"]),
   cueRange: FrameCueRangeSchema.nullable().default(null),
 });
@@ -276,34 +335,10 @@ export const ImageTransformSpecSchema = z.object({
     .max(LIMITS.embeddedPictures - 1)
     .default(0),
   fit: z.enum(["contain", "cover", "inside"]).default("inside"),
-  width: z.int().positive().max(16_384),
-  height: z.int().positive().max(16_384),
+  width: z.int().positive().max(LIMITS.imageWidth),
+  height: z.int().positive().max(LIMITS.imageWidth),
   quality: z.int().min(1).max(100).optional(),
 });
-
-// Product defaults for new uploads. Existing jobs retain their own transform specs.
-export const DEFAULT_AUDIO_PRESETS = [
-  {
-    kind: "audio",
-    format: "opus",
-    bitrateKbps: 96,
-    qualityTier: "mobile",
-  },
-  {
-    kind: "audio",
-    format: "opus",
-    bitrateKbps: 192,
-    qualityTier: "high",
-  },
-] as const satisfies readonly Omit<z.infer<typeof AudioTransformSpecSchema>, "cueRange">[];
-
-export const DEFAULT_IMAGE_PRESET = {
-  kind: "image",
-  format: "avif",
-  fit: "inside",
-  quality: 80,
-  widths: [80, 160, 320, 640, 960, 1_600, 2_560, 4_096],
-} as const;
 
 /**
  * The widths an image `sourceWidth` wide is rendered at: each preset width, never enlarged, once.
@@ -330,13 +365,13 @@ export const TransformSpecSchema = z.discriminatedUnion("kind", [
   PictureTransformSpecSchema,
 ]);
 
-const IngestArtistNameSchema = z.string().trim().min(1).max(512);
+const IngestArtistNameSchema = z.string().trim().min(1).max(TEXT_MAX_LENGTH);
 
 /** A named contributor to a track other than its performers, credited as an artist on import. */
 const IngestContributorSchema = z.object({
   name: IngestArtistNameSchema,
   role: z.enum(["composer", "lyricist"]),
-  roleLabel: z.string().trim().min(1).max(128).optional(),
+  roleLabel: z.string().trim().min(1).max(ROLE_LABEL_MAX_LENGTH).optional(),
 });
 
 export type IngestContributor = z.infer<typeof IngestContributorSchema>;
@@ -364,8 +399,14 @@ export function ingestContributors(source: {
     }));
   }
   return [
-    ...composers.map((name) => ({ name, role: "composer" as const })),
-    ...lyricists.map((name) => ({ name, role: "lyricist" as const })),
+    ...composers.map((name) => ({
+      name,
+      role: "composer" as const,
+    })),
+    ...lyricists.map((name) => ({
+      name,
+      role: "lyricist" as const,
+    })),
   ];
 }
 
@@ -390,7 +431,7 @@ export const TransformCommandSchema = z
     jobId: JobIdSchema,
     itemId: JobItemIdSchema,
     sourceFileId: SourceFileIdSchema,
-    sourceObjectKey: z.string().min(1).max(2048),
+    sourceObjectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH),
     /** What the upload declared, if anything; the transcoder measures the source either way. */
     expectedSourceSha256: Sha256Schema.optional(),
     // Local commands are claimed by a client-side transcoder and must never reach Containers.
@@ -401,7 +442,7 @@ export const TransformCommandSchema = z
       z.object({
         artifactId: ArtifactIdSchema,
         variantId: z.union([AudioVariantIdSchema, ImageVariantIdSchema]),
-        destinationObjectKey: z.string().min(1).max(2048),
+        destinationObjectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH),
         optional: z.boolean().default(false),
         spec: TransformSpecSchema,
       }),
@@ -415,27 +456,27 @@ export const TransformCommandSchema = z
         // imports the result, so ingests planned side by side cannot create one name twice.
         album: z.object({
           id: AlbumIdSchema,
-          title: z.string().trim().min(1).max(512),
+          title: z.string().trim().min(1).max(TEXT_MAX_LENGTH),
           // The first artist is the primary one.
           artistNames: z.array(IngestArtistNameSchema).min(1),
         }),
         // The catalog number of the disc the tracks land on: a CUE sheet's CATALOG.
-        discCatalog: z.string().trim().min(1).max(128).nullable().default(null),
+        discCatalog: z.string().trim().min(1).max(CATALOG_MAX_LENGTH).nullable().default(null),
         tracks: z.array(
           z.object({
             id: TrackIdSchema,
-            title: z.string().trim().min(1).max(512),
+            title: z.string().trim().min(1).max(TEXT_MAX_LENGTH),
             artistNames: z.array(IngestArtistNameSchema).min(1),
             trackNumber: z.int().nonnegative(),
             discNumber: z.int().positive(),
             durationMs: z.int().nonnegative(),
             artifactIds: z.array(ArtifactIdSchema).min(1),
-            genre: z.string().trim().max(256).nullable().default(null),
+            genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
             releaseDate: ReleaseDateSchema.nullable().default(null),
-            comment: z.string().max(20_000).nullable().default(null),
-            isrc: z.string().trim().max(128).nullable().default(null),
-            contributors: z.array(IngestContributorSchema).max(100).default([]),
-            cueFlags: z.array(z.string().trim().min(1).max(64)).default([]),
+            comment: z.string().max(LONG_TEXT_MAX_LENGTH).nullable().default(null),
+            isrc: z.string().trim().max(ISRC_MAX_LENGTH).nullable().default(null),
+            contributors: z.array(IngestContributorSchema).max(LIMITS.credits).default([]),
+            cueFlags: z.array(z.string().trim().min(1).max(CUE_FLAG_MAX_LENGTH)).default([]),
             pregapFrames: z.int().nonnegative().nullable().default(null),
             postgapFrames: z.int().nonnegative().nullable().default(null),
           }),
@@ -451,7 +492,7 @@ export const TransformCommandSchema = z
         limit: z.int().nonnegative().max(LIMITS.embeddedPictures),
         format: ImageTransformSpecSchema.shape.format,
         quality: z.int().min(1).max(100),
-        widths: z.array(z.int().positive().max(16_384)).min(1).max(8),
+        widths: z.array(z.int().positive().max(LIMITS.imageWidth)).min(1).max(8),
       })
       .optional(),
     imageIngestPlan: z
@@ -459,7 +500,7 @@ export const TransformCommandSchema = z
         imageId: ImageIdSchema,
         artifactIds: z.array(ArtifactIdSchema).min(1).optional(),
         owner: ImageOwnerSchema.optional(),
-        name: z.string().trim().min(1).max(512),
+        name: z.string().trim().min(1).max(TEXT_MAX_LENGTH),
         role: ImageRoleSchema.nullable().default(null),
       })
       .optional(),
@@ -486,7 +527,7 @@ export const TransformCommandSchema = z
               }),
             )
             .min(1)
-            .max(256),
+            .max(LIMITS.inspectRanges),
         }),
       ])
       .optional(),
@@ -507,7 +548,7 @@ export const TransformResultSchema = z.object({
   itemId: JobItemIdSchema,
   // Lyrics go to the track alone: its `sourceTags` would only repeat them.
   sourceMetadata: SourceTagsSchema.extend({
-    lyrics: z.string().max(200_000).optional(),
+    lyrics: z.string().max(LYRICS_MAX_LENGTH).optional(),
   }).optional(),
   rawSourceTags: z.array(RawSourceTagSchema).optional(),
   /** The source file as the transcoder read it; stored with it once its ingest succeeds. */
@@ -527,7 +568,7 @@ export const TransformResultSchema = z.object({
           .nonnegative()
           .max(LIMITS.embeddedPictures - 1),
         sha256: Sha256Schema,
-        mediaType: z.string().trim().min(1).max(255),
+        mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
         kind: z.string().trim().min(1).max(64).nullable(),
         image: SourceImageInfoSchema.optional(),
       }),
@@ -541,7 +582,7 @@ export const TransformResultSchema = z.object({
       z.object({
         outcome: z.literal("ready"),
         artifactId: ArtifactIdSchema,
-        objectKey: z.string().max(2048),
+        objectKey: z.string().max(OBJECT_KEY_MAX_LENGTH),
         byteSize: ByteSizeSchema,
         sha256: Sha256Schema,
         crc32: Crc32Schema,
@@ -555,15 +596,15 @@ export const TransformResultSchema = z.object({
       z.object({
         outcome: z.literal("failed"),
         artifactId: ArtifactIdSchema,
-        code: z.string().min(1).max(128),
-        message: z.string().min(1).max(4000),
+        code: z.string().min(1).max(ERROR_CODE_MAX_LENGTH),
+        message: z.string().min(1).max(ERROR_MESSAGE_MAX_LENGTH),
         retryable: z.boolean(),
       }),
       z.object({
         outcome: z.literal("discarded"),
         artifactId: ArtifactIdSchema,
-        code: z.string().min(1).max(128),
-        message: z.string().min(1).max(4000),
+        code: z.string().min(1).max(ERROR_CODE_MAX_LENGTH),
+        message: z.string().min(1).max(ERROR_MESSAGE_MAX_LENGTH),
       }),
     ]),
   ),

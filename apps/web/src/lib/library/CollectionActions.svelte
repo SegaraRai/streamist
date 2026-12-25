@@ -3,6 +3,8 @@
   import { page } from "$app/state";
   import type { Collection } from "@streamist/client";
   import {
+    LONG_TEXT_MAX_LENGTH,
+    TEXT_MAX_LENGTH,
     TRASH_RETENTION_DAYS,
     formatReleaseDate,
     imageFileAccept,
@@ -518,16 +520,17 @@
     </ModalHeader>
     <label {...style("form-field")}>
       {$t`Title`}
-      <input {...style("form-control")} required maxlength="512" bind:value={title} />
+      <input {...style("form-control")} required maxlength={TEXT_MAX_LENGTH} bind:value={title} />
     </label>
     <label {...style("form-field")}>
       {collection.kind === "artist" ? $t`Sort name` : $t`Sort title`}
-      <input {...style("form-control")} maxlength="512" bind:value={sortName} />
+      <input {...style("form-control")} maxlength={TEXT_MAX_LENGTH} bind:value={sortName} />
     </label>
     <LanguageField id={`collection-${instanceId}-language`} bind:value={language} />
     <label {...style("form-field")}>
       {$t`Description`}
-      <textarea {...style("form-control")} maxlength="20000" bind:value={description}></textarea>
+      <textarea {...style("form-control")} maxlength={LONG_TEXT_MAX_LENGTH} bind:value={description}
+      ></textarea>
     </label>
     {#if collection.kind === "album"}
       <label {...style("form-field")}>

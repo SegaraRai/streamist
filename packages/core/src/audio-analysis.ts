@@ -10,6 +10,11 @@ export const LOUDNESS_HISTOGRAM_BINS = 750;
 // Mirrors crates/media/src/audio/analysis/spectrum.rs: linear bins from 0 Hz to Nyquist.
 export const SPECTRUM_FLOOR_DB = -120;
 export const SPECTRUM_CEIL_DB = 0;
+
+// Mirrors the same: how many gaps and points it reports at most.
+export const MAX_SILENCE_GAPS = 32;
+export const MAX_WAVEFORM_POINTS = 1_024;
+
 export const CURRENT_AUDIO_ANALYSIS_ALGORITHM = "streamist-audio-analysis/2";
 
 export const AudioSpectrumSchema = z.object({
@@ -61,10 +66,10 @@ export const AudioAnalysisSchema = z.object({
           endMs: z.int().nonnegative(),
         }),
       )
-      .max(32),
+      .max(MAX_SILENCE_GAPS),
   }),
   waveform: z.object({
-    points: z.int().nonnegative().max(1_024),
+    points: z.int().nonnegative().max(MAX_WAVEFORM_POINTS),
     // One byte per point, linear, 255 at full scale.
     peak: z.base64().max(1_368),
     rms: z.base64().max(1_368),

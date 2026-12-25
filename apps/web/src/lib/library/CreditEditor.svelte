@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { CREDIT_ROLES, defaultLeadingJoin, isPerformingCredit } from "@streamist/core";
+  import {
+    CREDIT_ROLES,
+    LEADING_JOIN_MAX_LENGTH,
+    ROLE_LABEL_MAX_LENGTH,
+    TEXT_MAX_LENGTH,
+    defaultLeadingJoin,
+    isPerformingCredit,
+  } from "@streamist/core";
   import { msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -105,7 +112,7 @@
             </span>
             <input
               {...style("form-control")}
-              maxlength="64"
+              maxlength={LEADING_JOIN_MAX_LENGTH}
               placeholder={previousCredit && isPerformingCredit(credit)
                 ? defaultLeadingJoin(credit, previousCredit)
                 : ", "}
@@ -120,7 +127,7 @@
             id={`${credit.key}-artist`}
             label={$t`Artist`}
             placeholder={$t`Search or create an artist`}
-            maxlength={512}
+            maxlength={TEXT_MAX_LENGTH}
             required
             options={artistOptions}
             selected={credit.artistId || null}
@@ -158,7 +165,7 @@
           <span>{$t`Credited as`}</span>
           <input
             {...style("form-control")}
-            maxlength="512"
+            maxlength={TEXT_MAX_LENGTH}
             placeholder={artistTitle ?? $t`Same as artist name`}
             bind:value={credit.creditedAs}
           />
@@ -175,7 +182,7 @@
           <span>{$t`Role label`}</span>
           <input
             {...style("form-control")}
-            maxlength="128"
+            maxlength={ROLE_LABEL_MAX_LENGTH}
             placeholder={credit.role === "other"
               ? $t`Strings, vocals…`
               : $t(creditRoleNames[credit.role])}

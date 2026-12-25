@@ -1,6 +1,9 @@
 import type { Env } from "../env.ts";
 import { encodeRfc3986, presignS3Url } from "./sigv4.ts";
 
+/** How long a signed address works when its caller does not say. */
+const DEFAULT_URL_SECONDS = 15 * 60;
+
 function requireR2Credentials(env: Env): {
   accountId: string;
   bucket: string;
@@ -26,6 +29,11 @@ function requireR2Credentials(env: Env): {
 function objectUrl(accountId: string, bucket: string, key: string): URL {
   const encodedKey = key.split("/").map(encodeRfc3986).join("/");
   return new URL(`https://${accountId}.r2.cloudflarestorage.com/${bucket}/${encodedKey}`);
+}
+
+/** When an address signed now stops working, unless its caller said how long it works. */
+export function signedUrlExpiry(): string {
+  return new Date(Date.now() + DEFAULT_URL_SECONDS * 1_000).toISOString();
 }
 
 export async function signR2Object(
@@ -74,7 +82,7 @@ export function createR2Signer(env: Env) {
       accessKeyId: credentials.accessKeyId,
       secretAccessKey: credentials.secretAccessKey,
       region: "auto",
-      expiresSeconds: options.expiresSeconds ?? 900,
+      expiresSeconds: options.expiresSeconds ?? DEFAULT_URL_SECONDS,
       now: options.now,
     });
   };

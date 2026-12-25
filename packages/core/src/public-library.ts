@@ -17,6 +17,7 @@ import {
 } from "./entities.ts";
 import { isStreamingMediaType } from "./media-types.ts";
 import { ByteSizeSchema, RevisionSchema, TimestampSchema } from "./primitives.ts";
+import { FILENAME_MAX_LENGTH, MEDIA_TYPE_MAX_LENGTH } from "./text.ts";
 
 const publicMediaLocator = z
   .string()
@@ -108,7 +109,7 @@ export function artworkSrcset(
 
 /** The CUE sheet that splits an audio file into tracks. */
 export const PublicCueSheetSchema = z.object({
-  filename: z.string().trim().min(1).max(1024),
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
   byteSize: ByteSizeSchema,
   downloadPath: publicMediaLocator.nullable(),
 });
@@ -116,8 +117,8 @@ export const PublicCueSheetSchema = z.object({
 export type PublicCueSheet = z.infer<typeof PublicCueSheetSchema>;
 
 export const PublicSourceFileSchema = z.object({
-  filename: z.string().trim().min(1).max(1024),
-  mediaType: z.string().trim().min(1).max(255),
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
+  mediaType: z.string().trim().min(1).max(MEDIA_TYPE_MAX_LENGTH),
   byteSize: ByteSizeSchema,
   kind: SourceFileKindSchema,
   downloadPath: publicMediaLocator.nullable(),

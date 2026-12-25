@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { isScope, withImplied } from "@streamist/core";
+  import { GRANT_NAME_MAX_LENGTH, isScope, withImplied } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
@@ -252,7 +252,7 @@
             {...style("form-control")}
             name={connectApp.fields.name.as("text").name}
             autocomplete="off"
-            maxlength="80"
+            maxlength={GRANT_NAME_MAX_LENGTH}
             disabled={pending}
             placeholder={details.client.name}
             bind:value={name}

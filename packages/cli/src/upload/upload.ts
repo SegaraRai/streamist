@@ -8,9 +8,11 @@ import {
   CommitUploadSourceResponseSchema,
   CompleteUploadResponseSchema,
   CreateUploadApiResponseSchema,
+  ERROR_MESSAGE_MAX_LENGTH,
   LocalTransformClaimResponseSchema,
   LocalTransformItemsResponseSchema,
   SignUploadPartsResponseSchema,
+  clipText,
   decodeCueSheet,
   detectCueSheetEncoding,
   formatForFilename,
@@ -415,7 +417,7 @@ export async function transcodeLocally(
           method: "POST",
           body: {
             ...lease,
-            message: message.slice(0, 4000) || "Local transcoder failed",
+            message: clipText(message, ERROR_MESSAGE_MAX_LENGTH) || "Local transcoder failed",
           },
         });
         throw error;
@@ -501,7 +503,7 @@ export async function runLocalRemoteJob(
             method: "POST",
             body: {
               ...lease,
-              message: message.slice(0, 4000) || "Local transcoder failed",
+              message: clipText(message, ERROR_MESSAGE_MAX_LENGTH) || "Local transcoder failed",
             },
           })
           .catch(() => undefined);

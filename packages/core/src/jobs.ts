@@ -14,6 +14,12 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
+import {
+  ERROR_CODE_MAX_LENGTH,
+  ERROR_MESSAGE_MAX_LENGTH,
+  FILENAME_MAX_LENGTH,
+  OBJECT_KEY_MAX_LENGTH,
+} from "./text.ts";
 
 export const JobStatusSchema = z.enum([
   "queued",
@@ -44,8 +50,8 @@ export type JobItemStatus = z.infer<typeof JobItemStatusSchema>;
 export type ArtifactStatus = z.infer<typeof ArtifactStatusSchema>;
 
 const errorDetails = z.object({
-  code: z.string().min(1).max(128),
-  message: z.string().min(1).max(4000),
+  code: z.string().min(1).max(ERROR_CODE_MAX_LENGTH),
+  message: z.string().min(1).max(ERROR_MESSAGE_MAX_LENGTH),
   retryable: z.boolean(),
 });
 
@@ -54,7 +60,7 @@ export const ArtifactSchema = z.object({
   itemId: JobItemIdSchema,
   kind: z.enum(["audio", "image", "picture", "metadata"]),
   status: ArtifactStatusSchema,
-  objectKey: z.string().min(1).max(2048).nullable(),
+  objectKey: z.string().min(1).max(OBJECT_KEY_MAX_LENGTH).nullable(),
   error: errorDetails.nullable(),
   revision: RevisionSchema,
   updatedAt: TimestampSchema,
@@ -73,7 +79,7 @@ export const JobItemSchema = z.object({
   jobId: JobIdSchema,
   sourceFileId: SourceFileIdSchema,
   /** The uploaded file's name, kept for when the file is gone. */
-  filename: z.string().trim().min(1).max(1024).optional(),
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).optional(),
   /** Pictures the file embeds beyond those an import takes. */
   skippedPictures: z.int().positive().optional(),
   /** Raw embedded CUE sheet awaiting encoding choice or user resolution. */
@@ -109,7 +115,7 @@ export const PublicJobSummarySchema = z.object({
   id: JobIdSchema,
   label: z.string().trim().min(1).max(1100),
   /** What the label is made of, for clients that word it in their own language. */
-  firstFilename: z.string().trim().min(1).max(1024).nullable(),
+  firstFilename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).nullable(),
   fileCount: z.int().nonnegative(),
   kind: JobSchema.shape.kind,
   status: JobStatusSchema,
@@ -139,13 +145,13 @@ export type EmbeddedCueAmbiguity = z.infer<typeof EmbeddedCueAmbiguitySchema>;
 export const PublicJobFileSchema = z.object({
   /** Present for files that have a transform job item; absent for CUE sheets and supplemental files. */
   itemId: JobItemIdSchema.optional(),
-  filename: z.string().trim().min(1).max(1024),
+  filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH),
   kind: SourceFileKindSchema,
   status: JobItemStatusSchema,
   attempt: z.int().nonnegative(),
   failure: z
     .object({
-      code: z.string().min(1).max(128),
+      code: z.string().min(1).max(ERROR_CODE_MAX_LENGTH),
       retryable: z.boolean(),
     })
     .nullable(),

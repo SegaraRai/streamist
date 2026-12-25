@@ -20,7 +20,12 @@ import {
   type PlayQueue,
   type PlaybackContext,
 } from "./play-queue.ts";
-import { TimestampSchema, TrackIdSchema, type TrackId } from "./primitives.ts";
+import {
+  TimestampSchema,
+  TrackIdSchema,
+  type TrackId,
+  CLIENT_ID_MAX_LENGTH,
+} from "./primitives.ts";
 
 /*
  * The queue as devices share it: not its entries but how to build them. A listed context carries
@@ -77,7 +82,7 @@ export const MAX_QUEUE_OPS = 1_000;
 export const PlaybackQueueSchema = z
   .object({
     /** Changes whenever a new context starts, so devices can replay only the new edits. */
-    id: z.string().min(1).max(64),
+    id: z.string().min(1).max(CLIENT_ID_MAX_LENGTH),
     context: PlaybackContextSchema.nullable(),
     /** A listed context's tracks; null for a referenced one. */
     trackIds: z.array(TrackIdSchema).max(LIMITS.playlistTracks).nullable(),
