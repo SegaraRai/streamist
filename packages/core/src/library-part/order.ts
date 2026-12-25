@@ -1,4 +1,4 @@
-import { compareNames } from "../name-order.ts";
+import { compareNames } from "../text/name-order.ts";
 
 /*
  * The orders of the lists of albums, artists and playlists. The server cuts a list off by them and

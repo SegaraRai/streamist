@@ -1,4 +1,4 @@
-import { PLAY_COUNTED_MILLIS, type Play } from "../plays.ts";
+import { PLAY_COUNTED_MILLIS, type Play } from "../playback/plays.ts";
 import { bool, integer, text, type SqlTable, type SqlView } from "./columns.ts";
 import type { LibrarySqlRow } from "./tables.ts";
 

@@ -1,6 +1,6 @@
 import { expect, it } from "vite-plus/test";
 
-import type { CreditRole } from "../credits.ts";
+import type { CreditRole } from "../library/credits.ts";
 import type { LibraryIndex } from "./library-index.ts";
 import { selectLibraryPart } from "./views.ts";
 

@@ -56,8 +56,8 @@ Remove it and deploy again when the import is done.
 ```
 
 `LibraryImportBatchSchema` in
-[packages/core/src/library-import.ts](../packages/core/src/library-import.ts) is the exact
-contract, and [packages/core/src/entities.ts](../packages/core/src/entities.ts) defines each
+[packages/core/src/ingest/library-import.ts](../packages/core/src/ingest/library-import.ts) is the exact
+contract, and [packages/core/src/library/entities.ts](../packages/core/src/library/entities.ts) defines each
 entity. Each list holds at most 500 items. A batch:
 
 - **Is applied whole or not at all,** as one library revision. Clients then load the library

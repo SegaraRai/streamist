@@ -23,7 +23,7 @@ Formats are recognized from the content, not from the file name. Images are rota
 enlarged, and carry no metadata. Audio is encoded with unconstrained VBR in 20 ms frames at
 complexity 10. The same input always gives the same bytes. The presets for new imports
 are `DEFAULT_AUDIO_PRESETS` and `DEFAULT_IMAGE_PRESET` in
-[packages/core/src/media.ts](../../packages/core/src/media.ts).
+[packages/core/src/ingest/media.ts](../../packages/core/src/ingest/media.ts).
 
 ## Local mode
 

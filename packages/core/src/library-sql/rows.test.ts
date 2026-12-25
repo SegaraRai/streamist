@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { PublicLibraryEntitySchema, type PublicLibraryEntity } from "../public-library.ts";
+import { PublicLibraryEntitySchema, type PublicLibraryEntity } from "../library/public-library.ts";
 import { LIBRARY_SQL_OWNED, librarySqlFingerprint, librarySqlRows, lyricsKind } from "./rows.ts";
 import { librarySqlColumns, type LibrarySqlTableName } from "./tables.ts";
 

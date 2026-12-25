@@ -1,4 +1,4 @@
-import { isPerformingCredit } from "../credits.ts";
+import { isPerformingCredit } from "../library/credits.ts";
 import {
   albumPrimaryArtistIds,
   creditedArtistIds,

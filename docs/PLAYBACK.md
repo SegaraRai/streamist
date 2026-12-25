@@ -1,6 +1,6 @@
 # Playback model
 
-How the queue behaves on every device. The model is `packages/core/src/play-queue.ts`; the web
+How the queue behaves on every device. The model is `packages/core/src/playback/play-queue.ts`; the web
 player and the preview hub apply commands through it, and its tests state the rules below.
 
 The player itself is `PlayerCore` (`packages/player`): the queue, the audio, the hub and the
@@ -25,7 +25,7 @@ page's are followed by Svelte, and those of the app's host are plain values.
   undone.
 
 Devices share how to build the queue rather than its entries (`PlaybackQueueSchema`, in
-`packages/core/src/shared-queue.ts`): the context, its tracks for a listed context, where it
+`packages/core/src/playback/shared-queue.ts`): the context, its tracks for a listed context, where it
 started, the shuffle seed, and the edits made since, each with the entry that was current and
 any seed it needs. Every device replays them with the same seeded randomness and gets the same
 entries with the same ids; a device that already built the queue replays only the new edits.

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH, LANGUAGE_TAG_MAX_LENGTH } from "./text.ts";
+import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH, LANGUAGE_TAG_MAX_LENGTH } from "./text/text.ts";
 
 /** The longest ID that a client makes up, such as that of a play or a command. */
 export const CLIENT_ID_MAX_LENGTH = 64;

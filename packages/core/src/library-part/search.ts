@@ -1,12 +1,12 @@
-import { tagNameKey } from "../entities.ts";
+import { tagNameKey } from "../library/entities.ts";
+import { effectiveTrackTagIds } from "../library/profiles.ts";
+import { releaseYear } from "../library/release-date.ts";
 import {
   collectionSearchTexts,
   libraryMatcher,
   trackSearchTexts,
   type SearchedCredit,
-} from "../library-query.ts";
-import { effectiveTrackTagIds } from "../profiles.ts";
-import { releaseYear } from "../release-date.ts";
+} from "../library/search.ts";
 import { searchReadings, type MatchRank } from "../search/index.ts";
 import type { Credited, LibraryIndex } from "./library-index.ts";
 

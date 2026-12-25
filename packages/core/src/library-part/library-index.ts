@@ -1,7 +1,7 @@
-import type { CreditRole } from "../credits.ts";
-import type { ReleaseDate } from "../entities.ts";
-import type { PublicLibraryEntity } from "../public-library.ts";
-import type { ContextTrack } from "../shared-queue.ts";
+import type { CreditRole } from "../library/credits.ts";
+import type { ReleaseDate } from "../library/entities.ts";
+import type { PublicLibraryEntity } from "../library/public-library.ts";
+import type { ContextTrack } from "../playback/shared-queue.ts";
 
 export interface Credited {
   id: string;

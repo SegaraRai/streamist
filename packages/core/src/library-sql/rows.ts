@@ -1,6 +1,6 @@
-import { primaryArtistId } from "../credits.ts";
-import { parseLyrics } from "../lyrics.ts";
-import { hasPlayableAudio, type PublicLibraryEntity } from "../public-library.ts";
+import { primaryArtistId } from "../library/credits.ts";
+import { hasPlayableAudio, type PublicLibraryEntity } from "../library/public-library.ts";
+import { parseLyrics } from "../media/lyrics.ts";
 import { bool } from "./columns.ts";
 import { fingerprint } from "./fingerprint.ts";
 import type { LibrarySqlRow, LibrarySqlRows, LibrarySqlTableName } from "./tables.ts";
