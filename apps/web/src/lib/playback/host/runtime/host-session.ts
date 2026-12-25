@@ -15,6 +15,7 @@ import {
   type PlaybackLink,
   type PlaybackWakeups,
 } from "#lib/playback/playback-connect.ts";
+import { plainCell } from "#lib/playback/player/cell.ts";
 import type { PlayerCoreHost, PlayerEnvironment } from "#lib/playback/player/environment.ts";
 import type { SavedPlayerSnapshot } from "#lib/playback/player/persistence.ts";
 import { postPlays } from "#lib/playback/plays-api.ts";
@@ -381,6 +382,7 @@ export class HostSession {
     const bridge = this.#bridge;
     const api = this.#options.api(opening);
     return {
+      cell: plainCell,
       deviceKind: opening.deviceKind,
       deviceId: () => opening.deviceId,
       isOnline: () => open().network.online,

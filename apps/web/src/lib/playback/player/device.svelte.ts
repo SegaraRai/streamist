@@ -2,6 +2,7 @@ import { DEFAULT_VOLUME, type DeviceId } from "@streamist/core";
 
 import type { Normalization, PlaybackQuality } from "#lib/settings/device-settings.ts";
 
+import type { Cell, NewCell } from "./cell.ts";
 import type { PlayerSettings } from "./environment.ts";
 
 /**
@@ -9,10 +10,8 @@ import type { PlayerSettings } from "./environment.ts";
  * (including rate-limiting when steering another device's volume slider).
  */
 export class PlayerDevice {
-  selectedVariantId = $state<string | null>(null);
-  /** The volume shown on the slider: this device's, or the playing device's while mirroring. */
-  volume = $state(DEFAULT_VOLUME);
-
+  readonly #selectedVariantId: Cell<string | null>;
+  readonly #volume: Cell<number>;
   #localVolume = DEFAULT_VOLUME;
   /** The volume unmuting returns to. */
   #audibleVolume = DEFAULT_VOLUME;
@@ -26,8 +25,27 @@ export class PlayerDevice {
 
   readonly #settings: () => PlayerSettings;
 
-  constructor(settings: () => PlayerSettings) {
+  constructor(settings: () => PlayerSettings, cell: NewCell) {
     this.#settings = settings;
+    this.#selectedVariantId = cell<string | null>(null);
+    this.#volume = cell<number>(DEFAULT_VOLUME);
+  }
+
+  get selectedVariantId(): string | null {
+    return this.#selectedVariantId.value;
+  }
+
+  set selectedVariantId(value: string | null) {
+    this.#selectedVariantId.value = value;
+  }
+
+  /** The volume shown on the slider: this device's, or the playing device's while mirroring. */
+  get volume(): number {
+    return this.#volume.value;
+  }
+
+  set volume(value: number) {
+    this.#volume.value = value;
   }
 
   get quality(): PlaybackQuality {

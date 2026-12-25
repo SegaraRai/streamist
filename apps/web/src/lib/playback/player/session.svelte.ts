@@ -13,6 +13,7 @@ import type { UiMessage } from "#lib/i18n.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 
 import type { PlayerAudio } from "./audio.svelte.ts";
+import type { Cell } from "./cell.ts";
 import type { PlayerDevice } from "./device.svelte.ts";
 import type { PlayerEnvironment } from "./environment.ts";
 import type { PlayerQueue } from "./queue.svelte.ts";
@@ -45,7 +46,7 @@ export class PlayerSession {
    * Whether this page asks the hub to be the player of what it has already: `adopted` was resumed
    * before the page opened, `kept` was played while the hub could not be reached.
    */
-  #claim = $state<"adopted" | "kept" | null>(null);
+  readonly #claim: Cell<"adopted" | "kept" | null>;
   /** Whether the hub was connected when it was last heard of. */
   #joined = false;
   /** Whether this page went on by itself since it lost the hub, which knows less than it. */
@@ -70,40 +71,44 @@ export class PlayerSession {
     this.#device = device;
     this.#audio = audio;
     this.#callbacks = callbacks;
+    this.#claim = environment.cell<"adopted" | "kept" | null>(null);
 
-    this.hub = new PlaybackHub({
-      device: () => ({
-        deviceId: this.hub.deviceId as DeviceId,
-        name: this.#device.deviceName,
-        kind: this.#environment.deviceKind,
-        canPlay: true,
-        volume: this.#device.localVolume,
-      }),
-      onDevicesChanged: () => {
-        if (this.hub.remoteDevice) {
-          this.#device.syncRemoteVolume(this.hub.remoteDevice.volume);
-        }
+    this.hub = new PlaybackHub(
+      {
+        device: () => ({
+          deviceId: this.hub.deviceId as DeviceId,
+          name: this.#device.deviceName,
+          kind: this.#environment.deviceKind,
+          canPlay: true,
+          volume: this.#device.localVolume,
+        }),
+        onDevicesChanged: () => {
+          if (this.hub.remoteDevice) {
+            this.#device.syncRemoteVolume(this.hub.remoteDevice.volume);
+          }
+        },
+        onChange: () => {
+          this.#followTarget();
+        },
+        onActivate: (session, command) => {
+          void this.schedule(() => this.#activated(session, command));
+        },
+        onDeactivate: () => {
+          this.#audio.endPlay("transfer");
+          this.#audio.cancel();
+        },
+        onCommand: (command) => {
+          void this.schedule(() => this.#callbacks.execute(command), command.type === "setVolume");
+        },
+        onLibrary: (revision) => {
+          this.#callbacks.onLibraryChanged(revision);
+        },
+        onJobs: () => {
+          this.#callbacks.onJobsChanged();
+        },
       },
-      onChange: () => {
-        this.#followTarget();
-      },
-      onActivate: (session, command) => {
-        void this.schedule(() => this.#activated(session, command));
-      },
-      onDeactivate: () => {
-        this.#audio.endPlay("transfer");
-        this.#audio.cancel();
-      },
-      onCommand: (command) => {
-        void this.schedule(() => this.#callbacks.execute(command), command.type === "setVolume");
-      },
-      onLibrary: (revision) => {
-        this.#callbacks.onLibraryChanged(revision);
-      },
-      onJobs: () => {
-        this.#callbacks.onJobsChanged();
-      },
-    });
+      environment.cell,
+    );
   }
 
   get controlled(): boolean {
@@ -111,7 +116,7 @@ export class PlayerSession {
   }
 
   get ownsAudio(): boolean {
-    return !this.controlled || this.hub.isPlayer || this.#claim !== null;
+    return !this.controlled || this.hub.isPlayer || this.#claim.value !== null;
   }
 
   get waitingForSession(): boolean {
@@ -215,8 +220,8 @@ export class PlayerSession {
     const state = session.state;
     this.#stopMirror();
     this.#device.activateLocal();
-    const claim = this.#claim;
-    this.#claim = null;
+    const claim = this.#claim.value;
+    this.#claim.value = null;
     if (claim === "kept") {
       // The hub's state is the one from before the connection was lost.
       if (command) {
@@ -293,12 +298,12 @@ export class PlayerSession {
     }
     if (this.controlled) {
       // A session that comes before the hub has answered a claim may have made it refuse.
-      const adopts = first || this.#claim === "adopted";
-      const returned = !joined || this.#claim === "kept";
+      const adopts = first || this.#claim.value === "adopted";
+      const returned = !joined || this.#claim.value === "kept";
       if (adopts ? this.#adopt() : returned && this.#keep()) {
         return;
       }
-      this.#claim = null;
+      this.#claim.value = null;
       this.#mirror();
     } else if (joined && this.hub.linked) {
       this.#lost();
@@ -309,8 +314,8 @@ export class PlayerSession {
 
   /** The hub can no longer be reached: the player plays on by itself, and a mirror stops. */
   #lost() {
-    const player = this.#claim !== null || this.hub.wasPlayer;
-    this.#claim = null;
+    const player = this.#claim.value !== null || this.hub.wasPlayer;
+    this.#claim.value = null;
     this.#ahead = player && this.#audio.playing;
     if (!player) {
       this.#audio.playing = false;
@@ -337,7 +342,7 @@ export class PlayerSession {
       session,
     );
     if (kept) {
-      this.#claim = "kept";
+      this.#claim.value = "kept";
       this.hub.claim();
     }
     return kept;
@@ -358,7 +363,7 @@ export class PlayerSession {
     if (!this.#audio.playsCurrent) {
       return false;
     }
-    this.#claim = "adopted";
+    this.#claim.value = "adopted";
     this.#callbacks.onTrackChanged();
     this.hub.claim();
     return true;

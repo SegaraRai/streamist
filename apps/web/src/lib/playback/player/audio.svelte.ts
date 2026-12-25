@@ -15,6 +15,7 @@ import {
 
 import type { playbackMedia } from "#lib/playback/playback-media.ts";
 
+import type { Cell } from "./cell.ts";
 import type { PlayerEnvironment } from "./environment.ts";
 import type { PlayRecorder } from "./recorder.ts";
 
@@ -116,9 +117,8 @@ export interface AudioCallbacks {
  * and the cancellation epoch shared with session synchronization.
  */
 export class PlayerAudio {
-  playing = $state(false);
-  position = $state(0);
-
+  readonly #playing: Cell<boolean>;
+  readonly #position: Cell<number>;
   readonly #environment: PlayerEnvironment;
   readonly #callbacks: AudioCallbacks;
   readonly #recorder: PlayRecorder;
@@ -136,6 +136,25 @@ export class PlayerAudio {
     this.#environment = environment;
     this.#callbacks = callbacks;
     this.#recorder = recorder;
+    this.#playing = environment.cell(false);
+    this.#position = environment.cell(0);
+  }
+
+  get playing(): boolean {
+    return this.#playing.value;
+  }
+
+  set playing(value: boolean) {
+    this.#playing.value = value;
+  }
+
+  /** In seconds. */
+  get position(): number {
+    return this.#position.value;
+  }
+
+  set position(value: number) {
+    this.#position.value = value;
   }
 
   get backend(): PlaybackBackend | null {

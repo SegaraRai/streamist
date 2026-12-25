@@ -22,6 +22,7 @@ import { playbackMedia } from "#lib/playback/playback-media.ts";
 import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 
 import { PlayerAudio, type AudioCallbacks } from "./audio.svelte.ts";
+import type { Cell } from "./cell.ts";
 import {
   COMMAND_TRACKS,
   buildPlayCommand,
@@ -36,6 +37,8 @@ import type { PlayerCoreHost, PlayerEnvironment } from "./environment.ts";
 import { PlayerQueue, type RepeatMode } from "./queue.svelte.ts";
 import { PlayRecorder, type PlaySubject } from "./recorder.ts";
 import { PlayerSession } from "./session.svelte.ts";
+
+export type RestoreStatus = "idle" | "restoring" | "ready" | "error";
 
 /** The pieces of the player, for what is built on it. */
 export interface PlayerParts {
@@ -65,28 +68,29 @@ function follower<Value>(read: () => Value, tell: (value: Value) => void): Playe
  * The account's playback on this device: it either plays audio itself, or mirrors and steers
  * whichever device is playing. It knows nothing of a page; see `PlayerEnvironment`.
  *
- * It also runs where nothing is reactive. State is a plain value there, but a `$derived` would be
- * worked out again at every look, so what is only shown belongs to `PlayerState`.
+ * Its state is in the cells of its environment, so that a page can follow it. What is only shown
+ * belongs to the page.
  */
 export class PlayerCore {
-  restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
-
   protected readonly parts: PlayerParts;
 
   readonly #host: PlayerCoreHost;
   readonly #environment: PlayerEnvironment;
   readonly #queue: PlayerQueue;
-  readonly #device = new PlayerDevice(() => this.#host.device);
+  readonly #device: PlayerDevice;
   readonly #recorder: PlayRecorder;
   readonly #audio: PlayerAudio;
   readonly #session: PlayerSession;
   readonly #commandContext: CommandContext;
+  readonly #restoreStatus: Cell<RestoreStatus>;
   #unwatchDevice: (() => void) | null = null;
 
   constructor(host: PlayerCoreHost, environment: PlayerEnvironment) {
     this.#host = host;
     this.#environment = environment;
-    this.#queue = new PlayerQueue(() => this.#host.library);
+    this.#restoreStatus = environment.cell<RestoreStatus>("idle");
+    this.#queue = new PlayerQueue(() => this.#host.library, environment.cell);
+    this.#device = new PlayerDevice(() => this.#host.device, environment.cell);
     this.#recorder = new PlayRecorder({
       subject: () => this.#playSubject(),
       latest: () => this.hub.session?.history[0] ?? null,
@@ -166,7 +170,7 @@ export class PlayerCore {
       audio: this.#audio,
       libraryTracks: () => this.#host.library.tracks,
       markReady: () => {
-        this.restoreStatus = "ready";
+        this.#restoreStatus.value = "ready";
       },
       onTrackChanged: () => this.trackChanged(),
       persist: () => this.#persist(),
@@ -190,6 +194,10 @@ export class PlayerCore {
       audio: this.#audio,
       session: this.#session,
     };
+  }
+
+  get restoreStatus(): RestoreStatus {
+    return this.#restoreStatus.value;
   }
 
   get hub(): PlaybackHub {
@@ -306,7 +314,7 @@ export class PlayerCore {
   /** Sets up this page's audio backend. Playback starts paused, with nothing loaded. */
   async start(): Promise<void> {
     this.#session.beginStart(this.#environment.isOnline());
-    this.restoreStatus = "restoring";
+    this.#restoreStatus.value = "restoring";
     this.#device.useStoredVolume(this.hub.target === "local");
     this.#unwatchDevice?.();
     this.#unwatchDevice = this.#device.watchQuality(() => {
@@ -360,8 +368,15 @@ export class PlayerCore {
   /** Restores device preferences; the cached queue is only used while offline. */
   async restore(): Promise<void> {
     await this.#restore();
-    this.restoreStatus = "ready";
+    this.#restoreStatus.value = "ready";
     void this.sendHistory();
+  }
+
+  /** What the player needs could not be read, so there is nothing to restore. */
+  restoreFailed(): void {
+    if (this.restoreStatus !== "ready") {
+      this.#restoreStatus.value = "error";
+    }
   }
 
   /** Sends what this device played and the server does not have yet. */
@@ -392,7 +407,7 @@ export class PlayerCore {
     this.#audio.clear();
     this.#session.clear();
     this.#queue.clear();
-    this.restoreStatus = "ready";
+    this.#restoreStatus.value = "ready";
   }
 
   // Controls. Each acts on this page's audio, or forwards a command to the playing device.

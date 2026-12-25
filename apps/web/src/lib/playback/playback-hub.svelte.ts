@@ -11,6 +11,7 @@ import type {
   PlaybackConnectionState,
   PlaybackLink,
 } from "#lib/playback/playback-connect.ts";
+import type { Cell, NewCell } from "#lib/playback/player/cell.ts";
 
 /**
  * Where this page's playback controls act. `local`: this page or its app plays, or no device does.
@@ -30,24 +31,45 @@ export type PlaybackHubEvents = Pick<
 
 /** This page's view of the account's playback hub: the devices, the session and who plays. */
 export class PlaybackHub {
-  connection = $state<PlaybackConnectionState>("disconnected");
-  /** The connection to the account's other devices, for the user to see. */
-  accountConnection = $state<PlaybackConnectionState>("disconnected");
-  /** The account's connected devices, this one included. */
-  devices = $state.raw<PlaybackDevice[]>([]);
-  session = $state.raw<PlaybackSession | null>(null);
-
+  readonly #connection: Cell<PlaybackConnectionState>;
+  readonly #accountConnection: Cell<PlaybackConnectionState>;
+  readonly #devices: Cell<PlaybackDevice[]>;
+  readonly #session: Cell<PlaybackSession | null>;
   readonly #events: PlaybackHubEvents;
   /** The other device that played when the page was read, until this page hears from the hub. */
-  #rendered = $state.raw<PlaybackDevice | null>(null);
-  #connectionId = $state<string | null>(null);
+  readonly #rendered: Cell<PlaybackDevice | null>;
+  readonly #connectionId: Cell<string | null>;
   /** The connection before this one, or the one that was lost. */
   #previousConnectionId: string | null = null;
   #deviceId: DeviceId | null = null;
   #link: PlaybackLink | null = null;
 
-  constructor(events: PlaybackHubEvents) {
+  constructor(events: PlaybackHubEvents, cell: NewCell) {
     this.#events = events;
+    this.#connection = cell<PlaybackConnectionState>("disconnected");
+    this.#accountConnection = cell<PlaybackConnectionState>("disconnected");
+    this.#devices = cell<PlaybackDevice[]>([]);
+    this.#session = cell<PlaybackSession | null>(null);
+    this.#rendered = cell<PlaybackDevice | null>(null);
+    this.#connectionId = cell<string | null>(null);
+  }
+
+  get connection(): PlaybackConnectionState {
+    return this.#connection.value;
+  }
+
+  /** The connection to the account's other devices, for the user to see. */
+  get accountConnection(): PlaybackConnectionState {
+    return this.#accountConnection.value;
+  }
+
+  /** The account's connected devices, this one included. */
+  get devices(): PlaybackDevice[] {
+    return this.#devices.value;
+  }
+
+  get session(): PlaybackSession | null {
+    return this.#session.value;
   }
 
   /**
@@ -55,9 +77,9 @@ export class PlaybackHub {
    * server that reached the hub, so it is about to connect.
    */
   seed(device: PlaybackDevice | null, ownDeviceId: string | null): void {
-    this.#rendered = device?.deviceId === ownDeviceId ? null : device;
-    this.connection = "connecting";
-    this.accountConnection = "connecting";
+    this.#rendered.value = device?.deviceId === ownDeviceId ? null : device;
+    this.#connection.value = "connecting";
+    this.#accountConnection.value = "connecting";
   }
 
   /** This device, once the page has connected. */
@@ -70,14 +92,14 @@ export class PlaybackHub {
   }
 
   get target(): PlaybackTarget {
-    if (this.#rendered) {
+    if (this.#rendered.value) {
       return "remote";
     }
     const session = this.session;
     if (
       this.connection !== "connected" ||
       !session?.activeConnectionId ||
-      session.activeConnectionId === this.#connectionId ||
+      session.activeConnectionId === this.#connectionId.value ||
       session.activeConnectionId === this.#link?.hostConnectionId
     ) {
       return "local";
@@ -87,8 +109,8 @@ export class PlaybackHub {
 
   /** The device that plays, when it is not this page. */
   get remoteDevice(): PlaybackDevice | null {
-    if (this.#rendered) {
-      return this.#rendered;
+    if (this.#rendered.value) {
+      return this.#rendered.value;
     }
     if (this.target === "local") {
       return null;
@@ -98,7 +120,10 @@ export class PlaybackHub {
 
   /** Whether this page is the account's player. */
   get isPlayer(): boolean {
-    return this.#connectionId !== null && this.session?.activeConnectionId === this.#connectionId;
+    return (
+      this.#connectionId.value !== null &&
+      this.session?.activeConnectionId === this.#connectionId.value
+    );
   }
 
   /**
@@ -124,24 +149,24 @@ export class PlaybackHub {
     const link = await openLink({
       device: () => events.device(),
       onConnection: (state, account = state) => {
-        this.connection = state;
-        this.accountConnection = account;
-        this.#previousConnectionId = this.#connectionId ?? this.#previousConnectionId;
-        this.#connectionId = this.#link?.connectionId ?? null;
+        this.#connection.value = state;
+        this.#accountConnection.value = account;
+        this.#previousConnectionId = this.#connectionId.value ?? this.#previousConnectionId;
+        this.#connectionId.value = this.#link?.connectionId ?? null;
         if (state === "disconnected") {
-          this.#rendered = null;
+          this.#rendered.value = null;
         }
         if (state !== "connected") {
           events.onChange();
         }
       },
       onDevices: (devices) => {
-        this.devices = devices;
+        this.#devices.value = devices;
         events.onDevicesChanged();
       },
       onSession: (session) => {
-        this.session = session;
-        this.#rendered = null;
+        this.#session.value = session;
+        this.#rendered.value = null;
         events.onChange();
       },
       onActivate: (session, command) => events.onActivate(session, command),
@@ -157,11 +182,11 @@ export class PlaybackHub {
   disconnect(): void {
     this.#link?.stop();
     this.#link = null;
-    this.#connectionId = null;
+    this.#connectionId.value = null;
     this.#previousConnectionId = null;
-    this.#rendered = null;
-    this.session = null;
-    this.devices = [];
+    this.#rendered.value = null;
+    this.#session.value = null;
+    this.#devices.value = [];
     this.#events.onChange();
   }
 

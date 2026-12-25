@@ -12,6 +12,7 @@ import type { UiMessage } from "#lib/i18n.ts";
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 
+import type { NewCell } from "./cell.ts";
 import type { RestoredPlayerState, SavedPlayerSnapshot } from "./persistence.ts";
 
 /** The tracks to play. Lists only need what orders them; `track` has all there is to one. */
@@ -53,6 +54,9 @@ export interface MediaSessionControls {
  * The player asks for nothing else, so that it does not depend on a page.
  */
 export interface PlayerEnvironment {
+  /** Makes what holds the player's state. */
+  readonly cell: NewCell;
+
   /** The device as the account's other devices know it. */
   readonly deviceKind: PlaybackDeviceKind;
   deviceId(userId: string): DeviceId;

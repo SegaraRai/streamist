@@ -16,6 +16,7 @@ import { platform } from "#platform/client";
 import type { PlayerEnvironment } from "./environment.ts";
 import type { PlayerMetadata } from "./metadata.svelte.ts";
 import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
+import { reactiveCell } from "./reactive-cell.svelte.ts";
 
 /** What a page has: its scope's API, its library and what it shows of a track. */
 export interface PageEnvironmentHost {
@@ -30,6 +31,7 @@ export function pageEnvironment(
 ): PlayerEnvironment {
   const deviceId = (userId: string) => storedDeviceId(host.client, userId) as DeviceId;
   return {
+    cell: reactiveCell,
     get deviceKind() {
       return playbackDeviceKind(platform, navigator.userAgent);
     },

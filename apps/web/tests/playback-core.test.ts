@@ -11,6 +11,7 @@ import {
 import { expect, it, vi } from "vite-plus/test";
 
 import type { PlaybackConnectHandlers } from "#lib/playback/playback-connect.ts";
+import { plainCell } from "#lib/playback/player/cell.ts";
 import type { PlayerCoreHost, PlayerEnvironment } from "#lib/playback/player/environment.ts";
 import { PlayerCore } from "#lib/playback/player/player-core.svelte.ts";
 import { DEFAULT_DEVICE_SETTINGS } from "#lib/settings/device-settings.ts";
@@ -82,6 +83,7 @@ async function setup() {
     activeConnectionId: "here",
   };
   const environment: PlayerEnvironment = {
+    cell: plainCell,
     deviceKind: "android",
     deviceId: () => DEVICE,
     isOnline: () => true,

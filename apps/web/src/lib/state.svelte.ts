@@ -324,9 +324,7 @@ export class AppState {
       void this.#trySync();
     } catch (error) {
       library.fail();
-      if (player.restoreStatus !== "ready") {
-        player.restoreStatus = "error";
-      }
+      player.restoreFailed();
       this.error = errorMessage(error, msg`Unable to load library`);
       throw error;
     } finally {

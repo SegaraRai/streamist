@@ -24,6 +24,7 @@ import {
   type TrackId,
 } from "@streamist/core";
 
+import type { Cell, NewCell } from "./cell.ts";
 import type { PlayerLibrary } from "./environment.ts";
 
 export type RepeatMode = "off" | "all" | "one";
@@ -41,14 +42,12 @@ export interface RenderedQueue extends Pick<
  * What a page lists of it is in `QueueList`.
  */
 export class PlayerQueue {
-  #built = $state.raw<SharedQueue>(EMPTY_SHARED_QUEUE);
+  readonly #built: Cell<SharedQueue>;
   /** What shows until this page builds the queue itself; it is only looked at, never edited. */
-  #rendered = $state.raw<RenderedQueue | null>(null);
-
+  readonly #rendered: Cell<RenderedQueue | null>;
+  readonly #shuffle: Cell<boolean>;
+  readonly #repeat: Cell<RepeatMode>;
   readonly #library: () => PlayerLibrary;
-
-  shuffle = $state(false);
-  repeat = $state<RepeatMode>("off");
 
   /**
    * Where the entries that play next stand, if the user skips forward: at most `limit` of them,
@@ -72,34 +71,54 @@ export class PlayerQueue {
     });
   }
 
-  constructor(library: () => PlayerLibrary) {
+  constructor(library: () => PlayerLibrary, cell: NewCell) {
     this.#library = library;
+    this.#built = cell<SharedQueue>(EMPTY_SHARED_QUEUE);
+    this.#rendered = cell<RenderedQueue | null>(null);
+    this.#shuffle = cell(false);
+    this.#repeat = cell<RepeatMode>("off");
+  }
+
+  get shuffle(): boolean {
+    return this.#shuffle.value;
+  }
+
+  set shuffle(value: boolean) {
+    this.#shuffle.value = value;
+  }
+
+  get repeat(): RepeatMode {
+    return this.#repeat.value;
+  }
+
+  set repeat(value: RepeatMode) {
+    this.#repeat.value = value;
   }
 
   get #shared(): SharedQueue {
-    return this.#built;
+    return this.#built.value;
   }
 
   set #shared(shared: SharedQueue) {
-    this.#built = shared;
-    this.#rendered = null;
+    this.#built.value = shared;
+    this.#rendered.value = null;
   }
 
   /** What the page came with, while this shows that rather than a queue to play. */
   get rendered(): RenderedQueue | null {
-    return this.#rendered;
+    return this.#rendered.value;
   }
 
   /** Shows what the page came with; tracks that the library lacks come from `tracks`. */
   seed(player: PlayerView, tracks: readonly Track[]) {
-    this.#rendered = { ...player, tracks: new Map(tracks.map((track) => [track.id, track])) };
+    this.#rendered.value = { ...player, tracks: new Map(tracks.map((track) => [track.id, track])) };
     this.repeat = player.repeat;
     this.shuffle = player.shuffled;
   }
 
   /** A track as the library has it now, or else as the page came with it. */
   track(id: string): Track | null {
-    return this.#library().track(id) ?? this.#rendered?.tracks.get(id) ?? null;
+    return this.#library().track(id) ?? this.#rendered.value?.tracks.get(id) ?? null;
   }
 
   get shared(): SharedQueue {
@@ -116,7 +135,7 @@ export class PlayerQueue {
 
   /** The current track, as the library has it now. */
   get current(): Track | null {
-    const trackId = this.#rendered?.current.trackId ?? currentEntry(this.playQueue)?.trackId;
+    const trackId = this.#rendered.value?.current.trackId ?? currentEntry(this.playQueue)?.trackId;
     return trackId ? this.track(trackId) : null;
   }
 
