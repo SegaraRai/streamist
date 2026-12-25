@@ -15,7 +15,9 @@ use super::{
 };
 #[cfg(target_os = "windows")]
 use super::{
-    artwork::show_artwork_later, taskbar::update_taskbar_button, windows_player::TrackFile,
+    artwork::show_artwork_later,
+    system_controls::{show_playing, show_playing_elsewhere, speak},
+    windows_player::TrackFile,
 };
 
 async fn state(
@@ -152,6 +154,10 @@ async fn load(
     let auth = authorize(accounts, &account, &profile, &media)?;
     #[cfg(target_os = "windows")]
     let file = open_file(app, &account, &profile, &media).await?;
+    #[cfg(target_os = "windows")]
+    if let Some(language) = &media.locale {
+        speak(app, language);
+    }
     manager.set_loaded(Some(auth.clone()));
     let snapshot = manager.with_player(|player| {
         #[cfg(target_os = "windows")]
@@ -160,7 +166,7 @@ async fn load(
         player.load(media, position_seconds)?;
         let snapshot = player.snapshot()?;
         #[cfg(target_os = "windows")]
-        update_taskbar_button(snapshot.playing);
+        show_playing(app, snapshot.playing);
         Ok(snapshot)
     })?;
     // Artwork that needs no fetch is shown at once, and only for the track that is loaded.
@@ -225,7 +231,7 @@ async fn play(
     manager.with_player(|player| {
         player.play()?;
         #[cfg(target_os = "windows")]
-        update_taskbar_button(true);
+        show_playing(app, true);
         player.snapshot()
     })
 }
@@ -235,7 +241,7 @@ fn pause(app: &AppHandle, manager: &PlaybackManager) -> Result<PlaybackSnapshot,
     manager.with_player(|player| {
         player.pause()?;
         #[cfg(target_os = "windows")]
-        update_taskbar_button(false);
+        show_playing(app, false);
         player.snapshot()
     })
 }
@@ -284,15 +290,9 @@ fn forward_controls(
             .as_ref()
             .map(|remote| authorize(accounts, &remote.account, &remote.profile, &remote.media))
             .transpose()?;
-        manager.forward_controls(forward, remote.as_ref().map(|remote| remote.playing));
-        let playing = manager.with_player(|player| {
-            player.show_remote(remote.as_ref())?;
-            Ok(match &remote {
-                Some(remote) => remote.playing,
-                None => player.snapshot()?.playing,
-            })
-        })?;
-        update_taskbar_button(playing);
+        manager.forward_controls(forward, remote.is_some());
+        manager.with_player(|player| player.show_remote(remote.as_ref()))?;
+        show_playing_elsewhere(app, remote.as_ref().map(|remote| remote.playing));
         if let Some((scope, remote)) = scope.zip(remote) {
             show_artwork_later(app, scope, &remote.media);
         }
@@ -328,7 +328,7 @@ fn clear(
     manager.with_player(|player| {
         player.clear()?;
         #[cfg(target_os = "windows")]
-        update_taskbar_button(false);
+        show_playing(app, false);
         player.snapshot()
     })
 }

@@ -91,9 +91,8 @@ pub fn playback_session(app: tauri::AppHandle, message: serde_json::Value) {
     #[cfg(target_os = "windows")]
     if message["type"] == "open"
         && let Some(language) = language_of(&message)
-        && crate::locale::set(language)
     {
-        crate::closing::tray::translate(&app);
+        super::system_controls::speak(&app, language);
     }
     let _ = app;
     send(&Event::Page { message });

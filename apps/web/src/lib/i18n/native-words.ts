@@ -28,10 +28,6 @@ export const nativeWords = [
     message: "Pause",
   }),
   msg({
-    id: "toggle",
-    message: "Play/Pause",
-  }),
-  msg({
     id: "quit",
     message: "Quit",
   }),

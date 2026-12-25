@@ -9,7 +9,7 @@ msgstr ""
 
 #. Follows "hiddenTitle", in up to 255 characters. "Quit" is the entry of its menu.
 #. js-lingui-explicit-id
-#: src/lib/i18n/native-words.ts:43
+#: src/lib/i18n/native-words.ts:39
 msgid "hiddenText"
 msgstr "Click the icon to open it. To quit, right-click it and choose Quit."
 
@@ -34,22 +34,17 @@ msgid "play"
 msgstr "Play"
 
 #. js-lingui-explicit-id
-#: src/lib/i18n/native-words.ts:30
-msgid "toggle"
-msgstr "Play/Pause"
-
-#. js-lingui-explicit-id
 #: src/lib/i18n/native-words.ts:14
 msgid "previous"
 msgstr "Previous"
 
 #. js-lingui-explicit-id
-#: src/lib/i18n/native-words.ts:34
+#: src/lib/i18n/native-words.ts:30
 msgid "quit"
 msgstr "Quit"
 
 #. Said once by the icon in the notification area, when the window first goes there.
 #. js-lingui-explicit-id
-#: src/lib/i18n/native-words.ts:38
+#: src/lib/i18n/native-words.ts:34
 msgid "hiddenTitle"
 msgstr "Streamist is still running here"

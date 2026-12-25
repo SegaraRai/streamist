@@ -9,11 +9,17 @@ use super::{
     system_controls::{SystemControl, obey},
 };
 
-pub(super) const TASKBAR_PLAY_PAUSE_ID: u32 = 0x5350;
+pub(super) const TASKBAR_PLAY_ID: u32 = 0x5350;
 pub(super) const TASKBAR_PREVIOUS_ID: u32 = 0x5351;
 pub(super) const TASKBAR_NEXT_ID: u32 = 0x5352;
-pub(super) const TASKBAR_BUTTON_IDS: [u32; 3] =
-    [TASKBAR_PREVIOUS_ID, TASKBAR_PLAY_PAUSE_ID, TASKBAR_NEXT_ID];
+pub(super) const TASKBAR_PAUSE_ID: u32 = 0x5353;
+/// One of the two in the middle is hidden: the taskbar takes no other buttons later.
+pub(super) const TASKBAR_BUTTON_IDS: [u32; 4] = [
+    TASKBAR_PREVIOUS_ID,
+    TASKBAR_PLAY_ID,
+    TASKBAR_PAUSE_ID,
+    TASKBAR_NEXT_ID,
+];
 pub(super) const TASKBAR_SUBCLASS_ID: usize = 0x5354_524d;
 
 pub(super) static TASKBAR_HWND: AtomicIsize = AtomicIsize::new(0);
@@ -91,8 +97,11 @@ unsafe extern "system" fn taskbar_subclass_proc(
             TASKBAR_PREVIOUS_ID => {
                 session::tell("playback://previous", ());
             }
-            TASKBAR_PLAY_PAUSE_ID => {
-                obey(&taskbar.app, SystemControl::Toggle);
+            TASKBAR_PLAY_ID => {
+                obey(&taskbar.app, SystemControl::Play);
+            }
+            TASKBAR_PAUSE_ID => {
+                obey(&taskbar.app, SystemControl::Pause);
             }
             TASKBAR_NEXT_ID => {
                 session::tell("playback://next", ());
@@ -160,8 +169,11 @@ pub(super) fn taskbar_button(
     id: u32,
     icon: windows::Win32::UI::WindowsAndMessaging::HICON,
     label: &str,
+    shown: bool,
 ) -> windows::Win32::UI::Shell::THUMBBUTTON {
-    use windows::Win32::UI::Shell::{THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THUMBBUTTON};
+    use windows::Win32::UI::Shell::{
+        THB_FLAGS, THB_ICON, THB_TOOLTIP, THBF_ENABLED, THBF_HIDDEN, THUMBBUTTON,
+    };
     use windows::Win32::UI::WindowsAndMessaging::HICON;
 
     let mut tooltip = [0_u16; 260];
@@ -173,7 +185,7 @@ pub(super) fn taskbar_button(
         iId: id,
         hIcon: HICON(icon.0),
         szTip: tooltip,
-        dwFlags: THBF_ENABLED,
+        dwFlags: if shown { THBF_ENABLED } else { THBF_HIDDEN },
         ..Default::default()
     }
 }
@@ -185,7 +197,7 @@ macro_rules! taskbar_ico {
 }
 
 pub(super) struct TaskbarButtons {
-    buttons: [windows::Win32::UI::Shell::THUMBBUTTON; 3],
+    buttons: [windows::Win32::UI::Shell::THUMBBUTTON; 4],
     icons: [windows::Win32::UI::WindowsAndMessaging::HICON; 4],
 }
 
@@ -223,14 +235,12 @@ pub(super) fn taskbar_buttons(playing: bool, dpi: u32) -> TaskbarButtons {
         create_transport_icon(taskbar_ico!("next"), size),
     ];
     let words = locale::words();
+    let [previous, play, pause, next] = TASKBAR_BUTTON_IDS;
     let buttons = [
-        taskbar_button(TASKBAR_BUTTON_IDS[0], icons[0], words.previous()),
-        taskbar_button(
-            TASKBAR_BUTTON_IDS[1],
-            if playing { icons[2] } else { icons[1] },
-            if playing { words.pause() } else { words.play() },
-        ),
-        taskbar_button(TASKBAR_BUTTON_IDS[2], icons[3], words.next()),
+        taskbar_button(previous, icons[0], words.previous(), true),
+        taskbar_button(play, icons[1], words.play(), !playing),
+        taskbar_button(pause, icons[2], words.pause(), playing),
+        taskbar_button(next, icons[3], words.next(), true),
     ];
     TaskbarButtons { buttons, icons }
 }
@@ -271,16 +281,10 @@ pub(super) fn add_taskbar_buttons(hwnd: windows::Win32::Foundation::HWND, playin
     });
 }
 
-/// Shows whether the player plays, unless the button already does.
-pub(super) fn show_taskbar_state(playing: bool) {
-    if TASKBAR_PLAYING.load(Ordering::Acquire) != playing {
-        update_taskbar_button(playing);
-    }
-}
-
 pub(super) fn update_taskbar_button(playing: bool) {
     use windows::Win32::Foundation::HWND;
 
+    TASKBAR_PLAYING.store(playing, Ordering::Release);
     let value = TASKBAR_HWND.load(Ordering::Acquire);
     if value == 0 {
         return;
@@ -310,7 +314,12 @@ mod tests {
     fn taskbar_transport_buttons_keep_the_expected_order() {
         assert_eq!(
             TASKBAR_BUTTON_IDS,
-            [TASKBAR_PREVIOUS_ID, TASKBAR_PLAY_PAUSE_ID, TASKBAR_NEXT_ID]
+            [
+                TASKBAR_PREVIOUS_ID,
+                TASKBAR_PLAY_ID,
+                TASKBAR_PAUSE_ID,
+                TASKBAR_NEXT_ID
+            ]
         );
     }
 
@@ -328,8 +337,31 @@ mod tests {
         };
         assert_eq!(tooltip(&resources.buttons[0]), "前へ");
         assert_eq!(tooltip(&resources.buttons[1]), "再生");
-        assert_eq!(tooltip(&resources.buttons[2]), "次へ");
+        assert_eq!(tooltip(&resources.buttons[2]), "一時停止");
+        assert_eq!(tooltip(&resources.buttons[3]), "次へ");
         locale::set("en-US");
+    }
+
+    #[test]
+    fn taskbar_offers_either_to_play_or_to_pause() {
+        use windows::Win32::UI::Shell::THBF_HIDDEN;
+
+        let shown = |playing| -> Vec<u32> {
+            let resources = taskbar_buttons(playing, 96);
+            let buttons = resources.buttons.iter();
+            buttons
+                .filter(|button| !button.dwFlags.contains(THBF_HIDDEN))
+                .map(|button| button.iId)
+                .collect()
+        };
+        assert_eq!(
+            shown(false),
+            [TASKBAR_PREVIOUS_ID, TASKBAR_PLAY_ID, TASKBAR_NEXT_ID]
+        );
+        assert_eq!(
+            shown(true),
+            [TASKBAR_PREVIOUS_ID, TASKBAR_PAUSE_ID, TASKBAR_NEXT_ID]
+        );
     }
 
     #[test]

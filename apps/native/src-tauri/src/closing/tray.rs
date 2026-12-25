@@ -1,9 +1,11 @@
 //! The icon in the notification area, which is there for as long as the user has closing the window
 //! leave the app there. The window is only hidden, so what it does goes on.
 
+use std::sync::Mutex;
+
 use tauri::{
-    AppHandle, Manager, Window,
-    menu::{MenuBuilder, MenuItemBuilder},
+    AppHandle, Manager, Window, Wry,
+    menu::{Menu, MenuBuilder, MenuItem, MenuItemBuilder},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 
@@ -12,6 +14,30 @@ use crate::{locale, playback::controls};
 use super::{Closing, guard};
 
 const ID: &str = "main";
+
+/// The entries to play and to pause, of which the menu has the one that does something now.
+#[derive(Clone)]
+struct Transport {
+    menu: Menu<Wry>,
+    play: MenuItem<Wry>,
+    pause: MenuItem<Wry>,
+    playing: bool,
+}
+
+impl Transport {
+    /// Where the entry is in the menu: after the one that opens the window, and a line.
+    const POSITION: usize = 2;
+
+    fn entries(&self) -> (&MenuItem<Wry>, &MenuItem<Wry>) {
+        if self.playing {
+            (&self.pause, &self.play)
+        } else {
+            (&self.play, &self.pause)
+        }
+    }
+}
+
+static TRANSPORT: Mutex<Option<Transport>> = Mutex::new(None);
 
 /// Shows the icon, or takes it away.
 pub fn show(app: &AppHandle, shown: bool) -> tauri::Result<()> {
@@ -28,7 +54,8 @@ pub fn show(app: &AppHandle, shown: bool) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "open" => open(app),
-            "toggle" => controls::toggle(app),
+            "play" => controls::play(app),
+            "pause" => controls::pause(app),
             "previous" => controls::previous(),
             "next" => controls::next(),
             "quit" => guard::quit(app),
@@ -51,18 +78,54 @@ pub fn show(app: &AppHandle, shown: bool) -> tauri::Result<()> {
     Ok(())
 }
 
-fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+fn menu(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     let words = locale::words();
     let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
-    MenuBuilder::new(app)
+    let menu = MenuBuilder::new(app)
         .item(&item("open", words.open())?)
         .separator()
-        .item(&item("toggle", words.toggle())?)
         .item(&item("previous", words.previous())?)
         .item(&item("next", words.next())?)
         .separator()
         .item(&item("quit", words.quit())?)
-        .build()
+        .build()?;
+    let transport = Transport {
+        menu: menu.clone(),
+        play: item("play", words.play())?,
+        pause: item("pause", words.pause())?,
+        playing: controls::playing(),
+    };
+    menu.insert(transport.entries().0, Transport::POSITION)?;
+    // The one before may wait for the main thread as it goes, so not while this is locked.
+    let before = TRANSPORT
+        .lock()
+        .expect("no holder panics")
+        .replace(transport);
+    drop(before);
+    Ok(menu)
+}
+
+/// Has the menu offer to pause while music plays, and otherwise to play.
+pub fn show_playing(app: &AppHandle, playing: bool) {
+    if app.tray_by_id(ID).is_none() {
+        return;
+    }
+    let _ = app.run_on_main_thread(move || {
+        let changed = TRANSPORT
+            .lock()
+            .expect("no holder panics")
+            .as_mut()
+            .filter(|transport| transport.playing != playing)
+            .map(|transport| {
+                transport.playing = playing;
+                transport.clone()
+            });
+        if let Some(transport) = changed {
+            let (offered, other) = transport.entries();
+            let _ = transport.menu.remove(other);
+            let _ = transport.menu.insert(offered, Transport::POSITION);
+        }
+    });
 }
 
 /// Has the menu speak the user's language, which may have changed.

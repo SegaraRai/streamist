@@ -18,9 +18,9 @@ pub struct PlaybackManager {
     /// Whether the system's controls ask the page, because another device plays.
     #[cfg(target_os = "windows")]
     forwards_controls: AtomicBool,
-    /// Whether that device plays, if the controls show it.
+    /// Whether the controls show what plays there.
     #[cfg(target_os = "windows")]
-    remote_playing: Mutex<Option<bool>>,
+    shows_remote: AtomicBool,
 }
 
 impl PlaybackManager {
@@ -31,7 +31,7 @@ impl PlaybackManager {
             #[cfg(target_os = "windows")]
             forwards_controls: AtomicBool::new(false),
             #[cfg(target_os = "windows")]
-            remote_playing: Mutex::new(None),
+            shows_remote: AtomicBool::new(false),
         }
     }
 
@@ -41,14 +41,14 @@ impl PlaybackManager {
     }
 
     #[cfg(target_os = "windows")]
-    pub(super) fn forward_controls(&self, forward: bool, remote_playing: Option<bool>) {
+    pub(super) fn forward_controls(&self, forward: bool, shows_remote: bool) {
         self.forwards_controls.store(forward, Ordering::Release);
-        *self.remote_playing.lock().expect("no holder panics") = remote_playing;
+        self.shows_remote.store(shows_remote, Ordering::Release);
     }
 
     #[cfg(target_os = "windows")]
-    pub(super) fn remote_playing(&self) -> Option<bool> {
-        *self.remote_playing.lock().expect("no holder panics")
+    pub(super) fn shows_remote(&self) -> bool {
+        self.shows_remote.load(Ordering::Acquire)
     }
 
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]

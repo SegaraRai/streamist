@@ -1,16 +1,21 @@
 //! What the system's own controls do: the media controls, the media keys and the taskbar.
 
+use std::sync::Mutex;
+
 use tauri::{AppHandle, Manager};
 use windows::Media::Playback::MediaPlaybackState;
 
-use super::{PlaybackManager, PlaybackSnapshot, session, taskbar::show_taskbar_state};
+use crate::{closing::tray, locale};
+
+use super::{
+    PlaybackManager, session,
+    taskbar::{TASKBAR_PLAYING, update_taskbar_button},
+};
 
 #[derive(Clone, Copy)]
 pub(super) enum SystemControl {
     Play,
     Pause,
-    /// The taskbar has one button for both.
-    Toggle,
     Seek(f64),
 }
 
@@ -22,18 +27,14 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
     tauri::async_runtime::spawn(async move {
         let manager = app.state::<PlaybackManager>();
         if manager.forwards_controls() {
-            let shown = manager.remote_playing();
             match control {
-                SystemControl::Toggle if shown == Some(true) => {
-                    session::tell("playback://pause", ());
-                }
-                SystemControl::Play | SystemControl::Toggle => {
+                SystemControl::Play => {
                     session::tell("playback://play", ());
                 }
                 SystemControl::Pause => {
                     session::tell("playback://pause", ());
                 }
-                SystemControl::Seek(seconds) if shown.is_some() => {
+                SystemControl::Seek(seconds) if manager.shows_remote() => {
                     session::tell("playback://seek", seconds);
                 }
                 // It is a position in the track that the system shows, not in the one that plays.
@@ -49,34 +50,87 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
                 SystemControl::Pause => {
                     player.pause()?;
                 }
-                SystemControl::Toggle if player.snapshot()?.playing => {
-                    player.pause()?;
-                }
-                SystemControl::Toggle => {
-                    player.play()?;
-                }
                 SystemControl::Seek(position_seconds) => {
                     player.seek(position_seconds)?;
                 }
             }
-            player.snapshot()
+            let snapshot = player.snapshot()?;
+            show_playing(&app, snapshot.playing);
+            Ok(snapshot)
         });
         if let Ok(snapshot) = snapshot {
             let event = match control {
                 SystemControl::Seek(_) => "playback://seeked",
                 _ => "playback://state",
             };
-            publish(&app, event, snapshot);
+            session::tell(event, snapshot);
         }
     });
 }
 
-/// The controls of the notification area, which only know one button to play and to pause.
-pub mod controls {
-    use super::{AppHandle, SystemControl, obey, session};
+/// What plays, here and on the device that the controls show in place of this one. Both are told
+/// of from several threads, so neither may stand for the other.
+struct Shown {
+    here: bool,
+    elsewhere: Option<bool>,
+}
 
-    pub fn toggle(app: &AppHandle) {
-        obey(app, SystemControl::Toggle);
+static SHOWN: Mutex<Shown> = Mutex::new(Shown {
+    here: false,
+    elsewhere: None,
+});
+
+/// Takes whether this device's player plays. To be called while the player is locked, so that the
+/// last to tell is right.
+pub(super) fn show_playing(app: &AppHandle, playing: bool) {
+    show(app, |shown| shown.here = playing);
+}
+
+/// Takes whether another device plays what the controls show, or that they show this one.
+pub(super) fn show_playing_elsewhere(app: &AppHandle, playing: Option<bool>) {
+    show(app, |shown| shown.elsewhere = playing);
+}
+
+/// Has the taskbar and the notification area offer to pause while music plays, and otherwise to
+/// play.
+fn show(app: &AppHandle, change: impl FnOnce(&mut Shown)) {
+    let mut shown = SHOWN.lock().expect("no holder panics");
+    change(&mut shown);
+    let playing = shown.elsewhere.unwrap_or(shown.here);
+    if playing != controls::playing() {
+        update_taskbar_button(playing);
+        tray::show_playing(app, playing);
+    }
+}
+
+/// Has them speak an account's language.
+pub(super) fn speak(app: &AppHandle, language: &str) {
+    if locale::set(language) {
+        let translated = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            tray::translate(&translated);
+            update_taskbar_button(controls::playing());
+        });
+    }
+}
+
+/// The controls of the notification area.
+pub mod controls {
+    use std::sync::atomic::Ordering;
+
+    use super::{AppHandle, SystemControl, TASKBAR_PLAYING, obey, session};
+
+    /// Whether what the controls show plays, here or on another device.
+    pub fn playing() -> bool {
+        TASKBAR_PLAYING.load(Ordering::Acquire)
+    }
+
+    pub fn play(app: &AppHandle) {
+        obey(app, SystemControl::Play);
+    }
+
+    pub fn pause(app: &AppHandle) {
+        obey(app, SystemControl::Pause);
     }
 
     pub fn previous() {
@@ -93,18 +147,15 @@ pub(super) fn publish_state(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         let manager = app.state::<PlaybackManager>();
-        if let Ok(snapshot) = manager.with_player(|player| player.snapshot()) {
-            publish(&app, "playback://state", snapshot);
+        let snapshot = manager.with_player(|player| {
+            let snapshot = player.snapshot()?;
+            show_playing(&app, snapshot.playing);
+            Ok(snapshot)
+        });
+        if let Ok(snapshot) = snapshot {
+            session::tell("playback://state", snapshot);
         }
     });
-}
-
-fn publish(app: &AppHandle, event: &str, snapshot: PlaybackSnapshot) {
-    // The taskbar shows the other device while that one plays.
-    if !app.state::<PlaybackManager>().forwards_controls() {
-        show_taskbar_state(snapshot.playing);
-    }
-    session::tell(event, snapshot);
 }
 
 /// Whether the player plays, as it was last told to. Windows gets there in steps: right after

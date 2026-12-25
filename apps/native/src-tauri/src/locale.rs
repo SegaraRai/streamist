@@ -52,8 +52,6 @@ words! {
     next,
     play,
     pause,
-    /// The entry of a menu, which cannot tell whether the player plays.
-    toggle,
     quit,
     /// Said once, when the window first goes to the notification area.
     hidden_title,
