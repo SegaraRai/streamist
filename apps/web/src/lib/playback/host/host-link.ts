@@ -265,6 +265,8 @@ export function hostedBackend(setVolume: (volume: number) => void): PlaybackBack
     positionSeconds: 0,
     paused: true,
     requested: 0,
+    requestedDevice: null,
+    offerOutputs: nothing,
     load: nothing,
     setNext: nothing,
     prefetch: nothing,

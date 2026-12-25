@@ -139,6 +139,7 @@ it("shows what plays elsewhere once it has played, and says what is asked of it"
     positionMs: 0,
     anchorAt: 0,
     playing,
+    deviceId: "desk",
     device: "Desk",
     kind: "windows",
     volume: 0.5,
@@ -170,4 +171,31 @@ it("shows what plays elsewhere once it has played, and says what is asked of it"
     ["volumerequest", 0.3],
     ["transferrequest", 0.3],
   ]);
+});
+
+it("offers the other devices, and shows the one it was sent to even paused", async () => {
+  const outputs = [{ id: "desk", name: "Desk", kind: "windows", volume: 0.5 }];
+  await backend.offerOutputs(outputs);
+  expect(host.invoke).toHaveBeenLastCalledWith("playback_offer_outputs", { outputs });
+
+  let asked = 0;
+  backend.addEventListener("transferrequest", () => asked++);
+  say("playback://transfer", "desk");
+  expect([asked, backend.requestedDevice]).toEqual([1, "desk"]);
+  await backend.forwardControls(true, {
+    item: "elsewhere-1",
+    media: { source: "a", title: "", artist: "", album: "", durationSeconds: 1 },
+    positionMs: 0,
+    anchorAt: 0,
+    playing: false,
+    deviceId: "desk",
+    device: "Desk",
+    kind: "windows",
+    volume: null,
+  });
+  expect((host.invoke.mock.lastCall?.[1] as { remote: unknown } | undefined)?.remote).toMatchObject(
+    {
+      deviceId: "desk",
+    },
+  );
 });

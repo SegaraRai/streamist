@@ -41,7 +41,7 @@ internal class SystemControlsPlayer(
     }
 
     override fun getState(): State {
-        remote?.let { return it.state(OutputDevice.session) }
+        remote?.let { return it.state(OutputDevices.session) }
         val state = super.getState()
         if (!PlaybackHost.attached || local.currentMediaItem == null) {
             return state

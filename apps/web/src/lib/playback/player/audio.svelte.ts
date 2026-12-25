@@ -2,6 +2,7 @@ import type { Track } from "@streamist/client";
 import type {
   PlaybackBackend,
   PlaybackMedia,
+  PlaybackOutput,
   RemotePlayback,
 } from "@streamist/client/playback-backend";
 import {
@@ -99,8 +100,8 @@ export interface AudioCallbacks {
   /** The system's play and pause buttons, while they are forwarded; see `forwardControls`. */
   readonly onPlayRequested: () => void;
   readonly onPauseRequested: () => void;
-  /** They ask for playback to come here from another device. */
-  readonly onTransferRequested: () => void;
+  /** They ask for playback to go to another device, or with null to come here. */
+  readonly onTransferRequested: (deviceId: string | null) => void;
   /** The system's controls move the position or the volume of the device that plays. */
   readonly onSeekRequested: (seconds: number) => void;
   readonly onVolumeRequested: (volume: number) => void;
@@ -231,7 +232,9 @@ export class PlayerAudio {
     audio.addEventListener("pauserequest", () => {
       this.#callbacks.onPauseRequested();
     });
-    audio.addEventListener("transferrequest", () => this.#callbacks.onTransferRequested());
+    audio.addEventListener("transferrequest", () => {
+      this.#callbacks.onTransferRequested(audio.requestedDevice);
+    });
     audio.addEventListener("seekrequest", () => {
       this.#callbacks.onSeekRequested(audio.requested);
     });
@@ -294,6 +297,10 @@ export class PlayerAudio {
   }
 
   /** Has the system's controls ask this page rather than act on its own, stopped audio. */
+  offerOutputs(outputs: readonly PlaybackOutput[]) {
+    void this.#backend?.offerOutputs(outputs).catch(() => {});
+  }
+
   forwardControls(forward: boolean, remote: RemotePlayback | null) {
     void this.#backend?.forwardControls(forward, remote).catch(() => {});
   }

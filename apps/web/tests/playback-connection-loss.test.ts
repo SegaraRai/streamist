@@ -1,5 +1,9 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
+import type {
+  PlaybackMedia,
+  PlaybackOutput,
+  RemotePlayback,
+} from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
   PlaybackHub,
@@ -51,6 +55,11 @@ class Backend extends EventTarget {
   async setNext() {}
   async prefetch() {}
   requested = 0;
+  requestedDevice: string | null = null;
+  outputs: readonly PlaybackOutput[] = [];
+  async offerOutputs(outputs: readonly PlaybackOutput[]) {
+    this.outputs = outputs;
+  }
   remote: RemotePlayback | null = null;
   async forwardControls(_forward: boolean, remote: RemotePlayback | null) {
     this.remote = remote;
@@ -512,6 +521,7 @@ it("gives the system's controls what another device plays, and passes on what th
   await settle();
   player.follow();
   expect(backend.remote).toMatchObject({
+    deviceId: PHONE,
     device: "Phone",
     kind: "android",
     playing: true,
@@ -561,4 +571,38 @@ it("brings playback here when the system's controls ask for it", async () => {
   backend.dispatchEvent(new Event("transferrequest"));
   await settle();
   expect(hub.session.generation).toBe(here);
+});
+
+it("offers the other devices, and plays on the one that the system's controls ask for", async () => {
+  const { backend, hub, player, command, onPhone } = await setup();
+  await command(play);
+  player.follow();
+  expect(backend.outputs).toEqual([]);
+
+  // It has only been there so far.
+  onPhone({
+    type: "play",
+  });
+  await settle();
+  const ask = async (device: string | null) => {
+    backend.requestedDevice = device;
+    backend.dispatchEvent(new Event("transferrequest"));
+    await settle();
+  };
+  await ask(null);
+  player.follow();
+  expect(backend.outputs).toEqual([
+    {
+      id: PHONE,
+      name: "Phone",
+      kind: "android",
+      volume: 1,
+    },
+  ]);
+  expect(hub.session.activeDeviceId).not.toBe(PHONE);
+
+  await ask("gone");
+  expect(hub.session.activeDeviceId).not.toBe(PHONE);
+  await ask(PHONE);
+  expect(hub.session.activeDeviceId).toBe(PHONE);
 });

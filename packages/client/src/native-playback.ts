@@ -4,6 +4,7 @@ import type { ClientScope } from "./api-transport.ts";
 import {
   EventPlaybackBackend,
   type PlaybackMedia,
+  type PlaybackOutput,
   type PlaybackSnapshot,
   type RemotePlayback,
 } from "./playback-backend.ts";
@@ -75,7 +76,11 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
       this.#host.listen("playback://previous", () => this.emit("previoustrack")),
       this.#host.listen("playback://play", () => this.emit("playrequest")),
       this.#host.listen("playback://pause", () => this.emit("pauserequest")),
-      this.#host.listen("playback://transfer", () => this.emit("transferrequest")),
+      this.#host.listen("playback://transfer", (device: string | null) => {
+        this.requestedDevice = device;
+        this.#sent = device !== null;
+        this.emit("transferrequest");
+      }),
       this.#host.listen("playback://seek", (seconds: number) => {
         this.requested = seconds;
         this.emit("seekrequest");
@@ -234,10 +239,13 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
 
   /** Whether the other device has played since it is the one that plays. */
   #heard = false;
+  /** Whether the system's controls sent playback to another device, so it is shown even paused. */
+  #sent = false;
 
   async forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void> {
     // One that only stands paused, perhaps since yesterday, is nothing to show unasked.
-    this.#heard = remote !== null && (this.#heard || remote.playing);
+    this.#heard = remote !== null && (this.#heard || this.#sent || remote.playing);
+    this.#sent &&= remote === null;
     await this.#host.invoke("playback_forward_controls", {
       forward,
       remote:
@@ -251,6 +259,12 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
               },
             }
           : null,
+    });
+  }
+
+  override async offerOutputs(outputs: readonly PlaybackOutput[]): Promise<void> {
+    await this.#host.invoke("playback_offer_outputs", {
+      outputs,
     });
   }
 

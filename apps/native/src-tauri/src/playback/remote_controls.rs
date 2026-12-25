@@ -213,7 +213,7 @@ mod tests {
         let remote = |playing| -> Remote {
             serde_json::from_value(serde_json::json!({
                 "account": "a", "profile": "owner", "positionMs": 1000.0, "anchorAt": 5000.0,
-                "playing": playing, "device": "Desk", "kind": "windows", "volume": null,
+                "playing": playing, "deviceId": "d", "device": "Desk", "kind": "windows", "volume": null,
                 "media": { "item": "i", "source": "", "title": "", "artist": "", "album": "",
                     "durationSeconds": 60.0 },
             }))

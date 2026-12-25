@@ -19,6 +19,7 @@ class FakeAudio extends EventTarget {
 
   async updateMetadata() {}
   async forwardControls() {}
+  async offerOutputs() {}
   async prefetch() {}
 
   async load(media: { source: string }, positionSeconds = 0) {

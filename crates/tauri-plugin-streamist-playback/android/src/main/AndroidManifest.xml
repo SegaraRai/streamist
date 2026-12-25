@@ -16,7 +16,7 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
-        <!-- Only the system binds to it; see OutputDevice. -->
+        <!-- Only the system binds to it; see OutputDevices. -->
         <service
             android:name=".OutputDeviceService"
             android:exported="true">

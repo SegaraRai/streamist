@@ -14,7 +14,7 @@ export type PlaybackEventName =
   | "previoustrack"
   | "playrequest"
   | "pauserequest"
-  /** To play on this device in place of the other. */
+  /** To play on another device, or here again; see `PlaybackBackend.requestedDevice`. */
   | "transferrequest"
   /** These come with a number; see `PlaybackBackend.requested`. */
   | "seekrequest"
@@ -43,8 +43,17 @@ export interface RemotePlayback {
   readonly positionMs: number;
   readonly anchorAt: number;
   readonly playing: boolean;
-  /** The name of that device, and what it is. */
+  /** That device, its name, and what it is. */
+  readonly deviceId: string;
   readonly device: string;
+  readonly kind: string;
+  readonly volume: number | null;
+}
+
+/** Another device that the system may offer to play on. */
+export interface PlaybackOutput {
+  readonly id: string;
+  readonly name: string;
   readonly kind: string;
   readonly volume: number | null;
 }
@@ -92,6 +101,10 @@ export interface PlaybackBackend {
   forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void>;
   /** The position in seconds, or the volume, that the last request asked for. */
   readonly requested: number;
+  /** Tells which devices there are beside this one, where the system lists outputs of music. */
+  offerOutputs(outputs: readonly PlaybackOutput[]): Promise<void>;
+  /** The device that the last request asked to play on; null is this one. */
+  readonly requestedDevice: string | null;
   clear(): Promise<void>;
   addEventListener(name: PlaybackEventName, listener: () => void): void;
   dispose(): Promise<void>;
@@ -102,6 +115,7 @@ type ListenerMap = Map<PlaybackEventName, Set<() => void>>;
 export abstract class EventPlaybackBackend implements PlaybackBackend {
   protected readonly listeners: ListenerMap = new Map();
   requested = 0;
+  requestedDevice: string | null = null;
 
   abstract readonly kind: "browser" | "native";
   abstract readonly source: string | null;
@@ -119,6 +133,8 @@ export abstract class EventPlaybackBackend implements PlaybackBackend {
   abstract forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void>;
   abstract clear(): Promise<void>;
   abstract dispose(): Promise<void>;
+
+  async offerOutputs(_outputs: readonly PlaybackOutput[]): Promise<void> {}
 
   addEventListener(name: PlaybackEventName, listener: () => void): void {
     const listeners = this.listeners.get(name) ?? new Set();

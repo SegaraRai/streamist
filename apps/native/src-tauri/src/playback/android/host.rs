@@ -162,6 +162,7 @@ impl session::App for Host {
                             position_ms,
                             anchor_at,
                             playing,
+                            device_id,
                             device,
                             kind,
                             volume,
@@ -172,6 +173,7 @@ impl session::App for Host {
                             "positionMs": position_ms,
                             "anchorAt": anchor_at,
                             "playing": playing,
+                            "deviceId": device_id,
                             "device": device,
                             "kind": kind,
                             "volume": volume,
@@ -180,6 +182,7 @@ impl session::App for Host {
                 };
                 ("attach", json!({ "forward": forward, "remote": remote }))
             }
+            "playback_offer_outputs" => ("offer", args),
             "playback_end" => ("end", args),
             "playback_state" => ("state", args),
             "playback_play" => ("play", args),

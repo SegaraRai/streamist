@@ -97,6 +97,13 @@ internal object PlaybackHost {
     /** Asks for "play", "pause", "next" or "previous", or with "transfer" to play on this device. */
     fun request(name: String) = event(name, null)
 
+    /** Asks for playback to go on on another device. */
+    fun transferTo(device: String) {
+        if (attached) {
+            tell("transfer", JSONObject.quote(device))
+        }
+    }
+
     /** Asks the device that plays to go to a position. */
     fun seekTo(positionMs: Long) {
         if (attached) {
@@ -203,6 +210,13 @@ internal object PlaybackHost {
                 remote = args.optJSONObject("remote")?.let(::RemoteTrack)
                 service.controlsChanged()
             }
+            "offer" -> {
+                val outputs = args.getJSONArray("outputs")
+                OutputDevices.offer(
+                    service.applicationContext,
+                    List(outputs.length()) { Output(outputs.getJSONObject(it)) },
+                )
+            }
             "load" -> service.load(
                 PlaybackMedia(args.getJSONObject("media")).item(),
                 milliseconds(args),
@@ -215,6 +229,7 @@ internal object PlaybackHost {
                 attached = false
                 forward = false
                 remote = null
+                OutputDevices.offer(service.applicationContext, emptyList())
                 controller?.let(MediaController::releaseFuture)
                 controller = null
                 service.end()

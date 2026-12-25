@@ -46,6 +46,8 @@ pub(super) struct Remote {
     pub(super) position_ms: f64,
     pub(super) anchor_at: f64,
     pub(super) playing: bool,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(super) device_id: String,
     pub(super) device: String,
     /// What the device is, as the hub names it.
     #[cfg_attr(not(target_os = "android"), allow(dead_code))]

@@ -17,7 +17,8 @@ import org.json.JSONObject
 internal class RemoteTrack(json: JSONObject) {
     private val item: MediaItem
 
-    /** The name of the device, and what it is: "web", "windows", "android" or "cli". */
+    /** The device, its name, and what it is: "web", "windows", "android" or "cli". */
+    val id: String = json.getString("deviceId")
     val device: String = json.getString("device")
     val kind: String = json.getString("kind")
 
@@ -37,6 +38,8 @@ internal class RemoteTrack(json: JSONObject) {
         item = PlaybackMedia(media).item()
     }
 
+    val output get() = Output(id, device, kind, volume)
+
     /** With the device beside the artist, where the system does not know it. */
     private fun metadata(known: Boolean): MediaMetadata {
         val metadata = item.mediaMetadata
@@ -54,7 +57,7 @@ internal class RemoteTrack(json: JSONObject) {
         return (positionMs + gone.coerceAtLeast(0L)).coerceIn(0L, durationMs.coerceAtLeast(0L))
     }
 
-    /** `session` is what the system calls the use of the device; see [OutputDevice]. */
+    /** `session` is what the system calls the use of the device; see [OutputDevices]. */
     fun state(session: String?): State {
         val metadata = metadata(known = session != null)
         val item = item.buildUpon().setMediaMetadata(metadata).build()
@@ -108,7 +111,7 @@ internal class RemoteTrack(json: JSONObject) {
     companion object {
         const val STEPS = 20
 
-        private fun steps(volume: Double) = Math.round(volume * STEPS).toInt().coerceIn(0, STEPS)
+        fun steps(volume: Double) = Math.round(volume * STEPS).toInt().coerceIn(0, STEPS)
 
         fun fraction(steps: Int) = steps.coerceIn(0, STEPS).toDouble() / STEPS
     }

@@ -1,6 +1,10 @@
 import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
-import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
+import type {
+  PlaybackMedia,
+  PlaybackOutput,
+  RemotePlayback,
+} from "@streamist/client/playback-backend";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   currentEntry,
@@ -130,9 +134,14 @@ export class PlayerCore {
           void this.toggle();
         }
       },
-      onTransferRequested: () => {
-        if (!this.#session.ownsAudio && this.hub.deviceId) {
-          void this.transfer(this.hub.deviceId);
+      onTransferRequested: (requested) => {
+        const { hub } = this;
+        const target = requested ?? hub.deviceId;
+        const playing = this.#session.ownsAudio ? hub.deviceId : hub.session?.activeDeviceId;
+        // It may have gone, or play already, since the system listed it.
+        const device = hub.devices.find(({ deviceId }) => deviceId === target);
+        if (device && device.deviceId !== playing) {
+          void this.transfer(device.deviceId);
         }
       },
       onSeekRequested: (seconds) => this.seek(seconds),
@@ -233,6 +242,18 @@ export class PlayerCore {
     );
   }
 
+  /** The account's other devices that can play. */
+  get outputs(): PlaybackOutput[] {
+    return this.hub.devices
+      .filter(({ deviceId, canPlay }) => canPlay && deviceId !== this.hub.deviceId)
+      .map(({ deviceId, name, kind, volume }) => ({
+        id: deviceId,
+        name,
+        kind,
+        volume,
+      }));
+  }
+
   /** What another device plays, as far as this one can show it. */
   get elsewhere(): RemotePlayback | null {
     const { current, hub } = this;
@@ -252,6 +273,7 @@ export class PlayerCore {
       positionMs: state.positionMs,
       anchorAt: state.anchorAt - this.#hubAhead(),
       playing: this.playing,
+      deviceId: device.deviceId,
       device: device.name,
       kind: device.kind,
       volume: device.volume,
@@ -326,6 +348,10 @@ export class PlayerCore {
         remote: this.elsewhere,
       }),
       ({ forward, remote }) => this.#audio.forwardControls(forward, remote),
+    ),
+    follower(
+      () => this.outputs,
+      (outputs) => this.#audio.offerOutputs(outputs),
     ),
   ];
   readonly #followed: (string | undefined)[] = [];

@@ -103,6 +103,8 @@ pub(super) async fn run(
             forward_controls(app, manager, accounts, forward, remote)?;
             return Ok(Value::Null);
         }
+        // The controls of Windows have no list of outputs that an app could add to.
+        "playback_offer_outputs" => return Ok(Value::Null),
         "playback_clear" => clear(app, manager, store),
         _ => Err(PlaybackError::Native(format!("unknown command {command}"))),
     }?;

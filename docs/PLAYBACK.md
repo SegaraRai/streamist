@@ -193,11 +193,13 @@ hub and what it keeps in SQLite: the library, the last queue and the history tha
   position and name, with the device's volume on Android. The session describes it (`RemotePlayback`); the host shows it in place of its own
   player, which stays as it is. A device that has only stood paused since this app started is not
   shown, as nobody asked for it.
-- **Android takes the name of that device from its outputs of music**, so the app offers the device as
-  one and chooses it (`OutputDevice`); no permission to name it directly is given to apps. The system
-  only listens while the app is in front. A device that takes over behind it stands beside the
-  artist until then, as it always does on Windows, whose controls have no place for it. The
-  system's list of outputs also has those of this device, and choosing one brings playback here.
+- **On Android the account's other devices are outputs of music** (`OutputDevices`), listed where the
+  media controls name the output. Choosing one sends playback there, and choosing an output of this
+  device brings it back. The controls also take the name of the device that plays from there, so the
+  app chooses its output itself when playback moved by other means; no permission to name it
+  directly is given to apps. The system only listens to that while the app is in front. A device
+  that takes over behind it stands beside the artist until then, as it always does on Windows, whose
+  controls have no place for it.
 - **The notification of Android is the way to stop the music** once the app is closed, so dismissing
   it pauses what plays here. What another device plays goes on, and is only not shown any more. The
   notification comes back when the user returns to the app, or when music plays here again.

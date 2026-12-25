@@ -77,9 +77,8 @@ class FakeAudio extends EventTarget {
   }
 
   async updateMetadata() {}
-
   async forwardControls() {}
-
+  async offerOutputs() {}
   async prefetch() {}
 }
 

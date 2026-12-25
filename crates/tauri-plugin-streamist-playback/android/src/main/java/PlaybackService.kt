@@ -229,7 +229,7 @@ class PlaybackService : MediaSessionService() {
         handler.postDelayed(persistPlayback, 5_000L)
         PlaybackHost.beginSoon(applicationContext)
         connectivity.registerDefaultNetworkCallback(networkCallback, handler)
-        OutputDevice.onChanged = controls::deviceChanged
+        OutputDevices.onChanged = controls::deviceChanged
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -241,7 +241,7 @@ class PlaybackService : MediaSessionService() {
     fun controlsChanged() {
         val remote = PlaybackHost.remote.takeUnless { PlaybackHost.hidden }
         controls.changed(remote)
-        OutputDevice.show(applicationContext, remote)
+        OutputDevices.show(applicationContext, remote)
         triggerNotificationUpdate()
     }
 
@@ -350,8 +350,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        OutputDevice.show(applicationContext, null)
-        OutputDevice.onChanged = {}
+        OutputDevices.show(applicationContext, null)
+        OutputDevices.onChanged = {}
         connectivity.unregisterNetworkCallback(networkCallback)
         handler.removeCallbacks(persistPlayback)
         savePlayback()

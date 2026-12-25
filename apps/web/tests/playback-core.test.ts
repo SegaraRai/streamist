@@ -28,6 +28,7 @@ class Backend extends EventTarget {
     this.next = media?.source ?? null;
   });
   prefetch = vi.fn(async (_media: readonly PlaybackMedia[]) => {});
+  async offerOutputs() {}
   forwardControls = vi.fn(async (_forward: boolean, _remote: RemotePlayback | null) => {});
   async setVolume() {}
   async updateMetadata() {}
@@ -159,7 +160,15 @@ async function setup() {
 
 it("plays on commands of the hub, and follows them without effects", async () => {
   const { player, backend, ids, command } = await setup();
-  await command({ type: "playTracks", trackIds: ids, index: 0, context: null }, "a");
+  await command(
+    {
+      type: "playTracks",
+      trackIds: ids,
+      index: 0,
+      context: null,
+    },
+    "a",
+  );
   await vi.waitFor(() => expect(player.playing).toBe(true));
   player.follow();
   expect(backend.next).toBe(address("b"));
@@ -172,15 +181,35 @@ it("plays on commands of the hub, and follows them without effects", async () =>
   player.follow();
   expect(backend.prefetch.mock.calls.length + backend.setNext.mock.calls.length).toBe(told);
 
-  await command({ type: "next" }, "b");
+  await command(
+    {
+      type: "next",
+    },
+    "b",
+  );
   expect(ahead()).toEqual([address("c"), address("d")]);
-  await command({ type: "enqueue", trackIds: ["e" as TrackId], next: true }, "b");
+  await command(
+    {
+      type: "enqueue",
+      trackIds: ["e" as TrackId],
+      next: true,
+    },
+    "b",
+  );
   expect(backend.next).toBe(address("e"));
 });
 
 it("records what it played, and gives the controls away with playback", async () => {
   const { player, backend, ids, plays, command, handlers, session } = await setup();
-  await command({ type: "playTracks", trackIds: ids, index: 1, context: null }, "b");
+  await command(
+    {
+      type: "playTracks",
+      trackIds: ids,
+      index: 1,
+      context: null,
+    },
+    "b",
+  );
   await vi.waitFor(() => expect(player.playing).toBe(true));
   backend.positionSeconds = 1;
   backend.dispatchEvent(new Event("timeupdate"));
@@ -198,5 +227,9 @@ it("records what it played, and gives the controls away with playback", async ()
   expect(backend.forwardControls.mock.lastCall).toEqual([true, null]);
   expect(backend.prefetch.mock.lastCall?.[0]).toEqual([]);
   await vi.waitFor(() => expect(plays).toHaveLength(1));
-  expect(plays[0]).toMatchObject({ trackId: "b", endReason: "transfer", deviceKind: "android" });
+  expect(plays[0]).toMatchObject({
+    trackId: "b",
+    endReason: "transfer",
+    deviceKind: "android",
+  });
 });
