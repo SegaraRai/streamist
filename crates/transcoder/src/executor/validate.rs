@@ -11,8 +11,20 @@ use crate::{
     http_io,
 };
 
+// `tools/contracts/src/shared-values.test.ts` keeps these the same as what the API asks for.
+
 /// Embedded pictures one request may ask for.
 pub(crate) const MAX_PICTURES: u8 = 48;
+
+/// Outputs of one request, and ranges it may measure.
+const MAX_OUTPUTS: usize = 512;
+const MAX_INSPECT_RANGES: usize = 256;
+
+/// Frames of a CD in a second, which ranges count in.
+const TIME_BASE: u16 = 75;
+
+/// Silence added to one track, before and after it together.
+const MAX_SILENCE_SECONDS: u64 = 60;
 
 // Resource and codec limits are independent of the presets chosen by the API.
 const MAX_IMAGE_WIDTH: u16 = 16_384;
@@ -68,8 +80,10 @@ fn validate_inspect(kind: InspectKind, ranges: &[InspectAudioRange]) -> Result<(
 }
 
 fn validate_inspect_ranges(ranges: &[InspectAudioRange]) -> Result<(), AppError> {
-    if ranges.is_empty() || ranges.len() > 256 {
-        return Err(AppError::Invalid("inspect audio needs 1-256 ranges".into()));
+    if ranges.is_empty() || ranges.len() > MAX_INSPECT_RANGES {
+        return Err(AppError::Invalid(format!(
+            "inspect audio needs 1-{MAX_INSPECT_RANGES} ranges"
+        )));
     }
     let mut names = HashSet::new();
     for range in ranges {
@@ -101,8 +115,10 @@ fn validate_batch_outputs(
     outputs: &[BatchOutput],
     allow_http_localhost: bool,
 ) -> Result<(), AppError> {
-    if outputs.is_empty() || outputs.len() > 512 {
-        return Err(AppError::Invalid("batch needs 1-512 outputs".into()));
+    if outputs.is_empty() || outputs.len() > MAX_OUTPUTS {
+        return Err(AppError::Invalid(format!(
+            "batch needs 1-{MAX_OUTPUTS} outputs"
+        )));
     }
     let mut names = HashSet::new();
     for output in outputs {
@@ -119,13 +135,17 @@ fn validate_batch_outputs(
                 ..
             } => {
                 validate_bitrate(*bitrate_kbps)?;
-                if *time_base != 75 {
-                    return Err(AppError::Invalid("audio time_base must be 75".into()));
+                if *time_base != TIME_BASE {
+                    return Err(AppError::Invalid(format!(
+                        "audio time_base must be {TIME_BASE}"
+                    )));
                 }
-                if prepend_silence_frames.saturating_add(*append_silence_frames) > 75 * 60 {
-                    return Err(AppError::Invalid(
-                        "combined generated silence must not exceed 60 seconds".into(),
-                    ));
+                if prepend_silence_frames.saturating_add(*append_silence_frames)
+                    > u64::from(TIME_BASE) * MAX_SILENCE_SECONDS
+                {
+                    return Err(AppError::Invalid(format!(
+                        "combined generated silence must not exceed {MAX_SILENCE_SECONDS} seconds"
+                    )));
                 }
                 if end_frame.is_some() && start_frame.is_none() {
                     return Err(AppError::Invalid(

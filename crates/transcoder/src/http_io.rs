@@ -12,6 +12,9 @@ use url::{Host, Url};
 
 use crate::error::AppError;
 
+/// How what is stored is cached, as `MEDIA_CACHE_CONTROL` in `@streamist/core` has it.
+const CACHE_CONTROL: &str = "private, max-age=14400, immutable";
+
 #[derive(Debug)]
 pub struct TransferResult {
     pub bytes: u64,
@@ -151,7 +154,7 @@ pub async fn upload(
     ));
     let response = client
         .put(url.clone())
-        .header("cache-control", "private, max-age=14400, immutable")
+        .header("cache-control", CACHE_CONTROL)
         .header("content-type", content_type)
         .header("content-length", size)
         .body(body)
