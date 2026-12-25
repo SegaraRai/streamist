@@ -1,3 +1,4 @@
+import type { PlaybackSettings } from "#lib/playback/player/settings.ts";
 import { panelSizesKey, parsePanelSizes, type PanelSizes } from "#lib/shell/panel-size.ts";
 import { parseAccentColor } from "#lib/theme/theme-colors.ts";
 import { accentColorStorageKey, colorSchemeStorageKey } from "#lib/theme/theme-constants.ts";
@@ -5,11 +6,6 @@ import type { Theme } from "#lib/theme/theme.ts";
 
 /** Maximum artwork width (px) cached offline on this device. */
 export const OFFLINE_IMAGE_WIDTHS = [640, 960, 1600] as const;
-
-export type PlaybackQuality = "auto" | "low" | "high";
-
-/** Whose loudness evens out the volume; `auto` is the album's while an album plays in order. */
-export type Normalization = "auto" | "album" | "track" | "off";
 
 /** Where this device has its imports converted. */
 export type ConversionPlace = "cloud" | "local";
@@ -20,14 +16,10 @@ export type OfflineAudioQuality = "low" | "high";
 export type OfflineImageMaxWidth = (typeof OFFLINE_IMAGE_WIDTHS)[number];
 
 /** What this device remembers for itself, whoever is signed in. */
-export interface DeviceSettings {
+export interface DeviceSettings extends PlaybackSettings {
   theme: Theme;
   /** Null for the default color. */
   accentColor: string | null;
-  playbackQuality: PlaybackQuality;
-  normalization: Normalization;
-  /** Whether a track goes straight on into the next one. */
-  gapless: boolean;
   /** Shortcuts are single keys, which get in the way of speech input, so they can be turned off. */
   shortcuts: boolean;
   conversion: ConversionPlace;
@@ -35,10 +27,6 @@ export interface DeviceSettings {
   offlineImageMaxWidth: OfflineImageMaxWidth;
   imageView: "grid" | "list";
   panelSizes: PanelSizes;
-  /** How other devices list this one; null until the account holder names it. */
-  deviceName: string | null;
-  /** The volume this device plays at; null until it was set. */
-  volume: number | null;
 }
 
 interface Setting<T> {

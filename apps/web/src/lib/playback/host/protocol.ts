@@ -7,9 +7,9 @@ import type {
   PlaybackSession,
 } from "@streamist/core";
 
-import type { UiMessage } from "#lib/i18n.ts";
 import type { PlaybackConnectionState } from "#lib/playback/playback-connect.ts";
-import type { DeviceSettings } from "#lib/settings/device-settings.ts";
+import type { PlaybackFailure } from "#lib/playback/player/environment.ts";
+import type { PlaybackSettings } from "#lib/playback/player/settings.ts";
 
 // In the native apps, the player runs in the app's host, whether or not a page shows it. A page
 // tells it what the user does and shows what it answers. These are the messages between them.
@@ -24,10 +24,7 @@ export interface HostScope {
 }
 
 /** The settings of this device that the player goes by. The page keeps them. */
-export type HostSettings = Pick<
-  DeviceSettings,
-  "playbackQuality" | "normalization" | "gapless" | "volume"
-> & {
+export type HostSettings = PlaybackSettings & {
   readonly deviceName: string;
 };
 
@@ -135,8 +132,8 @@ export type HostMessage = HostScope &
         readonly type: "jobs";
       }
     | {
-        readonly type: "error";
-        readonly error: UiMessage;
+        readonly type: "failure";
+        readonly failure: PlaybackFailure;
       }
     | {
         readonly type: "done";

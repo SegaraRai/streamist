@@ -1,5 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
+import { DEFAULT_PLAYBACK_SETTINGS } from "#lib/playback/player/settings.ts";
+
 import {
   DEFAULT_DEVICE_SETTINGS,
   deviceSettings,
@@ -73,4 +75,8 @@ it("tells the server the settings that differ from the default", () => {
   for (const broken of [undefined, "", "{", "[]", "null", '{"theme":1}']) {
     expect(parseDeviceSettings(broken)).toEqual(DEFAULT_DEVICE_SETTINGS);
   }
+});
+
+it("has the defaults that the player goes by without a page", () => {
+  expect(DEFAULT_DEVICE_SETTINGS).toMatchObject(DEFAULT_PLAYBACK_SETTINGS);
 });

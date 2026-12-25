@@ -200,7 +200,7 @@ msgstr "Next"
 msgid "No credits for this track."
 msgstr "No credits for this track."
 
-#: src/lib/playback/player/session.svelte.ts:201
+#: src/lib/playback/player/failure-messages.ts:10
 msgid "No device is playing."
 msgstr "No device is playing."
 
@@ -408,7 +408,7 @@ msgstr "Source"
 msgid "Streaming"
 msgstr "Streaming"
 
-#: src/lib/playback/player/session.svelte.ts:199
+#: src/lib/playback/player/failure-messages.ts:9
 msgid "The playing device could not be reached."
 msgstr "The playing device could not be reached."
 
@@ -422,8 +422,7 @@ msgstr "This device"
 msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 msgstr "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 
-#: src/lib/playback/player/player-core.svelte.ts:164
-#: src/lib/playback/player/session.svelte.ts:162
+#: src/lib/playback/player/failure-messages.ts:8
 msgid "This track could not be played."
 msgstr "This track could not be played."
 

@@ -5,6 +5,7 @@ import type { DeviceId, TrackId } from "@streamist/core";
 import { createFixturePlaybackLink, fixturesEnabled } from "#fixtures/playback";
 import { deviceId as storedDeviceId } from "#lib/api.ts";
 import type { ClientContext } from "#lib/client-context.svelte.ts";
+import type { UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { playbackDeviceKind } from "#lib/playback/device.ts";
@@ -14,12 +15,14 @@ import { prefetchCount } from "#lib/playback/prefetch.ts";
 import { platform } from "#platform/client";
 
 import type { PlayerEnvironment } from "./environment.ts";
+import { failureMessages } from "./failure-messages.ts";
 import type { PlayerMetadata } from "./metadata.svelte.ts";
 import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
 import { reactiveCell } from "./reactive-cell.svelte.ts";
 
 /** What a page has: its scope's API, its library and what it shows of a track. */
 export interface PageEnvironmentHost {
+  error: UiMessage | null;
   readonly client: ClientContext;
   readonly library: LibraryState;
 }
@@ -32,6 +35,9 @@ export function pageEnvironment(
   const deviceId = (userId: string) => storedDeviceId(host.client, userId) as DeviceId;
   return {
     cell: reactiveCell,
+    failed: (failure) => {
+      host.error = failureMessages[failure];
+    },
     get deviceKind() {
       return playbackDeviceKind(platform, navigator.userAgent);
     },

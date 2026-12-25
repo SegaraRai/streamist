@@ -2,7 +2,7 @@ import type { Track } from "@streamist/client";
 import type { PlaybackMedia } from "@streamist/client/playback-backend";
 import { isStreamingMediaType, pickArtworkSource, pickAudioVariant } from "@streamist/core";
 
-import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
+import type { PlaybackQuality } from "#lib/playback/player/settings.ts";
 
 export interface PlaybackMediaOptions {
   /** The track's file saved on this device, which wins over every stream. */

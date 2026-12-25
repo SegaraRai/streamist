@@ -1,4 +1,3 @@
-import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
 import {
   playbackPositionMs,
@@ -9,7 +8,6 @@ import {
   type PlaybackState,
 } from "@streamist/core";
 
-import type { UiMessage } from "#lib/i18n.ts";
 import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 
 import type { PlayerAudio } from "./audio.svelte.ts";
@@ -21,7 +19,6 @@ import { keepsOwnPlayback } from "./rejoin.ts";
 
 export interface SessionCallbacks {
   readonly userId: () => string | null;
-  readonly setError: (error: UiMessage) => void;
   readonly onLibraryChanged: (revision: number | null) => void;
   readonly onJobsChanged: () => void;
   readonly onTrackChanged: () => void;
@@ -159,7 +156,7 @@ export class PlayerSession {
         }
         this.#audio.playing = false;
         this.broadcast();
-        this.#callbacks.setError(msg`This track could not be played.`);
+        this.#environment.failed("unplayable");
       });
     return this.#operations;
   }
@@ -196,9 +193,9 @@ export class PlayerSession {
     }
     void this.hub.command(command).then((error) => {
       if (error === "offline") {
-        this.#callbacks.setError(msg`The playing device could not be reached.`);
+        this.#environment.failed("unreachable");
       } else if (error) {
-        this.#callbacks.setError(msg`No device is playing.`);
+        this.#environment.failed("inactive");
       }
     });
   }

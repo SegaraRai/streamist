@@ -8,12 +8,11 @@ import type {
   PlaybackDeviceKind,
 } from "@streamist/core";
 
-import type { UiMessage } from "#lib/i18n.ts";
 import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
-import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 
 import type { NewCell } from "./cell.ts";
 import type { RestoredPlayerState, SavedPlayerSnapshot } from "./persistence.ts";
+import type { PlayerSettings } from "./settings.ts";
 
 /** The tracks to play. Lists only need what orders them; `track` has all there is to one. */
 export interface PlayerLibrary {
@@ -23,7 +22,14 @@ export interface PlayerLibrary {
   has(id: string): boolean;
 }
 
-export type PlayerSettings = Pick<DeviceSettingsState, "values" | "deviceName" | "set" | "watch">;
+/** Why playback did not do what the user asked for. */
+export type PlaybackFailure =
+  /** The track could not be played. */
+  | "unplayable"
+  /** The device that plays could not be reached. */
+  | "unreachable"
+  /** No device plays that could have done it. */
+  | "inactive";
 
 /** What the player needs from the app it belongs to. */
 export interface PlayerCoreHost {
@@ -33,7 +39,6 @@ export interface PlayerCoreHost {
   } | null;
   readonly library: PlayerLibrary;
   readonly device: PlayerSettings;
-  error: UiMessage | null;
   /** Another device or page changed the library; see `PlaybackConnectHandlers.onLibrary`. */
   libraryChanged(revision: number | null): void;
   /** The account's imports moved on; see `PlaybackConnectHandlers.onJobs`. */
@@ -56,6 +61,8 @@ export interface MediaSessionControls {
 export interface PlayerEnvironment {
   /** Makes what holds the player's state. */
   readonly cell: NewCell;
+  /** Tells the user that playback failed. */
+  failed(failure: PlaybackFailure): void;
 
   /** The device as the account's other devices know it. */
   readonly deviceKind: PlaybackDeviceKind;

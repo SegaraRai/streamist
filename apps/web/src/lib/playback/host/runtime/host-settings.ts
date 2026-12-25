@@ -1,21 +1,24 @@
-import type { PlayerSettings } from "#lib/playback/player/environment.ts";
-import { DEFAULT_DEVICE_SETTINGS, type DeviceSettings } from "#lib/settings/device-settings.ts";
+import {
+  DEFAULT_PLAYBACK_SETTINGS,
+  type PlaybackSettings,
+  type PlayerSettings,
+} from "#lib/playback/player/settings.ts";
 
 import type { HostSettings } from "../protocol.ts";
 
 /** The device's settings as the page last told them; the volume may change here too. */
 export class HostSettingsState implements PlayerSettings {
-  values: DeviceSettings;
+  values: PlaybackSettings;
   deviceName: string;
 
   readonly #onVolume: (volume: number) => void;
   /** The volume as the page has it. */
   #pageVolume: number | null;
-  readonly #listeners = new Set<(previous: DeviceSettings) => void>();
+  readonly #listeners = new Set<(previous: PlaybackSettings) => void>();
 
   constructor(settings: HostSettings, onVolume: (volume: number) => void) {
     this.values = {
-      ...DEFAULT_DEVICE_SETTINGS,
+      ...DEFAULT_PLAYBACK_SETTINGS,
       ...settings,
     };
     this.deviceName = settings.deviceName;
@@ -23,7 +26,7 @@ export class HostSettingsState implements PlayerSettings {
     this.#onVolume = onVolume;
   }
 
-  set<Name extends keyof DeviceSettings>(name: Name, value: DeviceSettings[Name]): void {
+  set<Name extends keyof PlaybackSettings>(name: Name, value: PlaybackSettings[Name]): void {
     this.values = {
       ...this.values,
       [name]: value,
@@ -40,7 +43,7 @@ export class HostSettingsState implements PlayerSettings {
     this.#pageVolume = volume;
   }
 
-  watch(changed: (previous: DeviceSettings) => void): () => void {
+  watch(changed: (previous: PlaybackSettings) => void): () => void {
     this.#listeners.add(changed);
     return () => {
       this.#listeners.delete(changed);

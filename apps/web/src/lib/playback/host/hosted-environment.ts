@@ -1,5 +1,4 @@
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import type { UiMessage } from "#lib/i18n.ts";
 import type { PlayerEnvironment } from "#lib/playback/player/environment.ts";
 import { prefetchCount } from "#lib/playback/prefetch.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
@@ -15,7 +14,6 @@ export interface HostedPage {
     readonly locale?: string | undefined;
   } | null;
   readonly device: DeviceSettingsState;
-  error: UiMessage | null;
 }
 
 /**
@@ -70,9 +68,7 @@ export class HostedPlayer {
             this.#page.device.set("volume", volume);
             this.onVolume();
           },
-          onError: (error) => {
-            this.#page.error = error;
-          },
+          onFailure: (failure) => page.failed(failure),
         });
         return this.#link;
       },

@@ -1,9 +1,7 @@
 import { DEFAULT_VOLUME, type DeviceId } from "@streamist/core";
 
-import type { Normalization, PlaybackQuality } from "#lib/settings/device-settings.ts";
-
 import type { Cell, NewCell } from "./cell.ts";
-import type { PlayerSettings } from "./environment.ts";
+import type { Normalization, PlaybackQuality, PlayerSettings } from "./settings.ts";
 
 /**
  * This device's own playback settings: its name, audio quality, selected variant, and volume

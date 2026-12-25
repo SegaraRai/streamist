@@ -7,6 +7,7 @@ import {
   type PlaybackLink,
   type PlaybackWakeups,
 } from "#lib/playback/playback-connect.ts";
+import type { PlaybackFailure } from "#lib/playback/player/environment.ts";
 
 import {
   HOST_CONNECTION_ID,
@@ -29,14 +30,7 @@ export interface HostLinkPage {
   opening(): OpenMessage;
   handlers: PlaybackConnectHandlers;
   onVolume(volume: number): void;
-  onError(
-    error: Extract<
-      HostMessage,
-      {
-        type: "error";
-      }
-    >["error"],
-  ): void;
+  onFailure(failure: PlaybackFailure): void;
 }
 
 /** How long to wait for the host to send the history: the user may be signing out. */
@@ -247,8 +241,8 @@ export class HostLink implements PlaybackLink {
       case "jobs":
         handlers.onJobs();
         return;
-      case "error":
-        this.#page.onError(message.error);
+      case "failure":
+        this.#page.onFailure(message.failure);
         return;
       case "done":
         this.#waiting.get(message.id)?.();

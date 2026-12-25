@@ -1,7 +1,7 @@
 import type { Track } from "@streamist/client";
 import type { PlaybackContext } from "@streamist/core";
 
-import type { Normalization } from "#lib/settings/device-settings.ts";
+import type { Normalization } from "#lib/playback/player/settings.ts";
 
 /** The loudness tracks are played at. Players only turn down, so quieter ones stay as they are. */
 export const TARGET_LUFS = -14;

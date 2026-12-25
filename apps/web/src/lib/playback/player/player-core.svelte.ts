@@ -1,4 +1,3 @@
-import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
 import type {
   PlaybackMedia,
@@ -19,7 +18,6 @@ import {
 import { playbackGain, playsInAlbumOrder } from "#lib/playback/loudness.ts";
 import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
 import { playbackMedia } from "#lib/playback/playback-media.ts";
-import type { PlaybackQuality } from "#lib/settings/device-settings.ts";
 
 import { PlayerAudio, type AudioCallbacks } from "./audio.svelte.ts";
 import type { Cell } from "./cell.ts";
@@ -37,6 +35,7 @@ import type { PlayerCoreHost, PlayerEnvironment } from "./environment.ts";
 import { PlayerQueue, type RepeatMode } from "./queue.svelte.ts";
 import { PlayRecorder, type PlaySubject } from "./recorder.ts";
 import { PlayerSession } from "./session.svelte.ts";
+import type { PlaybackQuality } from "./settings.ts";
 
 export type RestoreStatus = "idle" | "restoring" | "ready" | "error";
 
@@ -161,7 +160,7 @@ export class PlayerCore {
       onSkipFailed: () => playNextLocal(this.#commandContext, "failed"),
       onGiveUp: async () => {
         await this.#audio.stopAtCurrent("failed");
-        this.#host.error = msg`This track could not be played.`;
+        environment.failed("unplayable");
       },
     };
     this.#audio = new PlayerAudio(environment, audio, this.#recorder);
@@ -179,9 +178,6 @@ export class PlayerCore {
     };
     this.#session = new PlayerSession(environment, this.#queue, this.#device, this.#audio, {
       userId: () => this.#host.user?.id ?? null,
-      setError: (error) => {
-        this.#host.error = error;
-      },
       onLibraryChanged: (revision) => this.#host.libraryChanged(revision),
       onJobsChanged: () => this.#host.jobsChanged(),
       onTrackChanged: () => this.trackChanged(),

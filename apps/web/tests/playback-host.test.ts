@@ -310,7 +310,7 @@ function app() {
         handlers: handlers as unknown as PlaybackConnectHandlers,
         opening: () => opening(account),
         onVolume: volume,
-        onError: () => {},
+        onFailure: () => {},
       },
       () => () => {},
     );

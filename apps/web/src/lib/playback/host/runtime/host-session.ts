@@ -8,7 +8,6 @@ import {
   type PlaybackQueueWire,
 } from "@streamist/core";
 
-import type { UiMessage } from "#lib/i18n.ts";
 import {
   PlaybackConnect,
   type PlaybackConnectHandlers,
@@ -294,24 +293,10 @@ export class HostSession {
       });
       this.#remember(open);
     });
-    const publish = (message: UiMessage | null) => {
-      if (message) {
-        this.#publish(scope, {
-          type: "error",
-          error: message,
-        });
-      }
-    };
     const host: PlayerCoreHost = {
       user,
       library,
       device,
-      get error() {
-        return null;
-      },
-      set error(message) {
-        publish(message);
-      },
       libraryChanged: (revision) => {
         const heard = this.#publish(scope, {
           type: "library",
@@ -383,6 +368,15 @@ export class HostSession {
     const api = this.#options.api(opening);
     return {
       cell: plainCell,
+      failed: (failure) => {
+        this.#publish(
+          { account, profile },
+          {
+            type: "failure",
+            failure,
+          },
+        );
+      },
       deviceKind: opening.deviceKind,
       deviceId: () => opening.deviceId,
       isOnline: () => open().network.online,

@@ -21,7 +21,7 @@ import type { PlaybackConnectHandlers } from "#lib/playback/playback-connect.ts"
 import { plainCell } from "#lib/playback/player/cell.ts";
 import type { PlayerCoreHost, PlayerEnvironment } from "#lib/playback/player/environment.ts";
 import { PlayerCore } from "#lib/playback/player/player-core.svelte.ts";
-import { DEFAULT_DEVICE_SETTINGS } from "#lib/settings/device-settings.ts";
+import { DEFAULT_PLAYBACK_SETTINGS } from "#lib/playback/player/settings.ts";
 
 const HERE = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
 const PHONE = "0198ad68-0e00-7000-8000-00000000000f" as DeviceId;
@@ -190,6 +190,7 @@ async function setup({ reachable = true } = {}) {
   };
   const environment: PlayerEnvironment = {
     cell: plainCell,
+    failed: () => {},
     deviceKind: "windows",
     deviceId: () => HERE,
     isOnline: () => true,
@@ -253,12 +254,11 @@ async function setup({ reachable = true } = {}) {
         has: (id) => tracks.some((track) => track.id === id),
       },
       device: {
-        values: DEFAULT_DEVICE_SETTINGS,
+        values: DEFAULT_PLAYBACK_SETTINGS,
         deviceName: "Here",
         set() {},
         watch: () => () => {},
       },
-      error: null,
       libraryChanged() {},
       jobsChanged() {},
     } satisfies PlayerCoreHost,
