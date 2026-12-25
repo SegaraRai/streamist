@@ -17,7 +17,7 @@ import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";
 import { formatBytes } from "../shared/format.ts";
-import { positiveInt } from "../shared/options.ts";
+import { MAX_PARALLEL, intUpTo } from "../shared/options.ts";
 
 const qualityOption = () =>
   new Option("-q, --quality <quality>", "original: the uploaded file; encoded: the transcode")
@@ -99,7 +99,7 @@ export function registerDownload(program: Command) {
     .option("--artwork", "Also download the artwork of each album or playlist")
     .option("--flat", "Write every file directly into the destination")
     .option("-f, --force", "Overwrite existing files")
-    .option("-j, --jobs <n>", "Parallel downloads", positiveInt, 3)
+    .option("-j, --jobs <n>", "Parallel downloads", intUpTo(MAX_PARALLEL), 3)
     .option("--dry-run", "List the files without downloading")
     .action(async (ids, options, command) => {
       const ctx = contextOf(command);

@@ -3,7 +3,7 @@ import { expect, it } from "vite-plus/test";
 
 import { createProgram } from "../src/bin/program.ts";
 import { safeName, targetPath } from "../src/library/download.ts";
-import { buildPatch, collectSet } from "../src/shared/options.ts";
+import { buildPatch, collectSet, intUpTo } from "../src/shared/options.ts";
 import { displayWidth } from "../src/shared/output.ts";
 
 it("parses --set as text or typed JSON", () => {
@@ -18,6 +18,14 @@ it("parses --set as text or typed JSON", () => {
     genre: "B",
   });
   expect(() => buildPatch({})).toThrow();
+});
+
+it("takes only integers that a command can work with", () => {
+  const parse = intUpTo(16);
+  expect([parse("1"), parse("16")]).toEqual([1, 16]);
+  for (const value of ["0", "17", "2.5", "many", ""]) {
+    expect(() => parse(value), value).toThrow("Expected an integer from 1 to 16.");
+  }
 });
 
 it("makes file names safe on every platform", () => {

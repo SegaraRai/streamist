@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { CueTextEncodingSchema } from "./cue-encoding.ts";
 import { ImageOwnerSchema } from "./entities.ts";
+import { SEARCH_QUERY_MAX_LENGTH } from "./library-query.ts";
 import {
   HISTORY_SQL_NAMES,
   LIBRARY_QUERY_MAX_LENGTH,
@@ -228,7 +229,7 @@ export const AGENT_TOOLS = {
     description:
       'Search titles, names, aliases and sort names, the closest matches first. Text may also match by its reading, such as Japanese kanji by kana, and is then listed last: check it, as it can be read otherwise. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
     input: {
-      query: z.string().trim().min(1),
+      query: z.string().trim().min(1).max(SEARCH_QUERY_MAX_LENGTH),
       kind: z.enum(["artist", "album", "playlist", "track"]).optional(),
       offset: z.int().nonnegative().optional(),
       limit: pageLimit,

@@ -9,9 +9,6 @@ export const PART_LIST_LENGTH = 96;
 /** Tracks of one collection that a part holds at most. */
 export const PART_COLLECTION_TRACKS = 300;
 
-/** The longest query that the server searches for a page it renders. */
-export const PART_QUERY_LENGTH = 512;
-
 /** The pages that show something of the library of their own, and `none` for the others. */
 const PageViewSchema = z.enum([
   "home",

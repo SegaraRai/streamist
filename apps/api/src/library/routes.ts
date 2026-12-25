@@ -6,8 +6,8 @@ import {
   JobIdSchema,
   LibraryQueryRequestSchema,
   LibraryViewSchema,
-  PART_QUERY_LENGTH,
   RetryJobRequestSchema,
+  SEARCH_QUERY_MAX_LENGTH,
   TrackIdSchema,
   TransformQueueMessageSchema,
   acceptedLanguages,
@@ -82,7 +82,7 @@ export type BootstrapMetadata = {
 const BootstrapQuerySchema = z.object({
   view: LibraryViewSchema.optional(),
   /** What the `search` view looks for. */
-  q: z.string().max(PART_QUERY_LENGTH).optional(),
+  q: z.string().max(SEARCH_QUERY_MAX_LENGTH).optional(),
 });
 
 session.get(

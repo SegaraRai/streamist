@@ -5,6 +5,7 @@ import pc from "picocolors";
 import { confirm } from "../shared/confirm.ts";
 import { contextOf } from "../shared/context.ts";
 import { formatBytes } from "../shared/format.ts";
+import { MAX_PARALLEL, intUpTo } from "../shared/options.ts";
 import { locateTranscoder } from "../upload/transcoder.ts";
 import { binaryTranscoder, runLocalRemoteJob } from "../upload/upload.ts";
 
@@ -112,7 +113,12 @@ export function registerMaintenance(program: Command) {
       "Run image refreshes and metadata backfills on this machine instead of Cloudflare Containers",
     )
     .option("--transcoder <path>", "Path to streamist-transcoder when using --local")
-    .option("--concurrency <n>", "Parallel local transcoder workers when using --local", "2")
+    .option(
+      "--concurrency <n>",
+      "Parallel local transcoder workers when using --local",
+      intUpTo(MAX_PARALLEL),
+      2,
+    )
     .action(async (options, command) => {
       const ctx = contextOf(command);
       if (!options.yes && !(await confirm("Repair the library?"))) {
@@ -125,7 +131,6 @@ export function registerMaintenance(program: Command) {
             explicit: options.transcoder ?? process.env.STREAMIST_TRANSCODER,
           })
         : null;
-      const concurrency = Math.max(1, Number.parseInt(options.concurrency, 10) || 2);
       const client = await ctx.client();
       const repaired = await client.repairLibrary(
         options.local
@@ -140,7 +145,7 @@ export function registerMaintenance(program: Command) {
         const transcoder = binaryTranscoder(transcoderBinary);
         for (const jobId of repaired.localRepairJobIds) {
           const run = await runLocalRemoteJob(client.api, jobId, transcoder, {
-            concurrency,
+            concurrency: options.concurrency,
             log: (message) => ctx.out.info(message),
           });
           localCompleted += run.completed;

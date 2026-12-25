@@ -1,11 +1,11 @@
 import { randomUUIDv7 } from "node:crypto";
 
 import { Option, type Command } from "@commander-js/extra-typings";
-import { CUE_TEXT_ENCODINGS } from "@streamist/core";
+import { CUE_TEXT_ENCODINGS, LIMITS } from "@streamist/core";
 import pc from "picocolors";
 
 import { contextOf } from "../shared/context.ts";
-import { positiveInt } from "../shared/options.ts";
+import { intUpTo } from "../shared/options.ts";
 import { locateTranscoder } from "./transcoder.ts";
 import { binaryTranscoder, planSources, uploadSource } from "./upload.ts";
 
@@ -21,7 +21,7 @@ export function registerUpload(program: Command) {
     )
     .option("--transcoder <path>", "Transcoder binary instead of the bundled one")
     .option("--album <id>", "Add tracks to an existing album")
-    .option("--disc <n>", "Disc number within --album", positiveInt)
+    .option("--disc <n>", "Disc number within --album", intUpTo(LIMITS.trackNumber))
     .addOption(
       new Option(
         "--cue-encoding <encoding>",
@@ -70,7 +70,7 @@ export function registerJobs(program: Command) {
     .alias("ls")
     .description("Recent jobs, newest first")
     .option("--cursor <cursor>", "Continue from nextCursor")
-    .option("-n, --limit <n>", "Maximum jobs", positiveInt, 30)
+    .option("-n, --limit <n>", "Maximum jobs (1-100)", intUpTo(100), 30)
     .action(async (options, command) => {
       const ctx = contextOf(command);
       const result = await (await ctx.client()).jobs(options);

@@ -1,11 +1,25 @@
 import { InvalidArgumentError } from "@commander-js/extra-typings";
 
+/** The most downloads or conversions that one command runs at once. */
+export const MAX_PARALLEL = 16;
+
 export function positiveInt(value: string): number {
   const number = Number(value);
   if (!Number.isSafeInteger(number) || number < 1) {
     throw new InvalidArgumentError("Expected a positive integer.");
   }
   return number;
+}
+
+/** Reads an integer from 1 to `max`. */
+export function intUpTo(max: number) {
+  return (value: string): number => {
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 1 || number > max) {
+      throw new InvalidArgumentError(`Expected an integer from 1 to ${String(max)}.`);
+    }
+    return number;
+  };
 }
 
 export function nonNegativeInt(value: string): number {

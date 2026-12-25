@@ -4,6 +4,9 @@ import { effectiveTrackTagIds } from "./profiles.ts";
 import type { PublicLibraryEntity } from "./public-library.ts";
 import { matchingItems, textMatcher, type MatchRank, type SearchReadings } from "./search/index.ts";
 
+/** The longest query that the server searches for, for a page it renders or for an agent. */
+export const SEARCH_QUERY_MAX_LENGTH = 512;
+
 export type LibrarySearchKind = "artist" | "album" | "playlist" | "track";
 
 export type LibrarySearchResult = {

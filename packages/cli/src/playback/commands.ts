@@ -1,6 +1,7 @@
 import { InvalidArgumentError, Option, type Command } from "@commander-js/extra-typings";
 import {
   DeviceIdSchema,
+  MAX_QUEUE_PAGE,
   TrackIdSchema,
   playbackPositionMs,
   type DeviceId,
@@ -13,7 +14,7 @@ import { HttpError } from "../auth/session.ts";
 import type { PlaybackOverview } from "../shared/client.ts";
 import { contextOf, type Context } from "../shared/context.ts";
 import { formatDuration } from "../shared/format.ts";
-import { nonNegativeInt, positiveInt } from "../shared/options.ts";
+import { intUpTo, nonNegativeInt } from "../shared/options.ts";
 
 function parseDeviceId(value: string): DeviceId {
   const parsed = DeviceIdSchema.safeParse(value);
@@ -123,7 +124,12 @@ export function registerPlayback(program: Command) {
     .command("queue")
     .description("List the queue in playing order, from the current track on by default")
     .option("--offset <index>", "start at this position of the queue", nonNegativeInt)
-    .option("--limit <count>", "list at most this many tracks (1-500)", positiveInt, 50)
+    .option(
+      "--limit <count>",
+      `list at most this many tracks (1-${String(MAX_QUEUE_PAGE)})`,
+      intUpTo(MAX_QUEUE_PAGE),
+      50,
+    )
     .action(async (options, cmd) => {
       const ctx = contextOf(cmd);
       const page = await (

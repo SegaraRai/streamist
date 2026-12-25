@@ -1,5 +1,5 @@
 import type { RouteId } from "$app/types";
-import { LibraryViewSchema, PART_QUERY_LENGTH, type LibraryView } from "@streamist/core";
+import { LibraryViewSchema, SEARCH_QUERY_MAX_LENGTH, type LibraryView } from "@streamist/core";
 
 /** The routes of signed-in pages. */
 type AppRouteId = Extract<RouteId, "/(app)" | `/(app)/${string}`>;
@@ -56,7 +56,7 @@ export function bootstrapQuery(page: PageRequest, search: URLSearchParams): URLS
   const query = new URLSearchParams({ view });
   const searched = view === "search" ? search.get("q") : null;
   // The page itself searches for more than the server does, once the whole library is there.
-  if (searched && searched.length <= PART_QUERY_LENGTH) {
+  if (searched && searched.length <= SEARCH_QUERY_MAX_LENGTH) {
     query.set("q", searched);
   }
   return query;
