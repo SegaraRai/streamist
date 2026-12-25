@@ -1,5 +1,9 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackBackend, PlaybackMedia } from "@streamist/client/playback-backend";
+import type {
+  PlaybackBackend,
+  PlaybackMedia,
+  RemotePlayback,
+} from "@streamist/client/playback-backend";
 import {
   currentEntry,
   type PlayEndReason,
@@ -95,6 +99,11 @@ export interface AudioCallbacks {
   /** The system's play and pause buttons, while they are forwarded; see `forwardControls`. */
   readonly onPlayRequested: () => void;
   readonly onPauseRequested: () => void;
+  /** They ask for playback to come here from another device. */
+  readonly onTransferRequested: () => void;
+  /** The system's controls move the position or the volume of the device that plays. */
+  readonly onSeekRequested: (seconds: number) => void;
+  readonly onVolumeRequested: (volume: number) => void;
   readonly onSkipFailed: () => Promise<void>;
   readonly onGiveUp: () => Promise<void>;
 }
@@ -222,6 +231,13 @@ export class PlayerAudio {
     audio.addEventListener("pauserequest", () => {
       this.#callbacks.onPauseRequested();
     });
+    audio.addEventListener("transferrequest", () => this.#callbacks.onTransferRequested());
+    audio.addEventListener("seekrequest", () => {
+      this.#callbacks.onSeekRequested(audio.requested);
+    });
+    audio.addEventListener("volumerequest", () => {
+      this.#callbacks.onVolumeRequested(audio.requested);
+    });
     audio.addEventListener("seeked", () => {
       if (this.#callbacks.ownsAudio()) {
         this.position = audio.positionSeconds;
@@ -278,8 +294,8 @@ export class PlayerAudio {
   }
 
   /** Has the system's controls ask this page rather than act on its own, stopped audio. */
-  forwardControls(forward: boolean) {
-    void this.#backend?.forwardControls(forward).catch(() => {});
+  forwardControls(forward: boolean, remote: RemotePlayback | null) {
+    void this.#backend?.forwardControls(forward, remote).catch(() => {});
   }
 
   /** Loads media, and what follows it, as a load forgets what was reserved. */

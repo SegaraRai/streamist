@@ -1,6 +1,6 @@
 import { msg } from "@lingui/core/macro";
 import type { Track } from "@streamist/client";
-import type { PlaybackMedia } from "@streamist/client/playback-backend";
+import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   currentEntry,
@@ -119,9 +119,9 @@ export class PlayerCore {
       onNextTrack: () => void this.playNext(),
       onPreviousTrack: () => void this.playPrevious(),
       onPlayRequested: () => {
-        // The system knows only this device's player, which stands still, so it always offers to
-        // play: the one button both starts and stops the device that plays.
-        if (!this.#session.ownsAudio || !this.playing) {
+        // Where the system cannot show what plays elsewhere, it knows only this device's player,
+        // which stands still, and always offers to play: the one button starts and stops then.
+        if (!this.playing || (!this.#session.ownsAudio && !this.elsewhere)) {
           void this.toggle();
         }
       },
@@ -130,6 +130,13 @@ export class PlayerCore {
           void this.toggle();
         }
       },
+      onTransferRequested: () => {
+        if (!this.#session.ownsAudio && this.hub.deviceId) {
+          void this.transfer(this.hub.deviceId);
+        }
+      },
+      onSeekRequested: (seconds) => this.seek(seconds),
+      onVolumeRequested: (volume) => this.setVolume(volume),
       onSkipFailed: () => playNextLocal(this.#commandContext, "failed"),
       onGiveUp: async () => {
         await this.#audio.stopAtCurrent("failed");
@@ -226,6 +233,36 @@ export class PlayerCore {
     );
   }
 
+  /** What another device plays, as far as this one can show it. */
+  get elsewhere(): RemotePlayback | null {
+    const { current, hub } = this;
+    const state = hub.session?.state;
+    const device = hub.remoteDevice;
+    const entry = currentEntry(this.playQueue);
+    if (this.#session.ownsAudio || this.#queue.rendered || !state || !device || !current) {
+      return null;
+    }
+    const media = entry && this.media(current, entry);
+    if (!media) {
+      return null;
+    }
+    return {
+      item: `elsewhere-${String(entry.id)}-${current.id}`,
+      media,
+      positionMs: state.positionMs,
+      anchorAt: state.anchorAt - this.#hubAhead(),
+      playing: this.playing,
+      device: device.name,
+      kind: device.kind,
+      volume: device.volume,
+    };
+  }
+
+  /** How far the hub's clock is ahead of this one, in steps that reading it twice cannot change. */
+  #hubAhead(): number {
+    return Math.round((this.hub.serverNow() - Date.now()) / 50) * 50;
+  }
+
   get shuffle(): boolean {
     return this.#queue.shuffle;
   }
@@ -284,8 +321,11 @@ export class PlayerCore {
       },
     ),
     follower(
-      () => !this.#session.ownsAudio,
-      (forward) => this.#audio.forwardControls(forward),
+      () => ({
+        forward: !this.#session.ownsAudio,
+        remote: this.elsewhere,
+      }),
+      ({ forward, remote }) => this.#audio.forwardControls(forward, remote),
     ),
   ];
   readonly #followed: (string | undefined)[] = [];

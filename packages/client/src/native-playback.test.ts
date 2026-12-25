@@ -79,10 +79,12 @@ it("ignores a snapshot that arrives after a newer one", () => {
 it("starts with controls that act here, and forwards them when told to", async () => {
   expect(host.invoke).toHaveBeenCalledWith("playback_forward_controls", {
     forward: false,
+    remote: null,
   });
-  await backend.forwardControls(true);
+  await backend.forwardControls(true, null);
   expect(host.invoke).toHaveBeenLastCalledWith("playback_forward_controls", {
     forward: true,
+    remote: null,
   });
   say("playback://play");
   say("playback://pause");
@@ -122,4 +124,50 @@ it("reads the position while it plays, and lets the host rest once it stands sti
   say("playback://state", change({ playing: true }));
   await vi.advanceTimersByTimeAsync(1_000);
   expect(polls()).toBe(16);
+});
+
+it("shows what plays elsewhere once it has played, and says what is asked of it", async () => {
+  const remote = (playing: boolean) => ({
+    item: "elsewhere-1",
+    media: {
+      source: "https://music.example/media/audio/a",
+      title: "",
+      artist: "",
+      album: "",
+      durationSeconds: 1,
+    },
+    positionMs: 0,
+    anchorAt: 0,
+    playing,
+    device: "Desk",
+    kind: "windows",
+    volume: 0.5,
+  });
+  const shown = () => (host.invoke.mock.lastCall?.[1] as { remote: unknown } | undefined)?.remote;
+  await backend.forwardControls(true, remote(false));
+  expect(shown()).toBeNull();
+  await backend.forwardControls(true, remote(true));
+  expect(shown()).toMatchObject({
+    account: "account",
+    device: "Desk",
+    media: { item: "elsewhere-1" },
+  });
+  await backend.forwardControls(true, remote(false));
+  expect(shown()).toMatchObject({ playing: false });
+  await backend.forwardControls(false, null);
+  await backend.forwardControls(true, remote(false));
+  expect(shown()).toBeNull();
+
+  const asked: [string, number][] = [];
+  for (const name of ["seekrequest", "volumerequest", "transferrequest"] as const) {
+    backend.addEventListener(name, () => asked.push([name, backend.requested]));
+  }
+  say("playback://seek", 42);
+  say("playback://volume", 0.3);
+  say("playback://transfer");
+  expect(asked).toEqual([
+    ["seekrequest", 42],
+    ["volumerequest", 0.3],
+    ["transferrequest", 0.3],
+  ]);
 });

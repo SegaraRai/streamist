@@ -13,7 +13,12 @@ export type PlaybackEventName =
   | "nexttrack"
   | "previoustrack"
   | "playrequest"
-  | "pauserequest";
+  | "pauserequest"
+  /** To play on this device in place of the other. */
+  | "transferrequest"
+  /** These come with a number; see `PlaybackBackend.requested`. */
+  | "seekrequest"
+  | "volumerequest";
 
 export interface PlaybackMedia {
   source: string;
@@ -27,6 +32,21 @@ export interface PlaybackMedia {
   /** What the volume is multiplied by while this plays, at most 1; evens out loudness. */
   gain?: number;
   locale?: string;
+}
+
+/** What another device plays, for the system's controls of this one to show. */
+export interface RemotePlayback {
+  /** Names this turn of the track in the queue. */
+  readonly item: string;
+  readonly media: PlaybackMedia;
+  /** Where it stood at `anchorAt` on this device's clock; from there it goes on while it plays. */
+  readonly positionMs: number;
+  readonly anchorAt: number;
+  readonly playing: boolean;
+  /** The name of that device, and what it is. */
+  readonly device: string;
+  readonly kind: string;
+  readonly volume: number | null;
 }
 
 export interface PlaybackSnapshot {
@@ -67,8 +87,11 @@ export interface PlaybackBackend {
   /**
    * Whether the system's play and pause buttons only ask the page, with "playrequest" and
    * "pauserequest", because another device plays. Otherwise they act on the loaded media at once.
+   * A backend whose controls can show what plays there shows `remote`.
    */
-  forwardControls(forward: boolean): Promise<void>;
+  forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void>;
+  /** The position in seconds, or the volume, that the last request asked for. */
+  readonly requested: number;
   clear(): Promise<void>;
   addEventListener(name: PlaybackEventName, listener: () => void): void;
   dispose(): Promise<void>;
@@ -78,6 +101,7 @@ type ListenerMap = Map<PlaybackEventName, Set<() => void>>;
 
 export abstract class EventPlaybackBackend implements PlaybackBackend {
   protected readonly listeners: ListenerMap = new Map();
+  requested = 0;
 
   abstract readonly kind: "browser" | "native";
   abstract readonly source: string | null;
@@ -92,7 +116,7 @@ export abstract class EventPlaybackBackend implements PlaybackBackend {
   abstract pause(): Promise<void>;
   abstract seek(positionSeconds: number): Promise<void>;
   abstract setVolume(volume: number): Promise<void>;
-  abstract forwardControls(forward: boolean): Promise<void>;
+  abstract forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void>;
   abstract clear(): Promise<void>;
   abstract dispose(): Promise<void>;
 

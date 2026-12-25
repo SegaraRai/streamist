@@ -1,5 +1,7 @@
 package app.streamist.playback
 
+import android.app.NotificationManager
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -19,10 +21,14 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.CacheBitmapLoader
+import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import android.os.Handler
 import android.os.Looper
+
+/** Media3 marks the intent of a notification that was swiped away with it. */
+private const val NOTIFICATION_DISMISSED = "androidx.media3.session.NOTIFICATION_DISMISSED_EVENT_KEY"
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
@@ -126,7 +132,39 @@ class PlaybackService : MediaSessionService() {
             (player.playbackState == Player.STATE_READY ||
                 player.playbackState == Player.STATE_BUFFERING)
 
+    /** Without its notification, music could not be stopped. Another device just plays on. */
+    private fun dismiss() {
+        PlaybackHost.hidden = true
+        if (!PlaybackHost.forward) {
+            player.pause()
+        }
+        controlsChanged()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        if (PlaybackHost.hidden) {
+            if (PlaybackHost.forward || !player.playWhenReady) {
+                return
+            }
+            PlaybackHost.hidden = false
+        }
+        super.onUpdateNotification(session, startInForegroundRequired)
+    }
+
     private val sessionCallback = object : MediaSession.Callback {
+        override fun onMediaButtonEvent(
+            session: MediaSession,
+            controllerInfo: MediaSession.ControllerInfo,
+            intent: Intent,
+        ): Boolean {
+            if (!intent.getBooleanExtra(NOTIFICATION_DISMISSED, false)) {
+                return super.onMediaButtonEvent(session, controllerInfo, intent)
+            }
+            dismiss()
+            return true
+        }
+
         /** A headset or the system asks for music and nothing is loaded. */
         override fun onPlaybackResumption(
             mediaSession: MediaSession,
@@ -191,12 +229,21 @@ class PlaybackService : MediaSessionService() {
         handler.postDelayed(persistPlayback, 5_000L)
         PlaybackHost.beginSoon(applicationContext)
         connectivity.registerDefaultNetworkCallback(networkCallback, handler)
+        OutputDevice.onChanged = controls::deviceChanged
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
-    /** The host listens now, or another device plays than before. */
-    fun controlsChanged() = controls.changed()
+    /**
+     * The host listens now, something else plays on another device than before, or the user hid
+     * that or came back to it.
+     */
+    fun controlsChanged() {
+        val remote = PlaybackHost.remote.takeUnless { PlaybackHost.hidden }
+        controls.changed(remote)
+        OutputDevice.show(applicationContext, remote)
+        triggerNotificationUpdate()
+    }
 
     fun setVolume(value: Float) {
         volume = value.coerceIn(0f, 1f)
@@ -209,7 +256,9 @@ class PlaybackService : MediaSessionService() {
 
     /** Loads what played last, if it is of the account that the app plays for. */
     fun restoreSavedPlayback(account: String?) {
-        if (account == null || player.currentMediaItem != null) return
+        if (account == null || player.currentMediaItem != null) {
+            return
+        }
         val item = saved.item(account) ?: return
         this.account = account
         player.setMediaItem(item, saved.positionMs)
@@ -224,7 +273,9 @@ class PlaybackService : MediaSessionService() {
 
     /** Has a track follow the loaded one without a gap, or nothing. */
     fun setNext(item: MediaItem?) {
-        if (player.currentMediaItem == null) return
+        if (player.currentMediaItem == null) {
+            return
+        }
         player.removeMediaItems(player.currentMediaItemIndex + 1, player.mediaItemCount)
         item?.let(player::addMediaItem)
     }
@@ -281,13 +332,26 @@ class PlaybackService : MediaSessionService() {
         saved.save(player, account, volume)
     }
 
-    override fun onTaskRemoved(rootIntent: android.content.Intent?) {
+    override fun onTaskRemoved(rootIntent: Intent?) {
         savePlayback()
         PlaybackHost.closed()
-        super.onTaskRemoved(rootIntent)
+        if (!PlaybackHost.forward && player.playWhenReady) {
+            super.onTaskRemoved(rootIntent)
+            return
+        }
+        // Nothing sounds here, so nothing of the app stays. The system may end the process before
+        // the service, which would leave the notification behind.
+        PlaybackHost.hidden = true
+        controlsChanged()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java)
+            .cancel(DefaultMediaNotificationProvider.DEFAULT_NOTIFICATION_ID)
+        stopSelf()
     }
 
     override fun onDestroy() {
+        OutputDevice.show(applicationContext, null)
+        OutputDevice.onChanged = {}
         connectivity.unregisterNetworkCallback(networkCallback)
         handler.removeCallbacks(persistPlayback)
         savePlayback()

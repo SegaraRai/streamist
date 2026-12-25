@@ -22,11 +22,20 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
     tauri::async_runtime::spawn(async move {
         let manager = app.state::<PlaybackManager>();
         if manager.forwards_controls() {
+            let shown = manager.remote_playing();
             match control {
+                SystemControl::Toggle if shown == Some(true) => {
+                    session::tell("playback://pause", ());
+                }
                 SystemControl::Play | SystemControl::Toggle => {
                     session::tell("playback://play", ());
                 }
-                SystemControl::Pause => session::tell("playback://pause", ()),
+                SystemControl::Pause => {
+                    session::tell("playback://pause", ());
+                }
+                SystemControl::Seek(seconds) if shown.is_some() => {
+                    session::tell("playback://seek", seconds);
+                }
                 // It is a position in the track that the system shows, not in the one that plays.
                 SystemControl::Seek(_) => {}
             }
@@ -34,11 +43,21 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
         }
         let snapshot = manager.with_player(|player| {
             match control {
-                SystemControl::Play => player.play()?,
-                SystemControl::Pause => player.pause()?,
-                SystemControl::Toggle if player.snapshot()?.playing => player.pause()?,
-                SystemControl::Toggle => player.play()?,
-                SystemControl::Seek(position_seconds) => player.seek(position_seconds)?,
+                SystemControl::Play => {
+                    player.play()?;
+                }
+                SystemControl::Pause => {
+                    player.pause()?;
+                }
+                SystemControl::Toggle if player.snapshot()?.playing => {
+                    player.pause()?;
+                }
+                SystemControl::Toggle => {
+                    player.play()?;
+                }
+                SystemControl::Seek(position_seconds) => {
+                    player.seek(position_seconds)?;
+                }
             }
             player.snapshot()
         });
@@ -47,7 +66,7 @@ pub(super) fn obey(app: &AppHandle, control: SystemControl) {
                 SystemControl::Seek(_) => "playback://seeked",
                 _ => "playback://state",
             };
-            publish(event, snapshot);
+            publish(&app, event, snapshot);
         }
     });
 }
@@ -75,13 +94,16 @@ pub(super) fn publish_state(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         let manager = app.state::<PlaybackManager>();
         if let Ok(snapshot) = manager.with_player(|player| player.snapshot()) {
-            publish("playback://state", snapshot);
+            publish(&app, "playback://state", snapshot);
         }
     });
 }
 
-fn publish(event: &str, snapshot: PlaybackSnapshot) {
-    show_taskbar_state(snapshot.playing);
+fn publish(app: &AppHandle, event: &str, snapshot: PlaybackSnapshot) {
+    // The taskbar shows the other device while that one plays.
+    if !app.state::<PlaybackManager>().forwards_controls() {
+        show_taskbar_state(snapshot.playing);
+    }
     session::tell(event, snapshot);
 }
 

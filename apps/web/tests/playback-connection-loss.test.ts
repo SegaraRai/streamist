@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackMedia } from "@streamist/client/playback-backend";
+import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
   PlaybackHub,
@@ -50,7 +50,11 @@ class Backend extends EventTarget {
   }
   async setNext() {}
   async prefetch() {}
-  async forwardControls() {}
+  requested = 0;
+  remote: RemotePlayback | null = null;
+  async forwardControls(_forward: boolean, remote: RemotePlayback | null) {
+    this.remote = remote;
+  }
   async setVolume() {}
   async updateMetadata() {}
   async clear() {}
@@ -253,7 +257,9 @@ async function setup({ reachable = true } = {}) {
   await settle();
 
   let phone: HubConnection | null = null;
+  const asked: PlaybackCommand[] = [];
   return {
+    asked,
     hub,
     backend,
     player,
@@ -280,7 +286,11 @@ async function setup({ reachable = true } = {}) {
     /** Another device takes over with a command. */
     onPhone: (command: PlaybackCommand) => {
       if (!phone) {
-        phone = hub.connect(() => {});
+        phone = hub.connect((message) => {
+          if (message.type === "command") {
+            asked.push(message.command);
+          }
+        });
         hub.machine.message(phone, {
           type: "hello",
           device: { deviceId: PHONE, name: "Phone", kind: "android", canPlay: true, volume: 1 },
@@ -490,4 +500,65 @@ it("obeys at once while it plays, also on a connection that has silently died", 
   expect(player.current?.id).toBe("b");
   expect(backend.source).toBe("b");
   machine.mockRestore();
+});
+
+it("gives the system's controls what another device plays, and passes on what they ask", async () => {
+  const { backend, player, command, onPhone, asked, lose } = await setup();
+  await command(play);
+  player.follow();
+  expect(backend.remote).toBeNull();
+
+  onPhone({ type: "play" });
+  await settle();
+  player.follow();
+  expect(backend.remote).toMatchObject({
+    device: "Phone",
+    kind: "android",
+    playing: true,
+    volume: 1,
+    media: { title: "a", source: "a" },
+  });
+  const shown = backend.remote;
+  player.follow();
+  expect(backend.remote).toBe(shown);
+
+  const ask = async (name: string, requested = 0) => {
+    backend.requested = requested;
+    backend.dispatchEvent(new Event(name));
+    await settle();
+  };
+  await ask("seekrequest", 42);
+  await ask("volumerequest", 0.4);
+  await ask("nexttrack");
+  // It plays already, so only the other button means anything.
+  await ask("playrequest");
+  await ask("pauserequest");
+  expect(asked).toEqual([
+    { type: "seek", positionMs: 42_000 },
+    { type: "setVolume", deviceId: PHONE, volume: 0.4 },
+    { type: "next" },
+    { type: "pause" },
+  ]);
+
+  await lose();
+  player.follow();
+  expect(backend.remote).toBeNull();
+});
+
+it("brings playback here when the system's controls ask for it", async () => {
+  const { backend, hub, player, command, onPhone } = await setup();
+  await command(play);
+  onPhone({ type: "play" });
+  await settle();
+  const elsewhere = hub.session.activeConnectionId;
+  backend.dispatchEvent(new Event("transferrequest"));
+  await settle();
+  expect(hub.session.activeConnectionId).not.toBe(elsewhere);
+  expect(player.playing).toBe(true);
+
+  // It is here already, as after a request that came twice.
+  const here = hub.session.generation;
+  backend.dispatchEvent(new Event("transferrequest"));
+  await settle();
+  expect(hub.session.generation).toBe(here);
 });

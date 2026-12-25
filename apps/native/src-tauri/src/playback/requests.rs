@@ -35,6 +35,31 @@ pub(super) struct Prefetch {
     pub(super) media: Vec<ComingMedia>,
 }
 
+/// What another device plays, for the system's controls of this one to show.
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct Remote {
+    pub(super) account: String,
+    pub(super) profile: String,
+    pub(super) media: PlaybackMedia,
+    /// Where it stood at `anchor_at`, in milliseconds since 1970.
+    pub(super) position_ms: f64,
+    pub(super) anchor_at: f64,
+    pub(super) playing: bool,
+    pub(super) device: String,
+    /// What the device is, as the hub names it.
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(super) kind: String,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(super) volume: Option<f64>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ForwardControls {
+    pub(super) forward: bool,
+    pub(super) remote: Option<Remote>,
+}
+
 /// The scope to play media with.
 pub(super) fn authorize(
     accounts: &Accounts,

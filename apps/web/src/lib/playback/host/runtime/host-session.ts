@@ -525,6 +525,16 @@ export class HostSession {
         },
       };
     }
+    const remote = args["remote"] as { media: Media } | null | undefined;
+    if (remote) {
+      return {
+        ...args,
+        remote: {
+          ...remote,
+          media: filled(remote.media),
+        },
+      };
+    }
     const media = args["media"] as Media | Media[] | undefined;
     if (!media || Array.isArray(media)) {
       return args;

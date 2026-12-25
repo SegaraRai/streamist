@@ -21,7 +21,11 @@ internal class SystemControlsPlayer(
 ) : ForwardingSimpleBasePlayer(local) {
     private val forward get() = PlaybackHost.forward
 
-    fun changed() {
+    /** What the controls show in place of the local track. */
+    private var remote: RemoteTrack? = null
+
+    fun changed(remote: RemoteTrack?) {
+        this.remote = remote
         if (forward) {
             // Also when it only waits for a call to end, which looks paused to the host.
             local.pause()
@@ -29,7 +33,15 @@ internal class SystemControlsPlayer(
         invalidateState()
     }
 
+    /** The system knows the device that plays now, or not any more. */
+    fun deviceChanged() {
+        if (remote != null) {
+            invalidateState()
+        }
+    }
+
     override fun getState(): State {
+        remote?.let { return it.state(OutputDevice.session) }
         val state = super.getState()
         if (!PlaybackHost.attached || local.currentMediaItem == null) {
             return state
@@ -71,14 +83,32 @@ internal class SystemControlsPlayer(
                 }
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
                 ask("previous")
-            // It is a position in the track that the system shows, not in the one that plays.
             else -> if (forward) {
+                // Without it, the system shows a track that is not the one that plays.
+                if (remote != null) {
+                    PlaybackHost.seekTo(positionMs)
+                }
                 Futures.immediateVoidFuture()
             } else {
                 super.handleSeek(mediaItemIndex, positionMs, seekCommand).also { onSeeked() }
             }
         }
     }
+
+    override fun handleSetDeviceVolume(deviceVolume: Int, flags: Int): ListenableFuture<*> {
+        val remote = remote ?: return super.handleSetDeviceVolume(deviceVolume, flags)
+        remote.volume = deviceVolume
+        PlaybackHost.setVolume(RemoteTrack.fraction(deviceVolume))
+        return Futures.immediateVoidFuture()
+    }
+
+    override fun handleIncreaseDeviceVolume(flags: Int): ListenableFuture<*> =
+        remote?.volume?.let { handleSetDeviceVolume(it + 1, flags) }
+            ?: super.handleIncreaseDeviceVolume(flags)
+
+    override fun handleDecreaseDeviceVolume(flags: Int): ListenableFuture<*> =
+        remote?.volume?.let { handleSetDeviceVolume((it - 1).coerceAtLeast(0), flags) }
+            ?: super.handleDecreaseDeviceVolume(flags)
 
     /** Whether a track follows other than this one again, which Next would not mean. */
     private fun reservesAnother(): Boolean {

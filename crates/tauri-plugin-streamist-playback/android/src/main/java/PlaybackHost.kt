@@ -1,7 +1,10 @@
 package app.streamist.playback
 
+import android.app.Activity
+import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.C
@@ -36,6 +39,37 @@ internal object PlaybackHost {
     var forward = false
         private set
 
+    /** What plays on that device. */
+    var remote: RemoteTrack? = null
+        private set
+
+    /**
+     * Whether the user dismissed the notification, or closed the app with nothing playing here. It
+     * stays away until music plays here again or the user comes back to the app, whatever else
+     * changes.
+     */
+    var hidden = false
+
+    private val returns = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityStarted(activity: Activity) {
+            if (!hidden) {
+                return
+            }
+            hidden = false
+            if (attached) {
+                withService(activity.applicationContext) { it.getOrNull()?.controlsChanged() }
+            }
+        }
+
+        override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+        override fun onActivityResumed(activity: Activity) {}
+        override fun onActivityPaused(activity: Activity) {}
+        override fun onActivityStopped(activity: Activity) {}
+        override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+        override fun onActivityDestroyed(activity: Activity) {}
+    }
+    private var watching = false
+
     init {
         System.loadLibrary("streamist_native_lib")
     }
@@ -60,8 +94,22 @@ internal object PlaybackHost {
         thread(name = "playback-host") { begin(context) }
     }
 
-    /** Asks for "play", "pause", "next" or "previous". */
+    /** Asks for "play", "pause", "next" or "previous", or with "transfer" to play on this device. */
     fun request(name: String) = event(name, null)
+
+    /** Asks the device that plays to go to a position. */
+    fun seekTo(positionMs: Long) {
+        if (attached) {
+            tell("seek", (positionMs / 1000.0).toString())
+        }
+    }
+
+    /** Asks the device that plays for a volume from 0 to 1. */
+    fun setVolume(volume: Double) {
+        if (attached) {
+            tell("volume", volume.toString())
+        }
+    }
 
     /** The player plays, stopped, or went on into another track. */
     fun changed(service: PlaybackService) = event("state", service)
@@ -82,11 +130,15 @@ internal object PlaybackHost {
     }
 
     private fun tellNetwork() {
-        if (attached) network?.let { tell("network", it) }
+        if (attached) {
+            network?.let { tell("network", it) }
+        }
     }
 
     private fun event(name: String, service: PlaybackService?) {
-        if (attached) tell(name, service?.let { snapshot(it).toString() } ?: "null")
+        if (attached) {
+            tell(name, service?.let { snapshot(it).toString() } ?: "null")
+        }
     }
 
     /**
@@ -96,6 +148,11 @@ internal object PlaybackHost {
     @JvmStatic
     fun run(context: Context, call: Long, command: String, account: String?, args: String) {
         main.post {
+            if (!watching) {
+                watching = true
+                (context.applicationContext as Application)
+                    .registerActivityLifecycleCallbacks(returns)
+            }
             withService(context) { service ->
                 val result = try {
                     obey(service.getOrThrow(), command, account, JSONObject(args))
@@ -143,6 +200,7 @@ internal object PlaybackHost {
                 attached = true
                 forward = args.getBoolean("forward")
                 tellNetwork()
+                remote = args.optJSONObject("remote")?.let(::RemoteTrack)
                 service.controlsChanged()
             }
             "load" -> service.load(
@@ -156,6 +214,7 @@ internal object PlaybackHost {
                 // The host has nothing open any more. A headset may have the service start over.
                 attached = false
                 forward = false
+                remote = null
                 controller?.let(MediaController::releaseFuture)
                 controller = null
                 service.end()

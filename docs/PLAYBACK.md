@@ -148,10 +148,11 @@ and other devices show.
 - The system's controls (media keys, the lock screen, the notification, the Windows taskbar) steer
   the same playback. While this device plays, a native app obeys play, pause and seek at once,
   without the hub, and the player then reports the change. While another device plays
-  (`forwardControls`), they only ask the page, which sends the command to that device. The system
-  still shows this device's own track then, paused, so its play button both starts and stops the
-  other device, and a seek does nothing. Previous is always the page's to decide, and so is Next
-  unless an Android app already holds the track that follows.
+  (`forwardControls`), they show its track and send it what they are asked for, through the hub.
+  Where the system cannot show that track, as in a browser or while its data is missing here, it
+  shows this device's own, paused: its play button then both starts and stops the other device, and
+  a seek does nothing. Previous is always the player's to decide, and so is Next unless an Android
+  app already holds the track that follows.
 - Volume is per device and not part of the shared state; a remote's slider leads the device's
   reported volume for a second after it moves, since the device's reports trail it.
 
@@ -188,6 +189,18 @@ hub and what it keeps in SQLite: the library, the last queue and the history tha
   the notification goes, and a headset can still resume it. On Windows the window closes and ends the
   app, or it is only hidden and the app stays in the notification area. An update and the end of the
   Windows session end the app either way.
+- **The system's controls show the device that plays**, even when that is another one: its track,
+  position and name, with the device's volume on Android. The session describes it (`RemotePlayback`); the host shows it in place of its own
+  player, which stays as it is. A device that has only stood paused since this app started is not
+  shown, as nobody asked for it.
+- **Android takes the name of that device from its outputs of music**, so the app offers the device as
+  one and chooses it (`OutputDevice`); no permission to name it directly is given to apps. The system
+  only listens while the app is in front. A device that takes over behind it stands beside the
+  artist until then, as it always does on Windows, whose controls have no place for it. The
+  system's list of outputs also has those of this device, and choosing one brings playback here.
+- **The notification of Android is the way to stop the music** once the app is closed, so dismissing
+  it pauses what plays here. What another device plays goes on, and is only not shown any more. The
+  notification comes back when the user returns to the app, or when music plays here again.
 
 ## History
 

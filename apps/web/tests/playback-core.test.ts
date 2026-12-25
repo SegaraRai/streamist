@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackMedia } from "@streamist/client/playback-backend";
+import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
   type DeviceId,
@@ -28,7 +28,7 @@ class Backend extends EventTarget {
     this.next = media?.source ?? null;
   });
   prefetch = vi.fn(async (_media: readonly PlaybackMedia[]) => {});
-  forwardControls = vi.fn(async (_forward: boolean) => {});
+  forwardControls = vi.fn(async (_forward: boolean, _remote: RemotePlayback | null) => {});
   async setVolume() {}
   async updateMetadata() {}
   async load(media: PlaybackMedia, positionSeconds = 0) {
@@ -184,7 +184,7 @@ it("records what it played, and gives the controls away with playback", async ()
   await vi.waitFor(() => expect(player.playing).toBe(true));
   backend.positionSeconds = 1;
   backend.dispatchEvent(new Event("timeupdate"));
-  expect(backend.forwardControls.mock.lastCall).toEqual([false]);
+  expect(backend.forwardControls.mock.lastCall).toEqual([false, null]);
 
   handlers().onDeactivate();
   handlers().onSession({
@@ -195,7 +195,7 @@ it("records what it played, and gives the controls away with playback", async ()
   });
   player.follow();
   await vi.waitFor(() => expect(backend.paused).toBe(true));
-  expect(backend.forwardControls.mock.lastCall).toEqual([true]);
+  expect(backend.forwardControls.mock.lastCall).toEqual([true, null]);
   expect(backend.prefetch.mock.lastCall?.[0]).toEqual([]);
   await vi.waitFor(() => expect(plays).toHaveLength(1));
   expect(plays[0]).toMatchObject({ trackId: "b", endReason: "transfer", deviceKind: "android" });

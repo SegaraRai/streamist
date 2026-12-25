@@ -5,6 +5,7 @@ import {
   EventPlaybackBackend,
   type PlaybackMedia,
   type PlaybackSnapshot,
+  type RemotePlayback,
 } from "./playback-backend.ts";
 
 /** How often the position is read once more after playback stopped, as it may have just ended. */
@@ -74,9 +75,18 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
       this.#host.listen("playback://previous", () => this.emit("previoustrack")),
       this.#host.listen("playback://play", () => this.emit("playrequest")),
       this.#host.listen("playback://pause", () => this.emit("pauserequest")),
+      this.#host.listen("playback://transfer", () => this.emit("transferrequest")),
+      this.#host.listen("playback://seek", (seconds: number) => {
+        this.requested = seconds;
+        this.emit("seekrequest");
+      }),
+      this.#host.listen("playback://volume", (volume: number) => {
+        this.requested = volume;
+        this.emit("volumerequest");
+      }),
     ]);
     // The host says at once what changes; the page before this one may have had it forward controls.
-    await this.forwardControls(false);
+    await this.forwardControls(false, null);
     // What the page before this one reserved is not known here.
     this.#snapshot = await this.#host.invoke<PlaybackSnapshot>("playback_set_next", {
       next: null,
@@ -222,9 +232,25 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
     );
   }
 
-  async forwardControls(forward: boolean): Promise<void> {
+  /** Whether the other device has played since it is the one that plays. */
+  #heard = false;
+
+  async forwardControls(forward: boolean, remote: RemotePlayback | null): Promise<void> {
+    // One that only stands paused, perhaps since yesterday, is nothing to show unasked.
+    this.#heard = remote !== null && (this.#heard || remote.playing);
     await this.#host.invoke("playback_forward_controls", {
       forward,
+      remote:
+        remote && this.#heard
+          ? {
+              ...this.#owner,
+              ...remote,
+              media: {
+                ...remote.media,
+                item: remote.item,
+              },
+            }
+          : null,
     });
   }
 

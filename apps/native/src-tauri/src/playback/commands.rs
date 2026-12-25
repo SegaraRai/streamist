@@ -11,7 +11,7 @@ use crate::{auth::accounts::Accounts, media_store::MediaStore};
 
 use super::{
     NextMedia, PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
-    requests::{Load, Prefetch, SetNext, authorize, prefetch, read},
+    requests::{ForwardControls, Load, Prefetch, Remote, SetNext, authorize, prefetch, read},
 };
 #[cfg(target_os = "windows")]
 use super::{
@@ -40,11 +40,6 @@ struct UpdateMetadata {
 #[derive(Deserialize)]
 struct SetVolume {
     volume: f64,
-}
-
-#[derive(Deserialize)]
-struct ForwardControls {
-    forward: bool,
 }
 
 /// Runs a command of `NativePlaybackBackend`. All but two answer with how the player stands then.
@@ -104,8 +99,8 @@ pub(super) async fn run(
             set_volume(app, manager, volume)
         }
         "playback_forward_controls" => {
-            let ForwardControls { forward } = read(args)?;
-            forward_controls(app, manager, forward)?;
+            let ForwardControls { forward, remote } = read(args)?;
+            forward_controls(app, manager, accounts, forward, remote)?;
             return Ok(Value::Null);
         }
         "playback_clear" => clear(app, manager, store),
@@ -272,21 +267,38 @@ fn update_metadata(
     })
 }
 
-/// Has the system's controls ask the page, because another device plays, or act on the player.
+/// Has the system's controls ask the session, because another device plays, and show what plays
+/// there; or has them act on the player.
 fn forward_controls(
     app: &AppHandle,
     manager: &PlaybackManager,
+    accounts: &Accounts,
     forward: bool,
+    remote: Option<Remote>,
 ) -> Result<(), PlaybackError> {
     #[cfg(target_os = "windows")]
     {
-        let _ = app;
-        manager.forward_controls(forward);
+        let scope = remote
+            .as_ref()
+            .map(|remote| authorize(accounts, &remote.account, &remote.profile, &remote.media))
+            .transpose()?;
+        manager.forward_controls(forward, remote.as_ref().map(|remote| remote.playing));
+        let playing = manager.with_player(|player| {
+            player.show_remote(remote.as_ref())?;
+            Ok(match &remote {
+                Some(remote) => remote.playing,
+                None => player.snapshot()?.playing,
+            })
+        })?;
+        update_taskbar_button(playing);
+        if let Some((scope, remote)) = scope.zip(remote) {
+            show_artwork_later(app, scope, &remote.media);
+        }
         Ok(())
     }
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (app, manager, forward);
+        let _ = (app, manager, accounts, forward, remote);
         Ok(())
     }
 }

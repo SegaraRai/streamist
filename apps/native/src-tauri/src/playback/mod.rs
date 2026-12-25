@@ -10,6 +10,8 @@ mod commands;
 #[cfg(not(target_os = "android"))]
 mod manager;
 mod model;
+#[cfg(target_os = "windows")]
+mod remote_controls;
 mod requests;
 pub mod session;
 #[cfg(target_os = "windows")]

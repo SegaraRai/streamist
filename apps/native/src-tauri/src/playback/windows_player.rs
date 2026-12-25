@@ -4,7 +4,10 @@ use windows::Media::Playback::{MediaPlaybackCommandManager, MediaPlayer};
 use crate::{locale, media_store::MediaReader};
 
 use super::{
-    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot, session,
+    PlaybackError, PlaybackManager, PlaybackMedia, PlaybackSnapshot,
+    remote_controls::{RemoteControls, thumbnail},
+    requests::Remote,
+    session,
     system_controls::{SystemControl, Transport, obey, publish_state},
     windows_media_stream::MediaStream,
 };
@@ -39,6 +42,8 @@ pub(super) struct PlatformPlayer {
     transport: Transport,
     sequence: u64,
     app: Option<AppHandle>,
+    /// The controls while they show what another device plays.
+    remote: Option<RemoteControls>,
     /// Kept, as its events end with it.
     _command_manager: Option<MediaPlaybackCommandManager>,
 }
@@ -54,6 +59,7 @@ impl PlatformPlayer {
             transport: Transport::default(),
             sequence: 0,
             app: None,
+            remote: None,
             _command_manager: None,
         }
     }
@@ -349,35 +355,52 @@ impl PlatformPlayer {
         item: &str,
         image: Option<&[u8]>,
     ) -> Result<(), PlaybackError> {
-        use windows::Storage::Streams::{
-            DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
-        };
-
+        if let Some(remote) = &self.remote
+            && remote.item == item
+        {
+            return remote.show_artwork(image);
+        }
         let Some(Listed { item, .. }) = self.listed(item) else {
             return Ok(());
         };
         let display = item.GetDisplayProperties().map_err(native_error)?;
-        match image {
-            Some(bytes) => {
-                let stream = InMemoryRandomAccessStream::new().map_err(native_error)?;
-                let writer = DataWriter::CreateDataWriter(&stream).map_err(native_error)?;
-                writer.WriteBytes(bytes).map_err(native_error)?;
-                writer
-                    .StoreAsync()
-                    .map_err(native_error)?
-                    .join()
-                    .map_err(native_error)?;
-                writer.DetachStream().map_err(native_error)?;
-                stream.Seek(0).map_err(native_error)?;
-                let reference =
-                    RandomAccessStreamReference::CreateFromStream(&stream).map_err(native_error)?;
-                display.SetThumbnail(&reference).map_err(native_error)?;
-            }
-            None => display
-                .SetThumbnail(None::<&RandomAccessStreamReference>)
-                .map_err(native_error)?,
-        }
+        display
+            .SetThumbnail(thumbnail(image)?.as_ref())
+            .map_err(native_error)?;
         item.ApplyDisplayProperties(&display).map_err(native_error)
+    }
+
+    /// Shows what another device plays in the controls, or what this one has loaded again.
+    pub(super) fn show_remote(&mut self, remote: Option<&Remote>) -> Result<(), PlaybackError> {
+        let Some(remote) = remote else {
+            if let Some(shown) = self.remote.take() {
+                shown.hide()?;
+                self.player
+                    .CommandManager()
+                    .and_then(|manager| manager.SetIsEnabled(true))
+                    .map_err(native_error)?;
+                // The player only fills in a track when it comes to it, not one it stands at.
+                if let Some(loaded) = &self.loaded {
+                    show_metadata(&loaded.item, &loaded.media)?;
+                }
+            }
+            return Ok(());
+        };
+        if self.remote.is_none() {
+            // The player fills the controls in by itself as long as this is on.
+            self.player
+                .CommandManager()
+                .and_then(|manager| manager.SetIsEnabled(false))
+                .map_err(native_error)?;
+            let controls = self
+                .player
+                .SystemMediaTransportControls()
+                .map_err(native_error)?;
+            self.remote = Some(RemoteControls::new(controls, self.app.as_ref())?);
+        }
+        self.remote
+            .as_mut()
+            .map_or(Ok(()), |controls| controls.show(remote))
     }
 
     pub(super) fn set_volume(&mut self, volume: f64) -> Result<(), PlaybackError> {

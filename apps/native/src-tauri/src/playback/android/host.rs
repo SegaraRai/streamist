@@ -13,7 +13,7 @@ use crate::{
 use super::{
     super::{
         PlaybackError, PlaybackMedia,
-        requests::{Load, Prefetch, SetNext, authorize, prefetch, read},
+        requests::{ForwardControls, Load, Prefetch, Remote, SetNext, authorize, prefetch, read},
         session,
     },
     media_files, service,
@@ -150,7 +150,36 @@ impl session::App for Host {
                 store.prefetch(Vec::new());
                 ("clear", args)
             }
-            "playback_forward_controls" => ("attach", args),
+            "playback_forward_controls" => {
+                let ForwardControls { forward, remote } = read(args)?;
+                let remote = match remote {
+                    None => Value::Null,
+                    Some(remote) => {
+                        let Remote {
+                            account,
+                            profile,
+                            media,
+                            position_ms,
+                            anchor_at,
+                            playing,
+                            device,
+                            kind,
+                            volume,
+                        } = remote;
+                        let scope = authorize(accounts, &account, &profile, &media)?;
+                        json!({
+                            "media": scoped(media, &scope),
+                            "positionMs": position_ms,
+                            "anchorAt": anchor_at,
+                            "playing": playing,
+                            "device": device,
+                            "kind": kind,
+                            "volume": volume,
+                        })
+                    }
+                };
+                ("attach", json!({ "forward": forward, "remote": remote }))
+            }
             "playback_end" => ("end", args),
             "playback_state" => ("state", args),
             "playback_play" => ("play", args),
