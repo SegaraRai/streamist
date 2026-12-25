@@ -311,10 +311,13 @@ impl AuthManager {
             .set_redirect_uri(redirect);
         // Without a scope the instance grants every scope the app requires, so the app never names
         // one that an older or newer instance does not know.
-        let (url, state) = client
+        let mut request = client
             .authorize_url(CsrfToken::new_random)
-            .set_pkce_challenge(challenge)
-            .url();
+            .set_pkce_challenge(challenge);
+        if let Some(name) = crate::device_name::get() {
+            request = request.add_extra_param("device_name", name);
+        }
+        let (url, state) = request.url();
         Ok((
             PendingAuthorization {
                 state: state.secret().clone(),
@@ -352,6 +355,10 @@ mod tests {
         assert_eq!(parameters.get("code_challenge_method").unwrap(), "S256");
         assert_eq!(parameters.get("code_challenge").unwrap().len(), 43);
         assert!((43..=128).contains(&pending.verifier.len()));
+        assert_eq!(
+            parameters.get("device_name").map(ToString::to_string),
+            crate::device_name::get()
+        );
     }
 
     #[test]

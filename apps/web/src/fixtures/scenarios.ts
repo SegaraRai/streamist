@@ -815,6 +815,7 @@ export interface FixtureAuthorizationRequest {
     host: string;
     local: boolean;
   };
+  deviceName: string | null;
   scope: string;
   required: string[];
   optional: string[];

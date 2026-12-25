@@ -59,6 +59,10 @@ static WEBVIEW: OnceLock<Webview> = OnceLock::new();
 /// and the page renderer look for it.
 const OFFLINE_HEADER: HeaderName = HeaderName::from_static("x-streamist-offline");
 
+/// Tells the page renderer what this device is called, percent-encoded as UTF-8.
+/// `platform/native/server.ts` reads it.
+const DEVICE_NAME_HEADER: HeaderName = HeaderName::from_static("x-streamist-device-name");
+
 /// How long reads are answered as offline once a server could not be reached. A page makes
 /// several at once, and each would otherwise wait for its own connection to fail.
 const UNREACHABLE_FOR: Duration = Duration::from_secs(5);
@@ -453,6 +457,7 @@ pub fn handle<R: Runtime>(
     let navigates = accepts_html(&request);
     #[cfg(target_os = "android")]
     let request = with_languages(request);
+    let request = with_device_name(request, crate::device_name::get());
     tauri::async_runtime::spawn(async move {
         #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
         let mut response = webview.respond(request).await;
@@ -462,6 +467,23 @@ pub fn handle<R: Runtime>(
         }
         responder.respond(response);
     });
+}
+
+fn with_device_name(
+    mut request: http::Request<Vec<u8>>,
+    name: Option<String>,
+) -> http::Request<Vec<u8>> {
+    let encoded = name.and_then(|name| {
+        // Forms write a space as a plus sign, which `decodeURIComponent` keeps.
+        let name: String = url::form_urlencoded::byte_serialize(name.as_bytes()).collect();
+        HeaderValue::from_str(&name.replace('+', "%20")).ok()
+    });
+    let headers = request.headers_mut();
+    match encoded {
+        Some(name) => headers.insert(DEVICE_NAME_HEADER, name),
+        None => headers.remove(DEVICE_NAME_HEADER),
+    };
+    request
 }
 
 /// Android's WebView leaves out the languages of the device from a request that the app answers.
@@ -543,6 +565,25 @@ mod tests {
             .get(name)
             .and_then(|value| value.to_str().ok())
             .map(str::to_owned)
+    }
+
+    #[test]
+    fn tells_the_pages_the_name_of_the_device() {
+        let told = |name: Option<&str>| {
+            let request = http::Request::builder()
+                .header(DEVICE_NAME_HEADER, "from the page")
+                .body(Vec::new())
+                .unwrap();
+            with_device_name(request, name.map(str::to_owned))
+                .headers()
+                .get(DEVICE_NAME_HEADER)
+                .map(|value| value.to_str().unwrap().to_owned())
+        };
+        assert_eq!(
+            told(Some("居間 PC+1")).as_deref(),
+            Some("%E5%B1%85%E9%96%93%20PC%2B1")
+        );
+        assert_eq!(told(None), None);
     }
 
     #[test]

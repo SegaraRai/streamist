@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
+import { hostname } from "node:os";
 
 import { TOKEN_SCOPES } from "@streamist/core";
 import { z } from "zod";
@@ -82,6 +83,8 @@ export function browserSession(origin: URL, transport: typeof fetch, store?: Tok
       state,
       // The account holder picks on the consent page which of these to grant.
       scope: [...TOKEN_SCOPES, "offline_access"].join(" "),
+      // What the consent page suggests to call this sign-in.
+      device_name: hostname().replace(/\.local$/u, ""),
       code_challenge_method: "S256",
       code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     }).toString();

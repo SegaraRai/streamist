@@ -64,6 +64,24 @@ it("renders with what the server knew, and then with what the device stores", ()
   expect(device.values.theme).toBe("dark");
 });
 
+it("goes by the name its system gave it until it is given one", () => {
+  browser({});
+  const device = deviceStub();
+  device.seed(DEFAULT_DEVICE_SETTINGS, "居間のPC");
+  device.start();
+  expect(device.deviceName).toBe("居間のPC");
+  device.set("deviceName", "Desk");
+  expect(device.deviceName).toBe("Desk");
+
+  // The page to sign in on starts without what the server knows; the one after it brings it.
+  browser({});
+  const later = deviceStub();
+  later.start();
+  expect(later.deviceName).toBe("Chrome on Windows");
+  later.seed(DEFAULT_DEVICE_SETTINGS, "居間のPC");
+  expect(later.deviceName).toBe("居間のPC");
+});
+
 it("stores a change, tells the server, and follows another tab", () => {
   const { values, told, otherTab } = browser({});
   const device = deviceStub();

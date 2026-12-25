@@ -17,6 +17,8 @@ export const AuthorizationRequestSchema = z.object({
     host: z.string(),
     local: z.boolean(),
   }),
+  /** What the app calls the device it runs on, if it said so: a name to start from. */
+  deviceName: z.string().nullable(),
   scope: z.string(),
   /** Granted with any acceptance: what the app cannot work without. */
   required: z.array(z.string()),

@@ -17,7 +17,7 @@ export interface DeviceSettingsScope {
   href(path: string): string;
 }
 
-/** The name a device has until it is given one. */
+/** The name a device has until it is given one, unless its system has one for it. */
 export function defaultDeviceName(userAgent: string): string {
   return defaultPlaybackDeviceName(playbackDeviceKind(platform, userAgent), userAgent);
 }
@@ -43,11 +43,13 @@ export class DeviceSettingsState {
     return this.values.deviceName ?? this.#defaultName;
   }
 
-  /** Takes what the server rendered with. */
+  /** Takes what the server rendered with. Only the server learns what the system calls a device. */
   seed(values: DeviceSettings, defaultName: string): void {
+    if (defaultName) {
+      this.#defaultName = defaultName;
+    }
     if (!this.#started) {
       this.values = values;
-      this.#defaultName = defaultName;
     }
   }
 
@@ -57,7 +59,7 @@ export class DeviceSettingsState {
       return;
     }
     this.#started = true;
-    this.#defaultName = defaultDeviceName(navigator.userAgent);
+    this.#defaultName ||= defaultDeviceName(navigator.userAgent);
     this.#read();
     const keys = Object.values(deviceSettings).map(({ key, scoped }) =>
       scoped ? this.#scope.key(key) : key,

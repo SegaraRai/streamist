@@ -58,6 +58,11 @@ export async function proxyApiRequest(
   });
 }
 
+/** A browser does not tell what its device is called. */
+export function systemDeviceName(_request: Request): string | null {
+  return null;
+}
+
 /** Responses that only the Web Worker answers, before any page is resolved. */
 export async function platformResponse(
   event: RequestEvent,

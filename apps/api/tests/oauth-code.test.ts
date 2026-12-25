@@ -30,7 +30,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const authorize = async (redirectUri: string, headers: Record<string, string> = {}) =>
+const authorize = async (
+  redirectUri: string,
+  headers: Record<string, string> = {},
+  more: Record<string, string> = {},
+) =>
   oauth.request(
     `/authorize?${new URLSearchParams({
       client_id: "streamist-cli",
@@ -39,6 +43,7 @@ const authorize = async (redirectUri: string, headers: Record<string, string> = 
       code_challenge_method: "S256",
       code_challenge: await sha256(verifier),
       state: "opaque",
+      ...more,
     }).toString()}`,
     { headers },
     env,
@@ -83,6 +88,20 @@ it("tells a signed-out CLI whether it may show a code to copy", async () => {
   expect(allowed.status).toBe(302);
   expect(allowed.headers.get("location")).toContain("/login?");
   expect((await authorize("https://evil.example/oauth/code")).status).toBe(400);
+});
+
+it("suggests the name of the device that asks, if it said one that can name a grant", async () => {
+  const suggested = async (more: Record<string, string>) => {
+    const asked = await authorize(loopback, { cookie }, more);
+    const request = new URL(asked.headers.get("location")!).searchParams.get("request")!;
+    const response = await oauth.request(`/request/${request}`, { headers: { cookie } }, env);
+    const { data } = await response.json<{ data: { deviceName: string | null } }>();
+    return data.deviceName;
+  };
+  expect(await suggested({ device_name: " 居間のPC " })).toBe("居間のPC");
+  expect(await suggested({})).toBeNull();
+  expect(await suggested({ device_name: " " })).toBeNull();
+  expect(await suggested({ device_name: "a".repeat(81) })).toBeNull();
 });
 
 it("gives a code to copy five minutes, and one an app receives 90 seconds", async () => {

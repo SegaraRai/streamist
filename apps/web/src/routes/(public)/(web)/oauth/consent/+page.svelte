@@ -46,7 +46,7 @@
     connectApp.result?.redirectTo === null ? connectApp.result : undefined,
   );
   let chosen = $state<string[]>(untrack(() => [...(kept?.scopes ?? details?.suggested ?? [])]));
-  let name = $state(kept?.name ?? "");
+  let name = $state(untrack(() => kept?.name ?? details?.deviceName ?? ""));
 
   /** A scope keeps what it implies checked, and unchecking that unchecks the scope too. */
   function choose(scope: string, checked: boolean) {

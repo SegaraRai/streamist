@@ -48,9 +48,10 @@ clients name themselves by the HTTPS URL of a Client ID Metadata Document: the s
 redirect URIs in D1 for as long as its `Cache-Control` says within five minutes and a day, and
 then gives the client what its own MCP client may get. The consent page shows the URL's host
 beside the claimed name, and says so when the client runs on the computer (loopback redirects only).
-There is no dynamic client registration. Codes and tokens are stored as hashes, refresh tokens
-rotate on every use, and reuse revokes the grant. Refresh tokens never enter a WebView: the OS
-credential store owns them, and access tokens stay in native memory.
+The apps and the CLI name the device they run on in `device_name`, which the consent page suggests
+as the name of the grant. There is no dynamic client registration. Codes and tokens are stored as
+hashes, refresh tokens rotate on every use, and reuse revokes the grant. Refresh tokens never enter
+a WebView: the OS credential store owns them, and access tokens stay in native memory.
 
 Every authenticated route declares what it needs: a scope, or any principal (who it signs in as).
 `SCOPE_POLICIES` in `packages/core/src/scopes.ts` lists the scopes and, for each, whether only the

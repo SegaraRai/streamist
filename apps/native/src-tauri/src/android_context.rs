@@ -108,6 +108,50 @@ pub fn credential_store() -> keyring_core::Result<Arc<Store>> {
     }
 }
 
+/// What the user calls this device, or its model where the system does not say.
+pub fn device_name() -> Option<String> {
+    vm()?
+        .attach_current_thread(|env| -> jni::errors::Result<Option<String>> {
+            let application = application(env)?;
+            let resolver = env
+                .call_method(
+                    &application,
+                    jni_str!("getContentResolver"),
+                    jni_sig!("()Landroid/content/ContentResolver;"),
+                    &[],
+                )?
+                .l()?;
+            let setting = env.new_string("device_name")?;
+            let name = env
+                .call_static_method(
+                    jni_str!("android/provider/Settings$Global"),
+                    jni_str!("getString"),
+                    jni_sig!(
+                        "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;"
+                    ),
+                    &[JValue::Object(&resolver), JValue::Object(&setting)],
+                )?
+                .l()?;
+            let name = if name.is_null() {
+                env.get_static_field(
+                    jni_str!("android/os/Build"),
+                    jni_str!("MODEL"),
+                    jni_sig!("Ljava/lang/String;"),
+                )?
+                .l()?
+            } else {
+                name
+            };
+            if name.is_null() {
+                return Ok(None);
+            }
+            env.cast_local::<JString>(name)?
+                .try_to_string(env)
+                .map(Some)
+        })
+        .ok()?
+}
+
 /// The languages the user prefers, the first one most, as `ja-JP,en-US`.
 pub fn languages() -> Option<String> {
     vm()?

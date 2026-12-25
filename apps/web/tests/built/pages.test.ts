@@ -155,6 +155,11 @@ it("asks for consent with what the app wants, or says why it cannot", async () =
   }
 });
 
+it("suggests the name of the device that the app runs on", async () => {
+  const { html } = await textOf("/oauth/consent?request=fixture-windows");
+  expect(html).toMatch(/<input[^>]*value="DESKTOP-5F2K9QX"/u);
+});
+
 it("shows the code to copy into a terminal, or that there is none", async () => {
   const code = "q7Zr0nWm3xVtB5yLk2JdPfGs8HcTa1UeRi6OvNbXwE4";
   expect((await textOf(`/oauth/code?code=${code}&state=x`)).text).toContain(code);

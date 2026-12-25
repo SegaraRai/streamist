@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { hostname } from "node:os";
 
 import { expect, it } from "vite-plus/test";
 
@@ -22,6 +23,7 @@ it("checks callback state, uses PKCE and serializes concurrent refreshes", async
   const { authorizationUrl } = await session.login();
   const link = new URL(authorizationUrl!);
   expect(link.searchParams.get("client_id")).toBe("streamist-cli");
+  expect(hostname()).toContain(link.searchParams.get("device_name")!);
   const callback = new URL(link.searchParams.get("redirect_uri")!);
   callback.searchParams.set("code", "example");
   expect((await fetch(callback)).status).toBe(400);

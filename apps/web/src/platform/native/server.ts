@@ -28,6 +28,12 @@ export async function proxyApiRequest(
   return fetch(new Request(new URL(`${url.pathname}${url.search}`, HOST_API_ORIGIN), request));
 }
 
+/** What the system of this device calls it, as the host says in every request of a page. */
+export function systemDeviceName(request: Request): string | null {
+  const name = request.headers.get("x-streamist-device-name");
+  return name ? decodeURIComponent(name) : null;
+}
+
 export async function platformResponse(_event: RequestEvent): Promise<Response | null> {
   return null;
 }

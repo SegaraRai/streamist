@@ -527,6 +527,9 @@ oauth.get("/authorize", limitOAuth, async (context) => {
       302,
     );
   }
+  // Only a suggestion for the consent page, so one that cannot name a grant is left out. The apps
+  // and the CLI send it; other clients are known by the name in their metadata.
+  const deviceName = native ? GrantNameSchema.safeParse(query.device_name) : null;
   const requestToken = randomToken();
   const requestHash = await sha256(requestToken);
   const now = Date.now();
@@ -540,6 +543,7 @@ oauth.get("/authorize", limitOAuth, async (context) => {
     state: query.state,
     expiresAt: now + AUTHORIZATION_REQUEST_MILLIS,
     createdAt: now,
+    deviceName: deviceName?.data ?? null,
   });
   return Response.redirect(
     new URL(`/oauth/consent?request=${encodeURIComponent(requestToken)}`, context.env.APP_ORIGIN),
@@ -582,6 +586,7 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
         // A loopback redirect proves nothing about which program receives the code.
         local: metadata ? loopbackOnly(metadata) : false,
       },
+      deviceName: request.device_name,
       scope: request.scope,
       ...consentChoices(client, request.scope),
     },
