@@ -84,6 +84,18 @@ it("serves lyrics and comments per track instead of in the snapshot", async () =
       data: { id: trackId, comment: "Live take", lyrics: "First line\nSecond line" },
     });
 
+    expect(library.trackTexts([trackId, randomUUIDv7()])).toEqual({
+      [trackId]: { lyricsKind: "plain", hasComment: true, sourceTags: null },
+    });
+    await apply({
+      type: "track.update",
+      trackId,
+      patch: { comment: null, lyrics: "[00:01.00]First line\n[00:02.00]Second line" },
+    });
+    expect(library.trackTexts([trackId])).toEqual({
+      [trackId]: { lyricsKind: "lrc", hasComment: false, sourceTags: null },
+    });
+
     const missing = library.trackDetails(caller, randomUUIDv7());
     expect(missing).toMatchObject({ ok: false, status: 404 });
   } finally {

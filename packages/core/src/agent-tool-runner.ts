@@ -16,7 +16,11 @@ import {
 } from "./api.ts";
 import { AlbumMergePreviewSchema, TrackBatchPreviewSchema } from "./change-previews.ts";
 import { collectionTrackIds, searchLibrary, tracksToEdit } from "./library-query.ts";
-import { LibraryQueryResponseSchema, librarySqlSchemaInfo } from "./library-sql.ts";
+import {
+  LIBRARY_SQL_NOTES,
+  LibraryQueryResponseSchema,
+  librarySqlSchemaInfo,
+} from "./library-sql.ts";
 import { LIMITS } from "./limits.ts";
 import {
   ArtistMergePreviewSchema,
@@ -597,6 +601,7 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
         tables: librarySqlSchemaInfo({
           history: runtime.scopes.has("history:read"),
         }),
+        notes: LIBRARY_SQL_NOTES,
       });
     },
 

@@ -205,6 +205,7 @@ it("lists the query tables without asking the server", async () => {
   expect((value as { tables: { name: string }[] }).tables.map(({ name }) => name)).toContain(
     "tracks",
   );
+  expect((value as { notes: string[] }).notes.join(" ")).toContain("LIKE");
 });
 
 it("runs a query and lets the agent fix the one it got wrong", async () => {

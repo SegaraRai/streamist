@@ -68,7 +68,12 @@ import {
   requestedProfile,
   type ProfileOperation,
 } from "./profiles.ts";
-import { libraryIndex, readTrackDetails, servePublicMedia } from "./public-library.ts";
+import {
+  libraryIndex,
+  readTrackDetails,
+  readTrackTexts,
+  servePublicMedia,
+} from "./public-library.ts";
 import countOwnerImages from "./queries/images/count-owner-images.sql";
 import releaseFinishedDispatch from "./queries/jobs/release-finished-dispatch.sql";
 import { pruneEntityRedirects, resolveEntityRedirect } from "./redirects.ts";
@@ -349,6 +354,11 @@ export class LibraryDurableObject extends DurableObject<Env> {
     return this.#visibleTrack(caller, trackId)
       ? readTrackDetails(this, trackId)
       : fail(404, "Track not found");
+  }
+
+  /** For the query sandbox, about tracks that {@link sync} answered it. */
+  trackTexts(trackIds: readonly string[]) {
+    return readTrackTexts(this, trackIds);
   }
 
   entityRedirect(caller: LibraryCaller, entityType: EntityRedirectType, entityId: string) {

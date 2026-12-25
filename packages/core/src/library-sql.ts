@@ -2,12 +2,14 @@ import { z } from "zod";
 
 import { apiResult } from "./api.ts";
 import { primaryArtistId } from "./credits.ts";
+import { parseLyrics } from "./lyrics.ts";
 import { PLAY_COUNTED_MILLIS, type Play } from "./plays.ts";
-import type { PublicLibraryEntity } from "./public-library.ts";
+import { hasPlayableAudio, type PublicLibraryEntity } from "./public-library.ts";
 
 /**
  * The library as SQL tables, for read-only queries by agents and for exports. The tables hold
- * only what the public snapshot holds, so they show exactly what the caller's profile sees.
+ * only what the public snapshot holds, and {@link TrackTexts} of its tracks, so they show exactly
+ * what the caller's profile sees.
  * Values that depend on another record, such as a track's release date inherited from its album
  * or the tags it inherits, come from the views, so a change to one record rewrites only its rows.
  */
@@ -17,6 +19,28 @@ import type { PublicLibraryEntity } from "./public-library.ts";
  * needs no bump: {@link librarySqlVersion} covers it.
  */
 const LIBRARY_SQL_ROWS_VERSION = 1;
+
+export const LIBRARY_QUERY_MAX_LENGTH = 10_000;
+
+/** The rows a query answers with at most; it reports that more exist. */
+export const LIBRARY_QUERY_MAX_ROWS = 1_000;
+
+/** Words outside quotes and comments that only a statement that writes or changes the schema uses. */
+const WRITING_WORDS = new Set([
+  "INSERT",
+  "UPDATE",
+  "DELETE",
+  "REPLACE",
+  "CREATE",
+  "DROP",
+  "ALTER",
+  "ATTACH",
+  "DETACH",
+  "PRAGMA",
+  "VACUUM",
+  "REINDEX",
+  "ANALYZE",
+]);
 
 type SqlType = "TEXT" | "INTEGER" | "REAL";
 
@@ -31,6 +55,8 @@ interface SqlTable {
   name: string;
   columns: readonly SqlColumn[];
   primaryKey: readonly string[];
+  /** Columns that the views look rows up by. */
+  indexes?: readonly (readonly string[])[];
   /** Hidden from the schema agents read: a view shows it. */
   internal?: true;
 }
@@ -68,33 +94,44 @@ export const LIBRARY_SQL_TABLES = [
     ],
   },
   {
-    name: "albums",
+    name: "album_rows",
+    internal: true,
     primaryKey: ["id"],
     columns: [
       text("id"),
       text("title"),
       text("sort_title"),
-      text("language", "BCP 47 language of the titles, where the user set one"),
-      text("artist_id", "the first primary artist; all artists are in credits"),
-      text("release_date", "YYYY-MM-DD; parts beyond release_precision are the first"),
-      text("release_precision", "year, month or day"),
+      text("language"),
+      text("artist_id"),
+      text("release_date"),
+      text("release_precision"),
       integer("release_year"),
       text("description"),
-      integer("disc_count"),
       real("integrated_lufs"),
       real("true_peak_dbtp"),
       ...timestamps,
     ],
   },
   {
+    name: "album_discs",
+    primaryKey: ["album_id", "disc_number"],
+    columns: [
+      text("album_id", "only discs that were given a title or a catalog number have a row"),
+      integer("disc_number"),
+      text("title"),
+      text("catalog", "catalog number"),
+    ],
+  },
+  {
     name: "album_tags",
     primaryKey: ["album_id", "tag_id"],
-    columns: [text("album_id"), text("tag_id"), integer("position")],
+    columns: [text("album_id"), text("tag_id"), integer("position", "from 0")],
   },
   {
     name: "track_rows",
     internal: true,
     primaryKey: ["id"],
+    indexes: [["album_id"]],
     columns: [
       text("id"),
       text("title"),
@@ -114,9 +151,23 @@ export const LIBRARY_SQL_TABLES = [
       real("true_peak_dbtp"),
       real("loudness_range_lu"),
       integer("mono"),
+      text("lyrics_kind"),
+      integer("has_comment"),
+      text("source_tags"),
+      integer("playable"),
+      integer("encoded_byte_size"),
+      integer("cue_split"),
+      text("cue_sheet_name"),
+      text("file_id"),
       text("file_name"),
       text("file_media_type"),
       integer("file_byte_size"),
+      text("codec"),
+      integer("lossless"),
+      integer("sample_rate"),
+      integer("bit_depth"),
+      integer("channels"),
+      integer("bitrate_kbps"),
       ...timestamps,
     ],
   },
@@ -132,7 +183,7 @@ export const LIBRARY_SQL_TABLES = [
     columns: [
       text("subject_type", "album or track"),
       text("subject_id"),
-      integer("position"),
+      integer("position", "from 0, across all roles"),
       text("artist_id"),
       text("credited_as", "the name as credited, when it differs from the artist's"),
       text(
@@ -161,7 +212,33 @@ export const LIBRARY_SQL_TABLES = [
   {
     name: "playlist_entries",
     primaryKey: ["playlist_id", "position"],
-    columns: [text("playlist_id"), integer("position"), text("entry_id"), text("track_id")],
+    columns: [
+      text("playlist_id"),
+      integer("position", "from 0"),
+      text("entry_id"),
+      text("track_id"),
+    ],
+  },
+  {
+    name: "images",
+    primaryKey: ["id"],
+    indexes: [["owner_id"]],
+    columns: [
+      text("id"),
+      text("owner_type", "album, artist or playlist"),
+      text("owner_id"),
+      text(
+        "role",
+        "artwork: the one shown for its owner; heroBackground: behind an artist's page; null: neither. An owner without artwork has no row with that role",
+      ),
+      text("name"),
+      integer("width", "pixels, like height"),
+      integer("height"),
+      text("file_name", "the uploaded file; null for a picture embedded in an audio file"),
+      text("file_media_type"),
+      integer("file_byte_size"),
+      ...timestamps,
+    ],
   },
 ] as const satisfies readonly SqlTable[];
 
@@ -173,6 +250,33 @@ interface SqlView {
 
 export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
   {
+    name: "albums",
+    select: `SELECT a.id, a.title, a.sort_title, a.language, a.artist_id, a.release_date,
+        a.release_precision, a.release_year, a.description,
+        (SELECT COUNT(DISTINCT t.disc_number) FROM track_rows t WHERE t.album_id = a.id)
+          AS disc_count,
+        (SELECT i.id FROM images i WHERE i.owner_id = a.id AND i.role = 'artwork' LIMIT 1)
+          AS artwork_id,
+        a.integrated_lufs, a.true_peak_dbtp, a.created_at, a.updated_at
+      FROM album_rows a`,
+    columns: [
+      text("id"),
+      text("title"),
+      text("sort_title"),
+      text("language", "BCP 47 language of the titles, where the user set one"),
+      text("artist_id", "the first primary artist; all artists are in credits"),
+      text("release_date", "YYYY-MM-DD; parts beyond release_precision are the first"),
+      text("release_precision", "year, month or day"),
+      integer("release_year"),
+      text("description"),
+      integer("disc_count", "discs that have tracks"),
+      text("artwork_id", "its artwork in images; null without artwork"),
+      real("integrated_lufs"),
+      real("true_peak_dbtp"),
+      ...timestamps,
+    ],
+  },
+  {
     name: "tracks",
     select: `SELECT t.id, t.title, t.sort_title, COALESCE(t.own_language, a.language) AS language,
         t.album_id, t.artist_id, t.disc_number,
@@ -183,8 +287,11 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
         CAST(substr(COALESCE(t.own_release_date, a.release_date), 1, 4) AS INTEGER) AS release_year,
         t.own_release_date IS NULL AS release_date_from_album,
         t.genre, t.bpm, t.isrc, t.integrated_lufs, t.true_peak_dbtp, t.loudness_range_lu, t.mono,
-        t.file_name, t.file_media_type, t.file_byte_size, t.created_at, t.updated_at
-      FROM track_rows t LEFT JOIN albums a ON a.id = t.album_id`,
+        t.lyrics_kind, t.has_comment, t.source_tags, t.playable, t.encoded_byte_size,
+        t.cue_split, t.cue_sheet_name, t.file_id, t.file_name, t.file_media_type,
+        t.file_byte_size, t.codec, t.lossless, t.sample_rate, t.bit_depth, t.channels,
+        t.bitrate_kbps, t.created_at, t.updated_at
+      FROM track_rows t LEFT JOIN album_rows a ON a.id = t.album_id`,
     columns: [
       text("id"),
       text("title"),
@@ -206,10 +313,49 @@ export const LIBRARY_SQL_VIEWS: readonly SqlView[] = [
       real("true_peak_dbtp"),
       real("loudness_range_lu"),
       integer("mono", "1 for a mono recording"),
-      text("file_name", "the uploaded file"),
+      text(
+        "lyrics_kind",
+        "lrc: timed lyrics that follow the music; plain: lyrics without times; null: no lyrics. get_track_details reads the text",
+      ),
+      integer("has_comment", "1 when the track has a comment"),
+      text(
+        "source_tags",
+        "JSON object of the tags the file carried when it was added, without its comment: title, album, artist, albumArtist, trackNumber, discNumber, genre, releaseDate {value, precision}, isrc, songwriter, composer, lyricist, bpm, and plural keys such as artists for several names; read with source_tags ->> '$.title'",
+      ),
+      integer("playable", "0 when no encoded audio to stream exists"),
+      integer("encoded_byte_size", "all encoded files of the track together"),
+      integer("cue_split", "1 when the track is a part of its file, cut by a CUE sheet"),
+      text("cue_sheet_name", "the uploaded CUE sheet"),
+      text(
+        "file_id",
+        "the uploaded file, which the tracks of a CUE sheet share; null when it is not stored",
+      ),
+      text("file_name"),
       text("file_media_type"),
-      integer("file_byte_size"),
+      integer(
+        "file_byte_size",
+        "of the whole file, so tracks that share it repeat it: sum byte_size of source_files instead",
+      ),
+      text("codec", "of the uploaded file, like the columns after it; null when not measured"),
+      integer("lossless", "1 or 0"),
+      integer("sample_rate", "Hz"),
+      integer("bit_depth", "null for lossy codecs"),
+      integer("channels"),
+      integer("bitrate_kbps"),
       ...timestamps,
+    ],
+  },
+  {
+    name: "source_files",
+    select: `SELECT file_id AS id, MIN(file_name) AS name, MIN(file_media_type) AS media_type,
+        MIN(file_byte_size) AS byte_size, COUNT(*) AS track_count
+      FROM track_rows WHERE file_id IS NOT NULL GROUP BY file_id`,
+    columns: [
+      text("id", "an uploaded audio file once, however many tracks it holds; tracks.file_id"),
+      text("name"),
+      text("media_type"),
+      integer("byte_size"),
+      integer("track_count"),
     ],
   },
   {
@@ -320,6 +466,12 @@ export function librarySqlSchema(options: LibrarySqlOptions = {}): string[] {
           .map((column) => `${column.name} ${column.type}`)
           .join(", ")}, PRIMARY KEY (${table.primaryKey.join(", ")})) WITHOUT ROWID`,
     ),
+    ...sqlTables(options).flatMap((table) =>
+      (table.indexes ?? []).map(
+        (columns) =>
+          `CREATE INDEX ${table.name}_by_${columns.join("_")} ON ${table.name} (${columns.join(", ")})`,
+      ),
+    ),
     ...sqlViews(options).map((view) => `CREATE VIEW ${view.name} AS ${view.select}`),
   ];
 }
@@ -365,6 +517,15 @@ export function librarySqlSchemaInfo(options: LibrarySqlOptions = {}): {
   ];
 }
 
+/** What a query runs into that neither the tables nor SQLite's own documentation tell. */
+export const LIBRARY_SQL_NOTES: readonly string[] = [
+  "Queries run on SQLite in a Cloudflare Durable Object, whose limits are lower than SQLite's defaults.",
+  "LIKE and GLOB patterns hold at most 50 bytes, about 16 Japanese characters: find longer text with instr(lower(title), lower('text')) > 0, as instr() is case-sensitive.",
+  "LIKE and lower() fold the case of ASCII letters only, and text compares exactly otherwise: full and half width, accents and kana differ. Search finds text regardless of these.",
+  "UNION, INTERSECT and EXCEPT join at most 5 SELECTs: list more values with VALUES (1), (2), and join more SELECTs in groups, each a subquery in FROM.",
+  "REGEXP, median() and percentile() do not exist. Window functions and the JSON functions do.",
+];
+
 /** The tables and views a query reads, described for whoever writes it. */
 export function librarySqlSchemaDescription(options: LibrarySqlOptions = {}): string {
   const describe = (name: string, columns: readonly SqlColumn[]) =>
@@ -374,6 +535,8 @@ export function librarySqlSchemaDescription(options: LibrarySqlOptions = {}): st
       .filter((table) => !table.internal)
       .map((table) => describe(table.name, table.columns)),
     ...sqlViews(options).map((view) => describe(view.name, view.columns)),
+    "",
+    ...LIBRARY_SQL_NOTES,
   ].join("\n");
 }
 
@@ -393,7 +556,8 @@ export const LIBRARY_SQL_OWNED: Partial<
 > = {
   artist: [{ table: "artists", key: "id" }],
   album: [
-    { table: "albums", key: "id" },
+    { table: "album_rows", key: "id" },
+    { table: "album_discs", key: "album_id" },
     { table: "album_tags", key: "album_id" },
     { table: "credits", key: "subject_id" },
   ],
@@ -407,6 +571,7 @@ export const LIBRARY_SQL_OWNED: Partial<
     { table: "playlists", key: "id" },
     { table: "playlist_entries", key: "playlist_id" },
   ],
+  image: [{ table: "images", key: "id" }],
 };
 
 function credits(
@@ -433,9 +598,40 @@ function credits(
 const year = (date: string | null | undefined) => (date ? Number(date.slice(0, 4)) : null);
 const bool = (value: boolean) => (value ? 1 : 0);
 
-/** A record's rows in the tables of {@link LIBRARY_SQL_OWNED}; images have none. */
-export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
-  const stamps = { created_at: entity.createdAt, updated_at: entity.updatedAt };
+/** What the tables tell of the long texts of a track, which the snapshot leaves out. */
+export interface TrackTexts {
+  lyricsKind: "plain" | "lrc" | null;
+  hasComment: boolean;
+  /** JSON of the file's tags, without its comment. */
+  sourceTags: string | null;
+}
+
+const NO_TEXTS: TrackTexts = {
+  lyricsKind: null,
+  hasComment: false,
+  sourceTags: null,
+};
+
+/** How lyrics are written: `lrc` only where the player can follow them. */
+export function lyricsKind(lyrics: string | null): TrackTexts["lyricsKind"] {
+  if (!lyrics?.trim()) {
+    return null;
+  }
+  return parseLyrics(lyrics).lines ? "lrc" : "plain";
+}
+
+/** The ID in a `/media/source/{id}` locator, which may be absolute. */
+const sourceFileId = (path: string | null | undefined) => path?.split("/").at(-1) ?? null;
+
+/** A record's rows in the tables of {@link LIBRARY_SQL_OWNED}; `texts` are those of a track. */
+export function librarySqlRows(
+  entity: PublicLibraryEntity,
+  texts: TrackTexts = NO_TEXTS,
+): LibrarySqlRows {
+  const stamps = {
+    created_at: entity.createdAt,
+    updated_at: entity.updatedAt,
+  };
   switch (entity.entityType) {
     case "artist":
       return {
@@ -453,7 +649,7 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
       };
     case "album":
       return {
-        albums: [
+        album_rows: [
           {
             id: entity.id,
             title: entity.title,
@@ -464,12 +660,17 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
             release_precision: entity.releaseDate?.precision ?? null,
             release_year: year(entity.releaseDate?.value),
             description: entity.description,
-            disc_count: entity.discs.length,
             integrated_lufs: entity.analysis.integratedLufs ?? null,
             true_peak_dbtp: entity.analysis.truePeakDbtp ?? null,
             ...stamps,
           },
         ],
+        album_discs: entity.discs.map((disc) => ({
+          album_id: entity.id,
+          disc_number: disc.discNumber,
+          title: disc.title,
+          catalog: disc.catalog,
+        })),
         album_tags: entity.tagIds.map((tagId, position) => ({
           album_id: entity.id,
           tag_id: tagId,
@@ -477,7 +678,8 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
         })),
         credits: credits("album", entity.id, entity.credits),
       };
-    case "track":
+    case "track": {
+      const audio = entity.sourceFile?.audio;
       return {
         track_rows: [
           {
@@ -499,9 +701,23 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
             true_peak_dbtp: entity.analysis.truePeakDbtp ?? null,
             loudness_range_lu: entity.analysis.loudnessRangeLu ?? null,
             mono: bool(entity.analysis.mono),
+            lyrics_kind: texts.lyricsKind,
+            has_comment: bool(texts.hasComment),
+            source_tags: texts.sourceTags,
+            playable: bool(hasPlayableAudio(entity)),
+            encoded_byte_size: entity.variants.reduce((sum, { byteSize }) => sum + byteSize, 0),
+            cue_split: bool(entity.cueRange !== null),
+            cue_sheet_name: entity.sourceFile?.cueSheet?.filename ?? null,
+            file_id: sourceFileId(entity.sourceFile?.downloadPath),
             file_name: entity.sourceFile?.filename ?? null,
             file_media_type: entity.sourceFile?.mediaType ?? null,
             file_byte_size: entity.sourceFile?.byteSize ?? null,
+            codec: audio?.codec ?? null,
+            lossless: audio ? bool(audio.lossless) : null,
+            sample_rate: audio?.sampleRate ?? null,
+            bit_depth: audio?.bitDepth ?? null,
+            channels: audio?.channels ?? null,
+            bitrate_kbps: audio?.bitrateKbps ?? null,
             ...stamps,
           },
         ],
@@ -512,8 +728,17 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
         })),
         credits: credits("track", entity.id, entity.credits),
       };
+    }
     case "tag":
-      return { tags: [{ id: entity.id, name: entity.name, ...stamps }] };
+      return {
+        tags: [
+          {
+            id: entity.id,
+            name: entity.name,
+            ...stamps,
+          },
+        ],
+      };
     case "playlist":
       return {
         playlists: [
@@ -532,8 +757,25 @@ export function librarySqlRows(entity: PublicLibraryEntity): LibrarySqlRows {
           track_id: entry.trackId,
         })),
       };
+    case "image":
+      return {
+        images: [
+          {
+            id: entity.id,
+            owner_type: entity.owner.type,
+            owner_id: entity.owner.id,
+            role: entity.role,
+            name: entity.name,
+            width: entity.width,
+            height: entity.height,
+            file_name: entity.sourceFile?.filename ?? null,
+            file_media_type: entity.sourceFile?.mediaType ?? null,
+            file_byte_size: entity.sourceFile?.byteSize ?? null,
+            ...stamps,
+          },
+        ],
+      };
     default:
-      // Images have no table.
       return {};
   }
 }
@@ -583,10 +825,6 @@ function fingerprint(value: string): string {
   }
   return (first >>> 0).toString(16).padStart(8, "0") + (second >>> 0).toString(16).padStart(8, "0");
 }
-
-export const LIBRARY_QUERY_MAX_LENGTH = 10_000;
-/** The rows a query answers with at most; it reports that more exist. */
-export const LIBRARY_QUERY_MAX_ROWS = 1_000;
 
 /**
  * Why a query cannot run, or null: it must be one SELECT or WITH statement that only reads.
@@ -678,23 +916,6 @@ export function libraryQueryError(sql: string): string | null {
   }
   return null;
 }
-
-/** Words outside quotes and comments that only a statement that writes or changes the schema uses. */
-const WRITING_WORDS = new Set([
-  "INSERT",
-  "UPDATE",
-  "DELETE",
-  "REPLACE",
-  "CREATE",
-  "DROP",
-  "ALTER",
-  "ATTACH",
-  "DETACH",
-  "PRAGMA",
-  "VACUUM",
-  "REINDEX",
-  "ANALYZE",
-]);
 
 /** The kind of record an ID column names, by its name: alias IDs as track_id, album_id… */
 export function libraryQueryIdColumns(

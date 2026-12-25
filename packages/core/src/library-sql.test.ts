@@ -12,6 +12,7 @@ import {
   librarySqlSchema,
   librarySqlSchemaDescription,
   librarySqlVersion,
+  lyricsKind,
   type LibrarySqlTableName,
   type PublicLibraryEntity,
 } from "./index.ts";
@@ -44,6 +45,7 @@ const album = parse({
   tagIds: [bgm.id],
   artwork: null,
   analysis: { integratedLufs: -12, truePeakDbtp: -0.5, trackCount: 2 },
+  discs: [{ discNumber: 2, title: "Bonus", catalog: "ABCD-2" }],
   ...record,
 });
 const track = (suffix: string, extra: Record<string, unknown> = {}) =>
@@ -89,6 +91,35 @@ const playlist = parse({
   ...record,
 });
 
+const image = parse({
+  entityType: "image",
+  id: id("40"),
+  name: "Cover",
+  owner: { type: "album", id: album.id },
+  role: "artwork",
+  width: 600,
+  height: 600,
+  palette: {
+    algorithm: "oklab-kmeans-v1",
+    dominant: "#000000",
+    accent: "#000000",
+    swatches: [{ hex: "#000000", population: 1, x: 0, y: 0, lightness: 0, chroma: 0, hue: 0 }],
+  },
+  preview: {
+    id: id("40"),
+    sources: [{ src: "/media/image/x", width: 600, height: 600 }],
+    width: 600,
+    height: 600,
+    palette: {
+      algorithm: "oklab-kmeans-v1",
+      dominant: "#000000",
+      accent: "#000000",
+      swatches: [{ hex: "#000000", population: 1, x: 0, y: 0, lightness: 0, chroma: 0, hue: 0 }],
+    },
+  },
+  ...record,
+});
+
 describe("library SQL rows", () => {
   it("writes a track's own release date and tags, leaving the album's to the views", () => {
     const rows = librarySqlRows(encore);
@@ -115,7 +146,7 @@ describe("library SQL rows", () => {
       expect.objectContaining({ position: 1, role: "composer", role_label: "Music" }),
     ]);
     expect(librarySqlRows(artist).artists?.[0]?.aliases).toBe('["Alias"]');
-    expect(librarySqlRows(album).albums?.[0]).toMatchObject({
+    expect(librarySqlRows(album).album_rows?.[0]).toMatchObject({
       release_year: 1998,
       integrated_lufs: -12,
     });
@@ -125,8 +156,51 @@ describe("library SQL rows", () => {
     ]);
   });
 
+  it("tells the file of a track by its ID, wherever its media is served from", () => {
+    const file = {
+      filename: "disc.flac",
+      mediaType: "audio/flac",
+      byteSize: 400,
+      kind: "audio",
+      audio: { codec: "flac", lossless: true, sampleRate: 96_000, bitDepth: 24, channels: 2 },
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    };
+    for (const downloadPath of [
+      `/media/source/${id("50")}`,
+      `https://music.example/media/source/${id("50")}`,
+    ]) {
+      const cut = track("22", {
+        sourceFile: { ...file, downloadPath },
+        cueRange: { trackNumber: 1, startFrame: 0, endFrame: 75 },
+      });
+      expect(librarySqlRows(cut).track_rows?.[0]).toMatchObject({
+        file_id: id("50"),
+        codec: "flac",
+        lossless: 1,
+        sample_rate: 96_000,
+        bit_depth: 24,
+        cue_split: 1,
+        playable: 0,
+      });
+    }
+    expect(librarySqlRows(opening).track_rows?.[0]).toMatchObject({
+      file_id: null,
+      lossless: null,
+      cue_split: 0,
+    });
+  });
+
+  it("calls lyrics LRC only where the player can follow them", () => {
+    expect(lyricsKind(null)).toBeNull();
+    expect(lyricsKind(" \n")).toBeNull();
+    expect(lyricsKind("First\nSecond")).toBe("plain");
+    expect(lyricsKind("[00:01.00]First\n[00:02.00]Second")).toBe("lrc");
+    expect(lyricsKind("[00:00.00]First\n[00:00.00]Second")).toBe("plain");
+  });
+
   it("writes every column of a table and only tables the record owns", () => {
-    for (const entity of [artist, bgm, album, opening, playlist]) {
+    for (const entity of [artist, bgm, album, opening, playlist, image]) {
       const owned = LIBRARY_SQL_OWNED[entity.entityType]!.map(({ table }) => table);
       for (const [table, rows] of Object.entries(librarySqlRows(entity))) {
         expect(owned).toContain(table);

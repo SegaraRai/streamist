@@ -3,6 +3,7 @@ import {
   TrackDetailsSchema,
   UNKNOWN_MEDIA_TYPE,
   isUploadMediaType,
+  lyricsKind,
   mediaTypeForAudioVariant,
   selectLibraryPart,
   type Entity,
@@ -13,6 +14,7 @@ import {
   type LibraryViewOptions,
   type PublicArtwork,
   type PublicLibraryEntity,
+  type TrackTexts,
 } from "@streamist/core";
 
 import { structuredLog } from "../ops/observability.ts";
@@ -39,6 +41,7 @@ import listSelectedAudioVariants from "./queries/public/list-selected-audio-vari
 import listSelectedEntities from "./queries/public/list-selected-entities.sql";
 import listSelectedImageSizes from "./queries/public/list-selected-image-sizes.sql";
 import listSelectedSourceFiles from "./queries/public/list-selected-source-files.sql";
+import listTrackTexts from "./queries/public/list-track-texts.sql";
 import { fail, ok } from "./result.ts";
 import { currentRevision } from "./store.ts";
 import type {
@@ -440,6 +443,30 @@ export async function servePublicMedia(
     );
   }
   return serveMediaObject(lib, range, row.object_key, row.media_type, true);
+}
+
+/**
+ * What the query tables tell of the texts that the snapshot leaves out. The caller asks only for
+ * tracks that its view of the library showed it.
+ */
+export function readTrackTexts(
+  lib: LibraryDurableObject,
+  trackIds: readonly string[],
+): Record<string, TrackTexts> {
+  return Object.fromEntries(
+    listTrackTexts
+      .runSync(lib.sql, {
+        idsJson: JSON.stringify(trackIds),
+      })
+      .map((row) => [
+        row.entity_id,
+        {
+          lyricsKind: lyricsKind(row.lyrics as string | null),
+          hasComment: row.has_comment,
+          sourceTags: row.source_tags,
+        },
+      ]),
+  );
 }
 
 /** Reads the text of a track that the snapshot leaves out. */

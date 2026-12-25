@@ -6,6 +6,7 @@ import {
   type Play,
   type LibraryQueryResult,
   type PublicLibraryEntity,
+  type TrackTexts,
 } from "@streamist/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -152,6 +153,9 @@ let db: DatabaseSync;
 let writes: string[];
 let changes: Changes;
 let sync: ReturnType<typeof vi.fn>;
+let texts: Record<string, TrackTexts>;
+const trackTexts = async (ids: readonly string[]) =>
+  Object.fromEntries(Object.entries(texts).filter(([trackId]) => ids.includes(trackId)));
 let env: Env;
 let sandbox: LibraryQuerySandbox;
 
@@ -165,13 +169,14 @@ beforeEach(() => {
     deleted: [],
     revision: 5,
   };
+  texts = {};
   sync = vi.fn(async (_caller: LibraryCaller, cursor: { after: number }) =>
     cursor.after === changes.revision
       ? { ok: true, data: { mode: "delta", entities: [], deleted: [], revision: changes.revision } }
       : { ok: true, data: changes },
   );
   env = {
-    LIBRARIES: { getByName: (name: string) => (name === "library" ? { sync } : null) },
+    LIBRARIES: { getByName: (name: string) => (name === "library" ? { sync, trackTexts } : null) },
   } as unknown as Env;
   sandbox = new LibraryQuerySandbox(made.state, env);
 });
@@ -221,6 +226,83 @@ describe("library query sandbox", () => {
     ]);
   });
 
+  it("counts discs by their tracks, and a file once however many tracks share it", async () => {
+    const sourceFile = {
+      filename: "disc.flac",
+      mediaType: "audio/flac",
+      byteSize: 400,
+      kind: "audio",
+      downloadPath: `/media/source/${id("50")}`,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    };
+    changes.entities = [
+      artist,
+      album,
+      track("20", { sourceFile }),
+      track("21", { sourceFile, discNumber: 2 }),
+    ];
+    expect((await rows("SELECT disc_count, artwork_id FROM albums")).rows).toEqual([[2, null]]);
+    expect((await rows("SELECT SUM(file_byte_size) FROM tracks")).rows).toEqual([[800]]);
+    expect((await rows("SELECT SUM(byte_size), SUM(track_count) FROM source_files")).rows).toEqual([
+      [400, 2],
+    ]);
+  });
+
+  it("finds albums by their artwork as it comes and goes", async () => {
+    const palette = {
+      algorithm: "oklab-kmeans-v1",
+      dominant: "#000000",
+      accent: "#000000",
+      swatches: [{ hex: "#000000", population: 1, x: 0, y: 0, lightness: 0, chroma: 0, hue: 0 }],
+    };
+    const image = (role: "artwork" | null) =>
+      parse({
+        entityType: "image",
+        id: id("40"),
+        name: "Cover",
+        owner: { type: "album", id: album.id },
+        role,
+        width: 600,
+        height: 600,
+        palette,
+        preview: {
+          id: id("40"),
+          sources: [{ src: "/media/image/x", width: 600, height: 600 }],
+          width: 600,
+          height: 600,
+          palette,
+        },
+        ...record,
+      });
+    const without = "SELECT count(*) FROM albums WHERE artwork_id IS NULL";
+    expect((await rows(without)).rows).toEqual([[1]]);
+    changes = { mode: "delta", entities: [image("artwork")], deleted: [], revision: 6 };
+    expect((await rows(without)).rows).toEqual([[0]]);
+    expect((await rows("SELECT width FROM images")).rows).toEqual([[600]]);
+    changes = { mode: "delta", entities: [image(null)], deleted: [], revision: 7 };
+    expect((await rows(without)).rows).toEqual([[1]]);
+  });
+
+  it("tells the texts that the snapshot leaves out, also when only they change", async () => {
+    texts = {
+      [opening.id]: {
+        lyricsKind: "lrc",
+        hasComment: true,
+        sourceTags: '{"title":"Opening (file)"}',
+      },
+    };
+    const sql =
+      "SELECT lyrics_kind, has_comment, source_tags ->> '$.title' FROM tracks ORDER BY track_number";
+    expect((await rows(sql)).rows).toEqual([
+      ["lrc", 1, "Opening (file)"],
+      [null, 0, null],
+    ]);
+    texts = { [opening.id]: { lyricsKind: "plain", hasComment: false, sourceTags: null } };
+    changes = { mode: "delta", entities: [opening], deleted: [], revision: 6 };
+    expect((await rows(sql)).rows[0]).toEqual(["plain", 0, null]);
+  });
+
   it("rewrites only what changed, and removes what the library no longer shows", async () => {
     await rows("SELECT 1");
     writes.length = 0;
@@ -231,7 +313,7 @@ describe("library query sandbox", () => {
       revision: 6,
     };
     expect((await rows("SELECT title FROM tracks")).rows).toEqual([["Renamed"]]);
-    expect(writes.some((sql) => sql.includes("INTO albums"))).toBe(false);
+    expect(writes.some((sql) => sql.includes("INTO album_rows"))).toBe(false);
 
     // A profile's library always comes whole: unchanged records are not written again.
     writes.length = 0;
@@ -242,7 +324,7 @@ describe("library query sandbox", () => {
       revision: 7,
     };
     expect((await rows("SELECT count(*) FROM tags")).rows).toEqual([[0]]);
-    expect(writes.some((sql) => sql.includes("INTO albums"))).toBe(false);
+    expect(writes.some((sql) => sql.includes("INTO album_rows"))).toBe(false);
     expect(writes.some((sql) => sql.includes("INTO track_rows"))).toBe(true);
   });
 
@@ -393,6 +475,7 @@ describe("library query sandbox with the history", () => {
     playsAfterCalls = [];
     const library = {
       sync,
+      trackTexts,
       playsAfter: async (_caller: LibraryCaller, from: HistoryCursor) => {
         playsAfterCalls.push(from);
         return (

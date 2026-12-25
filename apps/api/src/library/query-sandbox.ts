@@ -15,6 +15,7 @@ import {
   type LibraryQueryResult,
   type LibrarySqlTableName,
   type PublicLibraryEntity,
+  type TrackTexts,
 } from "@streamist/core";
 import { DurableObject } from "cloudflare:workers";
 
@@ -39,6 +40,9 @@ import type { LibraryCaller } from "./types.ts";
 
 /** How much of a query's answer is sent at most, besides its row limit. */
 const MAX_ANSWER_CHARACTERS = 512 * 1024;
+
+/** The tracks whose texts are asked for at once, so that no step holds the library for long. */
+const TEXTS_STEP = 500;
 
 const HISTORY_SUFFIX = "/history";
 
@@ -219,6 +223,8 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
     if (changes.revision === after) {
       return after;
     }
+    // A track that changes before its texts are read comes again with the next catch-up.
+    const texts = await this.#trackTexts(library, changes.entities);
     this.ctx.storage.transactionSync(() => {
       const incoming = new Set<string>();
       for (const entity of changes.entities) {
@@ -228,7 +234,7 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
         }
         const key = entityKey(entity.entityType, entity.id);
         incoming.add(key);
-        const rows = librarySqlRows(entity);
+        const rows = librarySqlRows(entity, texts.get(entity.id));
         const fingerprint = librarySqlFingerprint(rows);
         const stored = getFingerprint.runSync(this.#sql, {
           key,
@@ -261,6 +267,23 @@ export class LibraryQuerySandbox extends DurableObject<Env> {
       });
     });
     return changes.revision;
+  }
+
+  async #trackTexts(
+    library: string,
+    entities: readonly PublicLibraryEntity[],
+  ): Promise<Map<string, TrackTexts>> {
+    const ids = entities.flatMap((entity) => (entity.entityType === "track" ? [entity.id] : []));
+    const texts = new Map<string, TrackTexts>();
+    for (let index = 0; index < ids.length; index += TEXTS_STEP) {
+      const step = await this.env.LIBRARIES.getByName(library).trackTexts(
+        ids.slice(index, index + TEXTS_STEP),
+      );
+      for (const [id, text] of Object.entries(step)) {
+        texts.set(id, text);
+      }
+    }
+    return texts;
   }
 
   #remove(entityType: string, id: string): void {
