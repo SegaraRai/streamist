@@ -81,7 +81,7 @@
   bind:this={root}
   {@attach isolateFocus(!preview)}
   {...style(
-    "fixed inset-0 z-80 grid overflow-hidden overscroll-contain bg-canvas ambient-stage",
+    "grid overflow-hidden overscroll-contain bg-canvas now-playing-lip ambient-stage",
     "data-[idle=true]:cursor-none",
     playbackTransition.for("surface"),
     style.forward({ style: playback.current && trackAmbienceStyle(playback.current) }),

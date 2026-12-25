@@ -72,6 +72,20 @@
   overscroll-behavior-y: contain;
 }
 
+/* As a sheet, Now Playing reaches above the screen by its lip (see now-playing-sheet.ts). The lip is
+   a border, so that the background runs on into it and the content stays where it is. */
+@utility now-playing-lip {
+  position: fixed;
+  z-index: 80;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: calc(-1 * var(--sheet-lip, 0px));
+  border-top: var(--sheet-lip, 0px) solid transparent;
+  border-radius: var(--sheet-lip, 0px) var(--sheet-lip, 0px) 0 0;
+  background-origin: border-box;
+}
+
 @utility now-playing-actions {
   padding-top: calc(1rem + var(--safe-area-top));
   padding-bottom: 0.75rem;

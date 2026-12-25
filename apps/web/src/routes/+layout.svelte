@@ -88,7 +88,13 @@
   });
 
   onNavigate((navigation) => {
-    if (!browser || !document.startViewTransition || isPlaybackViewTransitionRunning()) {
+    // A shallow one keeps the page: Now Playing opens over it, or only its address changes.
+    if (
+      !browser ||
+      navigation.shallow ||
+      !document.startViewTransition ||
+      isPlaybackViewTransitionRunning()
+    ) {
       return;
     }
 
@@ -112,8 +118,12 @@
           await navigation.complete;
         });
         void transition.finished.then(
-          () => (app.collectionViewTransitionTarget = null),
-          () => (app.collectionViewTransitionTarget = null),
+          () => {
+            app.collectionViewTransitionTarget = null;
+          },
+          () => {
+            app.collectionViewTransitionTarget = null;
+          },
         );
       } catch {
         app.collectionViewTransitionTarget = null;

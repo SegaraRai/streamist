@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { pushState } from "$app/navigation";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -19,7 +19,7 @@
   import Slider from "#lib/ui/Slider.svelte";
 
   import FullPlayer from "./FullPlayer.svelte";
-  import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
+  import { SHEET_LIP, type NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingSidePanel from "./NowPlayingSidePanel.svelte";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
@@ -49,13 +49,16 @@
   let pull: {
     startX: number;
     startY: number;
-    /** Where the sheet's top starts: the top of the bar. */
+    /** Where the sheet starts, with its lip at the top of the bar. */
     top: number;
     locked: "up" | "other" | null;
-    samples: { y: number; time: number }[];
+    samples: {
+      y: number;
+      time: number;
+    }[];
   } | null = null;
 
-  /** The sheet's distance from the top of the screen while it moves; null at rest. */
+  /** The distance of the sheet's content from the top of the screen while it moves; null at rest. */
   let sheetOffset = $state<number | null>(null);
   let sheetSettling = $state(false);
   let sheetElement = $state<HTMLElement>();
@@ -106,7 +109,7 @@
       return;
     }
     event?.preventDefault();
-    sheetOffset = innerHeight;
+    sheetOffset = innerHeight + SHEET_LIP;
     // The sheet must be laid out at the bottom before it settles, or it starts where it ends up.
     void tick().then(() => {
       sheetElement?.getBoundingClientRect();
@@ -139,9 +142,14 @@
     pull = {
       startX: touch.clientX,
       startY: touch.clientY,
-      top: barElement.getBoundingClientRect().top,
+      top: barElement.getBoundingClientRect().top + SHEET_LIP,
       locked: null,
-      samples: [{ y: touch.clientY, time: event.timeStamp }],
+      samples: [
+        {
+          y: touch.clientY,
+          time: event.timeStamp,
+        },
+      ],
     };
   }
 
@@ -159,9 +167,13 @@
       return;
     }
     event.preventDefault();
-    pull.samples = [...pull.samples, { y: touch.clientY, time: event.timeStamp }].filter(
-      (sample) => event.timeStamp - sample.time < 100,
-    );
+    pull.samples = [
+      ...pull.samples,
+      {
+        y: touch.clientY,
+        time: event.timeStamp,
+      },
+    ].filter((sample) => event.timeStamp - sample.time < 100);
     sheetOffset = Math.max(0, Math.min(pull.top, pull.top + deltaY));
   }
 
@@ -183,13 +195,18 @@
 
   async function settleSheet(target: "open" | "closed") {
     sheetSettling = true;
-    sheetOffset = target === "open" ? 0 : innerHeight;
+    sheetOffset = target === "open" ? 0 : innerHeight + SHEET_LIP;
     if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
       await new Promise((resolve) => setTimeout(resolve, SHEET_SETTLE_MS));
     }
     if (target === "open" && !sheetOpen) {
       app.player.ui.returnUrl = `${location.pathname}${location.search}${location.hash}`;
-      pushState(client.href("/now-playing"), { nowPlayingSheet: true });
+      await goto(client.href("/now-playing"), {
+        state: {
+          nowPlayingSheet: true,
+        },
+        shallow: true,
+      });
     } else if (target === "closed" && sheetOpen) {
       sheetClosing = true;
       history.back();
@@ -214,7 +231,10 @@
       !sheetOpen && "pointer-events-none",
       sheetSettling &&
         "transition-transform duration-280 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
-      { "--sheet-offset": `${String(sheetOffset ?? 0)}px` },
+      {
+        "--sheet-lip": `${SHEET_LIP}px`,
+        "--sheet-offset": `${sheetOffset ?? 0}px`,
+      },
     )}
     data-bottom-sheet
     data-sideways-swipe

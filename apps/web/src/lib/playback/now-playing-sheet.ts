@@ -1,3 +1,9 @@
+/**
+ * How far, in pixels, the sheet reaches above its content. Its corners are rounded within this, so
+ * that they show while it moves and are past the top of the screen once it is open.
+ */
+export const SHEET_LIP = 16;
+
 /** What Now Playing, lying over a page as a sheet, tells the player bar that owns it. */
 export interface NowPlayingSheetControl {
   /** The sheet follows a pull down by this many pixels. */

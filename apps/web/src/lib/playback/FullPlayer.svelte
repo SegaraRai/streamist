@@ -276,7 +276,7 @@
     {@attach scrollbar()}
     {@attach touchMove(trackDismissSwipe)}
     {...style(
-      "fixed inset-0 z-80 overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe ambient-stage",
+      "overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe now-playing-lip ambient-stage",
       // A sideways swipe of the cover holds the pages still, so they cannot drift under it.
       "data-[following=true]:overflow-y-hidden",
       !preview && playbackTransition.for("surface"),
