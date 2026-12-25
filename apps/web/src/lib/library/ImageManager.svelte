@@ -178,9 +178,7 @@
       width={image.preview.width}
       height={image.preview.height}
       alt=""
-      ondragstart={(event) => {
-        event.preventDefault();
-      }}
+      draggable="false"
     />
   </button>
 {/snippet}

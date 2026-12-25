@@ -145,19 +145,10 @@
         alt=""
         loading={eagerSizes.has(size) ? "eager" : "lazy"}
         decoding="async"
-        ondragstart={(event) => {
-          event.preventDefault();
-        }}
+        draggable="false"
       />
     {/if}
   {:else}
-    <img
-      {...style("object-cover size-full")}
-      src={placeholder}
-      alt=""
-      ondragstart={(event) => {
-        event.preventDefault();
-      }}
-    />
+    <img {...style("object-cover size-full")} src={placeholder} alt="" draggable="false" />
   {/if}
 </div>

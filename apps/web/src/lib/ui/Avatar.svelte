@@ -19,7 +19,5 @@
   )}
   src={placeholderArtworkDataUri("account", id)}
   alt=""
-  ondragstart={(event) => {
-    event.preventDefault();
-  }}
+  draggable="false"
 />
