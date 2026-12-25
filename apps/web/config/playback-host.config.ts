@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 
-import { svelte } from "@sveltejs/vite-plugin-svelte";
 import linguiMacro from "unplugin-lingui-macro/vite";
 import { defineConfig } from "vite-plus";
 
@@ -26,14 +25,7 @@ export default defineConfig({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
-  plugins: [
-    checkBundledPackages(),
-    linguiMacro(),
-    // The host runs no effects: state is compiled to plain values, as for the server.
-    svelte({
-      configFile: false,
-    }),
-  ],
+  plugins: [checkBundledPackages(), linguiMacro()],
   build: {
     ssr: at("../src/lib/playback/host/runtime/main.ts"),
     outDir: at("../dist/playback-host"),
