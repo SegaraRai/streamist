@@ -1,8 +1,8 @@
 import { expect, it } from "vite-plus/test";
 
-import { MediaLinkPathSchema } from "../api.ts";
-import type { PublicLibraryEntity } from "../library/public-library.ts";
+import { MediaLinkPathSchema } from "../api/api.ts";
 import { planMediaDownloads } from "./media-download.ts";
+import type { PublicLibraryEntity } from "./public-library.ts";
 
 const track = (id: string, trackNumber: number, sourceId: string, discNumber = 1) =>
   ({

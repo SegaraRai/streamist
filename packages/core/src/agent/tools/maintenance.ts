@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { MediaArchiveLinkSchema } from "../../api.ts";
+import { MediaArchiveLinkSchema } from "../../api/api.ts";
 import {
   BackupStatusSchema,
   LibraryUsageSchema,

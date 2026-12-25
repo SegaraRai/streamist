@@ -1,6 +1,6 @@
 import { isPerformingCredit } from "../library/credits.ts";
 import type { PublicLibraryEntity } from "../library/public-library.ts";
-import { compareLibraryTracks } from "../playback/shared-queue.ts";
+import { compareLibraryTracks } from "../library/track-order.ts";
 import { MATCH_RANKS } from "../search/index.ts";
 import { isPrimaryCredit, libraryIndexOf, type LibraryIndex } from "./library-index.ts";
 import { compareAlbums, compareArtists, comparePlaylists, first } from "./order.ts";

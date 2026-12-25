@@ -1,5 +1,5 @@
 import { foldText, lettersOf } from "./fold.ts";
-import type { SearchReadings } from "./readings.ts";
+import type { SearchReadings } from "./language-reading.ts";
 
 /**
  * How closely a text matches a query: 1 as it is written, 2 but for spaces and punctuation, 3 by

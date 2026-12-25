@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { contextTracksOf, type LibraryIndex } from "../library-part/library-index.ts";
 import { PublicLibraryEntitySchema } from "../library/public-library.ts";
+import type { ContextTrack } from "../library/track-order.ts";
 import { currentEntry } from "./play-queue.ts";
 import {
   PlaybackDeviceSchema,
@@ -16,7 +17,6 @@ import {
   sharedQueueFromWire,
   upcomingEntries,
   type ContextResolver,
-  type ContextTrack,
   type PlaybackQueueEntry,
 } from "./shared-queue.ts";
 

@@ -1,6 +1,19 @@
 import { KANJI_BY_READING } from "./generated/kanji-by-reading.ts";
-import type { KanjiReadings } from "./reading.ts";
 import { foldKanji } from "./variants.ts";
+
+/** The readings of kanji and of words, in hiragana. */
+export interface KanjiReadings {
+  /** The readings of one kanji. */
+  kanji: ReadonlyMap<string, readonly string[]>;
+  /** Words not read as their kanji are, by their first character. */
+  words: ReadonlyMap<
+    string,
+    readonly {
+      word: string;
+      readings: readonly string[];
+    }[]
+  >;
+}
 
 /** Common readings that the generated data lacks, written as it is. */
 const MORE_BY_READING = `

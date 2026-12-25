@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { apiResult } from "../api.ts";
+import { apiResult } from "../api/api.ts";
 import { LIBRARY_QUERY_MAX_LENGTH } from "./statement.ts";
 
 /** The rows a query answers with at most; it reports that more exist. */

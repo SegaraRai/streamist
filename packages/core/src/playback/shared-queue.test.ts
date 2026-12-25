@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import type { ContextTrack } from "../library/track-order.ts";
 import type { TrackId } from "../primitives.ts";
 import { currentEntry, type PlayQueue } from "./play-queue.ts";
 import {
@@ -15,7 +16,6 @@ import {
   startSharedQueue,
   upcomingEntries,
   type ContextResolver,
-  type ContextTrack,
   type SharedQueue,
 } from "./shared-queue.ts";
 

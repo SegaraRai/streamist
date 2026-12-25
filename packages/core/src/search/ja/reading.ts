@@ -1,19 +1,5 @@
-import type { LanguageReading } from "../readings.ts";
-import { kanjiReadings } from "./kanji-readings.ts";
-
-/** The readings of kanji and of words, in hiragana. */
-export interface KanjiReadings {
-  /** The readings of one kanji. */
-  kanji: ReadonlyMap<string, readonly string[]>;
-  /** Words not read as their kanji are, by their first character. */
-  words: ReadonlyMap<
-    string,
-    readonly {
-      word: string;
-      readings: readonly string[];
-    }[]
-  >;
-}
+import type { LanguageReading } from "../language-reading.ts";
+import { kanjiReadings, type KanjiReadings } from "./kanji-readings.ts";
 
 const HAN = /\p{Script=Han}/u;
 const KANA = /[ぁ-ゖ]/u;

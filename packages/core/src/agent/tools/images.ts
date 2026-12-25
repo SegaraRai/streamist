@@ -4,7 +4,7 @@ import {
   CommitUploadSourceResponseSchema,
   CompleteUploadResponseSchema,
   CreateUploadApiResponseSchema,
-} from "../../api.ts";
+} from "../../api/api.ts";
 import { CreateUploadRequestSchema } from "../../ingest/media.ts";
 import { ImageOwnerSchema } from "../../library/entities.ts";
 import { LIMITS } from "../../limits.ts";

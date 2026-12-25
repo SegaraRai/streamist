@@ -44,7 +44,76 @@ function violations(directory: string, forbidden: RegExp): string[] {
   );
 }
 
+/** What each file of a directory imports or exports again from it, types included. */
+function importGraph(directory: string): Map<string, Set<string>> {
+  const base = join(root, directory);
+  const name = (path: string) => relative(base, path).replaceAll("\\", "/");
+  return new Map(
+    sourceFiles(directory)
+      .filter((path) => !path.endsWith(".test.ts"))
+      .map((path) => [
+        name(path),
+        new Set(
+          Array.from(
+            readFileSync(path, "utf8").matchAll(/\bfrom\s*["'](\.[^"']+)["']/gu),
+            ([, target]) => name(resolve(dirname(path), target!)),
+          ),
+        ),
+      ]),
+  );
+}
+
+/** The first way found from a node back to itself, or null. */
+function cycle(graph: ReadonlyMap<string, ReadonlySet<string>>): string[] | null {
+  const done = new Set<string>();
+  const visit = (node: string, path: readonly string[]): string[] | null => {
+    if (path.includes(node)) {
+      return [...path.slice(path.indexOf(node)), node];
+    }
+    if (done.has(node)) {
+      return null;
+    }
+    for (const next of graph.get(node) ?? []) {
+      const found = visit(next, [...path, node]);
+      if (found) {
+        return found;
+      }
+    }
+    done.add(node);
+    return null;
+  };
+  for (const node of graph.keys()) {
+    const found = visit(node, []);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
 describe("architecture boundaries", () => {
+  it("lets the files and the domains of the shared core depend on each other one way only", () => {
+    const files = importGraph("packages/core/src");
+    // Only the package's entry point stands above the domains.
+    files.delete("index.ts");
+    expect(files.size).toBeGreaterThan(0);
+    expect(cycle(files)).toBeNull();
+
+    const domainOf = (file: string) => (file.includes("/") ? file.split("/")[0]! : "(shared)");
+    const domains = new Map<string, Set<string>>();
+    for (const [file, targets] of files) {
+      const domain = domainOf(file);
+      const uses = domains.get(domain) ?? new Set();
+      for (const target of targets) {
+        if (domainOf(target) !== domain) {
+          uses.add(domainOf(target));
+        }
+      }
+      domains.set(domain, uses);
+    }
+    expect(cycle(domains)).toBeNull();
+  });
+
   it("keeps the shared core independent from applications and runtimes", () => {
     expect(
       violations(

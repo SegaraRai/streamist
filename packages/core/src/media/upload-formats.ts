@@ -1,6 +1,11 @@
-import type { SourceFileKind } from "../library/entities.ts";
+import { z } from "zod";
+
 import { TEXT_MAX_LENGTH, clipLine } from "../text/text.ts";
 import { mediaTypeForFormat } from "./media-types.ts";
+
+export const SourceFileKindSchema = z.enum(["audio", "image", "cueSheet", "supplemental"]);
+
+export type SourceFileKind = z.infer<typeof SourceFileKindSchema>;
 
 // Import hints only. The transcoder identifies containers and codecs from the bytes.
 const audio = {

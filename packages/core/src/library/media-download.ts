@@ -1,4 +1,4 @@
-import { largestArtworkSource, type PublicLibraryEntity } from "../library/public-library.ts";
+import { largestArtworkSource, type PublicLibraryEntity } from "./public-library.ts";
 
 export type MediaQuality = "original" | "encoded";
 

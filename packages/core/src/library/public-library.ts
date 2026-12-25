@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { AlbumAnalysisSummarySchema, TrackAnalysisSummarySchema } from "../media/audio-analysis.ts";
 import { isStreamingMediaType } from "../media/media-types.ts";
+import { SourceFileKindSchema } from "../media/upload-formats.ts";
 import { ByteSizeSchema, RevisionSchema, TimestampSchema } from "../primitives.ts";
 import { FILENAME_MAX_LENGTH, MEDIA_TYPE_MAX_LENGTH } from "../text/text.ts";
 import {
@@ -13,7 +14,6 @@ import {
   ImageSchema,
   PlaylistSchema,
   SourceAudioInfoSchema,
-  SourceFileKindSchema,
   SourceImageInfoSchema,
   TagSchema,
   TrackSchema,

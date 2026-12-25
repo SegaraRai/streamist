@@ -1,6 +1,5 @@
 export * from "./agent/index.ts";
-export * from "./api-paths.ts";
-export * from "./api.ts";
+export * from "./api/index.ts";
 export * from "./crc32.ts";
 export * from "./cue/index.ts";
 export * from "./ingest/index.ts";

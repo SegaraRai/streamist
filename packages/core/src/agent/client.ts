@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LibrarySnapshotResponseSchema } from "../api.ts";
+import { LibrarySnapshotResponseSchema } from "../api/api.ts";
 import {
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,

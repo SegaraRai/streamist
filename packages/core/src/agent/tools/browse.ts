@@ -4,7 +4,7 @@ import {
   CreateMediaArchiveRequestSchema,
   CreateMediaLinksResponseSchema,
   TrackDetailsResponseSchema,
-} from "../../api.ts";
+} from "../../api/api.ts";
 import {
   HISTORY_SQL_NAMES,
   LIBRARY_QUERY_MAX_LENGTH,
@@ -14,12 +14,12 @@ import {
   librarySqlSchemaInfo,
   librarySqlTableNames,
 } from "../../library-sql/index.ts";
+import { planMediaDownloads } from "../../library/media-download.ts";
 import {
   SEARCH_QUERY_MAX_LENGTH,
   collectionTrackIds,
   searchLibrary,
 } from "../../library/search.ts";
-import { planMediaDownloads } from "../../media/media-download.ts";
 import { AlbumIdSchema, ArtistIdSchema, TrackIdSchema } from "../../primitives.ts";
 import { data, err, ok, type AgentClient } from "../client.ts";
 import { asProfile, pageLimit, tool, type HandlersOf } from "../tool.ts";

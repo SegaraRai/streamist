@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { CueTextEncodingSchema } from "../cue/cue-encoding.ts";
-import { SourceFileKindSchema } from "../library/entities.ts";
+import { SourceFileKindSchema } from "../media/upload-formats.ts";
 import {
   AlbumIdSchema,
   ArtifactIdSchema,

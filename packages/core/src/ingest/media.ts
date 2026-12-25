@@ -10,13 +10,13 @@ import {
   MAX_CUE_FILE_INDEX,
   ReleaseDateSchema,
   SourceAudioInfoSchema,
-  SourceFileKindSchema,
   SourceImageInfoSchema,
   SourceTagsSchema,
 } from "../library/entities.ts";
 import { LIMITS } from "../limits.ts";
 import { AudioAnalysisSchema } from "../media/audio-analysis.ts";
-import { uploadKind } from "../media/upload-formats.ts";
+import { ENCODED_IMAGE_FORMATS } from "../media/media-types.ts";
+import { SourceFileKindSchema, uploadKind } from "../media/upload-formats.ts";
 import {
   AlbumIdSchema,
   ArtifactIdSchema,
@@ -326,7 +326,7 @@ export const AudioTransformSpecSchema = z.object({
 
 export const ImageTransformSpecSchema = z.object({
   kind: z.literal("image"),
-  format: z.enum(["avif", "webp", "jpeg", "png"]),
+  format: z.enum(ENCODED_IMAGE_FORMATS),
   source: z.enum(["input", "embedded_artwork"]).default("input"),
   /** The embedded picture an `embedded_artwork` output renders, counting from 0. */
   picture: z

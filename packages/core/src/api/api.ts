@@ -4,7 +4,7 @@ import {
   JobItemStatusSchema,
   PublicJobDetailSchema,
   PublicJobSummarySchema,
-} from "./ingest/jobs.ts";
+} from "../ingest/jobs.ts";
 import {
   CheckpointUploadPartsRequestSchema,
   CompleteUploadRequestSchema,
@@ -13,21 +13,21 @@ import {
   PendingUploadSchema,
   SignUploadPartsRequestSchema,
   UploadCheckpointPartSchema,
-} from "./ingest/media.ts";
-import { LibraryPartSchema } from "./library-part/schema.ts";
+} from "../ingest/media.ts";
+import { LibraryPartSchema } from "../library-part/schema.ts";
 import {
   AlbumSchema,
   ArtistSchema,
   PlaylistSchema,
   TrackSchema,
   UserSchema,
-} from "./library/entities.ts";
-import { ProfilesResponseSchema } from "./library/profiles.ts";
-import { PublicLibraryEntitySchema, TrackDetailsSchema } from "./library/public-library.ts";
-import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "./library/sync.ts";
-import { LIMITS } from "./limits.ts";
-import { PlaybackSummarySchema } from "./playback/playback.ts";
-import { PlayerViewSchema } from "./playback/player-view.ts";
+} from "../library/entities.ts";
+import { ProfilesResponseSchema } from "../library/profiles.ts";
+import { PublicLibraryEntitySchema, TrackDetailsSchema } from "../library/public-library.ts";
+import { MutationReceiptSchema, OfflineMutationEnvelopeSchema } from "../library/sync.ts";
+import { LIMITS } from "../limits.ts";
+import { PlaybackSummarySchema } from "../playback/playback.ts";
+import { PlayerViewSchema } from "../playback/player-view.ts";
 import {
   AlbumIdSchema,
   ApiErrorSchema,
@@ -36,8 +36,8 @@ import {
   PlaylistIdSchema,
   RevisionSchema,
   TrackIdSchema,
-} from "./primitives.ts";
-import { ERROR_MESSAGE_MAX_LENGTH } from "./text/text.ts";
+} from "../primitives.ts";
+import { ERROR_MESSAGE_MAX_LENGTH } from "../text/text.ts";
 
 const success = <T extends z.ZodType>(data: T) =>
   z.object({

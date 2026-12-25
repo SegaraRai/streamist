@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { GetJobResponseSchema, ListJobsResponseSchema } from "../../api.ts";
+import { GetJobResponseSchema, ListJobsResponseSchema } from "../../api/api.ts";
 import { EmbeddedCueResolutionSchema } from "../../ingest/media.ts";
 import { JobIdSchema, JobItemIdSchema } from "../../primitives.ts";
 import { data, notFound, ok, type AgentClient } from "../client.ts";

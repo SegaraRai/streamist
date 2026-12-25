@@ -6,4 +6,5 @@ export {
   type MatchRank,
   type TextMatcher,
 } from "./matcher.ts";
-export { searchReadings, type LanguageReading, type SearchReadings } from "./readings.ts";
+export type { LanguageReading, SearchReadings } from "./language-reading.ts";
+export { searchReadings } from "./readings.ts";

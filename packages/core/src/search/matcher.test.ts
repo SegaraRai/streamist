@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
+import type { LanguageReading } from "./language-reading.ts";
 import { textMatcher } from "./matcher.ts";
-import type { LanguageReading } from "./readings.ts";
 
 /** A language that reads "4" as "four". */
 const numerals: LanguageReading = {

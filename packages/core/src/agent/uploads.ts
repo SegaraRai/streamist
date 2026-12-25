@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { SignUploadPartsResponseSchema } from "../api.ts";
+import { SignUploadPartsResponseSchema } from "../api/api.ts";
 import { planUploadParts, type CreateUploadResponse } from "../ingest/media.ts";
 import { LIMITS } from "../limits.ts";
 import { Sha256Schema } from "../primitives.ts";

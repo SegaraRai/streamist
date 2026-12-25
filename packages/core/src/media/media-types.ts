@@ -1,5 +1,3 @@
-import type { TransformCommand } from "../ingest/media.ts";
-
 export const OPUS_WEBM_MEDIA_TYPE = "audio/webm; codecs=opus";
 export const AAC_MP4_MEDIA_TYPE = "audio/mp4; codecs=mp4a.40.2";
 export const FLAC_MEDIA_TYPE = "audio/flac; codecs=flac";
@@ -12,9 +10,10 @@ export const MEDIA_CACHE_CONTROL = "private, max-age=14400, immutable";
 
 export type EncodedAudioFormat = "opus" | "aac" | "flac";
 
-type EncodedFormat =
-  | EncodedAudioFormat
-  | Extract<TransformCommand["artifacts"][number]["spec"], { format: string }>["format"];
+/** The formats that images are rendered in. */
+export const ENCODED_IMAGE_FORMATS = ["avif", "webp", "jpeg", "png"] as const;
+
+type EncodedFormat = EncodedAudioFormat | (typeof ENCODED_IMAGE_FORMATS)[number];
 
 const encodedFormats = {
   opus: {

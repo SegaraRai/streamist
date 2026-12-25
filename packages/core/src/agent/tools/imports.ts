@@ -5,7 +5,7 @@ import {
   CompleteUploadResponseSchema,
   CreateUploadApiResponseSchema,
   GetPendingUploadResponseSchema,
-} from "../../api.ts";
+} from "../../api/api.ts";
 import { CueTextEncodingSchema } from "../../cue/cue-encoding.ts";
 import { CreateUploadRequestSchema, UPLOAD_PART_BYTES } from "../../ingest/media.ts";
 import { LIMITS } from "../../limits.ts";

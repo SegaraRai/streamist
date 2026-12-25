@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { LIMITS } from "../limits.ts";
 import { DEFAULT_LOCALE } from "../locale.ts";
+import { SourceFileKindSchema } from "../media/upload-formats.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
@@ -291,10 +292,6 @@ export const SourceSchema = z.object({
   filename: z.string().trim().min(1).max(FILENAME_MAX_LENGTH).nullable().default(null),
   ...ownedRecordMetadata,
 });
-
-export const SourceFileKindSchema = z.enum(["audio", "image", "cueSheet", "supplemental"]);
-
-export type SourceFileKind = z.infer<typeof SourceFileKindSchema>;
 
 /** Technical properties measured from an audio source file. */
 export const SourceAudioInfoSchema = z.object({
