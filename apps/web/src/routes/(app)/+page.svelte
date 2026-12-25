@@ -10,6 +10,7 @@
   import { homePageData } from "#lib/library/page-loads.ts";
   import TrackActions from "#lib/library/TrackActions.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import { recentTracks } from "#lib/playback/recent-tracks.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
@@ -19,22 +20,24 @@
   const client = app.client;
 
   const data = $derived(homePageData(app.library.contents));
-  const summary = $derived.by(() => {
-    // The server read the hub of the profile its page came for, which another tab may have
-    // switched away from this one's: hubs are per profile, and their revisions do not compare.
-    const page = app.renderedPlayback;
-    const rendered =
-      page &&
-      (app.activeProfileId === null || !page.profileId || page.profileId === app.activeProfileId)
-        ? page.summary
-        : null;
+  /** The hub's history, or what the page came with until it hears from the hub. */
+  const playedIds = $derived.by(() => {
     const live = app.player.hub.session;
-    return live && live.revision >= (rendered?.revision ?? 0) ? playbackSummary(live) : rendered;
+    if (live) {
+      return playbackSummary(live).trackIds;
+    }
+    // The server read the hub of the profile its page came for, which another tab may have
+    // switched away from this one's.
+    const page = app.renderedPlayback;
+    return page &&
+      (app.activeProfileId === null || !page.profileId || page.profileId === app.activeProfileId)
+      ? page.summary.trackIds
+      : [];
   });
   const byId = $derived(new Map(data.tracks.map((track) => [track.id, track])));
   const recentlyPlayed = $derived.by(() => {
-    const tracks = summary?.trackIds.flatMap((id) => byId.get(id) ?? []).slice(0, 5);
-    return tracks?.length ? tracks : data.tracks.slice(0, 5);
+    const tracks = recentTracks(app.player.current, playedIds, byId, 5);
+    return tracks.length ? tracks : data.tracks.slice(0, 5);
   });
   const resumeTrack = $derived(recentlyPlayed[0]);
   const playing = $derived(app.player.playing && app.player.current?.id === resumeTrack?.id);
@@ -113,7 +116,7 @@
               <span {...style(playing ? "icon-ui--pause" : "icon-ui--play")}></span>
               {playing
                 ? $t`Pause`
-                : summary?.currentTrackId === track.id
+                : app.player.current?.id === track.id
                   ? $t`Resume listening`
                   : $t`Play`}
             </button>
