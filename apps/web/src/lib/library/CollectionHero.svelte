@@ -9,6 +9,7 @@
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionKey, collectionPath } from "#lib/library/collection-ref.ts";
   import { sortImages } from "#lib/library/image-order.ts";
+  import { showsHeaderArtwork } from "#lib/shell/page-header.svelte.ts";
   import PageHeaderSource from "#lib/shell/PageHeaderSource.svelte";
   import { collectionTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
@@ -45,6 +46,8 @@
   } = $props();
 
   let viewerIndex = $state(-1);
+
+  const showsArtwork = $derived(showsHeaderArtwork(collection));
 
   // The artwork opens in the viewer among the collection's other images, in their usual order.
   const viewerImages = $derived.by((): ViewerImage[] => {
@@ -93,7 +96,8 @@
 <PageHeaderSource
   {@attach actionMenuOnContextMenu}
   {...style(
-    "flex mb-9 items-center gap-hero-gap ambient-hero max-sm:grid max-sm:justify-items-center",
+    "flex mb-9 items-center gap-hero-gap ambient-hero max-sm:grid",
+    showsArtwork ? "max-sm:justify-items-center" : "pt-6",
     style.forward({ style: heroStyle }),
   )}
   title={collection.title}
@@ -109,21 +113,31 @@
     collectionKey(collection)}
   data-hero-background={collection.backgroundArtwork ? "true" : undefined}
 >
-  <div
-    {...style("w-fit", {
-      "collection-target:": collectionTransition.for("artwork"),
-    })}
-  >
-    {#if collection.artwork}
-      <button
-        {...style("block cursor-zoom-in artwork-shape")}
-        type="button"
-        data-kind={collection.kind}
-        aria-label={$t`View artwork`}
-        onclick={() => {
-          viewerIndex = viewerImages.findIndex((image) => image.id === collection.artwork?.id);
-        }}
-      >
+  {#if showsArtwork}
+    <div
+      {...style("w-fit", {
+        "collection-target:": collectionTransition.for("artwork"),
+      })}
+    >
+      {#if collection.artwork}
+        <button
+          {...style("block cursor-zoom-in artwork-shape")}
+          type="button"
+          data-kind={collection.kind}
+          aria-label={$t`View artwork`}
+          onclick={() => {
+            viewerIndex = viewerImages.findIndex((image) => image.id === collection.artwork?.id);
+          }}
+        >
+          <Artwork
+            id={collection.id}
+            title={collection.title}
+            artwork={collection.artwork}
+            kind={collection.kind}
+            size="hero"
+          />
+        </button>
+      {:else}
         <Artwork
           id={collection.id}
           title={collection.title}
@@ -131,18 +145,10 @@
           kind={collection.kind}
           size="hero"
         />
-      </button>
-    {:else}
-      <Artwork
-        id={collection.id}
-        title={collection.title}
-        artwork={collection.artwork}
-        kind={collection.kind}
-        size="hero"
-      />
-    {/if}
-  </div>
-  <div {...style("min-w-0 max-sm:text-center")}>
+      {/if}
+    </div>
+  {/if}
+  <div {...style("min-w-0", showsArtwork && "max-sm:text-center")}>
     <span {...style("section-eyebrow")}>
       {eyebrow}
     </span>
@@ -163,7 +169,8 @@
     {#if subtitle}
       <p
         {...style(
-          "flex mt-4 flex-wrap items-baseline gap-x-5 gap-y-1 text-[1.05rem] select-text max-sm:justify-center",
+          "flex mt-4 flex-wrap items-baseline gap-x-5 gap-y-1 text-[1.05rem] select-text",
+          showsArtwork && "max-sm:justify-center",
           { "collection-target:": collectionTransition.for("subtitle") },
         )}
       >
@@ -197,7 +204,7 @@
         {description}
       </small>
     {/if}
-    <div {...style("flex mt-6 flex-wrap gap-2.5 max-sm:justify-center")}>
+    <div {...style("flex mt-6 flex-wrap gap-2.5", showsArtwork && "max-sm:justify-center")}>
       {@render actions()}
     </div>
   </div>

@@ -10,6 +10,17 @@ export type PageHeaderArtwork = {
   kind: Exclude<PlaceholderArtworkKind, "account">;
 };
 
+/**
+ * Whether a header shows the artwork. An album without a cover keeps its generated one; artists and
+ * playlists mostly have no image, and their name says it all.
+ */
+export function showsHeaderArtwork({
+  kind,
+  artwork,
+}: Pick<PageHeaderArtwork, "artwork" | "kind">): boolean {
+  return kind === "album" || artwork !== undefined;
+}
+
 export type PageHeaderInfo = {
   title: string;
   eyebrow?: string;

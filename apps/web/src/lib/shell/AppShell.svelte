@@ -31,7 +31,7 @@
     drawerSettleDuration,
   } from "./drawer-gesture.ts";
   import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
-  import { pageHeader } from "./page-header.svelte";
+  import { pageHeader, showsHeaderArtwork } from "./page-header.svelte";
   import {
     maximumPlaybackSidebarWidth,
     maximumSidebarWidth,
@@ -597,7 +597,7 @@
       </button>
       {#if compactPageHeaderVisible && pageHeader.info}
         <div {...style("flex min-w-0 items-center gap-3")} transition:pageHeaderTransition>
-          {#if pageHeader.info.artwork}
+          {#if pageHeader.info.artwork && showsHeaderArtwork(pageHeader.info.artwork)}
             <Artwork
               id={pageHeader.info.artwork.id}
               title={pageHeader.info.artwork.title}
