@@ -1,5 +1,19 @@
+import { clipText } from "./primitives.ts";
+
 /** CD audio frames per second: every CUE sheet position and frame range counts in these. */
 export const CUE_FRAMES_PER_SECOND = 75;
+
+/**
+ * The most silence the transcoder adds to a track. A longer PREGAP or POSTGAP is a mistake, and
+ * only this much of it is added.
+ */
+const MAX_SILENCE_FRAMES = 60 * CUE_FRAMES_PER_SECOND;
+
+/** The longest texts a library keeps; a sheet may write any length. */
+const ISRC_MAX_LENGTH = 128;
+const FLAG_MAX_LENGTH = 64;
+const GENRE_MAX_LENGTH = 256;
+const REMARK_MAX_LENGTH = 20_000;
 
 export interface CueRem {
   key: string;
@@ -100,10 +114,11 @@ function parseFrames(argument: string | undefined, command: string, line: number
   const minutes = Number(match[1]);
   const seconds = Number(match[2]);
   const frames = Number(match[3]);
-  if (!Number.isSafeInteger(minutes) || seconds >= 60 || frames >= CUE_FRAMES_PER_SECOND) {
+  const total = (minutes * 60 + seconds) * CUE_FRAMES_PER_SECOND + frames;
+  if (!Number.isSafeInteger(total) || seconds >= 60 || frames >= CUE_FRAMES_PER_SECOND) {
     throw new CueSheetParseError(`invalid ${command} timestamp`, line);
   }
-  return (minutes * 60 + seconds) * CUE_FRAMES_PER_SECOND + frames;
+  return total;
 }
 
 function parseRem(argument: string | undefined, line: number): CueRem {
@@ -115,15 +130,23 @@ function parseRem(argument: string | undefined, line: number): CueRem {
   if (!key) {
     throw new CueSheetParseError("REM requires a key", line);
   }
+  const name = key.toUpperCase();
   return {
-    key: key.toUpperCase(),
-    value: match[2] === undefined ? "" : value(match[2], "REM", line),
+    key: name,
+    value:
+      match[2] === undefined
+        ? ""
+        : clipText(
+            value(match[2], "REM", line),
+            name === "GENRE" ? GENRE_MAX_LENGTH : REMARK_MAX_LENGTH,
+          ),
   };
 }
 
 /**
  * Reads a CUE sheet. Commands outside the standard, such as COMPOSER or a comment, are skipped:
- * rippers and players add their own, and none of them says where a track is.
+ * rippers and players add their own, and none of them says where a track is. Texts longer than a
+ * library keeps are cut, so that no name keeps the audio from being imported.
  */
 export function parseCueSheet(input: string): CueSheet {
   const sheet: CueSheet = {
@@ -251,13 +274,16 @@ export function parseCueSheet(input: string): CueSheet {
         if (!currentTrack) {
           throw new CueSheetParseError("FLAGS requires a preceding TRACK", lineNumber);
         }
-        currentTrack.flags = value(argument, command, lineNumber).split(/\s+/u);
+        currentTrack.flags = value(argument, command, lineNumber)
+          .split(/\s+/u)
+          .filter(Boolean)
+          .map((flag) => clipText(flag, FLAG_MAX_LENGTH));
         break;
       case "ISRC":
         if (!currentTrack) {
           throw new CueSheetParseError("ISRC requires a preceding TRACK", lineNumber);
         }
-        currentTrack.isrc = value(argument, command, lineNumber);
+        currentTrack.isrc = clipText(value(argument, command, lineNumber), ISRC_MAX_LENGTH);
         break;
       case "PERFORMER":
       case "SONGWRITER":
@@ -266,7 +292,7 @@ export function parseCueSheet(input: string): CueSheet {
           break;
         }
         // Rippers write `PERFORMER ""` for a track without one; an empty value is no value.
-        const parsed = value(argument, command, lineNumber).trim();
+        const parsed = clipText(value(argument, command, lineNumber).trim());
         if (!parsed) {
           break;
         }
@@ -379,12 +405,19 @@ export function planCueFileTrackRanges(file: CueFile): Array<{
     if (index01 === undefined) {
       throw new CueSheetValidationError(`TRACK ${track.number} has no INDEX 01`);
     }
+    const prependSilenceFrames = Math.min(
+      index === 0 ? (track.pregapFrames ?? 0) : 0,
+      MAX_SILENCE_FRAMES,
+    );
     return {
       track,
       startFrame: index === 0 ? 0 : index01,
       endFrame: tracks[index + 1]?.indexes.find(({ number }) => number === 1)?.frames ?? null,
-      prependSilenceFrames: index === 0 ? (track.pregapFrames ?? 0) : 0,
-      appendSilenceFrames: (track.postgapFrames ?? 0) + (tracks[index + 1]?.pregapFrames ?? 0),
+      prependSilenceFrames,
+      appendSilenceFrames: Math.min(
+        (track.postgapFrames ?? 0) + (tracks[index + 1]?.pregapFrames ?? 0),
+        MAX_SILENCE_FRAMES - prependSilenceFrames,
+      ),
     };
   });
 }

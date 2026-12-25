@@ -3,6 +3,7 @@ import {
   ArtistIdSchema,
   EntitySchema,
   OfflineMutationEnvelopeSchema,
+  TEXT_MAX_LENGTH,
   TransformCommandSchema,
   embeddedPicturePlan,
   embeddedPicturePlans,
@@ -10,6 +11,7 @@ import {
   imageLimit,
   ingestContributors,
   mediaTypeForFormat,
+  nameFromFilename,
   plannedArtifacts,
   sameReleaseDate,
   uploadMediaType,
@@ -902,9 +904,7 @@ export function materializeIngest(
     }
   }
   if (command.ingestPlan && command.embeddedPictures) {
-    const stem = (
-      sourceFile?.entityType === "sourceFile" ? sourceFile.filename : "Artwork"
-    ).replace(/\.[^.]+$/u, "");
+    const audioName = sourceFile?.entityType === "sourceFile" ? sourceFile.filename : "Artwork";
     for (const picture of pictures ?? []) {
       const plan = embeddedPicturePlan(command, picture.picture);
       if (!plan) {
@@ -932,11 +932,12 @@ export function materializeIngest(
       }
       const label = pictureLabel(picture.kind, plan.picture);
       const extension = PICTURE_EXTENSIONS[picture.mediaType.toLowerCase()] ?? "bin";
-      const filename = `${stem} ${label}.${extension}`;
+      const name = `${nameFromFilename(audioName, TEXT_MAX_LENGTH - label.length - 1)} ${label}`;
+      const filename = `${name}.${extension}`;
       addImage(lib, command, entities, now, {
         owner: { type: "album", id: command.ingestPlan.album.id },
         imageId: plan.imageId,
-        name: `${stem} ${label}`,
+        name,
         // The first picture is the front cover when the file marks one.
         role: plan.picture === 0 ? "artwork" : null,
         embedded: true,

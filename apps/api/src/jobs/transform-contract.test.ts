@@ -400,6 +400,20 @@ describe("container batch contract", () => {
     expect(() => mapContainerResult(command, result)).toThrow(/media type/u);
   });
 
+  it("leaves out track and disc numbers that no library keeps", () => {
+    const numbers = (track_number: number, disc_number: number) =>
+      mapContainerSourceMetadata({
+        job_id: "metadata",
+        status: "completed",
+        input: { bytes: 4, sha256: digest, crc32: 0x1234_abcd },
+        outputs: [],
+        source_metadata: { title: "Track", track_number, disc_number },
+      });
+    expect(numbers(999, 999)).toEqual({ title: "Track", trackNumber: 999, discNumber: 999 });
+    expect(numbers(0, 0)).toEqual({ title: "Track", trackNumber: 0 });
+    expect(numbers(1_000, 2_024)).toEqual({ title: "Track" });
+  });
+
   it("normalizes bounded audio tags without trusting invalid dates", () => {
     expect(
       mapContainerSourceMetadata({

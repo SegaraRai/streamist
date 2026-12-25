@@ -16,7 +16,7 @@ import {
   crc32,
   decodeCueSheet,
   imageLimit,
-  imageNameFromFilename,
+  nameFromFilename,
   parseCueSheet,
   uploadMediaType,
   validateCueSheet,
@@ -343,7 +343,7 @@ uploads.post(
     const imageOwner = json.imageOwner
       ? JSON.stringify({
           ...json.imageOwner,
-          name: json.imageName ?? imageNameFromFilename(json.filename),
+          name: json.imageName ?? nameFromFilename(json.filename),
           role: json.imageRole === undefined ? "artwork" : json.imageRole,
         })
       : null;

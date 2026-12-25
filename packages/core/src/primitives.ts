@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** The longest title or name. */
+export const TEXT_MAX_LENGTH = 512;
+
 const entityId = <Brand extends string>(_brand: Brand) => z.uuidv7().brand<Brand>();
 
 export const UserIdSchema = entityId("UserId");
@@ -51,9 +54,11 @@ export function createUuidV7(now = Date.now()): string {
 }
 
 export const RevisionSchema = z.int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+
 export type Revision = z.infer<typeof RevisionSchema>;
 
 export const TimestampSchema = z.iso.datetime({ offset: true });
+
 export type Timestamp = z.infer<typeof TimestampSchema>;
 
 export const Sha256Schema = z
@@ -63,7 +68,12 @@ export const Sha256Schema = z
 /** The CRC-32 of a stored file, as ZIP archives record it: an unsigned 32-bit integer. */
 export const Crc32Schema = z.int().nonnegative().max(0xffff_ffff);
 
-export const NonEmptyTextSchema = z.string().trim().min(1).max(512);
+export const NonEmptyTextSchema = z.string().trim().min(1).max(TEXT_MAX_LENGTH);
+
+/** Shortens a text from a file to what a schema takes, which counts whole characters. */
+export function clipText(value: string, limit: number = TEXT_MAX_LENGTH): string {
+  return value.length > limit ? Array.from(value).slice(0, limit).join("") : value;
+}
 
 export const DescriptionSchema = z.string().max(20_000).default("");
 
@@ -92,6 +102,7 @@ export const EntityTypeSchema = z.enum([
   "imageVariant",
   "tag",
 ]);
+
 export type EntityType = z.infer<typeof EntityTypeSchema>;
 
 export const ApiErrorSchema = z.object({
@@ -100,4 +111,5 @@ export const ApiErrorSchema = z.object({
   requestId: z.string().min(1).optional(),
   details: z.record(z.string(), z.unknown()).optional(),
 });
+
 export type ApiError = z.infer<typeof ApiErrorSchema>;

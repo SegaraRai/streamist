@@ -3,11 +3,13 @@ import {
   DEFAULT_IMAGE_PRESET,
   JobItemSchema,
   LIMITS,
+  MAX_TAG_NUMBER,
   TransformCommandSchema,
   cueFramesToMilliseconds,
   decodeCueSheet,
   detectCueSheetEncoding,
   ingestContributors,
+  nameFromFilename,
   parseCueSheet,
   planCueFileTrackRanges,
   releaseDateFromText,
@@ -159,7 +161,7 @@ function cueDiscNumber(sheet: CueSheet): number | null {
     return null;
   }
   const parsed = Number.parseInt(raw.split("/", 1)[0] ?? "", 10);
-  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+  return parsed > 0 && parsed <= MAX_TAG_NUMBER ? parsed : null;
 }
 
 /**
@@ -187,7 +189,7 @@ export function replanCommandForEmbeddedCue(
   const tracks = planUploadTracks(command.userId, filename, cueFile, fallbackPerformer);
   const audioVariants = tracks.flatMap(({ variants }) => variants);
   const albumTitle =
-    sheet.title ?? sourceMetadata?.album ?? plan.album.title ?? filename.replace(/\.[^.]+$/u, "");
+    sheet.title ?? sourceMetadata?.album ?? plan.album.title ?? nameFromFilename(filename);
   const albumArtists = sheet.performer
     ? [sheet.performer]
     : sourceMetadata?.albumArtists?.length
@@ -234,7 +236,7 @@ export function replanCommandForEmbeddedCue(
       discCatalog: sheet.catalog?.trim().slice(0, 128) || null,
       tracks: tracks.map((plannedTrack) => ({
         id: plannedTrack.id,
-        title: plannedTrack.track.title ?? sheet.title ?? filename.replace(/\.[^.]+$/u, ""),
+        title: plannedTrack.track.title ?? sheet.title ?? nameFromFilename(filename),
         artistNames: [plannedTrack.artistName],
         trackNumber: plannedTrack.track.number,
         discNumber,

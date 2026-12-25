@@ -5,6 +5,7 @@ import {
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
   ImagePlaceholderSchema,
+  MAX_TAG_NUMBER,
   mediaTypeForFormat,
   plannedArtifacts,
   releaseDateFromText,
@@ -287,6 +288,8 @@ export function mapContainerSourceMetadata(
     const normalized = value?.replaceAll(/\s+/gu, " ").trim();
     return normalized ? Array.from(normalized).slice(0, limit).join("") : undefined;
   };
+  const numbered = (value: number | undefined, from: number) =>
+    value !== undefined && Number.isInteger(value) && value >= from && value <= MAX_TAG_NUMBER;
   // Comments and lyrics keep their line breaks. The limit counts UTF-16 units, as the schema does.
   const lines = (value: string | undefined, limit: number) =>
     value?.replaceAll(/\r\n?/gu, "\n").trim().slice(0, limit).toWellFormed() || undefined;
@@ -310,12 +313,8 @@ export function mapContainerSourceMetadata(
     ...(text(source.album, 512) ? { album: text(source.album, 512) } : {}),
     ...(text(source.artist, 512) ? { artist: text(source.artist, 512) } : {}),
     ...(text(source.album_artist, 512) ? { albumArtist: text(source.album_artist, 512) } : {}),
-    ...(Number.isSafeInteger(source.track_number) && (source.track_number ?? -1) >= 0
-      ? { trackNumber: source.track_number }
-      : {}),
-    ...(Number.isSafeInteger(source.disc_number) && (source.disc_number ?? 0) > 0
-      ? { discNumber: source.disc_number }
-      : {}),
+    ...(numbered(source.track_number, 0) ? { trackNumber: source.track_number } : {}),
+    ...(numbered(source.disc_number, 1) ? { discNumber: source.disc_number } : {}),
     ...(text(source.genre, 256) ? { genre: text(source.genre, 256) } : {}),
     ...(releaseDate ? { releaseDate } : {}),
     ...(comment ? { comment } : {}),

@@ -116,6 +116,28 @@ TRACK 02 AUDIO
     expect(required(required(cue.files[0]).tracks[0]).performer).toBeNull();
   });
 
+  it("cuts texts that are longer than a library keeps", () => {
+    const long = "🎵".repeat(600);
+    const sheet = parseCueSheet(`TITLE "${long}"
+REM GENRE "${long}"
+FILE "disc.wav" WAVE
+TRACK 01 AUDIO
+  TITLE "${long}"
+  PERFORMER "${long}"
+  ISRC ${"A".repeat(200)}
+  FLAGS DCP ${"X".repeat(100)}
+  INDEX 01 00:00:00`);
+    const track = sheet.files[0]!.tracks[0]!;
+    expect(sheet.title).toBe("🎵".repeat(512));
+    expect(sheet.rems[0]!.value).toBe("🎵".repeat(256));
+    expect(track).toMatchObject({
+      title: sheet.title,
+      performer: sheet.title,
+      isrc: "A".repeat(128),
+      flags: ["DCP", "X".repeat(64)],
+    });
+  });
+
   it("treats an empty quoted PERFORMER, SONGWRITER or TITLE as missing", () => {
     const cue = parseCueSheet(
       [
@@ -212,6 +234,22 @@ TRACK 01 AUDIO
   it("converts CD frames to rounded milliseconds", () => {
     expect(cueFramesToMilliseconds(75)).toBe(1000);
     expect(cueFramesToMilliseconds(1)).toBe(13);
+  });
+
+  it("adds no more silence than the transcoder does", () => {
+    const cue = parseCueSheet(`FILE "disc.wav" WAVE
+TRACK 01 AUDIO
+  PREGAP 00:50:00
+  INDEX 01 00:00:00
+  POSTGAP 99:00:00`);
+    expect(planCueFileTrackRanges(cue.files[0]!)).toMatchObject([
+      { prependSilenceFrames: 50 * 75, appendSilenceFrames: 10 * 75 },
+    ]);
+    expect(() =>
+      parseCueSheet(`FILE "disc.wav" WAVE
+TRACK 01 AUDIO
+  INDEX 01 999999999999999:00:00`),
+    ).toThrow("invalid INDEX timestamp at line 3");
   });
 
   it("keeps frame precision and assigns generated gaps to appendToPrevious", () => {

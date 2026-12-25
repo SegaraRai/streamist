@@ -1,6 +1,11 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { TransformCommandSchema, parseCueSheet, type TransformCommand } from "@streamist/core";
+import {
+  TransformCommandSchema,
+  parseCueSheet,
+  type CueSheet,
+  type TransformCommand,
+} from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
 import { materializeIngest, recordSourceDigests } from "../src/library/ingest.ts";
@@ -303,4 +308,78 @@ it("binds audio uploaded without a CUE binding to the FILE line that names it", 
   } finally {
     db.close();
   }
+});
+
+it("commits a source whose file name and CUE sheet have longer names than a library keeps", async () => {
+  const { library } = await openLibrary();
+  const userId = randomUUIDv7();
+  const caller: LibraryCaller = { userId, ownerName: "Owner", profileId: null, mediaOrigin: null };
+  const long = "a".repeat(600);
+  const plan = (sheet?: CueSheet) => {
+    const sourceId = randomUUIDv7();
+    const file = (kind: "audio" | "cueSheet" | "image", filename: string) => {
+      const sourceFileId = randomUUIDv7();
+      const stored = {
+        sourceFileId,
+        objectKey: `users/${userId}/sources/${sourceId}/${sourceFileId}`,
+        filename,
+        kind,
+        sha256: null,
+        cueBinding: null,
+      };
+      const mediaType = "application/octet-stream";
+      data(
+        library.storeUploadedFile(caller, {
+          ...stored,
+          sourceId,
+          mediaType,
+          byteSize: 4,
+          crc32: null,
+        }),
+      );
+      return { ...stored, imageOwner: null };
+    };
+    const cue = sheet ? file("cueSheet", "disc.cue") : null;
+    const { job } = data(
+      library.commitSource(caller, {
+        sourceId,
+        executor: "local",
+        files: [
+          file("audio", sheet ? "disc.wav" : `${long}.flac`),
+          file("image", `${long}.jpg`),
+          ...(cue ? [cue] : []),
+        ],
+        cueSheets: cue && sheet ? [{ sourceFileId: cue.sourceFileId, sheet }] : [],
+      }),
+    );
+    const commands = data(library.jobItems(job.id)).items.map(({ command }) => command);
+    return {
+      audio: commands.find(({ imageIngestPlan }) => !imageIngestPlan),
+      image: commands.find(({ imageIngestPlan }) => imageIngestPlan),
+    };
+  };
+
+  const { audio, image } = plan();
+  expect(audio?.ingestPlan).toMatchObject({
+    album: { title: "a".repeat(512) },
+    tracks: [{ title: "a".repeat(512) }],
+  });
+  expect(image?.imageIngestPlan?.name).toBe("a".repeat(512));
+
+  const { audio: split } = plan(
+    parseCueSheet(`TITLE "${long}"
+PERFORMER "${long}"
+FILE "disc.wav" WAVE
+TRACK 01 AUDIO
+  TITLE "${long}"
+  ISRC ${long}
+  FLAGS ${long}
+  PREGAP 99:00:00
+  INDEX 01 00:00:00`),
+  );
+  expect(split?.ingestPlan).toMatchObject({
+    album: { title: "a".repeat(512), artistNames: ["a".repeat(512)] },
+    tracks: [{ title: "a".repeat(512), isrc: "a".repeat(128), cueFlags: ["a".repeat(64)] }],
+  });
+  expect(split?.artifacts[0]?.spec).toMatchObject({ cueRange: { prependSilenceFrames: 60 * 75 } });
 });

@@ -5,8 +5,8 @@ import {
   PublicJobSummarySchema,
   TransformCommandSchema,
   cueFileForBinding,
-  imageNameFromFilename,
   ingestContributors,
+  nameFromFilename,
   releaseDateFromText,
   resolveCueReference,
   type CueAudioBinding,
@@ -248,7 +248,7 @@ export function commitSource(
 
   const firstCue = audioPlans.find((plan) => plan.cue)?.cue ?? null;
   const albumTitle =
-    firstCue?.title ?? audioFiles[0]?.filename.replace(/\.[^.]+$/u, "") ?? "Artwork";
+    firstCue?.title ?? (audioFiles[0] ? nameFromFilename(audioFiles[0].filename) : "Artwork");
   const performers = audioPlans.flatMap((plan) => plan.tracks.map(({ artistName }) => artistName));
   const album = {
     id: commit.targetAlbumId ?? uuidV7(),
@@ -319,9 +319,7 @@ export function commitSource(
         tracks: plan.tracks.map((plannedTrack) => ({
           id: plannedTrack.id,
           title:
-            plannedTrack.track.title ??
-            plan.cue?.title ??
-            plan.file.filename.replace(/\.[^.]+$/u, ""),
+            plannedTrack.track.title ?? plan.cue?.title ?? nameFromFilename(plan.file.filename),
           artistNames: [plannedTrack.artistName],
           trackNumber: fileNumber?.trackNumber ?? plannedTrack.track.number,
           discNumber: fileNumber?.discNumber ?? 1,
@@ -376,7 +374,7 @@ export function commitSource(
         imageId,
         artifactIds: variants.map(({ artifactId }) => artifactId),
         owner: owner ? { type: owner.type, id: owner.id } : { type: "album", id: album.id },
-        name: owner?.name ?? imageNameFromFilename(file.filename),
+        name: owner?.name ?? nameFromFilename(file.filename),
         role: owner ? owner.role : "artwork",
       },
     });

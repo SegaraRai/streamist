@@ -1,5 +1,6 @@
 import type { SourceFileKind } from "./entities.ts";
 import { mediaTypeForFormat } from "./media-types.ts";
+import { TEXT_MAX_LENGTH, clipText } from "./primitives.ts";
 
 // Import hints only. The transcoder identifies containers and codecs from the bytes.
 const audio = {
@@ -139,9 +140,12 @@ export function isUploadMediaType(mediaType: string): boolean {
   return mediaType === UNKNOWN_MEDIA_TYPE || byMediaType.has(mediaType);
 }
 
-/** The name an image takes from its file when none is given: the file name without extension. */
-export function imageNameFromFilename(filename: string): string {
+/**
+ * The title or name that what a file holds takes from it when nothing else names it: the file name
+ * without extension, of at most `limit` characters.
+ */
+export function nameFromFilename(filename: string, limit: number = TEXT_MAX_LENGTH): string {
   const leaf = filename.split(/[\\/]/u).at(-1) ?? filename;
   const dot = leaf.lastIndexOf(".");
-  return (dot > 0 ? leaf.slice(0, dot) : leaf).trim() || leaf;
+  return clipText((dot > 0 ? leaf.slice(0, dot) : leaf).trim() || leaf, limit);
 }

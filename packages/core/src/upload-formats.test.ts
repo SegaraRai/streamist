@@ -6,6 +6,7 @@ import {
   imageFileAccept,
   imageMediaTypes,
   isUploadMediaType,
+  nameFromFilename,
   uploadFileAccept,
   uploadFormat,
   uploadKind,
@@ -75,6 +76,13 @@ describe("upload formats", () => {
         file,
       });
     }
+  });
+
+  it("names what a file holds after the file, as long as a name may be", () => {
+    expect(nameFromFilename("cover.front.jpg")).toBe("cover.front");
+    expect(nameFromFilename(".flac")).toBe(".flac");
+    expect(nameFromFilename(`${"a".repeat(600)}.flac`)).toBe("a".repeat(512));
+    expect(nameFromFilename("🎵🎵🎵.flac", 2)).toBe("🎵🎵");
   });
 
   it("stores an upload's type only from the formats of its kind", () => {

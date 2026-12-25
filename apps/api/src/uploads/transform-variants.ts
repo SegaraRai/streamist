@@ -2,6 +2,7 @@ import {
   DEFAULT_AUDIO_PRESETS,
   DEFAULT_IMAGE_PRESET,
   extensionForFormat,
+  nameFromFilename,
   planCueFileTrackRanges,
   type CueFile,
 } from "@streamist/core";
@@ -14,7 +15,7 @@ function singleTrack(filename: string): ReturnType<typeof planCueFileTrackRanges
       track: {
         number: 0,
         type: "AUDIO",
-        title: filename.replace(/\.[^.]+$/u, ""),
+        title: nameFromFilename(filename),
         performer: "Unknown Artist",
         songwriter: null,
         isrc: null,
