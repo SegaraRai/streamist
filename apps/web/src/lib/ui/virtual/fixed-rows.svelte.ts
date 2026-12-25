@@ -48,8 +48,19 @@ export class FixedRows {
     this.#measure?.();
   };
 
-  /** Follows the scrolling of the page, of an element around the list, or of the list itself. */
-  scrolledBy(scroller: "page" | "self" | HTMLElement): Attachment<HTMLElement> {
+  /**
+   * Follows the scrolling of the page, of an element around the list, or of the list itself. An
+   * element around the list is bound only after the list is attached: until then it is undefined,
+   * and the rows stay those for `UNMEASURED_VIEWPORT`. Never pass "self" in its place: a list that
+   * does not scroll by itself is as high as all of its rows, which would all be drawn.
+   */
+  scrolledBy(
+    scroller: "page" | "self" | HTMLElement | undefined,
+  ): Attachment<HTMLElement> | undefined {
+    if (!scroller) {
+      return undefined;
+    }
+
     return (node) => {
       const root = scroller === "page" ? null : scroller === "self" ? node : scroller;
       const measure = () => {

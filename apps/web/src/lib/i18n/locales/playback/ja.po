@@ -205,7 +205,7 @@ msgid "No device is playing."
 msgstr "再生中の端末がありません。"
 
 #: src/lib/playback/history/HistoryPage.svelte:204
-#: src/lib/playback/PlaybackHistory.svelte:74
+#: src/lib/playback/PlaybackHistory.svelte:75
 msgid "No playback history yet."
 msgstr "再生履歴はまだありません。"
 
@@ -302,7 +302,7 @@ msgstr "次に再生"
 msgid "Play on"
 msgstr "再生する端末"
 
-#: src/lib/playback/PlaybackQueue.svelte:42
+#: src/lib/playback/PlaybackQueue.svelte:43
 msgid "Play queue"
 msgstr "再生キュー"
 
@@ -313,7 +313,7 @@ msgstr "再生コントロール"
 
 #: src/lib/playback/history/HistoryPage.svelte:126
 #: src/lib/playback/NowPlayingSidePanel.svelte:279
-#: src/lib/playback/PlaybackHistory.svelte:35
+#: src/lib/playback/PlaybackHistory.svelte:36
 #: src/routes/(app)/history/+page.svelte:13
 msgid "Playback history"
 msgstr "再生履歴"
@@ -362,7 +362,7 @@ msgstr "キュー"
 msgid "Queue and playback history"
 msgstr "キューと再生履歴"
 
-#: src/lib/playback/PlaybackHistory.svelte:38
+#: src/lib/playback/PlaybackHistory.svelte:39
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
@@ -442,7 +442,7 @@ msgstr "次に再生"
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 
-#: src/lib/playback/PlaybackHistory.svelte:44
+#: src/lib/playback/PlaybackHistory.svelte:45
 msgid "View all"
 msgstr "すべて表示"
 

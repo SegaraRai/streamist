@@ -205,7 +205,7 @@ msgid "No device is playing."
 msgstr "No device is playing."
 
 #: src/lib/playback/history/HistoryPage.svelte:204
-#: src/lib/playback/PlaybackHistory.svelte:74
+#: src/lib/playback/PlaybackHistory.svelte:75
 msgid "No playback history yet."
 msgstr "No playback history yet."
 
@@ -302,7 +302,7 @@ msgstr "Play next"
 msgid "Play on"
 msgstr "Play on"
 
-#: src/lib/playback/PlaybackQueue.svelte:42
+#: src/lib/playback/PlaybackQueue.svelte:43
 msgid "Play queue"
 msgstr "Play queue"
 
@@ -313,7 +313,7 @@ msgstr "Playback controls"
 
 #: src/lib/playback/history/HistoryPage.svelte:126
 #: src/lib/playback/NowPlayingSidePanel.svelte:279
-#: src/lib/playback/PlaybackHistory.svelte:35
+#: src/lib/playback/PlaybackHistory.svelte:36
 #: src/routes/(app)/history/+page.svelte:13
 msgid "Playback history"
 msgstr "Playback history"
@@ -362,7 +362,7 @@ msgstr "Queue"
 msgid "Queue and playback history"
 msgstr "Queue and playback history"
 
-#: src/lib/playback/PlaybackHistory.svelte:38
+#: src/lib/playback/PlaybackHistory.svelte:39
 msgid "Recent activity"
 msgstr "Recent activity"
 
@@ -442,7 +442,7 @@ msgstr "Up next"
 msgid "Upcoming tracks"
 msgstr "Upcoming tracks"
 
-#: src/lib/playback/PlaybackHistory.svelte:44
+#: src/lib/playback/PlaybackHistory.svelte:45
 msgid "View all"
 msgstr "View all"
 

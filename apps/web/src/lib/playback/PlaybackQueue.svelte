@@ -16,7 +16,8 @@
     scrollRoot,
   }: {
     mode: "player" | "sidebar";
-    scrollRoot?: HTMLElement;
+    /** What scrolls the queue in the sidebar, once it is bound. In the player it scrolls itself. */
+    scrollRoot?: HTMLElement | undefined;
   } = $props();
 
   const app = useApp();
@@ -41,7 +42,6 @@
   })}
   aria-label={$t`Play queue`}
   data-mode={mode}
-  data-scroll-root={scrollRoot ? true : undefined}
 >
   <header
     {...style("flex mb-3 items-end justify-between gap-3", {
@@ -59,11 +59,11 @@
   <div
     {@attach arrowKeysBetween("[role=listitem]")}
     {@attach scrollbar(mode === "player")}
-    {@attach rows.scrolledBy(scrollRoot ?? "self")}
+    {@attach rows.scrolledBy(mode === "player" ? "self" : scrollRoot)}
     {...style("relative", {
       [queueRoot("data-[mode=player]")]:
         "overflow-y-auto [overscroll-behavior:var(--queue-overscroll-behavior,auto)] min-h-0 flex-1",
-      [queueRoot("data-scroll-root")]: "h-(--container-height)",
+      [queueRoot("data-[mode=sidebar]")]: "h-(--container-height)",
       "--container-height": `${Math.max(rows.rowHeight, rows.offset(total))}px`,
     })}
     role="list"

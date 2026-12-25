@@ -12,7 +12,8 @@
   let {
     scrollRoot,
   }: {
-    scrollRoot?: HTMLElement;
+    /** What scrolls the list, once it is bound. */
+    scrollRoot?: HTMLElement | undefined;
   } = $props();
 
   const app = useApp();
@@ -48,7 +49,7 @@
 
   <div
     {@attach arrowKeysBetween("[role=listitem]")}
-    {@attach rows.scrolledBy(scrollRoot ?? "self")}
+    {@attach rows.scrolledBy(scrollRoot)}
     {...style("relative h-(--vv-total)", {
       "--vv-row-height": `${rows.rowHeight}px`,
       "--vv-total": `${Math.max(rows.rowHeight, rows.totalHeight)}px`,
