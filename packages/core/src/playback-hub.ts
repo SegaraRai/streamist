@@ -158,7 +158,10 @@ export class PlaybackHub {
         return;
       }
       case "transfer":
-        this.transfer(message.deviceId, message.play, connection);
+        // The session that replaced the one it was decided on is on its way to the sender.
+        if (message.revision === undefined || message.revision === this.#store.session().revision) {
+          this.transfer(message.deviceId, message.play, connection);
+        }
         return;
     }
   }

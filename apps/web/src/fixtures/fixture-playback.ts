@@ -453,11 +453,12 @@ export class FixturePlaybackLink implements PlaybackLink {
     });
   }
 
-  transfer(deviceId: DeviceId, play?: boolean): void {
+  transfer(deviceId: DeviceId, play?: boolean, revision?: number): void {
     this.#send({
       type: "transfer",
       deviceId,
       ...(play === undefined ? {} : { play }),
+      ...(revision === undefined ? {} : { revision }),
     });
   }
 

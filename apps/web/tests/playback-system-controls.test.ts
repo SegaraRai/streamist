@@ -182,7 +182,7 @@ function resume(track: string) {
 it("goes on with the track that was resumed before the app was open", async () => {
   resume("a");
   const { transfer, reportState, player, session, handlers } = await join(null, false, 10_000);
-  expect(transfer).toHaveBeenCalledExactlyOnceWith(HERE, undefined);
+  expect(transfer).toHaveBeenCalledExactlyOnceWith(HERE, undefined, 1);
   expect(audio.paused).toBe(false);
 
   const active = {
@@ -201,6 +201,17 @@ it("goes on with the track that was resumed before the app was open", async () =
   expect(player.playing).toBe(true);
   expect(audio.paused).toBe(false);
   expect(audio.positionSeconds).toBe(42);
+});
+
+it("asks again for a resumed track when the session changed otherwise", async () => {
+  resume("a");
+  const { transfer, session, handlers } = await join(null, false);
+  handlers.onSession({
+    ...session,
+    revision: 2,
+  });
+  expect(transfer).toHaveBeenLastCalledWith(HERE, undefined, 2);
+  expect(audio.paused).toBe(false);
 });
 
 it("leaves a resumed track when another device was faster to play", async () => {

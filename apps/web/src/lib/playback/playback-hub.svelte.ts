@@ -180,6 +180,16 @@ export class PlaybackHub {
     this.#link?.transfer(deviceId, play);
   }
 
+  /**
+   * Asks for this page to be the player, for what the session says now. If another device is
+   * faster, nothing comes of it, and the session that arrives instead is to be judged anew.
+   */
+  claim(): void {
+    if (this.#deviceId && this.session) {
+      this.#link?.transfer(this.#deviceId, undefined, this.session.revision);
+    }
+  }
+
   updateDevice(change: { name?: string; volume?: number }): void {
     this.#link?.updateDevice(change);
   }

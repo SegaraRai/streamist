@@ -292,8 +292,10 @@ export class PlayerSession {
       return;
     }
     if (this.controlled) {
+      // A session that comes before the hub has answered a claim may have made it refuse.
+      const adopts = first || this.#claim === "adopted";
       const returned = !joined || this.#claim === "kept";
-      if (first ? this.#adopt() : returned && this.#keep()) {
+      if (adopts ? this.#adopt() : returned && this.#keep()) {
         return;
       }
       this.#claim = null;
@@ -334,9 +336,9 @@ export class PlayerSession {
       },
       session,
     );
-    if (kept && this.#claim !== "kept") {
+    if (kept) {
       this.#claim = "kept";
-      this.hub.transfer(deviceId);
+      this.hub.claim();
     }
     return kept;
   }
@@ -346,8 +348,8 @@ export class PlayerSession {
    * already. The hub answers by activating this page, or tells of the device that was faster.
    */
   #adopt(): boolean {
-    const { session, deviceId } = this.hub;
-    if (!session?.state || session.activeDeviceId || !deviceId) {
+    const { session } = this.hub;
+    if (!session?.state || session.activeDeviceId) {
       return false;
     }
     this.#queue.applyWire(session.state.queue);
@@ -358,7 +360,7 @@ export class PlayerSession {
     }
     this.#claim = "adopted";
     this.#callbacks.onTrackChanged();
-    this.hub.transfer(deviceId);
+    this.hub.claim();
     return true;
   }
 

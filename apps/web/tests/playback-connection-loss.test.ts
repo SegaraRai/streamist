@@ -222,11 +222,12 @@ async function setup({ reachable = true } = {}) {
           });
           return connection ? null : "offline";
         },
-        transfer: (deviceId, play) =>
+        transfer: (deviceId, play, revision) =>
           say({
             type: "transfer",
             deviceId,
             play,
+            revision,
           }),
         stop() {},
         updateDevice() {},
@@ -430,6 +431,56 @@ it("plays on when the other device only has the music paused", async () => {
 
   await retry(true);
   expect(backend.paused).toBe(false);
+  expect(hub.session).toMatchObject({
+    activeDeviceId: HERE,
+    state: {
+      playing: true,
+    },
+  });
+});
+
+it.each([
+  { name: "takes over", before: null },
+  { name: "goes on from its pause", before: { type: "pause" } as const },
+])("leaves playback to a device that $name while this one asks for it", async ({ before }) => {
+  const { hub, backend, player, command, lose, retry, onPhone } = await setup();
+  await command(play);
+  await lose();
+  hub.machine.alarm();
+  if (before) {
+    onPhone(before);
+  }
+  const back = retry(true);
+  // The hub has said that nobody plays, but not heard yet what this device makes of it.
+  onPhone({
+    type: "play",
+  });
+  await back;
+
+  expect(hub.session).toMatchObject({
+    activeDeviceId: PHONE,
+    state: {
+      playing: true,
+    },
+  });
+  expect(backend.paused).toBe(true);
+  expect(player.hub.target).toBe("remote");
+});
+
+it("asks again when the session changed in a way that does not matter", async () => {
+  const { hub, backend, command, lose, retry } = await setup();
+  await command(play);
+  await lose();
+  hub.machine.alarm();
+  const heard = [...backend.heard];
+  const back = retry(true);
+  hub.machine.forgetHistory({
+    playIds: hub.session.history.map(({ id }) => id),
+    range: null,
+  });
+  await back;
+
+  expect(backend.heard).toEqual(heard);
   expect(hub.session).toMatchObject({
     activeDeviceId: HERE,
     state: {

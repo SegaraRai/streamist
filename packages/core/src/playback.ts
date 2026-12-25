@@ -226,6 +226,11 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
     deviceId: DeviceIdSchema,
     /** Starts or pauses playback there; omitted, it keeps playing or paused. */
     play: z.boolean().optional(),
+    /**
+     * The revision of the session that this was decided on, by a device rather than its user. The
+     * hub refuses it once the session has changed; the sender decides again on the new one.
+     */
+    revision: z.int().nonnegative().optional(),
   }),
 ]);
 

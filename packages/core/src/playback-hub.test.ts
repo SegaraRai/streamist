@@ -335,6 +335,33 @@ describe("playback hub", () => {
     expect(session.state?.playing).toBe(true);
   });
 
+  it("refuses a transfer that was decided on a session that has changed since", () => {
+    const desktop = connect("desktop", desk);
+    const mobile = connect("mobile", phone);
+    const { revision } = session;
+    send(mobile, {
+      type: "transfer",
+      deviceId: phone,
+      revision,
+    });
+    expect(session.activeConnectionId).toBe("mobile");
+
+    send(desktop, {
+      type: "transfer",
+      deviceId: desk,
+      revision,
+    });
+    expect(session.activeConnectionId).toBe("mobile");
+    expect(mobile.last("deactivate")).toBeUndefined();
+
+    send(desktop, {
+      type: "transfer",
+      deviceId: desk,
+      revision: session.revision,
+    });
+    expect(session.activeConnectionId).toBe("desktop");
+  });
+
   it("plays in the tab last in the foreground, and moves to a tab that starts playing", () => {
     const first = connect("tab-1", desk);
     now += 1;

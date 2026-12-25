@@ -131,7 +131,8 @@ and other devices show.
 - Losing the hub does not stop the player: it plays on by itself, and its controls act here. Back
   at the hub, it goes on as the player and reports what it has. Only if another device plays by
   then does it stop and show that one. If it was paused meanwhile, its place counts unless another
-  device has played since. A device that mirrors another one shows it as stopped while the hub is
+  device has played since. It asks for playback on the session it knows, and the hub refuses if
+  that has changed, so a device that starts in that moment keeps playing. A device that mirrors another one shows it as stopped while the hub is
   away. The player also obeys its own page at once, without the hub, as a connection can be dead for
   40 seconds before anyone notices.
 - A headset can resume music on Android after the app has ended, without the hub. The app then takes

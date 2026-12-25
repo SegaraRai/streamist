@@ -75,7 +75,8 @@ export interface PlaybackLink {
   stop(): void;
   reportState(state: PlaybackState, started?: string): void;
   command(command: PlaybackCommand): Promise<PlaybackCommandError | "offline" | null>;
-  transfer(deviceId: DeviceId, play?: boolean): void;
+  /** With the `revision` of a session, only while the hub still has that one. */
+  transfer(deviceId: DeviceId, play?: boolean, revision?: number): void;
   updateDevice(change: { name?: string; volume?: number }): void;
   focus(): void;
 }
@@ -187,11 +188,12 @@ export class PlaybackConnect implements PlaybackLink {
     });
   }
 
-  transfer(deviceId: DeviceId, play?: boolean): void {
+  transfer(deviceId: DeviceId, play?: boolean, revision?: number): void {
     this.#send({
       type: "transfer",
       deviceId,
       ...(play === undefined ? {} : { play }),
+      ...(revision === undefined ? {} : { revision }),
     });
   }
 
