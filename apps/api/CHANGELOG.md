@@ -1,5 +1,77 @@
 # @streamist/api
 
+## 0.6.0
+
+### Minor Changes
+
+- Streamist remembers what you played: every play on every device, with when it was and how long you listened, also while offline. The new Playback history page, linked from Settings and from the player's recent activity, lists it and erases one play, a period or everything. Each profile has a history of its own, and it keeps a track's name after the track is deleted.
+
+  Agents and the CLI can query it as the SQL tables `plays` and `track_plays`, with play counts, skips and when a track was last played, if you allow them to see your playback history when they connect. Those connected already do not see it until they connect again. Erasing takes a browser signed in to Streamist.
+
+- See what an album merge or an edit of many tracks would do before it happens. In the CLI, `streamist track batch-update` and `streamist album merge` take `--dry-run`, and `album merge` shows the same summary before it asks. It names what would be lost too, such as discs whose number is taken and artists that nothing credits any more. If the library changes while you decide, the merge stops instead of going ahead.
+
+  Agents get the same with the tools `preview_batch_update` and `preview_album_merge`. They must preview an album merge before they can make it, as with artists.
+
+  A managed profile can no longer preview artist merges, which showed names that it hides. It never could make them.
+
+- A library can be restored from one of the daily backups. The backup is loaded beside the library in use, checked, and switched to, and the old library stays to go back to. Give a coding agent `deploy/RESTORE.md`, which describes the steps.
+
+- Search is less particular about how you type. Accents, upper and lower case, full-width and half-width letters, spaces and punctuation no longer matter, so "beyonce" finds "Beyoncé" and "acdc" finds "AC/DC". Sort names are searched too. What is written like your search comes first. The fields that choose an artist, album, playlist or tag work the same way.
+
+  Japanese can also be found by its reading: こもれび finds 木漏れ日, hiragana and katakana count as the same, and so do the forms of a kanji, such as 髙橋 and 高橋. What may only be read like your search is listed last. If a name is not found by its reading, enter the reading as its sort name.
+
+  Edits of many tracks chosen by a search, from the CLI or an agent, are as strict as before: they do not follow these new matches, and change only tracks with that text in the title or an artist name. To change what a search found, give its track IDs.
+
+### Patch Changes
+
+- Agents that ask what plays also learn since when it is paused, whether the playing device is reconnecting, and whether anything has changed since they last asked.
+
+- Agents search with at most 512 characters, as the search page does.
+
+- An import batch is refused when something it names is deleted while its files are checked, and two repairs at once no longer restart a file that is being converted.
+
+- Artists show how many tracks credit them in any role, on the track or on its album, so composers and producers no longer appear with 0 tracks. An artist's page also lists the albums that credit them as something other than the album's artist.
+
+- The list of signed-in browsers opens although one of them says a lot about itself.
+
+- When you connect an app or the CLI, the name field starts with the name of its device.
+
+- Uploading many files, importing them and querying the playback history read much less of the database.
+
+- The daily backup and the weekly check now run even when the clean-up before them fails, and one library that does not answer no longer holds up the clean-up of the others.
+
+- Merging albums no longer shows a managed profile tracks that were hidden from it, also when the default or a tag hid them. To show such a track, include it in the profile's rules after the merge.
+
+- Your other devices still see which device plays after it connected again, as when its page was reloaded or its network changed, and playback counts as paused once that device is gone.
+
+- A device whose clock is wrong no longer puts what it played far in the future of the history.
+
+- Requests with a body far larger than anything Streamist sends are refused.
+
+- Library queries (`query_library` and `streamist library query`) work again on instances that ran them before languages were added; they answered `query_timeout` to every query, however small. When a query's tables cannot be brought up to date with the library, the answer is now `query_unavailable`, which says that changing the query does not help.
+
+- A short failure of the database no longer signs out an app, CLI or agent that renews its sign-in just then. The CLI tells such a failure from a sign-in that has ended.
+
+- When you quit the app or close the browser while music plays, it resumes where it stopped rather than 15 seconds later.
+
+- An import of more than 256 files can be finished: it takes as many as may be uploaded for it, 2,000.
+
+- Titles, names and other texts are tidied as they are saved: names become one line, characters that nobody sees go, and accents and voicing marks join their letters. Full-width spaces in the tags of a file stay as they are.
+
+- - An app, CLI or agent that is signed out just as it renews its sign-in now stays signed out.
+  - Files left over from a retried or repaired import are deleted again, and a repair no longer converts the same file each time it runs.
+  - An import that the server works on again after a retry or a repair gets its full number of automatic restarts.
+  - Checking and repairing a large library, opening the playback history, importing many files, and removing saved tracks in the apps are much faster.
+
+- Imports no longer fail over a file name, CUE sheet text, or track or disc number that is too long or too high: long texts are cut, and such numbers are left out.
+
+- Disc and track numbers go up to 999, a tempo up to 9,999 BPM, and an artist has at most 200 other names. What is past that already stays as it is.
+
+- An artist that nothing credits any more is deleted when you edit the last credit away, unless you gave them a description, sort name, alias, or image, or something in the trash credits them. The library check reports the artists left over from before, and a repair deletes them.
+
+- Updated dependencies:
+  - @streamist/core@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

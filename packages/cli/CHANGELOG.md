@@ -1,5 +1,43 @@
 # @streamist/cli
 
+## 0.6.0
+
+### Minor Changes
+
+- Streamist remembers what you played: every play on every device, with when it was and how long you listened, also while offline. The new Playback history page, linked from Settings and from the player's recent activity, lists it and erases one play, a period or everything. Each profile has a history of its own, and it keeps a track's name after the track is deleted.
+
+  Agents and the CLI can query it as the SQL tables `plays` and `track_plays`, with play counts, skips and when a track was last played, if you allow them to see your playback history when they connect. Those connected already do not see it until they connect again. Erasing takes a browser signed in to Streamist.
+
+- See what an album merge or an edit of many tracks would do before it happens. In the CLI, `streamist track batch-update` and `streamist album merge` take `--dry-run`, and `album merge` shows the same summary before it asks. It names what would be lost too, such as discs whose number is taken and artists that nothing credits any more. If the library changes while you decide, the merge stops instead of going ahead.
+
+  Agents get the same with the tools `preview_batch_update` and `preview_album_merge`. They must preview an album merge before they can make it, as with artists.
+
+  A managed profile can no longer preview artist merges, which showed names that it hides. It never could make them.
+
+- Search is less particular about how you type. Accents, upper and lower case, full-width and half-width letters, spaces and punctuation no longer matter, so "beyonce" finds "Beyoncé" and "acdc" finds "AC/DC". Sort names are searched too. What is written like your search comes first. The fields that choose an artist, album, playlist or tag work the same way.
+
+  Japanese can also be found by its reading: こもれび finds 木漏れ日, hiragana and katakana count as the same, and so do the forms of a kanji, such as 髙橋 and 高橋. What may only be read like your search is listed last. If a name is not found by its reading, enter the reading as its sort name.
+
+  Edits of many tracks chosen by a search, from the CLI or an agent, are as strict as before: they do not follow these new matches, and change only tracks with that text in the title or an artist name. To change what a search found, give its track IDs.
+
+### Patch Changes
+
+- Names and texts are tidied before they are sent.
+
+- Options that take a number say which ones they accept, and downloads and conversions run at most 16 at once.
+
+- A short failure of the database no longer signs out an app, CLI or agent that renews its sign-in just then. The CLI tells such a failure from a sign-in that has ended.
+
+- An artist that nothing credits any more is deleted when you edit the last credit away, unless you gave them a description, sort name, alias, or image, or something in the trash credits them. The library check reports the artists left over from before, and a repair deletes them.
+
+- Signing in suggests the name of your computer for the connection.
+
+- Updated dependencies:
+  - @streamist/cli-darwin-arm64@0.6.0
+  - @streamist/cli-linux-arm64@0.6.0
+  - @streamist/cli-linux-x64@0.6.0
+  - @streamist/cli-win32-x64@0.6.0
+
 ## 0.5.0
 
 ### Minor Changes

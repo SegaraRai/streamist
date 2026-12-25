@@ -95,6 +95,34 @@
     - cli-login-over-ssh
     - player-in-first-page
     - tags-search-in-first-page
+"@streamist/api@0.6.0":
+  dir: apps/api
+  intents:
+    - agents-see-who-plays
+    - breezy-snails-exist
+    - checked-concurrent-writes
+    - credited-track-counts
+    - early-pears-explain
+    - fast-swans-shave
+    - fewer-database-reads
+    - independent-scheduled-jobs
+    - merges-keep-hidden-tracks
+    - playback-history
+    - player-named-after-reconnect
+    - polite-cats-pay
+    - pretty-insects-win
+    - preview-large-edits
+    - query-tables-rebuild
+    - renewal-survives-outage
+    - restore-backups
+    - resume-where-it-stopped
+    - search-by-reading
+    - smart-spoons-dress
+    - soft-sheep-sneeze
+    - sql-review-fixes
+    - tall-ducks-drum
+    - thick-hats-arrive
+    - unused-artist-cleanup
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -146,6 +174,17 @@
   intents:
     - cli-login-domain-enter
     - cli-login-over-ssh
+"@streamist/cli@0.6.0":
+  dir: packages/cli
+  intents:
+    - fresh-shoes-chew
+    - olive-swans-wash
+    - playback-history
+    - preview-large-edits
+    - renewal-survives-outage
+    - search-by-reading
+    - unused-artist-cleanup
+    - wise-clouds-grin
 "@streamist/client@0.3.0":
   dir: packages/client
   intents:
@@ -207,6 +246,13 @@
   intents:
     - player-in-first-page
     - tags-search-in-first-page
+"@streamist/core@0.6.0":
+  dir: packages/core
+  intents:
+    - playback-history
+    - preview-large-edits
+    - query-tables-rebuild
+    - search-by-reading
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -286,6 +332,61 @@
   intents:
     - app-without-browser-actions
     - smooth-mice-clean
+"@streamist/native@0.6.0":
+  dir: apps/native
+  intents:
+    - album-tags-in-track-lists
+    - android-app-updates
+    - android-audio-focus
+    - android-back-button
+    - android-dismiss-notification
+    - android-external-links
+    - android-media-store
+    - android-one-scrollbar
+    - android-output-devices
+    - android-plays-on-when-closed
+    - credited-track-counts
+    - gapless-playback
+    - header-without-image
+    - hero-context-menu
+    - home-follows-player
+    - host-words-language
+    - long-press-menus
+    - main-content-busy-state
+    - managed-profile-menus
+    - menu-button-tap-area
+    - menus-as-sheets
+    - menus-beside-button
+    - native-player-in-host
+    - normalize-volume
+    - opaque-mobile-bars
+    - other-device-in-system-controls
+    - play-card-by-key
+    - play-through-lost-connection
+    - playback-history
+    - playback-panel-closes
+    - player-swipe-from-navigation
+    - prefetch-coming-tracks
+    - preview-large-edits
+    - proud-elephants-rescue
+    - right-click-marks
+    - search-by-keyboard
+    - search-by-reading
+    - search-keeps-typing
+    - sign-in-device-language
+    - sql-review-fixes
+    - steady-collection-grid
+    - switch-account-button
+    - system-controls-other-device
+    - thinner-touch-scrollbars
+    - tighter-collection-grid
+    - unused-artist-cleanup
+    - viewer-all-images
+    - when-you-close-the-app
+    - windows-app-updates
+    - windows-media-controls-artwork
+    - windows-media-store
+    - windows-system-proxy
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
@@ -410,3 +511,44 @@
     - player-in-first-page
     - smooth-mice-clean
     - tags-search-in-first-page
+"@streamist/web@0.6.0":
+  dir: apps/web
+  intents:
+    - agents-see-who-plays
+    - album-tags-in-track-lists
+    - credited-track-counts
+    - fast-swans-shave
+    - gapless-playback
+    - header-without-image
+    - hero-context-menu
+    - home-follows-player
+    - home-row-in-first-page
+    - long-press-menus
+    - main-content-busy-state
+    - managed-profile-menus
+    - menu-button-tap-area
+    - menus-as-sheets
+    - menus-beside-button
+    - normalize-volume
+    - opaque-mobile-bars
+    - play-card-by-key
+    - play-through-lost-connection
+    - playback-history
+    - playback-panel-closes
+    - player-swipe-from-navigation
+    - preview-large-edits
+    - pull-follows-saved-library
+    - right-click-marks
+    - search-by-keyboard
+    - search-by-reading
+    - search-keeps-typing
+    - sign-in-device-language
+    - smart-spoons-dress
+    - soft-sheep-sneeze
+    - steady-collection-grid
+    - system-controls-other-device
+    - thick-hats-arrive
+    - thinner-touch-scrollbars
+    - tighter-collection-grid
+    - unused-artist-cleanup
+    - viewer-all-images
