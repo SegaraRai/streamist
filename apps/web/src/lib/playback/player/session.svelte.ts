@@ -16,6 +16,7 @@ import type { PlayerAudio } from "./audio.svelte.ts";
 import type { PlayerDevice } from "./device.svelte.ts";
 import type { PlayerEnvironment } from "./environment.ts";
 import type { PlayerQueue } from "./queue.svelte.ts";
+import { keepsOwnPlayback } from "./rejoin.ts";
 
 export interface SessionCallbacks {
   readonly userId: () => string | null;
@@ -316,21 +317,23 @@ export class PlayerSession {
   }
 
   /**
-   * Goes on with what this page played while it could not reach the hub, unless another device
-   * plays now. Once paused, it is only worth more than what the hub has if nobody played since.
-   * The hub answers by activating this page.
+   * Goes on with what this page played while it could not reach the hub, where `keepsOwnPlayback`
+   * says so. The hub answers by activating this page.
    */
   #keep(): boolean {
     const { session, deviceId } = this.hub;
     if (!session || !deviceId || !this.#queue.current) {
       return false;
     }
-    const elsewhere = session.activeConnectionId
-      ? !this.hub.wasPlayer
-      : session.activeDeviceId !== null && session.activeDeviceId !== deviceId;
-    const kept = this.#audio.playing
-      ? !(elsewhere && session.state?.playing)
-      : this.#ahead && !elsewhere && session.lastActiveDeviceId === deviceId;
+    const kept = keepsOwnPlayback(
+      {
+        deviceId,
+        playing: this.#audio.playing,
+        ahead: this.#ahead,
+        wasPlayer: this.hub.wasPlayer,
+      },
+      session,
+    );
     if (kept && this.#claim !== "kept") {
       this.#claim = "kept";
       this.hub.transfer(deviceId);
