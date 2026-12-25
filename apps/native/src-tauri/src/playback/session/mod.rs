@@ -1,7 +1,7 @@
 //! The player's session: which tracks play, on which device, and what the account's hub and
 //! history hear of it. It is the same TypeScript that plays in a browser
-//! (`apps/web/src/lib/playback/host/runtime`), run here so that it needs no page: pages tell it
-//! what the user does and show what it answers.
+//! (`packages/player/src/host`), run here so that it needs no page: pages tell it what the
+//! user does and show what it answers.
 
 mod functions;
 mod runtime;
@@ -85,7 +85,7 @@ pub fn language_of(opening: &serde_json::Value) -> Option<&str> {
     opening["user"]["locale"].as_str()
 }
 
-/// Passes on what a page says; one of `PageMessage` in `host/protocol.ts`.
+/// Passes on what a page says; one of `PageMessage` in `host/protocol.ts` in `packages/player`.
 #[tauri::command]
 pub fn playback_session(app: tauri::AppHandle, message: serde_json::Value) {
     #[cfg(target_os = "windows")]

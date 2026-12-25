@@ -1,11 +1,14 @@
-import type { PlayerEnvironment } from "@streamist/player";
+import { prefetchCount, type PlayerEnvironment } from "@streamist/player";
+import {
+  HostLink,
+  hostedBackend,
+  type HostSettings,
+  type PlaybackHostBridge,
+} from "@streamist/player/host-link";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import { prefetchCount } from "#lib/playback/prefetch.ts";
+import { pageWakeups } from "#lib/playback/page-wakeups.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
-
-import { HostLink, hostedBackend, type PlaybackHostBridge } from "./host-link.ts";
-import type { HostSettings } from "./protocol.ts";
 
 /** What a page with its player in the app's host has to give it, and to take over from it. */
 export interface HostedPage {
@@ -47,30 +50,36 @@ export class HostedPlayer {
       offlineUrl: () => undefined,
       openLink: (userId, handlers) => {
         const { client } = this.#page;
-        this.#link = new HostLink(this.#bridge, {
-          handlers,
-          opening: () => ({
-            type: "open",
-            account: client.scope.account ?? "",
-            profile: client.scope.profile ?? "owner",
-            user: {
-              id: userId,
-              locale: this.#page.user?.locale,
+        this.#link = new HostLink(
+          this.#bridge,
+          {
+            handlers,
+            opening: () => ({
+              type: "open",
+              account: client.scope.account ?? "",
+              profile: client.scope.profile ?? "owner",
+              user: {
+                id: userId,
+                locale: this.#page.user?.locale,
+              },
+              deviceId: page.deviceId(userId),
+              deviceKind: page.deviceKind,
+              settings: this.#settings,
+              network: {
+                online: navigator.onLine,
+                prefetch: prefetchCount(navigator),
+              },
+            }),
+            onVolume: (volume) => {
+              this.#page.device.set("volume", volume);
+              this.onVolume();
             },
-            deviceId: page.deviceId(userId),
-            deviceKind: page.deviceKind,
-            settings: this.#settings,
-            network: {
-              online: navigator.onLine,
-              prefetch: prefetchCount(navigator),
+            onFailure: (failure) => {
+              page.failed(failure);
             },
-          }),
-          onVolume: (volume) => {
-            this.#page.device.set("volume", volume);
-            this.onVolume();
           },
-          onFailure: (failure) => page.failed(failure),
-        });
+          pageWakeups,
+        );
         return this.#link;
       },
       // The host keeps the queue, and what it played.

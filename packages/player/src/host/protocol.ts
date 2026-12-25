@@ -6,8 +6,10 @@ import type {
   PlaybackQueueWire,
   PlaybackSession,
 } from "@streamist/core";
-import type { PlaybackFailure, PlaybackSettings } from "@streamist/player";
-import type { PlaybackConnectionState } from "@streamist/player/connect";
+
+import type { PlaybackConnectionState } from "../connect.ts";
+import type { PlaybackFailure } from "../environment.ts";
+import type { PlaybackSettings } from "../settings.ts";
 
 // In the native apps, the player runs in the app's host, whether or not a page shows it. A page
 // tells it what the user does and shows what it answers. These are the messages between them.

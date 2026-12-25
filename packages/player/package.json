@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./connect": "./src/connect.ts",
+    "./host": "./src/host/index.ts",
+    "./host-link": "./src/host/host-link.ts",
     "./media": "./src/media.ts",
     "./package.json": "./package.json"
   },

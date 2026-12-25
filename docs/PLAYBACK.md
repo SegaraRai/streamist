@@ -163,7 +163,7 @@ and other devices show.
 
 The player of a native app runs in its host, so that it does not depend on a page. It is the player
 of a browser page (`PlayerCore`) with another environment, built as a script of its own
-(`lib/playback/host/runtime`) and run by fetchlet in a single call that lasts as long as the app
+(`packages/player/src/host`) and run by fetchlet in a single call that lasts as long as the app
 (`playback/session` in the host). The host gives it the native player, the API, the connection to the
 hub and what it keeps in SQLite: the library, the last queue and the history that waits.
 

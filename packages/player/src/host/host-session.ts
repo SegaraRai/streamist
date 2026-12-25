@@ -7,27 +7,22 @@ import {
   type Play,
   type PlaybackQueueWire,
 } from "@streamist/core";
-import {
-  plainCell,
-  type PlayerCoreHost,
-  type PlayerEnvironment,
-  type SavedPlayerSnapshot,
-} from "@streamist/player";
+
+import { plainCell } from "../cell.ts";
 import {
   PlaybackConnect,
   type PlaybackConnectHandlers,
   type PlaybackLink,
   type PlaybackWakeups,
-} from "@streamist/player/connect";
-
-import { postPlays } from "#lib/playback/plays-api.ts";
-import { prefetchCount } from "#lib/playback/prefetch.ts";
-
-import type { HostMessage, HostNetwork, HostScope, OpenMessage, PageMessage } from "../protocol.ts";
+} from "../connect.ts";
+import type { PlayerCoreHost, PlayerEnvironment, SavedPlayerSnapshot } from "../environment.ts";
+import { postPlays } from "../plays-api.ts";
+import { prefetchCount } from "../prefetch.ts";
 import type { HostBridge, HostEvent } from "./bridge.ts";
 import { HostLibrary } from "./host-library.ts";
 import { HostPlayer } from "./host-player.ts";
 import { HostSettingsState } from "./host-settings.ts";
+import type { HostMessage, HostNetwork, HostScope, OpenMessage, PageMessage } from "./protocol.ts";
 
 /** Converted artwork is named in the media, and only put in where the native player takes it. */
 const READY_ARTWORK = "ready:";
@@ -165,7 +160,7 @@ export class HostSession {
         online: false,
       },
     });
-    const open = this.#open as Open | null;
+    const open = this.#open;
     if (open) {
       open.network = {
         ...open.network,
@@ -500,7 +495,7 @@ export class HostSession {
   /** Puts the artwork that `readyArtwork` named into the media a command has. */
   #withArtwork(args: Record<string, unknown>): Record<string, unknown> {
     interface Media {
-      artwork?: string;
+      artwork?: string | undefined;
     }
     const filled = (media: Media): Media => {
       const id = media.artwork?.startsWith(READY_ARTWORK)

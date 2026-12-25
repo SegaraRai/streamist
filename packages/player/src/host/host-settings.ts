@@ -2,9 +2,8 @@ import {
   DEFAULT_PLAYBACK_SETTINGS,
   type PlaybackSettings,
   type PlayerSettings,
-} from "@streamist/player";
-
-import type { HostSettings } from "../protocol.ts";
+} from "../settings.ts";
+import type { HostSettings } from "./protocol.ts";
 
 /** The device's settings as the page last told them; the volume may change here too. */
 export class HostSettingsState implements PlayerSettings {

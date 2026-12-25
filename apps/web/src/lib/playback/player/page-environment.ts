@@ -1,7 +1,7 @@
 import type { Track } from "@streamist/client";
 import { createPlaybackBackend } from "@streamist/client/playback";
 import type { DeviceId, TrackId } from "@streamist/core";
-import type { PlayerEnvironment } from "@streamist/player";
+import { prefetchCount, type PlayerEnvironment } from "@streamist/player";
 import { PlaybackConnect } from "@streamist/player/connect";
 
 import { createFixturePlaybackLink, fixturesEnabled } from "#fixtures/playback";
@@ -13,7 +13,6 @@ import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { playbackDeviceKind } from "#lib/playback/device.ts";
 import { pageWakeups } from "#lib/playback/page-wakeups.ts";
 import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
-import { prefetchCount } from "#lib/playback/prefetch.ts";
 import { platform } from "#platform/client";
 
 import { failureMessages } from "./failure-messages.ts";

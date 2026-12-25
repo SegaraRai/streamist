@@ -27,7 +27,7 @@ export default defineConfig({
   },
   plugins: [checkBundledPackages(), linguiMacro()],
   build: {
-    ssr: at("../src/lib/playback/host/runtime/main.ts"),
+    ssr: at("../src/lib/playback/host/main.ts"),
     outDir: at("../dist/playback-host"),
     target: "es2023",
     minify: true,

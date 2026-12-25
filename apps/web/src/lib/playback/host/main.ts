@@ -1,8 +1,6 @@
 import { createApiTransport } from "@streamist/client/api-transport";
+import { HostSession, type HostBridge, type HostEvent } from "@streamist/player/host";
 import { getBindings } from "fetchlet/runtime";
-
-import type { HostBridge, HostEvent } from "./bridge.ts";
-import { HostSession } from "./host-session.ts";
 
 /** Names the API forwarder of the app, which answers for the account and profile of a path. */
 const HOST_API_ORIGIN = "https://streamist.internal";

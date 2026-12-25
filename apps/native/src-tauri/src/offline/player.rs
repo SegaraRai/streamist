@@ -13,7 +13,7 @@ use super::{database::Database, library::LibraryError};
 
 type Result<T> = std::result::Result<T, LibraryError>;
 
-/// What the last page opened the player with: an `OpenMessage` of `host/protocol.ts`.
+/// What the last page opened the player with: an `OpenMessage` of `host/protocol.ts` in `packages/player`.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Opening {
     pub account: String,

@@ -1,9 +1,8 @@
 import { PLAY_BATCH, type Play } from "@streamist/core";
+import { postPlays } from "@streamist/player";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
-
-import { postPlays } from "./plays-api.ts";
 
 /** A play still under way that was not saved for this long is over, where tabs cannot lock it. */
 const ABANDONED_MILLIS = 60_000;

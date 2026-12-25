@@ -45,7 +45,7 @@ export interface ConnectionInfo {
 export type HostEvent =
   | {
       readonly from: "page";
-      readonly message: import("../protocol.ts").PageMessage;
+      readonly message: import("./protocol.ts").PageMessage;
     }
   /** An event of the native player, such as `playback://state`. */
   | {

@@ -1,8 +1,8 @@
 import type { PlaybackSession, PlaybackState } from "@streamist/core";
 import { EMPTY_SESSION } from "@streamist/core";
-import { PlayerCore } from "@streamist/player";
 
-import { HOST_CONNECTION_ID, type ViewMessage } from "../protocol.ts";
+import { PlayerCore } from "../player-core.ts";
+import { HOST_CONNECTION_ID, type ViewMessage } from "./protocol.ts";
 
 /** How long the native player's position stands before it is read again. */
 const READ_MILLIS = 500;

@@ -1,10 +1,10 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import { viewLibrary } from "@streamist/client/library-view";
 import type { ContextTrack, CreditRole, PublicLibraryEntity } from "@streamist/core";
-import type { PlayerLibrary } from "@streamist/player";
 
-import type { HostScope } from "../protocol.ts";
+import type { PlayerLibrary } from "../environment.ts";
 import type { HostBridge } from "./bridge.ts";
+import type { HostScope } from "./protocol.ts";
 
 /** Whole tracks kept at hand: those around the current one, not the library. */
 const KEPT_TRACKS = 200;

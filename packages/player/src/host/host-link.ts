@@ -1,14 +1,8 @@
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import type { DeviceId, PlaybackCommand, PlaybackQueueWire, PlaybackState } from "@streamist/core";
-import type { PlaybackFailure } from "@streamist/player";
-import type {
-  PlaybackConnectHandlers,
-  PlaybackLink,
-  PlaybackWakeups,
-} from "@streamist/player/connect";
 
-import { pageWakeups } from "#lib/playback/page-wakeups.ts";
-
+import type { PlaybackConnectHandlers, PlaybackLink, PlaybackWakeups } from "../connect.ts";
+import type { PlaybackFailure } from "../environment.ts";
 import {
   HOST_CONNECTION_ID,
   type HostMessage,
@@ -16,6 +10,8 @@ import {
   type PageMessage,
   type RestartedMessage,
 } from "./protocol.ts";
+
+export type { HostSettings } from "./protocol.ts";
 
 /** How the page reaches the player in the app's host. */
 export interface PlaybackHostBridge {
@@ -55,11 +51,7 @@ export class HostLink implements PlaybackLink {
   #historyId = 0;
   readonly #waiting = new Map<number, () => void>();
 
-  constructor(
-    bridge: PlaybackHostBridge,
-    page: HostLinkPage,
-    wakeups: PlaybackWakeups = pageWakeups,
-  ) {
+  constructor(bridge: PlaybackHostBridge, page: HostLinkPage, wakeups: PlaybackWakeups) {
     this.#bridge = bridge;
     this.#page = page;
     this.#wakeups = wakeups;
