@@ -54,6 +54,15 @@ describe("architecture boundaries", () => {
     ).toEqual([]);
   });
 
+  it("keeps the player independent from the page that shows it", () => {
+    expect(
+      violations(
+        "packages/player",
+        /(?:from|import\s*\()\s*["'](?:\$app|#|[^"']*apps\/|@lingui|dexie|svelte)/u,
+      ),
+    ).toEqual([]);
+  });
+
   it("keeps the web application independent from API and infrastructure internals", () => {
     expect(
       violations(

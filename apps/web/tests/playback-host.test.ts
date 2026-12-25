@@ -8,6 +8,7 @@ import {
   type PlaybackState,
   type TrackId,
 } from "@streamist/core";
+import type { PlaybackConnectHandlers } from "@streamist/player/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { HostLink } from "#lib/playback/host/host-link.ts";
@@ -19,7 +20,6 @@ import type {
 } from "#lib/playback/host/protocol.ts";
 import type { HostBridge, HostEvent } from "#lib/playback/host/runtime/bridge.ts";
 import { HostSession } from "#lib/playback/host/runtime/host-session.ts";
-import type { PlaybackConnectHandlers } from "#lib/playback/playback-connect.ts";
 
 const DEVICE = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
 const OTHER = "0198ad68-0e00-7000-8000-00000000000e" as DeviceId;

@@ -5,9 +5,9 @@ import {
   type PlaybackSession,
   type TrackId,
 } from "@streamist/core";
+import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 
 import { deviceStub } from "./device-stub.ts";

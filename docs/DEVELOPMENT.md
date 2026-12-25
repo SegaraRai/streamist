@@ -50,6 +50,7 @@ simulated devices, so the device menu and remote controls work. Scenarios live i
 | `apps/web`                            | SvelteKit app for the Web, the PWA, and the native frontend                  |
 | `apps/native`                         | Tauri host for Windows and Android                                           |
 | `packages/core`, `client`             | Shared domain schemas and the API client                                     |
+| `packages/player`                     | The player, for pages and the native host alike                              |
 | `packages/cli`, `cli-native`          | `@streamist/cli` and its per-platform transcoder packages                    |
 | `crates/media`, `transcoder`          | Rust media pipeline and the Container/CLI transcoder                         |
 | `crates/{media-sys,tak,tta}`          | Vendored codecs and decoders                                                 |

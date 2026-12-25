@@ -1,6 +1,8 @@
 import { browser } from "$app/env";
 import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
+import type { MediaSessionControls, PlayerAudio } from "@streamist/player";
+import type { playbackMedia } from "@streamist/player/media";
 import { untrack } from "svelte";
 
 import { getTrackText, type TrackText } from "#lib/api.ts";
@@ -8,12 +10,8 @@ import type { ClientContext } from "#lib/client-context.svelte.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { ArtworkPrefetcher } from "#lib/playback/artwork-prefetch.ts";
 import { updateMediaSession } from "#lib/playback/media-session.ts";
-import type { playbackMedia } from "#lib/playback/playback-media.ts";
 import { queueNeighbors } from "#lib/playback/queue-neighbors.ts";
 import { platform } from "#platform/client";
-
-import type { PlayerAudio } from "./audio.svelte.ts";
-import type { MediaSessionControls } from "./environment.ts";
 
 export interface MetadataHost {
   readonly client: ClientContext;

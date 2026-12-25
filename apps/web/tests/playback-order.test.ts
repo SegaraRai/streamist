@@ -7,9 +7,9 @@ import {
   type PlaybackSession,
   type TrackId,
 } from "@streamist/core";
+import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 import type { DeviceSettings } from "#lib/settings/device-settings.ts";
 
@@ -92,7 +92,7 @@ vi.mock("#lib/api.ts", () => ({
   getTrackText: async () => ({}),
 }));
 
-vi.mock("#lib/playback/playback-media.ts", () => ({
+vi.mock("@streamist/player/media", () => ({
   playbackMedia: (track: Track) => ({ source: track.id }),
 }));
 

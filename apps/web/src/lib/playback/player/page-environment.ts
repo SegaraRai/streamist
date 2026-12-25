@@ -1,6 +1,8 @@
 import type { Track } from "@streamist/client";
 import { createPlaybackBackend } from "@streamist/client/playback";
 import type { DeviceId, TrackId } from "@streamist/core";
+import type { PlayerEnvironment } from "@streamist/player";
+import { PlaybackConnect } from "@streamist/player/connect";
 
 import { createFixturePlaybackLink, fixturesEnabled } from "#fixtures/playback";
 import { deviceId as storedDeviceId } from "#lib/api.ts";
@@ -9,12 +11,11 @@ import type { UiMessage } from "#lib/i18n.ts";
 import type { LibraryState } from "#lib/library/library-state.svelte.ts";
 import { pageCookies, writePageCookie } from "#lib/page-cookies.ts";
 import { playbackDeviceKind } from "#lib/playback/device.ts";
-import { PlaybackConnect } from "#lib/playback/playback-connect.ts";
+import { pageWakeups } from "#lib/playback/page-wakeups.ts";
 import { holdPlay, savePlay, sendPlays } from "#lib/playback/plays-outbox.ts";
 import { prefetchCount } from "#lib/playback/prefetch.ts";
 import { platform } from "#platform/client";
 
-import type { PlayerEnvironment } from "./environment.ts";
 import { failureMessages } from "./failure-messages.ts";
 import type { PlayerMetadata } from "./metadata.svelte.ts";
 import { loadSavedPlayer, savePlayerState } from "./persistence.ts";
@@ -64,7 +65,7 @@ export function pageEnvironment(
         library.tracks.map(({ id }) => id as TrackId),
         resolve,
       );
-      return fixtureLink ?? new PlaybackConnect(client.api, handlers);
+      return fixtureLink ?? new PlaybackConnect(client.api, handlers, pageWakeups);
     },
 
     loadPlayer: (userId, resolve) => loadSavedPlayer(host.client, userId, resolve),

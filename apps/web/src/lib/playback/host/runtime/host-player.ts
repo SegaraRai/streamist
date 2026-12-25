@@ -1,7 +1,6 @@
 import type { PlaybackSession, PlaybackState } from "@streamist/core";
 import { EMPTY_SESSION } from "@streamist/core";
-
-import { PlayerCore } from "#lib/playback/player/player-core.svelte.ts";
+import { PlayerCore } from "@streamist/player";
 
 import { HOST_CONNECTION_ID, type ViewMessage } from "../protocol.ts";
 

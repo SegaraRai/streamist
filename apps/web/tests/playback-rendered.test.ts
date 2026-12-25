@@ -10,10 +10,10 @@ import {
   type PlayerView,
   type TrackId,
 } from "@streamist/core";
+import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import { libraryContents } from "#lib/library/library-contents.ts";
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
 import { PlayerState, type PlayerHost } from "#lib/playback/player/player-state.svelte.ts";
 
 import { fixtureEntitiesFor } from "../src/fixtures/entities.ts";

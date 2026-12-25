@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../..",
+    // It also runs without a page, so it has no DOM.
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "include": ["src", "tests", "vite.config.ts"]
+}

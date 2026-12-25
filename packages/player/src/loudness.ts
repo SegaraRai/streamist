@@ -1,13 +1,13 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import type { PlaybackContext } from "@streamist/core";
 
-import type { Normalization } from "#lib/playback/player/settings.ts";
+import type { Normalization } from "./settings.ts";
 
 /** The loudness tracks are played at. Players only turn down, so quieter ones stay as they are. */
 export const TARGET_LUFS = -14;
 
 /** Contexts whose natural order keeps the tracks of an album together, as the album has them. */
-const ALBUM_ORDERED: readonly PlaybackContext["kind"][] = ["album", "artist", "library"];
+const ALBUM_ORDERED: ReadonlySet<PlaybackContext["kind"]> = new Set(["album", "artist", "library"]);
 
 /** Whether an entry of the queue plays between its neighbours on the album. */
 export function playsInAlbumOrder(
@@ -15,10 +15,7 @@ export function playsInAlbumOrder(
   options: { shuffled: boolean; userQueued: boolean },
 ): boolean {
   return (
-    context !== null &&
-    ALBUM_ORDERED.includes(context.kind) &&
-    !options.shuffled &&
-    !options.userQueued
+    context !== null && ALBUM_ORDERED.has(context.kind) && !options.shuffled && !options.userQueued
   );
 }
 

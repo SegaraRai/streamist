@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./api-transport": "./src/api-transport.ts",
+    "./library": "./src/library.ts",
     "./media": "./src/media.ts",
     "./native-playback": "./src/native-playback.ts",
     "./playback": "./src/playback.ts",

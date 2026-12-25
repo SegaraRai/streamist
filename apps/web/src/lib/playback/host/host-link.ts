@@ -1,13 +1,13 @@
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import type { DeviceId, PlaybackCommand, PlaybackQueueWire, PlaybackState } from "@streamist/core";
+import type { PlaybackFailure } from "@streamist/player";
+import type {
+  PlaybackConnectHandlers,
+  PlaybackLink,
+  PlaybackWakeups,
+} from "@streamist/player/connect";
 
-import {
-  pageWakeups,
-  type PlaybackConnectHandlers,
-  type PlaybackLink,
-  type PlaybackWakeups,
-} from "#lib/playback/playback-connect.ts";
-import type { PlaybackFailure } from "#lib/playback/player/environment.ts";
+import { pageWakeups } from "#lib/playback/page-wakeups.ts";
 
 import {
   HOST_CONNECTION_ID,

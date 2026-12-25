@@ -1,9 +1,9 @@
 <script lang="ts">
+  import type { Normalization } from "@streamist/player";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import type { Attachment } from "svelte/attachments";
 
-  import type { Normalization } from "#lib/playback/player/settings.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { parseAccentColor } from "#lib/theme/theme-colors.ts";
   import { defaultAccentColor, type Theme } from "#lib/theme/theme.ts";

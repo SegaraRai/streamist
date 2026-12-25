@@ -60,7 +60,7 @@ vi.mock("#lib/api.ts", () => ({
   getTrackText: async () => ({}),
   deviceId: () => "0198ad68-0e00-7000-8000-00000000000d",
 }));
-vi.mock("#lib/playback/playback-media.ts", () => ({
+vi.mock("@streamist/player/media", () => ({
   playbackMedia: (track: Track) => ({ source: `https://streamist.test/${track.id}` }),
 }));
 vi.mock("#lib/playback/player/persistence.ts", () => ({

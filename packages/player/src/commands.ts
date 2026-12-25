@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import {
   currentEntry,
   isReferencedContext,
@@ -8,8 +8,8 @@ import {
   type TrackId,
 } from "@streamist/core";
 
-import type { PlayerAudio, TrackChange } from "./audio.svelte.ts";
-import type { PlayerQueue } from "./queue.svelte.ts";
+import type { PlayerAudio, TrackChange } from "./audio.ts";
+import type { PlayerQueue } from "./queue.ts";
 
 /** Previous restarts the track rather than going back once it has played this long. */
 const RESTART_AFTER_SECONDS = 3;

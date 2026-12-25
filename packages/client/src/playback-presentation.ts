@@ -1,6 +1,6 @@
 import type { CreditRole } from "@streamist/core";
 
-import type { ArtworkSource } from "./index.ts";
+import type { ArtworkSource } from "./library.ts";
 
 export type PlaybackPresentationMode = "compact" | "desktop-panel" | "expanded";
 

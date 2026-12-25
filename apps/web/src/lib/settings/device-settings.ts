@@ -1,4 +1,5 @@
-import type { PlaybackSettings } from "#lib/playback/player/settings.ts";
+import type { PlaybackSettings } from "@streamist/player";
+
 import { panelSizesKey, parsePanelSizes, type PanelSizes } from "#lib/shell/panel-size.ts";
 import { parseAccentColor } from "#lib/theme/theme-colors.ts";
 import { accentColorStorageKey, colorSchemeStorageKey } from "#lib/theme/theme-constants.ts";

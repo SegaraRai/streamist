@@ -144,6 +144,7 @@ export default defineConfig({
           "@streamist/web#i18n:check",
           "@streamist/client#check",
           "@streamist/core#check",
+          "@streamist/player#check",
           "@streamist/api#check",
           "@streamist/cli#check",
           "@streamist/tool-release#check",
@@ -237,6 +238,7 @@ export default defineConfig({
         dependsOn: [
           "@streamist/client#lint",
           "@streamist/core#lint",
+          "@streamist/player#lint",
           "@streamist/api#lint",
           "@streamist/web#lint",
           "@streamist/cli#lint",
@@ -313,6 +315,7 @@ export default defineConfig({
           "check:routes",
           "@streamist/client#test",
           "@streamist/core#test",
+          "@streamist/player#test",
           "@streamist/api#test",
           "@streamist/web#test",
           "@streamist/web#lint",

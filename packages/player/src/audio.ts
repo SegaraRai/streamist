@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import type {
   PlaybackBackend,
   PlaybackMedia,
@@ -13,10 +13,9 @@ import {
   type PlaybackState,
 } from "@streamist/core";
 
-import type { playbackMedia } from "#lib/playback/playback-media.ts";
-
 import type { Cell } from "./cell.ts";
 import type { PlayerEnvironment } from "./environment.ts";
+import type { playbackMedia } from "./media.ts";
 import type { PlayRecorder } from "./recorder.ts";
 
 /** How often the playing device re-anchors its position while nothing else changes. */

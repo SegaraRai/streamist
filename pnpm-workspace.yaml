@@ -81,6 +81,7 @@ versioning:
       - "@streamist/client"
       - "@streamist/core"
       - "@streamist/native"
+      - "@streamist/player"
       - "@streamist/web"
 
 allowBuilds:

@@ -1,7 +1,6 @@
 import type { MessageDescriptor } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-
-import type { PlaybackFailure } from "./environment.ts";
+import type { PlaybackFailure } from "@streamist/player";
 
 /** What the user reads when playback fails. */
 export const failureMessages: Record<PlaybackFailure, MessageDescriptor> = {

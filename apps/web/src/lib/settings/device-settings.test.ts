@@ -1,6 +1,5 @@
+import { DEFAULT_PLAYBACK_SETTINGS } from "@streamist/player";
 import { expect, it } from "vite-plus/test";
-
-import { DEFAULT_PLAYBACK_SETTINGS } from "#lib/playback/player/settings.ts";
 
 import {
   DEFAULT_DEVICE_SETTINGS,

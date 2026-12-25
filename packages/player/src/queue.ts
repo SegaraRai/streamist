@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   EMPTY_SHARED_QUEUE,

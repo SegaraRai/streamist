@@ -68,6 +68,7 @@ const sourceDefinitions: Record<string, Matcher> = {
   ),
   core: beneath("packages/core"),
   client: beneath("packages/client"),
+  player: beneath("packages/player"),
   web: any(
     beneath("apps/web"),
     exact("tools/ci/src/web-release.ts", "tools/ci/src/bin/verify-web-release.ts"),
@@ -160,11 +161,19 @@ export interface Fingerprints {
 }
 
 const groupDefinitions: Record<string, string[]> = {
-  web: ["dependencies", "core", "client", "web", "unclassified"],
+  web: ["dependencies", "core", "client", "player", "web", "unclassified"],
   api: ["dependencies", "core", "api", "unclassified"],
   transcoder: ["transcoder", "unclassified"],
   // The native frontend is the web application built for the fetchlet runtime.
-  nativeFrontend: ["dependencies", "core", "client", "web", "nativeFrontend", "unclassified"],
+  nativeFrontend: [
+    "dependencies",
+    "core",
+    "client",
+    "player",
+    "web",
+    "nativeFrontend",
+    "unclassified",
+  ],
   nativeWindows: ["nativeFrontend", "nativeRustCommon", "nativeWindowsPlatform", "nativeRelease"],
   nativeAndroid: ["nativeFrontend", "nativeRustCommon", "nativeAndroidPlatform", "nativeRelease"],
   nativeRelease: ["nativeWindows", "nativeAndroid"],

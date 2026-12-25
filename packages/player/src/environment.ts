@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import type { PlaybackBackend } from "@streamist/client/playback-backend";
 import type {
   ContextResolver,
@@ -6,12 +6,13 @@ import type {
   DeviceId,
   Play,
   PlaybackDeviceKind,
+  PlaybackQueueWire,
+  SharedQueue,
 } from "@streamist/core";
 
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
-
 import type { NewCell } from "./cell.ts";
-import type { RestoredPlayerState, SavedPlayerSnapshot } from "./persistence.ts";
+import type { PlaybackConnectHandlers, PlaybackLink } from "./connect.ts";
+import type { RepeatMode } from "./queue.ts";
 import type { PlayerSettings } from "./settings.ts";
 
 /** The tracks to play. Lists only need what orders them; `track` has all there is to one. */
@@ -52,6 +53,24 @@ export interface MediaSessionControls {
   readonly playNext: () => void;
   readonly playPrevious: () => void;
   readonly seek: (seconds: number) => void;
+}
+
+/** What a device keeps of its player, for when the hub cannot be reached. */
+export interface SavedPlayerSnapshot {
+  readonly queue: PlaybackQueueWire;
+  readonly repeat: RepeatMode;
+  readonly shuffled: boolean;
+  readonly position: number;
+  readonly volume: number;
+}
+
+/** The same, read back. */
+export interface RestoredPlayerState {
+  readonly volume: number;
+  readonly position: number;
+  readonly repeat: RepeatMode;
+  readonly shuffled: boolean;
+  readonly shared: SharedQueue;
 }
 
 /**

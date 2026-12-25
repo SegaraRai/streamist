@@ -1,6 +1,5 @@
 import type { ContextResolver, TrackId } from "@streamist/core";
-
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
+import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 
 import { FixturePlaybackLink } from "./fixture-playback.ts";
 import { defaultPreviewScenarioId, previewScenarios, type PreviewScenario } from "./scenarios.ts";

@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import type { PlaybackMedia, RemotePlayback } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
@@ -10,11 +10,11 @@ import {
 } from "@streamist/core";
 import { expect, it, vi } from "vite-plus/test";
 
-import type { PlaybackConnectHandlers } from "#lib/playback/playback-connect.ts";
-import { plainCell } from "#lib/playback/player/cell.ts";
-import type { PlayerCoreHost, PlayerEnvironment } from "#lib/playback/player/environment.ts";
-import { PlayerCore } from "#lib/playback/player/player-core.svelte.ts";
-import { DEFAULT_PLAYBACK_SETTINGS } from "#lib/playback/player/settings.ts";
+import { plainCell } from "../src/cell.ts";
+import type { PlaybackConnectHandlers } from "../src/connect.ts";
+import type { PlayerCoreHost, PlayerEnvironment } from "../src/environment.ts";
+import { PlayerCore } from "../src/player-core.ts";
+import { DEFAULT_PLAYBACK_SETTINGS } from "../src/settings.ts";
 
 const DEVICE = "0198ad68-0e00-7000-8000-00000000000d" as DeviceId;
 const address = (id: string) => `https://music.example/media/audio/${id}`;
@@ -134,7 +134,7 @@ async function setup() {
     {
       user: { id: "user" },
       library: {
-        tracks: tracks as never,
+        tracks,
         track: (id) => tracks.find((track) => track.id === id) ?? null,
         has: (id: string) => tracks.some((track) => track.id === id),
       },

@@ -1,7 +1,7 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import { describe, expect, it } from "vite-plus/test";
 
-import { playbackMedia, playbackSource, type PlaybackMediaOptions } from "./playback-media.ts";
+import { playbackMedia, playbackSource, type PlaybackMediaOptions } from "./media.ts";
 
 function variant(id: string, purpose: "stream" | "download", bitrateKbps?: number) {
   return {

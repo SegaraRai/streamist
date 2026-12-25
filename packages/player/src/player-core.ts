@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import type {
   PlaybackMedia,
   PlaybackOutput,
@@ -15,11 +15,7 @@ import {
   type TrackId,
 } from "@streamist/core";
 
-import { playbackGain, playsInAlbumOrder } from "#lib/playback/loudness.ts";
-import type { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
-import { playbackMedia } from "#lib/playback/playback-media.ts";
-
-import { PlayerAudio, type AudioCallbacks } from "./audio.svelte.ts";
+import { PlayerAudio, type AudioCallbacks } from "./audio.ts";
 import type { Cell } from "./cell.ts";
 import {
   COMMAND_TRACKS,
@@ -30,11 +26,14 @@ import {
   type CommandContext,
   type ListedTrack,
 } from "./commands.ts";
-import { PlayerDevice } from "./device.svelte.ts";
+import { PlayerDevice } from "./device.ts";
 import type { PlayerCoreHost, PlayerEnvironment } from "./environment.ts";
-import { PlayerQueue, type RepeatMode } from "./queue.svelte.ts";
+import type { PlaybackHub } from "./hub.ts";
+import { playbackGain, playsInAlbumOrder } from "./loudness.ts";
+import { playbackMedia } from "./media.ts";
+import { PlayerQueue, type RepeatMode } from "./queue.ts";
 import { PlayRecorder, type PlaySubject } from "./recorder.ts";
-import { PlayerSession } from "./session.svelte.ts";
+import { PlayerSession } from "./session.ts";
 import type { PlaybackQuality } from "./settings.ts";
 
 export type RestoreStatus = "idle" | "restoring" | "ready" | "error";
@@ -352,11 +351,11 @@ export class PlayerCore {
 
   /** Tells the backend what changed since the last call. To be called after every change. */
   follow(): void {
-    for (const [index, follower] of this.followers.entries()) {
-      const value = JSON.stringify(follower.read());
+    for (const [index, each] of this.followers.entries()) {
+      const value = JSON.stringify(each.read());
       if (value !== this.#followed[index]) {
         this.#followed[index] = value;
-        follower.tell();
+        each.tell();
       }
     }
   }

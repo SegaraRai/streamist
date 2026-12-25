@@ -25,6 +25,7 @@ const PACKAGES = [
   "packages/cli",
   "packages/client",
   "packages/core",
+  "packages/player",
 ];
 const PLATFORM_ROOT = "packages/cli-native";
 const TAURI_CONFIG = "apps/native/src-tauri/tauri.conf.json";

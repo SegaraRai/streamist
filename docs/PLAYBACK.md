@@ -3,9 +3,11 @@
 How the queue behaves on every device. The model is `packages/core/src/play-queue.ts`; the web
 player and the preview hub apply commands through it, and its tests state the rules below.
 
-The player itself is `PlayerCore` (`apps/web/src/lib/playback/player`): the queue, the audio, the hub
-and the history. It asks for whatever depends on where it runs through `PlayerEnvironment`, so it
-does not need a page; `PlayerState` is the player of a page, with what the page shows.
+The player itself is `PlayerCore` (`packages/player`): the queue, the audio, the hub and the
+history. It asks for whatever depends on where it runs through `PlayerEnvironment`, so it needs
+neither a page nor Svelte. `PlayerState` (`apps/web/src/lib/playback/player`) is the player of a
+page, with what the page shows. The player keeps its state in cells that its environment makes: a
+page's are followed by Svelte, and those of the app's host are plain values.
 
 ## Concepts
 
@@ -174,8 +176,8 @@ hub and what it keeps in SQLite: the library, the last queue and the history tha
   device and count on. The history goes to the account that played. The player then joins the
   other hub and shows what it has; it never starts by itself. Choosing an account or signing in to
   one changes nothing until a page of it opens.
-- **Nothing runs effects in the host.** Svelte compiles the state to plain values there; `follow`
-  tells the native player what changed, after every event.
+- **Nothing runs effects in the host.** `follow` tells the native player what changed, after every
+  event.
 - **It holds few tracks.** A large library whole would take over 100 MB, so the script has only what
   orders the tracks and reads a track from SQLite when its turn comes.
 - **The page keeps the device's settings** and tells the host those that playback goes by. The

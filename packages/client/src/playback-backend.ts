@@ -27,13 +27,13 @@ export interface PlaybackMedia {
   title: string;
   artist: string;
   album: string;
-  artwork?: string;
-  mediaType?: string;
-  byteSize?: number;
+  artwork?: string | undefined;
+  mediaType?: string | undefined;
+  byteSize?: number | undefined;
   durationSeconds: number;
   /** What the volume is multiplied by while this plays, at most 1; evens out loudness. */
   gain?: number;
-  locale?: string;
+  locale?: string | undefined;
 }
 
 /** What another device plays, for the system's controls of this one to show. */

@@ -21,24 +21,6 @@ export interface PlaybackWakeups {
   (link: { reconnect: () => void; focus: () => void }): () => void;
 }
 
-/** A page's: its network came back, or the user came back to it. */
-export const pageWakeups: PlaybackWakeups = ({ reconnect, focus }) => {
-  const visible = () => {
-    if (document.visibilityState === "visible") {
-      reconnect();
-      focus();
-    }
-  };
-  window.addEventListener("online", reconnect);
-  window.addEventListener("focus", focus);
-  document.addEventListener("visibilitychange", visible);
-  return () => {
-    window.removeEventListener("online", reconnect);
-    window.removeEventListener("focus", focus);
-    document.removeEventListener("visibilitychange", visible);
-  };
-};
-
 export type PlaybackConnectionState = "disconnected" | "connecting" | "connected";
 
 export interface PlaybackConnectHandlers {
@@ -112,11 +94,7 @@ export class PlaybackConnect implements PlaybackLink {
   readonly #wakeups: PlaybackWakeups;
   #stopWakeups: (() => void) | null = null;
 
-  constructor(
-    api: ApiTransport,
-    handlers: PlaybackConnectHandlers,
-    wakeups: PlaybackWakeups = pageWakeups,
-  ) {
+  constructor(api: ApiTransport, handlers: PlaybackConnectHandlers, wakeups: PlaybackWakeups) {
     this.#api = api;
     this.#handlers = handlers;
     this.#wakeups = wakeups;

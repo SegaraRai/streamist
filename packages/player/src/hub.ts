@@ -6,12 +6,8 @@ import type {
   PlaybackState,
 } from "@streamist/core";
 
-import type {
-  PlaybackConnectHandlers,
-  PlaybackConnectionState,
-  PlaybackLink,
-} from "#lib/playback/playback-connect.ts";
-import type { Cell, NewCell } from "#lib/playback/player/cell.ts";
+import type { Cell, NewCell } from "./cell.ts";
+import type { PlaybackConnectHandlers, PlaybackConnectionState, PlaybackLink } from "./connect.ts";
 
 /**
  * Where this page's playback controls act. `local`: this page or its app plays, or no device does.

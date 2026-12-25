@@ -1,5 +1,6 @@
+import type { PlayerEnvironment } from "@streamist/player";
+
 import type { ClientContext } from "#lib/client-context.svelte.ts";
-import type { PlayerEnvironment } from "#lib/playback/player/environment.ts";
 import { prefetchCount } from "#lib/playback/prefetch.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 

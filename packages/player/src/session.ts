@@ -1,4 +1,4 @@
-import type { Track } from "@streamist/client";
+import type { Track } from "@streamist/client/library";
 import {
   playbackPositionMs,
   type ContextResolver,
@@ -8,13 +8,12 @@ import {
   type PlaybackState,
 } from "@streamist/core";
 
-import { PlaybackHub } from "#lib/playback/playback-hub.svelte.ts";
-
-import type { PlayerAudio } from "./audio.svelte.ts";
+import type { PlayerAudio } from "./audio.ts";
 import type { Cell } from "./cell.ts";
-import type { PlayerDevice } from "./device.svelte.ts";
+import type { PlayerDevice } from "./device.ts";
 import type { PlayerEnvironment } from "./environment.ts";
-import type { PlayerQueue } from "./queue.svelte.ts";
+import { PlaybackHub } from "./hub.ts";
+import type { PlayerQueue } from "./queue.ts";
 import { keepsOwnPlayback } from "./rejoin.ts";
 
 export interface SessionCallbacks {

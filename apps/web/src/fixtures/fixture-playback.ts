@@ -22,8 +22,7 @@ import {
   type PlaybackState,
   type SharedQueue,
 } from "@streamist/core";
-
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
+import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 
 import type { PreviewDevice, PreviewPlayback } from "./scenarios.ts";
 

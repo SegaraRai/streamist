@@ -1,6 +1,7 @@
 import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type { PlayerView, User } from "@streamist/core";
+import { PlayerCore, type PlayerCoreHost } from "@streamist/player";
 import { untrack } from "svelte";
 
 import type { TrackText } from "#lib/api.ts";
@@ -10,10 +11,8 @@ import { HostedPlayer } from "#lib/playback/host/hosted-environment.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";
 import { playbackHost } from "#platform/playback-host";
 
-import type { PlayerCoreHost } from "./environment.ts";
 import { PlayerMetadata } from "./metadata.svelte.ts";
 import { pageEnvironment, type PageEnvironmentHost } from "./page-environment.ts";
-import { PlayerCore } from "./player-core.svelte.ts";
 import { PlayerPresentation } from "./presentation.svelte.ts";
 import { QueueList } from "./queue-list.svelte.ts";
 

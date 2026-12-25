@@ -1,31 +1,8 @@
-import {
-  PlaybackQueueSchema,
-  sharedQueueFromWire,
-  type ContextResolver,
-  type PlaybackQueueWire,
-  type SharedQueue,
-} from "@streamist/core";
+import { PlaybackQueueSchema, sharedQueueFromWire, type ContextResolver } from "@streamist/core";
+import type { RestoredPlayerState, SavedPlayerSnapshot } from "@streamist/player";
 
 import type { ClientContext } from "#lib/client-context.svelte.ts";
 import { databaseFor } from "#lib/offline/db.ts";
-
-import type { RepeatMode } from "./queue.svelte.ts";
-
-export interface SavedPlayerSnapshot {
-  readonly queue: PlaybackQueueWire;
-  readonly repeat: RepeatMode;
-  readonly shuffled: boolean;
-  readonly position: number;
-  readonly volume: number;
-}
-
-export interface RestoredPlayerState {
-  readonly volume: number;
-  readonly position: number;
-  readonly repeat: RepeatMode;
-  readonly shuffled: boolean;
-  readonly shared: SharedQueue;
-}
 
 /** Reads the locally cached player state from IndexedDB. */
 export async function loadSavedPlayer(

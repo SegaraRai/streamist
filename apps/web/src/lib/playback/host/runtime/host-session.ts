@@ -7,16 +7,19 @@ import {
   type Play,
   type PlaybackQueueWire,
 } from "@streamist/core";
-
+import {
+  plainCell,
+  type PlayerCoreHost,
+  type PlayerEnvironment,
+  type SavedPlayerSnapshot,
+} from "@streamist/player";
 import {
   PlaybackConnect,
   type PlaybackConnectHandlers,
   type PlaybackLink,
   type PlaybackWakeups,
-} from "#lib/playback/playback-connect.ts";
-import { plainCell } from "#lib/playback/player/cell.ts";
-import type { PlayerCoreHost, PlayerEnvironment } from "#lib/playback/player/environment.ts";
-import type { SavedPlayerSnapshot } from "#lib/playback/player/persistence.ts";
+} from "@streamist/player/connect";
+
 import { postPlays } from "#lib/playback/plays-api.ts";
 import { prefetchCount } from "#lib/playback/prefetch.ts";
 

@@ -2,7 +2,7 @@ import {
   DEFAULT_PLAYBACK_SETTINGS,
   type PlaybackSettings,
   type PlayerSettings,
-} from "#lib/playback/player/settings.ts";
+} from "@streamist/player";
 
 import type { HostSettings } from "../protocol.ts";
 

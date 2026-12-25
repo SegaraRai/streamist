@@ -1,6 +1,5 @@
 import type { ContextResolver, TrackId } from "@streamist/core";
-
-import type { PlaybackConnectHandlers, PlaybackLink } from "#lib/playback/playback-connect.ts";
+import type { PlaybackConnectHandlers, PlaybackLink } from "@streamist/player/connect";
 
 export const fixturesEnabled = false as const;
 
