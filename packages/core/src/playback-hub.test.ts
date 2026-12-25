@@ -390,12 +390,35 @@ describe("playback hub", () => {
     expect(back.last("activate")).toMatchObject({ command: null });
     expect(alarm).toBeNull();
 
+    now += 5_000;
     disconnect(back);
     now += RECONNECT_GRACE_MILLIS;
     hub.alarm();
-    expect(session).toMatchObject({ activeDeviceId: null, lastActiveDeviceId: desk });
-    expect(session.state).toMatchObject({ playing: false, positionMs: RECONNECT_GRACE_MILLIS });
+    expect(session).toMatchObject({
+      activeDeviceId: null,
+      lastActiveDeviceId: desk,
+    });
+    // Where it was lost: nobody heard what would have played while the hub waited.
+    expect(session.state).toMatchObject({
+      playing: false,
+      positionMs: 5_000,
+      anchorAt: now,
+    });
+    expect(session.pausedAt).toBe(now);
     expect(remote.last("devices")?.devices.every(({ active }) => !active)).toBe(true);
+  });
+
+  it("counts on while it waits, for a player that comes back", () => {
+    const player = connect("desk", desk);
+    claim(player);
+    now += 5_000;
+    disconnect(player);
+    now += 3_000;
+    const back = connect("desk-reconnected", desk);
+    expect(back.last("activate")?.session.state).toMatchObject({
+      playing: true,
+      positionMs: 8_000,
+    });
   });
 
   it("hands playing over to the connection that replaces a half-open one", () => {

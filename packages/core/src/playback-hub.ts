@@ -3,7 +3,6 @@ import type { z } from "zod";
 import {
   PLAYBACK_HISTORY_LIMIT,
   anchorPlaybackState,
-  pausedPlaybackState,
   playbackPositionMs,
   type AnchoredPlaybackState,
   type PlaybackClientMessageSchema,
@@ -72,6 +71,15 @@ export const EMPTY_SESSION: PlaybackSession = {
   lastActiveDeviceId: null,
   state: null,
 };
+
+/** The same state, told from where it stands now. */
+function reanchored(state: AnchoredPlaybackState, now: number): AnchoredPlaybackState {
+  return {
+    ...state,
+    positionMs: playbackPositionMs(state, now),
+    anchorAt: now,
+  };
+}
 
 /** The session with `state`, remembering since when playback has been stopped. */
 function withState(
@@ -178,11 +186,18 @@ export class PlaybackHub {
     const session = this.#store.session();
     if (session.activeConnectionId === connection.id) {
       // A reload or a dropped network reconnects; pause only when the device does not return.
+      const now = this.#now();
       this.#save(
-        { ...session, activeConnectionId: null, generation: session.generation + 1 },
+        {
+          ...session,
+          activeConnectionId: null,
+          generation: session.generation + 1,
+          // Anchored to when it was lost, which is where `alarm` pauses it.
+          state: session.state && reanchored(session.state, now),
+        },
         connection,
       );
-      this.#store.setAlarm(this.#now() + RECONNECT_GRACE_MILLIS);
+      this.#store.setAlarm(now + RECONNECT_GRACE_MILLIS);
     }
     if (connection.deviceId) {
       this.#broadcastDevices(connection);
@@ -212,8 +227,10 @@ export class PlaybackHub {
       return;
     }
     const now = this.#now();
+    const { state } = session;
     this.#save({
-      ...withState(session, session.state && pausedPlaybackState(session.state, now), now),
+      // Where the device was lost: what would have played since, nobody has heard.
+      ...withState(session, state && { ...state, playing: false, anchorAt: now }, now),
       activeDeviceId: null,
     });
     this.#broadcastDevices();
@@ -408,11 +425,7 @@ export class PlaybackHub {
         activeConnectionId: target.id,
         generation: session.generation + 1,
         lastActiveDeviceId: target.deviceId,
-        state: session.state && {
-          ...session.state,
-          positionMs: playbackPositionMs(session.state, now),
-          anchorAt: now,
-        },
+        state: session.state && reanchored(session.state, now),
       },
       target,
     );

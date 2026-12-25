@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   PlaybackClientMessageSchema,
   PlaybackServerMessageSchema,
-  pausedPlaybackState,
   playbackPositionMs,
   type AnchoredPlaybackState,
 } from "./playback.ts";
@@ -37,14 +36,6 @@ describe("playback position", () => {
     expect(playbackPositionMs({ ...state, playing: false }, 4_000)).toBe(10_000);
     // A clock behind the anchor never moves the position back.
     expect(playbackPositionMs(state, 500)).toBe(10_000);
-  });
-
-  it("pauses where the position stands", () => {
-    expect(pausedPlaybackState(state, 6_000)).toMatchObject({
-      playing: false,
-      positionMs: 15_000,
-      anchorAt: 6_000,
-    });
   });
 });
 

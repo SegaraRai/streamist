@@ -328,16 +328,3 @@ export function anchorPlaybackState(state: PlaybackState, now: number): Anchored
     anchorAt: now,
   };
 }
-
-/** The same state, paused where it stands at `now`. */
-export function pausedPlaybackState(
-  state: AnchoredPlaybackState,
-  now: number,
-): AnchoredPlaybackState {
-  return {
-    ...state,
-    playing: false,
-    positionMs: playbackPositionMs(state, now),
-    anchorAt: now,
-  };
-}
