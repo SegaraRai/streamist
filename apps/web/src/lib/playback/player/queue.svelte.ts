@@ -17,7 +17,6 @@ import {
   type ContextResolver,
   type PlayQueue,
   type PlaybackContext,
-  type PlaybackQueueEntry,
   type PlaybackQueueWire,
   type PlayerView,
   type QueueEdit,
@@ -30,7 +29,7 @@ import type { PlayerLibrary } from "./environment.ts";
 export type RepeatMode = "off" | "all" | "one";
 
 /** The entries around the current one that a page came with, and the tracks it brought along. */
-interface RenderedQueue extends Pick<
+export interface RenderedQueue extends Pick<
   PlayerView,
   "previous" | "current" | "upcoming" | "upcomingCount"
 > {
@@ -38,9 +37,8 @@ interface RenderedQueue extends Pick<
 }
 
 /**
- * The play queue as the player shows and edits it: the shared queue, repeat/shuffle modes, the
- * entries whose tracks are in the library, and the projected upcoming list for Up next and swipe
- * previews.
+ * The play queue as the player plays and edits it: the shared queue and the repeat/shuffle modes.
+ * What a page lists of it is in `QueueList`.
  */
 export class PlayerQueue {
   #built = $state.raw<SharedQueue>(EMPTY_SHARED_QUEUE);
@@ -49,69 +47,27 @@ export class PlayerQueue {
 
   readonly #library: () => PlayerLibrary;
 
-  /** Entries whose tracks are in the library, along with where the current entry stands. */
-  readonly #items = $derived.by(() => {
-    if (this.#rendered) {
-      const { previous, current } = this.#rendered;
-      const items = this.#renderedItems(previous ? [previous, current] : [current]);
-      return {
-        items,
-        currentIndex: items.findIndex(({ index }) => index === current.index),
-      };
-    }
-    const library = this.#library();
-    const items: PlaybackQueueItem<Track>[] = [];
-    let currentIndex = -1;
-    this.playQueue.entries.forEach((entry, index) => {
-      const track = library.track(entry.trackId);
-      if (track) {
-        if (index === this.playQueue.current) {
-          currentIndex = items.length;
-        }
-        items.push({
-          entryId: entry.id,
-          track,
-          user: entry.user,
-          index,
-        });
-      }
-    });
-    return {
-      items,
-      currentIndex,
-    };
-  });
-
   shuffle = $state(false);
   repeat = $state<RepeatMode>("off");
 
   /**
-   * What plays next if the user skips forward. While repeating, this appends the start of the
-   * next pass up to the current track (or the first track already listed), omitting queued tracks
-   * that have already played.
+   * Where the entries that play next stand, if the user skips forward: at most `limit` of them,
+   * and only those whose tracks are in the library.
    */
-  readonly upcoming = $derived.by(() => {
-    if (this.#rendered) {
-      return this.#renderedItems(this.#rendered.upcoming);
-    }
-    const byIndex = new Map(this.queue.map((item) => [item.index, item]));
+  upcomingIndexes(limit?: number): number[] {
     const library = this.#library();
     return upcomingEntries(this.#shared, {
       ...this.#passOptions,
       has: (trackId) => library.has(trackId),
-    }).flatMap((index) => byIndex.get(index) ?? []);
-  });
+      ...(limit === undefined ? {} : { limit }),
+    });
+  }
 
-  /** The first of `upcoming`, without listing them all. */
+  /** The first of what plays next, without listing it all. */
   coming(count: number): PlaybackQueueItem<Track>[] {
-    const library = this.#library();
-    return upcomingEntries(this.#shared, {
-      ...this.#passOptions,
-      has: (trackId) => library.has(trackId),
-      limit: count,
-    }).flatMap((index) => {
+    return this.upcomingIndexes(count).flatMap((index) => {
       const entry = this.playQueue.entries[index];
-      const track = entry && library.track(entry.trackId);
+      const track = entry && this.track(entry.trackId);
       return track ? [{ index, entryId: entry.id, track, user: entry.user }] : [];
     });
   }
@@ -129,14 +85,9 @@ export class PlayerQueue {
     this.#rendered = null;
   }
 
-  /** How many entries follow, also where `upcoming` has only the first of them. */
-  get upcomingCount(): number {
-    return this.#rendered?.upcomingCount ?? this.upcoming.length;
-  }
-
-  /** Whether this shows what the page came with, rather than a queue to play. */
-  get rendered(): boolean {
-    return this.#rendered !== null;
+  /** What the page came with, while this shows that rather than a queue to play. */
+  get rendered(): RenderedQueue | null {
+    return this.#rendered;
   }
 
   /** Shows what the page came with; tracks that the library lacks come from `tracks`. */
@@ -146,11 +97,9 @@ export class PlayerQueue {
     this.shuffle = player.shuffled;
   }
 
-  #renderedItems(entries: readonly PlaybackQueueEntry[]): PlaybackQueueItem<Track>[] {
-    return entries.flatMap(({ index, entryId, trackId, user }) => {
-      const track = this.#library().track(trackId) ?? this.#rendered?.tracks.get(trackId);
-      return track ? [{ index, entryId, track, user }] : [];
-    });
+  /** A track as the library has it now, or else as the page came with it. */
+  track(id: string): Track | null {
+    return this.#library().track(id) ?? this.#rendered?.tracks.get(id) ?? null;
   }
 
   get shared(): SharedQueue {
@@ -167,20 +116,8 @@ export class PlayerQueue {
 
   /** The current track, as the library has it now. */
   get current(): Track | null {
-    if (this.#rendered) {
-      return this.queue[this.currentIndex]?.track ?? null;
-    }
-    const entry = currentEntry(this.playQueue);
-    return entry ? this.#library().track(entry.trackId) : null;
-  }
-
-  get queue(): readonly PlaybackQueueItem<Track>[] {
-    return this.#items.items;
-  }
-
-  /** The index of the current entry in `queue`, or -1 when nothing is current. */
-  get currentIndex(): number {
-    return this.#items.currentIndex;
+    const trackId = this.#rendered?.current.trackId ?? currentEntry(this.playQueue)?.trackId;
+    return trackId ? this.track(trackId) : null;
   }
 
   /** Builds a referenced context (such as the whole library) from this device's library. */
@@ -237,10 +174,7 @@ export class PlayerQueue {
     const wraps =
       this.repeat !== "off" &&
       index < this.playQueue.current &&
-      upcomingEntries(this.#shared, {
-        ...this.#passOptions,
-        has: (trackId) => this.#library().has(trackId),
-      }).includes(index);
+      this.upcomingIndexes().includes(index);
     return skipSharedQueue(
       wraps ? nextPass(this.#shared, this.#passOptions) : this.#shared,
       entryId,

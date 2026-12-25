@@ -1,4 +1,5 @@
 import type { Track } from "@streamist/client";
+import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type { PlayerView, User } from "@streamist/core";
 import { untrack } from "svelte";
 
@@ -14,6 +15,7 @@ import { PlayerMetadata } from "./metadata.svelte.ts";
 import { pageEnvironment, type PageEnvironmentHost } from "./page-environment.ts";
 import { PlayerCore } from "./player-core.svelte.ts";
 import { PlayerPresentation } from "./presentation.svelte.ts";
+import { QueueList } from "./queue-list.svelte.ts";
 
 /** What the player needs from the app it belongs to. */
 export interface PlayerHost extends PlayerCoreHost, PageEnvironmentHost {
@@ -33,6 +35,7 @@ export class PlayerState extends PlayerCore {
 
   readonly ui: PlayerPresentation;
 
+  readonly #list: QueueList;
   readonly #metadata: PlayerMetadata;
   /** The player of the app's host, if this page does not play by itself. */
   readonly #hosted: HostedPlayer | null;
@@ -46,6 +49,7 @@ export class PlayerState extends PlayerCore {
 
     super(host, hosted?.environment(environment) ?? environment);
 
+    this.#list = new QueueList(this.parts.queue);
     this.#metadata = metadata;
     this.#hosted = hosted;
     if (hosted) {
@@ -120,6 +124,25 @@ export class PlayerState extends PlayerCore {
     if (player.text) {
       this.#metadata.seedText(player.current.trackId, player.text);
     }
+  }
+
+  /** The entries of the queue that the page can show, those that played included. */
+  get queue(): readonly PlaybackQueueItem<Track>[] {
+    return this.#list.items;
+  }
+
+  /** The index of the current entry in `queue`, or -1. */
+  get currentIndex(): number {
+    return this.#list.currentIndex;
+  }
+
+  /** The entries that follow the current one, including the next pass while repeating. */
+  get upcoming(): readonly PlaybackQueueItem<Track>[] {
+    return this.#list.upcoming;
+  }
+
+  get upcomingCount(): number {
+    return this.#list.upcomingCount;
   }
 
   /** Whether nothing plays, as opposed to that not being known yet. */

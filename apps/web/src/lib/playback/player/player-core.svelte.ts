@@ -5,7 +5,6 @@ import type {
   PlaybackOutput,
   RemotePlayback,
 } from "@streamist/client/playback-backend";
-import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   currentEntry,
   type AlbumId,
@@ -65,6 +64,9 @@ function follower<Value>(read: () => Value, tell: (value: Value) => void): Playe
 /**
  * The account's playback on this device: it either plays audio itself, or mirrors and steers
  * whichever device is playing. It knows nothing of a page; see `PlayerEnvironment`.
+ *
+ * It also runs where nothing is reactive. State is a plain value there, but a `$derived` would be
+ * worked out again at every look, so what is only shown belongs to `PlayerState`.
  */
 export class PlayerCore {
   restoreStatus = $state<"idle" | "restoring" | "ready" | "error">("idle");
@@ -209,24 +211,6 @@ export class PlayerCore {
   /** The current track, as the library has it now. */
   get current(): Track | null {
     return this.#queue.current;
-  }
-
-  get queue(): readonly PlaybackQueueItem<Track>[] {
-    return this.#queue.queue;
-  }
-
-  /** The index of the current entry in `queue`, or -1. */
-  get currentIndex(): number {
-    return this.#queue.currentIndex;
-  }
-
-  /** The entries that follow the current one, including the next pass while repeating. */
-  get upcoming(): readonly PlaybackQueueItem<Track>[] {
-    return this.#queue.upcoming;
-  }
-
-  get upcomingCount(): number {
-    return this.#queue.upcomingCount;
   }
 
   /**
