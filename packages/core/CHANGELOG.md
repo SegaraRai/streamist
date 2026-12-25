@@ -1,5 +1,13 @@
 # @streamist/core
 
+## 0.7.0
+
+### Minor Changes
+
+- Library queries can find albums, artists and playlists without artwork, tracks without lyrics or with timed (LRC) lyrics, tracks by codec, sample rate and bit depth, tracks cut by a CUE sheet, tracks that cannot be streamed, discs by catalog number, and tracks whose file had other tags. `source_files` counts an uploaded file once however many tracks share it, `disc_count` of an album now counts the discs that have tracks, and the schema tells the limits a query runs into.
+
+- Settings can change what a connected CLI or agent may do, without connecting it again: open its permissions under Connected apps. The change applies at once. Only a browser signed in to Streamist can make it, so no app or agent can give itself more.
+
 ## 0.6.0
 
 ### Minor Changes

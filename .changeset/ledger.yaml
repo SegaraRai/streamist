@@ -123,6 +123,15 @@
     - tall-ducks-drum
     - thick-hats-arrive
     - unused-artist-cleanup
+"@streamist/api@0.7.0":
+  dir: apps/api
+  intents:
+    - clear-tables-answer
+    - clever-houses-collect
+    - early-apps-catch
+    - new-pens-doubt
+    - steady-forks-follow
+    - warm-keys-turn
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -185,6 +194,12 @@
     - search-by-reading
     - unused-artist-cleanup
     - wise-clouds-grin
+"@streamist/cli@0.7.0":
+  dir: packages/cli
+  intents:
+    - clear-tables-answer
+    - clever-houses-collect
+    - new-pens-doubt
 "@streamist/client@0.3.0":
   dir: packages/client
   intents:
@@ -253,6 +268,11 @@
     - preview-large-edits
     - query-tables-rebuild
     - search-by-reading
+"@streamist/core@0.7.0":
+  dir: packages/core
+  intents:
+    - clear-tables-answer
+    - warm-keys-turn
 "@streamist/native@0.2.0":
   dir: apps/native
   intents:
@@ -387,6 +407,22 @@
     - windows-media-controls-artwork
     - windows-media-store
     - windows-system-proxy
+"@streamist/native@0.7.0":
+  dir: apps/native
+  intents:
+    - calm-windows-frame
+    - clear-views-hover
+    - cool-eels-happen
+    - cool-tools-grin
+    - even-headers-align
+    - great-plums-nail
+    - long-queues-return
+    - new-pens-doubt
+    - plain-doors-open
+    - polite-rice-doubt
+    - quiet-headers-rest
+    - soft-starts-sound
+    - wide-pictures-fit
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
@@ -552,3 +588,18 @@
     - tighter-collection-grid
     - unused-artist-cleanup
     - viewer-all-images
+"@streamist/web@0.7.0":
+  dir: apps/web
+  intents:
+    - clear-views-hover
+    - cool-eels-happen
+    - cool-tools-grin
+    - even-headers-align
+    - great-plums-nail
+    - long-queues-return
+    - new-pens-doubt
+    - plain-doors-open
+    - polite-rice-doubt
+    - quiet-headers-rest
+    - warm-keys-turn
+    - wide-pictures-fit

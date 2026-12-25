@@ -1,5 +1,40 @@
 # @streamist/web
 
+## 0.7.0
+
+### Minor Changes
+
+- Timed lyrics in the LRC format follow the music: Now Playing highlights the line that is sung and keeps it in view, and a click on a line plays from there. Their time stamps are no longer shown as text.
+
+- An `.lrc` file imported beside an audio file of the same name becomes the lyrics of its track, before those in its tags. Of the lyrics in the tags, timed ones (`SYNCEDLYRICS`) now go before plain ones.
+
+- The edit form of a track loads lyrics from an LRC file.
+
+- Settings can change what a connected CLI or agent may do, without connecting it again: open its permissions under Connected apps. The change applies at once. Only a browser signed in to Streamist can make it, so no app or agent can give itself more.
+
+### Patch Changes
+
+- In Now Playing on a large screen, the button of the open view keeps its icon readable while the pointer is on it.
+
+- Now Playing has rounded corners at the top while it slides up or down, so that it reads as a sheet over the page.
+
+- The page's scrollbar is hidden while a sheet or a dialog is over the page, also while the sheet slides, and it no longer shows up for a moment when Now Playing or a side panel closes.
+
+- The page's header is lower, with only the name and the artwork of the page in it, and the logo and the playback panel's heading beside it have the same height. Phones keep theirs.
+
+- Coming back from Now Playing no longer freezes the app when the queue has thousands of tracks. The same went for the playback history.
+
+- Where the apps leave something to the browser, a link opens the right page there: managing passkeys, changing what connected apps can do, emptying the trash and erasing the playback history.
+
+- The page's header no longer has a link to import music, which the sidebar has already.
+
+- The image viewer fits phones: the name and the details of the image have the full width at the top, the zoom and export buttons are in a bar at the bottom, and the image reaches the sides of the screen.
+
+- Updated dependencies:
+  - @streamist/client@0.7.0
+  - @streamist/core@0.7.0
+  - @streamist/player@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "@streamist/cli",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Import music into a self-hosted Streamist library, transcoding on this computer or in the cloud",
   "license": "MIT",
   "repository": {
