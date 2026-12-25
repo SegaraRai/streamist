@@ -414,6 +414,26 @@ describe("container batch contract", () => {
     expect(numbers(1_000, 2_024)).toEqual({ title: "Track" });
   });
 
+  it("leaves out a tempo that no track has", () => {
+    const tempo = (bpm: number) =>
+      mapContainerSourceMetadata({
+        job_id: "metadata",
+        status: "completed",
+        input: {
+          bytes: 4,
+          sha256: digest,
+          crc32: 0x1234_abcd,
+        },
+        outputs: [],
+        source_metadata: {
+          title: "Track",
+          bpm,
+        },
+      });
+    expect(tempo(174.5)).toEqual({ title: "Track", bpm: 174.5 });
+    expect(tempo(12_800)).toEqual({ title: "Track" });
+  });
+
   it("normalizes bounded audio tags without trusting invalid dates", () => {
     expect(
       mapContainerSourceMetadata({

@@ -3,7 +3,6 @@ import {
   DEFAULT_IMAGE_PRESET,
   JobItemSchema,
   LIMITS,
-  MAX_TAG_NUMBER,
   TransformCommandSchema,
   cueFramesToMilliseconds,
   decodeCueSheet,
@@ -161,7 +160,7 @@ function cueDiscNumber(sheet: CueSheet): number | null {
     return null;
   }
   const parsed = Number.parseInt(raw.split("/", 1)[0] ?? "", 10);
-  return parsed > 0 && parsed <= MAX_TAG_NUMBER ? parsed : null;
+  return parsed > 0 && parsed <= LIMITS.trackNumber ? parsed : null;
 }
 
 /**

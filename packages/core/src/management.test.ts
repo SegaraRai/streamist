@@ -1124,6 +1124,70 @@ describe("library ceilings", () => {
     ).not.toThrow();
   });
 
+  it("refuses numbers and names past their ceilings, but not another change of what has them", () => {
+    const change = (entities: Entity[], command: unknown) => () =>
+      planLibraryCommand(entities, LibraryCommandSchema.parse(command), userId, timestamp);
+    const refusal = new LibraryCommandPlanError(LIMIT_EXCEEDED);
+    const editTrack = (before: object, patch: object) =>
+      change([entity({ ...track, ...before }), album, artistA, artistB], {
+        type: "track.update",
+        trackId: track.id,
+        patch,
+      });
+    expect(editTrack({}, { discNumber: 999, trackNumber: 999, bpm: 9_999 })).not.toThrow();
+    for (const patch of [{ discNumber: 1_000 }, { trackNumber: 1_000 }, { bpm: 10_000 }]) {
+      expect(editTrack({}, patch)).toThrow(refusal);
+      expect(editTrack(patch, { ...patch, title: "Renamed" })).not.toThrow();
+    }
+
+    const editAlbum = (before: number[], after: number[]) => {
+      const discs = (numbers: number[]) => numbers.map((discNumber) => ({ discNumber }));
+      return change([entity({ ...album, discs: discs(before) }), artistA], {
+        type: "album.update",
+        albumId: album.id,
+        patch: { discs: discs(after) },
+      });
+    };
+    expect(editAlbum([], [1, 999])).not.toThrow();
+    expect(editAlbum([], [1, 1_000])).toThrow(refusal);
+    expect(editAlbum([2_024], [1, 2_024])).not.toThrow();
+
+    const names = (count: number, prefix = "Name") =>
+      Array.from({ length: count }, (_, index) => `${prefix} ${String(index)}`);
+    const editArtist = (before: number, after: number) =>
+      change(
+        [
+          entity({
+            ...artistA,
+            aliases: names(before),
+          }),
+        ],
+        {
+          type: "artist.update",
+          artistId: artistA.id,
+          patch: {
+            aliases: names(after),
+          },
+        },
+      );
+    expect(editArtist(0, LIMITS.artistAliases)).not.toThrow();
+    expect(editArtist(0, LIMITS.artistAliases + 1)).toThrow(refusal);
+    expect(editArtist(LIMITS.artistAliases + 2, LIMITS.artistAliases + 1)).not.toThrow();
+    // A merge joins the names, and drops none of them unasked.
+    const merge = change(
+      [
+        entity({ ...artistA, aliases: names(LIMITS.artistAliases - 1) }),
+        entity({ ...artistB, aliases: names(1, "Other") }),
+      ],
+      {
+        type: "artist.merge",
+        sourceArtistId: artistB.id,
+        targetArtistId: artistA.id,
+      },
+    );
+    expect(merge).toThrow(refusal);
+  });
+
   it("refuses moving an image to an owner that has as many as it may", () => {
     const full = Array.from({ length: LIMITS.otherImages }, (_, index) =>
       libraryImage(id(String(200_000 + index)), { type: "playlist", id: playlist.id }, null),

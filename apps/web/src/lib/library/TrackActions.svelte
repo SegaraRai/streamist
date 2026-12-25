@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Track } from "@streamist/client";
   import {
+    LIMITS,
     TRASH_RETENTION_DAYS,
     formatReleaseDate,
     releaseDateFromText,
@@ -802,6 +803,7 @@
                 {...style("form-control")}
                 type="number"
                 min="1"
+                max={LIMITS.trackNumber}
                 required
                 bind:value={discNumber}
               />
@@ -812,6 +814,7 @@
                 {...style("form-control")}
                 type="number"
                 min="0"
+                max={LIMITS.trackNumber}
                 required
                 bind:value={trackNumber}
               />
@@ -835,6 +838,7 @@
                 {...style("form-control")}
                 type="number"
                 min="0.01"
+                max={LIMITS.bpm}
                 step="any"
                 bind:value={bpm}
               />

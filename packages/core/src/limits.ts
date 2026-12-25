@@ -30,6 +30,12 @@ export const LIMITS = {
   profiles: 20,
   /** Tags of one library. */
   tags: 1_000,
+  /** Other names of one artist. */
+  artistAliases: 200,
+  /** The highest disc or track number; a higher one is a mistake, such as a year. */
+  trackNumber: 999,
+  /** The fastest tempo of a track. */
+  bpm: 9_999,
   /** One playback WebSocket message. */
   playbackMessageBytes: 1_000_000,
 } as const;

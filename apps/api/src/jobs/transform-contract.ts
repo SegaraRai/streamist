@@ -5,7 +5,7 @@ import {
   DEFAULT_IMAGE_PRESET,
   ImagePaletteSchema,
   ImagePlaceholderSchema,
-  MAX_TAG_NUMBER,
+  LIMITS,
   mediaTypeForFormat,
   plannedArtifacts,
   releaseDateFromText,
@@ -289,7 +289,7 @@ export function mapContainerSourceMetadata(
     return normalized ? Array.from(normalized).slice(0, limit).join("") : undefined;
   };
   const numbered = (value: number | undefined, from: number) =>
-    value !== undefined && Number.isInteger(value) && value >= from && value <= MAX_TAG_NUMBER;
+    value !== undefined && Number.isInteger(value) && value >= from && value <= LIMITS.trackNumber;
   // Comments and lyrics keep their line breaks. The limit counts UTF-16 units, as the schema does.
   const lines = (value: string | undefined, limit: number) =>
     value?.replaceAll(/\r\n?/gu, "\n").trim().slice(0, limit).toWellFormed() || undefined;
@@ -328,7 +328,9 @@ export function mapContainerSourceMetadata(
     ...(composers ? { composers } : {}),
     ...(lyricists ? { lyricists } : {}),
     ...(lyrics ? { lyrics } : {}),
-    ...(Number.isFinite(source.bpm) && (source.bpm ?? 0) > 0 ? { bpm: source.bpm } : {}),
+    ...(source.bpm !== undefined && source.bpm > 0 && source.bpm <= LIMITS.bpm
+      ? { bpm: source.bpm }
+      : {}),
   };
 }
 

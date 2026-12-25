@@ -30,9 +30,6 @@ export const TAG_NAME_MAX_LENGTH = 64;
 
 export const MAX_TAGS_PER_ITEM = 64;
 
-/** The highest track or disc number a tag gives; a higher one is a mistake, such as a year. */
-export const MAX_TAG_NUMBER = 999;
-
 const recordMetadata = {
   revision: RevisionSchema,
   createdAt: TimestampSchema,
@@ -147,8 +144,8 @@ export const SourceTagsSchema = z.object({
   album: z.string().trim().min(1).max(512).optional(),
   artist: z.string().trim().min(1).max(512).optional(),
   albumArtist: z.string().trim().min(1).max(512).optional(),
-  trackNumber: z.int().nonnegative().max(MAX_TAG_NUMBER).optional(),
-  discNumber: z.int().positive().max(MAX_TAG_NUMBER).optional(),
+  trackNumber: z.int().nonnegative().max(LIMITS.trackNumber).optional(),
+  discNumber: z.int().positive().max(LIMITS.trackNumber).optional(),
   genre: z.string().trim().min(1).max(256).optional(),
   releaseDate: ReleaseDateSchema.optional(),
   comment: z.string().max(20_000).optional(),

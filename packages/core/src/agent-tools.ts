@@ -541,6 +541,7 @@ export const AGENT_TOOLS = {
       discNumber: z
         .int()
         .positive()
+        .max(LIMITS.trackNumber)
         .optional()
         .describe("The disc of targetAlbumId the tracks go on."),
     },
