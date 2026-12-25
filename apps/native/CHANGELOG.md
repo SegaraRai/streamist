@@ -1,5 +1,128 @@
 # @streamist/native
 
+## 0.6.0
+
+### Minor Changes
+
+- The Android app updates itself: it says when a new version is out, and Settings → About Streamist installs it.
+
+- Dismissing the media notification on Android stops the music that plays on this device; it comes back when you open Streamist or play again. Closing the app while music is paused no longer leaves the notification behind.
+
+- On Android, a track is fetched ahead as a whole, so it plays on when the connection is lost for a while, and one that has played recently plays again without a download. Up to 500 MB is kept for this, and signing out removes it. A track that cannot play is now skipped instead of leaving playback stopped. The app needs Android 14 or later.
+
+- The list of outputs that Android opens from its media controls has your other devices that run Streamist. Choosing one sends the music there, from where it stands.
+
+- On Android, music plays on after you close the app: the next tracks follow, your other devices can control it, and what you listened to reaches your history. Opening the app again shows what plays. When a headset resumes music after the app has ended, all of this works as well, without opening the app.
+
+- Tracks follow each other without a gap, as live albums and mixes need. The next track is fetched before the current one ends. In Safari on iPhone a short gap remains. Settings → This device → Gapless playback turns it off.
+
+- A long press on a track, album, artist, or playlist opens its menu. What you press gives way until the menu is there.
+
+- On a touch screen, menus come up from the bottom of the screen, with the name of what they act on. Pull one down or tap beside it to close it. In the Android app, the back button closes an open menu first.
+
+- In the apps for Windows and Android, music no longer depends on the page that the window shows: it plays on without a break while the page reloads, and the position and the queue stay with it. Opening another account or profile stops the music, and the other devices of the first one see it paused where it stopped.
+
+- Volume normalization turns loud music down so that songs play at a similar volume, using the loudness measured at import. It is off by default: turn it on in Settings → This device → Volume normalization, by album, by track, or on auto, which goes by album while an album plays in order.
+
+- While another of your devices plays, the media controls of Windows and the media notification of Android show what plays there and on which device, which Android names where it shows the output. They play, pause, skip and seek there, and on Android the volume keys change its volume. Choosing this phone in the list of outputs that Android opens there brings the music to it.
+
+- Streamist remembers what you played: every play on every device, with when it was and how long you listened, also while offline. The new Playback history page, linked from Settings and from the player's recent activity, lists it and erases one play, a period or everything. Each profile has a history of its own, and it keeps a track's name after the track is deleted.
+
+  Agents and the CLI can query it as the SQL tables `plays` and `track_plays`, with play counts, skips and when a track was last played, if you allow them to see your playback history when they connect. Those connected already do not see it until they connect again. Erasing takes a browser signed in to Streamist.
+
+- The apps fetch the next three tracks while music plays, so it goes on through a longer loss of the connection. On a mobile connection it is only the next one. This also works with gapless playback off.
+
+- See what an album merge or an edit of many tracks would do before it happens. In the CLI, `streamist track batch-update` and `streamist album merge` take `--dry-run`, and `album merge` shows the same summary before it asks. It names what would be lost too, such as discs whose number is taken and artists that nothing credits any more. If the library changes while you decide, the merge stops instead of going ahead.
+
+  Agents get the same with the tools `preview_batch_update` and `preview_album_merge`. They must preview an album merge before they can make it, as with artists.
+
+  A managed profile can no longer preview artist merges, which showed names that it hides. It never could make them.
+
+- The apps go by the name of your computer or phone in the list of playing devices, until you rename them in Settings. They also suggest that name when you sign in.
+
+- Search is less particular about how you type. Accents, upper and lower case, full-width and half-width letters, spaces and punctuation no longer matter, so "beyonce" finds "Beyoncé" and "acdc" finds "AC/DC". Sort names are searched too. What is written like your search comes first. The fields that choose an artist, album, playlist or tag work the same way.
+
+  Japanese can also be found by its reading: こもれび finds 木漏れ日, hiragana and katakana count as the same, and so do the forms of a kanji, such as 髙橋 and 高橋. What may only be read like your search is listed last. If a name is not found by its reading, enter the reading as its sort name.
+
+  Edits of many tracks chosen by a search, from the CLI or an agent, are as strict as before: they do not follow these new matches, and change only tracks with that text in the title or an artist name. To change what a search found, give its track IDs.
+
+- Settings → This device now says what happens when you close the app. On Android, music can stop when you swipe the app away instead of playing on. On Windows, closing the window can leave Streamist in the notification area, where music, uploads and conversions go on, and its icon plays, pauses, skips and quits.
+
+- The Windows app updates itself: it says when a new version is out, and Settings → About Streamist installs it with one click. The portable app says so too and links to the download. Running a newer installer over an older version no longer suggests uninstalling it first.
+
+- On Windows, a track is fetched ahead as a whole, so it plays on when the connection is lost for a while, and one that has played recently plays again without a download. Up to 1 GB is kept for this, and signing out removes it.
+
+- The app for Windows connects through the proxy that is set in Windows. Playback on other devices also uses a proxy that is set in the environment variables, as the rest of the app already did.
+
+### Patch Changes
+
+- Track lists show the tags a track has through its album before its own. An album's page still shows them once, above its tracks.
+
+- On Android, music pauses during calls and goes on after them, and pauses when another app plays or headphones are unplugged. After the app was closed, the play button of a headset resumes the last track where it stopped, and it plays on when you open the app.
+
+- The back button of Android goes back in Streamist instead of leaving it, also after you closed the app while music played and opened it again.
+
+- The Android app no longer freezes when you open a link to a website.
+
+- The Android app no longer shows the system's scrollbar beside Streamist's own while the page scrolls.
+
+- Artists show how many tracks credit them in any role, on the track or on its album, so composers and producers no longer appear with 0 tracks. An artist's page also lists the albums that credit them as something other than the album's artist.
+
+- The page of an artist or playlist without an image starts with its name instead of a large generated picture.
+
+- A right click on the header of an album, artist, or playlist, or on the track at the top of the home page, opens its menu. Right-clicking selected text in a track list offers to copy it again.
+
+- The home page follows what plays: the track at its top changes with the player, also in the apps for Windows and Android and while the connection is lost.
+
+- Before anybody signed in, the icon in the notification area and the buttons of the Windows taskbar are in the language of Windows instead of English.
+
+- Screen readers are told that a page is loading only while it is, rather than all the time.
+
+- A managed profile, which can only view the library, is no longer offered changes that never worked there: editing, merging, deleting and artwork in the menus of albums and artists, managing images from the image viewer, and reordering the tracks of a playlist.
+
+- On a touch screen, the menu button of a track takes taps over the whole height of its row, so that just missing it no longer plays the track.
+
+- A menu opens beside its button where neither above nor below has room for all of it, instead of running off the screen.
+
+- On small screens, the header, the player bar, and the navigation bar are opaque, so their colors no longer flicker as artwork scrolls behind them.
+
+- Shift with Enter plays the album, artist, or playlist that has the focus in a grid, which Enter alone opens.
+
+- Music plays on when the connection to the server is lost, and the player's buttons keep working. Once the connection is back, your other devices see what plays, and it only stops if one of them has started to play meanwhile.
+
+- On smaller screens, where the playback panel lies over the page, following a link in it closes the panel.
+
+- On a small screen, a swipe up from the navigation bar at the bottom opens the full player, as one from the player bar above it does.
+
+- A right click on an album, artist, or playlist no longer lights up its menu button, or keeps the buttons of its card shown. A menu that is open closes when you right-click elsewhere, instead of staying behind the browser's own menu.
+
+- The search page works from the keyboard. The down arrow goes from the search field to the results, the arrow keys walk from the albums, artists, and playlists on to the tracks, and the up arrow leads back to the field. Escape clears the search, and pressed again goes back to the page you came from. A cleared search no longer comes back when you reload the page.
+
+- Typing on a search page that was opened by a tag link or reloaded no longer jumps back to the search it was opened with.
+
+- The sign-in page is shown in the language of the device, also in the Android app and after somebody used Streamist in another language there. The page that asks to connect an app is shown in the language of your account.
+
+- - An app, CLI or agent that is signed out just as it renews its sign-in now stays signed out.
+  - Files left over from a retried or repaired import are deleted again, and a repair no longer converts the same file each time it runs.
+  - An import that the server works on again after a retry or a repair gets its full number of automatic restarts.
+  - Checking and repairing a large library, opening the playback history, importing many files, and removing saved tracks in the apps are much faster.
+
+- A long grid of albums, artists, or playlists no longer trembles near its end, which showed most on phones.
+
+- Music no longer stops when you only look at your other accounts in the apps for Windows and Android. It stops once you open another one.
+
+- In the apps, media keys and the system's media controls now steer whichever device is playing. Play and pause used to start this device's own track for a moment and never reached the other device. On Android, Previous goes back to the previous track, and Next works with gapless playback off. Other devices see a seek made with the system's controls at once, and the Windows taskbar button always shows whether music plays.
+
+- Scrollbars on touch screens are thinner and closer to the edge, like the system's own.
+
+- Rows in the grids of albums, artists, and playlists are only as high as their titles need, which brings more of them on a phone's screen. When you choose what a profile shows, albums and playlists no longer jump while you scroll.
+
+- An artist that nothing credits any more is deleted when you edit the last credit away, unless you gave them a description, sort name, alias, or image, or something in the trash credits them. The library check reports the artists left over from before, and a repair deletes them.
+
+- Opening the artwork of an album, artist, or playlist shows its other images too, with a button that leads to managing them.
+
+- The Windows media controls show the artwork of the playing track, also after skipping to the next or previous one.
+
 ## 0.5.0
 
 ### Patch Changes
