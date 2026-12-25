@@ -32,7 +32,7 @@
 <svelte:head><title>{page.status} · Streamist</title></svelte:head>
 
 <div {...style("grid min-h-[80svh] px-page-gutter place-items-center")}>
-  <section {...style("grid max-w-md justify-items-center gap-4 text-center")} role="alert">
+  <section {...style("grid max-w-notice justify-items-center gap-4 text-center")} role="alert">
     <span
       {...style(
         "grid size-16 place-items-center text-3xl bg-raised rounded-full border border-line",

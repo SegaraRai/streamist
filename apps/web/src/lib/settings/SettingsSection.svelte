@@ -36,7 +36,7 @@
       {/if}
     </div>
     {#if actions}
-      <div {...style("flex-none max-sm:self-start")}>
+      <div {...style("flex-none max-split:self-start")}>
         {@render actions()}
       </div>
     {/if}

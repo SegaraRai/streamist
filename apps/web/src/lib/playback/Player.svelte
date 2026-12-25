@@ -351,7 +351,7 @@
         >
           <button
             {...style(
-              "button-icon aria-pressed:text-accent-text max-sm:hidden",
+              "button-icon aria-pressed:text-accent-text max-split:hidden",
               playbackTransition.for("controls-shuffle"),
             )}
             type="button"
@@ -398,7 +398,7 @@
           </button>
           <button
             {...style(
-              "button-icon aria-pressed:text-accent-text max-sm:hidden",
+              "button-icon aria-pressed:text-accent-text max-split:hidden",
               playbackTransition.for("controls-repeat"),
             )}
             type="button"

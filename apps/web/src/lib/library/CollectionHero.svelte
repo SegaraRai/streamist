@@ -96,8 +96,8 @@
 <PageHeaderSource
   {@attach actionMenuOnContextMenu}
   {...style(
-    "flex mb-9 items-center gap-hero-gap ambient-hero max-sm:grid",
-    showsArtwork ? "max-sm:justify-items-center" : "pt-6",
+    "flex mb-9 items-center gap-hero-gap ambient-hero max-split:grid",
+    showsArtwork ? "max-split:justify-items-center" : "pt-6",
     style.forward({ style: heroStyle }),
   )}
   title={collection.title}
@@ -147,13 +147,13 @@
       {/if}
     </div>
   {/if}
-  <div {...style("min-w-0", showsArtwork && "max-sm:text-center")}>
+  <div {...style("min-w-0", showsArtwork && "max-split:text-center")}>
     <span {...style("section-eyebrow")}>
       {eyebrow}
     </span>
     <h1
       {...style(
-        "max-w-[18ch] text-[length:clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))] leading-[1.08] font-semibold tracking-[-0.055em] select-text phrase-wrap max-sm:text-[clamp(2.25rem,11vw,3.5rem)]",
+        "max-w-[18ch] text-[length:clamp(2.25rem,var(--hero-title-fluid),var(--hero-title-max))] leading-[1.08] font-semibold tracking-[-0.055em] select-text phrase-wrap max-split:text-[clamp(2.25rem,11vw,3.5rem)]",
         !writesWithoutSpaces(collection.title) && "text-balance",
         style.forward({ style: heroTitleStyle(collection.title) }),
       )}
@@ -169,7 +169,7 @@
       <p
         {...style(
           "flex mt-4 flex-wrap items-baseline gap-x-5 gap-y-1 text-[1.05rem] select-text",
-          showsArtwork && "max-sm:justify-center",
+          showsArtwork && "max-split:justify-center",
           { "collection-target:": collectionTransition.for("subtitle") },
         )}
       >
@@ -199,11 +199,11 @@
       </p>
     {/if}
     {#if description}
-      <small {...style("block mt-3 max-w-xl text-muted leading-relaxed select-text")}>
+      <small {...style("block mt-3 max-w-description text-muted leading-relaxed select-text")}>
         {description}
       </small>
     {/if}
-    <div {...style("flex mt-6 flex-wrap gap-2.5", showsArtwork && "max-sm:justify-center")}>
+    <div {...style("flex mt-6 flex-wrap gap-2.5", showsArtwork && "max-split:justify-center")}>
       {@render actions()}
     </div>
   </div>

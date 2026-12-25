@@ -153,7 +153,7 @@
   }
 
   /* The page's artwork, beside its name. */
-  @variant sm {
+  @variant split {
     & [data-size="row"] {
       width: 2.5rem;
     }

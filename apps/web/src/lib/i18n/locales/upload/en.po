@@ -14,7 +14,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: file.skippedPictures
-#: src/lib/upload/ImportJobsSection.svelte:410
+#: src/lib/upload/ImportJobsSection.svelte:412
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 
@@ -59,7 +59,7 @@ msgstr "Checking file"
 msgid "Checking file… {percent}%"
 msgstr "Checking file… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:433
+#: src/lib/upload/ImportJobsSection.svelte:435
 msgid "Choose encoding"
 msgstr "Choose encoding"
 
@@ -92,11 +92,11 @@ msgstr "Continue"
 msgid "Convert {0} on the server"
 msgstr "Convert {0} on the server"
 
-#: src/lib/upload/ImportJobsSection.svelte:508
+#: src/lib/upload/ImportJobsSection.svelte:510
 msgid "Convert on the server"
 msgstr "Convert on the server"
 
-#: src/lib/upload/ImportJobsSection.svelte:506
+#: src/lib/upload/ImportJobsSection.svelte:508
 msgid "Convert this import on the server?"
 msgstr "Convert this import on the server?"
 
@@ -143,7 +143,7 @@ msgid "File"
 msgstr "File"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:399
+#: src/lib/upload/ImportJobsSection.svelte:401
 msgid "Files of {0}"
 msgstr "Files of {0}"
 
@@ -163,7 +163,7 @@ msgstr "Hide details"
 msgid "Hide older completed uploads"
 msgstr "Hide older completed uploads"
 
-#: src/lib/upload/ImportJobsSection.svelte:449
+#: src/lib/upload/ImportJobsSection.svelte:451
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
@@ -185,7 +185,7 @@ msgstr "Import jobs"
 msgid "Import music"
 msgstr "Import music"
 
-#: src/lib/upload/ImportJobsSection.svelte:473
+#: src/lib/upload/ImportJobsSection.svelte:475
 msgid "Imports you start appear here."
 msgstr "Imports you start appear here."
 
@@ -193,7 +193,7 @@ msgstr "Imports you start appear here."
 msgid "Interrupted uploads"
 msgstr "Interrupted uploads"
 
-#: src/lib/upload/ImportJobsSection.svelte:486
+#: src/lib/upload/ImportJobsSection.svelte:488
 msgid "Load older jobs"
 msgstr "Load older jobs"
 
@@ -247,7 +247,7 @@ msgstr "Processing {0}"
 msgid "Queued"
 msgstr "Queued"
 
-#: src/lib/upload/ImportJobsSection.svelte:498
+#: src/lib/upload/ImportJobsSection.svelte:500
 msgid "Remove"
 msgstr "Remove"
 
@@ -261,7 +261,7 @@ msgstr "Remove {0}"
 msgid "Remove {0} from the history"
 msgstr "Remove {0} from the history"
 
-#: src/lib/upload/ImportJobsSection.svelte:494
+#: src/lib/upload/ImportJobsSection.svelte:496
 msgid "Remove this import from the history?"
 msgstr "Remove this import from the history?"
 
@@ -333,11 +333,11 @@ msgstr "Text encoding"
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 
-#: src/lib/upload/ImportJobsSection.svelte:497
+#: src/lib/upload/ImportJobsSection.svelte:499
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "The files that could not be imported are deleted from the server. Files already in your library are kept."
 
-#: src/lib/upload/ImportJobsSection.svelte:496
+#: src/lib/upload/ImportJobsSection.svelte:498
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 
@@ -359,7 +359,7 @@ msgstr "The server did not return an upload link for part {0}."
 msgid "The server returned an invalid response."
 msgstr "The server returned an invalid response."
 
-#: src/lib/upload/ImportJobsSection.svelte:507
+#: src/lib/upload/ImportJobsSection.svelte:509
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 

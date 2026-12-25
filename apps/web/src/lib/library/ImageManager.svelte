@@ -389,13 +389,13 @@
     {#if images.length && view === "grid"}
       <ul
         {...style(
-          "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-sm:grid-cols-2 max-sm:gap-3",
+          "grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-x-4 gap-y-6 max-split:grid-cols-2 max-split:gap-3",
         )}
       >
         {#each images as image (image.id)}
           <li {...style("grid min-w-0 content-start gap-2")}>
             <div {...style("relative")}>
-              {@render preview(image, `${style.media("max-sm")} 50vw, 14rem`)}
+              {@render preview(image, `${style.media("max-split")} 50vw, 14rem`)}
               {#if image.role}
                 <span
                   {...style(
@@ -430,15 +430,15 @@
           <li
             {...style(
               "grid p-3 grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)_5.5rem_auto] items-center gap-4 border-line border-b last:border-b-0",
-              "max-md:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-md:gap-x-3 max-md:gap-y-2",
+              "max-editor-split:grid-cols-[4.5rem_minmax(0,1fr)_auto] max-editor-split:gap-x-3 max-editor-split:gap-y-2",
             )}
           >
-            <div {...style("max-md:row-span-2")}>
+            <div {...style("max-editor-split:row-span-2")}>
               {@render preview(image, "4.5rem")}
             </div>
             {@render nameField(image, false)}
             <select
-              {...style("form-control max-md:col-start-2 max-md:row-start-2")}
+              {...style("form-control max-editor-split:col-start-2 max-editor-split:row-start-2")}
               aria-label={$t`Role`}
               value={image.role ?? ""}
               onchange={(event) => {
@@ -451,7 +451,7 @@
                 <option value="heroBackground">{$t`Header background`}</option>
               {/if}
             </select>
-            <span {...style("text-right text-xs text-muted tabular-nums max-md:hidden")}>
+            <span {...style("text-right text-xs text-muted tabular-nums max-editor-split:hidden")}>
               <span {...style("block")}>
                 {image.sourceInfo?.width ?? image.width} × {image.sourceInfo?.height ??
                   image.height}
@@ -467,7 +467,7 @@
                 </span>
               {/if}
             </span>
-            <div {...style("max-md:col-start-3 max-md:row-start-1")}>
+            <div {...style("max-editor-split:col-start-3 max-editor-split:row-start-1")}>
               {@render imageMenu(image, false)}
             </div>
           </li>

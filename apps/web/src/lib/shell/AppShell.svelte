@@ -617,7 +617,7 @@
               size="row"
             />
           {/if}
-          <strong {...style("line-clamp-2 min-w-0 text-sm leading-tight sm:line-clamp-1")}>
+          <strong {...style("line-clamp-2 min-w-0 text-sm leading-tight split:line-clamp-1")}>
             {pageHeader.info.title}
           </strong>
         </div>
@@ -632,7 +632,7 @@
       {#if !app.online}
         <span {...style("inline-flex flex-none items-center gap-1.5 text-xs text-muted")}>
           <span {...style("icon-lucide--cloud-off text-sm")}></span>
-          <span {...style("max-sm:sr-only")}>
+          <span {...style("max-split:sr-only")}>
             {$t`Offline`}
           </span>
         </span>
@@ -646,7 +646,7 @@
           aria-label={$t`Saving offline: ${app.offline.progress.done} of ${app.offline.progress.total}`}
         >
           <span {...style("icon-lucide--download text-sm")} aria-hidden="true"></span>
-          <span {...style("max-sm:hidden")}>
+          <span {...style("max-split:hidden")}>
             {$t`Saving offline`}
           </span>
           {app.offline.progress.done}/{app.offline.progress.total}

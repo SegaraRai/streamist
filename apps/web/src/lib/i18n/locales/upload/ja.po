@@ -14,7 +14,7 @@ msgstr ""
 "Plural-Forms: \n"
 
 #. placeholder {0}: file.skippedPictures
-#: src/lib/upload/ImportJobsSection.svelte:410
+#: src/lib/upload/ImportJobsSection.svelte:412
 msgid "{0, plural, one {# more embedded picture was not imported} other {# more embedded pictures were not imported}}"
 msgstr "{0, plural, other {埋め込み画像のうち#枚は取り込んでいません}}"
 
@@ -59,7 +59,7 @@ msgstr "ファイルを確認中"
 msgid "Checking file… {percent}%"
 msgstr "ファイルを確認中… {percent}%"
 
-#: src/lib/upload/ImportJobsSection.svelte:433
+#: src/lib/upload/ImportJobsSection.svelte:435
 msgid "Choose encoding"
 msgstr "文字コードを選択"
 
@@ -92,11 +92,11 @@ msgstr "続ける"
 msgid "Convert {0} on the server"
 msgstr "{0}をサーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:508
+#: src/lib/upload/ImportJobsSection.svelte:510
 msgid "Convert on the server"
 msgstr "サーバーで変換"
 
-#: src/lib/upload/ImportJobsSection.svelte:506
+#: src/lib/upload/ImportJobsSection.svelte:508
 msgid "Convert this import on the server?"
 msgstr "サーバーで変換しますか？"
 
@@ -143,7 +143,7 @@ msgid "File"
 msgstr "ファイル"
 
 #. placeholder {0}: job.filename
-#: src/lib/upload/ImportJobsSection.svelte:399
+#: src/lib/upload/ImportJobsSection.svelte:401
 msgid "Files of {0}"
 msgstr "{0}のファイル"
 
@@ -163,7 +163,7 @@ msgstr "詳細を隠す"
 msgid "Hide older completed uploads"
 msgstr "完了済みの古いアップロードを隠す"
 
-#: src/lib/upload/ImportJobsSection.svelte:449
+#: src/lib/upload/ImportJobsSection.svelte:451
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
 
@@ -185,7 +185,7 @@ msgstr "取り込み状況"
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/upload/ImportJobsSection.svelte:473
+#: src/lib/upload/ImportJobsSection.svelte:475
 msgid "Imports you start appear here."
 msgstr "取り込みを始めると、ここに表示されます。"
 
@@ -193,7 +193,7 @@ msgstr "取り込みを始めると、ここに表示されます。"
 msgid "Interrupted uploads"
 msgstr "中断されたアップロード"
 
-#: src/lib/upload/ImportJobsSection.svelte:486
+#: src/lib/upload/ImportJobsSection.svelte:488
 msgid "Load older jobs"
 msgstr "過去の取り込みを読み込む"
 
@@ -247,7 +247,7 @@ msgstr "{0}の処理状況"
 msgid "Queued"
 msgstr "待機中"
 
-#: src/lib/upload/ImportJobsSection.svelte:498
+#: src/lib/upload/ImportJobsSection.svelte:500
 msgid "Remove"
 msgstr "削除"
 
@@ -261,7 +261,7 @@ msgstr "{0}をキューから削除"
 msgid "Remove {0} from the history"
 msgstr "{0}を履歴から削除"
 
-#: src/lib/upload/ImportJobsSection.svelte:494
+#: src/lib/upload/ImportJobsSection.svelte:496
 msgid "Remove this import from the history?"
 msgstr "この取り込みを履歴から削除しますか？"
 
@@ -333,11 +333,11 @@ msgstr "文字コード"
 msgid "The CUE sheet reads differently in several encodings. Choose the one whose titles look right."
 msgstr "このCUEシートは文字コードによって読み方が変わります。タイトルが正しく表示されるものを選んでください。"
 
-#: src/lib/upload/ImportJobsSection.svelte:497
+#: src/lib/upload/ImportJobsSection.svelte:499
 msgid "The files that could not be imported are deleted from the server. Files already in your library are kept."
 msgstr "取り込めなかったファイルをサーバーから削除します。ライブラリにあるファイルは残ります。"
 
-#: src/lib/upload/ImportJobsSection.svelte:496
+#: src/lib/upload/ImportJobsSection.svelte:498
 msgid "The import stops, and the files that are not imported yet are deleted from the server. Files already in your library are kept."
 msgstr "取り込みをやめ、まだ取り込んでいないファイルをサーバーから削除します。ライブラリに入っているファイルは残ります。"
 
@@ -359,7 +359,7 @@ msgstr "パート{0}のアップロードURLを取得できませんでした。
 msgid "The server returned an invalid response."
 msgstr "サーバーから不正な応答を受信しました。"
 
-#: src/lib/upload/ImportJobsSection.svelte:507
+#: src/lib/upload/ImportJobsSection.svelte:509
 msgid "The server will take over the remaining work, and the computer will stop converting it. The server cannot convert audio longer than four hours."
 msgstr "残りの変換をサーバーが引き継ぎ、パソコンでの変換は止まります。4時間を超える音声は、サーバーでは変換できません。"
 

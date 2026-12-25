@@ -17,7 +17,7 @@
 }
 
 @utility settings-preference {
-  @apply border-line flex min-h-[4.6rem] items-center gap-4 border-b px-1 py-4 last:border-b-0 max-sm:flex-col max-sm:items-stretch;
+  @apply border-line flex min-h-[4.6rem] items-center gap-4 border-b px-1 py-4 last:border-b-0 max-split:flex-col max-split:items-stretch;
 }
 
 @utility settings-preference-copy {
@@ -29,7 +29,7 @@
 }
 
 @utility settings-preference-control {
-  @apply rounded-ui-sm border-line bg-raised min-h-10 w-[min(12rem,42%)] flex-none border px-3 py-2 max-sm:w-full;
+  @apply rounded-ui-sm border-line bg-raised min-h-10 w-[min(12rem,42%)] flex-none border px-3 py-2 max-split:w-full;
 
   &:is(select) {
     @apply select-none select-chevron;
@@ -37,5 +37,5 @@
 }
 
 @utility settings-heading-row {
-  @apply mb-4 flex items-end justify-between gap-4 max-sm:flex-col max-sm:items-stretch;
+  @apply mb-4 flex items-end justify-between gap-4 max-split:flex-col max-split:items-stretch;
 }

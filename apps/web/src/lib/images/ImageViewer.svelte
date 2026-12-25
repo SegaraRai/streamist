@@ -357,7 +357,7 @@
     "fixed inset-0 grid overflow-hidden m-0 size-full max-h-none max-w-none p-0 grid-rows-[auto_1fr] text-white bg-black/92 border-0",
     "[--viewer-inset-left:max(1rem,var(--safe-area-left))] [--viewer-inset-right:max(1rem,var(--safe-area-right))] [--viewer-inset-top:calc(0.75rem+var(--safe-area-top))]",
     // On phones the tools are in a bar of their own below the image.
-    "[--viewer-tools-height:calc(3.5rem+var(--safe-area-bottom))] max-sm:pb-(--viewer-tools-height) max-sm:bg-black",
+    "[--viewer-tools-height:calc(3.5rem+var(--safe-area-bottom))] max-split:pb-(--viewer-tools-height) max-split:bg-black",
     "not-[[open]]:hidden backdrop:bg-black/60",
   )}
   aria-label={image ? $t`Image: ${image.name}` : $t`Image viewer`}
@@ -402,7 +402,7 @@
           <p
             {...style(
               "text-xs text-white/70 tabular-nums",
-              "max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate",
+              "max-split:line-clamp-2 max-split:wrap-anywhere split:truncate",
             )}
           >
             {[
@@ -417,12 +417,12 @@
       </div>
       <div
         {...style("flex items-center gap-1", {
-          "max-sm:":
+          "max-split:":
             "absolute inset-x-0 bottom-0 h-(--viewer-tools-height) px-2 pb-(--safe-area-bottom) justify-around border-white/10 border-t",
         })}
       >
         <button
-          {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+          {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
           type="button"
           aria-label={$t`Zoom out`}
           data-tooltip={$t`Zoom out (-)`}
@@ -436,7 +436,7 @@
           {percent}%
         </span>
         <button
-          {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+          {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
           type="button"
           aria-label={$t`Zoom in`}
           data-tooltip={$t`Zoom in (+)`}
@@ -447,7 +447,7 @@
           <span {...style("icon-lucide--zoom-in")}></span>
         </button>
         <button
-          {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+          {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
           type="button"
           aria-label={$t`Fit to screen`}
           data-tooltip={$t`Fit to screen (0)`}
@@ -457,7 +457,7 @@
         </button>
         <button
           {...style(
-            "text-xs text-white font-semibold button-icon hover:bg-white/10 max-sm:button-size-md",
+            "text-xs text-white font-semibold button-icon hover:bg-white/10 max-split:button-size-md",
           )}
           type="button"
           aria-label={$t`Actual size`}
@@ -470,7 +470,7 @@
         </button>
         {#if image.downloadPath}
           <button
-            {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+            {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
             type="button"
             aria-label={$t`Export original`}
             data-tooltip={$t`Export original`}
@@ -483,7 +483,7 @@
         {/if}
         {#if manageHref}
           <a
-            {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+            {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
             href={manageHref}
             aria-label={$t`Manage images`}
             data-tooltip={$t`Manage images`}
@@ -493,7 +493,7 @@
         {/if}
       </div>
       <button
-        {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+        {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
         type="button"
         aria-label={$t`Close`}
         data-tooltip={$t`Close (Esc)`}

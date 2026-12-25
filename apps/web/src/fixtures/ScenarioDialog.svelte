@@ -163,7 +163,7 @@
     </header>
 
     <div {...style("grid px-5 py-3.5 gap-3 bg-surface/50 border-line border-b")}>
-      <div {...style("grid gap-2 sm:grid-cols-3")}>
+      <div {...style("grid gap-2 split:grid-cols-3")}>
         {#each fixtureProfileIds as profile}
           <button
             {...style(
@@ -194,7 +194,7 @@
 
       <div {...style("flex flex-wrap items-center gap-2")}>
         <input
-          {...style("w-full form-control sm:w-64")}
+          {...style("w-full form-control split:w-64")}
           type="search"
           placeholder="Filter scenarios (empty, busy, 429...)"
           bind:value={query}
@@ -243,7 +243,7 @@
             <h3 {...style("text-xs text-muted font-semibold tracking-wide uppercase")}>
               {group.label}
             </h3>
-            <div {...style("grid gap-2 sm:grid-cols-2")}>
+            <div {...style("grid gap-2 split:grid-cols-2")}>
               {#each group.items as scenario (scenario.id)}
                 <a
                   {...style(

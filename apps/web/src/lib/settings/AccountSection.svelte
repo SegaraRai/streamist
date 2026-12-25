@@ -76,7 +76,7 @@
   </header>
 
   <form
-    {...style("grid px-1 pb-5 items-end gap-4 sm:grid-cols-[1fr_1fr_auto]")}
+    {...style("grid px-1 pb-5 items-end gap-4 split:grid-cols-[1fr_1fr_auto]")}
     onsubmit={(event) => {
       event.preventDefault();
       void save();

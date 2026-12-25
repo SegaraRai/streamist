@@ -30,8 +30,8 @@
 <main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
   <section
     {...style(
-      "w-full max-w-2xl p-2 select-text",
-      "sm:p-8 sm:bg-surface sm:rounded-xl sm:border sm:border-line sm:shadow-2xl",
+      "w-full max-w-connect-card p-2 select-text",
+      "split:p-8 split:bg-surface split:rounded-xl split:border split:border-line split:shadow-2xl",
     )}
   >
     <div {...style("flex items-center justify-between gap-4")}>

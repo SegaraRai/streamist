@@ -206,7 +206,7 @@
     bind:this={visibleGrid}
     {...style(
       "grid grid-cols-[repeat(auto-fill,minmax(min(10rem,45%),1fr))] gap-x-collection-gap gap-y-6 translate-y-(--vv-offset)",
-      "data-[clipped=true]:overflow-clip data-[clipped=true]:auto-rows-0 data-[clipped=true]:grid-rows-[auto] data-[clipped=true]:gap-y-0 max-sm:grid-cols-2",
+      "data-[clipped=true]:overflow-clip data-[clipped=true]:auto-rows-0 data-[clipped=true]:grid-rows-[auto] data-[clipped=true]:gap-y-0 max-split:grid-cols-2",
     )}
     data-clipped={clipped}
   >
@@ -259,7 +259,7 @@
           </a>
           <button
             {...style(
-              "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-sm:hidden",
+              "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-split:hidden",
               {
                 "focus-visible:": "actionable:opacity-100 actionable:translate-y-0",
                 [gridItem("or(hover,data-[button-menu=true])")]:

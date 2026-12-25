@@ -27,7 +27,7 @@
   {...style(
     "grid min-h-64 place-items-center content-center gap-3 text-center text-muted bg-surface border border-accent/30 border-dashed cursor-pointer",
     {
-      "max-sm:": "min-h-64 p-4",
+      "max-split:": "min-h-64 p-4",
       "aria-disabled:": "opacity-55 cursor-not-allowed",
       "or(aria-[disabled=false]:ah,data-[dragging=true]):": "bg-accent/6 border-accent",
     },

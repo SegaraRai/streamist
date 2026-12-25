@@ -60,7 +60,7 @@
 }
 
 @utility modal-form {
-  @apply grid gap-4 p-(--modal-padding) [--modal-padding:clamp(1.2rem,3vw,2rem)] max-sm:[--modal-padding:1rem];
+  @apply grid gap-4 p-(--modal-padding) [--modal-padding:clamp(1.2rem,3vw,2rem)] max-split:[--modal-padding:1rem];
 }
 
 /* The header and the actions stay put while a long dialog scrolls; each reaches over the form's
@@ -108,7 +108,7 @@
 }
 
 @utility definition-row {
-  @apply border-line grid grid-cols-[8rem_1fr] gap-4 border-b px-3.5 py-3 last:border-b-0 max-sm:grid-cols-1 max-sm:gap-1;
+  @apply border-line grid grid-cols-[8rem_1fr] gap-4 border-b px-3.5 py-3 last:border-b-0 max-split:grid-cols-1 max-split:gap-1;
 }
 
 @utility definition-term {

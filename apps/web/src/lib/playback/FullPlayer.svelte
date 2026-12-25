@@ -366,7 +366,7 @@
       </nav>
       <div
         {...style(
-          "flex mx-auto max-w-5xl flex-col items-center justify-center snap-start snap-always now-playing-section",
+          "flex mx-auto max-w-player flex-col items-center justify-center snap-start snap-always now-playing-section",
         )}
         id="now-playing"
         data-page
@@ -402,7 +402,7 @@
                   {...style(
                     titleBox,
                     titleBox.asContainer("inline-size"),
-                    "mt-7 w-full min-w-0 text-center select-text max-sm:short:mt-3",
+                    "mt-7 w-full min-w-0 text-center select-text max-split:short:mt-3",
                   )}
                 >
                   <!-- Two lines are always kept for the title, so a short one moves nothing below it. -->
@@ -468,7 +468,7 @@
         </div>
 
         <PlaybackProgress
-          {...style("mt-8 w-full max-w-2xl max-sm:short:mt-3")}
+          {...style("mt-8 w-full max-w-player-progress max-split:short:mt-3")}
           value={playback.positionSeconds}
           duration={playback.durationSeconds}
           transition="active"
@@ -478,9 +478,12 @@
         />
 
         <section
-          {...style("flex mt-4 w-full max-w-xl items-center justify-between max-sm:short:mt-1", {
-            "playback-active:": playbackTransition.for("controls"),
-          })}
+          {...style(
+            "flex mt-4 w-full max-w-player-controls items-center justify-between max-split:short:mt-1",
+            {
+              "playback-active:": playbackTransition.for("controls"),
+            },
+          )}
           aria-label={$t`Playback controls`}
         >
           <button
@@ -558,7 +561,7 @@
           </button>
         </section>
 
-        <div {...style("flex mt-8 justify-center gap-2 max-sm:short:mt-1")}>
+        <div {...style("flex mt-8 justify-center gap-2 max-split:short:mt-1")}>
           <button
             {...style(
               "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
@@ -587,7 +590,7 @@
       </div>
 
       <section
-        {...style("flex mx-auto max-w-3xl flex-col gap-5 snap-start now-playing-grow")}
+        {...style("flex mx-auto max-w-player-column flex-col gap-5 snap-start now-playing-grow")}
         id="lyrics"
         aria-label={$t`Lyrics and details`}
         data-page
@@ -628,7 +631,9 @@
       </section>
 
       <section
-        {...style("flex mx-auto max-w-4xl flex-col snap-start snap-always now-playing-docked")}
+        {...style(
+          "flex mx-auto max-w-player-queue flex-col snap-start snap-always now-playing-docked",
+        )}
         id="queue"
         aria-label={$t`Queue`}
         data-page
@@ -648,7 +653,7 @@
       >
         <NowPlayingMini
           {...style(
-            "mx-auto max-w-3xl p-2 bg-surface/85 rounded-ui-lg shadow-soft backdrop-blur-xl",
+            "mx-auto max-w-player-column p-2 bg-surface/85 rounded-ui-lg shadow-soft backdrop-blur-xl",
           )}
         />
       </div>

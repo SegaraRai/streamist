@@ -272,7 +272,7 @@
       description={$t`Each link lets one person join within ${INVITATION_EXPIRY_DAYS} days.`}
     >
       <form
-        {...style("grid px-1 pb-5 items-end gap-3 sm:grid-cols-[1fr_auto]")}
+        {...style("grid px-1 pb-5 items-end gap-3 split:grid-cols-[1fr_auto]")}
         onsubmit={(event) => {
           event.preventDefault();
           void create();
@@ -293,7 +293,7 @@
           {$t`Create link`}
         </button>
         {#if createError}
-          <p {...style("text-sm text-danger select-text sm:col-span-2")} role="alert">
+          <p {...style("text-sm text-danger select-text split:col-span-2")} role="alert">
             {$t(createError)}
           </p>
         {/if}

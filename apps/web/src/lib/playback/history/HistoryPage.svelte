@@ -128,12 +128,12 @@
 >
   {#snippet actions()}
     {#if nativeClient}
-      <p {...style("max-w-xs text-sm text-muted")}>
+      <p {...style("max-w-hint text-sm text-muted")}>
         {$t`Erase the history from the Streamist website in your system browser.`}
       </p>
     {:else if plays && plays.length > 0}
       <button
-        {...style("flex-none button-danger button-fit max-sm:self-start")}
+        {...style("flex-none button-danger button-fit max-split:self-start")}
         type="button"
         onclick={() => {
           purging = null;

@@ -102,11 +102,11 @@
     <div {...style("grid p-3 gap-2.5 bg-raised/50 rounded-ui-sm border border-line/70")}>
       <div
         {...style(
-          "grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-end gap-3 max-md:grid-cols-[minmax(0,1fr)_2.5rem]",
+          "grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-end gap-3 max-editor-split:grid-cols-[minmax(0,1fr)_2.5rem]",
         )}
       >
         {#if showSeparator}
-          <label {...style("form-field max-md:col-span-full")}>
+          <label {...style("form-field max-editor-split:col-span-full")}>
             <span>
               {$t`Separator`}
             </span>
@@ -121,7 +121,7 @@
           </label>
         {/if}
         <!-- With nothing before it to join, the artist takes the join's place. -->
-        <label {...style("form-field", !showSeparator && "md:col-span-2")}>
+        <label {...style("form-field", !showSeparator && "editor-split:col-span-2")}>
           <span>{$t`Artist`}</span>
           <Combobox
             id={`${credit.key}-artist`}
@@ -158,10 +158,10 @@
       </div>
       <div
         {...style(
-          "grid grid-cols-[minmax(10rem,1fr)_minmax(8rem,0.8fr)_minmax(8rem,0.8fr)] items-end gap-3 max-md:grid-cols-2",
+          "grid grid-cols-[minmax(10rem,1fr)_minmax(8rem,0.8fr)_minmax(8rem,0.8fr)] items-end gap-3 max-editor-split:grid-cols-2",
         )}
       >
-        <label {...style("form-field max-md:col-span-full")}>
+        <label {...style("form-field max-editor-split:col-span-full")}>
           <span>{$t`Credited as`}</span>
           <input
             {...style("form-control")}

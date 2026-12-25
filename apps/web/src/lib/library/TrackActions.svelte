@@ -721,7 +721,7 @@
         <h3 {...style("mt-3 text-sm")}>
           {$t`Available versions (${app.formatCount(track.variants?.length ?? 0)})`}
         </h3>
-        <div {...style("grid mt-4 grid-cols-2 gap-2 max-sm:grid-cols-1")}>
+        <div {...style("grid mt-4 grid-cols-2 gap-2 max-split:grid-cols-1")}>
           {#each track.variants ?? [] as variant}
             <article
               {...style("grid min-w-0 p-3 gap-1 bg-raised rounded-ui-sm border border-line")}
@@ -789,7 +789,7 @@
           </Trans>
         </ModalHeader>
         <fieldset {...style("grid min-w-0 gap-4")} disabled={!app.canManageLibrary}>
-          <div {...style("grid grid-cols-2 gap-4 max-sm:grid-cols-1")}>
+          <div {...style("grid grid-cols-2 gap-4 max-split:grid-cols-1")}>
             <label {...style("form-field")}>
               {$t`Title`}
               <input

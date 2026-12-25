@@ -312,7 +312,7 @@
         <span
           data-row-text
           {...style(
-            "flex-none text-muted cursor-auto max-sm:hidden",
+            "flex-none text-muted cursor-auto max-split:hidden",
             "data-[status=failed]:text-danger data-[status=partially\\_succeeded]:text-danger data-[status=running]:text-warning data-[status=succeeded]:text-success",
           )}
           data-status={job.status}
@@ -385,7 +385,9 @@
       {#if detailErrors[job.id]}
         {const detailError = $derived(detailErrors[job.id]!)}
         <p
-          {...style("-mt-4 py-3 pr-3 pl-14 text-sm text-danger border-line border-b max-sm:pl-0")}
+          {...style(
+            "-mt-4 py-3 pr-3 pl-14 text-sm text-danger border-line border-b max-split:pl-0",
+          )}
           id={`job-details-${job.id}`}
           role="alert"
         >
@@ -394,7 +396,7 @@
       {:else if jobDetails[job.id]}
         {const detail = $derived(jobDetails[job.id]!)}
         <ul
-          {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b max-sm:pl-0")}
+          {...style("grid -mt-4 py-2 pr-3 pl-14 border-line border-b max-split:pl-0")}
           id={`job-details-${job.id}`}
           aria-label={$t`Files of ${job.filename}`}
         >

@@ -603,7 +603,7 @@
       <p {...style("text-muted leading-relaxed")}>
         {$t`Everything in the source will move into the target, and the source will be removed.`}
       </p>
-      <div {...style("grid gap-3 sm:grid-cols-2")}>
+      <div {...style("grid gap-3 split:grid-cols-2")}>
         <article {...style("p-3 bg-raised rounded-ui-md border border-line")}>
           <span {...style("detail-label")}>
             {$t`Source`}

@@ -78,7 +78,7 @@
         {#if deviceFree !== null}
           <!-- The share of what this device could still hold that saved music takes. -->
           <div
-            {...style("overflow-hidden mt-2 h-1.5 max-w-sm bg-line rounded-full")}
+            {...style("overflow-hidden mt-2 h-1.5 max-w-meter bg-line rounded-full")}
             aria-hidden="true"
           >
             <div
@@ -178,7 +178,7 @@
           </small>
         </div>
         <button
-          {...style("button-secondary button-fit max-sm:self-start")}
+          {...style("button-secondary button-fit max-split:self-start")}
           type="button"
           disabled={!app.online || Boolean(app.offline.progress)}
           onclick={() => {
@@ -199,7 +199,7 @@
         </small>
       </div>
       <button
-        {...style("button-secondary button-fit max-sm:self-start")}
+        {...style("button-secondary button-fit max-split:self-start")}
         type="button"
         disabled={!app.online || reloadingLibrary}
         onclick={async () => {
@@ -224,7 +224,7 @@
         </small>
       </div>
       <button
-        {...style("button-danger button-fit max-sm:self-start")}
+        {...style("button-danger button-fit max-split:self-start")}
         type="button"
         disabled={app.offline.count === 0 && app.offline.bytes === 0}
         onclick={() => {

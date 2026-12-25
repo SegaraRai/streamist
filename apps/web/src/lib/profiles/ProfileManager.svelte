@@ -543,7 +543,7 @@
         }
       }}
     >
-      <div {...style("grid gap-4 sm:grid-cols-2")}>
+      <div {...style("grid gap-4 split:grid-cols-2")}>
         <label {...style("form-field")}>
           {$t`Profile name`}
           <input
@@ -628,7 +628,7 @@
         </div>
 
         {#if subjectsForType.length}
-          <div {...style("grid gap-3 sm:grid-cols-[minmax(15rem,1fr)_auto] sm:items-end")}>
+          <div {...style("grid gap-3 split:grid-cols-[minmax(15rem,1fr)_auto] split:items-end")}>
             <label {...style("form-field")}>
               {$t`Find music`}
               <input
@@ -692,7 +692,7 @@
                 "grid translate-y-(--vv-offset)",
                 {
                   list: "grid-cols-1 gap-0",
-                  grid: "grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] gap-x-4 gap-y-8 max-sm:grid-cols-2",
+                  grid: "grid-cols-[repeat(auto-fill,minmax(min(10rem,100%),1fr))] gap-x-4 gap-y-8 max-split:grid-cols-2",
                 }[viewType],
               )}
               role="list"
@@ -706,7 +706,7 @@
                   <article
                     {...style(
                       visibilityItem,
-                      "grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_minmax(13rem,18rem)] items-center gap-3 max-sm:grid-cols-[3.5rem_minmax(0,1fr)]",
+                      "grid min-h-16 grid-cols-[3.5rem_minmax(0,1fr)_minmax(13rem,18rem)] items-center gap-3 max-split:grid-cols-[3.5rem_minmax(0,1fr)]",
                     )}
                     role="listitem"
                     aria-posinset={entry.index + 1}
@@ -760,7 +760,7 @@
                         {/each}
                       </small>
                     </div>
-                    <div {...style("max-sm:col-span-full")}>
+                    <div {...style("max-split:col-span-full")}>
                       {@render visibilityControl(subject, effect)}
                     </div>
                   </article>

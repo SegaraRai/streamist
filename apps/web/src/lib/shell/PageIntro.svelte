@@ -32,7 +32,7 @@
   {...attributes}
   {...style(
     "mb-8",
-    actions && "flex items-end justify-between gap-8 max-sm:grid",
+    actions && "flex items-end justify-between gap-8 max-split:grid",
     style.forward({ class: className, style: inline }),
   )}
 >
@@ -46,7 +46,7 @@
     {/if}
   </div>
   {#if actions}
-    <div {...style("flex flex-none flex-wrap gap-2.5 max-sm:justify-self-start")}>
+    <div {...style("flex flex-none flex-wrap gap-2.5 max-split:justify-self-start")}>
       {@render actions()}
     </div>
   {/if}

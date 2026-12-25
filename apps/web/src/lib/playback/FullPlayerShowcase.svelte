@@ -333,7 +333,7 @@
       {/if}
 
       <PlaybackProgress
-        {...style("mt-8 max-w-md")}
+        {...style("mt-8 max-w-showcase-progress")}
         value={playback.positionSeconds}
         duration={playback.durationSeconds}
         transition="active"

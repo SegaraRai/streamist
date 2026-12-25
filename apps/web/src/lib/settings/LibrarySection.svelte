@@ -198,7 +198,7 @@
   title={$t`Library`}
   description={$t`What your library holds on the server.`}
 >
-  <dl {...style("grid px-1 py-5 grid-cols-3 gap-4 settings-card max-sm:grid-cols-2")}>
+  <dl {...style("grid px-1 py-5 grid-cols-3 gap-4 settings-card max-split:grid-cols-2")}>
     {#each metrics as metric (metric.label)}
       <div {...style("grid gap-1.5")}>
         <dt {...style("text-xs text-muted")}>
@@ -283,7 +283,7 @@
         </div>
         <div
           {...style(
-            "flex flex-none flex-wrap items-center gap-2 max-sm:mt-1 max-sm:pl-10.5 max-sm:basis-full max-sm:flex-row-reverse max-sm:justify-end",
+            "flex flex-none flex-wrap items-center gap-2 max-split:mt-1 max-split:pl-10.5 max-split:basis-full max-split:flex-row-reverse max-split:justify-end",
           )}
         >
           {#if currentReport && issueCount > 0}
@@ -314,7 +314,7 @@
                     repairAnchor.positionAnchor(),
                     "fixed inset-auto z-30 grid my-1.5 w-max max-w-[min(20rem,calc(100vw-1rem))] p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
                     "action-menu-flip not-[:popover-open]:hidden backdrop:bg-transparent",
-                    "[position-area:block-end_span-inline-start] max-sm:[position-area:block-end_span-inline-end]",
+                    "[position-area:block-end_span-inline-start] max-split:[position-area:block-end_span-inline-end]",
                   )}
                   id="library-repair-menu"
                   popover="auto"

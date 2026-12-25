@@ -86,10 +86,10 @@
           {playbackStatus}
         </small>
       </label>
-      <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
+      <span {...style("flex items-center justify-end gap-2 max-split:justify-start")}>
         <input
           {...style(
-            "min-h-10 w-56 min-w-0 px-3 py-2 bg-raised rounded-ui-sm border border-line max-sm:w-auto max-sm:flex-1",
+            "min-h-10 w-56 min-w-0 px-3 py-2 bg-raised rounded-ui-sm border border-line max-split:w-auto max-split:flex-1",
           )}
           id="playback-device-name"
           maxlength={DEVICE_NAME_MAX_LENGTH}
@@ -139,7 +139,7 @@
           {$t`Personalize controls and highlights on this device.`}
         </small>
       </label>
-      <div {...style("flex flex-wrap items-center justify-end gap-2 max-sm:justify-start")}>
+      <div {...style("flex flex-wrap items-center justify-end gap-2 max-split:justify-start")}>
         <div {...style("flex items-center gap-1.5")} role="group" aria-label={$t`Accent presets`}>
           {#each accentPresets as preset}
             <button
@@ -268,7 +268,7 @@
           {$t`Control playback and open pages with single keys on this device.`}
         </small>
       </label>
-      <span {...style("flex items-center justify-end gap-2 max-sm:justify-start")}>
+      <span {...style("flex items-center justify-end gap-2 max-split:justify-start")}>
         <button
           {...style("button-secondary")}
           type="button"
@@ -279,7 +279,7 @@
           {$t`View list`}
         </button>
         <select
-          {...style("w-28 flex-none form-control max-sm:w-auto max-sm:flex-1")}
+          {...style("w-28 flex-none form-control max-split:w-auto max-split:flex-1")}
           id="keyboard-shortcuts"
           value={app.shortcuts.enabled ? "on" : "off"}
           onchange={(event) => {

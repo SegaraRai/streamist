@@ -115,7 +115,7 @@
 
 {#snippet permissionText(scope: string, badge: string | null)}
   {const permission = $derived(permissions[scope])}
-  <span {...style("grid min-w-0 flex-1 gap-x-4 gap-y-0.5 sm:grid-cols-[12rem_minmax(0,1fr)]")}>
+  <span {...style("grid min-w-0 flex-1 gap-x-4 gap-y-0.5 split:grid-cols-[12rem_minmax(0,1fr)]")}>
     <span {...style("flex flex-wrap items-baseline gap-x-2 text-sm font-medium")}>
       {permission ? $t(permission.label) : scope}
       {#if badge}
@@ -135,8 +135,8 @@
 <main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
   <section
     {...style(
-      "w-full max-w-2xl p-2 select-text",
-      "sm:p-8 sm:bg-surface sm:rounded-xl sm:border sm:border-line sm:shadow-2xl",
+      "w-full max-w-connect-card p-2 select-text",
+      "split:p-8 split:bg-surface split:rounded-xl split:border split:border-line split:shadow-2xl",
     )}
   >
     <div {...style("flex items-center justify-between gap-4")}>

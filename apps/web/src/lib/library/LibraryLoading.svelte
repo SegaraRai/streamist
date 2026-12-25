@@ -9,7 +9,7 @@
 
 <div
   {...style(
-    "flex mx-auto min-h-[calc(100svh-11.5rem)] w-full max-w-page px-page-gutter py-14 items-center justify-center gap-4 text-muted max-sm:px-4 max-sm:py-10",
+    "flex mx-auto min-h-[calc(100svh-11.5rem)] w-full max-w-page px-page-gutter py-14 items-center justify-center gap-4 text-muted max-split:px-4 max-split:py-10",
   )}
   aria-busy="true"
   aria-live="polite"

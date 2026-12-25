@@ -43,12 +43,12 @@
 >
   {#snippet actions()}
     {#if nativeClient}
-      <p {...style("max-w-xs text-sm text-muted")}>
+      <p {...style("max-w-hint text-sm text-muted")}>
         {$t`Add, rename, and delete passkeys from the Streamist website in your system browser.`}
       </p>
     {:else}
       <button
-        {...style("flex-none button-secondary max-sm:self-start")}
+        {...style("flex-none button-secondary max-split:self-start")}
         type="button"
         onclick={() =>
           void feedback.run(

@@ -1,5 +1,17 @@
 /* The theme: tokens, the colors of the dark and light themes, and the base styles. */
 
+/* Only the names defined here exist. Containers go with the breakpoints: `sm:` would otherwise mean a
+   container of that size instead of being an error. */
+@theme {
+  --breakpoint-*: initial;
+  --container-*: initial;
+  --color-*: initial;
+
+  /* The same in both themes, for what is on artwork and scrims. */
+  --color-black: #000;
+  --color-white: #fff;
+}
+
 @theme inline {
   --font-sans: var(--app-font-sans);
   --color-ink: var(--ink);
@@ -32,11 +44,29 @@
   --radius-artist: calc(infinity * 1px);
   --radius-account: calc(infinity * 1px);
   --shadow-soft: var(--shadow-soft);
+  /* Stacked parts go side by side. Below it is a phone. */
+  --breakpoint-split: 40rem;
+  /* The same for the rows of the credit and image editors, which have more in them. */
+  --breakpoint-editor-split: 48rem;
+  --breakpoint-wide-player: 64rem;
   --breakpoint-shell: 56.3125rem;
   --breakpoint-wide-shell: 90rem;
   --breakpoint-context-split: 45rem;
+  --container-page-narrow: 64rem;
   --container-page: 94rem;
   --container-page-wide: 160rem;
+  --container-player: 64rem;
+  --container-player-queue: 56rem;
+  --container-player-column: 48rem;
+  --container-player-progress: 42rem;
+  --container-player-controls: 36rem;
+  --container-showcase-progress: 28rem;
+  --container-connect-card: 42rem;
+  --container-login-copy: 42rem;
+  --container-description: 36rem;
+  --container-notice: 28rem;
+  --container-meter: 24rem;
+  --container-hint: 20rem;
   --spacing-page-gutter: clamp(1.2rem, 4vw, 4.5rem);
   --spacing-collection-gap: clamp(0.9rem, 2vw, 1.5rem);
   --spacing-hero-gap: clamp(1.5rem, 4vw, 3rem);
@@ -51,8 +81,6 @@
 
 @layer base {
   :root {
-    color-scheme: dark;
-
     --app-font-sans: "Inter", "Noto Sans", sans-serif;
 
     --safe-area-top: env(safe-area-inset-top, 0px);
@@ -426,7 +454,7 @@
       --player-bottom-offset: var(--mobile-primary-nav-safe-area);
     }
 
-    @variant max-sm {
+    @variant max-split {
       --app-header-height: 3.75rem;
       --player-bar-height: 4.7rem;
     }

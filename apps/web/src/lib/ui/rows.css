@@ -7,12 +7,12 @@
 /* A row that is a link or button draws its focus ring inside, since the list clips its edges. */
 @utility item-row {
   @apply border-line flex min-h-[4.6rem] w-full items-center gap-x-3.5 gap-y-1.5 border-b bg-transparent px-1 py-3 text-left;
-  @apply last:border-b-0 focus-visible:-outline-offset-2 max-sm:flex-wrap;
+  @apply last:border-b-0 focus-visible:-outline-offset-2 max-split:flex-wrap;
 }
 
 /* Groups content and aside so they sit side by side on wide screens and stack tightly on narrow ones. */
 @utility item-row-body {
-  @apply flex min-w-0 flex-1 items-center gap-x-3.5 max-sm:flex-col max-sm:items-start max-sm:gap-y-1;
+  @apply flex min-w-0 flex-1 items-center gap-x-3.5 max-split:flex-col max-split:items-start max-split:gap-y-1;
 }
 
 @utility item-row-content {
@@ -25,7 +25,7 @@
 
 /* What an item-row says besides its name: beside it, or right below it on a narrow screen. */
 @utility item-row-aside {
-  @apply text-muted flex flex-none flex-col items-end gap-0.5 text-sm tabular-nums max-sm:items-start;
+  @apply text-muted flex flex-none flex-col items-end gap-0.5 text-sm tabular-nums max-split:items-start;
 }
 
 /* Several buttons of one row, always aligned at the end of the row. */

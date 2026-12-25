@@ -241,7 +241,7 @@
           "absolute inset-x-0 top-0 grid h-(--vv-row-height) px-2 grid-cols-[var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] items-center gap-3 border-line border-b translate-y-(--vv-item-offset)",
           "or(hover,has-[:focus-visible]):bg-row-hover has-[[data-action-popover]:popover-open]:z-40 or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.8rem_2.3rem] data-[current=true]:text-accent-text data-[current=true]:bg-accent/10 data-[dragged=true]:opacity-40 data-[numbered=false]:grid-cols-[2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem] data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(10rem,1.5fr)_minmax(8rem,1fr)_2.8rem_2.3rem]",
           "press-row",
-          "max-sm:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-sm:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
+          "max-split:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[album=false]:grid-cols-[var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[numbered=false]:grid-cols-[2.8rem_minmax(0,1fr)_2.5rem] max-split:data-[reorderable=true]:grid-cols-[1.6rem_var(--number-column)_2.8rem_minmax(0,1fr)_2.5rem]",
           {
             "or(before,after):":
               "absolute right-2 left-2 h-0.5 bg-transparent rounded-full pointer-events-none",
@@ -423,18 +423,18 @@
           <!-- The page already names the album. -->
         {:else if track.albumId}
           <a
-            {...style("line-clamp-2 text-xs leading-tight link-muted max-sm:hidden")}
+            {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}
             href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
           >
             {track.album}
           </a>
         {:else}
-          <span {...style("line-clamp-2 text-xs leading-tight link-muted max-sm:hidden")}>
+          <span {...style("line-clamp-2 text-xs leading-tight link-muted max-split:hidden")}>
             {track.album}
           </span>
         {/if}
         <span
-          {...style("flex-none text-xs text-muted whitespace-nowrap tabular-nums max-sm:hidden")}
+          {...style("flex-none text-xs text-muted whitespace-nowrap tabular-nums max-split:hidden")}
         >
           {formatDuration(track.duration)}
         </span>
