@@ -8,9 +8,12 @@ export interface ResolvedArtistName {
   creditedAs: string | null;
 }
 
-/** What two artist names share when they name the same artist: width, case and edge spaces do not count. */
+/**
+ * What two artist names share when they name the same artist: width, case, and how wide the spaces
+ * are do not count.
+ */
 export function artistNameKey(name: string): string {
-  return name.normalize("NFKC").trim().toLocaleLowerCase("en-US");
+  return name.normalize("NFKC").replaceAll(/\s+/gu, " ").trim().toLocaleLowerCase("en-US");
 }
 
 function parseAliases(raw: readonly string[] | string | null | undefined): readonly string[] {

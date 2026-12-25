@@ -6,7 +6,10 @@ import {
   ImagePaletteSchema,
   ImagePlaceholderSchema,
   LIMITS,
+  clipLine,
+  clipText,
   mediaTypeForFormat,
+  multiLine,
   plannedArtifacts,
   releaseDateFromText,
   type AudioAnalysis,
@@ -284,15 +287,13 @@ export function mapContainerSourceMetadata(
   if (!source) {
     return undefined;
   }
-  const text = (value: string | undefined, limit: number) => {
-    const normalized = value?.replaceAll(/\s+/gu, " ").trim();
-    return normalized ? Array.from(normalized).slice(0, limit).join("") : undefined;
-  };
+  const text = (value: string | undefined, limit: number) =>
+    clipLine(value ?? "", limit) || undefined;
   const numbered = (value: number | undefined, from: number) =>
     value !== undefined && Number.isInteger(value) && value >= from && value <= LIMITS.trackNumber;
-  // Comments and lyrics keep their line breaks. The limit counts UTF-16 units, as the schema does.
+  // Comments and lyrics keep their line breaks.
   const lines = (value: string | undefined, limit: number) =>
-    value?.replaceAll(/\r\n?/gu, "\n").trim().slice(0, limit).toWellFormed() || undefined;
+    clipText(multiLine(value ?? ""), limit) || undefined;
   const names = (values: string[] | undefined) => {
     const named = [...new Set(values?.map((value) => text(value, 512)).filter(Boolean))].slice(
       0,

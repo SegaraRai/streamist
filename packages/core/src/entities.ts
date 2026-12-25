@@ -28,6 +28,11 @@ import {
 
 export const TAG_NAME_MAX_LENGTH = 64;
 
+/** The longest genre and lyrics of a track. */
+export const GENRE_MAX_LENGTH = 256;
+
+export const LYRICS_MAX_LENGTH = 200_000;
+
 export const MAX_TAGS_PER_ITEM = 64;
 
 const recordMetadata = {
@@ -92,21 +97,24 @@ export const ReleaseDateSchema = z.object({
   precision: z.enum(["year", "month", "day"]),
 });
 
+export const AlbumDiscSchema = z.object({
+  discNumber: z.int().positive(),
+  title: NonEmptyTextSchema.nullable().default(null),
+  catalog: NonEmptyTextSchema.nullable().default(null),
+});
+
+/** The discs of an album, no two of them with one number. */
+export const discsOf = <Disc extends z.ZodType<{ discNumber: number }>>(disc: Disc) =>
+  z
+    .array(disc)
+    .refine(
+      (discs) => new Set(discs.map(({ discNumber }) => discNumber)).size === discs.length,
+      "Duplicate disc",
+    );
+
 export const AlbumSchema = z.object({
   releaseDate: ReleaseDateSchema.nullable().default(null),
-  discs: z
-    .array(
-      z.object({
-        discNumber: z.int().positive(),
-        title: NonEmptyTextSchema.nullable().default(null),
-        catalog: NonEmptyTextSchema.nullable().default(null),
-      }),
-    )
-    .refine(
-      (discs) => new Set(discs.map((d) => d.discNumber)).size === discs.length,
-      "Duplicate disc",
-    )
-    .default([]),
+  discs: discsOf(AlbumDiscSchema).default([]),
   id: AlbumIdSchema,
   title: NonEmptyTextSchema,
   sortTitle: z.string().trim().max(512).nullable().default(null),
@@ -174,10 +182,10 @@ export const TrackSchema = z.object({
   trackNumber: z.int().nonnegative(),
   durationMs: z.int().nonnegative(),
   comment: z.string().max(20_000).nullable().default(null),
-  lyrics: z.string().max(200_000).nullable().default(null),
+  lyrics: z.string().max(LYRICS_MAX_LENGTH).nullable().default(null),
   /** Only when it differs from the album's, as on a compilation; see `trackReleaseDate`. */
   releaseDate: ReleaseDateSchema.nullable().default(null),
-  genre: z.string().trim().max(256).nullable().default(null),
+  genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
   bpm: z.number().positive().nullable().default(null),
   isrc: z.string().trim().max(128).nullable().default(null),
   cueRange: FrameCueRangeSchema.nullable().default(null),

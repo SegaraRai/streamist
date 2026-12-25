@@ -31,6 +31,7 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
+import { clipLine, lineInput } from "./text.ts";
 import { uploadKind } from "./upload-formats.ts";
 
 /** Files this large or larger upload in parts; smaller ones in one request. */
@@ -75,7 +76,7 @@ export const CreateUploadRequestSchema = z
     /** The encoding a CUE sheet is read in; detected from its bytes when absent. */
     textEncoding: CueTextEncodingSchema.optional(),
     imageOwner: ImageOwnerSchema.optional(),
-    imageName: z.string().trim().min(1).max(512).optional(),
+    imageName: lineInput().optional(),
     imageRole: ImageRoleSchema.nullable().optional(),
   })
   .transform((request) => ({
@@ -351,7 +352,7 @@ export function ingestContributors(source: {
 }): IngestContributor[] {
   const names = (value: string | readonly string[] | null | undefined) =>
     (typeof value === "string" ? [value] : (value ?? []))
-      .map((name) => name.trim().slice(0, 512))
+      .map((name) => clipLine(name))
       .filter(Boolean);
   const composers = names(source.composer);
   const lyricists = names(source.lyricist);

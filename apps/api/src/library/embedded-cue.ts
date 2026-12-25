@@ -4,6 +4,7 @@ import {
   JobItemSchema,
   LIMITS,
   TransformCommandSchema,
+  clipLine,
   cueFramesToMilliseconds,
   decodeCueSheet,
   detectCueSheetEncoding,
@@ -232,7 +233,7 @@ export function replanCommandForEmbeddedCue(
         title: albumTitle,
         artistNames: albumArtists,
       },
-      discCatalog: sheet.catalog?.trim().slice(0, 128) || null,
+      discCatalog: clipLine(sheet.catalog ?? "", 128) || null,
       tracks: tracks.map((plannedTrack) => ({
         id: plannedTrack.id,
         title: plannedTrack.track.title ?? sheet.title ?? nameFromFilename(filename),

@@ -414,6 +414,29 @@ describe("container batch contract", () => {
     expect(numbers(1_000, 2_024)).toEqual({ title: "Track" });
   });
 
+  it("tidies names without changing how they are set", () => {
+    expect(
+      mapContainerSourceMetadata({
+        job_id: "metadata",
+        status: "completed",
+        input: {
+          bytes: 4,
+          sha256: digest,
+          crc32: 0x1234_abcd,
+        },
+        outputs: [],
+        source_metadata: {
+          title: "見参！　テ\u3099モ  \r\n(inst)\u0000",
+          artist: "\u200b",
+          comment: "a\r\n  b\u0007\n",
+        },
+      }),
+    ).toEqual({
+      title: "見参！　デモ (inst)",
+      comment: "a\n  b",
+    });
+  });
+
   it("leaves out a tempo that no track has", () => {
     const tempo = (bpm: number) =>
       mapContainerSourceMetadata({

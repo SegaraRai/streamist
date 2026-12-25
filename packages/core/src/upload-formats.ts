@@ -1,6 +1,6 @@
 import type { SourceFileKind } from "./entities.ts";
 import { mediaTypeForFormat } from "./media-types.ts";
-import { TEXT_MAX_LENGTH, clipText } from "./primitives.ts";
+import { TEXT_MAX_LENGTH, clipLine } from "./text.ts";
 
 // Import hints only. The transcoder identifies containers and codecs from the bytes.
 const audio = {
@@ -147,5 +147,5 @@ export function isUploadMediaType(mediaType: string): boolean {
 export function nameFromFilename(filename: string, limit: number = TEXT_MAX_LENGTH): string {
   const leaf = filename.split(/[\\/]/u).at(-1) ?? filename;
   const dot = leaf.lastIndexOf(".");
-  return clipText((dot > 0 ? leaf.slice(0, dot) : leaf).trim() || leaf, limit);
+  return clipLine(dot > 0 ? leaf.slice(0, dot) : leaf, limit) || clipLine(leaf, limit) || leaf;
 }

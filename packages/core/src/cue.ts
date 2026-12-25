@@ -1,4 +1,5 @@
-import { clipText } from "./primitives.ts";
+import { GENRE_MAX_LENGTH } from "./entities.ts";
+import { clipLine, LONG_TEXT_MAX_LENGTH } from "./text.ts";
 
 /** CD audio frames per second: every CUE sheet position and frame range counts in these. */
 export const CUE_FRAMES_PER_SECOND = 75;
@@ -11,9 +12,8 @@ const MAX_SILENCE_FRAMES = 60 * CUE_FRAMES_PER_SECOND;
 
 /** The longest texts a library keeps; a sheet may write any length. */
 const ISRC_MAX_LENGTH = 128;
+
 const FLAG_MAX_LENGTH = 64;
-const GENRE_MAX_LENGTH = 256;
-const REMARK_MAX_LENGTH = 20_000;
 
 export interface CueRem {
   key: string;
@@ -136,9 +136,9 @@ function parseRem(argument: string | undefined, line: number): CueRem {
     value:
       match[2] === undefined
         ? ""
-        : clipText(
+        : clipLine(
             value(match[2], "REM", line),
-            name === "GENRE" ? GENRE_MAX_LENGTH : REMARK_MAX_LENGTH,
+            name === "GENRE" ? GENRE_MAX_LENGTH : LONG_TEXT_MAX_LENGTH,
           ),
   };
 }
@@ -276,14 +276,14 @@ export function parseCueSheet(input: string): CueSheet {
         }
         currentTrack.flags = value(argument, command, lineNumber)
           .split(/\s+/u)
-          .filter(Boolean)
-          .map((flag) => clipText(flag, FLAG_MAX_LENGTH));
+          .map((flag) => clipLine(flag, FLAG_MAX_LENGTH))
+          .filter(Boolean);
         break;
       case "ISRC":
         if (!currentTrack) {
           throw new CueSheetParseError("ISRC requires a preceding TRACK", lineNumber);
         }
-        currentTrack.isrc = clipText(value(argument, command, lineNumber), ISRC_MAX_LENGTH);
+        currentTrack.isrc = clipLine(value(argument, command, lineNumber), ISRC_MAX_LENGTH);
         break;
       case "PERFORMER":
       case "SONGWRITER":
@@ -292,7 +292,7 @@ export function parseCueSheet(input: string): CueSheet {
           break;
         }
         // Rippers write `PERFORMER ""` for a track without one; an empty value is no value.
-        const parsed = clipText(value(argument, command, lineNumber).trim());
+        const parsed = clipLine(value(argument, command, lineNumber));
         if (!parsed) {
           break;
         }

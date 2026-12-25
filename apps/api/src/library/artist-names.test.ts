@@ -15,6 +15,12 @@ describe("artist name resolution", () => {
     expect(generated).toBe(0);
   });
 
+  it("reuses an existing artist whose name has other spaces between its words", () => {
+    const names = ["Mai\u3000Nakahara", "Mai Nakahara"];
+    const resolved = resolveArtistNames([{ id: "mai", name: "Mai  Nakahara" }], names, () => "new");
+    expect(names.map((name) => resolved.get(name)?.id)).toEqual(["mai", "mai"]);
+  });
+
   it("matches an existing artist by unique alias and keeps the tag wording as creditedAs", () => {
     let generated = 0;
     const resolved = resolveArtistNames(

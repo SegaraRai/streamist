@@ -4,6 +4,7 @@ import {
   LIMITS,
   PublicJobSummarySchema,
   TransformCommandSchema,
+  clipLine,
   cueFileForBinding,
   ingestContributors,
   nameFromFilename,
@@ -315,7 +316,7 @@ export function commitSource(
         useSourceMetadata: !plan.cueFile,
         ...destination,
         album,
-        discCatalog: plan.cue?.catalog?.trim().slice(0, 128) || null,
+        discCatalog: clipLine(plan.cue?.catalog ?? "", 128) || null,
         tracks: plan.tracks.map((plannedTrack) => ({
           id: plannedTrack.id,
           title:

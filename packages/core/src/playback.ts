@@ -4,11 +4,15 @@ import { LIMITS } from "./limits.ts";
 import { PlaybackContextSchema } from "./play-queue.ts";
 import { DeviceIdSchema, TrackIdSchema } from "./primitives.ts";
 import { PlaybackQueueSchema } from "./shared-queue.ts";
+import { lineInput } from "./text.ts";
 
 /** A device's volume until someone sets it: full, since the device has a volume of its own. */
 export const DEFAULT_VOLUME = 1;
 
 export const PLAYBACK_HISTORY_LIMIT = 50;
+
+/** The longest name of a device. */
+export const DEVICE_NAME_MAX_LENGTH = 80;
 
 /*
  * Playback control across an account's devices. Every open client connects to the account's
@@ -46,10 +50,12 @@ export const AnchoredPlaybackStateSchema = PlaybackStateSchema.extend({
   anchorAt: z.int().nonnegative(),
 });
 
-/** A device as it introduces itself. */
+const DeviceNameInputSchema = lineInput(DEVICE_NAME_MAX_LENGTH);
+
+/** A device as the hub knows it. */
 export const PlaybackDeviceInfoSchema = z.object({
   deviceId: DeviceIdSchema,
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(DEVICE_NAME_MAX_LENGTH),
   kind: PlaybackDeviceKindSchema,
   /** False for a client that only controls, such as the CLI. */
   canPlay: z.boolean(),
@@ -182,7 +188,9 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
   /** The first message of a connection; until then it is no device. */
   z.object({
     type: z.literal("hello"),
-    device: PlaybackDeviceInfoSchema,
+    device: PlaybackDeviceInfoSchema.extend({
+      name: DeviceNameInputSchema,
+    }),
     /**
      * The connection this one replaces after a dropped network: if it played, this one plays on
      * without the hub waiting for the old one to time out.
@@ -192,7 +200,7 @@ export const PlaybackClientMessageSchema = z.discriminatedUnion("type", [
   /** The device's name or volume changed. */
   z.object({
     type: z.literal("device"),
-    name: PlaybackDeviceInfoSchema.shape.name.optional(),
+    name: DeviceNameInputSchema.optional(),
     volume: VolumeSchema.optional(),
   }),
   /** The connection came to the foreground; another device that picks its device plays here. */

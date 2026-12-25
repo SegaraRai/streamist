@@ -1,4 +1,4 @@
-import { DEFAULT_VOLUME, type DeviceId } from "@streamist/core";
+import { DEFAULT_VOLUME, DEVICE_NAME_MAX_LENGTH, clipLine, type DeviceId } from "@streamist/core";
 
 import type { Cell, NewCell } from "./cell.ts";
 import type { Normalization, PlaybackQuality, PlayerSettings } from "./settings.ts";
@@ -108,12 +108,12 @@ export class PlayerDevice {
   }
 
   rename(name: string): string | null {
-    const trimmed = name.trim().slice(0, 80);
-    if (!trimmed) {
+    const tidied = clipLine(name, DEVICE_NAME_MAX_LENGTH);
+    if (!tidied) {
       return null;
     }
-    this.#settings().set("deviceName", trimmed);
-    return trimmed;
+    this.#settings().set("deviceName", tidied);
+    return tidied;
   }
 
   setQuality(value: string): boolean {

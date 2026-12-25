@@ -1,11 +1,13 @@
 import {
   CONNECTED_APP_IDLE_DAYS,
+  GRANT_NAME_MAX_LENGTH,
   GrantNameSchema,
+  LIMITS,
+  TOKEN_SCOPES,
   heldScopes,
   isScope,
   isTokenScope,
-  LIMITS,
-  TOKEN_SCOPES,
+  optionalLineInput,
   type TokenScope,
 } from "@streamist/core";
 import { Hono } from "hono";
@@ -596,7 +598,8 @@ oauth.get("/request/:token", limitOAuth, async (context) => {
 const AuthorizationDecisionRequestSchema = z.object({
   accept: z.boolean().optional(),
   scopes: z.array(z.string()).optional(),
-  name: z.string().nullable().optional(),
+  // An empty name leaves the grant under the client's own name.
+  name: optionalLineInput(GRANT_NAME_MAX_LENGTH).nullish(),
 });
 
 oauth.post(
@@ -647,14 +650,6 @@ oauth.post(
     if (!scope) {
       return jsonError("Choose at least one permission", 400);
     }
-    // An empty name leaves the grant under the client's own name.
-    const named =
-      body.name === undefined || body.name === null || !body.name.trim()
-        ? null
-        : GrantNameSchema.safeParse(body.name);
-    if (named && !named.success) {
-      return jsonError("Invalid name", 400);
-    }
     const code = randomToken();
     const codeHash = await sha256(code);
     try {
@@ -677,7 +672,7 @@ oauth.post(
               ? COPIED_CODE_MILLIS
               : AUTHORIZATION_CODE_MILLIS),
           createdAt: now,
-          name: named?.data ?? null,
+          name: body.name || null,
         }),
       ]);
     } catch {

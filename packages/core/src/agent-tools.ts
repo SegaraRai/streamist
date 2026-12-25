@@ -59,6 +59,7 @@ import {
 } from "./profiles.ts";
 import type { Scope } from "./scopes.ts";
 import { MAX_QUEUE_PAGE } from "./shared-queue.ts";
+import { lineInput } from "./text.ts";
 
 export interface AgentTool<Shape extends z.ZodRawShape = z.ZodRawShape> {
   /**
@@ -555,11 +556,7 @@ export const AGENT_TOOLS = {
       "Stage a new image, such as a cover or a booklet scan, without replacing current artwork. Upload the largest original as it is (JPEG, PNG, WebP, AVIF, JPEG XL, HEIC, TIFF and more): Streamist renders the sizes it shows. PUT it as prepare_import_upload says, then call finish_image_upload. Keep the URLs private.",
     input: {
       owner: ImageOwnerSchema,
-      name: z
-        .string()
-        .trim()
-        .min(1)
-        .max(512)
+      name: lineInput()
         .optional()
         .describe("The name list_images shows; the file name without its extension when omitted."),
       filename: z
@@ -936,11 +933,7 @@ export const AGENT_TOOLS = {
     confirm: true,
     description: `Make a link that registers one new member of this Streamist instance. It works once and expires in ${String(INVITATION_EXPIRY_DAYS)} days. A link for a username replaces the earlier one. The URL is shown only in this answer: give it to the user and to no one else. Only the instance owner may. Confirm with the user first.`,
     input: {
-      username: z
-        .string()
-        .trim()
-        .min(1)
-        .max(64)
+      username: lineInput(64)
         .nullable()
         .describe("The username the invitee registers; null lets them choose."),
     },

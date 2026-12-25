@@ -1,3 +1,4 @@
+import { clipLine, DEVICE_NAME_MAX_LENGTH } from "@streamist/core";
 import type { PlaybackSettings } from "@streamist/player";
 
 import { panelSizesKey, parsePanelSizes, type PanelSizes } from "#lib/shell/panel-size.ts";
@@ -97,7 +98,7 @@ export const deviceSettings: {
   },
   deviceName: {
     key: "streamist:playback-device-name",
-    parse: (stored) => stored?.trim().slice(0, 80) || null,
+    parse: (stored) => clipLine(stored ?? "", DEVICE_NAME_MAX_LENGTH) || null,
     format: (value) => value,
     scoped: true,
   },

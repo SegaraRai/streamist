@@ -1,7 +1,6 @@
 import { z } from "zod";
 
-/** The longest title or name. */
-export const TEXT_MAX_LENGTH = 512;
+import { LONG_TEXT_MAX_LENGTH, TEXT_MAX_LENGTH } from "./text.ts";
 
 const entityId = <Brand extends string>(_brand: Brand) => z.uuidv7().brand<Brand>();
 
@@ -70,12 +69,7 @@ export const Crc32Schema = z.int().nonnegative().max(0xffff_ffff);
 
 export const NonEmptyTextSchema = z.string().trim().min(1).max(TEXT_MAX_LENGTH);
 
-/** Shortens a text from a file to what a schema takes, which counts whole characters. */
-export function clipText(value: string, limit: number = TEXT_MAX_LENGTH): string {
-  return value.length > limit ? Array.from(value).slice(0, limit).join("") : value;
-}
-
-export const DescriptionSchema = z.string().max(20_000).default("");
+export const DescriptionSchema = z.string().max(LONG_TEXT_MAX_LENGTH).default("");
 
 /**
  * A BCP 47 language tag, such as `ja`, `en-US` or `zh-Hant`: the language a title is written in,

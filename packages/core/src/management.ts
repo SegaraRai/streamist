@@ -1,21 +1,24 @@
 import { z } from "zod";
 
-import { ArtistCreditsSchema, PrimaryArtistCreditsSchema } from "./credits.ts";
+import { ArtistCreditsInputSchema, ArtistCreditsSchema } from "./credits.ts";
 import {
+  AlbumDiscSchema,
   AlbumSchema,
   ArtistSchema,
+  GENRE_MAX_LENGTH,
   ImageOwnerSchema,
   ImageRoleSchema,
+  LYRICS_MAX_LENGTH,
   ReleaseDateSchema,
+  TAG_NAME_MAX_LENGTH,
   TagIdsSchema,
-  TagNameSchema,
+  discsOf,
 } from "./entities.ts";
 import { LIMITS } from "./limits.ts";
 import { localeSetting } from "./locale.ts";
 import {
   AlbumIdSchema,
   ArtistIdSchema,
-  DescriptionSchema,
   ImageIdSchema,
   LanguageTagSchema,
   MutationIdSchema,
@@ -28,14 +31,27 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
+import { lineInput, optionalLineInput, textInput } from "./text.ts";
 
-const nullableText = z.string().trim().max(512).nullable();
+/** How long a deletion stays in the trash, where it can be restored, before it is purged. */
+export const TRASH_RETENTION_DAYS = 30;
+
+// What a command may change is tidied as it comes in; see `text.ts`.
+
+const AliasesInputSchema = z.array(lineInput());
+
+const DiscsInputSchema = discsOf(
+  AlbumDiscSchema.extend({
+    title: lineInput().nullable().default(null),
+    catalog: lineInput().nullable().default(null),
+  }),
+);
 
 export const PlaylistCreateCommandSchema = z.object({
   type: z.literal("playlist.create"),
   playlistId: PlaylistIdSchema,
-  title: NonEmptyTextSchema,
-  description: DescriptionSchema.optional(),
+  title: lineInput(),
+  description: textInput().optional(),
   trackIds: z.array(TrackIdSchema).max(LIMITS.playlistTracks).default([]),
 });
 
@@ -44,8 +60,8 @@ export const PlaylistUpdateCommandSchema = z.object({
   playlistId: PlaylistIdSchema,
   patch: z
     .object({
-      title: NonEmptyTextSchema.optional(),
-      description: DescriptionSchema.optional(),
+      title: lineInput().optional(),
+      description: textInput().optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
 });
@@ -80,17 +96,17 @@ export const TrackUpdateCommandSchema = z.object({
   trackId: TrackIdSchema,
   patch: z
     .object({
-      title: NonEmptyTextSchema.optional(),
-      sortTitle: nullableText.optional(),
+      title: lineInput().optional(),
+      sortTitle: optionalLineInput().nullable().optional(),
       language: LanguageTagSchema.nullable().optional(),
       albumId: AlbumIdSchema.optional(),
-      credits: PrimaryArtistCreditsSchema.optional(),
+      credits: ArtistCreditsInputSchema.optional(),
       discNumber: z.int().positive().optional(),
       trackNumber: z.int().nonnegative().optional(),
-      comment: z.string().max(20_000).nullable().optional(),
-      lyrics: z.string().max(200_000).nullable().optional(),
+      comment: textInput().nullable().optional(),
+      lyrics: textInput(LYRICS_MAX_LENGTH).nullable().optional(),
       releaseDate: ReleaseDateSchema.nullable().optional(),
-      genre: z.string().trim().max(256).nullable().optional(),
+      genre: optionalLineInput(GENRE_MAX_LENGTH).nullable().optional(),
       bpm: z.number().positive().nullable().optional(),
       tagIds: TagIdsSchema.optional(),
     })
@@ -101,9 +117,9 @@ export const TrackBatchPatchSchema = z
   .object({
     addTagIds: TagIdsSchema.optional(),
     removeTagIds: TagIdsSchema.optional(),
-    genre: z.string().trim().max(256).nullable().optional(),
+    genre: optionalLineInput(GENRE_MAX_LENGTH).nullable().optional(),
     releaseDate: ReleaseDateSchema.nullable().optional(),
-    credits: PrimaryArtistCreditsSchema.optional(),
+    credits: ArtistCreditsInputSchema.optional(),
   })
   .refine(
     (patch) =>
@@ -129,18 +145,18 @@ export const TrackDeleteCommandSchema = z.object({
 export const ArtistCreateCommandSchema = z.object({
   type: z.literal("artist.create"),
   artistId: ArtistIdSchema,
-  name: NonEmptyTextSchema,
-  aliases: ArtistSchema.shape.aliases,
-  description: DescriptionSchema.optional(),
+  name: lineInput(),
+  aliases: AliasesInputSchema.default([]),
+  description: textInput().optional(),
 });
 
 export const AlbumCreateCommandSchema = z.object({
   type: z.literal("album.create"),
   albumId: AlbumIdSchema,
-  title: NonEmptyTextSchema,
-  credits: PrimaryArtistCreditsSchema,
+  title: lineInput(),
+  credits: ArtistCreditsInputSchema,
   releaseDate: AlbumSchema.shape.releaseDate,
-  discs: AlbumSchema.shape.discs,
+  discs: DiscsInputSchema.default([]),
 });
 
 export const AlbumUpdateCommandSchema = z.object({
@@ -148,13 +164,13 @@ export const AlbumUpdateCommandSchema = z.object({
   albumId: AlbumIdSchema,
   patch: z
     .object({
-      title: NonEmptyTextSchema.optional(),
-      sortTitle: nullableText.optional(),
+      title: lineInput().optional(),
+      sortTitle: optionalLineInput().nullable().optional(),
       language: LanguageTagSchema.nullable().optional(),
       releaseDate: AlbumSchema.shape.releaseDate.unwrap().optional(),
-      discs: AlbumSchema.shape.discs.unwrap().optional(),
-      description: DescriptionSchema.optional(),
-      credits: PrimaryArtistCreditsSchema.optional(),
+      discs: DiscsInputSchema.optional(),
+      description: textInput().optional(),
+      credits: ArtistCreditsInputSchema.optional(),
       tagIds: TagIdsSchema.optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
@@ -184,11 +200,11 @@ export const ArtistUpdateCommandSchema = z.object({
   artistId: ArtistIdSchema,
   patch: z
     .object({
-      name: NonEmptyTextSchema.optional(),
-      aliases: ArtistSchema.shape.aliases.unwrap().optional(),
-      sortName: nullableText.optional(),
+      name: lineInput().optional(),
+      aliases: AliasesInputSchema.optional(),
+      sortName: optionalLineInput().nullable().optional(),
       language: LanguageTagSchema.nullable().optional(),
-      description: DescriptionSchema.optional(),
+      description: textInput().optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
 });
@@ -246,7 +262,7 @@ export const ImageUpdateCommandSchema = z.object({
   imageId: ImageIdSchema,
   patch: z
     .object({
-      name: NonEmptyTextSchema.optional(),
+      name: lineInput().optional(),
       role: ImageRoleSchema.nullable().optional(),
     })
     .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty"),
@@ -279,13 +295,15 @@ export const ArtworkClearCommandSchema = z.object({
 export const TagCreateCommandSchema = z.object({
   type: z.literal("tag.create"),
   tagId: TagIdSchema,
-  name: TagNameSchema,
+  name: lineInput(TAG_NAME_MAX_LENGTH),
 });
 
 export const TagUpdateCommandSchema = z.object({
   type: z.literal("tag.update"),
   tagId: TagIdSchema,
-  patch: z.object({ name: TagNameSchema }),
+  patch: z.object({
+    name: lineInput(TAG_NAME_MAX_LENGTH),
+  }),
 });
 
 export const TagDeleteCommandSchema = z.object({
@@ -340,7 +358,7 @@ export const LibraryCommandReceiptSchema = z.object({
 
 export const AccountUpdateRequestSchema = z
   .object({
-    displayName: NonEmptyTextSchema.optional(),
+    displayName: lineInput().optional(),
     /** A supported language in any form, such as `ja` or `ja-JP`, or `auto` to follow each device. */
     locale: z
       .string()
@@ -371,7 +389,7 @@ export const PasskeySummarySchema = z.object({
 });
 
 export const PasskeyRenameRequestSchema = z.object({
-  name: NonEmptyTextSchema,
+  name: lineInput(),
 });
 
 export const SessionRevokeResultSchema = z.object({
@@ -379,7 +397,8 @@ export const SessionRevokeResultSchema = z.object({
 });
 
 /** What an account holder calls an app, the CLI or an MCP client they connected. */
-export const GrantNameSchema = z.string().trim().min(1).max(80);
+export const GRANT_NAME_MAX_LENGTH = 80;
+export const GrantNameSchema = lineInput(GRANT_NAME_MAX_LENGTH);
 
 /** A grant an app, the CLI or an MCP client holds: one accepted authorization and its tokens. */
 export const GrantSummarySchema = z.object({
@@ -395,7 +414,7 @@ export const GrantSummarySchema = z.object({
     host: z.string().min(1).nullable(),
   }),
   /** The account holder's name for it; null shows the client's name. */
-  name: GrantNameSchema.nullable(),
+  name: z.string().min(1).nullable(),
   scopes: z.array(z.string().min(1)),
   createdAt: TimestampSchema,
   /** When it last renewed its tokens, which it does every few minutes while in use. */
@@ -472,10 +491,7 @@ export type BackupStatus = z.infer<typeof BackupStatusSchema>;
 
 export const InvitationCreateRequestSchema = z.object({
   /** Empty or null lets the invitee choose a username. */
-  username: z
-    .string()
-    .trim()
-    .max(64)
+  username: optionalLineInput(64)
     .nullish()
     .transform((value) => value || null),
 });
@@ -581,9 +597,6 @@ export const ObjectReconciliationReportSchema = z.object({
   protected: z.int().nonnegative(),
   remaining: z.int().nonnegative(),
 });
-
-/** How long a deletion stays in the trash, where it can be restored, before it is purged. */
-export const TRASH_RETENTION_DAYS = 30;
 
 /** One deletion in the trash: what a delete command removed, restorable until `purgeAt`. */
 export const TrashEntrySchema = z.object({

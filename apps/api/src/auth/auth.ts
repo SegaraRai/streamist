@@ -8,7 +8,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { LIMITS } from "@streamist/core";
+import { LIMITS, lineInput, optionalLineInput } from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { batch } from "reylo";
 import { z } from "zod";
@@ -69,8 +69,8 @@ const InvitationLookupRequestSchema = z.object({
 });
 
 const RegisterOptionsRequestSchema = z.object({
-  username: z.string().trim().min(1).max(MAX_USERNAME_LENGTH),
-  displayName: z.string().trim().max(512).optional(),
+  username: lineInput(MAX_USERNAME_LENGTH),
+  displayName: optionalLineInput().optional(),
   code: z.string().trim().min(1),
 });
 
@@ -79,7 +79,7 @@ const RegistrationVerifyRequestSchema = z.object({
   response: z.looseObject({
     id: z.string().min(1),
   }),
-  name: z.string().trim().max(512).optional(),
+  name: optionalLineInput().optional(),
 });
 
 const LoginOptionsRequestSchema = z

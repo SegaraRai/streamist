@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { AlbumIdSchema, PlaylistIdSchema, TagIdSchema, TrackIdSchema } from "./primitives.ts";
+import { lineInput } from "./text.ts";
 
 /** Any UUID: profiles were given random ones before they got UUIDv7 as entities have. */
 export const ProfileIdSchema = z.uuid();
@@ -40,13 +41,13 @@ export const ProfileVisibilityRuleSchema = ProfileVisibilitySubjectSchema.and(
 );
 
 export const LibraryProfileCreateRequestSchema = z.object({
-  name: z.string().trim().min(1).max(80),
+  name: lineInput(80),
   defaultVisibility: ProfileDefaultVisibilitySchema,
 });
 
 export const LibraryProfileUpdateRequestSchema = z
   .object({
-    name: z.string().trim().min(1).max(80).optional(),
+    name: lineInput(80).optional(),
     defaultVisibility: ProfileDefaultVisibilitySchema.optional(),
   })
   .refine((patch) => Object.keys(patch).length > 0, "Patch cannot be empty");

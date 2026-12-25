@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 import { ArtistIdSchema, NonEmptyTextSchema } from "./primitives.ts";
+import { joinInput, lineInput } from "./text.ts";
+
+const LEADING_JOIN_MAX_LENGTH = 64;
+
+const ROLE_LABEL_MAX_LENGTH = 128;
 
 /**
  * What a credited artist did. The role classifies; `roleLabel` says it in the user's words
@@ -33,7 +38,7 @@ export const ArtistCreditSchema = z.object({
     ),
   leadingJoin: z
     .string()
-    .max(64)
+    .max(LEADING_JOIN_MAX_LENGTH)
     .nullable()
     .default(null)
     .describe(
@@ -44,7 +49,7 @@ export const ArtistCreditSchema = z.object({
     .string()
     .trim()
     .min(1)
-    .max(128)
+    .max(ROLE_LABEL_MAX_LENGTH)
     .nullable()
     .default(null)
     .describe(
@@ -54,11 +59,34 @@ export const ArtistCreditSchema = z.object({
 
 export const ArtistCreditsSchema = z.array(ArtistCreditSchema).max(100);
 
+const hasPrimaryArtist = (credits: readonly { role: string }[]) =>
+  credits.some((credit) => credit.role === "primary");
+
 /** Credits a new or edited album or track must have: at least one primary artist. */
 export const PrimaryArtistCreditsSchema = ArtistCreditsSchema.refine(
-  (credits) => credits.some((credit) => credit.role === "primary"),
+  hasPrimaryArtist,
   "A primary artist is required",
 );
+
+const { creditedAs, leadingJoin, roleLabel } = ArtistCreditSchema.shape;
+
+/** Credits as somebody sends them. */
+export const ArtistCreditsInputSchema = z
+  .array(
+    ArtistCreditSchema.extend({
+      creditedAs: lineInput().nullable().default(null).describe(creditedAs.description!),
+      leadingJoin: joinInput(LEADING_JOIN_MAX_LENGTH)
+        .nullable()
+        .default(null)
+        .describe(leadingJoin.description!),
+      roleLabel: lineInput(ROLE_LABEL_MAX_LENGTH)
+        .nullable()
+        .default(null)
+        .describe(roleLabel.description!),
+    }),
+  )
+  .max(100)
+  .refine(hasPrimaryArtist, "A primary artist is required");
 
 export type CreditRole = z.infer<typeof CreditRoleSchema>;
 export type ArtistCredit = z.infer<typeof ArtistCreditSchema>;
