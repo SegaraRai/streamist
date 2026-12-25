@@ -2,6 +2,7 @@
   import { style, type StyleProps } from "stillwind/svelte";
   import { onDestroy, type Snippet } from "svelte";
 
+  import { menuSheet, showsMenuSheets } from "#lib/ui/menu-sheet.ts";
   import { menuPopover } from "#lib/ui/popover.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
@@ -31,6 +32,7 @@
   let openedByHover = false;
   // The parent item stays highlighted while its submenu is open, to show where it came from.
   let open = $state(false);
+  let sheet = $state(false);
 
   // A mouse opens the submenu by resting on it. Leaving waits a moment, so that the pointer can
   // cross the gap between the two menus.
@@ -95,21 +97,49 @@
   <div
     bind:this={popover}
     {@attach menuPopover}
-    {@attach scrollbar()}
+    {@attach menuSheet}
     {...style(
       trigger.positionAnchor(),
-      "fixed inset-auto z-40 grid overflow-y-auto overscroll-contain mx-1.5 -mt-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
-      "[position-area:span-block-end_inline-end] action-menu-flip not-[:popover-open]:hidden backdrop:bg-transparent",
+      "fixed z-40 flex flex-col text-ink not-[:popover-open]:hidden backdrop:bg-transparent",
+      sheet
+        ? "action-menu-sheet"
+        : "inset-auto mx-1.5 -mt-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 bg-raised rounded-ui-md border border-line shadow-soft [position-area:span-block-end_inline-end] action-menu-flip",
     )}
     {id}
     popover="auto"
     aria-label={label}
+    onbeforetoggle={(event) => {
+      if (event.target === event.currentTarget && event.newState === "open") {
+        sheet = showsMenuSheets();
+      }
+    }}
     ontoggle={(event) => {
       if (event.target === event.currentTarget) {
         open = event.newState === "open";
       }
     }}
   >
-    {@render children()}
+    <div
+      {@attach scrollbar()}
+      {...style(
+        "grid overflow-y-auto overscroll-contain min-h-0 grid-cols-[minmax(0,1fr)]",
+        sheet ? "action-menu-sheet-panel" : "p-1.5",
+      )}
+      data-menu-panel
+    >
+      {#if sheet}
+        <!-- It takes the place of the menu's own sheet, and leads back to it. -->
+        <button
+          {...style("mb-2 font-semibold border-line border-b action-menu-item")}
+          type="button"
+          popovertarget={id}
+          popovertargetaction="hide"
+        >
+          <span {...style("icon-lucide--chevron-left")}></span>
+          {label}
+        </button>
+      {/if}
+      {@render children()}
+    </div>
   </div>
 </div>

@@ -26,7 +26,7 @@
     <span {...style(remote ? "icon-lucide--speaker" : "icon-lucide--monitor-speaker", "text-xl")}
     ></span>
   {/snippet}
-  <div {...style("grid w-72 gap-1")}>
+  <div {...style("grid w-72 gap-1 touch:w-full")}>
     <p {...style("px-2 pt-1 pb-2 text-xs text-muted font-semibold")}>
       {$t`Play on`}
     </p>

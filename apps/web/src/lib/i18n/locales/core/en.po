@@ -496,7 +496,7 @@ msgstr "The embedded CUE sheet could not be read."
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "The embedded CUE sheet points past the end of the audio."
 
-#: src/platform/native/client.ts:99
+#: src/platform/native/client.ts:104
 msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
 msgstr "The folder “Streamist Offline” there already holds something else. Choose another place."
 

@@ -19,12 +19,12 @@ msgstr ""
 msgid "{0} of {1}"
 msgstr "{0} / {1}"
 
-#: src/lib/playback/PlaybackQueue.svelte:54
+#: src/lib/playback/PlaybackQueue.svelte:55
 msgid "{total, plural, one {# track} other {# tracks}}"
 msgstr "{total, plural, other {#曲}}"
 
 #. placeholder {0}: item.track.title
-#: src/lib/playback/PlaybackQueue.svelte:97
+#: src/lib/playback/PlaybackQueue.svelte:98
 msgid "Actions for {0}"
 msgstr "{0}の操作"
 
@@ -177,11 +177,11 @@ msgstr "歌詞と詳細"
 msgid "Lyrics are not available for this track."
 msgstr "この曲の歌詞はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:142
+#: src/lib/playback/PlaybackQueue.svelte:144
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
-#: src/lib/playback/PlaybackQueue.svelte:126
+#: src/lib/playback/PlaybackQueue.svelte:128
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
@@ -213,11 +213,11 @@ msgstr "再生履歴はまだありません。"
 msgid "Not connected to your other devices."
 msgstr "ほかの端末に接続していません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:160
+#: src/lib/playback/PlaybackQueue.svelte:162
 msgid "Nothing is queued after this track."
 msgstr "この曲の後に再生する曲はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:160
+#: src/lib/playback/PlaybackQueue.svelte:162
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
@@ -290,11 +290,11 @@ msgid "Play"
 msgstr "再生"
 
 #. placeholder {0}: track.title
-#: src/lib/playback/PlaybackTrackRow.svelte:38
+#: src/lib/playback/PlaybackTrackRow.svelte:39
 msgid "Play {0}"
 msgstr "{0}を再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:112
+#: src/lib/playback/PlaybackQueue.svelte:114
 msgid "Play next"
 msgstr "次に再生"
 
@@ -302,7 +302,7 @@ msgstr "次に再生"
 msgid "Play on"
 msgstr "再生する端末"
 
-#: src/lib/playback/PlaybackQueue.svelte:41
+#: src/lib/playback/PlaybackQueue.svelte:42
 msgid "Play queue"
 msgstr "再生キュー"
 
@@ -366,7 +366,7 @@ msgstr "キューと再生履歴"
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
-#: src/lib/playback/PlaybackQueue.svelte:152
+#: src/lib/playback/PlaybackQueue.svelte:154
 msgid "Remove"
 msgstr "削除"
 
@@ -434,11 +434,11 @@ msgstr "曲の詳細"
 msgid "Unmute"
 msgstr "ミュート解除"
 
-#: src/lib/playback/PlaybackQueue.svelte:51
+#: src/lib/playback/PlaybackQueue.svelte:52
 msgid "Up next"
 msgstr "次に再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:69
+#: src/lib/playback/PlaybackQueue.svelte:70
 msgid "Upcoming tracks"
 msgstr "次に再生する曲"
 

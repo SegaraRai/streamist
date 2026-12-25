@@ -8,6 +8,7 @@
 
   import { errorMessage } from "#lib/i18n.ts";
   import { collectionPath } from "#lib/library/collection-ref.ts";
+  import { collectionSubject } from "#lib/library/menu-subject.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import ActionSubmenu from "#lib/ui/ActionSubmenu.svelte";
@@ -73,6 +74,7 @@
   label={$t`Playlist actions`}
   bordered
   trigger={contextMenu ? undefined : ellipsis}
+  subject={collectionSubject(collection)}
 >
   <CollectionPlaybackItems
     {collection}

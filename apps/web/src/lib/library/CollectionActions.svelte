@@ -21,6 +21,7 @@
     creditsAreValid,
     type CreditDraft,
   } from "#lib/library/credits.ts";
+  import { collectionSubject } from "#lib/library/menu-subject.ts";
   import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import TagEditor from "#lib/tags/TagEditor.svelte";
@@ -321,6 +322,7 @@
   label={$t`Collection actions`}
   bordered
   trigger={contextMenu ? undefined : ellipsis}
+  subject={collectionSubject(collection)}
 >
   <CollectionPlaybackItems
     {collection}

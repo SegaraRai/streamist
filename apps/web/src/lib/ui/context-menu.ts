@@ -2,12 +2,16 @@ import type { Attachment } from "svelte/attachments";
 
 import { platform } from "#platform/client";
 
+import { onLongPress, type LongPress } from "./long-press.ts";
+
 /** Where an action menu opens instead of at its button, in viewport coordinates. */
 export interface MenuPoint {
   x: number;
   y: number;
   /** The control the menu belongs to, which takes the focus back when it closes. */
   source?: HTMLElement;
+  /** The finger that opens it and is still down. */
+  pointerId?: number;
 }
 
 const openEvent = "actionmenuopen";
@@ -25,10 +29,13 @@ export function onActionMenuOpen(open: (point: MenuPoint) => void): Attachment<H
   };
 }
 
-/** What a right click leaves to the browser, or to its own menu. */
+/** What a long press leaves to the browser, or to its own menu. */
+const ownPressMenu = "input, textarea, select, [popover], dialog";
+
+/** What a right click leaves to them. */
 const ownMenu = [
   ...(platform === "native" ? [] : ["a[href]:not([data-action-menu-link])"]),
-  "input, textarea, select, [popover], dialog",
+  ownPressMenu,
 ].join(", ");
 
 /** Whether the pointer is over text that is selected, which a right click then offers to copy. */
@@ -44,10 +51,10 @@ function isOverSelection({ clientX, clientY }: MouseEvent): boolean {
 }
 
 /**
- * Opens the action menu inside the node at the pointer on a right click or the menu key. Fields and
- * selected text keep the browser's own menu, and so does touch, where a long press starts other
- * gestures. Links keep it in a browser, which opens them in a new tab; an app has no tabs. A link
- * that covers most of the node gives it up with `data-action-menu-link`.
+ * Opens the action menu inside the node at the pointer on a right click or the menu key, and on a
+ * long press. Fields and selected text keep the browser's own menu. Links keep it in a browser,
+ * which opens them in a new tab; an app has no tabs. A link that covers most of the node gives it
+ * up with `data-action-menu-link`, and all do for a long press: a finger does not aim between them.
  */
 export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
   const listener = (event: MouseEvent) => {
@@ -68,13 +75,49 @@ export const actionMenuOnContextMenu: Attachment<HTMLElement> = (node) => {
     event.preventDefault();
     openActionMenuAt(menu, event);
   };
+  const stopLongPress = actionMenuOnLongPress((press) => {
+    const menu = node.querySelector("[data-action-menu]");
+    if (menu) {
+      openActionMenuOnPress(menu, press);
+    }
+  })(node);
   node.addEventListener("contextmenu", listener);
   return () => {
+    stopLongPress?.();
     node.removeEventListener("contextmenu", listener);
   };
 };
 
-/** Whether a context menu event may open an action menu: touch keeps its long press for gestures. */
+/**
+ * Calls `open` on a long press where an action menu is to open. A handle keeps it for dragging, and
+ * text that can be selected for its selection.
+ */
+export function actionMenuOnLongPress(open: (press: LongPress) => void): Attachment<HTMLElement> {
+  return onLongPress((target) => {
+    const { userSelect, webkitUserSelect } = getComputedStyle(target);
+    return (
+      !target.closest(ownPressMenu) &&
+      !target.closest('[draggable="true"]') &&
+      (userSelect || webkitUserSelect) !== "text"
+    );
+  }, open);
+}
+
+/** Opens an action menu where a finger rests. */
+export function openActionMenuOnPress(menu: Element, { x, y, pointerId }: LongPress) {
+  const detail: MenuPoint = {
+    x,
+    y,
+    pointerId,
+  };
+  menu.dispatchEvent(
+    new CustomEvent(openEvent, {
+      detail,
+    }),
+  );
+}
+
+/** Whether a context menu event comes from a pointer or key: `onLongPress` takes those of touch. */
 export function isPointerContextMenu(event: MouseEvent) {
   return !(event instanceof PointerEvent && event.pointerType === "touch");
 }

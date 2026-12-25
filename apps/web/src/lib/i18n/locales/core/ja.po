@@ -496,7 +496,7 @@ msgstr "埋め込みCUEシートを読み込めませんでした。"
 msgid "The embedded CUE sheet points past the end of the audio."
 msgstr "埋め込みCUEシートの位置が音声の長さを超えています。"
 
-#: src/platform/native/client.ts:99
+#: src/platform/native/client.ts:104
 msgid "The folder “Streamist Offline” there already holds something else. Choose another place."
 msgstr "選んだ場所の「Streamist Offline」フォルダーには、すでに別のものが入っています。別の場所を選んでください。"
 

@@ -3,7 +3,8 @@ import type { Attachment } from "svelte/attachments";
 /** The items of a menu, without those of its submenus. */
 function menuItems(menu: HTMLElement): HTMLElement[] {
   return [...menu.querySelectorAll<HTMLElement>("button:enabled, a[href]")].filter(
-    (item) => item.closest("[popover]") === menu,
+    // The way back out of a submenu is there for touch only.
+    (item) => item.closest("[popover]") === menu && !item.hasAttribute("popovertargetaction"),
   );
 }
 
@@ -72,7 +73,9 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
   // A right click does not dismiss a popover by itself, so another menu would open over this one.
   // It listens before the page, where the same click may open this menu anew.
   const makeWayForContextMenu = (event: MouseEvent) => {
-    if (event.target instanceof Node && node.contains(event.target)) {
+    // Touch sends it for the long press that has just opened the menu.
+    const touch = event instanceof PointerEvent && event.pointerType === "touch";
+    if (touch || (event.target instanceof Node && node.contains(event.target))) {
       event.preventDefault();
     } else {
       node.hidePopover();
@@ -177,6 +180,13 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
     node.removeEventListener("keydown", walk);
   };
 };
+
+/** Closes the menu that is open, the submenu first. Answers whether there was one. */
+export function closeOpenMenu(): boolean {
+  const menu = [...document.querySelectorAll<HTMLElement>('[popover="auto"]:popover-open')].at(-1);
+  menu?.hidePopover();
+  return menu !== undefined;
+}
 
 export const closeDialogOnBackdrop: Attachment<HTMLDialogElement> = (node) => {
   const close = (event: MouseEvent) => {

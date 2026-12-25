@@ -20,6 +20,7 @@
     type CreditDraft,
   } from "#lib/library/credits.ts";
   import { formatDuration } from "#lib/library/duration.ts";
+  import { trackSubject } from "#lib/library/menu-subject.ts";
   import { formatSourceAudioInfo } from "#lib/library/source-info.ts";
   import OfflineMenuItems from "#lib/offline/OfflineMenuItems.svelte";
   import { collectionKeywords } from "#lib/search/keywords.ts";
@@ -332,6 +333,7 @@
   trigger={contextMenu ? undefined : ellipsis}
   {triggerStyle}
   {defaultMenu}
+  subject={trackSubject(track)}
 >
   <button
     {...style("action-menu-item")}

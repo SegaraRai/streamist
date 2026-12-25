@@ -1,8 +1,20 @@
+<script lang="ts" module>
+  import type { ComponentProps } from "svelte";
+
+  export interface MenuSubject {
+    title: string;
+    subtitle?: string;
+    artwork?: Pick<ComponentProps<typeof Artwork>, "id" | "title" | "artwork" | "kind">;
+  }
+</script>
+
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
   import { tick, type Snippet } from "svelte";
 
+  import Artwork from "#lib/ui/Artwork.svelte";
   import { onActionMenuOpen, type MenuPoint } from "#lib/ui/context-menu.ts";
+  import { menuSheet, showsMenuSheets } from "#lib/ui/menu-sheet.ts";
   import { menuPopover } from "#lib/ui/popover.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
@@ -16,6 +28,7 @@
     placement = "below",
     triggerStyle,
     trigger,
+    subject,
     children,
   }: {
     id: string;
@@ -34,8 +47,13 @@
     triggerStyle?: StyleProps;
     /** Without one, the menu has no button and opens only at the pointer. */
     trigger?: Snippet;
+    /** What the menu acts on, which a sheet names: it does not open beside it as a menu does. */
+    subject?: MenuSubject;
     children: Snippet;
   } = $props();
+
+  // Decided when the menu opens, and kept while it leaves.
+  let sheet = $state(false);
 
   const menuButton = style.ref("menu-button");
 
@@ -65,7 +83,7 @@
     };
   });
 
-  async function openAt({ x, y, source }: MenuPoint) {
+  async function openAt({ x, y, source, pointerId }: MenuPoint) {
     if (!popover) {
       return;
     }
@@ -77,6 +95,14 @@
     atPointer = !source;
     await tick();
     popover.showPopover(source ? { source } : undefined);
+    if (pointerId !== undefined) {
+      try {
+        // Released outside, the finger that opened the menu would dismiss it.
+        popover.setPointerCapture(pointerId);
+      } catch {
+        // It is up already.
+      }
+    }
     const margin = 8;
     const { width, height } = popover.getBoundingClientRect();
     // Flips to the other side of the pointer rather than sliding, so that a corner stays on it.
@@ -134,16 +160,20 @@
   <div
     bind:this={popover}
     {@attach menuPopover}
-    {@attach scrollbar()}
+    {@attach menuSheet}
     {...style(
       menuButton.positionAnchor(),
-      "fixed inset-auto z-30 grid overflow-y-auto overscroll-contain my-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 p-1.5 text-ink bg-raised rounded-ui-md border border-line shadow-soft",
-      "action-menu-flip not-[:popover-open]:hidden backdrop:bg-transparent",
-      point
-        ? "top-(--menu-y) right-auto bottom-auto left-(--menu-x) m-0"
-        : placement === "above"
-          ? "[position-area:block-start_span-inline-start]"
-          : "[position-area:block-end_span-inline-end]",
+      "fixed z-30 flex flex-col text-ink not-[:popover-open]:hidden backdrop:bg-transparent",
+      sheet
+        ? "action-menu-sheet"
+        : [
+            "inset-auto my-1.5 max-h-[calc(100dvh-1rem)] w-max max-w-[min(22rem,calc(100vw-1rem))] min-w-52 bg-raised rounded-ui-md border border-line shadow-soft action-menu-flip",
+            point
+              ? "top-(--menu-y) right-auto bottom-auto left-(--menu-x) m-0"
+              : placement === "above"
+                ? "[position-area:block-start_span-inline-start]"
+                : "[position-area:block-end_span-inline-end]",
+          ],
       {
         "--menu-x": `${point?.x ?? 0}px`,
         "--menu-y": `${point?.y ?? 0}px`,
@@ -152,6 +182,11 @@
     {id}
     data-action-popover
     popover="auto"
+    onbeforetoggle={(event) => {
+      if (event.target === event.currentTarget && event.newState === "open") {
+        sheet = showsMenuSheets();
+      }
+    }}
     ontoggle={(event) => {
       if (event.target !== event.currentTarget) {
         return;
@@ -164,6 +199,37 @@
     }}
     aria-label={label}
   >
-    {@render children()}
+    <div
+      {@attach scrollbar()}
+      {...style(
+        "grid overflow-y-auto overscroll-contain min-h-0 grid-cols-[minmax(0,1fr)]",
+        sheet ? "action-menu-sheet-panel" : "p-1.5",
+      )}
+      data-menu-panel
+    >
+      {#if sheet}
+        <span {...style("mx-auto mb-2 h-1 w-9 bg-muted/50 rounded-full")} aria-hidden="true"></span>
+        {#if subject}
+          <div
+            {...style("flex mb-2 min-w-0 px-3 pt-1 pb-3 items-center gap-3 border-line border-b")}
+          >
+            {#if subject.artwork}
+              <Artwork {...subject.artwork} size="row" />
+            {/if}
+            <span {...style("grid min-w-0 gap-0.5")}>
+              <strong {...style("line-clamp-2 leading-tight")}>
+                {subject.title}
+              </strong>
+              {#if subject.subtitle}
+                <small {...style("truncate text-sm text-muted")}>
+                  {subject.subtitle}
+                </small>
+              {/if}
+            </span>
+          </div>
+        {/if}
+      {/if}
+      {@render children()}
+    </div>
   </div>
 </div>

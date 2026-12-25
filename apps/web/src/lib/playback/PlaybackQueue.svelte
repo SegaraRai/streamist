@@ -2,6 +2,7 @@
   import { Plural, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
+  import { trackSubject } from "#lib/library/menu-subject.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import ActionMenu from "#lib/ui/ActionMenu.svelte";
   import { arrowKeysBetween } from "#lib/ui/arrow-focus.ts";
@@ -97,6 +98,7 @@
                 label={$t`Actions for ${item.track.title}`}
                 plain
                 fillsRow
+                subject={trackSubject(item.track)}
               >
                 {#snippet trigger()}
                   <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>

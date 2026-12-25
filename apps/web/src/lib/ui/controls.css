@@ -171,6 +171,10 @@
 @utility action-menu-item {
   @apply rounded-ui-sm actionable:ah:bg-hover flex items-center gap-2 bg-transparent p-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40;
 
+  @variant touch {
+    @apply gap-3.5 px-3 py-3.5 text-base;
+  }
+
   /* The key that chooses the item while the menu is open. */
   &[aria-keyshortcuts]::after {
     @apply text-shortcut ms-auto flex-none ps-5 text-end text-[0.6875rem] font-semibold uppercase;
@@ -179,6 +183,79 @@
     @variant touch {
       display: none;
     }
+  }
+}
+
+/* A menu on a touch screen: the popover covers the page, and its panel comes up from the bottom. */
+@utility action-menu-sheet {
+  position-area: none;
+  position-try-fallbacks: none;
+  inset: 0;
+  justify-content: flex-end;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  pointer-events: none;
+  touch-action: none;
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  transition:
+    background-color var(--menu-sheet-duration),
+    display var(--menu-sheet-duration) allow-discrete,
+    overlay var(--menu-sheet-duration) allow-discrete;
+  --menu-sheet-duration: 240ms;
+
+  &:popover-open {
+    pointer-events: auto;
+    background-color: rgb(0 0 0 / 55%);
+
+    @variant starting {
+      background-color: transparent;
+    }
+  }
+
+  /* The menu it belongs to has darkened the page already. */
+  [popover] &:popover-open {
+    background-color: transparent;
+  }
+
+  @variant motion-reduce {
+    --menu-sheet-duration: 0ms;
+  }
+}
+
+@utility action-menu-sheet-panel {
+  @apply bg-raised border-line shadow-soft border-t;
+  width: 100%;
+  max-width: 32rem;
+  max-height: 85dvh;
+  padding: 0.5rem 0.75rem calc(0.75rem + var(--safe-area-bottom));
+  touch-action: pan-y;
+  border-radius: 1rem 1rem 0 0;
+  translate: 0 100%;
+  transition: translate var(--menu-sheet-duration) cubic-bezier(0.2, 0, 0, 1);
+
+  :popover-open > & {
+    translate: 0 var(--menu-sheet-offset, 0);
+
+    @variant starting {
+      translate: 0 100%;
+    }
+  }
+
+  /* It makes room for its submenu, and comes back after it. */
+  :popover-open > &:has(:popover-open) {
+    translate: 0 100%;
+  }
+
+  &[data-pulled="true"] {
+    transition: none;
   }
 }
 

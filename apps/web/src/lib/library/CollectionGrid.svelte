@@ -20,9 +20,11 @@
   } from "#lib/ui/arrow-focus.ts";
   import Artwork from "#lib/ui/Artwork.svelte";
   import {
+    actionMenuOnLongPress,
     isPointerContextMenu,
     openActionMenuAt,
     openActionMenuFrom,
+    openActionMenuOnPress,
   } from "#lib/ui/context-menu.ts";
   import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
@@ -211,7 +213,12 @@
     {#each visible as entry (entry.item.id)}
       {const item = $derived(entry.item)}
       <article
-        {...style(gridItem, "relative min-w-0 [overflow-clip-margin:2rem]")}
+        {@attach actionMenuOnLongPress((press) => {
+          void showMenu(item, null, (menu) => {
+            openActionMenuOnPress(menu, press);
+          });
+        })}
+        {...style(gridItem, "relative min-w-0 [overflow-clip-margin:2rem] press-card")}
         role="listitem"
         aria-posinset={entry.index + 1}
         aria-setsize={collections.length}

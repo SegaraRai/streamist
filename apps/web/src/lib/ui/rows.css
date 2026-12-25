@@ -43,3 +43,32 @@
   @apply text-muted grid w-7 flex-none place-items-center self-start text-lg;
   height: calc(4.6rem - 1.5rem);
 }
+
+/* What a finger rests on gives way until its menu opens; see `onLongPress`. A row is as wide as the
+   screen, so it only darkens to the color it has while its menu is open. */
+@utility press-row {
+  /* Named twice to outweigh the color of the row that plays. */
+  &[data-long-press][data-long-press="holding"] {
+    background-color: var(--row-selected);
+    transition: background-color 350ms ease-out;
+  }
+}
+
+@utility press-card {
+  transition: scale 160ms ease-out;
+
+  &[data-long-press="holding"] {
+    scale: 0.95;
+    transition: scale 350ms ease-out;
+  }
+
+  @variant motion-reduce {
+    transition: none;
+
+    &[data-long-press="holding"] {
+      scale: none;
+      opacity: 0.7;
+      transition: opacity 350ms ease-out;
+    }
+  }
+}

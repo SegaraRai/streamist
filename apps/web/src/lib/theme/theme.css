@@ -203,6 +203,11 @@
     outline: none;
   }
 
+  /* A long press opens Streamist's own menu here, and Safari would show its own beside it. */
+  [data-long-press] :is(a, button, img) {
+    -webkit-touch-callout: none;
+  }
+
   /* What someone may want to copy into a search or a bug report. */
   input,
   textarea,

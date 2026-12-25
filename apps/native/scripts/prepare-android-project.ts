@@ -124,7 +124,30 @@ if (!mainActivity.includes("webView.isVerticalScrollBarEnabled = false")) {
 }
 
 // Tauri goes back in the page only for the first activity of the process. After the app was closed
-// while music plays, the process opens another one.
+// while music plays, the process opens another one. A menu that lies over the page closes first.
+const goBack = `
+  /** Without a menu to close or a page to go back to, the system leaves the app. */
+  private val goBack = object : OnBackPressedCallback(true) {
+    override fun handleOnBackPressed() {
+      val webView = page
+      if (webView == null) {
+        leave()
+        return
+      }
+      webView.evaluateJavascript("window.streamistCloseMenu?.() === true") { closed ->
+        if (closed != "true") {
+          if (webView.canGoBack()) webView.goBack() else leave()
+        }
+      }
+    }
+
+    private fun leave() {
+      isEnabled = false
+      onBackPressedDispatcher.onBackPressed()
+      isEnabled = true
+    }
+  }
+`;
 if (!mainActivity.includes("private val goBack")) {
   mainActivity = mainActivity
     .replace(
@@ -136,19 +159,7 @@ import androidx.activity.enableEdgeToEdge`,
       "class MainActivity : TauriActivity() {",
       `class MainActivity : TauriActivity() {
   private var page: android.webkit.WebView? = null
-
-  /** Off where the page cannot go back, so that the system leaves the app then. */
-  private val goBack = object : OnBackPressedCallback(false) {
-    override fun handleOnBackPressed() {
-      page?.goBack()
-    }
-  }
-
-  override fun onWebViewHistoryChanged(webView: android.webkit.WebView) {
-    super.onWebViewHistoryChanged(webView)
-    goBack.isEnabled = webView.canGoBack()
-  }
-`,
+${goBack}`,
     )
     .replace(
       "    super.onWebViewCreate(webView)",
@@ -156,9 +167,15 @@ import androidx.activity.enableEdgeToEdge`,
     page = webView
     onBackPressedDispatcher.addCallback(this, goBack)`,
     );
+} else if (!mainActivity.includes("streamistCloseMenu")) {
+  // Prepared before menus closed with the button.
+  mainActivity = mainActivity.replace(
+    /\n {2}\/\*\* Off where the page cannot go back[\s\S]*?webView\.canGoBack\(\)\n {2}\}\n/,
+    () => goBack,
+  );
 }
 if (
-  !mainActivity.includes("goBack.isEnabled = webView.canGoBack()") ||
+  !mainActivity.includes("window.streamistCloseMenu") ||
   !mainActivity.includes("onBackPressedDispatcher.addCallback(this, goBack)")
 ) {
   throw new Error("Could not configure the Android back button");

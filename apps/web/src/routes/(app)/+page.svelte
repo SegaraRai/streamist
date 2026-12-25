@@ -137,7 +137,7 @@
             {@attach actionMenuOnContextMenu}
             {...style(
               recentTrack,
-              "flex min-w-0",
+              "flex min-w-0 press-card",
               index === 2 && { [home.at("width < 56.3125rem")]: "hidden" },
               index === 1 && { [home.at("width < 24rem")]: "hidden" },
             )}
