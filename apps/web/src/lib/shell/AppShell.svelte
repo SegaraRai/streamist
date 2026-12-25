@@ -1,6 +1,6 @@
 <script lang="ts">
   import { dev } from "$app/env";
-  import { goto } from "$app/navigation";
+  import { beforeNavigate, goto } from "$app/navigation";
   import { navigating, page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
@@ -278,6 +278,21 @@
   $effect(() => {
     if (currentRoute) {
       setMobileNav(false);
+    }
+  });
+  // Over the page, the playback panel would hide what one of its links leads to. Now Playing covers
+  // the panel instead, and comes back to it. It closes before the page changes: the scroll lock it
+  // holds puts the page back to where it was, which is not where the next one starts.
+  beforeNavigate(({ from, to, shallow, willUnload }) => {
+    if (!from || !to || shallow || willUnload || !playbackSidebarOverlay) {
+      return;
+    }
+    const { pathname, search, hash } = to.url;
+    const returns =
+      client.route(from.url.pathname) === "/now-playing" &&
+      app.player.ui.returnUrl === `${pathname}${search}${hash}`;
+    if (client.route(pathname) !== "/now-playing" && !returns) {
+      app.player.ui.queueOpen = false;
     }
   });
   $effect(() => {
