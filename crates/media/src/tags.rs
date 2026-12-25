@@ -233,7 +233,7 @@ impl Fields {
         };
         for value in values {
             let value = match field {
-                "comment" | "description" | "lyrics" => normalize_text(&value),
+                "comment" | "description" | "lyrics" | "synced_lyrics" => normalize_text(&value),
                 _ => normalize_line(&value),
             };
             let known = target.entry(field).or_default();
@@ -302,7 +302,7 @@ impl Fields {
             songwriters: self.several(&["songwriter", "writer"]),
             composers: self.several(&["composer"]),
             lyricists: self.several(&["lyricist"]),
-            lyrics: self.first(&["lyrics"]),
+            lyrics: self.first(&["synced_lyrics", "lyrics"]),
             bpm: self.bpm(),
             raw_tags: Vec::new(),
         }
@@ -394,6 +394,8 @@ fn raw_field(tag: &Tag) -> Option<&'static str> {
         "writer" => "writer",
         // FFmpeg writes MP3 lyrics as a user-defined frame named `USLT`.
         "lyrics" | "unsyncedlyrics" | "uslt" => "lyrics",
+        // LRC, which some programs write beside the plain lyrics.
+        "syncedlyrics" => "synced_lyrics",
         "bpm" | "tempo" | "tmpo" => "bpm",
         _ => return None,
     })
@@ -882,6 +884,26 @@ mod tests {
         assert_eq!(raw(&tags, "TRACKNUMBER"), ["3/12"]);
         assert_eq!(raw(&tags, "CUSTOM"), ["Kept"]);
         assert!(tags.raw_tags.iter().all(|tag| tag.format == "vorbis"));
+    }
+
+    #[test]
+    fn timed_lyrics_go_before_plain_ones() {
+        let tags = vorbis(&[
+            "LYRICS=Line one\nLine two",
+            "SYNCEDLYRICS=[00:01.00]Line one\r\n[00:02.00]Line two",
+        ]);
+        assert_eq!(
+            tags.lyrics.as_deref(),
+            Some("[00:01.00]Line one\n[00:02.00]Line two")
+        );
+
+        let mut file = id3v2(&[
+            frame("USLT", b"\x03eng\0Line one"),
+            frame("TXXX", b"\x03SYNCEDLYRICS\0[00:01.00]Line one"),
+        ]);
+        file.extend(b"TTA1");
+        let tags = metadata("synced.tta", &file);
+        assert_eq!(tags.lyrics.as_deref(), Some("[00:01.00]Line one"));
     }
 
     #[test]
