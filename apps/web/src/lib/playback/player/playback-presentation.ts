@@ -1,6 +1,6 @@
+import type { ArtworkSource } from "@streamist/client";
 import type { CreditRole, Lyrics } from "@streamist/core";
-
-import type { ArtworkSource } from "./library.ts";
+import type { PlaybackQueueItem } from "@streamist/player";
 
 export type PlaybackPresentationMode = "compact" | "desktop-panel" | "expanded";
 
@@ -29,16 +29,6 @@ export interface PlaybackOutputDevice {
   id: string;
   label: string;
   kind: "browser" | "native" | "remote";
-}
-
-/** One entry of the queue: the same track may be queued more than once. */
-export interface PlaybackQueueItem<TTrack> {
-  entryId: number;
-  track: TTrack;
-  /** Queued by the user rather than part of the context. */
-  user: boolean;
-  /** Where the entry stands in the player's whole queue, for moving it. */
-  index: number;
 }
 
 export interface PlaybackPresentationSnapshot<TTrack> {

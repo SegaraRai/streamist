@@ -1,8 +1,8 @@
-import type { PlaybackPresentationModel } from "@streamist/client/playback-presentation";
 import { lyricsLineAt } from "@streamist/core";
 import { untrack } from "svelte";
 
 import { timeLines } from "./lyrics-timing.ts";
+import type { PlaybackPresentationModel } from "./player/playback-presentation.ts";
 
 /**
  * Follows the line of the current lyrics that is sung. Call it while a component is set up.

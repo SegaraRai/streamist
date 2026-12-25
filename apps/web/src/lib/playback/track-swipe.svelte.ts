@@ -1,5 +1,5 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
+import type { PlaybackQueueItem } from "@streamist/player";
 import { tick, untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 

@@ -14,7 +14,12 @@ export { PlaybackHub, type PlaybackTarget } from "./hub.ts";
 export { postPlays } from "./plays-api.ts";
 export { PlayerCore, type PlayerFollower, type PlayerParts } from "./player-core.ts";
 export { prefetchCount } from "./prefetch.ts";
-export { PlayerQueue, type RenderedQueue, type RepeatMode } from "./queue.ts";
+export {
+  PlayerQueue,
+  type PlaybackQueueItem,
+  type RenderedQueue,
+  type RepeatMode,
+} from "./queue.ts";
 export {
   DEFAULT_PLAYBACK_SETTINGS,
   type Normalization,

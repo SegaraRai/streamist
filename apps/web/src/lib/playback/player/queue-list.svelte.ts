@@ -1,7 +1,6 @@
 import type { Track } from "@streamist/client";
-import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type { PlaybackQueueEntry } from "@streamist/core";
-import type { PlayerQueue } from "@streamist/player";
+import type { PlaybackQueueItem, PlayerQueue } from "@streamist/player";
 
 /**
  * The queue as a page lists it: the entries whose tracks it knows, and what comes next for Up next

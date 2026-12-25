@@ -12,7 +12,6 @@
     "./native-playback": "./src/native-playback.ts",
     "./playback": "./src/playback.ts",
     "./playback-backend": "./src/playback-backend.ts",
-    "./playback-presentation": "./src/playback-presentation.ts",
     "./package.json": "./package.json"
   },
   "devDependencies": {

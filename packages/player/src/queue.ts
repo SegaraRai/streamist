@@ -1,5 +1,4 @@
 import type { Track } from "@streamist/client/library";
-import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import {
   EMPTY_SHARED_QUEUE,
   contextStartTime,
@@ -26,6 +25,16 @@ import {
 
 import type { Cell, NewCell } from "./cell.ts";
 import type { PlayerLibrary } from "./environment.ts";
+
+/** One entry of the queue: the same track may be queued more than once. */
+export interface PlaybackQueueItem<TTrack> {
+  entryId: number;
+  track: TTrack;
+  /** Queued by the user rather than part of the context. */
+  user: boolean;
+  /** Where the entry stands in the player's whole queue, for moving it. */
+  index: number;
+}
 
 export type RepeatMode = "off" | "all" | "one";
 
