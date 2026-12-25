@@ -96,6 +96,7 @@
                 id={`queue-track-actions-${String(item.entryId)}`}
                 label={$t`Actions for ${item.track.title}`}
                 plain
+                fillsRow
               >
                 {#snippet trigger()}
                   <span {...style("icon-lucide--ellipsis flex-none text-lg")}></span>

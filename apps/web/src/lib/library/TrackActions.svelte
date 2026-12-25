@@ -328,6 +328,7 @@
   id={`track-actions-${instanceId}`}
   label={$t`Actions for ${track.title}`}
   plain
+  fillsRow={!defaultMenu}
   trigger={contextMenu ? undefined : ellipsis}
   {triggerStyle}
   {defaultMenu}

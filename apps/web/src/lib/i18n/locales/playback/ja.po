@@ -177,11 +177,11 @@ msgstr "歌詞と詳細"
 msgid "Lyrics are not available for this track."
 msgstr "この曲の歌詞はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:141
+#: src/lib/playback/PlaybackQueue.svelte:142
 msgid "Move track down"
 msgstr "トラックを下へ移動"
 
-#: src/lib/playback/PlaybackQueue.svelte:125
+#: src/lib/playback/PlaybackQueue.svelte:126
 msgid "Move track up"
 msgstr "トラックを上へ移動"
 
@@ -213,11 +213,11 @@ msgstr "再生履歴はまだありません。"
 msgid "Not connected to your other devices."
 msgstr "ほかの端末に接続していません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:159
+#: src/lib/playback/PlaybackQueue.svelte:160
 msgid "Nothing is queued after this track."
 msgstr "この曲の後に再生する曲はありません。"
 
-#: src/lib/playback/PlaybackQueue.svelte:159
+#: src/lib/playback/PlaybackQueue.svelte:160
 msgid "Nothing is queued."
 msgstr "キューは空です。"
 
@@ -294,7 +294,7 @@ msgstr "再生"
 msgid "Play {0}"
 msgstr "{0}を再生"
 
-#: src/lib/playback/PlaybackQueue.svelte:111
+#: src/lib/playback/PlaybackQueue.svelte:112
 msgid "Play next"
 msgstr "次に再生"
 
@@ -366,7 +366,7 @@ msgstr "キューと再生履歴"
 msgid "Recent activity"
 msgstr "最近のアクティビティ"
 
-#: src/lib/playback/PlaybackQueue.svelte:151
+#: src/lib/playback/PlaybackQueue.svelte:152
 msgid "Remove"
 msgstr "削除"
 

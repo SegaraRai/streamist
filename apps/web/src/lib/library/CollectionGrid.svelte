@@ -51,6 +51,8 @@
   let menuTarget = $state<Collection | null>(null);
   // The card keeps its hover look while its menu is open, as a row does with its own menu.
   let menuOpen = $state(false);
+  // Only a menu of the card's button keeps the card's buttons shown; a right click has its own place.
+  let menuFromButton = $state(false);
   let dialogOpen = $state(false);
   let container = $state<HTMLDivElement>();
   let visibleGrid = $state<HTMLDivElement>();
@@ -86,17 +88,25 @@
       event.button === 2
         ? null
         : (event.currentTarget as Element).querySelector<HTMLElement>("[data-card-menu]");
-    await showMenu(item, (menu) =>
-      button ? openActionMenuFrom(menu, button) : openActionMenuAt(menu, event),
-    );
+    await showMenu(item, button, (menu) => {
+      openActionMenuAt(menu, event);
+    });
   }
 
-  async function showMenu(item: Collection, open: (menu: Element) => void) {
+  /** Opens the menu below the card's button, or without one as `open` does. */
+  async function showMenu(
+    item: Collection,
+    button: HTMLElement | null,
+    open?: (menu: Element) => void,
+  ) {
     menuTarget = item;
+    menuFromButton = button !== null;
     await tick();
     const menu = menuHost?.querySelector("[data-action-menu]");
-    if (menu) {
-      open(menu);
+    if (menu && button) {
+      openActionMenuFrom(menu, button);
+    } else if (menu) {
+      open?.(menu);
     }
   }
 
@@ -208,6 +218,7 @@
         data-collection-transition-target={app.collectionViewTransitionTarget ===
           collectionKey(item)}
         data-menu-open={(menuOpen || dialogOpen) && menuTarget?.id === item.id}
+        data-button-menu={menuFromButton && (menuOpen || dialogOpen) && menuTarget?.id === item.id}
         oncontextmenu={(event) => {
           void openMenu(event, item);
         }}
@@ -244,7 +255,7 @@
               "absolute right-3 bottom-3 opacity-0 shadow-floating-control translate-y-2 button-playback-accent button-size-lg max-sm:hidden",
               {
                 "focus-visible:": "actionable:opacity-100 actionable:translate-y-0",
-                [gridItem("or(hover,data-[menu-open=true])")]:
+                [gridItem("or(hover,data-[button-menu=true])")]:
                   "actionable:opacity-100 actionable:translate-y-0",
               },
             )}
@@ -280,15 +291,14 @@
               {...style(
                 "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
                 "focus-visible:opacity-100 hoverless:opacity-100",
-                { [gridItem("or(hover,data-[menu-open=true])")]: "opacity-100" },
+                { [gridItem("or(hover,data-[button-menu=true])")]: "opacity-100" },
               )}
               type="button"
               aria-label={$t`Actions for ${item.title}`}
               aria-haspopup="menu"
               data-card-menu
               onclick={(event) => {
-                const button = event.currentTarget;
-                void showMenu(item, (menu) => openActionMenuFrom(menu, button));
+                void showMenu(item, event.currentTarget);
               }}
             >
               <span {...style("icon-lucide--ellipsis text-lg")}></span>

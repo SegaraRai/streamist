@@ -177,11 +177,11 @@ msgstr "Lyrics and details"
 msgid "Lyrics are not available for this track."
 msgstr "Lyrics are not available for this track."
 
-#: src/lib/playback/PlaybackQueue.svelte:141
+#: src/lib/playback/PlaybackQueue.svelte:142
 msgid "Move track down"
 msgstr "Move track down"
 
-#: src/lib/playback/PlaybackQueue.svelte:125
+#: src/lib/playback/PlaybackQueue.svelte:126
 msgid "Move track up"
 msgstr "Move track up"
 
@@ -213,11 +213,11 @@ msgstr "No playback history yet."
 msgid "Not connected to your other devices."
 msgstr "Not connected to your other devices."
 
-#: src/lib/playback/PlaybackQueue.svelte:159
+#: src/lib/playback/PlaybackQueue.svelte:160
 msgid "Nothing is queued after this track."
 msgstr "Nothing is queued after this track."
 
-#: src/lib/playback/PlaybackQueue.svelte:159
+#: src/lib/playback/PlaybackQueue.svelte:160
 msgid "Nothing is queued."
 msgstr "Nothing is queued."
 
@@ -294,7 +294,7 @@ msgstr "Play"
 msgid "Play {0}"
 msgstr "Play {0}"
 
-#: src/lib/playback/PlaybackQueue.svelte:111
+#: src/lib/playback/PlaybackQueue.svelte:112
 msgid "Play next"
 msgstr "Play next"
 
@@ -366,7 +366,7 @@ msgstr "Queue and playback history"
 msgid "Recent activity"
 msgstr "Recent activity"
 
-#: src/lib/playback/PlaybackQueue.svelte:151
+#: src/lib/playback/PlaybackQueue.svelte:152
 msgid "Remove"
 msgstr "Remove"
 

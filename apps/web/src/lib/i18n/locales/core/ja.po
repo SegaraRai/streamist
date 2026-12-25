@@ -70,7 +70,7 @@ msgstr "続行するには埋め込みCUEシートの文字コードを選択し
 msgid "Choose where to keep saved music"
 msgstr "保存した音楽の置き場所を選ぶ"
 
-#: src/lib/shell/AppShell.svelte:707
+#: src/lib/shell/AppShell.svelte:722
 #: src/lib/shell/Shortcuts.svelte:292
 #: src/lib/ui/FeedbackBanner.svelte:43
 #: src/lib/ui/ModalHeader.svelte:30
@@ -81,8 +81,8 @@ msgstr "閉じる"
 msgid "Close anyway"
 msgstr "そのまま閉じる"
 
-#: src/lib/shell/AppShell.svelte:400
-#: src/lib/shell/AppShell.svelte:426
+#: src/lib/shell/AppShell.svelte:415
+#: src/lib/shell/AppShell.svelte:441
 msgid "Close navigation"
 msgstr "ナビゲーションを閉じる"
 
@@ -181,7 +181,7 @@ msgstr "前のページに戻る"
 
 #: src/lib/shell/AppShell.svelte:108
 #: src/lib/shell/MobilePrimaryNavigation.svelte:15
-#: src/routes/(app)/+page.svelte:49
+#: src/routes/(app)/+page.svelte:52
 msgid "Home"
 msgstr "ホーム"
 
@@ -189,15 +189,15 @@ msgstr "ホーム"
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "いま閉じるとアップロードが一時停止します。次にStreamistを開いたときに続きから再開します。"
 
-#: src/lib/shell/AppShell.svelte:464
+#: src/lib/shell/AppShell.svelte:479
 msgid "Import"
 msgstr "音楽を追加"
 
-#: src/lib/shell/AppShell.svelte:659
+#: src/lib/shell/AppShell.svelte:674
 msgid "Import music"
 msgstr "音楽を追加"
 
-#: src/lib/shell/AppShell.svelte:498
+#: src/lib/shell/AppShell.svelte:513
 msgid "Instance"
 msgstr "インスタンス"
 
@@ -213,7 +213,7 @@ msgstr "キーボードショートカット"
 msgid "Library"
 msgstr "ライブラリ"
 
-#: src/lib/shell/AppShell.svelte:454
+#: src/lib/shell/AppShell.svelte:469
 msgid "Library tools"
 msgstr "ライブラリツール"
 
@@ -233,7 +233,7 @@ msgstr "読み込み中…"
 msgid "Looking for updates…"
 msgstr "アップデートを確認しています…"
 
-#: src/lib/shell/AppShell.svelte:434
+#: src/lib/shell/AppShell.svelte:449
 msgid "Main navigation"
 msgstr "メインナビゲーション"
 
@@ -280,7 +280,7 @@ msgstr "オフライン保存の空き容量が足りません。必要な容量
 msgid "Now Playing"
 msgstr "再生中"
 
-#: src/lib/shell/AppShell.svelte:621
+#: src/lib/shell/AppShell.svelte:636
 msgid "Offline"
 msgstr "オフライン"
 
@@ -288,7 +288,7 @@ msgstr "オフライン"
 msgid "On the search page, clear the search, then go back"
 msgstr "検索ページで入力を消す。もう一度押すと前のページに戻る"
 
-#: src/lib/shell/AppShell.svelte:575
+#: src/lib/shell/AppShell.svelte:590
 msgid "Open navigation"
 msgstr "ナビゲーションを開く"
 
@@ -304,11 +304,11 @@ msgstr "フォーカス中の項目のメニューを開く"
 msgid "Page not found"
 msgstr "ページが見つかりません"
 
-#: src/routes/(app)/+page.svelte:115
+#: src/routes/(app)/+page.svelte:118
 msgid "Pause"
 msgstr "一時停止"
 
-#: src/routes/(app)/+page.svelte:118
+#: src/routes/(app)/+page.svelte:121
 msgid "Play"
 msgstr "再生"
 
@@ -340,12 +340,12 @@ msgstr "メインナビゲーション"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "プライベート、ロスレス、そしてどこからでも。"
 
-#: src/lib/shell/AppShell.svelte:665
+#: src/lib/shell/AppShell.svelte:680
 #: src/lib/shell/Shortcuts.svelte:263
 msgid "Queue"
 msgstr "キュー"
 
-#: src/routes/(app)/+page.svelte:186
+#: src/routes/(app)/+page.svelte:189
 msgid "Recently added"
 msgstr "最近追加"
 
@@ -362,15 +362,15 @@ msgstr "リピート"
 msgid "Request failed ({0})"
 msgstr "リクエストに失敗しました（{0}）"
 
-#: src/lib/shell/AppShell.svelte:532
+#: src/lib/shell/AppShell.svelte:547
 msgid "Resize navigation"
 msgstr "ナビゲーションの幅を変更"
 
-#: src/lib/shell/AppShell.svelte:546
+#: src/lib/shell/AppShell.svelte:561
 msgid "Resize playback panel"
 msgstr "再生パネルの幅を変更"
 
-#: src/routes/(app)/+page.svelte:117
+#: src/routes/(app)/+page.svelte:120
 msgid "Resume listening"
 msgstr "再生を再開"
 
@@ -386,13 +386,13 @@ msgstr "オフラインに保存"
 msgid "Saved offline"
 msgstr "オフライン保存済み"
 
-#: src/lib/shell/AppShell.svelte:635
+#: src/lib/shell/AppShell.svelte:650
 msgid "Saving offline"
 msgstr "オフラインに保存中"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:631
+#: src/lib/shell/AppShell.svelte:646
 msgid "Saving offline: {0} of {1}"
 msgstr "オフラインに保存中：{1}曲中{0}曲"
 
@@ -410,7 +410,7 @@ msgstr "選択中の文字"
 msgid "Server URL"
 msgstr "サーバーのURL"
 
-#: src/lib/shell/AppShell.svelte:486
+#: src/lib/shell/AppShell.svelte:501
 msgid "Settings"
 msgstr "設定"
 
@@ -426,7 +426,7 @@ msgstr "シャッフル"
 msgid "Sign in"
 msgstr "サインイン"
 
-#: src/lib/shell/AppShell.svelte:394
+#: src/lib/shell/AppShell.svelte:409
 msgid "Skip to content"
 msgstr "本文へ移動"
 
@@ -464,7 +464,7 @@ msgstr "更新のためにStreamistを終了し、もう一度開きます。"
 msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 msgstr "更新のためにStreamistを終了します。完了したら、もう一度開いてください。先にAndroidの設定が開いたら、Streamistによるアプリのインストールを許可してください。"
 
-#: src/lib/shell/AppShell.svelte:686
+#: src/lib/shell/AppShell.svelte:701
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamistを更新中です。終わるのを待ってからやり直します…"
 
@@ -568,7 +568,7 @@ msgstr "この曲にはオフライン保存できる再生用ファイルがあ
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "このStreamistに参加するには、受け取った招待リンクを開いてください。<0>GitHubのStreamist</0>から自分用にホストすることもできます。"
 
-#: src/lib/shell/AppShell.svelte:688
+#: src/lib/shell/AppShell.svelte:703
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "リクエストが集中しています。少し待ってから再試行します…"
 
@@ -580,7 +580,7 @@ msgstr "リクエストが多すぎます。しばらくしてから再試行し
 msgid "Tracks"
 msgstr "トラック"
 
-#: src/lib/shell/AppShell.svelte:475
+#: src/lib/shell/AppShell.svelte:490
 msgid "Trash"
 msgstr "ゴミ箱"
 
@@ -593,7 +593,7 @@ msgstr "再試行"
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
-#: src/lib/shell/AppShell.svelte:648
+#: src/lib/shell/AppShell.svelte:663
 msgid "Update available"
 msgstr "アップデートがあります"
 
@@ -625,8 +625,8 @@ msgstr "バージョン"
 msgid "View"
 msgstr "表示"
 
-#: src/routes/(app)/+page.svelte:192
-#: src/routes/(app)/+page.svelte:208
+#: src/routes/(app)/+page.svelte:195
+#: src/routes/(app)/+page.svelte:211
 msgid "View all"
 msgstr "すべて表示"
 
@@ -671,7 +671,7 @@ msgstr "このページは開けません"
 msgid "You do not have permission to do that."
 msgstr "この操作を行う権限がありません。"
 
-#: src/lib/shell/AppShell.svelte:312
+#: src/lib/shell/AppShell.svelte:327
 msgid "Your music library, everywhere."
 msgstr "あなたの音楽ライブラリを、どこでも。"
 
@@ -689,6 +689,6 @@ msgstr "サーバーはまだ{0}です。先にサーバーを更新しないと
 msgid "Your session has expired. Sign in again."
 msgstr "セッションの有効期限が切れました。もう一度サインインしてください。"
 
-#: src/routes/(app)/+page.svelte:202
+#: src/routes/(app)/+page.svelte:205
 msgid "Your tracks"
 msgstr "あなたのトラック"

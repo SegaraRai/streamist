@@ -14,7 +14,8 @@ function focusFirstItem(menu: HTMLElement) {
 /**
  * Makes a popover act as a menu: choosing something closes it, arrow keys walk its items, and
  * right and left go into a submenu and back. Opened from the keyboard, it takes the focus. While
- * it is open, the key an item names in `aria-keyshortcuts` chooses it, however the menu opened.
+ * it is open, the key an item names in `aria-keyshortcuts` chooses it, however the menu opened,
+ * and a right click elsewhere closes it.
  */
 export const menuPopover: Attachment<HTMLElement> = (node) => {
   // Closes before the item acts, which hands the focus back: a dialog that the item opens then
@@ -68,14 +69,30 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
     }
   };
 
-  const listenForKeys = (event: ToggleEvent) => {
+  // A right click does not dismiss a popover by itself, so another menu would open over this one.
+  // It listens before the page, where the same click may open this menu anew.
+  const makeWayForContextMenu = (event: MouseEvent) => {
+    if (event.target instanceof Node && node.contains(event.target)) {
+      event.preventDefault();
+    } else {
+      node.hidePopover();
+    }
+  };
+
+  const listenWhileOpen = (event: ToggleEvent) => {
     if (event.target !== node) {
       return;
     }
+    // A submenu goes with the menu it belongs to.
+    const outermost = !node.parentElement?.closest("[popover]");
     if (event.newState === "open") {
       document.addEventListener("keydown", chooseByKey);
+      if (outermost) {
+        window.addEventListener("contextmenu", makeWayForContextMenu, { capture: true });
+      }
     } else {
       document.removeEventListener("keydown", chooseByKey);
+      window.removeEventListener("contextmenu", makeWayForContextMenu, { capture: true });
     }
   };
 
@@ -149,13 +166,14 @@ export const menuPopover: Attachment<HTMLElement> = (node) => {
 
   node.addEventListener("click", closeOnAction, { capture: true });
   node.addEventListener("toggle", takeFocus);
-  node.addEventListener("toggle", listenForKeys);
+  node.addEventListener("toggle", listenWhileOpen);
   node.addEventListener("keydown", walk);
   return () => {
+    window.removeEventListener("contextmenu", makeWayForContextMenu, { capture: true });
     document.removeEventListener("keydown", chooseByKey);
     node.removeEventListener("click", closeOnAction, { capture: true });
     node.removeEventListener("toggle", takeFocus);
-    node.removeEventListener("toggle", listenForKeys);
+    node.removeEventListener("toggle", listenWhileOpen);
     node.removeEventListener("keydown", walk);
   };
 };

@@ -12,6 +12,7 @@
     defaultMenu = false,
     bordered = false,
     plain = false,
+    fillsRow = false,
     placement = "below",
     triggerStyle,
     trigger,
@@ -23,6 +24,11 @@
     bordered?: boolean;
     /** Never gives the button a background, for rows that highlight as a whole. */
     plain?: boolean;
+    /**
+     * For the button at the end of a row: on a touch screen it takes taps over the row's whole
+     * height and the space around it, where missing it would play the track.
+     */
+    fillsRow?: boolean;
     /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
     placement?: "below" | "above";
     triggerStyle?: StyleProps;
@@ -38,6 +44,8 @@
   let popover = $state<HTMLElement>();
   // Set while the menu is open at the pointer rather than at its button.
   let point = $state<MenuPoint | null>(null);
+  // Set while a right click opened the menu, which is then not the button's.
+  let atPointer = $state(false);
   let open = $state(false);
 
   // Scrolling what the menu belongs to closes it, as the browser's own menus do. The menu and its
@@ -62,7 +70,11 @@
       return;
     }
     popover.hidePopover();
-    point = { x, y };
+    point = {
+      x,
+      y,
+    };
+    atPointer = !source;
     await tick();
     popover.showPopover(source ? { source } : undefined);
     const margin = 8;
@@ -85,7 +97,12 @@
   {@attach onActionMenuOpen((target) => {
     void openAt(target);
   })}
-  {...style(menu, style.anchorScope([menuButton]), "relative flex-none")}
+  {...style(
+    menu,
+    style.anchorScope([menuButton]),
+    "relative flex-none",
+    fillsRow && "touch:flex touch:items-center touch:self-stretch",
+  )}
   data-action-menu={defaultMenu ? "default" : ""}
 >
   {#if trigger}
@@ -96,10 +113,14 @@
         plain
           ? "text-muted bg-transparent button-icon-shape actionable:ah:text-ink"
           : "button-icon data-[bordered=true]:border data-[bordered=true]:border-line data-[bordered=true]:button-size-md",
+        fillsRow &&
+          "touch:before:absolute touch:before:inset-y-0 touch:before:-right-2 touch:before:-left-3",
         {
           [menu("has-[>[popover]:popover-open]")]: plain
             ? "text-ink"
-            : "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]",
+            : !atPointer
+              ? "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]"
+              : null,
         },
         style.forward(triggerStyle ?? {}),
       )}
@@ -138,6 +159,7 @@
       open = event.newState === "open";
       if (!open) {
         point = null;
+        atPointer = false;
       }
     }}
     aria-label={label}
