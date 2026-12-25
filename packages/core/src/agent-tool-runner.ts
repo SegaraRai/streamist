@@ -20,7 +20,7 @@ import {
   LIBRARY_SQL_NOTES,
   LibraryQueryResponseSchema,
   librarySqlSchemaInfo,
-} from "./library-sql.ts";
+} from "./library-sql/index.ts";
 import { LIMITS } from "./limits.ts";
 import {
   ArtistMergePreviewSchema,

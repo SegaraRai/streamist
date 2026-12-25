@@ -1,0 +1,243 @@
+import { primaryArtistId } from "../credits.ts";
+import { parseLyrics } from "../lyrics.ts";
+import { hasPlayableAudio, type PublicLibraryEntity } from "../public-library.ts";
+import { bool } from "./columns.ts";
+import { fingerprint } from "./fingerprint.ts";
+import type { LibrarySqlRow, LibrarySqlRows, LibrarySqlTableName } from "./tables.ts";
+
+/**
+ * The tables that hold a record's rows, each with the column that names the record. Replacing a
+ * record deletes its rows in each of them and writes the new ones.
+ */
+export const LIBRARY_SQL_OWNED: Partial<
+  Record<PublicLibraryEntity["entityType"], readonly { table: LibrarySqlTableName; key: string }[]>
+> = {
+  artist: [{ table: "artists", key: "id" }],
+  album: [
+    { table: "album_rows", key: "id" },
+    { table: "album_discs", key: "album_id" },
+    { table: "album_tags", key: "album_id" },
+    { table: "credits", key: "subject_id" },
+  ],
+  track: [
+    { table: "track_rows", key: "id" },
+    { table: "track_tag_rows", key: "track_id" },
+    { table: "credits", key: "subject_id" },
+  ],
+  tag: [{ table: "tags", key: "id" }],
+  playlist: [
+    { table: "playlists", key: "id" },
+    { table: "playlist_entries", key: "playlist_id" },
+  ],
+  image: [{ table: "images", key: "id" }],
+};
+
+function credits(
+  subjectType: "album" | "track",
+  subjectId: string,
+  list: readonly {
+    artistId: string;
+    creditedAs: string | null;
+    role: string;
+    roleLabel: string | null;
+  }[],
+): LibrarySqlRow[] {
+  return list.map((credit, position) => ({
+    subject_type: subjectType,
+    subject_id: subjectId,
+    position,
+    artist_id: credit.artistId,
+    credited_as: credit.creditedAs,
+    role: credit.role,
+    role_label: credit.roleLabel,
+  }));
+}
+
+const year = (date: string | null | undefined) => (date ? Number(date.slice(0, 4)) : null);
+
+/** What the tables tell of the long texts of a track, which the snapshot leaves out. */
+export interface TrackTexts {
+  lyricsKind: "plain" | "lrc" | null;
+  hasComment: boolean;
+  /** JSON of the file's tags, without its comment. */
+  sourceTags: string | null;
+}
+
+const NO_TEXTS: TrackTexts = {
+  lyricsKind: null,
+  hasComment: false,
+  sourceTags: null,
+};
+
+/** How lyrics are written: `lrc` only where the player can follow them. */
+export function lyricsKind(lyrics: string | null): TrackTexts["lyricsKind"] {
+  if (!lyrics?.trim()) {
+    return null;
+  }
+  return parseLyrics(lyrics).lines ? "lrc" : "plain";
+}
+
+/** The ID in a `/media/source/{id}` locator, which may be absolute. */
+const sourceFileId = (path: string | null | undefined) => path?.split("/").at(-1) ?? null;
+
+/** A record's rows in the tables of {@link LIBRARY_SQL_OWNED}; `texts` are those of a track. */
+export function librarySqlRows(
+  entity: PublicLibraryEntity,
+  texts: TrackTexts = NO_TEXTS,
+): LibrarySqlRows {
+  const stamps = {
+    created_at: entity.createdAt,
+    updated_at: entity.updatedAt,
+  };
+  switch (entity.entityType) {
+    case "artist":
+      return {
+        artists: [
+          {
+            id: entity.id,
+            name: entity.name,
+            sort_name: entity.sortName,
+            language: entity.language,
+            aliases: JSON.stringify(entity.aliases),
+            description: entity.description,
+            ...stamps,
+          },
+        ],
+      };
+    case "album":
+      return {
+        album_rows: [
+          {
+            id: entity.id,
+            title: entity.title,
+            sort_title: entity.sortTitle,
+            language: entity.language,
+            artist_id: primaryArtistId(entity.credits),
+            release_date: entity.releaseDate?.value ?? null,
+            release_precision: entity.releaseDate?.precision ?? null,
+            release_year: year(entity.releaseDate?.value),
+            description: entity.description,
+            integrated_lufs: entity.analysis.integratedLufs ?? null,
+            true_peak_dbtp: entity.analysis.truePeakDbtp ?? null,
+            ...stamps,
+          },
+        ],
+        album_discs: entity.discs.map((disc) => ({
+          album_id: entity.id,
+          disc_number: disc.discNumber,
+          title: disc.title,
+          catalog: disc.catalog,
+        })),
+        album_tags: entity.tagIds.map((tagId, position) => ({
+          album_id: entity.id,
+          tag_id: tagId,
+          position,
+        })),
+        credits: credits("album", entity.id, entity.credits),
+      };
+    case "track": {
+      const audio = entity.sourceFile?.audio;
+      return {
+        track_rows: [
+          {
+            id: entity.id,
+            title: entity.title,
+            sort_title: entity.sortTitle,
+            own_language: entity.language,
+            album_id: entity.albumId,
+            artist_id: primaryArtistId(entity.credits),
+            disc_number: entity.discNumber,
+            track_number: entity.trackNumber,
+            duration_ms: entity.durationMs,
+            own_release_date: entity.releaseDate?.value ?? null,
+            own_release_precision: entity.releaseDate?.precision ?? null,
+            genre: entity.genre,
+            bpm: entity.bpm,
+            isrc: entity.isrc,
+            integrated_lufs: entity.analysis.integratedLufs ?? null,
+            true_peak_dbtp: entity.analysis.truePeakDbtp ?? null,
+            loudness_range_lu: entity.analysis.loudnessRangeLu ?? null,
+            mono: bool(entity.analysis.mono),
+            lyrics_kind: texts.lyricsKind,
+            has_comment: bool(texts.hasComment),
+            source_tags: texts.sourceTags,
+            playable: bool(hasPlayableAudio(entity)),
+            encoded_byte_size: entity.variants.reduce((sum, { byteSize }) => sum + byteSize, 0),
+            cue_split: bool(entity.cueRange !== null),
+            cue_sheet_name: entity.sourceFile?.cueSheet?.filename ?? null,
+            file_id: sourceFileId(entity.sourceFile?.downloadPath),
+            file_name: entity.sourceFile?.filename ?? null,
+            file_media_type: entity.sourceFile?.mediaType ?? null,
+            file_byte_size: entity.sourceFile?.byteSize ?? null,
+            codec: audio?.codec ?? null,
+            lossless: audio ? bool(audio.lossless) : null,
+            sample_rate: audio?.sampleRate ?? null,
+            bit_depth: audio?.bitDepth ?? null,
+            channels: audio?.channels ?? null,
+            bitrate_kbps: audio?.bitrateKbps ?? null,
+            ...stamps,
+          },
+        ],
+        track_tag_rows: entity.tagIds.map((tagId, position) => ({
+          track_id: entity.id,
+          tag_id: tagId,
+          position,
+        })),
+        credits: credits("track", entity.id, entity.credits),
+      };
+    }
+    case "tag":
+      return {
+        tags: [
+          {
+            id: entity.id,
+            name: entity.name,
+            ...stamps,
+          },
+        ],
+      };
+    case "playlist":
+      return {
+        playlists: [
+          {
+            id: entity.id,
+            title: entity.title,
+            description: entity.description,
+            track_count: entity.entries.length,
+            ...stamps,
+          },
+        ],
+        playlist_entries: entity.entries.map((entry, position) => ({
+          playlist_id: entity.id,
+          position,
+          entry_id: entry.id,
+          track_id: entry.trackId,
+        })),
+      };
+    case "image":
+      return {
+        images: [
+          {
+            id: entity.id,
+            owner_type: entity.owner.type,
+            owner_id: entity.owner.id,
+            role: entity.role,
+            name: entity.name,
+            width: entity.width,
+            height: entity.height,
+            file_name: entity.sourceFile?.filename ?? null,
+            file_media_type: entity.sourceFile?.mediaType ?? null,
+            file_byte_size: entity.sourceFile?.byteSize ?? null,
+            ...stamps,
+          },
+        ],
+      };
+    default:
+      return {};
+  }
+}
+
+/** A short fingerprint of a record's rows: a record whose rows are unchanged is not rewritten. */
+export function librarySqlFingerprint(rows: LibrarySqlRows): string {
+  return fingerprint(JSON.stringify(rows));
+}

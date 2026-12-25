@@ -9,7 +9,7 @@ import {
   LIBRARY_QUERY_MAX_LENGTH,
   LIBRARY_QUERY_MAX_ROWS,
   librarySqlTableNames,
-} from "./library-sql.ts";
+} from "./library-sql/index.ts";
 import { LIMITS } from "./limits.ts";
 import {
   AccountUpdateRequestSchema,

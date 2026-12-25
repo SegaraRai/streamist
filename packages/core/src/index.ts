@@ -16,7 +16,7 @@ export * from "./jobs.ts";
 export * from "./library-import.ts";
 export * from "./library-part/index.ts";
 export * from "./library-query.ts";
-export * from "./library-sql.ts";
+export * from "./library-sql/index.ts";
 export * from "./limits.ts";
 export * from "./locale.ts";
 export * from "./lyrics.ts";
