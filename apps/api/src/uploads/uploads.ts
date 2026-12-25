@@ -62,6 +62,7 @@ import { structuredLog } from "../ops/observability.ts";
 import { limitSigning } from "../ops/rate-limit.ts";
 import { requireMediaTransform } from "../ops/readiness.ts";
 import { jsonError, safeObjectKey, sha256Hex, uuidV7 } from "../utils.ts";
+import { readLyrics } from "./lyrics.ts";
 import { normalizeCompleteMultipartParts } from "./upload-plan.ts";
 
 const STALE_UPLOAD_AGE_MS = 24 * 60 * 60 * 1_000;
@@ -794,6 +795,26 @@ uploads.post(
         return context.json({ error: `invalid CUE sheet: ${row.filename}` }, 422);
       }
     }
+    const files = rows.map((row) => ({
+      sourceFileId: row.source_file_id!,
+      objectKey: row.object_key,
+      filename: row.filename,
+      kind: row.kind as SourceFileKind,
+      byteSize: row.byte_size,
+    }));
+    if (files.some(({ objectKey }) => !safeObjectKey(user.id, objectKey))) {
+      return context.json({ error: "invalid object key" }, 400);
+    }
+    const { lyrics, skipped } = await readLyrics(context.env.MEDIA, cueRows.length ? [] : files);
+    if (skipped.length) {
+      console.warn(
+        structuredLog("warn", "upload.lyrics_skipped", {
+          userId: user.id,
+          sourceId,
+          fileCount: skipped.length,
+        }),
+      );
+    }
     const committed = await context.env.LIBRARIES.getByName(user.durableObjectName).commitSource(
       ownerCaller(user),
       {
@@ -801,13 +822,14 @@ uploads.post(
         executor,
         targetAlbumId: json.targetAlbumId,
         discNumber: json.discNumber,
-        files: rows.map((row) => ({
+        files: rows.map((row, index) => ({
           sourceFileId: row.source_file_id!,
           objectKey: row.object_key,
           filename: row.filename,
           kind: row.kind as SourceFileKind,
           sha256: row.expected_sha256,
           cueBinding: parseStoredCueBinding(row.cue_binding),
+          lyrics: lyrics.get(files[index]!),
           imageOwner: row.image_owner ? ImageOwnerSchema.parse(JSON.parse(row.image_owner)) : null,
         })),
         cueSheets: [...cueSheets].map(([sourceFileId, sheet]) => ({ sourceFileId, sheet })),

@@ -111,7 +111,12 @@ export const TrackUpdateCommandSchema = z.object({
       discNumber: z.int().positive().optional(),
       trackNumber: z.int().nonnegative().optional(),
       comment: textInput().nullable().optional(),
-      lyrics: textInput(LYRICS_MAX_LENGTH).nullable().optional(),
+      lyrics: textInput(LYRICS_MAX_LENGTH)
+        .nullable()
+        .optional()
+        .describe(
+          "Plain text, or LRC to have the player follow the lines: [mm:ss.xx] before each, and a translation as a second line with the same time.",
+        ),
       releaseDate: ReleaseDateSchema.nullable().optional(),
       genre: optionalLineInput(GENRE_MAX_LENGTH).nullable().optional(),
       bpm: z.number().positive().nullable().optional(),

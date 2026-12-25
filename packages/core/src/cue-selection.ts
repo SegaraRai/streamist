@@ -1,19 +1,9 @@
-import { uploadKind } from "./upload-formats.ts";
+import { fileStem, leafName, uploadKind } from "./upload-formats.ts";
 
 export type CueReferenceResolution<T> =
   | { status: "matched"; file: T }
   | { status: "missing" }
   | { status: "ambiguous"; candidates: T[] };
-
-function leafName(value: string): string {
-  return (value.split(/[\\/]/u).at(-1) ?? value).normalize("NFC").toLocaleLowerCase("en-US");
-}
-
-function stem(value: string): string {
-  const filename = leafName(value);
-  const extensionIndex = filename.lastIndexOf(".");
-  return extensionIndex > 0 ? filename.slice(0, extensionIndex) : filename;
-}
 
 export function resolveCueReference<T extends { name: string; type?: string }>(
   reference: string,
@@ -28,7 +18,7 @@ export function resolveCueReference<T extends { name: string; type?: string }>(
     return { status: "ambiguous", candidates: exact };
   }
 
-  const sameStem = audioFiles.filter((file) => stem(file.name) === stem(reference));
+  const sameStem = audioFiles.filter((file) => fileStem(file.name) === fileStem(reference));
   if (sameStem.length === 1) {
     return { status: "matched", file: sameStem[0]! };
   }

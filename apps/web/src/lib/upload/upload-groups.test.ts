@@ -21,7 +21,9 @@ describe("folder imports", () => {
   });
 
   it("recognizes lossless audio, artwork and notes without browser MIME types", () => {
-    const files = ["disc.TAK", "cover.JXL", "notes.LOG"].map((name) => file("CD/" + name));
+    const files = ["disc.TAK", "cover.JXL", "notes.LOG", "disc.lrc"].map((name) =>
+      file("CD/" + name),
+    );
     expect(groupUploadSelection([...files, file("CD/random.bin")])).toEqual([files]);
   });
 

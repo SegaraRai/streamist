@@ -57,6 +57,7 @@ const formats = {
   },
   supplemental: {
     log: "text/plain",
+    lrc: "text/plain",
     txt: "text/plain",
     nfo: "text/plain",
     md: "text/markdown",
@@ -113,6 +114,23 @@ export function uploadFormat(file: UploadFile): UploadFormat {
 
 export function uploadKind(file: UploadFile): SourceFileKind {
   return uploadFormat(file).kind;
+}
+
+/** Whether a file holds lyrics, which go to the track of the audio beside it with the same name. */
+export function isLyricsFile(name: string): boolean {
+  return /\.lrc$/iu.test(name);
+}
+
+/** What a file and its companions, such as its lyrics, have in common: its name without extension. */
+export function fileStem(name: string): string {
+  const filename = leafName(name);
+  const dot = filename.lastIndexOf(".");
+  return dot > 0 ? filename.slice(0, dot) : filename;
+}
+
+/** A file name without folders, as it compares with others. */
+export function leafName(name: string): string {
+  return (name.split(/[\\/]/u).at(-1) ?? name).normalize("NFC").toLocaleLowerCase("en-US");
 }
 
 /** Served for an upload whose name and declared type match no known format. */

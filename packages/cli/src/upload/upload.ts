@@ -15,7 +15,9 @@ import {
   clipText,
   decodeCueSheet,
   detectCueSheetEncoding,
+  fileStem,
   formatForFilename,
+  isLyricsFile,
   parseCueSheet,
   planUploadParts,
   resolveCueReference,
@@ -29,11 +31,9 @@ import { z } from "zod";
 
 import type { Api } from "../auth/session.ts";
 
-export type Kind = Exclude<SourceFileKind, "supplemental">;
-
 export interface PlannedFile {
   path: string;
-  kind: Kind;
+  kind: SourceFileKind;
   cueFileIndex?: number;
   cueFileName?: string;
   /** The encoding a CUE sheet is read in. */
@@ -82,7 +82,7 @@ function cueEncoding(
 /**
  * Group a CUE sheet, an audio file or a directory into import sources the same way the web
  * importer does: each CUE sheet claims the audio it references, and images in a directory with
- * a single source become its artwork.
+ * a single source become its artwork. Lyrics files go along with the loose audio of their name.
  */
 export async function planSources(
   input: string,
@@ -145,12 +145,30 @@ export async function planSources(
     if (!audio.length) {
       throw new Error("No CUE sheet or audio file to import");
     }
+    const stems = new Set(audio.map(({ name }) => fileStem(name)));
+    const lyrics: typeof siblings = [];
+    for (const file of siblings) {
+      // An empty file cannot be uploaded, and would stop the import for nothing.
+      if (
+        isLyricsFile(file.name) &&
+        stems.has(fileStem(file.name)) &&
+        (await stat(file.path)).size > 0
+      ) {
+        lyrics.push(file);
+      }
+    }
     sources.push({
       label: basename(info.isDirectory() ? target : audio[0]!.path),
-      files: audio.map(({ path }) => ({
-        path,
-        kind: "audio" as const,
-      })),
+      files: [
+        ...audio.map(({ path }) => ({
+          path,
+          kind: "audio" as const,
+        })),
+        ...lyrics.map(({ path }) => ({
+          path,
+          kind: "supplemental" as const,
+        })),
+      ],
     });
   }
   if (info.isDirectory() && sources.length === 1) {

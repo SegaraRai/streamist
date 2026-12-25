@@ -474,6 +474,8 @@ export const TransformCommandSchema = z
             genre: z.string().trim().max(GENRE_MAX_LENGTH).nullable().default(null),
             releaseDate: ReleaseDateSchema.nullable().default(null),
             comment: z.string().max(LONG_TEXT_MAX_LENGTH).nullable().default(null),
+            /** From a file beside the audio, which goes before those its tags have. */
+            lyrics: z.string().max(LYRICS_MAX_LENGTH).optional(),
             isrc: z.string().trim().max(ISRC_MAX_LENGTH).nullable().default(null),
             contributors: z.array(IngestContributorSchema).max(LIMITS.credits).default([]),
             cueFlags: z.array(z.string().trim().min(1).max(CUE_FLAG_MAX_LENGTH)).default([]),

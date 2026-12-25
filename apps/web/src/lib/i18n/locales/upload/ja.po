@@ -40,8 +40,8 @@ msgid "Artist"
 msgstr "アーティスト"
 
 #: src/lib/upload/UploadDropZone.svelte:100
-msgid "Audio, artwork, CUE, LOG, and notes"
-msgstr "音声、アートワーク、CUE、LOG、ノート"
+msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
+msgstr "音声、アートワーク、歌詞（LRC）、CUE、LOG、ノート"
 
 #: src/lib/upload/CueEncodingDialog.svelte:141
 msgid "Cancel"
@@ -121,7 +121,7 @@ msgid "Could not remove the import"
 msgstr "取り込みを削除できませんでした"
 
 #. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:48
+#: src/lib/upload/plan-selection.ts:49
 msgid "CUE references an unselected file: {0}"
 msgstr "CUEシートが参照するファイルが選択されていません：{0}"
 
@@ -167,7 +167,7 @@ msgstr "完了済みの古いアップロードを隠す"
 msgid "Ignore CUE sheet"
 msgstr "CUEシートを無視"
 
-#: src/lib/upload/plan-selection.ts:36
+#: src/lib/upload/plan-selection.ts:37
 msgid "Import cancelled"
 msgstr "取り込みを取り消しました"
 
@@ -207,7 +207,7 @@ msgstr "メディア処理は一時的に利用できません。"
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:52
+#: src/lib/upload/plan-selection.ts:53
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "CUEシートが参照する「{0}」の候補が複数あります：{1}"
 
@@ -288,7 +288,7 @@ msgstr "再試行に失敗しました"
 msgid "Saved upload checksum no longer matches"
 msgstr "保存済みアップロードのチェックサムが一致しません"
 
-#: src/lib/upload/plan-selection.ts:97
+#: src/lib/upload/plan-selection.ts:99
 #: src/routes/(app)/upload/+page.svelte:67
 msgid "Select at least one audio file with artwork and notes."
 msgstr "アートワークやノートと一緒に、音声ファイルを1つ以上選択してください。"
@@ -321,7 +321,7 @@ msgstr "スキップ"
 msgid "Something went wrong"
 msgstr "問題が発生しました"
 
-#: src/lib/upload/plan-selection.ts:92
+#: src/lib/upload/plan-selection.ts:94
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "補足ファイルは1 MB以下にしてください"
 

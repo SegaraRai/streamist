@@ -77,6 +77,28 @@ describe("planning import sources", () => {
     await expect(planSources(join(broken, "disc.cue"))).rejects.toThrow("missing audio");
   });
 
+  it("takes the lyrics files of loose audio along, but no others", async () => {
+    const directory = await folder({
+      "1.flac": "a",
+      "2.flac": "b",
+      "1.LRC": "[00:01.00]One",
+      "2.lrc": "",
+      "3.lrc": "other",
+      "1.txt": "notes",
+    });
+    const planned = async (path: string) =>
+      (await planSources(path))[0]!.files.map((file) => [file.path, file.kind]);
+    expect(await planned(directory)).toEqual([
+      [join(directory, "1.flac"), "audio"],
+      [join(directory, "2.flac"), "audio"],
+      [join(directory, "1.LRC"), "supplemental"],
+    ]);
+    expect(await planned(join(directory, "2.flac"))).toEqual([
+      [join(directory, "2.flac"), "audio"],
+    ]);
+    expect(await planned(join(directory, "1.flac"))).toHaveLength(2);
+  });
+
   it("needs --cue-encoding when the CUE sheet's encoding is unclear", async () => {
     const directory = await folder({ "disc.flac": "audio" });
     // "漢字" in Shift_JIS reads as other ideographs in GBK.

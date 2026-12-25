@@ -201,6 +201,7 @@ it("commits a source once, and refuses another destination or transcoder", async
         kind: "audio" as const,
         sha256: "a".repeat(64),
         cueBinding: null,
+        lyrics: "[00:01.00]One",
         imageOwner: null,
       },
     ],
@@ -211,7 +212,10 @@ it("commits a source once, and refuses another destination or transcoder", async
   expect(first.created).toBe(true);
   expect(first.queue).toEqual([]);
   const [item] = data(library.jobItems(first.job.id)).items;
-  expect(item?.command.ingestPlan?.tracks[0]?.artistNames).toEqual(["Unknown Artist"]);
+  expect(item?.command.ingestPlan?.tracks[0]).toMatchObject({
+    artistNames: ["Unknown Artist"],
+    lyrics: "[00:01.00]One",
+  });
 
   const again = data(library.commitSource(caller, commit));
   expect(again).toMatchObject({ created: false, job: { id: first.job.id }, queue: [] });

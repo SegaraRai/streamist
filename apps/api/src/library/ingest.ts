@@ -1188,7 +1188,7 @@ export function materializeIngest(
       trackNumber: track.trackNumber,
       durationMs: resolvedDurationMs,
       comment: track.comment,
-      lyrics,
+      lyrics: track.lyrics ?? lyrics,
       releaseDate:
         !track.releaseDate || sameReleaseDate(track.releaseDate, albumReleaseDate)
           ? null

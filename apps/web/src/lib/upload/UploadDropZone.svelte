@@ -97,7 +97,7 @@
     </button>
   </div>
   <small>
-    {$t`Audio, artwork, CUE, LOG, and notes`}
+    {$t`Audio, artwork, lyrics (LRC), CUE, LOG, and notes`}
   </small>
 </label>
 

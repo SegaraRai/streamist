@@ -7,6 +7,7 @@
     LYRICS_MAX_LENGTH,
     TEXT_MAX_LENGTH,
     TRASH_RETENTION_DAYS,
+    decodeLyrics,
     formatReleaseDate,
     parseLyrics,
     releaseDateFromText,
@@ -133,6 +134,7 @@
   let bpm = $state("");
   let comment = $state("");
   let lyrics = $state("");
+  let lyricsInput = $state<HTMLInputElement>();
   // The snapshot has no comment or lyrics; saving leaves them alone until they are read.
   let textLoaded = $state(false);
   let tagNames = $state<string[]>([]);
@@ -192,6 +194,23 @@
         error = errorMessage(cause, msg`Could not load the comment and lyrics`);
       },
     );
+  }
+
+  /** Puts the lyrics of a file into the form, to be looked over and saved with the rest. */
+  async function loadLyrics(file: File) {
+    error = null;
+    try {
+      if (file.size > LIMITS.textFileBytes) {
+        throw new LocalizedError(msg`The lyrics are too long`);
+      }
+      const text = decodeLyrics(await file.arrayBuffer());
+      if (text.length > LYRICS_MAX_LENGTH) {
+        throw new LocalizedError(msg`The lyrics are too long`);
+      }
+      lyrics = text;
+    } catch (cause) {
+      error = errorMessage(cause, msg`Could not read the file`);
+    }
   }
 
   function openDetails() {
@@ -873,15 +892,47 @@
               disabled={!textLoaded}
               bind:value={comment}></textarea>
           </label>
-          <label {...style("form-field")}>
-            {$t`Lyrics`}
+          <div {...style("form-field")}>
+            <div {...style("flex flex-wrap items-center justify-between gap-x-3 gap-y-1")}>
+              <label for={`track-lyrics-${instanceId}`}>
+                {$t`Lyrics`}
+              </label>
+              <button
+                {...style("text-sm link disabled:opacity-50")}
+                type="button"
+                disabled={!textLoaded}
+                onclick={() => {
+                  lyricsInput?.click();
+                }}
+              >
+                {$t`Load an LRC file`}
+              </button>
+              <input
+                bind:this={lyricsInput}
+                {...style("hidden")}
+                type="file"
+                accept=".lrc,.txt"
+                onchange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) {
+                    void loadLyrics(file);
+                  }
+                }}
+              />
+            </div>
             <textarea
               {...style("form-control")}
+              id={`track-lyrics-${instanceId}`}
               maxlength={LYRICS_MAX_LENGTH}
               rows="5"
               disabled={!textLoaded}
+              aria-describedby={`track-lyrics-hint-${instanceId}`}
               bind:value={lyrics}></textarea>
-          </label>
+            <small id={`track-lyrics-hint-${instanceId}`}>
+              {$t`Lyrics in the LRC format follow the music.`}
+            </small>
+          </div>
         </fieldset>
         {#if error}
           <p role="alert" {...style("text-danger")}>

@@ -281,7 +281,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      "Read a track's comment, lyrics and original file tags, which get_tracks leaves out.",
+      "Read a track's comment, lyrics and original file tags, which get_tracks leaves out. Lyrics are plain text, or LRC when they are timed.",
     input: {
       trackId: TrackIdSchema,
       ...asProfile,
@@ -485,7 +485,7 @@ export const AGENT_TOOLS = {
     effect: "additive",
     remoteOnly: true,
     description:
-      "Stage one file of a music import. Upload the best source at hand as it is, with its tags and embedded artwork: Streamist keeps the original, reads its tags, makes its own streaming copies and splits a disc image by its CUE sheet, and takes FLAC, ALAC, WAV, AIFF, APE, TAK, TTA, WavPack and lossy formats. Never convert, re-encode, split or shrink anything first. Stage every file of one release under one sourceId, in any order: audio, CUE sheets, artwork, and rip logs (EAC, XLD) or notes of at most 1 MiB. PUT the raw file to uploadUrl, or each part to its parts[].uploadUrl keeping each response's ETag, without Authorization; mode existing needs no PUT. Then call finish_import_upload. URLs last about 15 minutes (renew_upload_urls) and must stay private.",
+      "Stage one file of a music import. Upload the best source at hand as it is, with its tags and embedded artwork: Streamist keeps the original, reads its tags, makes its own streaming copies and splits a disc image by its CUE sheet, and takes FLAC, ALAC, WAV, AIFF, APE, TAK, TTA, WavPack and lossy formats. Never convert, re-encode, split or shrink anything first. Stage every file of one release under one sourceId, in any order: audio, CUE sheets, artwork, lyrics as .lrc files named like their audio file, and rip logs (EAC, XLD) or notes of at most 1 MiB. PUT the raw file to uploadUrl, or each part to its parts[].uploadUrl keeping each response's ETag, without Authorization; mode existing needs no PUT. Then call finish_import_upload. URLs last about 15 minutes (renew_upload_urls) and must stay private.",
     input: {
       sourceId: SourceIdSchema.optional().describe(
         "Omit for the first file of an import; pass the sourceId its answer gave for the rest.",
@@ -679,7 +679,7 @@ export const AGENT_TOOLS = {
     scopes: ["library:read", "library:write"],
     effect: "destructive",
     description:
-      "Patch one track. tagIds replaces the track's own tags; album tags still apply. On conflict, read again and review the changes before retrying.",
+      "Patch one track. tagIds replaces the track's own tags; album tags still apply. lyrics takes plain text, or LRC for lyrics that follow the music. On conflict, read again and review the changes before retrying.",
     input: {
       trackId: TrackIdSchema,
       baseRevision,

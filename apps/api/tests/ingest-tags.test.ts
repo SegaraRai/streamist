@@ -25,7 +25,7 @@ vi.mock("cloudflare:workers", () => ({
 
 const sha256 = "a".repeat(64);
 
-async function ingest(useSourceMetadata: boolean) {
+async function ingest(useSourceMetadata: boolean, lyrics?: string) {
   const { db, library } = await openLibrary();
   const now = new Date().toISOString();
   const userId = randomUUIDv7();
@@ -71,6 +71,7 @@ async function ingest(useSourceMetadata: boolean) {
           discNumber: 1,
           durationMs: 1_000,
           artifactIds: [artifactId],
+          ...(lyrics ? { lyrics } : {}),
         },
       ],
     },
@@ -203,6 +204,11 @@ it("fills a lone file's track from its tags", async () => {
       ]),
     },
   ]);
+});
+
+it("takes lyrics from a file beside the audio before those in its tags", async () => {
+  const { track } = await ingest(true, "[00:01.00]Line one");
+  expect(track.lyrics).toBe("[00:01.00]Line one");
 });
 
 it("does not give a CUE sheet's tracks the lyrics of the whole file", async () => {

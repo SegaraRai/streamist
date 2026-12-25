@@ -3,6 +3,7 @@ import {
   LIMITS,
   decodeCueSheet,
   detectCueSheetEncoding,
+  isLyricsFile,
   parseCueSheet,
   resolveCueReference,
   uploadKind,
@@ -75,7 +76,8 @@ export async function planSelection(
     });
   }
   const rest: PlannedFile[] = files
-    .filter((file) => !claimed.has(file))
+    // An empty file cannot be uploaded, and lyrics without words are not worth stopping for.
+    .filter((file) => !claimed.has(file) && !(isLyricsFile(file.name) && file.size === 0))
     .map((file) => ({
       file,
       kind: uploadKind(file),

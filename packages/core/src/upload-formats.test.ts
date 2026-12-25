@@ -54,6 +54,7 @@ describe("upload formats", () => {
     expect(uploadKind({ name: "disc", type: "Audio/FLAC; codecs=flac" })).toBe("audio");
     expect(uploadKind({ name: "disc.CUE", type: "text/plain" })).toBe("cueSheet");
     expect(uploadKind({ name: "disc.log", type: "audio/wav" })).toBe("supplemental");
+    expect(uploadKind({ name: "01 Intro.LRC" })).toBe("supplemental");
     expect(formatForFilename("disc.flac/unknown")).toBeUndefined();
     expect(formatForFilename("file.constructor")).toBeUndefined();
   });

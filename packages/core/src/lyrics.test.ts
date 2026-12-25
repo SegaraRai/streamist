@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { lyricsLineAt, parseLyrics } from "./index.ts";
+import { decodeLyrics, lyricsLineAt, parseLyrics } from "./index.ts";
 
 /** The lines as `[start, text]`. */
 const timed = (source: string) =>
@@ -84,6 +84,32 @@ describe("parseLyrics", () => {
 
   it("does not take one time for all lines as timing", () => {
     expect(parseLyrics("[00:00.00]One\n[00:00.00]Two")).toEqual({ text: "One\nTwo", lines: null });
+  });
+});
+
+describe("decodeLyrics", () => {
+  it("reads Shift_JIS, UTF-16 without a BOM, and UTF-8 with one", () => {
+    const ascii = (text: string) => Array.from(text, (character) => character.charCodeAt(0));
+    // "テスト" and "漢字"
+    const shiftJis = [
+      ...ascii("[00:01.00]"),
+      0x83,
+      0x65,
+      0x83,
+      0x58,
+      0x83,
+      0x67,
+      ...ascii("\r\n[00:02.00]"),
+      0x8a,
+      0xbf,
+      0x8e,
+      0x9a,
+    ];
+    expect(decodeLyrics(new Uint8Array(shiftJis))).toBe("[00:01.00]テスト\n[00:02.00]漢字");
+    const text = "[00:01.00]One\n[00:02.00]Two";
+    const utf16 = Uint8Array.from(ascii(text).flatMap((code) => [code, 0]));
+    expect(decodeLyrics(utf16)).toBe(text);
+    expect(decodeLyrics(new TextEncoder().encode(`\uFEFF${text}\n`))).toBe(text);
   });
 });
 

@@ -40,8 +40,8 @@ msgid "Artist"
 msgstr "Artist"
 
 #: src/lib/upload/UploadDropZone.svelte:100
-msgid "Audio, artwork, CUE, LOG, and notes"
-msgstr "Audio, artwork, CUE, LOG, and notes"
+msgid "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
+msgstr "Audio, artwork, lyrics (LRC), CUE, LOG, and notes"
 
 #: src/lib/upload/CueEncodingDialog.svelte:141
 msgid "Cancel"
@@ -121,7 +121,7 @@ msgid "Could not remove the import"
 msgstr "Could not remove the import"
 
 #. placeholder {0}: section.filename
-#: src/lib/upload/plan-selection.ts:48
+#: src/lib/upload/plan-selection.ts:49
 msgid "CUE references an unselected file: {0}"
 msgstr "CUE references an unselected file: {0}"
 
@@ -167,7 +167,7 @@ msgstr "Hide older completed uploads"
 msgid "Ignore CUE sheet"
 msgstr "Ignore CUE sheet"
 
-#: src/lib/upload/plan-selection.ts:36
+#: src/lib/upload/plan-selection.ts:37
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
@@ -207,7 +207,7 @@ msgstr "Media processing is temporarily unavailable."
 
 #. placeholder {0}: section.filename
 #. placeholder {1}: resolution.candidates.map((file) => file.name).join(", ")
-#: src/lib/upload/plan-selection.ts:52
+#: src/lib/upload/plan-selection.ts:53
 msgid "More than one selected file could replace the CUE reference “{0}”: {1}"
 msgstr "More than one selected file could replace the CUE reference “{0}”: {1}"
 
@@ -288,7 +288,7 @@ msgstr "Retry failed"
 msgid "Saved upload checksum no longer matches"
 msgstr "Saved upload checksum no longer matches"
 
-#: src/lib/upload/plan-selection.ts:97
+#: src/lib/upload/plan-selection.ts:99
 #: src/routes/(app)/upload/+page.svelte:67
 msgid "Select at least one audio file with artwork and notes."
 msgstr "Select at least one audio file with artwork and notes."
@@ -321,7 +321,7 @@ msgstr "Skipped"
 msgid "Something went wrong"
 msgstr "Something went wrong"
 
-#: src/lib/upload/plan-selection.ts:92
+#: src/lib/upload/plan-selection.ts:94
 msgid "Supplemental files must be 1 MB or smaller"
 msgstr "Supplemental files must be 1 MB or smaller"
 

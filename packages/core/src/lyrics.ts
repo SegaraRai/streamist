@@ -1,3 +1,6 @@
+import { detectTextEncoding } from "./text-encoding.ts";
+import { multiLine } from "./text.ts";
+
 /**
  * Lyrics are stored as they were written, plain or as LRC, and read here where they are shown, so
  * that an edit starts from the original. LRC has no standard; what is read is what players agree on:
@@ -106,6 +109,14 @@ export function parseLyrics(source: string): Lyrics {
 
 function joinLines(before: string, after: string): string {
   return before && after ? `${before}\n${after}` : before || after;
+}
+
+/**
+ * The text of a lyrics file as a track keeps it. Its encoding is the likeliest one: lyrics that are
+ * read wrong are easily replaced, so nobody is asked.
+ */
+export function decodeLyrics(bytes: ArrayBuffer | ArrayBufferView): string {
+  return multiLine(detectTextEncoding(bytes, (text) => parseLyrics(text).lines !== null).text);
 }
 
 /** The index of the line that is sung at a time, or -1 before the first. */

@@ -10,6 +10,11 @@ export const LIMITS = {
   filesPerImport: 2_000,
   /** A CUE sheet or a note, which the Worker reads whole. */
   textFileBytes: 1024 * 1024,
+  /**
+   * Lyrics that a file beside the audio brings, as JSON: they travel with the command that imports
+   * the track, and a queue takes messages of 128 KB.
+   */
+  importedLyricsBytes: 64 * 1024,
   /** Parts of one upload; R2 takes no more. */
   uploadParts: 10_000,
   /** Parts that one request signs or records. */

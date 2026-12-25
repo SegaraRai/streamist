@@ -121,7 +121,9 @@ function registerTracks(program: Command) {
     });
   track
     .command("update")
-    .description("Patch one track, e.g. --set title=Intro --set trackNumber:=1")
+    .description(
+      "Patch one track, e.g. --set title=Intro --set trackNumber:=1; lyrics takes plain text or LRC",
+    )
     .argument("<trackId>")
     .addOption(setOption())
     .addOption(patchOption())

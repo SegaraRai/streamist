@@ -42,6 +42,8 @@ export interface CommittedFile {
   /** What the upload declared, if anything. */
   sha256: string | null;
   cueBinding: CueAudioBinding | null;
+  /** The words of an audio file, from a lyrics file with its name. */
+  lyrics?: string | undefined;
   imageOwner: {
     type: "album" | "artist" | "playlist";
     id: string;
@@ -333,6 +335,8 @@ export function commitSource(
             null,
           releaseDate: cueReleaseDate(plan.cue),
           comment: plannedTrack.track.rems.find(({ key }) => key === "COMMENT")?.value ?? null,
+          // A file that a CUE sheet divides has no lyrics for each of its tracks.
+          ...(plan.file.lyrics && !plan.cueFile ? { lyrics: plan.file.lyrics } : {}),
           isrc: plannedTrack.track.isrc,
           contributors: ingestContributors({
             songwriter: plannedTrack.track.songwriter ?? plan.cue?.songwriter,

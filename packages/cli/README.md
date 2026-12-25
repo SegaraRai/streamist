@@ -61,6 +61,8 @@ uploading:
 - Each CUE sheet becomes one import, with the audio it names, even if the file extension differs.
 - Audio without a CUE sheet becomes one import.
 - Images in a directory that holds a single import become its artwork.
+- An `.lrc` file beside audio without a CUE sheet becomes the lyrics of the track with its name, such
+  as `01 Intro.lrc` for `01 Intro.flac`, and goes before lyrics in the tags.
 
 | Option                    | Effect                                                                                     |
 | ------------------------- | ------------------------------------------------------------------------------------------ |
@@ -121,6 +123,8 @@ streamist profile rules set PROFILE_ID --include album:ALBUM_ID --exclude tag:TA
 ```
 
 - `--set key=text` sets a text, and `--set key:=json` a number, `null`, a list or an object.
+- `lyrics` takes plain text, or LRC (`[mm:ss.xx]` before each line) for lyrics that follow the music:
+  `--set "lyrics=$(cat song.lrc)"`, or `--set "lyrics=$(Get-Content -Raw song.lrc)"` in PowerShell.
 - Deleting, merging and `library repair` ask first; pass `--yes` in scripts.
 - Merges and edits of many tracks cannot be undone. `--dry-run` shows what they would change, without
   changing it. `--query` chooses tracks with that text in the title or an artist name.
