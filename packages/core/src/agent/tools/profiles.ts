@@ -9,7 +9,7 @@ import {
   ProfileVisibilityRuleSchema,
   ProfilesResponseSchema,
 } from "../../library/profiles.ts";
-import { err, ok, profileAnswer, type AgentClient } from "../client.ts";
+import { answerData, notFound, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";
 
 export const profileTools = {
@@ -72,25 +72,16 @@ export function profileHandlers(client: AgentClient): HandlersOf<typeof profileT
 
   return {
     async list_profiles() {
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: ProfilesResponseSchema,
-          })
-          .parse(await request("/manage/profiles")).data,
-      );
+      return ok(answerData(await request("/manage/profiles"), ProfilesResponseSchema));
     },
 
     async get_profile_rules({ profileId }) {
       const answer = await change("/manage/profiles/" + profileId + "/rules", "GET");
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok(
-        profileAnswer(
+        answerData(
           answer.body,
           z.object({
             rules: z.array(ProfileVisibilityRuleSchema),
@@ -100,35 +91,24 @@ export function profileHandlers(client: AgentClient): HandlersOf<typeof profileT
     },
 
     async create_profile(profile) {
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: ProfileSchema,
-          })
-          .parse(await request("/manage/profiles", profile)).data,
-      );
+      return ok(answerData(await request("/manage/profiles", profile), ProfileSchema));
     },
 
     async update_profile({ profileId, patch }) {
       const answer = await change("/manage/profiles/" + profileId, "PATCH", patch);
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
-      return ok(profileAnswer(answer.body, ProfileSchema));
+      return ok(answerData(answer.body, ProfileSchema));
     },
 
     async set_profile_rules({ profileId, rules }) {
       const answer = await change("/manage/profiles/" + profileId + "/rules", "PUT", { rules });
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok(
-        profileAnswer(
+        answerData(
           answer.body,
           z.object({
             profile: ProfileSchema,
@@ -140,9 +120,7 @@ export function profileHandlers(client: AgentClient): HandlersOf<typeof profileT
     async delete_profile({ profileId }) {
       const answer = await change("/manage/profiles/" + profileId, "DELETE");
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok({
         outcome: "deleted",

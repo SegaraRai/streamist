@@ -21,8 +21,8 @@ import {
 } from "../../library/search.ts";
 import { planMediaDownloads } from "../../media/media-download.ts";
 import { AlbumIdSchema, ArtistIdSchema, TrackIdSchema } from "../../primitives.ts";
-import { type AgentClient, data, err, ok } from "../client.ts";
-import { type HandlersOf, asProfile, pageLimit, tool } from "../tool.ts";
+import { data, err, ok, type AgentClient } from "../client.ts";
+import { asProfile, pageLimit, tool, type HandlersOf } from "../tool.ts";
 
 export const browseTools = {
   search_library: tool({
@@ -115,7 +115,7 @@ export const browseTools = {
 } as const;
 
 export function browseHandlers(client: AgentClient): HandlersOf<typeof browseTools> {
-  const { request, snapshot, runtime } = client;
+  const { request, send, snapshot, runtime } = client;
 
   return {
     async search_library({ query, kind, offset = 0, limit = 30 }) {
@@ -141,13 +141,7 @@ export function browseHandlers(client: AgentClient): HandlersOf<typeof browseToo
     },
 
     async query_library({ sql }) {
-      const response = await runtime.fetch("/library/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sql,
-        }),
-      });
+      const response = await send("/library/query", "POST", { sql });
       const body = (await response.json().catch(() => null)) as {
         error?: {
           message?: string;

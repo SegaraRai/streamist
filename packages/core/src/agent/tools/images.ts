@@ -15,16 +15,16 @@ import {
 } from "../../management/management.ts";
 import { ImageIdSchema, SourceFileIdSchema, SourceIdSchema } from "../../primitives.ts";
 import { FILENAME_MAX_LENGTH, lineInput } from "../../text/text.ts";
-import { type AgentClient, data, err, ok } from "../client.ts";
+import { data, err, ok, type AgentClient } from "../client.ts";
 import {
-  type HandlersOf,
   IN_THE_TRASH,
   asProfile,
   baseRevisionInput,
   commandFields,
   tool,
+  type HandlersOf,
 } from "../tool.ts";
-import { multipartCompletion, sha256Input, uploadSteps, completion } from "../uploads.ts";
+import { completion, multipartCompletion, sha256Input, uploadSteps } from "../uploads.ts";
 
 export const imageTools = {
   list_images: tool({

@@ -10,7 +10,7 @@ import {
 } from "../../management/management.ts";
 import { AlbumIdSchema, ArtistIdSchema, TagIdSchema, TrackIdSchema } from "../../primitives.ts";
 import type { AgentClient } from "../client.ts";
-import { type HandlersOf, IN_THE_TRASH, baseRevisionInput, tool } from "../tool.ts";
+import { IN_THE_TRASH, baseRevisionInput, tool, type HandlersOf } from "../tool.ts";
 
 export const catalogTools = {
   create_artist: tool({

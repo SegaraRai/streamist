@@ -12,8 +12,15 @@ import {
   TrackBatchUpdateCommandSchema,
 } from "../../management/management.ts";
 import { AlbumIdSchema, ArtistIdSchema } from "../../primitives.ts";
-import { type AgentClient, type AgentToolResult, err, ok } from "../client.ts";
-import { type HandlersOf, baseRevisionInput, pageLimit, tool } from "../tool.ts";
+import {
+  answerData,
+  assertOk,
+  err,
+  ok,
+  type AgentClient,
+  type AgentToolResult,
+} from "../client.ts";
+import { baseRevisionInput, pageLimit, tool, type HandlersOf } from "../tool.ts";
 
 const encoder = new TextEncoder();
 
@@ -136,7 +143,7 @@ export const bulkTools = {
 } as const;
 
 export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> {
-  const { request, snapshot, apply, runtime } = client;
+  const { request, send, snapshot, apply, runtime } = client;
 
   /** Proves that this caller was shown the preview of exactly this merge at this revision. */
   const mergeKey = (
@@ -153,17 +160,7 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
     path: string,
     body?: unknown,
   ): Promise<{ preview: T } | { refusal: AgentToolResult }> {
-    const response = await runtime.fetch(path, {
-      method: body ? "POST" : "GET",
-      ...(body
-        ? {
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(body),
-          }
-        : {}),
-    });
+    const response = await send(path, body ? "POST" : "GET", body);
     if (response.status === 422) {
       const { error } = z
         .object({
@@ -179,17 +176,9 @@ export function bulkHandlers(client: AgentClient): HandlersOf<typeof bulkTools> 
         }),
       };
     }
-    if (!response.ok) {
-      throw new Error("Streamist HTTP " + response.status);
-    }
-    const answer = z
-      .object({
-        ok: z.literal(true),
-        data: schema,
-      })
-      .parse(await response.json());
+    assertOk(response);
     return {
-      preview: answer.data,
+      preview: answerData(await response.json(), schema),
     };
   }
 

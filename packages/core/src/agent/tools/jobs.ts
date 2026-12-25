@@ -3,7 +3,7 @@ import { z } from "zod";
 import { GetJobResponseSchema, ListJobsResponseSchema } from "../../api.ts";
 import { EmbeddedCueResolutionSchema } from "../../ingest/media.ts";
 import { JobIdSchema, JobItemIdSchema } from "../../primitives.ts";
-import { data, err, ok, type AgentClient } from "../client.ts";
+import { data, notFound, ok, type AgentClient } from "../client.ts";
 import { pageLimit, tool, type HandlersOf } from "../tool.ts";
 
 const cursorInput = z.string().optional().describe("nextCursor from the previous page.");
@@ -90,9 +90,7 @@ export function jobHandlers(client: AgentClient): HandlersOf<typeof jobTools> {
           : undefined;
       const answer = await change("/library/jobs/" + jobId + "/retry", "POST", body);
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok({
         outcome: "queued",
@@ -102,9 +100,7 @@ export function jobHandlers(client: AgentClient): HandlersOf<typeof jobTools> {
     async transcode_job_in_cloud({ jobId }) {
       const answer = await change("/library/jobs/" + jobId + "/cloud", "POST");
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok({
         outcome: "queued",
@@ -114,9 +110,7 @@ export function jobHandlers(client: AgentClient): HandlersOf<typeof jobTools> {
     async remove_job({ jobId }) {
       const answer = await change("/library/jobs/" + jobId, "DELETE");
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok({
         outcome: "removed",

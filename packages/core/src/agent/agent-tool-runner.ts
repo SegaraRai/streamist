@@ -1,8 +1,12 @@
-import { z } from "zod";
-
 import { ProfilesResponseSchema, selectProfile } from "../library/profiles.ts";
 import { AGENT_TOOLS, type AgentToolInput, type AgentToolName } from "./agent-tools.ts";
-import { agentClient, type AgentToolResult, type AgentToolRuntime } from "./client.ts";
+import {
+  agentClient,
+  answerData,
+  assertOk,
+  type AgentToolResult,
+  type AgentToolRuntime,
+} from "./client.ts";
 import { accountHandlers } from "./tools/account.ts";
 import { browseHandlers } from "./tools/browse.ts";
 import { bulkHandlers } from "./tools/bulk.ts";
@@ -50,15 +54,8 @@ export function agentToolHandlers(runtime: AgentToolRuntime): AgentToolHandlers 
           isError: true,
         };
       }
-      if (!response.ok) {
-        throw new Error("Streamist HTTP " + response.status);
-      }
-      const { profiles } = z
-        .object({
-          ok: z.literal(true),
-          data: ProfilesResponseSchema,
-        })
-        .parse(await response.json()).data;
+      assertOk(response);
+      const { profiles } = answerData(await response.json(), ProfilesResponseSchema);
       const selected = selectProfile(profiles, input.profile);
       if ("error" in selected) {
         return {

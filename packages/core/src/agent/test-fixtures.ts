@@ -20,5 +20,8 @@ export function handlers(answer: (path: string) => Response) {
     scopes: heldScopes({ owner: true, browser: false }),
     previewSecret: "secret",
   });
-  return { tools, requests };
+  return {
+    tools,
+    requests,
+  };
 }

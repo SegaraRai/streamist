@@ -14,8 +14,8 @@ import {
   SessionSummarySchema,
 } from "../../management/management.ts";
 import { USERNAME_MAX_LENGTH, lineInput } from "../../text/text.ts";
-import { type AgentClient, err, ok } from "../client.ts";
-import { type HandlersOf, tool } from "../tool.ts";
+import { answerData, assertOk, err, notFound, ok, type AgentClient } from "../client.ts";
+import { tool, type HandlersOf } from "../tool.ts";
 
 const appIdInput = z.string().min(1).describe("A connected app's ID, as list_signins lists it.");
 
@@ -97,21 +97,19 @@ export const accountTools = {
 } as const;
 
 export function accountHandlers(client: AgentClient): HandlersOf<typeof accountTools> {
-  const { request, change, runtime } = client;
+  const { request, send, change } = client;
 
   return {
     async update_account(patch) {
       const answer = await change("/manage/account", "PATCH", patch);
       return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: z.object({
-              displayName: z.string(),
-              locale: z.string(),
-            }),
-          })
-          .parse(answer.body).data,
+        answerData(
+          answer.body,
+          z.object({
+            displayName: z.string(),
+            locale: z.string(),
+          }),
+        ),
       );
     },
 
@@ -122,35 +120,28 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
         request("/manage/account/passkeys"),
       ]);
       return ok({
-        browsers: z
-          .object({
-            ok: z.literal(true),
-            data: z.object({
-              sessions: z.array(SessionSummarySchema),
-            }),
-          })
-          .parse(sessions).data.sessions,
-        apps: z
-          .object({
-            ok: z.literal(true),
-            data: z.object({
-              grants: z.array(GrantSummarySchema),
-            }),
-          })
-          .parse(apps).data.grants,
-        passkeys: z
-          .object({
-            ok: z.literal(true),
-            data: z.object({
-              passkeys: z.array(PasskeySummarySchema),
-            }),
-          })
-          .parse(passkeys)
-          .data.passkeys.map(({ id, name, createdAt }) => ({
-            id,
-            name,
-            createdAt,
-          })),
+        browsers: answerData(
+          sessions,
+          z.object({
+            sessions: z.array(SessionSummarySchema),
+          }),
+        ).sessions,
+        apps: answerData(
+          apps,
+          z.object({
+            grants: z.array(GrantSummarySchema),
+          }),
+        ).grants,
+        passkeys: answerData(
+          passkeys,
+          z.object({
+            passkeys: z.array(PasskeySummarySchema),
+          }),
+        ).passkeys.map(({ id, name, createdAt }) => ({
+          id,
+          name,
+          createdAt,
+        })),
       });
     },
 
@@ -159,9 +150,7 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
         name,
       });
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok({
         outcome: "renamed",
@@ -172,16 +161,9 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
     async disconnect_app({ appId }) {
       const answer = await change("/manage/account/grants/" + encodeURIComponent(appId), "DELETE");
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
-      const { revokedCurrent } = z
-        .object({
-          ok: z.literal(true),
-          data: GrantRevokeResultSchema,
-        })
-        .parse(answer.body).data;
+      const { revokedCurrent } = answerData(answer.body, GrantRevokeResultSchema);
       return ok({
         outcome: "disconnected",
         revokedCurrent,
@@ -194,16 +176,9 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
         "DELETE",
       );
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
-      const { revokedCurrent } = z
-        .object({
-          ok: z.literal(true),
-          data: SessionRevokeResultSchema,
-        })
-        .parse(answer.body).data;
+      const { revokedCurrent } = answerData(answer.body, SessionRevokeResultSchema);
       return ok({
         outcome: "signed_out",
         revokedCurrent,
@@ -215,29 +190,17 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
         request("/manage/instance/members"),
         request("/manage/instance/invitations"),
       ]);
-      const result = <T extends z.ZodRawShape>(shape: T) =>
-        z.object({
-          ok: z.literal(true),
-          data: z.object(shape),
-        });
       return ok({
-        members: result({
-          members: z.array(MemberSummarySchema),
-        }).parse(members).data.members,
-        invitations: result({
-          invitations: z.array(InvitationSummarySchema),
-        }).parse(invitations).data.invitations,
+        members: answerData(members, z.object({ members: z.array(MemberSummarySchema) })).members,
+        invitations: answerData(
+          invitations,
+          z.object({ invitations: z.array(InvitationSummarySchema) }),
+        ).invitations,
       });
     },
 
     async create_invitation({ username }) {
-      const response = await runtime.fetch("/manage/instance/invitations", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ username }),
-      });
+      const response = await send("/manage/instance/invitations", "POST", { username });
       if (response.status === 409) {
         // Too many open links, or a member already has the username: the code says which.
         const { error } = z
@@ -249,15 +212,8 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
           outcome: error.code,
         });
       }
-      if (!response.ok) {
-        throw new Error("Streamist HTTP " + response.status);
-      }
-      const { data: created } = z
-        .object({
-          ok: z.literal(true),
-          data: InvitationCreatedSchema,
-        })
-        .parse(await response.json());
+      assertOk(response);
+      const created = answerData(await response.json(), InvitationCreatedSchema);
       return ok({
         outcome: "created",
         ...created,
@@ -270,9 +226,7 @@ export function accountHandlers(client: AgentClient): HandlersOf<typeof accountT
         "DELETE",
       );
       if (!answer.found) {
-        return err({
-          outcome: "not_found",
-        });
+        return notFound();
       }
       return ok({
         outcome: "revoked",

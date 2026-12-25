@@ -8,21 +8,18 @@ import {
 } from "../../playback/playback.ts";
 import { MAX_QUEUE_PAGE, PlaybackQueuePageSchema } from "../../playback/shared-queue.ts";
 import { DeviceIdSchema } from "../../primitives.ts";
-import { err, ok, type AgentClient } from "../client.ts";
+import { answerData, assertOk, err, ok, type AgentClient } from "../client.ts";
 import { asProfile, tool, type HandlersOf } from "../tool.ts";
 
 const PlaybackOverviewSchema = z.object({
-  ok: z.literal(true),
-  data: z.object({
-    serverTime: z.int(),
-    devices: z.array(PlaybackDeviceSchema),
-    session: PlaybackSessionSchema,
-  }),
+  serverTime: z.int(),
+  devices: z.array(PlaybackDeviceSchema),
+  session: PlaybackSessionSchema,
 });
 
 // A position is anchored to the hub's clock; an agent reads it as of the response.
 const overview = (body: unknown) => {
-  const { serverTime, devices, session } = PlaybackOverviewSchema.parse(body).data;
+  const { serverTime, devices, session } = answerData(body, PlaybackOverviewSchema);
   const state = session.state && {
     ...session.state,
     positionMs: playbackPositionMs(session.state, serverTime),
@@ -93,30 +90,22 @@ export const playbackTools = {
 } as const;
 
 export function playbackHandlers(client: AgentClient): HandlersOf<typeof playbackTools> {
-  const { request, runtime } = client;
+  const { request, send } = client;
 
   async function control(body: unknown) {
-    const response = await runtime.fetch("/playback/control", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
+    const response = await send("/playback/control", "POST", body);
     const answer: unknown = await response.json().catch(() => null);
     if (response.status === 409) {
       return err(answer);
     }
-    if (!response.ok) {
-      throw new Error("Streamist HTTP " + response.status);
-    }
+    assertOk(response);
     return ok(overview(answer));
   }
 
   return {
     async get_playback() {
       const body = await request("/playback");
-      const { serverTime, session } = PlaybackOverviewSchema.parse(body).data;
+      const { serverTime, session } = answerData(body, PlaybackOverviewSchema);
       return ok({
         ...overview(body),
         serverTime,
@@ -136,14 +125,7 @@ export function playbackHandlers(client: AgentClient): HandlersOf<typeof playbac
         query.set("limit", String(limit));
       }
       const suffix = query.size > 0 ? `?${query.toString()}` : "";
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: PlaybackQueuePageSchema,
-          })
-          .parse(await request(`/playback/queue${suffix}`)).data,
-      );
+      return ok(answerData(await request(`/playback/queue${suffix}`), PlaybackQueuePageSchema));
     },
 
     async control_playback({ command, deviceId }) {

@@ -9,7 +9,7 @@ import {
   TrashListSchema,
   TrashRestoreResultSchema,
 } from "../../management/management.ts";
-import { err, ok, type AgentClient } from "../client.ts";
+import { answerData, assertOk, err, ok, type AgentClient } from "../client.ts";
 import { tool, type HandlersOf } from "../tool.ts";
 
 const trashIdInput = z.string().min(1).describe("A deletion's ID, as list_trash lists it.");
@@ -72,26 +72,17 @@ export const maintenanceTools = {
 } as const;
 
 export function maintenanceHandlers(client: AgentClient): HandlersOf<typeof maintenanceTools> {
-  const { request, runtime } = client;
+  const { request, send } = client;
 
   return {
     async list_trash() {
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: TrashListSchema,
-          })
-          .parse(await request("/manage/library/trash")).data,
-      );
+      return ok(answerData(await request("/manage/library/trash"), TrashListSchema));
     },
 
     async get_trash_originals({ trashId }) {
-      const response = await runtime.fetch(
+      const response = await send(
         `/manage/library/trash/${encodeURIComponent(trashId)}/originals`,
-        {
-          method: "POST",
-        },
+        "POST",
       );
       if (response.status === 404) {
         const { error } = z
@@ -103,25 +94,14 @@ export function maintenanceHandlers(client: AgentClient): HandlersOf<typeof main
           .parse(await response.json());
         return err(error);
       }
-      if (!response.ok) {
-        throw new Error("Streamist HTTP " + response.status);
-      }
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: MediaArchiveLinkSchema,
-          })
-          .parse(await response.json()).data,
-      );
+      assertOk(response);
+      return ok(answerData(await response.json(), MediaArchiveLinkSchema));
     },
 
     async restore_trash({ trashId }) {
-      const response = await runtime.fetch(
+      const response = await send(
         `/manage/library/trash/${encodeURIComponent(trashId)}/restore`,
-        {
-          method: "POST",
-        },
+        "POST",
       );
       if (response.status === 404 || response.status === 409) {
         const { error } = z
@@ -135,55 +115,25 @@ export function maintenanceHandlers(client: AgentClient): HandlersOf<typeof main
           .parse(await response.json());
         return err(error);
       }
-      if (!response.ok) {
-        throw new Error("Streamist HTTP " + response.status);
-      }
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: TrashRestoreResultSchema,
-          })
-          .parse(await response.json()).data,
-      );
+      assertOk(response);
+      return ok(answerData(await response.json(), TrashRestoreResultSchema));
     },
 
     async get_library_usage() {
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: LibraryUsageSchema,
-          })
-          .parse(await request("/manage/library/usage")).data,
-      );
+      return ok(answerData(await request("/manage/library/usage"), LibraryUsageSchema));
     },
 
     async check_library() {
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: RepairReportSchema,
-          })
-          .parse(await request("/manage/library/repair")).data,
-      );
+      return ok(answerData(await request("/manage/library/repair"), RepairReportSchema));
     },
 
     async repair_library() {
-      const repaired = z
-        .object({
-          ok: z.literal(true),
-          data: RepairReportSchema,
-        })
-        .parse(await request("/manage/library/repair", {})).data;
+      const repaired = answerData(await request("/manage/library/repair", {}), RepairReportSchema);
       // What the repair queued for deletion goes now rather than in the next scheduled pass.
-      const deleted = z
-        .object({
-          ok: z.literal(true),
-          data: ObjectReconciliationReportSchema,
-        })
-        .parse(await request("/manage/library/reconcile/deletions", {})).data;
+      const deleted = answerData(
+        await request("/manage/library/reconcile/deletions", {}),
+        ObjectReconciliationReportSchema,
+      );
       return ok({
         ...repaired,
         deletions: deleted,
@@ -191,14 +141,7 @@ export function maintenanceHandlers(client: AgentClient): HandlersOf<typeof main
     },
 
     async get_backup_status() {
-      return ok(
-        z
-          .object({
-            ok: z.literal(true),
-            data: BackupStatusSchema,
-          })
-          .parse(await request("/manage/instance/backups")).data,
-      );
+      return ok(answerData(await request("/manage/instance/backups"), BackupStatusSchema));
     },
   };
 }
