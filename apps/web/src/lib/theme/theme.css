@@ -396,6 +396,13 @@
     --page-scrollbar-cover: calc(var(--player-bottom-offset) + var(--player-bar-height));
   }
 
+  /* What lies over the page has the attention: a sheet, from the first pixel it is pulled up until
+     it is gone, an open menu that shows as one, or a dialog. */
+  html:has([data-bottom-sheet]:not([popover]), [data-bottom-sheet]:popover-open, dialog:modal)
+    .page-scrollbar-track {
+    visibility: hidden;
+  }
+
   .page-scrollbar-track .scrollbar-thumb {
     top: 0;
     right: 0;

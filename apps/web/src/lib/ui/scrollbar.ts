@@ -264,12 +264,20 @@ export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLEle
     // First in the page, so that it sticks from the top of the page's box; it takes no room.
     node.prepend(rail);
 
+    let seen = window.scrollY;
+
     function place() {
       thumb.place(track.clientHeight);
     }
 
+    // Locking the page scrolls it to its top, and unlocking it back to where it was (see
+    // scroll-lock.ts). Nobody scrolled then, so neither shows the thumb.
     function onScroll() {
       place();
+      if (!thumb.scrollable || Math.abs(window.scrollY - seen) < 1) {
+        return;
+      }
+      seen = window.scrollY;
       thumb.flash();
     }
 

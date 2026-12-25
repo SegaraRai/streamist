@@ -181,6 +181,7 @@
     )}
     {id}
     data-action-popover
+    data-bottom-sheet={sheet || undefined}
     popover="auto"
     onbeforetoggle={(event) => {
       if (event.target === event.currentTarget && event.newState === "open") {

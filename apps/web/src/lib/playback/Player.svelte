@@ -216,6 +216,7 @@
         "transition-transform duration-280 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none",
       { "--sheet-offset": `${String(sheetOffset ?? 0)}px` },
     )}
+    data-bottom-sheet
     data-sideways-swipe
   >
     <FullPlayer preview={!sheetOpen} sheet={sheetControl} />
