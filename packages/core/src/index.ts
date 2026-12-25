@@ -19,6 +19,7 @@ export * from "./library-query.ts";
 export * from "./library-sql.ts";
 export * from "./limits.ts";
 export * from "./locale.ts";
+export * from "./lyrics.ts";
 export * from "./management-plan.ts";
 export * from "./management.ts";
 export * from "./media-download.ts";

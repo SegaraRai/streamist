@@ -12,6 +12,7 @@
   import { isolateFocus } from "#lib/ui/focus-isolation.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
+  import Lyrics from "./Lyrics.svelte";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
   import PlaybackProgress from "./PlaybackProgress.svelte";
@@ -42,6 +43,7 @@
   let queueOpen = $state(false);
   let idle = $state(false);
   let root = $state<HTMLElement>();
+  let stage = $state<HTMLElement>();
 
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -225,18 +227,19 @@
           </div>
         {:else}
           <div
+            bind:this={stage}
             {@attach scrollbar()}
             {...style("overflow-y-auto overscroll-contain h-svh min-h-0 pe-8 full-player-lyrics")}
           >
-            {#if view === "lyrics"}
-              <p
+            {#if view === "lyrics" && playback.lyrics}
+              <Lyrics
                 {...style(
-                  "max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold tracking-tight whitespace-pre-wrap select-text",
+                  "max-w-[32em] text-[clamp(1.75rem,2.4vw,4.5rem)]/normal font-bold tracking-tight",
                 )}
-              >
-                {playback.lyrics}
-              </p>
-            {:else}
+                lyrics={playback.lyrics}
+                scrollRoot={stage}
+              />
+            {:else if view !== "lyrics"}
               <NowPlayingDetails
                 {...style("max-w-[40em] text-[clamp(1rem,1.15vw,1.75rem)]")}
                 {view}

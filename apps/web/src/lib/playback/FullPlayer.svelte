@@ -20,6 +20,7 @@
 
   import { WIDE_PLAYER_QUERY } from "./full-player.ts";
   import FullPlayerShowcase from "./FullPlayerShowcase.svelte";
+  import Lyrics from "./Lyrics.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import NowPlayingMini from "./NowPlayingMini.svelte";
@@ -609,18 +610,19 @@
           {/each}
         </div>
         <div {...style("pe-6")}>
-          {#if detailView === "lyrics"}
-            <p
-              {...style(
-                "text-[clamp(1.35rem,3vw,2.25rem)]/[1.6] font-semibold whitespace-pre-wrap select-text",
-                { "data-[no-lyrics=true]:": "pt-10 text-center font-normal text-base text-muted" },
-              )}
-              data-no-lyrics={!playback.lyrics}
-            >
-              {playback.lyrics ?? $t`Lyrics are not available for this track.`}
-            </p>
-          {:else}
+          {#if detailView !== "lyrics"}
             <NowPlayingDetails view={detailView} />
+          {:else if playback.lyrics}
+            <Lyrics
+              {...style("text-[clamp(1.35rem,3vw,2.25rem)]/[1.6] font-semibold")}
+              lyrics={playback.lyrics}
+              scrollRoot={scroller}
+              follow={!preview && activePage === 1}
+            />
+          {:else}
+            <p {...style("pt-10 text-center text-base text-muted")}>
+              {$t`Lyrics are not available for this track.`}
+            </p>
           {/if}
         </div>
       </section>

@@ -31,7 +31,7 @@
   </header>
 
   <p {...style("min-h-32 text-ink leading-8 whitespace-pre-wrap")}>
-    {playback.lyrics ?? $t`Lyrics are not available for this track.`}
+    {playback.lyrics?.text ?? $t`Lyrics are not available for this track.`}
   </p>
 
   <div {...style("mt-7 pt-5 border-line border-t")}>

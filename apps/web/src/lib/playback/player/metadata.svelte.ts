@@ -1,6 +1,7 @@
 import { browser } from "$app/env";
 import type { Track } from "@streamist/client";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
+import { parseLyrics, type Lyrics } from "@streamist/core";
 import type { MediaSessionControls, PlayerAudio } from "@streamist/player";
 import type { playbackMedia } from "@streamist/player/media";
 import { untrack } from "svelte";
@@ -39,6 +40,10 @@ export class PlayerMetadata {
 
   #trackTexts = new Map<string, Promise<TrackText>>();
   #currentText = $state<(TrackText & { trackId: string }) | null>(null);
+  readonly #currentLyrics = $derived.by(() => {
+    const lyrics = parseLyrics(this.#currentText?.lyrics ?? "");
+    return lyrics.text ? lyrics : null;
+  });
   /** The track whose metadata the system controls show, as last sent. */
   #shownMetadata: { trackId: string; key: string } | null = null;
   #stopWatching: (() => void) | null = null;
@@ -49,11 +54,11 @@ export class PlayerMetadata {
     this.#host = host;
   }
 
-  lyricsFor(track: Track | null): string | null {
+  lyricsFor(track: Track | null): Lyrics | null {
     if (!track || this.#currentText?.trackId !== track.id) {
       return null;
     }
-    return this.#currentText.lyrics || null;
+    return this.#currentLyrics;
   }
 
   offlineUrl(trackId: string): string | undefined {

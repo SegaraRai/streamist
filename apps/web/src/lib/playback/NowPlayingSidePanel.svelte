@@ -14,14 +14,18 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
+  import { currentLyricsLine } from "./lyrics-line.svelte.ts";
   import { runPlaybackViewTransition } from "./playback-view-transition.ts";
   import PlaybackHistory from "./PlaybackHistory.svelte";
   import PlaybackQueue from "./PlaybackQueue.svelte";
   import { trackAmbienceStyle } from "./track-ambience.ts";
 
+  const LYRICS_LINES = 6;
+
   const app = useApp();
   const client = app.client;
   const playback = app.player.presentation;
+  const lyricsLine = currentLyricsLine(playback);
 
   let restoreFocus: HTMLElement | null = null;
   let wasOpen = false;
@@ -30,6 +34,13 @@
 
   const currentView = $derived(app.player.ui.panelView === "now-playing");
   const queueView = $derived(app.player.ui.panelView === "queue");
+  // The line before stays, so that the one that is sung is not lost when it moves up.
+  const firstLine = $derived(
+    Math.max(
+      0,
+      Math.min(lyricsLine.index - 1, (playback.lyrics?.lines?.length ?? 0) - LYRICS_LINES),
+    ),
+  );
 
   function close() {
     playback.transition({ type: "collapse" });
@@ -201,9 +212,22 @@
           <h2 {...style("font-semibold")}>
             {$t`Lyrics`}
           </h2>
-          <p {...style("line-clamp-6 mt-3 text-muted leading-6 whitespace-pre-wrap")}>
-            {playback.lyrics}
-          </p>
+          {#if playback.lyrics.lines}
+            <div {...style("overflow-hidden mt-3 h-36 leading-6 whitespace-pre-wrap")}>
+              {#each playback.lyrics.lines.slice(firstLine, firstLine + LYRICS_LINES) as { text }, offset (firstLine + offset)}
+                <p
+                  {...style("text-muted transition-colors duration-300 aria-current:text-ink")}
+                  aria-current={firstLine + offset === lyricsLine.index ? "true" : undefined}
+                >
+                  {text || "\u00a0"}
+                </p>
+              {/each}
+            </div>
+          {:else}
+            <p {...style("line-clamp-6 mt-3 text-muted leading-6 whitespace-pre-wrap")}>
+              {playback.lyrics.text}
+            </p>
+          {/if}
         </section>
       {/if}
 

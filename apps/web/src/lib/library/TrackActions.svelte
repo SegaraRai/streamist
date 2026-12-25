@@ -8,6 +8,7 @@
     TEXT_MAX_LENGTH,
     TRASH_RETENTION_DAYS,
     formatReleaseDate,
+    parseLyrics,
     releaseDateFromText,
     sameReleaseDate,
   } from "@streamist/core";
@@ -627,7 +628,7 @@
                 {@attach scrollbar()}
                 {...style("overflow-y-auto max-h-72 whitespace-pre-wrap definition-value")}
               >
-                {lyrics}
+                {parseLyrics(lyrics).text}
               </dd>
             </div>
           {/if}

@@ -1,4 +1,4 @@
-import type { CreditRole } from "@streamist/core";
+import type { CreditRole, Lyrics } from "@streamist/core";
 
 import type { ArtworkSource } from "./library.ts";
 
@@ -52,7 +52,7 @@ export interface PlaybackPresentationSnapshot<TTrack> {
   durationSeconds: number;
   playing: boolean;
   volume: number;
-  lyrics: string | null;
+  lyrics: Lyrics | null;
   credits: readonly PlaybackCredit[];
   offline: boolean;
   outputDevice: PlaybackOutputDevice;
@@ -141,7 +141,7 @@ export class PlaybackPresentationModel<TTrack> {
     return this.snapshot.volume;
   }
 
-  get lyrics(): string | null {
+  get lyrics(): Lyrics | null {
     return this.snapshot.lyrics;
   }
 

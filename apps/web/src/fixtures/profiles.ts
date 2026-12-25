@@ -917,7 +917,7 @@ export const fixtureTrackText: Record<string, { comment: string | null; lyrics: 
   t1: {
     comment: null,
     lyrics:
-      "Light through the wires\nA signal starts to bloom\nWe follow every echo\nUntil the room turns blue",
+      "[ti:Signal Bloom]\n[00:04.00]Light through the wires\n[00:04.00]電線を抜ける光\n[00:08.00]A signal starts to bloom\n[00:08.00]信号が咲きはじめる\n[00:12.00][00:44.00]We follow every echo\n[00:16.00][00:48.00]Until the room turns blue\n[00:20.00]\n[00:28.00]Every window hums the same refrain in a different key tonight\n[00:32.00]Every shadow keeps the time\n[00:36.00]Leave the lamp on, leave the line open\n[00:40.00]Somebody will answer\n[00:52.00]\n[00:58.00]Light through the wires\n[01:02.00]A signal starts to fade\n[01:06.00]We gather every echo\n[01:10.00]And carry them away",
   },
   "standard-multi-1-01": {
     comment: null,
