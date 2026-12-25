@@ -54,10 +54,10 @@ describe("architecture boundaries", () => {
     ).toEqual([]);
   });
 
-  it("keeps the player independent from the page that shows it", () => {
+  it("keeps the packages independent from pages, their framework and their words", () => {
     expect(
       violations(
-        "packages/player",
+        "packages",
         /(?:from|import\s*\()\s*["'](?:\$app|#|[^"']*apps\/|@lingui|dexie|svelte)/u,
       ),
     ).toEqual([]);

@@ -1,6 +1,5 @@
 import { fileURLToPath } from "node:url";
 
-import linguiMacro from "unplugin-lingui-macro/vite";
 import { defineConfig } from "vite-plus";
 
 import { checkBundledPackages } from "./bundled-packages.ts";
@@ -25,7 +24,7 @@ export default defineConfig({
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
   },
-  plugins: [checkBundledPackages(), linguiMacro()],
+  plugins: [checkBundledPackages()],
   build: {
     ssr: at("../src/lib/playback/host/main.ts"),
     outDir: at("../dist/playback-host"),

@@ -202,5 +202,6 @@ call names a profile.
 Every page lives in the `(app)` group, which requires authentication, or the `(public)` group.
 Pages use remote functions instead of `load` files, and the routes the native platform refuses
 are exactly the declared Web-only routes. `vp run check:routes` enforces this, and
-`tools/contracts` also enforces the import boundaries between `packages/core`, `packages/player`,
-`apps/web`, and `apps/api`.
+`tools/contracts` also enforces the import boundaries between `packages`, `apps/web`, and
+`apps/api`. No package depends on Svelte, SvelteKit or Lingui: where a user has to be told
+something, a package names it and the web app words it.
