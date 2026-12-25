@@ -98,11 +98,6 @@
     width: 1,
     height: 1,
   });
-  /** The stage less a margin, so that a fitted image does not touch its edges. */
-  const fitArea = $derived<Size>({
-    width: Math.max(1, stage.width - 48),
-    height: Math.max(1, stage.height - 48),
-  });
   let view = $state<View>({
     scale: 1,
     offset: {
@@ -113,9 +108,19 @@
   let originalSrc = $state<string | null>(null);
   let originalState = $state<"idle" | "loading" | "shown" | "failed">("idle");
   let dragging = $state(false);
-  let loadToken = 0;
   // Set when an image opens, until the stage has a size to fit it to.
   let needsFit = $state(true);
+
+  let loadToken = 0;
+
+  /**
+   * The stage less a margin, so that a fitted image does not touch its edges. A phone has no width
+   * to spare for one.
+   */
+  const fitArea = $derived<Size>({
+    width: Math.max(1, stage.width - (stage.width < 640 ? 0 : 48)),
+    height: Math.max(1, stage.height - 48),
+  });
 
   // The stage is measured as it lays out, which is only once the dialog is open.
   $effect(() => {
@@ -350,6 +355,9 @@
   bind:this={dialog}
   {...style(
     "fixed inset-0 grid overflow-hidden m-0 size-full max-h-none max-w-none p-0 grid-rows-[auto_1fr] text-white bg-black/92 border-0",
+    "[--viewer-inset-left:max(1rem,var(--safe-area-left))] [--viewer-inset-right:max(1rem,var(--safe-area-right))] [--viewer-inset-top:calc(0.75rem+var(--safe-area-top))]",
+    // On phones the tools are in a bar of their own below the image.
+    "[--viewer-tools-height:calc(3.5rem+var(--safe-area-bottom))] max-sm:pb-(--viewer-tools-height) max-sm:bg-black",
     "not-[[open]]:hidden backdrop:bg-black/60",
   )}
   aria-label={image ? $t`Image: ${image.name}` : $t`Image viewer`}
@@ -362,7 +370,7 @@
   {#if image}
     <header
       {...style(
-        "flex px-4 py-3 flex-wrap items-center gap-x-4 gap-y-2 bg-black/60 border-white/10 border-b title-bar-drag title-bar-end",
+        "flex pt-(--viewer-inset-top) pr-(--viewer-inset-right) pb-3 pl-(--viewer-inset-left) items-center gap-1 bg-black/60 border-white/10 border-b title-bar-drag title-bar-end",
       )}
       data-title-bar-content
     >
@@ -370,7 +378,7 @@
       <div {...style("absolute top-0 right-0 pointer-events-none")}>
         <WindowButtons />
       </div>
-      <div {...style("min-w-0 flex-1")}>
+      <div {...style("me-3 min-w-0 flex-1 not-title-bar:select-text")}>
         <h2 {...style("truncate text-base font-semibold")}>
           {image.name}
         </h2>
@@ -391,7 +399,12 @@
           {/if}
         </p>
         {#if image.sourceFile || image.sourceInfo}
-          <p {...style("truncate text-xs text-white/70 tabular-nums select-text")}>
+          <p
+            {...style(
+              "text-xs text-white/70 tabular-nums",
+              "max-sm:line-clamp-2 max-sm:wrap-anywhere sm:truncate",
+            )}
+          >
             {[
               image.sourceFile?.filename,
               image.sourceFile ? bytes.format(image.sourceFile.byteSize) : null,
@@ -402,9 +415,14 @@
           </p>
         {/if}
       </div>
-      <div {...style("flex items-center gap-1")}>
+      <div
+        {...style("flex items-center gap-1", {
+          "max-sm:":
+            "absolute inset-x-0 bottom-0 h-(--viewer-tools-height) px-2 pb-(--safe-area-bottom) justify-around border-white/10 border-t",
+        })}
+      >
         <button
-          {...style("text-white button-icon hover:bg-white/10")}
+          {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
           type="button"
           aria-label={$t`Zoom out`}
           data-tooltip={$t`Zoom out (-)`}
@@ -418,7 +436,7 @@
           {percent}%
         </span>
         <button
-          {...style("text-white button-icon hover:bg-white/10")}
+          {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
           type="button"
           aria-label={$t`Zoom in`}
           data-tooltip={$t`Zoom in (+)`}
@@ -429,7 +447,7 @@
           <span {...style("icon-lucide--zoom-in")}></span>
         </button>
         <button
-          {...style("text-white button-icon hover:bg-white/10")}
+          {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
           type="button"
           aria-label={$t`Fit to screen`}
           data-tooltip={$t`Fit to screen (0)`}
@@ -438,7 +456,9 @@
           <span {...style("icon-lucide--maximize")}></span>
         </button>
         <button
-          {...style("text-xs text-white font-semibold button-icon hover:bg-white/10")}
+          {...style(
+            "text-xs text-white font-semibold button-icon hover:bg-white/10 max-sm:button-size-md",
+          )}
           type="button"
           aria-label={$t`Actual size`}
           data-tooltip={$t`Actual size (1)`}
@@ -450,7 +470,7 @@
         </button>
         {#if image.downloadPath}
           <button
-            {...style("text-white button-icon hover:bg-white/10")}
+            {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
             type="button"
             aria-label={$t`Export original`}
             data-tooltip={$t`Export original`}
@@ -463,7 +483,7 @@
         {/if}
         {#if manageHref}
           <a
-            {...style("text-white button-icon hover:bg-white/10")}
+            {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
             href={manageHref}
             aria-label={$t`Manage images`}
             data-tooltip={$t`Manage images`}
@@ -471,16 +491,16 @@
             <span {...style("icon-lucide--images")}></span>
           </a>
         {/if}
-        <button
-          {...style("text-white button-icon hover:bg-white/10")}
-          type="button"
-          aria-label={$t`Close`}
-          data-tooltip={$t`Close (Esc)`}
-          onclick={close}
-        >
-          <span {...style("icon-lucide--x")}></span>
-        </button>
       </div>
+      <button
+        {...style("text-white button-icon hover:bg-white/10 max-sm:button-size-md")}
+        type="button"
+        aria-label={$t`Close`}
+        data-tooltip={$t`Close (Esc)`}
+        onclick={close}
+      >
+        <span {...style("icon-lucide--x")}></span>
+      </button>
     </header>
     <div
       bind:this={stageElement}
