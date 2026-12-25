@@ -12,6 +12,7 @@
   import { isolateFocus } from "#lib/ui/focus-isolation.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
+  import type { FullPlayerView } from "./full-player.ts";
   import Lyrics from "./Lyrics.svelte";
   import NowPlayingDetails from "./NowPlayingDetails.svelte";
   import PlaybackDevicePicker from "./PlaybackDevicePicker.svelte";
@@ -22,10 +23,12 @@
   import { trackAmbienceStyle } from "./track-ambience.ts";
 
   let {
+    view = $bindable(),
     preview = false,
     returnToSidebar,
     ondismiss,
   }: {
+    view: FullPlayerView;
     /** Shown while it opens, before it takes over: looks only. */
     preview?: boolean;
     /** Closing goes back into the sidebar rather than down into the bar. */
@@ -39,7 +42,6 @@
   const client = app.client;
   const playback = app.player.presentation;
 
-  let view = $state<"artwork" | "lyrics" | "credits" | "file">("artwork");
   let queueOpen = $state(false);
   let idle = $state(false);
   let root = $state<HTMLElement>();

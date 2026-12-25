@@ -31,6 +31,7 @@ describe("shortcutFor", () => {
     expect(press("/", { shiftKey: true })).toBe("search");
     expect(press(".")).toBe("menu");
     expect(press("f")).toBe("full-player");
+    expect(press("l")).toBe("lyrics");
   });
 
   it("leaves the browser's own shortcuts alone", () => {

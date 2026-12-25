@@ -129,6 +129,16 @@
           return false;
         }
         break;
+      case "lyrics":
+        // In the full player this only turns its lyrics on and off; closing it is left to its own key.
+        if (app.player.ui.toggleFullPlayerLyrics) {
+          app.player.ui.toggleFullPlayerLyrics();
+        } else if (app.player.ui.openFullPlayer && playback.lyrics) {
+          app.player.ui.openFullPlayer("lyrics");
+        } else {
+          return false;
+        }
+        break;
       case "now-playing":
       case "queue":
         // Now Playing itself covers the panel.
@@ -257,6 +267,10 @@
         {
           keys: [["F"]],
           label: $t`Open or close the full player`,
+        },
+        {
+          keys: [["L"]],
+          label: $t`Show or hide lyrics`,
         },
         {
           keys: [["Q"]],

@@ -1,5 +1,6 @@
 import type { Track } from "@streamist/client";
 
+import type { FullPlayerView } from "../full-player.ts";
 import {
   createPlaybackPresentationModel,
   transitionPlaybackPresentation,
@@ -28,9 +29,11 @@ export class PlayerPresentation {
   readonly model: ReturnType<typeof createPlaybackPresentationModel<Track>>;
 
   /** Opens the full player over the page; set while the player bar shows. */
-  openFullPlayer: (() => void) | null = null;
+  openFullPlayer: ((view?: FullPlayerView) => void) | null = null;
   /** Puts the full player away; set while it shows. */
   dismissFullPlayer: (() => void) | null = null;
+  /** Turns the lyrics of the full player on and off, while it is open. */
+  toggleFullPlayerLyrics: (() => void) | null = null;
 
   constructor(
     snapshot: () => Omit<PlaybackPresentationSnapshot<Track>, "mode" | "sourceContext">,

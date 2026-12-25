@@ -12,6 +12,7 @@ export type Shortcut =
   | "now-playing"
   | "full-player"
   | "queue"
+  | "lyrics"
   | "search"
   | "menu"
   | "help";
@@ -26,6 +27,7 @@ const PLAIN: Record<string, Shortcut> = {
   i: "now-playing",
   f: "full-player",
   q: "queue",
+  l: "lyrics",
 };
 
 // Plain arrow keys scroll the page and walk lists.

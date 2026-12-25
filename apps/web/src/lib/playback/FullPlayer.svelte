@@ -18,7 +18,7 @@
   import { isolateFocus } from "#lib/ui/focus-isolation.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
 
-  import { WIDE_PLAYER_QUERY } from "./full-player.ts";
+  import { WIDE_PLAYER_QUERY, type FullPlayerView } from "./full-player.ts";
   import FullPlayerShowcase from "./FullPlayerShowcase.svelte";
   import Lyrics from "./Lyrics.svelte";
   import type { NowPlayingSheetControl } from "./now-playing-sheet.ts";
@@ -37,9 +37,12 @@
   const SWIPE_THRESHOLD = 72;
 
   let {
+    initialView = "artwork",
     preview = false,
     sheet,
   }: {
+    /** What it opens on. */
+    initialView?: FullPlayerView;
     /** Shown while the player bar is pulled up, before it opens: looks only. */
     preview?: boolean;
     /** Set when this lies over a page as a sheet, which a pull down puts away under the finger. */
@@ -63,6 +66,7 @@
 
   let scroller = $state<HTMLElement>();
   let activePage = $state(0);
+  let showcaseView = $state(untrack(() => initialView));
   let detailView = $state<"lyrics" | "credits" | "file">("lyrics");
 
   // Chosen by width alone, so a sheet that opens on a wide screen is never the narrow layout first.
@@ -87,12 +91,12 @@
     return scroller ? [...scroller.querySelectorAll<HTMLElement>("[data-page]")] : [];
   }
 
-  function showPage(index: number) {
+  function showPage(index: number, behavior: ScrollBehavior = "smooth") {
     const page = pageElements()[index];
     if (page) {
       scroller?.scrollTo({
         top: page.offsetTop,
-        behavior: "smooth",
+        behavior,
       });
     }
   }
@@ -135,6 +139,27 @@
     };
     return () => {
       app.player.ui.dismissFullPlayer = null;
+    };
+  });
+
+  function toggleLyrics() {
+    if (showcase) {
+      showcaseView = showcaseView === "lyrics" ? "artwork" : "lyrics";
+    } else if (activePage === 1 && detailView === "lyrics") {
+      showPage(0);
+    } else {
+      detailView = "lyrics";
+      showPage(1);
+    }
+  }
+
+  $effect(() => {
+    if (preview) {
+      return;
+    }
+    app.player.ui.toggleFullPlayerLyrics = toggleLyrics;
+    return () => {
+      app.player.ui.toggleFullPlayerLyrics = null;
     };
   });
 
@@ -217,6 +242,9 @@
   }
 
   onMount(() => {
+    if (initialView === "lyrics") {
+      showPage(1, "instant");
+    }
     requestAnimationFrame(updateActivePage);
   });
 
@@ -264,6 +292,7 @@
 
 {#if showcase}
   <FullPlayerShowcase
+    bind:view={showcaseView}
     {preview}
     {returnToSidebar}
     ondismiss={() => {

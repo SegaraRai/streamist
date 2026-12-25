@@ -18,6 +18,7 @@
   import Artwork from "#lib/ui/Artwork.svelte";
   import Slider from "#lib/ui/Slider.svelte";
 
+  import type { FullPlayerView } from "./full-player.ts";
   import FullPlayer from "./FullPlayer.svelte";
   import { SHEET_LIP, type NowPlayingSheetControl } from "./now-playing-sheet.ts";
   import NowPlayingSidePanel from "./NowPlayingSidePanel.svelte";
@@ -65,6 +66,8 @@
   let barElement = $state<HTMLElement>();
   // Set from putting the sheet away until the history entry it had is gone.
   let sheetClosing = $state(false);
+  /** What the sheet shows as it opens. */
+  let sheetView = $state<FullPlayerView>("artwork");
 
   const sheetOpen = $derived(Boolean(page.state.nowPlayingSheet));
   const sheetVisible = $derived(sheetOffset !== null || (sheetOpen && !sheetClosing));
@@ -72,6 +75,7 @@
   $effect(() => {
     if (!sheetOpen) {
       sheetClosing = false;
+      sheetView = "artwork";
     }
   });
 
@@ -101,14 +105,8 @@
     playback.setVolume(Math.min(1, Math.max(0, playback.volume - pixels / 2_000)));
   }
 
-  function openFullPlayer(event?: MouseEvent) {
-    if (
-      event &&
-      (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
-    ) {
-      return;
-    }
-    event?.preventDefault();
+  function openFullPlayer(view: FullPlayerView = "artwork") {
+    sheetView = view;
     sheetOffset = innerHeight + SHEET_LIP;
     // The sheet must be laid out at the bottom before it settles, or it starts where it ends up.
     void tick().then(() => {
@@ -118,9 +116,7 @@
   }
 
   $effect(() => {
-    app.player.ui.openFullPlayer = () => {
-      openFullPlayer();
-    };
+    app.player.ui.openFullPlayer = openFullPlayer;
     return () => {
       app.player.ui.openFullPlayer = null;
     };
@@ -239,7 +235,7 @@
     data-bottom-sheet
     data-sideways-swipe
   >
-    <FullPlayer preview={!sheetOpen} sheet={sheetControl} />
+    <FullPlayer initialView={sheetView} preview={!sheetOpen} sheet={sheetControl} />
   </div>
 {/if}
 
@@ -445,6 +441,17 @@
           }}
         >
           <span {...style("icon-lucide--panel-right-open text-xl")}></span>
+        </button>
+        <button
+          {...style("button-icon")}
+          type="button"
+          aria-label={$t`Lyrics`}
+          disabled={!playback.lyrics}
+          onclick={() => {
+            openFullPlayer("lyrics");
+          }}
+        >
+          <span {...style("icon-lucide--mic-vocal text-xl")}></span>
         </button>
         <button
           {...style("button-icon aria-expanded:text-accent-text")}
