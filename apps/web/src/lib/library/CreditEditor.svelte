@@ -4,7 +4,8 @@
   import { style } from "stillwind/svelte";
 
   import { errorMessage } from "#lib/i18n.ts";
-  import { creditRoleNames, type CreditDraft } from "#lib/library/credits.ts";
+  import { creditRoleNames } from "#lib/library/credit-role-names.ts";
+  import type { CreditDraft } from "#lib/library/credits.ts";
   import { collectionKeywords } from "#lib/search/keywords.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Combobox from "#lib/ui/Combobox.svelte";

@@ -12,7 +12,7 @@ export type EntityKind = "album" | "artist" | "playlist";
 export interface ArtworkRendition {
   src: string;
   /** Canonical `/media/image/...` path for native integrations that cannot load WebView protocols. */
-  canonicalSrc?: string;
+  canonicalSrc?: string | undefined;
   width: number;
   height: number;
 }
@@ -23,7 +23,7 @@ export interface ArtworkSource {
   width: number;
   height: number;
   palette: ImagePalette;
-  placeholder?: string | null;
+  placeholder?: string | null | undefined;
 }
 
 export interface ArtistCreditView {
@@ -45,7 +45,7 @@ export interface VariantView {
   purpose: AudioVariant["purpose"];
   mediaType: string;
   byteSize: number;
-  bitrateKbps?: number | null;
+  bitrateKbps?: number | null | undefined;
   createdAt: string;
   updatedAt: string;
 }
@@ -58,7 +58,7 @@ export interface TagView {
 export interface Track {
   id: string;
   title: string;
-  sortTitle?: string | null;
+  sortTitle?: string | null | undefined;
   /** The language the user set on the track itself, if any; `lang` resolves the one shown. */
   language?: string | null | undefined;
   /** The title's language as BCP 47, where it is not the page's; see `textLanguage`. */
@@ -66,40 +66,40 @@ export interface Track {
   /** The album title's language, likewise. */
   albumLang?: string | undefined;
   artist: string;
-  primaryArtistId?: string;
-  credits?: ArtistCreditView[];
+  primaryArtistId?: string | undefined;
+  credits?: ArtistCreditView[] | undefined;
   /** Primary artists of the track's album. */
-  albumPrimaryArtistIds?: string[];
+  albumPrimaryArtistIds?: string[] | undefined;
   album: string;
-  albumId?: string;
+  albumId?: string | undefined;
   duration: number;
-  durationMs?: number;
-  discNumber?: number;
-  trackNumber?: number;
+  durationMs?: number | undefined;
+  discNumber?: number | undefined;
+  trackNumber?: number | undefined;
   /** Only when it differs from the album's. */
-  releaseDate?: ReleaseDate | null;
-  albumReleaseDate?: ReleaseDate | null;
-  genre?: string | null;
-  bpm?: number | null;
-  isrc?: string | null;
-  cueFlags?: string[];
-  pregapFrames?: number | null;
-  postgapFrames?: number | null;
-  sourceFile?: PublicSourceFile;
-  createdAt?: string;
-  updatedAt?: string;
+  releaseDate?: ReleaseDate | null | undefined;
+  albumReleaseDate?: ReleaseDate | null | undefined;
+  genre?: string | null | undefined;
+  bpm?: number | null | undefined;
+  isrc?: string | null | undefined;
+  cueFlags?: string[] | undefined;
+  pregapFrames?: number | null | undefined;
+  postgapFrames?: number | null | undefined;
+  sourceFile?: PublicSourceFile | undefined;
+  createdAt?: string | undefined;
+  updatedAt?: string | undefined;
   accent: string;
-  artwork?: ArtworkSource;
-  variants?: VariantView[];
+  artwork?: ArtworkSource | undefined;
+  variants?: VariantView[] | undefined;
   /** Measured loudness in LUFS; null for silence. */
   loudness?: {
     trackLufs: number | null;
     albumLufs: number | null;
   };
   /** Tags assigned to the track itself. */
-  tags?: TagView[];
+  tags?: TagView[] | undefined;
   /** Tags the track inherits from its album. */
-  albumTags?: TagView[];
+  albumTags?: TagView[] | undefined;
 }
 
 export interface Collection {
@@ -116,40 +116,40 @@ export interface Collection {
   /** The title's language as BCP 47, where it is not the page's; see `textLanguage`. */
   lang?: string | undefined;
   /** The artist credit of an album, as one name. */
-  artist?: string;
+  artist?: string | undefined;
   /** The release year of an album, where known. */
-  year?: string | null;
+  year?: string | null | undefined;
   accent: string;
   /** Tracks in order; a playlist may list a track more than once. */
   trackIds: string[];
   /** A playlist's entries, in the same order as `trackIds`. */
-  entries?: { id: string; trackId: string }[];
-  description?: string;
-  sortTitle?: string | null;
-  sortName?: string | null;
-  primaryArtistId?: string;
-  credits?: ArtistCreditView[];
-  artwork?: ArtworkSource;
-  backgroundArtwork?: ArtworkSource;
+  entries?: { id: string; trackId: string }[] | undefined;
+  description?: string | undefined;
+  sortTitle?: string | null | undefined;
+  sortName?: string | null | undefined;
+  primaryArtistId?: string | undefined;
+  credits?: ArtistCreditView[] | undefined;
+  artwork?: ArtworkSource | undefined;
+  backgroundArtwork?: ArtworkSource | undefined;
   /** Tags assigned to an album. */
-  tags?: TagView[];
-  releaseDate?: ReleaseDate | null;
-  createdAt?: string;
-  updatedAt?: string;
+  tags?: TagView[] | undefined;
+  releaseDate?: ReleaseDate | null | undefined;
+  createdAt?: string | undefined;
+  updatedAt?: string | undefined;
 }
 
 export interface Job {
   id: string;
   filename: string;
   /** Files of the job besides `filename`. */
-  otherFiles?: number;
+  otherFiles?: number | undefined;
   /** The job's status as the server reports it. */
   status: JobStatus;
   /** Whether the computer that imported it converts it, rather than the server. */
-  convertsLocally?: boolean;
+  convertsLocally?: boolean | undefined;
   progress: number;
   createdAt: string;
-  detail?: string;
+  detail?: string | undefined;
 }
 
 export interface LibrarySnapshot {

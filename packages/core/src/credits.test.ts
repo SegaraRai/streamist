@@ -47,3 +47,14 @@ describe("artist credit lines", () => {
     expect(ArtistCreditSchema.parse({ artistId })).toMatchObject({ role: "primary" });
   });
 });
+
+it("joins performers with what stands before each, and leaves other roles out", () => {
+  const credits = [
+    { artistName: "Alice", creditedAs: "A", role: "primary" as const },
+    { artistName: "Bob", role: "primary" as const, leadingJoin: " × " },
+    { artistName: "Carol", role: "featured" as const },
+    { artistName: "Composer", role: "composer" as const },
+  ];
+  expect(formatArtistCredits(credits)).toBe("A × Bob feat. Carol");
+  expect(formatArtistCredits(credits.slice(3))).toBe("");
+});

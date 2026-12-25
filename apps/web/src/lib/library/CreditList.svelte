@@ -4,7 +4,8 @@
   import { style } from "stillwind/svelte";
 
   import { collectionPath } from "#lib/library/collection-ref.ts";
-  import { creditRoleNames, groupCreditsByRole } from "#lib/library/credits.ts";
+  import { creditRoleNames } from "#lib/library/credit-role-names.ts";
+  import { groupCreditsByRole } from "#lib/library/credits.ts";
   import { useApp } from "#lib/state.svelte.ts";
 
   const app = useApp();

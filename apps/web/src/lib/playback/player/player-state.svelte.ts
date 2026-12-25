@@ -1,11 +1,11 @@
 import type { Track } from "@streamist/client";
+import { viewLibrary } from "@streamist/client/library-view";
 import type { PlaybackQueueItem } from "@streamist/client/playback-presentation";
 import type { PlayerView, User } from "@streamist/core";
 import { PlayerCore, type PlayerCoreHost } from "@streamist/player";
 import { untrack } from "svelte";
 
 import type { TrackText } from "#lib/api.ts";
-import { viewLibrary } from "#lib/library/library-view.ts";
 import type { OfflineState } from "#lib/offline/offline-state.svelte.ts";
 import { HostedPlayer } from "#lib/playback/host/hosted-environment.ts";
 import type { DeviceSettingsState } from "#lib/settings/device-settings-state.svelte.ts";

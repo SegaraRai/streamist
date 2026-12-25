@@ -7,7 +7,7 @@
   import CollectionActions from "#lib/library/CollectionActions.svelte";
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import CollectionHero from "#lib/library/CollectionHero.svelte";
-  import { formatCreditRoles } from "#lib/library/credits.ts";
+  import { formatCreditRoles } from "#lib/library/credit-role-names.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { collectionDetailPageData } from "#lib/library/page-loads.ts";
   import { useCollectionRedirect } from "#lib/library/redirect.svelte.ts";

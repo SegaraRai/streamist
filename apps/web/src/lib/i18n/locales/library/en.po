@@ -141,7 +141,7 @@ msgstr "Add an alias"
 msgid "Add an alias…"
 msgstr "Add an alias…"
 
-#: src/lib/library/CreditEditor.svelte:195
+#: src/lib/library/CreditEditor.svelte:196
 msgid "Add contributor"
 msgstr "Add contributor"
 
@@ -209,15 +209,15 @@ msgstr "Also known as: <0>{0}</0>"
 msgid "Appears on"
 msgstr "Appears on"
 
-#: src/lib/library/credits.ts:11
+#: src/lib/library/credit-role-names.ts:11
 msgid "Arranger"
 msgstr "Arranger"
 
 #: src/lib/library/CollectionActions.svelte:580
 #: src/lib/library/CollectionActions.svelte:583
 #: src/lib/library/CollectionActions.svelte:841
-#: src/lib/library/CreditEditor.svelte:117
-#: src/lib/library/CreditEditor.svelte:120
+#: src/lib/library/CreditEditor.svelte:118
+#: src/lib/library/CreditEditor.svelte:121
 #: src/lib/library/TrackActions.svelte:521
 #: src/lib/trash/TrashPage.svelte:103
 #: src/routes/(app)/artists/[id]/+page.svelte:50
@@ -315,11 +315,11 @@ msgstr "Collections"
 msgid "Comment"
 msgstr "Comment"
 
-#: src/lib/library/credits.ts:9
+#: src/lib/library/credit-role-names.ts:9
 msgid "Composer"
 msgstr "Composer"
 
-#: src/lib/library/credits.ts:14
+#: src/lib/library/credit-role-names.ts:14
 msgid "Conductor"
 msgstr "Conductor"
 
@@ -336,7 +336,7 @@ msgstr "Could not complete this action."
 msgid "Could not create the album"
 msgstr "Could not create the album"
 
-#: src/lib/library/CreditEditor.svelte:61
+#: src/lib/library/CreditEditor.svelte:62
 msgid "Could not create the artist"
 msgstr "Could not create the artist"
 
@@ -398,11 +398,11 @@ msgstr "Create and add"
 msgid "Credit a primary artist first; a new album takes the track's primary artists."
 msgstr "Credit a primary artist first; a new album takes the track's primary artists."
 
-#: src/lib/library/CreditEditor.svelte:157
+#: src/lib/library/CreditEditor.svelte:158
 msgid "Credited as"
 msgstr "Credited as"
 
-#: src/lib/library/CreditEditor.svelte:83
+#: src/lib/library/CreditEditor.svelte:84
 #: src/routes/(app)/artists/[id]/+page.svelte:124
 msgid "Credits"
 msgstr "Credits"
@@ -624,7 +624,7 @@ msgstr "Export files"
 msgid "Export original"
 msgstr "Export original"
 
-#: src/lib/library/credits.ts:7
+#: src/lib/library/credit-role-names.ts:7
 msgid "Featured artist"
 msgstr "Featured artist"
 
@@ -751,7 +751,7 @@ msgstr "Loading your library"
 msgid "Loading…"
 msgstr "Loading…"
 
-#: src/lib/library/credits.ts:10
+#: src/lib/library/credit-role-names.ts:10
 msgid "Lyricist"
 msgstr "Lyricist"
 
@@ -891,7 +891,7 @@ msgstr "Original · {0}"
 msgid "Original file unavailable"
 msgstr "Original file unavailable"
 
-#: src/lib/library/credits.ts:15
+#: src/lib/library/credit-role-names.ts:15
 msgid "Other"
 msgstr "Other"
 
@@ -917,7 +917,7 @@ msgstr "Other playlists"
 msgid "Pause {0}"
 msgstr "Pause {0}"
 
-#: src/lib/library/credits.ts:13
+#: src/lib/library/credit-role-names.ts:13
 msgid "Performer"
 msgstr "Performer"
 
@@ -991,11 +991,11 @@ msgstr "Previous image"
 msgid "Previous image ([)"
 msgstr "Previous image ([)"
 
-#: src/lib/library/credits.ts:6
+#: src/lib/library/credit-role-names.ts:6
 msgid "Primary artist"
 msgstr "Primary artist"
 
-#: src/lib/library/credits.ts:12
+#: src/lib/library/credit-role-names.ts:12
 msgid "Producer"
 msgstr "Producer"
 
@@ -1023,11 +1023,11 @@ msgstr "Release date"
 msgid "Release date, if not the album's"
 msgstr "Release date, if not the album's"
 
-#: src/lib/library/credits.ts:8
+#: src/lib/library/credit-role-names.ts:8
 msgid "Remixer"
 msgstr "Remixer"
 
-#: src/lib/library/CreditEditor.svelte:142
+#: src/lib/library/CreditEditor.svelte:143
 msgid "Remove {artistTitle} from credits"
 msgstr "Remove {artistTitle} from credits"
 
@@ -1039,7 +1039,7 @@ msgstr "Remove {item}"
 msgid "Remove alias {alias}"
 msgstr "Remove alias {alias}"
 
-#: src/lib/library/CreditEditor.svelte:143
+#: src/lib/library/CreditEditor.svelte:144
 msgid "Remove contributor from credits"
 msgstr "Remove contributor from credits"
 
@@ -1094,16 +1094,16 @@ msgstr "Return to artists"
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
-#: src/lib/library/CreditEditor.svelte:166
+#: src/lib/library/CreditEditor.svelte:167
 #: src/lib/library/ImageManager.svelte:441
 msgid "Role"
 msgstr "Role"
 
-#: src/lib/library/CreditEditor.svelte:174
+#: src/lib/library/CreditEditor.svelte:175
 msgid "Role label"
 msgstr "Role label"
 
-#: src/lib/library/CreditEditor.svelte:161
+#: src/lib/library/CreditEditor.svelte:162
 msgid "Same as artist name"
 msgstr "Same as artist name"
 
@@ -1144,7 +1144,7 @@ msgstr "Search artists"
 msgid "Search or create an album"
 msgstr "Search or create an album"
 
-#: src/lib/library/CreditEditor.svelte:121
+#: src/lib/library/CreditEditor.svelte:122
 msgid "Search or create an artist"
 msgstr "Search or create an artist"
 
@@ -1152,7 +1152,7 @@ msgstr "Search or create an artist"
 msgid "Search playlists"
 msgstr "Search playlists"
 
-#: src/lib/library/CreditEditor.svelte:103
+#: src/lib/library/CreditEditor.svelte:104
 msgid "Separator"
 msgstr "Separator"
 
@@ -1195,7 +1195,7 @@ msgstr "Source"
 msgid "Stop using"
 msgstr "Stop using"
 
-#: src/lib/library/CreditEditor.svelte:179
+#: src/lib/library/CreditEditor.svelte:180
 msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
@@ -1235,7 +1235,7 @@ msgstr "The album and the following tracks will be moved to the trash, where you
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 
-#: src/lib/library/CreditEditor.svelte:140
+#: src/lib/library/CreditEditor.svelte:141
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 

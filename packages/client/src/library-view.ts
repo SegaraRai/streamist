@@ -1,5 +1,3 @@
-import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "@streamist/client";
-import { resolveMediaUrl } from "@streamist/client/media";
 import {
   compareAlbums,
   compareArtists,
@@ -7,6 +5,7 @@ import {
   compareNames,
   comparePlaylists,
   creditedArtistIds,
+  formatArtistCredits,
   isPerformingCredit,
   primaryArtistId,
   releaseYear,
@@ -16,7 +15,8 @@ import {
   type PublicLibraryTrack,
 } from "@streamist/core";
 
-import { displayCredits } from "./credits.ts";
+import type { ArtworkSource, Collection, LibrarySnapshot, TagView, Track } from "./library.ts";
+import { resolveMediaUrl } from "./media.ts";
 
 /** Pages rendered on the server keep their order once the browser takes over. */
 function byName<T extends { id: string }>(name: (item: T) => string) {
@@ -31,6 +31,7 @@ function isType<T extends PublicLibraryEntity["entityType"]>(
   return entity.entityType === entityType;
 }
 
+/** The library as clients show it, made of the entities that the API answers with. */
 export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySnapshot {
   const artists = entities.filter((entity) => isType(entity, "artist"));
   const albums = entities.filter((entity) => isType(entity, "album"));
@@ -56,7 +57,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
   const accent = (id: string) =>
     colors[
       Array.from(id).reduce((sum, character) => sum + character.charCodeAt(0), 0) % colors.length
-    ];
+    ] ?? "#84ccaf";
   const credits = (value: PublicLibraryTrack["credits"]) =>
     value.map((credit) => {
       const artist = artistMap.get(credit.artistId);
@@ -96,7 +97,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       lang: track.language ?? album?.language ?? guessLang(track.title, context),
       albumLang: album ? (album.language ?? guessLang(album.title, context)) : undefined,
       sortTitle: track.sortTitle,
-      artist: displayCredits(credits(track.credits), "Unknown artist"),
+      artist: formatArtistCredits(credits(track.credits)) || "Unknown artist",
       primaryArtistId: primaryArtistId(track.credits) ?? undefined,
       credits: credits(track.credits),
       albumPrimaryArtistIds: album
@@ -174,7 +175,7 @@ export function viewLibrary(entities: readonly PublicLibraryEntity[]): LibrarySn
       title: album.title,
       language: album.language,
       lang: album.language ?? guessLang(album.title, albumTexts.get(album.id)),
-      artist: displayCredits(credits(album.credits), "Unknown artist"),
+      artist: formatArtistCredits(credits(album.credits)) || "Unknown artist",
       year: releaseYear(album.releaseDate),
       description: album.description,
       releaseDate: album.releaseDate,

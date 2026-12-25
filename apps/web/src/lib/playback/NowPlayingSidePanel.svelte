@@ -8,7 +8,7 @@
 
   import ArtistLine from "#lib/library/ArtistLine.svelte";
   import { collectionPath } from "#lib/library/collection-ref.ts";
-  import { creditRoleNames } from "#lib/library/credits.ts";
+  import { creditRoleNames } from "#lib/library/credit-role-names.ts";
   import { playbackArtworkTransition, playbackTransition } from "#lib/shell/view-transitions.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import Artwork from "#lib/ui/Artwork.svelte";

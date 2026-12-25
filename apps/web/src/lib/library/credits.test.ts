@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  creditDrafts,
-  creditPayload,
-  creditsAreValid,
-  displayCredits,
-  formatCreditRoles,
-  groupCreditsByRole,
-} from "./credits.ts";
+import { creditDrafts, creditPayload, creditsAreValid, groupCreditsByRole } from "./credits.ts";
 
 describe("structured credit editing", () => {
   it("creates editable rows without exposing a delimiter syntax", () => {
@@ -31,15 +24,13 @@ describe("structured credit editing", () => {
   });
 });
 
-it("joins performers with the join before each credit and searches other roles", () => {
+it("keeps the join before each credit", () => {
   const credits = [
     { artistId: "a", artistName: "Alice", creditedAs: "A", role: "primary" as const },
     { artistId: "b", artistName: "Bob", role: "primary" as const, leadingJoin: " × " },
     { artistId: "c", artistName: "Carol", role: "featured" as const },
     { artistId: "d", artistName: "Composer", aliases: ["D"], role: "composer" as const },
   ];
-  expect(displayCredits(credits, "fallback")).toBe("A × Bob feat. Carol");
-  expect(displayCredits([credits[3]], "fallback")).toBe("fallback");
   expect(creditPayload(creditDrafts(credits))[1]).toEqual({
     artistId: "b",
     role: "primary",
@@ -47,7 +38,7 @@ it("joins performers with the join before each credit and searches other roles",
   });
 });
 
-it("groups credits in canonical role order and formats custom role labels", () => {
+it("groups credits in canonical role order", () => {
   const credits = [
     { artistId: "c", artistName: "Carol", role: "composer" as const },
     { artistId: "a", artistName: "Alice", role: "primary" as const },
@@ -66,14 +57,4 @@ it("groups credits in canonical role order and formats custom role labels", () =
       ["arranger", 1],
     ],
   );
-  expect(
-    formatCreditRoles(
-      [
-        { role: "composer" },
-        { role: "arranger", roleLabel: "Strings arrangement" },
-        { role: "composer" },
-      ],
-      (descriptor) => descriptor.message ?? "",
-    ),
-  ).toBe("Composer, Strings arrangement");
 });

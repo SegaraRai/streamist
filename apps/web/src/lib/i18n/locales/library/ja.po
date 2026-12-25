@@ -141,7 +141,7 @@ msgstr "別名を追加"
 msgid "Add an alias…"
 msgstr "別名を追加…"
 
-#: src/lib/library/CreditEditor.svelte:195
+#: src/lib/library/CreditEditor.svelte:196
 msgid "Add contributor"
 msgstr "参加者を追加"
 
@@ -209,15 +209,15 @@ msgstr "別名: <0>{0}</0>"
 msgid "Appears on"
 msgstr "参加作品"
 
-#: src/lib/library/credits.ts:11
+#: src/lib/library/credit-role-names.ts:11
 msgid "Arranger"
 msgstr "編曲"
 
 #: src/lib/library/CollectionActions.svelte:580
 #: src/lib/library/CollectionActions.svelte:583
 #: src/lib/library/CollectionActions.svelte:841
-#: src/lib/library/CreditEditor.svelte:117
-#: src/lib/library/CreditEditor.svelte:120
+#: src/lib/library/CreditEditor.svelte:118
+#: src/lib/library/CreditEditor.svelte:121
 #: src/lib/library/TrackActions.svelte:521
 #: src/lib/trash/TrashPage.svelte:103
 #: src/routes/(app)/artists/[id]/+page.svelte:50
@@ -315,11 +315,11 @@ msgstr "コレクション"
 msgid "Comment"
 msgstr "コメント"
 
-#: src/lib/library/credits.ts:9
+#: src/lib/library/credit-role-names.ts:9
 msgid "Composer"
 msgstr "作曲"
 
-#: src/lib/library/credits.ts:14
+#: src/lib/library/credit-role-names.ts:14
 msgid "Conductor"
 msgstr "指揮"
 
@@ -336,7 +336,7 @@ msgstr "操作を完了できませんでした。"
 msgid "Could not create the album"
 msgstr "アルバムを作成できませんでした"
 
-#: src/lib/library/CreditEditor.svelte:61
+#: src/lib/library/CreditEditor.svelte:62
 msgid "Could not create the artist"
 msgstr "アーティストを作成できませんでした"
 
@@ -398,11 +398,11 @@ msgstr "作成して追加"
 msgid "Credit a primary artist first; a new album takes the track's primary artists."
 msgstr "先にメインアーティストをクレジットしてください。新しいアルバムにはトラックのメインアーティストが引き継がれます。"
 
-#: src/lib/library/CreditEditor.svelte:157
+#: src/lib/library/CreditEditor.svelte:158
 msgid "Credited as"
 msgstr "クレジット表記"
 
-#: src/lib/library/CreditEditor.svelte:83
+#: src/lib/library/CreditEditor.svelte:84
 #: src/routes/(app)/artists/[id]/+page.svelte:124
 msgid "Credits"
 msgstr "クレジット"
@@ -624,7 +624,7 @@ msgstr "ファイルを書き出す"
 msgid "Export original"
 msgstr "元のファイルを書き出す"
 
-#: src/lib/library/credits.ts:7
+#: src/lib/library/credit-role-names.ts:7
 msgid "Featured artist"
 msgstr "フィーチャリング"
 
@@ -751,7 +751,7 @@ msgstr "ライブラリを読み込んでいます"
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: src/lib/library/credits.ts:10
+#: src/lib/library/credit-role-names.ts:10
 msgid "Lyricist"
 msgstr "作詞"
 
@@ -891,7 +891,7 @@ msgstr "元画像 · {0}"
 msgid "Original file unavailable"
 msgstr "元ファイルを利用できません"
 
-#: src/lib/library/credits.ts:15
+#: src/lib/library/credit-role-names.ts:15
 msgid "Other"
 msgstr "その他"
 
@@ -917,7 +917,7 @@ msgstr "その他のプレイリスト"
 msgid "Pause {0}"
 msgstr "{0}を一時停止"
 
-#: src/lib/library/credits.ts:13
+#: src/lib/library/credit-role-names.ts:13
 msgid "Performer"
 msgstr "演奏"
 
@@ -991,11 +991,11 @@ msgstr "前の画像"
 msgid "Previous image ([)"
 msgstr "前の画像 ([)"
 
-#: src/lib/library/credits.ts:6
+#: src/lib/library/credit-role-names.ts:6
 msgid "Primary artist"
 msgstr "メインアーティスト"
 
-#: src/lib/library/credits.ts:12
+#: src/lib/library/credit-role-names.ts:12
 msgid "Producer"
 msgstr "プロデュース"
 
@@ -1023,11 +1023,11 @@ msgstr "リリース日"
 msgid "Release date, if not the album's"
 msgstr "リリース日（アルバムと異なる場合）"
 
-#: src/lib/library/credits.ts:8
+#: src/lib/library/credit-role-names.ts:8
 msgid "Remixer"
 msgstr "リミックス"
 
-#: src/lib/library/CreditEditor.svelte:142
+#: src/lib/library/CreditEditor.svelte:143
 msgid "Remove {artistTitle} from credits"
 msgstr "{artistTitle}をクレジットから削除"
 
@@ -1039,7 +1039,7 @@ msgstr "{item}を履歴から削除"
 msgid "Remove alias {alias}"
 msgstr "別名「{alias}」を削除"
 
-#: src/lib/library/CreditEditor.svelte:143
+#: src/lib/library/CreditEditor.svelte:144
 msgid "Remove contributor from credits"
 msgstr "参加者をクレジットから削除"
 
@@ -1094,16 +1094,16 @@ msgstr "アーティスト一覧に戻る"
 msgid "Return to playlists"
 msgstr "プレイリスト一覧に戻る"
 
-#: src/lib/library/CreditEditor.svelte:166
+#: src/lib/library/CreditEditor.svelte:167
 #: src/lib/library/ImageManager.svelte:441
 msgid "Role"
 msgstr "役割"
 
-#: src/lib/library/CreditEditor.svelte:174
+#: src/lib/library/CreditEditor.svelte:175
 msgid "Role label"
 msgstr "役割の表記"
 
-#: src/lib/library/CreditEditor.svelte:161
+#: src/lib/library/CreditEditor.svelte:162
 msgid "Same as artist name"
 msgstr "アーティスト名と同じ"
 
@@ -1144,7 +1144,7 @@ msgstr "アーティストを検索"
 msgid "Search or create an album"
 msgstr "アルバムを検索または作成"
 
-#: src/lib/library/CreditEditor.svelte:121
+#: src/lib/library/CreditEditor.svelte:122
 msgid "Search or create an artist"
 msgstr "アーティストを検索または作成"
 
@@ -1152,7 +1152,7 @@ msgstr "アーティストを検索または作成"
 msgid "Search playlists"
 msgstr "プレイリストを検索"
 
-#: src/lib/library/CreditEditor.svelte:103
+#: src/lib/library/CreditEditor.svelte:104
 msgid "Separator"
 msgstr "区切り文字"
 
@@ -1195,7 +1195,7 @@ msgstr "ソース"
 msgid "Stop using"
 msgstr "使用をやめる"
 
-#: src/lib/library/CreditEditor.svelte:179
+#: src/lib/library/CreditEditor.svelte:180
 msgid "Strings, vocals…"
 msgstr "ストリングス、ボーカルなど"
 
@@ -1235,7 +1235,7 @@ msgstr "このアルバムと次のトラックをゴミ箱に移します。{TR
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "このアーティストをゴミ箱に移します。{TRASH_RETENTION_DAYS}日間は復元できます。アルバムやトラックから参照されていない場合にだけ削除できます。"
 
-#: src/lib/library/CreditEditor.svelte:140
+#: src/lib/library/CreditEditor.svelte:141
 msgid "The credits need a primary artist"
 msgstr "クレジットにはメインアーティストが必要です"
 

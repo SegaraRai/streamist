@@ -1,7 +1,7 @@
+import { viewLibrary } from "@streamist/client/library-view";
 import type { LibraryPart, LibraryView, PublicLibraryEntity } from "@streamist/core";
 
 import type { LibraryLists } from "./library-query.ts";
-import { viewLibrary } from "./library-view.ts";
 
 /** What is known of a library: its entities, and the lists made of them that the app shows. */
 export interface LibraryContents extends LibraryLists {
