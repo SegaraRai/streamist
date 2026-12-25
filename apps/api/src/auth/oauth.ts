@@ -31,6 +31,8 @@ import recordGrant from "../accounts-db/auth/record-grant.sql";
 import revokeFamilyAccessTokens from "../accounts-db/auth/revoke-family-access-tokens.sql";
 import revokeFamilyRefreshTokens from "../accounts-db/auth/revoke-family-refresh-tokens.sql";
 import rotateRefreshToken from "../accounts-db/auth/rotate-refresh-token.sql";
+import updateAccessTokenScope from "../accounts-db/auth/update-access-token-scope.sql";
+import updateRefreshTokenScope from "../accounts-db/auth/update-refresh-token-scope.sql";
 import type { Env } from "../env.ts";
 import { diagnosticError } from "../ops/diagnostics.ts";
 import { structuredLog } from "../ops/observability.ts";
@@ -131,6 +133,8 @@ export interface MetadataClient {
 }
 
 export type OAuthClient = NativeClient | MetadataClient;
+
+type ClientScopes = Pick<OAuthClient, "defaultScopes" | "requiredScopes">;
 
 export function clientById(value: string | null): NativeClient | undefined {
   return clients.find(({ id }) => id === value);
@@ -270,7 +274,7 @@ export function scopeForAccount(scope: string, owner: boolean): string {
  * What the consent screen shows: the required scopes first, then the ones the account holder
  * may grant and which of those start checked. Scopes the request lacks are not shown.
  */
-export function consentChoices(client: OAuthClient, requested: string) {
+export function consentChoices(client: ClientScopes, requested: string) {
   const requestedSet = new Set(requested.split(" "));
   const scopes = TOKEN_SCOPES.filter((scope) => requestedSet.has(scope));
   const optional = scopes.filter((scope) => !client.requiredScopes.includes(scope));
@@ -286,12 +290,66 @@ export function consentChoices(client: OAuthClient, requested: string) {
  * among the rest, or the suggested ones when nothing was chosen. Null when that is nothing.
  */
 export function consentScope(
-  client: OAuthClient,
+  client: ClientScopes,
   requested: string,
   chosen: readonly string[] | undefined,
 ): string | null {
   const { required, suggested } = consentChoices(client, requested);
   return chosenScope(requested, [...required, ...(chosen ?? suggested)]);
+}
+
+/** What a grant's client may hold, without fetching the document of a metadata client. */
+function grantClientScopes(clientId: string, appOrigin: string): ClientScopes | undefined {
+  return clientById(isMetadataClientId(clientId, appOrigin) ? "streamist-mcp-http" : clientId);
+}
+
+/** Every scope a token of the account may carry, as a scope string. */
+const accountScope = (owner: boolean) => scopeForAccount(TOKEN_SCOPES.join(" "), owner);
+
+/** The scopes the account holder may give a connected client or take from it. */
+export function optionalScopes(
+  clientId: string,
+  owner: boolean,
+  appOrigin: string,
+): readonly TokenScope[] {
+  const client = grantClientScopes(clientId, appOrigin);
+  return client ? consentChoices(client, accountScope(owner)).optional : [];
+}
+
+/**
+ * Changes what a grant may do, at once: its live tokens are looked up on every request. The choice
+ * follows the rules of the consent screen, except that it is not limited to what the client asked
+ * for. Returns the new scope, or null when the grant has ended.
+ */
+export async function changeGrantScope(
+  env: Env,
+  grant: { familyId: string; clientId: string; userId: string; owner: boolean },
+  chosen: readonly string[],
+): Promise<string | null> {
+  const client = grantClientScopes(grant.clientId, env.APP_ORIGIN);
+  const scope = client && consentScope(client, accountScope(grant.owner), chosen);
+  if (!scope) {
+    return null;
+  }
+  const change = { scope, familyId: grant.familyId, userId: grant.userId };
+  const [changed] = await batch(env.ACCOUNTS, [
+    updateRefreshTokenScope.bindParams(change),
+    updateAccessTokenScope.bindParams(change),
+  ]);
+  return changed.length ? scope : null;
+}
+
+/**
+ * A grant's scope with what its client has come to require since it signed in, such as a scope that
+ * a new version of Streamist added, so that an app needs no new sign-in for it.
+ */
+export function completedScope(client: ClientScopes, scope: string, owner: boolean): string {
+  const held = heldScopes({ owner, browser: false });
+  const granted = scope.split(" ").filter(isTokenScope);
+  const missing = client.requiredScopes.filter(
+    (required) => held.has(required) && !granted.includes(required),
+  );
+  return missing.length ? chosenScope(TOKEN_SCOPES.join(" "), [...granted, ...missing])! : scope;
 }
 
 function oauthError(error: string, description: string, status = 400): Response {
@@ -793,9 +851,17 @@ oauth.post("/token", limitOAuth, async (context) => {
     }
     let pair: TokenPair | null;
     try {
+      const scope = native ? completedScope(native, row.scope, row.is_owner === 1) : row.scope;
+      if (scope !== row.scope) {
+        await updateRefreshTokenScope.run(context.env.ACCOUNTS, {
+          scope,
+          familyId: row.family_id,
+          userId: row.user_id,
+        });
+      }
       pair = await renewGrant(context.env, {
         tokenHash: row.token_hash,
-        scope: row.scope,
+        scope,
       });
     } catch (error) {
       // The database failed, which says nothing about the token: the client keeps it and tries

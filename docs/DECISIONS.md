@@ -170,6 +170,10 @@ changes, not because an alternative became popular.
   Sessions and connected apps (`signins:write`) are open to tokens, even for agents: ending one
   never grants access, and an account holder with several agents wants them to tidy up after
   themselves.
+- **Only a browser session changes what a connected app may do** (`grants:write`). With
+  `signins:write` a token could grant itself or another agent the rest. The account holder may give
+  more than the client asked for: an agent does not know of a scope added after it signed in, and
+  tools it lacks a scope for are not listed to it, so it would never ask.
 - **Deletions go to a trash instead of behind a `library:delete` scope.** A scope would not tell
   an agent's mistake from an intended deletion, and merges lose as much as deletes do; what
   cannot be lost is the originals. So every delete command keeps what it removed, files included,

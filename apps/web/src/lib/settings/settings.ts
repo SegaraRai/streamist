@@ -2,6 +2,7 @@ import { msg } from "@lingui/core/macro";
 import {
   GrantRenameRequestSchema,
   GrantRevokeResultSchema,
+  GrantScopesRequestSchema,
   GrantSummarySchema,
   LibraryProfileCreateRequestSchema,
   LibraryProfileRulesReplaceRequestSchema,
@@ -204,7 +205,9 @@ export async function replaceProfileRules(
     effect: "include" | "exclude";
   }>,
 ): Promise<void> {
-  const body = LibraryProfileRulesReplaceRequestSchema.parse({ rules });
+  const body = LibraryProfileRulesReplaceRequestSchema.parse({
+    rules,
+  });
   await requestJson(client, `/manage/profiles/${encodeURIComponent(profileId)}/rules`, {
     method: "PUT",
     body: JSON.stringify(body),
@@ -244,11 +247,32 @@ export async function renameGrant(
   id: string,
   name: string | null,
 ): Promise<void> {
-  const body = GrantRenameRequestSchema.parse({ name });
+  const body = GrantRenameRequestSchema.parse({
+    name,
+  });
   await requestJson(client, `/manage/account/grants/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(body),
   });
+}
+
+/** Sets which optional scopes a connected app holds; answers all that it holds then. */
+export async function updateGrantScopes(
+  client: ClientContext,
+  id: string,
+  scopes: string[],
+): Promise<string[]> {
+  const body = GrantScopesRequestSchema.parse({
+    scopes,
+  });
+  return GrantSummarySchema.pick({ scopes: true }).parse(
+    data(
+      await requestJson(client, `/manage/account/grants/${encodeURIComponent(id)}/scopes`, {
+        method: "PUT",
+        body: JSON.stringify(body),
+      }),
+    ),
+  ).scopes;
 }
 
 export async function revokeGrant(client: ClientContext, id: string): Promise<boolean> {

@@ -15,7 +15,7 @@ msgstr ""
 
 #. placeholder {0}: formatDuration(play.listenedMs / 1000)
 #. placeholder {1}: formatDuration(play.durationMs / 1000)
-#: src/lib/playback/history/HistoryPage.svelte:182
+#: src/lib/playback/history/HistoryPage.svelte:185
 msgid "{0} of {1}"
 msgstr "{0} of {1}"
 
@@ -90,49 +90,49 @@ msgstr "Disable shuffle"
 msgid "Enable shuffle"
 msgstr "Enable shuffle"
 
-#: src/lib/playback/history/HistoryPage.svelte:233
+#: src/lib/playback/history/HistoryPage.svelte:236
 msgid "Erase"
 msgstr "Erase"
 
 #. placeholder {0}: play.trackTitle
-#: src/lib/playback/history/HistoryPage.svelte:191
+#: src/lib/playback/history/HistoryPage.svelte:194
 msgid "Erase {0} from the history"
 msgstr "Erase {0} from the history"
 
-#: src/lib/playback/history/HistoryPage.svelte:232
+#: src/lib/playback/history/HistoryPage.svelte:235
 msgid "Erase from the history?"
 msgstr "Erase from the history?"
 
-#: src/lib/playback/history/HistoryPage.svelte:144
+#: src/lib/playback/history/HistoryPage.svelte:147
 msgid "Erase history"
 msgstr "Erase history"
 
-#: src/lib/playback/history/HistoryPage.svelte:132
-msgid "Erase the history from the Streamist website in your system browser."
-msgstr "Erase the history from the Streamist website in your system browser."
+#: src/lib/playback/history/HistoryPage.svelte:135
+msgid "Erase in browser"
+msgstr "Erase in browser"
 
-#: src/lib/playback/history/HistoryPage.svelte:232
+#: src/lib/playback/history/HistoryPage.svelte:235
 msgid "Erase the playback history?"
 msgstr "Erase the playback history?"
 
 #. placeholder {0}: play.trackTitle
-#: src/lib/playback/history/HistoryPage.svelte:120
+#: src/lib/playback/history/HistoryPage.svelte:121
 msgid "Erased “{0}” from the history"
 msgstr "Erased “{0}” from the history"
 
-#: src/lib/playback/history/HistoryPage.svelte:120
+#: src/lib/playback/history/HistoryPage.svelte:121
 msgid "Erased the playback history"
 msgstr "Erased the playback history"
 
-#: src/lib/playback/history/HistoryPage.svelte:245
+#: src/lib/playback/history/HistoryPage.svelte:248
 msgid "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
 msgstr "Erases your playback history for this period, on all your devices. This cannot be undone. Other profiles keep theirs."
 
-#: src/lib/playback/history/HistoryPage.svelte:39
+#: src/lib/playback/history/HistoryPage.svelte:40
 msgid "Everything"
 msgstr "Everything"
 
-#: src/lib/playback/history/HistoryPage.svelte:127
+#: src/lib/playback/history/HistoryPage.svelte:128
 msgid "Everything you've played, on any of your devices."
 msgstr "Everything you've played, on any of your devices."
 
@@ -141,15 +141,15 @@ msgstr "Everything you've played, on any of your devices."
 msgid "File"
 msgstr "File"
 
-#: src/lib/playback/history/HistoryPage.svelte:31
+#: src/lib/playback/history/HistoryPage.svelte:32
 msgid "Last 24 hours"
 msgstr "Last 24 hours"
 
-#: src/lib/playback/history/HistoryPage.svelte:35
+#: src/lib/playback/history/HistoryPage.svelte:36
 msgid "Last 7 days"
 msgstr "Last 7 days"
 
-#: src/lib/playback/history/HistoryPage.svelte:27
+#: src/lib/playback/history/HistoryPage.svelte:28
 msgid "Last hour"
 msgstr "Last hour"
 
@@ -204,7 +204,7 @@ msgstr "No credits for this track."
 msgid "No device is playing."
 msgstr "No device is playing."
 
-#: src/lib/playback/history/HistoryPage.svelte:204
+#: src/lib/playback/history/HistoryPage.svelte:207
 #: src/lib/playback/PlaybackHistory.svelte:75
 msgid "No playback history yet."
 msgstr "No playback history yet."
@@ -278,7 +278,7 @@ msgstr "Output device"
 msgid "Pause"
 msgstr "Pause"
 
-#: src/lib/playback/history/HistoryPage.svelte:247
+#: src/lib/playback/history/HistoryPage.svelte:250
 msgid "Period to erase"
 msgstr "Period to erase"
 
@@ -311,7 +311,7 @@ msgstr "Play queue"
 msgid "Playback controls"
 msgstr "Playback controls"
 
-#: src/lib/playback/history/HistoryPage.svelte:126
+#: src/lib/playback/history/HistoryPage.svelte:127
 #: src/lib/playback/NowPlayingSidePanel.svelte:303
 #: src/lib/playback/PlaybackHistory.svelte:36
 #: src/routes/(app)/history/+page.svelte:13
@@ -392,11 +392,11 @@ msgstr "Repeat one track"
 msgid "Show"
 msgstr "Show"
 
-#: src/lib/playback/history/HistoryPage.svelte:224
+#: src/lib/playback/history/HistoryPage.svelte:227
 msgid "Show more"
 msgstr "Show more"
 
-#: src/lib/playback/history/HistoryPage.svelte:209
+#: src/lib/playback/history/HistoryPage.svelte:212
 msgid "Sign out of the app and in again to see the history here."
 msgstr "Sign out of the app and in again to see the history here."
 
@@ -418,7 +418,7 @@ msgid "This device"
 msgstr "This device"
 
 #. placeholder {0}: purging.trackTitle
-#: src/lib/playback/history/HistoryPage.svelte:239
+#: src/lib/playback/history/HistoryPage.svelte:242
 msgid "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 msgstr "This play of “<0>{0}</0>” will be erased. This cannot be undone."
 

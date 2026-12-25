@@ -196,6 +196,8 @@ describe("route scopes", () => {
       ["DELETE", "/api/manage/account/passkeys/key"],
       ["POST", "/api/auth/passkeys/options"],
       ["POST", "/api/auth/passkeys/verify"],
+      // A token that could change what an app may do would grant itself the rest.
+      ["PUT", "/api/manage/account/grants/g/scopes"],
       // What is erased from the history is gone, so no token erases it either.
       ["POST", "/api/plays/purge"],
     ] as const) {

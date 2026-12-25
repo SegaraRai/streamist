@@ -13,13 +13,13 @@ msgstr ""
 "Language-Team: \n"
 "Plural-Forms: \n"
 
-#: src/lib/settings/GrantPermissions.svelte:51
-#: src/lib/settings/GrantPermissions.svelte:85
+#: src/lib/settings/GrantPermissions.svelte:54
+#: src/lib/settings/GrantPermissions.svelte:88
 msgid ", "
 msgstr ", "
 
 #. placeholder {0}: selectedGrant.name ?? selectedGrant.client.name
-#: src/lib/settings/ConnectedAppsSection.svelte:174
+#: src/lib/settings/ConnectedAppsSection.svelte:204
 msgid "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 msgstr "“<0>{0}</0>” can no longer use your account. You can connect it again later."
 
@@ -130,16 +130,12 @@ msgstr "Accent presets"
 msgid "Account updated"
 msgstr "Account updated"
 
-#: src/lib/settings/PasskeysSection.svelte:63
+#: src/lib/settings/PasskeysSection.svelte:60
 msgid "Add passkey"
 msgstr "Add passkey"
 
-#: src/lib/settings/PasskeysSection.svelte:47
-msgid "Add, rename, and delete passkeys from the Streamist website in your system browser."
-msgstr "Add, rename, and delete passkeys from the Streamist website in your system browser."
-
 #. placeholder {0}: formatDay(passkey.createdAt, dates)
-#: src/lib/settings/PasskeysSection.svelte:110
+#: src/lib/settings/PasskeysSection.svelte:107
 msgid "Added {0}"
 msgstr "Added {0}"
 
@@ -176,19 +172,19 @@ msgstr "Another profile has this name. Choose another name."
 msgid "Any username"
 msgstr "Any username"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:168
+#: src/lib/settings/ConnectedAppsSection.svelte:198
 msgid "App disconnected"
 msgstr "App disconnected"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:61
+#: src/lib/settings/ConnectedAppsSection.svelte:71
 msgid "App name"
 msgstr "App name"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:72
+#: src/lib/settings/ConnectedAppsSection.svelte:82
 msgid "App renamed"
 msgstr "App renamed"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:40
+#: src/lib/settings/ConnectedAppsSection.svelte:50
 msgid "Apps and agents that can use your account. One that goes unused for {CONNECTED_APP_IDLE_DAYS} days is disconnected automatically."
 msgstr "Apps and agents that can use your account. One that goes unused for {CONNECTED_APP_IDLE_DAYS} days is disconnected automatically."
 
@@ -229,9 +225,15 @@ msgstr "By album"
 msgid "By track"
 msgstr "By track"
 
+#: src/lib/settings/GrantPermissionsDialog.svelte:89
 #: src/lib/settings/RenameForm.svelte:68
 msgid "Cancel"
 msgstr "Cancel"
+
+#: src/lib/settings/GrantPermissions.svelte:100
+#: src/lib/settings/GrantPermissionsDialog.svelte:61
+msgid "Change permissions"
+msgstr "Change permissions"
 
 #: src/lib/settings/LibrarySection.svelte:384
 msgid "Check"
@@ -248,6 +250,11 @@ msgstr "Choose the default stream for playback on this device."
 #: src/lib/settings/OfflineSection.svelte:132
 msgid "Choose the sound quality saved on this device for offline listening."
 msgstr "Choose the sound quality saved on this device for offline listening."
+
+#. placeholder {0}: grant.name ?? grant.client.name
+#: src/lib/settings/GrantPermissionsDialog.svelte:65
+msgid "Choose what “<0>{0}</0>” can do. Changes apply at once."
+msgstr "Choose what “<0>{0}</0>” can do. Changes apply at once."
 
 #: src/lib/settings/ClosingRow.svelte:44
 msgid "Choose what happens to the music when you swipe Streamist away from your recent apps."
@@ -278,7 +285,7 @@ msgstr "Connect an AI agent of your choice to search and organize your library. 
 msgid "Connected"
 msgstr "Connected"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:39
+#: src/lib/settings/ConnectedAppsSection.svelte:49
 msgid "Connected apps"
 msgstr "Connected apps"
 
@@ -305,6 +312,10 @@ msgstr "Copy"
 #: src/routes/(app)/instance/+page.svelte:339
 msgid "Copy it now. The link is not shown again."
 msgstr "Copy it now. The link is not shown again."
+
+#: src/lib/settings/GrantPermissionsDialog.svelte:45
+msgid "Could not change the permissions."
+msgstr "Could not change the permissions."
 
 #: src/lib/instance/instance.ts:95
 msgid "Could not create the link."
@@ -351,21 +362,21 @@ msgstr "Data saver"
 msgid "Default visibility"
 msgstr "Default visibility"
 
-#: src/lib/settings/PasskeysSection.svelte:151
+#: src/lib/settings/PasskeysSection.svelte:154
 msgid "Delete"
 msgstr "Delete"
 
 #. placeholder {0}: selectedPasskey.name
-#: src/lib/settings/PasskeysSection.svelte:169
+#: src/lib/settings/PasskeysSection.svelte:172
 msgid "Delete “<0>{0}</0>”?"
 msgstr "Delete “<0>{0}</0>”?"
 
 #. placeholder {0}: passkey.name
-#: src/lib/settings/PasskeysSection.svelte:128
+#: src/lib/settings/PasskeysSection.svelte:125
 msgid "Delete {0}"
 msgstr "Delete {0}"
 
-#: src/lib/settings/PasskeysSection.svelte:150
+#: src/lib/settings/PasskeysSection.svelte:153
 msgid "Delete passkey?"
 msgstr "Delete passkey?"
 
@@ -377,16 +388,16 @@ msgstr "Delete profile"
 msgid "Device name"
 msgstr "Device name"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:155
+#: src/lib/settings/ConnectedAppsSection.svelte:185
 msgid "Disconnect"
 msgstr "Disconnect"
 
 #. placeholder {0}: grant.name ?? grant.client.name
-#: src/lib/settings/ConnectedAppsSection.svelte:126
+#: src/lib/settings/ConnectedAppsSection.svelte:140
 msgid "Disconnect {0}"
 msgstr "Disconnect {0}"
 
-#: src/lib/settings/ConnectedAppsSection.svelte:154
+#: src/lib/settings/ConnectedAppsSection.svelte:184
 msgid "Disconnect this app?"
 msgstr "Disconnect this app?"
 
@@ -432,7 +443,7 @@ msgstr "Find music"
 msgid "Frees {0}. Your library stays on this device."
 msgstr "Frees {0}. Your library stays on this device."
 
-#: src/lib/settings/GrantPermissions.svelte:48
+#: src/lib/settings/GrantPermissions.svelte:51
 msgid "Full access"
 msgstr "Full access"
 
@@ -466,8 +477,8 @@ msgstr "In the notification area, music, uploads and conversions go on without t
 msgid "Instance"
 msgstr "Instance"
 
-#: src/lib/settings/settings.ts:93
-#: src/lib/settings/settings.ts:115
+#: src/lib/settings/settings.ts:94
+#: src/lib/settings/settings.ts:116
 msgid "Invalid management API response"
 msgstr "Invalid management API response"
 
@@ -507,7 +518,7 @@ msgstr "Language"
 #. placeholder {0}: date(member.lastActiveAt)
 #. placeholder {0}: formatMoment(grant.lastUsedAt, dates)
 #. placeholder {0}: formatMoment(session.lastSeenAt, dates)
-#: src/lib/settings/ConnectedAppsSection.svelte:107
+#: src/lib/settings/ConnectedAppsSection.svelte:121
 #: src/lib/settings/SigninsSection.svelte:70
 #: src/routes/(app)/instance/+page.svelte:171
 msgid "Last active {0}"
@@ -596,7 +607,7 @@ msgstr "Members"
 msgid "Members and invitations"
 msgstr "Members and invitations"
 
-#: src/lib/settings/PasskeysSection.svelte:72
+#: src/lib/settings/PasskeysSection.svelte:69
 msgid "Multi-device passkey"
 msgstr "Multi-device passkey"
 
@@ -625,7 +636,7 @@ msgstr "No backup has run yet."
 msgid "No browsers are signed in."
 msgstr "No browsers are signed in."
 
-#: src/lib/settings/ConnectedAppsSection.svelte:142
+#: src/lib/settings/ConnectedAppsSection.svelte:156
 msgid "No connected apps."
 msgstr "No connected apps."
 
@@ -676,6 +687,10 @@ msgstr "On"
 msgid "Only the owner of this Streamist can use this page."
 msgstr "Only the owner of this Streamist can use this page."
 
+#: src/lib/settings/BrowserHint.svelte:27
+msgid "Open in browser"
+msgstr "Open in browser"
+
 #: src/lib/settings/LibrarySection.svelte:78
 msgid "Originals"
 msgstr "Originals"
@@ -692,34 +707,38 @@ msgstr "Owner"
 msgid "Owner profile"
 msgstr "Owner profile"
 
-#: src/lib/settings/PasskeysSection.svelte:75
+#: src/lib/settings/PasskeysSection.svelte:72
 msgid "Passkey"
 msgstr "Passkey"
 
-#: src/lib/settings/PasskeysSection.svelte:59
+#: src/lib/settings/PasskeysSection.svelte:56
 msgid "Passkey added"
 msgstr "Passkey added"
 
-#: src/lib/settings/PasskeysSection.svelte:163
+#: src/lib/settings/PasskeysSection.svelte:166
 msgid "Passkey deleted"
 msgstr "Passkey deleted"
 
-#: src/lib/settings/PasskeysSection.svelte:84
+#: src/lib/settings/PasskeysSection.svelte:81
 msgid "Passkey name"
 msgstr "Passkey name"
 
-#: src/lib/settings/PasskeysSection.svelte:93
+#: src/lib/settings/PasskeysSection.svelte:90
 msgid "Passkey renamed"
 msgstr "Passkey renamed"
 
-#: src/lib/settings/PasskeysSection.svelte:41
+#: src/lib/settings/PasskeysSection.svelte:42
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: src/lib/settings/GrantPermissions.svelte:45
-#: src/lib/settings/GrantPermissions.svelte:65
+#: src/lib/settings/GrantPermissions.svelte:48
+#: src/lib/settings/GrantPermissions.svelte:68
 msgid "Permissions"
 msgstr "Permissions"
+
+#: src/lib/settings/ConnectedAppsSection.svelte:177
+msgid "Permissions changed"
+msgstr "Permissions changed"
 
 #: src/lib/settings/DeviceSection.svelte:139
 msgid "Personalize controls and highlights on this device."
@@ -775,7 +794,7 @@ msgstr "Profiles"
 msgid "Quit Streamist"
 msgstr "Quit Streamist"
 
-#: src/lib/settings/GrantPermissions.svelte:50
+#: src/lib/settings/GrantPermissions.svelte:53
 msgid "Read only"
 msgstr "Read only"
 
@@ -813,8 +832,8 @@ msgstr "Rename"
 
 #. placeholder {0}: grant.name ?? grant.client.name
 #. placeholder {0}: passkey.name
-#: src/lib/settings/ConnectedAppsSection.svelte:115
-#: src/lib/settings/PasskeysSection.svelte:118
+#: src/lib/settings/ConnectedAppsSection.svelte:129
+#: src/lib/settings/PasskeysSection.svelte:115
 msgid "Rename {0}"
 msgstr "Rename {0}"
 
@@ -856,6 +875,7 @@ msgstr "Running"
 msgid "Same as this device"
 msgstr "Same as this device"
 
+#: src/lib/settings/GrantPermissionsDialog.svelte:92
 #: src/lib/settings/RenameForm.svelte:65
 msgid "Save"
 msgstr "Save"
@@ -913,7 +933,7 @@ msgstr "Show selected music only"
 msgid "Show the whole library"
 msgstr "Show the whole library"
 
-#: src/lib/settings/PasskeysSection.svelte:42
+#: src/lib/settings/PasskeysSection.svelte:43
 msgid "Sign in with these instead of a password."
 msgstr "Sign in with these instead of a password."
 
@@ -940,9 +960,13 @@ msgstr "Sign out this browser?"
 msgid "Signed-in browsers"
 msgstr "Signed-in browsers"
 
-#: src/lib/settings/PasskeysSection.svelte:74
+#: src/lib/settings/PasskeysSection.svelte:71
 msgid "Single-device passkey"
 msgstr "Single-device passkey"
+
+#: src/lib/settings/GrantPermissionsDialog.svelte:70
+msgid "Some agents show new tools only after you connect them again."
+msgstr "Some agents show new tools only after you connect them again."
 
 #: src/routes/(app)/instance/+page.svelte:93
 msgid "Some libraries were not backed up"
@@ -1035,7 +1059,7 @@ msgstr "This album is hidden because none of its tracks are shown."
 msgid "This album is shown because it contains a track that is set to show."
 msgstr "This album is shown because it contains a track that is set to show."
 
-#: src/lib/settings/ConnectedAppsSection.svelte:97
+#: src/lib/settings/ConnectedAppsSection.svelte:107
 msgid "This app"
 msgstr "This app"
 
@@ -1173,6 +1197,14 @@ msgstr "Why this track is shown"
 #: src/lib/instance/instance.ts:89
 msgid "You already have {0} open invitations. Revoke one to create another."
 msgstr "You already have {0} open invitations. Revoke one to create another."
+
+#: src/lib/settings/PasskeysSection.svelte:145
+msgid "You can add, rename, and delete passkeys in your browser."
+msgstr "You can add, rename, and delete passkeys in your browser."
+
+#: src/lib/settings/ConnectedAppsSection.svelte:166
+msgid "You can change what connected agents and the CLI can do in your browser."
+msgstr "You can change what connected agents and the CLI can do in your browser."
 
 #. placeholder {0}: browserName(selectedSession)
 #: src/lib/settings/SigninsSection.svelte:123

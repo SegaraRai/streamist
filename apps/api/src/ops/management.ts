@@ -6,6 +6,7 @@ import {
   ArtistMergeCommandSchema,
   GrantRenameRequestSchema,
   GrantRevokeResultSchema,
+  GrantScopesRequestSchema,
   GrantSummarySchema,
   LibraryCommandEnvelopeSchema,
   LibraryCommandReceiptSchema,
@@ -44,7 +45,7 @@ import renameGrant from "../accounts-db/ops/rename-grant.sql";
 import renamePasskey from "../accounts-db/ops/rename-passkey.sql";
 import updateUserAccount from "../accounts-db/ops/update-user-account.sql";
 import { instance } from "../auth/members.ts";
-import { grantClient, revokeFamily } from "../auth/oauth.ts";
+import { changeGrantScope, grantClient, optionalScopes, revokeFamily } from "../auth/oauth.ts";
 import {
   authenticate,
   currentSessionHash,
@@ -54,6 +55,7 @@ import {
   requireScope,
   type AppEnv,
 } from "../auth/principal.ts";
+import { OFFLINE_ACCESS } from "../auth/scopes.ts";
 import { currentSessionFirst } from "../auth/session-order.ts";
 import { callerLibrary, libraryCaller, requireOwnerView } from "../library/caller.ts";
 import { failureResponse, resultResponse } from "../library/result.ts";
@@ -453,8 +455,12 @@ management.delete(
   }),
 );
 
+/** A grant's scopes as Settings lists them. */
+const grantScopes = (scope: string) =>
+  scope.split(" ").filter((value) => value && value !== OFFLINE_ACCESS);
+
 management.get("/account/grants", requireScope("signins:read"), async (context) => {
-  const { user, credential } = context.var.principal;
+  const { user, credential, scopes } = context.var.principal;
   const rows = await listGrants.run(context.env.ACCOUNTS, {
     userId: user.id,
     now: Date.now(),
@@ -464,12 +470,16 @@ management.get("/account/grants", requireScope("signins:read"), async (context) 
     if (!client) {
       return [];
     }
+    const optional = scopes.has("grants:write")
+      ? optionalScopes(row.client_id, user.owner, context.env.APP_ORIGIN)
+      : [];
     return [
       GrantSummarySchema.parse({
         id: row.family_id,
         client,
         name: row.name,
-        scopes: (row.scope ?? "").split(" ").filter((scope) => scope && scope !== "offline_access"),
+        scopes: grantScopes(row.scope ?? ""),
+        ...(optional.length ? { optionalScopes: optional } : {}),
         createdAt: new Date(row.created_at).toISOString(),
         lastUsedAt: new Date(row.last_used_at ?? row.created_at).toISOString(),
         expiresAt: new Date(row.expires_at ?? 0).toISOString(),
@@ -504,6 +514,46 @@ management.patch(
       ok: true,
       data: {
         name: json.name,
+      },
+    });
+  }),
+);
+
+management.put(
+  "/account/grants/:grantId/scopes",
+  requireScope("grants:write"),
+  defineAppHandler({
+    param: GrantParamSchema,
+    json: GrantScopesRequestSchema,
+  })(async (context, { param, json }) => {
+    const { user } = context.var.principal;
+    const grant = await findGrant.run(context.env.ACCOUNTS, {
+      familyId: param.grantId,
+      userId: user.id,
+    });
+    if (!grant) {
+      return context.json({ error: "grant not found" }, 404);
+    }
+    if (!optionalScopes(grant.client_id, user.owner, context.env.APP_ORIGIN).length) {
+      return context.json({ error: "This app requires all of its permissions" }, 400);
+    }
+    const scope = await changeGrantScope(
+      context.env,
+      {
+        familyId: grant.family_id,
+        clientId: grant.client_id,
+        userId: user.id,
+        owner: user.owner,
+      },
+      json.scopes,
+    );
+    if (!scope) {
+      return context.json({ error: "grant not found" }, 404);
+    }
+    return context.json({
+      ok: true,
+      data: {
+        scopes: grantScopes(scope),
       },
     });
   }),

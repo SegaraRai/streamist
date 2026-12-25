@@ -1,27 +1,12 @@
 <script lang="ts">
-  import { page } from "$app/state";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
-  import { onMount, untrack } from "svelte";
 
-  import { useApp } from "#lib/state.svelte.ts";
-  import { instanceOrigin, renderedInstanceOrigin } from "#platform/client";
+  import { useInstanceOrigin } from "#lib/instance-origin.svelte.ts";
 
-  const app = useApp();
-
-  let origin = $state<string | null>(untrack(() => renderedInstanceOrigin(page.url)));
+  const instance = useInstanceOrigin();
+  const origin = $derived(instance.current);
   let copied = $state<string | null>(null);
-
-  onMount(() => {
-    instanceOrigin(app.client).then(
-      (value) => {
-        origin = value;
-      },
-      (error: unknown) => {
-        console.error("The server's address is unavailable", error);
-      },
-    );
-  });
 
   async function copy(text: string) {
     await navigator.clipboard.writeText(text);

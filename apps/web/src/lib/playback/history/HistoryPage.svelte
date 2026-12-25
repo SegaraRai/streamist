@@ -10,6 +10,7 @@
   import { formatDuration } from "#lib/library/duration.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import BrowserLink from "#lib/ui/BrowserLink.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
   import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
@@ -127,11 +128,13 @@
   description={$t`Everything you've played, on any of your devices.`}
 >
   {#snippet actions()}
-    {#if nativeClient}
-      <p {...style("max-w-hint text-sm text-muted")}>
-        {$t`Erase the history from the Streamist website in your system browser.`}
-      </p>
-    {:else if plays && plays.length > 0}
+    {#if !plays?.length}
+      <!-- Nothing to erase. -->
+    {:else if nativeClient}
+      <BrowserLink path="/history">
+        {$t`Erase in browser`}
+      </BrowserLink>
+    {:else}
       <button
         {...style("flex-none button-danger button-fit max-split:self-start")}
         type="button"

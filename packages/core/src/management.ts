@@ -427,6 +427,11 @@ export const GrantSummarySchema = z.object({
   /** The account holder's name for it; null shows the client's name. */
   name: z.string().min(1).nullable(),
   scopes: z.array(z.string().min(1)),
+  /**
+   * The scopes the caller may give it or take from it. Absent where nothing can be changed: for a
+   * caller other than a browser, and for an app that requires every scope.
+   */
+  optionalScopes: z.array(z.string().min(1)).optional(),
   createdAt: TimestampSchema,
   /** When it last renewed its tokens, which it does every few minutes while in use. */
   lastUsedAt: TimestampSchema,
@@ -437,6 +442,11 @@ export const GrantSummarySchema = z.object({
 
 export const GrantRenameRequestSchema = z.object({
   name: GrantNameSchema.nullable(),
+});
+
+/** The optional scopes a grant is to hold; the ones its client requires stay whatever this says. */
+export const GrantScopesRequestSchema = z.object({
+  scopes: z.array(z.string().min(1)).max(64),
 });
 
 export const GrantRevokeResultSchema = z.object({

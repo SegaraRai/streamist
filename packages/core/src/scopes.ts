@@ -44,6 +44,8 @@ export const SCOPE_POLICIES = definePolicies({
   // A passkey is how the account signs in: a leaked token that could add one would keep the
   // account after the token is revoked.
   "passkeys:write": { role: "member", tokens: false, implies: ["signins:read"] },
+  // What a connected app may do. A token that could change it would grant itself the rest.
+  "grants:write": { role: "member", tokens: false, implies: ["signins:read"] },
   // The instance's members and the registration links that add them.
   "members:read": { role: "owner", tokens: true, implies: [] },
   "members:write": { role: "owner", tokens: true, implies: ["members:read"] },

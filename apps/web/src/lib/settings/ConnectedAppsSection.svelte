@@ -8,10 +8,19 @@
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { usePageFeedback } from "#lib/ui/feedback.svelte.ts";
   import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
+  import { platform } from "#platform/client";
 
+  import BrowserHint from "./BrowserHint.svelte";
   import GrantPermissions from "./GrantPermissions.svelte";
+  import GrantPermissionsDialog from "./GrantPermissionsDialog.svelte";
   import RenameForm from "./RenameForm.svelte";
-  import { getGrants, renameGrant, revokeGrant, type AccountGrant } from "./settings.ts";
+  import {
+    getGrants,
+    renameGrant,
+    revokeGrant,
+    updateGrantScopes,
+    type AccountGrant,
+  } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
 
   let {
@@ -32,6 +41,7 @@
   let renamingId = $state<string | null>(null);
   let revokeGrantDialog = $state<HTMLDialogElement>();
   let selectedGrant = $state<AccountGrant>();
+  let permissionsDialog = $state<GrantPermissionsDialog>();
 </script>
 
 <SettingsSection
@@ -99,7 +109,11 @@
                   {/if}
                 </span>
                 <div {...style("mt-1.5")}>
-                  <GrantPermissions id={`grant-permissions-${grant.id}`} scopes={grant.scopes} />
+                  <GrantPermissions
+                    id={`grant-permissions-${grant.id}`}
+                    scopes={grant.scopes}
+                    onedit={grant.optionalScopes && (() => permissionsDialog?.open(grant))}
+                  />
                 </div>
               </div>
               {#if !grant.current}
@@ -146,7 +160,23 @@
       <ListPlaceholder {failed} />
     {/if}
   </div>
+  {#if platform === "native"}
+    <BrowserHint
+      section="connected-apps"
+      text={$t`You can change what connected agents and the CLI can do in your browser.`}
+    />
+  {/if}
 </SettingsSection>
+
+<GrantPermissionsDialog
+  bind:this={permissionsDialog}
+  onsave={async (grant, chosen) => {
+    feedback.clear();
+    const scopes = await updateGrantScopes(client, grant.id, chosen);
+    grants = grants?.map((item) => (item.id === grant.id ? { ...item, scopes } : item)) ?? null;
+    feedback.succeed(msg`Permissions changed`);
+  }}
+/>
 
 <ConfirmDialog
   bind:element={revokeGrantDialog}

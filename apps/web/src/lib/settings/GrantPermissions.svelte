@@ -7,9 +7,12 @@
   let {
     id,
     scopes,
+    onedit,
   }: {
     id: string;
     scopes: readonly string[];
+    /** Opens the choice of permissions; absent where they cannot be changed. */
+    onedit?: () => void;
   } = $props();
 
   const level = $derived(grantLevel(scopes));
@@ -86,5 +89,16 @@
         </dd>
       {/each}
     </dl>
+    {#if onedit}
+      <button
+        {...style("mt-3 w-full button-secondary")}
+        type="button"
+        popovertarget={id}
+        popovertargetaction="hide"
+        onclick={onedit}
+      >
+        {$t`Change permissions`}
+      </button>
+    {/if}
   </div>
 </div>

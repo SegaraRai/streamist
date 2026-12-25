@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DPOP_ALGORITHMS } from "../src/auth/dpop.ts";
 import { jwkThumbprint, publicKey, type KeyAlgorithm } from "../src/auth/key-proof.ts";
-import { oauth, oauthAuthorizationServerMetadata, revokeFamily } from "../src/auth/oauth.ts";
+import {
+  changeGrantScope,
+  oauth,
+  oauthAuthorizationServerMetadata,
+  optionalScopes,
+  revokeFamily,
+} from "../src/auth/oauth.ts";
 import type { Env } from "../src/env.ts";
 import { base64Url, sha256 } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
@@ -110,7 +116,7 @@ function accounts() {
   };
 }
 
-async function authorizationCode(db: DatabaseSync, code = "code") {
+async function authorizationCode(db: DatabaseSync, code = "code", client = clientId) {
   const now = Date.now();
   db.prepare(
     `INSERT OR IGNORE INTO users
@@ -125,7 +131,7 @@ async function authorizationCode(db: DatabaseSync, code = "code") {
   ).run(
     await sha256(code),
     `request-${code}`,
-    clientId,
+    client,
     redirectUri,
     await sha256(verifier),
     now + 60_000,
@@ -258,6 +264,95 @@ describe("renewing a grant", () => {
       );
       expect(response.status).toBe(400);
       expect(live(db)).toEqual([]);
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe("changing what a grant may do", () => {
+  const scopes = (db: DatabaseSync) =>
+    db
+      .prepare(
+        `SELECT scope FROM oauth_refresh_tokens
+         WHERE revoked_at IS NULL AND replaced_by_hash IS NULL
+         UNION ALL SELECT scope FROM oauth_access_tokens ORDER BY scope`,
+      )
+      .all()
+      .map(({ scope }) => scope);
+  const cli = { client_id: "streamist-cli" };
+
+  it("applies to the tokens in use and to those renewed from them", async () => {
+    const { db, env } = accounts();
+    try {
+      const first = await refreshTokenOf(
+        await token(env, {
+          ...cli,
+          grant_type: "authorization_code",
+          code: await authorizationCode(db, "code", cli.client_id),
+          code_verifier: verifier,
+          redirect_uri: redirectUri,
+        }),
+      );
+      const familyId = db.prepare("SELECT family_id AS id FROM oauth_grants").get()!.id as string;
+      const grant = { familyId, clientId: cli.client_id, userId: "u1", owner: false };
+
+      // Beyond what the client asked for, with what a scope implies, within what the account holds.
+      const widened = "history:read library:read library:write offline_access";
+      expect(
+        await changeGrantScope(env, grant, [
+          "library:write",
+          "history:read",
+          "members:read",
+          "passkeys:write",
+        ]),
+      ).toBe(widened);
+      expect(scopes(db)).toEqual([widened, widened]);
+      const renewed = await token(env, {
+        ...cli,
+        grant_type: "refresh_token",
+        refresh_token: first,
+      });
+      expect(await renewed.json()).toMatchObject({ scope: widened });
+
+      // What the client requires stays, and the access tokens already issued lose the rest too.
+      const least = "library:read offline_access";
+      expect(await changeGrantScope(env, grant, [])).toBe(least);
+      expect(scopes(db)).toEqual([least, least, least]);
+
+      expect(await changeGrantScope(env, { ...grant, userId: "u2" }, ["playback"])).toBeNull();
+      expect(scopes(db)).toEqual([least, least, least]);
+      await revokeFamily(env, familyId);
+      expect(await changeGrantScope(env, grant, ["playback"])).toBeNull();
+    } finally {
+      db.close();
+    }
+  });
+
+  it("offers what the account holds, and nothing for an app that requires everything", () => {
+    expect(optionalScopes("streamist-windows", true, origin)).toEqual([]);
+    expect(optionalScopes("unknown", true, origin)).toEqual([]);
+    for (const id of ["streamist-cli", "https://agent.example/client.json"]) {
+      const offered = optionalScopes(id, true, origin);
+      expect(offered).toContain("members:write");
+      expect(offered).not.toContain("library:read");
+      expect(optionalScopes(id, false, origin)).not.toContain("members:write");
+    }
+  });
+
+  it("gives an app the scopes it has come to require when it renews", async () => {
+    const { db, env } = accounts();
+    try {
+      // Signed in when the app required only `library:read`.
+      const first = await refreshTokenOf(await exchange(env, await authorizationCode(db)));
+      db.exec("UPDATE users SET is_owner = 0");
+      const response = await renew(env, first);
+      const { scope } = await response.clone().json<{ scope: string }>();
+      expect(scope.split(" ")).toContain("history:read");
+      expect(scope).not.toContain("members:");
+      expect(scopes(db)).toContain(scope);
+      const again = await renew(env, await refreshTokenOf(response));
+      expect(await again.json()).toMatchObject({ scope });
     } finally {
       db.close();
     }

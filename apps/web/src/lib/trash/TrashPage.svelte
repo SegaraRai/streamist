@@ -9,6 +9,7 @@
   import { formatBytes } from "#lib/format.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
+  import BrowserLink from "#lib/ui/BrowserLink.svelte";
   import ConfirmDialog from "#lib/ui/ConfirmDialog.svelte";
   import { PageFeedback, setPageFeedback } from "#lib/ui/feedback.svelte.ts";
   import FeedbackBanner from "#lib/ui/FeedbackBanner.svelte";
@@ -177,11 +178,13 @@
   description={$t`What you delete stays here for ${TRASH_RETENTION_DAYS} days, and then it is deleted for good.`}
 >
   {#snippet actions()}
-    {#if nativeClient}
-      <p {...style("max-w-hint text-sm text-muted")}>
-        {$t`Empty the trash from the Streamist website in your system browser.`}
-      </p>
-    {:else if entries && entries.length > 0}
+    {#if !entries?.length}
+      <!-- Nothing to empty. -->
+    {:else if nativeClient}
+      <BrowserLink path="/trash">
+        {$t`Empty in browser`}
+      </BrowserLink>
+    {:else}
       <button
         {...style("flex-none button-danger button-fit max-split:self-start")}
         type="button"

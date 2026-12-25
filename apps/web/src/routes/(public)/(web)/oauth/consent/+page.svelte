@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { GRANT_NAME_MAX_LENGTH, isScope, withImplied } from "@streamist/core";
+  import { GRANT_NAME_MAX_LENGTH } from "@streamist/core";
   import { Trans, msg, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
   import { untrack } from "svelte";
@@ -11,7 +11,7 @@
     refuseApp,
     type AuthorizationAnswer,
   } from "#lib/oauth/authorization-request.remote.ts";
-  import { permissions } from "#lib/oauth/permissions.ts";
+  import PermissionChoices from "#lib/oauth/PermissionChoices.svelte";
   import Wordmark from "#lib/ui/Wordmark.svelte";
 
   const requestToken = $derived(page.url.searchParams.get("request"));
@@ -47,17 +47,6 @@
   );
   let chosen = $state<string[]>(untrack(() => [...(kept?.scopes ?? details?.suggested ?? [])]));
   let name = $state(untrack(() => kept?.name ?? details?.deviceName ?? ""));
-
-  /** A scope keeps what it implies checked, and unchecking that unchecks the scope too. */
-  function choose(scope: string, checked: boolean) {
-    const current = chosen.filter(isScope);
-    const next = new Set<string>(
-      checked
-        ? withImplied([...current, scope].filter(isScope))
-        : current.filter((held) => !withImplied([held]).some((implied) => implied === scope)),
-    );
-    chosen = details?.optional.filter((candidate) => next.has(candidate)) ?? [];
-  }
 
   function getPlatformType(platform: string): "CLI" | "MCP" | "Windows" | "Android" | "Other" {
     switch (platform.toLowerCase()) {
@@ -112,25 +101,6 @@
     <noscript><meta http-equiv="refresh" content={`0;url=${redirectTo}`} /></noscript>
   {/if}
 </svelte:head>
-
-{#snippet permissionText(scope: string, badge: string | null)}
-  {const permission = $derived(permissions[scope])}
-  <span {...style("grid min-w-0 flex-1 gap-x-4 gap-y-0.5 split:grid-cols-[12rem_minmax(0,1fr)]")}>
-    <span {...style("flex flex-wrap items-baseline gap-x-2 text-sm font-medium")}>
-      {permission ? $t(permission.label) : scope}
-      {#if badge}
-        <span {...style("font-normal text-xs text-muted")}>
-          {badge}
-        </span>
-      {/if}
-    </span>
-    {#if permission}
-      <span {...style("text-xs/5 text-muted")}>
-        {$t(permission.description)}
-      </span>
-    {/if}
-  </span>
-{/snippet}
 
 <main {...style("grid min-h-svh p-6 place-items-center bg-canvas")}>
   <section
@@ -211,41 +181,22 @@
       {/if}
       <p {...style("mt-4 text-sm text-muted")}>
         {details.optional.length > 0
-          ? $t`Choose what this app can do. You can disconnect it in Settings at any time.`
-          : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
+          ? $t`Choose what this app can do. You can change this or disconnect it in Settings at any time.`
+          : details.client.platform === "CLI" || details.client.platform === "MCP"
+            ? $t`This app needs to do the following. You can allow more or disconnect it in Settings at any time.`
+            : $t`This app needs to do the following. You can disconnect it in Settings at any time.`}
       </p>
       <form id="connect-app" {...connectApp.enhance(answer)}>
         <input {...connectApp.fields.request.as("hidden", requestToken ?? "")} />
-        <ul {...style("overflow-hidden mt-4 rounded-ui-sm border border-line")}>
-          {#each details.required as scope (scope)}
-            <li {...style("not-first:border-line not-first:border-t")}>
-              <div {...style("flex px-3 py-2 items-start gap-3")}>
-                <span {...style("icon-lucide--check mt-0.5 flex-none text-accent-text")}></span>
-                {@render permissionText(scope, details.optional.length > 0 ? $t`Required` : null)}
-              </div>
-            </li>
-          {/each}
-          {#each details.optional as scope (scope)}
-            <li {...style("not-first:border-line not-first:border-t")}>
-              <label
-                {...style("flex px-3 py-2 items-start gap-3 cursor-pointer hover:bg-current/5")}
-              >
-                <input
-                  {...style("mt-0.5 flex-none")}
-                  type="checkbox"
-                  name={connectApp.fields.scopes.as("checkbox", scope).name}
-                  value={scope}
-                  disabled={pending}
-                  checked={chosen.includes(scope)}
-                  onchange={(event) => {
-                    choose(scope, event.currentTarget.checked);
-                  }}
-                />
-                {@render permissionText(scope, null)}
-              </label>
-            </li>
-          {/each}
-        </ul>
+        <div {...style("mt-4")}>
+          <PermissionChoices
+            required={details.required}
+            optional={details.optional}
+            name={(scope) => connectApp.fields.scopes.as("checkbox", scope).name}
+            disabled={pending}
+            bind:chosen
+          />
+        </div>
         <label {...style("mt-5 form-field")}>
           {$t`Name`}
           <input

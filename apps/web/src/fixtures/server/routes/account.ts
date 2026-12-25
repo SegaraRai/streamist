@@ -1,8 +1,10 @@
 import {
   acceptedLanguages,
   createUuidV7,
+  isTokenScope,
   localeSetting,
   resolveLocale,
+  withImplied,
   type Profile,
   type ProfileVisibilityRule,
 } from "@streamist/core";
@@ -153,6 +155,17 @@ export const accountRoutes = new Hono<FixtureEnv>()
     const account = c.get("account");
     account.grants = account.grants.map((item) => (item.id === id ? { ...item, name } : item));
     return ok(c, {});
+  })
+  .put("/account/grants/:id/scopes", async (c) => {
+    const id = c.req.param("id");
+    const body = await readJsonBody(c);
+    const chosen = Array.isArray(body.scopes) ? body.scopes.map(String).filter(isTokenScope) : [];
+    const scopes = withImplied(["library:read", ...chosen]);
+    const account = c.get("account");
+    account.grants = account.grants.map((item) => (item.id === id ? { ...item, scopes } : item));
+    return ok(c, {
+      scopes,
+    });
   })
   .delete("/account/grants/:id", (c) => {
     const id = c.req.param("id");

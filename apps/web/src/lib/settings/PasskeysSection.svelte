@@ -11,6 +11,7 @@
   import ListPlaceholder from "#lib/ui/ListPlaceholder.svelte";
   import { platform } from "#platform/client";
 
+  import BrowserHint from "./BrowserHint.svelte";
   import RenameForm from "./RenameForm.svelte";
   import { deletePasskey, getPasskeys, renamePasskey, type AccountPasskey } from "./settings.ts";
   import SettingsSection from "./SettingsSection.svelte";
@@ -42,11 +43,7 @@
   description={$t`Sign in with these instead of a password.`}
 >
   {#snippet actions()}
-    {#if nativeClient}
-      <p {...style("max-w-hint text-sm text-muted")}>
-        {$t`Add, rename, and delete passkeys from the Streamist website in your system browser.`}
-      </p>
-    {:else}
+    {#if !nativeClient}
       <button
         {...style("flex-none button-secondary max-split:self-start")}
         type="button"
@@ -142,6 +139,12 @@
       <ListPlaceholder {failed} />
     {/if}
   </div>
+  {#if nativeClient}
+    <BrowserHint
+      section="passkeys"
+      text={$t`You can add, rename, and delete passkeys in your browser.`}
+    />
+  {/if}
 </SettingsSection>
 
 <ConfirmDialog

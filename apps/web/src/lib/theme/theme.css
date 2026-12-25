@@ -66,7 +66,6 @@
   --container-description: 36rem;
   --container-notice: 28rem;
   --container-meter: 24rem;
-  --container-hint: 20rem;
   --spacing-page-gutter: clamp(1.2rem, 4vw, 4.5rem);
   --spacing-collection-gap: clamp(0.9rem, 2vw, 1.5rem);
   --spacing-hero-gap: clamp(1.5rem, 4vw, 3rem);

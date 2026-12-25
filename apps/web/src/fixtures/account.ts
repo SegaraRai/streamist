@@ -1,4 +1,5 @@
 import {
+  TOKEN_SCOPES,
   TRASH_RETENTION_DAYS,
   type GrantSummarySchema,
   type LibraryUsageSchema,
@@ -64,6 +65,10 @@ function grant(
     client,
     name,
     scopes,
+    // The apps require every scope; the CLI and agents only this one.
+    ...(client.platform === "CLI" || client.platform === "MCP"
+      ? { optionalScopes: TOKEN_SCOPES.filter((scope) => scope !== "library:read") }
+      : {}),
     createdAt: at(lastUsed + 12 * DAY),
     lastUsedAt: at(lastUsed),
     expiresAt: until(30 * DAY - lastUsed),
