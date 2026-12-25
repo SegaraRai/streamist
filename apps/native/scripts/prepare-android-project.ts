@@ -122,6 +122,47 @@ if (!mainActivity.includes("override fun onWebViewCreate(")) {
 if (!mainActivity.includes("webView.isVerticalScrollBarEnabled = false")) {
   throw new Error("Could not turn off the Android WebView scrollbars");
 }
+
+// Tauri goes back in the page only for the first activity of the process. After the app was closed
+// while music plays, the process opens another one.
+if (!mainActivity.includes("private val goBack")) {
+  mainActivity = mainActivity
+    .replace(
+      "import androidx.activity.enableEdgeToEdge",
+      `import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge`,
+    )
+    .replace(
+      "class MainActivity : TauriActivity() {",
+      `class MainActivity : TauriActivity() {
+  private var page: android.webkit.WebView? = null
+
+  /** Off where the page cannot go back, so that the system leaves the app then. */
+  private val goBack = object : OnBackPressedCallback(false) {
+    override fun handleOnBackPressed() {
+      page?.goBack()
+    }
+  }
+
+  override fun onWebViewHistoryChanged(webView: android.webkit.WebView) {
+    super.onWebViewHistoryChanged(webView)
+    goBack.isEnabled = webView.canGoBack()
+  }
+`,
+    )
+    .replace(
+      "    super.onWebViewCreate(webView)",
+      `    super.onWebViewCreate(webView)
+    page = webView
+    onBackPressedDispatcher.addCallback(this, goBack)`,
+    );
+}
+if (
+  !mainActivity.includes("goBack.isEnabled = webView.canGoBack()") ||
+  !mainActivity.includes("onBackPressedDispatcher.addCallback(this, goBack)")
+) {
+  throw new Error("Could not configure the Android back button");
+}
 await writeFile(mainActivityFile, mainActivity);
 
 const nativeProfile = process.env.STREAMIST_NATIVE_PROFILE;
