@@ -426,7 +426,7 @@
     {@attach scrollbar()}
     {...style(
       "fixed inset-y-0 left-0 z-40 flex overflow-y-auto overscroll-contain w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar",
-      "max-shell:z-70 shell:data-[has-player=true]:pb-26 title-bar:pt-0",
+      "max-shell:z-70 shell:data-[has-player=true]:pb-26 top-row:pt-0",
     )}
     hidden={playbackRoute}
     inert={(mobileViewport && !mobileNav) || Boolean(page.state.nowPlayingSheet)}
@@ -438,7 +438,8 @@
   >
     <div
       {...style("flex px-2.5 pb-9 items-center justify-between gap-2 text-lg tracking-tight", {
-        "title-bar:": "sticky top-0 z-1 mb-5 h-(--app-header-height) pb-0 flex-none bg-sidebar",
+        "top-row:":
+          "sticky top-0 z-1 mb-5 h-(--app-header-height) pt-(--safe-area-top) pb-0 flex-none bg-sidebar",
       })}
       data-title-bar-content
     >
@@ -584,8 +585,8 @@
   >
     <header
       {...style(
-        "sticky top-0 z-25 flex h-18 px-page-gutter items-center gap-2.5 border-transparent border-b app-header",
-        "max-shell:px-4 max-sm:h-15 title-bar:h-(--app-header-height)",
+        "sticky top-0 z-25 flex h-(--app-header-height) px-page-gutter items-center gap-2.5 border-transparent border-b app-header",
+        "max-shell:px-4",
         { "--header-cover": headerCover },
         style.forward({ style: pageAmbience }),
       )}
@@ -616,26 +617,9 @@
               size="row"
             />
           {/if}
-          <span {...style("grid min-w-0 gap-0.5")}>
-            {#if pageHeader.info.eyebrow}
-              <small
-                {...style(
-                  "truncate text-[0.6875rem] text-accent-text font-bold tracking-[0.12em] uppercase",
-                  "max-sm:hidden title-bar:hidden",
-                )}
-              >
-                {pageHeader.info.eyebrow}
-              </small>
-            {/if}
-            <strong
-              {...style(
-                "line-clamp-2 text-sm leading-tight",
-                "sm:text-base title-bar:line-clamp-1 title-bar:text-sm",
-              )}
-            >
-              {pageHeader.info.title}
-            </strong>
-          </span>
+          <strong {...style("line-clamp-2 min-w-0 text-sm leading-tight sm:line-clamp-1")}>
+            {pageHeader.info.title}
+          </strong>
         </div>
       {:else}
         <span {...style("absolute left-1/2 -translate-x-1/2 shell:hidden")}>

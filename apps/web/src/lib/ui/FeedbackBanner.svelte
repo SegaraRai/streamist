@@ -22,8 +22,8 @@
 {#if feedback.message}
   <div
     {...style(
-      "sticky top-20 z-20 flex mb-4 px-4 py-3 items-center gap-3 bg-raised rounded-ui-sm border border-line shadow-2xl",
-      "data-[failed=true]:text-danger max-sm:top-17 title-bar:top-14",
+      "sticky top-[calc(var(--app-header-height)+.5rem)] z-20 flex mb-4 px-4 py-3 items-center gap-3 bg-raised rounded-ui-sm border border-line shadow-2xl",
+      "data-[failed=true]:text-danger",
     )}
     data-failed={feedback.message.failed}
     role="status"

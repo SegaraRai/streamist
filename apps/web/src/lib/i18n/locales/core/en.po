@@ -78,7 +78,7 @@ msgstr "Choose the text encoding of the embedded CUE sheet to continue."
 msgid "Choose where to keep saved music"
 msgstr "Choose where to keep saved music"
 
-#: src/lib/shell/AppShell.svelte:727
+#: src/lib/shell/AppShell.svelte:711
 #: src/lib/shell/Shortcuts.svelte:292
 #: src/lib/ui/FeedbackBanner.svelte:44
 #: src/lib/ui/ModalHeader.svelte:30
@@ -90,7 +90,7 @@ msgid "Close anyway"
 msgstr "Close anyway"
 
 #: src/lib/shell/AppShell.svelte:416
-#: src/lib/shell/AppShell.svelte:448
+#: src/lib/shell/AppShell.svelte:449
 msgid "Close navigation"
 msgstr "Close navigation"
 
@@ -205,11 +205,11 @@ msgstr "Home"
 msgid "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 msgstr "If you close Streamist now, the upload will pause and resume the next time you open Streamist."
 
-#: src/lib/shell/AppShell.svelte:486
+#: src/lib/shell/AppShell.svelte:487
 msgid "Import"
 msgstr "Import"
 
-#: src/lib/shell/AppShell.svelte:520
+#: src/lib/shell/AppShell.svelte:521
 msgid "Instance"
 msgstr "Instance"
 
@@ -225,7 +225,7 @@ msgstr "Keyboard shortcuts"
 msgid "Library"
 msgstr "Library"
 
-#: src/lib/shell/AppShell.svelte:476
+#: src/lib/shell/AppShell.svelte:477
 msgid "Library tools"
 msgstr "Library tools"
 
@@ -245,7 +245,7 @@ msgstr "Loading…"
 msgid "Looking for updates…"
 msgstr "Looking for updates…"
 
-#: src/lib/shell/AppShell.svelte:456
+#: src/lib/shell/AppShell.svelte:457
 msgid "Main navigation"
 msgstr "Main navigation"
 
@@ -292,7 +292,7 @@ msgstr "Not enough space to save offline: {neededSize} needed, {freeSize} availa
 msgid "Now Playing"
 msgstr "Now Playing"
 
-#: src/lib/shell/AppShell.svelte:652
+#: src/lib/shell/AppShell.svelte:636
 msgid "Offline"
 msgstr "Offline"
 
@@ -300,7 +300,7 @@ msgstr "Offline"
 msgid "On the search page, clear the search, then go back"
 msgstr "On the search page, clear the search, then go back"
 
-#: src/lib/shell/AppShell.svelte:599
+#: src/lib/shell/AppShell.svelte:600
 msgid "Open navigation"
 msgstr "Open navigation"
 
@@ -316,11 +316,11 @@ msgstr "Open the menu of what has the focus"
 msgid "Page not found"
 msgstr "Page not found"
 
-#: src/routes/(app)/+page.svelte:118
+#: src/routes/(app)/+page.svelte:113
 msgid "Pause"
 msgstr "Pause"
 
-#: src/routes/(app)/+page.svelte:121
+#: src/routes/(app)/+page.svelte:116
 msgid "Play"
 msgstr "Play"
 
@@ -352,12 +352,12 @@ msgstr "Primary navigation"
 msgid "Private, lossless, and available wherever you happen to be."
 msgstr "Private, lossless, and available wherever you happen to be."
 
-#: src/lib/shell/AppShell.svelte:685
+#: src/lib/shell/AppShell.svelte:669
 #: src/lib/shell/Shortcuts.svelte:263
 msgid "Queue"
 msgstr "Queue"
 
-#: src/routes/(app)/+page.svelte:189
+#: src/routes/(app)/+page.svelte:184
 msgid "Recently added"
 msgstr "Recently added"
 
@@ -374,15 +374,15 @@ msgstr "Repeat"
 msgid "Request failed ({0})"
 msgstr "Request failed ({0})"
 
-#: src/lib/shell/AppShell.svelte:554
+#: src/lib/shell/AppShell.svelte:555
 msgid "Resize navigation"
 msgstr "Resize navigation"
 
-#: src/lib/shell/AppShell.svelte:568
+#: src/lib/shell/AppShell.svelte:569
 msgid "Resize playback panel"
 msgstr "Resize playback panel"
 
-#: src/routes/(app)/+page.svelte:120
+#: src/routes/(app)/+page.svelte:115
 msgid "Resume listening"
 msgstr "Resume listening"
 
@@ -398,13 +398,13 @@ msgstr "Save offline"
 msgid "Saved offline"
 msgstr "Saved offline"
 
-#: src/lib/shell/AppShell.svelte:666
+#: src/lib/shell/AppShell.svelte:650
 msgid "Saving offline"
 msgstr "Saving offline"
 
 #. placeholder {0}: app.offline.progress.done
 #. placeholder {1}: app.offline.progress.total
-#: src/lib/shell/AppShell.svelte:662
+#: src/lib/shell/AppShell.svelte:646
 msgid "Saving offline: {0} of {1}"
 msgstr "Saving offline: {0} of {1}"
 
@@ -422,7 +422,7 @@ msgstr "Selected text"
 msgid "Server URL"
 msgstr "Server URL"
 
-#: src/lib/shell/AppShell.svelte:508
+#: src/lib/shell/AppShell.svelte:509
 msgid "Settings"
 msgstr "Settings"
 
@@ -476,7 +476,7 @@ msgstr "Streamist closes for the update and opens again."
 msgid "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 msgstr "Streamist closes for the update. Open it again after that. If Android asks first, allow Streamist to install apps."
 
-#: src/lib/shell/AppShell.svelte:706
+#: src/lib/shell/AppShell.svelte:690
 msgid "Streamist is being updated. Waiting for it before trying again…"
 msgstr "Streamist is being updated. Waiting for it before trying again…"
 
@@ -580,7 +580,7 @@ msgstr "This track has no playback version to save offline"
 msgid "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 msgstr "To join this Streamist, open the invitation link you received. You can also host your own using <0>Streamist on GitHub</0>."
 
-#: src/lib/shell/AppShell.svelte:708
+#: src/lib/shell/AppShell.svelte:692
 msgid "Too many requests at once. Waiting a moment before trying again…"
 msgstr "Too many requests at once. Waiting a moment before trying again…"
 
@@ -592,7 +592,7 @@ msgstr "Too many requests. Try again shortly."
 msgid "Tracks"
 msgstr "Tracks"
 
-#: src/lib/shell/AppShell.svelte:497
+#: src/lib/shell/AppShell.svelte:498
 msgid "Trash"
 msgstr "Trash"
 
@@ -605,7 +605,7 @@ msgstr "Try again"
 msgid "Unable to load library"
 msgstr "Unable to load library"
 
-#: src/lib/shell/AppShell.svelte:679
+#: src/lib/shell/AppShell.svelte:663
 msgid "Update available"
 msgstr "Update available"
 
@@ -637,8 +637,8 @@ msgstr "Version"
 msgid "View"
 msgstr "View"
 
-#: src/routes/(app)/+page.svelte:195
-#: src/routes/(app)/+page.svelte:211
+#: src/routes/(app)/+page.svelte:190
+#: src/routes/(app)/+page.svelte:206
 msgid "View all"
 msgstr "View all"
 
@@ -701,6 +701,6 @@ msgstr "Your server still runs {0}. Update it first, or some things may not work
 msgid "Your session has expired. Sign in again."
 msgstr "Your session has expired. Sign in again."
 
-#: src/routes/(app)/+page.svelte:205
+#: src/routes/(app)/+page.svelte:200
 msgid "Your tracks"
 msgstr "Your tracks"

@@ -23,7 +23,6 @@ export function showsHeaderArtwork({
 
 export type PageHeaderInfo = {
   title: string;
-  eyebrow?: string;
   artwork?: PageHeaderArtwork;
 };
 

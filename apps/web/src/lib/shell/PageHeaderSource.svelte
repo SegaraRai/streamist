@@ -7,33 +7,36 @@
   import type { PageHeaderArtwork } from "./page-header.svelte";
   import { pageHeader } from "./page-header.svelte";
 
-  type Props = Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
-    StyleProps & {
-      title: string;
-      eyebrow?: string;
-      artwork?: PageHeaderArtwork;
-      children: Snippet;
-    };
+  const owner = Symbol("page-header-source");
 
   let {
     title,
-    eyebrow,
     artwork,
     class: className,
     style: inline,
     children,
     ...attributes
-  }: Props = $props();
+  }: Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
+    StyleProps & {
+      title: string;
+      artwork?: PageHeaderArtwork;
+      children: Snippet;
+    } = $props();
 
-  const owner = Symbol("page-header-source");
   let element = $state<HTMLElement>();
 
   $effect(() => {
-    pageHeader.update(owner, { title, eyebrow, artwork });
+    pageHeader.update(owner, {
+      title,
+      artwork,
+    });
   });
 
   onMount(() => {
-    pageHeader.register(owner, { title, eyebrow, artwork });
+    pageHeader.register(owner, {
+      title,
+      artwork,
+    });
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);

@@ -57,12 +57,7 @@
   {:else if data.trackCount}
     {#if resumeTrack}
       {const track = $derived(resumeTrack)}
-      <PageHeaderSource
-        {@attach actionMenuOnContextMenu}
-        {...style("mb-4")}
-        title={track.title}
-        eyebrow={track.artist}
-      >
+      <PageHeaderSource {@attach actionMenuOnContextMenu} {...style("mb-4")} title={track.title}>
         <div {...style("home-feature", { [homeCompact]: "home-feature-compact" })}>
           <a
             {...style("home-cover", { [homeCompact]: "home-cover-compact" })}

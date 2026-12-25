@@ -54,6 +54,19 @@
   }
 }
 
+/* What is beside the page and starts at the top of the window has the height of the page's header, and
+   so do the drawers in the Windows app, where the window's buttons are in the same row. The width is
+   `--breakpoint-shell`. */
+@custom-variant top-row {
+  @media (width >= 56.3125rem) {
+    @slot;
+  }
+
+  &:where(:root[data-title-bar] *) {
+    @slot;
+  }
+}
+
 @custom-variant playback-sidebar {
   &:where([data-playback-view-transition-target="sidebar"] *) {
     @slot;

@@ -101,7 +101,6 @@
     style.forward({ style: heroStyle }),
   )}
   title={collection.title}
-  {eyebrow}
   artwork={{
     id: collection.id,
     title: collection.title,

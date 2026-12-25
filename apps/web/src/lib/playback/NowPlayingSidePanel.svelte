@@ -89,7 +89,7 @@
   {@attach scrollbar()}
   {...style(
     sidebarPanel,
-    "fixed top-0 right-0 z-60 overflow-y-auto overscroll-contain w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel title-bar:scroll-pt-24",
+    "fixed top-0 right-0 z-60 overflow-y-auto overscroll-contain w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel top-row:scroll-pt-24",
     { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
     style.forward({
       style: playback.current ? trackAmbienceStyle(playback.current) : undefined,
@@ -108,10 +108,10 @@
 >
   <header
     {...style(
-      "top-0 z-10 flex items-center justify-between gap-3 title-bar-panel-header now-playing-panel-top now-playing-panel-inset",
+      "top-0 z-10 flex items-center justify-between gap-3 playback-sidebar-header now-playing-panel-inset",
       {
         [sidebarPanel("data-[ambient=false]")]: "sticky bg-surface",
-        [sidebarPanel("data-[view=now-playing]")]: "pb-3",
+        [sidebarPanel("data-[view=now-playing]")]: "max-shell:pb-3",
       },
     )}
     data-title-bar-content
@@ -247,7 +247,7 @@
     <div>
       <div
         {...style(
-          "sticky top-[calc(4rem+var(--safe-area-top))] z-10 grid mb-5 grid-cols-2 bg-surface border-line border-b now-playing-panel-inset title-bar:top-(--app-header-height)",
+          "sticky top-[calc(4rem+var(--safe-area-top))] z-10 grid mb-5 grid-cols-2 bg-surface border-line border-b now-playing-panel-inset top-row:top-(--app-header-height)",
         )}
         role="tablist"
         aria-label={$t`Listening activity`}

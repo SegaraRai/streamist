@@ -152,6 +152,13 @@
     padding-right: calc(var(--window-buttons-width) + 0.75rem);
   }
 
+  /* The page's artwork, beside its name. */
+  @variant sm {
+    & [data-size="row"] {
+      width: 2.5rem;
+    }
+  }
+
   @variant wide-shell {
     :root[data-title-bar] [data-queue-open="true"] > & {
       padding-right: var(--spacing-page-gutter);
@@ -214,6 +221,35 @@
     &::after {
       transition: opacity 180ms ease;
     }
+  }
+}
+
+/* The header of the playback panel, which stays while the panel scrolls. Over the glow of the
+   artwork, its ground comes in with the distance scrolled, as that of the page's header does. */
+@utility playback-sidebar-header {
+  padding-top: calc(1.25rem + var(--safe-area-top));
+
+  @variant top-row {
+    position: sticky;
+    height: var(--app-header-height);
+    padding-block: var(--safe-area-top) 0;
+
+    [data-ambient="true"] > & {
+      animation: playback-sidebar-header-ground linear both;
+      animation-timeline: scroll(nearest block);
+      animation-range: 0 5rem;
+    }
+  }
+
+  :root[data-title-bar] & {
+    padding-right: calc(var(--window-buttons-width) + 0.25rem);
+  }
+}
+
+@keyframes playback-sidebar-header-ground {
+  to {
+    background: color-mix(in oklab, var(--surface) 84%, transparent);
+    backdrop-filter: blur(24px);
   }
 }
 

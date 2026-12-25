@@ -12,7 +12,6 @@
 
 @layer base {
   :root[data-title-bar] {
-    --app-header-height: 3rem;
     /* Three buttons, whose size title_bar.rs has too. */
     --window-buttons-width: 138px;
   }
@@ -24,10 +23,6 @@
    */
   :root[data-title-bar] :is([data-title-bar-content] :is(a, button), dialog, [popover]) {
     app-region: no-drag;
-  }
-
-  :root[data-title-bar] [data-app-header] [data-size="row"] {
-    width: 2rem;
   }
 }
 
@@ -47,30 +42,6 @@
   :root[data-title-bar] & {
     top: var(--app-header-height);
     max-height: min(48rem, calc(100dvh - var(--app-header-height) - 1.5rem));
-  }
-}
-
-/* The header of the playback panel, which stays while the panel scrolls. Over the glow of the
-   artwork, its ground comes in with the distance scrolled, as that of the page's header does. */
-@utility title-bar-panel-header {
-  :root[data-title-bar] & {
-    position: sticky;
-    height: var(--app-header-height);
-    padding-block: 0;
-    padding-right: calc(var(--window-buttons-width) + 0.25rem);
-  }
-
-  :root[data-title-bar] [data-ambient="true"] > & {
-    animation: title-bar-ground linear both;
-    animation-timeline: scroll(nearest block);
-    animation-range: 0 5rem;
-  }
-}
-
-@keyframes title-bar-ground {
-  to {
-    background: color-mix(in oklab, var(--surface) 84%, transparent);
-    backdrop-filter: blur(24px);
   }
 }
 

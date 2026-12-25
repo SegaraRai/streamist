@@ -1361,7 +1361,7 @@ msgstr "View"
 msgid "View {0}"
 msgstr "View {0}"
 
-#: src/lib/library/CollectionHero.svelte:127
+#: src/lib/library/CollectionHero.svelte:126
 msgid "View artwork"
 msgstr "View artwork"
 

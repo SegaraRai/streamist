@@ -6,16 +6,6 @@
   import type { PageHeaderArtwork } from "./page-header.svelte";
   import PageHeaderSource from "./PageHeaderSource.svelte";
 
-  type Props = Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
-    StyleProps & {
-      title: string;
-      /** What kind of page this is, shown above the title once it scrolls away. */
-      eyebrow?: string;
-      description?: string;
-      artwork?: PageHeaderArtwork;
-      actions?: Snippet;
-    };
-
   let {
     title,
     eyebrow,
@@ -25,12 +15,19 @@
     class: className,
     style: inline,
     ...attributes
-  }: Props = $props();
+  }: Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
+    StyleProps & {
+      title: string;
+      /** What kind of page this is, shown above the title once it scrolls away. */
+      eyebrow?: string;
+      description?: string;
+      artwork?: PageHeaderArtwork;
+      actions?: Snippet;
+    } = $props();
 </script>
 
 <PageHeaderSource
   {title}
-  {eyebrow}
   {artwork}
   {...attributes}
   {...style(

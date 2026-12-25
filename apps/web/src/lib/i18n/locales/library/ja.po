@@ -1361,7 +1361,7 @@ msgstr "表示"
 msgid "View {0}"
 msgstr "{0}を表示"
 
-#: src/lib/library/CollectionHero.svelte:127
+#: src/lib/library/CollectionHero.svelte:126
 msgid "View artwork"
 msgstr "アートワークを表示"
 

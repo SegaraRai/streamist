@@ -70,7 +70,7 @@
     );
     --mobile-sidebar-bottom-safe-area: var(--mobile-primary-nav-safe-area);
     --player-bottom-offset: 0px;
-    --app-header-height: 4.5rem;
+    --app-header-height: calc(3rem + var(--safe-area-top));
     --sidebar-desktop-width: 232px;
     --playback-sidebar-desktop-width: 400px;
     --page-header-glow-inline-radius: clamp(30rem, 48vw, 46rem);
