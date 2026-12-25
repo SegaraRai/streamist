@@ -102,6 +102,8 @@ export interface AudioCallbacks {
   readonly onPauseRequested: () => void;
   /** They ask for playback to go to another device, or with null to come here. */
   readonly onTransferRequested: (deviceId: string | null) => void;
+  /** They ask for the other device to stop. */
+  readonly onStopRequested: () => void;
   /** The system's controls move the position or the volume of the device that plays. */
   readonly onSeekRequested: (seconds: number) => void;
   readonly onVolumeRequested: (volume: number) => void;
@@ -234,6 +236,9 @@ export class PlayerAudio {
     });
     audio.addEventListener("transferrequest", () => {
       this.#callbacks.onTransferRequested(audio.requestedDevice);
+    });
+    audio.addEventListener("stoprequest", () => {
+      this.#callbacks.onStopRequested();
     });
     audio.addEventListener("seekrequest", () => {
       this.#callbacks.onSeekRequested(audio.requested);

@@ -88,7 +88,7 @@ internal object OutputDevices {
         ) {
             choosing = false
             if (newController.selectedRoutes.none { FEATURE in it.features }) {
-                left()
+                left("transfer")
             } else if (shown != null) {
                 session = newController.id
             }
@@ -184,21 +184,21 @@ internal object OutputDevices {
         request = null
     }
 
-    /** The system ended a use of a device. */
+    /** The user stopped using a device, rather than choosing another output. */
     fun released(use: String) {
         if (use == this.use) {
-            left()
+            left("stop")
         }
     }
 
-    /** The user chose this device in place of the one that plays. */
-    private fun left() {
+    /** Playback leaves the device that plays for this one, as the request to the host says. */
+    private fun left(request: String) {
         if (session == null) {
             return
         }
         service?.end()
         session = null
-        PlaybackHost.request("transfer")
+        PlaybackHost.request(request)
     }
 
     private fun look() {

@@ -94,7 +94,10 @@ internal object PlaybackHost {
         thread(name = "playback-host") { begin(context) }
     }
 
-    /** Asks for "play", "pause", "next" or "previous", or with "transfer" to play on this device. */
+    /**
+     * Asks for "play", "pause", "next" or "previous"; with "transfer" to play on this device in
+     * place of the other, and with "stop" to come here paused.
+     */
     fun request(name: String) = event(name, null)
 
     /** Asks for playback to go on on another device. */

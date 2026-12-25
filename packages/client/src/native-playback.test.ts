@@ -160,16 +160,18 @@ it("shows what plays elsewhere once it has played, and says what is asked of it"
   expect(shown()).toBeNull();
 
   const asked: [string, number][] = [];
-  for (const name of ["seekrequest", "volumerequest", "transferrequest"] as const) {
+  for (const name of ["seekrequest", "volumerequest", "transferrequest", "stoprequest"] as const) {
     backend.addEventListener(name, () => asked.push([name, backend.requested]));
   }
   say("playback://seek", 42);
   say("playback://volume", 0.3);
   say("playback://transfer");
+  say("playback://stop");
   expect(asked).toEqual([
     ["seekrequest", 42],
     ["volumerequest", 0.3],
     ["transferrequest", 0.3],
+    ["stoprequest", 0.3],
   ]);
 });
 

@@ -16,6 +16,8 @@ export type PlaybackEventName =
   | "pauserequest"
   /** To play on another device, or here again; see `PlaybackBackend.requestedDevice`. */
   | "transferrequest"
+  /** To stop playing on another device: playback comes here, paused. */
+  | "stoprequest"
   /** These come with a number; see `PlaybackBackend.requested`. */
   | "seekrequest"
   | "volumerequest";

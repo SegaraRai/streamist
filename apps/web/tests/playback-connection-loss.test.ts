@@ -606,3 +606,20 @@ it("offers the other devices, and plays on the one that the system's controls as
   await ask(PHONE);
   expect(hub.session.activeDeviceId).toBe(PHONE);
 });
+
+it("comes here paused when the system's controls stop the other device", async () => {
+  const { backend, hub, player, command, onPhone } = await setup();
+  await command(play);
+  onPhone({ type: "play" });
+  await settle();
+  expect(hub.session.activeDeviceId).toBe(PHONE);
+  expect(hub.session.state?.playing).toBe(true);
+
+  const heard = backend.heard.length;
+  backend.dispatchEvent(new Event("stoprequest"));
+  await settle();
+  expect(hub.session.activeDeviceId).not.toBe(PHONE);
+  expect(hub.session.state?.playing).toBe(false);
+  expect(player.playing).toBe(false);
+  expect(backend.heard.slice(heard)).not.toContain("play");
+});

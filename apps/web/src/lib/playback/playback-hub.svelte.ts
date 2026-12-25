@@ -175,8 +175,9 @@ export class PlaybackHub {
     return this.#link?.command(command) ?? Promise.resolve(null);
   }
 
-  transfer(deviceId: DeviceId): void {
-    this.#link?.transfer(deviceId);
+  /** It goes on as it is there, playing or paused, unless `play` says which. */
+  transfer(deviceId: DeviceId, play?: boolean): void {
+    this.#link?.transfer(deviceId, play);
   }
 
   updateDevice(change: { name?: string; volume?: number }): void {

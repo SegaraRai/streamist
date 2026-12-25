@@ -195,7 +195,7 @@ hub and what it keeps in SQLite: the library, the last queue and the history tha
   shown, as nobody asked for it.
 - **On Android the account's other devices are outputs of music** (`OutputDevices`), listed where the
   media controls name the output. Choosing one sends playback there, and choosing an output of this
-  device brings it back. The controls also take the name of the device that plays from there, so the
+  device brings it back. Stopping the device there, as Android 17 offers, brings it back paused. The controls also take the name of the device that plays from there, so the
   app chooses its output itself when playback moved by other means; no permission to name it
   directly is given to apps. The system only listens to that while the app is in front. A device
   that takes over behind it stands beside the artist until then, as it always does on Windows, whose

@@ -182,7 +182,7 @@ function resume(track: string) {
 it("goes on with the track that was resumed before the app was open", async () => {
   resume("a");
   const { transfer, reportState, player, session, handlers } = await join(null, false, 10_000);
-  expect(transfer).toHaveBeenCalledExactlyOnceWith(HERE);
+  expect(transfer).toHaveBeenCalledExactlyOnceWith(HERE, undefined);
   expect(audio.paused).toBe(false);
 
   const active = {

@@ -144,6 +144,12 @@ export class PlayerCore {
           void this.transfer(device.deviceId);
         }
       },
+      onStopRequested: () => {
+        const { hub } = this;
+        if (!this.#session.ownsAudio && hub.deviceId) {
+          hub.transfer(hub.deviceId, false);
+        }
+      },
       onSeekRequested: (seconds) => this.seek(seconds),
       onVolumeRequested: (volume) => this.setVolume(volume),
       onSkipFailed: () => playNextLocal(this.#commandContext, "failed"),

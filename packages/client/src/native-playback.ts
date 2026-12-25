@@ -72,14 +72,25 @@ export class NativePlaybackBackend extends EventPlaybackBackend {
         this.#acceptSnapshot(payload);
         this.emit("seeked");
       }),
-      this.#host.listen("playback://next", () => this.emit("nexttrack")),
-      this.#host.listen("playback://previous", () => this.emit("previoustrack")),
-      this.#host.listen("playback://play", () => this.emit("playrequest")),
-      this.#host.listen("playback://pause", () => this.emit("pauserequest")),
+      this.#host.listen("playback://next", () => {
+        this.emit("nexttrack");
+      }),
+      this.#host.listen("playback://previous", () => {
+        this.emit("previoustrack");
+      }),
+      this.#host.listen("playback://play", () => {
+        this.emit("playrequest");
+      }),
+      this.#host.listen("playback://pause", () => {
+        this.emit("pauserequest");
+      }),
       this.#host.listen("playback://transfer", (device: string | null) => {
         this.requestedDevice = device;
         this.#sent = device !== null;
         this.emit("transferrequest");
+      }),
+      this.#host.listen("playback://stop", () => {
+        this.emit("stoprequest");
       }),
       this.#host.listen("playback://seek", (seconds: number) => {
         this.requested = seconds;
