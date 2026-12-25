@@ -62,6 +62,11 @@ The same task builds the player, which the host runs without a page, into
 `apps/web/dist/native/playback`; see [Playback](../../docs/PLAYBACK.md#in-the-native-apps). It has no
 reload: build and start the app again after a change to it.
 
+What the host shows by itself, such as the menu of its icon and the buttons of the taskbar, is listed in
+`apps/web/src/lib/i18n/native-words.ts` and translated with the pages, in
+`locales/native/{locale}.po`. `vp run fix` compiles it into the JSON files beside, which the host embeds,
+so commit those too.
+
 The `lint:native-rust` task (Clippy, which also checks the types) and `test:native-rust` build
 the host with `STREAMIST_NATIVE_WEB_STUB=1`, which embeds empty files instead of the web build,
 so they need no web build and do not rerun when it changes. `test:native-web` runs the tests that serve the

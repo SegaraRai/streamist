@@ -13,45 +13,6 @@ use super::{Closing, guard};
 
 const ID: &str = "main";
 
-/// The words of the icon, in the user's language.
-struct Words {
-    open: &'static str,
-    toggle: &'static str,
-    previous: &'static str,
-    next: &'static str,
-    quit: &'static str,
-    /// Said once, when the window first goes there.
-    here: (&'static str, &'static str),
-}
-
-fn words() -> Words {
-    if locale::is_japanese() {
-        Words {
-            open: "Streamistを開く",
-            toggle: "再生/一時停止",
-            previous: "前へ",
-            next: "次へ",
-            quit: "終了",
-            here: (
-                "Streamistは通知領域で動いています",
-                "アイコンをクリックすると開きます。終了するには、右クリックして「終了」を選びます。",
-            ),
-        }
-    } else {
-        Words {
-            open: "Open Streamist",
-            toggle: "Play/Pause",
-            previous: "Previous",
-            next: "Next",
-            quit: "Quit",
-            here: (
-                "Streamist is still running here",
-                "Click the icon to open it. To quit, right-click it and choose Quit.",
-            ),
-        }
-    }
-}
-
 /// Shows the icon, or takes it away.
 pub fn show(app: &AppHandle, shown: bool) -> tauri::Result<()> {
     if !shown {
@@ -91,16 +52,16 @@ pub fn show(app: &AppHandle, shown: bool) -> tauri::Result<()> {
 }
 
 fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    let words = words();
+    let words = locale::words();
     let item = |id: &str, text: &str| MenuItemBuilder::with_id(id, text).build(app);
     MenuBuilder::new(app)
-        .item(&item("open", words.open)?)
+        .item(&item("open", words.open())?)
         .separator()
-        .item(&item("toggle", words.toggle)?)
-        .item(&item("previous", words.previous)?)
-        .item(&item("next", words.next)?)
+        .item(&item("toggle", words.toggle())?)
+        .item(&item("previous", words.previous())?)
+        .item(&item("next", words.next())?)
         .separator()
-        .item(&item("quit", words.quit)?)
+        .item(&item("quit", words.quit())?)
         .build()
 }
 
@@ -155,7 +116,7 @@ fn tell(app: &AppHandle) {
         return;
     };
     let _ = icon.with_inner_tray_icon(|icon| {
-        let (title, text) = words().here;
+        let words = locale::words();
         let mut data = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
             hWnd: HWND(icon.window_handle().cast()),
@@ -163,8 +124,8 @@ fn tell(app: &AppHandle) {
             dwInfoFlags: NIIF_INFO,
             ..Default::default()
         };
-        fill(&mut data.szInfoTitle, title);
-        fill(&mut data.szInfo, text);
+        fill(&mut data.szInfoTitle, words.hidden_title());
+        fill(&mut data.szInfo, words.hidden_text());
         // The icon's window has this icon alone, whose number the library counts up and keeps to
         // itself. Windows refuses any other.
         for id in 0..256 {

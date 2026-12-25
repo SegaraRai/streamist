@@ -12,8 +12,10 @@ import { parsePoEntries, untranslatedEntries } from "../po.ts";
 
 const webRoot = process.cwd();
 const localeRoot = resolve(webRoot, "src/lib/i18n/locales");
+/** The catalogs of the pages, and those of what the host of the native apps says by itself. */
+const configs = ["lingui.config.ts", "lingui.native.config.ts"];
 
-function collectPoFiles(directory: string): string[] {
+function collectFiles(directory: string, extension: string): string[] {
   if (!existsSync(directory)) {
     return [];
   }
@@ -21,27 +23,43 @@ function collectPoFiles(directory: string): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
-      files.push(...collectPoFiles(path));
-    } else if (entry.isFile() && entry.name.endsWith(".po")) {
+      files.push(...collectFiles(path, extension));
+    } else if (entry.isFile() && entry.name.endsWith(extension)) {
       files.push(path);
     }
   }
   return files.toSorted();
 }
 
-const poFiles = collectPoFiles(localeRoot);
-const compiledFiles = [resolve(localeRoot, "en.ts"), resolve(localeRoot, "ja.ts")];
+const collectCompiled = () => [
+  ...collectFiles(localeRoot, ".ts"),
+  ...collectFiles(localeRoot, ".json"),
+];
+
+const poFiles = collectFiles(localeRoot, ".po");
+const compiledFiles = collectCompiled();
 const catalogFiles = [...poFiles, ...compiledFiles];
 const original = new Map<string, Buffer | null>(
   catalogFiles.map((path) => [path, existsSync(path) ? readFileSync(path) : null]),
 );
 
+/** Runs a command on all catalogs, up to the first that fails. */
 function runLingui(args: readonly string[]): SpawnSyncReturns<string> {
-  return spawnSync("vp", ["exec", "lingui", ...args], {
-    cwd: webRoot,
-    encoding: "utf8",
-    env: process.env,
-  });
+  const run = (config: string) =>
+    spawnSync("vp", ["exec", "lingui", ...args, "--config", config], {
+      cwd: webRoot,
+      encoding: "utf8",
+      env: process.env,
+    });
+  const [first = "", ...others] = configs;
+  let result = run(first);
+  for (const config of others) {
+    if (result.status !== 0) {
+      break;
+    }
+    result = run(config);
+  }
+  return result;
 }
 
 function changed(path: string): boolean {
@@ -98,7 +116,7 @@ try {
     reportFailure("Lingui catalog extraction failed.", extraction);
     failed = true;
   } else {
-    const discoveredPo = collectPoFiles(localeRoot);
+    const discoveredPo = collectFiles(localeRoot, ".po");
     for (const path of discoveredPo) {
       if (!original.has(path)) {
         original.set(path, null);
@@ -141,7 +159,13 @@ try {
       reportFailure("Lingui catalogs could not be compiled.", compilation);
       failed = true;
     } else {
-      const staleBundles = compiledFiles.filter(changed);
+      const compiled = collectCompiled();
+      for (const path of compiled) {
+        if (!original.has(path)) {
+          original.set(path, null);
+        }
+      }
+      const staleBundles = [...new Set([...compiledFiles, ...compiled])].filter(changed);
       if (staleBundles.length > 0) {
         console.error(
           "Compiled Lingui catalogs are stale. Run `vp run @streamist/web#i18n:compile`.",

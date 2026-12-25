@@ -53,8 +53,45 @@ fn main() {
         let file = std::fs::File::create(output).expect("taskbar ICO must be writable");
         icon.write(file).expect("taskbar ICO must be written");
     }
+    list_languages();
     embed_web_artifact();
     tauri_build::build()
+}
+
+/// Lists the words that the host shows by itself, in every language they are translated into. The
+/// catalogs are compiled with those of the pages, and in the repository as those are.
+fn list_languages() {
+    let manifest_directory = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let catalogs = std::path::Path::new(&manifest_directory)
+        .join("../../web/src/lib/i18n/locales/native")
+        .canonicalize()
+        .expect("the words of the host must be there");
+    println!("cargo::rerun-if-changed={}", catalogs.display());
+    let mut languages: Vec<_> = std::fs::read_dir(&catalogs)
+        .expect("the words of the host must be readable")
+        .map(|entry| {
+            entry
+                .expect("the words of the host must be readable")
+                .path()
+        })
+        .filter(|path| {
+            path.extension()
+                .is_some_and(|extension| extension == "json")
+        })
+        .map(|path| {
+            let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+            (name, path.to_string_lossy().into_owned())
+        })
+        .collect();
+    languages.sort();
+    let list: String = languages
+        .iter()
+        .map(|(name, path)| format!("    ({name:?}, include_str!({path:?})),\n"))
+        .collect();
+    let output =
+        std::path::PathBuf::from(std::env::var_os("OUT_DIR").unwrap()).join("languages.rs");
+    let code = format!("static LANGUAGES: &[(&str, &str)] = &[\n{list}];\n");
+    std::fs::write(output, code).expect("the list of languages must be writable");
 }
 
 /// The pages, and the player that runs without them.

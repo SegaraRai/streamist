@@ -222,19 +222,15 @@ pub(super) fn taskbar_buttons(playing: bool, dpi: u32) -> TaskbarButtons {
         create_transport_icon(taskbar_ico!("pause"), size),
         create_transport_icon(taskbar_ico!("next"), size),
     ];
-    let (previous, play, pause, next) = if locale::is_japanese() {
-        ("前へ", "再生", "一時停止", "次へ")
-    } else {
-        ("Previous", "Play", "Pause", "Next")
-    };
+    let words = locale::words();
     let buttons = [
-        taskbar_button(TASKBAR_BUTTON_IDS[0], icons[0], previous),
+        taskbar_button(TASKBAR_BUTTON_IDS[0], icons[0], words.previous()),
         taskbar_button(
             TASKBAR_BUTTON_IDS[1],
             if playing { icons[2] } else { icons[1] },
-            if playing { pause } else { play },
+            if playing { words.pause() } else { words.play() },
         ),
-        taskbar_button(TASKBAR_BUTTON_IDS[2], icons[3], next),
+        taskbar_button(TASKBAR_BUTTON_IDS[2], icons[3], words.next()),
     ];
     TaskbarButtons { buttons, icons }
 }

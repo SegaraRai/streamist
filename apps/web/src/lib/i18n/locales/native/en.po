@@ -1,0 +1,55 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-25 13:28+0900\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: en\n"
+
+#. Follows "hiddenTitle", in up to 255 characters. "Quit" is the entry of its menu.
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:43
+msgid "hiddenText"
+msgstr "Click the icon to open it. To quit, right-click it and choose Quit."
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:18
+msgid "next"
+msgstr "Next"
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:10
+msgid "open"
+msgstr "Open Streamist"
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:26
+msgid "pause"
+msgstr "Pause"
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:22
+msgid "play"
+msgstr "Play"
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:30
+msgid "toggle"
+msgstr "Play/Pause"
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:14
+msgid "previous"
+msgstr "Previous"
+
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:34
+msgid "quit"
+msgstr "Quit"
+
+#. Said once by the icon in the notification area, when the window first goes there.
+#. js-lingui-explicit-id
+#: src/lib/i18n/native-words.ts:38
+msgid "hiddenTitle"
+msgstr "Streamist is still running here"

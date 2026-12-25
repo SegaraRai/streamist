@@ -2,7 +2,18 @@ import babelExtractor from "@lingui/cli/api/extractors/babel";
 import { defineConfig } from "lingui-for-svelte/config";
 import { svelteExtractor } from "lingui-for-svelte/extractor";
 
-const sharedExcludes = ["src/lib/i18n/locales/**", "src/fixtures/**", "**/*.test.ts"];
+/** What the native apps say outside of the pages; see `lingui.native.config.ts`. */
+export const NATIVE_WORDS = "src/lib/i18n/native-words.ts";
+
+export const languages = {
+  locales: ["en", "ja"],
+  sourceLocale: "en",
+  fallbackLocales: {
+    default: "en",
+  },
+};
+
+const sharedExcludes = ["src/lib/i18n/locales/**", "src/fixtures/**", "**/*.test.ts", NATIVE_WORDS];
 
 const domainIncludes = {
   library: [
@@ -31,9 +42,7 @@ const domainIncludes = {
 };
 
 export default defineConfig({
-  locales: ["en", "ja"],
-  sourceLocale: "en",
-  fallbackLocales: { default: "en" },
+  ...languages,
   compileNamespace: "ts",
   catalogsMergePath: "src/lib/i18n/locales/{locale}",
   catalogs: [

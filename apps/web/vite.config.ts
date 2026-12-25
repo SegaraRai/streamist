@@ -209,11 +209,13 @@ export default defineConfig(({ command, mode }) => {
           },
         },
         "i18n:extract": {
-          command: "vp exec lingui extract --clean",
+          command:
+            "vp exec lingui extract --clean && vp exec lingui extract --clean --config lingui.native.config.ts",
           cache: false,
         },
         "i18n:compile": {
-          command: "vp exec lingui compile",
+          command:
+            "vp exec lingui compile && vp exec lingui compile --config lingui.native.config.ts",
           dependsOn: ["i18n:extract"],
           cache: false,
         },
@@ -223,7 +225,7 @@ export default defineConfig(({ command, mode }) => {
           command: "streamist-check-i18n",
           dependsOn: ["sync"],
           cache: {
-            input: ["lingui.config.ts", "src/**", ...cacheExcludes],
+            input: ["lingui.config.ts", "lingui.native.config.ts", "src/**", ...cacheExcludes],
           },
         },
         "check:routes": {
