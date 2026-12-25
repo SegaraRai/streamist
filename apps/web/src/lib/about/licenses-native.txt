@@ -82,7 +82,7 @@ hash-wasm 4.13.0
 lingui-for-svelte 0.7.3
   MIT
   https://github.com/SegaraRai/lingui-for.git
-stillwind 0.17.3
+stillwind 0.19.0
   MIT
   https://github.com/SegaraRai/stillwind.git
 svelte 5.62.0
@@ -2047,7 +2047,7 @@ Special thank you to the authors of original C algorithms:
 - Yann Collet
 
 ================================================================================
-License of: stillwind 0.17.3
+License of: stillwind 0.19.0
 ================================================================================
 
 MIT License

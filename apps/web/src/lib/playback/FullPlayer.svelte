@@ -409,7 +409,7 @@
                   <div {...style("flex items-end justify-center now-playing-title-slot")}>
                     <h1
                       {...style(
-                        "line-clamp-2 mx-auto max-w-[24ch] text-[length:clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))] leading-tight font-bold tracking-tight phrase-wrap",
+                        "line-clamp-2 mx-auto max-w-[24ch] text-[clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))]/tight font-bold tracking-tight phrase-wrap",
                         !writesWithoutSpaces(track.title) && "text-balance",
                         style.forward({ style: nowPlayingTitleStyle(track.title) }),
                       )}

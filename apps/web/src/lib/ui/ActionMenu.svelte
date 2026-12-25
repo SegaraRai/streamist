@@ -145,7 +145,7 @@
           [menu("has-[>[popover]:popover-open]")]: plain
             ? "text-ink"
             : !atPointer
-              ? "text-ink bg-hover shadow-[inset_0_0_0_1px_var(--line)]"
+              ? "text-ink bg-hover"
               : null,
         },
         style.forward(triggerStyle ?? {}),
