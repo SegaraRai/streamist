@@ -456,6 +456,14 @@ it("offers playback tools with the playback scope and reports commands with nowh
     const state = await client.callTool({ name: "get_playback", arguments: {} });
     // The position is read as of the hub's clock: 1 s at the anchor plus 6 s since.
     expect(JSON.stringify(state)).toContain('\\"positionMs\\":7000');
+    const [content] = state.content as [{ text: string }];
+    expect(JSON.parse(content.text)).toMatchObject({
+      serverTime: 10_000,
+      activeConnectionId: "c",
+      pausedAt: null,
+      revision: 4,
+      generation: 1,
+    });
     await client.callTool({
       name: "control_playback",
       arguments: { command: { type: "pause" } },

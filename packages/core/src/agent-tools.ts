@@ -368,7 +368,7 @@ export const AGENT_TOOLS = {
     scopes: ["playback"],
     effect: "read",
     description:
-      "List the profile's connected devices, which one plays, and its queue, track and position.",
+      "List the profile's connected devices, which one plays, and its queue, track and position. activeConnectionId is null while no device plays or the active one reconnects. pausedAt is when playback stopped, null while it plays, on the same clock as serverTime (milliseconds since the epoch). revision grows with every change, generation only when another connection takes over or the player's is lost.",
     input: {
       ...asProfile,
     },

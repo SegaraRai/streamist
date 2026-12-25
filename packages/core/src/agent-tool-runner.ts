@@ -401,7 +401,9 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
   async function control(body: unknown) {
     const response = await runtime.fetch("/playback/control", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify(body),
     });
     const answer: unknown = await response.json().catch(() => null);
@@ -835,7 +837,16 @@ function profileBlindHandlers(runtime: AgentToolRuntime): AgentToolHandlers {
     },
 
     async get_playback() {
-      return result(overview(await request("/playback")));
+      const body = await request("/playback");
+      const { serverTime, session } = PlaybackOverviewSchema.parse(body).data;
+      return result({
+        ...overview(body),
+        serverTime,
+        activeConnectionId: session.activeConnectionId,
+        pausedAt: session.pausedAt ?? null,
+        revision: session.revision,
+        generation: session.generation,
+      });
     },
 
     async get_playback_queue({ offset, limit }) {
