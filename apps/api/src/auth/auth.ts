@@ -8,7 +8,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
   type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import { LIMITS, lineInput, optionalLineInput } from "@streamist/core";
+import { LIMITS, USER_AGENT_MAX_LENGTH, lineInput, optionalLineInput } from "@streamist/core";
 import { Hono, type Context } from "hono";
 import { batch } from "reylo";
 import { z } from "zod";
@@ -458,7 +458,7 @@ async function createSession(context: AuthContext, userId: string): Promise<Resp
     expiresAt: now + SESSION_SECONDS * 1_000,
     createdAt: now,
     lastSeenAt: now,
-    userAgent: context.req.header("user-agent") ?? null,
+    userAgent: context.req.header("user-agent")?.slice(0, USER_AGENT_MAX_LENGTH) ?? null,
     deviceChallenge,
     deviceChallengeExpiresAt: now + CHALLENGE_MILLIS,
   });

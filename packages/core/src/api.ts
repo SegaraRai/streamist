@@ -166,7 +166,7 @@ export const CompleteUploadResponseSchema = apiResult(
 export const CommitUploadSourceRequestSchema = z.object({
   targetAlbumId: AlbumIdSchema.optional(),
   discNumber: z.int().positive().max(LIMITS.trackNumber).optional(),
-  sourceFileIds: z.array(z.uuid()).min(1).max(256),
+  sourceFileIds: z.array(z.uuid()).min(1).max(LIMITS.filesPerImport),
   transcode: z.enum(["cloud", "local"]).optional(),
 });
 

@@ -1,10 +1,11 @@
 import { randomUUIDv7 } from "node:crypto";
 
-import { LibraryCommandReceiptSchema } from "@streamist/core";
+import { LibraryCommandReceiptSchema, USER_AGENT_MAX_LENGTH } from "@streamist/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { app } from "../src/index.ts";
 import { SYNC_DELTA_LIMIT } from "../src/sync/sync-history.ts";
+import { sha256 } from "../src/utils.ts";
 import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 import { browserRequest } from "./http-fixtures.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
@@ -271,4 +272,30 @@ describe("requests that are too large", () => {
     expect(signedIn.status).toBe(413);
     expect((await anybody(`/api${path}`, "application/json", body)).status).toBe(401);
   });
+});
+
+it("lists the signed-in browsers although one kept more than is shown of what it is", async () => {
+  const db = openAccountsDb();
+  try {
+    const later = Date.now() + 60_000;
+    db.exec(`
+ INSERT INTO users(id,username,display_name,durable_object_name,created_at,updated_at,is_owner)
+   VALUES ('o','owner','Owner','o',1,1,1);
+ `);
+    db.prepare(
+      `INSERT INTO sessions (id, token_hash, user_id, expires_at, created_at, last_seen_at, user_agent)
+       VALUES ('s', ?, 'o', ?, 1, 1, ?)`,
+    ).run(await sha256("token"), later, "a".repeat(5_000));
+    const response = await app.request(
+      "/api/manage/account/sessions",
+      { headers: { cookie: "streamist_session=token" } },
+      { APP_ORIGIN: "https://streamist.example", ACCOUNTS: fakeD1(db) },
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { sessions: [{ id: "s", userAgent: "a".repeat(USER_AGENT_MAX_LENGTH) }] },
+    });
+  } finally {
+    db.close();
+  }
 });

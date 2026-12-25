@@ -5,6 +5,7 @@ import {
   CommitUploadSourceRequestSchema,
   CreateUploadRequestSchema,
   ImageSchema,
+  LIMITS,
   OfflineMutationEnvelopeSchema,
   TransformCommandSchema,
   UserIdSchema,
@@ -58,8 +59,9 @@ describe("wire schemas", () => {
     ).toBe(true);
     expect(CommitUploadSourceRequestSchema.safeParse({ sourceFileIds: [] }).success).toBe(false);
     expect(
-      CommitUploadSourceRequestSchema.safeParse({ sourceFileIds: Array(257).fill(sourceId) })
-        .success,
+      CommitUploadSourceRequestSchema.safeParse({
+        sourceFileIds: Array(LIMITS.filesPerImport + 1).fill(sourceId),
+      }).success,
     ).toBe(false);
   });
 

@@ -16,6 +16,9 @@ export const TEXT_MAX_LENGTH = 512;
 /** The longest description or comment. */
 export const LONG_TEXT_MAX_LENGTH = 20_000;
 
+/** What a browser says it is, of which a session keeps no more. */
+export const USER_AGENT_MAX_LENGTH = 1_024;
+
 const LINE_BREAK = /\r\n?|[\n\v\f\u0085\u2028\u2029]/gu;
 
 /**

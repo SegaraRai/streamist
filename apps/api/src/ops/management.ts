@@ -21,6 +21,7 @@ import {
   RepairReportSchema,
   SessionRevokeResultSchema,
   SessionSummarySchema,
+  USER_AGENT_MAX_LENGTH,
   TrackBatchPreviewSchema,
   TrackBatchUpdateCommandSchema,
   TrashListSchema,
@@ -417,7 +418,8 @@ management.get("/account/sessions", requireScope("signins:read"), async (context
       createdAt: new Date(row.created_at).toISOString(),
       lastSeenAt: new Date(row.last_seen_at).toISOString(),
       expiresAt: new Date(row.expires_at).toISOString(),
-      userAgent: row.user_agent,
+      // A session from before they were cut may have a longer one.
+      userAgent: row.user_agent?.slice(0, USER_AGENT_MAX_LENGTH) ?? null,
       current: row.token_hash === currentHash,
     }),
   );

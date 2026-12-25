@@ -31,7 +31,7 @@ import {
   TrackIdSchema,
   UserIdSchema,
 } from "./primitives.ts";
-import { lineInput, optionalLineInput, textInput } from "./text.ts";
+import { lineInput, optionalLineInput, textInput, USER_AGENT_MAX_LENGTH } from "./text.ts";
 
 /** How long a deletion stays in the trash, where it can be restored, before it is purged. */
 export const TRASH_RETENTION_DAYS = 30;
@@ -375,7 +375,7 @@ export const SessionSummarySchema = z.object({
   createdAt: TimestampSchema,
   lastSeenAt: TimestampSchema,
   expiresAt: TimestampSchema,
-  userAgent: z.string().max(1024).nullable(),
+  userAgent: z.string().max(USER_AGENT_MAX_LENGTH).nullable(),
   current: z.boolean(),
 });
 

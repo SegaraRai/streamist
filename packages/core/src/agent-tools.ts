@@ -536,7 +536,7 @@ export const AGENT_TOOLS = {
       "Import the finished files of one sourceId together, as a new album or into an existing one; the server matches audio to its CUE sheet's FILE lines by name and transcodes it. Poll get_job.",
     input: {
       sourceId: SourceIdSchema,
-      sourceFileIds: z.array(SourceFileIdSchema).min(1).max(256),
+      sourceFileIds: z.array(SourceFileIdSchema).min(1).max(LIMITS.filesPerImport),
       targetAlbumId: AlbumIdSchema.optional().describe(
         "Add the tracks to this existing album instead of making one from the files' tags.",
       ),
