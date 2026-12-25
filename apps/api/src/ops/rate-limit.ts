@@ -35,6 +35,11 @@ export function markInternalRequest(request: Request): Request {
   return request;
 }
 
+/** Whether the MCP endpoint made the request, which checked the one it answers. */
+export function isInternalRequest(request: Request): boolean {
+  return internalRequests.has(request);
+}
+
 /**
  * Bits of an IPv6 address that name one subscriber. A line gets anything from a /64 to a /48, so
  * counting by a smaller prefix would let one client rotate addresses past its limit.
@@ -226,7 +231,7 @@ export async function limitPrincipal(
   context: Context<AppEnv>,
   principal: Principal,
 ): Promise<Response | null> {
-  if (internalRequests.has(context.req.raw)) {
+  if (isInternalRequest(context.req.raw)) {
     return null;
   }
   const media = context.req.path.startsWith("/media/");
@@ -250,7 +255,7 @@ const overDailyCeiling = new Map<string, string>();
  * learns an account is over from its own count and refuses it for the rest of the day.
  */
 export function limitDaily(context: Context<AppEnv>, principal: Principal): Response | null {
-  if (internalRequests.has(context.req.raw)) {
+  if (isInternalRequest(context.req.raw)) {
     return null;
   }
   const day = new Date().toISOString().slice(0, 10);
@@ -300,7 +305,7 @@ function secondsUntilTomorrow(): number {
 export const limitSigning = defineMiddleware<AppEnv>(async (context, next) => {
   const principal = context.get("principal");
   if (
-    !internalRequests.has(context.req.raw) &&
+    !isInternalRequest(context.req.raw) &&
     !(await withinRateLimit(context.env, "RATE_LIMIT_API", `sign:${principal.credential}`))
   ) {
     logRefusal(context.req.raw, "RATE_LIMIT_API");

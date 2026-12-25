@@ -12,6 +12,7 @@ import { plays } from "./library/play-routes.ts";
 import { library, session } from "./library/routes.ts";
 import { mcpRoutes } from "./mcp.ts";
 import { media } from "./media/routes.ts";
+import { limitPublicBody } from "./ops/body-limit.ts";
 import { internal } from "./ops/internal.ts";
 import { management } from "./ops/management.ts";
 import {
@@ -98,6 +99,9 @@ app.use(
     maxAge: 86_400,
   }),
 );
+
+app.use("/api/auth/*", limitPublicBody);
+app.use("/oauth/*", limitPublicBody);
 
 app.route("/", system);
 app.route(

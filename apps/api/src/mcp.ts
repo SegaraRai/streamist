@@ -15,6 +15,7 @@ import packageJson from "../package.json" with { type: "json" };
 import { tokenPrincipal, type AppEnv } from "./auth/principal.ts";
 import { applicationOrigins } from "./auth/security.ts";
 import type { Env } from "./env.ts";
+import { refuseLargeBody } from "./ops/body-limit.ts";
 import {
   clientAddress,
   limitDaily,
@@ -206,6 +207,11 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
 
     if (context.req.method !== "POST") {
       return new Response(null, { status: 405, headers: { Allow: "POST" } });
+    }
+
+    const refused = await refuseLargeBody(context);
+    if (refused) {
+      return refused;
     }
 
     return serveMcp(context.req.raw, {

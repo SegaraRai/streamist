@@ -3,7 +3,9 @@ import { randomUUIDv7 } from "node:crypto";
 import { LibraryCommandReceiptSchema } from "@streamist/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { app } from "../src/index.ts";
 import { SYNC_DELTA_LIMIT } from "../src/sync/sync-history.ts";
+import { fakeD1, openAccountsDb } from "./d1-fixtures.ts";
 import { browserRequest } from "./http-fixtures.ts";
 import { data, openLibrary } from "./library-fixtures.ts";
 
@@ -233,4 +235,40 @@ it("GET /manage/library/artist-merge-preview reads the artists and what to keep"
       })
     ).status,
   ).toBe(422);
+});
+
+describe("requests that are too large", () => {
+  const accounts = fakeD1(openAccountsDb());
+  const anybody = async (path: string, contentType: string, body: string) =>
+    app.request(
+      path,
+      {
+        method: "POST",
+        headers: { "content-type": contentType, origin: "https://streamist.example" },
+        body,
+      },
+      { APP_ORIGIN: "https://streamist.example", ACCOUNTS: accounts },
+    );
+
+  it("refuses them before sign-in, where little is ever sent", async () => {
+    const code = (length: number) => JSON.stringify({ code: "a".repeat(length) });
+    const invitation = "/api/auth/register/invitation";
+    expect((await anybody(invitation, "application/json", code(60_000))).status).toBe(404);
+    const refused = await anybody(invitation, "application/json", code(70_000));
+    expect(refused.status).toBe(413);
+    expect(await refused.json()).toMatchObject({ error: { code: "limit_exceeded" } });
+    const form = `client_id=streamist-cli&token=${"a".repeat(70_000)}`;
+    for (const path of ["/oauth/token", "/oauth/revoke"]) {
+      const { status } = await anybody(path, "application/x-www-form-urlencoded", form);
+      expect(status, path).toBe(413);
+    }
+  });
+
+  it("refuses larger ones of an account, once it knows whose they are", async () => {
+    const body = JSON.stringify({ transcode: "local", padding: "a".repeat(17 * 1024 * 1024) });
+    const path = "/manage/library/repair";
+    const signedIn = await browserRequest({ userId, library: {} }, "POST", path, { body });
+    expect(signedIn.status).toBe(413);
+    expect((await anybody(`/api${path}`, "application/json", body)).status).toBe(401);
+  });
 });

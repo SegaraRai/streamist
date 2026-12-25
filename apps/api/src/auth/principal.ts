@@ -8,8 +8,10 @@ import findSessionUser from "../accounts-db/auth/find-session-user.sql";
 import findTokenPrincipal from "../accounts-db/auth/find-token-principal.sql";
 import touchSession from "../accounts-db/auth/touch-session.sql";
 import type { Env, SessionUser } from "../env.ts";
+import { refuseLargeBody } from "../ops/body-limit.ts";
 import type { OperationContext } from "../ops/observability.ts";
 import {
+  isInternalRequest,
   limitDaily,
   limitPrincipal,
   recordUnauthenticatedFailure,
@@ -206,6 +208,11 @@ export const authenticate = defineMiddleware<AppEnv>(async (context, next) => {
   const limited = limitDaily(context, principal) ?? (await limitPrincipal(context, principal));
   if (limited) {
     return limited;
+  }
+  // The tools of an agent send no more than the request to them had.
+  const refused = isInternalRequest(context.req.raw) ? null : await refuseLargeBody(context);
+  if (refused) {
+    return refused;
   }
   context.set("principal", principal);
   await next();

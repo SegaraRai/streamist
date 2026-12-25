@@ -71,8 +71,9 @@ requests per credential, so each browser session, app, CLI and MCP grant counts 
 counted separately because players read it in many Range requests. MCP tool calls count once at
 `/mcp`, not again for the API requests they make. Each account also has a daily ceiling counted in
 its library, and the playback hub closes a connection that floods it. A refusal is `429` with
-`Retry-After` and the code `rate_limited`; the clients wait and retry. The limits live in
-`apps/api/src/ops/rate-limits.config.ts`.
+`Retry-After` and the code `rate_limited`; the clients wait and retry. A request body has a ceiling
+too, 64 KiB without an account and 16 MiB with one, and a larger one is refused with `413`. The
+limits live in `apps/api/src/ops/rate-limits.config.ts`.
 
 Count ceilings (`LIMITS` in `@streamist/core`) bound what one account can store where it would
 hurt the instance: files per import, images per owner, playlist length, tags, profiles,
