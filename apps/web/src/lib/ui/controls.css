@@ -33,6 +33,11 @@
   @apply button-icon-shape text-muted actionable:ah:bg-hover actionable:ah:not-aria-pressed:not-aria-expanded:text-ink bg-transparent;
 }
 
+/* An icon button whose colors are inverted while it is pressed, and stay so while it is hovered. */
+@utility button-icon-toggle {
+  @apply button-icon-shape bg-transparent text-inherit aria-pressed:bg-ink aria-pressed:text-canvas actionable:ah:not-aria-pressed:bg-hover actionable:ah:aria-pressed:bg-ink/85;
+}
+
 @utility button-playback {
   @apply bg-ink text-canvas actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
   width: var(--button-size, 2.25rem);

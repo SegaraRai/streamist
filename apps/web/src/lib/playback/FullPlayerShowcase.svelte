@@ -130,9 +130,7 @@
       >
         {#each views as option (option.id)}
           <button
-            {...style(
-              "text-inherit button-icon-shape button-size-md aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:bg-hover",
-            )}
+            {...style("button-icon-toggle button-size-md")}
             type="button"
             aria-label={option.label}
             aria-pressed={view === option.id}
@@ -154,9 +152,7 @@
           </button>
         {/each}
         <button
-          {...style(
-            "text-inherit button-icon-shape button-size-md aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:bg-hover",
-          )}
+          {...style("button-icon-toggle button-size-md")}
           type="button"
           aria-label={$t`Queue`}
           aria-pressed={queueOpen}
