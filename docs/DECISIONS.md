@@ -67,6 +67,11 @@ changes, not because an alternative became popular.
   `STREAMIST_DISTRIBUTION=true`, and deployment only where `STREAMIST_DEPLOY=true`. A repository
   variable is used instead of comparing `github.repository`, so a fork can opt in without editing
   files that would conflict when it syncs.
+- **Publishing a release moves `stable` with the maintainer's credentials, not from a workflow.**
+  GitHub refuses a push with a workflow's own token when it changes workflow files that no longer
+  match another branch, so the push would fail whenever `main` changed a workflow between the
+  release commit and its publication. That token cannot get the permission, and a personal token
+  would be one more secret to keep.
 - **Ceilings and rate limits protect the instance; they are not quotas.** Streamist has no plans,
   so every limit is one fixed value for all accounts, chosen far above personal use and kept in
   one place (`LIMITS`, `rate-limits.config.ts`). They bound what makes the instance slow or

@@ -68,6 +68,7 @@ test("the draft holds the agent request, the instructions, and the changelog lin
     prompt: readFileSync(resolve(import.meta.dirname, "release-notes-prompt.md"), "utf8"),
   });
   assert.match(body, /gh release edit v0\.3\.0 --repo owner\/streamist --draft=false/u);
+  assert.match(body, /git push origin abc123:refs\/heads\/stable/u);
   const comment = body.slice(body.indexOf("<!--") + 4, body.indexOf("-->"));
   assert.match(comment, /Streamist v0\.3\.0/u);
   assert.match(comment, /Users upgrade from v0\.2\.0/u);
@@ -76,6 +77,19 @@ test("the draft holds the agent request, the instructions, and the changelog lin
     body,
     /## Changelogs\n\n- \[`@streamist\/cli` 0\.3\.0\]\(https:\/\/github\.com\/owner\/streamist\/blob\/abc123\/packages\/cli\/CHANGELOG\.md#030\)/u,
   );
+});
+
+test("publishing a prerelease leaves the stable branch alone", () => {
+  const body = renderDraft({
+    repository: "owner/streamist",
+    commit: "abc123",
+    version: "0.3.0-rc.1",
+    previousTag: "v0.2.0",
+    sections: [],
+    prompt: "",
+  });
+  assert.match(body, /--draft=false/u);
+  assert.doesNotMatch(body, /refs\/heads\/stable/u);
 });
 
 test("instructions with a double hyphen are refused", () => {

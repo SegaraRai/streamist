@@ -22,7 +22,10 @@ secrets, branches, releases, or production data.
 
 ## Workflow
 
-- `main` is the only long-lived branch. Every push to `main` deploys the instance.
+- Develop on `main`. Every push to `main` deploys the upstream instance.
+- `stable` is the latest release, which forks deploy, and the default branch on GitHub. Only
+  publishing a release moves it, by fast-forward: never commit to it. Start branches from `main` and
+  open pull requests with `--base main`, since tools otherwise pick `stable`.
 - After editing, run `vp run fix`: it formats TypeScript, Svelte and Rust, sorts and fixes styles,
   and refreshes the message catalogs.
 - While working, run `vp run check:fast`: formatting, change intents, routes, catalogs and the

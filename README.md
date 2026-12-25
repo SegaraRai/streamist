@@ -39,7 +39,7 @@ You need:
 The easiest way is to ask a coding agent that can run commands on your computer:
 
 ```text
-Set up Streamist for me, following https://github.com/SegaraRai/streamist/blob/main/deploy/README.md
+Set up Streamist for me, following https://github.com/SegaraRai/streamist/blob/HEAD/deploy/README.md
 ```
 
 It asks which address to use, gives you links to approve, and ends with a setup link where you

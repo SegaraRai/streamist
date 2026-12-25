@@ -1,17 +1,19 @@
 name: Deploy
 
-# Every push to main is tested and deployed to the instance configured in the `production`
-# environment. Two repository variables opt in, so a fork does only what it configures:
+# Tests a push and deploys it to the instance configured in the `production` environment.
+# Repository variables opt in, so a fork does only what it configures:
 #
-# - STREAMIST_DEPLOY=true deploys the instance (forks that self-host set this);
+# - STREAMIST_DEPLOY=true deploys the instance (forks that self-host set this) from the branch in
+#   STREAMIST_DEPLOY_BRANCH: `stable`, the latest release, unless it is set. Upstream sets `main`;
 # - STREAMIST_DISTRIBUTION=true also publishes the transcoder image and builds the CLI and the
-#   native apps (only the upstream repository needs this).
+#   native apps from `main` (only the upstream repository needs this).
 #
 # The deployment itself is `vp run @streamist/deploy#deploy`, the same task used from a computer.
 on:
   push:
     branches:
       - main
+      - stable
   workflow_dispatch:
 
 permissions:
@@ -19,14 +21,17 @@ permissions:
 
 jobs:
   test:
-    if: vars.STREAMIST_DEPLOY == 'true' || vars.STREAMIST_DISTRIBUTION == 'true'
+    if: >-
+      (vars.STREAMIST_DEPLOY == 'true' &&
+      github.ref_name == (vars.STREAMIST_DEPLOY_BRANCH || 'stable')) ||
+      (vars.STREAMIST_DISTRIBUTION == 'true' && github.ref_name == 'main')
     uses: ./.github/workflows/test.yml
 
   # Publishes the transcoder image under its content hash, so every instance running the same
   # transcoder sources pulls it instead of building it.
   transcoder-image:
     needs: test
-    if: vars.STREAMIST_DISTRIBUTION == 'true'
+    if: vars.STREAMIST_DISTRIBUTION == 'true' && github.ref_name == 'main'
     runs-on: ubuntu-latest
     environment: docker-release
     steps:
@@ -66,7 +71,7 @@ jobs:
     needs: test
     # The Release workflow builds the commit that sets a version, signed.
     if: >-
-      vars.STREAMIST_DISTRIBUTION == 'true' &&
+      vars.STREAMIST_DISTRIBUTION == 'true' && github.ref_name == 'main' &&
       !startsWith(github.event.head_commit.message, 'chore(release): v')
     uses: ./.github/workflows/build.yml
     with:
@@ -76,7 +81,9 @@ jobs:
     needs: [test, transcoder-image]
     # The image job is skipped in forks; deploy uses the published image or builds its own.
     if: >-
-      always() && vars.STREAMIST_DEPLOY == 'true' && needs.test.result == 'success' &&
+      always() && vars.STREAMIST_DEPLOY == 'true' &&
+      github.ref_name == (vars.STREAMIST_DEPLOY_BRANCH || 'stable') &&
+      needs.test.result == 'success' &&
       contains(fromJSON('["success","skipped"]'), needs.transcoder-image.result)
     runs-on: ubuntu-latest
     environment: production

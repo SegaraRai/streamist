@@ -24,8 +24,8 @@ order and stop to ask whenever a step says so.
    domain must be a zone in their Cloudflare account. For the way to deploy, offer both and
    recommend the first:
 
-   - **Fork and deploy with GitHub Actions (recommended).** Their fork deploys on every push to
-     `main`, so updating Streamist later is only syncing the fork.
+   - **Fork and deploy with GitHub Actions (recommended).** Their fork deploys the latest
+     release from its `stable` branch, so updating Streamist later is only syncing the fork.
    - **Deploy from this computer.** Faster to start, but every update means pulling and running
      the deploy again here.
 
@@ -128,7 +128,8 @@ sources (`git submodule update --init --depth 1`).
 3. Set the repository variable `STREAMIST_DEPLOY` to `true` (`gh variable set STREAMIST_DEPLOY`).
    Without it the workflows do nothing; the CLI, native app, and release jobs also stay off unless
    `STREAMIST_DISTRIBUTION` is `true`, which only the upstream repository needs.
-4. Run the Deploy workflow (`gh workflow run deploy.yml`) and wait for it (`gh run watch`).
+4. Run the Deploy workflow (`gh workflow run deploy.yml --ref stable`) and wait for it
+   (`gh run watch`).
 
 ### Cloudflare API token
 
@@ -157,12 +158,22 @@ The deployment ends by printing the owner setup link while the instance has no o
 
 ## Updating
 
-Streamist updates by deploying a newer revision of this repository. In a fork, sync it with
-upstream (`gh repo sync <owner>/streamist`, or Sync fork on GitHub); the push to `main` deploys.
-From a computer, pull and deploy again. Each deployment applies database migrations, and
-library data is migrated by the instance itself, so no manual migration step exists.
+Streamist updates by deploying a newer revision of this repository. The `stable` branch is the
+latest release. In a fork, sync it with upstream
+(`gh repo sync <owner>/streamist --branch stable`, or Sync fork on GitHub); the push to `stable`
+deploys. From a computer, pull `stable` and deploy again. Each deployment applies database
+migrations, and library data is migrated by the instance itself, so no manual migration step exists.
 
 The apps and the command line are updated separately, from GitHub Releases and npm.
+
+### Deploying unreleased changes
+
+`main` holds changes that are not released yet, and may break. To deploy it from a fork, set the
+repository variable `STREAMIST_DEPLOY_BRANCH` to `main` and sync that branch instead.
+
+Migrations are not undone, so never deploy a revision older than the one that runs. To return to
+`stable`, wait until a release contains the revision you deployed, then delete the variable and sync
+`stable`. If the fork has no `stable` branch, create it from upstream's.
 
 ## Restoring a backup
 

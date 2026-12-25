@@ -16,6 +16,8 @@ publishes the draft. A missing tag and a draft URL that starts with `untagged` a
 
 The Deploy workflow deploys the instance (the API and the web app) from every push to `main`, so
 the instance already runs this version or a later commit. This release does not deploy it.
+Other self-hosted instances deploy from the `stable` branch, which the request above this comment
+moves to the release after publication. A prerelease does not move it.
 
 ## Tasks
 
@@ -121,6 +123,7 @@ Report these items to the maintainer:
     to approve the staged versions with `vp exec pnpm stage approve`, or on npmjs.com.
   - When the draft lacks an asset, name it and stop. The maintainer can rerun the Release
     workflow, which replaces the assets of the draft and keeps its notes.
-  - Otherwise, propose that the maintainer let you publish the draft.
+  - Otherwise, propose that the maintainer let you publish the draft and, unless this is a
+    prerelease, move `stable` to it.
 
 Do not report an expected state, such as the missing tag, as a problem.
