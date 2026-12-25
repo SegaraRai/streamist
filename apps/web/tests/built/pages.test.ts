@@ -142,6 +142,7 @@ it("shows what is in the trash, and the state of the backups", async () => {
   expect(instance.html).toContain('id="backups"');
 });
 
+// The pages that connect an app are in the language of the account, which is Japanese here.
 it("asks for consent with what the app wants, or says why it cannot", async () => {
   const asked = await textOf("/oauth/consent?request=fixture-metadata");
   expect(asked.text).toContain("Example Agent");
@@ -158,10 +159,10 @@ it("shows the code to copy into a terminal, or that there is none", async () => 
   const code = "q7Zr0nWm3xVtB5yLk2JdPfGs8HcTa1UeRi6OvNbXwE4";
   expect((await textOf(`/oauth/code?code=${code}&state=x`)).text).toContain(code);
   const refused = await textOf("/oauth/code?error=access_denied&state=x");
-  expect(refused.text).toContain("You did not connect the app");
+  expect(refused.text).toContain("アプリを接続しませんでした");
   for (const query of ["", "?error=invalid_scope&state=x", "?code=call+this+number"]) {
     const { text } = await textOf(`/oauth/code${query}`);
-    expect(text).toContain("There is no code to copy");
+    expect(text).toContain("コピーするコードがありません");
     expect(text).not.toContain("call this number");
   }
 });
@@ -199,7 +200,7 @@ it("connects or refuses an app without scripts", async () => {
     [named(names, "name"), " Work PC "],
   ]);
   expect(connected.status).toBe(200);
-  expect(connected.html).toContain("Return to the app");
+  expect(connected.html).toContain("アプリに戻る");
   expect(connected.html).toMatch(/<noscript><meta http-equiv="refresh"/u);
 
   // No checked permission sends no field, and must not become the suggested ones.
@@ -210,7 +211,7 @@ it("connects or refuses an app without scripts", async () => {
   const refused = await answerConsent("refuse-app", (names) => [
     [named(names, "request"), "fixture-metadata"],
   ]);
-  expect(refused.html).toContain("Return to the app");
+  expect(refused.html).toContain("アプリに戻る");
   expect(decisions).toEqual([
     { accept: true, scopes: ["playback", "uploads"], name: "Work PC" },
     { accept: true, scopes: [], name: null },
