@@ -33,6 +33,7 @@
   import Tooltips from "#lib/ui/Tooltips.svelte";
   import { installPlatform } from "#platform/client";
   import ContextMenu from "#platform/ContextMenu.svelte";
+  import TitleBar from "#platform/TitleBar.svelte";
 
   let {
     children,
@@ -159,6 +160,7 @@
   data-playback-view-transition-target={app.player.ui.viewTransitionTarget}
   data-collection-view-transition-target={app.collectionViewTransitionTarget}
 >
+  <TitleBar />
   {@render children()}
   <Tooltips />
   <ContextMenu />

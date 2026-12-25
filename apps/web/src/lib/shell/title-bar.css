@@ -1,0 +1,143 @@
+/*
+ * In the Windows app the pages draw the title bar: it is one with the header of whatever is at the
+ * top of the window, and has the window's buttons in the corner. `data-title-bar` on the root
+ * element says so (hooks.server.ts), and the host adds what the buttons show (title_bar.rs).
+ */
+
+@custom-variant title-bar {
+  &:where(:root[data-title-bar] *) {
+    @slot;
+  }
+}
+
+@layer base {
+  :root[data-title-bar] {
+    --app-header-height: 3rem;
+    /* Three buttons, whose size title_bar.rs has too. */
+    --window-buttons-width: 138px;
+  }
+
+  /*
+   * Chromium adds up the areas that drag and takes away those that do not, in the order of the
+   * document. It knows nothing of what covers what, so only what stays at the top of the window may
+   * take its area away: a link that scrolled under the header would leave a hole in it.
+   */
+  :root[data-title-bar] :is([data-title-bar-content] :is(a, button), dialog, [popover]) {
+    app-region: no-drag;
+  }
+
+  :root[data-title-bar] [data-app-header] [data-size="row"] {
+    width: 2rem;
+  }
+}
+
+@utility title-bar-drag {
+  app-region: drag;
+}
+
+/* Keeps clear of the window's buttons. */
+@utility title-bar-end {
+  :root[data-title-bar] & {
+    padding-right: calc(var(--window-buttons-width) + 0.5rem);
+  }
+}
+
+/* A dialog keeps below the title bar, whose buttons work above it too. */
+@utility title-bar-below {
+  :root[data-title-bar] & {
+    top: var(--app-header-height);
+    max-height: min(48rem, calc(100dvh - var(--app-header-height) - 1.5rem));
+  }
+}
+
+/* The header of the playback panel, which stays while the panel scrolls. Over the glow of the
+   artwork, its ground comes in with the distance scrolled, as that of the page's header does. */
+@utility title-bar-panel-header {
+  :root[data-title-bar] & {
+    position: sticky;
+    height: var(--app-header-height);
+    padding-block: 0;
+    padding-right: calc(var(--window-buttons-width) + 0.25rem);
+  }
+
+  :root[data-title-bar] [data-ambient="true"] > & {
+    animation: title-bar-ground linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: 0 5rem;
+  }
+}
+
+@keyframes title-bar-ground {
+  to {
+    background: color-mix(in oklab, var(--surface) 84%, transparent);
+    backdrop-filter: blur(24px);
+  }
+}
+
+@utility window-buttons {
+  /* The fonts that Windows 11 and 10 draw their own with. */
+  font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
+  font-size: 10px;
+  line-height: 1;
+
+  & > span {
+    display: grid;
+    width: 46px;
+    height: 48px;
+    place-items: center;
+    transition: background-color 120ms;
+  }
+
+  & > [data-window-part="minimize"]::before {
+    content: "\e921";
+  }
+
+  & > [data-window-part="maximize"]::before {
+    content: "\e922";
+  }
+
+  :root[data-window-maximized="true"] & > [data-window-part="maximize"]::before {
+    content: "\e923";
+  }
+
+  & > [data-window-part="close"]::before {
+    content: "\e8bb";
+  }
+
+  :root[data-window-active="false"] & > ::before {
+    opacity: 0.45;
+  }
+
+  /* Now Playing on a large screen puts its controls away while nobody moves the pointer. */
+  & > ::before {
+    transition: opacity 500ms;
+  }
+
+  :root:has([role="dialog"][data-idle="true"]) & > ::before {
+    opacity: 0;
+  }
+
+  :root[data-window-button~="minimize"] & > [data-window-part="minimize"],
+  :root[data-window-button~="maximize"] & > [data-window-part="maximize"] {
+    background: color-mix(in srgb, currentColor 10%, transparent);
+  }
+
+  :root[data-window-button~="close"] & > [data-window-part="close"] {
+    color: #fff;
+    background: #c42b1c;
+  }
+
+  :root[data-window-button]:not([data-window-button=""]) & > ::before {
+    opacity: 1;
+  }
+
+  :root[data-window-button~="pressed"] & > ::before {
+    opacity: 0.7;
+  }
+
+  @variant motion-reduce {
+    & > span {
+      transition: none;
+    }
+  }
+}

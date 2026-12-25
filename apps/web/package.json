@@ -33,9 +33,21 @@
       "native": "./src/platform/native/ContextMenu.svelte",
       "default": "./src/platform/web/ContextMenu.svelte"
     },
+    "#platform/HistoryButtons.svelte": {
+      "native": "./src/platform/native/HistoryButtons.svelte",
+      "default": "./src/platform/web/Nothing.svelte"
+    },
     "#platform/LoginPage.svelte": {
       "native": "./src/platform/native/LoginPage.svelte",
       "default": "./src/platform/web/LoginPage.svelte"
+    },
+    "#platform/TitleBar.svelte": {
+      "native": "./src/platform/native/TitleBar.svelte",
+      "default": "./src/platform/web/Nothing.svelte"
+    },
+    "#platform/WindowButtons.svelte": {
+      "native": "./src/platform/native/WindowButtons.svelte",
+      "default": "./src/platform/web/Nothing.svelte"
     },
     "#platform/client": {
       "native": "./src/platform/native/client.ts",

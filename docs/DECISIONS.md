@@ -244,6 +244,11 @@ changes, not because an alternative became popular.
   sent while no page is open, or Android Auto must show them.
 - **Platform-native playback** (Media3 on Android, Windows MediaPlayer) behind thin bridges, not
   a cross-platform audio wrapper that would hide the APIs OS integration needs.
+- **The Windows title bar is drawn by the pages, with windows of our own over its buttons.** WebView2
+  can draw the system's buttons over a page (Window Controls Overlay), which would replace both, but
+  has that only in prerelease SDKs, which wry cannot use. Tauri's overlay title bar is for macOS. The
+  plugins that add the snap layouts do it the same way as we do, with more than is needed. Revisit
+  when the overlay is in a stable SDK.
 - **Playback devices meet in a Durable Object over hibernatable WebSockets, not WebRTC.**
   Discovery and signaling would need the hub anyway. An idle hibernated connection is billed
   only when it connects and when it sends a message (at 20:1); outgoing messages and the

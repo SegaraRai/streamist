@@ -45,6 +45,7 @@
   } from "#lib/images/image-viewer.ts";
   import { formatSourceImageInfo } from "#lib/library/source-info.ts";
   import { useApp } from "#lib/state.svelte.ts";
+  import WindowButtons from "#platform/WindowButtons.svelte";
 
   const app = useApp();
 
@@ -361,9 +362,14 @@
   {#if image}
     <header
       {...style(
-        "flex px-4 py-3 flex-wrap items-center gap-x-4 gap-y-2 bg-black/60 border-white/10 border-b",
+        "flex px-4 py-3 flex-wrap items-center gap-x-4 gap-y-2 bg-black/60 border-white/10 border-b title-bar-drag title-bar-end",
       )}
+      data-title-bar-content
     >
+      <!-- The page's own are behind this. -->
+      <div {...style("absolute top-0 right-0 pointer-events-none")}>
+        <WindowButtons />
+      </div>
       <div {...style("min-w-0 flex-1")}>
         <h2 {...style("truncate text-base font-semibold")}>
           {image.name}

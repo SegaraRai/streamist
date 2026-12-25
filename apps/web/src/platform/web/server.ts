@@ -63,6 +63,11 @@ export function systemDeviceName(_request: Request): string | null {
   return null;
 }
 
+/** A browser has a window of its own. */
+export function drawsTitleBar(_request: Request): boolean {
+  return false;
+}
+
 /** Responses that only the Web Worker answers, before any page is resolved. */
 export async function platformResponse(
   event: RequestEvent,

@@ -21,6 +21,8 @@ mod playback;
 mod profile;
 #[cfg(target_os = "windows")]
 mod proxy;
+#[cfg(target_os = "windows")]
+mod title_bar;
 #[cfg(target_os = "android")]
 mod tls;
 mod update;
@@ -86,11 +88,16 @@ fn open_window(
             }
             NewWindowResponse::Deny
         })
-        .on_page_load(|window, page| {
-            if page.event() == tauri::webview::PageLoadEvent::Started {
-                closing::guard::on_page_load(&window);
-            }
+        .on_page_load(|window, page| match page.event() {
+            tauri::webview::PageLoadEvent::Started => closing::guard::on_page_load(&window),
+            #[cfg(target_os = "windows")]
+            tauri::webview::PageLoadEvent::Finished => title_bar::show(window.app_handle()),
+            #[cfg(not(target_os = "windows"))]
+            tauri::webview::PageLoadEvent::Finished => {}
         });
+    // The pages draw the title bar.
+    #[cfg(target_os = "windows")]
+    let window = window.decorations(false);
     Ok(adjust(window).build()?)
 }
 
@@ -107,7 +114,9 @@ pub fn run() {
         }))
     };
     #[cfg(target_os = "windows")]
-    let builder = builder.on_window_event(closing::guard::on_window_event);
+    let builder = builder
+        .on_window_event(closing::guard::on_window_event)
+        .manage(title_bar::TitleBar::default());
     #[cfg(not(target_os = "android"))]
     let builder = builder.manage(playback::PlaybackManager::new());
     builder
@@ -144,10 +153,10 @@ pub fn run() {
             #[cfg(not(target_os = "android"))]
             playback::session::start(app.handle().clone(), &backend)?;
             auth::install_deep_link_handler(app.handle());
-            #[cfg_attr(not(feature = "dev"), allow(unused_variables))]
             let window = open_window(app.handle(), "main", |window| window)?;
             #[cfg(target_os = "windows")]
             {
+                title_bar::install(&window)?;
                 playback::install_windows_taskbar_controls(app.handle())?;
                 playback::install_windows_media_controls(app.handle())?;
                 // A page says the language when it opens, but the icon is there before.

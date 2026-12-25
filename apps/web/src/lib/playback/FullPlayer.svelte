@@ -299,8 +299,11 @@
     <!-- Pulling down on the band along the top puts the player away from any page, like the handle
     of a sheet; elsewhere only the first page does, so the pages under it can scroll back up. -->
     <div
-      {...style("fixed inset-x-0 top-0 z-10 flex items-start justify-between now-playing-actions")}
+      {...style(
+        "fixed inset-x-0 top-0 z-10 flex items-start justify-between now-playing-actions title-bar:items-center",
+      )}
       data-dismiss-band
+      data-title-bar-content
     >
       <button
         {...style("text-inherit button-icon-shape button-size-lg actionable:ah:bg-hover")}

@@ -14,6 +14,7 @@
 @import "./lib/ui/rows.css";
 @import "./lib/shell/page.css";
 @import "./lib/shell/shell.css";
+@import "./lib/shell/title-bar.css";
 @import "./lib/playback/playback.css";
 @import "./lib/library/home.css";
 @import "./lib/settings/settings.css";

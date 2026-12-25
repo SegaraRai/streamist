@@ -24,6 +24,7 @@
   import { pageScrollbar, scrollbar } from "#lib/ui/scrollbar.ts";
   import Wordmark from "#lib/ui/Wordmark.svelte";
   import { askBeforeClosing, usesServiceWorker } from "#platform/client";
+  import HistoryButtons from "#platform/HistoryButtons.svelte";
 
   import {
     drawerGesture,
@@ -424,7 +425,8 @@
     bind:this={sidebar}
     {@attach scrollbar()}
     {...style(
-      "fixed inset-y-0 left-0 z-40 flex overflow-y-auto overscroll-contain w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar max-shell:z-70 shell:data-[has-player=true]:pb-26",
+      "fixed inset-y-0 left-0 z-40 flex overflow-y-auto overscroll-contain w-(--sidebar-width) px-3 pt-5 pb-5 flex-col bg-sidebar border-line border-r app-sidebar",
+      "max-shell:z-70 shell:data-[has-player=true]:pb-26 title-bar:pt-0",
     )}
     hidden={playbackRoute}
     inert={(mobileViewport && !mobileNav) || Boolean(page.state.nowPlayingSheet)}
@@ -434,7 +436,12 @@
     data-dragging={sidebarDragging}
     data-has-player={Boolean(app.player.current)}
   >
-    <div {...style("flex px-2.5 pb-9 items-center justify-between gap-2 text-lg tracking-tight")}>
+    <div
+      {...style("flex px-2.5 pb-9 items-center justify-between gap-2 text-lg tracking-tight", {
+        "title-bar:": "sticky top-0 z-1 mb-5 h-(--app-header-height) pb-0 flex-none bg-sidebar",
+      })}
+      data-title-bar-content
+    >
       <Wordmark />
       <button
         {...style("button-icon shell:hidden")}
@@ -577,11 +584,13 @@
   >
     <header
       {...style(
-        "sticky top-0 z-25 flex h-18 px-page-gutter items-center gap-2.5 border-transparent border-b app-header max-shell:px-4 max-sm:h-15",
+        "sticky top-0 z-25 flex h-18 px-page-gutter items-center gap-2.5 border-transparent border-b app-header",
+        "max-shell:px-4 max-sm:h-15 title-bar:h-(--app-header-height)",
         { "--header-cover": headerCover },
         style.forward({ style: pageAmbience }),
       )}
       data-app-header
+      data-title-bar-content
       data-glow={pageAmbience ? "artwork" : compactPageHeaderVisible ? "plain" : "none"}
       hidden={playbackRoute}
     >
@@ -595,6 +604,7 @@
       >
         <span {...style("icon-lucide--menu text-2xl")}></span>
       </button>
+      <HistoryButtons />
       {#if compactPageHeaderVisible && pageHeader.info}
         <div {...style("flex min-w-0 items-center gap-3")} transition:pageHeaderTransition>
           {#if pageHeader.info.artwork && showsHeaderArtwork(pageHeader.info.artwork)}
@@ -610,13 +620,19 @@
             {#if pageHeader.info.eyebrow}
               <small
                 {...style(
-                  "truncate text-[0.6875rem] text-accent-text font-bold tracking-[0.12em] uppercase max-sm:hidden",
+                  "truncate text-[0.6875rem] text-accent-text font-bold tracking-[0.12em] uppercase",
+                  "max-sm:hidden title-bar:hidden",
                 )}
               >
                 {pageHeader.info.eyebrow}
               </small>
             {/if}
-            <strong {...style("line-clamp-2 text-sm leading-tight sm:text-base")}>
+            <strong
+              {...style(
+                "line-clamp-2 text-sm leading-tight",
+                "sm:text-base title-bar:line-clamp-1 title-bar:text-sm",
+              )}
+            >
               {pageHeader.info.title}
             </strong>
           </span>
@@ -661,17 +677,6 @@
         >
           <span {...style("icon-lucide--circle-arrow-up text-sm")} aria-hidden="true"></span>
           {$t`Update available`}
-        </a>
-      {/if}
-      {#if app.canManageLibrary}
-        <a
-          {...style(
-            "inline-flex items-center gap-2 text-sm text-ink font-semibold rounded-ui-sm max-sm:hidden actionable:ah:text-accent-text",
-          )}
-          href={client.href("/upload")}
-        >
-          <span {...style("icon-lucide--plus text-lg")}></span>
-          {$t`Import music`}
         </a>
       {/if}
       {#if app.player.current}

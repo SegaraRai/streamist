@@ -70,6 +70,10 @@
   --now-playing-action-clearance: calc(4.75rem + var(--safe-area-top));
 
   overscroll-behavior-y: contain;
+
+  :root[data-title-bar] & {
+    --now-playing-action-clearance: calc(var(--app-header-height) + 0.75rem);
+  }
 }
 
 /* As a sheet, Now Playing reaches above the screen by its lip (see now-playing-sheet.ts). The lip is
@@ -91,6 +95,11 @@
   padding-bottom: 0.75rem;
   padding-right: max(1rem, var(--safe-area-right));
   padding-left: max(1rem, var(--safe-area-left));
+
+  :root[data-title-bar] & {
+    padding-block: 0.125rem;
+    padding-right: calc(var(--window-buttons-width) + 0.5rem);
+  }
 }
 
 @utility now-playing-section {

@@ -12,7 +12,12 @@ import { VERSION_HEADER } from "#lib/offline/offline-page.ts";
 import { bootstrapFor, pageUrlOf, resolveCollectionRedirect } from "#lib/server/bootstrap.ts";
 import { accountLocale, requestLocale } from "#lib/server/locale.ts";
 import { scopeFromPath } from "#platform/scope";
-import { isRouteAvailable, platformResponse, proxyApiRequest } from "#platform/server";
+import {
+  drawsTitleBar,
+  isRouteAvailable,
+  platformResponse,
+  proxyApiRequest,
+} from "#platform/server";
 
 const THEME_PRELUDE_MARKER = "<script data-streamist-theme-prelude></script>";
 
@@ -80,10 +85,11 @@ export const handleApplication: Handle = async ({ event, resolve }) => {
     : isForAccount(event.route.id)
       ? await accountLocale(event)
       : requestLocale(event.request);
+  const titleBar = drawsTitleBar(event.request) ? " data-title-bar" : "";
   const response = await resolve(event, {
     transformPageChunk: ({ html }) =>
       html
-        .replace('<html lang="en">', `<html lang="${language}">`)
+        .replace('<html lang="en">', `<html lang="${language}"${titleBar}>`)
         .replace(
           THEME_PRELUDE_MARKER,
           () => `<script data-streamist-theme-prelude>${themePrelude}</script>`,

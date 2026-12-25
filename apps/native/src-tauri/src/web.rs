@@ -63,6 +63,11 @@ const OFFLINE_HEADER: HeaderName = HeaderName::from_static("x-streamist-offline"
 /// `platform/native/server.ts` reads it.
 const DEVICE_NAME_HEADER: HeaderName = HeaderName::from_static("x-streamist-device-name");
 
+/// Tells the page renderer that the page draws the title bar of the window.
+/// `platform/native/server.ts` reads it.
+#[cfg(target_os = "windows")]
+const TITLE_BAR_HEADER: HeaderName = HeaderName::from_static("x-streamist-title-bar");
+
 /// How long reads are answered as offline once a server could not be reached. A page makes
 /// several at once, and each would otherwise wait for its own connection to fail.
 const UNREACHABLE_FOR: Duration = Duration::from_secs(5);
@@ -457,7 +462,12 @@ pub fn handle<R: Runtime>(
     let navigates = accepts_html(&request);
     #[cfg(target_os = "android")]
     let request = with_languages(request);
-    let request = with_device_name(request, crate::device_name::get());
+    #[cfg_attr(not(target_os = "windows"), allow(unused_mut))]
+    let mut request = with_device_name(request, crate::device_name::get());
+    #[cfg(target_os = "windows")]
+    request
+        .headers_mut()
+        .insert(TITLE_BAR_HEADER, HeaderValue::from_static("1"));
     tauri::async_runtime::spawn(async move {
         #[cfg_attr(not(target_os = "android"), allow(unused_mut))]
         let mut response = webview.respond(request).await;

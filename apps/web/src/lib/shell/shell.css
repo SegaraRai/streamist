@@ -146,6 +146,18 @@
   isolation: isolate;
   padding-top: var(--safe-area-top);
 
+  /* Clear of the window's buttons, which are over the playback panel where that has a place of its
+     own beside the page. */
+  :root[data-title-bar] & {
+    padding-right: calc(var(--window-buttons-width) + 0.75rem);
+  }
+
+  @variant wide-shell {
+    :root[data-title-bar] [data-queue-open="true"] > & {
+      padding-right: var(--spacing-page-gutter);
+    }
+  }
+
   &::before,
   &::after {
     position: absolute;

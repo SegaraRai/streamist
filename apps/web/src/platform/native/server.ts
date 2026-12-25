@@ -34,6 +34,11 @@ export function systemDeviceName(request: Request): string | null {
   return name ? decodeURIComponent(name) : null;
 }
 
+/** Whether the page draws the title bar of its window, as the host says in every request of a page. */
+export function drawsTitleBar(request: Request): boolean {
+  return request.headers.has("x-streamist-title-bar");
+}
+
 export async function platformResponse(_event: RequestEvent): Promise<Response | null> {
   return null;
 }

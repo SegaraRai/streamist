@@ -89,7 +89,7 @@
   {@attach scrollbar()}
   {...style(
     sidebarPanel,
-    "fixed top-0 right-0 z-60 overflow-y-auto overscroll-contain w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel",
+    "fixed top-0 right-0 z-60 overflow-y-auto overscroll-contain w-(--queue-drawer-width) bg-surface border-line border-l scroll-pt-28 playback-sidebar ambient-panel title-bar:scroll-pt-24",
     { "playback-sidebar:data-[view=now-playing]:": playbackTransition.for("surface") },
     style.forward({
       style: playback.current ? trackAmbienceStyle(playback.current) : undefined,
@@ -108,12 +108,13 @@
 >
   <header
     {...style(
-      "top-0 z-10 flex items-center justify-between gap-3 now-playing-panel-top now-playing-panel-inset",
+      "top-0 z-10 flex items-center justify-between gap-3 title-bar-panel-header now-playing-panel-top now-playing-panel-inset",
       {
         [sidebarPanel("data-[ambient=false]")]: "sticky bg-surface",
         [sidebarPanel("data-[view=now-playing]")]: "pb-3",
       },
     )}
+    data-title-bar-content
   >
     <strong {...style("block truncate text-sm text-accent-text")}>
       {currentView && playback.current ? $t`Playing now` : $t`Listening activity`}
@@ -124,7 +125,11 @@
       onclick={close}
       aria-label={$t`Close`}
     >
-      <span {...style("icon-lucide--x text-xl")}></span>
+      <!-- Beside the button that closes the window, a second cross would look like it. -->
+      <span {...style("icon-lucide--x text-xl title-bar:hidden")}></span>
+      <span {...style("hidden title-bar:grid")}>
+        <span {...style("icon-lucide--panel-right-close text-lg")}></span>
+      </span>
     </button>
   </header>
 
@@ -242,7 +247,7 @@
     <div>
       <div
         {...style(
-          "sticky top-[calc(4rem+var(--safe-area-top))] z-10 grid mb-5 grid-cols-2 bg-surface border-line border-b now-playing-panel-inset",
+          "sticky top-[calc(4rem+var(--safe-area-top))] z-10 grid mb-5 grid-cols-2 bg-surface border-line border-b now-playing-panel-inset title-bar:top-(--app-header-height)",
         )}
         role="tablist"
         aria-label={$t`Listening activity`}

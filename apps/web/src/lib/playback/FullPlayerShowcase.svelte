@@ -101,10 +101,11 @@
 >
   <header
     {...style(
-      "absolute inset-x-0 top-0 z-10 flex px-6 py-5 items-center justify-between gap-4 transition-opacity duration-500",
+      "absolute inset-x-0 top-0 z-10 flex px-6 py-5 items-center justify-between gap-4 transition-opacity duration-500 title-bar-end title-bar:h-(--app-header-height) title-bar:py-0",
       "in-data-[idle=true]:opacity-0",
     )}
     data-chrome
+    data-title-bar-content
   >
     <button
       {...style("text-inherit bg-surface/60 backdrop-blur-xl button-icon-shape button-size-lg")}
@@ -121,7 +122,9 @@
     <PlaybackRemoteNotice {...style("min-h-8 px-3 bg-surface/60 rounded-full backdrop-blur-xl")} />
     {#if playback.current}
       <div
-        {...style("flex p-1 items-center gap-1 bg-surface/60 rounded-full backdrop-blur-xl")}
+        {...style(
+          "flex p-1 items-center gap-1 bg-surface/60 rounded-full backdrop-blur-xl title-bar:p-0",
+        )}
         role="toolbar"
         aria-label={$t`Now Playing views`}
       >
