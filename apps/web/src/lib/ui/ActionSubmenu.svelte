@@ -24,15 +24,14 @@
     children: Snippet;
   } = $props();
 
-  const trigger = style.ref("trigger");
-
   let button = $state<HTMLButtonElement>();
   let popover = $state<HTMLElement>();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let openedByHover = false;
   // The parent item stays highlighted while its submenu is open, to show where it came from.
   let open = $state(false);
   let sheet = $state(false);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let openedByHover = false;
 
   // A mouse opens the submenu by resting on it. Leaving waits a moment, so that the pointer can
   // cross the gap between the two menus.
@@ -47,7 +46,9 @@
           popover?.hidePopover();
         } else if (button?.isConnected && !popover?.matches(":popover-open")) {
           openedByHover = true;
-          popover?.showPopover({ source: button });
+          popover?.showPopover({
+            source: button,
+          });
         }
       },
       entering ? 80 : 220,
@@ -57,6 +58,8 @@
   onDestroy(() => {
     clearTimeout(timer);
   });
+
+  const trigger = style.ref("trigger");
 </script>
 
 <div

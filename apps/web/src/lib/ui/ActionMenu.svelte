@@ -54,11 +54,6 @@
 
   // Decided when the menu opens, and kept while it leaves.
   let sheet = $state(false);
-
-  const menuButton = style.ref("menu-button");
-
-  const menu = style.ref("menu");
-
   let popover = $state<HTMLElement>();
   // Set while the menu is open at the pointer rather than at its button.
   let point = $state<MenuPoint | null>(null);
@@ -117,6 +112,9 @@
       y: place(y, height, innerHeight),
     };
   }
+
+  const menu = style.ref("menu");
+  const menuButton = style.ref("menu-button");
 </script>
 
 <div
