@@ -3,14 +3,6 @@
   import type { Snippet } from "svelte";
   import type { HTMLAttributes } from "svelte/elements";
 
-  type Props = Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
-    StyleProps & {
-      title: string;
-      description?: string;
-      actions?: Snippet;
-      children: Snippet;
-    };
-
   let {
     title,
     description,
@@ -19,7 +11,13 @@
     style: inline,
     children,
     ...attributes
-  }: Props = $props();
+  }: Omit<HTMLAttributes<HTMLElement>, "class" | "style" | "title"> &
+    StyleProps & {
+      title: string;
+      description?: string;
+      actions?: Snippet;
+      children: Snippet;
+    } = $props();
 </script>
 
 <section
