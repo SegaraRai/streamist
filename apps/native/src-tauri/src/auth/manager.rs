@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use reqwest::Client;
+use reqwest::{Client, ClientBuilder};
 #[cfg(any(target_os = "windows", target_os = "android", test))]
 use serde::{Deserialize, Serialize};
 use tokio::sync::{Mutex, OnceCell};
@@ -38,6 +38,20 @@ pub struct AuthManager {
     pub(super) callback_lock: Arc<Mutex<()>>,
 }
 
+/// How the app connects to the servers of accounts. On Windows it takes the proxy of the system.
+pub(crate) fn server_client() -> Result<ClientBuilder, reqwest::Error> {
+    let client = Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(10))
+        .timeout(Duration::from_secs(30));
+    #[cfg(target_os = "android")]
+    let client = crate::tls::with_mozilla_roots(client)?;
+    #[cfg(target_os = "windows")]
+    let client = crate::proxy::with_https_proxy(client);
+    Ok(client)
+}
+
 impl AuthManager {
     pub(crate) fn new(profile: NativeProfile) -> Result<Self, AuthError> {
         #[cfg(target_os = "windows")]
@@ -50,19 +64,11 @@ impl AuthManager {
             crate::android_context::credential_store()
                 .map_err(|error| AuthError::Credential(error.to_string()))?,
         );
-        let client = Client::builder()
-            .https_only(true)
-            .redirect(reqwest::redirect::Policy::none())
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(30));
-        #[cfg(target_os = "android")]
-        let client = crate::tls::with_mozilla_roots(client)
-            .map_err(|error| AuthError::Credential(error.to_string()))?;
         Ok(Self {
             account: Arc::default(),
             profile,
-            client: client
-                .build()
+            client: server_client()
+                .and_then(ClientBuilder::build)
                 .map_err(|error| AuthError::Network(error.to_string()))?,
             state: Arc::new(Mutex::new(AuthState {
                 access_token: None,

@@ -265,8 +265,8 @@ catalogs:
       specifier: ^4.4.7
       version: 4.4.7
     fetchlet:
-      specifier: ^0.2.0
-      version: 0.2.0
+      specifier: ^0.3.0
+      version: 0.3.0
     fraci:
       specifier: ^0.19.0
       version: 0.19.0
@@ -510,7 +510,7 @@ importers:
         version: 1.2.0(@types/node@26.6.12)
       fetchlet:
         specifier: 'catalog:'
-        version: 0.2.0(@noble/hashes@2.5.1)(@sveltejs/kit@3.5.3(@sveltejs/vite-plugin-svelte@7.3.3(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))
+        version: 0.3.0(@noble/hashes@2.5.1)(@sveltejs/kit@3.5.3(@sveltejs/vite-plugin-svelte@7.3.3(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))
       hono:
         specifier: 'catalog:'
         version: 5.0.3
@@ -1139,11 +1139,11 @@ packages:
       '@noble/hashes':
         optional: true
 
-  '@fetchlet/node@0.2.0':
-    resolution: {integrity: sha512-VUMfmAva/zyMdqH3sRsaGeLZZlKIhtfWog2XqjmNoJIIQyhSN7hx8fyyBg72U/zze8eNFlgCgADxviwtkeI47Q==}
+  '@fetchlet/node@0.3.0':
+    resolution: {integrity: sha512-MYaczyHLJQZxCK8q3ZZOARd2KKgtWoJndc2dovnT1rkhogWbL5YjqCQcDSOO0ZEU44h8zFUbVL8kir2yq3+p4Q==}
 
-  '@fetchlet/web@0.2.0':
-    resolution: {integrity: sha512-gyh/BKGJQ6om+vpjRYDLeZDBUDTtw98ykvlAzCMFugW9bXQjf39vcUXFWeBotu8klCMtsuCbfs3pc9aJlT7pnw==}
+  '@fetchlet/web@0.3.0':
+    resolution: {integrity: sha512-TmiNl9fBcclZ8Z79RI93MB8o/n4y103s+9UwbPvnaJembsAX9HQIXk4KBMpM9mdq173YBG/oz5bv2K9FqqUmOA==}
 
   '@fontsource-variable/inter@5.3.2':
     resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
@@ -3439,8 +3439,8 @@ packages:
       picomatch:
         optional: true
 
-  fetchlet@0.2.0:
-    resolution: {integrity: sha512-YfUgCFmwJuSOY2PmChOVlFNtubaJsPwmO5CaJkq/J4r/B5/tOoOinRhw8pYw59xP3IbOlbhLtFHSAOaals2zMQ==}
+  fetchlet@0.3.0:
+    resolution: {integrity: sha512-6Qfv3dksLsrFWRUbViFdqroHBkAnXFzV1at7O+E66BgGeS1XHRh+RKuYHRtXfO6PlAnXFM9PoGkvLCY35QdLRA==}
     engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
     hasBin: true
     peerDependencies:
@@ -5203,15 +5203,15 @@ snapshots:
     optionalDependencies:
       '@noble/hashes': 2.5.1
 
-  '@fetchlet/node@0.2.0(@noble/hashes@2.5.1)':
+  '@fetchlet/node@0.3.0(@noble/hashes@2.5.1)':
     dependencies:
-      '@fetchlet/web': 0.2.0(@noble/hashes@2.5.1)
+      '@fetchlet/web': 0.3.0(@noble/hashes@2.5.1)
       buffer: 6.0.3
       readable-stream: 4.8.0
     transitivePeerDependencies:
       - '@noble/hashes'
 
-  '@fetchlet/web@0.2.0(@noble/hashes@2.5.1)':
+  '@fetchlet/web@0.3.0(@noble/hashes@2.5.1)':
     dependencies:
       '@exodus/bytes': 1.16.0(@noble/hashes@2.5.1)
       '@formatjs/intl-datetimeformat': 9.0.0
@@ -7165,10 +7165,10 @@ snapshots:
     optionalDependencies:
       picomatch: 4.0.7
 
-  fetchlet@0.2.0(@noble/hashes@2.5.1)(@sveltejs/kit@3.5.3(@sveltejs/vite-plugin-svelte@7.3.3(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0)):
+  fetchlet@0.3.0(@noble/hashes@2.5.1)(@sveltejs/kit@3.5.3(@sveltejs/vite-plugin-svelte@7.3.3(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0))(svelte@5.62.0)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsrs@7.1.0)):
     dependencies:
-      '@fetchlet/node': 0.2.0(@noble/hashes@2.5.1)
-      '@fetchlet/web': 0.2.0(@noble/hashes@2.5.1)
+      '@fetchlet/node': 0.3.0(@noble/hashes@2.5.1)
+      '@fetchlet/web': 0.3.0(@noble/hashes@2.5.1)
       crossws: 0.3.5
       hono: 4.13.27
       pathe: 2.0.3

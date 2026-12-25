@@ -73,7 +73,7 @@ dexie 4.4.7
 esm-env 1.2.2
   MIT
   https://github.com/benmccann/esm-env.git
-fetchlet 0.2.0
+fetchlet 0.3.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet.git
 hash-wasm 4.13.0
@@ -373,16 +373,16 @@ fastrand 2.5.0
 fdeflate 0.3.7
   MIT OR Apache-2.0
   https://github.com/image-rs/fdeflate
-fetchlet 0.2.0
+fetchlet 0.3.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
-fetchlet-http 0.2.0
+fetchlet-http 0.3.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
-fetchlet-net 0.2.0
+fetchlet-net 0.3.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
-fetchlet-web 0.2.0
+fetchlet-web 0.3.0
   MIT OR Apache-2.0
   https://github.com/SegaraRai/fetchlet
 ff 0.14.0
@@ -1978,7 +1978,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-License of: fetchlet 0.2.0, fetchlet-http 0.2.0, fetchlet-net 0.2.0, fetchlet-web 0.2.0
+License of: fetchlet 0.3.0, fetchlet-http 0.3.0, fetchlet-net 0.3.0, fetchlet-web 0.3.0
 ================================================================================
 
 MIT License

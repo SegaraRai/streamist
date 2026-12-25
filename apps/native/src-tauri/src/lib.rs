@@ -19,6 +19,8 @@ mod media_store;
 mod offline;
 mod playback;
 mod profile;
+#[cfg(target_os = "windows")]
+mod proxy;
 #[cfg(target_os = "android")]
 mod tls;
 mod update;

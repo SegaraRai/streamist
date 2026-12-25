@@ -35,6 +35,7 @@ pub async fn prepare(_app: &AppHandle) -> Result<bool, String> {
 pub async fn find(app: &AppHandle) -> Result<Option<Update>, String> {
     app.updater_builder()
         .timeout(CHECK_TIMEOUT)
+        .configure_client(crate::proxy::with_https_proxy)
         .build()
         .map_err(|error| error.to_string())?
         .check()

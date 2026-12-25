@@ -14,6 +14,8 @@ pub use commands::sign_out;
 pub use login::install_deep_link_handler;
 pub use manager::AuthManager;
 
+pub(crate) use manager::server_client;
+
 use serde::Serialize;
 
 use crate::profile::NativeProfile;

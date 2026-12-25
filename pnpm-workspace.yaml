@@ -36,7 +36,7 @@ catalog:
   cf: ^1.2.0
   commander: ^15.1.0
   dexie: ^4.4.7
-  fetchlet: ^0.2.0
+  fetchlet: ^0.3.0
   fraci: ^0.19.0
   hash-wasm: ^4.13.0
   hono: ^5.0.3

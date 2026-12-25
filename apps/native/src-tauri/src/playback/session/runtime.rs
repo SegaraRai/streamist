@@ -2,18 +2,21 @@ use std::{sync::Arc, time::Duration};
 
 use axum::Router;
 use fetchlet::{
-    Call, Error, FetchPolicy, HostServices, Message, OriginRouter, WebSocketService,
-    WebSocketTransport, websocket_fn,
+    Call, Error, FetchPolicy, HostServices, Message, OriginRouter, WebSocketAccept,
+    WebSocketRequest, WebSocketService, WebSocketTransport, websocket_fn,
 };
 use fetchlet_http::{Artifact, router_transport};
-use fetchlet_net::WebSocketClient;
+use fetchlet_net::WebSocketUpgrade;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::mpsc;
 use url::Url;
 
 use crate::{
-    auth::accounts::Accounts, backend::Backend, closing::Closing, offline::Offline,
+    auth::{accounts::Accounts, server_client},
+    backend::Backend,
+    closing::Closing,
+    offline::Offline,
     web::HOST_API_ORIGIN,
 };
 
@@ -206,26 +209,33 @@ fn hub_sockets(
     }))
 }
 
-/// Trusts what the app's other connections trust; see `tls.rs`.
-#[cfg(not(target_os = "windows"))]
-fn client() -> Result<WebSocketClient, Error> {
-    Ok(WebSocketClient::new().allow_private_addresses())
+/// Connects as the app does for the API, so that the same proxy and certificates apply.
+fn client() -> Result<impl WebSocketTransport, Error> {
+    let client = server_client()
+        // HTTP/2 has no such upgrade.
+        .and_then(|client| client.http1_only().build())
+        .map_err(|error| Error::Configuration(error.to_string()))?;
+    Ok(websocket_fn(move |request| {
+        connect(client.clone(), request)
+    }))
 }
 
-/// Trusts what the app's other connections trust: what Windows does.
-#[cfg(target_os = "windows")]
-fn client() -> Result<WebSocketClient, Error> {
-    use rustls::{ClientConfig, crypto::aws_lc_rs};
-    use rustls_platform_verifier::BuilderVerifierExt;
-
-    let invalid = |error: rustls::Error| Error::Configuration(error.to_string());
-    let config = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
-        .with_safe_default_protocol_versions()
-        .map_err(invalid)?
-        .with_platform_verifier()
-        .map_err(invalid)?
-        .with_no_client_auth();
-    Ok(WebSocketClient::with_tls_config(Arc::new(config)).allow_private_addresses())
+async fn connect(
+    client: reqwest::Client,
+    request: WebSocketRequest,
+) -> Result<WebSocketAccept, Error> {
+    // The address has the ticket in it.
+    let failed = |error: reqwest::Error| Error::Transport(error.without_url().to_string());
+    let upgrade = WebSocketUpgrade::new(request)?;
+    let response = client
+        .get(upgrade.url().clone())
+        .headers(upgrade.headers().clone())
+        .send()
+        .await
+        .map_err(failed)?;
+    let (status, headers) = (response.status(), response.headers().clone());
+    let stream = response.upgrade().await.map_err(failed)?;
+    upgrade.accept(status, &headers, stream).await
 }
 
 #[cfg(test)]
@@ -233,7 +243,7 @@ mod tests {
     use std::sync::Mutex;
 
     use axum::{Json, routing::post};
-    use fetchlet::{ChannelEvent, WebSocketAccept, WebSocketRequest};
+    use fetchlet::ChannelEvent;
     use serde_json::json;
 
     use super::*;

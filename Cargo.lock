@@ -1493,9 +1493,9 @@ checksum = "6a7107516a8be9a4ffe92495f3dbfe04348be0ad18f17c67a1d846511f99e599"
 
 [[package]]
 name = "fetchlet"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d5742f6695228cb5576d547aef11c0c85479141c4d3ef217387edae03aa61891"
+checksum = "98d702c48582cf63a1c378e36019802adf570bdccb806f5903cc83f6cf9b6887"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1514,9 +1514,9 @@ dependencies = [
 
 [[package]]
 name = "fetchlet-http"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "420ec462203498ac3d60e6721cff9742b719b814cb7f95ce987acff7d0596144"
+checksum = "85fa4d0dbb5cebd0b4333bb6efa2fdd7780c7f0c0fa6024122e293eb16afd909"
 dependencies = [
  "axum",
  "brotli-decompressor 6.4.2",
@@ -1535,9 +1535,9 @@ dependencies = [
 
 [[package]]
 name = "fetchlet-net"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0eec941a22cf8fd667f3cbf6dcad708a686adb3cd2308427ad7959c1f0d960c6"
+checksum = "8f9687e33e69de0e5e04ec792baab4923c449180b7f3c18d555f466572c0cdad"
 dependencies = [
  "bytes",
  "fetchlet",
@@ -1545,14 +1545,15 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tokio-tungstenite",
+ "url",
  "webpki-roots",
 ]
 
 [[package]]
 name = "fetchlet-web"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "392882f1edbad01f84f6d8ace2685fa9046d0e210dc09a732bd241069f7f22e0"
+checksum = "91be459ae8e95c4b48b03cbd1fe3488b6ce55ec156db9505a8423b96522c9aeb"
 dependencies = [
  "aes",
  "aes-kw",
@@ -2348,9 +2349,11 @@ dependencies = [
  "pin-project-lite",
  "socket2",
  "sync_wrapper",
+ "system-configuration",
  "tokio",
  "tower-service",
  "tracing",
+ "windows-registry",
 ]
 
 [[package]]
@@ -5175,8 +5178,6 @@ dependencies = [
  "resvg",
  "rquickjs-sys",
  "rusqlite",
- "rustls",
- "rustls-platform-verifier",
  "semver",
  "serde",
  "serde_json",
@@ -5198,6 +5199,7 @@ dependencies = [
  "windows-core",
  "windows-future",
  "windows-native-keyring-store",
+ "windows-registry",
 ]
 
 [[package]]
@@ -5531,6 +5533,27 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "system-configuration"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "501336eb7ba9e417300a6a0fa985721065467aa83a6dcf0422a8e43e4c0328fa"
+dependencies = [
+ "bitflags",
+ "core-foundation",
+ "system-configuration-sys",
+]
+
+[[package]]
+name = "system-configuration-sys"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e1d1b10ced5ca923a1fcb8d03e96b8d3268065d724548c0211415ff6ac6bac4"
+dependencies = [
+ "core-foundation-sys",
+ "libc",
 ]
 
 [[package]]
