@@ -23,6 +23,8 @@ mod unsupported;
 #[cfg(target_os = "windows")]
 mod windows_media_stream;
 #[cfg(target_os = "windows")]
+mod windows_output;
+#[cfg(target_os = "windows")]
 mod windows_player;
 
 #[cfg(target_os = "android")]

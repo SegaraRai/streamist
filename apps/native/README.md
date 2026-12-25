@@ -113,6 +113,8 @@ download and playback load names its own.
   System Media Transport Controls. A thumbnail toolbar adds play and pause to the taskbar.
   The next track waits in its `MediaPlaybackList`, so Windows goes on into it without a gap.
   `system_controls.rs` decides what the controls do.
+  It closes its audio stream with every load and pause, so `windows_output.rs` plays silence meanwhile:
+  outputs that fell asleep, such as USB DACs, would swallow the start of the next track.
 - **Android** uses a media service written in Kotlin (`crates/tauri-plugin-streamist-playback`) with
   Media3's `ExoPlayer`, `MediaSession` and `MediaSessionService`. `SystemControlsPlayer` is the player
   as the system's controls have it. Playback pauses for calls, other players and unplugged headphones.

@@ -10,6 +10,7 @@ use super::{
     session,
     system_controls::{SystemControl, Transport, obey, publish_state},
     windows_media_stream::MediaStream,
+    windows_output::AwakeOutput,
 };
 
 /// The file of a track, and its size.
@@ -40,6 +41,9 @@ pub(super) struct PlatformPlayer {
     /// The listener's volume; the player's own also counts the gain of what plays.
     volume: f64,
     transport: Transport,
+    output: AwakeOutput,
+    /// Counts what was asked of the player, to tell whether a start that waits still holds.
+    requests: u64,
     sequence: u64,
     app: Option<AppHandle>,
     /// The controls while they show what another device plays.
@@ -57,6 +61,8 @@ impl PlatformPlayer {
             next: None,
             volume: 1.0,
             transport: Transport::default(),
+            output: AwakeOutput::default(),
+            requests: 0,
             sequence: 0,
             app: None,
             remote: None,
@@ -312,10 +318,33 @@ impl PlatformPlayer {
         if self.loaded.is_some() {
             self.transport.expect(true);
         }
+        self.requests += 1;
+        let wait = self.output.keep();
+        if let Some(app) = self.app.clone().filter(|_| !wait.is_zero()) {
+            let request = self.requests;
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(wait).await;
+                let manager = app.state::<PlaybackManager>();
+                let started = manager.with_player(|player| player.start(request));
+                if let Err(error) = started {
+                    eprintln!("could not start to play: {error}");
+                }
+            });
+            return Ok(());
+        }
+        self.player.Play().map_err(native_error)
+    }
+
+    /// Starts once the output is awake, unless something else was asked for since.
+    fn start(&mut self, request: u64) -> Result<(), PlaybackError> {
+        if self.requests != request {
+            return Ok(());
+        }
         self.player.Play().map_err(native_error)
     }
 
     pub(super) fn pause(&mut self) -> Result<(), PlaybackError> {
+        self.requests += 1;
         self.transport.expect(false);
         self.player.Pause().map_err(native_error)
     }
@@ -436,6 +465,12 @@ impl PlatformPlayer {
         let playing = self
             .transport
             .playing(session.PlaybackState().map_err(native_error)?);
+        // Windows says when it stops and goes on by itself, and each time this is asked.
+        if playing {
+            self.output.keep();
+        } else {
+            self.output.release();
+        }
         self.sequence += 1;
         Ok(PlaybackSnapshot {
             item: media.map(|media| media.item.clone()),
