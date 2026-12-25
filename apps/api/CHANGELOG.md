@@ -1,5 +1,26 @@
 # @streamist/api
 
+## 0.7.0
+
+### Minor Changes
+
+- Library queries can find albums, artists and playlists without artwork, tracks without lyrics or with timed (LRC) lyrics, tracks by codec, sample rate and bit depth, tracks cut by a CUE sheet, tracks that cannot be streamed, discs by catalog number, and tracks whose file had other tags. `source_files` counts an uploaded file once however many tracks share it, `disc_count` of an album now counts the discs that have tracks, and the schema tells the limits a query runs into.
+
+- An `.lrc` file imported beside an audio file of the same name becomes the lyrics of its track, before those in its tags. Of the lyrics in the tags, timed ones (`SYNCEDLYRICS`) now go before plain ones.
+
+- Forks deploy from the new `stable` branch, which holds the latest release, instead of `main`. A fork made before this version stops deploying when it syncs `main`: create `stable` in it from upstream's, make it the default branch, and sync that one from now on. To keep deploying unreleased changes, set the repository variable `STREAMIST_DEPLOY_BRANCH` to `main`.
+
+- Settings can change what a connected CLI or agent may do, without connecting it again: open its permissions under Connected apps. The change applies at once. Only a browser signed in to Streamist can make it, so no app or agent can give itself more.
+
+### Patch Changes
+
+- The tools and commands that edit a track say that its lyrics may be in the LRC format.
+
+- The Windows and Android apps get permissions that a new version of Streamist added without signing in again, so the Playback history page also opens in apps that were signed in before it existed.
+
+- Updated dependencies:
+  - @streamist/core@0.7.0
+
 ## 0.6.0
 
 ### Minor Changes
