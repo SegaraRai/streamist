@@ -133,13 +133,11 @@ describe("public library contract", () => {
     expect(hasPlayableAudio({ variants: [nonStream, low] })).toBe(true);
     expect(pickAudioVariant([nonStream, high, low], "low")).toBe(low);
     expect(pickAudioVariant([nonStream, high, low], "high")).toBe(high);
-    expect(pickAudioVariant([nonStream, high, low], "auto")).toBe(low);
 
-    // Without recorded bitrateKbps, falls back to purpose ("stream" for low/auto, "download" for high).
+    // Without recorded bitrateKbps, falls back to purpose ("stream" for low, "download" for high).
     const legacyStream = { ...low, bitrateKbps: undefined };
     const legacyDownload = { ...high, bitrateKbps: undefined };
     expect(pickAudioVariant([legacyDownload, legacyStream], "low")).toBe(legacyStream);
     expect(pickAudioVariant([legacyDownload, legacyStream], "high")).toBe(legacyDownload);
-    expect(pickAudioVariant([legacyDownload, legacyStream], "auto")).toBe(legacyStream);
   });
 });

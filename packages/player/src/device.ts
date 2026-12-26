@@ -117,7 +117,7 @@ export class PlayerDevice {
   }
 
   setQuality(value: string): boolean {
-    if (value !== "auto" && value !== "low" && value !== "high") {
+    if (value !== "low" && value !== "high") {
       return false;
     }
     this.#settings().set("playbackQuality", value);

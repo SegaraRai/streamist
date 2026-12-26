@@ -385,7 +385,7 @@ mod tests {
                 "type": "open", "account": account, "profile": "owner", "user": { "id": "u" },
                 "deviceId": DEVICE, "deviceKind": "windows",
                 "settings": {
-                    "playbackQuality": "auto", "normalization": "off", "gapless": true,
+                    "playbackQuality": "low", "normalization": "off", "gapless": true,
                     "volume": 0.5, "deviceName": "Here",
                 },
                 "network": { "online": true, "prefetch": 1 },

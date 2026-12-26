@@ -1,4 +1,4 @@
-export type PlaybackQuality = "auto" | "low" | "high";
+export type PlaybackQuality = "low" | "high";
 
 /** Whose loudness evens out the volume; `auto` is the album's while an album plays in order. */
 export type Normalization = "auto" | "album" | "track" | "off";
@@ -16,7 +16,7 @@ export interface PlaybackSettings {
 }
 
 export const DEFAULT_PLAYBACK_SETTINGS: PlaybackSettings = {
-  playbackQuality: "auto",
+  playbackQuality: "low",
   normalization: "off",
   gapless: true,
   volume: null,

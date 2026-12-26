@@ -189,9 +189,8 @@
           void app.player.setQuality(event.currentTarget.value);
         }}
       >
-        <option value="auto">{$t`Auto`}</option>
-        <option value="low">{$t`Data saver`}</option>
-        <option value="high">{$t`Best quality`}</option>
+        <option value="low">{$t`Standard (96 kbps)`}</option>
+        <option value="high">{$t`High (192 kbps)`}</option>
       </select>
     </label>
     <label {...style("settings-preference")}>

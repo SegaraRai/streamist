@@ -30,7 +30,7 @@ it("has a default for whatever is absent or unknown", () => {
   expect(DEFAULT_DEVICE_SETTINGS).toEqual({
     theme: "system",
     accentColor: null,
-    playbackQuality: "auto",
+    playbackQuality: "low",
     normalization: "off",
     gapless: true,
     shortcuts: true,
@@ -47,6 +47,8 @@ it("has a default for whatever is absent or unknown", () => {
   )) {
     expect(parse("?")).toEqual(parse(null));
   }
+  // Devices may still store "auto", which was the default and played the same stream as "low".
+  expect(deviceSettings.playbackQuality.parse("auto")).toBe("low");
   expect(deviceSettings.volume.parse("1.5")).toBeNull();
   expect(deviceSettings.volume.parse("0")).toBe(0);
 });

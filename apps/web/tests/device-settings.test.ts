@@ -103,7 +103,7 @@ it("stores a change, tells the server, and follows another tab", () => {
   expect(device.values.playbackQuality).toBe("high");
   expect(changed).toHaveBeenCalledWith(
     expect.objectContaining({
-      playbackQuality: "auto",
+      playbackQuality: "low",
     }),
   );
   expect(told().playbackQuality).toBe("high");

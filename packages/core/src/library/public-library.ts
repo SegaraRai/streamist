@@ -146,7 +146,7 @@ export const PublicAudioVariantSchema = AudioVariantSchema.pick({
 
 export type PublicAudioVariant = z.infer<typeof PublicAudioVariantSchema>;
 
-export type AudioVariantPreference = "auto" | "low" | "high";
+export type AudioVariantPreference = "low" | "high";
 
 /** Whether a track has at least one streamable audio variant. */
 export function hasPlayableAudio(track: {
@@ -167,7 +167,7 @@ export function pickAudioVariant<
     mediaType: string;
     bitrateKbps?: number | null | undefined;
   },
->(variants: readonly T[], preference: AudioVariantPreference = "auto"): T | undefined {
+>(variants: readonly T[], preference: AudioVariantPreference): T | undefined {
   const playable = variants.filter(({ mediaType }) => isStreamingMediaType(mediaType));
   if (playable.length === 0) {
     return undefined;

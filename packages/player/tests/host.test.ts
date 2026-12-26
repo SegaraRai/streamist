@@ -23,7 +23,7 @@ const TRACKS = ["a", "b", "c", "d"].map(
 );
 const [, B, C] = TRACKS as [TrackId, TrackId, TrackId];
 const SETTINGS: HostSettings = {
-  playbackQuality: "auto",
+  playbackQuality: "low",
   normalization: "off",
   gapless: true,
   volume: 0.5,

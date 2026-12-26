@@ -64,7 +64,7 @@ export const deviceSettings: {
   },
   playbackQuality: {
     key: "streamist:device:playback-quality",
-    ...oneOf(["auto", "low", "high"], "auto"),
+    ...oneOf(["low", "high"], "low"),
   },
   normalization: {
     key: "streamist:device:normalization",

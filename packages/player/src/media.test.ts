@@ -28,32 +28,30 @@ const track = {
   variants: [variant("low", "stream", 96), variant("high", "download", 192)],
 } satisfies Track;
 
-const auto: PlaybackMediaOptions = {
+const options: PlaybackMediaOptions = {
   selectedVariantId: null,
-  quality: "auto",
+  quality: "low",
   gain: 0.5,
   locale: "en",
 };
 
 describe("playback media", () => {
-  it("plays the stream variant on auto quality", () => {
-    expect(playbackSource(track, auto)).toBe("/media/low.webm");
-  });
-
   it("picks the Opus variant for the chosen quality", () => {
-    expect(playbackSource(track, { ...auto, quality: "low" })).toBe("/media/low.webm");
-    expect(playbackSource(track, { ...auto, quality: "high" })).toBe("/media/high.webm");
+    expect(playbackSource(track, options)).toBe("/media/low.webm");
+    expect(playbackSource(track, { ...options, quality: "high" })).toBe("/media/high.webm");
   });
 
   it("prefers a saved file, then a selected variant", () => {
-    expect(playbackSource(track, { ...auto, offlineUrl: "/offline/track" })).toBe("/offline/track");
-    expect(playbackSource(track, { ...auto, quality: "low", selectedVariantId: "high" })).toBe(
+    expect(playbackSource(track, { ...options, offlineUrl: "/offline/track" })).toBe(
+      "/offline/track",
+    );
+    expect(playbackSource(track, { ...options, selectedVariantId: "high" })).toBe(
       "/media/high.webm",
     );
   });
 
   it("describes the variant it plays", () => {
-    expect(playbackMedia(track, { ...auto, quality: "low" })).toMatchObject({
+    expect(playbackMedia(track, options)).toMatchObject({
       source: "/media/low.webm",
       mediaType: "audio/webm; codecs=opus",
       byteSize: 100,
@@ -64,6 +62,6 @@ describe("playback media", () => {
   });
 
   it("has nothing to play without audio", () => {
-    expect(playbackMedia({ ...track, variants: [] }, auto)).toBeUndefined();
+    expect(playbackMedia({ ...track, variants: [] }, options)).toBeUndefined();
   });
 });

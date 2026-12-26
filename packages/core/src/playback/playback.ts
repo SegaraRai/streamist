@@ -18,7 +18,7 @@ export const PLAYBACK_HISTORY_LIMIT = 50;
  */
 
 export const RepeatModeSchema = z.enum(["off", "all", "one"]);
-export const PlaybackQualitySchema = z.enum(["auto", "low", "high"]);
+export const PlaybackQualitySchema = z.enum(["low", "high"]);
 export const PlaybackDeviceKindSchema = z.enum(["web", "windows", "android", "cli"]);
 
 const VolumeSchema = z.number().min(0).max(1).describe("From 0, silent, to 1, full.");
