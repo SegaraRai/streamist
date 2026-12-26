@@ -54,6 +54,21 @@
   }
 }
 
+/* The menu button at the end of a track's row (`fillsRow` of ActionMenu). Where a pointer can hover, it
+   shows only on the row that is in use, and keeps its place on the others. */
+@utility track-row-menu {
+  @media (hover: hover) {
+    &:not(
+        :hover,
+        :focus-visible,
+        :has(:focus-visible, [data-action-popover]:popover-open, dialog[open])
+      )
+      [data-row-menu] {
+      opacity: 0;
+    }
+  }
+}
+
 @utility press-card {
   transition: scale 160ms ease-out;
 

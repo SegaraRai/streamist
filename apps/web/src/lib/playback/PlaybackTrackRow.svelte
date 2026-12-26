@@ -27,7 +27,7 @@
   {@attach tapToPlay(onplay)}
   {...style(
     trackRow,
-    "press-row",
+    "press-row track-row-menu",
     "flex h-16 min-w-0 px-1 items-center gap-3 border-line border-b or(hover,has-[:focus-visible]):bg-row-hover or(has-[[data-action-popover]:popover-open],has-[dialog[open]]):bg-row-selected",
   )}
 >

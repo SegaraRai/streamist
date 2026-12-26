@@ -292,10 +292,12 @@
                 {item.title}
               </strong>
             </a>
+            <!-- A touch screen has no room to spare beside the title: a long press opens the menu, and
+                 the button is there for screen readers and keyboards. -->
             <button
               {...style(
                 "-my-1 -mr-1.5 opacity-0 [--button-size:1.75rem] button-icon",
-                "focus-visible:opacity-100 hoverless:opacity-100",
+                "focus-visible:opacity-100 hoverless:not-focus-visible:sr-only",
                 { [gridItem("or(hover,data-[button-menu=true])")]: "opacity-100" },
               )}
               type="button"

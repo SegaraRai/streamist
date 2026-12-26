@@ -39,7 +39,8 @@
     plain?: boolean;
     /**
      * For the button at the end of a row: on a touch screen it takes taps over the row's whole
-     * height and the space around it, where missing it would play the track.
+     * height and the space around it, where missing it would play the track. With a pointer that
+     * hovers, `track-row-menu` on the row shows it only while the row is in use.
      */
     fillsRow?: boolean;
     /** Where the menu opens; a trigger at the bottom of the screen opens it above. */
@@ -152,6 +153,7 @@
         style.forward(triggerStyle ?? {}),
       )}
       data-bordered={bordered}
+      data-row-menu={fillsRow ? "" : undefined}
       aria-label={label}
       popovertarget={id}
     >
