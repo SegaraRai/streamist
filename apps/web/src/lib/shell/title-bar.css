@@ -21,13 +21,17 @@
    * document. It knows nothing of what covers what, so only what stays at the top of the window may
    * take its area away: a link that scrolled under the header would leave a hole in it.
    */
-  :root[data-title-bar] :is([data-title-bar-content] :is(a, button), dialog, [popover]) {
+  :root[data-title-bar]:not([data-page-moving])
+    :is([data-title-bar-content] :is(a, button), dialog, [popover]) {
     app-region: no-drag;
   }
 }
 
+/* No area at all while the page scrolls or the window is resized: see TitleBar.svelte. */
 @utility title-bar-drag {
-  app-region: drag;
+  :root:not([data-page-moving]) & {
+    app-region: drag;
+  }
 }
 
 /* Keeps clear of the window's buttons. */
