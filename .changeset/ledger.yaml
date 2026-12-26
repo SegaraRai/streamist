@@ -132,6 +132,11 @@
     - new-pens-doubt
     - steady-forks-follow
     - warm-keys-turn
+"@streamist/api@0.8.0":
+  dir: apps/api
+  intents:
+    - kind-clients-connect
+    - plain-refusals-explain
 "@streamist/cli@0.2.0":
   dir: packages/cli
   intents:
@@ -200,6 +205,10 @@
     - clear-tables-answer
     - clever-houses-collect
     - new-pens-doubt
+"@streamist/cli@0.8.0":
+  dir: packages/cli
+  intents:
+    - bright-terminals-return
 "@streamist/client@0.3.0":
   dir: packages/client
   intents:
@@ -423,6 +432,20 @@
     - quiet-headers-rest
     - soft-starts-sound
     - wide-pictures-fit
+"@streamist/native@0.8.0":
+  dir: apps/native
+  intents:
+    - calm-sheets-slide
+    - even-buttons-align
+    - glad-sign-ins-end
+    - level-choices-stand
+    - light-rows-scroll
+    - open-links-leave
+    - plain-streams-choose
+    - quick-words-show
+    - quiet-wheels-turn
+    - steady-covers-rest
+    - swift-letters-find
 "@streamist/web@0.2.0":
   dir: apps/web
   intents:
@@ -603,3 +626,16 @@
     - quiet-headers-rest
     - warm-keys-turn
     - wide-pictures-fit
+"@streamist/web@0.8.0":
+  dir: apps/web
+  intents:
+    - calm-sheets-slide
+    - even-buttons-align
+    - glad-sign-ins-end
+    - level-choices-stand
+    - light-rows-scroll
+    - plain-refusals-explain
+    - plain-streams-choose
+    - quick-words-show
+    - steady-covers-rest
+    - swift-letters-find

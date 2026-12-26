@@ -1,5 +1,18 @@
 # @streamist/api
 
+## 0.8.0
+
+### Minor Changes
+
+- When an app cannot be connected, a page says why and has details to copy into a report.
+
+### Patch Changes
+
+- ChatGPT can connect to Streamist over MCP.
+
+- Updated dependencies:
+  - @streamist/core@0.8.0
+
 ## 0.7.0
 
 ### Minor Changes
