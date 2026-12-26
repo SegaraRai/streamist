@@ -19,6 +19,9 @@ secrets, branches, releases, or production data.
 - Do not build AI features into the service. Expose capabilities to agents through the CLI, MCP,
   and WebMCP instead, with the same validation and authorization as the UI.
 - Released clients must work with any instance. Never bake a hostname into a client build.
+- While the version is 0.x, do not add code to keep apps, the CLI and servers of different versions
+  working together: the quality of the code comes first. Data that is already stored still has to be
+  migrated.
 
 ## Workflow
 
