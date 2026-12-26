@@ -650,7 +650,7 @@ msgstr "Not loaded"
 
 #: src/lib/settings/DeviceSection.svelte:215
 #: src/lib/settings/DeviceSection.svelte:235
-#: src/lib/settings/DeviceSection.svelte:289
+#: src/lib/settings/DeviceSection.svelte:291
 msgid "Off"
 msgstr "Off"
 
@@ -671,7 +671,7 @@ msgid "Offline copies removed"
 msgstr "Offline copies removed"
 
 #: src/lib/settings/DeviceSection.svelte:234
-#: src/lib/settings/DeviceSection.svelte:288
+#: src/lib/settings/DeviceSection.svelte:290
 msgid "On"
 msgstr "On"
 

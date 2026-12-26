@@ -277,17 +277,20 @@
         >
           {$t`View list`}
         </button>
-        <select
-          {...style("w-48 settings-preference-control max-split:w-auto max-split:flex-1")}
-          id="keyboard-shortcuts"
-          value={app.shortcuts.enabled ? "on" : "off"}
-          onchange={(event) => {
-            app.shortcuts.enabled = event.currentTarget.value === "on";
-          }}
-        >
-          <option value="on">{$t`On`}</option>
-          <option value="off">{$t`Off`}</option>
-        </select>
+        <!-- As wide as the controls of the other settings. -->
+        <span {...style("w-48 flex-none max-split:w-auto max-split:flex-1")}>
+          <select
+            {...style("form-control")}
+            id="keyboard-shortcuts"
+            value={app.shortcuts.enabled ? "on" : "off"}
+            onchange={(event) => {
+              app.shortcuts.enabled = event.currentTarget.value === "on";
+            }}
+          >
+            <option value="on">{$t`On`}</option>
+            <option value="off">{$t`Off`}</option>
+          </select>
+        </span>
       </span>
     </div>
   </div>
