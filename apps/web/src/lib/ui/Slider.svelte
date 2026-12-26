@@ -122,12 +122,18 @@
   onpointercancel={pointerCancel}
   onkeydown={keyDown}
 >
-  <span {...style("relative overflow-hidden h-1 w-full bg-subtle/55 rounded-full")}>
+  <span
+    {...style(
+      "relative overflow-hidden h-1 w-full bg-subtle/55 rounded-full slider-track",
+      preview !== undefined && "[--slider-cutout:0.5rem]",
+      { [slider("or(hover,focus-visible)")]: "[--slider-cutout:0.5rem]" },
+    )}
+  >
     <span {...style("absolute inset-y-0 left-0 w-(--value) bg-accent rounded-full")}></span>
   </span>
   <span
     {...style(
-      "absolute left-(--value) size-3 bg-accent rounded-full ring-2 ring-canvas -translate-x-1/2 scale-0 transition-transform motion-reduce:transition-none",
+      "absolute left-(--value) size-3 bg-accent rounded-full -translate-x-1/2 scale-0 transition-transform motion-reduce:transition-none",
       preview !== undefined && "scale-100",
       {
         [slider("or(hover,focus-visible)")]: "scale-100",

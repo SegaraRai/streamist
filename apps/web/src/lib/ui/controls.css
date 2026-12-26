@@ -1,5 +1,12 @@
 /* Controls shared by every screen: buttons, form fields, chips, menus and dialogs. */
 
+/* Registered so that the cutout can grow and shrink with the thumb. */
+@property --slider-cutout {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @utility button-shape {
   @apply inline-flex flex-none items-center justify-center font-semibold select-none not-motion-reduce:transition-[color,background-color,border-color,filter] disabled:cursor-not-allowed disabled:opacity-40;
   width: var(--button-width, auto);
@@ -49,6 +56,17 @@
   @apply bg-accent text-accent-ink actionable:hover:scale-105 actionable:active:scale-95 grid flex-none place-items-center rounded-full not-motion-reduce:transition-transform;
   width: var(--button-size, 2.25rem);
   height: var(--button-size, 2.25rem);
+}
+
+/* The track is cut out around the thumb instead of the thumb having a ring in the color of the
+   ground, which is not one color over the ambient backgrounds. */
+@utility slider-track {
+  @apply transition-[--slider-cutout] motion-reduce:transition-none;
+  mask-image: radial-gradient(
+    circle at var(--value) 50%,
+    transparent calc(var(--slider-cutout) - 0.5px),
+    black var(--slider-cutout)
+  );
 }
 
 @utility link {
