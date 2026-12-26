@@ -135,7 +135,7 @@
               </button>
               {#if !grant.current}
                 <button
-                  {...style("text-danger button-icon")}
+                  {...style("button-icon-danger")}
                   type="button"
                   aria-label={$t`Disconnect ${grant.name ?? grant.client.name}`}
                   onclick={() => {

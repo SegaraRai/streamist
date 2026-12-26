@@ -281,7 +281,7 @@
             {/if}
             {#if !nativeClient}
               <button
-                {...style("text-danger button-icon")}
+                {...style("button-icon-danger")}
                 type="button"
                 aria-label={$t`Delete ${entry.name} now`}
                 onclick={() => {

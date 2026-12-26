@@ -111,7 +111,7 @@
               <span {...style("icon-lucide--pencil")}></span>
             </button>
             <button
-              {...style("text-danger button-icon")}
+              {...style("button-icon-danger")}
               type="button"
               aria-label={$t`Delete ${tag.name}`}
               onclick={() => {

@@ -422,7 +422,9 @@
         })}
       >
         <button
-          {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
+          {...style(
+            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+          )}
           type="button"
           aria-label={$t`Zoom out`}
           data-tooltip={$t`Zoom out (-)`}
@@ -436,7 +438,9 @@
           {percent}%
         </span>
         <button
-          {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
+          {...style(
+            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+          )}
           type="button"
           aria-label={$t`Zoom in`}
           data-tooltip={$t`Zoom in (+)`}
@@ -447,7 +451,9 @@
           <span {...style("icon-lucide--zoom-in")}></span>
         </button>
         <button
-          {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
+          {...style(
+            "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+          )}
           type="button"
           aria-label={$t`Fit to screen`}
           data-tooltip={$t`Fit to screen (0)`}
@@ -457,7 +463,7 @@
         </button>
         <button
           {...style(
-            "text-xs text-white font-semibold button-icon hover:bg-white/10 max-split:button-size-md",
+            "text-xs text-white font-semibold bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
           )}
           type="button"
           aria-label={$t`Actual size`}
@@ -470,7 +476,9 @@
         </button>
         {#if image.downloadPath}
           <button
-            {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
+            {...style(
+              "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+            )}
             type="button"
             aria-label={$t`Export original`}
             data-tooltip={$t`Export original`}
@@ -483,7 +491,9 @@
         {/if}
         {#if manageHref}
           <a
-            {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
+            {...style(
+              "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+            )}
             href={manageHref}
             aria-label={$t`Manage images`}
             data-tooltip={$t`Manage images`}
@@ -493,7 +503,9 @@
         {/if}
       </div>
       <button
-        {...style("text-white button-icon hover:bg-white/10 max-split:button-size-md")}
+        {...style(
+          "text-white bg-transparent button-icon-shape hover:bg-white/10 max-split:button-size-md",
+        )}
         type="button"
         aria-label={$t`Close`}
         data-tooltip={$t`Close (Esc)`}
@@ -540,7 +552,7 @@
       {#if images.length > 1}
         <button
           {...style(
-            "absolute top-1/2 left-3 text-white bg-black/50 -translate-y-1/2 button-icon hover:bg-black/70",
+            "absolute top-1/2 left-3 text-white bg-black/50 -translate-y-1/2 button-icon-shape hover:bg-black/70",
           )}
           type="button"
           aria-label={$t`Previous image`}
@@ -556,7 +568,7 @@
         </button>
         <button
           {...style(
-            "absolute top-1/2 right-3 text-white bg-black/50 -translate-y-1/2 button-icon hover:bg-black/70",
+            "absolute top-1/2 right-3 text-white bg-black/50 -translate-y-1/2 button-icon-shape hover:bg-black/70",
           )}
           type="button"
           aria-label={$t`Next image`}

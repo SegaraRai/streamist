@@ -72,7 +72,7 @@
           </div>
           {#if !session.current}
             <button
-              {...style("text-danger button-icon")}
+              {...style("button-icon-danger")}
               type="button"
               aria-label={$t`Sign out ${browserName(session)}`}
               onclick={() => {

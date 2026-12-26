@@ -189,7 +189,7 @@
           {#if !nativeClient}
             <div {...style("item-row-actions")}>
               <button
-                {...style("text-danger button-icon")}
+                {...style("button-icon-danger")}
                 type="button"
                 aria-label={$t`Erase ${play.trackTitle} from the history`}
                 onclick={() => {

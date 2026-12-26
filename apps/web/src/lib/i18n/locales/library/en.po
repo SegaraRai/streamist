@@ -120,11 +120,11 @@ msgstr "A tag with this name already exists"
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
 
-#: src/lib/images/ImageViewer.svelte:463
+#: src/lib/images/ImageViewer.svelte:469
 msgid "Actual size"
 msgstr "Actual size"
 
-#: src/lib/images/ImageViewer.svelte:464
+#: src/lib/images/ImageViewer.svelte:470
 msgid "Actual size (1)"
 msgstr "Actual size (1)"
 
@@ -141,7 +141,7 @@ msgstr "Add an alias"
 msgid "Add an alias…"
 msgstr "Add an alias…"
 
-#: src/lib/library/CreditEditor.svelte:203
+#: src/lib/library/CreditEditor.svelte:201
 msgid "Add contributor"
 msgstr "Add contributor"
 
@@ -303,12 +303,12 @@ msgstr "Clear history"
 msgid "Clear search"
 msgstr "Clear search"
 
-#: src/lib/images/ImageViewer.svelte:498
+#: src/lib/images/ImageViewer.svelte:510
 #: src/lib/library/TrackActions.svelte:763
 msgid "Close"
 msgstr "Close"
 
-#: src/lib/images/ImageViewer.svelte:499
+#: src/lib/images/ImageViewer.svelte:511
 msgid "Close (Esc)"
 msgstr "Close (Esc)"
 
@@ -412,7 +412,7 @@ msgstr "Create and add"
 msgid "Credit a primary artist first; a new album takes the track's primary artists."
 msgstr "Credit a primary artist first; a new album takes the track's primary artists."
 
-#: src/lib/library/CreditEditor.svelte:165
+#: src/lib/library/CreditEditor.svelte:163
 msgid "Credited as"
 msgstr "Credited as"
 
@@ -631,8 +631,8 @@ msgstr "Export file"
 msgid "Export files"
 msgstr "Export files"
 
-#: src/lib/images/ImageViewer.svelte:475
-#: src/lib/images/ImageViewer.svelte:476
+#: src/lib/images/ImageViewer.svelte:483
+#: src/lib/images/ImageViewer.svelte:484
 #: src/lib/library/ImageManager.svelte:279
 #: src/lib/library/TrackActions.svelte:684
 msgid "Export original"
@@ -642,11 +642,11 @@ msgstr "Export original"
 msgid "Featured artist"
 msgstr "Featured artist"
 
-#: src/lib/images/ImageViewer.svelte:452
+#: src/lib/images/ImageViewer.svelte:458
 msgid "Fit to screen"
 msgstr "Fit to screen"
 
-#: src/lib/images/ImageViewer.svelte:453
+#: src/lib/images/ImageViewer.svelte:459
 msgid "Fit to screen (0)"
 msgstr "Fit to screen (0)"
 
@@ -786,8 +786,8 @@ msgstr "Lyrics"
 msgid "Lyrics in the LRC format follow the music."
 msgstr "Lyrics in the LRC format follow the music."
 
-#: src/lib/images/ImageViewer.svelte:488
-#: src/lib/images/ImageViewer.svelte:489
+#: src/lib/images/ImageViewer.svelte:498
+#: src/lib/images/ImageViewer.svelte:499
 #: src/lib/library/CollectionActions.svelte:358
 #: src/lib/library/PlaylistActions.svelte:136
 msgid "Manage images"
@@ -853,11 +853,11 @@ msgstr "New aliases"
 msgid "New playlist"
 msgstr "New playlist"
 
-#: src/lib/images/ImageViewer.svelte:562
+#: src/lib/images/ImageViewer.svelte:574
 msgid "Next image"
 msgstr "Next image"
 
-#: src/lib/images/ImageViewer.svelte:563
+#: src/lib/images/ImageViewer.svelte:575
 msgid "Next image (])"
 msgstr "Next image (])"
 
@@ -1010,11 +1010,11 @@ msgstr "Preparing image {0} of {1}…"
 msgid "Preparing image…"
 msgstr "Preparing image…"
 
-#: src/lib/images/ImageViewer.svelte:546
+#: src/lib/images/ImageViewer.svelte:558
 msgid "Previous image"
 msgstr "Previous image"
 
-#: src/lib/images/ImageViewer.svelte:547
+#: src/lib/images/ImageViewer.svelte:559
 msgid "Previous image ([)"
 msgstr "Previous image ([)"
 
@@ -1054,7 +1054,7 @@ msgstr "Release date, if not the album's"
 msgid "Remixer"
 msgstr "Remixer"
 
-#: src/lib/library/CreditEditor.svelte:150
+#: src/lib/library/CreditEditor.svelte:148
 msgid "Remove {artistTitle} from credits"
 msgstr "Remove {artistTitle} from credits"
 
@@ -1066,7 +1066,7 @@ msgstr "Remove {item}"
 msgid "Remove alias {alias}"
 msgstr "Remove alias {alias}"
 
-#: src/lib/library/CreditEditor.svelte:151
+#: src/lib/library/CreditEditor.svelte:149
 msgid "Remove contributor from credits"
 msgstr "Remove contributor from credits"
 
@@ -1121,16 +1121,16 @@ msgstr "Return to artists"
 msgid "Return to playlists"
 msgstr "Return to playlists"
 
-#: src/lib/library/CreditEditor.svelte:174
+#: src/lib/library/CreditEditor.svelte:172
 #: src/lib/library/ImageManager.svelte:438
 msgid "Role"
 msgstr "Role"
 
-#: src/lib/library/CreditEditor.svelte:182
+#: src/lib/library/CreditEditor.svelte:180
 msgid "Role label"
 msgstr "Role label"
 
-#: src/lib/library/CreditEditor.svelte:169
+#: src/lib/library/CreditEditor.svelte:167
 msgid "Same as artist name"
 msgstr "Same as artist name"
 
@@ -1222,7 +1222,7 @@ msgstr "Source"
 msgid "Stop using"
 msgstr "Stop using"
 
-#: src/lib/library/CreditEditor.svelte:187
+#: src/lib/library/CreditEditor.svelte:185
 msgid "Strings, vocals…"
 msgstr "Strings, vocals…"
 
@@ -1262,7 +1262,7 @@ msgstr "The album and the following tracks will be moved to the trash, where you
 msgid "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 msgstr "The artist will be moved to the trash, where you can restore it for {TRASH_RETENTION_DAYS} days. It is removed only when no albums or tracks reference it."
 
-#: src/lib/library/CreditEditor.svelte:148
+#: src/lib/library/CreditEditor.svelte:146
 msgid "The credits need a primary artist"
 msgstr "The credits need a primary artist"
 
@@ -1419,18 +1419,18 @@ msgstr "Your library is close at hand."
 msgid "Your library is ready for its first track."
 msgstr "Your library is ready for its first track."
 
-#: src/lib/images/ImageViewer.svelte:441
+#: src/lib/images/ImageViewer.svelte:445
 msgid "Zoom in"
 msgstr "Zoom in"
 
-#: src/lib/images/ImageViewer.svelte:442
+#: src/lib/images/ImageViewer.svelte:446
 msgid "Zoom in (+)"
 msgstr "Zoom in (+)"
 
-#: src/lib/images/ImageViewer.svelte:427
+#: src/lib/images/ImageViewer.svelte:429
 msgid "Zoom out"
 msgstr "Zoom out"
 
-#: src/lib/images/ImageViewer.svelte:428
+#: src/lib/images/ImageViewer.svelte:430
 msgid "Zoom out (-)"
 msgstr "Zoom out (-)"

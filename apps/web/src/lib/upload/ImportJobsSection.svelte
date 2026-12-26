@@ -103,9 +103,14 @@
     }
   }
 
+  /** Whether removing a job deletes files that were not imported. */
+  function losesFiles(job: Job) {
+    return isUnfinished(job) || job.status === "failed" || job.status === "partially_succeeded";
+  }
+
   /** Removes a job from the history; one with files that were not imported asks first. */
   function askToRemove(job: Job) {
-    if (isUnfinished(job) || job.status === "failed" || job.status === "partially_succeeded") {
+    if (losesFiles(job)) {
       pendingRemoveId = job.id;
       removeDialog?.showModal();
     } else {
@@ -351,7 +356,7 @@
           <span {...style("size-9 flex-none")}></span>
         {/if}
         <button
-          {...style("button-icon")}
+          {...style(losesFiles(job) ? "button-icon-danger" : "button-icon")}
           type="button"
           aria-label={$t`Remove ${job.filename} from the history`}
           disabled={retrying[job.id] || (isUnfinished(job) && !job.convertsLocally)}

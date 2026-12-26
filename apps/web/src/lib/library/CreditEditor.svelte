@@ -140,9 +140,7 @@
           />
         </label>
         <button
-          {...style(
-            "mb-px text-muted bg-transparent button-icon-shape disabled:opacity-40 disabled:cursor-not-allowed actionable:ah:text-danger actionable:ah:bg-hover",
-          )}
+          {...style("mb-px button-icon-danger")}
           type="button"
           disabled={isRequiredCredit}
           title={isRequiredCredit ? $t`The credits need a primary artist` : undefined}
