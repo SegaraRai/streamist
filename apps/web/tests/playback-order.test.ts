@@ -260,7 +260,7 @@ it("preserves upcoming entries during repeat one, loops naturally and skips manu
 it("keeps user entries first and displays the shuffled order actually played on both devices", async () => {
   const { owner, mirror, tracks, audio, order, cleanup } = await setup();
   try {
-    owner.enqueue([tracks[0]], true);
+    owner.enqueue([tracks[0]!], true);
     await vi.waitFor(() => expect(order()).toEqual(["a", "c", "d"]));
 
     owner.toggleShuffle();
@@ -301,7 +301,7 @@ it("previews the next pass on the last track and allows selection across the wra
     await vi.waitFor(() => expect(owner.repeat).toBe("one"));
     expect(order(mirror)).toEqual(["a", "b", "c"]);
 
-    await mirror.skipTo(mirror.upcoming[1].entryId);
+    await mirror.skipTo(mirror.upcoming[1]!.entryId);
     await vi.waitFor(() => expect(audio.played).toEqual(["b"]));
     expect(mirror.repeat).toBe("all");
     expect(order()).toEqual(["c", "d", "a"]);
@@ -378,7 +378,7 @@ it("cancels a pending audio load when the grant moves to another tab", async () 
 it("reserves what plays next, and follows the audio into it without loading it", async () => {
   const { owner, mirror, tracks, audio, order, cleanup } = await setup();
   try {
-    owner.enqueue([tracks[3], tracks[0]], true);
+    owner.enqueue([tracks[3]!, tracks[0]!], true);
     await owner.playNext();
     await vi.waitFor(() => expect(audio.next).toBe("a"));
 
@@ -408,7 +408,7 @@ it("reserves nothing where the queue ends, its start on repeat, and the track on
     audio.dispatchEvent(new Event("ended"));
     await vi.waitFor(() => expect(owner.current?.id).toBe("a"));
     await owner.playPrevious();
-    await owner.skipTo(owner.playQueue.entries[3].id);
+    await owner.skipTo(owner.playQueue.entries[3]!.id);
     await vi.waitFor(() => expect(audio.next).toBe("a"));
 
     owner.cycleRepeat();

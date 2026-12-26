@@ -286,10 +286,15 @@ export class UploadQueue {
     let committed = false;
     for (const { sourceId, sourceFileIds } of uploadedImports(this.intents)) {
       const files = this.intents.filter((intent) => intent.sourceId === sourceId);
+      const [first] = files;
+      // It may be removed while the ones before it become jobs.
+      if (!first) {
+        continue;
+      }
       if (Date.now() - (this.#refused.get(sourceId) ?? 0) < REFUSED_FOR) {
         continue;
       }
-      const name = files.find(({ kind }) => kind === "cueSheet")?.filename ?? files[0].filename;
+      const name = files.find(({ kind }) => kind === "cueSheet")?.filename ?? first.filename;
       try {
         await imports.commit(sourceId, sourceFileIds);
         for (const { id } of files) {

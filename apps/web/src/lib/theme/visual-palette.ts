@@ -27,20 +27,19 @@ export function paletteBackdrop({
 }: Pick<PaletteLike, "dominant"> & Partial<PaletteLike>): string {
   const base = validHex(dominant) ?? "#808080";
   const valid = swatches.filter((swatch) => validHex(swatch.hex) && swatch.population >= 0.02);
-  if (valid.length === 0) {
-    return `linear-gradient(${base}, ${base})`;
-  }
 
   // Anchor the directional base on the pair of major swatches with the strongest combined spatial
   // separation and lightness contrast so bright and dark poles survive beneath the radial washes.
   const major = valid.slice(0, 5);
-  let pairA = major[0];
-  let pairB = major[1] ?? major[0];
+  const [largest] = major;
+  if (!largest) {
+    return `linear-gradient(${base}, ${base})`;
+  }
+  let pairA = largest;
+  let pairB = major[1] ?? largest;
   let bestScore = -1;
-  for (let i = 0; i < major.length; i++) {
-    for (let j = i + 1; j < major.length; j++) {
-      const a = major[i];
-      const b = major[j];
+  for (const [i, a] of major.entries()) {
+    for (const b of major.slice(i + 1)) {
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const lightnessDiff = Math.abs(hexLightness(a.hex) - hexLightness(b.hex));
       const score =
@@ -125,7 +124,7 @@ export function ambientPaletteStyle(
     `--visual-dominant:${color(from.dominant, to.dominant)}`,
     `--visual-accent:${color(from.accent, to.accent)}`,
     ...from.swatches.flatMap((swatch, index) => {
-      const other = to.swatches[index];
+      const other = to.swatches[index] ?? swatch;
       return [
         `--visual-swatch-${index + 1}:${color(swatch.hex, other.hex)}`,
         `--visual-swatch-${index + 1}-x:${place(swatch.x, other.x)}`,
@@ -144,17 +143,18 @@ function ambientColors({ accent, palette, seed }: VisualPaletteOptions): Palette
         right.population * (0.7 + right.chroma) - left.population * (0.7 + left.chroma),
     )
     .slice(0, 3);
-  const fallback = syntheticSwatches(resolvedAccent, seed);
   return {
     dominant: validHex(palette?.dominant) ?? mixHex(resolvedAccent, "#080b10", 0.82),
     accent: resolvedAccent,
-    swatches: [0, 1, 2].map((index) => swatches?.[index] ?? fallback[index]),
+    swatches: syntheticSwatches(resolvedAccent, seed).map(
+      (fallback, index) => swatches?.[index] ?? fallback,
+    ),
   };
 }
 
 function syntheticSwatches(accent: string, seed: string): PaletteSwatchLike[] {
   const value = hash(seed);
-  const companion = fallbackAccents[value % fallbackAccents.length];
+  const companion = fallbackAccents[value % fallbackAccents.length]!;
   return [
     {
       hex: accent,
@@ -189,15 +189,16 @@ function mixHex(left: string, right: string, rightWeight: number): string {
   const rightChannels = channels(right);
   return `#${leftChannels
     .map((channel, index) =>
-      Math.round(channel * (1 - rightWeight) + rightChannels[index] * rightWeight)
+      Math.round(channel * (1 - rightWeight) + rightChannels[index]! * rightWeight)
         .toString(16)
         .padStart(2, "0"),
     )
     .join("")}`;
 }
 
-function channels(value: string): number[] {
-  return [1, 3, 5].map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16));
+function channels(value: string): [number, number, number] {
+  const channel = (offset: number) => Number.parseInt(value.slice(offset, offset + 2), 16);
+  return [channel(1), channel(3), channel(5)];
 }
 
 function hexLightness(value: string): number {

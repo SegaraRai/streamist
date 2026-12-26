@@ -104,11 +104,11 @@ msgstr "サーバーで変換しますか？"
 msgid "Converting on a computer"
 msgstr "パソコンで変換中"
 
-#: src/lib/upload/upload-queue.svelte.ts:340
+#: src/lib/upload/upload-queue.svelte.ts:345
 msgid "Could not abort the previous upload"
 msgstr "以前のアップロードを中止できませんでした"
 
-#: src/lib/upload/upload-queue.svelte.ts:371
+#: src/lib/upload/upload-queue.svelte.ts:376
 msgid "Could not abort the server upload"
 msgstr "サーバー上のアップロードを中止できませんでした"
 
@@ -171,7 +171,7 @@ msgstr "CUEシートを無視"
 msgid "Import cancelled"
 msgstr "取り込みを取り消しました"
 
-#: src/lib/upload/upload-queue.svelte.ts:302
+#: src/lib/upload/upload-queue.svelte.ts:307
 msgid "Import commit failed"
 msgstr "取り込みを完了できませんでした"
 

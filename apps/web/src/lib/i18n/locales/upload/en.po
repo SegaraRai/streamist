@@ -104,11 +104,11 @@ msgstr "Convert this import on the server?"
 msgid "Converting on a computer"
 msgstr "Converting on a computer"
 
-#: src/lib/upload/upload-queue.svelte.ts:340
+#: src/lib/upload/upload-queue.svelte.ts:345
 msgid "Could not abort the previous upload"
 msgstr "Could not abort the previous upload"
 
-#: src/lib/upload/upload-queue.svelte.ts:371
+#: src/lib/upload/upload-queue.svelte.ts:376
 msgid "Could not abort the server upload"
 msgstr "Could not abort the server upload"
 
@@ -171,7 +171,7 @@ msgstr "Ignore CUE sheet"
 msgid "Import cancelled"
 msgstr "Import cancelled"
 
-#: src/lib/upload/upload-queue.svelte.ts:302
+#: src/lib/upload/upload-queue.svelte.ts:307
 msgid "Import commit failed"
 msgstr "Import commit failed"
 

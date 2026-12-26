@@ -176,7 +176,7 @@ describe("fixture Hono server", () => {
     });
     const cueJobs = ListJobsResponseSchema.parse(await cueJobsRes.json());
     expect(cueJobs.ok && cueJobs.data.jobs.length).toBe(3);
-    const encodingJobId = cueJobs.ok ? cueJobs.data.jobs[0].id : "";
+    const encodingJobId = cueJobs.ok ? cueJobs.data.jobs[0]!.id : "";
     const detailRes = await fixtureApp.request(`/api/library/jobs/${encodingJobId}`, {
       headers: cookie("upload-embedded-cue"),
     });
@@ -228,7 +228,7 @@ describe("fixture Hono server", () => {
       ? snap.data.library.entities.filter((e) => e.entityType === "artist")
       : [];
     const mergeRes = await fixtureApp.request(
-      `/api/manage/library/artist-merge-preview?sourceArtistId=${artists[0].id}&targetArtistId=${artists[1].id}`,
+      `/api/manage/library/artist-merge-preview?sourceArtistId=${artists[0]!.id}&targetArtistId=${artists[1]!.id}`,
       { headers: cookie("alone") },
     );
     expect(mergeRes.status).toBe(200);

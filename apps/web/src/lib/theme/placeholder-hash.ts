@@ -100,16 +100,16 @@ export function decodePlaceholderBytes(placeholder: string): Uint8Array | null {
   if (!match) {
     return null;
   }
-  const encoded = match[1];
+  const encoded = match[1]!;
   const out = new Uint8Array(HASH_BYTES);
   let inIdx = 0;
   let outIdx = 0;
   // 54 chars = 13 full 4-char groups (39 bytes) + 1 final 2-char group (1 byte).
   while (inIdx + 4 <= encoded.length) {
-    const a = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)];
-    const b = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)];
-    const c = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)];
-    const d = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)];
+    const a = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)]!;
+    const b = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)]!;
+    const c = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)]!;
+    const d = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)]!;
     if (a < 0 || b < 0 || c < 0 || d < 0) {
       return null;
     }
@@ -118,8 +118,8 @@ export function decodePlaceholderBytes(placeholder: string): Uint8Array | null {
     out[outIdx++] = (n >>> 8) & 0xff;
     out[outIdx++] = n & 0xff;
   }
-  const a = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)];
-  const b = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)];
+  const a = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)]!;
+  const b = BASE64URL_DECODE[encoded.charCodeAt(inIdx++)]!;
   if (a < 0 || b < 0) {
     return null;
   }
@@ -129,20 +129,20 @@ export function decodePlaceholderBytes(placeholder: string): Uint8Array | null {
 
 /** Decodes the 40-byte Oklab DCT payload into an `OUTPUT_SIZE x OUTPUT_SIZE` RGB buffer. */
 export function decodeOklabDctRgb(bytes: Uint8Array): Uint8Array {
-  const lDC = bytes[0] / 255;
-  const aDC = ((bytes[1] / 255) * 0.8 - 0.4) * CHROMA_GAIN;
-  const bDC = ((bytes[2] / 255) * 0.8 - 0.4) * CHROMA_GAIN;
-  const lScale = (bytes[3] / 255) * 0.6;
-  const aScale = (bytes[4] / 255) * 0.3 * CHROMA_GAIN;
-  const bScale = (bytes[5] / 255) * 0.3 * CHROMA_GAIN;
+  const lDC = bytes[0]! / 255;
+  const aDC = ((bytes[1]! / 255) * 0.8 - 0.4) * CHROMA_GAIN;
+  const bDC = ((bytes[2]! / 255) * 0.8 - 0.4) * CHROMA_GAIN;
+  const lScale = (bytes[3]! / 255) * 0.6;
+  const aScale = (bytes[4]! / 255) * 0.3 * CHROMA_GAIN;
+  const bScale = (bytes[5]! / 255) * 0.3 * CHROMA_GAIN;
 
   let nibble = 0;
   const unpack = (taper: Float32Array, scale: number): Float32Array => {
     const out = new Float32Array(taper.length);
     for (let i = 0; i < taper.length; i++) {
-      const q = (bytes[6 + (nibble >> 1)] >> ((nibble & 1) << 2)) & 15;
+      const q = (bytes[6 + (nibble >> 1)]! >> ((nibble & 1) << 2)) & 15;
       const u = q / 7.5 - 1;
-      out[i] = Math.sign(u) * u * u * scale * taper[i];
+      out[i] = Math.sign(u) * u * u * scale * taper[i]!;
       nibble++;
     }
     return out;
@@ -162,17 +162,17 @@ export function decodeOklabDctRgb(bytes: Uint8Array): Uint8Array {
       let b = bDC;
 
       for (let cy = 0, j = 0; cy < L_ORDER; cy++) {
-        const fy = COS_TABLE[yOff + cy];
+        const fy = COS_TABLE[yOff + cy]!;
         for (let cx = cy === 0 ? 1 : 0; cx + cy < L_ORDER; cx++, j++) {
-          L += lAC[j] * COS_TABLE[xOff + cx] * fy;
+          L += lAC[j]! * COS_TABLE[xOff + cx]! * fy;
         }
       }
       for (let cy = 0, j = 0; cy < C_ORDER; cy++) {
-        const fy = COS_TABLE[yOff + cy];
+        const fy = COS_TABLE[yOff + cy]!;
         for (let cx = cy === 0 ? 1 : 0; cx + cy < C_ORDER; cx++, j++) {
-          const basis = COS_TABLE[xOff + cx] * fy;
-          a += aAC[j] * basis;
-          b += bAC[j] * basis;
+          const basis = COS_TABLE[xOff + cx]! * fy;
+          a += aAC[j]! * basis;
+          b += bAC[j]! * basis;
         }
       }
 
@@ -219,7 +219,7 @@ function encodeRgbPng(width: number, height: number, rgb: Uint8Array): Uint8Arra
     s2 = (s2 + s1) % 65521;
     const srcOff = y * rowBytes;
     for (let x = 0; x < rowBytes; x++) {
-      const byte = rgb[srcOff + x];
+      const byte = rgb[srcOff + x]!;
       idatData[dst++] = byte;
       s1 = (s1 + byte) % 65521;
       s2 = (s2 + s1) % 65521;
@@ -262,7 +262,7 @@ function pngChunk(type: string, data: Uint8Array): Uint8Array {
   chunk.set(data, 8);
   let crc = 0xffffffff;
   for (let i = 4; i < 8 + data.length; i++) {
-    crc = CRC32_TABLE[(crc ^ chunk[i]) & 0xff] ^ (crc >>> 8);
+    crc = CRC32_TABLE[(crc ^ chunk[i]!) & 0xff]! ^ (crc >>> 8);
   }
   writeU32(chunk, 8 + data.length, (crc ^ 0xffffffff) >>> 0);
   return chunk;
@@ -279,21 +279,21 @@ function encodeBase64(bytes: Uint8Array): string {
   let out = "";
   let i = 0;
   for (; i + 2 < bytes.length; i += 3) {
-    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    const n = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!;
     out +=
-      BASE64_STD[(n >>> 18) & 63] +
-      BASE64_STD[(n >>> 12) & 63] +
-      BASE64_STD[(n >>> 6) & 63] +
-      BASE64_STD[n & 63];
+      BASE64_STD[(n >>> 18) & 63]! +
+      BASE64_STD[(n >>> 12) & 63]! +
+      BASE64_STD[(n >>> 6) & 63]! +
+      BASE64_STD[n & 63]!;
   }
   if (i < bytes.length) {
-    const a = bytes[i];
-    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const a = bytes[i]!;
+    const b = i + 1 < bytes.length ? bytes[i + 1]! : 0;
     const n = (a << 16) | (b << 8);
     out +=
-      BASE64_STD[(n >>> 18) & 63] +
-      BASE64_STD[(n >>> 12) & 63] +
-      (i + 1 < bytes.length ? BASE64_STD[(n >>> 6) & 63] : "=") +
+      BASE64_STD[(n >>> 18) & 63]! +
+      BASE64_STD[(n >>> 12) & 63]! +
+      (i + 1 < bytes.length ? BASE64_STD[(n >>> 6) & 63]! : "=") +
       "=";
   }
   return out;

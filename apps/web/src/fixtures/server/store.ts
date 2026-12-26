@@ -308,7 +308,7 @@ function buildJobs(mode: PreviewScenario["uploads"]): Map<string, PublicJobDetai
     Object.entries(fixtureJobDetails).map(([id, detail]) => [id, structuredClone(detail)]),
   );
   if (mode === "busy") {
-    const template = [...map.values()][0];
+    const template = [...map.values()][0]!;
     for (let index = 1; index <= 18; index += 1) {
       const id = fixtureUuid("job", `busy-${String(index)}`) as PublicJobDetail["id"];
       const status =
@@ -493,7 +493,7 @@ function buildTrash(account: FixtureAccount, mode: PreviewScenario["trash"]): Tr
   const kinds: TrashEntry["kind"][] = ["track", "album", "playlist", "image", "tag"];
   const extra: TrashEntry[] = Array.from({ length: 19 }, (_, index) => {
     const deletedAt = Date.now() - (index + 1) * DAY;
-    const kind = kinds[index % kinds.length];
+    const kind = kinds[index % kinds.length]!;
     return {
       id: `trash-busy-${String(index + 1)}`,
       kind,

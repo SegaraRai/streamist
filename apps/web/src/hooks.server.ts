@@ -29,10 +29,11 @@ function addThemePreludeCspHash(response: Response): void {
   const hash = `'${themePreludeHash}'`;
   const directives = current.split(";").map((directive) => directive.trim());
   const scriptIndex = directives.findIndex((directive) => directive.startsWith("script-src "));
-  if (scriptIndex === -1) {
+  const script = directives[scriptIndex];
+  if (script === undefined) {
     directives.push(`script-src 'self' ${hash}`);
-  } else if (!directives[scriptIndex].split(/\s+/u).includes(hash)) {
-    directives[scriptIndex] += ` ${hash}`;
+  } else if (!script.split(/\s+/u).includes(hash)) {
+    directives[scriptIndex] = `${script} ${hash}`;
   }
   response.headers.set("content-security-policy", directives.join("; "));
 }

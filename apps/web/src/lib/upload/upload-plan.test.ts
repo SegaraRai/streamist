@@ -41,11 +41,14 @@ describe("upload plan", () => {
       "3.flac",
     ]);
     expect(nextUpload(intents, none)?.filename).toBe("1.flac");
-    expect(nextUpload(intents, new Set([first[0].id]))?.filename).toBe("2.flac");
+    expect(nextUpload(intents, new Set([first[0]!.id]))?.filename).toBe("2.flac");
   });
 
   it("holds audio back until its CUE sheet is uploaded, and goes on with other imports", () => {
-    const [cue, audio] = plan("a", "2026-01-01", ["disc.cue", "disc.flac"], true);
+    const [cue, audio] = plan("a", "2026-01-01", ["disc.cue", "disc.flac"], true) as [
+      UploadIntent,
+      UploadIntent,
+    ];
     const other = plan("b", "2026-01-02", ["other.flac"]);
     expect(nextUpload([cue, audio, ...other], none)?.filename).toBe("disc.cue");
     const paused = { ...cue, status: "paused" as const };
@@ -53,7 +56,10 @@ describe("upload plan", () => {
   });
 
   it("commits an import only once every file of it is there", () => {
-    const [one, two] = plan("a", "2026-01-01", ["1.flac", "2.flac"]);
+    const [one, two] = plan("a", "2026-01-01", ["1.flac", "2.flac"]) as [
+      UploadIntent,
+      UploadIntent,
+    ];
     expect(uploadedImports([complete(one), two])).toEqual([]);
     expect(uploadedImports([complete(one), { ...two, status: "failed" }])).toEqual([]);
     const files = [complete(one), complete(two)];
@@ -67,6 +73,6 @@ describe("upload plan", () => {
 
   it("does not commit a source without audio", () => {
     const [cue] = plan("a", "2026-01-01", ["disc.cue"], true);
-    expect(uploadedImports([complete(cue)])).toEqual([]);
+    expect(uploadedImports([complete(cue!)])).toEqual([]);
   });
 });

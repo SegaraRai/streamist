@@ -310,7 +310,7 @@ export async function mapConcurrent<T, R>(
       throwIfAborted(signal);
       const index = nextIndex++;
       try {
-        results[index] = await task(values[index], index);
+        results[index] = await task(values[index] as T, index);
       } catch (error) {
         stopped = true;
         throw error;

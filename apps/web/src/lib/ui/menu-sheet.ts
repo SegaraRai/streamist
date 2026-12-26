@@ -40,7 +40,7 @@ export const menuSheet: Attachment<HTMLElement> = (node) => {
     }
     // A submenu is inside its menu's panel, whose gestures are not for it.
     event.stopPropagation();
-    const touch = event.touches[0];
+    const touch = event.touches[0]!;
     const target = event.target;
     const found = node.querySelector<HTMLElement>(":scope > [data-menu-panel]");
     panel =
@@ -59,7 +59,7 @@ export const menuSheet: Attachment<HTMLElement> = (node) => {
       return;
     }
     event.stopPropagation();
-    const touch = event.touches[0];
+    const touch = event.touches[0]!;
     const deltaY = touch.clientY - startY;
     if (panel && !gesture && Math.max(Math.abs(deltaY), Math.abs(touch.clientX - startX)) > 6) {
       gesture = deltaY > 0 && panel.scrollTop <= 0 ? "pull" : "scroll";

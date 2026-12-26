@@ -12,7 +12,8 @@ export function scopeFromPath(pathname: string): ClientScope | null {
   if (!match) {
     return null;
   }
-  const [, account, profile] = match;
+  const account = match[1]!;
+  const profile = match[2]!;
   return {
     account,
     profile: profile === "owner" ? null : profile,

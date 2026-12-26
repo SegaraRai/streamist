@@ -32,7 +32,7 @@ describe("library page data", () => {
 
   it("projects collection details in the collection's intrinsic track order", () => {
     const library = whole();
-    const album = collectionsOf(library, "album")[0];
+    const album = collectionsOf(library, "album")[0]!;
 
     expect(album).toBeDefined();
     const detail = collectionDetailPageData(library, album.id).detail;
@@ -53,7 +53,7 @@ describe("library page data", () => {
 
   it("lists the closest matches first, on the server as in the whole library", () => {
     const entities = fixtureEntitiesFor("large").map((entity, index) => {
-      const name = ["雪の音", "ユキ", "ゆ・き", "Snow"][index % 4];
+      const name = ["雪の音", "ユキ", "ゆ・き", "Snow"][index % 4]!;
       return entity.entityType === "artist"
         ? { ...entity, name }
         : entity.entityType === "track" ||

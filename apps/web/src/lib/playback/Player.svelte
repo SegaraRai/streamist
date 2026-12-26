@@ -134,7 +134,7 @@
       pull = null;
       return;
     }
-    const touch = event.touches[0];
+    const touch = event.touches[0]!;
     pull = {
       startX: touch.clientX,
       startY: touch.clientY,
@@ -153,7 +153,7 @@
     if (!pull || event.touches.length !== 1) {
       return;
     }
-    const touch = event.touches[0];
+    const touch = event.touches[0]!;
     const deltaX = touch.clientX - pull.startX;
     const deltaY = touch.clientY - pull.startY;
     if (!pull.locked && Math.max(Math.abs(deltaX), Math.abs(deltaY)) > 8) {
@@ -179,7 +179,7 @@
     if (!current || current.locked !== "up" || sheetOffset === null) {
       return;
     }
-    const first = current.samples[0];
+    const first = current.samples[0]!;
     const last = current.samples.at(-1) ?? first;
     const velocity = (last.y - first.y) / Math.max(1, last.time - first.time);
     const travelled = 1 - sheetOffset / Math.max(1, current.top);

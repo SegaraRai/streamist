@@ -119,7 +119,7 @@ describe("artist merge confirmation", () => {
     const review = await getArtistMergePreview(client, source, target);
     expect(await applyArtistMerge(client, source, review)).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body)).toMatchObject({
       baseRevision: 42,
       command: { type: "artist.merge", sourceArtistId: source, targetArtistId: target },
     });

@@ -181,7 +181,7 @@
       resetDismissSwipe();
       return;
     }
-    const touch = event.touches[0];
+    const touch = event.touches[0]!;
     swipeStartX = swipeLastX = touch.clientX;
     swipeStartY = swipeLastY = touch.clientY;
   }
@@ -190,7 +190,7 @@
     if (swipeStartX === null || swipeStartY === null || event.touches.length !== 1) {
       return;
     }
-    const touch = event.touches[0];
+    const touch = event.touches[0]!;
     swipeLastX = touch.clientX;
     swipeLastY = touch.clientY;
     const deltaX = swipeLastX - swipeStartX;
@@ -213,9 +213,10 @@
   }
 
   function finishDismissSwipe(event: TouchEvent) {
-    if (event.changedTouches.length === 1) {
-      swipeLastX = event.changedTouches[0].clientX;
-      swipeLastY = event.changedTouches[0].clientY;
+    const [touch] = event.changedTouches;
+    if (touch && event.changedTouches.length === 1) {
+      swipeLastX = touch.clientX;
+      swipeLastY = touch.clientY;
     }
     if (
       swipeStartX !== null &&

@@ -32,7 +32,7 @@ function hash(value: string): number {
 }
 
 function palette(seed: number) {
-  return palettes[seed % palettes.length];
+  return palettes[seed % palettes.length]!;
 }
 export function placeholderArtworkAccent(id: string): string {
   return palette(hash(id))[1];

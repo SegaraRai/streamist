@@ -82,7 +82,7 @@ const large = libraryContents(fixtureEntitiesFor("large"));
 const first = (kind: "album" | "artist" | "playlist") =>
   large.collections.find((collection) => collection.kind === kind)!;
 const [album, artist, playlist] = [first("album"), first("artist"), first("playlist")];
-const track = large.tracks[0];
+const track = large.tracks[0]!;
 
 it.each([
   ["/", track.title],
@@ -97,7 +97,7 @@ it.each([
   [`/playlists/${playlist.id}/images`, playlist.title],
   ["/tracks", track.title],
   [`/search?q=${encodeURIComponent(album.title)}`, album.title],
-  ["/now-playing", large.tracks[2].title],
+  ["/now-playing", large.tracks[2]!.title],
   ["/settings", "Windows Hello"],
   ["/settings/licenses", "MIT License"],
   ["/profiles", "Owner"],
@@ -107,12 +107,12 @@ it.each([
   expect(text).toContain(shown);
   expect(text).not.toMatch(LOADING);
   // The player: the track, and the device it plays on.
-  expect(text).toContain(large.tracks[2].title);
+  expect(text).toContain(large.tracks[2]!.title);
   expect(text).toContain("Living room");
 });
 
 it("shows the tags of a library in Settings", async () => {
-  const tag = libraryContents(fixtureEntitiesFor("standard")).tags[0];
+  const tag = libraryContents(fixtureEntitiesFor("standard")).tags[0]!;
   expect((await textOf("/settings", { profile: "standard" })).text).toContain(tag.name);
 });
 
@@ -125,7 +125,7 @@ it("shows what was played", async () => {
     })
   ).json()) as { data: { plays: { trackTitle: string }[] } };
   expect(data.plays.length).toBeGreaterThan(0);
-  expect(text).toContain(data.plays[0].trackTitle);
+  expect(text).toContain(data.plays[0]!.trackTitle);
 });
 
 it("shows what is in the trash, and the state of the backups", async () => {
@@ -139,7 +139,7 @@ it("shows what is in the trash, and the state of the backups", async () => {
     })
   ).json()) as { data: { entries: { name: string }[] } };
   expect(data.entries.length).toBeGreaterThan(0);
-  expect(trash.text).toContain(data.entries[0].name);
+  expect(trash.text).toContain(data.entries[0]!.name);
 
   const instance = await textOf("/instance", { scenario: "instance-typical" });
   expect(instance.text).not.toMatch(LOADING);
@@ -199,8 +199,8 @@ async function answerConsent(formId: string, fields: (names: string[]) => [strin
   const path = "/oauth/consent?request=fixture-metadata";
   const { html } = await textOf(path);
   const form = new RegExp(`<form[^>]*id="${formId}"[^>]*>[\\s\\S]*?</form>`, "u").exec(html)![0];
-  const action = /action="([^"]*)"/u.exec(form)![1].replaceAll("&amp;", "&");
-  const names = [...form.matchAll(/<input[^>]*name="([^"]*)"/gu)].map((match) => match[1]);
+  const action = /action="([^"]*)"/u.exec(form)![1]!.replaceAll("&amp;", "&");
+  const names = [...form.matchAll(/<input[^>]*name="([^"]*)"/gu)].map((match) => match[1]!);
   const response = await server.respond(
     new Request(new URL(action, `${ORIGIN}${path}`), {
       method: "POST",

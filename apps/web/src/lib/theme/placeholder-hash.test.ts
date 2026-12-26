@@ -12,21 +12,21 @@ function encodeBase64Url(bytes: Uint8Array): string {
   let out = "";
   let i = 0;
   for (; i + 2 < bytes.length; i += 3) {
-    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    const n = (bytes[i]! << 16) | (bytes[i + 1]! << 8) | bytes[i + 2]!;
     out +=
-      BASE64URL[(n >>> 18) & 63] +
-      BASE64URL[(n >>> 12) & 63] +
-      BASE64URL[(n >>> 6) & 63] +
-      BASE64URL[n & 63];
+      BASE64URL[(n >>> 18) & 63]! +
+      BASE64URL[(n >>> 12) & 63]! +
+      BASE64URL[(n >>> 6) & 63]! +
+      BASE64URL[n & 63]!;
   }
   if (i < bytes.length) {
-    const a = bytes[i];
-    const b = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const a = bytes[i]!;
+    const b = i + 1 < bytes.length ? bytes[i + 1]! : 0;
     const n = (a << 16) | (b << 8);
     out +=
-      BASE64URL[(n >>> 18) & 63] +
-      BASE64URL[(n >>> 12) & 63] +
-      (i + 1 < bytes.length ? BASE64URL[(n >>> 6) & 63] : "");
+      BASE64URL[(n >>> 18) & 63]! +
+      BASE64URL[(n >>> 12) & 63]! +
+      (i + 1 < bytes.length ? BASE64URL[(n >>> 6) & 63]! : "");
   }
   return out;
 }
@@ -60,8 +60,8 @@ describe("Oklab DCT placeholder decoder", () => {
     const rgb = decodeOklabDctRgb(bytes);
     expect(rgb).toHaveLength(16 * 16 * 3);
     // Every pixel should be roughly the same neutral gray.
-    expect(Math.abs(rgb[0] - rgb[1])).toBeLessThanOrEqual(2);
-    expect(Math.abs(rgb[1] - rgb[2])).toBeLessThanOrEqual(2);
+    expect(Math.abs(rgb[0]! - rgb[1]!)).toBeLessThanOrEqual(2);
+    expect(Math.abs(rgb[1]! - rgb[2]!)).toBeLessThanOrEqual(2);
     expect(rgb[0]).toBe(rgb[rgb.length - 3]);
 
     const css = placeholderBackdrop(`v1:${encodeBase64Url(bytes)}`);

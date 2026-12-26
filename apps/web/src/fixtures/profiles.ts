@@ -223,13 +223,13 @@ const baseFixtureLibrary: LibrarySnapshot = {
       return {
         id: `t${index + 1}`,
         title: `${previewTitles[index % previewTitles.length]} ${Math.floor(index / 8) + 1}`,
-        artist: previewArtists[group],
+        artist: previewArtists[group]!,
         primaryArtistId: `r${group + 1}`,
-        album: previewAlbums[group],
+        album: previewAlbums[group]!,
         albumId: `a${group + 1}`,
         duration: 180 + ((index * 17) % 180),
-        accent: previewArtworks[group].palette.accent,
-        artwork: previewArtworks[group],
+        accent: previewArtworks[group]!.palette.accent,
+        artwork: previewArtworks[group]!,
       };
     }),
     {
@@ -450,7 +450,7 @@ const fixtureTrack = ({
   albumId,
   index,
   discNumber = 1,
-  artwork = previewArtworks[index % previewArtworks.length],
+  artwork = previewArtworks[index % previewArtworks.length]!,
 }: {
   id: string;
   title: string;
@@ -654,7 +654,7 @@ const largeAlbumTitle = (index: number) => {
 const largeTracks = Array.from({ length: largeAlbumCount * largeTracksPerAlbum }, (_, index) => {
   const albumIndex = Math.floor(index / largeTracksPerAlbum);
   const artistIndex = albumIndex % largeArtistCount;
-  const artwork = previewArtworks[albumIndex % previewArtworks.length];
+  const artwork = previewArtworks[albumIndex % previewArtworks.length]!;
   return fixtureTrack({
     id: `large-track-${String(index + 1).padStart(5, "0")}`,
     title: longTitleTracks[index] ?? `Catalog Track ${String(index + 1).padStart(5, "0")}`,
@@ -671,7 +671,7 @@ const largeTracks = Array.from({ length: largeAlbumCount * largeTracksPerAlbum }
 const largeAlbumCollections: Collection[] = Array.from({ length: largeAlbumCount }, (_, index) => {
   const artistIndex = index % largeArtistCount;
   const firstTrack = index * largeTracksPerAlbum;
-  const artwork = previewArtworks[index % previewArtworks.length];
+  const artwork = previewArtworks[index % previewArtworks.length]!;
   return {
     id: `large-album-${String(index + 1).padStart(3, "0")}`,
     kind: "album",
@@ -689,7 +689,7 @@ const largeAlbumCollections: Collection[] = Array.from({ length: largeAlbumCount
 const largeArtistCollections: Collection[] = Array.from(
   { length: largeArtistCount },
   (_, index) => {
-    const artwork = previewArtworks[index % previewArtworks.length];
+    const artwork = previewArtworks[index % previewArtworks.length]!;
     const id = `large-artist-${String(index + 1).padStart(3, "0")}`;
     const trackIds = largeTracks
       .filter((track) => track.primaryArtistId === id)
@@ -709,7 +709,7 @@ const largeArtistCollections: Collection[] = Array.from(
 const largePlaylistCollections: Collection[] = Array.from(
   { length: largePlaylistCount },
   (_, index) => {
-    const artwork = previewArtworks[index % previewArtworks.length];
+    const artwork = previewArtworks[index % previewArtworks.length]!;
     const start = (index * 47) % largeTracks.length;
     const trackIds = Array.from(
       { length: 240 },
@@ -883,7 +883,10 @@ export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEnt
       );
     }
     const gallery = fixtureGalleries[collection.id];
-    const count = gallery ? gallery.total - images.length : 0;
+    if (!gallery) {
+      return images;
+    }
+    const count = gallery.total - images.length;
     for (let index = 0; index < count; index += 1) {
       images.push(
         fixtureImage(
@@ -891,7 +894,7 @@ export function fixtureImageEntities(library: LibrarySnapshot): PublicLibraryEnt
           `${collection.id}-fixture-image-${String(index + 1).padStart(3, "0")}`,
           `${gallery.name} ${String(index + 1)}`,
           null,
-          galleryArtworks[index % galleryArtworks.length],
+          galleryArtworks[index % galleryArtworks.length]!,
           at(index + 1),
         ),
       );
