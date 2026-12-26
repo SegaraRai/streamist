@@ -10,7 +10,7 @@
 
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
-  import { tick, type Snippet } from "svelte";
+  import { flushSync, tick, type Snippet } from "svelte";
 
   import Artwork from "#lib/ui/Artwork.svelte";
   import { onActionMenuOpen, type MenuPoint } from "#lib/ui/context-menu.ts";
@@ -54,6 +54,9 @@
 
   // Decided when the menu opens, and kept while it leaves.
   let sheet = $state(false);
+  // Set from the first time it opens: a list has a menu on every row, and closed ones, with their
+  // submenus, made scrolling slow.
+  let drawn = $state(false);
   let popover = $state<HTMLElement>();
   // Set while the menu is open at the pointer rather than at its button.
   let point = $state<MenuPoint | null>(null);
@@ -159,6 +162,13 @@
     bind:this={popover}
     {@attach menuPopover}
     {@attach menuSheet}
+    {@attach (node) => {
+      // Its button works before the page is hydrated.
+      if (node.matches(":popover-open")) {
+        sheet = showsMenuSheets();
+        drawn = true;
+      }
+    }}
     {...style(
       menuButton.positionAnchor(),
       "fixed z-30 flex flex-col text-ink not-[:popover-open]:hidden backdrop:bg-transparent",
@@ -183,7 +193,11 @@
     popover="auto"
     onbeforetoggle={(event) => {
       if (event.target === event.currentTarget && event.newState === "open") {
-        sheet = showsMenuSheets();
+        // Before it shows: laid out as it was, a sheet would have nowhere to slide in from.
+        flushSync(() => {
+          sheet = showsMenuSheets();
+          drawn = true;
+        });
       }
     }}
     ontoggle={(event) => {
@@ -198,37 +212,40 @@
     }}
     aria-label={label}
   >
-    <div
-      {@attach scrollbar()}
-      {...style(
-        "grid overflow-y-auto overscroll-contain min-h-0 grid-cols-[minmax(0,1fr)]",
-        sheet ? "action-menu-sheet-panel" : "p-1.5",
-      )}
-      data-menu-panel
-    >
-      {#if sheet}
-        <span {...style("mx-auto mb-2 h-1 w-9 bg-muted/50 rounded-full")} aria-hidden="true"></span>
-        {#if subject}
-          <div
-            {...style("flex mb-2 min-w-0 px-3 pt-1 pb-3 items-center gap-3 border-line border-b")}
-          >
-            {#if subject.artwork}
-              <Artwork {...subject.artwork} size="row" />
-            {/if}
-            <span {...style("grid min-w-0 gap-0.5")}>
-              <strong {...style("line-clamp-2 leading-tight")}>
-                {subject.title}
-              </strong>
-              {#if subject.subtitle}
-                <small {...style("truncate text-sm text-muted")}>
-                  {subject.subtitle}
-                </small>
+    {#if drawn}
+      <div
+        {@attach scrollbar()}
+        {...style(
+          "grid overflow-y-auto overscroll-contain min-h-0 grid-cols-[minmax(0,1fr)]",
+          sheet ? "action-menu-sheet-panel" : "p-1.5",
+        )}
+        data-menu-panel
+      >
+        {#if sheet}
+          <span {...style("mx-auto mb-2 h-1 w-9 bg-muted/50 rounded-full")} aria-hidden="true"
+          ></span>
+          {#if subject}
+            <div
+              {...style("flex mb-2 min-w-0 px-3 pt-1 pb-3 items-center gap-3 border-line border-b")}
+            >
+              {#if subject.artwork}
+                <Artwork {...subject.artwork} size="row" />
               {/if}
-            </span>
-          </div>
+              <span {...style("grid min-w-0 gap-0.5")}>
+                <strong {...style("line-clamp-2 leading-tight")}>
+                  {subject.title}
+                </strong>
+                {#if subject.subtitle}
+                  <small {...style("truncate text-sm text-muted")}>
+                    {subject.subtitle}
+                  </small>
+                {/if}
+              </span>
+            </div>
+          {/if}
         {/if}
-      {/if}
-      {@render children()}
-    </div>
+        {@render children()}
+      </div>
+    {/if}
   </div>
 </div>

@@ -23,6 +23,10 @@ export class FixedRows {
   readonly window = $derived.by(() =>
     fixedRowWindow(this.#options.count(), this.#scrollTop, this.viewportHeight, this.rowHeight),
   );
+  // As numbers, which stay equal while scrolling stays within a row: what reads them then does not
+  // run again.
+  readonly #start = $derived(this.window.start);
+  readonly #end = $derived(this.window.end);
   readonly totalHeight = $derived.by(() => this.#options.count() * this.rowHeight);
 
   constructor(options: FixedRowsOptions) {
@@ -31,9 +35,12 @@ export class FixedRows {
   }
 
   /** The items to draw, each with its place in the whole list. */
-  slice<T>(items: readonly T[]): { item: T; index: number }[] {
-    const { start, end } = this.window;
-    return items.slice(start, end).map((item, offset) => ({
+  slice<T>(items: readonly T[]): {
+    item: T;
+    index: number;
+  }[] {
+    const start = this.#start;
+    return items.slice(start, this.#end).map((item, offset) => ({
       item,
       index: start + offset,
     }));

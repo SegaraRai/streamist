@@ -1,6 +1,6 @@
 <script lang="ts">
   import { style, type StyleProps } from "stillwind/svelte";
-  import { onDestroy, type Snippet } from "svelte";
+  import { flushSync, onDestroy, type Snippet } from "svelte";
 
   import { menuSheet, showsMenuSheets } from "#lib/ui/menu-sheet.ts";
   import { menuPopover } from "#lib/ui/popover.ts";
@@ -29,6 +29,8 @@
   // The parent item stays highlighted while its submenu is open, to show where it came from.
   let open = $state(false);
   let sheet = $state(false);
+  // Set from the first time it opens, as in ActionMenu.
+  let drawn = $state(false);
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let openedByHover = false;
@@ -113,7 +115,10 @@
     aria-label={label}
     onbeforetoggle={(event) => {
       if (event.target === event.currentTarget && event.newState === "open") {
-        sheet = showsMenuSheets();
+        flushSync(() => {
+          sheet = showsMenuSheets();
+          drawn = true;
+        });
       }
     }}
     ontoggle={(event) => {
@@ -122,27 +127,29 @@
       }
     }}
   >
-    <div
-      {@attach scrollbar()}
-      {...style(
-        "grid overflow-y-auto overscroll-contain min-h-0 grid-cols-[minmax(0,1fr)]",
-        sheet ? "action-menu-sheet-panel" : "p-1.5",
-      )}
-      data-menu-panel
-    >
-      {#if sheet}
-        <!-- It takes the place of the menu's own sheet, and leads back to it. -->
-        <button
-          {...style("mb-2 font-semibold border-line border-b action-menu-item")}
-          type="button"
-          popovertarget={id}
-          popovertargetaction="hide"
-        >
-          <span {...style("icon-lucide--chevron-left")}></span>
-          {label}
-        </button>
-      {/if}
-      {@render children()}
-    </div>
+    {#if drawn}
+      <div
+        {@attach scrollbar()}
+        {...style(
+          "grid overflow-y-auto overscroll-contain min-h-0 grid-cols-[minmax(0,1fr)]",
+          sheet ? "action-menu-sheet-panel" : "p-1.5",
+        )}
+        data-menu-panel
+      >
+        {#if sheet}
+          <!-- It takes the place of the menu's own sheet, and leads back to it. -->
+          <button
+            {...style("mb-2 font-semibold border-line border-b action-menu-item")}
+            type="button"
+            popovertarget={id}
+            popovertargetaction="hide"
+          >
+            <span {...style("icon-lucide--chevron-left")}></span>
+            {label}
+          </button>
+        {/if}
+        {@render children()}
+      </div>
+    {/if}
   </div>
 </div>
