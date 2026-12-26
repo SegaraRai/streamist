@@ -164,7 +164,82 @@ describe("playback hub", () => {
     disconnect(mobile);
     command(second, "play");
     expect(session.activeConnectionId).toBe("two");
+    expect(alarm).toBe(now + PAUSED_PLAYER_MILLIS);
+    claim(second);
     expect(alarm).toBeNull();
+  });
+
+  it("tells the devices when a paused player becomes dormant, and when it goes on", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    const shown = () => remote.last("devices")?.devices.find(({ active }) => active)?.deviceId;
+    claim(player);
+    expect(alarm).toBeNull();
+    claim(player, { playing: false });
+    expect(alarm).toBe(now + PAUSED_PLAYER_MILLIS);
+    expect(session.dormant).toBeUndefined();
+    expect(shown()).toBe(desk);
+
+    now += PAUSED_PLAYER_MILLIS;
+    hub.alarm();
+    expect(remote.last("session")?.session).toMatchObject({
+      dormant: true,
+      activeConnectionId: "desk",
+    });
+    expect(shown()).toBeUndefined();
+    expect(player.last("deactivate")).toBeUndefined();
+
+    claim(player);
+    expect(remote.last("session")?.session.dormant).toBeUndefined();
+    expect(shown()).toBe(desk);
+  });
+
+  it("does what the user asks on the device itself while the player is dormant", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    claim(player, { playing: false });
+    const next = {
+      type: "command",
+      commandId: "c",
+      command: {
+        type: "next",
+      },
+    } as const;
+    send(remote, next);
+    expect(player.last("command")?.command.type).toBe("next");
+    expect(remote.last("activate")).toBeUndefined();
+
+    now += PAUSED_PLAYER_MILLIS;
+    send(remote, next);
+    expect(remote.last("activate")?.command?.type).toBe("next");
+    expect(player.last("deactivate")).toBeDefined();
+    expect(session).toMatchObject({
+      activeDeviceId: phone,
+      pausedAt: now,
+    });
+    expect(session.dormant).toBeUndefined();
+  });
+
+  it("wakes a dormant player when it is chosen, but not when it reconnects", () => {
+    const player = connect("desk", desk);
+    const remote = connect("phone", phone);
+    claim(player, { playing: false });
+    now += PAUSED_PLAYER_MILLIS;
+    hub.alarm();
+    disconnect(player);
+    const back = connect("desk-again", desk);
+    expect(back.last("activate")?.session.dormant).toBe(true);
+    expect(session.dormant).toBe(true);
+    expect(alarm).toBeNull();
+
+    send(remote, { type: "transfer", deviceId: desk });
+    expect(session).toMatchObject({
+      activeConnectionId: "desk-again",
+      pausedAt: now,
+    });
+    expect(session.dormant).toBeUndefined();
+    expect(alarm).toBe(now + PAUSED_PLAYER_MILLIS);
+    expect(remote.last("devices")?.devices.find(({ active }) => active)?.deviceId).toBe(desk);
   });
 
   it("forgets the recent tracks that were erased, and tells the devices", () => {

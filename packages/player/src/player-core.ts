@@ -142,7 +142,7 @@ export class PlayerCore {
       onTransferRequested: (requested) => {
         const { hub } = this;
         const target = requested ?? hub.deviceId;
-        const playing = this.#session.ownsAudio ? hub.deviceId : hub.session?.activeDeviceId;
+        const playing = this.#session.ownsAudio ? hub.deviceId : hub.remoteDevice?.deviceId;
         // It may have gone, or play already, since the system listed it.
         const device = hub.devices.find(({ deviceId }) => deviceId === target);
         if (device && device.deviceId !== playing) {

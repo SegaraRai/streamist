@@ -33,7 +33,7 @@ export const PlayerViewSchema = z.object({
   positionMs: z.int().nonnegative(),
   repeat: RepeatModeSchema,
   shuffled: z.boolean(),
-  /** The device that plays, if one does. */
+  /** The device that plays, if one does and it is not dormant. */
   device: PlaybackDeviceSchema.nullable(),
   /** The entry that Previous leads to, if there is one. */
   previous: PlaybackQueueEntrySchema.nullable(),
@@ -98,6 +98,7 @@ export function playerView(
     shuffled: state.shuffled,
     device:
       (session.activeConnectionId &&
+        !session.dormant &&
         devices.find(({ deviceId }) => deviceId === session.activeDeviceId)) ||
       null,
     previous: previousIndex < 0 ? null : view(previousIndex),

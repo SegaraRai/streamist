@@ -379,7 +379,7 @@ export class FixturePlaybackLink implements PlaybackLink {
       saveDevice: (info) => {
         devices.set(info.deviceId, { info, focusedAt: Date.now() });
       },
-      // The preview never waits for a dropped device.
+      // The preview never waits for a dropped device, nor for a paused one to become dormant.
       setAlarm: () => {},
     });
     this.#hub = hub;

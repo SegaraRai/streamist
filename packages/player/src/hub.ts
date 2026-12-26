@@ -10,8 +10,11 @@ import type { Cell, NewCell } from "./cell.ts";
 import type { PlaybackConnectHandlers, PlaybackConnectionState, PlaybackLink } from "./connect.ts";
 
 /**
- * Where this page's playback controls act. `local`: this page or its app plays, or no device does.
- * `tab`: another page of this device plays. `remote`: another device plays.
+ * Where this page's playback controls act.
+ * - `local`: this page or its app plays, or no device does, or the one
+ *   that did was left paused and is `dormant`.
+ * - `tab`: another page of this device plays.
+ * - `remote`: another device plays.
  */
 export type PlaybackTarget = "local" | "tab" | "remote";
 
@@ -95,6 +98,7 @@ export class PlaybackHub {
     if (
       this.connection !== "connected" ||
       !session?.activeConnectionId ||
+      session.dormant ||
       session.activeConnectionId === this.#connectionId.value ||
       session.activeConnectionId === this.#link?.hostConnectionId
     ) {

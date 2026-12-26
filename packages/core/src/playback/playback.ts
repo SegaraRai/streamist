@@ -61,7 +61,7 @@ export const PlaybackDeviceInfoSchema = z.object({
 
 /** A connected device. Several connections of one device, such as browser tabs, are one device. */
 export const PlaybackDeviceSchema = PlaybackDeviceInfoSchema.extend({
-  /** Whether this device plays the account's audio now. */
+  /** Whether this device is the account's player, unless the session is `dormant`. */
   active: z.boolean(),
 });
 
@@ -97,6 +97,11 @@ export const PlaybackSessionSchema = z.object({
   lastActiveDeviceId: DeviceIdSchema.nullable(),
   /** When the player stopped playing, on the hub's clock; absent while it plays. */
   pausedAt: z.int().nonnegative().optional(),
+  /**
+   * Whether that is so long ago that nobody expects music from the player any more: it can still go
+   * on by itself, but other devices no longer show or steer it, and play what is started on them.
+   */
+  dormant: z.boolean().optional(),
   state: AnchoredPlaybackStateSchema.nullable(),
 });
 

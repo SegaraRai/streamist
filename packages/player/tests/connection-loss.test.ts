@@ -6,6 +6,7 @@ import type {
 } from "@streamist/client/playback-backend";
 import {
   EMPTY_SESSION,
+  PAUSED_PLAYER_MILLIS,
   PlaybackHub,
   type DeviceId,
   type HubConnection,
@@ -675,4 +676,34 @@ it("comes here paused when the system's controls stop the other device", async (
   expect(hub.session.state?.playing).toBe(false);
   expect(player.playing).toBe(false);
   expect(backend.heard.slice(heard)).not.toContain("play");
+});
+
+it("shows another device while it is paused, and acts here once that one is dormant", async () => {
+  const { asked, hub, backend, player, command, onPhone } = await setup();
+  await command(play);
+  onPhone({
+    type: "pause",
+  });
+  await settle();
+  player.follow();
+  expect(player.hub.target).toBe("remote");
+  expect(player.hub.remoteDevice?.name).toBe("Phone");
+  expect(backend.remote?.device).toBe("Phone");
+
+  hub.session = {
+    ...hub.session,
+    pausedAt: Date.now() - PAUSED_PLAYER_MILLIS,
+  };
+  hub.machine.alarm();
+  await settle();
+  player.follow();
+  expect(player.hub.target).toBe("local");
+  expect(player.hub.remoteDevice).toBeNull();
+  expect(backend.remote).toBeNull();
+  expect(player.current?.id).toBe("a");
+
+  await command({ type: "play" });
+  expect(asked).toEqual([]);
+  expect(backend.paused).toBe(false);
+  expect(hub.session.activeDeviceId).toBe(HERE);
 });

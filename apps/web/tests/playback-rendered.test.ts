@@ -114,6 +114,47 @@ const shown = (player: PlayerState) => ({
   previous: player.queue[player.currentIndex - 1]?.track.id,
 });
 
+it("names no device while the player is dormant", () => {
+  const overview = {
+    serverTime: 3_000,
+    devices: [livingRoom],
+  };
+  const paused = {
+    ...session,
+    state: {
+      ...session.state!,
+      playing: false,
+    },
+  };
+  const library = libraryIndexOf(entities);
+  expect(
+    playerView(
+      {
+        ...overview,
+        session: paused,
+      },
+      library,
+    )?.device,
+  ).toEqual(livingRoom);
+  expect(
+    playerView(
+      {
+        ...overview,
+        session: {
+          ...paused,
+          dormant: true,
+        },
+      },
+      library,
+    ),
+  ).toMatchObject({
+    device: null,
+    current: {
+      trackId: ids[2],
+    },
+  });
+});
+
 it("shows from the page what it shows once it has joined the hub", async () => {
   vi.stubGlobal("navigator", { onLine: true });
   // The page of a large library has none of the tracks: they come with the player.

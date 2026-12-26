@@ -125,10 +125,12 @@ and other devices show.
 - The hub routes playback commands to whichever connection currently owns audio, including across
   browser tabs. A paused player keeps playback for 15 minutes (`PAUSED_PLAYER_MILLIS`): starting
   playback anywhere, a new track included, plays there, as with Spotify Connect, whose paused
-  device stops being active after about 10 minutes. After that, or with no player connected,
-  starting playback activates the tab or device that sent the command; explicit transfers move
-  playback to the chosen device and restart the 15 minutes when it arrives paused. Every
-  ownership change increments a generation counter so delayed reports from a previous player
+  device stops being active after about 10 minutes. After that the session is `dormant`: other
+  devices no longer name that player, as this would promise that the music comes from there, though
+  it can still go on by itself at once. Then, or with no player connected, whatever the user does
+  on a tab or device, even a skip or a change of the queue, moves playback to it. Explicit
+  transfers move playback to the chosen device and restart the 15 minutes when it arrives paused.
+  Every ownership change increments a generation counter so delayed reports from a previous player
   cannot overwrite the session.
 - Losing the hub does not stop the player: it plays on by itself, and its controls act here. Back
   at the hub, it goes on as the player and reports what it has. Only if another device plays by
