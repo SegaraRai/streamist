@@ -300,403 +300,412 @@
     }}
   />
 {:else}
-  <article
-    bind:this={scroller}
-    {@attach isolateFocus(!preview)}
-    {@attach scrollbar()}
-    {@attach touchMove(trackDismissSwipe)}
+  <!-- The lip is on a box around what scrolls: Chromium on Android adds a scroller's own border to
+       where it snaps, so the first page would rest 16px down. -->
+  <div
     {...style(
-      "overflow-x-hidden overflow-y-auto bg-canvas snap-y snap-mandatory scroll-smooth now-playing-safe now-playing-lip ambient-stage",
-      // A sideways swipe of the cover holds the pages still, so they cannot drift under it.
-      "data-[following=true]:overflow-y-hidden",
+      "bg-canvas now-playing-lip ambient-stage",
       !preview && playbackTransition.for("surface"),
       style.forward({
         style: playback.current && trackAmbienceStyle(playback.current, swipe.toward),
       }),
     )}
-    inert={preview}
-    tabindex="-1"
-    role={preview ? undefined : "dialog"}
-    aria-label={$t`Now Playing`}
-    aria-modal={preview ? undefined : "true"}
-    aria-hidden={preview || undefined}
     data-following={swipe.following}
-    ontouchstart={beginDismissSwipe}
-    ontouchend={finishDismissSwipe}
-    ontouchcancel={resetDismissSwipe}
-    onscroll={updateActivePage}
   >
-    <!-- Pulling down on the band along the top puts the player away from any page, like the handle
-    of a sheet; elsewhere only the first page does, so the pages under it can scroll back up. -->
-    <div
+    <article
+      bind:this={scroller}
+      {@attach isolateFocus(!preview)}
+      {@attach scrollbar()}
+      {@attach touchMove(trackDismissSwipe)}
       {...style(
-        "fixed inset-x-0 top-0 z-10 flex items-start justify-between now-playing-actions title-bar:items-center",
+        "absolute inset-0 overflow-x-hidden overflow-y-auto snap-y snap-mandatory scroll-smooth now-playing-safe",
+        // A sideways swipe of the cover holds the pages still, so they cannot drift under it.
+        "data-[following=true]:overflow-y-hidden",
       )}
-      data-dismiss-band
-      data-title-bar-content
+      inert={preview}
+      tabindex="-1"
+      role={preview ? undefined : "dialog"}
+      aria-label={$t`Now Playing`}
+      aria-modal={preview ? undefined : "true"}
+      aria-hidden={preview || undefined}
+      data-following={swipe.following}
+      ontouchstart={beginDismissSwipe}
+      ontouchend={finishDismissSwipe}
+      ontouchcancel={resetDismissSwipe}
+      onscroll={updateActivePage}
     >
-      <button
-        {...style("text-inherit button-icon-shape button-size-lg actionable:ah:bg-hover")}
-        type="button"
-        aria-label={$t`Close Now Playing`}
-        onclick={() => {
-          void dismiss();
-        }}
-      >
-        <span
-          {...style(
-            "icon-lucide--chevron-down text-2xl transition-transform data-[return-to-sidebar=true]:-rotate-90",
-          )}
-          data-return-to-sidebar={returnToSidebar}
-        ></span>
-      </button>
-
-      <PlaybackRemoteNotice
-        {...style(
-          "mx-2 min-h-8 px-3 self-center bg-surface/80 rounded-full backdrop-blur-xl pointer-events-auto",
-        )}
-      />
-      {#if playback.current}
-        <div {...style("flex items-center gap-1 pointer-events-auto")}>
-          <PlaybackDevicePicker id="mobile-playback-devices" />
-          <TrackActions
-            track={playback.current}
-            defaultMenu
-            context="full-player"
-            triggerStyle={style("text-inherit")}
-          />
-        </div>
-      {/if}
-    </div>
-
-    {#if playback.current}
-      <nav
-        {...style(
-          "fixed top-1/2 right-[max(0.25rem,var(--safe-area-right))] z-10 flex flex-col gap-1 -translate-y-1/2",
-        )}
-        aria-label={$t`Now Playing pages`}
-      >
-        {#each pages as page, index (page.id)}
-          <button
-            {...style(
-              "grid h-7 w-6 place-items-center rounded-full",
-              "after:block after:size-1 after:bg-current after:rounded-full after:opacity-35 after:transition-all",
-              "aria-current:after:h-3.5 aria-current:after:opacity-100",
-            )}
-            type="button"
-            aria-label={page.label}
-            aria-current={activePage === index ? "true" : undefined}
-            data-tooltip={page.label}
-            onclick={() => {
-              showPage(index);
-            }}
-          ></button>
-        {/each}
-      </nav>
+      <!-- Pulling down on the band along the top puts the player away from any page, like the handle
+    of a sheet; elsewhere only the first page does, so the pages under it can scroll back up. -->
       <div
         {...style(
-          "flex mx-auto max-w-player flex-col items-center justify-center snap-start snap-always now-playing-section",
+          "fixed inset-x-0 top-0 z-10 flex items-start justify-between now-playing-actions title-bar:items-center",
         )}
-        id="now-playing"
-        data-page
-        data-playback-transition-active={activePage === 0}
+        data-dismiss-band
+        data-title-bar-content
       >
-        <!-- Only the cover and its words change tracks sideways; the controls below keep their taps. -->
-        <div {@attach swipe.gesture} {...style("w-full touch-pan-y")}>
-          <TrackSwiper {...style("w-full")} {swipe} track={playback.current} wide>
-            {#snippet pane(track, current)}
-              <div {...style("flex min-w-0 flex-col items-center")}>
-                <a
-                  {...style(
-                    "block overflow-hidden w-fit max-w-full flex-none rounded-artwork shadow-(shadow:--shadow-artwork-stage) transition-transform",
-                    "motion-reduce:transition-none actionable:ah:scale-[1.01]",
-                    current && { "playback-active:": playbackArtworkTransition.for("artwork") },
-                  )}
-                  href={client.href(
-                    track.albumId
-                      ? collectionPath({ kind: "album", id: track.albumId })
-                      : "/albums",
-                  )}
-                  aria-label={track.album}
-                >
-                  <Artwork
-                    id={track.albumId ?? track.id}
-                    title={track.album}
-                    artwork={track.artwork}
-                    size="stage"
-                  />
-                </a>
+        <button
+          {...style("text-inherit button-icon-shape button-size-lg actionable:ah:bg-hover")}
+          type="button"
+          aria-label={$t`Close Now Playing`}
+          onclick={() => {
+            void dismiss();
+          }}
+        >
+          <span
+            {...style(
+              "icon-lucide--chevron-down text-2xl transition-transform data-[return-to-sidebar=true]:-rotate-90",
+            )}
+            data-return-to-sidebar={returnToSidebar}
+          ></span>
+        </button>
 
-                <div
-                  {...style(
-                    titleBox,
-                    titleBox.asContainer("inline-size"),
-                    "mt-7 w-full min-w-0 text-center select-text max-split:short:mt-3",
-                  )}
-                >
-                  <!-- Two lines are always kept for the title, so a short one moves nothing below it. -->
-                  <div {...style("flex items-end justify-center now-playing-title-slot")}>
-                    <h1
-                      {...style(
-                        "line-clamp-2 mx-auto max-w-[24ch] text-[clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))]/tight font-bold tracking-tight phrase-wrap",
-                        !writesWithoutSpaces(track.title) && "text-balance",
-                        style.forward({ style: nowPlayingTitleStyle(track.title) }),
-                      )}
-                    >
+        <PlaybackRemoteNotice
+          {...style(
+            "mx-2 min-h-8 px-3 self-center bg-surface/80 rounded-full backdrop-blur-xl pointer-events-auto",
+          )}
+        />
+        {#if playback.current}
+          <div {...style("flex items-center gap-1 pointer-events-auto")}>
+            <PlaybackDevicePicker id="mobile-playback-devices" />
+            <TrackActions
+              track={playback.current}
+              defaultMenu
+              context="full-player"
+              triggerStyle={style("text-inherit")}
+            />
+          </div>
+        {/if}
+      </div>
+
+      {#if playback.current}
+        <nav
+          {...style(
+            "fixed top-1/2 right-[max(0.25rem,var(--safe-area-right))] z-10 flex flex-col gap-1 -translate-y-1/2",
+          )}
+          aria-label={$t`Now Playing pages`}
+        >
+          {#each pages as page, index (page.id)}
+            <button
+              {...style(
+                "grid h-7 w-6 place-items-center rounded-full",
+                "after:block after:size-1 after:bg-current after:rounded-full after:opacity-35 after:transition-all",
+                "aria-current:after:h-3.5 aria-current:after:opacity-100",
+              )}
+              type="button"
+              aria-label={page.label}
+              aria-current={activePage === index ? "true" : undefined}
+              data-tooltip={page.label}
+              onclick={() => {
+                showPage(index);
+              }}
+            ></button>
+          {/each}
+        </nav>
+        <div
+          {...style(
+            "flex mx-auto max-w-player flex-col items-center justify-center snap-start snap-always now-playing-section",
+          )}
+          id="now-playing"
+          data-page
+          data-playback-transition-active={activePage === 0}
+        >
+          <!-- Only the cover and its words change tracks sideways; the controls below keep their taps. -->
+          <div {@attach swipe.gesture} {...style("w-full touch-pan-y")}>
+            <TrackSwiper {...style("w-full")} {swipe} track={playback.current} wide>
+              {#snippet pane(track, current)}
+                <div {...style("flex min-w-0 flex-col items-center")}>
+                  <a
+                    {...style(
+                      "block overflow-hidden w-fit max-w-full flex-none rounded-artwork shadow-(shadow:--shadow-artwork-stage) transition-transform",
+                      "motion-reduce:transition-none actionable:ah:scale-[1.01]",
+                      current && { "playback-active:": playbackArtworkTransition.for("artwork") },
+                    )}
+                    href={client.href(
+                      track.albumId
+                        ? collectionPath({ kind: "album", id: track.albumId })
+                        : "/albums",
+                    )}
+                    aria-label={track.album}
+                  >
+                    <Artwork
+                      id={track.albumId ?? track.id}
+                      title={track.album}
+                      artwork={track.artwork}
+                      size="stage"
+                    />
+                  </a>
+
+                  <div
+                    {...style(
+                      titleBox,
+                      titleBox.asContainer("inline-size"),
+                      "mt-7 w-full min-w-0 text-center select-text max-split:short:mt-3",
+                    )}
+                  >
+                    <!-- Two lines are always kept for the title, so a short one moves nothing below it. -->
+                    <div {...style("flex items-end justify-center now-playing-title-slot")}>
+                      <h1
+                        {...style(
+                          "line-clamp-2 mx-auto max-w-[24ch] text-[clamp(var(--now-playing-title-min),var(--now-playing-title-fluid),var(--now-playing-title-max))]/tight font-bold tracking-tight phrase-wrap",
+                          !writesWithoutSpaces(track.title) && "text-balance",
+                          style.forward({ style: nowPlayingTitleStyle(track.title) }),
+                        )}
+                      >
+                        <span
+                          {...style(
+                            current && { "playback-active:": playbackTransition.for("text-title") },
+                          )}
+                          lang={track.lang}
+                        >
+                          {track.title}
+                        </span>
+                      </h1>
+                    </div>
+                    <p {...style("truncate mt-2 text-lg text-muted")}>
                       <span
                         {...style(
-                          current && { "playback-active:": playbackTransition.for("text-title") },
+                          current && { "playback-active:": playbackTransition.for("text-artist") },
                         )}
-                        lang={track.lang}
                       >
-                        {track.title}
+                        <ArtistLine
+                          text={track.artist}
+                          credits={track.credits}
+                          artistId={track.primaryArtistId}
+                        />
                       </span>
-                    </h1>
+                    </p>
+                    {#if track.albumId}
+                      <a
+                        {...style("block truncate mt-1 text-sm link-muted")}
+                        href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
+                      >
+                        <span
+                          {...style(
+                            current && { "playback-active:": playbackTransition.for("text-album") },
+                          )}
+                        >
+                          {track.album}
+                        </span>
+                      </a>
+                    {:else}
+                      <span {...style("truncate mt-1 text-sm text-muted")}>
+                        <span
+                          {...style(
+                            current && { "playback-active:": playbackTransition.for("text-album") },
+                          )}
+                        >
+                          {track.album}
+                        </span>
+                      </span>
+                    {/if}
                   </div>
-                  <p {...style("truncate mt-2 text-lg text-muted")}>
-                    <span
-                      {...style(
-                        current && { "playback-active:": playbackTransition.for("text-artist") },
-                      )}
-                    >
-                      <ArtistLine
-                        text={track.artist}
-                        credits={track.credits}
-                        artistId={track.primaryArtistId}
-                      />
-                    </span>
-                  </p>
-                  {#if track.albumId}
-                    <a
-                      {...style("block truncate mt-1 text-sm link-muted")}
-                      href={client.href(collectionPath({ kind: "album", id: track.albumId }))}
-                    >
-                      <span
-                        {...style(
-                          current && { "playback-active:": playbackTransition.for("text-album") },
-                        )}
-                      >
-                        {track.album}
-                      </span>
-                    </a>
-                  {:else}
-                    <span {...style("truncate mt-1 text-sm text-muted")}>
-                      <span
-                        {...style(
-                          current && { "playback-active:": playbackTransition.for("text-album") },
-                        )}
-                      >
-                        {track.album}
-                      </span>
-                    </span>
-                  {/if}
                 </div>
-              </div>
-            {/snippet}
-          </TrackSwiper>
+              {/snippet}
+            </TrackSwiper>
+          </div>
+
+          <PlaybackProgress
+            {...style("mt-8 w-full max-w-player-progress max-split:short:mt-3")}
+            value={playback.positionSeconds}
+            duration={playback.durationSeconds}
+            transition="active"
+            onseek={(value) => {
+              playback.seek(value);
+            }}
+          />
+
+          <section
+            {...style(
+              "flex mt-4 w-full max-w-player-controls items-center justify-between max-split:short:mt-1",
+              {
+                "playback-active:": playbackTransition.for("controls"),
+              },
+            )}
+            aria-label={$t`Playback controls`}
+          >
+            <button
+              {...style("button-icon button-size-lg aria-pressed:text-accent-text", {
+                "playback-active:": playbackTransition.for("controls-shuffle"),
+              })}
+              type="button"
+              aria-pressed={playback.shuffle}
+              aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
+              onclick={() => {
+                playback.toggleShuffle();
+              }}
+            >
+              <span {...style("icon-ui--shuffle text-xl")}></span>
+            </button>
+            <button
+              {...style(
+                "text-inherit bg-transparent button-icon-shape button-size-xl actionable:ah:bg-hover",
+                { "playback-active:": playbackTransition.for("controls-previous") },
+              )}
+              type="button"
+              aria-label={$t`Previous`}
+              onclick={() => {
+                playback.playPrevious();
+              }}
+            >
+              <span {...style("icon-ui--previous text-2xl")}></span>
+            </button>
+            <button
+              {...style("button-playback button-size-2xl", {
+                "playback-active:": playbackTransition.for("controls-play-pause"),
+              })}
+              type="button"
+              aria-label={playback.playing ? $t`Pause` : $t`Play`}
+              onclick={() => {
+                playback.toggle();
+              }}
+            >
+              <PlaybackToggleIcon {...style("size-8")} playing={playback.playing} />
+            </button>
+            <button
+              {...style(
+                "text-inherit bg-transparent button-icon-shape button-size-xl actionable:ah:bg-hover",
+                { "playback-active:": playbackTransition.for("controls-next") },
+              )}
+              type="button"
+              aria-label={$t`Next`}
+              onclick={() => {
+                playback.playNext();
+              }}
+            >
+              <span {...style("icon-ui--next text-2xl")}></span>
+            </button>
+            <button
+              {...style("button-icon button-size-lg aria-pressed:text-accent-text", {
+                "playback-active:": playbackTransition.for("controls-repeat"),
+              })}
+              type="button"
+              aria-pressed={playback.repeat !== "off"}
+              aria-label={playback.repeat === "off"
+                ? $t`Repeat off`
+                : playback.repeat === "one"
+                  ? $t`Repeat one track`
+                  : $t`Repeat all tracks`}
+              onclick={() => {
+                playback.cycleRepeat();
+              }}
+            >
+              <span
+                {...style(
+                  playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat",
+                  "text-xl",
+                )}
+              ></span>
+            </button>
+          </section>
+
+          <div {...style("flex mt-8 justify-center gap-2 max-split:short:mt-1")}>
+            <button
+              {...style(
+                "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
+              )}
+              type="button"
+              onclick={() => {
+                showPage(1);
+              }}
+            >
+              <span {...style("icon-lucide--mic-vocal")}></span>
+              {$t`Lyrics`}
+            </button>
+            <button
+              {...style(
+                "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
+              )}
+              type="button"
+              onclick={() => {
+                showPage(2);
+              }}
+            >
+              <span {...style("icon-lucide--list-music")}></span>
+              {$t`Queue`}
+            </button>
+          </div>
         </div>
 
-        <PlaybackProgress
-          {...style("mt-8 w-full max-w-player-progress max-split:short:mt-3")}
-          value={playback.positionSeconds}
-          duration={playback.durationSeconds}
-          transition="active"
-          onseek={(value) => {
-            playback.seek(value);
-          }}
-        />
+        <section
+          {...style("flex mx-auto max-w-player-column flex-col gap-5 snap-start now-playing-grow")}
+          id="lyrics"
+          aria-label={$t`Lyrics and details`}
+          data-page
+          data-playback-transition-active={activePage === 1}
+        >
+          <div {...style("flex gap-2")} role="group" aria-label={$t`Show`}>
+            {#each options as option (option.id)}
+              <button
+                {...style("min-h-9 px-4 text-sm font-semibold rounded-full border border-line", {
+                  "aria-pressed:": "text-canvas bg-ink border-transparent",
+                })}
+                type="button"
+                aria-pressed={detailView === option.id}
+                onclick={() => {
+                  detailView = option.id;
+                }}
+              >
+                {option.label}
+              </button>
+            {/each}
+          </div>
+          <div {...style("pe-6")}>
+            {#if detailView !== "lyrics"}
+              <NowPlayingDetails view={detailView} />
+            {:else if playback.lyrics}
+              <Lyrics
+                {...style("text-[clamp(1.35rem,3vw,2.25rem)]/[1.6] font-semibold")}
+                lyrics={playback.lyrics}
+                scrollRoot={scroller}
+                follow={!preview && activePage === 1}
+              />
+            {:else}
+              <p {...style("pt-10 text-center text-base text-muted")}>
+                {$t`Lyrics are not available for this track.`}
+              </p>
+            {/if}
+          </div>
+        </section>
 
         <section
           {...style(
-            "flex mt-4 w-full max-w-player-controls items-center justify-between max-split:short:mt-1",
-            {
-              "playback-active:": playbackTransition.for("controls"),
-            },
+            "flex mx-auto max-w-player-queue flex-col snap-start snap-always now-playing-docked",
           )}
-          aria-label={$t`Playback controls`}
+          id="queue"
+          aria-label={$t`Queue`}
+          data-page
+          data-playback-transition-active={activePage === 2}
         >
-          <button
-            {...style("button-icon button-size-lg aria-pressed:text-accent-text", {
-              "playback-active:": playbackTransition.for("controls-shuffle"),
-            })}
-            type="button"
-            aria-pressed={playback.shuffle}
-            aria-label={playback.shuffle ? $t`Disable shuffle` : $t`Enable shuffle`}
-            onclick={() => {
-              playback.toggleShuffle();
-            }}
-          >
-            <span {...style("icon-ui--shuffle text-xl")}></span>
-          </button>
-          <button
-            {...style(
-              "text-inherit bg-transparent button-icon-shape button-size-xl actionable:ah:bg-hover",
-              { "playback-active:": playbackTransition.for("controls-previous") },
-            )}
-            type="button"
-            aria-label={$t`Previous`}
-            onclick={() => {
-              playback.playPrevious();
-            }}
-          >
-            <span {...style("icon-ui--previous text-2xl")}></span>
-          </button>
-          <button
-            {...style("button-playback button-size-2xl", {
-              "playback-active:": playbackTransition.for("controls-play-pause"),
-            })}
-            type="button"
-            aria-label={playback.playing ? $t`Pause` : $t`Play`}
-            onclick={() => {
-              playback.toggle();
-            }}
-          >
-            <PlaybackToggleIcon {...style("size-8")} playing={playback.playing} />
-          </button>
-          <button
-            {...style(
-              "text-inherit bg-transparent button-icon-shape button-size-xl actionable:ah:bg-hover",
-              { "playback-active:": playbackTransition.for("controls-next") },
-            )}
-            type="button"
-            aria-label={$t`Next`}
-            onclick={() => {
-              playback.playNext();
-            }}
-          >
-            <span {...style("icon-ui--next text-2xl")}></span>
-          </button>
-          <button
-            {...style("button-icon button-size-lg aria-pressed:text-accent-text", {
-              "playback-active:": playbackTransition.for("controls-repeat"),
-            })}
-            type="button"
-            aria-pressed={playback.repeat !== "off"}
-            aria-label={playback.repeat === "off"
-              ? $t`Repeat off`
-              : playback.repeat === "one"
-                ? $t`Repeat one track`
-                : $t`Repeat all tracks`}
-            onclick={() => {
-              playback.cycleRepeat();
-            }}
-          >
-            <span
-              {...style(
-                playback.repeat === "one" ? "icon-ui--repeat-one" : "icon-ui--repeat",
-                "text-xl",
-              )}
-            ></span>
-          </button>
+          <PlaybackQueue mode="player" />
         </section>
 
-        <div {...style("flex mt-8 justify-center gap-2 max-split:short:mt-1")}>
-          <button
-            {...style(
-              "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
-            )}
-            type="button"
-            onclick={() => {
-              showPage(1);
-            }}
-          >
-            <span {...style("icon-lucide--mic-vocal")}></span>
-            {$t`Lyrics`}
-          </button>
-          <button
-            {...style(
-              "inline-flex min-h-11 px-4 items-center gap-2 text-sm font-semibold rounded-full link-muted",
-            )}
-            type="button"
-            onclick={() => {
-              showPage(2);
-            }}
-          >
-            <span {...style("icon-lucide--list-music")}></span>
-            {$t`Queue`}
-          </button>
-        </div>
-      </div>
-
-      <section
-        {...style("flex mx-auto max-w-player-column flex-col gap-5 snap-start now-playing-grow")}
-        id="lyrics"
-        aria-label={$t`Lyrics and details`}
-        data-page
-        data-playback-transition-active={activePage === 1}
-      >
-        <div {...style("flex gap-2")} role="group" aria-label={$t`Show`}>
-          {#each options as option (option.id)}
-            <button
-              {...style("min-h-9 px-4 text-sm font-semibold rounded-full border border-line", {
-                "aria-pressed:": "text-canvas bg-ink border-transparent",
-              })}
-              type="button"
-              aria-pressed={detailView === option.id}
-              onclick={() => {
-                detailView = option.id;
-              }}
-            >
-              {option.label}
-            </button>
-          {/each}
-        </div>
-        <div {...style("pe-6")}>
-          {#if detailView !== "lyrics"}
-            <NowPlayingDetails view={detailView} />
-          {:else if playback.lyrics}
-            <Lyrics
-              {...style("text-[clamp(1.35rem,3vw,2.25rem)]/[1.6] font-semibold")}
-              lyrics={playback.lyrics}
-              scrollRoot={scroller}
-              follow={!preview && activePage === 1}
-            />
-          {:else}
-            <p {...style("pt-10 text-center text-base text-muted")}>
-              {$t`Lyrics are not available for this track.`}
-            </p>
-          {/if}
-        </div>
-      </section>
-
-      <section
-        {...style(
-          "flex mx-auto max-w-player-queue flex-col snap-start snap-always now-playing-docked",
-        )}
-        id="queue"
-        aria-label={$t`Queue`}
-        data-page
-        data-playback-transition-active={activePage === 2}
-      >
-        <PlaybackQueue mode="player" />
-      </section>
-
-      <!-- One player for the pages under the first, which has its own controls. -->
-      <div
-        {...style(
-          "fixed inset-x-0 bottom-0 z-10 transition-[opacity,translate] duration-300 now-playing-dock",
-          { "data-[hidden=true]:": "opacity-0 translate-y-4 pointer-events-none" },
-        )}
-        inert={activePage === 0}
-        data-hidden={activePage === 0}
-      >
-        <NowPlayingMini
+        <!-- One player for the pages under the first, which has its own controls. -->
+        <div
           {...style(
-            "mx-auto max-w-player-column p-2 bg-surface/85 rounded-ui-lg shadow-soft backdrop-blur-xl",
+            "fixed inset-x-0 bottom-0 z-10 transition-[opacity,translate] duration-300 now-playing-dock",
+            { "data-[hidden=true]:": "opacity-0 translate-y-4 pointer-events-none" },
           )}
-        />
-      </div>
-    {:else if app.player.idle}
-      <div {...style("grid min-h-[60svh] place-items-center text-center")}>
-        <div>
-          <h1 {...style("text-2xl font-bold")}>
-            {$t`Nothing playing`}
-          </h1>
-          <p {...style("mt-2 text-muted")}>
-            {$t`Choose a track from your library to begin.`}
-          </p>
+          inert={activePage === 0}
+          data-hidden={activePage === 0}
+        >
+          <NowPlayingMini
+            {...style(
+              "mx-auto max-w-player-column p-2 bg-surface/85 rounded-ui-lg shadow-soft backdrop-blur-xl",
+            )}
+          />
         </div>
-      </div>
-    {/if}
-  </article>
+      {:else if app.player.idle}
+        <div {...style("grid min-h-[60svh] place-items-center text-center")}>
+          <div>
+            <h1 {...style("text-2xl font-bold")}>
+              {$t`Nothing playing`}
+            </h1>
+            <p {...style("mt-2 text-muted")}>
+              {$t`Choose a track from your library to begin.`}
+            </p>
+          </div>
+        </div>
+      {/if}
+    </article>
+  </div>
 {/if}
