@@ -16,7 +16,10 @@ export interface AgentToolRuntime {
   userId: string;
   /** The scopes the caller holds. */
   scopes: ReadonlySet<string>;
-  /** Binds a merge preview to its confirmation; known only to this caller. */
+  /**
+   * Binds a merge preview to its confirmation: the same for all calls of this caller, and not for
+   * another's. It guards against skipping the preview; what the caller may do, the API checks.
+   */
   previewSecret: string;
   newId(): string;
   /** What search_library finds text by its reading with. */

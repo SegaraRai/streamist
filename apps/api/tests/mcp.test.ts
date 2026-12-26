@@ -13,20 +13,32 @@ const user = randomUUIDv7();
 const options = {
   origin: "https://streamist.example",
   token: "x".repeat(43),
+  credential: "grant:a",
   userId: user,
 };
 const date = new Date().toISOString();
 
-async function connect(edit = false) {
+async function connect(
+  edit = false,
+  caller: {
+    token?: string;
+    credential?: string;
+  } = {},
+) {
   const calls: string[] = [];
+  const { token } = {
+    ...options,
+    ...caller,
+  };
   const server = createServer({
     ...options,
+    ...caller,
     scopes: new Set(edit ? ["library:read", "library:write", "uploads"] : ["library:read"]),
     transport: async (input, init) => {
       const url = new Request(input).url;
       calls.push(url);
       expect(init?.redirect).toBe("manual");
-      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + options.token);
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + token);
       function ok(data: unknown) {
         return Response.json({ ok: true, data });
       }
@@ -390,6 +402,55 @@ it("binds merge confirmation to the preview direction and revision", async () =>
   } finally {
     await client.close();
   }
+});
+
+it("keeps a merge preview through a renewal of the app's token, but not for another app", async () => {
+  const pair = {
+    sourceArtistId: id,
+    targetArtistId: user,
+  };
+  const call = async (
+    caller: { token: string; credential: string },
+    name: string,
+    args: Record<string, unknown>,
+  ) => {
+    const { client } = await connect(true, caller);
+    try {
+      const { content } = await client.callTool({
+        name,
+        arguments: args,
+      });
+      return JSON.parse((content as { text: string }[])[0]!.text);
+    } finally {
+      await client.close();
+    }
+  };
+  const { revision, previewKey } = await call(
+    {
+      token: "a".repeat(43),
+      credential: "grant:a",
+    },
+    "preview_artist_merge",
+    pair,
+  );
+  const merge = (caller: { token: string; credential: string }) =>
+    call(caller, "merge_artists", { ...pair, baseRevision: revision, previewKey });
+  expect(
+    await merge({
+      token: "b".repeat(43),
+      credential: "grant:b",
+    }),
+  ).toEqual({
+    outcome: "preview_required",
+  });
+  expect(
+    await merge({
+      token: "b".repeat(43),
+      credential: "grant:a",
+    }),
+  ).toMatchObject({
+    outcome: "applied",
+  });
 });
 
 it("offers playback tools with the playback scope and reports commands with nowhere to play", async () => {

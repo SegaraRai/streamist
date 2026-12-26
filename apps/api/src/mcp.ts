@@ -29,6 +29,8 @@ import { jsonError, uuidV7 } from "./utils.ts";
 type Options = {
   origin: string;
   token: string;
+  /** Names the app's grant, which outlives the tokens it renews. */
+  credential: string;
   /** The account the token belongs to. */
   userId: string;
   /** The scopes of the caller's token; tools that need others are not offered. */
@@ -39,6 +41,7 @@ type Options = {
 export function createServer({
   origin,
   token,
+  credential,
   userId,
   scopes = new Set(),
   transport = fetch,
@@ -80,8 +83,9 @@ export function createServer({
       }),
     userId,
     scopes,
-    // A preview key binds to this token, so another caller cannot confirm the merge.
-    previewSecret: token,
+    // A preview key binds to the grant, so another app cannot confirm the merge. The token would
+    // not do: some clients renew it between almost any two calls.
+    previewSecret: credential,
     newId: uuidV7,
     searchReadings: () => searchReadings,
   });
@@ -217,6 +221,7 @@ export function mcpRoutes(dispatch: (request: Request, env: Env) => Promise<Resp
     return serveMcp(context.req.raw, {
       origin,
       token: context.req.header("Authorization")!.slice(7),
+      credential: principal.credential,
       userId: principal.user.id,
       scopes: principal.scopes,
       // The tool's own API requests were counted here, as one MCP request.
