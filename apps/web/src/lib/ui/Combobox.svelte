@@ -10,7 +10,7 @@
 </script>
 
 <script lang="ts">
-  import { foldText, textMatcher, type SearchReadings } from "@streamist/core";
+  import { foldText, textMatcher, textPreparer, type SearchReadings } from "@streamist/core";
   import { Trans } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
@@ -90,6 +90,9 @@
    */
   const choosing = $derived(selected !== undefined);
   const selectedOption = $derived(options.find((option) => option.id === selected) ?? null);
+  // Kept while the field is there, since each key looks through the same options.
+  const prepare = textPreparer();
+
   /**
    * Options matching the text, exact matches first, then those that start with it, then the rest
    * by how closely they match. A field that chooses matches what it shows, the chosen option
@@ -109,7 +112,7 @@
     const rankOf = textMatcher(typed, readings ?? []);
     return offered
       .map((option) => {
-        const match = rankOf([option.label, ...(option.keywords ?? [])]);
+        const match = rankOf(prepare([option.label, ...(option.keywords ?? [])]));
         const closeness =
           normalized(option.label) === typed ? 1 : foldText(option.label).startsWith(start) ? 2 : 3;
         return { option, rank: match === 1 ? closeness : match === 0 ? 0 : match + 2 };

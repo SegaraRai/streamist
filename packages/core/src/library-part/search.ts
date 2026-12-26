@@ -7,7 +7,7 @@ import {
   trackSearchTexts,
   type SearchedCredit,
 } from "../library/search.ts";
-import { searchReadings, type MatchRank } from "../search/index.ts";
+import { searchReadings, textPreparer, type MatchRank } from "../search/index.ts";
 import type { Credited, LibraryIndex } from "./library-index.ts";
 
 /** Something a query found, and how closely it matches. */
@@ -30,6 +30,7 @@ export function searchIndex(library: LibraryIndex, query: string) {
     return null;
   }
 
+  const prepare = textPreparer();
   const artists = new Map(library.artists.map((artist) => [artist.id, artist]));
   const albums = new Map(library.albums.map((album) => [album.id, album]));
   const tagKeys = new Map(library.tags.map((tag) => [tag.id, tagNameKey(tag.name)]));
@@ -50,41 +51,49 @@ export function searchIndex(library: LibraryIndex, query: string) {
     albums: found(library.albums, (album) =>
       rankOf(
         () =>
-          collectionSearchTexts({
-            title: album.title,
-            sortTitle: album.sortTitle,
-            year: releaseYear(album.releaseDate),
-            credits: withNames(album.credits),
-          }),
+          prepare(
+            collectionSearchTexts({
+              title: album.title,
+              sortTitle: album.sortTitle,
+              year: releaseYear(album.releaseDate),
+              credits: withNames(album.credits),
+            }),
+          ),
         () => namesOf(album.tagIds),
       ),
     ),
     artists: found(library.artists, (artist) =>
       rankOf(() =>
-        collectionSearchTexts({
-          title: artist.name,
-          sortName: artist.sortName,
-          aliases: artist.aliases,
-        }),
+        prepare(
+          collectionSearchTexts({
+            title: artist.name,
+            sortName: artist.sortName,
+            aliases: artist.aliases,
+          }),
+        ),
       ),
     ),
     playlists: found(library.playlists, (playlist) =>
       rankOf(() =>
-        collectionSearchTexts({
-          title: playlist.title,
-        }),
+        prepare(
+          collectionSearchTexts({
+            title: playlist.title,
+          }),
+        ),
       ),
     ),
     tracks: found(library.tracks, (track) => {
       const album = albums.get(track.albumId);
       return rankOf(
         () =>
-          trackSearchTexts({
-            title: track.title,
-            sortTitle: track.sortTitle,
-            album: album?.title,
-            credits: withNames(track.credits),
-          }),
+          prepare(
+            trackSearchTexts({
+              title: track.title,
+              sortTitle: track.sortTitle,
+              album: album?.title,
+              credits: withNames(track.credits),
+            }),
+          ),
         () => namesOf(effectiveTrackTagIds(track, album)),
       );
     }),

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { textMatcher } from "../matcher.ts";
+import { textMatcher, textPreparer } from "../matcher.ts";
 import { WORD_READINGS, kanjiReadings } from "./kanji-readings.ts";
 import { japaneseReading, readingMatcher } from "./reading.ts";
 
-const rank = (query: string, ...texts: string[]) => textMatcher(query, [japaneseReading])(texts);
+const rank = (query: string, ...texts: string[]) =>
+  textMatcher(query, [japaneseReading])(textPreparer()(texts));
 
 describe("searching Japanese", () => {
   it("takes hiragana and katakana for the same", () => {

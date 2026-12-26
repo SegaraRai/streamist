@@ -4,6 +4,7 @@ import {
   PublicLibraryEntitySchema,
   collectionTrackIds,
   libraryMatcher,
+  textPreparer,
   parseLibraryQuery,
   searchLibrary,
   searchReadings,
@@ -217,14 +218,16 @@ describe("collectionTrackIds", () => {
 
 it("matches the search page's texts with every name of a credit, narrowed by tags", () => {
   const texts = () =>
-    trackSearchTexts({
-      title: "Night Drive",
-      album: "Roads",
-      credits: [
-        { artistName: "Alice", creditedAs: "A.", role: "primary" },
-        { artistName: "Bob", aliases: ["Robert"], role: "composer" },
-      ],
-    });
+    textPreparer()(
+      trackSearchTexts({
+        title: "Night Drive",
+        album: "Roads",
+        credits: [
+          { artistName: "Alice", creditedAs: "A.", role: "primary" },
+          { artistName: "Bob", aliases: ["Robert"], role: "composer" },
+        ],
+      }),
+    );
   const tags = () => new Set(["live"]);
   for (const query of ["night drive a. roads", "ALICE", "robert", "tag:Live roads", "-tag:demo"]) {
     expect(libraryMatcher(query, [])?.(texts, tags)).toBe(1);

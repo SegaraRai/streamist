@@ -148,7 +148,7 @@ msgid "Could not save offline"
 msgstr "オフラインに保存できませんでした"
 
 #. placeholder {0}: query.trim()
-#: src/lib/ui/Combobox.svelte:370
+#: src/lib/ui/Combobox.svelte:373
 msgid "Create <0>{0}</0>"
 msgstr "<0>{0}</0> を作成"
 

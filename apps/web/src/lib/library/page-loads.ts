@@ -4,8 +4,10 @@ import {
   libraryMatcher,
   matchingItems,
   tagNameKey,
+  textPreparer,
   trackSearchTexts,
   type SearchReadings,
+  type SearchTexts,
 } from "@streamist/core";
 
 import { partOf, shownOf, type LibraryContents } from "./library-contents.ts";
@@ -60,6 +62,22 @@ export function tracksPageData(library: LibraryContents) {
   };
 }
 
+const searched = new WeakMap<LibraryContents, ReturnType<typeof searchedTexts>>();
+
+/** The texts of a library's items, prepared when a search first looks in them. */
+function searchedTexts() {
+  const prepare = textPreparer();
+  const known = new WeakMap<object, SearchTexts>();
+  return <T extends object>(item: T, textsOf: (item: T) => string[]): SearchTexts => {
+    let texts = known.get(item);
+    if (!texts) {
+      texts = prepare(textsOf(item));
+      known.set(item, texts);
+    }
+    return texts;
+  };
+}
+
 /**
  * What a search finds, the closest matches first, or null for a query that asks for nothing. The
  * readings are passed in, so that only the pages that search load them.
@@ -80,17 +98,20 @@ export function searchPageData(library: LibraryContents, query: string, readings
       total: 0,
     };
   }
+  // Kept for the next query, as while it is typed: preparing the texts is most of the work.
+  const texts = searched.get(library) ?? searchedTexts();
+  searched.set(library, texts);
   const tagKeys = (...groups: Array<readonly { name: string }[] | undefined>) =>
     new Set(groups.flatMap((tags) => (tags ?? []).map((tag) => tagNameKey(tag.name))));
   const collections = matchingItems(library.collections, (item) =>
     rankOf(
-      () => collectionSearchTexts(item),
+      () => texts(item, collectionSearchTexts),
       item.kind === "album" ? () => tagKeys(item.tags) : undefined,
     ),
   );
   const tracks = matchingItems(library.tracks, (track) =>
     rankOf(
-      () => trackSearchTexts(track),
+      () => texts(track, trackSearchTexts),
       () => tagKeys(track.tags, track.albumTags),
     ),
   );

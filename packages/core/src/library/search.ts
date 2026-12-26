@@ -1,8 +1,10 @@
 import {
   matchingItems,
   textMatcher,
+  textPreparer,
   type MatchRank,
   type SearchReadings,
+  type SearchTexts,
 } from "../search/index.ts";
 import { formatArtistCredits, type CreditRole } from "./credits.ts";
 import { tagNameKey } from "./entities.ts";
@@ -135,7 +137,7 @@ export function collectionSearchTexts(collection: {
 export function libraryMatcher(
   query: string,
   readings: SearchReadings,
-): ((texts: () => readonly string[], tagNames?: () => ReadonlySet<string>) => MatchRank) | null {
+): ((texts: () => SearchTexts, tagNames?: () => ReadonlySet<string>) => MatchRank) | null {
   const parsed = parseLibraryQuery(query);
   const filtered = parsed.includeTags.length > 0 || parsed.excludeTags.length > 0;
   if (!parsed.text && !filtered) {
@@ -198,8 +200,9 @@ export function searchLibrary(
       ? []
       : [entity],
   );
+  const prepare = textPreparer();
   const matches = matchingItems(searched, (entity) => {
-    const texts = () => {
+    const textsOf = () => {
       if (entity.entityType === "artist") {
         return names.get(entity.id)!;
       }
@@ -215,6 +218,7 @@ export function searchLibrary(
         ]),
       ]);
     };
+    const texts = () => prepare(textsOf());
     return entity.entityType === "album" || entity.entityType === "track"
       ? rankOf(texts, () => tagNamesOf(entity))
       : rankOf(texts);
