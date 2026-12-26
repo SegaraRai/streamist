@@ -4,6 +4,7 @@
 
   import { closeDialogOnBackdrop } from "#lib/ui/popover.ts";
   import { scrollbar } from "#lib/ui/scrollbar.ts";
+  import WindowButtons from "#platform/WindowButtons.svelte";
 
   let {
     element = $bindable(),
@@ -36,5 +37,15 @@
   aria-labelledby={labelledby}
   data-wide={wide}
 >
+  <!-- The backdrop is over the title bar of the page, whatever its z-index. This one drags the window
+       over its full width and shows the window's buttons. Menus in the dialog have to come after it
+       to take their area away again (see title-bar.css). -->
+  <div
+    {...style(
+      "fixed inset-x-0 top-0 hidden h-(--app-header-height) justify-end text-white pointer-events-none title-bar-drag title-bar:flex",
+    )}
+  >
+    <WindowButtons />
+  </div>
   {@render children()}
 </dialog>

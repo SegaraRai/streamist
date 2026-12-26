@@ -25,6 +25,30 @@
     :is([data-title-bar-content] :is(a, button), dialog, [popover]) {
     app-region: no-drag;
   }
+
+  /*
+   * What is behind an overlay cannot be used, so it takes no area away either: a button under the
+   * scrim would leave a hole where the window does not drag. Behind a dialog or the full player that
+   * is everything else, and behind an open sidebar the header of the page.
+   */
+  :root[data-title-bar]:has(dialog:modal)
+    [data-title-bar-content]:not(dialog:modal *)
+    :is(a, button),
+  :root[data-title-bar] [inert] [data-title-bar-content] :is(a, button) {
+    app-region: none;
+  }
+
+  @variant max-shell {
+    :root[data-title-bar] [data-nav-open="true"] > [data-title-bar-content] :is(a, button) {
+      app-region: none;
+    }
+  }
+
+  @variant max-wide-shell {
+    :root[data-title-bar] [data-queue-open="true"] > [data-title-bar-content] :is(a, button) {
+      app-region: none;
+    }
+  }
 }
 
 /* No area at all while the page scrolls or the window is resized: see TitleBar.svelte. */
