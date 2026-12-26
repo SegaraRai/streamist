@@ -41,11 +41,6 @@ msgstr "Cached on device"
 msgid "Choose a track from your library to begin."
 msgstr "Choose a track from your library to begin."
 
-#: src/lib/playback/NowPlayingSidePanel.svelte:93
-#: src/lib/playback/NowPlayingSidePanel.svelte:137
-msgid "Close"
-msgstr "Close"
-
 #: src/lib/playback/FullPlayerShowcase.svelte:118
 msgid "Close (Esc)"
 msgstr "Close (Esc)"
@@ -54,6 +49,11 @@ msgstr "Close (Esc)"
 #: src/lib/playback/FullPlayerShowcase.svelte:117
 msgid "Close Now Playing"
 msgstr "Close Now Playing"
+
+#: src/lib/playback/NowPlayingSidePanel.svelte:93
+#: src/lib/playback/NowPlayingSidePanel.svelte:137
+msgid "Close sidebar"
+msgstr "Close sidebar"
 
 #: src/lib/playback/PlaybackDevicePicker.svelte:98
 msgid "Connecting to your other devices…"

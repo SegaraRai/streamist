@@ -242,7 +242,8 @@
   }
 
   :root[data-title-bar] & {
-    padding-right: calc(var(--window-buttons-width) + 0.25rem);
+    /* The panel's button is next to those of the window: see `title-bar-button`. */
+    padding-right: var(--window-buttons-width);
   }
 }
 

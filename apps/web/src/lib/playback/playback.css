@@ -114,7 +114,14 @@
   padding-top: calc(4rem + var(--safe-area-top));
 }
 
+/* What is hovered lets the ambient colors through; the theme's own color is opaque and would sit on
+   them as a dark or pale spot. */
+@utility ambient-hover {
+  --hover: color-mix(in oklab, var(--ink) 10%, transparent);
+}
+
 @utility ambient-stage {
+  @apply ambient-hover;
   background-image:
     radial-gradient(
       circle at 78% 22%,
@@ -191,6 +198,7 @@
 
 @utility ambient-panel {
   &[data-ambient="true"] {
+    @apply ambient-hover;
     background:
       radial-gradient(
         circle at 58% 12rem,
@@ -207,6 +215,7 @@
 }
 
 @utility ambient-player {
+  @apply ambient-hover;
   background:
     radial-gradient(
       ellipse 34rem 9rem at clamp(8rem, 24%, 24rem) 100%,

@@ -90,7 +90,7 @@
     "fixed inset-0 z-55 hidden bg-black/55 backdrop-blur-xs playback-sidebar-scrim max-wide-shell:block",
   )}
   type="button"
-  aria-label={$t`Close`}
+  aria-label={$t`Close sidebar`}
   data-open={playback.mode === "desktop-panel"}
   onclick={close}
 ></button>
@@ -131,15 +131,15 @@
       {currentView && playback.current ? $t`Playing now` : $t`Listening activity`}
     </strong>
     <button
-      {...style("button-icon button-size-lg")}
+      {...style("button-icon button-size-lg title-bar-button")}
       type="button"
       onclick={close}
-      aria-label={$t`Close`}
+      aria-label={$t`Close sidebar`}
     >
       <!-- Beside the button that closes the window, a second cross would look like it. -->
       <span {...style("icon-lucide--x text-xl title-bar:hidden")}></span>
       <span {...style("hidden title-bar:grid")}>
-        <span {...style("icon-lucide--panel-right-close text-lg")}></span>
+        <span {...style("icon-lucide--panel-right-close text-base")}></span>
       </span>
     </button>
   </header>

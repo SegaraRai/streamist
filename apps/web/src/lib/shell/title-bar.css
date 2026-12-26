@@ -49,6 +49,23 @@
   }
 }
 
+/* A button right beside the window's own takes their shape and colors. */
+@utility title-bar-button {
+  :root[data-title-bar] & {
+    --hover: color-mix(in srgb, currentColor 10%, transparent);
+
+    width: 46px;
+    height: 48px;
+    border-radius: 0;
+    color: var(--ink);
+    outline-offset: -2px;
+  }
+
+  :root[data-title-bar][data-window-active="false"] &:not(:hover, :focus-visible) > * {
+    opacity: 0.45;
+  }
+}
+
 @utility window-buttons {
   /* The fonts that Windows 11 and 10 draw their own with. */
   font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets";
