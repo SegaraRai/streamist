@@ -188,6 +188,10 @@
     backdrop-filter: blur(calc(var(--header-cover, 0) * 24px));
   }
 
+  &[data-glow="artwork"] {
+    @apply ambient-hover;
+  }
+
   /* The ground of `ambient-hero`, so that the two read as one surface while the hero passes. */
   &[data-glow="artwork"]::before {
     background:

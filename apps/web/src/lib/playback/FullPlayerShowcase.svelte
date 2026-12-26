@@ -112,7 +112,9 @@
     data-title-bar-content
   >
     <button
-      {...style("text-inherit bg-surface/60 backdrop-blur-xl button-icon-shape button-size-lg")}
+      {...style(
+        "text-inherit bg-surface/60 backdrop-blur-xl button-icon-shape button-size-lg actionable:ah:bg-[linear-gradient(var(--hover),var(--hover))]",
+      )}
       type="button"
       aria-label={$t`Close Now Playing`}
       data-tooltip={$t`Close (Esc)`}

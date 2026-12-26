@@ -124,7 +124,7 @@
 >
   <span
     {...style(
-      "relative overflow-hidden h-1 w-full bg-subtle/55 rounded-full slider-track",
+      "relative overflow-hidden h-1 w-full bg-ink/25 rounded-full slider-track",
       preview !== undefined && "[--slider-cutout:0.5rem]",
       { [slider("or(hover,focus-visible)")]: "[--slider-cutout:0.5rem]" },
     )}

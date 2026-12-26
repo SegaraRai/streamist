@@ -152,6 +152,7 @@
 }
 
 @utility ambient-hero {
+  @apply ambient-hover;
   position: relative;
   isolation: isolate;
 
