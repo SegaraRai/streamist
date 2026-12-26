@@ -8,7 +8,7 @@ use tauri_plugin_opener::OpenerExt;
 use crate::{media_store::MediaStore, offline::Offline};
 
 #[cfg(target_os = "windows")]
-use super::login::receive_loopback;
+use super::login::{SignInResult, receive_loopback};
 use super::{AuthError, accounts::Accounts};
 
 #[tauri::command]
@@ -54,13 +54,19 @@ pub async fn native_auth_login(
         app.opener()
             .open_url(authorize_url.as_str(), None::<&str>)
             .map_err(|error| AuthError::Network(error.to_string()))?;
-        let callback = tauri::async_runtime::spawn_blocking(move || receive_loopback(listener))
-            .await
-            .map_err(|error| AuthError::Network(error.to_string()))??;
-        if !flow.handle_callback(&callback).await? {
-            return Err(AuthError::Cancelled);
-        }
-        accounts.finish(&flow).map(Some)
+        let (callback, browser) =
+            tauri::async_runtime::spawn_blocking(move || receive_loopback(listener))
+                .await
+                .map_err(|error| AuthError::Network(error.to_string()))??;
+        let result = match flow.handle_callback(&callback).await {
+            Ok(true) => accounts.finish(&flow).map(Some),
+            Ok(false) => Err(AuthError::Cancelled),
+            Err(error) => Err(error),
+        };
+        // Beside the app, which goes on at once.
+        let ended = SignInResult::of(&callback, &result);
+        tauri::async_runtime::spawn(async move { flow.answer_loopback(browser, ended).await });
+        result
     }
 
     #[cfg(not(any(target_os = "windows", target_os = "android")))]
