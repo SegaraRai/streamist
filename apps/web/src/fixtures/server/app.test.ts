@@ -50,8 +50,7 @@ describe("fixture Hono server", () => {
     const result = BootstrapResponseSchema.parse(await response.json());
     expect(result.ok && result.data.library.part?.search).toEqual({
       query: "zzz",
-      collections: 0,
-      tracks: 0,
+      counts: { album: 0, artist: 0, playlist: 0, track: 0 },
     });
   });
 

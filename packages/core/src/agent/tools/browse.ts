@@ -29,7 +29,7 @@ export const browseTools = {
     scopes: ["library:read"],
     effect: "read",
     description:
-      'Search titles, names, aliases and sort names, the closest matches first. Text may also match by its reading, such as Japanese kanji by kana, and is then listed last: check it, as it can be read otherwise. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
+      'Search titles, names, aliases and sort names, the closest matches first. Words may be in any order, such as an artist and a title. Text may also match by its reading, such as Japanese kanji by kana, and is then listed last: check it, as it can be read otherwise. Narrow by tags with tag:name, tag:"two words" or -tag:name. Returns compact results and a library revision for edits.',
     input: {
       query: z.string().trim().min(1).max(SEARCH_QUERY_MAX_LENGTH),
       kind: z.enum(["artist", "album", "playlist", "track"]).optional(),

@@ -9,6 +9,14 @@ export const PART_LIST_LENGTH = 96;
 /** Tracks of one collection that a part holds at most. */
 export const PART_COLLECTION_TRACKS = 300;
 
+/** How many of each kind there are. */
+const CountsSchema = z.object({
+  album: z.int().nonnegative(),
+  artist: z.int().nonnegative(),
+  playlist: z.int().nonnegative(),
+  track: z.int().nonnegative(),
+});
+
 /** The pages that show something of the library of their own, and `none` for the others. */
 const PageViewSchema = z.enum([
   "home",
@@ -45,12 +53,7 @@ export type LibraryView = z.infer<typeof LibraryViewSchema>;
 export const LibraryPartSchema = z.object({
   view: LibraryViewSchema,
   /** How much the whole library holds. */
-  counts: z.object({
-    album: z.int().nonnegative(),
-    artist: z.int().nonnegative(),
-    playlist: z.int().nonnegative(),
-    track: z.int().nonnegative(),
-  }),
+  counts: CountsSchema,
   /** How many tracks each listed collection has, whose tracks the part may leave out. */
   trackCounts: z.record(z.string(), z.int().nonnegative()),
   /**
@@ -68,12 +71,11 @@ export const LibraryPartSchema = z.object({
       }),
     )
     .optional(),
-  /** What was searched, and how much of the whole library matches it. */
+  /** What was searched, and how much of each kind in the whole library matches it. */
   search: z
     .object({
       query: z.string(),
-      collections: z.int().nonnegative(),
-      tracks: z.int().nonnegative(),
+      counts: CountsSchema,
     })
     .optional(),
 });

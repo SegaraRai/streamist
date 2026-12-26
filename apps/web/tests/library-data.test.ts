@@ -74,7 +74,7 @@ describe("library page data", () => {
     const ranks = expected.collections.map(({ title }) => ["ユキ", "ゆ・き"].indexOf(title));
     expect(ranks[0]).toBe(0);
     expect(expected.collections.at(-1)!.title).not.toBe("ユキ");
-    expect(found.total).toBe(expected.total);
+    expect(found.counts).toEqual(expected.counts);
     expect(ids(found.tracks)).toEqual(ids(expected.tracks).slice(0, 96));
     expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
   });
@@ -87,7 +87,7 @@ describe("library page data", () => {
       const expected = searchPageData(library, query, searchReadings)!;
       const found = searchPageData(rendered("search", query), query, searchReadings)!;
       expect(found.pending).toBe(false);
-      expect(found.total).toBe(expected.total);
+      expect(found.counts).toEqual(expected.counts);
       expect(ids(found.tracks)).toEqual(ids(expected.tracks).slice(0, 96));
       expect(ids(found.collections)).toEqual(ids(expected.collections).slice(0, 96));
     }

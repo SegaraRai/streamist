@@ -193,12 +193,17 @@ msgstr "アルバムが見つかりません"
 #: src/routes/(app)/albums/+page.svelte:18
 #: src/routes/(app)/albums/+page.svelte:22
 #: src/routes/(app)/artists/[id]/+page.svelte:88
+#: src/routes/(app)/search/+page.svelte:45
 msgid "Albums"
 msgstr "アルバム"
 
 #: src/lib/library/AliasEditor.svelte:38
 msgid "Aliases"
 msgstr "別名"
+
+#: src/routes/(app)/search/+page.svelte:305
+msgid "All"
+msgstr "すべて"
 
 #. placeholder {0}: collection.aliases.join(", ")
 #: src/routes/(app)/artists/[id]/+page.svelte:79
@@ -232,10 +237,11 @@ msgstr "アーティストが見つかりません"
 
 #: src/routes/(app)/artists/+page.svelte:18
 #: src/routes/(app)/artists/+page.svelte:21
+#: src/routes/(app)/search/+page.svelte:46
 msgid "Artists"
 msgstr "アーティスト"
 
-#: src/routes/(app)/search/+page.svelte:193
+#: src/routes/(app)/search/+page.svelte:256
 msgid "Artists, albums, tracks, or playlists"
 msgstr "アーティスト、アルバム、トラック、プレイリスト"
 
@@ -289,9 +295,13 @@ msgstr "すべての参加者にアーティストを選び、メインアーテ
 msgid "Choose an image file"
 msgstr "画像ファイルを選択してください"
 
-#: src/routes/(app)/search/+page.svelte:309
+#: src/lib/library/RecentSearches.svelte:88
 msgid "Clear history"
 msgstr "履歴を消去"
+
+#: src/routes/(app)/search/+page.svelte:267
+msgid "Clear search"
+msgstr "検索をクリア"
 
 #: src/lib/images/ImageViewer.svelte:498
 #: src/lib/library/TrackActions.svelte:763
@@ -306,7 +316,7 @@ msgstr "閉じる (Esc)"
 msgid "Collection actions"
 msgstr "コレクション操作"
 
-#: src/routes/(app)/search/+page.svelte:223
+#: src/routes/(app)/search/+page.svelte:318
 msgid "Collections"
 msgstr "コレクション"
 
@@ -735,6 +745,10 @@ msgstr "インスト、BGM、ASMR…"
 msgid "Keep <0>{0}</0> as the credited name on migrated albums and tracks"
 msgstr "移動するアルバムとトラックのクレジット表記に <0>{0}</0> を残す"
 
+#: src/routes/(app)/search/+page.svelte:293
+msgid "Kind of results"
+msgstr "結果の種類"
+
 #: src/lib/library/LanguageField.svelte:49
 msgid "Language"
 msgstr "言語"
@@ -880,7 +894,7 @@ msgstr "引き継がれない情報"
 msgid "Not used"
 msgstr "未使用"
 
-#: src/routes/(app)/search/+page.svelte:242
+#: src/routes/(app)/search/+page.svelte:341
 msgid "Nothing found"
 msgstr "見つかりませんでした"
 
@@ -978,6 +992,7 @@ msgstr "プレイリストが見つかりません"
 
 #: src/routes/(app)/playlists/+page.svelte:31
 #: src/routes/(app)/playlists/+page.svelte:34
+#: src/routes/(app)/search/+page.svelte:47
 msgid "Playlists"
 msgstr "プレイリスト"
 
@@ -1017,7 +1032,7 @@ msgstr "プロデュース"
 msgid "Profile visibility"
 msgstr "プロファイルの表示設定"
 
-#: src/routes/(app)/search/+page.svelte:266
+#: src/lib/library/RecentSearches.svelte:77
 msgid "Recent searches"
 msgstr "最近の検索"
 
@@ -1043,7 +1058,7 @@ msgstr "リミックス"
 msgid "Remove {artistTitle} from credits"
 msgstr "{artistTitle}をクレジットから削除"
 
-#: src/routes/(app)/search/+page.svelte:288
+#: src/lib/library/RecentSearches.svelte:120
 msgid "Remove {item}"
 msgstr "{item}を履歴から削除"
 
@@ -1090,7 +1105,7 @@ msgid "Restored “{0}”"
 msgstr "「{0}」を復元しました"
 
 #. placeholder {0}: app.formatCount(total)
-#: src/routes/(app)/search/+page.svelte:215
+#: src/routes/(app)/search/+page.svelte:288
 msgid "Results for “<0>{query}</0>” ({0})"
 msgstr "「<0>{query}</0>」の検索結果：{0}件"
 
@@ -1135,12 +1150,12 @@ msgstr "保存"
 msgid "Saving…"
 msgstr "保存中…"
 
-#: src/routes/(app)/search/+page.svelte:172
-#: src/routes/(app)/search/+page.svelte:175
+#: src/routes/(app)/search/+page.svelte:234
+#: src/routes/(app)/search/+page.svelte:237
 msgid "Search"
 msgstr "検索"
 
-#: src/routes/(app)/search/+page.svelte:256
+#: src/routes/(app)/search/+page.svelte:378
 msgid "Search across locally cached music, even when you are offline."
 msgstr "オフラインでも、端末にキャッシュされた音楽を検索できます。"
 
@@ -1264,7 +1279,7 @@ msgstr "歌詞が長すぎます"
 msgid "The processed image was not added"
 msgstr "処理した画像を追加できませんでした"
 
-#: src/routes/(app)/search/+page.svelte:207
+#: src/routes/(app)/search/+page.svelte:281
 msgid "The requested page could not be loaded."
 msgstr "要求されたページを読み込めませんでした。"
 
@@ -1319,7 +1334,8 @@ msgid "Track number"
 msgstr "トラック番号"
 
 #: src/routes/(app)/artists/[id]/+page.svelte:108
-#: src/routes/(app)/search/+page.svelte:233
+#: src/routes/(app)/search/+page.svelte:48
+#: src/routes/(app)/search/+page.svelte:328
 #: src/routes/(app)/tracks/+page.svelte:18
 #: src/routes/(app)/tracks/+page.svelte:22
 msgid "Tracks"
@@ -1344,7 +1360,7 @@ msgstr "{0}のトラック"
 msgid "Trash"
 msgstr "ゴミ箱"
 
-#: src/routes/(app)/search/+page.svelte:245
+#: src/routes/(app)/search/+page.svelte:344
 msgid "Try a title, artist, or album name, or a tag such as tag:BGM."
 msgstr "タイトル、アーティスト、アルバム名、またはtag:BGMのようなタグをお試しください。"
 
@@ -1352,7 +1368,7 @@ msgstr "タイトル、アーティスト、アルバム名、またはtag:BGM�
 msgid "Try again"
 msgstr "再試行"
 
-#: src/routes/(app)/search/+page.svelte:204
+#: src/routes/(app)/search/+page.svelte:278
 msgid "Unable to load library"
 msgstr "ライブラリを読み込めませんでした"
 
@@ -1395,7 +1411,7 @@ msgstr "削除したものは{TRASH_RETENTION_DAYS}日間ここに残り、そ�
 msgid "Your library changed. Review the updated preview before merging."
 msgstr "ライブラリが更新されました。統合内容をもう一度確認してください。"
 
-#: src/routes/(app)/search/+page.svelte:253
+#: src/routes/(app)/search/+page.svelte:375
 msgid "Your library is close at hand."
 msgstr "ライブラリをすぐ検索できます。"
 

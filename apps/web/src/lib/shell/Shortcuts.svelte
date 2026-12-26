@@ -5,6 +5,7 @@
   import { style } from "stillwind/svelte";
   import { tick } from "svelte";
 
+  import { focusSearchField } from "#lib/search/search-field.ts";
   import { useApp } from "#lib/state.svelte.ts";
   import { openActionMenuFrom } from "#lib/ui/context-menu.ts";
   import ModalDialog from "#lib/ui/ModalDialog.svelte";
@@ -210,7 +211,10 @@
     if (client.route(page.url.pathname) !== "/search") {
       await goto(client.href("/search"));
     }
-    document.querySelector<HTMLInputElement>("[data-search-input]")?.focus();
+    const field = document.querySelector<HTMLInputElement>("[data-search-input]");
+    if (field) {
+      focusSearchField(field);
+    }
   }
 
   const groups = $derived([

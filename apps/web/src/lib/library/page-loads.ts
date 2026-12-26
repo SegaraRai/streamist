@@ -95,7 +95,12 @@ export function searchPageData(library: LibraryContents, query: string, readings
       pending: true,
       collections: [],
       tracks: [],
-      total: 0,
+      counts: {
+        album: 0,
+        artist: 0,
+        playlist: 0,
+        track: 0,
+      },
     };
   }
   // Kept for the next query, as while it is typed: preparing the texts is most of the work.
@@ -120,6 +125,11 @@ export function searchPageData(library: LibraryContents, query: string, readings
     // What the first results name can match too, but comes later than those the part leaves out.
     collections: answer ? collections.slice(0, PART_LIST_LENGTH) : collections,
     tracks: answer ? tracks.slice(0, PART_LIST_LENGTH) : tracks,
-    total: answer ? answer.collections + answer.tracks : collections.length + tracks.length,
+    counts: answer?.counts ?? {
+      album: collections.filter(({ kind }) => kind === "album").length,
+      artist: collections.filter(({ kind }) => kind === "artist").length,
+      playlist: collections.filter(({ kind }) => kind === "playlist").length,
+      track: tracks.length,
+    },
   };
 }

@@ -32,7 +32,7 @@ describe("searching Japanese", () => {
     ["たかはしよ", "高橋陽菜"],
     ["𠮷のや", "𠮷野家"],
   ])("finds %s in %s by its reading", (query, text) => {
-    expect(rank(query, text)).toBe(3);
+    expect(rank(query, text)).toBe(4);
   });
 
   it("takes the forms of a kanji for the same", () => {
@@ -41,8 +41,8 @@ describe("searching Japanese", () => {
     expect(rank("吉野家", "𠮷野家")).toBe(1);
     expect(rank("渡辺", "渡邊", "渡邉")).toBe(1);
     expect(rank("山崎", "山﨑")).toBe(1);
-    expect(rank("たかはし", "髙橋")).toBe(3);
-    expect(rank("よしのや", "𠮷野家")).toBe(3);
+    expect(rank("たかはし", "髙橋")).toBe(4);
+    expect(rank("よしのや", "𠮷野家")).toBe(4);
     // Other words, though both have a form in common with a third kanji.
     expect(rank("堺", "世界")).toBe(0);
     expect(rank("財", "海賊")).toBe(0);

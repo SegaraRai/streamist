@@ -48,8 +48,12 @@ function selectSearch(part: PartSelection, { query = "" }: LibraryViewOptions): 
   const found = searchIndex(part.library, query);
   part.search = {
     query,
-    collections: found ? found.albums.length + found.artists.length + found.playlists.length : 0,
-    tracks: found?.tracks.length ?? 0,
+    counts: {
+      album: found?.albums.length ?? 0,
+      artist: found?.artists.length ?? 0,
+      playlist: found?.playlists.length ?? 0,
+      track: found?.tracks.length ?? 0,
+    },
   };
   if (!found) {
     return;

@@ -134,10 +134,11 @@ changes, not because an alternative became popular.
   album's. An exclusion wins over an inclusion so that "exclude R18" hides a track that
   "include vocals" also matches.
 - **Search knows readings, not languages.** A match is as written, as written but for spaces and
-  punctuation, or by its reading, in that order. Only the last depends on a language, and each
-  language that needs it is one part under `packages/core/src/search/`, such as `ja/`, that says
-  whether what was typed can be a reading of its own. The letters typed decide, not the language
-  of the page, since a library holds more languages than its owner's.
+  punctuation, by each of its words in any order, or by reading, in that order. Only the last
+  depends on a language, and each language that needs it is one part under
+  `packages/core/src/search/`, such as `ja/`, that says whether what was typed can be a reading
+  of its own. The letters typed decide, not the language of the page, since a library holds more
+  languages than its owner's.
 - **Japanese search tries every reading of a kanji instead of guessing one.** Morphological
   analyzers settle on one reading, which is mostly right for titles and often wrong for names
   (陽菜, 結衣), and their dictionaries take about 18 MB. A table of the readings of single kanji

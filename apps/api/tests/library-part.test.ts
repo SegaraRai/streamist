@@ -66,7 +66,12 @@ async function libraryOf(count: number) {
   const tracks: { id: string; albumId: string }[] = [];
   for (const { id: albumId, credits } of albums) {
     for (let index = 0; index < 2; index++) {
-      const track = { id: randomUUIDv7(), albumId, artistId: credits[0]!.artistId };
+      const track = {
+        id: randomUUIDv7(),
+        title: "Song",
+        albumId,
+        artistId: credits[0]!.artistId,
+      };
       createTrack(lib, { userId, revision: lib.revision(), track });
       tracks.push(track);
     }
@@ -156,17 +161,20 @@ it("answers a page of a large library with what it shows, as the whole library h
     expect(settings.part?.tagUsage).toEqual({ [tag.id]: { albums: 1, tracks: 0 } });
 
     const search = (query: string) => read("search", null, { query });
-    // "Artist 7" is credited on two albums, and "Album 7" matches ten more titles.
-    const byArtist = await search("artist 7 ");
-    expect(byArtist.part?.search).toEqual({ query: "artist 7 ", collections: 3, tracks: 4 });
-    expect(ids(byArtist.entities, "artist")).toEqual([artists[7]!.id]);
-    expect(byArtist.part?.trackCounts[artists[7]!.id]).toBe(4);
+    // "Artist 17" is credited on two albums, one of which is "Album 17".
+    const byArtist = await search("artist 17 ");
+    expect(byArtist.part?.search).toEqual({
+      query: "artist 17 ",
+      counts: { album: 2, artist: 1, playlist: 0, track: 4 },
+    });
+    expect(ids(byArtist.entities, "artist")).toEqual([artists[17]!.id]);
+    expect(byArtist.part?.trackCounts[artists[17]!.id]).toBe(4);
     const tagged = await search("tag:live");
-    expect(tagged.part?.search).toMatchObject({ collections: 1, tracks: 2 });
+    expect(tagged.part?.search).toMatchObject({ counts: { album: 1, track: 2 } });
     expect(ids(tagged.entities, "album")).toEqual([albums[0]!.id]);
     // Of more than a page lists, the first are here, and the rest is counted.
     const many = await search("album");
-    expect(many.part?.search).toMatchObject({ collections: 100, tracks: 200 });
+    expect(many.part?.search).toMatchObject({ counts: { album: 100, track: 200 } });
     expect(ids(many.entities, "track")).toHaveLength(PART_LIST_LENGTH);
     expect(ids(many.entities, "album")).toEqual(expect.arrayContaining(newest.map(({ id }) => id)));
     expect((await search(" ")).entities).toEqual([]);

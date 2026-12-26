@@ -34,8 +34,23 @@ it("matches a query across the texts of one item", () => {
   expect(rank("songalice", "Song", "Alice")).toBe(0);
 });
 
+it("matches words in any order and wherever they are, below a match of the whole query", () => {
+  expect(rank("alice song", "Song", "Alice")).toBe(3);
+  expect(rank("song roads", "Song", "Alice", "Roads")).toBe(3);
+  expect(rank("alice - song", "Song", "Alice")).toBe(3);
+  expect(rank("acdc back", "Back in Black", "AC/DC")).toBe(3);
+  expect(rank("alice missing", "Song", "Alice")).toBe(0);
+  expect(rank("- !", "Song")).toBe(0);
+  // A word starts one of the text's, but where words are written without spaces.
+  expect(rank("alice 7", "Song 17", "Alice")).toBe(0);
+  expect(rank("alice so", "Song 17", "Alice")).toBe(3);
+  expect(rank("alice ドル", "アイドル", "Alice")).toBe(3);
+  // One word by its reading makes it a match by reading.
+  expect(rank("alice four", "4 Seasons", "Alice")).toBe(4);
+});
+
 it("asks the languages whose reading the query may be, and ranks their matches last", () => {
-  expect(rank("fourseasons", "4 Seasons")).toBe(3);
+  expect(rank("fourseasons", "4 Seasons")).toBe(4);
   expect(rank("four", "4 Seasons", "Four")).toBe(1);
   expect(rank("four4", "4 4")).toBe(0);
   expect(textMatcher("four", [])(textPreparer()(["4"]))).toBe(0);
@@ -48,5 +63,5 @@ it("takes the same prepared texts for one query after another", () => {
   const ranks = (query: string) => [first, second].map(textMatcher(query, [numerals]));
   expect(ranks("alice")).toEqual([1, 1]);
   expect(ranks("snow flakes")).toEqual([2, 0]);
-  expect(ranks("fourseasons")).toEqual([0, 3]);
+  expect(ranks("fourseasons")).toEqual([0, 4]);
 });

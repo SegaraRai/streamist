@@ -1,9 +1,11 @@
 <script lang="ts">
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { searchReadings } from "@streamist/core";
+  import { searchReadings, type LibrarySearchKind } from "@streamist/core";
   import { Trans, t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
+  import { tick } from "svelte";
+  import type { Attachment } from "svelte/attachments";
 
   import CollectionGrid from "#lib/library/CollectionGrid.svelte";
   import {
@@ -15,52 +17,100 @@
   } from "#lib/library/history.ts";
   import LibraryLoading from "#lib/library/LibraryLoading.svelte";
   import { searchPageData } from "#lib/library/page-loads.ts";
+  import RecentSearches from "#lib/library/RecentSearches.svelte";
   import TrackList from "#lib/library/TrackList.svelte";
+  import { focusSearchField } from "#lib/search/search-field.ts";
   import PageIntro from "#lib/shell/PageIntro.svelte";
   import { useApp } from "#lib/state.svelte.ts";
   import { watchStorage } from "#lib/storage-sync.ts";
-  import { arrowItem, enterList, onListEntry, passToNeighbour } from "#lib/ui/arrow-focus.ts";
+  import { enterList } from "#lib/ui/arrow-focus.ts";
+
+  const KINDS = ["album", "artist", "playlist", "track"] as const satisfies LibrarySearchKind[];
+
+  /** Where the focus brings up a keyboard over the page. */
+  const TOUCH = style.media("touch");
 
   const app = useApp();
   const client = app.client;
 
-  let query = $state(page.url.searchParams.get("q") ?? app.lastSearch);
+  let query = $state(keptUrl().searchParams.get("q") ?? app.lastSearch);
+  let chosenKind = $state(kindIn(keptUrl()));
   let searches = $state<string[]>([]);
   let container = $state<HTMLElement>();
   let field = $state<HTMLInputElement>();
-  let recent = $state<HTMLElement>();
 
   const results = $derived(searchPageData(app.library.contents, query, searchReadings));
+
+  const kindLabels: Record<LibrarySearchKind, string> = $derived({
+    album: $t`Albums`,
+    artist: $t`Artists`,
+    playlist: $t`Playlists`,
+    track: $t`Tracks`,
+  });
+  const foundKinds = $derived(KINDS.filter((item) => results && results.counts[item] > 0));
+  /** The kind that is shown alone: not one that the query finds nothing of. */
+  const kind = $derived(foundKinds.find((item) => item === chosenKind) ?? null);
+  const total = $derived(foundKinds.reduce((sum, item) => sum + results!.counts[item], 0));
+  const collections = $derived(
+    (results?.collections ?? []).filter((item) => !kind || item.kind === kind),
+  );
+  const tracks = $derived(!kind || kind === "track" ? (results?.tracks ?? []) : []);
+
+  /** The address as kept below: back on such an entry, `page.url` is the one it had before. */
+  function keptUrl() {
+    return page.shallow?.url ?? page.url;
+  }
+
+  function kindIn(url: { searchParams: Pick<URLSearchParams, "get"> }): LibrarySearchKind | null {
+    const value = url.searchParams.get("kind");
+    return KINDS.find((item) => item === value) ?? null;
+  }
 
   /** Whether another page of the app led here, for browsers that do not tell what is behind. */
   let cameFromApp = false;
 
   // A tag link opens this page with `?q=`, also when it is already open; a link without one, such
   // as the navigation's, comes back to what was searched last.
-  afterNavigate(({ from, shallow }) => {
-    // Keeping the query in the address, as below, is one too, and `page.url` still has the old one.
-    if (shallow) {
+  afterNavigate(async ({ from, shallow, type }) => {
+    // Keeping the query in the address, as below, is one too, and changes nothing here.
+    if (shallow && type === "goto") {
       return;
     }
     cameFromApp ||= from !== null;
-    query = page.url.searchParams.get("q") ?? app.lastSearch;
+    const url = keptUrl();
+    const asked = url.searchParams.get("q");
+    query = asked ?? app.lastSearch;
+    chosenKind = kindIn(url);
+    // The navigation's link is there to search, where that does not cover the page with a keyboard.
+    if (type === "link" && asked === null && !matchMedia(TOUCH).matches) {
+      await tick();
+      if (field) {
+        focusSearchField(field);
+      }
+    }
   });
 
-  // The address keeps the query too, so that going back to this page or reloading it finds it.
+  // The address keeps the query and the kind too, so that going back to this page or reloading it finds it.
   $effect(() => {
     const current = query;
+    const currentKind = current ? chosenKind : null;
     app.lastSearch = current;
     // Waits for a pause in typing: browsers limit how often a page may replace its address.
     const timer = setTimeout(() => {
       // Not `page.url`, which a shallow change of the address leaves as it was.
       const url = new URL(location.href);
-      if ((url.searchParams.get("q") ?? "") === current) {
+      if ((url.searchParams.get("q") ?? "") === current && kindIn(url) === currentKind) {
         return;
       }
-      if (current) {
-        url.searchParams.set("q", current);
-      } else {
-        url.searchParams.delete("q");
+      for (const [name, value] of [
+        ["q", current],
+        ["kind", currentKind],
+      ] as const) {
+        if (value) {
+          url.searchParams.set(name, value);
+        } else {
+          url.searchParams.delete(name);
+        }
       }
       goto(url, {
         state: page.state,
@@ -78,6 +128,36 @@
       searches = rememberSearch(client, query, app.user.id);
     }
   }
+
+  function clearSearch() {
+    query = "";
+    chosenKind = null;
+    field?.focus();
+  }
+
+  /**
+   * Remembers the search once a result is opened, played or otherwise used: the results show while
+   * typing, so that few searches are submitted.
+   */
+  const rememberOnUse: Attachment<HTMLElement> = (element) => {
+    const used = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest("a, button, [role=row]")) {
+        commitSearch();
+      }
+    };
+    // Shift with Enter plays a card without a click.
+    const keyDown = (event: KeyboardEvent) => {
+      if (event.key === "Enter" && event.shiftKey && !event.repeat) {
+        used(event);
+      }
+    };
+    element.addEventListener("click", used);
+    element.addEventListener("keydown", keyDown);
+    return () => {
+      element.removeEventListener("click", used);
+      element.removeEventListener("keydown", keyDown);
+    };
+  };
 
   /**
    * Escape clears the search, and with nothing to clear goes back to the page before. It comes
@@ -110,8 +190,7 @@
     event.stopPropagation();
     // Holding the key clears, but does not leave the page as well.
     if (query) {
-      query = "";
-      field?.focus();
+      clearSearch();
     } else if (!event.repeat) {
       history.back();
     }
@@ -133,23 +212,6 @@
     if (first) {
       event.preventDefault();
       enterList(first, event.key);
-    }
-  }
-
-  /** Left and right walk the recent searches, which lie side by side, and up leaves them. */
-  function searchesKeyDown(event: KeyboardEvent & { currentTarget: HTMLElement }) {
-    const button = arrowItem(event, "button");
-    const list = event.currentTarget;
-    if (!button || !event.key.startsWith("Arrow")) {
-      return;
-    }
-    event.preventDefault();
-    if (event.key === "ArrowUp") {
-      passToNeighbour(event, list, button);
-    } else if (event.key !== "ArrowDown") {
-      const buttons = [...list.querySelectorAll("button")];
-      const step = event.key === "ArrowRight" ? 1 : -1;
-      buttons.at(Math.max(0, buttons.indexOf(button as HTMLButtonElement) + step))?.focus();
     }
   }
 
@@ -182,21 +244,33 @@
       commitSearch();
     }}
   >
-    <label {...style("flex items-center gap-3 border-line border-b-2 focus-within:border-accent")}>
-      <span {...style("icon-lucide--search text-xl")}></span>
-      <input
-        bind:this={field}
-        {...style("h-16 w-full text-xl bg-transparent border-0 outline-0")}
-        name="q"
-        autocomplete="off"
-        enterkeyhint="search"
-        placeholder={$t`Artists, albums, tracks, or playlists`}
-        data-list-field
-        data-search-input
-        onkeydown={fieldKeyDown}
-        bind:value={query}
-      />
-    </label>
+    <div {...style("flex items-center gap-2 border-line border-b-2 focus-within:border-accent")}>
+      <label {...style("flex min-w-0 flex-1 items-center gap-3")}>
+        <span {...style("icon-lucide--search flex-none text-xl")}></span>
+        <input
+          bind:this={field}
+          {...style("h-16 w-full min-w-0 text-xl bg-transparent border-0 outline-0")}
+          name="q"
+          autocomplete="off"
+          enterkeyhint="search"
+          placeholder={$t`Artists, albums, tracks, or playlists`}
+          data-list-field
+          data-search-input
+          onkeydown={fieldKeyDown}
+          bind:value={query}
+        />
+      </label>
+      {#if query}
+        <button
+          {...style("button-icon")}
+          type="button"
+          aria-label={$t`Clear search`}
+          onclick={clearSearch}
+        >
+          <span {...style("icon-lucide--x text-xl")}></span>
+        </button>
+      {/if}
+    </div>
   </form>
   {#if results?.pending && app.library.status === "error"}
     <div {...style("empty-state")}>
@@ -210,33 +284,58 @@
   {:else if results?.pending}
     <LibraryLoading />
   {:else if results}
-    {const { collections, tracks, total } = $derived(results)}
     <p {...style("mt-5 text-muted")}>
       <Trans>
         Results for “<strong>{query}</strong>” ({app.formatCount(total)})
       </Trans>
     </p>
-    {#if collections.length}
-      <section {...style("mt-15")}>
-        <header {...style("section-heading-row")}>
-          <h2>
-            {$t`Collections`}
-          </h2>
-        </header>
-        <CollectionGrid {collections} />
-      </section>
+    {#if foundKinds.length > 1}
+      <div {...style("flex mt-5 flex-wrap gap-2")} role="group" aria-label={$t`Kind of results`}>
+        {#each [null, ...foundKinds] as item}
+          <button
+            {...style(
+              "[--button-gap:0.4rem] [--button-radius:9999px] [--button-size:2.25rem] button-secondary aria-pressed:text-canvas aria-pressed:bg-ink actionable:ah:aria-pressed:bg-ink/85",
+            )}
+            type="button"
+            aria-pressed={kind === item}
+            onclick={() => {
+              chosenKind = item;
+            }}
+          >
+            {item ? kindLabels[item] : $t`All`}
+            <span {...style("font-normal text-xs tabular-nums opacity-70")}>
+              {app.formatCount(item ? results.counts[item] : total)}
+            </span>
+          </button>
+        {/each}
+      </div>
     {/if}
-    {#if tracks.length}
-      <section {...style("mt-15")}>
-        <header {...style("section-heading-row")}>
-          <h2>
-            {$t`Tracks`}
-          </h2>
-        </header>
-        <TrackList {tracks} />
-      </section>
-    {/if}
-    {#if !tracks.length && !collections.length}
+    <div {@attach rememberOnUse}>
+      {#if collections.length}
+        <section {...style("mt-10")}>
+          <header {...style("section-heading-row")}>
+            <h2>
+              {kind ? kindLabels[kind] : $t`Collections`}
+            </h2>
+          </header>
+          <CollectionGrid {collections} />
+        </section>
+      {/if}
+      {#if tracks.length}
+        <section {...style("mt-10")}>
+          <header {...style("section-heading-row")}>
+            <h2>
+              {$t`Tracks`}
+            </h2>
+          </header>
+          <TrackList {tracks} />
+        </section>
+      {/if}
+    </div>
+    {#if total > 0 && !tracks.length && !collections.length}
+      <!-- The first results that the server rendered have none of this kind. -->
+      <LibraryLoading />
+    {:else if total === 0}
       <div {...style("empty-state")}>
         <h2>
           {$t`Nothing found`}
@@ -246,6 +345,29 @@
         </p>
       </div>
     {/if}
+  {:else if searches.length}
+    <RecentSearches
+      {searches}
+      onchoose={(search, byKey) => {
+        query = search;
+        // The list goes away, and with it the button that a key has the focus on.
+        if (byKey) {
+          field?.focus();
+        }
+      }}
+      onremove={(search) => {
+        if (app.user) {
+          searches = removeSearch(client, search, app.user.id);
+        }
+      }}
+      onclear={() => {
+        if (app.user) {
+          clearSearches(client, app.user.id);
+        }
+        searches = [];
+      }}
+      onempty={() => field?.focus()}
+    />
   {:else}
     <div {...style("empty-state")}>
       <span {...style("icon-lucide--search m-auto text-3xl text-subtle")}></span>
@@ -255,61 +377,6 @@
       <p>
         {$t`Search across locally cached music, even when you are offline.`}
       </p>
-      {#if searches.length}
-        <div
-          {@attach onListEntry(() => {
-            recent?.querySelector("button")?.focus();
-          })}
-          bind:this={recent}
-          {...style("flex mt-4 flex-wrap justify-center gap-2")}
-          role="group"
-          aria-label={$t`Recent searches`}
-          data-list="searches"
-          onkeydown={searchesKeyDown}
-        >
-          {#each searches as item}
-            <span>
-              <button
-                {...style("px-3 py-2 bg-raised rounded-full")}
-                type="button"
-                onclick={(event) => {
-                  query = item;
-                  // Chosen with a key, the focus goes back to the field, as the button goes away.
-                  if (event.detail === 0) {
-                    field?.focus();
-                  }
-                }}
-              >
-                {item}
-              </button>
-              <button
-                {...style("button-icon")}
-                type="button"
-                aria-label={$t`Remove ${item}`}
-                onclick={() => {
-                  if (app.user) {
-                    searches = removeSearch(client, item, app.user.id);
-                  }
-                }}
-              >
-                <span {...style("icon-lucide--x")}></span>
-              </button>
-            </span>
-          {/each}
-          <button
-            {...style("button-secondary")}
-            type="button"
-            onclick={() => {
-              if (app.user) {
-                clearSearches(client, app.user.id);
-              }
-              searches = [];
-            }}
-          >
-            {$t`Clear history`}
-          </button>
-        </div>
-      {/if}
     </div>
   {/if}
 </div>

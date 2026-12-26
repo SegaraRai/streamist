@@ -154,6 +154,7 @@ export function createTrack(
       id: string;
       albumId: string;
       artistId: string;
+      title?: string;
       tagIds?: string[];
     };
     analysis?: AudioAnalysis;
@@ -178,7 +179,7 @@ export function createTrack(
           value: {
             entityType: "track",
             userId,
-            title: track.id,
+            title: track.title ?? track.id,
             sourceFileId: randomUUIDv7(),
             trackNumber: 1,
             durationMs: 1_000,
