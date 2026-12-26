@@ -1,6 +1,6 @@
 import { setupI18n, type I18n, type MessageDescriptor, type Messages } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { Locale } from "@streamist/core";
+import { DEFAULT_LOCALE, LOCALES, type Locale } from "@streamist/core";
 
 import { deviceLocale, localeFrom } from "./i18n/locale.ts";
 import { messages as en } from "./i18n/locales/en.ts";
@@ -13,13 +13,20 @@ export const catalogs = {
   ja,
 } satisfies Record<Locale, Messages>;
 
-const localeI18n = {
-  en: setupI18n({ locale: "en", messages: { en } }),
-  ja: setupI18n({ locale: "ja", messages: { ja } }),
-} satisfies Record<Locale, I18n>;
+const localeI18n = Object.fromEntries(
+  LOCALES.map((locale) => [
+    locale,
+    setupI18n({
+      locale,
+      messages: {
+        [locale]: catalogs[locale],
+      },
+    }),
+  ]),
+) as Record<Locale, I18n>;
 
 export const appI18n = setupI18n({
-  locale: "en",
+  locale: DEFAULT_LOCALE,
   messages: catalogs,
 });
 

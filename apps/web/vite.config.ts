@@ -1,4 +1,5 @@
 import { stillwind } from "@stillwind/integration/vite";
+import { LOCALES } from "@streamist/core";
 import adapterCloudflare from "@sveltejs/adapter-cloudflare";
 import { sveltekit } from "@sveltejs/kit/vite";
 import fetchletAdapter from "fetchlet/sveltekit";
@@ -96,7 +97,7 @@ export default defineConfig(({ command, mode }) => {
                   "Intl.Segmenter",
                 ],
                 intl: {
-                  locales: ["en", "ja"],
+                  locales: [...LOCALES],
                   timeZoneData: "golden",
                 },
               })
@@ -225,7 +226,17 @@ export default defineConfig(({ command, mode }) => {
           command: "streamist-check-i18n",
           dependsOn: ["sync"],
           cache: {
-            input: ["lingui.config.ts", "lingui.native.config.ts", "src/**", ...cacheExcludes],
+            input: [
+              "lingui.config.ts",
+              "lingui.native.config.ts",
+              // The languages the catalogs are for.
+              {
+                pattern: "packages/core/src/locale.ts",
+                base: "workspace",
+              },
+              "src/**",
+              ...cacheExcludes,
+            ],
           },
         },
         "check:routes": {

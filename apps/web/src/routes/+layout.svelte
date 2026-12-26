@@ -3,6 +3,7 @@
   import { onNavigate } from "$app/navigation";
   import { page } from "$app/state";
   import { setupI18n } from "@lingui/core";
+  import { DEFAULT_LOCALE } from "@streamist/core";
   import { setLinguiContext } from "lingui-for-svelte";
   import { style } from "stillwind/svelte";
   import { onMount, untrack } from "svelte";
@@ -54,7 +55,7 @@
 
   // Context must be set before the component awaits anything.
   const layoutI18n = setupI18n({
-    locale: "en",
+    locale: DEFAULT_LOCALE,
     messages: catalogs,
   });
   setLinguiContext(layoutI18n);

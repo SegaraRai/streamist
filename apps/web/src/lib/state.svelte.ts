@@ -1,7 +1,7 @@
 import { browser } from "$app/env";
 import { msg } from "@lingui/core/macro";
 import type { Job } from "@streamist/client";
-import type { PlaybackSummary, Profile, User } from "@streamist/core";
+import { DEFAULT_LOCALE, type PlaybackSummary, type Profile, type User } from "@streamist/core";
 import { getContext, setContext, untrack } from "svelte";
 
 import { AppUpdate } from "#lib/about/app-update.svelte.ts";
@@ -105,7 +105,7 @@ export class AppState {
   jobsNotices = $state(0);
 
   #initialising: Promise<void> | null = null;
-  #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? "en"));
+  #countFormat = $derived(new Intl.NumberFormat(this.user?.locale ?? DEFAULT_LOCALE));
   /** Open screens that show whether the server converts media, such as the import screen. */
   #readinessWatchers = $state(0);
   /** Whether the readiness or the jobs were read on this page, which a seed must not replace. */

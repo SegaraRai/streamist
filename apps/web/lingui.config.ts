@@ -1,4 +1,5 @@
 import babelExtractor from "@lingui/cli/api/extractors/babel";
+import { DEFAULT_LOCALE, LOCALES } from "@streamist/core";
 import { defineConfig } from "lingui-for-svelte/config";
 import { svelteExtractor } from "lingui-for-svelte/extractor";
 
@@ -6,10 +7,10 @@ import { svelteExtractor } from "lingui-for-svelte/extractor";
 export const NATIVE_WORDS = "src/lib/i18n/native-words.ts";
 
 export const languages = {
-  locales: ["en", "ja"],
+  locales: [...LOCALES],
   sourceLocale: "en",
   fallbackLocales: {
-    default: "en",
+    default: DEFAULT_LOCALE,
   },
 };
 

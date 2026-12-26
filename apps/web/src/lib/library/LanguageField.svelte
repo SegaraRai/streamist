@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LANGUAGE_TAG_MAX_LENGTH } from "@streamist/core";
+  import { DEFAULT_LOCALE, LANGUAGE_TAG_MAX_LENGTH } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -24,7 +24,7 @@
 
   const names = $derived.by(() => {
     try {
-      return new Intl.DisplayNames(app.user?.locale ?? "en", {
+      return new Intl.DisplayNames(app.user?.locale ?? DEFAULT_LOCALE, {
         type: "language",
       });
     } catch {

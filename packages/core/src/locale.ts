@@ -4,7 +4,7 @@ export const LOCALES = ["en", "ja"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 /** The language of a device whose preferences Streamist does not speak. */
-export const DEFAULT_LOCALE: Locale = "en";
+export const DEFAULT_LOCALE = "en" satisfies Locale;
 
 /** The account setting that follows each device's language. */
 export const AUTO_LOCALE = "auto";

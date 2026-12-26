@@ -28,7 +28,7 @@
 
 <script lang="ts">
   import { resolveMediaUrl } from "@streamist/client/media";
-  import { largestArtworkSource, mediaPath } from "@streamist/core";
+  import { DEFAULT_LOCALE, largestArtworkSource, mediaPath } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style } from "stillwind/svelte";
 
@@ -62,7 +62,7 @@
   } = $props();
 
   const bytes = $derived(
-    new Intl.NumberFormat(app.user?.locale ?? "en", {
+    new Intl.NumberFormat(app.user?.locale ?? DEFAULT_LOCALE, {
       style: "unit",
       unit: "byte",
       unitDisplay: "long",

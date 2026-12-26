@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_LOCALE } from "@streamist/core";
   import { t } from "lingui-for-svelte/macro";
   import { style, type StyleProps } from "stillwind/svelte";
 
@@ -19,7 +20,7 @@
   const app = useApp();
   const playback = app.player.presentation;
   const bytes = $derived(
-    new Intl.NumberFormat(app.user?.locale ?? "en", {
+    new Intl.NumberFormat(app.user?.locale ?? DEFAULT_LOCALE, {
       style: "unit",
       unit: "byte",
       unitDisplay: "long",

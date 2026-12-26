@@ -70,7 +70,7 @@ msgstr "クレジット"
 msgid "Credits are not available for this track."
 msgstr "この曲のクレジット情報はありません。"
 
-#: src/lib/playback/NowPlayingDetails.svelte:74
+#: src/lib/playback/NowPlayingDetails.svelte:75
 msgid "CUE sheet"
 msgstr "CUEシート"
 
@@ -197,7 +197,7 @@ msgid "Next"
 msgstr "次へ"
 
 #: src/lib/playback/FullPlayerShowcase.svelte:228
-#: src/lib/playback/NowPlayingDetails.svelte:52
+#: src/lib/playback/NowPlayingDetails.svelte:53
 msgid "No credits for this track."
 msgstr "この曲のクレジットはありません。"
 
@@ -264,7 +264,7 @@ msgid "Open Streamist on another device to play there or control it from here."
 msgstr "ほかの端末でStreamistを開くと、そちらで再生したり、ここから操作したりできます。"
 
 #: src/lib/playback/FullPlayerShowcase.svelte:229
-#: src/lib/playback/NowPlayingDetails.svelte:83
+#: src/lib/playback/NowPlayingDetails.svelte:84
 msgid "Original file unavailable"
 msgstr "元ファイルを利用できません"
 

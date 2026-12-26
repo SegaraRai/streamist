@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Track } from "@streamist/client";
   import {
+    DEFAULT_LOCALE,
     GENRE_MAX_LENGTH,
     LIMITS,
     LONG_TEXT_MAX_LENGTH,
@@ -53,7 +54,7 @@
   const client = app.client;
 
   const bytes = $derived(
-    new Intl.NumberFormat(app.user?.locale ?? "en", {
+    new Intl.NumberFormat(app.user?.locale ?? DEFAULT_LOCALE, {
       style: "unit",
       unit: "byte",
       unitDisplay: "long",

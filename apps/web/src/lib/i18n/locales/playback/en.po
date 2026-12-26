@@ -70,7 +70,7 @@ msgstr "Credits"
 msgid "Credits are not available for this track."
 msgstr "Credits are not available for this track."
 
-#: src/lib/playback/NowPlayingDetails.svelte:74
+#: src/lib/playback/NowPlayingDetails.svelte:75
 msgid "CUE sheet"
 msgstr "CUE sheet"
 
@@ -197,7 +197,7 @@ msgid "Next"
 msgstr "Next"
 
 #: src/lib/playback/FullPlayerShowcase.svelte:228
-#: src/lib/playback/NowPlayingDetails.svelte:52
+#: src/lib/playback/NowPlayingDetails.svelte:53
 msgid "No credits for this track."
 msgstr "No credits for this track."
 
@@ -264,7 +264,7 @@ msgid "Open Streamist on another device to play there or control it from here."
 msgstr "Open Streamist on another device to play there or control it from here."
 
 #: src/lib/playback/FullPlayerShowcase.svelte:229
-#: src/lib/playback/NowPlayingDetails.svelte:83
+#: src/lib/playback/NowPlayingDetails.svelte:84
 msgid "Original file unavailable"
 msgstr "Original file unavailable"
 
