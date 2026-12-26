@@ -19,10 +19,11 @@ describe("tooltipTarget", () => {
     expect(tooltipTarget(button)).toEqual({ element: button, text: "Next" });
   });
 
-  it("leaves out controls whose name shows, or that have a title or an open menu", () => {
+  it("leaves out controls whose name shows, or that have a title, an open menu or an empty text", () => {
     expect(tooltipTarget(element({ "aria-label": "Play" }, "Play"))).toBeNull();
     expect(tooltipTarget(element({ "aria-label": "Next", title: "Next" }))).toBeNull();
     expect(tooltipTarget(element({ "aria-label": "More", "aria-expanded": "true" }))).toBeNull();
+    expect(tooltipTarget(element({ "aria-label": "Resize", "data-tooltip": "" }))).toBeNull();
     expect(tooltipTarget(null)).toBeNull();
   });
 

@@ -80,14 +80,23 @@
   }
 </script>
 
+<!-- Centered on the edge of its panel, whose border is the line at rest. In use, a line of its own
+     covers that border exactly, and is twice as wide while the keyboard has it, which has no pointer
+     to show the place. It goes from the top to the bottom of the window, which leaves no place for a
+     tooltip. -->
 <button
   bind:this={element}
   {...style(
-    "p-0 bg-transparent border-0 touch-none select-none",
+    "w-2 p-0 bg-transparent border-0 outline-none cursor-col-resize touch-none select-none",
+    "before:absolute before:inset-y-0 before:w-px before:transition-colors",
+    "focus-visible:before:w-0.5",
+    "actionable:afvh:before:bg-accent",
+    resizeDirection === 1 ? "before:left-[calc(50%-1px)]" : "before:right-[calc(50%-1px)]",
     style.forward({ class: className, style: inline }),
   )}
   type="button"
   aria-label={`${label}: ${value}px`}
+  data-tooltip=""
   data-open={open}
   onpointerdown={pointerDown}
   onpointermove={pointerMove}
