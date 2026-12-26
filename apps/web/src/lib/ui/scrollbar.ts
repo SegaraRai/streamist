@@ -184,6 +184,8 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
 
     const resize = new ResizeObserver(place);
 
+    // Everything observed anew is reported once it is laid out, which places the thumbs before they
+    // show. Reading the sizes here would lay out the page at once, for each of many scrollers.
     function observe() {
       resize.disconnect();
       resize.observe(node);
@@ -204,10 +206,7 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
       }
     }
 
-    const mutations = new MutationObserver(() => {
-      observe();
-      place();
-    });
+    const mutations = new MutationObserver(observe);
 
     node.dataset.scrollbar = "";
     node.prepend(rail);
@@ -218,7 +217,6 @@ export function scrollbar(enabled = true): Attachment<HTMLElement> {
       childList: true,
     });
     observe();
-    place();
 
     return () => {
       delete node.dataset.scrollbar;
@@ -288,7 +286,6 @@ export function pageScrollbar(options: PageScrollbarOptions): Attachment<HTMLEle
     window.addEventListener("scroll", onScroll, {
       passive: true,
     });
-    place();
 
     return () => {
       resize.disconnect();

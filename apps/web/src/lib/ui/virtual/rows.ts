@@ -7,12 +7,6 @@ import type { Range } from "@tanstack/virtual-core";
  */
 export const OVERSCAN = 400;
 
-/**
- * The screen the server draws for, which it cannot know: as high as a 4K monitor without scaling.
- * What is too much is taken away when the browser has measured, below what shows.
- */
-export const UNMEASURED_VIEWPORT = 2160;
-
 /** The rows that cover `OVERSCAN`. */
 export function overscanRows(rowHeight: number): number {
   return rowHeight > 0 ? Math.ceil(OVERSCAN / rowHeight) : 1;

@@ -1,4 +1,3 @@
-import { PART_LIST_LENGTH } from "@streamist/core";
 import {
   observeWindowOffset,
   observeWindowRect,
@@ -9,7 +8,8 @@ import {
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import { contiguousRows, gridMetrics, overscanRows, UNMEASURED_VIEWPORT } from "./rows.ts";
+import { firstCardCount, UNMEASURED_VIEWPORT } from "./first-draw.ts";
+import { contiguousRows, gridMetrics, overscanRows } from "./rows.ts";
 
 const MAX_REMEMBERED_ROWS = 20_000;
 
@@ -137,11 +137,11 @@ export class MeasuredGrid {
     };
   });
 
-  /** Before the grid is laid out, all that the server sends of a list, which fills any screen. */
+  /** Before the grid is laid out, what `firstCardCount` says. */
   readonly window = $derived.by((): GridWindow => {
     const layout = this.#layout;
     if (!layout) {
-      return { start: 0, end: PART_LIST_LENGTH, offset: 0, totalHeight: null };
+      return { start: 0, end: firstCardCount(), offset: 0, totalHeight: null };
     }
     const { rows, totalHeight } = this.#view;
     const first = rows[0];
@@ -221,8 +221,8 @@ export class MeasuredGrid {
       layouts.set(kind, layout);
       this.#layout = layout;
       if (first) {
-        // Every row the server sent is laid out now, and most are taken away next: with their
-        // heights known, the page stays as high as it is.
+        // Of what the server sent, every row is laid out now, and most are taken away next: with
+        // their heights known, the page stays as high as it is.
         metrics.rowHeights.forEach((height, row) => {
           rowHeights.set(this.#rowKey(row), snap(height));
         });

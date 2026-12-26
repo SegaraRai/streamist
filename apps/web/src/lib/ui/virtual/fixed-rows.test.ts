@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { UNMEASURED_VIEWPORT } from "./first-draw.ts";
 import { FixedRows } from "./fixed-rows.svelte.ts";
-import { fixedRowWindow, UNMEASURED_VIEWPORT } from "./rows.ts";
+import { fixedRowWindow } from "./rows.ts";
 
 describe("a list whose scroller is not bound yet", () => {
   it("measures nothing and draws no more than an unmeasured screen shows", () => {

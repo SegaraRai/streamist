@@ -1,6 +1,7 @@
 import type { Attachment } from "svelte/attachments";
 
-import { fixedRowWindow, listScrollOffset, UNMEASURED_VIEWPORT } from "./rows.ts";
+import { firstViewportHeight } from "./first-draw.ts";
+import { fixedRowWindow, listScrollOffset } from "./rows.ts";
 
 export interface FixedRowsOptions {
   count: () => number;
@@ -19,7 +20,7 @@ export class FixedRows {
   #scrollTop = $state(0);
 
   readonly rowHeight: number;
-  viewportHeight = $state(UNMEASURED_VIEWPORT);
+  viewportHeight = $state(firstViewportHeight());
   readonly window = $derived.by(() =>
     fixedRowWindow(this.#options.count(), this.#scrollTop, this.viewportHeight, this.rowHeight),
   );
@@ -58,7 +59,7 @@ export class FixedRows {
   /**
    * Follows the scrolling of the page, of an element around the list, or of the list itself. An
    * element around the list is bound only after the list is attached: until then it is undefined,
-   * and the rows stay those for `UNMEASURED_VIEWPORT`. Never pass "self" in its place: a list that
+   * and the rows stay those for `firstViewportHeight`. Never pass "self" in its place: a list that
    * does not scroll by itself is as high as all of its rows, which would all be drawn.
    */
   scrolledBy(

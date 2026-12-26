@@ -52,7 +52,7 @@ msgstr "{0, plural, one {# track ready to play.} other {# tracks ready to play.}
 #. placeholder {0}: data.total
 #. placeholder {0}: item.creditedTrackCount ?? item.trackCount ?? item.trackIds.length
 #: src/lib/library/AddToPlaylistDialog.svelte:155
-#: src/lib/library/CollectionGrid.svelte:321
+#: src/lib/library/CollectionGrid.svelte:319
 #: src/lib/tags/TagManager.svelte:88
 #: src/routes/(app)/albums/[id]/+page.svelte:44
 #: src/routes/(app)/playlists/[id]/+page.svelte:29
@@ -115,7 +115,7 @@ msgstr "A tag with this name already exists"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:304
+#: src/lib/library/CollectionGrid.svelte:302
 #: src/lib/library/TrackActions.svelte:355
 msgid "Actions for {0}"
 msgstr "Actions for {0}"
@@ -942,7 +942,7 @@ msgstr "Play"
 
 #. placeholder {0}: item.title
 #. placeholder {0}: track.title
-#: src/lib/library/CollectionGrid.svelte:270
+#: src/lib/library/CollectionGrid.svelte:268
 #: src/lib/library/TrackList.svelte:233
 msgid "Play {0}"
 msgstr "Play {0}"

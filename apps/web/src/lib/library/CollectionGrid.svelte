@@ -26,13 +26,11 @@
     openActionMenuFrom,
     openActionMenuOnPress,
   } from "#lib/ui/context-menu.ts";
+  import { MAX_COLUMNS } from "#lib/ui/virtual/first-draw.ts";
   import { MeasuredGrid } from "#lib/ui/virtual/measured-grid.svelte.ts";
 
   import CollectionActions from "./CollectionActions.svelte";
   import PlaylistActions from "./PlaylistActions.svelte";
-
-  /** The most that fit the widest page, as PART_LIST_LENGTH counts them too. */
-  const MAX_COLUMNS = 12;
 
   let {
     collections: allCollections,

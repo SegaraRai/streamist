@@ -31,6 +31,7 @@
   import { watchStorage } from "#lib/storage-sync.ts";
   import { applyTheme } from "#lib/theme/theme.ts";
   import Tooltips from "#lib/ui/Tooltips.svelte";
+  import { endHydration } from "#lib/ui/virtual/first-draw.ts";
   import { installPlatform } from "#platform/client";
   import ContextMenu from "#platform/ContextMenu.svelte";
   import TitleBar from "#platform/TitleBar.svelte";
@@ -67,6 +68,7 @@
   layoutI18n.activate(untrack(() => localeFrom(data?.session?.user.locale ?? requested)));
 
   onMount(() => {
+    endHydration();
     app.device.start();
     const systemScheme = matchMedia("(prefers-color-scheme: light)");
     const updateSystemTheme = () => {
