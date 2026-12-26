@@ -124,7 +124,13 @@ pub fn run() {
         .manage(closing::guard::CloseGuard::default())
         .register_asynchronous_uri_scheme_protocol("streamist-media", media::handle)
         .register_asynchronous_uri_scheme_protocol(web::SCHEME.name(), web::handle)
-        .plugin(tauri_plugin_opener::init())
+        // The plugin's script would take clicks on links to a new window and ask for them through
+        // the IPC, which the pages may not use for that. `open_window` opens them instead.
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             if update::is_supported(app.config()) {
